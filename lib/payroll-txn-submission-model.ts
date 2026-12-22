@@ -104,6 +104,8 @@ export const SUBMISSION_RETENTION_YEARS = 7;
 export const SUBMISSION_DESCRIPTION_MAX = 500;
 export const SUBMISSION_REMARKS_MAX = 500;
 export const SUBMISSION_REASON_MAX = 1000;
+/** What a submitter chooses for the regular payroll when the company has cycles but none for it. Stored as no cycle. */
+export const REGULAR_PAYROLL = 'regular';
 export const SUBMISSION_AMOUNT_MAX = 9_999_999_999.99;
 export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
 export const ATTACHMENT_MAX_FILES = 10;

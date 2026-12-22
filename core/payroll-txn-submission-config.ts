@@ -300,10 +300,14 @@ export async function deleteSubmissionConfig(s: SessionContext, p: { id: unknown
     await withTenant(s, async (tx) => {
       const row = await lockConfigTx(tx, s, p.id, p.expectedVersion);
       if (row.used) throw new SubmissionError('configUsed');
-      const grants = await tx.execute<{ id: string }>(sql`delete from payroll_txn_submitter_grant where config_id = ${row.id}::uuid returning id`);
-      await tx.execute(sql`delete from payroll_txn_submission_config where id = ${row.id}::uuid`);
+      // One statement: who may delete it is decided by the companies in it, so while its access rows are still there. Two
+      // statements would leave a configuration without a company, which another administrator can no longer see or delete.
+      const [gone] = await tx.execute<{ access: number; configs: number }>(sql`with access as (delete from payroll_txn_submitter_grant where config_id = ${row.id}::uuid returning id),
+          config as (delete from payroll_txn_submission_config where id = ${row.id}::uuid returning id)
+        select (select count(*)::int from access) as access, (select count(*)::int from config) as configs`);
+      if (Number(gone?.configs ?? 0) !== 1) throw new SubmissionError('forbidden');
       await appendEvent(tx, { tenantId: s.tenantId, aggregateType: 'payroll-txn-submission-config', aggregateId: row.id, eventType: 'payroll.txn-submission.config-deleted',
-        actor: actorOf(s), payload: { access: grants.length } });
+        actor: actorOf(s), payload: { access: Number(gone.access) } });
     });
   } catch (e) {
     throw configWriteError(e);

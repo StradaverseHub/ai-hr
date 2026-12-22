@@ -12731,7 +12731,7 @@
         "companySection": "Notices and cut-off day of a [[legalEntity.oneLower]]",
         "noticeTitle": "Who is told about new submissions",
         "noticeFallback": "Nobody is chosen, so every payroll administrator of this [[legalEntity.oneLower]] is told. A submission never waits unseen.",
-        "noticeChosen": "Only the people below are told. Every payroll administrator of this [[legalEntity.oneLower]] can still review, and all of them are told when nobody below can be.",
+        "noticeChosen": "Only the people below are told. Every payroll administrator of this [[legalEntity.oneLower]] can still review, and all of them are told when nobody below can review it.",
         "noticeInactive": "no longer administers this payroll, so is not told",
         "noticePick": "Choose a payroll administrator",
         "cutoffTitle": "Monthly cut-off day",

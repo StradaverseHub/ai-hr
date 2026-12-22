@@ -18,6 +18,7 @@
 --    with the configuration's name, Master Persons and permitted Pay Items at that moment. It is what a Master Person's
 --    list reads, and it keeps a used configuration from being deleted (ON DELETE RESTRICT). Written only by the status
 --    guard, at the moment of sending (app.payroll_txn_submission_record_use), so no code path can send without it.
+--    Submissions sent before this migration are recorded once here, under the configuration their submitter's grant became.
 -- E. Master Persons read named header columns through app.payroll_txn_master_submissions (reference, submitter, company,
 --    month, cycle, status, sent date, number of rows). No row security is widened: the header row carries free text and
 --    the rows carry amounts.
@@ -27,9 +28,10 @@
 --    Individual Transaction writer uses (lib/payroll-collecting-run.ts), not here.
 -- G. Review (owner, 22 Dec 2026): every payroll administrator of the company reviews; app.payroll_txn_review_company_ids()
 --    now answers app.payroll_admin_company_ids(). payroll_txn_submission_reviewer rows only decide who is notified; with
---    none who can act, the company's payroll administrators are notified.
+--    none who can be told and review it, the company's payroll administrators are notified.
 -- H. Separation of duties, in the guard whatever the application sends: a submitter takes no review action on their own
---    submission, and nobody reviews one that contains their own pay (matched by person, not by employment).
+--    submission, and nobody reviews one that contains their own pay. Both are matched by person, whichever login or
+--    employment is used.
 --
 -- Existing payroll tables are read, never changed (payroll_cycle gains only an incoming foreign key). Writers reviewed:
 -- core/payroll-txn-submission.ts, core/payroll-txn-submission-config.ts, core/payroll-txn-submission-transfer.ts and
@@ -135,6 +137,17 @@ CREATE TABLE public.payroll_txn_submission_config_use (
 );
 --> statement-breakpoint
 CREATE INDEX payroll_txn_submission_config_use_config_idx ON public.payroll_txn_submission_config_use (config_id, submission_id);
+--> statement-breakpoint
+-- What was sent before this migration: until now a login had one grant per company, so the configuration that grant became
+-- is the one it was sent under. Recorded for its latest round, so a configuration with earlier submissions counts as used.
+-- No Master Person existed. The Pay Items permitted at the time were not kept, so the list stays empty rather than showing
+-- today's. A submission whose grant was removed since has no configuration to name.
+INSERT INTO public.payroll_txn_submission_config_use (submission_id, round, config_id, tenant_id, company_id, submitter_user_id, config_name, created_at)
+SELECT x.id, x.round, c.id, x.tenant_id, x.company_id, x.submitted_by, c.name, coalesce(x.submitted_at, x.created_at)
+FROM public.payroll_txn_submission x
+JOIN public.payroll_txn_submitter_grant g ON g.tenant_id = x.tenant_id AND g.app_user_id = x.submitted_by AND g.company_id = x.company_id
+JOIN public.payroll_txn_submission_config c ON c.id = g.config_id
+WHERE x.round > 0;
 --> statement-breakpoint
 
 -- ── F. The payroll cycle ──
@@ -381,6 +394,19 @@ GRANT EXECUTE ON FUNCTION app.payroll_txn_master_submissions(uuid, uuid, text, t
 --> statement-breakpoint
 
 -- ── G. Who is told ──
+-- Whether a login is the caller's own, or belongs to the same person: someone with two logins is one person. Answers only
+-- about the caller. A login without a person is compared by login alone.
+CREATE FUNCTION app.payroll_txn_same_person(p_user uuid) RETURNS boolean
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+ SELECT coalesce(p_user = app.current_user_id(), false) OR EXISTS (SELECT 1 FROM public.app_user mine JOIN public.app_user other
+   ON other.person_id = mine.person_id AND other.tenant_id = mine.tenant_id
+   WHERE mine.id = app.current_user_id() AND mine.tenant_id = app.current_tenant_id() AND other.id = p_user)
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.payroll_txn_same_person(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.payroll_txn_same_person(uuid) TO ai_hr_app;
+--> statement-breakpoint
 -- The logins that administer payroll for a company, from the stored role grants a session's own grants are read from
 -- (app.principal): HR administrator, system administrator or payroll partner of the company, of a company above it, or of
 -- the whole group. Called only by the definers below; the application role may not execute it.
@@ -408,9 +434,10 @@ REVOKE ALL ON FUNCTION app.payroll_txn_company_payroll_admins(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.payroll_txn_company_payroll_admins(uuid) TO ai_hr_app;
 --> statement-breakpoint
 -- 10180's notice recipients. Submitted and Resubmitted go to the payroll administrators chosen for the company's notices
--- (never the submitter); when none of the chosen can be told, to every payroll administrator of the company, so a
--- submission never waits unseen. Returned, Rejected and a transfer that changed the status go to the submitter and the
--- Master Persons of the configurations it was sent under. One statement per event.
+-- (never the submitter, by login or as a person); when none of the chosen can be told and review it, to every payroll
+-- administrator of the company, so a submission never waits unseen. Someone whose own pay is in it cannot review it.
+-- Returned, Rejected and a transfer that changed the status go to the submitter and the Master Persons of the
+-- configurations it was sent under. One statement per event.
 CREATE OR REPLACE FUNCTION app.payroll_txn_submission_notice_recipients(p_event uuid) RETURNS SETOF uuid
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
  WITH ev AS MATERIALIZED (
@@ -424,13 +451,16 @@ CREATE OR REPLACE FUNCTION app.payroll_txn_submission_notice_recipients(p_event 
    SELECT a.id AS user_id, EXISTS (SELECT 1 FROM public.payroll_txn_submission_reviewer r
        WHERE r.tenant_id = ev.tenant_id AND r.company_id = ev.company_id AND r.app_user_id = a.id) AS chosen, true AS reviewing
    FROM ev CROSS JOIN LATERAL app.payroll_txn_payroll_admin_users(ev.tenant_id, ev.company_id) a(id) WHERE ev.sent AND a.id <> ev.submitted_by
+     AND NOT EXISTS (SELECT 1 FROM public.app_user other JOIN public.app_user sender ON sender.person_id = other.person_id
+       WHERE other.id = a.id AND sender.id = ev.submitted_by)
    UNION ALL
    SELECT ev.submitted_by, true, false FROM ev WHERE ev.decided
    UNION ALL
    SELECT m.app_user_id, true, false FROM ev JOIN public.payroll_txn_submission_config_use u ON u.submission_id = ev.submission_id
      JOIN public.payroll_txn_submission_config_master m ON m.config_id = u.config_id AND m.tenant_id = ev.tenant_id WHERE ev.decided
  ), reached AS MATERIALIZED (
-   SELECT w.chosen, w.reviewing, target.id AS employment_id FROM who w
+   SELECT w.chosen, w.reviewing AND NOT EXISTS (SELECT 1 FROM ev JOIN public.payroll_txn_submission_line l ON l.submission_id = ev.submission_id
+       JOIN public.employment own ON own.id = l.employment_id WHERE own.person_id = u.person_id) AS can_review, target.id AS employment_id FROM who w
    JOIN public.app_user u ON u.id = w.user_id AND u.tenant_id = app.current_tenant_id() AND u.person_id IS NOT NULL
    CROSS JOIN LATERAL (SELECT e.id FROM public.employment e WHERE e.person_id = u.person_id AND e.tenant_id = u.tenant_id
      AND e.voided_at IS NULL AND e.import_pending_attempt_id IS NULL
@@ -438,7 +468,7 @@ CREATE OR REPLACE FUNCTION app.payroll_txn_submission_notice_recipients(p_event 
    WHERE NOT app.login_blocked(u.id)
  )
  SELECT DISTINCT r.employment_id FROM reached r
- WHERE r.chosen OR NOT EXISTS (SELECT 1 FROM reached c WHERE c.reviewing AND c.chosen)
+ WHERE r.chosen OR NOT EXISTS (SELECT 1 FROM reached c WHERE c.chosen AND c.can_review)
 $$;
 --> statement-breakpoint
 
@@ -458,7 +488,7 @@ GRANT EXECUTE ON FUNCTION app.payroll_txn_submission_own_pay(uuid) TO ai_hr_app;
 --> statement-breakpoint
 -- The 10210 status machine, plus: the payroll month and cycle change only by the submitter while the submission is a draft
 -- or returned; it is sent only under configurations that permit every Pay Item in it now (recorded in …_config_use); the
--- submitter takes no review action on it; and no review action is taken by someone whose own pay is in it.
+-- submitter, under whichever login, takes no review action on it; and none is taken by someone whose own pay is in it.
 CREATE OR REPLACE FUNCTION app.payroll_txn_submission_guard() RETURNS trigger
  LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_user uuid := app.current_user_id(); v_ok boolean := false;
@@ -499,6 +529,9 @@ BEGIN
      ('in_review','rejected'),('in_review','confirmed'),('confirmed','confirmed'),('confirmed','transferred'),
      ('confirmed','partly_transferred'),('partly_transferred','partly_transferred'),('partly_transferred','transferred'))
      AND NEW.late IS NOT DISTINCT FROM OLD.late AND NEW.cutoff_on IS NOT DISTINCT FROM OLD.cutoff_on;
+   IF v_ok AND app.payroll_txn_same_person(OLD.submitted_by) THEN
+     RAISE EXCEPTION 'You sent this submission yourself.' USING ERRCODE = '42501';
+   END IF;
    IF v_ok AND app.payroll_txn_submission_own_pay(OLD.id) THEN
      RAISE EXCEPTION 'This submission contains your own pay.' USING ERRCODE = '42501';
    END IF;
@@ -509,7 +542,8 @@ BEGIN
  RETURN NEW;
 END $$;
 --> statement-breakpoint
--- 10210's row guard, plus: a row never moves to another submission, and the submitter never stamps a transfer.
+-- 10210's row guard, plus: a row never moves to another submission, and the submitter, under whichever login, never stamps
+-- a transfer.
 CREATE OR REPLACE FUNCTION app.payroll_txn_submission_line_guard() RETURNS trigger
  LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_row public.payroll_txn_submission_line; v_status text; v_user uuid := app.current_user_id();
@@ -525,7 +559,7 @@ BEGIN
  END IF;
  SELECT s.status INTO v_status FROM public.payroll_txn_submission s WHERE s.id = v_row.submission_id FOR SHARE;
  IF TG_OP = 'UPDATE' AND v_status IN ('confirmed','partly_transferred') AND v_row.company_id = ANY (app.payroll_txn_review_company_ids())
-    AND v_user IS DISTINCT FROM v_row.submitter_user_id
+    AND NOT app.payroll_txn_same_person(v_row.submitter_user_id)
     AND (NEW.id, NEW.tenant_id, NEW.submission_id, NEW.company_id, NEW.submitter_user_id, NEW.line_no, NEW.employment_id, NEW.employee_code, NEW.employee_name, NEW.component_id,
          NEW.txn_date, NEW.unit, NEW.quantity, NEW.amount, NEW.remarks, NEW.source, NEW.import_row, NEW.created_at,
          NEW.duplicate_of_submission_id, NEW.duplicate_of_reference, NEW.duplicate_of_txn_id)

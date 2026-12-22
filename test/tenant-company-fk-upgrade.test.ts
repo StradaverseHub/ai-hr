@@ -2331,10 +2331,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_txn_coordinates()',app:true},
    {fn:'app.payroll_txn_my_page_available()',app:true},
    {fn:'app.payroll_txn_master_submissions(uuid,uuid,text,text,text[],uuid,boolean,integer)',app:true},
+   {fn:'app.payroll_txn_same_person(uuid)',app:true},
    {fn:'app.payroll_txn_payroll_admin_users(uuid,uuid)',app:false},
    {fn:'app.payroll_txn_company_payroll_admins(uuid)',app:true},
    {fn:'app.payroll_txn_submission_own_pay(uuid)',app:true},
-   // 10490 (stage 2): whether a transfer or check of a submission is running, for the company's payroll administrators.
+   // 10490 (stage 2): the caller's own logins, for the check's row rules, and whether a transfer or check of a submission is
+   // running, for the company's payroll administrators.
+   {fn:'app.payroll_txn_own_logins()',app:true},
    {fn:'app.payroll_txn_submission_jobs(uuid)',app:true},
    // 10250 (access sweep Part 1.2 follow-up): a multi-row assignment INSERT's Group structure tags, and the protected
    // Contract posting check both its triggers read. Trigger side only; owner execution.
@@ -2445,9 +2448,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_txn_coordinates()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_my_page_available()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_master_submissions(uuid,uuid,text,text,text[],uuid,boolean,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_same_person(uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_payroll_admin_users(uuid,uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_company_payroll_admins(uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_submission_own_pay(uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_own_logins()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_submission_jobs(uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_tax_basis_source_digest(uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.v9_document_shared_routing_row(jsonb,jsonb)","owner":"OWNER","definer":false,"volatility":"i","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
@@ -4110,8 +4115,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"payroll_txn_submission_config_use",name:"payroll_txn_submission_config_use_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))",check:null},
    // 10490 (stage 2): a check is read and written by the company's payroll administrators only, never by its submitter.
    {table:"payroll_txn_submission_check",name:"payroll_txn_submission_check_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])",check:null},
-   {table:"payroll_txn_submission_check",name:"payroll_txn_submission_check_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) AND checked_by = (SELECT app.current_user_id()) AND submitter_user_id <> (SELECT app.current_user_id())"},
-   {table:"payroll_txn_submission_check",name:"payroll_txn_submission_check_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) AND submitter_user_id <> (SELECT app.current_user_id())",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) AND submitter_user_id <> (SELECT app.current_user_id())"},
+   {table:"payroll_txn_submission_check",name:"payroll_txn_submission_check_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) AND checked_by = (SELECT app.current_user_id()) AND submitter_user_id <> ALL ((SELECT app.payroll_txn_own_logins())::uuid[])"},
+   {table:"payroll_txn_submission_check",name:"payroll_txn_submission_check_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) AND submitter_user_id <> ALL ((SELECT app.payroll_txn_own_logins())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) AND submitter_user_id <> ALL ((SELECT app.payroll_txn_own_logins())::uuid[])"},
    {table:"payroll_txn_submission_check_line",name:"payroll_txn_submission_check_line_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])",check:null},
    {table:"payroll_txn_submission_check_line",name:"payroll_txn_submission_check_line_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])"},
    {table:"payroll_txn_submission_check_line",name:"payroll_txn_submission_check_line_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])"},

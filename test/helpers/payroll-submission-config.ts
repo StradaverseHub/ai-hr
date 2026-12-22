@@ -60,6 +60,12 @@ export async function submissionWorld() {
     await owner.db.insert(schema.roleAssignment).values({ tenantId: base.tenantId, appUserId: u.id, companyId: p.scope ?? null, role });
     return { ...entitled, userId: u.id, roles: [role], grants: [{ role, companyId: p.scope ?? null }], personId: person.id, employmentId: e.id, code, name } as SubmissionLogin;
   };
+  /** Another login of the same person, with its own role. */
+  const secondLogin = async (of: SubmissionLogin, role: 'employee' | 'hr_admin', scope: string | null = null): Promise<SubmissionLogin> => {
+    const [u] = await owner.db.insert(schema.appUser).values({ tenantId: base.tenantId, workosUserId: `user_${randomUUID()}`, personId: of.personId }).returning({ id: schema.appUser.id });
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: base.tenantId, appUserId: u.id, companyId: scope, role });
+    return { ...of, userId: u.id, roles: [role], grants: [{ role, companyId: scope }] } as SubmissionLogin;
+  };
   const employee = async (name: string, companyId = companyA): Promise<{ id: string; code: string; name: string }> => {
     const [person] = await owner.db.insert(schema.person).values({ tenantId: base.tenantId, fullName: name, primaryEmail: `${randomUUID()}@fixture.test` }).returning({ id: schema.person.id });
     const code = `TC-EM-${++seq}`;
@@ -103,7 +109,7 @@ export async function submissionWorld() {
     await decideSubmission(by, { id, expectedVersion: await versionOf(id), decision: 'start' });
     await decideSubmission(by, { id, expectedVersion: await versionOf(id), decision: 'confirm' });
   };
-  return { base, admin, companyA, company, login, employee, payItem, cycle, run, setRun, txns, send, confirm };
+  return { base, admin, companyA, company, login, secondLogin, employee, payItem, cycle, run, setRun, txns, send, confirm };
 }
 export type SubmissionWorld = Awaited<ReturnType<typeof submissionWorld>>;
 

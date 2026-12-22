@@ -33,7 +33,7 @@ import { parseCsvWithLineNumbers } from '../lib/csv';
 import { cappedTotal, keysetReadLimit, keysetSlice, listCountCap, type KeysetPageQuery, type KeysetRead } from '../lib/pagination';
 import { pgSqlState } from '../lib/db-error';
 import {
-  ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_FILES, ATTACHMENT_TYPES, PAY_PERIOD_RE, SUBMISSION_DESCRIPTION_MAX, SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES,
+  ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_FILES, ATTACHMENT_TYPES, PAY_PERIOD_RE, REGULAR_PAYROLL, SUBMISSION_DESCRIPTION_MAX, SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES,
   SUBMISSION_IMPORT_JOB_MAX_ROWS, SUBMISSION_IMPORT_MAX_CSV_BYTES, SUBMISSION_IMPORT_MAX_ROWS, SUBMISSION_LINES_PAGE, SUBMISSION_MAX_LINES,
   SUBMISSION_REASON_MAX, attachmentType, canTransition, importedDate, importedMonth, importedRows, importedUnit, isEditableBySubmitter, isIsoDate,
   isLateSubmission, isSubmissionStatus, isoInstant as iso, isTransferable, lineSignature, lineValueProblems, normaliseLine, parseDecimal, safeFileName,
@@ -151,20 +151,27 @@ function assertPeriodOpen(read: PeriodRead | undefined, cycleId: string | null):
   if (state === null) throw new SubmissionError('cycle');
   if (!periodAcceptsTransactions(state)) throw new SubmissionError('periodClosed');
 }
-/** The cycle asked for on a new or changed submission: one of the company's active cycles. A company that has none files
- *  under its regular payroll (null). */
+/** The company has no active cycle for its regular payroll, so the regular payroll itself (null) is a choice. */
+const offersRegular = (read: NonNullable<PeriodRead>): boolean => !read.cycles.some((c) => c.runType === 'regular');
+/** The cycle asked for on a new or changed submission: one of the company's active cycles, or its regular payroll
+ *  (REGULAR_PAYROLL, stored as null) when none of them is the regular one. With no cycle at all there is nothing to choose. */
 function chosenCycle(read: PeriodRead | undefined, raw: unknown): string | null {
   if (!read) throw new SubmissionError('forbidden');
-  if (raw == null || raw === '') {
-    if (read.cycles.length) throw new SubmissionError('cycleRequired');
+  const blank = raw == null || raw === '';
+  if (raw === REGULAR_PAYROLL || (blank && !read.cycles.length)) {
+    if (!offersRegular(read)) throw new SubmissionError('cycleRequired');
     return null;
   }
+  if (blank) throw new SubmissionError('cycleRequired');
   if (!isId(raw) || !read.cycles.some((c) => c.id === raw)) throw new SubmissionError('cycle');
   return raw;
 }
-export type SubmissionPeriodChoices = { cycles: { id: string; name: string; state: PayrollPeriodState }[]; /** The regular payroll, for a company without cycles. */ regular: PayrollPeriodState };
+export type SubmissionPeriodChoices = { cycles: { id: string; name: string; state: PayrollPeriodState }[];
+  /** The regular payroll, and whether it is a choice: the company has no active cycle for it. */
+  regular: PayrollPeriodState; offersRegular: boolean };
 const choicesOf = (read: NonNullable<PeriodRead>): SubmissionPeriodChoices => ({
-  cycles: read.cycles.map((c) => ({ id: c.id, name: c.name, state: payrollPeriodState(read.runs, c) })), regular: payrollPeriodState(read.runs, null) });
+  cycles: read.cycles.map((c) => ({ id: c.id, name: c.name, state: payrollPeriodState(read.runs, c) })), regular: payrollPeriodState(read.runs, null),
+  offersRegular: offersRegular(read) });
 /** What a submitter chooses from for a company and month: each active cycle by name with its state, nothing else. */
 export async function submissionPeriodChoices(s: SessionContext, p: { companyId: unknown; payPeriod: unknown }): Promise<SubmissionPeriodChoices | null> {
   if (!isId(p.companyId) || typeof p.payPeriod !== 'string' || !PAY_PERIOD_RE.test(p.payPeriod)) return null;
@@ -360,7 +367,10 @@ export type SubmissionDetail = {
   id: string; reference: string; companyId: string; company: string; payPeriod: string; description: string | null; status: SubmissionStatus;
   version: number; round: number; submittedById: string; submittedBy: string; submittedAt: string | null; createdAt: string; decisionReason: string | null;
   decidedAt: string | null; confirmedAt: string | null; transferredAt: string | null; transferJobId: string | null;
+  /** The caller's login sent it. */
   mine: boolean;
+  /** …or another login of the same person did: it is reviewed by someone else all the same. */
+  ownSubmission: boolean;
   /** The caller administers payroll for the company, so reviews its submissions. */
   reviewer: boolean;
   /** …and may act on this one: it is not their own and holds no pay of theirs. */
@@ -397,7 +407,7 @@ export async function getSubmission(s: SessionContext, id: string, opts: { lineF
     // row (bulk_job row security: its creator) in one statement.
     const [h] = await tx.execute<Record<string, unknown>>(sql`select x.*, x.cutoff_on::text as cutoff_on_text, c.legal_name as company,
         x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) as is_reviewer,
-        app.payroll_txn_submission_own_pay(x.id) as own_pay, ${periodSql(sql`x.company_id`, sql`x.pay_period`)} as period,
+        app.payroll_txn_same_person(x.submitted_by) as own_submission, app.payroll_txn_submission_own_pay(x.id) as own_pay, ${periodSql(sql`x.company_id`, sql`x.pay_period`)} as period,
         (select y.name from app.payroll_txn_submission_cycle_names(array[x.payroll_cycle_id]) y) as cycle_name,
         case when x.submitted_by = ${me}::uuid then x.company_id = any ((select app.payroll_txn_submit_company_ids())::uuid[]) else exists (select 1
           from payroll_txn_submitter_grant g join payroll_txn_submission_config f on f.id = g.config_id and f.active
@@ -458,7 +468,8 @@ export async function getSubmission(s: SessionContext, id: string, opts: { lineF
       submittedById: String(h.submitted_by), submittedBy: String(h.submitter_name ?? '—'), submittedAt: iso(h.submitted_at), createdAt: iso(h.created_at)!,
       decisionReason: (h.decision_reason as string | null) ?? null, decidedAt: iso(h.decided_at), confirmedAt: iso(h.confirmed_at),
       transferredAt: iso(h.transferred_at), transferJobId: (h.transfer_job_id as string | null) ?? null,
-      mine, reviewer: h.is_reviewer === true, ownPay: h.own_pay === true, canReview: h.is_reviewer === true && !mine && h.own_pay !== true,
+      mine, ownSubmission: h.own_submission !== false, reviewer: h.is_reviewer === true, ownPay: h.own_pay === true,
+      canReview: h.is_reviewer === true && !mine && h.own_submission === false && h.own_pay !== true,
       cycleId, cycle: (h.cycle_name as string | null) ?? null, periodState: period ? periodStateOf(period, cycleId) ?? 'cycleEnded' : null,
       choices: mine && period ? choicesOf(period) : null, submitterHasAccess: h.submitter_has_access === true, blockedPayItems: (h.blocked_items as string[] | null) ?? [],
       lineCount: Number(tally?.n ?? 0), lineFrom, duplicates: Number(tally?.dup ?? 0),
@@ -577,19 +588,20 @@ const submissionFactsSql = (tally: boolean, period: boolean) => sql`(select c.le
 async function lockTx(tx: Tx, s: SessionContext, id: unknown, expectedVersion: unknown, role: 'submitter' | 'reviewer', opts: { tally?: boolean; period?: boolean } = {}): Promise<Locked> {
   if (!isId(id)) throw new SubmissionError('notFound');
   const me = userOf(s);
-  const [row] = await tx.execute<Locked & { is_reviewer: boolean; granted: boolean; own_pay: boolean }>(sql`select x.id, x.tenant_id, x.company_id, x.pay_period, x.payroll_cycle_id, x.reference,
+  const [row] = await tx.execute<Locked & { is_reviewer: boolean; granted: boolean; own_submission: boolean; own_pay: boolean }>(sql`select x.id, x.tenant_id, x.company_id, x.pay_period, x.payroll_cycle_id, x.reference,
       x.status, x.version, x.round, x.submitted_by, x.transfer_job_id, x.import_job_id, x.rest_closed_at,
       ${submissionFactsSql(opts.tally === true, opts.period === true)}
       x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) as is_reviewer,
       x.company_id = any ((select app.payroll_txn_submit_company_ids())::uuid[]) as granted,
-      ${role === 'reviewer' ? sql`app.payroll_txn_submission_own_pay(x.id)` : sql`false`} as own_pay
+      ${role === 'reviewer' ? sql`app.payroll_txn_same_person(x.submitted_by) as own_submission, app.payroll_txn_submission_own_pay(x.id)` : sql`false as own_submission, false`} as own_pay
     from payroll_txn_submission x where x.id = ${id}::uuid and x.tenant_id = ${s.tenantId}::uuid for update`);
   if (!row) throw new SubmissionError('notFound');
   if (role === 'submitter' && (row.submitted_by !== me || !row.granted)) throw new SubmissionError('forbidden');
   if (role === 'reviewer') {
     if (!row.is_reviewer) throw new SubmissionError('forbidden');
-    // Owner, 22 Dec 2026: nobody takes a review action on their own submission, or on one that contains their own pay.
-    if (row.submitted_by === me) throw new SubmissionError('ownSubmission');
+    // Owner, 22 Dec 2026: nobody takes a review action on their own submission, or on one that contains their own pay. Both
+    // by person: someone with a second login is still the one who sent it.
+    if (row.submitted_by === me || row.own_submission !== false) throw new SubmissionError('ownSubmission');
     if (row.own_pay) throw new SubmissionError('ownPay');
   }
   if (expectedVersion !== undefined && Number(expectedVersion) !== Number(row.version)) throw new SubmissionError('stale');
@@ -953,8 +965,8 @@ export async function submitSubmission(s: SessionContext, p: { id: unknown; expe
     const next: SubmissionStatus = row.status === 'returned' ? 'resubmitted' : 'submitted';
     if (!canTransition('submitter', row.status, next)) throw new SubmissionError('notEditable');
     if (importRunning(row)) throw new SubmissionError('importRunning');
-    // A company with cycles files under one of them; a draft started without (before cycles were chosen) picks one first.
-    chosenCycle(row.period, row.payroll_cycle_id);
+    // A company with a regular cycle files under one of its cycles; a draft started without (before cycles were chosen) picks one first.
+    chosenCycle(row.period, row.payroll_cycle_id ?? REGULAR_PAYROLL);
     assertPeriodOpen(row.period, row.payroll_cycle_id);
     const lines = await tx.execute<{ employment_id: string; component_id: string; txn_date: string; unit: string | null; quantity: string | null;
       amount: string | null; remarks: string | null; source: string; import_row: number | null }>(sql`

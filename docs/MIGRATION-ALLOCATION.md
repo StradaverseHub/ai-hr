@@ -1,7 +1,7 @@
 # Payroll: Transaction Submission check before transfer (board 6e7d2d2f, plan revision 2, stage 2), 22 December 2026
 
 Reserve `10490_payroll_txn_submission_transfer_check`, journal index `13890`, timestamp `1795495010490`, SQL SHA-256
-`7384af54f0c9364f9809fb35758e72dfa1acdd8fb22da5614263cbed7825b67c`. PROVISIONAL: the number is to be confirmed by the
+`4f265ec4b0365649e20ac338bd07ab7f46809e398727d1fa0460d4f1e2babaac`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Built on the stage 1 branch, whose journal ends at `10480_payroll_txn_submission_config` (index
 `13880`), and never installed before it: a lower number arriving after a higher one is applied would be silently skipped.
 Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
@@ -21,7 +21,7 @@ new page. This entry carries no deployment authority.
 # Payroll: Transaction Submission configurations, Master Persons and payroll cycle (board 6e7d2d2f, plan revision 2, stage 1), 22 December 2026
 
 Reserve `10480_payroll_txn_submission_config`, journal index `13880`, timestamp `1795495010480`, SQL SHA-256
-`fbdf18527d70ba98ba476e84f2d319c32aee69c499d53e6aff638619a79c9fab`. PROVISIONAL: the number is to be confirmed by the
+`5bf58b84228a686fa7ee41f206dddfbe3080458c15b14e9488e4bb9b52c996f5`. PROVISIONAL: the number is to be confirmed by the
 release coordinator (10370 to 10470 belong to other builders). Built on main `411b8dc50a`, whose journal ends at
 `10360_person_statutory_admin_scope` (index `13760`). Every lower five-digit migration that ships must reach an
 installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
@@ -31,8 +31,9 @@ the restricted owner (the owner of the 10180 tables).
 New tables `payroll_txn_submission_config`, `…_config_pay_item`, `…_config_master` and `…_config_use`, each with row
 security and grants. `payroll_txn_submitter_grant` gains `config_id`: existing grants of one company with the same Pay
 Items become one configuration with a neutral name, every grant keeps its row, company and active flag, and the column is
-then NOT NULL with a new unique key (tenant, configuration, login, company). `payroll_txn_submission` gains a nullable
-`payroll_cycle_id` (NULL = the regular payroll, as every earlier row). The backfill reads and writes only this item's own
+then NOT NULL with a new unique key (tenant, configuration, login, company). Submissions already sent are recorded in
+`…_config_use` under the configuration their submitter's grant became, so a configuration with earlier submissions cannot
+be deleted. `payroll_txn_submission` gains a nullable `payroll_cycle_id` (NULL = the regular payroll, as every earlier row). The backfill reads and writes only this item's own
 10180 tables; `payroll_txn_submitter_pay_item` is copied, kept and no longer read. No existing payroll table changes
 (`payroll_cycle` gains only an incoming foreign key).
 

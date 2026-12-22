@@ -85,6 +85,19 @@ CREATE TABLE public.payroll_txn_submission_check_line (
 --> statement-breakpoint
 CREATE INDEX payroll_txn_submission_check_line_submission_idx ON public.payroll_txn_submission_check_line (submission_id, job_id);
 --> statement-breakpoint
+-- The caller's own logins as one set, for the rules below: 10480's app.payroll_txn_same_person answers about one login, which a
+-- row rule would ask again for each row. A login without a person has only itself.
+CREATE FUNCTION app.payroll_txn_own_logins() RETURNS uuid[]
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+ SELECT coalesce(array_agg(u.id), '{}'::uuid[]) FROM public.app_user u
+ WHERE u.tenant_id = app.current_tenant_id() AND (u.id = app.current_user_id() OR u.person_id = (SELECT mine.person_id FROM public.app_user mine
+   WHERE mine.id = app.current_user_id() AND mine.tenant_id = app.current_tenant_id()))
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.payroll_txn_own_logins() FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.payroll_txn_own_logins() TO ai_hr_app;
+--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON public.payroll_txn_submission_check TO ai_hr_app;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON public.payroll_txn_submission_check_line TO ai_hr_app;
@@ -96,13 +109,13 @@ CREATE POLICY payroll_txn_submission_check_read ON public.payroll_txn_submission
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_check_insert ON public.payroll_txn_submission_check FOR INSERT
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])
-   AND checked_by = (SELECT app.current_user_id()) AND NOT (SELECT app.payroll_txn_same_person(submitter_user_id)));
+   AND checked_by = (SELECT app.current_user_id()) AND submitter_user_id <> ALL ((SELECT app.payroll_txn_own_logins())::uuid[]));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_check_update ON public.payroll_txn_submission_check FOR UPDATE
  USING (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])
-   AND NOT (SELECT app.payroll_txn_same_person(submitter_user_id)))
+   AND submitter_user_id <> ALL ((SELECT app.payroll_txn_own_logins())::uuid[]))
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])
-   AND NOT (SELECT app.payroll_txn_same_person(submitter_user_id)));
+   AND submitter_user_id <> ALL ((SELECT app.payroll_txn_own_logins())::uuid[]));
 --> statement-breakpoint
 ALTER TABLE public.payroll_txn_submission_check_line ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint

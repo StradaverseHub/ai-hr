@@ -11,7 +11,7 @@
  *    service or by a direct status change;
  *  - NEVER TWICE: a second press, a step run again, a row already written, a deleted Individual Transaction row and a retry
  *    after a partial transfer all leave one transaction per row. */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
@@ -21,6 +21,7 @@ import {
   submitSubmission, updateSubmissionLine,
 } from '../packs/payroll/service';
 import { dispatchNotifications } from '../core/notifications';
+import { REGULAR_PAYROLL } from '../lib/payroll-txn-submission-model';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, setModule } from './harness';
 import { PERIOD, TODAY, check, codeOf, giveSubmissionAccess, lineOf, runTransfer, sqlStateOf, statusOf, submissionWorld, transfer, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
 
@@ -48,7 +49,7 @@ describe('6e7d2d2f: the payroll cycle chosen on the submission', () => {
     const monthly = await w.cycle('Fictional Monthly', 'regular'), bonusCycle = await w.cycle('Fictional Commission', 'bonus', w.companyA, 'COM');
     const regularRun = await w.run({ status: 'processed', cycleId: monthly });
     const bonusRun = await w.run({ status: 'processed', runType: 'bonus', cycleId: bonusCycle });
-    expect(await submissionPeriodChoices(clerk, { companyId: w.companyA, payPeriod: PERIOD })).toEqual({ regular: 'processed',
+    expect(await submissionPeriodChoices(clerk, { companyId: w.companyA, payPeriod: PERIOD })).toEqual({ regular: 'processed', offersRegular: false,
       cycles: expect.arrayContaining([{ id: monthly, name: 'Fictional Monthly', state: 'processed' }, { id: bonusCycle, name: 'Fictional Commission', state: 'processed' }]) });
     expect(await codeOf(createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY }))).toBe('cycleRequired');
     // A cycle of another company is not one of this company's.
@@ -72,6 +73,31 @@ describe('6e7d2d2f: the payroll cycle chosen on the submission', () => {
     expect([...new Set(written.map((t) => t.intended_cycle_id))]).toEqual([bonusCycle]);
     const marks = await owner.client<{ id: string; marked: boolean }[]>`select id, needs_recalc_at is not null as marked from payroll_batch where id = any (${[regularRun, bonusRun]}::uuid[])`;
     expect(Object.fromEntries(marks.map((m) => [m.id, m.marked]))).toEqual({ [regularRun]: false, [bonusRun]: true });
+  });
+
+  it('offers the regular payroll to a company whose cycles are all for something else', async () => {
+    const commission = await w.cycle('Fictional Commission', 'bonus');
+    const regularRun = await w.run({ status: 'processed' });
+    await w.run({ status: 'closed', runType: 'bonus', cycleId: commission });
+    expect(await submissionPeriodChoices(clerk, { companyId: w.companyA, payPeriod: PERIOD })).toEqual({ regular: 'processed', offersRegular: true,
+      cycles: [{ id: commission, name: 'Fictional Commission', state: 'closed' }] });
+    // It is chosen, never assumed.
+    expect(await codeOf(createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY }))).toBe('cycleRequired');
+    expect(await codeOf(createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: commission, today: TODAY }))).toBe('periodClosed');
+    const { id } = await w.send(clerk, { payrollCycleId: REGULAR_PAYROLL, lines: [lineOf(worker.id, comm, '10.00')] });
+    expect((await getSubmission(hr, id))!).toMatchObject({ cycleId: null, cycle: null, periodState: 'processed' });
+    await w.confirm(hr, id);
+    expect(await transfer(hr, id)).toMatchObject({ state: 'completed' });
+    expect((await w.txns(worker.id)).map((t) => [t.amount, t.batch_id, t.intended_cycle_id])).toEqual([['10.00', regularRun, null]]);
+    // A draft can be moved to it as well.
+    const draft = await createSubmission(clerk, { companyId: w.companyA, payPeriod: '2026-12', payrollCycleId: commission, today: TODAY });
+    await saveSubmissionHeader(clerk, { id: draft.id, expectedVersion: await versionOf(draft.id), payPeriod: '2026-12', payrollCycleId: REGULAR_PAYROLL });
+    expect((await getSubmission(clerk, draft.id))!).toMatchObject({ cycleId: null, choices: { offersRegular: true } });
+    // Once the company has a regular cycle, that is the choice, for a draft kept without one too.
+    await addSubmissionLine(clerk, { id: draft.id, expectedVersion: await versionOf(draft.id), line: lineOf(worker.id, comm, '11.00', { txnDate: '2026-12-01' }) });
+    await w.cycle('Fictional Monthly', 'regular');
+    expect(await codeOf(createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: REGULAR_PAYROLL, today: TODAY }))).toBe('cycleRequired');
+    expect(await codeOf(submitSubmission(clerk, { id: draft.id, expectedVersion: await versionOf(draft.id), today: TODAY }))).toBe('cycleRequired');
   });
 
   it('can be changed with the month while the submission is a draft or returned, and not after', async () => {
@@ -195,6 +221,33 @@ describe('6e7d2d2f: separation of duties', () => {
     expect(await statusOf(clean.id)).toBe('confirmed');
   });
 
+  it('takes someone with two logins for the one person they are', async () => {
+    // The clerk's other login administers payroll.
+    const clerkAsAdmin = await w.secondLogin(clerk, 'hr_admin');
+    const colleague = await other(), otherClerk = await w.login('Fictional Other Clerk');
+    const own = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00', day(1))] });
+    expect((await getSubmission(clerkAsAdmin, own.id))!).toMatchObject({ mine: false, ownSubmission: true, canReview: false });
+    expect((await getSubmission(colleague, own.id))!).toMatchObject({ mine: false, ownSubmission: false, canReview: true });
+    for (const decision of ALL) expect(await codeOf(decideSubmission(clerkAsAdmin, { id: own.id, expectedVersion: await versionOf(own.id), decision, reason: 'Fictional' })), decision).toBe('ownSubmission');
+    expect(await sqlStateOf(direct(clerkAsAdmin, sql`update payroll_txn_submission set status = 'in_review', version = version + 1 where id = ${own.id}::uuid`))).toBe('42501');
+    await w.confirm(colleague, own.id);
+    expect(await codeOf(startSubmissionTransfer(clerkAsAdmin, { id: own.id, expectedVersion: await versionOf(own.id) }))).toBe('ownSubmission');
+    expect(await sqlStateOf(direct(clerkAsAdmin, sql`update payroll_txn_submission set status = 'transferred', version = version + 1 where id = ${own.id}::uuid`))).toBe('42501');
+    expect(await sqlStateOf(direct(clerkAsAdmin, sql`update payroll_txn_submission_line set txn_id = gen_random_uuid(), transferred_at = now() where submission_id = ${own.id}::uuid`))).toBe('42501');
+    expect([await statusOf(own.id), await w.txns(worker.id)]).toEqual(['confirmed', []]);
+    // Their own pay in someone else's submission is theirs under either login.
+    await giveSubmissionAccess(w.admin, { appUserId: otherClerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    const paid = await w.send(otherClerk, { lines: [lineOf(clerk.employmentId, comm, '20.00', day(2))] });
+    expect((await getSubmission(clerkAsAdmin, paid.id))!).toMatchObject({ ownSubmission: false, ownPay: true, canReview: false });
+    for (const decision of ALL) expect(await codeOf(decideSubmission(clerkAsAdmin, { id: paid.id, expectedVersion: await versionOf(paid.id), decision, reason: 'Fictional' })), decision).toBe('ownPay');
+    expect(await sqlStateOf(direct(clerkAsAdmin, sql`update payroll_txn_submission set status = 'in_review', version = version + 1 where id = ${paid.id}::uuid`))).toBe('42501');
+    // Two logins without a person are not taken for one another.
+    const clean = await w.send(otherClerk, { lines: [lineOf(worker.id, comm, '30.00', day(3))] });
+    await owner.db.update(schema.appUser).set({ personId: null }).where(inArray(schema.appUser.id, [otherClerk.userId, clerkAsAdmin.userId]));
+    await decideSubmission(clerkAsAdmin, { id: clean.id, expectedVersion: await versionOf(clean.id), decision: 'start' });
+    expect(await statusOf(clean.id)).toBe('in_review');
+  });
+
   it('refuses a row for the submitter themself', async () => {
     const { id } = await createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY });
     expect(await codeOf(addSubmissionLine(clerk, { id, expectedVersion: await versionOf(id), line: lineOf(clerk.employmentId, comm, '10.00') }))).toBe('lines');
@@ -308,5 +361,27 @@ describe('6e7d2d2f: who is told', () => {
     expect(await told('transferred')).toEqual([clerk.employmentId, master.employmentId].sort());
     const links = await owner.client<{ link_path: string }[]>`select distinct link_path from notification where kind = 'payroll.txn-submission.transferred' and tenant_id = ${w.base.tenantId}::uuid`;
     expect(links.map((l) => l.link_path)).toEqual([`/payroll/my-transaction-submission/${id}`]);
+  });
+
+  it('tells the others as well when the only one chosen could not review it', async () => {
+    await setModule(w.base.tenantId, 'notifications', 'active');
+    const second = await w.login('Fictional Second Administrator', 'hr_admin', { scope: w.companyA });
+    const clerkAsAdmin = await w.secondLogin(clerk, 'hr_admin');
+    const everyone = [hr.employmentId, second.employmentId].sort();
+    // The one chosen has their own pay in it.
+    await addSubmissionReviewer(second, { companyId: w.companyA, appUserId: hr.userId });
+    await w.send(clerk, { lines: [lineOf(hr.employmentId, comm, '1.00', day(1))] });
+    await dispatch();
+    expect(await told('submitted')).toEqual(everyone);
+    // Without it, only the one chosen is told.
+    await w.send(clerk, { lines: [lineOf(worker.id, comm, '2.00', day(2))] });
+    await dispatch();
+    expect(await told('submitted')).toEqual([...everyone, hr.employmentId].sort());
+    // The one chosen is the submitter, under their other login: the submitter is not told, the others are.
+    await removeSubmissionReviewer(second, { reviewerId: (await submissionCompanySettings(second, w.companyA)).recipients[0].id });
+    await addSubmissionReviewer(second, { companyId: w.companyA, appUserId: clerkAsAdmin.userId });
+    await w.send(clerk, { lines: [lineOf(worker.id, comm, '3.00', day(3))] });
+    await dispatch();
+    expect(await told('submitted')).toEqual([...everyone, hr.employmentId, ...everyone].sort());
   });
 });

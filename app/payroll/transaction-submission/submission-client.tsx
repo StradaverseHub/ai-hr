@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { inAppHref, redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { formatDmyTime } from '@/lib/date-display';
-import { ATTACHMENT_ACCEPT, PAY_PERIOD_RE, SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES, type PayItemEntry } from '@/lib/payroll-txn-submission-model';
+import { ATTACHMENT_ACCEPT, PAY_PERIOD_RE, REGULAR_PAYROLL, SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES, type PayItemEntry } from '@/lib/payroll-txn-submission-model';
 import { ActionNavigateForm } from '@/components/action-navigate-form';
 import { inputCls } from '@/components/ui';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,7 @@ import { createSubmissionAction, submissionAttachmentAction, submissionEditActio
 type PayItem = { id: string; code: string; name: string; entry: PayItemEntry };
 type Employee = { employmentId: string; employeeCode: string | null; name: string; employedInPeriod: boolean };
 type PeriodState = 'open' | 'processed' | 'processing' | 'closed';
-export type PeriodChoices = { cycles: { id: string; name: string; state: PeriodState }[]; regular: PeriodState };
+export type PeriodChoices = { cycles: { id: string; name: string; state: PeriodState }[]; regular: PeriodState; offersRegular: boolean };
 /** A saved row as its editor opens it. */
 export type EditedLine = { id: string; lineNo: number; employmentId: string; employeeCode: string | null; employeeName: string; componentId: string; txnDate: string;
   unit: string | null; quantity: string | null; amount: string | null; remarks: string | null };
@@ -59,7 +59,8 @@ function usePeriodChoices(companyId: string, payPeriod: string, initial: PeriodC
 /** Payroll cycle, with whether that payroll still takes transactions said below it. */
 function CycleField({ choices, loading, value, onChange }: { choices: PeriodChoices | null; loading: boolean; value: string; onChange: (id: string) => void }) {
   const t = useTranslations('payroll.transactionSubmission');
-  const state = !choices ? undefined : choices.cycles.length ? choices.cycles.find((c) => c.id === value)?.state : choices.regular;
+  const options = cycleOptions(choices, t('regularPayroll'));
+  const state = stateOf(choices, value);
   return (
     <div className="space-y-1 text-sm">
       <label className="block space-y-1">
@@ -67,9 +68,9 @@ function CycleField({ choices, loading, value, onChange }: { choices: PeriodChoi
         {choices && !choices.cycles.length
           ? <select name="payrollCycleId" className={inputCls} value="" disabled><option value="">{t('regularPayroll')}</option></select>
           : (
-            <select name="payrollCycleId" className={inputCls} value={choices?.cycles.some((c) => c.id === value) ? value : ''} required disabled={loading || !choices} onChange={(e) => onChange(e.target.value)}>
+            <select name="payrollCycleId" className={inputCls} value={options.some((c) => c.id === value) ? value : ''} required disabled={loading || !choices} onChange={(e) => onChange(e.target.value)}>
               <option value="">{t('choose')}</option>
-              {choices?.cycles.map((c) => <option key={c.id} value={c.id}>{accepts(c.state) ? c.name : `${c.name} (${t(`period.${c.state}` as never)})`}</option>)}
+              {options.map((c) => <option key={c.id} value={c.id}>{accepts(c.state) ? c.name : `${c.name} (${t(`period.${c.state}` as never)})`}</option>)}
             </select>
           )}
       </label>
@@ -79,8 +80,17 @@ function CycleField({ choices, loading, value, onChange }: { choices: PeriodChoi
     </div>
   );
 }
-const onlyCycle = (choices: PeriodChoices | null) => (choices?.cycles.length === 1 ? choices.cycles[0].id : '');
-const canUse = (choices: PeriodChoices | null, cycleId: string) => !!choices && accepts(choices.cycles.length ? choices.cycles.find((c) => c.id === cycleId)?.state : choices.regular);
+/** What can be chosen: the company's cycles, led by its regular payroll when it has cycles but none for that. */
+const cycleOptions = (choices: PeriodChoices | null, regular = ''): PeriodChoices['cycles'] => (!choices?.cycles.length ? []
+  : [...(choices.offersRegular ? [{ id: REGULAR_PAYROLL, name: regular, state: choices.regular }] : []), ...choices.cycles]);
+const stateOf = (choices: PeriodChoices | null, cycleId: string): PeriodState | undefined =>
+  (choices && !choices.cycles.length ? choices.regular : cycleOptions(choices).find((c) => c.id === cycleId)?.state);
+/** The cycle a form shows: the one picked while it can be chosen, else the only one there is. */
+const cycleShown = (choices: PeriodChoices | null, picked: string): string => {
+  const options = cycleOptions(choices);
+  return options.some((c) => c.id === picked) ? picked : options.length === 1 ? options[0].id : '';
+};
+const canUse = (choices: PeriodChoices | null, cycleId: string) => accepts(stateOf(choices, cycleId));
 
 /** Create submission: one company, payroll month and payroll cycle, and what it is for. Opens the new draft. */
 export function NewSubmissionForm({ companies, payPeriod: firstPeriod, choices: firstChoices }: {
@@ -91,7 +101,7 @@ export function NewSubmissionForm({ companies, payPeriod: firstPeriod, choices: 
   const [payPeriod, setPayPeriod] = useState(firstPeriod);
   const [picked, setPicked] = useState('');
   const { choices, loading } = usePeriodChoices(companyId, payPeriod, firstChoices);
-  const cycleId = choices?.cycles.some((c) => c.id === picked) ? picked : onlyCycle(choices);
+  const cycleId = cycleShown(choices, picked);
   return (
     <ActionNavigateForm action={createSubmissionAction} className="grid gap-3 md:grid-cols-4" data-new-submission>
       <label className="space-y-1 text-sm">
@@ -124,11 +134,11 @@ export function HeaderEditor({ id, version, company, companyId, payPeriod: saved
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [payPeriod, setPayPeriod] = useState(savedPeriod);
-  const [picked, setPicked] = useState(savedCycle ?? '');
+  const [picked, setPicked] = useState(savedCycle ?? REGULAR_PAYROLL);
   const [description, setDescription] = useState(savedDescription ?? '');
   const { choices, loading } = usePeriodChoices(companyId, payPeriod, firstChoices);
-  const cycleId = choices?.cycles.some((c) => c.id === picked) ? picked : onlyCycle(choices);
-  const changed = payPeriod !== savedPeriod || cycleId !== (savedCycle ?? '') || description !== (savedDescription ?? '');
+  const cycleId = cycleShown(choices, picked);
+  const changed = payPeriod !== savedPeriod || (cycleId || REGULAR_PAYROLL) !== (savedCycle ?? REGULAR_PAYROLL) || description !== (savedDescription ?? '');
   return (
     <fieldset className="grid gap-3 md:grid-cols-4" disabled={pending || importing} data-header-editor>
       <label className="space-y-1 text-sm"><span>{t('company')}</span><input className={inputCls} value={company} readOnly disabled /></label>
