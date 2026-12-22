@@ -113,7 +113,8 @@ describe('the New team form',()=>{
   expect(f.getByRole('radio',{name:'Ask first'})).toBeChecked();
   // Nothing filled in: the form says why and posts nothing.
   fireEvent.click(f.getByRole('button',{name:'Save team'}));
-  expect(f.getByRole('alert')).toHaveTextContent('Give the team a name of up to 80 characters.');
+  // Awaited: the shared Button (components/ui/action-button.tsx) refuses a second press in the same turn as the first.
+  expect(await f.findByRole('alert')).toHaveTextContent('Give the team a name of up to 80 characters.');
   fireEvent.change(f.getByLabelText('Name'),{target:{value:'Month-end checks'}});
   fireEvent.change(f.getByLabelText('Job'),{target:{value:'Catch missing claims before payroll closes'}});
   // What was written after a refusal is kept and checked again on the next press.
