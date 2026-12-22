@@ -7,6 +7,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../messages/en.json';
 import type { BenefitStartDateOutcome } from '../app/admin/personnel/[employmentId]/actions';
+import type { BenefitStartDateAlsoChange } from '../lib/benefit-start-date';
 import { EditBenefitStartDate, LockedJobGrade } from '../app/admin/personnel/[employmentId]/benefit-start-date';
 
 const edge = vi.hoisted(() => ({ redraw: vi.fn(), success: vi.fn() }));
@@ -17,9 +18,9 @@ vi.mock('sonner', () => ({ toast: { success: edge.success, error: vi.fn() } }));
 const w = en.people.detail.benefitEffective;
 type Save = (data: FormData) => Promise<BenefitStartDateOutcome>;
 const wrap = (node: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kuala_Lumpur">{node}</NextIntlClientProvider>);
-function openDialog(save: Save, confirmWithinMs?: number) {
+function openDialog(save: Save, confirmWithinMs?: number, alsoChanges: BenefitStartDateAlsoChange[] = []) {
   wrap(<EditBenefitStartDate save={save} employmentId="emp-fictional" movementId="event-1" gradeName="JG2" previousGradeName="JG1"
-    currentStart="2025-12-31" previousStart="2025-01-01" today="2026-06-30" confirmWithinMs={confirmWithinMs} />);
+    currentStart="2025-12-31" previousStart="2025-01-01" today="2026-06-30" alsoChanges={alsoChanges} confirmWithinMs={confirmWithinMs} />);
   fireEvent.click(screen.getByRole('button', { name: w.editStart }));
   return within(screen.getByRole('dialog', { name: 'Edit start date · JG2' }));
 }
@@ -71,6 +72,31 @@ describe('the Edit start date pop-up', () => {
     expect(d.queryByRole('checkbox')).toBeNull();
     // No grade, table or other value is offered for editing.
     expect([...document.querySelectorAll('input,select,textarea')].map((el) => el.getAttribute('name')).sort()).toEqual(['effectiveDate', 'reason']);
+  });
+
+  it.each([
+    ['salary', ['salary'], 'This event also changed the salary. The salary change moves to the new date too, but closed payroll months keep the salary they were paid on.'],
+    ['other details', ['otherDetails'], 'This event also changed other details, such as the department or superior. Those changes move to the new date too.'],
+    ['both', ['salary', 'otherDetails'], 'This event also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but closed payroll months keep the salary they were paid on.'],
+  ] as const)('says above the checks that the event also changed %s, as information only', async (_kind, kinds, sentence) => {
+    const save = vi.fn<Save>(async () => ({ status: 'saved', message: 'Saved.' }));
+    const d = openDialog(save, undefined, [...kinds]);
+    const note = d.getByTestId('benefit-effective-also-changed');
+    expect(note).toBeVisible();
+    expect(note.textContent).toBe(sentence);
+    expect(note.compareDocumentPosition(screen.getByTestId('benefit-effective-checks')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Nothing more to tick, fill in or send.
+    expect([...document.querySelectorAll('input,select,textarea')].map((el) => el.getAttribute('name')).sort()).toEqual(['effectiveDate', 'reason']);
+    fill('2026-01-01');
+    expect(saveButton(d)).toBeEnabled();
+    await submit(d);
+    expect(Object.fromEntries(save.mock.calls[0][0])).toEqual({ employmentId: 'emp-fictional', movementId: 'event-1', effectiveDate: '2026-01-01', reason: 'Fictional reason' });
+  });
+
+  it('says nothing of the kind for an event that changed only the grade', () => {
+    const d = openDialog(vi.fn<Save>());
+    expect(d.queryByTestId('benefit-effective-also-changed')).toBeNull();
+    expect(d.queryByText(/This event also changed/)).toBeNull();
   });
 
   it('keeps Save off for a date that breaks a rule, or without a reason', () => {

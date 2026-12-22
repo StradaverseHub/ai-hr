@@ -2503,6 +2503,11 @@
         "reasonHint": "Sebab tarikh ini dibetulkan",
         "preview": "Selepas disimpan: {grade} bermula {start}, dan baris {previous} tamat {end}.",
         "previewWaiting": "Masukkan tarikh yang memenuhi semakan di bawah untuk melihat hasilnya.",
+        "alsoChanged": {
+          "salary": "Peristiwa ini juga mengubah gaji. Perubahan gaji turut berpindah ke tarikh baharu, tetapi bulan gaji yang telah ditutup mengekalkan gaji yang telah dibayar.",
+          "otherDetails": "Peristiwa ini juga mengubah butiran lain, seperti jabatan atau ketua langsung. Perubahan itu turut berpindah ke tarikh baharu.",
+          "both": "Peristiwa ini juga mengubah gaji dan butiran lain, seperti jabatan atau ketua langsung. Perubahan itu turut berpindah ke tarikh baharu, tetapi bulan gaji yang telah ditutup mengekalkan gaji yang telah dibayar."
+        },
         "checkedHere": "Disemak di sini",
         "checkAfterPrevious": "Selepas tarikh mula baris sebelumnya ({date})",
         "checkNotFuture": "Tidak lewat daripada hari ini; perubahan masa hadapan dijadualkan di Sejarah Pekerjaan",

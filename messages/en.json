@@ -2503,6 +2503,11 @@
         "reasonHint": "Why the date is being corrected",
         "preview": "After saving: {grade} starts {start}, and the {previous} row ends {end}.",
         "previewWaiting": "Enter a date that meets the checks below to see the result.",
+        "alsoChanged": {
+          "salary": "This event also changed the salary. The salary change moves to the new date too, but closed payroll months keep the salary they were paid on.",
+          "otherDetails": "This event also changed other details, such as the department or superior. Those changes move to the new date too.",
+          "both": "This event also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but closed payroll months keep the salary they were paid on."
+        },
         "checkedHere": "Checked here",
         "checkAfterPrevious": "After the previous row’s start date ({date})",
         "checkNotFuture": "Not later than today; a future change is scheduled in Employment History",

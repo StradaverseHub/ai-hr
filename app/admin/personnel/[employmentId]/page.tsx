@@ -2657,7 +2657,7 @@ export default async function EmployeePage({
                       <div className="mt-1">
                         <EditBenefitStartDate save={correctBenefitStartDateAction} employmentId={emp.employmentId} movementId={period.movementId}
                           gradeName={benefitGradeText(period)} previousGradeName={benefitGradeText(benefitEffective[i + 1])}
-                          currentStart={period.startDate} previousStart={benefitEffective[i + 1].startDate} today={today} />
+                          currentStart={period.startDate} previousStart={benefitEffective[i + 1].startDate} today={today} alsoChanges={period.alsoChanges} />
                       </div>
                     ) : null}
                   </td>

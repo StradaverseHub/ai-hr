@@ -80,10 +80,10 @@ beforeEach(async () => {
 });
 afterAll(closeAll);
 
-async function hire(code: string) {
+async function hire(code: string, superior?: string) {
   const { employmentId } = await hireEmployee(ctx, {
     person: { fullName: 'Fictional Start Date ' + code, primaryEmail: `${randomUUID()}@fixture.test` },
-    companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: HIRED, employeeCode: code, gradeId: jg1,
+    companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: HIRED, employeeCode: code, gradeId: jg1, reportingManagerEmploymentId: superior,
     grantLeaveTypes: [{ id: b.annualLeaveTypeId, code: 'ANNUAL' }],
   });
   await setCompensation(ctx, { employmentId, basicSalary: 3000, effectiveFrom: HIRED });
@@ -132,13 +132,19 @@ async function closePayroll(id: string, period: string) {
     slip: await owner.db.select().from(schema.payslip).where(eq(schema.payslip.employmentId, id)),
   });
 }
-/** The salary and department records in force, oldest first: [value, from, to]. Read straight from the tables. */
+/** The salary, department and superior records in force, oldest first: [value, from, to]. Read straight from the tables. */
 const salaries = async (id: string) => (await owner.db.select().from(schema.compensation)
   .where(and(eq(schema.compensation.employmentId, id), isNull(schema.compensation.supersededAt))).orderBy(asc(schema.compensation.validFrom)))
   .map((r) => [Number(r.basicSalary), r.validFrom, r.validTo]);
 const departments = async (id: string) => (await owner.db.select().from(schema.assignment)
   .where(and(eq(schema.assignment.employmentId, id), isNull(schema.assignment.supersededAt))).orderBy(asc(schema.assignment.validFrom)))
   .map((r) => [r.departmentId === b.deptA ? 'A' : r.departmentId === b.deptB ? 'B' : r.departmentId, r.validFrom, r.validTo]);
+const superiors = async (id: string) => (await owner.db.select().from(schema.reportingLine)
+  .where(and(eq(schema.reportingLine.subordinateEmploymentId, id), eq(schema.reportingLine.lineType, 'administrative'), isNull(schema.reportingLine.supersededAt)))
+  .orderBy(asc(schema.reportingLine.validFrom))).map((r) => [r.managerEmploymentId, r.validFrom, r.validTo]);
+/** The dates from which Cheque is the recorded payment method. */
+const chequeFrom = async (id: string) => (await owner.db.execute<{ on: string }>(sql`select effective_on::text as on from employment_payment_method_history
+  where employment_id=${id}::uuid and payment_method='cheque' and superseded_at is null order by effective_on`)).map((r) => r.on);
 
 describe('7ee0135e r2 · the periods and what each start date offers', () => {
   it('hire on JG1 and a promotion to JG2: the current row has no end date, the earlier row ends the day before', async () => {
@@ -363,7 +369,7 @@ describe('7ee0135e r2 · what else the event changed, and where it goes when the
     const seen: Record<string, unknown> = {};
     for (const [code, more] of [
       ['GRADE', {}], ['SALARY', { basicSalary: 98765.43 }], ['DEPT', { departmentId: b.deptB }],
-      ['BOTH', { basicSalary: 98765.43, departmentId: b.deptB }],
+      ['METHOD', { paymentMethod: 'cheque' }], ['BOTH', { basicSalary: 98765.43, departmentId: b.deptB }],
       // Submitted but the same as before: nothing else changed, so nothing is named.
       ['SAME', { basicSalary: 3000, departmentId: b.deptA }],
     ] as const) {
@@ -374,22 +380,27 @@ describe('7ee0135e r2 · what else the event changed, and where it goes when the
       seen[code] = rows[0].alsoChanges;
       expect(JSON.stringify(rows)).not.toMatch(/98765\.43|3000\.00/);
     }
-    expect(seen).toEqual({ GRADE: [], SALARY: ['salary'], DEPT: ['otherDetails'], BOTH: ['salary', 'otherDetails'], SAME: [] });
+    expect(seen).toEqual({ GRADE: [], SALARY: ['salary'], DEPT: ['otherDetails'], METHOD: ['otherDetails'], BOTH: ['salary', 'otherDetails'], SAME: [] });
   });
 
-  it('no closed payroll: the salary and the department both start on the corrected date', async () => {
-    const id = await hire('BSD-MOVES');
-    await event(id, { basicSalary: 4500, departmentId: b.deptB });
+  it('no closed payroll: the salary, department, superior and payment method all start on the corrected date', async () => {
+    const [before, after] = [await hire('BSD-SUP-1'), await hire('BSD-SUP-2')];
+    const id = await hire('BSD-MOVES', before);
+    await event(id, { basicSalary: 4500, departmentId: b.deptB, managerEmploymentId: after, paymentMethod: 'cheque' });
+    expect(await superiors(id)).toEqual([[before, '2025-01-01', '2025-12-31'], [after, '2025-12-31', null]]);
+    expect(await chequeFrom(id)).toEqual(['2025-12-31']);
     expect(await salaries(id)).toEqual([[3000, '2025-01-01', '2025-12-31'], [4500, '2025-12-31', null]]);
     expect(await departments(id)).toEqual([['A', '2025-01-01', '2025-12-31'], ['B', '2025-12-31', null]]);
     expect(await post(id, { date: '2026-01-15' })).toMatchObject({ status: 'saved' });
     expect(await salaries(id)).toEqual([[3000, '2025-01-01', '2026-01-15'], [4500, '2026-01-15', null]]);
     expect(await departments(id)).toEqual([['A', '2025-01-01', '2026-01-15'], ['B', '2026-01-15', null]]);
+    expect(await superiors(id)).toEqual([[before, '2025-01-01', '2026-01-15'], [after, '2026-01-15', null]]);
+    expect(await chequeFrom(id)).toEqual(['2026-01-15']);
     expect((await card(id))![0].alsoChanges).toEqual(['salary', 'otherDetails']);
   });
 
   // Employment History's own rule (salaryStartAfterClosedPayrollTx): a corrected salary never starts inside or before a
-  // closed payroll month. The department has no such rule and always starts on the corrected date.
+  // closed payroll month. The other details have no such rule and always start on the corrected date.
   it.each([
     ['earlier, into a closed month', ['2025-11'], '2025-11-15',
       [[3000, '2025-01-01', '2025-12-01'], [4500, '2025-12-01', null]]],
@@ -397,14 +408,20 @@ describe('7ee0135e r2 · what else the event changed, and where it goes when the
       [[3000, '2025-01-01', '2025-12-31'], [4500, '2025-12-31', '2026-01-01'], [3000, '2026-01-01', '2026-01-15'], [4500, '2026-01-15', null]]],
     ['later, inside closed months', ['2025-12', '2026-01'], '2026-01-15',
       [[3000, '2025-01-01', '2025-12-31'], [4500, '2025-12-31', '2026-02-01'], [4500, '2026-02-01', null]]],
-  ] as const)('closed payroll, moved %s: closed months keep their salary and the change starts on the first open day', async (_case, closed, date, expected) => {
-    const id = await hire('BSD-HELD');
-    await event(id, { basicSalary: 4500, departmentId: b.deptB });
+    // The open days before a closed month are held as well: 15 to 30 December stay on 3000 although December is open.
+    ['earlier, with a closed month only after both dates', ['2026-02'], '2025-12-15',
+      [[3000, '2025-01-01', '2025-12-31'], [4500, '2025-12-31', '2026-03-01'], [4500, '2026-03-01', null]]],
+  ] as const)('closed payroll, moved %s: closed months keep their salary, and the other details still start on the corrected date', async (_case, closed, date, expected) => {
+    const [before, after] = [await hire('BSD-SUP-1'), await hire('BSD-SUP-2')];
+    const id = await hire('BSD-HELD', before);
+    await event(id, { basicSalary: 4500, departmentId: b.deptB, managerEmploymentId: after, paymentMethod: 'cheque' });
     for (const period of closed) await closePayroll(id, period);
     expect(await post(id, { date })).toMatchObject({ status: 'refused', needsClosedPayrollConfirmation: true });
     expect(await post(id, { date, confirmed: true })).toMatchObject({ status: 'saved' });
     expect((await liveMovement(id)).effectiveDate).toBe(date);
     expect(await departments(id)).toEqual([['A', '2025-01-01', date], ['B', date, null]]);
+    expect(await superiors(id)).toEqual([[before, '2025-01-01', date], [after, date, null]]);
+    expect(await chequeFrom(id)).toEqual([date]);
     expect(await salaries(id)).toEqual(expected);
   });
 });

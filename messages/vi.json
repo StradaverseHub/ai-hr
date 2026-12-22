@@ -2503,6 +2503,11 @@
         "reasonHint": "Vì sao cần điều chỉnh ngày này",
         "preview": "Sau khi lưu: {grade} bắt đầu {start}, và dòng {previous} kết thúc {end}.",
         "previewWaiting": "Nhập ngày đáp ứng các kiểm tra bên dưới để xem kết quả.",
+        "alsoChanged": {
+          "salary": "Sự kiện này cũng thay đổi lương. Thay đổi lương cũng chuyển sang ngày mới, nhưng các tháng lương đã khóa giữ nguyên mức lương đã trả.",
+          "otherDetails": "Sự kiện này cũng thay đổi các thông tin khác, chẳng hạn như phòng ban hoặc cấp trên trực tiếp. Những thay đổi đó cũng chuyển sang ngày mới.",
+          "both": "Sự kiện này cũng thay đổi lương và các thông tin khác, chẳng hạn như phòng ban hoặc cấp trên trực tiếp. Những thay đổi đó cũng chuyển sang ngày mới, nhưng các tháng lương đã khóa giữ nguyên mức lương đã trả."
+        },
         "checkedHere": "Kiểm tra tại đây",
         "checkAfterPrevious": "Sau ngày bắt đầu của dòng trước ({date})",
         "checkNotFuture": "Không muộn hơn hôm nay; thay đổi trong tương lai được lên lịch trong Lịch sử làm việc",

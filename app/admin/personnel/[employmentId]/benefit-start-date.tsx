@@ -12,7 +12,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { DateField } from '@/components/ui/date-field';
 import { isActionRedirect } from '@/lib/action-feedback-result';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
-import { benefitStartDateIssue, previousPeriodEnd } from '@/lib/benefit-start-date';
+import { benefitStartDateIssue, previousPeriodEnd, type BenefitStartDateAlsoChange } from '@/lib/benefit-start-date';
 import { formatDmy } from '@/lib/date-display';
 import { personnelWorkflowInput } from '@/lib/personnel-form-contract';
 import { movementPageHref } from '@/lib/personnel-movement-navigation';
@@ -67,7 +67,7 @@ function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
  * points at Employment History; it is never retried here. A late "saved" still draws the page again.
  */
 export function EditBenefitStartDate({ save, employmentId, movementId, gradeName, previousGradeName, currentStart, previousStart, today,
-  confirmWithinMs = BENEFIT_START_DATE_CONFIRM_WITHIN_MS }: {
+  alsoChanges, confirmWithinMs = BENEFIT_START_DATE_CONFIRM_WITHIN_MS }: {
   save: (data: FormData) => Promise<BenefitStartDateOutcome>;
   employmentId: string;
   movementId: string;
@@ -77,6 +77,8 @@ export function EditBenefitStartDate({ save, employmentId, movementId, gradeName
   previousStart: string;
   /** Today from the HR date owner, as the page read it. */
   today: string;
+  /** What else the event changed, by kind and never by value: it moves with the date, and nothing on the Leave tab shows it. */
+  alsoChanges: readonly BenefitStartDateAlsoChange[];
   confirmWithinMs?: number;
 }) {
   const t = useTranslations('people.detail');
@@ -178,6 +180,12 @@ export function EditBenefitStartDate({ save, employmentId, movementId, gradeName
                 ? t('benefitEffective.preview', { grade: gradeName, start: formatDmy(date), previous: previousGradeName, end: formatDmy(previousPeriodEnd(date)) })
                 : t('benefitEffective.previewWaiting')}
             </p>
+            {alsoChanges.length > 0 && (
+              <p role="note" data-testid="benefit-effective-also-changed"
+                className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+                {t(`benefitEffective.alsoChanged.${alsoChanges.length > 1 ? 'both' : alsoChanges[0]}`)}
+              </p>
+            )}
             <div>
               <p className="font-medium">{t('benefitEffective.checkedHere')}</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-5" data-testid="benefit-effective-checks">

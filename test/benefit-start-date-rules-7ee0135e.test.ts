@@ -150,6 +150,23 @@ describe('7ee0135e r2 · the words, in every language', () => {
       if (key !== 'tableLine') expect(other[key], `${locale}.${key} is still English`).not.toBe(text);
     }
   });
+  it('what else the event changed: only the salary is held back by closed payroll months', () => {
+    expect([en['alsoChanged.salary'], en['alsoChanged.otherDetails'], en['alsoChanged.both']]).toEqual([
+      'This event also changed the salary. The salary change moves to the new date too, but closed payroll months keep the salary they were paid on.',
+      'This event also changed other details, such as the department or superior. Those changes move to the new date too.',
+      'This event also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but closed payroll months keep the salary they were paid on.',
+    ]);
+    // In every language the two sentences about salary end with the same closed-payroll clause, and the other one has none.
+    for (const locale of ['en', 'ms', 'zh', 'ta', 'th', 'vi']) {
+      const words = flat(block(locale));
+      let shared = 0;
+      const [salary, other, both] = ['salary', 'otherDetails', 'both'].map((kind) => words[`alsoChanged.${kind}`]);
+      while (shared < salary.length && salary.at(-1 - shared) === both.at(-1 - shared)) shared += 1;
+      const clause = salary.slice(-shared);
+      expect(clause.length, locale).toBeGreaterThan(15);
+      expect(other.endsWith(clause), locale).toBe(false);
+    }
+  });
   it('the mock-up\'s sentences', () => {
     expect(en.editStart).toBe('Edit start date');
     expect(en.editTitle).toBe('Edit start date · {grade}');
