@@ -1,7 +1,7 @@
 # Employee data access follow-up (board 0bf0b3f9): the other admin-scope rules, 22 December 2026
 
 Requested `10380_admin_scope_followup`, journal index `13780`, timestamp `1795495010380`, SQL SHA-256
-`c2128999928e05593a0c92706e92faf42e22f63a2091fe0540d5c15dafd9223c`. PROVISIONAL: reserved by the coordinator for this number; built on main `2ca8ac125c`, where 10360 (PR 626) is merged. It must apply after `10360_person_statutory_admin_scope` (it reads
+`4215181b39d0e8c44f426c80bcad4cb1daa6664e360c6970bbb6f04c804def49`. PROVISIONAL: reserved by the coordinator for this number; built on main `2ca8ac125c`, where 10360 (PR 626) is merged. It must apply after `10360_person_statutory_admin_scope` (it reads
 `app.employed_person_ids()` and restates the WITH CHECK of the two rules 10360 scoped) and after a32e894e's `10370`, which
 lives on another branch and is not added here. Every lower five-digit migration that ships must reach an installation
 before this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must

@@ -34,6 +34,7 @@ test('reviewed fixture delta is bound to both independently pinned source identi
  assert.equal(proof.reviewed10360Commit,'b1a955c544018fbf5878e783fdf4764eedb251bb');
  assert.equal(proof.current10360OrgSha256,'aeb00d430fc63118ecc8bfda6d45f21528ec9908a3e09d52ce9e4a3a47918bfb');
  assert.equal(proof.current10360WriteFixtureSha256,'73cec967d6f8f0f3947e0cb24b4fb9c391c5fa46156f70a8c3cabc4865697fd4');
+ assert.deepEqual(proof.followupDeltas['10380'],{deltaSha256:'1c27d986789a9498e8b224af5f4830c6a0a2df75f2adc17093896ea2f76e2692',reviewedCommit:'746b5c9fb4fb18c2888fcfb7b41243ae36a1b9ec',orgSha256:'b4c33ee7b5d6447a9c2970535a9833f86b8fc20686eeff57d20c6059145177dc'});
  assert.equal(proof.originalCases,88);assert.equal(proof.expectedSplitCases,94);assert.equal(proof.releaseAuthorized,false);
 });
 for(const [label,key,from,to] of [
@@ -52,6 +53,8 @@ for(const [label,key,from,to] of [
  ['reverting the 10360 old-USING swap','fixture','using (${liveOldQual(p)})`);','using (${p.oldQual})`);'],
  ['unscoped 10360 liveOldQual','org','OR EXISTS (SELECT 1 FROM employment x WHERE x.person_id = person.id AND app.is_admin_for(x.company_id))','OR true'],
  ['changed 10360 delta provenance','reviewedDelta10360','b1a955c544018fbf5878e783fdf4764eedb251bb','4aa85efc5c4db693a1abc4dab22f6f0889e49106'],
+ ['unscoped 10380 liveOldQual','org','AND app.${company}(x.company_id))','OR true'],
+ ['changed 10380 delta provenance','reviewedDelta10380','746b5c9fb4fb18c2888fcfb7b41243ae36a1b9ec','2ca8ac125cd103ae58d072539a78336449580781'],
 ])test('refuse '+label,()=>{const sources=readWriteSplitSources(root);assert(sources[key].includes(from),'Negative-control anchor is nonempty');sources[key]=sources[key].replace(from,to);assert.throws(()=>verifyWriteSplit(sources));});
 test('refuse reverting the reviewed fixture to the old split fixture',()=>{
  const sources=readWriteSplitSources(root),delta=JSON.parse(sources.reviewedDelta);
