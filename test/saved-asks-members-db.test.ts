@@ -118,7 +118,7 @@ const lastTool=(args:ConverseArgs)=>unfenced(toolTexts(args).at(-1)!) as Record<
 const providerInput=(args:ConverseArgs)=>JSON.stringify({system:args.system,turns:args.turns,tools:args.tools});
 const exchanges=async()=>Number((await owner.client<{n:string}[]>`select count(*)::text as n from public.assistant_exchange where tenant_id=${b.tenantId}::uuid`)[0].n);
 // The driver's own array-type lookup, sent once on each connection the pool newly opens, is connection set-up.
-const counted=(statements:readonly {sql:string}[])=>statements.filter(statement=>!/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(statement.sql));
+const counted=<T extends {sql:string}>(statements:readonly T[])=>statements.filter(statement=>!/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(statement.sql));
 const count=(statements:readonly {sql:string}[])=>counted(statements).length;
 /** A row or table lock, and the exclusive advisory lock (the Access configuration lock's write mode). */
 const LOCKING=/\bfor\s+(?:no\s+key\s+)?(?:update|share)\b|\block\s+table\b/i,EXCLUSIVE=/pg_(?:try_)?advisory_xact_lock\(/i;

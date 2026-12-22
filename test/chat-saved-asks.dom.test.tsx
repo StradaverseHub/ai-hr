@@ -66,8 +66,8 @@ describe('when the list is read',()=>{
   await waitFor(()=>expect(state.list).toHaveBeenCalledTimes(2));
   expect(await screen.findByText('Saved asks from your teams')).toBeInTheDocument();
  });
- it.each([['none',()=>Promise.resolve([])],['a failed read',()=>Promise.reject(new Error('network'))],['an unexpected answer',()=>Promise.resolve(null)]] as const)
- ('draws nothing for %s, and the chat works as before',async(_case,answer)=>{
+ const NOTHING:[string,()=>Promise<unknown>][]=[['none',async()=>[]],['a failed read',async()=>{throw new Error('network');}],['an unexpected answer',async()=>null]];
+ it.each(NOTHING)('draws nothing for %s, and the chat works as before',async(_case,answer)=>{
   state.list.mockImplementation(answer);
   state.ask.mockResolvedValue({ok:true,exchangeId:'fictional-exchange',conversationToken:'fictional-token',answer:<p>You have 12 days of annual leave left.</p>});
   show();open();
