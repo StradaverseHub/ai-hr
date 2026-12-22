@@ -532,8 +532,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
  // 22 Dec 2026 (board 94b2edd0, 10420, PROVISIONAL) — overtime rules from Overtime Patterns: version-2 group settings, day-type aware equal priorities, the switch-over check and the switch. Six new tables, four restated guards, one evidence check.
  {idx:13820,version:'7',when:1795495010420,tag:'10420_overtime_rules_switch',breakpoints:true},
- // 22 Dec 2026 (board cd72cebb Stage 2, 10430, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date; attendance_correction_one_pending_uq is recreated for requests a person files, beside a new one for overtime requests.
- {idx:13830,version:'7',when:1795495010430,tag:'10430_shift_auto_overtime',breakpoints:true},
+ // 22 Dec 2026 (board cd72cebb Stage 2, 10460, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date; attendance_correction_one_pending_uq is recreated for requests a person files, beside a new one for overtime requests.
+ {idx:13860,version:'7',when:1795495010460,tag:'10460_shift_auto_overtime',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3670,9 +3670,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'ai_team_member':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
    // 10330 (7ee0135e Stage 2): write-once period tables; administrators read and insert, only replaced_at changes, never deleted.
    'benefit_period_snapshot':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
-   // 10430 (cd72cebb Stage 2): a shift's Auto Pre-Planned Overtime setting; append-only, so inserted and read, never changed or deleted.
+   // 10460 (cd72cebb Stage 2): a shift's Auto Pre-Planned Overtime setting; append-only, so inserted and read, never changed or deleted.
    'shift_auto_overtime':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
-   // 10430 (cd72cebb Stage 2): what each run of its job did; append-only as well.
+   // 10460 (cd72cebb Stage 2): what each run of its job did; append-only as well.
    'shift_auto_overtime_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10280 (AI-native P1-7): a team's standard minutes per kind of work, set by a Workforce insights holder.
    'ai_team_standard_time':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
@@ -4102,7 +4102,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"overtime_rules_comparison_group_acceptance",name:"overtime_rules_comparison_group_acceptance_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND accepted_by_user_id = (SELECT app.current_user_id())"},
    {table:"overtime_rules_switch",name:"overtime_rules_switch_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
    {table:"overtime_rules_switch",name:"overtime_rules_switch_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND switched_by_user_id = (SELECT app.current_user_id())"},
-   // 10430 (cd72cebb Stage 2): read by an administrator, saved by a group-wide administrator (a shift is shared by every company).
+   // 10460 (cd72cebb Stage 2): read by an administrator, saved by a group-wide administrator (a shift is shared by every company).
    {table:"shift_auto_overtime",name:"shift_auto_overtime_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())",check:null},
    {table:"shift_auto_overtime",name:"shift_auto_overtime_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())"},
    // A run covers employees of every company, so only a group-wide administrator reads it.

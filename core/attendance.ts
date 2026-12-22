@@ -4457,7 +4457,7 @@ async function prepareAttendanceCorrectionInputTx(
 }
 /** One waiting request per employee and date, except that an undecided auto pre-planned overtime plan and a request without
  * overtime (a clock correction, a clocking removal) wait side by side (cd72cebb, lib/auto-preplanned-overtime.ts). The
- * caller holds the employee's own key; the partial unique indexes of migration 10430 are the last word. */
+ * caller holds the employee's own key; the partial unique indexes of migration 10460 are the last word. */
 async function assertNothingWaitingTx(tx:Tx,employmentId:string,date:string,request:WaitingRequest){
  const waiting=await tx.select({autoShiftId:attendanceCorrection.autoPreplannedShiftId,minutes:attendanceCorrection.requestedOtMinutes}).from(attendanceCorrection)
   .where(and(eq(attendanceCorrection.employmentId,employmentId),eq(attendanceCorrection.attendanceDate,date),eq(attendanceCorrection.status,'pending'))).limit(3);

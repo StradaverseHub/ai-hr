@@ -58,7 +58,7 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   'holiday_pack_load',
   // 94b2edd0 — the overtime rules switch-over check (10420): read-only, one employee's month per step.
   'overtime_rules_comparison',
-  // cd72cebb — Auto Pre-Planned Overtime (10430): one employee per step, about 30 looked at together; idle employees take no lock.
+  // cd72cebb — Auto Pre-Planned Overtime (10460): one employee per step, about 30 looked at together; idle employees take no lock.
   'auto_preplanned_overtime']),
 });
 

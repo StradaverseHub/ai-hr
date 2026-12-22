@@ -1,7 +1,7 @@
 # Shift: Auto Pre-Planned Overtime (board cd72cebb, stage 2), 22 December 2026
 
-Reserve `10430_shift_auto_overtime`, journal index `13830`, timestamp `1795495010430`, SQL SHA-256
-`dd3c25fd1b3c7b8a134e39aafc9c48795f025a8bdc95ebe245dafa4153be51f3`. PROVISIONAL: the number is to be confirmed by the
+Reserve `10460_shift_auto_overtime`, journal index `13860`, timestamp `1795495010460`, SQL SHA-256
+`22edca60bd015e94cc0b0bd0985476b27ca2f36eafe982e937c9826f9c7ee1a5`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Stacked on `10420_overtime_rules_switch` (index `13820`, board 94b2edd0), which must ship before or with it;
 other branches claim 10370, 10380, 10390 and 10400. Every lower five-digit migration that ships must
 reach an installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.

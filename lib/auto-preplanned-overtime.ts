@@ -72,7 +72,7 @@ export type AutoPlanRow = {
  * Two requests of one employee for one date may wait side by side only when one is an auto plan and the other asks for no
  * overtime (a clock correction, a clocking removal). The auto plan is not the employee's request, so it must not stop them
  * correcting their clocking; everything a person files keeps the rule of one waiting request per date, and so do two
- * requests for overtime. The two partial unique indexes of migration 10430 are the same rule in the database.
+ * requests for overtime. The two partial unique indexes of migration 10460 are the same rule in the database.
  */
 export type WaitingRequest = { auto: boolean; overtime: boolean };
 export const mayWaitSideBySide = (a: WaitingRequest, b: WaitingRequest) => (a.auto && !b.overtime) || (b.auto && !a.overtime);
