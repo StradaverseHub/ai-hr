@@ -1,5 +1,5 @@
 /** Board 94b2edd0 — what the switch-over check proves, and what it must not claim (the independent review's findings), on real clocks,
- * closed pay months, the real background worker and the database guard of migration 10420.
+ * closed pay months, the real background worker and the database guard of migration 10440.
  *
  *  - A group on Auto whose pattern is missing or has no Calculation Rules cannot be switched. One whose pattern has other rules
  *    and that had no compared day waits for a reason; who, when and why is kept. A row written straight into

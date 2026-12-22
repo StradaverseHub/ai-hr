@@ -2,7 +2,7 @@
 
 /**
  * Board 94b2edd0 — Schedule Group › Overtime › Switch over. The actions behind the panel (./overtime-rules-switch.tsx):
- *  - startOvertimeRulesCheckAction: queues the read-only check (bulk_job_kind 'overtime_rules_comparison', migration 10420).
+ *  - startOvertimeRulesCheckAction: queues the read-only check (bulk_job_kind 'overtime_rules_comparison', migration 10440).
  *  - acceptOvertimeRulesDifferencesAction: accepts the chosen employees' differences with one reason.
  *  - acceptOvertimeRulesGroupsAction: accepts Schedule Groups whose patterns have other rules and no compared day, with one reason.
  *  - switchOvertimeRulesAction: switches the company from the check's start date.

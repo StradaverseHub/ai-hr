@@ -1,5 +1,5 @@
 /** Board 94b2edd0 — the switch-over check as a background job on the shared bulk-job kernel (kind `overtime_rules_comparison`,
- * migration 10420; default lane). Read-only for attendance and pay: it writes only its own report.
+ * migration 10440; default lane). Read-only for attendance and pay: it writes only its own report.
  *
  * Preparation reads the company's settings, its last three closed pay months and the attendance days those months' closed
  * runs paid. Each step then takes one employee's month: every day is worked out again by the overtime owners with the rules

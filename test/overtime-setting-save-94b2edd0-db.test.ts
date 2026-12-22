@@ -1,5 +1,5 @@
 /** Board 94b2edd0 — Schedule Group › Overtime after the switch-over: which companies one save reaches, and when it starts
- * (core/attendance-overtime-setting.ts), on the real database guard of migration 10420.
+ * (core/attendance-overtime-setting.ts), on the real database guard of migration 10440.
  *
  *  - A save starts tomorrow for every company of the administrator that uses the group. It never replaces, or jumps past, a
  *    change that is already scheduled, and it never touches a company of another administrator.
