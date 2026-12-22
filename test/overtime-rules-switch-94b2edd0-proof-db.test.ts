@@ -150,7 +150,8 @@ describe('94b2edd0 · overtime that Payroll prices from a quantity',()=>{
   await insertRevision(f,{ruleId,ordinal:1,effectiveFrom:day(40),policy:versionOne(versionId)});
   await closeMonth(f,month(5),[employmentId]);moveTo(f,CHECKED);
   const found=await check();
-  expect(found).toMatchObject({days:0,employees:1,listed:1,differing:1,open:1,notCompared:{noSetting:1}});
+  // One employee is listed and waits for a reason; none has a compared day.
+  expect(found).toMatchObject({days:0,employees:0,listed:1,differing:1,open:1,notCompared:{noSetting:1}});
   expect(found.rows).toEqual([expect.objectContaining({employmentId,daysCompared:0,amount:'unavailable',paidMinorUnits:null,proposedMinorUnits:null,quantities:[],
    days:[expect.objectContaining({date:day(5),proposedMinutes:null,amount:'unavailable',reason:'noSetting'})]})]);
   expect(found.rows[0].paidMinutes).toBeGreaterThan(0);
