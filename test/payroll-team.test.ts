@@ -3,7 +3,7 @@
  * stage is done only on a recorded fact: nothing recorded is "not started". */
 import {describe,expect,it} from 'vitest';
 import type {PayrollCycleOverview} from '../core/loops/payroll-cycle-views';
-import {COMPLIANCE_TEAM,EMPLOYEE_SERVICE_TEAM,PAYROLL_TEAM,TEAMS,TEAM_KEYS,type PayrollStageKey} from '../core/teams/definitions';
+import {COMPLIANCE_TEAM,EMPLOYEE_SERVICE_TEAM,JOINERS_LEAVERS_TEAM,PAYROLL_TEAM,TEAMS,TEAM_KEYS,type PayrollStageKey} from '../core/teams/definitions';
 import {NEVER_AN_AGENT_SKILL} from '../core/agent-run';
 import {currentStage,payrollStages,type StageState} from '../core/teams/payroll-stages';
 import {toolByName} from '../core/tool-contract';
@@ -77,6 +77,28 @@ describe('the Compliance team (P2-4)',()=>{
   expect(COMPLIANCE_TEAM.agents).toEqual([{key:'watcher',readOnly:true}]);
   expect(stages.filter(stage=>stage.by==='person').map(stage=>[stage.key,stage.tools])).toEqual([['followUp',[]],['recordOutcome',[]]]);
   expect(TEAM_KEYS).toEqual(['payroll']);
+ });
+});
+
+describe('the Joiners and leavers team (P3-3)',()=>{
+ const stages=JOINERS_LEAVERS_TEAM.loops.flatMap(loop=>loop.stages.map(stage=>({...stage,agent:loop.agent})));
+ it('only reads, with registered contracts, never a decision, and leaves every decision to a person with no tool',()=>{
+  const tools=stages.flatMap(stage=>stage.tools);
+  expect([...new Set(tools)].sort()).toEqual(['employees.documents','lifecycle.my_work']);
+  for(const name of tools){
+   const contract=toolByName(name);
+   expect(contract,name).toBeDefined();
+   expect(contract?.effect,name).toBe('read');
+   expect(contract?.facts?.decision??false,name).toBe(false);
+   expect(NEVER_AN_AGENT_SKILL,name).not.toContain(name);
+  }
+  expect(JOINERS_LEAVERS_TEAM.agents).toEqual([{key:'coordinator',readOnly:true}]);
+  expect(JOINERS_LEAVERS_TEAM.loops.map(loop=>[loop.key,loop.agent])).toEqual([['onboarding','coordinator'],['offboarding','coordinator']]);
+  expect(stages.filter(stage=>stage.by==='person').map(stage=>[stage.key,stage.tools])).toEqual([['doJoinerTasks',[]],['approveJoinerCase',[]],
+   ['confirmLastDay',[]],['removeAccess',[]],['settleFinalPay',[]],['approveLeaverCase',[]]]);
+  for(const stage of stages.filter(item=>item.by==='agent'))expect(stage.tools.length,stage.key).toBeGreaterThan(0);
+  expect(TEAM_KEYS).toEqual(['payroll']);
+  expect(TEAMS.map(team=>team.id)).toEqual(['payroll','employee_service','compliance','joiners_leavers']);
  });
 });
 

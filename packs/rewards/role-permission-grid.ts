@@ -11,7 +11,7 @@ import {sql} from 'drizzle-orm';
 import {z} from 'zod';
 import type {SessionContext,Tx} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
-import {actorDisplayNamesTx} from '../../core/actor-display-names';
+import {actorDisplayNamesTx,actorDisplayNameSql} from '../../core/actor-display-names';
 import en from '../../i18n/filled/en';
 import {assertRewardWritableTx} from './access-policy';
 import {assertRewardConfigReviewed,recordRewardConfigChangeTx,rewardConfigSummary,rewardConfigSummaryDigest,RewardConfigReviewError,type RewardConfigSummary} from './config-change';
@@ -98,21 +98,18 @@ export function rewardRolePermissionGrid(ctx:SessionContext){
   const a=await authorityTx(tx);
   if(!a.immediate&&!a.seat)throw new RewardRolePermissionError('forbidden','Role permissions are not available to you.');
   const [matrix,revision,held]=[await matrixTx(tx),await revisionTx(tx),await heldRolesTx(tx)];
-  // 0bf0b3f9 D3 option A: the saver, requester and decider are read as login ids and named by one
-  // app.actor_display_names call below, not by joining app_user to person under the reader's row security.
-  const versionRows=await tx.execute<Omit<RewardRolePermissionVersion,'savedBy'>&{savedById:string|null}>(sql`select v.revision,v.action,v.saved_at::text as "savedAt",v.saved_by as "savedById",v.reason,v.changes,v.matrix,v.restored_from as "restoredFrom"
+  // 0bf0b3f9 D3 option A: the saver, requester and decider are named through app.actor_display_names inside these two
+  // statements (actorDisplayNameSql), not by joining app_user to person under the reader's row security, so the page
+  // costs the same statements whether or not versions or requests exist.
+  const versions=await tx.execute<RewardRolePermissionVersion>(sql`select v.revision,v.action,v.saved_at::text as "savedAt",${actorDisplayNameSql(sql`v.saved_by`)} as "savedBy",v.reason,v.changes,v.matrix,v.restored_from as "restoredFrom"
    from reward_role_permission_version v
    where v.tenant_id=app.current_tenant_id() order by v.revision desc limit ${REWARD_ROLE_PERMISSION_VERSION_LIMIT}`);
-  const requestRows=await tx.execute<Omit<RewardRolePermissionRequest,'canDecide'|'requestedName'|'decidedName'>&{decidedById:string|null}>(sql`select q.id,q.changes,q.base_revision as "baseRevision",q.reason,q.requested_by as "requestedBy",q.requested_at::text as "requestedAt",
-    q.status,q.decided_by as "decidedById",q.decided_at::text as "decidedAt",q.decision_reason as "decisionReason"
+  const requests=await tx.execute<Omit<RewardRolePermissionRequest,'canDecide'>>(sql`select q.id,q.changes,q.base_revision as "baseRevision",q.reason,q.requested_by as "requestedBy",${actorDisplayNameSql(sql`q.requested_by`)} as "requestedName",q.requested_at::text as "requestedAt",
+    q.status,${actorDisplayNameSql(sql`q.decided_by`)} as "decidedName",q.decided_at::text as "decidedAt",q.decision_reason as "decisionReason"
    from reward_role_permission_request q
    where q.tenant_id=app.current_tenant_id() order by (q.status='pending') desc,q.requested_at desc,q.id limit 50`);
-  const names=await actorDisplayNamesTx(tx,[...versionRows.map(v=>v.savedById),...requestRows.flatMap(q=>[q.requestedBy,q.decidedById])]);
-  const named=(id:string|null)=>id?names.get(id.toLowerCase())??null:null;
-  const versions:RewardRolePermissionVersion[]=versionRows.map(({savedById,...v})=>({...v,savedBy:named(savedById)}));
-  const requests:Omit<RewardRolePermissionRequest,'canDecide'>[]=requestRows.map(({decidedById,...q})=>({...q,requestedName:named(q.requestedBy),decidedName:named(decidedById)}));
   return{matrix,revision,heldRoles:held,immediate:a.immediate,proposer:!a.immediate&&a.seat&&!a.viewingAs,viewingAs:a.viewingAs,
-   versions,requests:requests.map(q=>({...q,canDecide:a.immediate&&!a.viewingAs&&q.status==='pending'&&q.requestedBy!==ctx.userId}))};
+   versions:[...versions],requests:requests.map(q=>({...q,canDecide:a.immediate&&!a.viewingAs&&q.status==='pending'&&q.requestedBy!==ctx.userId}))};
  });
 }
 
