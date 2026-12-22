@@ -11,7 +11,7 @@ import { askFromMobile, mobileAskOffered } from '@/app/assistant/turn-stream';
 import { mobileInput } from './body';
 import { MobileBadRequest } from './handler';
 import { mobileLocale } from './request';
-import { ASK_REPLY_MAX, AskCommandV2, type AskDestination, type AskLeaveCard, type AskResultV2, type AskScreen } from './v2/ask';
+import { ASK_DEADLINE_MS, ASK_REPLY_MAX, AskCommandV2, type AskDestination, type AskLeaveCard, type AskResultV2, type AskScreen } from './v2/ask';
 
 /** The web turn's own body bound (app/assistant/turn-stream.ts): a continuation is up to 200,000 characters. */
 const MAX_BODY_BYTES = 256 * 1024;
@@ -81,12 +81,20 @@ const screenDestination = (href: string): AskDestination | null => {
   return screen ? { screen } : null;
 };
 
-/** POST /api/mobile/v2/ask. A malformed command is 400; every business answer is HTTP 200 (AskResultV2). */
-export async function askOnMobile(s: SessionContext, req: Request): Promise<AskResultV2> {
+/**
+ * POST /api/mobile/v2/ask. A malformed command is 400; every business answer is HTTP 200 (AskResultV2). The turn's
+ * deadline counts from here (ASK_DEADLINE_MS, inside the proxy's read timeout), and the app letting go of the request
+ * ends the turn as a person leaving the web's chat does. `deadlineMs` is shorter in tests only.
+ */
+export async function askOnMobile(s: SessionContext, req: Request, deadlineMs: number = ASK_DEADLINE_MS): Promise<AskResultV2> {
+  const origin = Date.now();
   const command = AskCommandV2.safeParse(await mobileInput(req, MAX_BODY_BYTES));
   if (!command.success) throw new MobileBadRequest('Invalid command');
   const { question, continuation } = command.data;
-  const turn = await askFromMobile(s, { question, locale: mobileLocale(req), ...(continuation === undefined ? {} : { continuation }) });
+  const turn = await askFromMobile(s, {
+    question, locale: mobileLocale(req), origin, deadlineAt: origin + Math.min(deadlineMs, ASK_DEADLINE_MS), signal: req.signal,
+    ...(continuation === undefined ? {} : { continuation }),
+  });
   if (turn.outcome === 'refused') return { outcome: 'refused', code: turn.code };
   const { reply, links } = plainReply(turn.reply);
   return {

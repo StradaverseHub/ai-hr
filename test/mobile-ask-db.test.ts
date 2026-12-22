@@ -17,9 +17,12 @@
  *  5. The reply arrives as plain text with its screens; the continuation carries the conversation; a bad one is the turn's
  *     own refusal, before any provider call.
  *  6. Leave card (D3): prepared, nothing changes, and the phone gets its summary without its record id, digest or key.
- *  7. Statements per question: no more than the web's streamed turn sends for the same question. */
+ *  7. Statements per question: no more than the web's streamed turn sends for the same question.
+ *  8. The deadline (inside the proxy's read timeout): a model still answering when it passes gives `took_too_long` at
+ *     once; the turn then makes no further provider call and runs no tool, stores and learns nothing, and keeps its
+ *     trace and the spend of the call in flight, as the web's turn does for a person who left. */
 import {randomUUID} from 'node:crypto';
-import {eq} from 'drizzle-orm';
+import {and,count,desc,eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 const review=vi.hoisted(()=>({askPage:true}));
 // As test/ask-page-db.test.ts: teras_harness_turn_v1 held approved so these tests do not depend on this branch's
@@ -31,6 +34,8 @@ vi.mock('../lib/ai/provider-data-reviews',async original=>{const actual=await or
 let caller:SessionContext|undefined;
 vi.mock('../lib/session',async original=>({...await original<typeof import('../lib/session')>(),getMobileSession:async()=>caller}));
 import * as schema from '../db/schema';
+import {terasOutcomeRecord} from '../db/teras-schema';
+import {terasChat} from '../db/teras-chat-schema';
 import type {SessionContext} from '../db/client';
 import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee,setReportingLine} from '../core/org';
@@ -40,14 +45,14 @@ import {myCurrentLeaveCards} from '../packs/leave/service';
 import {requestAttendanceCorrection} from '../packs/attendance/service';
 import {setWorkerSwitch} from '../core/agent-registry/controls';
 import {conversationRoute} from '../core/teras-wiring/switch';
-import {runConversationTurn,type ConversationTurn} from '../core/teras-wiring/turn';
+import {runConversationTurn,type ConversationStream,type ConversationTurn} from '../core/teras-wiring/turn';
 import {ASK_PAGE_COMPANIES_VAR} from '../core/teras-wiring/ask-page';
 import {openToolSession} from '../core/tool-catalogue';
 import {storeTurn} from '../app/assistant/turn-stream';
-import {askOffered} from '../lib/mobile-api/ask-routes';
+import {askOffered,askOnMobile} from '../lib/mobile-api/ask-routes';
 import {AskResultV2} from '../lib/mobile-api/v2/ask';
 import {openrouterAdapter} from '../lib/ai/providers/openrouter';
-import type {ConverseArgs,ConverseResult} from '../lib/ai/types';
+import type {ConverseArgs,ConverseResult,ConverseStreamEvent} from '../lib/ai/types';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {bookableWeekdays} from './helpers/leave-year-days';
 import {observeStatements} from './helpers/statement-observer';
@@ -77,14 +82,25 @@ async function hire(name:string,role:'employee'|'manager'|'hr_admin',departmentI
 }
 
 type Step=(args:ConverseArgs,index:number)=>Partial<ConverseResult>;
+/** Every request the provider was handed, in order, counted when the call starts (a call in flight counts). */
 const sent:ConverseArgs[]=[];
-function script(steps:readonly Step[]){
+/** The provider adapter, scripted for both ways a turn calls it: streamed (the web's chat and the phone's turn, each
+ * call's tool calls as one fragment) and whole. `delayMs` holds a call's answer back: a slow model. */
+function script(steps:readonly Step[],options:Readonly<{delayMs?:(index:number)=>number;returned?:(index:number)=>void}>={}){
  sent.length=0;
- return vi.spyOn(openrouterAdapter,'converse').mockImplementation(async(_cfg,args)=>{
+ const answer=async(args:ConverseArgs):Promise<ConverseResult>=>{
   const index=sent.length;sent.push(JSON.parse(JSON.stringify(args)));
+  const wait=options.delayMs?.(index)??0;if(wait>0)await new Promise(done=>setTimeout(done,wait));
   const step=steps[index]??(()=>final('Script ended.'));
-  return{text:'',toolCalls:[],stop:'tool_use',usage:{inputTokens:120,outputTokens:30,cachedInputTokens:0},usageReported:true,...step(args,index)};
+  options.returned?.(index);
+  return{text:'',toolCalls:[],stop:'tool_use',usage:{inputTokens:120,outputTokens:30,cachedInputTokens:0},usageReported:true,...step(args,index)} as ConverseResult;
+ };
+ vi.spyOn(openrouterAdapter as Required<typeof openrouterAdapter>,'converseStream').mockImplementation(async(_cfg,args,onEvent:(event:ConverseStreamEvent)=>void)=>{
+  const result=await answer(args);onEvent({kind:'response'});
+  for(const [index,row] of result.toolCalls.entries())onEvent({kind:'tool_call',index,name:row.name,arguments:JSON.stringify(row.input)});
+  return result;
  });
+ vi.spyOn(openrouterAdapter,'converse').mockImplementation(async(_cfg,args)=>answer(args));
 }
 const calls=(...rows:readonly (readonly [string,Record<string,unknown>])[]):Partial<ConverseResult>=>
  ({toolCalls:rows.map(([name,input])=>({id:'p-'+randomUUID().slice(0,8),name,input})),stop:'tool_use'});
@@ -113,14 +129,23 @@ async function home(who:Person){
  const res=await homeRoute.GET(new Request(URL0+'/home/summary'));
  return{status:res.status,body:await res.json() as Record<string,unknown>};
 }
-/** The web's floating chat for the same person and question, with no page area (core/teras-wiring/turn.ts, as
- * app/assistant/turn-stream.ts runs it). */
+/** The web's streamed writer for a person who stays to the end (app/assistant/turn-stream.ts handleTurnStream). */
+const webWriter=():ConversationStream=>({origin:Date.now(),gone:()=>false,emit:()=>undefined});
+/** The web's floating chat for the same person and question, with no page area, streamed as the browser's chat is
+ * (core/teras-wiring/turn.ts, as app/assistant/turn-stream.ts runs it). */
 async function webAsk(who:Person,question:string):Promise<ConversationTurn>{
  const route=await conversationRoute(who.ctx);if(route.route!=='harness')throw Error('Expected the harness route.');
- return runConversationTurn(who.ctx,route,{question,companyId:b.companyId,locale:'en',page:{area:null}});
+ return runConversationTurn(who.ctx,route,{question,companyId:b.companyId,locale:'en',page:{area:null}},webWriter());
 }
 const reviewIds=async()=>(await owner.client<{id:string}[]>`select id::text as id from app.ai_change_review where tenant_id=${b.tenantId}::uuid`).map(row=>row.id);
 const leaveRows=()=>owner.db.select({id:schema.leaveRequest.id,status:schema.leaveRequest.status}).from(schema.leaveRequest).where(eq(schema.leaveRequest.tenantId,b.tenantId));
+const exchangesOf=async(who:Person)=>(await owner.db.select({n:count()}).from(schema.assistantExchange).where(eq(schema.assistantExchange.appUserId,who.userId)))[0].n;
+const latestTraceOf=async(who:Person)=>{const [row]=await owner.db.select({trace:terasOutcomeRecord.trace}).from(terasOutcomeRecord)
+ .where(eq(terasOutcomeRecord.askedByUserId,who.userId)).orderBy(desc(terasOutcomeRecord.recordedAt)).limit(1);
+ return row?.trace as {budgets:{timing:Record<string,unknown>};outcome:{fallback:boolean};calls:{tool:string}[]}|undefined;};
+const chatsOf=async(who:Person)=>(await owner.db.select({n:count()}).from(terasChat).where(and(eq(terasChat.tenantId,b.tenantId),eq(terasChat.appUserId,who.userId))))[0].n;
+const until=async(check:()=>Promise<boolean>,label:string,ms=15_000)=>{const end=Date.now()+ms;
+ while(!await check()){if(Date.now()>end)throw Error('Timed out waiting for '+label+'.');await new Promise(done=>setTimeout(done,25));}};
 const driverSetUp=(text:string)=>/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(text);
 const counted=(statements:readonly {sql:string}[])=>statements.filter(statement=>!driverSetUp(statement.sql));
 
@@ -153,17 +178,17 @@ describe('not available: the phone has no old chat',()=>{
  it('the setting off, another company listed, or the contract not approved: not_available, no provider call, no Ask on Home',async()=>{
   for(const [setting,approved] of [['',true],[other.companyId,true],[b.companyId,false]] as const){
    vi.stubEnv(ASK_PAGE_COMPANIES_VAR,setting);review.askPage=approved;
-   const adapter=script([()=>final('Never asked.')]);
+   script([()=>final('Never asked.')]);
    const asked=await post(employee,{question:'How much annual leave do I have?'});
    expect({status:asked.status,body:asked.body},`${setting||'off'} approved=${approved}`).toEqual({status:200,body:{outcome:'refused',code:'not_available'}});
-   expect(adapter).not.toHaveBeenCalled();
+   expect(sent).toHaveLength(0);
    expect((await home(employee)).body.ask).toEqual({status:'ok',enabled:false});
   }
  },60_000);
  it('a person the conversation is closed to (no Assistant grant): not_available, no provider call, no Ask on Home',async()=>{
-  const adapter=script([()=>final('Never asked.')]);
+  script([()=>final('Never asked.')]);
   expect((await post(outsider,{question:'How much annual leave do I have?'})).body).toEqual({outcome:'refused',code:'not_available'});
-  expect(adapter).not.toHaveBeenCalled();
+  expect(sent).toHaveLength(0);
   expect((await home(outsider)).body.ask).toEqual({status:'ok',enabled:false});
   // The same company, a person it is open to: Home offers Ask.
   expect((await home(employee)).body.ask).toEqual({status:'ok',enabled:true});
@@ -186,13 +211,13 @@ describe('not available: the phone has no old chat',()=>{
 
 describe('the body',()=>{
  it('names the question and the continuation only: a company, a person or anything else is 400, before any turn',async()=>{
-  const adapter=script([()=>final('Never asked.')]);
+  script([()=>final('Never asked.')]);
   for(const body of [{question:'How much leave do I have?',companyId:other.companyId},{question:'How much leave do I have?',employmentId:manager.employmentId},
    {question:'How much leave do I have?',page:{area:'admin'}},{question:'   '},{question:'x'.repeat(2001)},{}]){
    const asked=await post(employee,body);
    expect({status:asked.status,body:asked.body},JSON.stringify(body).slice(0,80)).toEqual({status:400,body:{error:'bad_request'}});
   }
-  expect(adapter).not.toHaveBeenCalled();
+  expect(sent).toHaveLength(0);
  },60_000);
 });
 
@@ -261,9 +286,9 @@ describe('the reply and the conversation',()=>{
   expect(JSON.stringify(sent[0].turns)).toContain('Where do I see my leave balance?');
  },60_000);
  it('a continuation that is not the turn\'s own is the turn\'s refusal, before any provider call',async()=>{
-  const adapter=script([()=>final('Never asked.')]);
+  script([()=>final('Never asked.')]);
   expect((await post(employee,{question:'And next month?',continuation:'fictional.not-a.token'})).body).toEqual({outcome:'refused',code:'continuation_invalid'});
-  expect(adapter).not.toHaveBeenCalled();
+  expect(sent).toHaveLength(0);
  },60_000);
 });
 
@@ -293,6 +318,42 @@ describe('run: the Leave card (D3)',()=>{
  },60_000);
 });
 
+describe('the deadline (inside the proxy\'s read timeout)',()=>{
+ it('answers took_too_long at the deadline while the model is still answering, and the turn then calls nothing more',async()=>{
+  const before={exchanges:await exchangesOf(employee),chats:await chatsOf(employee),reviews:await reviewIds(),leave:await leaveRows()};
+  let returned=false;
+  // The model's first answer asks for a read, which would mean a second call; it arrives well after the deadline.
+  script([()=>call('read',{name:'leave.balance'}),()=>final('Never reached.')],{delayMs:index=>index===0?3_500:0,returned:()=>{returned=true;}});
+  caller=employee.ctx;
+  const started=Date.now();
+  const answered=await askOnMobile(employee.ctx,new Request(URL0+'/ask',{method:'POST',headers:{'content-type':'application/json','accept-language':'en'},
+   body:JSON.stringify({question:'Summarise everything about my leave this year.'})}),2_000);
+  const waited=Date.now()-started;
+  expect(answered).toEqual({outcome:'refused',code:'took_too_long'});
+  expect(AskResultV2.parse(answered)).toEqual(answered);
+  // Answered at the deadline, without waiting for the call in flight.
+  expect(returned).toBe(false);expect(waited).toBeGreaterThanOrEqual(1_900);expect(waited).toBeLessThan(3_500);
+  expect(sent).toHaveLength(1);
+  // The turn ends after the call in flight: no tool runs and no further call is made; its spend and trace are kept.
+  await until(async()=>await exchangesOf(employee)>before.exchanges,'the accounting row');
+  expect(returned).toBe(true);
+  expect(sent).toHaveLength(1);
+  const trace=await latestTraceOf(employee);
+  expect(trace?.budgets.timing).toMatchObject({streamed:true,disconnected:true,stopped:false});
+  expect(trace?.outcome.fallback).toBe(true);
+  expect(trace?.calls.map(row=>row.tool)).toEqual([]);
+  const [spend]=await owner.db.select({turns:schema.assistantExchange.turnCount,inputTokens:schema.assistantExchange.inputTokens}).from(schema.assistantExchange)
+   .where(eq(schema.assistantExchange.appUserId,employee.userId)).orderBy(desc(schema.assistantExchange.createdAt)).limit(1);
+  expect(spend).toEqual({turns:1,inputTokens:120});
+  // Nothing stored, prepared or changed.
+  expect(await chatsOf(employee)).toBe(before.chats);
+  expect(await reviewIds()).toEqual(before.reviews);
+  expect(await leaveRows()).toEqual(before.leave);
+  await new Promise(done=>setTimeout(done,300));
+  expect(sent).toHaveLength(1);
+ },60_000);
+});
+
 describe('statements per question',()=>{
  it('sends no more statements than the web\'s streamed turn for the same question',async()=>{
   const question='How much annual leave do I have?';
@@ -304,7 +365,7 @@ describe('statements per question',()=>{
   const web=await observeStatements(async()=>{
    const conversationScope=JSON.stringify((await allowedCompanies(employee.ctx)).map(company=>company.id).sort());
    const route=await conversationRoute(employee.ctx);if(route.route!=='harness')throw Error('Expected the harness route.');
-   const turn=await runConversationTurn(employee.ctx,route,{question,companyId:b.companyId,locale:'en',page:{area:null}});
+   const turn=await runConversationTurn(employee.ctx,route,{question,companyId:b.companyId,locale:'en',page:{area:null}},webWriter());
    await storeTurn(employee.ctx,{question,conversationScope,companyId:b.companyId,turn});
    return turn;
   });

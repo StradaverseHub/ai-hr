@@ -89,14 +89,20 @@ export async function learnFromTurn(session:SessionContext,input:{question:strin
  * streamed turn only where the phone does:
  *  - no old path: a company the setting does not list, an unapproved contract or a closed switch answers `not_available`
  *    before any model call (askPageRoute decides it from the server setting and the review record, as the turn does);
- *  - one answer, not a stream (the phone reads plain JSON), so no stop re-check while text is sent, as the chat command;
+ *  - one answer, not a stream: the turn runs streamed as the web's (the same surface, so the same stop re-check), to a
+ *    writer that sends nothing; the phone reads the whole answer as plain JSON;
+ *  - a deadline (`deadlineAt`, lib/mobile-api/v2/ask.ts ASK_DEADLINE_MS): the writer counts as gone once it passes or
+ *    the app lets go of the request, so the turn stops as the web's stops for a person who left (no further model call
+ *    or tool, no chat, no gap; its trace and spend so far are kept), and the phone is answered `took_too_long` at the
+ *    deadline without waiting for the model call in flight;
  *  - the chat's company is the web's when no company is picked (assistantBrowserConversationScope without the
  *    company_scope cookie): the first of the caller's companies by id. The phone has no company picker;
  *  - nothing is stored as a chat: the phone keeps the conversation in memory, with its signed continuation only, so no
  *    stored chat can have been deleted under it. A gap is learned from as on the web, in the phone's language. */
 export type MobileAskTurn=Readonly<{outcome:'answered';reply:string;changes:ConversationTurn['changes'];privacyNotice:ConversationTurn['privacyNotice'];continuation:string}>
- |Readonly<{outcome:'refused';code:'not_available'|ConversationErrorCode}>;
+ |Readonly<{outcome:'refused';code:'not_available'|'took_too_long'|ConversationErrorCode}>;
 const NOT_AVAILABLE:MobileAskTurn=Object.freeze({outcome:'refused',code:'not_available'});
+const TOOK_TOO_LONG:MobileAskTurn=Object.freeze({outcome:'refused',code:'took_too_long'});
 
 /** The chat's company when the Ask path covers it, else null: the server setting, one read of the caller's companies and
  * the review record. No read at all while the setting lists no company. */
@@ -116,26 +122,41 @@ export async function mobileAskOffered(session:SessionContext):Promise<boolean>{
  return conversationHarnessAvailableForPresentation(session);
 }
 
-/** One question from the app's Ask screen, already trimmed and bounded by the route's contract (the turn checks again). */
-export async function askFromMobile(session:SessionContext,input:Readonly<{question:string;continuation?:string;locale:string}>):Promise<MobileAskTurn>{
+/** One question from the app's Ask screen, already trimmed and bounded by the route's contract (the turn checks again).
+ * `origin` is when the route started, `deadlineAt` when the answer must be on its way, `signal` the app's request. */
+export async function askFromMobile(session:SessionContext,input:Readonly<{question:string;continuation?:string;locale:string;
+ origin:number;deadlineAt:number;signal?:AbortSignal}>):Promise<MobileAskTurn>{
  const companyId=await mobileAskCompany(session);
  if(!companyId)return NOT_AVAILABLE;
  const route=await import('@/core/teras-wiring/switch').then(owner=>owner.conversationRoute(session)).catch(():ConversationRoute=>({route:'closed'}));
  if(route.route!=='harness')return NOT_AVAILABLE;
  const {ConversationTurnError,runConversationTurn}=await import('@/core/teras-wiring/turn');
- try{
-  const turn=await runConversationTurn(session,route,{question:input.question,companyId,locale:input.locale,
-   ...(input.continuation===undefined?{}:{continuation:input.continuation}),page:{area:null}});
-  // Decided above from the same setting and record: a turn that did not take the fixed tools is never shown on the phone.
-  if(turn.askPage!==null)return NOT_AVAILABLE;
-  await learnFromTurn(session,{question:input.question,companyId,turn,locale:input.locale});
-  return Object.freeze({outcome:'answered',reply:turn.reply,changes:turn.changes,privacyNotice:turn.privacyNotice,continuation:turn.continuation});
- }catch(error){
+ // The web's writer for a person who left: nothing is sent, and the turn ends after the call in flight.
+ const gone=()=>Date.now()>=input.deadlineAt||input.signal?.aborted===true;
+ const writer:ConversationStream={origin:input.origin,gone,emit:()=>undefined};
+ const settled=runConversationTurn(session,route,{question:input.question,companyId,locale:input.locale,
+  ...(input.continuation===undefined?{}:{continuation:input.continuation}),page:{area:null}},writer)
+  .then(turn=>({turn}),(error:unknown)=>({error}));
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ const deadline=new Promise<null>(done=>{timer=setTimeout(()=>done(null),Math.max(0,input.deadlineAt-Date.now()));});
+ // Past the deadline the phone is answered at once; the turn finishes its call in flight on its own, and nothing it
+ // gives afterwards is shown, stored or learned from.
+ const first=await Promise.race([settled,deadline]).finally(()=>clearTimeout(timer));
+ if(first===null||gone())return TOOK_TOO_LONG;
+ if('error' in first){
+  const error=first.error;
   const {AiAllowanceError}=await import('@/lib/ai/types');
   const code=error instanceof ConversationTurnError?error.code:error instanceof AiAllowanceError?'ai_control':'provider_error';
   if(code==='provider_error'&&!(error instanceof ConversationTurnError))console.error('[noveri conversation turn] unclassified failure',unclassifiedFailure(error));
   return Object.freeze({outcome:'refused',code});
  }
+ const turn=first.turn;
+ // A turn the writer ended (the deadline, or the app let go) is never shown, even when it came back in time.
+ if(turn.trace.budgets.timing.disconnected)return TOOK_TOO_LONG;
+ // Decided above from the same setting and record: a turn that did not take the fixed tools is never shown on the phone.
+ if(turn.askPage!==null)return NOT_AVAILABLE;
+ await learnFromTurn(session,{question:input.question,companyId,turn,locale:input.locale});
+ return Object.freeze({outcome:'answered',reply:turn.reply,changes:turn.changes,privacyNotice:turn.privacyNotice,continuation:turn.continuation});
 }
 
 /** The posted body, read up to MAX_BODY_BYTES and no further. */

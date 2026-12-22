@@ -11,7 +11,7 @@ import type {SessionContext} from '../db/client';
 import type {ChatChangeCard} from '../core/change-cards/card';
 import {askOffered,askOnMobile,askScreenOf,leaveCardOf,plainReply} from '../lib/mobile-api/ask-routes';
 import {MobileBadRequest} from '../lib/mobile-api/handler';
-import {ASK_REFUSALS,AskCommandV2,AskResultV2} from '../lib/mobile-api/v2/ask';
+import {ASK_CLIENT_TIMEOUT_MS,ASK_DEADLINE_MS,ASK_REFUSALS,AskCommandV2,AskResultV2,MOBILE_PROXY_READ_TIMEOUT_MS} from '../lib/mobile-api/v2/ask';
 
 const S={tenantId:'00000000-0000-4000-8000-000000000001',userId:'00000000-0000-4000-8000-000000000002'} as SessionContext;
 const REVIEW='00000000-0000-4000-8000-00000000abcd';
@@ -36,7 +36,15 @@ describe('the command',()=>{
   expect(turn.askFromMobile).not.toHaveBeenCalled();
   turn.askFromMobile.mockResolvedValueOnce({outcome:'refused',code:'not_available'});
   expect(await askOnMobile(S,post({question:'Hi',continuation:'signed.token'},{'accept-language':'ms-MY,ms;q=0.9'}))).toEqual({outcome:'refused',code:'not_available'});
-  expect(turn.askFromMobile).toHaveBeenCalledWith(S,{question:'Hi',locale:'ms',continuation:'signed.token'});
+  expect(turn.askFromMobile).toHaveBeenCalledWith(S,{question:'Hi',locale:'ms',continuation:'signed.token',origin:expect.any(Number),deadlineAt:expect.any(Number),
+   signal:expect.any(AbortSignal)});
+  // The deadline counts from the route's start, and a test may only shorten it.
+  const {origin,deadlineAt}=turn.askFromMobile.mock.calls[0][1] as {origin:number;deadlineAt:number};
+  expect(deadlineAt-origin).toBe(ASK_DEADLINE_MS);
+  turn.askFromMobile.mockResolvedValueOnce({outcome:'refused',code:'took_too_long'});
+  expect(await askOnMobile(S,post({question:'Hi'}),120_000)).toEqual({outcome:'refused',code:'took_too_long'});
+  const longer=turn.askFromMobile.mock.calls[1][1] as {origin:number;deadlineAt:number};
+  expect(longer.deadlineAt-longer.origin).toBe(ASK_DEADLINE_MS);
  });
 });
 
@@ -75,10 +83,25 @@ describe('Leave cards (D3)',()=>{
  });
 });
 
+describe('the deadline and the proxy',()=>{
+ it('keeps the turn\'s deadline and the app\'s wait inside the installation proxy\'s read timeout on /api/mobile/',()=>{
+  const conf=readFileSync('deploy/internal-auth/abuse-mobile-location.conf','utf8');
+  const timeouts=[...conf.matchAll(/^\s*proxy_read_timeout\s+(\d+)s\s*;/gm)].map(match=>Number(match[1])*1000);
+  expect(timeouts).toEqual([MOBILE_PROXY_READ_TIMEOUT_MS]);
+  expect(ASK_DEADLINE_MS).toBe(38_000);
+  expect(ASK_CLIENT_TIMEOUT_MS).toBeGreaterThan(ASK_DEADLINE_MS);
+  expect(ASK_CLIENT_TIMEOUT_MS).toBeLessThan(MOBILE_PROXY_READ_TIMEOUT_MS);
+  // No app command waits as long as the proxy (mobile/lib/api.ts), and Ask's own wait is allowed.
+  const longest=Number(/const LONG_COMMAND_MAX_MS=([\d_]+);/.exec(readFileSync('mobile/lib/api.ts','utf8'))?.[1].replace(/_/g,''));
+  expect(longest).toBeLessThan(MOBILE_PROXY_READ_TIMEOUT_MS);
+  expect(longest).toBeGreaterThanOrEqual(ASK_CLIENT_TIMEOUT_MS);
+ });
+});
+
 describe('the contract and the route',()=>{
  it('refuses a code it does not list, and lists the turn\'s own codes and not_available',()=>{
   expect([...ASK_REFUSALS].sort()).toEqual(['ai_control','budget_daily','budget_monthly','continuation_invalid','invalid_question','not_available','not_configured',
-   'protected_input','provider_error','provider_not_compliant']);
+   'protected_input','provider_error','provider_not_compliant','took_too_long']);
   expect(AskResultV2.safeParse({outcome:'refused',code:'old_chat'}).success).toBe(false);
   expect(AskResultV2.safeParse({outcome:'answered',reply:'Hi',links:[{screen:'admin'}],cards:[],privacyNotice:null,continuation:'t'}).success).toBe(false);
  });

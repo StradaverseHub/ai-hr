@@ -113,8 +113,9 @@ type BinaryReply={outcome:'file';bytes:Uint8Array;mimeType:ProtectedDocumentType
 type RequestMode={schema?:z.ZodType;binary?:{maxBytes:number;types:readonly string[]};
   /** How long to wait for the response before giving up; the default is 15 s (LONG_COMMAND_MAX_MS at most). */
   timeoutMs?:number};
-/** AI-native P2-8: one model turn (Ask) may take up to 180 s on the server; no command waits longer than this. */
-const LONG_COMMAND_MAX_MS=200_000;
+/** AI-native P2-8: no command waits as long as the proxy's read timeout on /api/mobile/ (45 s,
+ * deploy/internal-auth/abuse-mobile-location.conf): past it the proxy answers 504. Ask waits 42 s. */
+const LONG_COMMAND_MAX_MS=44_000;
 
 const supportReference=(value:string|null)=>value?.length===36&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)?value.toLowerCase():undefined;
 async function apiRequest<T>(path:string,params:Record<string,string|undefined>,request?:{body:FormData|string;json:boolean},signal?:AbortSignal,operation?:{assertCurrent():void},mode:RequestMode={}):Promise<T> {

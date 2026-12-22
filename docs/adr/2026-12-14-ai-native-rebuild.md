@@ -2815,19 +2815,35 @@ same server turn".
   conversation is open to them. With the setting unset it reads nothing; otherwise it makes one allowed-companies read
   and the conversation's presentation read. Today's branded home ends its quick actions with "Ask AI Centre" only while
   the flag is on. The composed home is unchanged.
+- **The deadline.** The installation's proxy ends an `/api/mobile/` request with a 504 when no answer has started within
+  its read timeout: `proxy_read_timeout 45s` in `deploy/internal-auth/abuse-mobile-location.conf`. A test reads that file
+  and keeps it equal to `MOBILE_PROXY_READ_TIMEOUT_MS` (`lib/mobile-api/v2/ask.ts`).
+  - A question has **38 seconds** from the route's start (`ASK_DEADLINE_MS`: the proxy's 45 s less a 7-second margin for
+    admission, the checks before the turn and the answer's way back).
+  - The turn runs through the web's own streamed surface, with a writer that sends nothing. At the deadline, or when the
+    app lets go of the request, that writer counts as gone. The turn then stops as the web's does for a person who left:
+    no further model call and no tool, no chat stored and no gap learned. The phone is answered at the deadline with the
+    closed code `took_too_long` ("That question took too long to answer. Try a shorter or simpler question, or ask
+    again."), without waiting for the model call in flight.
+  - That call finishes on its own. **A cut turn's spend so far is still counted**, as on the web: the accounting row,
+    question budget and trace are recorded when the turn ends.
+  - The app waits 42 seconds (`ASK_CLIENT_TIMEOUT_MS`), after the deadline and before the proxy's limit, so it gets the
+    closed answer rather than a 504. No app command may wait 45 seconds or more (`mobile/lib/api.ts`).
+  - The screen shows `took_too_long` as plain words, not an error, and keeps the question in the box to shorten or
+    resend.
 - **The screen** (`mobile/app/ask.tsx`, a stack screen). A conversation lives in this screen only: nothing is stored on
-  the phone, and leaving or New chat ends it. One question is in flight at a time, with a 190-second command timeout (the
-  turn stops at 180 s). A failed send keeps the question. The strings are in all six languages; the refusal and privacy
-  lines are the web chat's own.
+  the phone, and leaving or New chat ends it. One question is in flight at a time. A failed send keeps the question. The
+  strings are in all six languages; the refusal and privacy lines are the web chat's own.
+  - **Known limit:** leaving the app while a question runs loses its answer. Backgrounding locks the session and closes
+    the screen, so the answer is never shown. On the server the turn runs to its end or its deadline, or stops earlier
+    if the phone drops the connection. Either way its spend is counted.
 - **Where it differs from the web turn.** Phone turns are not stored as chats, so they cannot be reopened on the web and
-  need no deleted-chat check. There is no stop re-check before showing (one JSON answer). A gap is learned in the phone's
-  language.
+  need no deleted-chat check. The whole answer is sent at once, as JSON. The stop switch is still read while the turn
+  runs, through the same surface. A gap is learned in the phone's language.
 - **Statements per question:** the mobile admission budget, the allowed-companies read, the conversation route and the
   turn. That is no more than the web's streamed turn (scope read, route, turn and stored chat) for the same question; the
   test counts both.
 - **Pending:**
   - the owner's approval of `ask_page_turn_v1` (as for P2-7) and the coordinator's manifest re-bind
     (`lib/ai/agent-capability-inventory.ts` lists the route);
-  - sign-off of the new app strings and an app build that carries the screen;
-  - the proxy's 45-second read timeout on `/api/mobile/` (`deploy/internal-auth/abuse-mobile-location.conf`), which cuts
-    a longer turn before its answer arrives. This path needs a longer timeout, or the answer polled or streamed.
+  - sign-off of the new app strings and an app build that carries the screen.

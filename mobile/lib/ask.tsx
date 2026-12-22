@@ -6,9 +6,11 @@
  *  - the reply as plain text; a named screen as an "Open … ›" button to the app's own screen; anything else opens nothing;
  *  - a Leave card as its summary. The app cannot confirm a card (its leave flow does not confirm a checkpoint record), so
  *    a prepared card says to confirm it on the web, and a card the leave rules send to its page offers that screen;
- *  - the privacy notice the server gives, under its answer; a refusal as its own words.
+ *  - the privacy notice the server gives, under its answer; a refusal as its own words. A question the server cut at
+ *    its deadline (`took_too_long`) is answered in plain words, and the question stays in the box to shorten or resend.
  * The conversation lives in this screen only: the signed continuation is kept in memory and sent with the next question;
- * leaving the screen or "New chat" ends it. Nothing is stored on the phone. One question at a time.
+ * leaving the screen or "New chat" ends it. Nothing is stored on the phone. One question at a time. Leaving the app
+ * while a question runs loses its answer (the screen closes when the app locks; a known limit).
  */
 import { useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
@@ -19,11 +21,12 @@ import { SessionChangedError, SignInRequiredError, UnavailableError } from './er
 import { t, type MessageKey } from './i18n';
 import { useSession } from './session';
 import { Button, Card, Muted, Screen, SectionLabel, Title, fmtDays } from './ui';
-import { ASK_QUESTION_MAX, AskResultV2, type AskAnswerV2, type AskDestination, type AskLeaveCard, type AskRefusalCode, type AskScreen as AskScreenName } from '../../lib/mobile-api/v2/ask';
+import { ASK_CLIENT_TIMEOUT_MS, ASK_QUESTION_MAX, AskResultV2, type AskAnswerV2, type AskDestination, type AskLeaveCard, type AskRefusalCode, type AskScreen as AskScreenName } from '../../lib/mobile-api/v2/ask';
 
 const ASK = 'v2/ask' as const;
-/** The server's turn stops at 180 s (core/harness/spec.ts maxWallMs); the app waits a little longer, never less. */
-export const ASK_TIMEOUT_MS = 190_000;
+/** The server answers by its deadline (ASK_DEADLINE_MS, 38 s); the app waits a little longer and still less than the
+ * proxy's read timeout (lib/mobile-api/v2/ask.ts ASK_CLIENT_TIMEOUT_MS, 42 s), so it gets the closed answer, never a 504. */
+export const ASK_TIMEOUT_MS = ASK_CLIENT_TIMEOUT_MS;
 
 const SCREEN_HREF: Record<AskScreenName, Href> = {
   leave: '/leave', leaveHistory: '/leave/history', approvals: '/approvals', pay: '/pay', profile: '/profile', attendanceRequests: '/attendance/requests',
@@ -33,7 +36,7 @@ const OPEN_LABEL: Record<AskScreenName, MessageKey> = {
   profile: 'askOpenProfile', attendanceRequests: 'askOpenAttendanceRequests',
 };
 const REFUSAL: Record<AskRefusalCode, MessageKey> = {
-  not_available: 'askNotAvailable', invalid_question: 'askInvalidQuestion', continuation_invalid: 'askContinuationInvalid',
+  not_available: 'askNotAvailable', took_too_long: 'askTookTooLong', invalid_question: 'askInvalidQuestion', continuation_invalid: 'askContinuationInvalid',
   not_configured: 'askNotConfigured', provider_not_compliant: 'askProviderNotCompliant', budget_daily: 'askBudgetDaily',
   budget_monthly: 'askBudgetMonthly', ai_control: 'askAiControl', protected_input: 'askProtectedInput', provider_error: 'askProviderError',
 };
@@ -57,7 +60,8 @@ export function askCardLine(card: AskLeaveCard): string {
   return t('approvalLeaveSummary', { type, dates: span(card.startDate, card.endDate), days: fmtDays(card.days) });
 }
 
-type Exchange = { id: number; question: string; answer: AskAnswerV2 | null; error: string | null };
+/** `notice`: a closed answer said in plain words (took_too_long); `error`: anything else that went wrong. */
+type Exchange = { id: number; question: string; answer: AskAnswerV2 | null; notice: string | null; error: string | null };
 
 export function AskScreen() {
   const { palette, design } = useTenantDesign();
@@ -78,13 +82,17 @@ export function AskScreen() {
     if (sending.current || !question) return;
     sending.current = true; setBusy(true);
     const id = nextId.current++;
-    setExchanges((prior) => [...prior, { id, question, answer: null, error: null }]);
+    setExchanges((prior) => [...prior, { id, question, answer: null, notice: null, error: null }]);
     setDraft('');
     const settle = (patch: Partial<Exchange>) => { if (live.current) setExchanges((prior) => prior.map((e) => (e.id === id ? { ...e, ...patch } : e))); };
     try {
       const result = await apiPostV2(ASK, AskResultV2, { question, ...(continuation.current ? { continuation: continuation.current } : {}) }, {}, undefined, { timeoutMs: ASK_TIMEOUT_MS });
       if (result.outcome === 'answered') { continuation.current = result.continuation; settle({ answer: result }); }
-      else settle({ error: askRefusalText(result.code) });
+      else if (result.code === 'took_too_long') {
+        // An answer, not a failure: the words stay, so the person can shorten the question or send it again.
+        settle({ notice: askRefusalText(result.code) });
+        if (live.current) setDraft((current) => current || question);
+      } else settle({ error: askRefusalText(result.code) });
     } catch (error) {
       if (error instanceof SignInRequiredError) { signOut(); return; }
       if (error instanceof SessionChangedError) return;
@@ -110,6 +118,7 @@ export function AskScreen() {
           <Card>
             <SectionLabel>{t('askTitle')}</SectionLabel>
             {e.answer ? <Answer answer={e.answer} />
+              : e.notice ? <Text style={{ color: palette.text, fontSize: 16, lineHeight: 23 }}>{e.notice}</Text>
               : e.error ? <Text accessibilityRole="alert" style={{ color: palette.text, fontSize: 16, lineHeight: 23 }}>{e.error}</Text>
               : <Muted>{t('askAnswering')}</Muted>}
           </Card>

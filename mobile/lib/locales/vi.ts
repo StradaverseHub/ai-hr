@@ -874,6 +874,7 @@ const messages: Record<MessageKey, string> = {
   askYou: "Bạn",
   askAnswering: "AI Centre đang trả lời…",
   askNotAvailable: "Tính năng hỏi AI Centre trong ứng dụng chưa có cho công ty của bạn.",
+  askTookTooLong: "Câu hỏi đó mất quá nhiều thời gian để trả lời. Hãy thử một câu hỏi ngắn hơn hoặc đơn giản hơn, hoặc hỏi lại.",
   askInvalidQuestion: "Vui lòng đặt câu hỏi tối đa 2.000 ký tự.",
   askContinuationInvalid: "Cuộc trò chuyện này không thể tiếp tục. Hãy bắt đầu cuộc trò chuyện mới.",
   askNotConfigured: "AI hiện không khả dụng. AI HR chưa hoàn tất thiết lập dịch vụ AI cho bản cài đặt này.",

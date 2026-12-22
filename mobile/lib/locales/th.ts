@@ -874,6 +874,7 @@ const messages: Record<MessageKey, string> = {
   askYou: "คุณ",
   askAnswering: "AI Centre กำลังตอบ…",
   askNotAvailable: "ยังไม่เปิดให้ถาม AI Centre ในแอปสำหรับบริษัทของคุณ",
+  askTookTooLong: "คำถามนี้ใช้เวลาตอบนานเกินไป ลองถามให้สั้นลงหรือง่ายขึ้น หรือถามอีกครั้ง",
   askInvalidQuestion: "โปรดถามคำถามไม่เกิน 2,000 ตัวอักษร",
   askContinuationInvalid: "ไม่สามารถสนทนาต่อได้ โปรดเริ่มแชตใหม่",
   askNotConfigured: "AI ยังใช้งานไม่ได้ในขณะนี้ AI HR ยังตั้งค่าบริการ AI สำหรับการติดตั้งนี้ไม่เสร็จ",

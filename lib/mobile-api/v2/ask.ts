@@ -19,9 +19,27 @@
  * NOT AVAILABLE. When the person's company is not switched on, the contract is not approved, or the conversation
  * switch is closed, the answer is the closed refusal `not_available`. The phone has no fallback to the old chat. The
  * other refusal codes are the web turn's own (core/teras-wiring/turn.ts ConversationErrorCode).
+ *
+ * TOOK TOO LONG. The installation's proxy closes an /api/mobile/ request whose answer has not started within its read
+ * timeout (MOBILE_PROXY_READ_TIMEOUT_MS) with a 504. The turn therefore has a deadline well inside it (ASK_DEADLINE_MS,
+ * from the route's start): when it passes, the turn stops as the web's stops for a person who left (no further model
+ * call or tool, nothing stored or learned; its trace and spend so far are kept) and the answer is the closed refusal
+ * `took_too_long`. The app waits ASK_CLIENT_TIMEOUT_MS: longer than the deadline, shorter than the proxy.
  */
 import { z } from 'zod';
 import { refusalOf } from './common';
+
+/** The installation proxy's read timeout on /api/mobile/: deploy/internal-auth/abuse-mobile-location.conf
+ * `proxy_read_timeout 45s;` (test/mobile-ask.test.ts reads the file and keeps the two equal). */
+export const MOBILE_PROXY_READ_TIMEOUT_MS = 45_000;
+/** Kept between the deadline and the proxy: the admission and checks before the turn, the answer's way back, and the
+ * model call in flight at the deadline, which the turn does not wait for. */
+export const ASK_DEADLINE_MARGIN_MS = 7_000;
+/** How long one question may run on the server, from the route's start: 38 seconds. */
+export const ASK_DEADLINE_MS = MOBILE_PROXY_READ_TIMEOUT_MS - ASK_DEADLINE_MARGIN_MS;
+/** How long the app waits for an answer: past the deadline (its closed answer arrives first), short of the proxy's
+ * limit (so the app never sees the proxy's 504): 42 seconds. */
+export const ASK_CLIENT_TIMEOUT_MS = ASK_DEADLINE_MS + 4_000;
 
 /** The web turn's own bounds (app/assistant/turn-stream.ts, core/teras-wiring/history.ts, the reply's limit). */
 export const ASK_QUESTION_MAX = 2000;
@@ -78,7 +96,7 @@ export const AskAnswerV2 = z.object({
 });
 export type AskAnswerV2 = z.infer<typeof AskAnswerV2>;
 
-export const ASK_REFUSALS = ['not_available', 'invalid_question', 'continuation_invalid', 'not_configured', 'provider_not_compliant',
+export const ASK_REFUSALS = ['not_available', 'took_too_long', 'invalid_question', 'continuation_invalid', 'not_configured', 'provider_not_compliant',
   'budget_daily', 'budget_monthly', 'ai_control', 'protected_input', 'provider_error'] as const;
 export type AskRefusalCode = (typeof ASK_REFUSALS)[number];
 export const AskResultV2 = z.discriminatedUnion('outcome', [AskAnswerV2, refusalOf(ASK_REFUSALS)]);

@@ -1,7 +1,8 @@
 /**
  * AI-native P2-8, Ask on mobile — the shipped Ask screen (mobile/lib/ask.tsx) with only native views, transport,
  * navigation and identity injected. The server's turn is tested in test/mobile-ask-db.test.ts; this file pins what the
- * screen does with its answers: one question at a time, sent with the long command timeout; the reply as plain text;
+ * screen does with its answers: one question at a time, sent with the Ask timeout (past the server's deadline, short of
+ * the proxy's); the reply as plain text; a question cut at the deadline answered in plain words, not as an error;
  * "Open … ›" only for a screen the app knows; the continuation carried to the next question and dropped by New chat; a
  * Leave card as its summary that says to confirm on the web (no confirm control); a refusal in its own words; and a
  * failed send keeps the question.
@@ -79,7 +80,10 @@ describe('Ask screen', () => {
     expect(body).toEqual({ question: 'How much leave do I have?' });
     expect(query).toEqual({});expect(signal).toBeUndefined();
     expect(options).toEqual({ timeoutMs: f.ASK_TIMEOUT_MS });
-    expect(f.ASK_TIMEOUT_MS).toBeGreaterThan(180_000);
+    // Past the server's deadline, short of the proxy's read timeout: the app gets the closed answer, never a 504.
+    expect(f.ASK_TIMEOUT_MS).toBe(v2ask.ASK_CLIENT_TIMEOUT_MS);
+    expect(f.ASK_TIMEOUT_MS).toBeGreaterThan(v2ask.ASK_DEADLINE_MS);
+    expect(f.ASK_TIMEOUT_MS).toBeLessThan(v2ask.MOBILE_PROXY_READ_TIMEOUT_MS);
     // A screen the app knows opens it; one it does not know offers nothing.
     expect(screen.getAllByText(/^inboxOpen|^askOpen/)).toHaveLength(1);
     fireEvent.click(screen.getByText('inboxOpenLeave'));
@@ -161,6 +165,25 @@ describe('Ask screen', () => {
     expect(f.askRefusalText('budget_daily')).toBe('askBudgetDaily');
     expect(f.askRefusalText('something_newer')).toBe('askProviderError');
     expect(f.askRefusalText('constructor')).toBe('askProviderError');
+  });
+
+  it('answers a question the server cut at its deadline in plain words, not as an error, and keeps the question', async () => {
+    const f = fixture();
+    f.apiPostV2.mockResolvedValueOnce({ outcome: 'refused', code: 'took_too_long' })
+      .mockResolvedValueOnce(answer({ reply: 'Shorter answer.' }));
+    render(<f.AskScreen />);
+    type('Summarise everything about my leave, pay and claims this year.');send();
+    expect(await screen.findByText('askTookTooLong')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('askAnswering')).toBeNull();
+    expect(screen.queryByText('unavailable')).toBeNull();expect(screen.queryByText('genericError')).toBeNull();
+    // The words stay in the box, to shorten or send again; the conversation goes on (no continuation was given).
+    expect((screen.getByLabelText('askPlaceholder') as HTMLTextAreaElement).value).toBe('Summarise everything about my leave, pay and claims this year.');
+    expect(screen.getByLabelText('askPlaceholder')).not.toBeDisabled();
+    type('My leave this year?');send();
+    await screen.findByText('Shorter answer.');
+    expect(f.posted(1)[2]).toEqual({ question: 'My leave this year?' });
+    expect(f.askRefusalText('took_too_long')).toBe('askTookTooLong');
   });
 
   it('keeps the question when the send fails, and signs out when the session has ended', async () => {
