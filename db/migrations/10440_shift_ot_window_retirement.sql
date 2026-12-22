@@ -6,11 +6,14 @@
 --
 --  1. shift_ot_window.retired_from: the first date on which the window no longer applies; NULL (every existing row) = it applies
 --     to every date, exactly as today. The rows stay as history. A trigger lets the date be set once, by a group-wide HR
---     administrator, on a future date, when a finished check of the shift has no difference left without a reason; after that
---     the row can be neither changed nor removed (a shift nobody ever used can still be deleted, and takes its rows with it).
---  2. The check: shift_ot_window_comparison (one stored report of one shift), _line (an employee's closed month: overtime
---     minutes as recorded for pay and as they would be without the windows) and _acceptance (an employee's difference accepted with a
---     reason). A background job writes the report and nothing else.
+--     administrator, on a future date, when no check of the shift is running and the latest finished one leaves nothing
+--     without a reason (a difference, or a company with fewer than three closed months); after that the row can be neither
+--     changed nor removed (a shift nobody ever used can still be deleted, and takes its rows with it).
+--  2. The check: shift_ot_window_comparison (one stored report of one shift, there from the moment it is started, so that every
+--     administrator's check is seen by the others), _company (a company's closed months and its employees on the shift), _line
+--     (an employee's closed month: overtime minutes as recorded for pay and as they would be without the windows, and the days
+--     that could not be compared), _acceptance (an employee's difference accepted with a reason) and _company_acceptance (a
+--     company with too little closed payroll accepted with a reason). A background job writes the report and nothing else.
 --  3. The two bundled own-schedule reads (5082, 5083) also return the date. Each body is the applied one with that one field
 --     added; the migration stops if the installed body is not the reviewed one.
 --  4. One bulk_job_kind row for the check (tenant_queue: one runs at a time per customer).
@@ -18,9 +21,9 @@
 -- Access: a shift is shared by every company of the customer, so the report is read and written by a group-wide HR administrator
 -- only, as themselves and never by an AI agent. Row security on, not forced (as shift_ot_window and shift_auto_overtime).
 --
--- Additive: one nullable column without a default or backfill, three new tables, two trigger functions, one kind row. The
+-- Additive: one nullable column without a default or backfill, five new tables, two trigger functions, one kind row. The
 -- application of the previous release keeps working: it ignores the date and can still save windows that have none. No foreign
--- key to shift or employment: a stored report must not block a delete elsewhere (as 10330). Applies as the restricted owner.
+-- key to shift, company or employment: a stored report must not block a delete elsewhere (as 10330). Applies as the restricted owner.
 -- Carries no deployment authority.
 SET LOCAL lock_timeout = '5s';
 --> statement-breakpoint
@@ -35,44 +38,68 @@ $source_guard$;
 --> statement-breakpoint
 ALTER TABLE public.shift_ot_window ADD COLUMN retired_from date;
 --> statement-breakpoint
+-- Started: completed_at and stopped_at are both empty. Finished: completed_at and the digest of the settings it rests on.
+-- Stopped without a result: stopped_at, written by the background worker when its job ends any other way.
 CREATE TABLE public.shift_ot_window_comparison (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES public.tenant(id) ON DELETE CASCADE,
   shift_id uuid NOT NULL,
   bulk_job_id uuid NOT NULL,
-  -- The closed payroll months compared, per company that had employees on the shift: {"<company id>": ["2026-11", ...]}.
-  months jsonb NOT NULL,
-  settings_digest text NOT NULL,
+  settings_digest text,
   created_by_user_id uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   completed_at timestamptz,
+  stopped_at timestamptz,
   CONSTRAINT shift_ot_window_comparison_identity_uq UNIQUE (id, tenant_id),
   CONSTRAINT shift_ot_window_comparison_job_uq UNIQUE (bulk_job_id),
-  CONSTRAINT shift_ot_window_comparison_months_check CHECK (jsonb_typeof(months) = 'object' AND octet_length(months::text) <= 1048576),
-  CONSTRAINT shift_ot_window_comparison_digest_check CHECK (settings_digest ~ '^[0-9a-f]{64}$')
+  CONSTRAINT shift_ot_window_comparison_digest_check CHECK (settings_digest ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT shift_ot_window_comparison_state_check CHECK ((completed_at IS NULL) = (settings_digest IS NULL) AND (completed_at IS NULL OR stopped_at IS NULL))
 );
 --> statement-breakpoint
 CREATE INDEX shift_ot_window_comparison_shift_idx ON public.shift_ot_window_comparison (tenant_id, shift_id, created_at DESC);
 --> statement-breakpoint
--- One employee's closed month. `days` lists the dates that differ or could not be worked out again. `differs` is what retiring
--- the windows waits for.
+-- One company: `months`, its last closed payroll months ("YYYY-MM", newest first, at most three), and `people`, its employees who
+-- were or can be on the shift. `short_history`: it has such employees and fewer than three closed months to compare, so an
+-- equal result says little about it and retiring the windows waits for a reason.
+CREATE TABLE public.shift_ot_window_comparison_company (
+  comparison_id uuid NOT NULL,
+  company_id uuid NOT NULL,
+  tenant_id uuid NOT NULL,
+  months jsonb NOT NULL,
+  people integer NOT NULL,
+  short_history boolean NOT NULL GENERATED ALWAYS AS (people > 0 AND jsonb_array_length(months) < 3) STORED,
+  PRIMARY KEY (comparison_id, company_id),
+  CONSTRAINT shift_ot_window_comparison_company_report_fk FOREIGN KEY (comparison_id, tenant_id)
+   REFERENCES public.shift_ot_window_comparison (id, tenant_id) ON DELETE CASCADE,
+  CONSTRAINT shift_ot_window_comparison_company_people_check CHECK (people >= 0),
+  CONSTRAINT shift_ot_window_comparison_company_months_check CHECK (jsonb_typeof(months) = 'array' AND jsonb_array_length(months) <= 3
+   AND octet_length(months::text) <= 64)
+);
+--> statement-breakpoint
+-- One employee's closed month in one company. `days` lists the dates that differ and the dates that could not be compared, each
+-- with why; a day that could not be compared is not in days_compared. `differs` is what retiring the windows waits for.
 CREATE TABLE public.shift_ot_window_comparison_line (
   comparison_id uuid NOT NULL,
   employment_id uuid NOT NULL,
+  company_id uuid NOT NULL,
   month date NOT NULL,
   tenant_id uuid NOT NULL,
   recorded_minutes integer NOT NULL,
   proposed_minutes integer NOT NULL,
   days_compared integer NOT NULL,
   days_differing integer NOT NULL,
+  days_not_compared integer NOT NULL,
   days jsonb NOT NULL,
   differs boolean NOT NULL GENERATED ALWAYS AS (recorded_minutes <> proposed_minutes OR days_differing > 0) STORED,
-  PRIMARY KEY (comparison_id, employment_id, month),
+  PRIMARY KEY (comparison_id, employment_id, company_id, month),
   CONSTRAINT shift_ot_window_comparison_line_report_fk FOREIGN KEY (comparison_id, tenant_id)
    REFERENCES public.shift_ot_window_comparison (id, tenant_id) ON DELETE CASCADE,
+  CONSTRAINT shift_ot_window_comparison_line_company_fk FOREIGN KEY (comparison_id, company_id)
+   REFERENCES public.shift_ot_window_comparison_company (comparison_id, company_id) ON DELETE CASCADE,
   CONSTRAINT shift_ot_window_comparison_line_counts_check CHECK (recorded_minutes >= 0 AND proposed_minutes >= 0
-   AND days_compared > 0 AND days_differing BETWEEN 0 AND days_compared),
-  CONSTRAINT shift_ot_window_comparison_line_days_check CHECK (jsonb_typeof(days) = 'array' AND jsonb_array_length(days) = days_differing)
+   AND days_compared >= 0 AND days_not_compared >= 0 AND days_compared + days_not_compared > 0 AND days_differing BETWEEN 0 AND days_compared
+   AND (days_compared > 0 OR recorded_minutes + proposed_minutes = 0)),
+  CONSTRAINT shift_ot_window_comparison_line_days_check CHECK (jsonb_typeof(days) = 'array' AND jsonb_array_length(days) = days_differing + days_not_compared)
 );
 --> statement-breakpoint
 CREATE TABLE public.shift_ot_window_comparison_acceptance (
@@ -88,28 +115,54 @@ CREATE TABLE public.shift_ot_window_comparison_acceptance (
   CONSTRAINT shift_ot_window_comparison_acceptance_reason_check CHECK (length(btrim(reason)) BETWEEN 1 AND 500)
 );
 --> statement-breakpoint
-REVOKE ALL ON public.shift_ot_window_comparison, public.shift_ot_window_comparison_line, public.shift_ot_window_comparison_acceptance FROM PUBLIC, ai_hr_app;
+CREATE TABLE public.shift_ot_window_comparison_company_acceptance (
+  comparison_id uuid NOT NULL,
+  company_id uuid NOT NULL,
+  tenant_id uuid NOT NULL,
+  reason text NOT NULL,
+  accepted_by_user_id uuid NOT NULL,
+  accepted_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (comparison_id, company_id),
+  CONSTRAINT shift_ot_window_comparison_company_acceptance_report_fk FOREIGN KEY (comparison_id, tenant_id)
+   REFERENCES public.shift_ot_window_comparison (id, tenant_id) ON DELETE CASCADE,
+  CONSTRAINT shift_ot_window_comparison_company_acceptance_reason_check CHECK (length(btrim(reason)) BETWEEN 1 AND 500)
+);
 --> statement-breakpoint
-GRANT SELECT, INSERT ON public.shift_ot_window_comparison, public.shift_ot_window_comparison_line, public.shift_ot_window_comparison_acceptance TO ai_hr_app;
+REVOKE ALL ON public.shift_ot_window_comparison, public.shift_ot_window_comparison_company, public.shift_ot_window_comparison_line,
+ public.shift_ot_window_comparison_acceptance, public.shift_ot_window_comparison_company_acceptance FROM PUBLIC, ai_hr_app;
 --> statement-breakpoint
-GRANT UPDATE (completed_at) ON public.shift_ot_window_comparison TO ai_hr_app;
+GRANT SELECT, INSERT ON public.shift_ot_window_comparison, public.shift_ot_window_comparison_company, public.shift_ot_window_comparison_line,
+ public.shift_ot_window_comparison_acceptance, public.shift_ot_window_comparison_company_acceptance TO ai_hr_app;
+--> statement-breakpoint
+GRANT UPDATE (completed_at, settings_digest) ON public.shift_ot_window_comparison TO ai_hr_app;
 --> statement-breakpoint
 ALTER TABLE public.shift_ot_window_comparison ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.shift_ot_window_comparison_company ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE public.shift_ot_window_comparison_line ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE public.shift_ot_window_comparison_acceptance ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.shift_ot_window_comparison_company_acceptance ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY shift_ot_window_comparison_read ON public.shift_ot_window_comparison FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()));
 --> statement-breakpoint
 CREATE POLICY shift_ot_window_comparison_insert ON public.shift_ot_window_comparison FOR INSERT
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL
-  AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL);
+  AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL AND stopped_at IS NULL);
 --> statement-breakpoint
 CREATE POLICY shift_ot_window_comparison_complete ON public.shift_ot_window_comparison FOR UPDATE
- USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL)
+ USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL
+  AND stopped_at IS NULL)
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND completed_at IS NOT NULL);
+--> statement-breakpoint
+CREATE POLICY shift_ot_window_comparison_company_read ON public.shift_ot_window_comparison_company FOR SELECT
+ USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()));
+--> statement-breakpoint
+CREATE POLICY shift_ot_window_comparison_company_insert ON public.shift_ot_window_comparison_company FOR INSERT
+ WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL);
 --> statement-breakpoint
 CREATE POLICY shift_ot_window_comparison_line_read ON public.shift_ot_window_comparison_line FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()));
@@ -124,32 +177,57 @@ CREATE POLICY shift_ot_window_comparison_acceptance_insert ON public.shift_ot_wi
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL
   AND accepted_by_user_id = (SELECT app.current_user_id()));
 --> statement-breakpoint
--- A finished report keeps its figures, and only a difference of a finished report can be accepted.
+CREATE POLICY shift_ot_window_comparison_company_acceptance_read ON public.shift_ot_window_comparison_company_acceptance FOR SELECT
+ USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()));
+--> statement-breakpoint
+CREATE POLICY shift_ot_window_comparison_company_acceptance_insert ON public.shift_ot_window_comparison_company_acceptance FOR INSERT
+ WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL
+  AND accepted_by_user_id = (SELECT app.current_user_id()));
+--> statement-breakpoint
+-- A finished report keeps its figures; only a difference, or a company with too little closed payroll, of a finished report can be
+-- accepted. Asked once for all the rows a statement adds, never once per row; one wrong row refuses the whole statement.
 CREATE FUNCTION app.guard_shift_ot_window_comparison_rows() RETURNS trigger LANGUAGE plpgsql
  SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE report public.shift_ot_window_comparison;
+DECLARE outside boolean;refused boolean;
 BEGIN
- SELECT * INTO report FROM public.shift_ot_window_comparison WHERE id=NEW.comparison_id AND tenant_id=NEW.tenant_id;
- IF NOT FOUND THEN RAISE EXCEPTION 'The check is outside your administrator scope' USING ERRCODE='42501';END IF;
  IF TG_TABLE_NAME='shift_ot_window_comparison_acceptance' THEN
-  IF report.completed_at IS NULL OR NOT EXISTS(SELECT 1 FROM public.shift_ot_window_comparison_line l
-   WHERE l.comparison_id=NEW.comparison_id AND l.employment_id=NEW.employment_id AND l.differs) THEN
-   RAISE EXCEPTION 'Accept a difference of a finished check' USING ERRCODE='23514';END IF;
- ELSIF report.completed_at IS NOT NULL OR report.created_by_user_id IS DISTINCT FROM app.current_user_id() THEN
-  RAISE EXCEPTION 'A finished check keeps its figures' USING ERRCODE='23514';END IF;
- RETURN NEW;
+  SELECT bool_or(r.id IS NULL),bool_or(r.completed_at IS NULL OR l.employment_id IS NULL) INTO outside,refused FROM added a
+   LEFT JOIN public.shift_ot_window_comparison r ON r.id=a.comparison_id AND r.tenant_id=a.tenant_id
+   LEFT JOIN public.shift_ot_window_comparison_line l ON l.comparison_id=a.comparison_id AND l.employment_id=a.employment_id AND l.differs;
+ ELSIF TG_TABLE_NAME='shift_ot_window_comparison_company_acceptance' THEN
+  SELECT bool_or(r.id IS NULL),bool_or(r.completed_at IS NULL OR c.company_id IS NULL) INTO outside,refused FROM added a
+   LEFT JOIN public.shift_ot_window_comparison r ON r.id=a.comparison_id AND r.tenant_id=a.tenant_id
+   LEFT JOIN public.shift_ot_window_comparison_company c ON c.comparison_id=a.comparison_id AND c.company_id=a.company_id AND c.short_history;
+ ELSE
+  SELECT bool_or(r.id IS NULL),bool_or(r.completed_at IS NOT NULL OR r.stopped_at IS NOT NULL OR r.created_by_user_id IS DISTINCT FROM (SELECT app.current_user_id()))
+   INTO outside,refused FROM added a LEFT JOIN public.shift_ot_window_comparison r ON r.id=a.comparison_id AND r.tenant_id=a.tenant_id;
+ END IF;
+ IF outside THEN RAISE EXCEPTION 'The check is outside your administrator scope' USING ERRCODE='42501';END IF;
+ IF refused AND TG_TABLE_NAME='shift_ot_window_comparison_acceptance' THEN
+  RAISE EXCEPTION 'Accept a difference of a finished check' USING ERRCODE='23514';END IF;
+ IF refused AND TG_TABLE_NAME='shift_ot_window_comparison_company_acceptance' THEN
+  RAISE EXCEPTION 'Accept a company with fewer than three closed months of a finished check' USING ERRCODE='23514';END IF;
+ IF refused THEN RAISE EXCEPTION 'A finished check keeps its figures' USING ERRCODE='23514';END IF;
+ RETURN NULL;
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.guard_shift_ot_window_comparison_rows() FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
-CREATE TRIGGER shift_ot_window_comparison_line_guard BEFORE INSERT ON public.shift_ot_window_comparison_line
- FOR EACH ROW EXECUTE FUNCTION app.guard_shift_ot_window_comparison_rows();
+CREATE TRIGGER shift_ot_window_comparison_company_guard AFTER INSERT ON public.shift_ot_window_comparison_company
+ REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION app.guard_shift_ot_window_comparison_rows();
 --> statement-breakpoint
-CREATE TRIGGER shift_ot_window_comparison_acceptance_guard BEFORE INSERT ON public.shift_ot_window_comparison_acceptance
- FOR EACH ROW EXECUTE FUNCTION app.guard_shift_ot_window_comparison_rows();
+CREATE TRIGGER shift_ot_window_comparison_line_guard AFTER INSERT ON public.shift_ot_window_comparison_line
+ REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION app.guard_shift_ot_window_comparison_rows();
+--> statement-breakpoint
+CREATE TRIGGER shift_ot_window_comparison_acceptance_guard AFTER INSERT ON public.shift_ot_window_comparison_acceptance
+ REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION app.guard_shift_ot_window_comparison_rows();
+--> statement-breakpoint
+CREATE TRIGGER shift_ot_window_comparison_company_acceptance_guard AFTER INSERT ON public.shift_ot_window_comparison_company_acceptance
+ REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION app.guard_shift_ot_window_comparison_rows();
 --> statement-breakpoint
 -- The end date itself. Whether the settings still match the check is asked by the one writer (core/shift-ot-window-retirement.ts)
--- under the same configuration locks that every shift save takes.
+-- under the same configuration locks that every shift save takes. While any administrator's check of the shift is running, what it
+-- will find is not known yet, so nobody can end the windows.
 CREATE FUNCTION app.guard_shift_ot_window_retirement() RETURNS trigger LANGUAGE plpgsql
  SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE report public.shift_ot_window_comparison;
@@ -169,12 +247,17 @@ BEGIN
   RAISE EXCEPTION 'Ending an overtime window changes its end date only' USING ERRCODE='23514';END IF;
  IF NEW.retired_from<=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date THEN
   RAISE EXCEPTION 'End overtime windows on a future date' USING ERRCODE='23514';END IF;
+ IF EXISTS(SELECT 1 FROM public.shift_ot_window_comparison c WHERE c.tenant_id=NEW.tenant_id AND c.shift_id=NEW.shift_id AND c.completed_at IS NULL AND c.stopped_at IS NULL) THEN
+  RAISE EXCEPTION 'A check of this shift is still running' USING ERRCODE='23514';END IF;
  SELECT * INTO report FROM public.shift_ot_window_comparison
   WHERE tenant_id=NEW.tenant_id AND shift_id=NEW.shift_id AND completed_at IS NOT NULL ORDER BY created_at DESC,id DESC LIMIT 1;
  IF NOT FOUND THEN RAISE EXCEPTION 'Check the last closed months before ending overtime windows' USING ERRCODE='23514';END IF;
  IF EXISTS(SELECT 1 FROM public.shift_ot_window_comparison_line l WHERE l.comparison_id=report.id AND l.differs
   AND NOT EXISTS(SELECT 1 FROM public.shift_ot_window_comparison_acceptance a WHERE a.comparison_id=l.comparison_id AND a.employment_id=l.employment_id)) THEN
   RAISE EXCEPTION 'Every difference must be zero or accepted with a reason' USING ERRCODE='23514';END IF;
+ IF EXISTS(SELECT 1 FROM public.shift_ot_window_comparison_company c WHERE c.comparison_id=report.id AND c.short_history
+  AND NOT EXISTS(SELECT 1 FROM public.shift_ot_window_comparison_company_acceptance a WHERE a.comparison_id=c.comparison_id AND a.company_id=c.company_id)) THEN
+  RAISE EXCEPTION 'A company with fewer than three closed months must be accepted with a reason' USING ERRCODE='23514';END IF;
  RETURN NEW;
 END $$;
 --> statement-breakpoint

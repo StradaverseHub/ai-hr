@@ -1,6 +1,6 @@
-/** A shift's overtime time windows as they are stored. No screen or service adds or changes them any more (board cd72cebb,
- * docs/adr/2026-12-22-shift-overtime-windows-end.md), so tests about shifts that still have them put the rows in directly, as
- * the retired editor stored them: in grid order, 'HH:MM' times. */
+/** A shift's overtime time windows as they are stored. The editor only changes windows a shift already has (board cd72cebb,
+ * docs/adr/2026-12-22-shift-overtime-windows-end.md), so tests about shifts with windows put the first rows in directly, as the
+ * editor stores them: in grid order, 'HH:MM' times. */
 import {asc,eq} from 'drizzle-orm';
 import * as schema from '../../db/schema';
 import {owner} from '../harness';

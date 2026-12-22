@@ -1,13 +1,17 @@
 /** Board cd72cebb, Stage 1 — "Overtime windows of a shift": the page app/admin/attendance/[shiftId]/overtime-windows/page.tsx and
- * its three server actions (ADR 0181 read budgets), on the fictional 71-company group fixture.
+ * its server actions, with the shift page's own save of the windows (ADR 0181 read budgets), on the fictional 71-company group
+ * fixture.
  *
  *  - starting the check queues exactly one background job and compares nothing in the request; reading the page, accepting 200
- *    employees and ending the windows stay within BUDGETS;
+ *    employees, accepting companies, saving the windows and ending them stay within BUDGETS;
  *  - forged posts are refused on the server: an administrator granted every company one by one, a one-company administrator, an
- *    employee, another customer's shift;
- *  - the windows cannot be ended without a finished check, with an open difference, after a setting or a closed month changed, or
- *    on a date that is not in the future; each refusal changes nothing;
- *  - the database says the same without the service, keeps finished reports as they are and dated windows as history.
+ *    employee, a group-wide administrator without every company's payroll, another customer's shift;
+ *  - the windows cannot be ended without a finished check, while anybody's check of the shift runs, with an open difference, with a
+ *    company of fewer than three closed months nobody accepted, after a setting or a closed month changed, or on a date that is
+ *    not in the future; each refusal changes nothing;
+ *  - until they have an end date the windows can be changed, never emptied, and a change makes the check out of date;
+ *  - the database says the same without the service, once per statement, keeps finished reports as they are and dated windows as
+ *    history.
  * What the check finds is test/shift-ot-window-comparison-cd72cebb.test.ts. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {createElement} from 'react';
@@ -31,9 +35,12 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import ShiftOvertimeWindowsPage from '../app/admin/attendance/[shiftId]/overtime-windows/page';
-import {acceptShiftWindowDifferencesAction,endShiftWindowsAction,startShiftWindowCheckAction} from '../app/admin/attendance/[shiftId]/overtime-windows/actions';
+import {acceptShiftWindowCompaniesAction,acceptShiftWindowDifferencesAction,endShiftWindowsAction,saveShiftWindowsAction,startShiftWindowCheckAction} from '../app/admin/attendance/[shiftId]/overtime-windows/actions';
+import {requestBulkJobCancel} from '../core/bulk-job';
+import {BULK_JOB_HANDLERS} from '../core/bulk-job-handlers';
+import {runBulkJobTick} from '../core/bulk-job-worker';
 import {createShift,deleteShift,updateShift} from '../core/roster';
-import {shiftWindowRetirementView,shiftWindowSettingsTx} from '../core/shift-ot-window-retirement';
+import {shiftWindowRetirementView,shiftWindowSettingsTx,startShiftWindowComparison} from '../core/shift-ot-window-retirement';
 import type {ActionNavigation} from '../lib/action-navigation';
 import {formatDmy} from '../lib/date-display';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
@@ -41,16 +48,20 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 import {seedShiftOtWindows,shiftOtWindowRows} from './helpers/shift-ot-windows';
-import {closeMonth,monthBefore} from './helpers/shift-window-fixture';
+import {closeMonth,groupAdmin,monthBefore} from './helpers/shift-window-fixture';
 import {explainStatements,observeStatements} from './helpers/statement-observer';
 
-type Key='page'|'start'|'accept'|'end';
-/** The measured values. Budgets only go down. */
+type Key='page'|'start'|'accept'|'acceptCompanies'|'end'|'save';
+/** Budgets only go down, except with a reason: after the review of 22 December 2026 the page also reads the companies (+1), a
+ * start locks the shift and stores its unfinished report (+2), accepting asks for payroll authority (+1), and ending reads the
+ * companies of the report and those with people on the shift now (+2). `save` writes two windows. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- page:{transactions:1,statements:8},
- start:{transactions:1,statements:6},
- accept:{transactions:1,statements:6},
- end:{transactions:1,statements:12},
+ page:{transactions:1,statements:9},
+ start:{transactions:1,statements:8},
+ accept:{transactions:1,statements:7},
+ acceptCompanies:{transactions:1,statements:7},
+ end:{transactions:1,statements:14},
+ save:{transactions:1,statements:10},
 };
 const DIFFERING=230,EMPLOYEES=250;
 const hrDay=createPinnedHrDay(),day=hrDay.day;
@@ -83,21 +94,36 @@ const act=async(action:(form:FormData)=>Promise<ActionNavigation>,fields:[string
 };
 const start=(on?:string)=>act(startShiftWindowCheckAction,[],on);
 const accept=(comparisonId:string,employmentIds:readonly string[],reason='Fictional reason')=>act(acceptShiftWindowDifferencesAction,[['comparisonId',comparisonId],['reason',reason],...employmentIds.map((id):[string,string]=>['employmentId',id])]);
+const acceptCompanies=(comparisonId:string,companyIds:readonly string[],reason='Fictional reason')=>act(acceptShiftWindowCompaniesAction,[['comparisonId',comparisonId],['reason',reason],...companyIds.map((id):[string,string]=>['companyId',id])]);
+const save=(windows:readonly Record<string,unknown>[],on?:string)=>act(saveShiftWindowsAction,[['otWindows',JSON.stringify(windows)]],on);
 const end=(comparisonId:string,retiredFrom=day(5))=>act(endShiftWindowsAction,[['comparisonId',comparisonId],['retiredFrom',retiredFrom]]);
 const refused=(code:string)=>({toast:null,error:`admin.shiftWindows.refused.${code}`});
 const page=()=>serverTreeSnapshot(createElement(ShiftOvertimeWindowsPage,{params:Promise.resolve({shiftId}),searchParams:Promise.resolve({})}));
 const dates=async(on=shiftId)=>(await shiftOtWindowRows(on)).map(row=>row.retiredFrom);
-/** A finished check of the shift as the worker leaves it, in which the first `differing` of `employees` employees differ. */
-async function finishedCheck(differing=0,employees=differing){
+type Company={companyId:string;months:number;people:number};
+/** A finished check of the shift as the worker leaves it, in which the first `differing` of `employees` employees differ. They are
+ * all of one company with three closed months unless `companies` says otherwise. */
+async function finishedCheck(differing=0,employees=differing,companies:readonly Company[]=[{companyId:fixture.operatingCompanyIds[0],months:3,people:employees}]){
  const ctx=session('group'),id=randomUUID(),month=`${monthBefore(hrDay.today(),1)}-01`;
  await withTenant(ctx,async tx=>{
-  const {digest,months}=await shiftWindowSettingsTx(tx,ctx,shiftId);
-  await tx.insert(schema.shiftOtWindowComparison).values({id,tenantId:b.tenantId,shiftId,bulkJobId:randomUUID(),months,settingsDigest:digest,createdByUserId:ctx.userId!});
-  if(employees)await tx.insert(schema.shiftOtWindowComparisonLine).values(fixture.employmentIds.slice(0,employees).map((employmentId,index)=>({comparisonId:id,employmentId,month,tenantId:b.tenantId,
-   recordedMinutes:60,proposedMinutes:index<differing?120:60,daysCompared:1,daysDiffering:index<differing?1:0,days:index<differing?[{date:month,recorded:60,without:120}]:[]})));
-  await tx.update(schema.shiftOtWindowComparison).set({completedAt:sql`now()`}).where(eq(schema.shiftOtWindowComparison.id,id));
+  const {digest}=await shiftWindowSettingsTx(tx,ctx,shiftId);
+  await tx.insert(schema.shiftOtWindowComparison).values({id,tenantId:b.tenantId,shiftId,bulkJobId:randomUUID(),createdByUserId:ctx.userId!});
+  await tx.insert(schema.shiftOtWindowComparisonCompany).values(companies.map(row=>({comparisonId:id,companyId:row.companyId,tenantId:b.tenantId,people:row.people,
+   months:[1,2,3].slice(0,row.months).map(back=>monthBefore(hrDay.today(),back))})));
+  if(employees)await tx.insert(schema.shiftOtWindowComparisonLine).values(fixture.employmentIds.slice(0,employees).map((employmentId,index)=>({comparisonId:id,employmentId,companyId:companies[0].companyId,month,tenantId:b.tenantId,
+   recordedMinutes:60,proposedMinutes:index<differing?120:60,daysCompared:1,daysDiffering:index<differing?1:0,daysNotCompared:0,days:index<differing?[{date:month,recorded:60,without:120}]:[]})));
+  await tx.update(schema.shiftOtWindowComparison).set({completedAt:sql`now()`,settingsDigest:digest}).where(eq(schema.shiftOtWindowComparison.id,id));
  });
  return id;
+}
+/** Runs the real worker until this check's report says how it ended. */
+async function finishedOrStopped(jobId:string){
+ for(let i=0;i<2_000;i++){
+  const [row]=await owner.client<{ended:boolean;stopped:boolean}[]>`select (completed_at is not null or stopped_at is not null) as ended,stopped_at is not null as stopped from shift_ot_window_comparison where bulk_job_id=${jobId}::uuid`;
+  if(row.ended)return row.stopped?'stopped':'finished';
+  if(!await runBulkJobTick(owner.client,{handlers:BULK_JOB_HANDLERS}))await new Promise(resolve=>setTimeout(resolve,20));
+ }
+ throw new Error('The check did not end');
 }
 async function measure<T>(key:Key,work:()=>Promise<T>){
  const run=await observeStatements(work);
@@ -113,13 +139,14 @@ async function measure<T>(key:Key,work:()=>Promise<T>){
 describe('cd72cebb: the page and its actions at group scale',()=>{
  it('queues one check and compares nothing in the request; the page follows it',async()=>{
   // Warm the connection first: the driver's one-time type lookup must not be counted.
-  await start();await owner.client`delete from bulk_job`;
+  await start();await owner.client`delete from bulk_job`;await owner.client`delete from shift_ot_window_comparison`;
   expect(await measure('start',()=>start())).toEqual({path:`/admin/attendance/${shiftId}/overtime-windows`,toast:'admin.shiftWindows.started',error:null});
   const jobs=await owner.client<{kind:string;state:string;input:{shiftId:string}}[]>`select kind,state,input from bulk_job`;
   expect(jobs.map(job=>[job.kind,job.state,job.input.shiftId])).toEqual([['shift_ot_window_comparison','queued',shiftId]]);
-  expect(await owner.db.$count(schema.shiftOtWindowComparison)).toBe(0);
+  expect(await owner.db.select().from(schema.shiftOtWindowComparison),'one unfinished report for the others to see').toMatchObject([{shiftId,settingsDigest:null,completedAt:null,stoppedAt:null}]);
+  expect(await owner.db.$count(schema.shiftOtWindowComparisonLine)).toBe(0);
   const seen=JSON.stringify(await page());
-  expect(seen).toContain('admin.shiftWindows.jobQueued');expect(seen).toContain('admin.shiftWindows.blockedRunning');
+  expect(seen).toContain('admin.shiftWindows.jobQueued');expect(seen).toContain('admin.shiftWindows.blockedRunning');expect(seen,'their own check').not.toContain('admin.shiftWindows.runningElsewhere');
   expect(seen,'no second start while it waits').not.toContain('admin.shiftWindows.run"');
  },600_000);
 
@@ -155,11 +182,18 @@ describe('cd72cebb: the page and its actions at group scale',()=>{
 
  it('refuses forged posts, and everyone else reads the windows without the check',async()=>{
   const id=await finishedCheck(1);
-  const posts=[()=>start(),()=>accept(id,fixture.employmentIds.slice(0,1)),()=>end(id)];
+  const posts=[()=>start(),()=>accept(id,fixture.employmentIds.slice(0,1)),()=>acceptCompanies(id,fixture.operatingCompanyIds.slice(0,1)),()=>end(id)];
   for(const ctx of [session('multi'),session('single'),employee()]){
    state.session=ctx;
    for(const post of posts)expect(await post()).toMatchObject(refused('notAllowed'));
   }
+  // Changing the windows is every administrator's, as any other shift save, and nobody else's.
+  const before=await shiftOtWindowRows(shiftId);
+  state.session=employee();
+  const post=await save([{startTime:'18:00',endTime:'20:00'}]);expect(post.toast).toBeNull();expect(post.error).toBeTruthy();
+  as('group');
+  const foreign=await save([{startTime:'18:00',endTime:'20:00'}],foreignShift);expect(foreign.toast).toBeNull();expect(foreign.error).toBeTruthy();
+  expect(await shiftOtWindowRows(shiftId)).toEqual(before);expect(await shiftOtWindowRows(foreignShift)).toMatchObject([{endTime:'19:00:00'}]);
   as('single');
   const seen=JSON.stringify(await page());
   expect(seen).toContain('admin.shiftWindows.readOnly');expect(seen).toContain('Evening');
@@ -201,6 +235,85 @@ describe('cd72cebb: the page and its actions at group scale',()=>{
   expect(await end(id,day(366))).toMatchObject({error:null});
   expect(await dates()).toEqual([day(366),day(366)]);
  },300_000);
+
+ it('shows each company\'s closed months and people, and waits for a reason where people are on the shift with fewer than three',async()=>{
+  const [full,one,none,empty]=fixture.operatingCompanyIds;
+  const id=await finishedCheck(0,3,[{companyId:full,months:3,people:3},{companyId:one,months:1,people:2},{companyId:none,months:0,people:4},{companyId:empty,months:2,people:0}]);
+  const {companies,openCompanies}=(await shiftWindowRetirementView(session('group'),shiftId))!.check!.report!,months=(count:number)=>[3,2,1].slice(3-count).map(back=>monthBefore(hrDay.today(),back));
+  expect(openCompanies).toBe(2);
+  expect(companies.slice(0,2).every(row=>row.short&&row.accepted===null),'the open ones first').toBe(true);
+  expect(new Map(companies.map(row=>[row.companyId,[row.people,row.compared,row.months,row.short]]))).toEqual(new Map([[full,[3,3,months(3),false]],[one,[2,0,months(1),true]],[none,[4,0,[],true]]]));
+  const seen=JSON.stringify(await page());
+  expect(seen).toContain('admin.shiftWindows.blockedCompanies{\\"count\\":2}');expect(seen).toContain('admin.shiftWindows.noClosedMonths');expect(seen).toContain('admin.shiftWindows.people');
+  expect(seen,'no end date to choose yet').not.toContain('"name":"retiredFrom"');
+  expect(await end(id)).toMatchObject(refused('companies'));
+  for(const [reason,ids,code] of [[' ',[one],'reason'],['x'.repeat(501),[one],'reason'],['Fictional',[],'companyChoice'],['Fictional',['nobody'],'companyChoice'],['Fictional',[randomUUID()],'companyChoice'],
+   ['Fictional',[one,full],'companyChoice'],['Fictional',[empty],'companyChoice']] as const)expect(await acceptCompanies(id,ids,reason)).toMatchObject(refused(code));
+  expect(await measure('acceptCompanies',()=>acceptCompanies(id,[one],' New team, first month '))).toMatchObject({toast:'admin.shiftWindows.companiesAcceptedToast{"count":1}',error:null});
+  expect(await end(id),'one company is still open').toMatchObject(refused('companies'));
+  expect(await acceptCompanies(id,[one,none])).toMatchObject({toast:'admin.shiftWindows.companiesAcceptedToast{"count":1}'});
+  expect(JSON.stringify(await page())).toContain('New team, first month');
+  const events=await owner.db.select({payload:schema.domainEvent.payload}).from(schema.domainEvent).where(sql`${schema.domainEvent.aggregateId}=${shiftId} and ${schema.domainEvent.eventType}='shift.ot-windows.companies-accepted'`).orderBy(schema.domainEvent.occurredAt);
+  expect(events.map(event=>event.payload)).toEqual([{comparisonId:id,companies:[{companyId:one,months:[monthBefore(hrDay.today(),1)],people:2}],reason:'New team, first month'},{comparisonId:id,companies:[{companyId:none,months:[],people:4}],reason:'Fictional reason'}]);
+  expect(await end(id)).toMatchObject({error:null});
+  expect(await dates()).toEqual([day(5),day(5)]);
+ },300_000);
+
+ it('asks payroll authority over every company to accept, as to check and to end',async()=>{
+  const [first,short]=fixture.operatingCompanyIds,id=await finishedCheck(1,1,[{companyId:first,months:3,people:1},{companyId:short,months:1,people:1}]);
+  // Group-wide for HR, with one company's payroll.
+  state.session={...session('group'),roles:['super_admin'],grants:[{role:'super_admin',companyId:first}]} satisfies SessionContext;
+  for(const post of [()=>start(),()=>accept(id,fixture.employmentIds.slice(0,1)),()=>acceptCompanies(id,[short]),()=>end(id)])expect(await post()).toMatchObject(refused('payroll'));
+  expect(await owner.db.$count(schema.shiftOtWindowComparisonAcceptance,eq(schema.shiftOtWindowComparisonAcceptance.comparisonId,id))).toBe(0);
+  expect(await owner.db.$count(schema.shiftOtWindowComparisonCompanyAcceptance,eq(schema.shiftOtWindowComparisonCompanyAcceptance.comparisonId,id))).toBe(0);
+  as('group');
+  expect(await accept(id,fixture.employmentIds.slice(0,1))).toMatchObject({error:null});expect(await acceptCompanies(id,[short])).toMatchObject({error:null});
+ },300_000);
+
+ it('waits for another administrator\'s check of the shift, and not for one that stopped or for another shift\'s',async()=>{
+  const id=await finishedCheck(),colleague=groupAdmin(b),elsewhere=(await createShift(adminCtx(b),{...shiftInput,code:'OWX_'+randomUUID().slice(0,6),name:`Fictional ${randomUUID()}`})).id;
+  await seedShiftOtWindows(b.tenantId,elsewhere,[{startTime:'18:00',endTime:'19:00'}]);
+  expect(colleague.userId).not.toBe(session('group').userId);
+  const {jobId}=await startShiftWindowComparison(colleague,{shiftId});
+  expect(await end(id)).toMatchObject(refused('running'));
+  const seen=JSON.stringify(await page());
+  expect(seen).toContain('admin.shiftWindows.runningElsewhere');expect(seen,'no end date to choose').not.toContain('"name":"retiredFrom"');
+  await requestBulkJobCancel(colleague,jobId);
+  expect(await finishedOrStopped(jobId)).toBe('stopped');
+  expect(JSON.stringify(await page())).not.toContain('admin.shiftWindows.runningElsewhere');
+  // One whose administrator has lost the role meanwhile ends too, although nobody can act for them any more.
+  const roles=await owner.db.select().from(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId,b.adminUserId));expect(roles.length).toBeGreaterThan(0);
+  const lost=await startShiftWindowComparison(colleague,{shiftId});
+  await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId,b.adminUserId));
+  try{
+   expect(await end(id)).toMatchObject(refused('running'));
+   expect(await finishedOrStopped(lost.jobId)).toBe('stopped');
+  }finally{await owner.db.insert(schema.roleAssignment).values(roles);}
+  await startShiftWindowComparison(colleague,{shiftId:elsewhere});
+  expect(await end(id)).toMatchObject({error:null});
+  expect(await dates()).toEqual([day(5),day(5)]);
+ },600_000);
+
+ it('lets the windows be changed until they have an end date, never emptied, and a change makes the check out of date',async()=>{
+  const id=await finishedCheck(),[before,evening]=await shiftOtWindowRows(shiftId);
+  const grid=(endTime:string)=>[{id:before.id,label:'Before',startTime:'07:00',endTime:'09:00',endNextDay:false},{id:evening.id,label:'Evening',startTime:'18:00',endTime,endNextDay:false}];
+  // Any administrator may, and nothing changed: the check still stands.
+  as('single');
+  expect(await save(grid('19:00'))).toEqual({path:`/admin/attendance/${shiftId}`,toast:'admin.shiftWindows.windowsSaved',error:null});
+  as('group');
+  expect((await shiftWindowRetirementView(session('group'),shiftId))?.check?.report).toMatchObject({current:true});
+  expect(await measure('save',()=>save(grid('20:00')))).toMatchObject({toast:'admin.shiftWindows.windowsSaved'});
+  expect((await shiftOtWindowRows(shiftId)).map(row=>[row.id,row.endTime])).toEqual([[before.id,'09:00:00'],[evening.id,'20:00:00']]);
+  expect((await shiftWindowRetirementView(session('group'),shiftId))?.check?.report).toMatchObject({current:false});
+  expect(await end(id)).toMatchObject(refused('changed'));
+  expect(await save([])).toMatchObject(refused('lastWindow'));
+  const plain=(await createShift(adminCtx(b),{...shiftInput,code:'OWP_'+randomUUID().slice(0,6),name:`Fictional ${randomUUID()}`})).id;
+  expect(await save([{startTime:'18:00',endTime:'19:00'}],plain),'a shift without windows gets none').toMatchObject(refused('noWindows'));
+  expect(await shiftOtWindowRows(plain)).toEqual([]);
+  expect(await end(await finishedCheck())).toMatchObject({error:null});
+  expect(await save(grid('21:00'))).toMatchObject(refused('alreadyEnded'));
+  expect((await shiftOtWindowRows(shiftId)).map(row=>[row.endTime,row.retiredFrom])).toEqual([['09:00:00',day(5)],['20:00:00',day(5)]]);
+ },300_000);
 });
 
 describe('cd72cebb: the database holds the same rules without the service',()=>{
@@ -212,6 +325,12 @@ describe('cd72cebb: the database holds the same rules without the service',()=>{
   expect(await code(retire(session('group'),day(5))),'an open difference').toBe('23514');
   for(const persona of ['multi','single'] as const)expect(await code(retire(session(persona),day(5))),persona).toBe('42501');
   await accept(id,fixture.employmentIds.slice(0,1));
+  const short=fixture.operatingCompanyIds[1],second=await finishedCheck(0,0,[{companyId:short,months:2,people:1}]);
+  expect(await code(retire(session('group'),day(5))),'a company with two closed months').toBe('23514');
+  await acceptCompanies(second,[short]);
+  await startShiftWindowComparison(groupAdmin(b),{shiftId});
+  expect(await code(retire(session('group'),day(5))),'another administrator\'s check is running').toBe('23514');
+  await owner.client`update shift_ot_window_comparison set stopped_at=now() where shift_id=${shiftId}::uuid and completed_at is null`;
   expect(await code(retire(session('group'),day(0))),'today').toBe('23514');
   expect(await code(withTenant(session('group'),tx=>tx.update(schema.shiftOtWindow).set({retiredFrom:day(5),endTime:'20:00'}).where(eq(schema.shiftOtWindow.shiftId,shiftId)))),'the date and nothing else').toBe('23514');
   expect(await code(retire(session('group'),day(5)))).toBe('accepted');
@@ -227,7 +346,7 @@ describe('cd72cebb: the database holds the same rules without the service',()=>{
 
  it('keeps a finished check as it is, readable by the group-wide administrators of the customer only',async()=>{
   const id=await finishedCheck(1,2),[first,second,third]=fixture.employmentIds,group=session('group');
-  const line=(employmentId:string)=>({comparisonId:id,employmentId,month:`${monthBefore(hrDay.today(),2)}-01`,tenantId:b.tenantId,recordedMinutes:0,proposedMinutes:0,daysCompared:1,daysDiffering:0,days:[]});
+  const line=(employmentId:string)=>({comparisonId:id,employmentId,companyId:fixture.operatingCompanyIds[0],month:`${monthBefore(hrDay.today(),2)}-01`,tenantId:b.tenantId,recordedMinutes:0,proposedMinutes:0,daysCompared:1,daysDiffering:0,daysNotCompared:0,days:[]});
   const acceptance=(employmentId:string,ctx=group)=>withTenant(ctx,tx=>tx.insert(schema.shiftOtWindowComparisonAcceptance).values({comparisonId:id,employmentId,tenantId:b.tenantId,reason:'Fictional',acceptedByUserId:ctx.userId!}));
   expect(await code(withTenant(group,tx=>tx.insert(schema.shiftOtWindowComparisonLine).values(line(third))))).toBe('23514');
   expect(await code(withTenant(group,tx=>tx.update(schema.shiftOtWindowComparisonLine).set({proposedMinutes:60})))).toBe('42501');
@@ -239,5 +358,40 @@ describe('cd72cebb: the database holds the same rules without the service',()=>{
    (await tx.select({id:schema.shiftOtWindowComparisonLine.employmentId}).from(schema.shiftOtWindowComparisonLine)).length,(await tx.select({id:schema.shiftOtWindowComparisonAcceptance.employmentId}).from(schema.shiftOtWindowComparisonAcceptance)).length]);
   expect((await read(group)).every(count=>count>0)).toBe(true);
   for(const [label,ctx] of [['multi',session('multi')],['single',session('single')],['employee',employee()],['another customer',adminCtx(other)]] as const)expect(await read(ctx),label).toEqual([0,0,0]);
+ },300_000);
+
+ it('checks the rows a statement adds once, and one wrong row refuses them all',async()=>{
+  const group=session('group'),month=`${monthBefore(hrDay.today(),2)}-01`,[one,two,three]=fixture.employmentIds,[first,short,third]=fixture.operatingCompanyIds;
+  const triggers=await owner.client<{name:string;per_row:boolean}[]>`select t.tgname as name,(t.tgtype&1)=1 as per_row from pg_trigger t join pg_class c on c.oid=t.tgrelid
+   where c.relname like 'shift_ot_window_comparison%' and not t.tgisinternal order by 1`;
+  expect(triggers.map(row=>row.name)).toEqual(['shift_ot_window_comparison_acceptance_guard','shift_ot_window_comparison_company_acceptance_guard','shift_ot_window_comparison_company_guard','shift_ot_window_comparison_line_guard']);
+  expect(triggers.filter(row=>row.per_row),'none asks the protected tables per row').toEqual([]);
+
+  const finished=await finishedCheck(1,2,[{companyId:first,months:3,people:2},{companyId:short,months:1,people:1}]);
+  const [open,foreign]=[randomUUID(),randomUUID()],header=(id:string,createdByUserId:string)=>({id,tenantId:b.tenantId,shiftId,bulkJobId:randomUUID(),createdByUserId});
+  await withTenant(group,tx=>tx.insert(schema.shiftOtWindowComparison).values(header(open,group.userId!)));
+  await owner.db.insert(schema.shiftOtWindowComparison).values(header(foreign,b.adminUserId));
+  const company=(comparisonId:string,companyId:string)=>({comparisonId,companyId,tenantId:b.tenantId,months:[],people:1});
+  const line=(comparisonId:string,employmentId:string)=>({comparisonId,employmentId,companyId:first,month,tenantId:b.tenantId,recordedMinutes:60,proposedMinutes:60,daysCompared:1,daysDiffering:0,daysNotCompared:0,days:[]});
+  const put=(rows:ReturnType<typeof company>[])=>withTenant(group,tx=>tx.insert(schema.shiftOtWindowComparisonCompany).values(rows)),putLines=(rows:ReturnType<typeof line>[])=>withTenant(group,tx=>tx.insert(schema.shiftOtWindowComparisonLine).values(rows));
+  expect(await code(put([company(open,first),company(finished,third)])),'one company of a finished check').toBe('23514');
+  expect(await code(put([company(open,first),company(foreign,first)])),'one of another administrator\'s check').toBe('23514');
+  expect(await code(put([company(open,first),company(randomUUID(),first)])),'one of no check at all').toBe('23503');
+  expect(await owner.db.$count(schema.shiftOtWindowComparisonCompany,eq(schema.shiftOtWindowComparisonCompany.comparisonId,open)),'none was kept').toBe(0);
+  expect(await code(put([company(open,first),company(open,short)]))).toBe('accepted');
+  expect(await code(putLines([line(open,one),line(open,two),line(finished,three)])),'one line of a finished check').toBe('23514');
+  expect(await owner.db.$count(schema.shiftOtWindowComparisonLine,eq(schema.shiftOtWindowComparisonLine.comparisonId,open)),'none was kept').toBe(0);
+  expect(await code(putLines([line(open,one),line(open,two)]))).toBe('accepted');
+
+  const by={tenantId:b.tenantId,reason:'Fictional',acceptedByUserId:group.userId!};
+  const people=(rows:{comparisonId:string;employmentId:string}[])=>withTenant(group,tx=>tx.insert(schema.shiftOtWindowComparisonAcceptance).values(rows.map(row=>({...row,...by}))));
+  const companies=(rows:{comparisonId:string;companyId:string}[])=>withTenant(group,tx=>tx.insert(schema.shiftOtWindowComparisonCompanyAcceptance).values(rows.map(row=>({...row,...by}))));
+  expect(await code(people([{comparisonId:finished,employmentId:one},{comparisonId:finished,employmentId:two}])),'the second has no difference').toBe('23514');
+  expect(await code(people([{comparisonId:finished,employmentId:one},{comparisonId:open,employmentId:one}])),'the second check is not finished').toBe('23514');
+  expect(await code(companies([{comparisonId:finished,companyId:short},{comparisonId:finished,companyId:first}])),'the second has three closed months').toBe('23514');
+  expect(await owner.db.$count(schema.shiftOtWindowComparisonAcceptance,eq(schema.shiftOtWindowComparisonAcceptance.comparisonId,finished)),'none was kept').toBe(0);
+  expect(await owner.db.$count(schema.shiftOtWindowComparisonCompanyAcceptance,eq(schema.shiftOtWindowComparisonCompanyAcceptance.comparisonId,finished)),'none was kept').toBe(0);
+  expect(await code(people([{comparisonId:finished,employmentId:one}]))).toBe('accepted');
+  expect(await code(companies([{comparisonId:finished,companyId:short}]))).toBe('accepted');
  },300_000);
 });

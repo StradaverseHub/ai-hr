@@ -532,7 +532,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
  // 22 Dec 2026 (board cd72cebb Stage 2, 10430, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date; attendance_correction_one_pending_uq is recreated for requests a person files, beside a new one for overtime requests.
  {idx:13830,version:'7',when:1795495010430,tag:'10430_shift_auto_overtime',breakpoints:true},
- // 22 Dec 2026 (board cd72cebb Stage 1, 10440, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (three tables, two trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
+ // 22 Dec 2026 (board cd72cebb Stage 1, 10440, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (five tables, two trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
  {idx:13840,version:'7',when:1795495010440,tag:'10440_shift_ot_window_retirement',breakpoints:true},
 ];
 
@@ -3668,10 +3668,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'shift_auto_overtime':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10430 (cd72cebb Stage 2): what each run of its job did; append-only as well.
    'shift_auto_overtime_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
-   // 10440 (cd72cebb Stage 1): the check before a shift's overtime windows end; read and inserted, only completed_at is set later, never deleted.
+   // 10440 (cd72cebb Stage 1): the check before a shift's overtime windows end; read and inserted, only its result (completed_at, settings_digest) is set later, never deleted.
    'shift_ot_window_comparison':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'shift_ot_window_comparison_company':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'shift_ot_window_comparison_line':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'shift_ot_window_comparison_acceptance':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'shift_ot_window_comparison_company_acceptance':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10280 (AI-native P1-7): a team's standard minutes per kind of work, set by a Workforce insights holder.
    'ai_team_standard_time':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
   };
@@ -3702,7 +3704,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
    ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
    // 10440 (cd72cebb Stage 1): a check of a shift's overtime windows is only ever stamped finished.
-   {rel:'shift_ot_window_comparison',col:'completed_at',acl:'{ai_hr_app=w/OWNER}'},
+   ...['completed_at','settings_digest'].map(col=>({rel:'shift_ot_window_comparison',col,acl:'{ai_hr_app=w/OWNER}'})),
   ];
   expect(afterPerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel)).map(row=>({...row,acl:ownerAcl(row.acl)}))).toEqual(approvedColumns);
   expect(beforePerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel))).toEqual([]);
@@ -4086,12 +4088,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"shift_auto_overtime_run",name:"shift_auto_overtime_run_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())"},
    // 10440 (cd72cebb Stage 1): the check before a shift's overtime windows end. A group-wide administrator, as themselves, never an AI agent.
    {table:"shift_ot_window_comparison",name:"shift_ot_window_comparison_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
-   {table:"shift_ot_window_comparison",name:"shift_ot_window_comparison_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL"},
-   {table:"shift_ot_window_comparison",name:"shift_ot_window_comparison_complete",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL",check:"tenant_id = (SELECT app.current_tenant_id()) AND completed_at IS NOT NULL"},
+   {table:"shift_ot_window_comparison",name:"shift_ot_window_comparison_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL AND stopped_at IS NULL"},
+   {table:"shift_ot_window_comparison",name:"shift_ot_window_comparison_complete",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL AND stopped_at IS NULL",check:"tenant_id = (SELECT app.current_tenant_id()) AND completed_at IS NOT NULL"},
+   {table:"shift_ot_window_comparison_company",name:"shift_ot_window_comparison_company_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
+   {table:"shift_ot_window_comparison_company",name:"shift_ot_window_comparison_company_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL"},
    {table:"shift_ot_window_comparison_line",name:"shift_ot_window_comparison_line_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
    {table:"shift_ot_window_comparison_line",name:"shift_ot_window_comparison_line_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL"},
    {table:"shift_ot_window_comparison_acceptance",name:"shift_ot_window_comparison_acceptance_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
    {table:"shift_ot_window_comparison_acceptance",name:"shift_ot_window_comparison_acceptance_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL AND accepted_by_user_id = (SELECT app.current_user_id())"},
+   {table:"shift_ot_window_comparison_company_acceptance",name:"shift_ot_window_comparison_company_acceptance_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
+   {table:"shift_ot_window_comparison_company_acceptance",name:"shift_ot_window_comparison_company_acceptance_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL AND accepted_by_user_id = (SELECT app.current_user_id())"},
    // 10280 (AI-native P1-7): a team's standard times. A Workforce insights holder reads and writes them, as themselves.
    {table:"ai_team_standard_time",name:"ai_team_standard_time_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE",check:null},
    {table:"ai_team_standard_time",name:"ai_team_standard_time_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE AND (SELECT app.principal_snapshot_current()) IS TRUE AND changed_by_user_id = (SELECT app.current_user_id())"},

@@ -8,7 +8,7 @@ import { saveShiftPayAction } from '../attendance/shift-actions';
 type Shift = Awaited<ReturnType<typeof listShiftsForTenant>>[number];
 
 /** "Shift premium (pay)", section 4 of the shift's own page (board cd72cebb; until then "Overtime and pay for this shift",
- * which also held the overtime windows, now read-only in ../attendance/shift-overtime-windows.tsx). Not an overtime rule:
+ * which also held the overtime windows, now in ../attendance/shift-overtime-windows.tsx). Not an overtime rule:
  * payroll fills the Shift differential pay item from it. A form of its own, outside the shift form: each save writes only its
  * own field (core/roster.ts saveShiftPay), so a basic shift edit still cannot clear a premium. */
 export async function ShiftPaySettings({ shift }: { shift: Pick<Shift, 'id' | 'differential'> }) {

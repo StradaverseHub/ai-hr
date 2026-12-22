@@ -6,6 +6,8 @@
  *    the shift end, as on any shift without windows.
  *  - The check lists what the last three closed months of each company would have been without the windows, employee by employee,
  *    against figures worked out by hand here, and writes nothing but its own report.
+ *  - A day neither way can work out is listed as not compared, with why, and never counted as the same.
+ *  - Every company with employees on the shift is in the report; one with fewer than three closed months needs a reason.
  *  - Days worked out by a Schedule Group's own overtime setting are compared through that owner.
  *  - After HR ends the windows, earlier days and closed payroll keep what they have.
  * The shift is 09:00 to 18:00 without a break, every day of the week; its windows are 07:00 to 09:00 and 18:00 to 19:00. All names
@@ -15,19 +17,21 @@ import {and,asc,eq,sql} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
-import {checkIn,checkOut,recomputeDayFigures} from '../core/attendance';
+import {checkIn,checkOut,recomputeDayFigures,requestAttendanceCorrection} from '../core/attendance';
 import {hireEmployee} from '../core/org';
 import {assignDefaultShift,copyShift,createShift} from '../core/roster';
-import {acceptShiftWindowDifferences,endShiftWindows,shiftWindowRetirementView} from '../core/shift-ot-window-retirement';
+import {acceptShiftWindowCompanies,acceptShiftWindowDifferences,endShiftWindows,shiftWindowRetirementView} from '../core/shift-ot-window-retirement';
 import {ATTENDANCE_POLICY_DAY_CLASSES} from '../lib/attendance-group-policy';
 import {prepareOvertimeStarter} from '../lib/overtime-pattern-starters';
 import {defaultScheduleOvertimeSetting,type ScheduleOvertimeSetting} from '../lib/schedule-overtime-setting';
+import {SHIFT_WINDOW_NOT_COMPARED_REASONS,shiftWindowMonth,type ShiftWindowDay} from '../lib/shift-ot-window-retirement';
 import {requirePackFor} from '../localization/registry';
 import {activateOvertimePattern,checkInTx,checkOutTx,ensureStandardRule,saveOvertimePatternDraft,saveScheduleGroupOvertimeSetting,scheduleGroupOvertimeSetting,
  validateOvertimePatternActivation} from '../packs/attendance/service';
 import {createPayComponent} from '../packs/payroll/service';
-import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
-import {restoreHistoricalAttendanceSubmission} from './helpers/attendance-submission-fixture';
+import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {configureAttendanceSubmissionFixtures,restoreHistoricalAttendanceSubmission} from './helpers/attendance-submission-fixture';
+import {participantApprover} from './helpers/auto-preplanned-fixture';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {seedShiftOtWindows,shiftOtWindowRows,type SeedWindow} from './helpers/shift-ot-windows';
 import {attendanceAndPayDigest,checkShift,closeMonth,groupAdmin,monthBefore} from './helpers/shift-window-fixture';
@@ -140,11 +144,15 @@ describe('cd72cebb: the check of closed payroll without the windows',()=>{
   expect(row('measured')).toEqual([60,120,true,[{date:at(1),recorded:60,without:120}]]);
   expect(row('other'),'the month its own company closed').toEqual([60,120,true,[{date:at(2),recorded:60,without:120}]]);
   expect(row('unpaid')).toBeUndefined();expect(row('elsewhere')).toBeUndefined();
-  expect(report).toMatchObject({current:true,employees:8,days:3+3+1+1+1+1+1+1,differing:5,open:5});
+  expect(report).toMatchObject({current:true,employees:8,days:3+3+1+1+1+1+1+1,notCompared:0,listed:8,differing:5,open:5,openCompanies:1});
+  // `unpaid` is on the shift and on no closed payslip: one of the people, not one of those compared.
+  expect(report.companies).toMatchObject([{companyId:other.id,people:1,compared:1,months:[period(2)],short:true,accepted:null},{companyId:b.companyId,people:8,compared:7,months:[period(3),period(2),period(1)],short:false}]);
 
   const differing=['late','early','changed','measured','other'].map(name=>ids[name]),from=day(5);
   await expect(endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:from})).rejects.toMatchObject({code:'differences'});
   expect(await acceptShiftWindowDifferences(ctx,{shiftId,comparisonId:report.id,employmentIds:differing,reason:' Fictional new rule agreed '})).toEqual({accepted:5});
+  await expect(endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:from}),'the second company has one closed month').rejects.toMatchObject({code:'companies'});
+  expect(await acceptShiftWindowCompanies(ctx,{shiftId,comparisonId:report.id,companyIds:[other.id],reason:'Fictional first payroll month'})).toEqual({accepted:1});
   expect(await endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:from})).toEqual({retiredFrom:from});
 
   // The rows stay, with the date; nothing of attendance or pay moved.
@@ -153,7 +161,7 @@ describe('cd72cebb: the check of closed payroll without the windows',()=>{
   expect((await shiftOtWindowRows(shiftId)).map(window=>[window.label,window.startTime,window.endTime,window.retiredFrom])).toEqual([['Before','07:00:00','09:00:00',from],['Evening','18:00:00','19:00:00',from]]);
   expect(await shiftWindowRetirementView(ctx,shiftId)).toMatchObject({retiredFrom:from,check:{report:{open:0,rows:expect.arrayContaining([expect.objectContaining({employmentId:ids.late,accepted:'Fictional new rule agreed'})])}}});
   const events=await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId,shiftId),sql`${schema.domainEvent.eventType} like 'shift.ot-windows.%'`)).orderBy(asc(schema.domainEvent.occurredAt));
-  expect(events.map(event=>event.eventType).sort()).toEqual(['shift.ot-windows.differences-accepted','shift.ot-windows.retired']);
+  expect(events.map(event=>event.eventType).sort()).toEqual(['shift.ot-windows.companies-accepted','shift.ot-windows.differences-accepted','shift.ot-windows.retired']);
   // The day before the date counts the windows, the date itself the time past the shift end.
   vi.setSystemTime(new Date(`${day(6)}T12:00:00+08:00`));
   expect(await work(ids.unpaid,day(4),'08:00','19:30'),'60 before the shift and 60 of the evening').toBe(120);
@@ -161,12 +169,49 @@ describe('cd72cebb: the check of closed payroll without the windows',()=>{
   expect(await attendanceAndPayDigest()).toMatchObject({payroll_batch:before.payroll_batch,payslip:before.payslip,attendance_correction:before.attendance_correction});
  },600_000);
 
- it('a shift nobody used in a closed month gives an empty report and can be ended',async()=>{
+ it('lists a day neither way can work out as not compared, with why, and never as the same',async()=>{
+  const shiftId=await shiftWith(),period=(back:number)=>monthBefore(hrDay.today(),back),at=(date:string)=>`${period(1)}-${date}`;
+  const finished=await hireOn(shiftId,'Fictional finished'),unfinished=await hireOn(shiftId,'Fictional unfinished');
+  expect(await work(finished,at('10'),'09:00','18:45')).toBe(45);
+  for(const [employmentId,date] of [[finished,at('11')],[unfinished,at('10')],[unfinished,at('11')]] as const)await checkIn(adminCtx(b),{employmentId,date,time:'09:00'});
+  for(const back of [1,2,3])await closeMonth(b,period(back),[finished,unfinished]);
+  const {report}=await checkShift(ctx,shiftId),missing=(date:string)=>({date:at(date),recorded:0,without:null,reason:'unfinishedClocking'});
+  expect(report).toMatchObject({employees:1,days:1,notCompared:3,listed:2,differing:0,open:0,openCompanies:0});
+  expect(report.rows.find(row=>row.employmentId===finished)).toMatchObject({recordedMinutes:45,proposedMinutes:45,differs:false,compared:1,notCompared:1,days:[missing('11')]});
+  expect(report.rows.find(row=>row.employmentId===unfinished)).toMatchObject({recordedMinutes:0,proposedMinutes:0,differs:false,compared:0,notCompared:2,days:[missing('10'),missing('11')]});
+  expect(report.companies).toMatchObject([{companyId:b.companyId,people:2,compared:1,short:false}]);
+  // It says nothing about the windows, so it does not hold the end date either.
+  expect(await endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:day(1)})).toEqual({retiredFrom:day(1)});
+ },240_000);
+
+ it('counts such a day in no figure of its month',()=>{
+  const day=(date:string,recorded:number,without:number|null,reason?:ShiftWindowDay['reason'])=>({date,recorded,without,...(reason?{reason}:{})});
+  const same=day('2026-05-04',60,60),differs=day('2026-05-05',60,90),unknown=day('2026-05-06',60,null,'notRecalculated'),out=SHIFT_WINDOW_NOT_COMPARED_REASONS.map((reason,index)=>day(`2026-05-1${index}`,0,null,reason));
+  expect(shiftWindowMonth([same,differs,unknown,...out])).toEqual({recordedMinutes:180,proposedMinutes:150,daysCompared:3,daysDiffering:2,daysNotCompared:3,days:[differs,unknown,...out]});
+  expect(shiftWindowMonth(out)).toEqual({recordedMinutes:0,proposedMinutes:0,daysCompared:0,daysDiffering:0,daysNotCompared:3,days:out});
+ });
+
+ it('names a company that has closed nothing yet, and one that came onto the shift after the check makes it out of date',async()=>{
   const shiftId=await shiftWith(),employmentId=await hireOn(shiftId,'Fictional newcomer');
   expect(await work(employmentId,`${monthBefore(hrDay.today(),1)}-10`,'09:00','20:00')).toBe(60);
-  const {report,steps}=await checkShift(ctx,shiftId);
+  const {report,steps}=await checkShift(ctx,shiftId),end=(comparisonId:string)=>endShiftWindows(ctx,{shiftId,comparisonId,retiredFrom:day(1)});
   expect(steps).toBe(0);
-  expect(report).toMatchObject({months:[],current:true,employees:0,days:0,differing:0,open:0,rows:[]});
+  expect(report).toMatchObject({months:[],current:true,employees:0,days:0,listed:0,differing:0,open:0,rows:[],openCompanies:1});
+  expect(report.companies).toMatchObject([{companyId:b.companyId,people:1,compared:0,months:[],short:true,accepted:null}]);
+  await expect(end(report.id),'nothing was compared, which is not the same as no difference').rejects.toMatchObject({code:'companies'});
+  await acceptShiftWindowCompanies(ctx,{shiftId,comparisonId:report.id,companyIds:[b.companyId],reason:'Fictional new company'});
+  // The first employee of another company comes onto the shift.
+  const [other]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Later Sdn Bhd'}).returning({id:schema.company.id});
+  const [team]=await owner.db.insert(schema.department).values({tenantId:b.tenantId,companyId:other.id,name:'Fictional later team'}).returning({id:schema.department.id});
+  const later=await hireOn(shiftId,'Fictional later company',{companyId:other.id,departmentId:team.id});
+  await expect(end(report.id)).rejects.toMatchObject({code:'changed'});
+  await assignDefaultShift(adminCtx(b),{employmentId:later,shiftId:await shiftWith([])});
+  expect(await end(report.id)).toEqual({retiredFrom:day(1)});
+ },240_000);
+
+ it('a shift without employees ends without anybody to accept',async()=>{
+  const shiftId=await shiftWith(),{report}=await checkShift(ctx,shiftId);
+  expect(report).toMatchObject({employees:0,companies:[],openCompanies:0});
   expect(await endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:day(1)})).toEqual({retiredFrom:day(1)});
  },120_000);
 });
@@ -191,12 +236,16 @@ describe('cd72cebb: days worked out by a Schedule Group\'s own overtime setting'
    commandDigest:'a'.repeat(64),serverRecordedAt:new Date(Date.parse(`${date}T${time}+08:00`))}).returning();
   return (direction==='in'?checkInTx:checkOutTx)(ctx,{employmentId,date,time,clockCaptureId:capture.id,preciseOrder:true});
  }
- it('are compared through that owner: the recorded calculation against the same day without the windows',async()=>{
+ /** A shift with the evening window, of a Schedule Group with its own Overtime Setting from tomorrow. */
+ async function groupShift(autoMethod:ScheduleOvertimeSetting['autoMethod']){
   const versionId=await pattern(),ruleId=(await ensureStandardRule(ctx)).id;
-  const setting:ScheduleOvertimeSetting={...defaultScheduleOvertimeSetting(versionId),approval:'auto',autoMethod:'actual',afterShift:true,roundingMode:'none',roundingStep:null,
+  const setting:ScheduleOvertimeSetting={...defaultScheduleOvertimeSetting(versionId),approval:'auto',autoMethod,afterShift:true,roundingMode:'none',roundingStep:null,
    patternVersionIds:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,versionId])) as ScheduleOvertimeSetting['patternVersionIds']};
   await saveScheduleGroupOvertimeSetting(ctx,{ruleId,scope:{kind:'companies',companyIds:[b.companyId]},effectiveFrom:day(1),setting,expectedToken:(await scheduleGroupOvertimeSetting(ctx,{ruleId})).token,reason:'Fictional setting'});
-  const shiftId=await shiftWith([{label:'Evening',startTime:'18:00',endTime:'19:00'}],{ruleId});
+  return shiftWith([{label:'Evening',startTime:'18:00',endTime:'19:00'}],{ruleId});
+ }
+ it('are compared through that owner: the recorded calculation against the same day without the windows',async()=>{
+  const shiftId=await groupShift('actual');
   const even=await hireOn(shiftId,'Fictional even'),late=await hireOn(shiftId,'Fictional late'),worked=day(2);
   for(const [employmentId,out] of [[even,'18:40:00'],[late,'19:30:00']] as const){await clock(employmentId,worked,'in','09:00:00');await clock(employmentId,worked,'out',out);}
   await closeMonth(b,worked.slice(0,7),[even,late]);
@@ -209,6 +258,7 @@ describe('cd72cebb: days worked out by a Schedule Group\'s own overtime setting'
   expect(row(late)).toMatchObject({recordedMinutes:60,proposedMinutes:90,differs:true,days:[{date:worked,recorded:60,without:90}]});
 
   await acceptShiftWindowDifferences(ctx,{shiftId,comparisonId:report.id,employmentIds:[late],reason:'Fictional reason'});
+  await acceptShiftWindowCompanies(ctx,{shiftId,comparisonId:report.id,companyIds:[b.companyId],reason:'Fictional first closed month'});
   const from=day(75);await endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:from});
   const minutes=async(date:string)=>{await clock(late,date,'in','09:00:00');await clock(late,date,'out','19:30:00');
    const [stored]=await owner.db.select({n:schema.attendanceOvertimeCalculation.payableNumerator}).from(schema.attendanceOvertimeSource)
@@ -216,6 +266,21 @@ describe('cd72cebb: days worked out by a Schedule Group\'s own overtime setting'
     .where(and(eq(schema.attendanceOvertimeSource.employmentId,late),eq(schema.attendanceOvertimeSource.attendanceDate,date)));return Number(stored?.n);};
   expect(await minutes(day(74))).toBe(60);
   expect(await minutes(from)).toBe(90);
+ },600_000);
+
+ it('a day that still waits for its overtime request is not compared, and says so',async()=>{
+  await configureAttendanceSubmissionFixtures(b);await participantApprover(b);
+  const shiftId=await groupShift('intersect'),waiting=await hireOn(shiftId,'Fictional waiting'),none=await hireOn(shiftId,'Fictional without a request'),worked=day(2);
+  const [person]=await owner.db.select({id:schema.employment.personId}).from(schema.employment).where(eq(schema.employment.id,waiting));
+  const self:SessionContext={...adminCtx(b),userId:await createAppUser(b.tenantId,person.id,'employee'),personId:person.id,roles:['employee']};
+  await requestAttendanceCorrection(self,{employmentId:waiting,date:worked,requestedOtMinutes:60,plannedStartTime:'18:00',plannedEndTime:'19:00',reason:'Fictional plan'});
+  for(const employmentId of [waiting,none]){await clock(employmentId,worked,'in','09:00:00');await clock(employmentId,worked,'out','19:30:00');}
+  await closeMonth(b,worked.slice(0,7),[waiting,none]);
+  vi.setSystemTime(new Date(`${day(70)}T12:00:00+08:00`));
+  const {report}=await checkShift(ctx,shiftId),row=(employmentId:string)=>report.rows.find(line=>line.employmentId===employmentId);
+  expect(row(waiting)).toMatchObject({recordedMinutes:0,proposedMinutes:0,differs:false,compared:0,notCompared:1,days:[{date:worked,recorded:0,without:null,reason:'undecidedRequest'}]});
+  expect(row(none),'no request is a known answer: no overtime either way').toMatchObject({recordedMinutes:0,proposedMinutes:0,differs:false,compared:1,notCompared:0,days:[]});
+  expect(report).toMatchObject({employees:1,days:1,notCompared:1,listed:2,open:0});
  },600_000);
 });
 

@@ -321,7 +321,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
  // 22 Dec 2026 (board cd72cebb Stage 2, 10430, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date. Additive.
  {idx:13830,version:'7',when:1795495010430,tag:'10430_shift_auto_overtime',breakpoints:true},
- // 22 Dec 2026 (board cd72cebb Stage 1, 10440, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (three tables, two trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
+ // 22 Dec 2026 (board cd72cebb Stage 1, 10440, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (five tables, two trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
  {idx:13840,version:'7',when:1795495010440,tag:'10440_shift_ot_window_retirement',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[

@@ -24,7 +24,7 @@ export default async function EditShiftPage({
   const shift = shifts.find((sh) => sh.id === shiftId);
   if (!shift) notFound();
 
-  // The shift's overtime windows (read-only, section 6), and the rule dropdown's options. An INACTIVE rule stays offered when
+  // The shift's overtime windows (section 6), and the rule dropdown's options. An INACTIVE rule stays offered when
   // this shift already points at it, so opening the form cannot silently re-point the shift at Standard.
   const otWindows = await listShiftWindows(s, shift.id);
   //

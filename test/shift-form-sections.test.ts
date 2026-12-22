@@ -29,6 +29,7 @@ const ACTIONS = read('app/admin/attendance/shift-actions.ts');
 const FORM = read('app/admin/attendance/shift-form.tsx');
 const TIME_FIELDS = read('components/shift-time-fields.tsx');
 const WINDOWS = read('app/admin/attendance/shift-overtime-windows.tsx');
+const OT_FIELDS = read('components/shift-ot-window-fields.tsx');
 const COLOR_FIELDS=read('components/shift-color-picker.tsx');
 const PAY_FORM=read('app/admin/attendance-policy/shift-pay-settings.tsx');
 
@@ -44,8 +45,8 @@ const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 
 /** Everything the form POSTS from, in one string — Shift Information + the closed details live in FORM,
- *  Working Time + Breaks live in TIME_FIELDS, the shift premium in PAY_FORM. */
-const RENDERED = stripComments(FORM + TIME_FIELDS + COLOR_FIELDS + PAY_FORM);
+ *  Working Time + Breaks live in TIME_FIELDS, the overtime windows' grid in OT_FIELDS, the shift premium in PAY_FORM. */
+const RENDERED = stripComments(FORM + TIME_FIELDS + COLOR_FIELDS + OT_FIELDS + PAY_FORM);
 
 /**
  * The form fields shiftFields() reads off the POST. Collected from the call shapes rather than from a
@@ -109,14 +110,15 @@ describe('r429 (f6819e19) — the redesigned Shift form still posts every field 
     expect(TIME_FIELDS, 'the per-row Flexible tick must render').toContain("t('breakFlexibleLabel')");
   });
 
-  it('the premium is a separate form on the shift page, the overtime windows are read-only, and basic shift saves omit both',()=>{
+  it('the premium and the overtime windows are separate forms on the shift page, and basic shift saves omit both',()=>{
     expect(PAY_FORM).toContain('saveShiftPayAction');expect(PAY_FORM).not.toContain('otWindow');
-    // cd72cebb — the windows are no longer edited: no form, no box, no save.
-    expect(stripComments(FORM)).toContain('<ShiftOvertimeWindows');expect(stripComments(WINDOWS)).not.toMatch(/<(form|input|select|textarea|button)\b/);
+    // cd72cebb — the windows have a section and a save of their own, in the other save style.
+    expect(stripComments(FORM)).not.toContain('<ShiftOtWindowFields');expect(stripComments(WINDOWS)).toContain('<ShiftOtWindowFields');
+    expect(stripComments(WINDOWS)).toContain('action={saveShiftWindowsAction}');expect(OT_FIELDS).toContain('name="otWindows"');
     expect(stripComments(ACTIONS)).not.toContain('otWindows');
     // a7d320fa — section 4 of the shift's own page: after the shift form closes, never inside it.
-    const body=stripComments(FORM);expect(body).toContain('{editing && <ShiftPaySettings');
-    expect(body.indexOf('<ShiftPaySettings')).toBeGreaterThan(body.indexOf('</form>'));
+    const body=stripComments(FORM);expect(body).toContain('{editing && <ShiftPaySettings');expect(body).toContain('<ShiftOvertimeWindows');
+    for(const section of ['<ShiftPaySettings','<ShiftOvertimeWindows'])expect(body.indexOf(section),section).toBeGreaterThan(body.indexOf('</form>'));
     const start=ACTIONS.indexOf('function shiftFields('),end=ACTIONS.indexOf('const errTarget',start);expect(start).toBeGreaterThanOrEqual(0);expect(end).toBeGreaterThan(start);
     const fields=stripComments(ACTIONS.slice(start,end));expect(fields.length).toBeGreaterThan(1000);
     expect(fields).not.toContain('differential');expect(fields).not.toContain('otWindows');
@@ -211,6 +213,7 @@ describe('r429 (f6819e19) — every message key the shift screen asks for exists
     ['app/admin/attendance/shift-form.tsx', FORM, 18],
     ['components/shift-time-fields.tsx', TIME_FIELDS, 40],
     ['app/admin/attendance/shift-overtime-windows.tsx', WINDOWS, 10],
+    ['components/shift-ot-window-fields.tsx', OT_FIELDS, 5],
     ['components/shift-color-picker.tsx',COLOR_FIELDS,10],
     ['app/admin/attendance-policy/shift-pay-settings.tsx',PAY_FORM,8],
   ] as const) {

@@ -53,8 +53,8 @@ export type ShiftRuleOption = Awaited<ReturnType<typeof listAttendanceRules>>[nu
  *      save (a7d320fa, cd72cebb, ../attendance-policy/shift-pay-settings.tsx), so the shift form never posts it.
  *   5. AUTO PRE-PLANNED OVERTIME — whether a Self Overtime plan is made for every working day on this shift, its times and
  *      the date a change applies from (cd72cebb, ./auto-overtime-settings.tsx).
- *   6. OVERTIME WINDOWS — only on a shift that has them, read-only, with the date they stop applying and the link to the
- *      check that ends them (cd72cebb, ./shift-overtime-windows.tsx).
+ *   6. OVERTIME WINDOWS — only on a shift that has them: a SEPARATE form with its own save until they have an end date, then
+ *      read-only, with that date and the link to the check that ends them (cd72cebb, ./shift-overtime-windows.tsx).
  *
  * GONE (D1/D2/D3/D4): the Mon–Sun working-day row (now the Schedule Group's own "Working Days" section),
  * the Schedule Group picker (now the Group's own "Shifts in this group" — changed FROM the group, not the
@@ -240,7 +240,7 @@ export async function ShiftForm({
 
       {/* ── SECTION 5 · AUTO PRE-PLANNED OVERTIME (cd72cebb) — its own form and save. */}
       {editing && autoOvertime && <AutoOvertimeSettings shiftId={editing.id} view={autoOvertime} />}
-      {/* ── SECTION 6 · OVERTIME WINDOWS (cd72cebb) — read-only while a shift still has them. */}
+      {/* ── SECTION 6 · OVERTIME WINDOWS (cd72cebb) — only a shift that has them; its own form and save until they have an end date. */}
       {editing && otWindows.length > 0 && <ShiftOvertimeWindows index={autoOvertime ? 6 : 5} shiftId={editing.id} windows={otWindows} />}
       {!editing && <p className="text-xs text-muted-foreground" data-auto-overtime-after-add>{ta('afterAdd')}</p>}
 

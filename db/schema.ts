@@ -5409,12 +5409,13 @@ export const shiftOtWindowComparison = pgTable(
     tenantId: tenantId(),
     shiftId: uuid('shift_id').notNull(),
     bulkJobId: uuid('bulk_job_id').notNull(),
-    /** The closed payroll months compared, per company: {"<company id>": ["2026-11", ...]}. */
-    months: jsonb('months').$type<Record<string, string[]>>().notNull(),
-    settingsDigest: text('settings_digest').notNull(),
+    /** Written with completedAt. */
+    settingsDigest: text('settings_digest'),
     createdByUserId: uuid('created_by_user_id').notNull(),
     createdAt: createdAt(),
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    /** The job ended without a result; written by the worker. Neither date: the check is still running. */
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
   },
   (t) => [
     uniqueIndex('shift_ot_window_comparison_identity_uq').on(t.id, t.tenantId),
@@ -5422,11 +5423,26 @@ export const shiftOtWindowComparison = pgTable(
     index('shift_ot_window_comparison_shift_idx').on(t.tenantId, t.shiftId, t.createdAt.desc()),
   ],
 );
+export const shiftOtWindowComparisonCompany = pgTable(
+  'shift_ot_window_comparison_company',
+  {
+    comparisonId: uuid('comparison_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    tenantId: tenantId(),
+    /** The company's last closed payroll months ("YYYY-MM"), newest first, at most three. */
+    months: jsonb('months').$type<string[]>().notNull(),
+    /** Its employees who were or can be on the shift. */
+    people: integer('people').notNull(),
+    shortHistory: boolean('short_history').notNull().generatedAlwaysAs(sql`people > 0 AND jsonb_array_length(months) < 3`),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.companyId] })],
+);
 export const shiftOtWindowComparisonLine = pgTable(
   'shift_ot_window_comparison_line',
   {
     comparisonId: uuid('comparison_id').notNull(),
     employmentId: uuid('employment_id').notNull(),
+    companyId: uuid('company_id').notNull(),
     /** First day of the closed payroll month. */
     month: date('month').notNull(),
     tenantId: tenantId(),
@@ -5434,10 +5450,12 @@ export const shiftOtWindowComparisonLine = pgTable(
     proposedMinutes: integer('proposed_minutes').notNull(),
     daysCompared: integer('days_compared').notNull(),
     daysDiffering: integer('days_differing').notNull(),
+    daysNotCompared: integer('days_not_compared').notNull(),
+    /** The days that differ and the days that could not be compared, with why. */
     days: jsonb('days').$type<ShiftWindowDay[]>().notNull(),
     differs: boolean('differs').notNull().generatedAlwaysAs(sql`recorded_minutes <> proposed_minutes OR days_differing > 0`),
   },
-  (t) => [primaryKey({ columns: [t.comparisonId, t.employmentId, t.month] })],
+  (t) => [primaryKey({ columns: [t.comparisonId, t.employmentId, t.companyId, t.month] })],
 );
 export const shiftOtWindowComparisonAcceptance = pgTable(
   'shift_ot_window_comparison_acceptance',
@@ -5450,6 +5468,18 @@ export const shiftOtWindowComparisonAcceptance = pgTable(
     acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.comparisonId, t.employmentId] })],
+);
+export const shiftOtWindowComparisonCompanyAcceptance = pgTable(
+  'shift_ot_window_comparison_company_acceptance',
+  {
+    comparisonId: uuid('comparison_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    tenantId: tenantId(),
+    reason: text('reason').notNull(),
+    acceptedByUserId: uuid('accepted_by_user_id').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.companyId] })],
 );
 
 /**

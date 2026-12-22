@@ -3,16 +3,19 @@
  * kernel (kind 'shift_ot_window_comparison', migration 10440, default lane). Read-only for attendance and pay: it writes only
  * its own report (core/shift-ot-window-retirement.ts).
  *
- * Preparation names every employee with a worked working day on the shift in the last three closed payroll months of any
- * company. Each step takes one of them: the days those closed runs paid are worked out again without the windows
- * (packs/attendance/shift-window-comparison.ts) and compared with what was recorded. A step takes no exclusive lock, so
- * clocking, payroll and settings carry on. The report counts only once every employee is in it: one that could not be compared
- * fails the job and leaves the report unfinished, and unfinished windows cannot be ended.
+ * Preparation counts each company's employees on the shift, also where no payroll month is closed yet, and names every employee
+ * with a worked working day on the shift in the last three closed payroll months of any company. Each step takes one of them:
+ * the days those closed runs paid are worked out again without the windows (packs/attendance/shift-window-comparison.ts) and
+ * compared with what was recorded. A step takes no exclusive lock, so clocking, payroll and settings carry on. The report counts
+ * only once every employee is in it: one whose check fails stops the job and the report has no result.
+ *
+ * The unfinished report is stored when the check is started and keeps the windows from being ended until this job is over, so a
+ * job that ends without a result always says so on it (settle, which the kernel repeats until it succeeds).
  */
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
-import { shiftOtWindowComparison, shiftOtWindowComparisonLine } from '../db/schema';
-import { SHIFT_WINDOW_COMPARISON_JOB, shiftWindowMonth } from '../lib/shift-ot-window-retirement';
+import { shiftOtWindowComparison, shiftOtWindowComparisonCompany, shiftOtWindowComparisonLine } from '../db/schema';
+import { SHIFT_WINDOW_COMPARISON_JOB, closedMonthsRange, shiftWindowMonth } from '../lib/shift-ot-window-retirement';
 import { compareShiftWindowDaysTx } from '../packs/attendance/service';
 import { closedBatchesCoveringAttendanceDates } from '../packs/payroll/service';
 import type { BulkJobRow } from './bulk-job';
@@ -20,13 +23,14 @@ import type { BulkJobHandler, BulkJobPrepared, BulkJobRefused, BulkJobStepOutcom
 import { provenCompanyDatesTx } from './employment-company';
 import { withAttendanceTenant } from './module-gate';
 import { employeesOnShiftsCte } from './shift-employees';
-import { ShiftWindowRetirementRefused, assertShiftWindowPayrollTx, mayEndShiftWindows, shiftWindowSettingsTx, type ShiftWindowSettings } from './shift-ot-window-retirement';
+import { ShiftWindowRetirementRefused, assertShiftWindowPayrollTx, employedInWindow, mayEndShiftWindows, shiftPeopleWindow, shiftWindowSettingsTx, type ShiftWindowSettings } from './shift-ot-window-retirement';
 
 export type ShiftWindowComparisonInput = { shiftId: string; comparisonId: string };
 type Step = { employmentId: string; code: string | null };
 type Months = ShiftWindowSettings['months'];
-/** `shiftId` is repeated here: the kernel clears a finished job's input and keeps its plan. */
-type Plan = { shiftId: string; months: Months; digest: string };
+/** `shiftId` is repeated here: the kernel clears a finished job's input and keeps its plan. `people`: employees on the shift, per
+ *  company that has any. */
+type Plan = { shiftId: string; months: Months; people: Record<string, number>; digest: string };
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const REFUSED = 'This check can no longer run for this shift. Open the shift and start it again.';
 
@@ -37,15 +41,6 @@ function inputOf(job: BulkJobRow): ShiftWindowComparisonInput {
 }
 const label = (tx: Tx, phase: string) => tx.execute(sql`select set_config('application_name',${`aihr-bulk:${SHIFT_WINDOW_COMPARISON_JOB}:${phase}`},true)`);
 
-/** The dates the closed runs of these months can own: a cut-off window starts in the previous calendar month at the earliest
- *  and never ends after its own (core/payroll-closed-runs.ts). Null when no month was ever closed. */
-export function closedMonthsRange(months: Months): { from: string; to: string } | null {
-  const all = Object.values(months).flat().sort();
-  if (!all.length) return null;
-  const day = (period: string, monthsLater: number, date: number) => new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)) - 1 + monthsLater, date)).toISOString().slice(0, 10);
-  return { from: day(all[0], -1, 1), to: day(all[all.length - 1], 1, 0) };
-}
-
 /** A worked (or attested) working day that was recorded on the shift, or whose shift was not recorded: then only for the
  *  employees `asked` names. Windows are never read on another kind of day. */
 const candidateDays = (ctx: SessionContext, shiftId: string, range: { from: string; to: string }) => sql`a.tenant_id=${ctx.tenantId}::uuid
@@ -53,18 +48,22 @@ const candidateDays = (ctx: SessionContext, shiftId: string, range: { from: stri
   and (a.check_in_at is not null or a.attested_work_correction_id is not null)
   and (a.calc_trace->'schedule'->>'shiftId'=${shiftId} or (a.calc_trace->'schedule'->>'shiftId' is null and a.employment_id in (select id from asked)))`;
 
-async function nominateTx(tx: Tx, ctx: SessionContext, shiftId: string, months: Months): Promise<Step[]> {
-  const range = closedMonthsRange(months);
-  if (!range) return [];
-  const rows = await tx.execute<{ employment_id: string; employee_code: string | null }>(sql`with ${employeesOnShiftsCte(ctx.tenantId, [shiftId], range)}
-    select e.id as employment_id,e.employee_code from public.employment e where e.tenant_id=${ctx.tenantId}::uuid
-      and e.id in (select a.employment_id from public.attendance a where ${candidateDays(ctx, shiftId, range)}) order by e.id`);
-  return rows.map((row) => ({ employmentId: row.employment_id, code: row.employee_code }));
+/** The employees to compare, and how many employees each company has on the shift: those its shifts, rosters and rotations can put
+ *  there, and those recorded on it. One statement whatever the number of people. */
+async function nominateTx(tx: Tx, ctx: SessionContext, shiftId: string, months: Months): Promise<{ steps: Step[]; people: Record<string, number> }> {
+  const range = closedMonthsRange(months), window = shiftPeopleWindow(months);
+  const rows = await tx.execute<{ employment_id: string; employee_code: string | null; company_id: string; worked: boolean; employed: boolean }>(sql`with ${employeesOnShiftsCte(ctx.tenantId, [shiftId], window)},
+    recorded(id) as (${range ? sql`select a.employment_id from public.attendance a where ${candidateDays(ctx, shiftId, range)} group by a.employment_id` : sql`select null::uuid where false`})
+    select e.id as employment_id,e.employee_code,e.company_id,e.id in (select id from recorded) as worked,${employedInWindow(window)} as employed
+    from public.employment e where e.tenant_id=${ctx.tenantId}::uuid and e.id in (select id from asked union select id from recorded) order by e.id`);
+  const people: Record<string, number> = {};
+  for (const row of rows) if (row.employed || row.worked) people[row.company_id] = (people[row.company_id] ?? 0) + 1;
+  return { steps: Array.from(rows).filter((row) => row.worked).map((row) => ({ employmentId: row.employment_id, code: row.employee_code })), people };
 }
 
-/** The employee's candidate days that a closed run of the compared months paid, by month. */
-async function closedDaysTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; shiftId: string; months: Months }): Promise<Map<string, string>> {
-  const range = closedMonthsRange(p.months), owned = new Map<string, string>();
+/** The employee's candidate days that a closed run of the compared months paid, with that run's company and month. */
+async function closedDaysTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; shiftId: string; months: Months }): Promise<Map<string, { companyId: string; month: string }>> {
+  const range = closedMonthsRange(p.months), owned = new Map<string, { companyId: string; month: string }>();
   if (!range) return owned;
   const rows = await tx.execute<{ date: string }>(sql`with asked(id) as (select ${p.employmentId}::uuid)
     select a.attendance_date::text as date from public.attendance a where a.employment_id=${p.employmentId}::uuid and ${candidateDays(ctx, p.shiftId, range)} order by 1`);
@@ -76,7 +75,7 @@ async function closedDaysTx(tx: Tx, ctx: SessionContext, p: { employmentId: stri
   }
   // The employers of one employee: one in practice, two after a transfer.
   for (const [companyId, days] of byCompany) for (const run of await closedBatchesCoveringAttendanceDates(tx, { companyId, entries: days })) {
-    if (p.months[companyId].includes(run.payPeriod)) for (const entry of run.entries) if (!owned.has(entry.date)) owned.set(entry.date, run.payPeriod);
+    if (p.months[companyId].includes(run.payPeriod)) for (const entry of run.entries) if (!owned.has(entry.date)) owned.set(entry.date, { companyId, month: run.payPeriod });
   }
   return owned;
 }
@@ -99,19 +98,20 @@ export const shiftWindowComparisonJobHandler: BulkJobHandler<Step> = {
         await assertShiftWindowPayrollTx(tx, ctx);
         const settings = await shiftWindowSettingsTx(tx, ctx, input.shiftId);
         if (!settings.windows) return refused;
-        const steps = await nominateTx(tx, ctx, input.shiftId, settings.months);
-        return { steps: steps.map((payload, index) => ({ kind: 'employee', rowNum: index + 1, payload })), plan: { shiftId: input.shiftId, months: settings.months, digest: settings.digest } satisfies Plan, counters: { employees: steps.length } };
+        const { steps, people } = await nominateTx(tx, ctx, input.shiftId, settings.months);
+        return { steps: steps.map((payload, index) => ({ kind: 'employee', rowNum: index + 1, payload })), plan: { shiftId: input.shiftId, months: settings.months, people, digest: settings.digest } satisfies Plan, counters: { employees: steps.length } };
       });
     } catch (error) {
       if (error instanceof ShiftWindowRetirementRefused) return refused;
       throw error;
     }
   },
-  /** The unfinished report is created with the steps that will fill it. */
+  /** The companies, before the steps whose lines name them. */
   async commitPrepareTx(tx, ctx, job, prepared) {
     if ('refused' in prepared) return;
-    const input = inputOf(job), plan = prepared.plan as Plan;
-    await tx.insert(shiftOtWindowComparison).values({ id: input.comparisonId, tenantId: ctx.tenantId, shiftId: input.shiftId, bulkJobId: job.id, months: plan.months, settingsDigest: plan.digest, createdByUserId: ctx.userId! });
+    const { comparisonId } = inputOf(job), { months, people } = prepared.plan as Plan;
+    const companies = [...new Set([...Object.keys(months), ...Object.keys(people)])].sort();
+    if (companies.length) await tx.insert(shiftOtWindowComparisonCompany).values(companies.map((companyId) => ({ comparisonId, companyId, tenantId: ctx.tenantId, months: months[companyId] ?? [], people: people[companyId] ?? 0 })));
   },
   /** Asked again for every chunk: without it a company's closed months would look empty, not equal. */
   async beginChunkTx(tx, ctx) {
@@ -122,11 +122,15 @@ export const shiftWindowComparisonJobHandler: BulkJobHandler<Step> = {
     const input = inputOf(job), { employmentId } = step.payload, { months } = job.plan as Plan;
     const owned = await closedDaysTx(tx, ctx, { employmentId, shiftId: input.shiftId, months });
     const compared = await compareShiftWindowDaysTx(tx, ctx, { employmentId, shiftId: input.shiftId, dates: [...owned.keys()] });
-    const byMonth = new Map<string, typeof compared>();
-    for (const day of compared) { const month = owned.get(day.date)!; byMonth.set(month, [...(byMonth.get(month) ?? []), day]); }
-    const lines = [...byMonth].map(([month, days]) => ({ comparisonId: input.comparisonId, employmentId, month: `${month}-01`, tenantId: ctx.tenantId, ...shiftWindowMonth(days) }));
+    const byMonth = new Map<string, { companyId: string; month: string; days: typeof compared }>();
+    for (const day of compared) {
+      const { companyId, month } = owned.get(day.date)!, key = `${companyId}|${month}`, held = byMonth.get(key);
+      if (held) held.days.push(day);
+      else byMonth.set(key, { companyId, month, days: [day] });
+    }
+    const lines = [...byMonth.values()].map(({ companyId, month, days }) => ({ comparisonId: input.comparisonId, employmentId, companyId, month: `${month}-01`, tenantId: ctx.tenantId, ...shiftWindowMonth(days) }));
     if (lines.length) await tx.insert(shiftOtWindowComparisonLine).values(lines);
-    return { counters: { days: compared.length, ...(lines.some((line) => line.daysDiffering > 0) ? { differing: 1 } : {}) } };
+    return { counters: { days: lines.reduce((sum, line) => sum + line.daysCompared, 0), ...(lines.some((line) => line.daysDiffering > 0) ? { differing: 1 } : {}) } };
   },
   async finalize(ctx, job, unit) {
     const input = inputOf(job);
@@ -136,11 +140,17 @@ export const shiftWindowComparisonJobHandler: BulkJobHandler<Step> = {
       const [left] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from bulk_job_step where job_id=${job.id}::uuid and state<>'applied'`);
       if (left.n) throw new Error('Some employees could not be compared, so this check has no result. Start it again.');
       const c = shiftOtWindowComparison;
-      await tx.update(c).set({ completedAt: sql`now()` }).where(and(eq(c.id, input.comparisonId), isNull(c.completedAt)));
+      await tx.update(c).set({ completedAt: sql`now()`, settingsDigest: (job.plan as Plan).digest }).where(and(eq(c.id, input.comparisonId), isNull(c.completedAt), isNull(c.stoppedAt)));
       // Read back: a finalize repeated after a lost lease finds the report already finished.
       const [done] = await tx.select({ completedAt: c.completedAt }).from(c).where(eq(c.id, input.comparisonId)).limit(1);
       if (!done?.completedAt) throw new Error('This check could not be finished. Start it again.');
       return { result: { comparisonId: input.comparisonId, shiftId: input.shiftId } };
     });
+  },
+  /** Durable, and also when the person who started it has lost their access: the queue owner writes it. Idempotent. */
+  async settle(_ctx, job, unit) {
+    if (job.state === 'completed') return;
+    await unit.ownerTx((owner) => owner`update public.shift_ot_window_comparison set stopped_at=now() where bulk_job_id=${job.id}::uuid and tenant_id=${job.tenant_id}::uuid
+      and completed_at is null and stopped_at is null`);
   },
 };

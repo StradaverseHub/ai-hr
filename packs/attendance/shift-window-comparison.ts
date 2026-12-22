@@ -8,7 +8,8 @@
  *  - every other day: recomputeDayFigures, the owner of Recalculate attendance. Recorded = attendance.ot_minutes, what payroll
  *    read. An approved request keeps the approver's figure unless the windows change what that figure was worked out from.
  *
- * A day is the same only when today's settings still give the recorded minutes and leaving the windows out changes nothing.
+ * A day is the same only when today's settings still give the recorded minutes and leaving the windows out changes nothing. A
+ * day that paid no overtime and that neither way can work out is not compared, and says why; it is never "the same".
  * Windows are read on working days only (deriveAttendance, attendancePolicySchedulePlacement); the caller leaves out the rest.
  * Same shape as the check for overtime rules in board item 94b2edd0, which compares another setting on its own branch.
  */
@@ -19,7 +20,7 @@ import {attendance,attendanceCorrection,attendanceOvertimeCalculation,attendance
 import {newScheduleMemo,recomputeDayFigures,resolveApprovedOt,resolvedScheduleForTx,withoutOtWindows,type ScheduleMemo} from '../../core/attendance';
 import {isAttendanceTrace} from '../../core/attendance-trace';
 import {OvertimePatternError} from '../../lib/overtime-pattern-model';
-import type {ShiftWindowDay} from '../../lib/shift-ot-window-retirement';
+import type {ShiftWindowDay,ShiftWindowNotComparedReason} from '../../lib/shift-ot-window-retirement';
 import {canonicalOvertimeInputTx} from './overtime-input';
 import {OvertimeOwnerError} from './overtime-patterns';
 import {attendancePolicyStoredPartCount} from './policy-count-attribution';
@@ -55,10 +56,10 @@ const measuredTx=(tx:Tx,ctx:SessionContext,day:Day&{checkInAt:string;checkOutAt:
  return figures.clockPolicyReview||figures.columns.otMinutes===null?null:{minutes:figures.columns.otMinutes,parts:''};
 });
 
-/** One verdict from the three figures. `today`: with the windows, by the settings that apply now. */
-function verdict(date:string,recorded:number,today:Figure|null,without:Figure|null):ShiftWindowDay{
- // Nothing was paid and nothing can be worked out either way (an unfinished clocking, an undecided request).
- if(!without)return today||recorded>0?{date,recorded,without:null,reason:today?'notRecalculated':'dayChanged'}:{date,recorded,without:0};
+/** One verdict from the three figures. `today`: with the windows, by the settings that apply now. `unknown`: why neither way
+ * could work the day out, when nothing was paid for it either. */
+function verdict(date:string,recorded:number,today:Figure|null,without:Figure|null,unknown:ShiftWindowNotComparedReason):ShiftWindowDay{
+ if(!without)return {date,recorded,without:null,reason:today?'notRecalculated':recorded>0?'dayChanged':unknown};
  if(today?today.minutes!==recorded:recorded>0)return {date,recorded,without:without.minutes,reason:'dayChanged'};
  return {date,recorded,without:without.minutes,...(today&&today.minutes===without.minutes&&today.parts!==without.parts?{reason:'otherDay' as const}:{})};
 }
@@ -76,6 +77,8 @@ export async function compareShiftWindowDaysTx(tx:Tx,ctx:SessionContext,p:{emplo
  const approvals=new Map((await tx.select({date:r.attendanceDate,requested:r.requestedOtMinutes,method:r.otApprovalMethod}).from(r)
   .where(and(eq(r.tenantId,ctx.tenantId),eq(r.employmentId,p.employmentId),inArray(r.attendanceDate,dates),eq(r.status,'approved'),isNotNull(r.approvedOtMinutes)))
   .orderBy(r.decidedAt)).map(row=>[row.date,row]));
+ const undecided=new Set((await tx.select({date:r.attendanceDate}).from(r).where(and(eq(r.tenantId,ctx.tenantId),eq(r.employmentId,p.employmentId),
+  inArray(r.attendanceDate,dates),eq(r.status,'pending'),isNotNull(r.requestedOtMinutes)))).map(row=>row.date));
  const schedules=await newScheduleMemo(tx,{employmentIds:[p.employmentId],from:dates[0],to:dates[dates.length-1]});
  const days:ShiftWindowDay[]=[];
  for(const row of stored){
@@ -88,22 +91,25 @@ export async function compareShiftWindowDaysTx(tx:Tx,ctx:SessionContext,p:{emplo
   const recorded=selection.state!=='policy'?row.otMinutes??0
    :calculation?.outcome==='ready'&&calculation.numerator!==null&&calculation.denominator!==null?Math.round(Number(calculation.numerator)/Number(calculation.denominator)):0;
   if(!onShift||selection.state==='unavailable'){days.push({date,recorded,without:null,reason:'dayChanged'});continue;}
+  // A day HR attested has no clocking to finish.
+  const unfinished=row.attested===null&&(row.checkInAt===null||row.checkOutAt===null);
+  const unknown:ShiftWindowNotComparedReason=unfinished?'unfinishedClocking':undecided.has(date)?'undecidedRequest':'notWorkedOut';
   // After the schedule above is read: the copy leaves the windows out and shares everything else.
   const without=withoutOtWindows(schedules,p.shiftId);
   if(selection.state==='policy'){
    const sourceId=calculation?.sourceId??randomUUID();
-   days.push(verdict(date,recorded,await policyFigureTx(tx,ctx,day,sourceId,schedules),await policyFigureTx(tx,ctx,day,sourceId,without)));
+   days.push(verdict(date,recorded,await policyFigureTx(tx,ctx,day,sourceId,schedules),await policyFigureTx(tx,ctx,day,sourceId,without),unknown));
    continue;
   }
-  // Without both clockings there is no worked time for a window to count.
-  if(row.checkInAt===null||row.checkOutAt===null){days.push({date,recorded,without:recorded});continue;}
+  // Without both clockings no overtime can be worked out: what was recorded came from a request or an attestation, not a window.
+  if(row.checkInAt===null||row.checkOutAt===null){days.push(unfinished&&recorded===0?{date,recorded,without:null,reason:unknown}:{date,recorded,without:recorded});continue;}
   const clocks={...day,checkInAt:row.checkInAt,checkOutAt:row.checkOutAt},today=await measuredTx(tx,ctx,clocks,schedules),proposed=await measuredTx(tx,ctx,clocks,without);
   const approval=approvals.get(date);
-  if(!approval){days.push(verdict(date,recorded,today,proposed));continue;}
+  if(!approval){days.push(verdict(date,recorded,today,proposed,unknown));continue;}
   // The approver's figure stands while the windows do not touch what it was worked out from.
   if(today&&proposed&&today.minutes===proposed.minutes){days.push({date,recorded,without:recorded});continue;}
   const decided=(figure:Figure|null)=>figure&&approval.requested!==null&&approval.method?{minutes:resolveApprovedOt(approval.requested,figure.minutes,approval.method),parts:''}:null;
-  days.push(verdict(date,recorded,decided(today),decided(proposed)));
+  days.push(verdict(date,recorded,decided(today),decided(proposed),unknown));
  }
  return days;
 }

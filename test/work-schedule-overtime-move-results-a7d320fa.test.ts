@@ -1,6 +1,6 @@
 /** Board a7d320fa: the statutory overtime rates and each shift's overtime windows and premium changed screens, not
- * meaning. The figures are worked out by hand, never read back from the product. Since cd72cebb the windows are no longer
- * edited, so they are put in the table directly and only the premium is saved through its action.
+ * meaning. The figures are worked out by hand, never read back from the product. Since cd72cebb only windows a shift already has
+ * are edited, so the first ones are put in the table directly.
  *  - what a save stores: the 'ot' override row and the shift's premium;
  *  - what they pay: overtime minutes from the windows, the overtime amount and the SHIFT_DIFFERENTIAL amount;
  *  - a later save of either setting rewrites no attendance, payroll input, pay item or payslip already stored.
@@ -13,9 +13,11 @@ const state=vi.hoisted(()=>({session:undefined as unknown}));
 class Redirected extends Error{constructor(public path:string){super(`NEXT_REDIRECT:${path}`);}}
 vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),getSession:async()=>state.session}));
 vi.mock('next/navigation',()=>({redirect:(path:string)=>{throw new Redirected(path);},notFound:()=>{throw new Error('NEXT_NOT_FOUND');}}));
+vi.mock('next-intl/server',()=>({getLocale:async()=>'en',getTranslations:async()=>Object.assign((key:string)=>key,{rich:(key:string)=>key,markup:(key:string)=>key,raw:(key:string)=>key,has:()=>true})}));
 vi.mock('next/cache',()=>({revalidatePath:()=>{},revalidateTag:()=>{}}));
 
 import * as schema from '../db/schema';
+import {saveShiftWindowsAction} from '../app/admin/attendance/[shiftId]/overtime-windows/actions';
 import {saveShiftPayAction} from '../app/admin/attendance/shift-actions';
 import {setStatutoryComponentAction} from '../app/payroll/configuration/actions';
 import {checkIn,checkOut} from '../core/attendance';
@@ -90,7 +92,9 @@ it('stores the same rows, pays the same amounts, and leaves every stored result 
  expect(before.items.filter(i=>i.code==='SHIFT_DIFFERENTIAL').map(i=>Number(i.row.amount))).toEqual([30]);
  expect(before.attendance).toHaveLength(3);
 
- // Both settings change later: nothing already stored moves.
+ // The settings change later: nothing already stored moves.
+ expect((await saveShiftWindowsAction(form({shiftId:shift.id,otWindows:JSON.stringify([{id:windows[0].id,label:'Evening',startTime:'17:00',endTime:'23:59',endNextDay:false}])}))).navigate).toContain('?toast=windowsSaved');
+ expect((await owner.db.select().from(schema.shiftOtWindow).where(eq(schema.shiftOtWindow.shiftId,shift.id)))[0]).toMatchObject({id:windows[0].id,minMinutes:null,adjustAfterMinutes:null});
  await saved(()=>saveShiftPayAction(form({shiftId:shift.id,differentialKind:'flat_per_shift',differentialValue:'50'})));
  await saved(()=>setStatutoryComponentAction(form({body:'ot',version:'a7d-2',effectiveFrom:'2026-08-01',wageCeiling:'4000',restDayExcessMultiplier:'3',holidayExcessMultiplier:'4'})));
  expect(await stored()).toEqual(before);
