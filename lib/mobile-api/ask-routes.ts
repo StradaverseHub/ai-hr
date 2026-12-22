@@ -39,7 +39,7 @@ export function askScreenOf(href: string): AskScreen | null {
 
 const LINK = /\[([^\]\n]{1,300})\]\(([^()\s]{1,500})\)/g;
 /**
- * The reply as the phone shows it. The model writes short Markdown (core/harness/spec.ts): a link keeps its words and
+ * The reply as the phone shows it. The model writes short Markdown (the conversation spec's reply rules): a link keeps its words and
  * gives its screen, once, in the reply's order; bold, code marks and heading marks are dropped; lines and list markers
  * stay as written. The reply checks have already refused any path that is not one of this person's destinations.
  */

@@ -23,7 +23,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFP
 import { bestFaceFor, embedPayslipFaces, measurePayslipTextBounds, payslipFaceScripts, type PayslipFace } from './payslip-pdf-fonts';
 import { formatMoney, formatRate } from './money';
 import { payslipDisplayEarnings } from '../core/pay-display-category';
-import { absenceDaysLabel, type PayslipAbsenceLines } from '../core/payslip-absence-lines';
+import { absenceDaysLabel, unpaidLeaveRows, type PayslipAbsenceLines } from '../core/payslip-absence-lines';
 import { payslipEmployerBorne, type EmployerBorneKey } from '../core/payslip-employer-borne';
 import { payslipSkbbkLineShown, payslipSkbbkSubject } from '../core/payslip-skbbk-line';
 import { payslipZakatLine } from '../core/payslip-zakat-line';
@@ -1463,8 +1463,13 @@ export function payslipPresentationRows(d:PayslipPdfData,t:PayslipPdfLabels,rate
     // e2632276 — the unpaid-leave and absence halves, each named and carrying its day count in the row's
     // `sub` slot. They come OUT of "Other deductions" (d.absence.residual), they are not printed beside it,
     // so the box still adds up to the total it prints. No stamp ⇒ residual === otherDeductions ⇒ identical.
+    // a32e894e Stage 3 — one row per deduction pay item HR named for unpaid leave, then the unnamed rest.
     ...(d.absence.unpaidLeave
-      ? [{ label: t.unpaidLeaveLine, quantity: absenceDaysLabel(d.absence.unpaidLeave.days, t.dayUnit, t.daysUnit), amount: d.absence.unpaidLeave.amount }]
+      ? unpaidLeaveRows(d.absence.unpaidLeave).map((r) => ({
+          label: r.payItem ? `${r.payItem.code} ${r.payItem.name}` : t.unpaidLeaveLine,
+          quantity: absenceDaysLabel(r.days, t.dayUnit, t.daysUnit),
+          amount: r.amount,
+        }))
       : []),
     ...(d.absence.absent
       ? [{ label: t.absentLine, quantity: absenceDaysLabel(d.absence.absent.days, t.dayUnit, t.daysUnit), amount: d.absence.absent.amount }]

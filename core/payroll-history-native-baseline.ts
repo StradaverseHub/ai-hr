@@ -1,7 +1,9 @@
 /** Native payroll artifact access stays distinct from the effective historical source. No money is calculated here. */
-import {sql} from 'drizzle-orm';
+import {and,inArray,sql} from 'drizzle-orm';
 import {pgTable,uuid,numeric,jsonb,integer,timestamp,date} from 'drizzle-orm/pg-core';
 import type {SessionContext,Tx} from '../db/client';
+import {payrollBatch} from '../db/schema';
+import type {ImportedPayrollValues} from '../lib/payroll-history-revisions';
 import type {DetachedNativeHistoryBaseline,NativeHistorySource,NativeHistoryBaselineProof} from '../lib/payroll-history-native-baseline';
 export type {DetachedNativeHistoryBaseline,NativeHistorySource,NativeHistoryBaselineProof} from '../lib/payroll-history-native-baseline';
 import {nativeHistoryBaselineValueHash} from '../lib/payroll-history-native-baseline';
@@ -26,3 +28,23 @@ export async function captureNativeHistoryBaselineTx(tx:Tx,_ctx:SessionContext,i
  const [result]=await tx.execute<{result:{snapshotId:string;nativeSource:NativeHistoryBaselineProof}}>(sql`select app.payroll_history_capture_native(${input.attemptId}::uuid,${input.recordId}::uuid,${JSON.stringify(input.row)}::jsonb,${input.cycleName},${valueHash}) result`);return result.result;
 }
 export async function finalizeNativeHistoryBaselinesTx(tx:Tx,_ctx:SessionContext,attemptId:string):Promise<void>{await tx.execute(sql`select app.payroll_history_finalize_native(${attemptId}::uuid)`);}
+/** 22 Dec 2026 — the AIHR run behind a record that kept a copy of an open run's payslip (migration 10400 owns the rule).
+ * `returned`: the record's latest revision is a full revert, so that run holds the month again and the copy is evidence.
+ * `runId`: the run a full revert returns the employee to now, or null when it cannot hold them (deleted, or closed
+ * without a payslip for them), and then the copy becomes the month's figures. `payslipId`/`values`: what the run holds
+ * for them now, null when it has no payslip for them that this session can read. */
+export type NativeReturn={recordId:string;returned:boolean;runId:string|null;status:string|null;closedAt:Date|null;payslipId:string|null;values:ImportedPayrollValues|null};
+/** One set read for the given records (each with the latest revision the caller reads), in a fixed number of statements. */
+export async function nativeReturnsTx(tx:Tx,records:readonly {recordId:string;employmentId:string;revisionId:string}[]):Promise<NativeReturn[]>{
+ if(!records.length)return[];
+ const found=await tx.execute<{revisionId:string;returned:boolean;runId:string|null}>(sql`select revision_id as "revisionId",returned,run_id as "runId"
+  from app.payroll_history_native_returns(array(select jsonb_array_elements_text(${JSON.stringify([...new Set(records.map(row=>row.revisionId))])}::jsonb)::uuid))`);
+ if(!found.length)return[];
+ const answers=new Map(found.map(row=>[row.revisionId,row])),captured=records.filter(row=>answers.has(row.revisionId));
+ const runIds=[...new Set(found.map(row=>row.runId).filter((id):id is string=>!!id))];
+ const runs=new Map((runIds.length?await tx.select({id:payrollBatch.id,status:payrollBatch.status,closedAt:payrollBatch.closedAt}).from(payrollBatch).where(inArray(payrollBatch.id,runIds)):[]).map(row=>[row.id,row]));
+ const slips=new Map((runIds.length?await tx.select().from(nativePayrollPayslip).where(and(inArray(nativePayrollPayslip.batchId,runIds),inArray(nativePayrollPayslip.employmentId,[...new Set(captured.map(row=>row.employmentId))]))):[]).map(row=>[row.batchId+':'+row.employmentId,row]));
+ return captured.map(row=>{const answer=answers.get(row.revisionId)!,run=answer.runId?runs.get(answer.runId):undefined,slip=answer.runId?slips.get(answer.runId+':'+row.employmentId):undefined;
+  return{recordId:row.recordId,returned:answer.returned,runId:answer.runId,status:run?.status??null,closedAt:run?.closedAt??null,payslipId:slip?.id??null,
+   values:slip?{basicSalary:slip.basicSalary,allowance:slip.allowance,overtimePay:slip.overtimePay,bonus:slip.bonus,grossPay:slip.grossPay,statutory:slip.statutory as Record<string,unknown>,otherDeductions:slip.otherDeductions,totalDeductions:slip.totalDeductions,netPay:slip.netPay,employerCost:slip.employerCost}:null};});
+}

@@ -143,6 +143,12 @@ const BOUNDARIES = [
   // calls). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
   'core/leave-reason',
+  // a32e894e Stage 2 — carry forward per entitlement table: the pure switch (leave-table-carry) and its service
+  // (table-carry: comparison, confirmation). BOTH lists, no allowlist entry, for the reason the notes above give.
+  'core/leave-table-carry',
+  'core/table-carry',
+  // a32e894e Stage 3 — the Payroll Impact tab's unpaid-leave pay item write. Same discipline.
+  'core/leave-unpaid-pay-item',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -180,6 +186,12 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-selection.ts', // 16282297 — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
+  'core/leave-table-carry.ts', // a32e894e — see the BOUNDARIES note above
+  'core/table-carry.ts', // a32e894e — see the BOUNDARIES note above
+  'core/leave-unpaid-pay-item.ts', // a32e894e Stage 3 — see the BOUNDARIES note above
+  // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
+  // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
+  'scripts/table-carry-compare.ts',
   'core/leave-generation.ts', // 93249794 — a leave SERVICE (it drives openLeaveYear), so it is pack
   // implementation, not a consumer. Declared here rather than allowlisted, following entitlement-template's
   // precedent: the allowlist is audited debt that may only shrink.

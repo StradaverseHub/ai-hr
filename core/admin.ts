@@ -1,4 +1,5 @@
 import { saveCompanyDisplayGroupTx } from './company-display-group';
+import { assertAdminDelete, assertAdminForCompanyTx } from './admin-delete-guard';
 import { enqueueLeaveA2cJobTx } from './leave-cohort-job';
 import {deriveCompanyOrganisationTx} from './company-organisation';
 import { tenantMutation } from '../db/tenant-mutation';
@@ -3046,10 +3047,13 @@ export function archiveDepartment(ctx: SessionContext, p: { id: string; archived
 }
 export async function deleteDepartment(ctx: SessionContext, p: { id: string }) {
   p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
+  assertAdminDelete(ctx);
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     await lockLabelCriteriaTx(tx,ctx.tenantId);
+    const [owned] = await tx.select({ companyId: department.companyId }).from(department).where(eq(department.id, p.id)).limit(1);
+    await assertAdminForCompanyTx(tx, owned?.companyId);
     const [u] = await tx.select({ n: sql<number>`count(*)::int` }).from(assignment).where(eq(assignment.departmentId, p.id));
     if ((u?.n ?? 0) > 0) throw new InUseError('department');
     await tx.delete(department).where(eq(department.id, p.id));
@@ -3087,10 +3091,13 @@ export function archivePosition(ctx: SessionContext, p: { id: string; archived: 
 }
 export async function deletePosition(ctx: SessionContext, p: { id: string }) {
   p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
+  assertAdminDelete(ctx);
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     await lockLabelCriteriaTx(tx,ctx.tenantId);
+    const [owned] = await tx.select({ companyId: position.companyId }).from(position).where(eq(position.id, p.id)).limit(1);
+    await assertAdminForCompanyTx(tx, owned?.companyId);
     const [u] = await tx.select({ n: sql<number>`count(*)::int` }).from(assignment).where(eq(assignment.positionId, p.id));
     if ((u?.n ?? 0) > 0) throw new InUseError('position');
     await tx.delete(position).where(eq(position.id, p.id));
@@ -3129,10 +3136,13 @@ export function archiveCostCenter(ctx: SessionContext, p: { id: string; archived
 }
 export async function deleteCostCenter(ctx: SessionContext, p: { id: string }) {
   p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
+  assertAdminDelete(ctx);
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     await lockLabelCriteriaTx(tx,ctx.tenantId);
+    const [owned] = await tx.select({ companyId: costCenter.companyId }).from(costCenter).where(eq(costCenter.id, p.id)).limit(1);
+    await assertAdminForCompanyTx(tx, owned?.companyId);
     const [allocated]=await tx.execute<{used:boolean}>(sql`select app.cost_allocation_label_in_use(${p.id}::uuid) as used`);
     if(allocated?.used)throw new InUseError('cost center allocation; archive the label to retain its history');
     const [u] = await tx.select({ n: sql<number>`count(*)::int` }).from(assignment).where(eq(assignment.costCenterId, p.id));
@@ -5359,6 +5369,11 @@ export async function duplicateLeaveType(
       createdAt: _createdAt,
       pendingYearCycleJobId: _pendingJob,
       defaultEntitlementTemplateLineageId: _defaultLineage,
+      // a32e894e Stage 2 — the carry forward switch is a confirmation HR gives one leave type after seeing its
+      // comparison, not a setting: the copy starts on its own carry forward and is confirmed on its own.
+      carryByTableFromYear: _carryFromYear,
+      carryByTableConfirmedAt: _carryConfirmedAt,
+      carryByTableConfirmedBy: _carryConfirmedBy,
       ...settingColumns
     } = getTableColumns(leaveType);
     const [source] = await tx
@@ -5557,6 +5572,7 @@ export class LeaveTypeHasHistoryError extends Error {
  * live foreign keys, in either direction, so removing the table forces the declaration to be updated.
  */
 export async function deleteLeaveType(ctx: SessionContext, p: { id: string }) {
+  assertAdminDelete(ctx);
   return withTenant(ctx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
     // Participating leave commands hold the shared side; busy configuration requires fresh review.
@@ -5903,7 +5919,9 @@ export async function setCompanyLogo(
 
 /** Remove a company's logo. No-op-safe if none exists. Substrate: appends company.logo.removed (no fileName). */
 export async function removeCompanyLogo(ctx: SessionContext, p: { companyId: string }) {
+  assertAdminDelete(ctx);
   return withTenant(ctx, async (tx) => {
+    await assertAdminForCompanyTx(tx, p.companyId);
     await tx.delete(companyLogo).where(eq(companyLogo.companyId, p.companyId));
     await appendEvent(tx, {
       tenantId: ctx.tenantId,

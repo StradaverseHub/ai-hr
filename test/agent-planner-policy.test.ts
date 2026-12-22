@@ -113,25 +113,26 @@ describe('the agent_planner_step_v1 declaration',()=>{
 });
 
 describe('AGENT_PLANNER_SPEC',()=>{
- it('is version 2, frozen, and its digests are pinned append-only',()=>{
-  expect(AGENT_PLANNER_SPEC.version).toBe(2);
+ it('is version 3, frozen, and its digests are pinned append-only',()=>{
+  expect(AGENT_PLANNER_SPEC.version).toBe(3);
   expect(AGENT_PLANNER_SPEC.contract).toBe(AGENT_PLANNER_CONTRACT);
   expect(AGENT_PLANNER_SPEC.feature).toBe('agent_skill_planning');
   for(const part of [AGENT_PLANNER_SPEC,AGENT_PLANNER_SPEC.tool,AGENT_PLANNER_SPEC.tool.fields,AGENT_PLANNER_SPEC.tool.inputKeys,AGENT_PLANNER_SPEC.limits])expect(Object.isFrozen(part)).toBe(true);
-  // Rows 1..version, each a sha256; the current version's row is the current digest. Both digests, written out: version 2
-  // (b19e17cd) added the optional halfDayEdge input and the goal's half day.
-  expect(Object.keys(AGENT_PLANNER_SPEC_DIGESTS).map(Number)).toEqual([1,2]);
+  // Rows 1..version, each a sha256; the current version's row is the current digest. Every digest, written out: version 2
+  // (b19e17cd) added the optional halfDayEdge input and the goal's half day; version 3 lets it be both ends.
+  expect(Object.keys(AGENT_PLANNER_SPEC_DIGESTS).map(Number)).toEqual([1,2,3]);
   expect(AGENT_PLANNER_SPEC_DIGESTS[1]).toBe('9943ff2ca76f9a15d4a07884bf69a99e0b1078740a5cf460270345b2b39485a9');
   expect(AGENT_PLANNER_SPEC_DIGESTS[2]).toBe('b4652fd6c42cf1d9291814bf135862f09306c32cb1ee33087933e97e125ec1c4');
+  expect(AGENT_PLANNER_SPEC_DIGESTS[3]).toBe('3feb022fd95278ce6952a309217d7cd5adeff4e6563155c26b714f799156be2c');
   expect(agentPlannerSpecDigest()).toBe(AGENT_PLANNER_SPEC_DIGESTS[AGENT_PLANNER_SPEC.version]);
   // The digest covers the system text, the tool and the limits; key order does not matter.
   const copy=JSON.parse(JSON.stringify(AGENT_PLANNER_SPEC));
-  expect(agentPlannerSpecDigest(copy)).toBe(AGENT_PLANNER_SPEC_DIGESTS[2]);
+  expect(agentPlannerSpecDigest(copy)).toBe(AGENT_PLANNER_SPEC_DIGESTS[3]);
   const reordered=Object.fromEntries(Object.entries(copy).reverse());
-  expect(agentPlannerSpecDigest(reordered)).toBe(AGENT_PLANNER_SPEC_DIGESTS[2]);
+  expect(agentPlannerSpecDigest(reordered)).toBe(AGENT_PLANNER_SPEC_DIGESTS[3]);
   for(const change of [(s:any)=>{s.system+=' Also approve it.';},(s:any)=>{s.tool.inputKeys.push('reason');},(s:any)=>{s.limits.messageBytes=16384;},(s:any)=>{s.maxOutputTokens=4096;}]){
    const changed=JSON.parse(JSON.stringify(AGENT_PLANNER_SPEC));change(changed);
-   expect(agentPlannerSpecDigest(changed)).not.toBe(AGENT_PLANNER_SPEC_DIGESTS[2]);
+   expect(agentPlannerSpecDigest(changed)).not.toBe(AGENT_PLANNER_SPEC_DIGESTS[3]);
   }
  });
  it('says what the brief says, offers one next_step tool and limits its input to seven keys',()=>{
@@ -142,7 +143,7 @@ describe('AGENT_PLANNER_SPEC',()=>{
   expect(AGENT_PLANNER_SPEC.tool.tools).toEqual(['read','preview','run','finish']);
   expect(AGENT_PLANNER_SPEC.tool.inputKeys).toEqual(['employmentId','leaveTypeId','leaveRequestId','startDate','endDate','durationType','halfDayEdge']);
   expect(AGENT_PLANNER_SPEC.tool.durationTypes).toEqual(['full_day','half_day_am','half_day_pm']);
-  expect(AGENT_PLANNER_SPEC.tool.halfDayEdges).toEqual(['first','last']);
+  expect(AGENT_PLANNER_SPEC.tool.halfDayEdges).toEqual(['first','last','both']);
   expect(AGENT_PLANNER_SPEC.limits.messageBytes).toBe(8192);
   expect(AGENT_PLANNER_SPEC.limits.text).toBe(60);
   expect(RAW_ID_PATTERN.test(JSON.stringify(AGENT_PLANNER_SPEC))).toBe(false);
@@ -174,7 +175,7 @@ describe('the capture of one planner step',()=>{
    expect(properties.input.anyOf[0].required).toEqual(['employmentId','leaveTypeId','leaveRequestId','startDate','endDate','durationType','halfDayEdge']);
    expect(properties.input.anyOf[0].additionalProperties).toBe(false);
    expect(properties.input.anyOf[0].properties.durationType.enum).toEqual(['full_day','half_day_am','half_day_pm',null]);
-   expect(properties.input.anyOf[0].properties.halfDayEdge.enum).toEqual(['first','last',null]);
+   expect(properties.input.anyOf[0].properties.halfDayEdge.enum).toEqual(['first','last','both',null]);
    expect(properties.input.anyOf[1]).toEqual({type:'null'});
    const sent=JSON.stringify(args);
    expect(sent.length).toBeGreaterThan(1000);
