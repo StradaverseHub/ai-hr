@@ -374,7 +374,7 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
      schedule,notify,valid_from,valid_until,agent_id,company_ids,contracts)
     select ${b.tenantId}::uuid,'agent_skill',gen_random_uuid(),gen_random_uuid(),'{"skills":["leave.apply_for_me"]}'::jsonb,
      '{"changesPerDay":20,"changesPerRun":3,"runsPerDay":10,"stepsPerRun":8}'::jsonb,'{}'::jsonb,'each_action',x.e-interval '7 days',x.e,
-     gen_random_uuid(),array[${b.companyId}::uuid],'{leave.apply@2}'::text[]
+     gen_random_uuid(),array[${b.companyId}::uuid],'{leave.apply@3}'::text[]
     from generate_series(1,3000) n
     cross join lateral (select now()-make_interval(mins=>120+n*14) as e) x
     returning id::text as id`);

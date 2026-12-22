@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LEAVE_ADMIN_DESTINATIONS, LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF, leavePack } from '../packs/leave';
+import { LEAVE_ADMIN_DESTINATIONS, LEAVE_SETTINGS_CARD_MODULE, LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF, leavePack } from '../packs/leave';
 import { SCREENS, canReach } from '../lib/permissions';
 import { isNavRowActive } from '../components/nav-flyout';
 import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
@@ -15,6 +15,9 @@ const expectedSettings = [
   '/admin/leave-config/company-rules', '/admin/leave-config/special-setting',
   // f03e1456 — Leave Reasons, after Special Setting.
   '/admin/leave-config/reasons',
+  // 75bdb706 — Replacement Credit Configuration, after Leave Reasons and before the import cards (it was the Rules tab
+  // of Leave > HR > Replacement Credit; same address).
+  '/admin/leave-config/leave-credit/rules',
   // 73772a36 (revision 3) — Leave Management left the Settings cards; it is a Leave > HR row (expectedOperations).
   // 67ecc50f — Leave Data Import left the HR group and is the LAST card, so every existing card keeps its place.
   // 91a2a986 — renamed Import Leave History; 623cd002 — Import Carry Forward follows it as the last card.
@@ -29,7 +32,7 @@ const expectedOperations = [
   '/admin/leave-config/leave-management',
 ];
 describe('Leave Settings retains every destination with exactly one menu owner', () => {
-  it('moves exactly the eight approved destinations into Settings (plus the two import cards last), retaining operations in order', () => {
+  it('moves exactly the approved destinations into Settings (the two import cards last), retaining operations in order', () => {
     expect(LEAVE_SETTINGS_DESTINATIONS.map(row => row.href)).toEqual(expectedSettings);
     // 60c7dca0 — the two Leave › HR on-behalf rows sit between the operations and Settings. They are not Leave Config
     // destinations (HR operations under /leave), so they stay out of LEAVE_ADMIN_DESTINATIONS below.
@@ -71,6 +74,32 @@ describe('Leave Settings retains every destination with exactly one menu owner',
     const map = fs.readFileSync(path.join(root, 'components/leave-config-map.tsx'), 'utf8');
     expect(map).toContain('href={LEAVE_SETTINGS_HREF}');
     expect(map).toContain("settings('back')");
+  });
+  it('75bdb706 — Replacement Credit Configuration is a Settings card: same address and access, back link, Settings lit, nothing about it left under HR', () => {
+    const CONFIG = '/admin/leave-config/leave-credit/rules', CREDITS = '/admin/leave-config/leave-credit';
+    const row = LEAVE_SETTINGS_DESTINATIONS.find(r => r.href === CONFIG)!;
+    expect(row.labelKey).toBe('replacementCreditConfig');
+    // The two screens share an address prefix, so the HR row must not light for the configuration, nor Settings for credits.
+    const lit = (pathname: string) => sidebar.children.filter(child => isNavRowActive(pathname, '', child)).map(child => child.href);
+    expect(lit(CONFIG)).toEqual([LEAVE_SETTINGS_HREF]);
+    expect(lit(CREDITS)).toEqual([CREDITS]);
+    expect(navigationPlacement(CONFIG)).toEqual({ area: 'ops', module: 'leave', section: 'config' });
+    const screen = SCREENS.find(s => s.routes.includes(CONFIG))!;
+    expect(screen.screenKey).toBe('leaveConfig'); expect(screen.guard).toBe('requireAdmin');
+    expect(canReach('hr_admin', screen)).toBe(true);
+    for (const role of ['employee', 'manager', 'payroll_partner'] as const) expect(canReach(role, screen)).toBe(false);
+    // One card of the hub belongs to a sellable add-on; every key named there is a real card.
+    expect(LEAVE_SETTINGS_CARD_MODULE).toEqual({ replacementCreditConfig: 'toil' });
+    const page = fs.readFileSync(path.join(root, 'app/admin/leave-config/leave-credit/rules/page.tsx'), 'utf8');
+    expect(page).toContain('<LeaveConfigMap current="leaveCreditRules" />');
+    expect(page).toContain('await requireAdmin()'); expect(page).toContain("await requireModule('toil')");
+    const credits = fs.readFileSync(path.join(root, 'app/admin/leave-config/leave-credit/page.tsx'), 'utf8');
+    expect(credits).not.toContain('LeaveCreditRulesTab'); expect(credits).not.toContain('setToilPolicyAction');
+    for (const locale of ['en','ms','ta','th','vi','zh']) {
+      const messages = JSON.parse(fs.readFileSync(path.join(root, `messages/${locale}.json`), 'utf8'));
+      expect(messages.nav.replacementCreditConfig, locale).toBeTruthy();
+      expect(messages.admin.leaveConfigReplacementCredit.pageDescription, locale).toBeTruthy();
+    }
   });
   // 67ecc50f — the import card became the last Settings card. 91a2a986 + 623cd002 — UPDATED, NOT LOOSENED: it is
   // now two cards, Import Leave History then Import Carry Forward, each with the same address, access and back link.

@@ -123,7 +123,12 @@ export function OvertimeRulesSwitch({ view, closeHref }: { view: OvertimeRulesSw
     </ul>
   );
   const quantity = ({ name, unit, paid, proposed }: OvertimeRulesReportRow['quantities'][number]) => {
-    const values = { item: name ?? t('quantityUnnamed'), paid, proposed };
+    const item = name ?? t('quantityUnnamed');
+    if (paid === null) {
+      const values = { item, proposed };
+      return unit === 'minutes' ? t('quantityMinutesUnpaid', values) : unit === 'hours' ? t('quantityHoursUnpaid', values) : t('quantityDaysUnpaid', values);
+    }
+    const values = { item, paid, proposed };
     return unit === 'minutes' ? t('quantityMinutes', values) : unit === 'hours' ? t('quantityHours', values) : t('quantityDays', values);
   };
   const statusCell = (row: OvertimeRulesReportRow) => {
@@ -133,8 +138,9 @@ export function OvertimeRulesSwitch({ view, closeHref }: { view: OvertimeRulesSw
   };
   const amountCell = (row: OvertimeRulesReportRow) => {
     if (row.daysCompared === 0 && !row.differs) return t('notCompared');
-    // One day without an amount leaves the total unknown, also beside days with a quantity.
-    if (row.amount === 'unavailable') return t('amountUnknown');
+    // One day without an amount leaves the total unknown, also beside days with a quantity. When only what was paid is not
+    // known, the quantities with the pattern's rules are, and they are shown.
+    if (row.amount === 'unavailable' && !row.quantities.some((item) => item.paid === null)) return t('amountUnknown');
     // Payroll prices a quantity when it runs, with that run's rates: there is no amount to show, and none is made up.
     if (row.quantities.length > 0) return (
       <>

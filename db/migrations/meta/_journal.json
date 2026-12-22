@@ -9040,6 +9040,41 @@
       "breakpoints": true
     },
     {
+      "idx": 13770,
+      "version": "7",
+      "when": 1795495010370,
+      "tag": "10370_entitlement_table_carry_and_unpaid_pay_item",
+      "breakpoints": true
+    },
+    {
+      "idx": 13780,
+      "version": "7",
+      "when": 1795495010380,
+      "tag": "10380_admin_scope_followup",
+      "breakpoints": true
+    },
+    {
+      "idx": 13790,
+      "version": "7",
+      "when": 1795495010390,
+      "tag": "10390_domain_event_admin_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 13800,
+      "version": "7",
+      "when": 1795495010400,
+      "tag": "10400_payroll_history_revert_returns_to_run",
+      "breakpoints": true
+    },
+    {
+      "idx": 13810,
+      "version": "7",
+      "when": 1795495010410,
+      "tag": "10410_leave_half_day_both_edges",
+      "breakpoints": true
+    },
+    {
       "idx": 13840,
       "version": "7",
       "when": 1795495010440,

@@ -1,15 +1,15 @@
 /** AI-native P2-7, Ask on every page (web), owner decision D4 (22 December 2026): the one thing the floating chat may say
- * about the page a person has open is its MENU AREA, one of four closed keys (core/tool-catalogue/menu.ts MenuArea): the
- * person's own pages, My Team, Approvals or the administration menus. Never the path itself, a record id or anything on
- * the screen. The area only reorders the chat's `find` (core/teras-wiring/fixed-tools.ts): it grants, hides and sends
- * nothing else, and the model never reads it.
+ * about the page a person has open is its MENU AREA, one of the closed keys of core/tool-catalogue/menu.ts MenuArea: the
+ * person's own pages, My Team, Approvals, the administration menus or (P3-4) a module's staff row such as Recruitment.
+ * Never the path itself, a record id or anything on the screen. The area only reorders the chat's `find`
+ * (core/teras-wiring/fixed-tools.ts): it grants, hides and sends nothing else, and the model never reads it.
  *
  * PAGE_MENU_AREAS is the menu row of every tool (core/tool-catalogue/menu.ts TOOL_MENU_ENTRIES, the row's href) with the
  * area that tool is placed in (TOOL_MENU_AREAS). menu.ts stays the owner: test/ask-page.test.ts fails unless this table is
  * exactly the rows and areas menu.ts gives. It is written out here because the browser reads it, and the catalogue is
  * server-only. A page's area is the area of the longest menu row its path starts with, segment by segment; a page under
  * no row has none. Pure; no imports, so the browser may load it. */
-export const PAGE_MENU_AREA_KEYS=Object.freeze(['own_record','team','approvals','admin'] as const);
+export const PAGE_MENU_AREA_KEYS=Object.freeze(['own_record','team','approvals','admin','module_staff'] as const);
 export type PageMenuArea=(typeof PAGE_MENU_AREA_KEYS)[number];
 export const isPageMenuArea=(value:unknown):value is PageMenuArea=>typeof value==='string'&&(PAGE_MENU_AREA_KEYS as readonly string[]).includes(value);
 
@@ -33,6 +33,8 @@ export const PAGE_MENU_AREAS:Readonly<Record<string,PageMenuArea>>=Object.freeze
  '/me/referrals':'own_record',
  '/payroll':'admin',
  '/payroll/transaction-view':'admin',
+ '/performance/home':'own_record',
+ '/recruitment':'module_staff',
 });
 
 /** The menu area of the page at `path`, or null: not a plain in-app path, or under no tool's menu row. */

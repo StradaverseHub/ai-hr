@@ -13,6 +13,7 @@ import { payslipConfiguredContributions } from '@/core/payslip-configured-contri
 // stays pure; the screen and both exports read the same function rather than three copies of the rule.
 import { payslipSegmentOf } from '@/core/payslip-segment';
 import { deriveHistoryBreakdown, type HistoryBreakdown } from './history-breakdown';
+import type { PayslipAbsenceLine } from '@/core/payslip-absence-lines';
 
 /**
  * Feedback 0fcb2557 — "Export to Excel" on Transaction View › History.
@@ -238,9 +239,19 @@ type SlipColumns = {
   absent: number | null;
   deductions: ItemLine[];
   deductionsRest: number;
+  /** a32e894e Stage 3 — the unpaid-leave deduction HR named under deduction pay items, one line per item. */
+  unpaidLeaveItems: ItemLine[];
   nonPayable: ItemLine[];
   contributions: ItemLine[];
 };
+
+/** a32e894e Stage 3 — what of an unpaid-leave line no pay item names (the whole line when nothing is named); null
+ *  when the items name all of it, so the 'Unpaid Leave' cell is blank rather than 0.00. */
+function unpaidLeaveRest(line: PayslipAbsenceLine): number | null {
+  if (!line.parts || line.parts.length === 0) return line.amount;
+  const rest = Math.round((line.amount - line.parts.reduce((t, p) => t + p.amount, 0)) * 100) / 100;
+  return rest > 0 ? rest : null;
+}
 
 /** Everything one payslip contributes to the money columns. Pure regrouping of stored figures. */
 function slipColumns(row: ProcessedPayslipViewRow, b: HistoryBreakdown, payItemNames?: PayItemNames): SlipColumns {
@@ -265,7 +276,10 @@ function slipColumns(row: ProcessedPayslipViewRow, b: HistoryBreakdown, payItemN
       claim: claim.rest,
     },
     cp38: a.cp38.show ? a.cp38.amount : 0,
-    unpaidLeave: a.unpaidLeave ? a.unpaidLeave.amount : null,
+    // a32e894e Stage 3 — the part HR named under a deduction pay item is reported under that item (its own column,
+    // `unpaidLeaveItems`); `unpaidLeave` keeps what no item names. A slip without named parts is exactly as before.
+    unpaidLeave: a.unpaidLeave ? unpaidLeaveRest(a.unpaidLeave) : null,
+    unpaidLeaveItems: a.unpaidLeave?.parts ? a.unpaidLeave.parts.map((p) => ({ key: itemKey(p.code, p.name), header: `${p.code} ${p.name}`, amount: p.amount })) : [],
     absent: a.absent ? a.absent.amount : null,
     deductions: b.deductionLines.map(lineOf),
     deductionsRest: b.deductionLines.length ? 0 : residual,
@@ -297,12 +311,12 @@ export function buildHistoryExport(input: HistoryExportInput): HistoryExportData
   const breakdowns = rows.map((r) => deriveHistoryBreakdown(r));
   const slips = rows.map((r, i) => slipColumns(r, breakdowns[i], input.payItemNames));
   const anyDetailNotRecorded = breakdowns.some((b) => b.detailNotRecorded);
-  const names = { earnings: new Map<string, string>(), deductions: new Map<string, string>(), nonPayable: new Map<string, string>(), contributions: new Map<string, string>() };
+  const names = { earnings: new Map<string, string>(), deductions: new Map<string, string>(), unpaidLeaveItems: new Map<string, string>(), nonPayable: new Map<string, string>(), contributions: new Map<string, string>() };
   const any = { allowances: false, overtime: false, bonus: false, claim: false, unpaidLeave: false, absent: false, deductionsRest: false };
   for (const s of slips) {
     // Keep the first NON-EMPTY heading seen for a key: a later run may name an item an earlier one did not.
     const note = (map: Map<string, string>, lines: ItemLine[]) => { for (const l of lines) if (!map.get(l.key)) map.set(l.key, l.header); };
-    note(names.earnings, s.earnings); note(names.deductions, s.deductions);
+    note(names.earnings, s.earnings); note(names.deductions, s.deductions); note(names.unpaidLeaveItems, s.unpaidLeaveItems);
     note(names.nonPayable, s.nonPayable); note(names.contributions, s.contributions);
     if (s.earningsRest.allowances) any.allowances = true;
     if (s.earningsRest.overtime) any.overtime = true;
@@ -316,6 +330,7 @@ export function buildHistoryExport(input: HistoryExportInput): HistoryExportData
     'Total Earning', 'EPF', 'SOCSO', 'SKBBK', 'EIS', 'PCB', 'CP38', 'Zakat', 'Unpaid Leave', 'Absent', 'Total Deduction',
     'Net Pay', 'Employer EPF', 'Employer SOCSO', 'Employer EIS', 'HRDF', 'Total Employer Contribution']);
   const earningCols = dynamicColumns(names.earnings, taken);
+  const unpaidLeaveItemCols = dynamicColumns(names.unpaidLeaveItems, taken);
   const deductionCols = dynamicColumns(names.deductions, taken);
   const nonPayableCols = dynamicColumns(names.nonPayable, taken);
   const contributionCols = dynamicColumns(names.contributions, taken);
@@ -347,6 +362,7 @@ export function buildHistoryExport(input: HistoryExportInput): HistoryExportData
     // 970e4143 — the APPLIED instalment, read from the same answer as the rows beside it.
     { header: 'CP38', money: true, cell: (i) => money(at(i).cp38) },
     { header: 'Zakat', money: true, cell: (i) => money(num(breakdowns[i].st.zakat)) },
+    ...items(unpaidLeaveItemCols, (s) => s.unpaidLeaveItems),
     ...(any.unpaidLeave ? [{ header: 'Unpaid Leave', money: true, cell: (i: number) => (at(i).unpaidLeave === null ? '' : money(at(i).unpaidLeave)) }] : []),
     ...(any.absent ? [{ header: 'Absent', money: true, cell: (i: number) => (at(i).absent === null ? '' : money(at(i).absent)) }] : []),
     ...items(deductionCols, (s) => s.deductions),

@@ -1,0 +1,84 @@
+[
+ {
+  "name": "performance.own_check_ins",
+  "pack": "performance",
+  "effect": "read",
+  "purpose": "The caller's own one-to-one check-ins with their manager, latest day first, at most fifty: the day of each and whether it is scheduled, completed or cancelled. No notes and no names.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "checkIns",
+     "disclosure": "full"
+    },
+    {
+     "path": "checkIns.scheduledOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "checkIns.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "moreCheckIns",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "performance.own_goals",
+  "pack": "performance",
+  "effect": "read",
+  "purpose": "The caller's own goals, newest first, at most fifty: where each stands (active, achieved, missed or dropped), its cycle, its due date and whether it is past due while still active. No description, measure, target, weight or progress figure.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "goals",
+     "disclosure": "full"
+    },
+    {
+     "path": "goals.title",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "goals.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "goals.cycle",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "goals.dueOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "goals.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "moreGoals",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ }
+]

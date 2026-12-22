@@ -6,9 +6,10 @@ import {attendanceGroupPolicyV2From,attendancePolicyPatternVersionOn,type Attend
 import {attendancePolicyPlanInput,attendancePolicyPlanNotRequested,type PolicyPlanInput} from './policy-plan-input';
 import type {PolicyApprovalInput} from './policy-approval-input';
 import {attendancePolicyIntervalMinutes,intersectAttendancePolicyIntervals} from '../../lib/attendance-policy-intervals';
+import {overtimePatternRanges} from '../../lib/overtime-pattern-ranges';
 import type {PolicyWorkInput} from './policy-work-input';
 import type {PolicyFormulaInput,PolicyDurationFormulaInput} from './policy-formula-input';
-import {deriveAttendancePolicyDurationProposal,selectAttendancePolicyCandidate,type PolicyDurationProposal,type PolicyDurationProposalInput} from './policy-duration';
+import {deriveAttendancePolicyDurationProposal,selectAttendancePolicyCandidate,type PolicyDurationProposal,type PolicyDurationProposalInput,type PolicyDurationRanges} from './policy-duration';
 
 export type PolicyExecutionProposal=
  |{state:'unavailable';authority:'proposalOnly';reason:'contextUnavailable'|'activationUnavailable'|'workUnavailable'|'approvalReceiptRequired'|'plannedProofRequired'|'formulaUnavailable'|'formulaBindingMismatch'
@@ -73,7 +74,7 @@ function composeAttendancePolicyDuration(context:AttendancePolicyExecutionContex
  // worked coverage nor an OT window; breaks and measured late offset remain the duration owner's.
  const plannedIntervals=planned?.state==='known'&&context.placement.state==='known'
   ?intersectAttendancePolicyIntervals(planned.intervals,context.placement.eligibilityWindows,work.periodMinutes):null;
- const allocationByClass:Partial<Record<AttendancePolicyDayClass,'earliest'|'latest'>>={};
+ const allocationByClass:Partial<Record<AttendancePolicyDayClass,'earliest'|'latest'>>={},rangesByDate:PolicyDurationRanges={};
  if(selected.policy.overtime.enabled&&formulas?.state!=='known')return unavailable('formulaUnavailable');
  if(formulas?.state==='known')for(const reference of formulas.references){
   if(reference.state!=='known')continue;
@@ -82,13 +83,16 @@ function composeAttendancePolicyDuration(context:AttendancePolicyExecutionContex
   const previous=allocationByClass[reference.dayClass];
   if(previous!==undefined&&previous!==direction)return unavailable('formulaBindingMismatch');
   allocationByClass[reference.dayClass]=direction;
+  // Each date's minutes choose among the ranges of that date's own pattern; the duration owner reads them for version 2 only.
+  const ranges='definition' in reference?overtimePatternRanges(reference.definition):reference.ranges;
+  if(ranges)rangesByDate[reference.date]=ranges;
  }
  const input:Omit<PolicyDurationProposalInput,'policy'|'patternRules'>={sourceDate:context.date,companyId:context.companyId,periodMinutes:work.periodMinutes,workedIntervals:work.workedIntervals,eligibleActualIntervals:work.eligibleActualIntervals,
   eligiblePlannedIntervals:plannedIntervals,unpaidIntervals:work.unpaidIntervals,lateOffsetIntervals:work.lateOffsetIntervals,
   calendar:context.calendar,method,approval:manual?.state==='known'?'approved':'policyAuto',allocationByClass,
   ...(manual?.state==='known'?{manualApprovedIntervals:manual.intervals}:{})};
  const duration=selected.pattern?.state==='known'
-  ?deriveAttendancePolicyDurationProposal({...input,policy:attendanceGroupPolicyV2From(selected.policy),patternRules:{rules:selected.pattern.rules}})
+  ?deriveAttendancePolicyDurationProposal({...input,policy:attendanceGroupPolicyV2From(selected.policy),patternRules:{rules:selected.pattern.rules},rangesByDate})
   :deriveAttendancePolicyDurationProposal({...input,policy:selected.policy});
  const formulaParts:Extract<PolicyExecutionProposal,{state:'proposed'}>['formulaParts']=[];
  if(duration.status==='calculated')for(const part of duration.parts){

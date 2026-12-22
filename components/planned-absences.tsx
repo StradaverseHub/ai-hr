@@ -35,8 +35,8 @@ type Leave = {
   isCancellationSplit?: boolean;
   pendingCancellationId?: string | null;
   candidateCancelDates?: string[];
-  // b19e17cd Stage 2: the request's half day on its first or last date (core/read.ts plannedAbsences).
-  halfDayEdgeDay?: HalfDayEdgeDay | null;
+  // b19e17cd Stage 2: the request's half days on its first and last dates (core/read.ts plannedAbsences).
+  halfDayEdgeDays?: readonly HalfDayEdgeDay[] | null;
 };
 type Row = { id: string; name: string; employeeCode?: string | null; role: string | null; leaves: Leave[] };
 
@@ -192,7 +192,7 @@ export async function PlannedAbsences({
     name: emp.name,
     employeeCode: emp.employeeCode ?? null,
     role: emp.role,
-    // b19e17cd Stage 2: a run holding a half-day-edge date is drawn as that half day plus the rest of the run. Each
+    // b19e17cd Stage 2: a run holding half-day-edge dates is drawn as those half days plus the rest of the run. Each
     // piece keeps the request's own affordances (they key off the request id); only its dates and half differ.
     leaves: emp.leaves.flatMap((l) => halfDayEdgePillPieces(l).map((piece) => ({ l, piece }))).map(({ l, piece }) => {
       const approvalFocus = approvalFocusFor(emp.id, l);

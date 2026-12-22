@@ -1535,6 +1535,22 @@ export const leaveType = pgTable('leave_type', {
   // read-only from !paid (no second stored column). Default false; the migration/seed backfill it true for
   // existing unpaid (paid=false) types so they emit the signal by default.
   sendToPayroll: boolean('send_to_payroll').notNull().default(false),
+  // a32e894e Stage 3 (migration 10370) — the deduction pay item the Payroll Impact tab names for UNPAID LEAVE of this
+  // type. A LABEL, never a rule: the payslip shows the unpaid-leave deduction of this type's days under the item's code
+  // and name, and the history export reports it under that item. The amount and its EPF, SOCSO, EIS and PCB treatment
+  // are worked out exactly as before (core/payroll.ts `unpaidDeduction`, which stays pre-statutory). NULL (every row
+  // today) ⇒ the payslip is unchanged. The service accepts only a non-archived `kind = 'deduction'` item of the same
+  // tenant; ON DELETE SET NULL returns the type to the unnamed line rather than refusing the pay item's delete.
+  unpaidPayItemId: uuid('unpaid_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  // a32e894e Stage 2 (migration 10370) — THE CARRY FORWARD SWITCH. NULL (every row today) ⇒ the engines read this
+  // leave type's own carry forward, exactly as before. A year ⇒ carry forward posted at leave-year openings in that
+  // calendar year and later is read from each employee's entitlement table (core/leave-table-carry.ts
+  // `carryPolicyForOpening`). Written only by `confirmTableCarry` (core/table-carry.ts) after HR has seen the
+  // read-only comparison, always for a leave year that has not opened yet, with who and when beside it and an audit
+  // event. Copying a leave type does not copy it: the copy is confirmed on its own.
+  carryByTableFromYear: integer('carry_by_table_from_year'),
+  carryByTableConfirmedAt: timestamp('carry_by_table_confirmed_at', { withTimezone: true }),
+  carryByTableConfirmedBy: uuid('carry_by_table_confirmed_by'),
   // Wave 2 (ADR-0038 2F-2 / R37): per-locale display names, { ms: { name }, zh: { name }, ... }.
   // Mirrors kb_document.i18n. Reads resolve to the viewer's locale, falling back to `name`.
   i18n: jsonb('i18n').$type<Record<string, { name: string }>>(),
@@ -2211,6 +2227,20 @@ export const entitlementTemplate = pgTable(
      *  stops reading per-band carry (see applyLeaveTypeRules) — so there is exactly one carry rule per
      *  leave type and this table adds none. */
     serviceBands: jsonb('service_bands').notNull(),
+    /** a32e894e Stage 2 (migration 10370) — THIS TABLE'S OWN CARRY FORWARD, dated with the version like its bands.
+     *  The note above ("no second carry definition") is superseded for carry by the owner's 21 December 2026
+     *  decision: 'none' | 'fixed' | 'percent'; `carry_days` is the table's figure for a service range without its own
+     *  Carry Forward Days (Fixed Days) or the limit on such a range (Percentage); `carry_percent` 1..100; the expiry
+     *  in the leave type's own four columns' shape. 10370 seeds every version with its leave type's carry, and NOTHING
+     *  READS IT until HR confirms the leave type (`leave_type.carry_by_table_from_year`, core/leave-table-carry.ts).
+     *  NULL method ⇒ this version has no carry of its own and the leave type's applies. */
+    carryMethod: text('carry_method').$type<'none' | 'fixed' | 'percent'>(),
+    carryDays: numeric('carry_days', { precision: 6, scale: 2 }),
+    carryPercent: numeric('carry_percent', { precision: 5, scale: 2 }),
+    carryExpiryMode: text('carry_expiry_mode').$type<'date' | 'months'>(),
+    carryExpiryMonths: integer('carry_expiry_months'),
+    carryExpiryMonth: integer('carry_expiry_month'),
+    carryExpiryDay: integer('carry_expiry_day'),
     validFrom: date('valid_from').notNull(),
     /** Exclusive, nullable. NULL = the running version. */
     validTo: date('valid_to'),
@@ -2670,10 +2700,10 @@ export const leaveRequest = pgTable(
     // metadata for display + audit; `days` remains the single deduction source of truth. NOT NULL
     // DEFAULT 'full_day' backfills existing rows to the prior full-day behaviour.
     durationType: text('duration_type').notNull().default('full_day'),
-    // b19e17cd (migration 10300): a half day on the edge of a multi-day full-day request — 'first' = the
-    // afternoon off on start_date, 'last' = the morning off on end_date. NULL (every existing row) ⇒ none. The
-    // row stays duration_type 'full_day'; `days` already counts the edge date as 0.5. CHECKs: the two values,
-    // and only on a full_day row.
+    // b19e17cd (migrations 10300, 10410): half days on the edges of a multi-day full-day request — 'first' = the
+    // afternoon off on start_date, 'last' = the morning off on end_date, 'both' = the two together. NULL ⇒ none.
+    // The row stays duration_type 'full_day'; `days` already counts each edge date as 0.5. CHECKs: the three
+    // values, and only on a full_day row.
     halfDayEdge: text('half_day_edge'),
     // ADR-0048: original hours for an 'hourly' request (null otherwise). Kept because round(hours/8,2)
     // can be lossy (1h → 0.13), so the displayed "1h" is recovered from here, not back-computed from days.

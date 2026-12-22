@@ -17,14 +17,18 @@
  * fallen back to the chat action) starts no turn at all. A reply that did not stream as it is (a fixed or fallback
  * reply, a routed turn's contact route, the crisis safe message) is sent whole as text before the card, so the person
  * has it even when the card cannot be rendered. The chat is stored after the last word is sent and before `done`; a
- * gap is learned from after it. */
+ * gap is learned from after it.
+ *
+ * AI-native P2-8: the app's Ask screen runs the same turn here (askFromMobile, below), answered as one JSON body by its
+ * mobile route (app/api/mobile/v2/ask), so the wiring keeps its importers (test/teras-wiring-boundary.test.ts). */
 import {randomUUID} from 'node:crypto';
 import {getLocale} from 'next-intl/server';
 import {getBrowserCommandSession} from '@/lib/session';
 import {isSameOriginBrowserRequest} from '@/lib/request-origin';
 import type {SessionContext} from '@/db/client';
 import type {ConversationRoute} from '@/core/teras-wiring/switch';
-import type {ConversationStream,ConversationTurn} from '@/core/teras-wiring/turn';
+import type {ConversationErrorCode,ConversationStream,ConversationTurn} from '@/core/teras-wiring/turn';
+import {allowedCompanies} from '@/core/read';
 import {assistantBrowserConversationScope} from './conversation-scope';
 
 const MAX_BODY_BYTES=256*1024,MAX_QUESTION_CHARS=2000,GROUP_MS=50,KEEP_ALIVE_MS=10_000,MAX_QUEUED_BYTES=64*1024;
@@ -65,15 +69,94 @@ export async function storeTurn(session:SessionContext,input:{question:string;co
  * (core/learning/signals.ts recordGapFromTurn). Its words are never stored, and nothing an administrator reads links the gap
  * to the person who asked (AI v2 Phase 2 hardening). A routed or refused turn is never a gap and stores nothing; neither does
  * a turn that answered. Learning never changes the reply: a failure is logged by kind only. */
-export async function learnFromTurn(session:SessionContext,input:{question:string;companyId:string;turn:ConversationTurn}):Promise<void>{
+export async function learnFromTurn(session:SessionContext,input:{question:string;companyId:string;turn:ConversationTurn;
+ /** AI-native P2-8: the app's language, for a turn asked from the phone; the web's turns use the request's own. */
+ locale?:string}):Promise<void>{
  try{
   // Classified first, with no database and no model: only a gap goes further.
   const {gapKindOf,gapTurnOf}=await import('@/core/learning/gaps');
   const turn=gapTurnOf(input.turn);
   if(!gapKindOf(turn))return;
-  const [{recordGapFromTurn},locale]=await Promise.all([import('@/core/learning/signals'),getLocale()]);
+  const [{recordGapFromTurn},locale]=await Promise.all([import('@/core/learning/signals'),input.locale??getLocale()]);
   await recordGapFromTurn(session,{turnId:input.turn.turnId,turn,question:input.question,companyId:input.companyId,locale});
  }catch(error){console.error('[noveri conversation turn] gap not recorded',unclassifiedFailure(error));}
+}
+
+/** AI-native P2-8, Ask on mobile (owner D5, 22 December 2026: "web first, then the mobile Ask screen in the next slice,
+ * using the same server turn"). The app's Ask screen (app/api/mobile/v2/ask, through lib/mobile-api/ask-routes.ts) runs
+ * this turn: the same conversation switch and permit, the same Ask path (`page` posted with no menu area: the phone has
+ * no menu, so find ranks with none), the same contract, disclosure, card rule and error codes. It differs from the
+ * streamed turn only where the phone does:
+ *  - no old path: a company the setting does not list, an unapproved contract or a closed switch answers `not_available`
+ *    before any model call (askPageRoute decides it from the server setting and the review record, as the turn does);
+ *  - one answer, not a stream: the turn runs streamed as the web's (the same surface, so the same stop re-check), to a
+ *    writer that sends nothing; the phone reads the whole answer as plain JSON;
+ *  - a deadline (`deadlineAt`, lib/mobile-api/v2/ask.ts ASK_DEADLINE_MS): the writer counts as gone once it passes or
+ *    the app lets go of the request, so the turn stops as the web's stops for a person who left (no further model call
+ *    or tool, no chat, no gap; its trace and spend so far are kept), and the phone is answered `took_too_long` at the
+ *    deadline without waiting for the model call in flight;
+ *  - the chat's company is the web's when no company is picked (assistantBrowserConversationScope without the
+ *    company_scope cookie): the first of the caller's companies by id. The phone has no company picker;
+ *  - nothing is stored as a chat: the phone keeps the conversation in memory, with its signed continuation only, so no
+ *    stored chat can have been deleted under it. A gap is learned from as on the web, in the phone's language. */
+export type MobileAskTurn=Readonly<{outcome:'answered';reply:string;changes:ConversationTurn['changes'];privacyNotice:ConversationTurn['privacyNotice'];continuation:string}>
+ |Readonly<{outcome:'refused';code:'not_available'|'took_too_long'|ConversationErrorCode}>;
+const NOT_AVAILABLE:MobileAskTurn=Object.freeze({outcome:'refused',code:'not_available'});
+const TOOK_TOO_LONG:MobileAskTurn=Object.freeze({outcome:'refused',code:'took_too_long'});
+
+/** The chat's company when the Ask path covers it, else null: the server setting, one read of the caller's companies and
+ * the review record. No read at all while the setting lists no company. */
+async function mobileAskCompany(session:SessionContext):Promise<string|null>{
+ const {askPageCompanies,askPageRoute}=await import('@/core/teras-wiring/ask-page');
+ if(askPageCompanies().size===0)return null;
+ const companyId=(await allowedCompanies(session)).map(company=>company.id).sort()[0];
+ return companyId!==undefined&&askPageRoute(companyId,true)==='fixed'?companyId:null;
+}
+
+/** Whether Today offers Ask: the Ask path covers the chat's company and the presentation snapshot shows the conversation
+ * open to this person (as the paperclip's offer, launcher-actions.ts chatImportOfferedAction). A question still takes
+ * its own route, under current authority. */
+export async function mobileAskOffered(session:SessionContext):Promise<boolean>{
+ if(!(await mobileAskCompany(session)))return false;
+ const {conversationHarnessAvailableForPresentation}=await import('@/core/teras-wiring/switch');
+ return conversationHarnessAvailableForPresentation(session);
+}
+
+/** One question from the app's Ask screen, already trimmed and bounded by the route's contract (the turn checks again).
+ * `origin` is when the route started, `deadlineAt` when the answer must be on its way, `signal` the app's request. */
+export async function askFromMobile(session:SessionContext,input:Readonly<{question:string;continuation?:string;locale:string;
+ origin:number;deadlineAt:number;signal?:AbortSignal}>):Promise<MobileAskTurn>{
+ const companyId=await mobileAskCompany(session);
+ if(!companyId)return NOT_AVAILABLE;
+ const route=await import('@/core/teras-wiring/switch').then(owner=>owner.conversationRoute(session)).catch(():ConversationRoute=>({route:'closed'}));
+ if(route.route!=='harness')return NOT_AVAILABLE;
+ const {ConversationTurnError,runConversationTurn}=await import('@/core/teras-wiring/turn');
+ // The web's writer for a person who left: nothing is sent, and the turn ends after the call in flight.
+ const gone=()=>Date.now()>=input.deadlineAt||input.signal?.aborted===true;
+ const writer:ConversationStream={origin:input.origin,gone,emit:()=>undefined};
+ const settled=runConversationTurn(session,route,{question:input.question,companyId,locale:input.locale,
+  ...(input.continuation===undefined?{}:{continuation:input.continuation}),page:{area:null}},writer)
+  .then(turn=>({turn}),(error:unknown)=>({error}));
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ const deadline=new Promise<null>(done=>{timer=setTimeout(()=>done(null),Math.max(0,input.deadlineAt-Date.now()));});
+ // Past the deadline the phone is answered at once; the turn finishes its call in flight on its own, and nothing it
+ // gives afterwards is shown, stored or learned from.
+ const first=await Promise.race([settled,deadline]).finally(()=>clearTimeout(timer));
+ if(first===null||gone())return TOOK_TOO_LONG;
+ if('error' in first){
+  const error=first.error;
+  const {AiAllowanceError}=await import('@/lib/ai/types');
+  const code=error instanceof ConversationTurnError?error.code:error instanceof AiAllowanceError?'ai_control':'provider_error';
+  if(code==='provider_error'&&!(error instanceof ConversationTurnError))console.error('[noveri conversation turn] unclassified failure',unclassifiedFailure(error));
+  return Object.freeze({outcome:'refused',code});
+ }
+ const turn=first.turn;
+ // A turn the writer ended (the deadline, or the app let go) is never shown, even when it came back in time.
+ if(turn.trace.budgets.timing.disconnected)return TOOK_TOO_LONG;
+ // Decided above from the same setting and record: a turn that did not take the fixed tools is never shown on the phone.
+ if(turn.askPage!==null)return NOT_AVAILABLE;
+ await learnFromTurn(session,{question:input.question,companyId,turn,locale:input.locale});
+ return Object.freeze({outcome:'answered',reply:turn.reply,changes:turn.changes,privacyNotice:turn.privacyNotice,continuation:turn.continuation});
 }
 
 /** The posted body, read up to MAX_BODY_BYTES and no further. */

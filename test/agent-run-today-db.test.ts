@@ -403,9 +403,9 @@ describe('Today at the group\'s shape',()=>{
    // A mandate names at most 50 companies (9520's check): the caller's covers the first 50 of the group's 71.
    const callerCompanies=fixture.companyIds.slice(0,50);
    const callerMandate=await seedAgentMandate(g,{agentId,grantorUserId:caller.userId,grantorPersonId:caller.personId,companyIds:callerCompanies,
-    contracts:['leave.apply@2']});
+    contracts:['leave.apply@3']});
    for(const [i,other] of others.entries())await seedAgentMandate(g,{agentId,grantorUserId:other.userId,grantorPersonId:other.personId,
-    companyIds:[fixture.companyIds[i%fixture.companyIds.length]],contracts:['leave.apply@2']});
+    companyIds:[fixture.companyIds[i%fixture.companyIds.length]],contracts:['leave.apply@3']});
    // The caller's runs, across companies: open, finished in the window, and finished before it.
    const MIN=60_000,now=Date.now();
    type Seed={state:'proposed'|'running'|'completed'|'refused';created:number;finished:number|null};

@@ -269,7 +269,13 @@ async function boundPolicyCalculationTx(tx:Tx,ctx:SessionContext,r:CalculationRe
    ||row.lineKey!==expected.line.id||row.componentId!==expected.line.mapping.earningItemId
    ||row.amountMinorUnits!==expected.line.amountMinorUnits||stableJSON(row.evidence)!==stableJSON(expected))fail('unavailable');
  }
- return {kind:'policy' as const,contract,fresh,calculationId:c.id,dayMinutes:null};
+ // 94b2edd0: each date's own pattern says how many minutes one day has, as b6acf424 does for an assigned pattern.
+ const formulas=fresh.policyFormulaInput?.state==='known'?fresh.policyFormulaInput.references:[];
+ const dayMinutes=contract.parts.map(part=>{
+  const own=formulas.find(row=>row.state==='known'&&row.date===part.calendarDate&&row.versionId===part.versionId);
+  return own?.state==='known'?own.definition.dayMinutes??null:null;
+ });
+ return {kind:'policy' as const,contract,fresh,calculationId:c.id,dayMinutes};
 }
 
 /** Cutoff admission follows every positive dated allocation of a validated parent.
@@ -300,7 +306,7 @@ async function pricedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:ty
 }
 async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:typeof payrollBatch.$inferSelect,settlementId:string):Promise<PreparedOvertimeLines>{
  const bound=await boundCalculationTx(tx,ctx,r),calculationId=bound.calculationId;
- type Allocation={sequence:number;date:string;dayType:'workday'|'rest_day'|'holiday';minutes:OvertimeExact;amountMinorUnits:string;lines:OvertimeLine[]};
+ type Allocation={sequence:number;date:string;dayType:'workday'|'rest_day'|'holiday';minutes:OvertimeExact;amountMinorUnits:string;lines:OvertimeLine[];dayMinutes:string|null};
  const allocations:Allocation[]=[];
  const currency=bound.kind==='policy'?bound.contract.currency:bound.evaluation.currency;
  if(bound.kind==='policy'){
@@ -310,13 +316,13 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
    const lines=bound.contract.lines.filter(row=>row.partSequence===sequence).map(row=>row.line);
    allocations.push({sequence,date:part.calendarDate,dayType:part.moneyDay as Allocation['dayType'],
     minutes:{unit:'minutes',numerator:String(minutes),denominator:'1'},
-    amountMinorUnits:lines.reduce((n,line)=>n+BigInt(line.amountMinorUnits),BigInt('0')).toString(),lines});
+    amountMinorUnits:lines.reduce((n,line)=>n+BigInt(line.amountMinorUnits),BigInt('0')).toString(),lines,dayMinutes:bound.dayMinutes[sequence]});
   }
  }else{
   const day=bound.fresh.input.facts.dayType;
   if(day?.state!=='known'||typeof day.value!=='string'||!['workday','rest_day','holiday'].includes(day.value))fail('unavailable');
   allocations.push({sequence:0,date:r.source.attendanceDate,dayType:day.value as Allocation['dayType'],
-   minutes:bound.evaluation.payableMinutes,amountMinorUnits:bound.evaluation.amountMinorUnits,lines:bound.evaluation.lines});
+   minutes:bound.evaluation.payableMinutes,amountMinorUnits:bound.evaluation.amountMinorUnits,lines:bound.evaluation.lines,dayMinutes:bound.dayMinutes});
  }
  if(!allocations.length)fail('unavailable');
  // The parent is indivisible. Every actual payable date must fit this run's existing cut-off
@@ -331,7 +337,7 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
  const components=ids.length?await tx.select().from(payComponent).where(and(inArray(payComponent.id,ids),eq(payComponent.tenantId,ctx.tenantId),isNull(payComponent.archivedAt),isNull(payComponent.pendingInputKind))):[];
  const byId=new Map(components.map(row=>[row.id,row]));
  const quantities:PreparedOvertimeLines['quantities']=new Map();
- for(const line of allLines){const item=byId.get(line.mapping.earningItemId);
+ for(const allocation of allocations)for(const line of allocation.lines){const item=byId.get(line.mapping.earningItemId);
   if(!item||line.mapping.currency!==entity.currency||item.kind!==seed.kind||item.isNonPayable!==seed.isNonPayable
    ||item.includedInEpf!==seed.includedInEpf||item.includedInSocsoEis!==seed.includedInSocsoEis
    ||item.includedInPcb!==seed.includedInPcb||item.includedInHrdfBase!==seed.includedInHrdfBase||item.epfBonus2012
@@ -345,7 +351,7 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
    if(!pricing||!payComponentAppliesToCompany(item,batch.companyId))fail('mapping');
    if(!/^\d{1,78}$/.test(line.quantity.numerator)||!/^[1-9]\d{0,77}$/.test(line.quantity.denominator))fail('unavailable');
    if(pricing.kind==='formula_builder'){const posted=overtimeFormulaPostedQuantity(line.quantity);if(!posted)fail('mapping');quantities.set(settlementId+':'+line.id,{pricing:'formula_builder',...posted});}
-   else{const posted=overtimePostedQuantity(line.quantity,pricing.unit,bound.dayMinutes);if(!posted)fail('mapping');quantities.set(settlementId+':'+line.id,{pricing:'rate',...posted});}
+   else{const posted=overtimePostedQuantity(line.quantity,pricing.unit,allocation.dayMinutes);if(!posted)fail('mapping');quantities.set(settlementId+':'+line.id,{pricing:'rate',...posted});}
   }
  }
  const end=periodEnd(batch.payPeriod),comps=await tx.select().from(compensation)

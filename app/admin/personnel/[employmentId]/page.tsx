@@ -82,6 +82,7 @@ import { EpfRegistrationFields } from '@/components/epf-registration-fields';
 import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-select';
 import { DirectSuperiorChangeForm } from './direct-superior-change-form';
 import { DirectSuperiorPeriods } from './direct-superior-periods';
+import { EditBenefitStartDate, LockedJobGrade } from './benefit-start-date';
 import { EpfElection } from '@/components/epf-election';
 import { BankInfoCard } from '@/components/bank-info-card';
 import { IdentityTaxCard } from '@/components/identity-tax-card';
@@ -101,6 +102,8 @@ import {
   setCompensationAction,
   setDirectSuperiorAction,
   correctDirectSuperiorPeriodAction,
+  // 7ee0135e r2 — "Edit start date" on the Benefit Effective card.
+  correctBenefitStartDateAction,
   setComplianceFieldsAction,
   setContactAddressAction,
   changeEmploymentCompanyAction,
@@ -2612,15 +2615,20 @@ export default async function EmployeePage({
     </Card>
   ) : null;
 
-  // 7ee0135e (Stage 1) — BENEFIT EFFECTIVE: one row per Job Grade period, newest first, read from Employment History,
-  // with the CURRENT period's entitlement tables as Leave Configuration > Employee Assignment shows them. Nothing on the
-  // card is typed in: a typed row would be a second record of the grade and table (see core/benefit-effective.ts).
-  // It changes through the two existing owners instead — a New Event on Employment History, and Employee Assignment.
+  // 7ee0135e — BENEFIT EFFECTIVE: one row per Job Grade period, newest first, read from Employment History, with the
+  // CURRENT period's entitlement tables as Leave Configuration > Employee Assignment shows them. No row is a record of
+  // its own: a typed row would be a second record of the grade and table (see core/benefit-effective.ts). It changes
+  // through the two existing owners instead — Employment History, and Employee Assignment.
+  // r2 — the Job Grade is locked on every row (Profile > Movement changes it). The CURRENT row's start date can be
+  // corrected from here: the pop-up corrects the Employment History event behind it (core/benefit-start-date.ts), and
+  // the service re-reads and re-checks everything. The other rows say where their date is corrected.
   // Past periods name the tables recorded as they ended (Stage 2, owner D1 = yes on 21 Dec 2026,
   // core/benefit-period-snapshot.ts); a period that ended before Stage 2 was installed says "Not recorded".
   // Administrators only, like the Grade card above (plan D2). The Job Grade cells carry the Grade field's identity
   // (leave.grade_and_benefit_scheme.gradename), so the card belongs to the same personnel field group.
   const tbe = (key: string, values?: Record<string, string>) => t(`benefitEffective.${key}`, values);
+  const benefitGradeText = (period: { gradeKnown: boolean; gradeId: string | null; gradeName: string | null }) =>
+    !period.gradeKnown ? tbe('notRecorded') : period.gradeId ? (period.gradeName ?? tbe('notRecorded')) : t('gradeNone');
   const benefitEffectiveCard = admin && benefitEffective ? (
     <Card id="section-benefit-effective" data-testid="benefit-effective-card">
       <SectionHeader title={tbe('title')} />
@@ -2639,16 +2647,27 @@ export default async function EmployeePage({
               </tr>
             </thead>
             <tbody>
-              {benefitEffective.map((period) => (
+              {benefitEffective.map((period, i) => (
                 <tr key={period.startDate} className="border-t border-border align-top" data-testid={`benefit-effective-row-${period.startDate}`}>
-                  <td className="py-1.5 pr-3 whitespace-nowrap">{formatDmy(period.startDate)}</td>
+                  <td className="py-1.5 pr-3">
+                    <span className="whitespace-nowrap">{formatDmy(period.startDate)}</span>
+                    {period.startDateLock ? (
+                      <p className="mt-0.5 max-w-56 text-xs text-muted-foreground" data-testid="benefit-effective-start-locked">{tbe(`startLocked.${period.startDateLock}`)}</p>
+                    ) : canCorrectMovement && period.movementId ? (
+                      <div className="mt-1">
+                        <EditBenefitStartDate save={correctBenefitStartDateAction} employmentId={emp.employmentId} movementId={period.movementId}
+                          gradeName={benefitGradeText(period)} previousGradeName={benefitGradeText(benefitEffective[i + 1])}
+                          currentStart={period.startDate} previousStart={benefitEffective[i + 1].startDate} today={today} alsoChanges={period.alsoChanges} />
+                      </div>
+                    ) : null}
+                  </td>
                   <td className="py-1.5 pr-3 whitespace-nowrap">{formatDmy(period.endDate)}</td>
                   <td className="py-1.5 pr-3" {...personnelDisplay('leave.grade_and_benefit_scheme.gradename')}>
-                    {!period.gradeKnown ? tbe('notRecorded') : period.gradeId ? (period.gradeName ?? tbe('notRecorded')) : t('gradeNone')}
+                    <LockedJobGrade grade={benefitGradeText(period)} />
                   </td>
                   <td className="py-1.5">
                     {period.tables === null ? (
-                      tbe('notRecorded')
+                      <em>{tbe('notRecorded')}</em>
                     ) : period.tables.length === 0 ? (
                       tbe('noTablesConfigured')
                     ) : (
@@ -2682,6 +2701,7 @@ export default async function EmployeePage({
             {tbe('changeTables')}
           </Link>
         </p>
+        <p className="mt-2 text-xs text-muted-foreground">{tbe('footer')}</p>
       </div>
     </Card>
   ) : null;

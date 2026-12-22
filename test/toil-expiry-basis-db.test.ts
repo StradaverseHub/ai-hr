@@ -125,7 +125,7 @@ describe('the setting (migration 10310)', () => {
   it('refuses a basis that is not one of the three choices', async () => {
     await expect(
       setToilPolicy(ctx, policy(b.companyId, { expiryBasis: 'payroll_date' as never })),
-    ).rejects.toThrow('Choose an expiry date basis: Approval Date, Overtime Date or Applied Date.');
+    ).rejects.toThrow('Choose an expiry date basis: Approval Date, Overtime Date or Submitted Date.');
   });
 
   it('a non-admin is refused and nothing is written', async () => {

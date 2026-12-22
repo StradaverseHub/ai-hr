@@ -125,8 +125,9 @@ export function startOvertimeRulesComparison(ctx:SessionContext,p:{companyId:str
 export type OvertimeRulesReportRow={employmentId:string;name:string|null;code:string|null;paidMinutes:number;proposedMinutes:number;differs:boolean;
  daysUnavailable:number;amount:'same'|'different'|'unavailable';paidMinorUnits:number|null;proposedMinorUnits:number|null;days:OvertimeRulesComparedDay[];accepted:string|null;
  daysCompared:number;/** The other days of the months, by reason. */notCompared:OvertimeRulesNotCompared;
- /** Overtime that Payroll prices from a quantity: shown as quantities, never as money. */
- quantities:{name:string|null;unit:OvertimeRulesQuantity['unit'];paid:number;proposed:number}[]};
+ /** Overtime that Payroll prices from a quantity: shown as quantities, never as money. None when a month's proposed total is not
+  * known; `paid` is null when a day's overtime was recorded without an amount. */
+ quantities:{name:string|null;unit:OvertimeRulesQuantity['unit'];paid:number|null;proposed:number}[]};
 /** A group of the check as it stands: `missing` blocks the switch until its patterns are ready; `unproved` waits for a reason, because
  * its pattern has other rules and no day of it was compared. */
 export type OvertimeRulesReportGroup=OvertimeRulesPlanGroup&{state:'ready'|'missing'|'unproved';accepted:string|null};
@@ -161,8 +162,9 @@ export async function overtimeRulesReportTx(tx:Tx,ctx:SessionContext,companyId:s
    (select jsonb_object_agg(c.key,c.n) from (select d.key,sum(d.value::int) as n from overtime_rules_comparison_line l cross join lateral jsonb_each_text(l.not_compared) d
      where l.comparison_id=${report.id}::uuid and l.employment_id=s.employment_id group by d.key) c) as not_compared,
    (select jsonb_agg(jsonb_build_object('name',i.name,'unit',c.unit,'paid',c.paid,'proposed',c.proposed) order by i.name,c.item,c.unit) from (select d.value->>'componentId' as item,d.value->>'unit' as unit,
-      sum((d.value->>'paid')::numeric) as paid,sum((d.value->>'proposed')::numeric) as proposed from overtime_rules_comparison_line l cross join lateral jsonb_array_elements(l.quantities) d
-      where l.comparison_id=${report.id}::uuid and l.employment_id=s.employment_id group by 1,2) c left join pay_component i on i.id=c.item::uuid) as quantities,
+      case when bool_and(d.value->>'paid' is not null) then sum((d.value->>'paid')::numeric) end as paid,sum((d.value->>'proposed')::numeric) as proposed from overtime_rules_comparison_line l cross join lateral jsonb_array_elements(l.quantities) d
+      where l.comparison_id=${report.id}::uuid and l.employment_id=s.employment_id group by 1,2) c left join pay_component i on i.id=c.item::uuid
+     where not exists(select 1 from overtime_rules_comparison_line u where u.comparison_id=${report.id}::uuid and u.employment_id=s.employment_id and u.amount_state='unavailable' and u.quantities='[]'::jsonb)) as quantities,
    t.listed,t.employees,t.differing,t.open,t.compared,
    (select jsonb_object_agg(c.key,c.n) from (select d.key,sum(d.value::int) as n from overtime_rules_comparison_line l cross join lateral jsonb_each_text(l.not_compared) d where l.comparison_id=${report.id}::uuid group by d.key) c) as left_out,
    (select jsonb_agg(jsonb_build_object('ruleId',u.rule_id,'reason',g.reason)) from app.overtime_rules_comparison_unproved_groups(${report.id}::uuid) u(rule_id)
@@ -177,7 +179,7 @@ export async function overtimeRulesReportTx(tx:Tx,ctx:SessionContext,companyId:s
   rows:rows.filter(row=>row.employment_id!==null).map((row):OvertimeRulesReportRow=>({employmentId:row.employment_id!,name:row.name,code:row.code,paidMinutes:row.paid,proposedMinutes:row.proposed,
    differs:row.differs,daysUnavailable:row.unavailable,amount:row.amount,paidMinorUnits:row.paid_minor===null?null:Number(row.paid_minor),
    proposedMinorUnits:row.proposed_minor===null?null:Number(row.proposed_minor),days:row.days??[],accepted:row.accepted,daysCompared:row.days_compared,notCompared:row.not_compared??{},
-   quantities:(row.quantities??[]).map(item=>({...item,paid:Number(item.paid),proposed:Number(item.proposed)}))}))};
+   quantities:(row.quantities??[]).map(item=>({...item,paid:item.paid===null?null:Number(item.paid),proposed:Number(item.proposed)}))}))};
 }
 export function overtimeRulesSwitchView(ctx:SessionContext,companyId:string):Promise<OvertimeRulesSwitchView>{
  return withAttendanceTenant(ctx,async tx=>{

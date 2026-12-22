@@ -17,6 +17,7 @@ import {
 // 9fc1a7ab (Stage 1) — the employee explain panel (F49) and "every employee no entitlement table reaches" (9e2a89e9)
 // MOVED to the Employee Assignment tab (`/admin/leave-config/assignment`), still mounted once and nowhere else.
 import { LEAVE_ASSIGNMENT_HREF } from '@/lib/leave-configuration-tabs';
+import { TableCarryCard } from './table-carry-card';
 
 /**
  * a6fe37fc — ENTITLEMENT TABLES (`/admin/leave-config/entitlement-tables`).
@@ -78,6 +79,8 @@ export default async function LeaveConfigEntitlementTablesPage({
     /** 3a4efe9f — the table a deep link came here to show: highlighted by the block, and scrolled to by the
      *  same link's `#table-<lineageId>` fragment, which needs no JavaScript. */
     table?: string;
+    /** a32e894e Stage 2 — `1` draws the read-only carry forward comparison for the filtered leave type. */
+    carryCompare?: string;
     /**
      * 3a4efe9f — the leave type to put the operator back on after a save, set by "+ New table" on that leave
      * type's own tab (the approved plan's step 2.4). It becomes the `embeddedLeaveTypeId` the create form
@@ -123,9 +126,17 @@ export default async function LeaveConfigEntitlementTablesPage({
   /** The leave type the filter is actually on — resolved through the SAME pure function the block scopes
    *  itself with, so the caption and the table below it cannot disagree about whether a filter applied. An
    *  id naming nothing resolves to undefined here exactly as it does there, and the caption says "all". */
-  const filteredTypeName = data.leaveTypes.find(
+  const filteredType = data.leaveTypes.find(
     (x) => x.id === resolveViewLeaveTypeId({ typeFilter: sp.leaveType, known: data.leaveTypes }),
-  )?.name;
+  );
+  const filteredTypeName = filteredType?.name;
+  // a32e894e Stage 2 — the filtered type's RUNNING tables (one version per lineage, in force today), for the carry
+  // card. From the read above: no extra query unless HR asks for the comparison.
+  const carryTables = filteredType
+    ? data.templates
+        .filter((x) => x.leaveTypeId === filteredType.id && x.validFrom <= data.today && (x.validTo == null || x.validTo > data.today))
+        .map((x) => ({ lineageId: x.lineageId, name: x.name, carry: x.carry }))
+    : [];
 
   return (
     <div className="space-y-6">
@@ -210,6 +221,18 @@ export default async function LeaveConfigEntitlementTablesPage({
           property is unchanged and the claim behind it is now stated exactly: this mount carries NO
           HARDCODED leave type, and with no query parameter it renders every leave type side by side. What
           `typeFilter` adds is the operator's own choice, read from the URL and cleared from the URL. */}
+      {/* a32e894e Stage 2 — carry forward by entitlement table, for the leave type in view. */}
+      {filteredType && !filteredType.archived ? (
+        <TableCarryCard
+          s={s}
+          typeId={filteredType.id}
+          leaveTypeName={filteredType.name}
+          fromYear={filteredType.carryFromYear}
+          tables={carryTables}
+          compare={sp.carryCompare === '1'}
+        />
+      ) : null}
+
       <EntitlementTablesBlock data={data} typeFilter={sp.leaveType} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} editRule={sp.editRule} showConfigHealth={false} showBenefitSchemes={false} />
 
       {/* 9fc1a7ab — F49 (the named-employee explain panel) and 9e2a89e9 (employees no table reaches) are on the

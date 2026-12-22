@@ -1,5 +1,6 @@
 'use server';
 
+import { requireAdmin } from '@/lib/authz';
 import { publicErrorMessage } from '@/lib/public-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -269,7 +270,7 @@ export async function copyShiftAction(formData: FormData) {
  *  still referenced — roster rows, an employee default, or any dated shift-arrangement period (18504ca6,
  *  live or superseded) — with a ShiftInUseError, whose message is what errTarget puts on the page. */
 export async function deleteShiftAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await deleteShift(s, { shiftId: String(formData.get('shiftId') ?? '') });
   } catch (e) {
@@ -280,7 +281,7 @@ export async function deleteShiftAction(formData: FormData) {
 }
 
 export async function saveShiftPayAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   // a7d320fa — the editor is section 4 of the shift's own page. The posted id only ever becomes one path segment.
   const target = `${BASE}/${encodeURIComponent(String(formData.get('shiftId') ?? ''))}`;
   try {

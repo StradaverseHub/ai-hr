@@ -84,3 +84,58 @@ problems were reported and confirmed in code:
   named recipient, none for the applicant, and the reason was absent. There was no target without consent, and
   `finish('skipped')` was accepted.
 - The database tests run only in the focused GitHub workflow.
+
+## Addendum, 22 December 2026: a mode per level and sources in order (board fda51b37, stage 1)
+
+Status: built on branch `claude/leave-approval-levels-fda51b37`, no migration, not installed. The approved plan on item
+fda51b37 is the requirement. Stage 2 is not part of it.
+
+Until now a level with several approvers always meant "any one of these", and the form had one mode for the whole
+template. The owner asked for the Attendance arrangement: each level has its own approval mode and may ask its approver
+sources one after another.
+
+### Decisions
+
+1. **Two optional keys on a stored level.** `sequentialSources: true` asks the level's sources in the order listed, and
+   `mode: 'all_required'` asks every approver. Each approver of such a level carries a `source` number. The keys are
+   written only when they change the routing. The sanitizer drops them from a level with fewer than two sources, and
+   drops `mode` without `sequentialSources`. Every level stored before this is read and written byte for byte as it was.
+2. **A sequential level is compiled to consecutive steps.** `expandLevelToSteps` (lib/leave-approval-kinds.ts) is the
+   only place that says what the two settings mean:
+
+   | Approval mode | Sequential Approval | Steps |
+   | --- | --- | --- |
+   | Any One Approver | off | one step that any of the approvers clears (as before) |
+   | Any One Approver | on | one step per source; any one person of the source clears it |
+   | All Approvers | on | one step per approver, in the listed order |
+
+   The compiled steps are ordinary levels. The drop rule, `leave_approval_step`, escalation, the decision gate and
+   per-date approval work on them without a change. Compiling comes before the drop rule, so somebody missing skips their
+   own source only. Per-date approval counts steps, so a one-level template that needs two decisions is not decided date
+   by date.
+3. **No "All Approvers in any order" for leave (D1).** It would need several people deciding one step at the same time.
+   With two or more sources, All Approvers ticks and locks Sequential Approval. The service refuses a post that asks for
+   anything else, rather than cleaning it into a different routing.
+4. **No typed-in CC addresses (D2), and superiors stop at Manager's Manager (D3).** The CC sources keep their stored
+   shape. The form shows them as cards whose order is the stored order.
+5. **Chains are compared by `approvalChainKey`.** It includes the mode, the order and the grouping, and separates levels
+   from approvers. Rule conversion and "everyone else" templates used one separator for both, so a single level "Direct
+   Superior or HR" compared equal to Direct Superior and then HR. They no longer do.
+6. **A level that runs in order may add at most 20 steps to a request.** The CC message refuses a step number above 20.
+
+### Consequences
+
+- A request can have more steps than its template has levels. Lists, escalation and CC email number the steps.
+- All Approvers over one Selected Employees source with several people cannot be saved: with one source there is no
+  order to run by, and any one of them could approve alone. Each person is added as a source instead.
+- Named employees in neighbouring sources of a level that does not run in order reopen as one source. The routing is
+  the same.
+- A role source counts as one approver, whoever holds the role, and an HR administrator can still clear any step.
+- Going back to a release before this one while a sequential level is stored would read that level as "any one of these".
+
+### Verification
+
+- Stored templates unchanged: `test/leave-approval-levels-baseline-fda51b37.test.ts`, first run against the code before
+  this change.
+- Rules, database behaviour and the rendered form: `test/leave-approval-level-modes-fda51b37.test.ts`,
+  `test/leave-approval-level-modes-db-fda51b37.test.ts` and `test/leave-approval-level-cards-fda51b37.dom.test.tsx`.

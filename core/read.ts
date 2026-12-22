@@ -138,6 +138,7 @@ import {
   // identical; the AS-OF is not — see mayAppearInApplyMenu.
   type ProbationEligibility,
 } from './leave';
+import { carryPolicyForOpening } from './leave-table-carry';
 import {
   buildTemplateEntitlementResolver,
   emptyTemplateEntitlementResolver,
@@ -1979,6 +1980,8 @@ export function listLeaveTypes(
         hrRemarkRequired: leaveType.hrRemarkRequired,
         // Unpaid payroll-impact: gates the on-approval payroll signal — feeds the admin "Payroll impact" sub-form.
         sendToPayroll: leaveType.sendToPayroll,
+        // a32e894e Stage 3 — the deduction pay item unpaid leave of this type prints under (Payroll Impact tab).
+        unpaidPayItemId: leaveType.unpaidPayItemId,
         // Configurable backdated-leave restriction (0133): feeds the admin panel's "Backdating limit (days)"
         // input (MUST be projected here or the input renders empty on every reload — "my setting didn't save").
         backdatingLimitDays: leaveType.backdatingLimitDays,
@@ -3352,7 +3355,7 @@ export function plannedAbsences(
         days: leaveRequest.days,
         durationType: leaveRequest.durationType,
         hours: leaveRequest.hours,
-        // b19e17cd Stage 2: read for halfDayEdgeDate below and NOT returned on the pill.
+        // b19e17cd Stage 2: read for halfDayEdgeDays below and NOT returned on the pill.
         halfDayEdge: leaveRequest.halfDayEdge,
         // Leave Calendar Blocked View (c238010b): the hourly window, so the dashboard calendar can render an
         // hourly pill's exact start/end in its hover tooltip. NULL for full/half-day rows (time cols unset).
@@ -3399,9 +3402,9 @@ export function plannedAbsences(
     type LeaveRow = (typeof leaves)[number];
     type Leave = Omit<LeaveRow, 'cancelRuleRole' | 'cancelRuleAllowed' | 'cancelRuleNoticeDays' | 'cancelRuleUnpaidDays' | 'cancelRuleCounting' | 'cancelRuleDayTypeInclusion' | 'halfDayEdge'> & {
       candidateCancelDates: string[];
-      /** b19e17cd Stage 2: the request's half day (first → its start date, the afternoon off 'pm'; last → its end date,
-       *  the morning off 'am'), or null. The same on every pill of the request; a pill shows it only when its run holds it. */
-      halfDayEdgeDay: { date: string; half: 'am' | 'pm' } | null;
+      /** b19e17cd Stage 2: the request's half days, none to two (its start date, the afternoon off 'pm'; its end date, the
+       *  morning off 'am'). The same on every pill of the request; a pill shows one only when its run holds it. */
+      halfDayEdgeDays: { date: string; half: 'am' | 'pm' }[];
     };
     // r301 (83511d3b) — the type's Cancel Approved Leave rule for one row, through the ONE resolver.
     const cancelSettingFor = (l: LeaveRow) =>
@@ -3521,11 +3524,13 @@ export function plannedAbsences(
     for (const row of leaves) {
       // r301 — the rule columns were read for the candidate list only; the pill carries no new fields.
       const { cancelRuleRole: _r, cancelRuleAllowed: _a, cancelRuleNoticeDays: _n, cancelRuleUnpaidDays: _u, cancelRuleCounting: _c, cancelRuleDayTypeInclusion: _i, halfDayEdge, ...rest } = row;
-      // b19e17cd Stage 2: the edge date off the request's own span, before the per-date runs rewrite start/end.
-      const halfDayEdgeDay = rest.durationType !== 'full_day' ? null
-        : halfDayEdge === 'first' ? { date: rest.startDate, half: 'pm' as const }
-        : halfDayEdge === 'last' ? { date: rest.endDate, half: 'am' as const } : null;
-      const l = { ...rest, halfDayEdgeDay };
+      // b19e17cd Stage 2: the edge dates off the request's own span, before the per-date runs rewrite start/end.
+      const halfDayEdgeDays: Leave['halfDayEdgeDays'] = [];
+      if (rest.durationType === 'full_day') {
+        if (halfDayEdge === 'first' || halfDayEdge === 'both') halfDayEdgeDays.push({ date: rest.startDate, half: 'pm' });
+        if (halfDayEdge === 'last' || halfDayEdge === 'both') halfDayEdgeDays.push({ date: rest.endDate, half: 'am' });
+      }
+      const l = { ...rest, halfDayEdgeDays };
       const candidateCancelDates = candidatesFor(l.id);
       // A per-date request that is APPROVED with per-date rows → emit one leave per contiguous approved run.
       if (hasDateRows.has(l.id) && l.status === 'approved') {
@@ -5400,7 +5405,9 @@ export async function leaveEntitlementBreakdownTx(
     // sentence names the very band `eligibleDays` below was read from, measured at the SAME date (cycle start).
     const serviceYearsAtCycleStart = serviceYearsAt(emp.hiredOn, cycleStart);
     const band = templates.bandFor(employmentId, leaveTypeId, serviceYearsAtCycleStart);
-    const policy = applyLeaveTypeRules(policyForDatedReader(band, type), type);
+    // a32e894e Stage 2 — the carry the cycle opening at `cycleStart` posted: the employee's table's once HR
+    // confirmed the type for that year, the leave type's otherwise (the same switch the engine asks).
+    const policy = carryPolicyForOpening(applyLeaveTypeRules(policyForDatedReader(band, type), type), band, type, cycleStart);
     // 31e39d74 — the WINNER, not just its band. `bandFor` above returns null both when nothing is
     // configured and when the employee's service length falls outside every band of a table that DOES
     // apply to them; only `winnerFor` separates "no table" from "a table with no band for you", and the
