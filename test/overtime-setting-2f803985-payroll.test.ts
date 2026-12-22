@@ -206,7 +206,7 @@ describe('Overtime Setting → Payroll and TOIL (fictional fixtures, 71 companie
       roundingMode: 'none', roundingStep: null, patternVersionIds: everyDay(versionId) };
     await saveScheduleGroupOvertimeSetting(ctx, { ruleId, scope: { kind: 'companies', companyIds: [b.companyId] }, effectiveFrom: day(1), setting, expectedToken: view.token, reason: REASON });
     const [stored] = await owner.db.select().from(s.attendanceGroupPolicyRevision).where(and(eq(s.attendanceGroupPolicyRevision.ruleId, ruleId), eq(s.attendanceGroupPolicyRevision.companyId, b.companyId)));
-    expect(stored.policy.overtime.rounding).toEqual({ mode: 'none', step: null });
+    expect(stored.policy.overtime).toMatchObject({ rounding: { mode: 'none', step: null } });
     expect((await scheduleGroupOvertimeSetting(ctx, { ruleId })).saved).toMatchObject({ setting, unsupportedRounding: false });
     const w = await worker(ruleId), date = sourceDate(), p = { employmentId: w.employmentId, date };
     // 09:00–18:31 on a 09:00–18:00 shift: 31 eligible after-shift minutes.

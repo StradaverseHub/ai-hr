@@ -11,12 +11,14 @@
 -- 3. A deferred check on calculation evidence binds a version-2 result to the pattern recorded for that day: its rules
 --    are the version's saved Calculation Rules, and each dated part is priced by the pattern named for its date. It
 --    returns at once for version-1 and individually assigned results.
--- 4. The switch-over check: overtime_rules_comparison (one stored report), _line (an employee's month: minutes),
+-- 4. The 0551 check of equal-priority Eligibility assignments compares Day Types Included too, as its service now does: a
+--    Workday pattern and a Rest Day pattern may cover the same people at one priority. Everything it accepted stays accepted.
+-- 5. The switch-over check: overtime_rules_comparison (one stored report), _line (an employee's month: minutes),
 --    _amount (the same month's money, payroll administrators only), _acceptance (a difference accepted with a reason),
 --    and overtime_rules_switch (one per company, future-dated, refused while a difference is not accepted). Written by a
 --    current administrator of the company as themselves; accepting a difference and switching are never an agent's (9520). No foreign key to employment: a
 --    stored report must not block a delete elsewhere (as 10330).
--- 5. One bulk_job_kind row for the check.
+-- 6. One bulk_job_kind row for the check.
 --
 -- Additive for data: no existing row changes, no backfill. lock_timeout bounds the CHECK swap on the small settings table.
 -- Applies as the restricted owner. Carries no deployment authority.
@@ -30,6 +32,8 @@ BEGIN
   RAISE EXCEPTION 'app.guard_attendance_overtime_policy_part is not the 0590 body';END IF;
  IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='app.capture_attendance_policy_attested_effect()'::regprocedure) IS DISTINCT FROM '8b6c16b9c51f8f8793a7de8b98f4aa9f96a51f36cc0b9d85c7d2060aeb599349' THEN
   RAISE EXCEPTION 'app.capture_attendance_policy_attested_effect is not the 0590 body';END IF;
+ IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='app.check_overtime_assignment_final()'::regprocedure) IS DISTINCT FROM '7c03b847cd1d2116b083f8fc96c43185febf4e423b7a45e32dd7cb43e6d20937' THEN
+  RAISE EXCEPTION 'app.check_overtime_assignment_final is not the 0551 body';END IF;
 END;
 $source_guard$;
 --> statement-breakpoint
@@ -269,6 +273,51 @@ CREATE FUNCTION app.attendance_group_policy_pattern_source(arg_policy jsonb) RET
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.attendance_group_policy_pattern_source(jsonb) FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
+-- Day Types Included of a stored pattern; null when every day is included or they cannot be read (lib/overtime-pattern-guided.ts
+-- overtimeDayTypes). Reads nothing but its argument; the assignment check runs as the application role.
+CREATE FUNCTION app.overtime_pattern_day_types(arg_definition jsonb) RETURNS jsonb
+ LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT CASE WHEN jsonb_typeof(found.v)='array' THEN found.v END FROM(SELECT CASE
+   WHEN e.v->>'type'='selection' AND e.v->>'field'='dayType' AND e.v->>'operator'='in' THEN e.v->'values'
+   WHEN e.v->>'type'='group' AND e.v->>'logic'='and' AND jsonb_typeof(e.v->'children')='array' THEN
+    (SELECT c.v->'values' FROM jsonb_array_elements(e.v->'children') WITH ORDINALITY c(v,n)
+     WHERE c.v->>'type'='selection' AND c.v->>'field'='dayType' AND c.v->>'operator'='in' ORDER BY c.n LIMIT 1) END AS v
+  FROM(SELECT arg_definition->'eligibility' AS v) e) found;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.overtime_pattern_day_types(jsonb) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.overtime_pattern_day_types(jsonb) TO ai_hr_app;
+--> statement-breakpoint
+-- Restates 0551 with the day types added to its overlap.
+CREATE OR REPLACE FUNCTION app.check_overtime_assignment_final() RETURNS trigger LANGUAGE plpgsql
+ SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE a public.overtime_pattern_assignment;aid uuid;tid uuid;
+BEGIN
+ IF TG_TABLE_NAME='overtime_pattern_assignment' THEN aid:=NEW.id;tid:=NEW.tenant_id;ELSE aid:=NEW.assignment_id;tid:=NEW.tenant_id;END IF;
+ SELECT * INTO a FROM public.overtime_pattern_assignment WHERE id=aid AND tenant_id=tid;
+ IF a.id IS NULL THEN RETURN NULL;END IF;
+ IF a.target->>'type'='individual' THEN
+  IF jsonb_typeof(a.target->'employmentIds')<>'array' OR jsonb_array_length(a.target->'employmentIds') NOT BETWEEN 1 AND 500 OR (SELECT count(*) FROM public.overtime_pattern_assignment_employment WHERE assignment_id=aid)<>jsonb_array_length(a.target->'employmentIds') OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(a.target->'employmentIds') id WHERE NOT EXISTS(SELECT 1 FROM public.overtime_pattern_assignment_employment m WHERE m.assignment_id=aid AND m.employment_id::text=id)) THEN RAISE EXCEPTION 'Persist every exact individual assignment member' USING ERRCODE='23514';END IF;
+ ELSIF a.target->>'type'='group' THEN
+  IF jsonb_typeof(a.target->'condition')<>'object' OR EXISTS(SELECT 1 FROM public.overtime_pattern_assignment_employment WHERE assignment_id=aid) THEN RAISE EXCEPTION 'Group assignments require their typed condition only' USING ERRCODE='23514';END IF;
+ ELSE RAISE EXCEPTION 'Unknown overtime assignment target' USING ERRCODE='23514';END IF;
+ IF a.superseded_at IS NULL AND EXISTS(
+  SELECT 1 FROM public.overtime_pattern_assignment peer
+  WHERE peer.tenant_id=tid AND peer.id<>aid AND peer.superseded_at IS NULL AND peer.priority=a.priority
+   AND peer.valid_from<coalesce(a.valid_to,'infinity'::date) AND a.valid_from<coalesce(peer.valid_to,'infinity'::date)
+   AND peer.target->>'type'=a.target->>'type'
+   AND EXISTS(SELECT 1 FROM public.overtime_pattern_version_company x JOIN public.overtime_pattern_version_company y ON y.company_id=x.company_id WHERE x.version_id=a.version_id AND y.version_id=peer.version_id)
+   AND ((a.target->>'type'='individual' AND EXISTS(SELECT 1 FROM jsonb_array_elements_text(a.target->'employmentIds') mine JOIN jsonb_array_elements_text(peer.target->'employmentIds') theirs ON mine=theirs)) OR(a.target->>'type'='group' AND a.target->'condition'=peer.target->'condition'))
+   -- Patterns that never include the same day type cannot both apply on a day. Day types that cannot be read overlap.
+   AND NOT EXISTS(SELECT 1 FROM public.overtime_pattern_version x JOIN public.overtime_pattern_version y ON y.id=peer.version_id
+    CROSS JOIN LATERAL(SELECT app.overtime_pattern_day_types(x.definition) AS mine,app.overtime_pattern_day_types(y.definition) AS theirs) t
+    WHERE x.id=a.version_id AND t.mine IS NOT NULL AND t.theirs IS NOT NULL
+     AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements_text(t.mine) m(v) JOIN jsonb_array_elements_text(t.theirs) o(v) ON o.v=m.v))
+ ) THEN RAISE EXCEPTION 'Equal priority effective assignments have overlapping scope' USING ERRCODE='23514';END IF;
+ RETURN NULL;
+END $$;
 --> statement-breakpoint
 -- Restates 0581. Version 1 reads exactly as before, except that a company already switched over (or a group already on
 -- version 2) refuses it.

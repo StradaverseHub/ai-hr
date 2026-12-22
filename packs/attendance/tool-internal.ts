@@ -61,5 +61,5 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'resolveApprovedOt','resolveGeofence','resolvedAttendanceRuleFrom','rotationLookupFrom','rotationScheduleRow','scheduleGroupDisplayName',
   'scheduleGroupEmployeeWhere','scheduleGroupLookupFrom','scheduleGroupRosterWhere','shiftDayKindFor','shiftSpan','splitOtMinutes','statusOf',
   'upgradeAllowanceEmployeeRules','upgradeAllowanceRules','validateAllowanceRules','weekPatternFor','weekPatternWorkingDayCount',
-  'workingShiftSchedule']},
+  'workingShiftSchedule','withAttendancePolicyPattern']},
 ]);

@@ -6,7 +6,8 @@
  *    patternRulesUnavailable, and nothing falls back to old or default rules.
  * 3. A block that crosses midnight follows the rules of the day it starts; the next date is priced by its own pattern.
  * 4. The database refuses what the application must never write: a version-2 setting before the switch-over, a version-1 one
- *    after it, moved rules in a version-2 setting, and recorded evidence whose rules are not the pattern's own. */
+ *    after it, moved rules in a version-2 setting, and recorded evidence whose rules are not the pattern's own.
+ * 5. Two patterns at one priority conflict only when some day type is included by both, in the service and in the database. */
 import {sql} from 'drizzle-orm';
 import {randomUUID} from 'node:crypto';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
@@ -22,8 +23,11 @@ vi.mock('../packs/attendance/policy-pattern-source',async importOriginal=>{
  }};
 });
 import {withTenant,type SessionContext} from '../db/client';
+import * as s from '../db/schema';
 import {setRestDay} from '../core/roster';
 import type {OvertimePatternCalculationRules} from '../lib/overtime-pattern-calculation-rules';
+import type {OvertimeAssignmentTarget} from '../lib/overtime-pattern-model';
+import {saveOvertimePatternAssignment} from '../packs/attendance/service';
 import {adminCtx,closeAll,migrateTestDb,resetDb,seedBase,setModule,type Base} from './harness';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {assignPattern,clockDay,insertRevision,overtimeEarning,PLAIN_RULES,rulesPattern,rulesWorker,scheduleGroup,storedDay,versionOne,versionTwo,type FixtureScope} from './helpers/overtime-rules-fixture';
@@ -136,6 +140,25 @@ describe('94b2edd0 · what the database refuses',()=>{
   await refusedWith(write({...versionOne(null,{enabled:false,approval:'manual'}),version:3}),/attendance_group_policy_revision_policy_check/);
   await refusedWith(write(two).then(()=>insertRevision(f,{ruleId,ordinal:2,effectiveFrom:day(5),policy:versionOne(null,{enabled:false,approval:'manual'})})),/takes its overtime rules from Overtime Patterns/);
  },120_000);
+ it('equal priorities overlap only when both patterns include some day type, in the service and past it',async()=>{
+  const earningId=await overtimeEarning(f),employmentId=await rulesWorker(f,await scheduleGroup(f,'Fictional priority group'),'Fictional priority worker');
+  const pattern=(name:string,dayTypes?:string[])=>rulesPattern(f,{earningId,name,rules:PLAIN_RULES,dayTypes});
+  const workday=await pattern('Fictional workday',['workday']),rest=await pattern('Fictional rest and off day',['rest_day','off_day']);
+  const again=await pattern('Fictional second workday',['off_day','workday']),every=await pattern('Fictional every day');
+  const group:OvertimeAssignmentTarget={type:'group',condition:{id:'everyone',type:'constant',value:true}},individual:OvertimeAssignmentTarget={type:'individual',employmentIds:[employmentId]};
+  const service=(versionId:string,target:OvertimeAssignmentTarget)=>saveOvertimePatternAssignment(ctx,{versionId,target,priority:100,from:day(1),to:null});
+  const past=(versionId:string,target:OvertimeAssignmentTarget)=>withTenant(ctx,async tx=>{
+   const [row]=await tx.insert(s.overtimePatternAssignment).values({tenantId:ctx.tenantId,versionId,target:target as never,priority:100,validFrom:day(1),validTo:null,createdBy:ctx.userId!}).returning({id:s.overtimePatternAssignment.id});
+   if(target.type==='individual')await tx.insert(s.overtimePatternAssignmentEmployment).values({tenantId:ctx.tenantId,assignmentId:row.id,employmentId});
+  });
+  for(const target of [individual,group]){
+   await service(workday,target);await service(rest,target);
+   for(const versionId of [again,every]){
+    await refusedWith(service(versionId,target),/Equal-priority assignments have overlapping effective scope/);
+    await refusedWith(past(versionId,target),/Equal priority effective assignments have overlapping scope/);
+   }
+  }
+ },180_000);
  /** The rows a finished check and a switch leave, written as the administrator (the services come in the next step). */
  async function switchedFrom(effectiveFrom:string){
   const comparisonId=randomUUID();

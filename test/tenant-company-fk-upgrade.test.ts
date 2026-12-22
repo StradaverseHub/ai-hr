@@ -530,7 +530,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13740,version:'7',when:1795495010340,tag:'10340_attendance_sequential_sources',breakpoints:true},
  // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
- // 22 Dec 2026 (board 94b2edd0, 10420, PROVISIONAL) — overtime rules from Overtime Patterns: version-2 group settings, the switch-over check and the switch. Five new tables, three restated guards, one evidence check.
+ // 22 Dec 2026 (board 94b2edd0, 10420, PROVISIONAL) — overtime rules from Overtime Patterns: version-2 group settings, day-type aware equal priorities, the switch-over check and the switch. Five new tables, four restated guards, one evidence check.
  {idx:13820,version:'7',when:1795495010420,tag:'10420_overtime_rules_switch',breakpoints:true},
 ];
 
@@ -2324,6 +2324,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10420 (board 94b2edd0): the switch-over's own guards, the version-2 form of a resolved policy, and the deferred check of
    // recorded evidence. Trigger side only; owner execution.
    {fn:'app.attendance_group_policy_pattern_source(jsonb)',app:false},
+   {fn:'app.overtime_pattern_day_types(jsonb)',app:true},
    {fn:'app.guard_attendance_policy_pattern_evidence()',app:false},
    {fn:'app.guard_overtime_rules_comparison_rows()',app:false},
    {fn:'app.guard_overtime_rules_switch()',app:false},

@@ -1,22 +1,25 @@
 # Overtime calculation rules from Overtime Patterns: the switch-over (board 94b2edd0, stage 2 of 24f1f0c9), 22 December 2026
 
 Reserve `10420_overtime_rules_switch`, journal index `13820`, timestamp `1795495010420`, SQL SHA-256
-`392735bcb2f316a844aea365c5e61db9e362e4a925ff1d91db6ec1e6deb3b135`. PROVISIONAL: the number is to be confirmed by the
+`fe8732bc2d5fb281b6657fd2df9eb4a074b12fa5e13726584a8d80d2f11cdbd8`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Built on main `928d866aa8`, whose journal ends at `10360_person_statutory_admin_scope` (index
 `13760`); 10370, 10380, 10390 and 10400 are claimed by other branches and 10440 is reserved for board cd72cebb, so the gap
 is deliberate. Every lower five-digit migration that ships must reach an installation before this one, since a lower
 number arriving after a higher one is applied would be silently skipped. Admission must recheck both installations'
 watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner (the owner of
-`attendance_group_policy_revision` and of the three functions it restates).
+`attendance_group_policy_revision` and of the four functions it restates).
 
 The database refused every version-2 Schedule Group setting (0581's CHECK and revision guard, 0590's policy-part guard and
 attested-work effect), so this migration is required for the switch-over, not optional. It (1) widens
 `attendance_group_policy_revision_policy_check` to version 1 or 2; (2) restates those three functions with a version-2
 branch, every version-1 condition being the applied text (the migration stops unless the installed bodies hash to the
 reviewed 0581/0590 ones); (3) adds the deferred `app.guard_attendance_policy_pattern_evidence()`, which returns at once for
-version-1 and assigned-pattern results; (4) creates `overtime_rules_comparison`, `_line`, `_amount`, `_acceptance` and
+version-1 and assigned-pattern results; (4) restates 0551's `app.check_overtime_assignment_final()` so that two Eligibility
+assignments at one priority overlap only when some day type is included by both patterns, as the service now decides (every
+assignment accepted before is still accepted; the new pure `app.overtime_pattern_day_types(jsonb)` reads the day types);
+(5) creates `overtime_rules_comparison`, `_line`, `_amount`, `_acceptance` and
 `overtime_rules_switch` (row security on and forced, explicit grants, no DELETE; money is in its own table, for payroll
-administrators only); (5) registers the `overtime_rules_comparison` background job kind. No existing row changes and no
+administrators only); (6) registers the `overtime_rules_comparison` background job kind. No existing row changes and no
 backfill. Swapping the CHECK takes ACCESS EXCLUSIVE on the settings table for a scan of its rows (one per company, Schedule
 Group and start date); `lock_timeout` 5 s covers that step. Until a company's administrator switches it over, nothing
 calculates differently. This entry carries no deployment authority.

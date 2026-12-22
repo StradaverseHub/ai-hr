@@ -246,6 +246,7 @@
  "weekLookupTx",
  "weekPatternFor",
  "weekPatternWorkingDayCount",
+ "withAttendancePolicyPattern",
  "workedDayKindForTx",
  "workingShiftSchedule"
 ]
