@@ -534,6 +534,16 @@ const posted = (name: string): PostedField => ({
   inAction: new RegExp(`\\.get(?:All)?\\('${name}'\\)`),
 });
 
+/**
+ * 29246f3d (revision 2) — the two expiry counts. One box on screen, named by the unit in use, and a hidden input for the
+ * other count: both names come from one table in the expiry field, so BOTH are still posted on every save.
+ */
+const expiryCount = (name: 'expiryDays' | 'expiryMonths'): PostedField => ({
+  label: `the expiry field's ${name}`,
+  inForm: new RegExp(`name: '${name}'[\\s\\S]*name=\\{COUNT\\[unit\\]\\.name\\}[\\s\\S]*type="hidden" name=\\{COUNT\\[other\\]\\.name\\}`),
+  inAction: new RegExp(`\\.get\\('${name}'\\)`),
+});
+
 /** The eight replacement-eligibility pickers: ONE descriptor drives the form AND the action's loop. */
 const ELIGIBILITY_PICKERS: PostedField = {
   label: 'the REPLACEMENT_ELIGIBILITY_CRITERIA pickers (name={c.key})',
@@ -561,7 +571,7 @@ const ACTION_FIELDS: Record<string, { mountedIn?: string[]; fields: PostedField[
     fields: [posted('companyId'), posted('enabled'), posted('autoFreeze')],
   },
   setToilPolicyAction: {
-    mountedIn: ['components/replacement-eligibility-picker.tsx'],
+    mountedIn: ['components/replacement-eligibility-picker.tsx', 'components/leave/replacement-credit-expiry-field.tsx'],
     fields: [
       posted('companyId'),
       posted('enabled'),
@@ -570,8 +580,8 @@ const ACTION_FIELDS: Record<string, { mountedIn?: string[]; fields: PostedField[
       // BOTH counts and the unit, every time: switching the unit and switching back must not lose the
       // other count (migration 0380's two-column note).
       posted('expiryUnit'),
-      posted('expiryDays'),
-      posted('expiryMonths'),
+      expiryCount('expiryDays'),
+      expiryCount('expiryMonths'),
       // 3fb1a611 (r299) — `posted('replacementLeaveFrom')` STOOD HERE. The Rules tab dropped the control (nothing
       // reads the value), and that is safe ONLY because the action no longer reads it absolute-set: it passes
       // `undefined` when the field is absent and setToilPolicy keeps the stored value. Both halves are pinned

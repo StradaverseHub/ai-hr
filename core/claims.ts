@@ -1,4 +1,5 @@
 import {parsePageQuery, pageState} from '../lib/pagination';
+import { assertAdminDelete } from './admin-delete-guard';
 import {type ApprovalSort} from '../lib/approvals-sort';
 import {assertClaimsProviderSourceTx} from './claims-provider-source';
 import {createHash} from 'node:crypto';
@@ -841,6 +842,7 @@ export async function getMileageClaimType(ctx: SessionContext): Promise<ClaimTyp
  * has claim history must be Archived instead (soft-delete), so money records are never orphaned. (ccbd0508)
  */
 export async function deleteClaimType(ctx: SessionContext, id: string): Promise<void> {
+  assertAdminDelete(ctx);
   await withTenant(ctx, async (tx) => {
     const [ct] = await tx.select({ id: claimType.id, code: claimType.code }).from(claimType).where(eq(claimType.id, id)).limit(1);
     if (!ct) return;

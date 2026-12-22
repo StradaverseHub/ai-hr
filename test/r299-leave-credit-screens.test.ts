@@ -5,8 +5,8 @@
  * Source-shape and registry assertions (the house idiom for page structure; the engine is tested against the
  * database in the other r299 files), plus one resolver check of the menu gate against a real entitlement
  * snapshot. What is pinned, each a promise in the approved plan:
- *   · Leave Config › Leave Credit exists as a row after Leave Adjustments, with Credits and Rules tabs, both
- *     guarded, both registered, and the row hidden unless the tenant has the `toil` module;
+ *   · Leave Config › Leave Credit exists as a row after Leave Adjustments, hidden unless the tenant has the `toil`
+ *     module; its rules are the Leave > Settings card (75bdb706), both screens guarded and registered;
  *   · without the module the pages show a notice — except the Credits tab's wind-down view, which keeps the
  *     settlement sweeps reachable while credits are outstanding;
  *   · Company rules no longer renders the replacement-leave policy (moved, not re-gated);
@@ -38,7 +38,7 @@ const COMPANY_RULES = 'app/admin/leave-config/company-rules/page.tsx';
 describe('Leave Config › Leave Credit — the row, the tabs, the registry', () => {
   const node = leavePack.navNodes!.find((n) => n.group === 'admin')!;
 
-  it('is a row in the adjustment family, after Leave Adjustments, owning its Rules tab', () => {
+  it('is a row in the adjustment family, after Leave Adjustments, and draws no tabs (75bdb706: its rules are a Settings card)', () => {
     const labels = node.children.map((c) => c.labelKey);
     // 3f15ffdb (r362) — UPDATED, NOT LOOSENED, and the old claim is quoted so the change is legible:
     // this read `expect(labels[labels.indexOf('leaveAdjustments') + 1]).toBe('leaveCredit')`.
@@ -74,13 +74,17 @@ describe('Leave Config › Leave Credit — the row, the tabs, the registry', ()
     expect(LEAVE_SETTINGS_DESTINATIONS.find(row=>row.labelKey==='leaveGenerate')?.href).toBe('/admin/leave-config/generate');
     const row = node.children.find((c) => c.labelKey === 'leaveCredit')!;
     expect(row.href).toBe('/admin/leave-config/leave-credit');
-    expect(row.ownedSubpaths).toEqual(['/admin/leave-config/leave-credit/rules']);
+    // 75bdb706 — `ownedSubpaths` was ['/admin/leave-config/leave-credit/rules']. The configuration kept that address, so
+    // the row lights on its own path only.
+    expect(row.ownedSubpaths ?? []).toEqual([]);
+    expect(row.exactHref).toBe(true);
     expect(en.nav.leaveCredit).toBe('Replacement Credit');
     const group = LEAVE_CONFIG_MAP.find((g) => g.id === 'leaveCredit')!;
-    expect(group.items.map((i) => i.href)).toEqual(['/admin/leave-config/leave-credit', '/admin/leave-config/leave-credit/rules']);
+    expect(group.items.map((i) => i.href)).toEqual(['/admin/leave-config/leave-credit']);
+    expect(LEAVE_CONFIG_MAP.find((g) => g.id === 'replacementCreditConfig')!.items.map((i) => i.href)).toEqual(['/admin/leave-config/leave-credit/rules']);
   });
 
-  it('both tabs are guarded pages on the leaveConfig column; the retired toilPolicy column is gone', () => {
+  it('both screens are guarded pages on the leaveConfig column; the retired toilPolicy column is gone', () => {
     for (const rel of [CREDITS, RULES]) expect(read(rel)).toContain('await requireAdmin()');
     const leaveConfig = SCREENS.find((s) => s.screenKey === 'leaveConfig')!;
     expect(leaveConfig.routes).toContain('/admin/leave-config/leave-credit');

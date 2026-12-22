@@ -819,7 +819,7 @@ describe('r293 phase 3 — specific_employee, the first FIXED approver', () => {
 
   it('a named approver outside the reporting line decides their own step, and HR can still clear it', async () => {
     // Replaced on purpose. This case pinned a KNOWN LIMIT: the authority check passed for a stranger to the
-    // subject, but the row was invisible, so the request stopped until HR cleared the step. Migration 10480
+    // subject, but the row was invisible, so the request stopped until HR cleared the step. Migration 10420
     // (owner decision, 22 December 2026) gives that person the one request that waits for them, for their turn
     // only. Everything about the access itself is in test/leave-outside-approver.test.ts; here, the chain.
     await useTemplate([{ kind: 'specific_employee', employmentId: namedApprover.employmentId }, 'hr_admin']);

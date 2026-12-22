@@ -1,6 +1,6 @@
 -- Leave: a named approver outside the reporting line may see and decide the ONE request that waits for them.
 -- Owner decision 22 December 2026 ("Approve all"); docs/adr/2026-12-22-leave-approver-turn-access.md.
--- Reservation 10480 @ idx 13880 / when 1795495010480, given by the release coordinator.
+-- Reservation 10420 @ idx 13820 / when 1795495010420, given by the release coordinator.
 --
 -- THE LIMIT. leave_request, leave_approval_step, leave_request_date, leave_cancellation_request and
 -- leave_cancellation_step are readable to the employee, their reporting line, HR and (for some) a stand-in. An approval
@@ -482,7 +482,7 @@ CREATE OR REPLACE FUNCTION app.approval_history_events(
       AND de.subject_employment_id NOT IN (SELECT ce.id FROM caller_emp ce)
       AND (EXISTS(SELECT 1 FROM public.employment scoped_subject WHERE scoped_subject.id=de.subject_employment_id AND scoped_subject.tenant_id=de.tenant_id AND app.is_admin_for(scoped_subject.company_id)) OR de.subject_employment_id IN (SELECT d.emp FROM down d))
     UNION ALL
-    -- 10480: the caller's OWN leave decisions taken as an approver outside the reporting line (the decision recorded
+    -- 10420: the caller's OWN leave decisions taken as an approver outside the reporting line (the decision recorded
     -- that itself), while the employee is still not theirs to see. Reduced here to the decision and the leave dates:
     -- no leave type, reason, reject reason or payroll detail leaves the database. Read through domain_event_actor_idx.
     SELECT de.id, de.aggregate_type, de.aggregate_id, de.event_type, de.occurred_at, de.sequence,

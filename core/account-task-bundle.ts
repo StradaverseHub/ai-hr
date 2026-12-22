@@ -192,7 +192,7 @@ export async function readAccountTaskBundle(ctx:SessionContext,modules:AccountTa
  *  - `decides`: the leave requests and leave cancellations the caller decides now, for the decide controls. The ids of
  *    pendingLeaveTaskMetadata(ctx) and pendingLeaveCancellationTaskMetadata(ctx), read through the Home bundle's own leave
  *    section. Null when not asked for (an administrator, or a page that already holds the answer).
- *  - `outside`: the requests that wait for the caller and whose employee they cannot see otherwise (migration 10480), with
+ *  - `outside`: the requests that wait for the caller and whose employee they cannot see otherwise (migration 10420), with
  *    the approved fields; `only` narrows them to one.
  * A section the statement cannot answer exactly, or a principal it does not prove, is its owner's to read (or to refuse),
  * as in readAccountTaskBundle. */

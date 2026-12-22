@@ -1,7 +1,7 @@
 /**
  * A leave request (or a cancellation of approved leave) that waits for an approver who cannot otherwise see the
  * employee: a Selected Employee, the head of the department or business unit, or a superior in another group company.
- * Migration 10480; docs/adr/2026-12-22-leave-approver-turn-access.md. Since 10500 also a stand-in: they decide a request
+ * Migration 10420; docs/adr/2026-12-22-leave-approver-turn-access.md. Since 10430 also a stand-in: they decide a request
  * they already read, and see and decide what waits for the person they stand in for: every cancellation, and the requests
  * at a head's or a manager's manager's level (docs/adr/2026-12-22-leave-stand-in-final-decision.md).
  *
@@ -129,8 +129,8 @@ type LeaveTurn = 'outside' | 'stand_in';
 /** The transactions deciding for somebody who cannot see the employee. */
 const turns = new WeakMap<Tx, LeaveTurn>();
 /** The marker each decision event of such a turn carries: the leave dates Approval History may keep showing this
- * approver (10480). Nothing for every other decision, a stand-in's included: the owner did not decide that their Approval
- * History should grow (10500). */
+ * approver (10420). Nothing for every other decision, a stand-in's included: the owner did not decide that their Approval
+ * History should grow (10430). */
 export function outsideTurnPayload(tx: Tx, dates: () => { startDate: string; endDate: string }): { outsideReportingLine?: { startDate: string; endDate: string } } {
   if (turns.get(tx) !== 'outside') return {};
   const { startDate, endDate } = dates();
@@ -156,7 +156,7 @@ export const inStandInTurn = (tx: Tx): boolean => turns.get(tx) === 'stand_in';
  * else's turn and a request that was just decided cannot be told apart.
  *
  * The question is asked even when the read found the request: a stand-in reads leave requests of people they cannot see,
- * and could not finish a last decision without the window (10500), as the named approver or for the person they cover.
+ * and could not finish a last decision without the window (10430), as the named approver or for the person they cover.
  */
 export async function inLeaveDecisionTurnTx<T>(tx: Tx, p: {
   task: OutsideLeaveTask; targetId: string; lock: () => Promise<void>; decide: () => Promise<T>;

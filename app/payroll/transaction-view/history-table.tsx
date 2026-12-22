@@ -29,7 +29,7 @@ import { payslipSegmentOf } from '@/core/payslip-segment';
 import type { EmployerBorneKey } from '@/core/payslip-employer-borne';
 import { payslipSkbbkLineShown, payslipSkbbkSubject } from '@/core/payslip-skbbk-line';
 // 970e4143 — the day-count composer the other three payslip surfaces already use for these rows.
-import { absenceDaysLabel } from '@/core/payslip-absence-lines';
+import { absenceDaysLabel, unpaidLeaveRows } from '@/core/payslip-absence-lines';
 // 417d4937 request 10 — the one-off transactions behind this run's recorded items, listed BESIDE them
 // (never matched to them: see the component's own note on why a (code, amount) join would be worse).
 import type { PayslipSourceTxnRow } from '@/core/payroll-view';
@@ -427,12 +427,14 @@ export function HistoryTable({
 
                               Same three rows, same decider and same order as the employee's own payslip
                               and the printed document, so one slip reads the same on all four. */}
-                          {b.absence.unpaidLeave && (
-                            <Row
-                              label={`${tSlip('unpaidLeaveLine')} · ${absenceDaysLabel(b.absence.unpaidLeave.days, tSlip('dayUnit'), tSlip('daysUnit'))}`}
-                              value={rm(b.absence.unpaidLeave.amount)}
-                            />
-                          )}
+                          {b.absence.unpaidLeave &&
+                            unpaidLeaveRows(b.absence.unpaidLeave).map((r, i) => (
+                              <Row
+                                key={`upl-${i}`}
+                                label={`${r.payItem ? `${r.payItem.code} ${r.payItem.name}` : tSlip('unpaidLeaveLine')} · ${absenceDaysLabel(r.days, tSlip('dayUnit'), tSlip('daysUnit'))}`}
+                                value={rm(r.amount)}
+                              />
+                            ))}
                           {b.absence.absent && (
                             <Row
                               label={`${tSlip('absentLine')} · ${absenceDaysLabel(b.absence.absent.days, tSlip('dayUnit'), tSlip('daysUnit'))}`}

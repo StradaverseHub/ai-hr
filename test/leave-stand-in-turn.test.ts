@@ -1,5 +1,5 @@
 /**
- * Migration 10500 — a stand-in gives the final decision on leave, and sees and decides the cancellations that wait for the
+ * Migration 10430 — a stand-in gives the final decision on leave, and sees and decides the cancellations that wait for the
  * person they stand in for (owner, 22 December 2026; docs/adr/2026-12-22-leave-stand-in-final-decision.md).
  *
  * test/leave-stand-in-final-decision.test.ts holds the decisions themselves. This file holds their limits:

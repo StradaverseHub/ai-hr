@@ -1,4 +1,4 @@
-/** The words of an Approval History row for a leave approver outside the reporting line (migration 10480): the leave
+/** The words of an Approval History row for a leave approver outside the reporting line (migration 10420): the leave
  * dates in the reader's language and what was decided. Every other row reads as before. No database. */
 import { describe, expect, it } from 'vitest';
 import { actionKeyOf, formatLeaveDates, leaveDatesOf, shapeApprovalHistoryItems } from '../lib/approval-history';

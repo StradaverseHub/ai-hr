@@ -56,6 +56,9 @@ import {
 import { Card, Field, SectionHeader, inputCls } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { EntitlementBandsEditor, type EditableBand } from '@/components/leave/entitlement-bands-editor';
+// a32e894e Stage 2 — the table's own Carry Forward fields, and the seed a new table starts from.
+import { TableCarryFields } from '@/components/leave/table-carry-fields';
+import { tableCarryFromRules, type TableCarry } from '@/core/leave-table-carry';
 import { EligibilityRuleForm } from '@/components/leave/eligibility-rule-form';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 // 3a4efe9f — the ONE address that edits entitlement tables, named where every save already returns to it.
@@ -151,6 +154,10 @@ export type EntitlementTablesData = {
     /** a4c7243d stage 1 — the type's own carry forward / maximum balance when it has rules of its own (the tier
      *  values are then not read), else null. Derived from the rule columns `listLeaveTypes` already projects. */
     ownTierRules: LeaveTypeOwnTierRules | null;
+    /** a32e894e Stage 2 — the carry a NEW table of this type starts with (its leave type's, as migration 10370 seeded
+     *  every existing table), and the leave year the tables' carry is used from (null until HR confirms the type). */
+    seedCarry: TableCarry;
+    carryFromYear: number | null;
   })[];
   /** EVERY version, not just the running ones — a superseded table is the record a closed year was
    *  reported against, and the three past-date readers still resolve it. The list marks which is running. */
@@ -317,6 +324,8 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
       eligibility: (x.eligibility ?? null) as LeaveTypeEligibility | null,
       probationEligibility: (x.probationEligibility ?? null) as 'confirmed_only' | 'probation_only' | null,
       ownTierRules: leaveTypeOwnTierRules(x),
+      seedCarry: tableCarryFromRules(x),
+      carryFromYear: x.carryByTableFromYear ?? null,
     })),
     templates,
     rules,
@@ -1449,6 +1458,20 @@ export async function EntitlementTablesBlock({
                     ?.ownTierRules ?? null
                 }
               />
+              {/* a32e894e Stage 2 — the table's own Carry Forward. Shown where the form knows the leave type (an edit,
+                  or a create for the type in view); the unfiltered create form posts none and the new table starts
+                  with its leave type's carry, as every existing table did. Keyed like the editor above. */}
+              {(() => {
+                const formType = leaveTypes.find((x) => x.id === (editingTemplate ? editingTemplate.leaveTypeId : scoped ? viewTypeId : undefined));
+                if (!formType) return null;
+                return (
+                  <TableCarryFields
+                    key={`carry-${editingTemplate?.lineageId ?? 'new'}`}
+                    initial={editingTemplate ? (editingTemplate.carry ?? formType.seedCarry) : formType.seedCarry}
+                    usedFromYear={formType.carryFromYear}
+                  />
+                );
+              })()}
               {/* r224 — STATED WHERE IT IS ACTED ON, AND CHOSEN BY THE DATE IN THE BOX RATHER THAN BY WHICH
                   version this is. The note used to branch on whether the version had STARTED, so a version in
                   force was promised a supersede even in the case — an unchanged date — where the service
