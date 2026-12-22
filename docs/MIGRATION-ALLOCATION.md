@@ -1,7 +1,7 @@
 # Shift: Auto Pre-Planned Overtime (board cd72cebb, stage 2), 22 December 2026
 
 Reserve `10460_shift_auto_overtime`, journal index `13860`, timestamp `1795495010460`, SQL SHA-256
-`22edca60bd015e94cc0b0bd0985476b27ca2f36eafe982e937c9826f9c7ee1a5`. PROVISIONAL: the number is to be confirmed by the
+`7bf5d61d302ad8d815e5b61f87376abc81db4711bd88434d7ca5620159904112`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Renumbered on 22 December 2026, before any installation had it. Stacked on `10440_overtime_rules_switch`
 (index `13840`, board 94b2edd0), which must ship before or with it; 10450 stays a gap. Every lower five-digit migration that ships must
 reach an installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
@@ -18,7 +18,8 @@ over auto rows only (one auto plan per employee and date that is not cancelled),
 `attendance_correction_one_pending_ot_uq` for waiting overtime requests, whoever filed them; every existing row satisfies both,
 because the old index covered them all. `lock_timeout` 5 s; the ACCESS EXCLUSIVE lock on `attendance_correction` is held until
 the Drizzle batch commits, for a validation scan of a column that is NULL on every row and three partial index builds. Every
-existing row stays NULL; no data script, and no existing policy, function or trigger changes. The import worker must be upgraded with the application (a new job kind). This entry carries no
+existing row stays NULL; no data script, and no existing policy, trigger or grant changes. One existing function is restated:
+`app.payroll_run_review(uuid)` (7100) also returns `overtimeHeld`, under the same payroll authority per company. The import worker must be upgraded with the application (a new job kind). This entry carries no
 deployment authority.
 
 # Overtime calculation rules from Overtime Patterns: the switch-over (board 94b2edd0, stage 2 of 24f1f0c9), 22 December 2026
