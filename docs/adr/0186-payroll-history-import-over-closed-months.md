@@ -91,3 +91,14 @@ a month whose run was CLOSED in Payroll. HR needs to correct or migrate figures 
    or reset that employee. Releasing it needs a decision on how a fully reverted adoption leaves payroll history. Until
    then the refusal says so: the run's payslips were replaced by imported payroll history, so the run cannot be unlocked,
    and reverting the import does not change this (the Consequences' "until the import is reverted" was not true).
+
+## Addendum, 22 December 2026: reverting an import over an open run
+
+Decided with the ADR-0167 amendment of the same date (migration 10400). An import over an OPEN run keeps a detached copy;
+a full revert now returns the employee to that run instead of making the copy the month's figure. This holds too when the
+run was closed in the meantime with a payslip for the employee: the payslip as issued counts again, and importing the
+month once more is an import over a closed month, with its reason and confirmation. A closed run without a payslip for the
+employee cannot hold them, so the copy counts.
+
+Point 4 above is unchanged: a run that was already closed when its payslip was adopted has no detached copy (the adopted
+payslip is the snapshot's own row), stays frozen, and cannot be unlocked after the revert.

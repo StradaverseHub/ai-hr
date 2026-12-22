@@ -1,4 +1,5 @@
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
+import { assertAdminDelete } from './admin-delete-guard';
 import { refuseOldAssignmentWriteTx } from './leave-approval-cutover';
 /**
  * 6fadb036 (R17) — Approval Workflow Enhancement under Leave Config.
@@ -36,6 +37,7 @@ import {
   type ApprovalLevel,
   type LeaveLevelKind,
 } from './leave-approval-policy';
+import { MAX_APPROVAL_STEPS, approvalLevelProblem, expandApprovalChain, type ApprovalLevelProblem } from '../lib/leave-approval-kinds';
 import { narrowedOrgCriteriaAxes, type OrgCriteria } from './org-criteria';
 import { LeaveCcConfigError, parseLeaveCcSources, storedLeaveCcSources, type LeaveCcSource } from '../lib/leave-approval-cc';
 
@@ -102,6 +104,12 @@ function isUniqueViolation(e: unknown): boolean {
   return false;
 }
 
+const LEVEL_PROBLEM: Record<ApprovalLevelProblem, string> = {
+  all_needs_sources: 'All Approvers runs source by source for leave — add each approver as a separate source with Sequential Approval on',
+  approver_dropped: 'Every approver source needs an approver, and an approver can be listed only once in a level',
+  unknown_mode: 'Choose Any One Approver or All Approvers for every level',
+};
+
 function cleanTemplate(p: ApprovalTemplateInput) {
   const name = (p.name ?? '').replace(/\s+/g, ' ').trim();
   if (!name) throw new ApprovalTemplateRefusedError('Template name is required');
@@ -111,6 +119,16 @@ function cleanTemplate(p: ApprovalTemplateInput) {
   // named no one would silently shorten the chain. Say so instead: the administrator chose that level.
   if (levels.length !== (Array.isArray(p.levels) ? p.levels.length : 0)) {
     throw new ApprovalTemplateRefusedError('Every approval level needs an approver — choose a person for any named-approver step');
+  }
+  // fda51b37 — a level asking for All Approvers or Sequential Approval is saved as it was chosen or not at all: the
+  // sanitizer would otherwise drop what it cannot use, and the request would route differently from the screen.
+  for (const posted of p.levels) {
+    const problem = approvalLevelProblem(posted);
+    if (problem) throw new ApprovalTemplateRefusedError(LEVEL_PROBLEM[problem]);
+  }
+  const steps = expandApprovalChain(levels).length;
+  if (steps > MAX_APPROVAL_STEPS && levels.some((l) => l.sequentialSources)) {
+    throw new ApprovalTemplateRefusedError(`These levels add ${steps} steps to a request — the most is ${MAX_APPROVAL_STEPS} when a level runs in order`);
   }
   const description = p.description?.trim() ? p.description.trim() : null;
   let cc: LeaveCcSource[];
@@ -520,6 +538,7 @@ async function refuseTenantDefaultTx(tx: Tx, id: string, message: string) {
 }
 
 export async function deleteApprovalTemplate(ctx: SessionContext, id: string) {
+  assertAdminDelete(ctx);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);

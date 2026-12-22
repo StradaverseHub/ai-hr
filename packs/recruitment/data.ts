@@ -21,6 +21,7 @@ import { withRecruitmentTenant } from '../../core/module-gate';
 import { withCanonicalAiReadTx } from '../../core/ai-read-transaction';
 import { todayInKualaLumpur } from '../../lib/hr-date';
 import { pgSqlState } from '../../lib/db-error';
+import { canAdminRecruitment } from '../../lib/authz-model';
 import {
   DEFAULT_ARCHIVE_REASONS, DEFAULT_PROCESS, DEFAULT_STAGES, JOB_MEMBER_ROLES, JOB_STATUSES, RECRUITMENT_STAGE_TYPES,
   RecruitmentError, appliedEvent, canChangeJobStatus, firstStage, isUuid, moveEvent, planMoveForward, planMoveTo, planReject,
@@ -144,20 +145,43 @@ export async function recruitmentViewer(s: SessionContext, scopeIds: readonly st
 }
 
 /**
+ * The menu question for a caller who is not a recruitment administrator, as ONE boolean expression: are they on any job
+ * team, scheduled to interview, or asked to approve? Row security answers it — the caller sees only their own membership
+ * rows. Null without a login. Its one owner: recruitmentTeamPresence runs it for the shell, and RECRUITMENT_STAFF_ROW
+ * hands it to the tool catalogue, which joins it to its one session statement (AI-native rebuild P3-4).
+ */
+function recruitmentTeamPresenceSql(s: SessionContext) {
+  if (!s.userId) return null;
+  return sql`exists (select 1 from recruitment_job_member m where m.tenant_id = ${s.tenantId}::uuid and m.app_user_id = app.current_user_id())
+      or exists (select 1 from recruitment_interview_interviewer i where i.tenant_id = ${s.tenantId}::uuid and i.app_user_id = app.current_user_id())
+      or exists (select 1 from recruitment_offer o where o.tenant_id = ${s.tenantId}::uuid and o.status = 'pending' and o.approver_user_ids[o.pending_position] = app.current_user_id())
+      or exists (select 1 from recruitment_requisition r where r.tenant_id = ${s.tenantId}::uuid and r.approval_status = 'pending' and r.approver_user_ids[r.pending_position] = app.current_user_id())`;
+}
+
+/**
  * The menu question for a caller who is not a recruitment administrator: are they on any job team, scheduled to
  * interview, or asked to approve? Row security answers it — the caller sees only their own membership rows.
  */
 export async function recruitmentTeamPresence(s: SessionContext): Promise<boolean> {
-  if (!s.userId) return false;
+  const presence = recruitmentTeamPresenceSql(s);
+  if (!presence) return false;
   return withRecruitmentTenant(s, async (tx) => {
-    const [row] = await tx.execute<{ any: boolean }>(sql`select
-      exists (select 1 from recruitment_job_member m where m.tenant_id = ${s.tenantId}::uuid and m.app_user_id = app.current_user_id())
-      or exists (select 1 from recruitment_interview_interviewer i where i.tenant_id = ${s.tenantId}::uuid and i.app_user_id = app.current_user_id())
-      or exists (select 1 from recruitment_offer o where o.tenant_id = ${s.tenantId}::uuid and o.status = 'pending' and o.approver_user_ids[o.pending_position] = app.current_user_id())
-      or exists (select 1 from recruitment_requisition r where r.tenant_id = ${s.tenantId}::uuid and r.approval_status = 'pending' and r.approver_user_ids[r.pending_position] = app.current_user_id()) as any`);
+    const [row] = await tx.execute<{ any: boolean }>(sql`select ${presence} as any`);
     return row?.any === true;
   });
 }
+
+/**
+ * The Recruitment menu row (/recruitment, the pack's own navLink) and the menu's own rule for it, the rule app/layout.tsx
+ * applies: a Recruitment administrator (canAdminRecruitment, grants only), or else a login the presence expression finds
+ * on a job team, an interview or an approval step. Handed to the tool catalogue with the pack's contracts so its
+ * `module_staff` tools sit on this row by this rule, never a copy (AI-native rebuild P3-4). Plain data: no query here.
+ */
+export const RECRUITMENT_STAFF_ROW = Object.freeze({
+  href: '/recruitment',
+  shown: (s: SessionContext): boolean => canAdminRecruitment(s),
+  presence: recruitmentTeamPresenceSql,
+});
 
 /** The companies in `scopeIds` whose recruitment the caller administers, by name. */
 export async function recruitmentCompanies(s: SessionContext, scopeIds: readonly string[]): Promise<RecruitmentCompany[]> {

@@ -1,5 +1,6 @@
 'use server';
 
+import { requireAdmin } from '@/lib/authz';
 import { publicErrorMessage } from '@/lib/public-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -255,7 +256,7 @@ export async function setAttendanceRuleStatusAction(fd: FormData) {
 }
 
 export async function deleteAttendanceRuleAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await deleteAttendanceRule(s, { ruleId: String(fd.get('ruleId') ?? '') });
   } catch (e) {

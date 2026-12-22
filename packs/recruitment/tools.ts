@@ -1,5 +1,5 @@
 /**
- * The Recruitment pack's tool contracts (AI-native rebuild, phase 3 slice P3-2 — docs/adr/2026-12-14-ai-native-rebuild.md).
+ * The Recruitment pack's tool contracts (AI-native rebuild, phase 3 slices P3-2 and P3-4 — docs/adr/2026-12-14-ai-native-rebuild.md).
  *
  * Two reads of the employee referral pages, My referrals (/me/referrals), through the owners those pages render:
  *  - recruitment.own_referrals wraps `myReferrals` (/me/referrals/mine): the people the caller referred, each as the job,
@@ -17,9 +17,16 @@
  * titles are company wording, held for the sensitive-label screen. Never sent: record ids, job numbers, the company,
  * the work location, grades and description HR typed, and every reward amount, currency and pay month.
  *
- * The recruiter's and hiring manager's pages (/recruitment) stay pending: their one menu row is shown by Recruitment
- * administration or by a job-team, interview or approval assignment the menu looks up, which no menu area for tools can
- * express yet.
+ * P3-4: the recruiter's and hiring manager's pages hang from one menu row, Recruitment (/recruitment), shown to a
+ * Recruitment administrator or to a login on a job team, an interview or an approval step. The pack hands that row and
+ * the menu's own rule for it (RECRUITMENT_STAFF_ROW, the facade's) to the catalogue, so a contract placed in the
+ * `module_staff` area sits on that row by that rule. One read so far:
+ *  - recruitment.my_approvals wraps `myApprovals` (Recruitment › Approvals, /recruitment/approvals): the requisition and
+ *    offer approval steps waiting for the caller, each as the step it is at; a requisition also as its title and how
+ *    many people it is for. The owner reads only rows whose pending approver is the caller, under row security.
+ * Never sent: record ids, requisition numbers, the company, the approval round, and anything of an offer beyond its step
+ * (the page reads the candidate, the job and the offer's values one offer at a time through offerForApprover, which no
+ * tool wraps). The other /recruitment pages stay pending: their owners check access one company or one row at a time.
  *
  * Server-only, like `./service`; packs/register-tools.ts is the one importer.
  */
@@ -28,8 +35,8 @@ import {defineTool,registerPackTools,type ToolContract,type ToolField,type ToolI
 import type {DisclosureClass,FieldType} from '../../core/semantic-model/types';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {
- JOB_EMPLOYMENT_TYPES,MY_REWARD_STATES,RECRUITMENT_TYPES,REFERRAL_STATUSES,myReferrals,referralPortal,
- type MyReferralRow,type ReferralPortalJob,
+ JOB_EMPLOYMENT_TYPES,MY_REWARD_STATES,RECRUITMENT_STAFF_ROW,RECRUITMENT_TYPES,REFERRAL_STATUSES,myApprovals,myReferrals,referralPortal,
+ type MyApprovals,type MyReferralRow,type ReferralPortalJob,
 } from './service';
 
 const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,extra:Partial<Pick<ToolField,'values'|'of'|'screen'>>={}):ToolField=>
@@ -39,6 +46,8 @@ const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,ex
 export const OWN_REFERRALS_MAX=50;
 /** The most portal jobs recruitment.referral_jobs lists, in the portal's own order. */
 export const REFERRAL_JOBS_MAX=50;
+/** The most requisitions, and separately the most offers, recruitment.my_approvals lists, in the page's own order. */
+export const MY_APPROVALS_MAX=50;
 /** Where a referral's reward stands for the referrer: one of the owner's states, or `none` when the job carried no reward. */
 export const REFERRAL_REWARD_STATES=Object.freeze(['none',...MY_REWARD_STATES] as const);
 
@@ -67,6 +76,16 @@ export function referralJobs(portal:Readonly<{eligible:boolean;jobs:readonly Ref
   jobs:jobs.slice(0,REFERRAL_JOBS_MAX).map(job=>({title:textOf(job.title),employmentType:job.employmentType,recruitmentType:job.recruitmentType,
    hasReward:job.reward!==null})),
   moreJobs:jobs.length>REFERRAL_JOBS_MAX,
+ };
+}
+
+/** The approval steps waiting for the caller, as recruitment.my_approvals describes them. */
+export function approvalsWaiting(mine:MyApprovals){
+ return {
+  requisitions:mine.requisitions.slice(0,MY_APPROVALS_MAX).map(row=>({title:textOf(row.title),vacancies:row.vacancies,step:row.position,steps:row.steps})),
+  moreRequisitions:mine.requisitions.length>MY_APPROVALS_MAX,
+  offers:mine.offers.slice(0,MY_APPROVALS_MAX).map(row=>({step:row.position,steps:row.steps})),
+  moreOffers:mine.offers.length>MY_APPROVALS_MAX,
  };
 }
 
@@ -102,7 +121,26 @@ const referralJobsTool=defineTool({
   f('moreJobs','boolean','full','Whether more jobs are on the portal than are listed.')]},
 });
 
-export const RECRUITMENT_TOOLS:readonly ToolContract[]=Object.freeze([ownReferralsTool,referralJobsTool]);
+const myApprovalsTool=defineTool({
+ name:'recruitment.my_approvals',pack:'recruitment',effect:'read',
+ purpose:'The job requisitions and job offers whose approval step is waiting for the caller, at most fifty of each: for a requisition its title, how many people it is for and the step it is at; for an offer only the step it is at. No candidate, amount, number or company.',
+ owner:'packs/recruitment/service.ts#myApprovals',ownerFunction:myApprovals,
+ input:z.strictObject({}),
+ call:async(owner,ctx)=>approvalsWaiting(await owner(ctx)),
+ output:{shape:'object',audience:'assigned_approver',fields:[
+  f('requisitions','list','full','The requisitions whose approval step is waiting for the caller, least recently changed first.',{of:[
+   f('title','label','minimum','The requisition, as the company titled it.',{screen:'sensitive_label'}),
+   f('vacancies','integer','full','How many people the requisition is for.'),
+   f('step','integer','full','The approval step waiting for the caller.'),
+   f('steps','integer','full','How many approval steps the requisition has.')]}),
+  f('moreRequisitions','boolean','full','Whether more requisitions wait for the caller than are listed.'),
+  f('offers','list','full','The job offers whose approval step is waiting for the caller, least recently changed first.',{of:[
+   f('step','integer','full','The approval step waiting for the caller.'),
+   f('steps','integer','full','How many approval steps the offer has.')]}),
+  f('moreOffers','boolean','full','Whether more offers wait for the caller than are listed.')]},
+});
+
+export const RECRUITMENT_TOOLS:readonly ToolContract[]=Object.freeze([myApprovalsTool,ownReferralsTool,referralJobsTool]);
 
 /** Facade functions that are not tools, by name with the reason (see LEAVE_TOOL_INTERNAL): there is no pattern form. */
 export const RECRUITMENT_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
@@ -110,4 +148,5 @@ export const RECRUITMENT_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze
   'finishCandidateImportTx','importCandidateRowTx','newPositionFromTemplateTx','positionTemplateChoicesTx']},
 ]);
 
-registerPackTools({pack:'recruitment',contracts:RECRUITMENT_TOOLS,internal:RECRUITMENT_TOOL_INTERNAL});
+// P3-4: the Recruitment row and its rule, for recruitment.my_approvals (core/tool-catalogue/menu.ts `module_staff`).
+registerPackTools({pack:'recruitment',contracts:RECRUITMENT_TOOLS,internal:RECRUITMENT_TOOL_INTERNAL,staffRow:RECRUITMENT_STAFF_ROW});

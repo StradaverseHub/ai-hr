@@ -1,12 +1,18 @@
 import 'server-only';
 import { getTranslations } from 'next-intl/server';
 import type { LeaveLevelKind } from '@/lib/leave-approval-kinds';
-import type { StepListLabels } from '../../leave-approval/step-list-editor';
+import type { LevelWords } from './level-words';
+
+/** fda51b37 — the level cards' words for the mode and the tick box, for a line that describes a whole level. */
+export async function levelWords(): Promise<LevelWords> {
+  const t = await getTranslations('leaveApproval');
+  const p = await getTranslations('leaveApprovalTemplates');
+  return { or: t('orLabel'), then: p('preview.then'), anyOne: p('level.modeAnyOne'), all: p('level.modeAll'), sequential: p('level.sequential') };
+}
 
 /**
  * d2736b4c — the captions the Approval Workflow pages share, read once per request from the existing
- * `leaveApproval` namespace (the level builder's words are unchanged) and the new `leaveApprovalTemplates`
- * namespace (the list and the full-page form). Plain strings only: they cross into client components.
+ * `leaveApproval` namespace and the `leaveApprovalTemplates` namespace (the list and the full-page form). Plain strings only: they cross into client components.
  *
  * `kindLabels` is a full Record over LeaveLevelKind, so a kind added to the vocabulary without a label
  * cannot compile (the r293 phase 3 lesson recorded on the old page).
@@ -15,7 +21,8 @@ export async function approvalTemplateLabels() {
   const t = await getTranslations('leaveApproval');
   const p = await getTranslations('leaveApprovalTemplates');
   const kindLabels: Record<LeaveLevelKind, string> = {
-    direct_manager: t('manager'),
+    // fda51b37 — the template screens name these two as the Attendance workflow does: Direct Superior, Selected Employees.
+    direct_manager: t('directSuperior'),
     manager_manager: t('managerManager'),
     department_head: t('departmentHead'),
     business_unit_head: t('businessUnitHead'),
@@ -23,7 +30,7 @@ export async function approvalTemplateLabels() {
     hr_manager: t('hrManager'),
     payroll: t('payroll'),
     custom_role: t('customRole'),
-    specific_employee: t('specificEmployee'),
+    specific_employee: t('selectedEmployees'),
   };
   const hints: Record<LeaveLevelKind, string> = {
     direct_manager: t('hintDirectManager'),
@@ -44,43 +51,16 @@ export async function approvalTemplateLabels() {
     clear: t('previewSearchClear'),
   };
   const levelTemplate = t('levelN', { n: '{n}' });
-  const step: StepListLabels = {
-    chain: t('chain'),
-    empty: t('empty'),
-    manager: t('manager'),
-    departmentHead: t('departmentHead'),
-    businessUnitHead: t('businessUnitHead'),
-    hr: t('hr'),
-    hrManager: t('hrManager'),
-    payroll: t('payroll'),
-    customRole: t('customRole'),
-    managerManager: t('managerManager'),
-    specificEmployee: t('specificEmployee'),
-    add: t('add'),
-    moveUp: t('moveUp'),
-    moveDown: t('moveDown'),
-    remove: t('remove'),
-    dragToReorder: t('dragToReorder'),
+  // fda51b37 — what the level cards need as plain strings; their own words are read from the catalogue in the browser.
+  const level = {
     levelTemplate,
+    kindLabels,
+    hints,
     badgeDynamic: t('badgeDynamic'),
     badgeFixed: t('badgeFixed'),
-    flowStart: t('flowStart'),
-    flowEnd: t('flowEnd'),
-    addLevel: t('addLevel'),
     fixedWarning: t('fixedWarning'),
-    fixedApproverEnded: t('fixedApproverEnded'),
-    fixedApproverMissing: t('fixedApproverMissing'),
-    hints,
-    employeeSearch,
-    modeTitle: t('modeTitle'),
-    modeSequential: t('modeSequential'),
-    modeSequentialHint: t('modeSequentialHint'),
-    modeAnyOne: t('modeAnyOne'),
-    modeAnyOneHint: t('modeAnyOneHint'),
-    addAlternate: t('addAlternate'),
-    orLabel: t('orLabel'),
-    badgeAnyOne: t('badgeAnyOne'),
   };
+  const words = await levelWords();
   const preview = {
     title: p('form.preview'),
     help: p('form.previewHelp'),
@@ -89,9 +69,7 @@ export async function approvalTemplateLabels() {
     idle: p('preview.idle'),
     failed: p('preview.failed'),
     levelTemplate,
-    goesToTemplate: p('preview.goesTo', { name: '{name}' }),
     role: p('preview.role'),
-    unknown: p('preview.unknown'),
     left: p('preview.left'),
     skipped: t('previewSkipped'),
     skippedReasons: {
@@ -108,7 +86,7 @@ export async function approvalTemplateLabels() {
     kindLabels,
   };
   const cc = {
-    directSuperior: p('cc.directSuperior'),
+    directSuperior: p('list.ccSuperior'),
     directSuperiorOption: p('cc.directSuperiorOption'),
     employees: p('cc.employees'),
     addEmployee: p('cc.addEmployee'),
@@ -116,9 +94,10 @@ export async function approvalTemplateLabels() {
     limit: p('cc.limit'),
     none: p('list.ccNone'),
   };
-  return { kindLabels, step, employeeSearch, preview, cc, levelTemplate };
+  return { kindLabels, level, words, employeeSearch, preview, cc, levelTemplate };
 }
 
 export type ApprovalTemplateLabels = Awaited<ReturnType<typeof approvalTemplateLabels>>;
+export type ApprovalLevelLabels = ApprovalTemplateLabels['level'];
 export type ApprovalPreviewLabels = ApprovalTemplateLabels['preview'];
 export type ApprovalCcLabels = ApprovalTemplateLabels['cc'];
