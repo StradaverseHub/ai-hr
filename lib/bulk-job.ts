@@ -79,7 +79,7 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  payroll_txn_submission_transfer:{messages:'payrollTxnSubmissionTransfer',linkPath:'/payroll/transaction-submission'},
  // 6e7d2d2f (10210) — a large Transaction Submission file finished loading into its draft.
  payroll_txn_submission_import:{messages:'payrollTxnSubmissionImport',linkPath:'/payroll/my-transaction-submission'},
- // 6e7d2d2f (10470) — the check before a transfer finished (only a large one notifies: quietNotice).
+ // 6e7d2d2f (10490) — the check before a transfer finished (only a large one notifies: quietNotice).
  payroll_txn_submission_check:{messages:'payrollTxnSubmissionCheck',linkPath:'/payroll/transaction-submission'},
  // 0c726f32 (10220) — a Malaysia public holiday load finished: the Holidays page shows what it added, skipped and clashed.
  holiday_pack_load:{messages:'holidayPackLoad',linkPath:'/admin/holidays'},

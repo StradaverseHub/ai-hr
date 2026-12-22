@@ -8050,7 +8050,7 @@ export const payrollIndividualTxn = pgTable(
 // company's reviewers return, reject or confirm them, and a confirmed submission is transferred into
 // payroll_individual_txn (source 'submission', source_ref = line id) by core/payroll-txn-submission-transfer.ts. The one
 // owner of every write is core/payroll-txn-submission.ts. Row security and the status guard are in the migration.
-// 10460 (plan revision 2): a grant belongs to a named configuration, which holds the permitted Pay Items and the Master
+// 10480 (plan revision 2): a grant belongs to a named configuration, which holds the permitted Pay Items and the Master
 // Persons (core/payroll-txn-submission-config.ts).
 export const payrollTxnSubmissionConfig = pgTable(
   'payroll_txn_submission_config',
@@ -8130,7 +8130,7 @@ export const payrollTxnSubmitterGrant = pgTable(
   ],
 );
 
-/** 10180, no longer read or written: 10460 copied it to payroll_txn_submission_config_pay_item. A later release drops it. */
+/** 10180, no longer read or written: 10480 copied it to payroll_txn_submission_config_pay_item. A later release drops it. */
 export const payrollTxnSubmitterPayItem = pgTable(
   'payroll_txn_submitter_pay_item',
   {
@@ -8150,7 +8150,7 @@ export const payrollTxnSubmitterPayItem = pgTable(
   ],
 );
 
-/** Who is told about a company's submissions. Since 10460 it decides notices only: every payroll administrator reviews. */
+/** Who is told about a company's submissions. Since 10480 it decides notices only: every payroll administrator reviews. */
 export const payrollTxnSubmissionReviewer = pgTable(
   'payroll_txn_submission_reviewer',
   {
@@ -8203,9 +8203,9 @@ export const payrollTxnSubmission = pgTable(
     cutoffOn: date('cutoff_on'),
     importJobId: uuid('import_job_id'),
     purgedAt: timestamp('purged_at', { withTimezone: true }),
-    // 10460: the payroll cycle the rows are meant for. Null is the regular payroll, as every earlier submission.
+    // 10480: the payroll cycle the rows are meant for. Null is the regular payroll, as every earlier submission.
     payrollCycleId: uuid('payroll_cycle_id').references(() => payrollCycle.id),
-    // 10470: the rows left over after a partial transfer were closed (each line says why); nothing changes after it.
+    // 10490: the rows left over after a partial transfer were closed (each line says why); nothing changes after it.
     restClosedAt: timestamp('rest_closed_at', { withTimezone: true }),
   },
   (t) => [
@@ -8242,7 +8242,7 @@ const submissionChild = (t: { submissionId: AnyPgColumn; tenantId: AnyPgColumn; 
   foreignKey({ name, columns: [t.submissionId, t.tenantId, t.companyId, t.submitterUserId],
     foreignColumns: [payrollTxnSubmission.id, payrollTxnSubmission.tenantId, payrollTxnSubmission.companyId, payrollTxnSubmission.submittedBy] });
 
-/** 10460: the configurations a submission was sent under, once per round, with their name, Master Persons and permitted Pay
+/** 10480: the configurations a submission was sent under, once per round, with their name, Master Persons and permitted Pay
  *  Items at that moment. Written only by the status guard while sending (app.payroll_txn_submission_record_use). */
 export const payrollTxnSubmissionConfigUse = pgTable(
   'payroll_txn_submission_config_use',
@@ -8295,7 +8295,7 @@ export const payrollTxnSubmissionLine = pgTable(
     duplicateOfSubmissionId: uuid('duplicate_of_submission_id'),
     duplicateOfReference: text('duplicate_of_reference'),
     duplicateOfTxnId: uuid('duplicate_of_txn_id'),
-    // 10470: closed by a payroll administrator after a partial transfer, so never transferred.
+    // 10490: closed by a payroll administrator after a partial transfer, so never transferred.
     closedReason: text('closed_reason'),
     closedBy: uuid('closed_by').references(() => appUser.id),
     closedAt: timestamp('closed_at', { withTimezone: true }),
@@ -8309,7 +8309,7 @@ export const payrollTxnSubmissionLine = pgTable(
   ],
 );
 
-/** 10470: the latest check before transfer of a submission. Read and written by the company's payroll administrators only;
+/** 10490: the latest check before transfer of a submission. Read and written by the company's payroll administrators only;
  *  the submitter never reads what a Pay Item prices. */
 export const payrollTxnSubmissionCheck = pgTable(
   'payroll_txn_submission_check',
@@ -8331,7 +8331,7 @@ export const payrollTxnSubmissionCheck = pgTable(
   (t) => [submissionChild(t, 'payroll_txn_submission_check_submission_fk')],
 );
 
-/** 10470: what that check found for each row not yet transferred (problem null = valid). */
+/** 10490: what that check found for each row not yet transferred (problem null = valid). */
 export const payrollTxnSubmissionCheckLine = pgTable(
   'payroll_txn_submission_check_line',
   {

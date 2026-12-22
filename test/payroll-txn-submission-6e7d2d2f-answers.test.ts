@@ -207,7 +207,7 @@ describe('6e7d2d2f answers D: seven-year retention', () => {
     await sent(old.id);
     const recent = await draftWith([{ employmentId: worker.id, amount: '34.00' }]);
     await sent(recent.id);
-    // Back-date the first one to 2018 (fixture write as the owner, guards off). It had been checked before a transfer (10470).
+    // Back-date the first one to 2018 (fixture write as the owner, guards off). It had been checked before a transfer (10490).
     await owner.client.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       await tx`insert into payroll_txn_submission_check (submission_id, tenant_id, company_id, submitter_user_id, submission_version, job_id, checked_by, checked_by_name, finished_at)

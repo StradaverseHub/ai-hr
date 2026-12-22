@@ -1,4 +1,4 @@
-/** Board 6e7d2d2f, plan revision 2 (migration 10460) — test helpers for Payroll Transaction Submission: access given the
+/** Board 6e7d2d2f, plan revision 2 (migration 10480) — test helpers for Payroll Transaction Submission: access given the
  * only way it can be, through a configuration, and a small fictional world of companies, logins, employees and Pay Items.
  * Every name is invented. */
 import { randomUUID } from 'node:crypto';

@@ -204,7 +204,7 @@ type CheckStep = { from: number; to: number };
 
 /**
  * Board 6e7d2d2f (plan revision 2, stage 2) — "Check before transfer" as the bulk-job kind 'payroll_txn_submission_check'
- * (migration 10470, default lane). Admission is core/payroll-txn-submission.ts startSubmissionCheck, which names the job on
+ * (migration 10490, default lane). Admission is core/payroll-txn-submission.ts startSubmissionCheck, which names the job on
  * the submission's check record. It WRITES NO PAYROLL ROW: each step asks core/payroll-individual-txn.ts
  * checkIndividualTxnRowsTx what the Individual Transaction writer would answer for a chunk of rows, looks for Individual
  * Transaction rows HR keyed meanwhile (same employee, Pay Item and amount, or quantity where the Pay Item prices it), and

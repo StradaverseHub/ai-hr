@@ -1,6 +1,6 @@
 /**
  * Board 6e7d2d2f (plan revision 2) — Payroll > Settings > Transaction Submission Settings. The ONE owner of every write to
- * the access tables (migrations 10180 and 10460): named configurations with their permitted Pay Items, Master Persons and
+ * the access tables (migrations 10180 and 10480): named configurations with their permitted Pay Items, Master Persons and
  * submitters, each submitter with the companies ticked for them; and, per company, who is notified and the cut-off day.
  *
  * WHAT A CONFIGURATION GIVES. A submitter may key a Pay Item of the configuration for a company ticked for them in the
@@ -8,7 +8,7 @@
  * list (app.payroll_txn_submit_items). There is no "all companies" choice, and being employed by a company ticks nothing.
  *
  * WHO MAY CHANGE ONE. A payroll administrator of EVERY company in it. An administrator of only some sees it read-only with a
- * count for the others. Row security (10460) refuses the same if a check here is ever bypassed. A screen opened before
+ * count for the others. Row security (10480) refuses the same if a check here is ever bypassed. A screen opened before
  * someone else saved is refused by the configuration's version.
  *
  * A Master Person coordinates: they follow the status of submissions sent under the configuration (header columns only,
@@ -84,7 +84,7 @@ const summaryOf = (r: Record<string, unknown>): SubmissionConfigSummary => ({
 
 export type ConfigPerson = { appUserId: string; name: string; employeeCode: string | null; employedBy: string | null };
 export type ConfigSubmitter = ConfigPerson & { companyIds: string[];
-  /** Access carried over switched off (10460 backfill): shown unticked, kept until it is ticked or the person is removed. */
+  /** Access carried over switched off (10480 backfill): shown unticked, kept until it is ticked or the person is removed. */
   inactiveCompanyIds: string[] };
 export type SubmissionConfigDetail = Omit<SubmissionConfigSummary, 'masters' | 'submitters' | 'companies' | 'payItems'> & {
   masters: ConfigPerson[]; submitters: ConfigSubmitter[]; payItems: { id: string; code: string; name: string }[] };

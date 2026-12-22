@@ -1,6 +1,6 @@
 /**
  * Board 6e7d2d2f — Payroll > Transaction Submission. The ONE owner of every write to the submission tables (migrations
- * 10180, 10210, 10460 and 10470): submissions and their rows, attachments, the status machine, the start of the check
+ * 10180, 10210, 10480 and 10490): submissions and their rows, attachments, the status machine, the start of the check
  * before transfer and of the transfer itself, and closing the rows that will not be transferred. Who
  * may submit what is owned by core/payroll-txn-submission-config.ts (named configurations). The transfer itself is the
  * bulk-job kind in core/payroll-txn-submission-transfer.ts, which writes each row through Individual Transaction's own writer.
@@ -47,7 +47,7 @@ import { chooseEmployeeCodePeriodForRange, EmployeeCodeIndex, type EmployeeCodeP
 export const PAYROLL_TXN_SUBMISSION_TRANSFER_JOB = 'payroll_txn_submission_transfer';
 /** Owner, 19 Dec 2026: a file of more than SUBMISSION_IMPORT_MAX_ROWS rows is added by this background job (10210). */
 export const PAYROLL_TXN_SUBMISSION_IMPORT_JOB = 'payroll_txn_submission_import';
-/** Check before transfer (10470): what Individual Transaction would answer for every row still to be transferred. */
+/** Check before transfer (10490): what Individual Transaction would answer for every row still to be transferred. */
 export const PAYROLL_TXN_SUBMISSION_CHECK_JOB = 'payroll_txn_submission_check';
 const ACTIVE_JOB_STATES = ['queued', 'preparing', 'running', 'finalizing', 'discarding'];
 
@@ -352,7 +352,7 @@ export type SubmissionCheck = { finished: boolean; checkedBy: string | null; che
   valid: { rows: number; employees: number; total: string }; invalid: { rows: number; total: string }; problems: { problem: TransferProblem; rows: number }[];
   /** Rows for which the month already holds an Individual Transaction of the same employee, Pay Item and amount. */
   same: number };
-/** A configuration as it was when the submission was sent (10460, payroll_txn_submission_config_use). */
+/** A configuration as it was when the submission was sent (10480, payroll_txn_submission_config_use). */
 export type SubmissionSentUnder = { round: number; name: string; masters: string[]; payItems: string[] };
 export type SubmissionImportJob = { id: string; state: string; stepsTotal: number; stepsDone: number; counters: Record<string, number>; error: string | null;
   errors: ImportRowError[]; errorsTotal: number; running: boolean };
@@ -975,7 +975,7 @@ export async function submitSubmission(s: SessionContext, p: { id: unknown; expe
       from payroll_txn_submission_line l where l.submission_id = ${row.id}::uuid`);
     const cutoffOn = submissionCutoffDate(row.pay_period, row.cutoff_day ?? null);
     const late = isLateSubmission(p.today, cutoffOn);
-    // The status guard (10460) records which configurations it is sent under, with their name, Master Persons and Pay Items
+    // The status guard (10480) records which configurations it is sent under, with their name, Master Persons and Pay Items
     // now, in this same change, and refuses to send a Pay Item none of them permits.
     const version = await bumpTx(tx, row, sql`status = ${next}, round = ${round}, submitted_at = now(), decided_by = null, decided_at = null, decision_reason = null,
       late = ${late}, cutoff_on = ${cutoffOn}::date`);

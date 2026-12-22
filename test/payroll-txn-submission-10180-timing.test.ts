@@ -25,11 +25,11 @@
  *    statements, the cut-off save is measured as submissionSettingsAction, the detail page reads one page of rows with
  *    the count, duplicates and import job folded into its header statement, and the possible-duplicate definer
  *    (app.payroll_txn_submission_duplicates) is timed over the 500-row submission against the 600 others of its month.
- *  - 10460 (plan revision 2, db/migrations/10460_payroll_txn_submission_config.sql): the new configuration tables' rules and
+ *  - 10480 (plan revision 2, db/migrations/10480_payroll_txn_submission_config.sql): the new configuration tables' rules and
  *    the altered grant and submission rules are timed on the settings page's and the pages' real statements; the
  *    configuration set (app.payroll_txn_config_ids) is one InitPlan per statement; the Master Person's list
  *    (app.payroll_txn_master_submissions) is timed over every submission of the group.
- *  - 10470 (stage 2, db/migrations/10470_payroll_txn_submission_transfer_check.sql): the check tables' rules (the review company
+ *  - 10490 (stage 2, db/migrations/10490_payroll_txn_submission_transfer_check.sql): the check tables' rules (the review company
  *    set, one InitPlan) are timed on the HR page of a confirmed 500-row submission with a finished check of every row; starting a
  *    check, starting a transfer and closing the remaining rows are measured as submissionReviewAction; and asking what
  *    Individual Transaction would answer costs the same number of statements for 100 rows as for 3.
@@ -196,7 +196,7 @@ beforeAll(async()=>{
  };
  bigId=await make(500,9001);smallId=await make(3,9002);
  for(let i=0;i<4;i++)pending.push(await make(3,9100+i));
- // 10470: a confirmed 500-row submission whose check is finished with every row valid, a confirmed one still to check, and a
+ // 10490: a confirmed 500-row submission whose check is finished with every row valid, a confirmed one still to check, and a
  // partly transferred one with rows left.
  checkedId=await make(500,9003);toCheckId=await make(3,9200);toCloseId=await make(3,9201);
  await owner.client.begin(async tx=>{
@@ -303,7 +303,7 @@ describe('6e7d2d2f: the Transaction Submission pages at group scale',()=>{
   await expect(serverTreeSnapshot(createElement(OldSettingsPage,{searchParams:Promise.resolve({company:fixture.singleCompanyId})}))).rejects
    .toMatchObject({digest:expect.stringContaining(`/payroll/setup/transaction-submission?company=${fixture.singleCompanyId}`)});
 
-  // Migrations 10180, 10460 and 10470: the read rules on the pages' real statements.
+  // Migrations 10180, 10480 and 10490: the read rules on the pages' real statements.
   await timed('landing',landing.statements);
   await timed('coordinated',coordinated.statements);
   await timed('master detail',header.statements);
@@ -352,7 +352,7 @@ describe('6e7d2d2f: the Transaction Submission actions at group scale',()=>{
    const r=await measure('submissionReviewAction','start',persona,()=>submissionReviewAction({op:'start',id,expectedVersion:v}));
    expect(r.result,persona).toMatchObject({ok:true});
   }
-  // 10470 (stage 2): a check and a transfer are admitted as background jobs, and the rows left over are closed at once.
+  // 10490 (stage 2): a check and a transfer are admitted as background jobs, and the rows left over are closed at once.
   for(const [key,op,id] of [['reviewCheck','check',toCheckId],['reviewTransfer','transfer',checkedId],['reviewCloseRest','closeRest',toCloseId]] as const){
    const [{version:expectedVersion}]=await owner.client<{version:number}[]>`select version from payroll_txn_submission where id = ${id}::uuid`;
    const r=await measure(key,op,'group',()=>submissionReviewAction({op,id,expectedVersion,reason:'Fictional reason'}));
@@ -401,7 +401,7 @@ describe('6e7d2d2f (10210): possible duplicates at group scale',()=>{
  },300_000);
 });
 
-describe('6e7d2d2f (10470): the check before transfer at group scale',()=>{
+describe('6e7d2d2f (10490): the check before transfer at group scale',()=>{
  it('asks what Individual Transaction would answer in a fixed number of statements, whatever the number of rows',async()=>{
   const people=(await owner.client<{id:string}[]>`select id from employment where company_id = ${fixture.singleCompanyId}::uuid order by id limit 100`).map(e=>e.id);
   expect(people.length).toBeGreaterThan(0);

@@ -16,7 +16,7 @@ export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 export const isSubmissionStatus = (v: unknown): v is SubmissionStatus => SUBMISSION_STATUSES.includes(v as SubmissionStatus);
 
 /** Who may move a submission from one status to another. Mirrored by the database guard (app.payroll_txn_submission_guard,
- *  migrations 10180 to 10470), which refuses any other change whatever the screen sent. Back to the submitter after
+ *  migrations 10180 to 10490), which refuses any other change whatever the screen sent. Back to the submitter after
  *  confirming only while no row has been transferred and no transfer runs (the guard asks both). A returned one can be
  *  rejected by HR: when its submitter has left, it is keyed again by someone else. */
 export type SubmissionActor = 'submitter' | 'reviewer';
@@ -44,7 +44,7 @@ export const REVIEW_QUEUE_STATUSES: readonly SubmissionStatus[] = ['submitted', 
 /** Statuses that can still change: neither transferred in full nor rejected or withdrawn. */
 export const isOpenSubmission = (status: SubmissionStatus) => status === 'draft' || status === 'returned' || REVIEW_QUEUE_STATUSES.includes(status);
 /** Confirmed, and not every row transferred yet. A partly transferred submission whose remaining rows were closed is finished
- *  (rest_closed_at, migration 10470): the screens and the service ask for that beside the status. */
+ *  (rest_closed_at, migration 10490): the screens and the service ask for that beside the status. */
 export const isTransferable = (status: SubmissionStatus) => status === 'confirmed' || status === 'transfer_failed' || status === 'partly_transferred';
 
 /** TS-2026-00042: tenant-wide sequence per calendar year of creation. */

@@ -1,5 +1,5 @@
-/** Board 6e7d2d2f, plan revision 2 — migration 10460 over a POPULATED database (production's own rows are not known, so
- * nothing here assumes the tables are empty). A scratch database is brought to the migration before 10460, filled with two
+/** Board 6e7d2d2f, plan revision 2 — migration 10480 over a POPULATED database (production's own rows are not known, so
+ * nothing here assumes the tables are empty). A scratch database is brought to the migration before 10480, filled with two
  * groups of companies, logins, grants of every shape 10180 allowed, reviewers and submissions in several states, and then
  * upgraded with the ordinary migrator. It proves:
  *  - every login keeps EXACTLY the same (company, Pay Item) pairs: read before the upgrade from 10180's own tables and
@@ -20,7 +20,7 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { expect, it } from 'vitest';
 import { createDb, type SessionContext } from '../db/client';
 
-const TAG = '10460_payroll_txn_submission_config';
+const TAG = '10480_payroll_txn_submission_config';
 type Grant = { key: string; user: string; company: string; items: string[]; active: boolean };
 
 it('keeps every login\'s (company, Pay Item) pairs, grant, submission and reviewer exactly as they were', async () => {
@@ -31,7 +31,7 @@ it('keeps every login\'s (company, Pay Item) pairs, grant, submission and review
   const adminUrl = new URL(sourceUrl); adminUrl.pathname = '/postgres';
   const admin = postgres(adminUrl.toString(), { max: 1 });
   const destinationUrl = new URL(sourceUrl); destinationUrl.pathname = '/' + name;
-  const before = mkdtempSync(join(tmpdir(), 'aihr-pre10460-'));
+  const before = mkdtempSync(join(tmpdir(), 'aihr-pre10480-'));
   const journal = JSON.parse(readFileSync('db/migrations/meta/_journal.json', 'utf8')) as { entries: { tag: string }[] };
   const start = journal.entries.findIndex((entry) => entry.tag === TAG);
   expect(start).toBeGreaterThan(0);

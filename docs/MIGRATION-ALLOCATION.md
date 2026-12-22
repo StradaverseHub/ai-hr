@@ -1,9 +1,9 @@
 # Payroll: Transaction Submission check before transfer (board 6e7d2d2f, plan revision 2, stage 2), 22 December 2026
 
-Reserve `10470_payroll_txn_submission_transfer_check`, journal index `13870`, timestamp `1795495010470`, SQL SHA-256
-`00fd59ee1db79d15bb0a5152014746dc98d267641e81d5b5b88b22f6c3ecf889`. PROVISIONAL: the number is to be confirmed by the
-release coordinator. Built on the stage 1 branch, whose journal ends at `10460_payroll_txn_submission_config` (index
-`13860`), and never installed before it: a lower number arriving after a higher one is applied would be silently skipped.
+Reserve `10490_payroll_txn_submission_transfer_check`, journal index `13890`, timestamp `1795495010490`, SQL SHA-256
+`7384af54f0c9364f9809fb35758e72dfa1acdd8fb22da5614263cbed7825b67c`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on the stage 1 branch, whose journal ends at `10480_payroll_txn_submission_config` (index
+`13880`), and never installed before it: a lower number arriving after a higher one is applied would be silently skipped.
 Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
 the restricted owner (the owner of the 10180 tables).
 
@@ -20,9 +20,9 @@ new page. This entry carries no deployment authority.
 
 # Payroll: Transaction Submission configurations, Master Persons and payroll cycle (board 6e7d2d2f, plan revision 2, stage 1), 22 December 2026
 
-Reserve `10460_payroll_txn_submission_config`, journal index `13860`, timestamp `1795495010460`, SQL SHA-256
-`bb13aab2f9a97919b4f6c349320bcbfae0d7e7dbc15462dcdee8d7ca82659a66`. PROVISIONAL: the number is to be confirmed by the
-release coordinator (10370 to 10450 belong to other builders). Built on main `411b8dc50a`, whose journal ends at
+Reserve `10480_payroll_txn_submission_config`, journal index `13880`, timestamp `1795495010480`, SQL SHA-256
+`fbdf18527d70ba98ba476e84f2d319c32aee69c499d53e6aff638619a79c9fab`. PROVISIONAL: the number is to be confirmed by the
+release coordinator (10370 to 10470 belong to other builders). Built on main `411b8dc50a`, whose journal ends at
 `10360_person_statutory_admin_scope` (index `13760`). Every lower five-digit migration that ships must reach an
 installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
 Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as

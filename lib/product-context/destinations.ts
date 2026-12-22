@@ -251,7 +251,7 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  '/me/referrals',
  '/me/referrals/mine',
  // 6e7d2d2f — Payroll › My Payroll Transaction Submission admits a login by the configurations it is named in
- // (app.payroll_txn_my_page_available, 10460); no role or tenant-wide module says who. The other addresses open the
+ // (app.payroll_txn_my_page_available, 10480); no role or tenant-wide module says who. The other addresses open the
  // caller's own view of the same submissions (HR review and settings for payroll administrators).
  '/payroll/my-transaction-submission',
  '/payroll/transaction-submission',

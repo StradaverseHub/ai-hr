@@ -1,4 +1,4 @@
--- 10460 — Payroll > Transaction Submission: named configurations, Master Persons, payroll cycle and review by every
+-- 10480 — Payroll > Transaction Submission: named configurations, Master Persons, payroll cycle and review by every
 -- payroll administrator (board 6e7d2d2f, plan revision 2, stage 1). Appends to 10180 and 10210 (applied; never edited).
 --
 -- A. Configurations. payroll_txn_submission_config is a named set of permitted Pay Items (…_config_pay_item) and Master

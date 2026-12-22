@@ -1,5 +1,5 @@
 /** Board 6e7d2d2f, plan revision 2, stage 1 — the payroll month and cycle, separation of duties and the transfer
- * (core/payroll-txn-submission.ts, core/payroll-txn-submission-transfer.ts, lib/payroll-collecting-run.ts, migration 10460),
+ * (core/payroll-txn-submission.ts, core/payroll-txn-submission-transfer.ts, lib/payroll-collecting-run.ts, migration 10480),
  * against the real database and under each person's own session. Fictional people, companies and amounts only.
  *
  *  - CYCLE: the cycle chosen on the submission reaches the payroll writer. Before revision 2 it was dropped and the money

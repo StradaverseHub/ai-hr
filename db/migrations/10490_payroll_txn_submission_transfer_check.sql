@@ -1,5 +1,5 @@
--- 10470 — Payroll > Transaction Submission: check before transfer, return after confirming, closing the rows left over and
--- Transfer Failed (board 6e7d2d2f, plan revision 2, stage 2). Appends to 10180, 10210 and 10460 (never edited).
+-- 10490 — Payroll > Transaction Submission: check before transfer, return after confirming, closing the rows left over and
+-- Transfer Failed (board 6e7d2d2f, plan revision 2, stage 2). Appends to 10180, 10210 and 10480 (never edited).
 --
 -- A. Check before transfer. payroll_txn_submission_check is the latest check of a submission (who ran it, the version of
 --    the submission it looked at, its background job); payroll_txn_submission_check_line holds what it found for each row
@@ -137,7 +137,7 @@ GRANT EXECUTE ON FUNCTION app.payroll_txn_submission_jobs(uuid) TO ai_hr_app;
 --> statement-breakpoint
 
 -- ── The status machine and the row guard ──
--- 10460's, plus: Transfer Failed; a confirmed submission goes back to its submitter while no row has been transferred;
+-- 10480's, plus: Transfer Failed; a confirmed submission goes back to its submitter while no row has been transferred;
 -- the rows left over are closed once and for all; and neither happens while a transfer runs.
 CREATE OR REPLACE FUNCTION app.payroll_txn_submission_guard() RETURNS trigger
  LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
@@ -205,7 +205,7 @@ BEGIN
  RETURN NEW;
 END $$;
 --> statement-breakpoint
--- 10460's row guard, plus: a closed row never changes again, and a row is closed only on a partly transferred submission by
+-- 10480's row guard, plus: a closed row never changes again, and a row is closed only on a partly transferred submission by
 -- the person closing it.
 CREATE OR REPLACE FUNCTION app.payroll_txn_submission_line_guard() RETURNS trigger
  LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$

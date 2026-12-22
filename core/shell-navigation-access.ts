@@ -12,7 +12,7 @@ import {workforceNavigationAllowedSql} from './workforce-access';
  * tickets" for any company (app.support_desk_company_ids, migration 10150, the function the desk page reads) to the
  * same statement, so the Support Desk row follows the permission, not a role name.
  * 6e7d2d2f: `includePayrollSubmission` (the payroll module is on) adds whether Payroll › My Payroll Transaction Submission
- * has anything for the viewer (app.payroll_txn_my_page_available, migration 10460: access to submit, a configuration they
+ * has anything for the viewer (app.payroll_txn_my_page_available, migration 10480: access to submit, a configuration they
  * coordinate, or submissions of their own) to the SAME statement, so the frame costs no extra read. */
 export function readShellNavigationAccess(ctx:SessionContext,includeWorkforce:boolean,includePeopleGeneral=false,includeSupportDesk=false,includePayrollSubmission=false){
  if(!ctx.userId)throw new AuthRequiredError();

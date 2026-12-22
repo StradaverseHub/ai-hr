@@ -208,7 +208,7 @@ export const SCREENS: readonly ScreenEntry[] = [
   // pages show their content only to a login a payroll administrator named in a configuration (a submitter: own submissions,
   // for the companies ticked and the Pay Items permitted there; a Master Person: header columns of submissions sent under
   // it) and to the company's payroll administrators (settings, review, transfer to Individual Transaction). Row security
-  // (10180, 10460) and the service refuse independently.
+  // (10180, 10480) and the service refuse independently.
   {screenKey:'payrollTransactionSubmission',href:'/payroll/transaction-submission',labelKey:'nav.payrollTransactionSubmission',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,
     routes:['/payroll/my-transaction-submission','/payroll/my-transaction-submission/[submissionId]','/payroll/transaction-submission','/payroll/transaction-submission/[submissionId]','/payroll/transaction-submission/review','/payroll/transaction-submission/settings','/payroll/setup/transaction-submission']},
   {screenKey:'recruitment',href:'/recruitment',labelKey:'nav.recruitment',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,routes:[

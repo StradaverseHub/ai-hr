@@ -1,6 +1,6 @@
 /** Board 6e7d2d2f, plan revision 2, stage 2 — check before transfer, transferring only the valid rows, returning a confirmed
  * submission, closing the rows left over and Transfer Failed (core/payroll-txn-submission.ts,
- * core/payroll-txn-submission-transfer.ts, core/payroll-individual-txn.ts checkIndividualTxnRowsTx, migration 10470), against
+ * core/payroll-txn-submission-transfer.ts, core/payroll-individual-txn.ts checkIndividualTxnRowsTx, migration 10490), against
  * the real database and under each person's own session. Fictional people, companies and amounts only.
  *
  *  - THE CHECK SAYS WHAT INDIVIDUAL TRANSACTION WOULD: every way a row can stop being valid after it was sent is refused by
