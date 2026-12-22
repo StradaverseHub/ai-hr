@@ -5415,7 +5415,7 @@ export const shiftOtWindowComparison = pgTable(
     createdByUserId: uuid('created_by_user_id').notNull(),
     createdAt: createdAt(),
     completedAt: timestamp('completed_at', { withTimezone: true }),
-    /** The job ended without a result; written by the worker. Neither date: the check is still running. */
+    /** The job ended without a result; written by the database as the job ends (10470). Neither date: the check is still running. */
     stoppedAt: timestamp('stopped_at', { withTimezone: true }),
   },
   (t) => [

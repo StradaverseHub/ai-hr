@@ -1,7 +1,7 @@
 # Shift: overtime time windows end on a chosen date (board cd72cebb, stage 1), 22 December 2026
 
 Reserve `10470_shift_ot_window_retirement`, journal index `13870`, timestamp `1795495010470`, SQL SHA-256
-`e769a00085e453aad64c494d6c7ad1c2d42f75bf0f1c97d2700b66b4df27edbc`. PROVISIONAL: the number is to be confirmed by the
+`5eac0a782b4443db0c3dbfd105480104412f66b59e07c9fa134892ef4468f22d`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Built on `10460_shift_auto_overtime` (board cd72cebb, stage 2), which must reach every installation
 first. Every lower five-digit migration that ships must reach an installation before this one, since a lower number arriving
 after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered
@@ -11,11 +11,12 @@ the two functions below).
 Additive: one nullable column `shift_ot_window.retired_from` (no default, no backfill: every existing window keeps applying to
 every date), five new tables `shift_ot_window_comparison`, `_company`, `_line`, `_acceptance` and `_company_acceptance` (row
 security on, not forced; read and inserted by a group-wide HR administrator only, never by an AI agent; `ai_hr_app` SELECT and
-INSERT, and UPDATE of `completed_at` and `settings_digest` only), two trigger functions with five triggers (four ask once per
+INSERT, and UPDATE of `completed_at` and `settings_digest` only), three trigger functions with seven triggers (four ask once per
 statement: a finished check keeps its figures, and only what a finished check leaves open can be accepted; the fifth: a window's
 end date is set once, on a future date, while no check of the shift is running and after a finished one that leaves no
 difference and no company with fewer than three closed months, or without a compared day, without a reason, and the row then
-cannot be changed or directly deleted) and one `bulk_job_kind` row (`shift_ot_window_comparison`, one runs at a time per tenant, input
+cannot be changed or directly deleted; the last two, on `bulk_job` and for this kind only: the statement that ends a check's job
+without a result, or removes it, marks its report stopped) and one `bulk_job_kind` row (`shift_ot_window_comparison`, one runs at a time per tenant, input
 `{shiftId, comparisonId}`, 4 KB). `app.home_own_clock_day` (5082) and `app.home_own_schedule_range` (5083) are restated with one
 more returned field, `retiredFrom`, after their installed bodies are proved to be the reviewed ones. `lock_timeout` 5 s. No data
 script. The application of the previous release keeps working: it ignores the date (a window that has ended would apply again

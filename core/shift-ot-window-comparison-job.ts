@@ -9,8 +9,9 @@
  * compared with what was recorded. A step takes no exclusive lock, so clocking, payroll and settings carry on. The report counts
  * only once every employee is in it: one whose check fails stops the job and the report has no result.
  *
- * The unfinished report is stored when the check is started and keeps the windows from being ended until this job is over, so a
- * job that ends without a result always says so on it (settle, which the kernel repeats until it succeeds).
+ * The unfinished report is stored when the check is started and keeps the windows from being ended until this job is over. The
+ * database marks it stopped in the statement that ends the job without a result, or removes it (10470), so a check never counts as
+ * running because the worker was gone before it could say so.
  */
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
@@ -156,11 +157,5 @@ export const shiftWindowComparisonJobHandler: BulkJobHandler<Step> = {
       if (!done?.completedAt) throw new Error('This check could not be finished. Start it again.');
       return { result: { comparisonId: input.comparisonId, shiftId: input.shiftId } };
     });
-  },
-  /** Durable, and also when the person who started it has lost their access: the queue owner writes it. Idempotent. */
-  async settle(_ctx, job, unit) {
-    if (job.state === 'completed') return;
-    await unit.ownerTx((owner) => owner`update public.shift_ot_window_comparison set stopped_at=now() where bulk_job_id=${job.id}::uuid and tenant_id=${job.tenant_id}::uuid
-      and completed_at is null and stopped_at is null`);
   },
 };

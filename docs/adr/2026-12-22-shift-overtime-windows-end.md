@@ -33,7 +33,9 @@ rule: dropping it changes overtime on every shift that has one.
    the schedules as they are and with the same schedules minus the windows, and stores the differences by employee, company and
    month. It writes its own report and nothing else, and takes no exclusive lock. The report row exists from the moment the
    check is started, because a background job is visible only to the person who started it: the windows cannot be ended while
-   anybody's check of the shift is running. A job that ends without a result marks its report as stopped.
+   anybody's check of the shift is running. The database marks the report as stopped in the statement that ends its job without a
+   result, or removes it (a trigger on `bulk_job` for this kind only, which runs as the queue's owner). A report the worker would
+   have had to close itself stayed running for ever when the worker was down as the job ended.
 5. **What cannot be proved equal is a difference.** A day whose minutes today's settings no longer reproduce, a day that cannot
    be worked out without the windows, and a day whose minutes move to another date or kind of day are all listed. A day that
    paid no overtime and cannot be worked out with the windows either (an unfinished clocking, an undecided request, no result

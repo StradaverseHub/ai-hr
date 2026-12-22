@@ -14,7 +14,9 @@
 --     administrator's check is seen by the others), _company (a company's closed months and its employees on the shift), _line
 --     (an employee's closed month: overtime minutes as recorded for pay and as they would be without the windows, and the days
 --     that could not be compared), _acceptance (an employee's difference accepted with a reason) and _company_acceptance (a
---     company about which the check says little accepted with a reason). A background job writes the report and nothing else.
+--     company about which the check says little accepted with a reason). A background job writes the report and nothing else, and
+--     the statement that ends that job without a result, or removes it, marks the report stopped (trigger on bulk_job, for this
+--     kind only): a report never counts as running after its job is over, whether or not a worker is there to say so.
 --  3. The two bundled own-schedule reads (5082, 5083) also return the date. Each body is the applied one with that one field
 --     added; the migration stops if the installed body is not the reviewed one.
 --  4. One bulk_job_kind row for the check (tenant_queue: one runs at a time per customer).
@@ -22,7 +24,7 @@
 -- Access: a shift is shared by every company of the customer, so the report is read and written by a group-wide HR administrator
 -- only, as themselves and never by an AI agent. Row security on, not forced (as shift_ot_window and shift_auto_overtime).
 --
--- Additive: one nullable column without a default or backfill, five new tables, two trigger functions, one kind row. The
+-- Additive: one nullable column without a default or backfill, five new tables, three trigger functions, one kind row. The
 -- application of the previous release keeps working: it ignores the date and can still save windows that have none. No foreign
 -- key to shift, company or employment: a stored report must not block a delete elsewhere (as 10330). Applies as the restricted owner.
 -- Carries no deployment authority.
@@ -40,7 +42,7 @@ $source_guard$;
 ALTER TABLE public.shift_ot_window ADD COLUMN retired_from date;
 --> statement-breakpoint
 -- Started: completed_at and stopped_at are both empty. Finished: completed_at and the digest of the settings it rests on.
--- Stopped without a result: stopped_at, written by the background worker when its job ends any other way.
+-- Stopped without a result: stopped_at, written by app.stop_shift_ot_window_comparison when its job ends any other way.
 CREATE TABLE public.shift_ot_window_comparison (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES public.tenant(id) ON DELETE CASCADE,
@@ -410,3 +412,21 @@ END $bundle$;
 --> statement-breakpoint
 INSERT INTO public.bulk_job_kind(kind,scope_kind,exclusive,input_shape,input_max_bytes,finalize_owner)
 VALUES ('shift_ot_window_comparison',null,'tenant_queue','{"shiftId":"string","comparisonId":"string"}',4096,false);
+--> statement-breakpoint
+-- The end of a check's job. Only the queue's owner ends or removes a job (5013), so this runs as that owner and needs no authority of
+-- its own. A job that finished has already completed its report, which then stays as it is.
+CREATE FUNCTION app.stop_shift_ot_window_comparison() RETURNS trigger LANGUAGE plpgsql
+ SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ UPDATE public.shift_ot_window_comparison SET stopped_at=now() WHERE bulk_job_id=OLD.id AND completed_at IS NULL AND stopped_at IS NULL;
+ RETURN NULL;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.stop_shift_ot_window_comparison() FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
+CREATE TRIGGER shift_ot_window_comparison_job_ended AFTER UPDATE OF state ON public.bulk_job FOR EACH ROW
+ WHEN (NEW.kind='shift_ot_window_comparison' AND NEW.state IN ('completed','failed','cancelled') AND OLD.state IS DISTINCT FROM NEW.state)
+ EXECUTE FUNCTION app.stop_shift_ot_window_comparison();
+--> statement-breakpoint
+CREATE TRIGGER shift_ot_window_comparison_job_removed AFTER DELETE ON public.bulk_job FOR EACH ROW
+ WHEN (OLD.kind='shift_ot_window_comparison') EXECUTE FUNCTION app.stop_shift_ot_window_comparison();

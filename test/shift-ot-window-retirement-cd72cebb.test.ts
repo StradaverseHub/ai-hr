@@ -9,6 +9,7 @@
  *  - the windows cannot be ended without a finished check, while anybody's check of the shift runs, with an open difference, with a
  *    company of fewer than three closed months or without a compared day nobody accepted, after a setting or a closed month changed, or on a date that is
  *    not in the future; each refusal changes nothing;
+ *  - a check stops counting as running when its job is over or gone, also when no worker was there to say so;
  *  - until they have an end date the windows can be changed, never emptied, and a change makes the check out of date;
  *  - the database says the same without the service, once per statement, keeps finished reports as they are and dated windows as
  *    history.
@@ -298,6 +299,39 @@ describe('cd72cebb: the page and its actions at group scale',()=>{
   expect(await end(id)).toMatchObject({error:null});
   expect(await dates()).toEqual([day(5),day(5)]);
  },600_000);
+
+ it('does not wait for a check whose job is over or gone, although no worker was there to write it',async()=>{
+  const id=await finishedCheck(),colleague=groupAdmin(b),waits=async()=>JSON.stringify(await page()).includes('admin.shiftWindows.runningElsewhere');
+  const report=async(jobId:string)=>(await owner.db.select({completed:schema.shiftOtWindowComparison.completedAt,stopped:schema.shiftOtWindowComparison.stoppedAt}).from(schema.shiftOtWindowComparison).where(eq(schema.shiftOtWindowComparison.bulkJobId,jobId)))[0];
+  // The kernel gives up on a job's own follow-up after a day; a job row can also be removed with its history.
+  const ways={
+   failed:(jobId:string)=>owner.client`update bulk_job set state='failed',error='Fictional outage',finished_at=now()-interval '2 days',settled_at=now(),notified_at=now() where id=${jobId}::uuid`,
+   cancelled:(jobId:string)=>owner.client`update bulk_job set state='cancelled',finished_at=now(),notified_at=now() where id=${jobId}::uuid`,
+   'completed without a report':(jobId:string)=>owner.client`update bulk_job set state='completed',finished_at=now(),notified_at=now() where id=${jobId}::uuid`,
+   removed:(jobId:string)=>owner.client`delete from bulk_job where id=${jobId}::uuid`,
+  };
+  for(const [way,finish] of Object.entries(ways)){
+   const {jobId}=await startShiftWindowComparison(colleague,{shiftId});
+   expect(await waits(),way).toBe(true);expect(await end(id),way).toMatchObject(refused('running'));
+   // Any other change of the job leaves it running.
+   await owner.client`update bulk_job set state='preparing',updated_at=now() where id=${jobId}::uuid`;
+   expect(await report(jobId),way).toEqual({completed:null,stopped:null});expect(await end(id),way).toMatchObject(refused('running'));
+   await finish(jobId);
+   expect(await report(jobId),way).toEqual({completed:null,stopped:expect.any(Date)});expect(await waits(),way).toBe(false);
+  }
+  expect(await end(id)).toMatchObject({error:null});
+  expect(await dates()).toEqual([day(5),day(5)]);
+ },300_000);
+
+ it('keeps a finished report when its job is removed later',async()=>{
+  const {jobId}=await startShiftWindowComparison(session('group'),{shiftId});
+  expect(await finishedOrStopped(jobId)).toBe('finished');
+  for(let i=0;i<200;i++){const [job]=await owner.client<{state:string}[]>`select state from bulk_job where id=${jobId}::uuid`;if(job.state==='completed')break;await runBulkJobTick(owner.client,{handlers:BULK_JOB_HANDLERS});}
+  const read=()=>owner.db.select().from(schema.shiftOtWindowComparison).where(eq(schema.shiftOtWindowComparison.bulkJobId,jobId)),before=await read();
+  expect(before).toMatchObject([{completedAt:expect.any(Date),stoppedAt:null}]);
+  await owner.client`delete from bulk_job where id=${jobId}::uuid`;
+  expect(await read()).toEqual(before);
+ },300_000);
 
  it('lets the windows be changed until they have an end date, never emptied, and a change makes the check out of date',async()=>{
   const id=await finishedCheck(),[before,evening]=await shiftOtWindowRows(shiftId);
