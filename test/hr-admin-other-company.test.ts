@@ -23,7 +23,7 @@ import { cancelClaim, createClaimType, decideClaim, setClaimPolicy, submitClaim 
 import { decideAttendanceCorrection } from '../packs/attendance/service';
 import { decideResignation } from '../core/offboarding';
 import { decideReview, startReview, submitManagerEvaluation, uploadReviewDocument } from '../core/employment-review';
-import { decideProfileChange, requestProfileChange, setPersonComplianceFields } from '../core/profile';
+import { decideProfileChange, setPersonComplianceFields } from '../core/profile';
 import * as workforce from '../core/workforce-commands';
 import { setEmploymentBlacklist, setEmploymentInfo, setEmploymentPaymentMethod } from '../core/org';
 import { createMovementEvent, movementAttachments } from '../core/movement';
@@ -32,6 +32,7 @@ import { setRestDay } from '../core/roster';
 import { readAccountTaskBundle, withOwnerTaskReads } from '../core/account-task-bundle';
 import { listPendingTasks } from '../core/approvals-inbox';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { requestCurrentProfileChange } from './helpers/profile-requests';
 import { closeAll, harnessSnapshot, ledgerBalance, migrateTestDb, owner, resetDb, setModule } from './harness';
 import { addDays, MON, outsideApproverFixture, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 
@@ -154,6 +155,11 @@ const CASES = {
     await approve(id)(scene.superior);
     return { task: id, act: approve(id), facts };
   },
+  'approves leave at the Payroll level': async (scene) => {
+    const { id, facts } = await leave(scene, ['direct_manager', 'payroll']);
+    await approve(id)(scene.superior);
+    return { task: id, act: approve(id), facts };
+  },
   'rejects leave dates that need only the Direct Superior': async (scene) => {
     const { id, facts } = await leave(scene, ['direct_manager'], true);
     return { task: id, act: rejectDates(id), facts };
@@ -202,7 +208,8 @@ const CASES = {
   'accepts a resignation': resignation('accepted'),
   'gives the manager evaluation of a probation review': async (scene) => {
     const { reviewId, facts } = await review(scene, 'manager');
-    return { task: reviewId, act: (who) => submitManagerEvaluation(who.ctx, { reviewId, recommendation: 'recommend_confirm' }), facts };
+    // Its to-do list names the assigned manager only (pendingReviewHeadersQuery), so no list offers it to HR either.
+    return { act: (who) => submitManagerEvaluation(who.ctx, { reviewId, recommendation: 'recommend_confirm' }), facts };
   },
   'gives the HR decision of a probation review': async (scene) => {
     const { reviewId, facts } = await review(scene, 'hr');
@@ -217,7 +224,7 @@ const CASES = {
   'writes gender through the employee record': async (scene) => ({ facts: employmentFacts(scene),
     act: (who) => workforce.setPersonComplianceFields(who.ctx, { employmentId: scene.subject.employmentId, gender: 'female' }) }),
   'rejects a profile change': async (scene) => {
-    const { requestId } = await requestProfileChange((await signIn(scene.subject)).ctx, { employmentId: scene.subject.employmentId, proposed: { gender: 'female' } });
+    const { requestId } = await requestCurrentProfileChange((await signIn(scene.subject)).ctx, { employmentId: scene.subject.employmentId, proposed: { gender: 'female' } });
     return { task: requestId, act: (who) => decideProfileChange(who.ctx, { requestId, decision: 'rejected', reason: 'Fictional refusal' }),
       facts: async () => (await owner.db.select({ s: schema.profileChangeRequest.status }).from(schema.profileChangeRequest).where(eq(schema.profileChangeRequest.id, requestId)))[0]?.s };
   },
@@ -265,8 +272,8 @@ const refuses = (position: string, scene: () => Promise<Scene>, names: readonly 
   });
 });
 
-const NOT_A_MANAGER_POWER: readonly Case[] = ['cancels approved leave as HR', 'cancels waiting leave as HR', 'approves leave at the HR level', 'rejects leave dates that need only HR',
-  'approves a leave cancellation at the HR level', 'cancels a claim for the employee', 'rejects a resignation', 'accepts a resignation', 'gives the HR decision of a probation review',
+const NOT_A_MANAGER_POWER: readonly Case[] = ['cancels approved leave as HR', 'cancels waiting leave as HR', 'approves leave at the HR level', 'approves leave at the Payroll level',
+  'rejects leave dates that need only HR', 'approves a leave cancellation at the HR level', 'cancels a claim for the employee', 'rejects a resignation', 'accepts a resignation', 'gives the HR decision of a probation review',
   'files a letter on a completed probation review', 'writes gender through the profile service', 'writes gender through the employee record', 'rejects a profile change', 'blacklists the employee',
   'changes the payment method', 'changes the employment details', 'records a movement', 'opens the documents of a movement'];
 const DIRECT_SUPERIOR_POWER: readonly Case[] = ['rejects leave that needs only the Direct Superior', 'approves leave that needs only the Direct Superior', 'rejects leave at the Direct Superior level of two',
