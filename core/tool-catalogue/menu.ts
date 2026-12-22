@@ -54,6 +54,7 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  // Employees: the person's own profile.
  'employees.own_profile_gaps':'own_record',
  'employees.own_profile_requests':'own_record',
+ 'employees.request_profile_change':'own_record',
  // Employees: Approvals.
  'employees.profile_requests_to_decide':'approvals',
  'employees.reject_profile_request':'approvals',
@@ -61,6 +62,7 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  'employees.documents':'admin',
  'employees.update_document_details':'admin',
  'employees.compliance_deadlines':'admin',
+ 'employees.delete_document':'admin',
  // Attendance: the person's own requests.
  'attendance.cancel_own_request':'own_record',
  'attendance.own_requests':'own_record',
@@ -97,6 +99,8 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  // Leave: Leave configuration.
  'leave.set_team_minimum':'admin',
  'leave.team_minimums':'admin',
+ // Lifecycle: My onboarding & offboarding, which shows the person's own case and the work assigned to them (P3-1).
+ 'lifecycle.my_work':'own_record',
 });
 
 /** The menu row each registered contract is reached from: its href, exactly as the shell inventory spells it. */
@@ -126,11 +130,13 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  // Employees: Personnel › an employee › Documents.
  'employees.documents':'/admin/personnel',
  'employees.update_document_details':'/admin/personnel',
+ 'employees.delete_document':'/admin/personnel',
  // Employees: Personnel, where each probation and passport is kept (P2-4).
  'employees.compliance_deadlines':'/admin/personnel',
  // Employees: My Profile, and Approvals.
  'employees.own_profile_gaps':'/me',
  'employees.own_profile_requests':'/me',
+ 'employees.request_profile_change':'/me',
  'employees.profile_requests_to_decide':'/approvals',
  'employees.reject_profile_request':'/approvals',
  // Claims: the person's own claims, drafts and limits.
@@ -160,6 +166,8 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  // Leave configuration › Leave Settings (company rules).
  'leave.set_team_minimum':'/admin/leave-config/settings',
  'leave.team_minimums':'/admin/leave-config/settings',
+ // My onboarding & offboarding: the person's own case, and the tasks for other people's cases assigned to them.
+ 'lifecycle.my_work':'/me/lifecycle',
 });
 
 /** The module a contract's menu row needs beyond the contract's own pack, by name. Absent: none. */

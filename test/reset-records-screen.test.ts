@@ -319,6 +319,8 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       '/admin/leave-config/leave-management',
       // 67ecc50f — Leave Data Import, moved here as the last Leave > Settings card; reset-record ownership unchanged.
       '/admin/leave-config/data-import',
+      // 623cd002 — Import Carry Forward, its own Leave > Settings card again, named here as each addition is.
+      '/admin/leave-config/bf-import',
     ]);
     // The one child that is deliberately NOT a Leave Config screen, named so the filter above cannot
     // silently start hiding a second one (its own shape is pinned in test/r269-*).

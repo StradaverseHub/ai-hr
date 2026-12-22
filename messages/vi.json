@@ -475,19 +475,19 @@
     "controlTowerActions": "Phê duyệt",
     "sectionHome": "Trang chính",
     "schedule": "Lịch làm việc",
-    "leaveCredit": "Tín dụng nghỉ phép",
+    "leaveCredit": "Tín dụng nghỉ bù",
     "cardAssignment": "Gán thẻ",
     "fileStructureMapping": "Ánh xạ cấu trúc tệp",
     "attendanceBreakdown": "Phân tách chấm công",
     "systemTesting": "Kiểm thử hệ thống",
-    "leaveHistoryImport": "Nhập dữ liệu lịch sử nghỉ phép",
-    "leaveBfImport": "Nhập dữ liệu B/F phép",
-    "leaveDataImport": "Nhập dữ liệu nghỉ phép",
+    "leaveHistoryImport": "Nhập lịch sử nghỉ phép",
+    "leaveBfImport": "Nhập phép chuyển sang",
+    "leaveDataImport": "Nhập lịch sử nghỉ phép",
     "myLeave": "Nghỉ phép của tôi",
     "leaveOverview": "Đơn xin nghỉ phép",
     "leaveHistory": "Trạng thái đơn xin nghỉ phép",
-    "leaveCreditHistory": "Trạng thái tín dụng nghỉ phép",
-    "leaveCreditDetails": "Chi tiết tín dụng nghỉ phép",
+    "leaveCreditHistory": "Trạng thái tín dụng nghỉ bù",
+    "leaveCreditDetails": "Chi tiết tín dụng nghỉ bù",
     "leaveDetails": "Chi tiết nghỉ phép",
     "myTeam": "Nhóm của tôi",
     "lifecycle": "Tiếp nhận & IT",
@@ -2476,7 +2476,23 @@
       "socsoAutoSecondUnknown": "Loại Thứ hai: không rõ tuổi khi tham gia PERKESO (hãy thêm ngày sinh).",
       "eisAutoApplies": "Áp dụng EIS.",
       "eisAutoNotApplicable": "Không áp dụng EIS.",
-      "eisAutoAge60": "Không áp dụng EIS: từ 60 tuổi trở lên."
+      "eisAutoAge60": "Không áp dụng EIS: từ 60 tuổi trở lên.",
+      "benefitEffective": {
+        "title": "Phúc lợi có hiệu lực",
+        "intro": "Mỗi dòng là một giai đoạn Cấp bậc từ Lịch sử làm việc. Bảng định mức lấy từ Cấu hình nghỉ phép: giai đoạn hiện tại hiển thị bảng của hôm nay, giai đoạn đã qua hiển thị bảng được ghi nhận khi giai đoạn đó kết thúc.",
+        "colStart": "Ngày bắt đầu",
+        "colEnd": "Ngày kết thúc",
+        "colGrade": "Cấp bậc",
+        "colTable": "Bảng định mức",
+        "notRecorded": "Chưa ghi nhận",
+        "noTable": "Không có bảng",
+        "defaultTable": "(bảng mặc định)",
+        "noTablesConfigured": "Không loại nghỉ phép nào có bảng định mức.",
+        "tableLine": "{leaveType}: {table}",
+        "changeGrade": "Đổi Cấp bậc",
+        "changeTables": "Đổi bảng định mức",
+        "empty": "Không có giai đoạn Cấp bậc nào để hiển thị."
+      }
     },
     "import": {
       "title": "Nhập nhân viên",
@@ -4289,6 +4305,14 @@
       "half_day_pm": "Nửa ngày sau",
       "hourly": "Theo giờ"
     },
+    "halfDayEdge": {
+      "label": "Nửa ngày",
+      "none": "Không",
+      "first": "Ngày đầu: nghỉ buổi chiều",
+      "last": "Ngày cuối: nghỉ buổi sáng",
+      "firstNotWorkingDay": "Ngày đầu tiên của kỳ nghỉ này ({date}) không phải ngày làm việc, nên không thể là nửa ngày. Hãy bắt đầu kỳ nghỉ vào một ngày làm việc.",
+      "lastNotWorkingDay": "Ngày cuối cùng của kỳ nghỉ này ({date}) không phải ngày làm việc, nên không thể là nửa ngày. Hãy kết thúc kỳ nghỉ vào một ngày làm việc."
+    },
     "fieldHours": "Số giờ",
     "fieldFromTime": "Từ giờ",
     "fieldToTime": "Đến giờ",
@@ -4391,7 +4415,9 @@
       "cancellationAlreadyApproved": "Kỳ nghỉ này đã được duyệt. Hãy dùng Hủy ngày để yêu cầu hủy.",
       "reasonUnavailable": "Lý do đã chọn không còn khả dụng. Hãy chọn lý do khác.",
       "reasonNotListed": "Hãy chọn lý do trong danh sách.",
-      "leaveTypeApplicationTooShort": "{typeName} cần ít nhất {minDays} ngày cho mỗi đơn; đơn này tính {days} ngày. Vui lòng đăng ký thêm ngày."
+      "leaveTypeApplicationTooShort": "{typeName} cần ít nhất {minDays} ngày cho mỗi đơn; đơn này tính {days} ngày. Vui lòng đăng ký thêm ngày.",
+      "halfDayEdgeFirstNotWorkingDay": "Ngày đầu tiên của kỳ nghỉ này ({date}) không phải ngày làm việc, nên không thể là nửa ngày. Hãy bắt đầu kỳ nghỉ vào một ngày làm việc.",
+      "halfDayEdgeLastNotWorkingDay": "Ngày cuối cùng của kỳ nghỉ này ({date}) không phải ngày làm việc, nên không thể là nửa ngày. Hãy kết thúc kỳ nghỉ vào một ngày làm việc."
     },
     "documentLabel": "Tài liệu hỗ trợ",
     "documentHint": "Bắt buộc đối với một số loại nghỉ phép (ví dụ: giấy chứng nhận y tế). Loại tệp và giới hạn kích thước được phép tùy thuộc vào loại nghỉ phép đã chọn.",
@@ -4530,7 +4556,7 @@
         "earnedNothingYetWithCredits": "Loại nghỉ phép này được tích lũy trong năm và chưa có số ngày tích lũy nào được ghi cho năm nghỉ phép này; các số dưới đây đã được cộng vào năm này.",
         "earnedNone": "Không có gì được ghi có từ {start} đến {asOf}.",
         "earnedCreditsIntro": "Đã ghi có từ {start} đến {asOf}:",
-        "creditItem": "{date}: {days} — {kind, select, leave_credit {Tín dụng nghỉ phép} a2c_correction {điều chỉnh Ngày vào làm đến năm dương lịch} policy_recalc {định mức được tự động tính lại sau khi quy tắc nghỉ phép thay đổi} profile_recalc {định mức được tự động tính lại} other {định mức được ghi có}}",
+        "creditItem": "{date}: {days} — {kind, select, leave_credit {Tín dụng nghỉ bù} a2c_correction {điều chỉnh Ngày vào làm đến năm dương lịch} policy_recalc {định mức được tự động tính lại sau khi quy tắc nghỉ phép thay đổi} profile_recalc {định mức được tự động tính lại} other {định mức được ghi có}}",
         "earnedActualOnly": "Đây là các khoản thực tế đã ghi có, không phải một phép tính mới.",
         "bfAmount": "Còn {days} ngày chưa dùng trước khi năm nghỉ phép này bắt đầu ngày {date}.",
         "bfNone": "Không có số dư chưa dùng nào được ghi nhận trước khi năm nghỉ phép này bắt đầu ngày {date}.",
@@ -4554,7 +4580,7 @@
         "takenNone": "Không có ngày nghỉ nào đã dùng từ {start} đến {asOf}.",
         "takenLeave": "Nghỉ phép đã duyệt và đã dùng từ {start} đến {asOf}: {days}.",
         "takenOtherIntro": "Các khoản trừ khác, không từ đơn nghỉ phép:",
-        "takenOtherItem": "{date}: {days} — {kind, select, credit_expired {Tín dụng nghỉ phép hết hạn} credit_paid_out {Tín dụng nghỉ phép được trả bằng tiền} other {Tín dụng nghỉ phép bị hủy}}",
+        "takenOtherItem": "{date}: {days} — {kind, select, credit_expired {Tín dụng nghỉ bù hết hạn} credit_paid_out {Tín dụng nghỉ bù được trả bằng tiền} other {Tín dụng nghỉ bù bị hủy}}",
         "takenOtherItemReason": "{date}: {days} — {reason}",
         "takenOtherItemUnrecorded": "{date}: {days} — không ghi lý do",
         "takenPool": "Bao gồm ngày nghỉ đã dùng ở mọi loại nghỉ phép dùng chung số dư này: {types}.",
@@ -13608,7 +13634,7 @@
       "close": "Đóng",
       "import": {
         "title": "Nhập dữ liệu nghỉ phép",
-        "description": "Tải lên tệp CSV hoặc Excel các biến động SỐ DƯ nghỉ phép (số dư đầu kỳ, chuyển tiếp, tín dụng đặc biệt) — hoặc dán vào — xem trước từng dòng, sau đó chỉ nhập các dòng hợp lệ. Các BẢN GHI nghỉ phép trước đây được nạp bằng Nhập dữ liệu lịch sử nghỉ phép.",
+        "description": "Tải lên tệp CSV hoặc Excel các biến động SỐ DƯ nghỉ phép (số dư đầu kỳ, chuyển tiếp, tín dụng đặc biệt) — hoặc dán vào — xem trước từng dòng, sau đó chỉ nhập các dòng hợp lệ. Các BẢN GHI nghỉ phép trước đây được nạp bằng Nhập lịch sử nghỉ phép.",
         "csvData": "Dữ liệu nghỉ phép (CSV)",
         "csvPlaceholder": "employee_id,leave_type,transaction_type,days,effective_date\nE1001,ANNUAL,adjustment,5,2026-01-01",
         "loadSample": "Tải mẫu",
@@ -14033,7 +14059,7 @@
       "generateReviewEmployeesChosen": "Nhân viên đã chọn",
       "generateReviewEmployeesNone": "Chưa chọn ai",
       "generateReviewMore": "+{count} người khác",
-      "generateAsAtNote": "Mọi tiêu chí bên dưới được xét theo ngày 1 tháng 1 của năm bạn chọn — không phải theo hôm nay. Người đã chuyển bộ phận từ đó đến nay được chọn theo nơi họ ở thời điểm đó, điều này khiến lần chạy có thể tái lập.",
+      "generateAsAtNote": "Mọi bộ lọc bên dưới được xét theo ngày 1 tháng 1 của năm bạn chọn, và xét lại theo ngày gần nhất của năm đó (hôm nay với năm hiện tại, 31 tháng 12 với năm khác). Ai khớp vào một trong hai ngày đều được tính, nhờ vậy người vào làm trong năm cũng được chọn.",
       "generateEveryoneWarning": "Chưa chọn tiêu chí nào. Để trống tất cả có nghĩa là lần chạy này áp dụng cho MỌI nhân viên. Hãy kiểm tra số lượng khớp bên dưới trước khi tiếp tục.",
       "generateMatched": "{count, plural, other {đã chọn # nhân viên}}",
       "generateEmployeePicker": "Tìm và chọn nhân viên",
@@ -14130,6 +14156,17 @@
       "generateClearPicked": "Xóa",
       "generatePickerShowing": "Đang hiển thị {shown} trên {total}. Tìm kiếm để thu hẹp danh sách.",
       "generateSelectedTitle": "Nhân viên đã chọn ({count})",
+      "generateLiveTitle": "Đếm trực tiếp",
+      "generateLiveMatched": "Nhân viên khớp",
+      "generateLivePicked": "Nhân viên đã chọn riêng",
+      "generateLiveNew": "Sẽ nhận quyền nghỉ mới",
+      "generateLiveOther": "{count, plural, other {# người còn lại được nêu tên kèm lý do ở bước Kiểm tra & xem trước.}}",
+      "generateLiveAllTypes": "Chưa chọn loại nghỉ nào ở bước 1, nên con số này bao gồm mọi loại nghỉ đã cấu hình.",
+      "generateLiveFiltersInUse": "{count, plural, =0 {Không dùng bộ lọc nào} other {Đang dùng # bộ lọc}}",
+      "generateLiveSummaryTitle": "Tóm tắt lựa chọn",
+      "generateLiveNote": "Chỉ để tham khảo. Không có gì được tạo từ con số này.",
+      "generateClearAllFilters": "Xóa tất cả bộ lọc",
+      "generateSectionInUse": "{count, plural, =0 {không dùng} other {đang dùng #}}",
       "generateSelectedTitlePending": "Nhân viên đã chọn",
       "generateSelectedSearchPlaceholder": "Tìm trong danh sách đã chọn…",
       "generateSelectedClearAll": "Xóa tất cả",
@@ -14279,7 +14316,7 @@
       "editTitle": "Sửa ngày lễ",
       "editHint": "Thay đổi bất kỳ chi tiết nào ở đây rồi Lưu. Quốc gia giữ nguyên như đã ghi. Nghỉ phép và chấm công tự động theo ngày lễ đã lưu.",
       "nationalStateLabel": "Toàn quốc / Bang",
-      "nationalStateHint": "Toàn quốc áp dụng cho mọi người. Chọn một hoặc nhiều bang để ngày lễ này chỉ áp dụng cho nhân viên làm việc tại các bang đó; ngày lễ cho nhiều bang được lưu và hiển thị một lần.",
+      "nationalStateHint": "Đánh dấu mọi bang và lãnh thổ liên bang (Chọn tất cả) cho ngày lễ toàn quốc, áp dụng cho mọi người. Đánh dấu một số bang để ngày lễ này chỉ áp dụng cho nhân viên làm việc tại các bang đó; ngày lễ cho nhiều bang được lưu và hiển thị một lần.",
       "scopeFixedHint": "Ngày lễ này thuộc về một [[groupRoot.oneLower]] hoặc nhóm ngày lễ. Không thể thay đổi Toàn quốc / Bang tại đây.",
       "edit": "Sửa",
       "cancel": "Hủy",
@@ -14348,8 +14385,8 @@
         "statusPending": "Đang chờ"
       },
       "statesSearch": "Tìm bang",
-      "statesSelectAll": "Chọn tất cả",
-      "statesClear": "Xóa (Toàn quốc)",
+      "statesSelectAll": "Chọn tất cả (Toàn quốc)",
+      "statesClear": "Xóa tất cả",
       "statesSelected": "{count} bang",
       "statesNoMatch": "Không có bang nào khớp với “{query}”.",
       "gazettedLabel": "Ngày lễ công đã được công bố chính thức",
@@ -14357,7 +14394,12 @@
       "appliesToLabel": "Áp dụng cho",
       "appliesToPlaceholder": "Chọn nhóm ngày lễ…",
       "appliesToHint": "Ngày nghỉ của [[legalEntity.oneLower]] được thêm vào lịch của nhóm ngày lễ đã chọn, chỉ cho nhân viên thuộc nhóm đó. Ngày này không bao giờ áp dụng cho mọi người.",
-      "companyTypeNeedsScope": "Ngày nghỉ của [[legalEntity.oneLower]] phải thuộc về một nhóm ngày lễ. Để chuyển ngày lễ này, hãy xóa và thêm lại cho một nhóm ngày lễ."
+      "companyTypeNeedsScope": "Ngày nghỉ của [[legalEntity.oneLower]] phải thuộc về một nhóm ngày lễ. Để chuyển ngày lễ này, hãy xóa và thêm lại cho một nhóm ngày lễ.",
+      "statesNone": "Chọn bang",
+      "nationalHoliday": "Ngày lễ toàn quốc",
+      "statesRequired": "Hãy chọn ít nhất một bang, hoặc Chọn tất cả cho ngày lễ toàn quốc.",
+      "addToGroups": "Thêm vào Nhóm ngày nghỉ cho năm {year}",
+      "addToGroupsHint": "Các nhóm này đã thiết lập năm đó, nên ngày nghỉ chỉ áp dụng cho nhân viên của họ nếu được chọn ở đây. Mặc định: mọi nhóm với ngày nghỉ Quốc gia, hoặc các nhóm đã dùng các bang của nó."
     },
     "users": {
       "accessible": "Có thể truy cập",
@@ -14629,7 +14671,9 @@
         "leaveApproveOnBehalf": "Chỉ liệt kê người duyệt trong [[legalEntity.otherLower]] mà bạn có quyền leave.approve_on_behalf (mặc định HR Admin và Super Admin). Mỗi quyết định cần ghi chú và được ghi nhận là thực hiện thay người duyệt.",
         "supportTickets": "Mọi tài khoản đã đăng nhập đều có thể gửi phiếu và chỉ thấy phiếu cùng bản nháp của chính mình. Bộ phận hỗ trợ dành cho người có vai trò mang quyền Trả lời phiếu hỗ trợ (Vai trò và Nhóm người dùng), cho các [[legalEntity.otherLower]] mà quyền đó bao phủ; mặc định là quản trị viên HR và Quản trị viên hệ thống.",
         "supportDesk": "Cần quyền Trả lời phiếu hỗ trợ (Vai trò và Nhóm người dùng), mặc định được cấp cho quản trị viên HR và Quản trị viên hệ thống. Chỉ hiển thị phiếu của các [[legalEntity.otherLower]] mà quyền đó bao phủ.",
-        "payrollTransactionSubmission": "Only logins a payroll administrator granted for a [[legalEntity.oneLower]] (submitters, with the Pay Items they may key) or named as its reviewers. Submitters see their own submissions only and get no other payroll screen or data; reviewers see the submissions of their [[legalEntity.otherLower]]. Settings are for payroll administrators."
+        "payrollTransactionSubmission": "Only logins a payroll administrator granted for a [[legalEntity.oneLower]] (submitters, with the Pay Items they may key) or named as its reviewers. Submitters see their own submissions only and get no other payroll screen or data; reviewers see the submissions of their [[legalEntity.otherLower]]. Settings are for payroll administrators.",
+        "orgChart": "Mọi người đều có thể mở. Bạn thấy chính mình; quản lý trực tiếp và trưởng bộ phận thấy thêm nhân viên cấp dưới; quản trị viên HR thấy các [[legalEntity.otherLower]] họ quản trị.",
+        "employeeMasterReports": "Cần quyền báo cáo. Nếu không có, báo cáo sẽ từ chối chạy."
       },
       "scopedTo": "Phạm vi đến {company} và các [[legalEntity.otherLower]] con của nó",
       "screen": {
@@ -15902,21 +15946,9 @@
       "descriptionLabel": "Mô tả",
       "descriptionPlaceholder": "Tùy chọn",
       "activeLabel": "Đang hoạt động",
-      "statesLabel": "Các bang thành viên",
-      "statesHint": "Nhóm tự động bao gồm các ngày lễ công của các bang Malaysia này. Giữ Ctrl (hoặc Cmd) để chọn nhiều.",
-      "archetypeLabel": "Loại",
-      "archetype": {
-        "standard": "Tiêu chuẩn",
-        "extended": "Mở rộng",
-        "custom": "Tùy chỉnh"
-      },
-      "archetypeHint": "Tiêu chuẩn = chỉ các ngày lễ chính thức được công bố. Mở rộng = ngày lễ chính thức cộng thêm các ngày do [[legalEntity.oneLower]] định nghĩa. Tùy chỉnh = chỉ các ngày lễ bạn tự chọn.",
-      "parentGroupLabel": "Nhóm cha",
-      "parentGroupNone": "Không (nhóm cơ sở)",
-      "parentGroupHint": "Một nhóm có nhóm cha sẽ kế thừa toàn bộ lịch của nhóm cha và luôn đồng bộ khi nhóm cha thay đổi. Chỉ một cấp kế thừa.",
       "inheritsFrom": "Kế thừa từ {name}",
       "holidaysSectionTitle": "Chọn ngày lễ",
-      "holidaysSectionHint": "Đánh dấu các ngày lễ từ danh sách chính thuộc về nhóm này. Các ngày lễ bang Malaysia tự động vẫn áp dụng bên cạnh lựa chọn của bạn.",
+      "holidaysSectionHint": "Chọn các ngày nghỉ thuộc nhóm này theo từng năm. Năm bạn đã chọn chỉ gồm đúng các ngày nghỉ đó (cộng các ngày nghỉ thêm riêng của nhóm). Chọn tất cả và Bỏ chọn tất cả chỉ thay đổi năm đó.",
       "selectCol": "Chọn",
       "dateCol": "Ngày",
       "holidayNameCol": "Tên ngày lễ",
@@ -15933,7 +15965,21 @@
       "holidaysCol": "Ngày lễ",
       "employeesCol": "Nhân viên",
       "holidaysColHint": "Ngày lễ do chính nhóm này nắm giữ: các ngày được chọn và ngày bổ sung riêng của nhóm.",
-      "employeesColHint": "Nhân viên có lịch ngày lễ hôm nay là nhóm này."
+      "employeesColHint": "Nhân viên có lịch ngày lễ hôm nay là nhóm này.",
+      "yearSelectAll": "Chọn tất cả",
+      "yearDeselectAll": "Bỏ chọn tất cả",
+      "yearSelectedOf": "Đã chọn {selected} / {total}",
+      "yearSelectAllAria": "Chọn tất cả ngày lễ của năm {year}",
+      "yearDeselectAllAria": "Bỏ chọn tất cả ngày lễ của năm {year}",
+      "notSetUp": "Chưa thiết lập: nhân viên theo {rule} cho đến khi bạn chọn ngày nghỉ của năm này.",
+      "notSetUpParent": "Chưa thiết lập: nhân viên theo ngày nghỉ của {parent} ({rule}) cho đến khi bạn chọn ngày nghỉ của năm này.",
+      "notSetUpRuleNational": "các ngày nghỉ lễ Quốc gia",
+      "notSetUpRuleStates": "các ngày nghỉ lễ Quốc gia và của {states}",
+      "notSetUpRuleCustom": "chỉ các ngày nghỉ thêm riêng của nhóm này",
+      "yearFewPublic": "Chỉ có {count} ngày nghỉ lễ được chọn cho năm {year}. Đạo luật Lao động (Điều 60D) yêu cầu ít nhất 11 ngày mỗi năm; hãy kiểm tra đây là chủ ý.",
+      "notSetUpSummary": "{year}: {groups, plural, other {# nhóm ngày nghỉ}} chưa thiết lập năm này, áp dụng cho {employees, plural, other {# nhân viên}}.",
+      "notSetUpSummaryHint": "Cho đến khi năm của một nhóm được thiết lập, nhân viên của nhóm vẫn giữ các ngày nghỉ tự động cũ của nhóm. Mở nhóm và chọn các ngày nghỉ của năm đó.",
+      "notSetUpYears": "Chưa thiết lập: {years}"
     },
     "holidayCoverage": {
       "summaryEmpty": "Không có ngày lễ công",
@@ -16113,7 +16159,15 @@
       "expiryUnitMonths": "Month(s)",
       "expiryDays": "Number of days",
       "expiryMonths": "Number of months",
-      "expiryHint": "Counted from the date the line manager approves the credit. Months are counted as calendar months. Both counts are kept, so switching the unit and switching back does not lose the other one. Changing this affects only credits granted afterwards — credits already held keep the period they were granted under.",
+      "expiryHint": "Tính từ ngày được chọn trong Cơ sở tính ngày hết hạn (hiện tại: {basis}). Tháng được tính theo tháng dương lịch. Cả hai số đều được giữ lại, nên đổi đơn vị rồi đổi lại không làm mất số còn lại. Thay đổi này chỉ ảnh hưởng đến tín dụng cấp sau đó — tín dụng đang có giữ nguyên ngày hết hạn đã cấp.",
+      "expiryBasis": "Cơ sở tính ngày hết hạn",
+      "expiryBasisApproval": "Ngày phê duyệt",
+      "expiryBasisWorked": "Ngày làm thêm giờ",
+      "expiryBasisApplied": "Ngày nộp đơn",
+      "expiryBasisApprovalHint": "Ngày phê duyệt: tính từ ngày tín dụng được phê duyệt. Đây là quy tắc ban đầu của mọi [[legalEntity.oneLower]].",
+      "expiryBasisWorkedHint": "Ngày làm thêm giờ: tính từ ngày làm thêm giờ.",
+      "expiryBasisAppliedHint": "Ngày nộp đơn: tính từ ngày nhân viên nộp đơn xin tín dụng. Nếu không có đơn (quản lý chọn ngày trên lịch làm việc, hoặc HR thêm tín dụng thủ công), tính từ ngày làm việc.",
+      "expiryBasisWarning": "Khi phê duyệt chậm, Ngày làm thêm giờ và Ngày nộp đơn cho nhân viên thời gian sử dụng ngắn hơn Ngày phê duyệt. Tín dụng đã hết hạn vào ngày được phê duyệt sẽ không được cấp, và ngày đó vẫn được trả lương làm thêm giờ. Với nhân viên thuộc Phụ lục Thứ nhất, tín dụng chưa dùng vẫn được trả bằng tiền khi hết hạn, bất kể cơ sở nào.",
       "leaveFrom": "Replacement leave from",
       "leaveFromWorkingHours": "Working hours",
       "leaveFromOvertime": "Overtime",
@@ -16142,14 +16196,14 @@
       "pickerSelectAll": "Select all",
       "pickerClearAll": "Deselect all",
       "pickerSelectedCount": "{count} selected",
-      "footnote": "Replacement leave credits are granted with their expiry date fixed at the moment they are approved. Changing any setting here affects only credits granted afterwards.",
+      "footnote": "Tín dụng nghỉ bù được cấp với ngày hết hạn cố định tại thời điểm được phê duyệt, tính theo Cơ sở tính ngày hết hạn. Mọi thay đổi cài đặt ở đây chỉ ảnh hưởng đến tín dụng cấp sau đó.",
       "empTypeFullTime": "Full-time",
       "empTypePartTime": "Part-time",
       "empTypeContract": "Contract",
       "empTypeIntern": "Intern",
       "extendedTitle": "Giờ làm thêm trong ngày làm việc",
       "extendedEnabledLabel": "Tính tín dụng cho giờ làm thêm trong ngày làm việc bình thường",
-      "extendedEnabledHint": "Mặc định tắt. Khi bật, thời gian làm việc sau giờ kết thúc ca theo lịch trong một ngày làm việc bình thường có thể được tính tín dụng nghỉ phép. Khi đó tiền làm thêm giờ của ngày đó sẽ KHÔNG được trả thêm — ngày đó được bù lại bằng nghỉ phép. Chấm công sớm trước khi ca bắt đầu không bao giờ được tính.",
+      "extendedEnabledHint": "Mặc định tắt. Khi bật, thời gian làm việc sau giờ kết thúc ca theo lịch trong một ngày làm việc bình thường có thể được tính tín dụng nghỉ bù. Khi đó tiền làm thêm giờ của ngày đó sẽ KHÔNG được trả thêm — ngày đó được bù lại bằng nghỉ phép. Chấm công sớm trước khi ca bắt đầu không bao giờ được tính.",
       "extendedHalfDay": "Ngưỡng nửa ngày (phút)",
       "extendedFullDay": "Ngưỡng trọn ngày (phút)",
       "extendedBreak": "Nghỉ giữa giờ sau khi kết thúc ca (phút)",
@@ -16332,7 +16386,7 @@
       "healthNoRuleInForce": "Có {tables} bảng định mức, không có chế độ phúc lợi nào đang hiệu lực và cũng chưa chỉ định bảng mặc định, nên không nhân viên nào được trỏ tới bảng nào.",
       "healthConfiguredVsActual": "Đã cấu hình: {configured} ngày trên {tables} bảng định mức đang có hiệu lực. Không bảng nào đến được với ai, vì không có chế độ phúc lợi nào đang hiệu lực chỉ định chúng và cũng chưa đặt bảng mặc định - nên đợt tính quyền lợi không cấp gì từ cấu hình này. Số ngày đã có trên hồ sơ nhân viên đến từ cấu hình trước đó hoặc được nhập thủ công.",
       "healthTableWithoutRule": "Không có chế độ phúc lợi nào chỉ định: {tables}. Không ai nhận được chúng cho tới khi có chế độ chỉ định, hoặc một trong số đó trở thành bảng mặc định của loại nghỉ phép này.",
-      "healthReplacementLeaveHasEntitlementTable": "Tín dụng nghỉ phép đã được bật, nên mọi ngày của loại nghỉ phép này phải đến từ Tín dụng nghỉ phép. Một bảng định mức đang có hiệu lực vẫn cộng thêm những ngày không ai tích lũy được: {tables}. Hãy xóa bảng đó.",
+      "healthReplacementLeaveHasEntitlementTable": "Tín dụng nghỉ bù đã được bật, nên mọi ngày của loại nghỉ phép này phải đến từ Tín dụng nghỉ bù. Một bảng định mức đang có hiệu lực vẫn cộng thêm những ngày không ai tích lũy được: {tables}. Hãy xóa bảng đó.",
       "healthRuleExpired": "Chế độ phúc lợi đã hết hạn nên không áp dụng cho ai: {rules}",
       "healthRuleExpiring": "Chế độ phúc lợi sắp hết hạn: {rules}",
       "healthGradesWithoutTable": "Các bậc chức danh không thuộc bảng định mức nào: {grades}",
@@ -16651,9 +16705,9 @@
         "ledgerArchive": "Bản ghi số dư",
         "leaveCredit": "Tín dụng",
         "leaveCreditRules": "Quy tắc",
-        "leaveHistoryImport": "Nhập dữ liệu lịch sử nghỉ phép",
-        "leaveBfImport": "Nhập dữ liệu B/F phép",
-        "leaveDataImport": "Nhập dữ liệu nghỉ phép",
+        "leaveHistoryImport": "Nhập lịch sử nghỉ phép",
+        "leaveBfImport": "Nhập phép chuyển sang",
+        "leaveDataImport": "Nhập lịch sử nghỉ phép",
         "leavePolicy": "Chính sách nghỉ phép",
         "employeeAssignment": "Phân bổ nhân viên",
         "leavePayrollImpact": "Ảnh hưởng bảng lương"
@@ -17079,10 +17133,10 @@
       "pageDescription": "Tín dụng có được khi làm việc vào ngày nghỉ hằng tuần, ngày nghỉ hoặc ngày lễ, và Nghỉ bù sử dụng tín dụng đó."
     },
     "leaveCredit": {
-      "addButton": "+ Thêm tín dụng nghỉ phép",
-      "moduleOffTitle": "Tín dụng nghỉ phép chưa được bật cho tài khoản này",
-      "moduleOffBody": "Tín dụng nghỉ phép là tiện ích trả phí. Việc bật tính năng được sắp xếp riêng; trước đó không thể nhận, thêm hoặc cấu hình tín dụng tại đây.",
-      "windDown": "Tín dụng nghỉ phép chưa được bật cho tài khoản này, nên không thể nhận hoặc thêm tín dụng mới và không thể thay đổi quy tắc. Vẫn còn {accruals} tín dụng tồn đọng: chúng được liệt kê bên dưới và vẫn có thể cho hết hạn, trả thành tiền hoặc hủy bỏ.",
+      "addButton": "+ Thêm tín dụng nghỉ bù",
+      "moduleOffTitle": "Tín dụng nghỉ bù chưa được bật cho tài khoản này",
+      "moduleOffBody": "Tín dụng nghỉ bù là tiện ích trả phí. Việc bật tính năng được sắp xếp riêng; trước đó không thể nhận, thêm hoặc cấu hình tín dụng tại đây.",
+      "windDown": "Tín dụng nghỉ bù chưa được bật cho tài khoản này, nên không thể nhận hoặc thêm tín dụng mới và không thể thay đổi quy tắc. Vẫn còn {accruals} tín dụng tồn đọng: chúng được liệt kê bên dưới và vẫn có thể cho hết hạn, trả thành tiền hoặc hủy bỏ.",
       "filterEmployee": "Nhân viên",
       "filterAllEmployees": "Tất cả nhân viên",
       "filterMovement": "Biến động",
@@ -17132,26 +17186,26 @@
         "paidOut": "Đã trả tiền"
       },
       "bySystem": "Hệ thống",
-      "empty": "Không có biến động tín dụng nghỉ phép nào khớp với bộ lọc.",
+      "empty": "Không có biến động tín dụng nghỉ bù nào khớp với bộ lọc.",
       "truncated": "Đang hiển thị {shown} biến động gần nhất trên tổng số {matched}. Thu hẹp bộ lọc để xem các mục cũ hơn.",
       "reverseFootnote": "Hủy bỏ không bao giờ xóa dòng nào. Dòng gốc được giữ nguyên, đánh dấu Đã hủy bỏ, và một dòng hủy bỏ được thêm bên cạnh. Tín dụng đã được dùng thì không thể hủy bỏ; hãy hủy đơn nghỉ đã dùng nó trước.",
       "orderFootnote": "Trước và Sau là số dư Nghỉ bù lũy kế của nhân viên, tính theo thứ tự ngày rồi theo thứ tự ghi nhận các dòng. Một dòng có ngày sớm hơn các dòng đã ghi sẽ làm thay đổi Trước và Sau của mọi dòng sau đó. Danh sách hiển thị mục mới nhất trước.",
       "reverse": {
         "button": "Hủy bỏ",
-        "title": "Hủy bỏ tín dụng nghỉ phép này",
+        "title": "Hủy bỏ tín dụng nghỉ bù này",
         "body": "Dòng tín dụng được giữ lại, đánh dấu Đã hủy bỏ, và một dòng hủy bỏ được thêm vào. Nếu có giờ làm thêm được ghi nhận vào ngày làm việc, khoản làm thêm đó sẽ được trả lại.",
         "reason": "Lý do",
         "confirm": "Hủy bỏ tín dụng",
         "cancel": "Hủy"
       },
       "banner": {
-        "granted": "Đã thêm tín dụng nghỉ phép {days} ngày.",
+        "granted": "Đã thêm tín dụng nghỉ bù {days} ngày.",
         "grantedOvertime": "{hours} giờ làm thêm được ghi nhận ngày {date} sẽ không được trả thêm nữa.",
-        "reversed": "Đã hủy bỏ tín dụng nghỉ phép {days} ngày.",
+        "reversed": "Đã hủy bỏ tín dụng nghỉ bù {days} ngày.",
         "reversedOvertime": "{hours} giờ làm thêm được ghi nhận ngày {date} được trả lại."
       },
       "add": {
-        "title": "Thêm tín dụng nghỉ phép",
+        "title": "Thêm tín dụng nghỉ bù",
         "description": "Dành cho ngày nhân viên đã làm việc nhưng không gửi yêu cầu, và ban quản lý đồng ý để HR ghi tín dụng.",
         "employee": "Nhân viên",
         "employeePlaceholder": "Tìm theo tên hoặc mã nhân viên",
@@ -17171,22 +17225,23 @@
         "cancel": "Hủy",
         "checking": "Đang kiểm tra ngày…",
         "dayKind": "{kind} đối với nhân viên này.",
-        "workingDay": "Đây là ngày làm việc bình thường của nhân viên này. Chỉ ngày nghỉ hằng tuần, ngày nghỉ hoặc ngày lễ mới được tính tín dụng nghỉ phép.",
+        "workingDay": "Đây là ngày làm việc bình thường của nhân viên này. Chỉ ngày nghỉ hằng tuần, ngày nghỉ hoặc ngày lễ mới được tính tín dụng nghỉ bù.",
         "overtime": "Ngày này đã ghi nhận {hours} giờ làm thêm cho nhân viên này. Khi đã ghi tín dụng, khoản làm thêm đó sẽ không được trả thêm, vì ngày đó được bù lại bằng nghỉ phép.",
-        "alreadyCredited": "Nhân viên này đã có tín dụng nghỉ phép cho ngày này.",
-        "policyOff": "Tín dụng nghỉ phép đang tắt cho [[legalEntity.oneLower]] của nhân viên này. Hãy bật trong thẻ Quy tắc trước.",
+        "expiredOnGrant": "Theo quy tắc hết hạn, ngày hết hạn của tín dụng này ({date}) đã qua, nên tín dụng sẽ hết hạn ngay. Đổi ngày, hoặc vẫn lưu.",
+        "alreadyCredited": "Nhân viên này đã có tín dụng nghỉ bù cho ngày này.",
+        "policyOff": "Tín dụng nghỉ bù đang tắt cho [[legalEntity.oneLower]] của nhân viên này. Hãy bật trong thẻ Quy tắc trước.",
         "firstScheduleConsent": "Nhân viên này thuộc Phụ lục Thứ nhất nên được hưởng tiền làm thêm theo luật. Tín dụng cần có sự đồng ý đã ghi nhận của họ để nhận nghỉ phép thay cho khoản tiền đó, và tín dụng không dùng sẽ được trả thành tiền khi hết hạn.",
         "firstScheduleConsentLabel": "Nhân viên đã đồng ý nhận ngày này làm nghỉ phép thay cho tiền làm thêm theo luật.",
-        "firstScheduleBlocked": "Nhân viên này thuộc Phụ lục Thứ nhất và [[legalEntity.oneLower]] không cho phép dùng tín dụng nghỉ phép thay cho tiền làm thêm theo luật. Hãy thay đổi trong thẻ Quy tắc trước.",
-        "extendedShort": "Đây là một ngày làm việc bình thường. Nhân viên này chỉ được tính {minutes} phút sau giờ kết thúc ca theo lịch, thấp hơn ngưỡng nửa ngày của [[legalEntity.oneLower]], nên ngày này không thể nhận tín dụng nghỉ phép.",
+        "firstScheduleBlocked": "Nhân viên này thuộc Phụ lục Thứ nhất và [[legalEntity.oneLower]] không cho phép dùng tín dụng nghỉ bù thay cho tiền làm thêm theo luật. Hãy thay đổi trong thẻ Quy tắc trước.",
+        "extendedShort": "Đây là một ngày làm việc bình thường. Nhân viên này chỉ được tính {minutes} phút sau giờ kết thúc ca theo lịch, thấp hơn ngưỡng nửa ngày của [[legalEntity.oneLower]], nên ngày này không thể nhận tín dụng nghỉ bù.",
         "extendedEarned": "Nhân viên này đã làm {minutes} phút được tính sau giờ kết thúc ca theo lịch, được hưởng {days} ngày. Số tín dụng được cố định theo con số đó và không thể thay đổi ở đây.",
         "descriptionRows": "Ghi có cho một ngày nhân viên đã làm việc. Khoản ghi có được thêm ngay lập tức.",
         "help": "Nhập ngày và giờ làm việc. Kiểm tra thời lượng và quy tắc [[legalEntity.oneLower]] bên dưới; giới hạn công thức đã ghi nhận áp dụng khi được hiển thị. Cấp thành công sẽ ghi có ngay, không qua bước quản lý.",
         "pickEmployeeFirst": "Hãy chọn nhân viên trước.",
         "checkingEmployee": "Đang kiểm tra nhân viên này…",
-        "ownRecord": "Bạn không thể thêm Tín dụng nghỉ phép vào hồ sơ của chính mình. Một quản trị viên HR khác phải thực hiện."
+        "ownRecord": "Bạn không thể thêm Tín dụng nghỉ bù vào hồ sơ của chính mình. Một quản trị viên HR khác phải thực hiện."
       },
-      "rulesIntro": "Ai được nhận tín dụng nghỉ phép, cách nhận và tín dụng có hiệu lực bao lâu, theo từng [[legalEntity.oneLower]]. Thay đổi ở đây áp dụng cho tín dụng cấp sau đó; tín dụng đã cấp giữ nguyên ngày hết hạn."
+      "rulesIntro": "Ai được nhận tín dụng nghỉ bù, cách nhận và tín dụng có hiệu lực bao lâu, theo từng [[legalEntity.oneLower]]. Thay đổi ở đây áp dụng cho tín dụng cấp sau đó; tín dụng đã cấp giữ nguyên ngày hết hạn."
     },
     "systemTesting": {
       "title": "Kiểm thử hệ thống",
@@ -17441,14 +17496,14 @@
       "sequenceTitle": "Thứ tự tải dữ liệu chuyển đổi",
       "sequence1": "Tạo quyền hưởng của năm phép trước.",
       "sequence2": "Tải các con số chuyển sang tại đây.",
-      "sequence3": "Tải số phép đã dùng, ở Nhập dữ liệu lịch sử phép.",
+      "sequence3": "Tải số phép đã dùng, ở Nhập lịch sử nghỉ phép.",
       "sequence4": "Kiểm tra ngẫu nhiên năm đến mười nhân viên với Số dư phép của chính họ.",
       "modeQuestion": "Các con số trong tệp nên làm gì?",
       "modeQuestionHint": "Thay đổi lựa chọn này sẽ kiểm tra lại tệp, nên tác động hiển thị bên dưới luôn thuộc về câu trả lời ở trên.",
       "mode": {
         "replace": {
           "label": "Thay thế (khuyến nghị)",
-          "hint": "Con số trong tệp trở thành con số chuyển sang. Nó chỉ xoá những gì một lần nhập B/F trước đã đặt vào — không phải ngày phép, số tích luỹ hay điều chỉnh được ghi theo cách khác.",
+          "hint": "Con số trong tệp trở thành con số chuyển sang. Nó chỉ xoá những gì một lần nhập phép chuyển sang trước đã đặt vào — không phải ngày phép, số tích luỹ hay điều chỉnh được ghi theo cách khác.",
           "short": "Thay thế"
         },
         "add": {
@@ -17458,7 +17513,7 @@
         }
       },
       "modeReadout": {
-        "replace": "Thay thế: mỗi con số bên dưới thay thế những gì một lần nhập B/F trước đã đặt vào.",
+        "replace": "Thay thế: mỗi con số bên dưới thay thế những gì một lần nhập phép chuyển sang trước đã đặt vào.",
         "add": "Cộng thêm vào hiện có: mỗi con số bên dưới được cộng vào số đã chuyển sang."
       },
       "impactTitle": "Chuyển sang sẽ hiển thị bao nhiêu sau đó",
@@ -17485,7 +17540,7 @@
       "pageDescription": "Tải số ngày chuyển sang mà một năm phép bắt đầu với, từ một tệp. Không tạo bản ghi phép nào và không trừ ngày phép nào."
     },
     "leaveDataImport": {
-      "title": "Nhập dữ liệu nghỉ phép",
+      "title": "Nhập lịch sử nghỉ phép",
       "chooseType": "Chọn loại nhập ở Bước 1",
       "changeType": "Đổi loại sẽ xóa tệp và kết quả chưa hoàn tất.",
       "noSelection": "Chọn loại trước khi tải mẫu hoặc tiếp tục.",
@@ -17502,9 +17557,10 @@
       "details": "Chi tiết",
       "pasted": "Dữ liệu đã dán",
       "history": "Nhập lịch sử nghỉ phép",
-      "bf": "Nhập số dư nghỉ phép chuyển sang",
+      "bf": "Nhập phép chuyển sang",
       "pageDescription": "Nhập lịch sử nghỉ phép hoặc số dư đầu kỳ bằng quy trình hiện có.",
-      "wrongType": "Tệp không khớp với loại nhập đã chọn. Đổi lựa chọn ở Bước 1 hoặc tải mẫu tương ứng."
+      "wrongType": "Tệp này không phải tệp lịch sử nghỉ phép. Tệp phép chuyển sang thuộc về Nhập phép chuyển sang; nếu không, hãy tải mẫu của trang này.",
+      "wrongTypeCarryForward": "Tệp này không phải tệp phép chuyển sang. Tệp lịch sử nghỉ phép thuộc về Nhập lịch sử nghỉ phép; nếu không, hãy tải mẫu của trang này."
     },
     "leaveCreditRegister": {
       "available": "Khả dụng",
@@ -17791,7 +17847,7 @@
         "credit": "Cộng",
         "debit": "Trừ",
         "source_adjustment": "Điều chỉnh nghỉ phép",
-        "source_bfImport": "Nhập dữ liệu chuyển sang (B/F)",
+        "source_bfImport": "Nhập phép chuyển sang",
         "source_other": "Bút toán thủ công khác",
         "notRecorded": "Không được ghi lại",
         "reversedLine": "Bởi {name} vào {date}",
@@ -17875,7 +17931,7 @@
         "credits": "Các khoản cộng quyền lợi",
         "noCredits": "Không có khoản cộng quyền lợi nào trong năm nghỉ phép này",
         "credit_grant": "Cấp quyền lợi",
-        "credit_leave_credit": "Tín dụng nghỉ phép",
+        "credit_leave_credit": "Tín dụng nghỉ bù",
         "credit_a2c_correction": "Điều chỉnh năm đầu",
         "credit_policy_recalc": "Tính lại (thay đổi quy tắc quyền lợi)",
         "credit_profile_recalc": "Tính lại (thay đổi hồ sơ nhân viên)",
@@ -17908,9 +17964,9 @@
         "noTaken": "Không có ngày nghỉ đã dùng trong năm nghỉ phép này",
         "noPending": "Không có đơn chờ duyệt",
         "otherDeductions": "Khoản trừ khác",
-        "deduction_credit_expired": "Tín dụng nghỉ phép hết hạn",
-        "deduction_credit_paid_out": "Tín dụng nghỉ phép đã chi trả",
-        "deduction_credit_reversed": "Tín dụng nghỉ phép đã hủy",
+        "deduction_credit_expired": "Tín dụng nghỉ bù hết hạn",
+        "deduction_credit_paid_out": "Tín dụng nghỉ bù đã chi trả",
+        "deduction_credit_reversed": "Tín dụng nghỉ bù đã hủy",
         "openRecords": "Mở trong Hồ sơ nghỉ phép nhân viên",
         "more": "Hiển thị {count} bản ghi đầu. Mở Hồ sơ nghỉ phép nhân viên để xem phần còn lại.",
         "borrowerNote": "Những ngày này được tính vào số dư của {pool}.",
@@ -17961,7 +18017,7 @@
         "src_automatic": "Tự động",
         "src_application": "Đơn nghỉ phép",
         "src_import": "Nghỉ phép được nhập",
-        "src_leave_credit": "Tín dụng nghỉ phép",
+        "src_leave_credit": "Tín dụng nghỉ bù",
         "method_earned_yearly_end": "Được hưởng vào ngày cuối năm nghỉ phép",
         "earnedRuleTitle": "Cách tính số ngày tích lũy đến nay",
         "earnedWorkingDaily": "{annual} ÷ {yearDays} × {serviceDays} ngày = {result}",
@@ -21835,7 +21891,7 @@
       "claimed": "Yêu cầu đã nhập: {minutes} phút",
       "reviewed": "Thời lượng đã kiểm tra: {minutes} phút",
       "reference": "Phép tính {id} · phiên bản {revision}",
-      "subjectToApproval": "Chỉ kiểm tra thời lượng và bậc. Vẫn phải được phê duyệt và đáp ứng mọi kiểm tra tín dụng nghỉ.",
+      "subjectToApproval": "Chỉ kiểm tra thời lượng và bậc. Vẫn phải được phê duyệt và đáp ứng mọi kiểm tra tín dụng nghỉ bù.",
       "datedBreakdown": "Tín dụng theo ngày và loại ngày",
       "datedCredit": "{date} · {dayClass} · {minutes} phút · {days} ngày",
       "datedClasses": {
@@ -21850,15 +21906,15 @@
       "errors": {
         "unavailable": "Không có thời lượng công thức đã ghi. Kiểm tra chấm công.",
         "stale": "Dữ liệu đã ghi thay đổi. Tính lại và kiểm tra chấm công.",
-        "fractional": "Không thể ghi nhận phần lẻ của phút thành tín dụng nghỉ.",
+        "fractional": "Không thể ghi nhận phần lẻ của phút thành tín dụng nghỉ bù.",
         "cashConflict": "Ngày này đã được giữ để trả tiền. Kiểm tra khoản Lương chưa chốt.",
         "exceedsBound": "Yêu cầu vượt giới hạn công thức. Chưa cam kết tín dụng nào.",
         "belowThreshold": "Thời lượng đã kiểm tra thấp hơn ngưỡng tín dụng được cấu hình.",
-        "ordinaryDisabled": "[[legalEntity.one]] nguồn chưa bật tín dụng nghỉ cho ngày làm việc thông thường."
+        "ordinaryDisabled": "[[legalEntity.one]] nguồn chưa bật tín dụng nghỉ bù cho ngày làm việc thông thường."
       }
     },
-    "trigger": "Yêu cầu tín dụng nghỉ phép",
-    "title": "Yêu cầu tín dụng nghỉ phép",
+    "trigger": "Yêu cầu tín dụng nghỉ bù",
+    "title": "Yêu cầu tín dụng nghỉ bù",
     "description": "Yêu cầu tín dụng cho ngày nghỉ hằng tuần, ngày nghỉ hoặc ngày lễ mà bạn đã làm việc, hoặc cho số giờ làm thêm sau khi kết thúc ca trong ngày làm việc. Chưa có tín dụng nào được ghi cho đến khi quản lý của bạn phê duyệt.",
     "leaveType": "Loại nghỉ phép",
     "unit": "Unit",
@@ -21877,7 +21933,7 @@
     "reason": "Lý do",
     "cancel": "Hủy",
     "submit": "Gửi cho quản lý",
-    "submittedToast": "Đã gửi yêu cầu tín dụng nghỉ phép cho quản lý của bạn.",
+    "submittedToast": "Đã gửi yêu cầu tín dụng nghỉ bù cho quản lý của bạn.",
     "firstScheduleConsent": "Thông thường tôi được hưởng tiền làm thêm giờ theo luật định. Tôi đồng ý tích lũy nghỉ bù thay vì nhận tiền làm thêm giờ theo luật định cho những ngày này. Tín dụng chưa sử dụng sẽ được thanh toán khi hết hạn thay vì mất đi.",
     "unavailable": {
       "moduleOffTitle": "Nghỉ bù không nằm trong gói của tài khoản này",
@@ -21980,8 +22036,8 @@
     }
   },
   "leaveCreditHistory": {
-    "title": "Trạng thái tín dụng nghỉ phép",
-    "description": "Mọi tín dụng nghỉ phép bạn đã yêu cầu, và những gì đã xảy ra với từng khoản tín dụng kể từ đó.",
+    "title": "Trạng thái tín dụng nghỉ bù",
+    "description": "Mọi tín dụng nghỉ bù bạn đã yêu cầu, và những gì đã xảy ra với từng khoản tín dụng kể từ đó.",
     "export": "Xuất",
     "approvalStatus": "Trạng thái phê duyệt",
     "tabAll": "Tất cả",
@@ -22011,18 +22067,18 @@
     "hoursValue": "{from} – {to} · {hours} giờ",
     "daysLeft": "{count, plural, =0 {Hết hạn hôm nay} other {Còn # ngày}}",
     "view": "Xem",
-    "viewAria": "Xem yêu cầu tín dụng nghỉ phép cho ngày {date}",
+    "viewAria": "Xem yêu cầu tín dụng nghỉ bù cho ngày {date}",
     "cancel": "Hủy",
-    "cancelTitle": "Hủy yêu cầu tín dụng nghỉ phép này?",
+    "cancelTitle": "Hủy yêu cầu tín dụng nghỉ bù này?",
     "cancelDescription": "Yêu cầu sẽ được rút khỏi danh sách của người phê duyệt. Mọi ngày trong yêu cầu này đều bị hủy theo: {dates}.",
     "cancelConfirm": "Hủy yêu cầu",
-    "cancelledToast": "Yêu cầu tín dụng nghỉ phép của bạn đã được hủy.",
-    "cancelNotPending": "Chỉ có thể hủy yêu cầu tín dụng nghỉ phép đang chờ duyệt. Yêu cầu này đã được quyết định hoặc đã bị hủy.",
-    "empty": "Bạn chưa gửi yêu cầu tín dụng nghỉ phép nào.",
-    "emptyFiltered": "Không có yêu cầu tín dụng nghỉ phép nào khớp với các bộ lọc này.",
-    "emptyTab": "Không có yêu cầu tín dụng nghỉ phép nào trong thẻ này.",
+    "cancelledToast": "Yêu cầu tín dụng nghỉ bù của bạn đã được hủy.",
+    "cancelNotPending": "Chỉ có thể hủy yêu cầu tín dụng nghỉ bù đang chờ duyệt. Yêu cầu này đã được quyết định hoặc đã bị hủy.",
+    "empty": "Bạn chưa gửi yêu cầu tín dụng nghỉ bù nào.",
+    "emptyFiltered": "Không có yêu cầu tín dụng nghỉ bù nào khớp với các bộ lọc này.",
+    "emptyTab": "Không có yêu cầu tín dụng nghỉ bù nào trong thẻ này.",
     "drawer": {
-      "kicker": "Yêu cầu tín dụng nghỉ phép · Yêu cầu {ref}",
+      "kicker": "Yêu cầu tín dụng nghỉ bù · Yêu cầu {ref}",
       "request": "Yêu cầu",
       "extendedHoursHint": "(giờ hợp lệ)",
       "reason": "Lý do",
@@ -22491,7 +22547,7 @@
         "lifecycle_steps_remaining": "Một số bước áp dụng trong vòng đời nhân sự vẫn chưa hoàn tất.",
         "lifecycle_progress_complete": "Các bước áp dụng trong vòng đời nhân sự đã ghi nhận là hoàn tất; điều đó không hàm ý đã được xác nhận toàn diện.",
         "lifecycle_progress_unknown": "Không thể xác định vòng đời nhân sự đã hoàn tất từ các hồ sơ tiến độ hiện tại.",
-        "credit_recorded_not_new_eligibility": "Đây là số phép ghi có đã được ghi nhận, không phải quyết định đủ điều kiện hay khoản cấp mới.",
+        "credit_recorded_not_new_eligibility": "Đây là tín dụng nghỉ bù đã được ghi nhận, không phải quyết định đủ điều kiện hay khoản cấp mới.",
         "credit_expired_not_available": "Số phép ghi có đã hết hạn không phải số phép còn khả dụng.",
         "credit_pay_conversion_not_payslip": "Đã ghi nhận chuyển đổi phép ghi có thành lương; đây không phải phiếu lương hay bằng chứng thanh toán.",
         "released_run_index_not_run_creation": "Đây là danh mục các đợt lương đã công bố, không tạo ra đợt lương mới.",
@@ -23867,7 +23923,7 @@
           "description": "Phê duyệt hoặc từ chối một yêu cầu nghỉ bù đang chờ được giao cho bạn. Bạn kiểm tra thông tin đã lưu trước khi bất cứ điều gì được ghi nhận.",
           "item": "Yêu cầu nghỉ bù đang chờ",
           "none": "Không có yêu cầu nghỉ bù nào đang chờ bạn quyết định.",
-          "consequence": "Phê duyệt sẽ cộng số ngày nghỉ bù vào số dư của nhân viên. Từ chối không cộng thêm gì."
+          "consequence": "Phê duyệt sẽ cộng tín dụng nghỉ bù vào số dư của nhân viên. Từ chối không cộng thêm gì."
         },
         "intro": "Chọn một mục trong hộp việc của bạn và quyết định của chính bạn. Chuẩn bị bản xem xét không ghi nhận gì.",
         "loading": "Đang tải các mục được giao cho bạn…",
@@ -24433,7 +24489,7 @@
         "action_claims_cancel": "Đã hủy yêu cầu đang chờ; không có khoản nào được thanh toán",
         "action_leave_adjustment_apply": "Đã ghi nhận điều chỉnh nghỉ phép của nhân sự; số dư thay đổi từ ngày hiệu lực",
         "action_employees_movement_transfer": "Đã ghi nhận thay đổi phân công của nhân sự; áp dụng ngay hoặc chờ đến ngày hiệu lực",
-        "action_toil_credit_grant": "Đã ghi phép bù do nhân sự cấp; giờ làm thêm ngày đó không còn được trả lương",
+        "action_toil_credit_grant": "Đã ghi tín dụng nghỉ bù do nhân sự cấp; giờ làm thêm ngày đó không còn được trả lương",
         "action_approvals_claim_chase": "Nhắc người duyệt về yêu cầu hoàn chi quá hạn",
         "action_approvals_attendance_chase": "Nhắc người duyệt về yêu cầu chấm công quá hạn",
         "action_approvals_toil_chase": "Nhắc người duyệt về yêu cầu nghỉ bù quá hạn",
@@ -24726,12 +24782,12 @@
         "retired": "Bản xem lại này đã đóng.",
         "uncertain": "Kết quả chưa chắc chắn. Mở lại bản xem lại đã lưu để xem điều gì đã xảy ra; không có gì được gửi lại.",
         "uncertainUnknown": "Kết quả chưa chắc chắn. Tìm các bản xem lại đã lưu để xem điều gì đã xảy ra.",
-        "creditFlow": "Ngày phép bù",
+        "creditFlow": "Tín dụng nghỉ bù",
         "credit": {
-          "title": "Cấp ngày phép bù cho ngày đã làm việc",
-          "description": "Cấp phép bù cho một nhân viên cho một ngày họ đã làm việc. Bạn nhập ngày, giờ và lý do; quy tắc ngày phép bù quyết định số ngày.",
-          "intro": "Tìm nhân viên, sau đó nhập ngày làm việc cùng giờ bắt đầu và kết thúc, giống trên màn hình Ngày phép bù.",
-          "consequence": "Khi bạn xác nhận, ngày phép bù được ghi theo quy tắc của [[legalEntity.oneLower]]. Giờ làm thêm đã ghi nhận trong ngày đó sẽ không còn được trả lương."
+          "title": "Cấp tín dụng nghỉ bù cho ngày đã làm việc",
+          "description": "Cấp tín dụng nghỉ bù cho một nhân viên cho một ngày họ đã làm việc. Bạn nhập ngày, giờ và lý do; quy tắc tín dụng nghỉ bù quyết định số ngày.",
+          "intro": "Tìm nhân viên, sau đó nhập ngày làm việc cùng giờ bắt đầu và kết thúc, giống trên màn hình Tín dụng nghỉ bù.",
+          "consequence": "Khi bạn xác nhận, tín dụng nghỉ bù được ghi theo quy tắc tín dụng nghỉ bù của [[legalEntity.oneLower]]. Giờ làm thêm đã ghi nhận trong ngày đó sẽ không còn được trả lương."
         },
         "workedDate": "Ngày làm việc",
         "claimStart": "Giờ bắt đầu",
@@ -24743,7 +24799,7 @@
           "holiday": "Ngày lễ",
           "workday": "Ngày làm việc"
         },
-        "creditDays": "Phép bù (theo quy tắc ngày phép bù)",
+        "creditDays": "Tín dụng (theo quy tắc tín dụng nghỉ bù)",
         "creditDaysValue": "{days} ngày",
         "creditLegacy": "Được tính theo quy tắc [[legalEntity.oneLower]] khi bạn xác nhận",
         "overtimeMinutes": "Giờ làm thêm đã ghi nhận trong ngày này",
@@ -24752,7 +24808,7 @@
         "firstScheduleConsent": "Nhân viên đồng ý nghỉ bù thay cho tiền làm thêm (Phụ lục Thứ nhất)",
         "yes": "Có",
         "no": "Không",
-        "doneCredit": "Đã ghi {days} ngày phép bù cho {date}."
+        "doneCredit": "Đã ghi {days} ngày tín dụng nghỉ bù cho {date}."
       },
       "chat": {
         "activity": "Những gì tôi đã kiểm tra ({n})",
@@ -31983,7 +32039,19 @@
       "levelSummary": "{mode} – {source}{others, plural, =0 {} other { và # nguồn khác}}",
       "escalationAfter": "Tự động chuyển sang cấp tiếp theo nếu không có phê duyệt hoặc từ chối sau",
       "escalationDaysUnit": "ngày",
-      "ccNumber": "CC {number}"
+      "ccNumber": "CC {number}",
+      "sequentialSources": "Phê duyệt tuần tự: xử lý từng nguồn một, theo thứ tự hiển thị",
+      "sequentialSourcesHelp": "Để trống nếu muốn hỏi mọi nguồn cùng lúc.",
+      "sequentialSourcesOnHelp": "Ban đầu chỉ nguồn thứ nhất được hỏi. Khi xong, nguồn tiếp theo trong danh sách được hỏi. Di chuyển nguồn lên hoặc xuống để đổi thứ tự.",
+      "anyOneBySourceHelp": "Một phê duyệt từ một nguồn sẽ hoàn tất nguồn đó; sau đó nguồn tiếp theo được hỏi.",
+      "allRequiredBySourceHelp": "Mọi người trong một nguồn phải duyệt trước khi nguồn tiếp theo được hỏi; trong cùng một nguồn họ có thể quyết định theo bất kỳ thứ tự nào.",
+      "levelSummaryBySource": "{mode} trong mỗi nguồn – {count} nguồn, lần lượt từng nguồn",
+      "levelSummaryWhole": "{mode} từ toàn bộ cấp – {source}{others, plural, =0 {} other { và # nguồn khác}}",
+      "levelAnyOneBySource": "Bất kỳ một người phê duyệt từ mỗi nguồn, lần lượt từng nguồn",
+      "levelAllRequiredBySource": "Mọi người trong mỗi nguồn đều phải duyệt, lần lượt từng nguồn",
+      "sequentialConverted": "{count} cấp ở đây đã dùng Phê duyệt tuần tự. Giờ chúng được hiển thị là Mọi người đều phải duyệt và đánh dấu Phê duyệt tuần tự, nên mọi người vẫn duyệt lần lượt từng người, theo cùng thứ tự.",
+      "sequentialSplit": "Nguồn liệt kê nhiều nhân viên được chỉ định được hiển thị thành mỗi người một nguồn, theo cùng thứ tự.",
+      "sequentialConvertedSave": "Không có gì thay đổi cho đến khi bạn lưu. Trước đó, phiên bản đã lưu vẫn hoạt động như cũ và các đơn đã gửi giữ nguyên tuyến phê duyệt."
     },
     "chooseCompanies": "Chọn [[legalEntity.otherLower]]",
     "searchCompanies": "Tìm [[legalEntity.otherLower]] được phép",
@@ -32168,7 +32236,7 @@
     "reject": "Từ chối",
     "confirmReject": "Từ chối đơn này? Phải có lý do.",
     "cancellationReason": "Lý do hủy hoặc rút đơn",
-    "cancellationHelp": "Chỉ có thể đảo kết quả đã duyệt khi đơn này vẫn kiểm soát ngày đó. Bảng lương đã đóng, thay đổi chấm công sau đó và tín dụng nghỉ phép liên quan ngăn việc đảo kết quả. Các phê duyệt trước vẫn hiển thị.",
+    "cancellationHelp": "Chỉ có thể đảo kết quả đã duyệt khi đơn này vẫn kiểm soát ngày đó. Bảng lương đã đóng, thay đổi chấm công sau đó và tín dụng nghỉ bù liên quan ngăn việc đảo kết quả. Các phê duyệt trước vẫn hiển thị.",
     "cancelApplication": "Hủy đơn",
     "withdraw": "Rút đơn",
     "confirmCancel": "Hủy đơn này và chỉ đảo các tác động được phép?",
@@ -32324,6 +32392,8 @@
     "recordedOvertime": "Giờ tăng ca thực tế đã ghi nhận",
     "previewOvertime": "Xem trước phê duyệt",
     "modeAllRequired": "Mọi người đều phải duyệt",
+    "modeAnyOneBySource": "Bất kỳ một người phê duyệt từ mỗi nguồn, lần lượt từng nguồn.",
+    "modeAllRequiredBySource": "Mọi người trong mỗi nguồn đều phải duyệt, lần lượt từng nguồn.",
     "offline": {
       "tab": "Lượt chấm công ngoại tuyến ({count})",
       "showingWaiting": "Đang hiển thị các lượt chấm công chờ xem xét.",
@@ -32979,13 +33049,13 @@
     "reload": "Tải lại trang"
   },
   "leaveCreditDetails": {
-    "title": "Chi tiết tín dụng nghỉ phép",
-    "subtitle": "Lịch sử tín dụng nghỉ phép của bạn — số đã tích lũy, đã dùng cho nghỉ bù và số còn lại.",
-    "empty": "Bạn chưa có bản ghi phép được cộng nào.",
+    "title": "Chi tiết tín dụng nghỉ bù",
+    "subtitle": "Lịch sử tín dụng nghỉ bù của bạn — số đã tích lũy, đã dùng cho nghỉ bù và số còn lại.",
+    "empty": "Bạn chưa có bản ghi tín dụng nghỉ bù nào.",
     "invalid": "Bộ lọc không hợp lệ. Trang này chỉ hiển thị tín dụng của bạn.",
     "truncatedHint": "Chọn số dòng mỗi trang để xem các khoản phép còn lại.",
-    "emptyFiltered": "Không có tín dụng nghỉ phép đã tích lũy phù hợp với bộ lọc.",
-    "emptyPage": "Không có bản ghi phép được cộng trên trang này. Chọn Trước hoặc Đầu."
+    "emptyFiltered": "Không có tín dụng nghỉ bù đã tích lũy phù hợp với bộ lọc.",
+    "emptyPage": "Không có bản ghi tín dụng nghỉ bù trên trang này. Chọn Trước hoặc Đầu."
   },
   "labelExcelRoundTrip": {
     "blank": "Tải mẫu trống",
@@ -35721,6 +35791,26 @@
     },
     "builtInHelp": "Vai trò mặc định này giữ thành viên từ Người dùng & vai trò. Bạn có thể thay đổi quyền và thêm người dùng khác tại đây.",
     "details": "Chi tiết vai trò",
+    "dataAccess": {
+      "title": "Quyền xem dữ liệu nhân viên",
+      "intro": "Người dùng có vai trò này được xem dữ liệu của ai. Bảng này chỉ để tham khảo; không thể thay đổi gì tại đây.",
+      "own": {
+        "label": "Hồ sơ của chính mình",
+        "text": "Luôn bật. Mỗi nhân viên đều xem được hồ sơ của chính mình trong mọi phân hệ.",
+        "note": "Đây không phải ô chọn vì tự phục vụ, nghỉ phép và phiếu lương phụ thuộc vào nó. Để ẩn hoặc khóa từng trường, hãy dùng",
+        "link": "Yêu cầu thay đổi hồ sơ"
+      },
+      "reportingLine": {
+        "label": "Tuyến báo cáo",
+        "text": "Quản lý trực tiếp và trưởng bộ phận cũng xem được nhân viên cấp dưới. Điều này theo cơ cấu tổ chức, không theo vai trò này."
+      },
+      "company": {
+        "label": "[[legalEntity.one]]",
+        "text": "Hồ sơ của nhân viên khác chỉ xem được qua quyền giới hạn theo [[legalEntity.oneLower]]:",
+        "none": "Không có",
+        "grant": "{permission} · {scope}"
+      }
+    },
     "matrix": {
       "title": "Quyền",
       "area": "Mô-đun / menu con",
@@ -45744,7 +45834,7 @@
       "toilSweep": {
         "completed": {
           "title": "Đã xử lý xong ngày nghỉ bù",
-          "body": "Các khoản ngày nghỉ bù đến hạn đã được xử lý. Mở Tín dụng nghỉ phép để xem lại."
+          "body": "Các khoản tín dụng nghỉ bù đến hạn đã được xử lý. Mở Tín dụng nghỉ bù để xem lại."
         },
         "failed": {
           "title": "Việc xử lý ngày nghỉ bù đã dừng",

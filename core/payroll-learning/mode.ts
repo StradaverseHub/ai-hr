@@ -15,7 +15,7 @@ import {and,desc,eq,inArray,sql} from 'drizzle-orm';
 import {z} from 'zod';
 import {withTenant,type SessionContext,type Tx} from '../../db/client';
 import {actorOf,appendEvent} from '../../db/events';
-import {appUser,person} from '../../db/schema';
+import {actorDisplayNamesTx} from '../actor-display-names';
 import {payrollLearningMode,type PayrollLearningMode} from '../../db/payroll-learning-schema';
 import {canManagePayroll,isGroupAdmin} from '../../lib/authz-model';
 
@@ -43,7 +43,7 @@ export async function learningModesTx(tx:Tx,tenantId:string,companyIds:readonly 
 export type LearningModeHistoryRow=Readonly<{version:number;mode:PayrollLearningMode;source:'admin'|'proposal';by:string|null;at:Date}>;
 export type LearningSettings=Readonly<{companyId:string;mode:PayrollLearningMode;version:number;history:readonly LearningModeHistoryRow[]}>;
 /** The settings page's learning section: for each of `companyIds` whose payroll the viewer administers, the current mode
- * and its history, newest first, with who changed it where the viewer may read their name. Others are left out. */
+ * and its history, newest first, with who changed it. Others are left out. */
 export async function learningSettingsView(ctx:SessionContext,companyIds:readonly string[]):Promise<ReadonlyMap<string,LearningSettings>>{
  if(!ctx.userId||ctx.agent||!companyIds.length)return new Map();
  return withTenant(ctx,async tx=>{
@@ -51,13 +51,16 @@ export async function learningSettingsView(ctx:SessionContext,companyIds:readonl
    and c.id in (${sql.join(companyIds.map(id=>sql`${id}::uuid`),sql`,`)}) and app.can_admin_payroll_for(c.id) is true`)) as unknown as {id:string}[]).map(row=>row.id);
   if(!allowed.length)return new Map();
   const rows=await tx.select({companyId:payrollLearningMode.companyId,version:payrollLearningMode.version,mode:payrollLearningMode.mode,source:payrollLearningMode.source,
-   at:payrollLearningMode.setAt,name:person.fullName}).from(payrollLearningMode)
-   .leftJoin(appUser,eq(appUser.id,payrollLearningMode.setByUserId)).leftJoin(person,eq(person.id,appUser.personId))
+   at:payrollLearningMode.setAt,setBy:payrollLearningMode.setByUserId}).from(payrollLearningMode)
    .where(and(eq(payrollLearningMode.tenantId,ctx.tenantId),inArray(payrollLearningMode.companyId,allowed))).orderBy(desc(payrollLearningMode.version));
+  const shown=new Map(allowed.map(companyId=>[companyId,rows.filter(row=>row.companyId===companyId).slice(0,20)] as const));
+  // 0bf0b3f9 D3 option A: who changed the mode is named through app.actor_display_names (one statement for the shown rows),
+  // so a company-scoped payroll administrator still sees an actor whose person row lies outside their companies.
+  const names=await actorDisplayNamesTx(tx,[...shown.values()].flat().map(row=>row.setBy));
   return new Map(allowed.map(companyId=>{
-   const own=rows.filter(row=>row.companyId===companyId).slice(0,20);
+   const own=shown.get(companyId)!;
    return [companyId,Object.freeze({companyId,mode:own[0]?.mode??'off',version:own[0]?.version??0,
-    history:Object.freeze(own.map(row=>Object.freeze({version:row.version,mode:row.mode,source:row.source,by:row.name??null,at:row.at})))})] as const;
+    history:Object.freeze(own.map(row=>Object.freeze({version:row.version,mode:row.mode,source:row.source,by:names.get(row.setBy)??null,at:row.at})))})] as const;
   }));
  });
 }

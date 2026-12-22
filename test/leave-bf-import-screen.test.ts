@@ -54,8 +54,10 @@ type Dict = Record<string, unknown>;
 const getPath = (obj: unknown, dotted: string): unknown =>
   dotted.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Dict)[k] : undefined), obj);
 
-const HREF = '/admin/leave-config/data-import';
-const PAGE = 'app/admin/leave-config/data-import/page.tsx';
+// 623cd002 — Import Carry Forward is its own page again (r378 had folded it into data-import).
+const HREF = '/admin/leave-config/bf-import';
+const PAGE = 'app/admin/leave-config/bf-import/page.tsx';
+const HISTORY_HREF = '/admin/leave-config/data-import';
 const ISLAND = 'app/admin/leave-config/bf-import/leave-bf-import.tsx';
 const ACTIONS = 'app/admin/leave-config/bf-import/actions.ts';
 const SERVICE = 'core/leave-bf-import.ts';
@@ -146,21 +148,24 @@ describe('db55d08a — the entry type, pinned in the source as well as in the da
 // ══════════════════════════════════════════════════════════════════════════════════════════════════
 describe('db55d08a — the three registries agree about the new row', () => {
   it('the fly-out row, the map group and the permission route all name the same address', () => {
-    // 67ecc50f — the row is a Leave > Settings CARD now: the fly-out's Settings row owns its href and sub-screens.
+    // 67ecc50f — the row is a Leave > Settings CARD: the fly-out's Settings row owns its href.
+    // 623cd002 — UPDATED, NOT LOOSENED: Import Carry Forward is its OWN card again (labelKey leaveBfImport), and
+    // Import Leave History (data-import) no longer owns bf-import as a sub-screen.
     const children = leavePack.navNodes!.find((n) => n.group === 'admin')!.children;
     expect(children.find((c) => c.href === HREF), 'no HR-group row any more').toBeUndefined();
     expect(children.find((c) => c.href === LEAVE_SETTINGS_HREF)!.ownedSubpaths).toEqual(
-      expect.arrayContaining([HREF, '/admin/leave-config/history-import', '/admin/leave-config/bf-import']));
+      expect.arrayContaining([HREF, HISTORY_HREF, '/admin/leave-config/history-import']));
     const row = LEAVE_SETTINGS_DESTINATIONS.find((c) => c.href === HREF);
     expect(row, 'Leave > Settings must carry the card').toBeTruthy();
-    expect(row!.labelKey).toBe('leaveDataImport');
+    expect(row!.labelKey).toBe('leaveBfImport');
     // One page, no tabs, no sub-screen — so nothing for the row to stay lit on beyond its own href.
-    expect(row!.ownedSubpaths ?? []).toEqual(['/admin/leave-config/history-import', '/admin/leave-config/bf-import']);
+    expect(row!.ownedSubpaths ?? []).toEqual([]);
+    expect(LEAVE_SETTINGS_DESTINATIONS.find((c) => c.href === HISTORY_HREF)!.ownedSubpaths).toEqual(['/admin/leave-config/history-import']);
     // Not module-gated: leave is core (Leave Credit is the only gated row of this node).
     expect(row!.adminOnly).toBeUndefined();
     expect(row!.managerUp).toBeUndefined();
 
-    const group = LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveDataImport')!;
+    const group = LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveBfImport')!;
     expect(group, 'every Leave Config row is a group; this one must be too').toBeTruthy();
     expect(group.items.map((i) => i.href)).toEqual([HREF]);
     // A GROUP OF ONE, so no tab strip is drawn. A second item here would be the wrong shape twice over:
@@ -175,11 +180,14 @@ describe('db55d08a — the three registries agree about the new row', () => {
     expect(owner.guard).toBe('requireAdmin');
   });
 
-  // 67ecc50f — UPDATED, NOT LOOSENED: the row left the HR group (it sat directly after Leave Adjustments) and is
-  // the LAST Leave > Settings card, so every existing card keeps its place. The map follows the row, as r266 asserts.
-  it('is the last Leave > Settings card, and the map group follows it', () => {
-    expect(LEAVE_SETTINGS_DESTINATIONS.at(-1)!.labelKey).toBe('leaveDataImport');
-    expect(LEAVE_CONFIG_MAP.at(-1)!.id).toBe('leaveDataImport');
+  // 67ecc50f — the row left the HR group (it sat directly after Leave Adjustments) for the LAST Leave > Settings
+  // card. 623cd002 / 91a2a986 — UPDATED, NOT LOOSENED: Import Carry Forward is the last card, directly after
+  // Import Leave History, so every existing card keeps its place. The map follows the rows, as r266 asserts.
+  it('is the last Leave > Settings card, directly after Import Leave History, and the map groups follow', () => {
+    expect(LEAVE_SETTINGS_DESTINATIONS.slice(-2).map((c) => c.labelKey)).toEqual(['leaveDataImport', 'leaveBfImport']);
+    expect(LEAVE_CONFIG_MAP.slice(-2).map((g) => g.id)).toEqual(['leaveDataImport', 'leaveBfImport']);
+    expect(en.nav.leaveDataImport).toBe('Import Leave History');
+    expect(en.nav.leaveBfImport).toBe('Import Carry Forward');
   });
 
   it('neither sibling importer was touched: same ids, same routes, same labels', () => {
@@ -190,7 +198,8 @@ describe('db55d08a — the three registries agree about the new row', () => {
     expect(en.admin.leaveConfigMap.item.importLeaveData).toBe('Leave Balance Import');
     const record = LEAVE_CONFIG_MAP.flatMap((g) => g.items).find((i) => i.id === 'leaveDataImport')!;
     expect(record.href).toBe('/admin/leave-config/data-import');
-    expect(en.admin.leaveConfigMap.item.leaveDataImport).toBe('Leave Data Import');
+    // 91a2a986 — the value only: key, route and permission are unchanged.
+    expect(en.admin.leaveConfigMap.item.leaveDataImport).toBe('Import Leave History');
     const leaveConfig = SCREENS.find((s) => s.screenKey === 'leaveConfig')!;
     for (const r of ['/admin/leave-config/import', '/admin/leave-config/history-import', HREF]) {
       expect(leaveConfig.routes, r).toContain(r);
@@ -203,12 +212,17 @@ describe('db55d08a — the page is the house shape', () => {
   it('server component, guarded, heading through the row helper, map mounted once', () => {
     const src = read(PAGE);
     expect(src).toContain('requireAdmin()');
-    expect(src).toContain("leaveConfigPageHeader('leaveDataImport')");
-    expect(src.match(/<LeaveConfigMap current="leaveDataImport" \/>/g)).toHaveLength(1);
+    expect(src).toContain("leaveConfigPageHeader('leaveBfImport')");
+    expect(src.match(/<LeaveConfigMap current="leaveBfImport" \/>/g)).toHaveLength(1);
     // Not a client component, and it must stay one — the r123 class test/server-client-boundary pins.
     expect(src.startsWith("'use client'")).toBe(false);
     // The log is read on the SERVER so it is RLS-scoped, not fetched from the island.
     expect(src).toContain('listLeaveBfImportRuns(s)');
+    // 623cd002 — a real page, not the r378 redirect stub, with its OWN run log (the island's default).
+    expect(src).not.toContain('redirect(');
+    expect(src).toContain('<LeaveBfImport runs={runs} />');
+    // …and Import Leave History no longer reads carry-forward runs.
+    expect(read('app/admin/leave-config/data-import/page.tsx')).not.toContain('listLeaveBfImportRuns');
     // The heading is NOT the tab label (the mismatch r266 measured across four screens).
     const headerBlock = src.slice(src.indexOf('<PageHeader'), src.indexOf('/>', src.indexOf('<PageHeader')));
     expect(headerBlock).not.toContain('leaveConfigScreenTitle(');
@@ -286,7 +300,8 @@ describe('db55d08a — the contract, and the computed keys the coverage guard ca
     }
     // The hint under Replace has to say what it does NOT do, or the reader is surprised by the one thing
     // the mode deliberately leaves alone.
-    expect(en.admin.leaveBfImport.mode.replace.hint).toMatch(/previous B\/F import/);
+    // 623cd002 — UPDATED: the screen is Import Carry Forward, so the hint says "a previous carry-forward import".
+    expect(en.admin.leaveBfImport.mode.replace.hint).toMatch(/previous carry-forward import/);
   });
 
   it('every reachable upload-failure message resolves for the permissive single-sheet Leave decoder', () => {
@@ -458,5 +473,73 @@ describe('db55d08a — what this round deliberately did NOT do', () => {
     // figure openLeaveYear would not produce.
     expect(src).toContain('carryAllowanceFrom');
     expect(src).toContain('carryEnabled');
+  });
+});
+
+// ══════════════════════════════════════════════════════════════════════════════════════════════════
+describe('91a2a986 + 623cd002 — the two import cards: names, six locales, and what must NOT be renamed', () => {
+  const CHANGED = [
+    'nav.leaveDataImport', 'nav.leaveHistoryImport', 'nav.leaveBfImport',
+    'admin.leaveConfigMap.item.leaveDataImport', 'admin.leaveConfigMap.item.leaveHistoryImport', 'admin.leaveConfigMap.item.leaveBfImport',
+    'admin.leaveDataImport.title', 'admin.leaveDataImport.history', 'admin.leaveDataImport.bf',
+    'admin.leaveDataImport.wrongType', 'admin.leaveDataImport.wrongTypeCarryForward',
+    'admin.leaveBfImport.sequence3', 'admin.leaveManagement.adjustments.source_bfImport',
+    'admin.leaveBfImport.mode.replace.hint', 'admin.leaveBfImport.modeReadout.replace',
+    'admin.leave.import.description',
+  ];
+
+  it('every changed key is defined in all six catalogues, and the names are translated outside en', () => {
+    for (const key of CHANGED) {
+      for (const [loc, cat] of Object.entries(CATALOGUES)) {
+        const v = getPath(cat, key);
+        expect(typeof v, `${loc} ${key}`).toBe('string');
+        expect((v as string).length, `${loc} ${key}`).toBeGreaterThan(0);
+      }
+    }
+    for (const key of ['nav.leaveDataImport', 'nav.leaveBfImport']) {
+      for (const [loc, cat] of Object.entries(CATALOGUES)) if (loc !== 'en') expect(getPath(cat, key), `${loc} ${key}`).not.toBe(getPath(en, key));
+    }
+  });
+
+  it('one screen, one name: the card, the heading, the map item and the source label agree in every locale', () => {
+    for (const [loc, cat] of Object.entries(CATALOGUES)) {
+      const history = getPath(cat, 'nav.leaveDataImport');
+      for (const key of ['nav.leaveHistoryImport', 'admin.leaveConfigMap.item.leaveDataImport', 'admin.leaveConfigMap.item.leaveHistoryImport', 'admin.leaveDataImport.title', 'admin.leaveDataImport.history'])
+        expect(getPath(cat, key), `${loc} ${key}`).toBe(history);
+      const carry = getPath(cat, 'nav.leaveBfImport');
+      for (const key of ['admin.leaveConfigMap.item.leaveBfImport', 'admin.leaveDataImport.bf', 'admin.leaveManagement.adjustments.source_bfImport'])
+        expect(getPath(cat, key), `${loc} ${key}`).toBe(carry);
+      // The cross-references name the other card by its new name.
+      expect(getPath(cat, 'admin.leaveBfImport.sequence3') as string, loc).toContain(history as string);
+      expect(getPath(cat, 'admin.leave.import.description') as string, loc).toContain(history as string);
+    }
+    expect(en.nav.leaveDataImport).toBe('Import Leave History');
+    expect(en.nav.leaveBfImport).toBe('Import Carry Forward');
+    expect(en.admin.leaveBfImport.sequence3).toBe('Load the leave taken, on Import Leave History.');
+    expect(en.admin.leaveBfImport.modeReadout.replace).toContain('a previous carry-forward import');
+    expect(en.admin.leaveBfImport.mode.replace.hint).toContain('a previous carry-forward import');
+    // Each wrong-file message names the card the file belongs on.
+    expect(en.admin.leaveDataImport.wrongType).toContain('Import Carry Forward');
+    expect(en.admin.leaveDataImport.wrongTypeCarryForward).toContain('Import Leave History');
+  });
+
+  it('no English screen name or the leave guide still says "Leave Data Import" or the old B/F name', () => {
+    const enText = read('messages/en.json');
+    for (const old of ['"Leave Data Import"', 'Leave B/F Data Import', 'Leave History Data Import']) expect(enText, old).not.toContain(old);
+    const guide = read('content/guides/admin-leave-attendance.md');
+    expect(guide).not.toContain('Leave Data Import');
+    expect(guide).toContain('Import Leave History');
+    expect(guide).toContain('Import Carry Forward');
+  });
+
+  it('the stored ledger reasons are NOT renamed: rollback of every past batch selects its rows by them', () => {
+    const src = read(SERVICE);
+    expect(src).toContain("export const LEAVE_BF_REASON_DEFAULT = 'Brought forward (B/F import)';");
+    expect(src).toContain("export const LEAVE_BF_REPLACED_REASON = 'Brought forward replaced (B/F import)';");
+    expect(src).toContain("export const LEAVE_BF_REVERSAL_REASON_PREFIX = 'Rollback of B/F import';");
+  });
+
+  it('the template column headings are unchanged, so files already prepared still load', () => {
+    expect(LEAVE_BF_COLUMNS.map((c) => c.header)).toContain('B/F Days');
   });
 });

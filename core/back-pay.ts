@@ -104,7 +104,6 @@ import { withPayrollTenant as withTenant } from './module-gate';
 import { actorOf, appendEvent } from '../db/events';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
 import {
-  appUser,
   backPayLine,
   backPayRun,
   company,
@@ -129,6 +128,7 @@ import {
 import { unpaidDaysByEmployment } from './payroll';
 import { insertIndividualTxnsTx } from './payroll-individual-txn';
 import { seededPayItemAiSensitive } from './ai-sensitive-names';
+import { actorDisplayNamesTx } from './actor-display-names';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const money = (n: number): string => n.toFixed(2);
@@ -917,12 +917,8 @@ export function backPayRunDetail(ctx: SessionContext, runId: string): Promise<Ba
 async function actorNames(tx: Tx, ids: Array<string | null>): Promise<Map<string, string>> {
   const real = [...new Set(ids.filter((v): v is string => !!v))];
   if (real.length === 0) return new Map();
-  const rows = await tx
-    .select({ id: appUser.id, name: person.fullName })
-    .from(appUser)
-    .leftJoin(person, eq(person.id, appUser.personId))
-    .where(inArray(appUser.id, real));
-  return new Map(rows.filter((r) => r.name).map((r) => [r.id, r.name!]));
+  // 0bf0b3f9 D3 option A: names through app.actor_display_names, not the reader's own person rows.
+  return actorDisplayNamesTx(tx, real);
 }
 
 /** Every run for a company, newest first — the screen's history list. */

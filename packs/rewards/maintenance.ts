@@ -7,6 +7,7 @@ import { actorOf, appendEvent } from '../../db/events';
 import { appUser, assignment, businessUnit, company, employment, person, position, rewardMember, rewardUnit } from '../../db/schema';
 import { todayInKualaLumpur } from '../../lib/hr-date';
 import { withRewardsTenant } from '../../core/module-gate';
+import { actorDisplayNamesTx, storedUuidsIn } from '../../core/actor-display-names';
 import { rewardRoles, type RewardRole } from './model';
 import { activeRewardLogin, rewardGroupRoleHoldersTx, rewardRequiredRoles, rewardRoleLabels, rewardUnitCoverage, wholeGroupCoverageTx, type RewardGroupRoleHolder } from './coverage';
 export type RewardMaintenanceCode = 'scope' | 'changed' | 'locked' | 'account' | 'lastGr' | 'lastRequired' | 'membership' | 'preview' | 'confirmation' | 'used' | 'missing' | 'checker' | 'reason' | 'proxy' | 'dates' | 'self' | 'wholeGroupOnly' | 'managedElsewhere';
@@ -157,19 +158,22 @@ async function storeAccessRequest(tx:Tx,changes:RewardAccessChange[],reason:stri
   if(/cannot add or widen your own Rewards access/.test(String(cause)))throw new RewardMaintenanceError('self');
   throw error;
  }
- const [request]=await tx.execute<{status:string}>(sql`select status from reward_access_request where id=${row.id}::uuid`);
- if(ctx&&request.status==='applied_no_second_approval')await recordAccessChangeTx(tx,ctx,row.id,clean,reason);
+ const [request]=await tx.execute<{status:string;changes:unknown}>(sql`select status,changes from reward_access_request where id=${row.id}::uuid`);
+ if(ctx&&request.status==='applied_no_second_approval')await recordAccessChangeTx(tx,ctx,row.id,clean,reason,storedUuidsIn([request.changes]));
  return {requestId:row.id,pending:request.status==='pending',status:request.status};
 }
 /** One change-log row and notice for an access change applied without a second approval. Removing access is the
  * high-impact case; the editor reviewed it through the access preview digest before saving. */
-async function recordAccessChangeTx(tx:Tx,ctx:SessionContext,requestId:string,changes:Omit<RewardAccessChange,'reason'>[],reason:string){
+async function recordAccessChangeTx(tx:Tx,ctx:SessionContext,requestId:string,changes:Omit<RewardAccessChange,'reason'>[],reason:string,storedUserIds:readonly string[]){
  const {recordRewardConfigChangeTx,rewardConfigSummary}=await import('./config-change');
  const unitIds=[...new Set(changes.map(c=>c.unitId))];
  const units=await tx.execute<{id:string;companyId:string;label:string;status:string}>(sql`select u.id,u.company_id as "companyId",coalesce(c.legal_name,'Review')||' '||coalesce(u.policy->>'year','') as label,u.status from reward_unit u left join company c on c.id=u.company_id and c.tenant_id=u.tenant_id where u.tenant_id=${ctx.tenantId}::uuid and u.id=any(ARRAY[${sql.join(unitIds.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[])`);
  const userIds=[...new Set(changes.flatMap(c=>[c.before?.userId,c.after?.userId].filter((id):id is string=>!!id)))];
- const names=new Map(userIds.length?(await tx.execute<{id:string;name:string|null}>(sql`select u.id,p.full_name as name from app_user u left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.tenant_id=${ctx.tenantId}::uuid and u.id=any(ARRAY[${sql.join(userIds.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[])`)).map(r=>[r.id,r.name??r.id]):[]);
- const seat=(m:{userId:string;role:RewardRole}|null|undefined)=>m?`${names.get(m.userId)??m.userId} · ${rewardRoleLabels[m.role]}`:null;
+ // Board 0bf0b3f9 follow-up: the snapshot is kept for readers in other companies, so it stores names, never login ids.
+ // Only ids of the request row the database just stored and applied are named (names-only app.actor_display_names,
+ // 10360), so a scoped writer's out-of-scope seat holder is named rather than left as a raw id.
+ const stored=new Set(storedUserIds),names=await actorDisplayNamesTx(tx,userIds.filter(id=>stored.has(id.toLowerCase())));
+ const seat=(m:{userId:string;role:RewardRole}|null|undefined)=>m?`${names.get(m.userId.toLowerCase())??'User'} · ${rewardRoleLabels[m.role]}`:null;
  const unitLabel=new Map(units.map(u=>[u.id,u.label]));
  const removed=changes.filter(c=>c.before&&(!c.after||c.before.userId!==c.after.userId||c.before.role!==c.after.role));
  const summary=rewardConfigSummary({area:'access',itemLabel:units.length===1?`Rewards access · ${units[0].label}`:`Rewards access · ${units.length} reviews`,

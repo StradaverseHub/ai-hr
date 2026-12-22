@@ -58,7 +58,8 @@ const SURFACES:Readonly<Record<string,Surface>>={
  'app/admin/card-assignment/import/route.ts':'clocking_cards',
  'app/admin/leave-config/bf-import/actions.ts':'leave_brought_forward',
  'app/admin/leave-config/bf-import/page.tsx':'leave_brought_forward',
- 'app/admin/leave-config/data-import/page.tsx':['leave_history','leave_brought_forward'],
+ // 91a2a986 / 623cd002: Import Leave History serves leave history only; carry forward has its own page (above).
+ 'app/admin/leave-config/data-import/page.tsx':'leave_history',
  'app/admin/leave-config/history-import/actions.ts':'leave_history',
  'app/admin/leave-config/history-import/page.tsx':'leave_history',
  'app/admin/leave-config/import/page.tsx':'leave_balances',
@@ -208,7 +209,7 @@ describe('import owners',()=>{
   expect(new Set(IMPORT_OWNERS.map(row=>row.title)).size).toBe(IMPORT_OWNERS.length);
   for(const row of IMPORT_OWNERS)expect(row.title,row.id).toMatch(/^(Import|Upload) [a-z]/);
   // Import-only pages are listed as imports; none of them is a destination page again.
-  expect([...IMPORT_PAGES].sort()).toEqual(['/admin/leave-config/data-import','/admin/leave-config/import','/admin/personnel/import','/attendance/import',
+  expect([...IMPORT_PAGES].sort()).toEqual(['/admin/leave-config/bf-import','/admin/leave-config/data-import','/admin/leave-config/import','/admin/personnel/import','/attendance/import',
    '/lifecycle/onboarding/import','/payroll/history-import','/payroll/transactions/import-components','/roster/import']);
  });
 });

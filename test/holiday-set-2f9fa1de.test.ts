@@ -104,7 +104,7 @@ describe('2f9fa1de: one holiday for several states', () => {
 
   it('a single state or National stays one row with no set id', async () => {
     await createHoliday(ctx, { country: 'MY', holidayDate: '2027-03-01', name: 'Fictional One State', states: ['Johor'] });
-    await createHoliday(ctx, { country: 'MY', holidayDate: '2027-03-02', name: 'Fictional National', states: [] });
+    await createHoliday(ctx, { country: 'MY', holidayDate: '2027-03-02', name: 'Fictional National', states: [null] });
     const rows = await rowsOf();
     expect(rows.map((r) => [r.state, r.holidaySetId])).toEqual([
       ['Johor', null],

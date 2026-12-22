@@ -14,4 +14,5 @@ import './attendance/tools';
 import './claims/tools';
 import './employees/tools';
 import './leave/tools';
+import './lifecycle/tools';
 import './payroll/tools';

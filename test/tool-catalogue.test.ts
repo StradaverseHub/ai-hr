@@ -62,11 +62,15 @@ const TOIL={enabledModules:['attendance','toil']};
 // Employees (phase 2): a core module, so it needs no snapshot. P2-1: every administrator has the documents read, from
 // Personnel. P2-2: everyone with a person record has their own profile (My Profile); Approvals has the profile requests
 // (managerUp, like every Approvals row: the owner itself answers a manager with nothing); Personnel the document details.
-const EMPLOYEES_OWN=['employees.own_profile_gaps','employees.own_profile_requests'];
+const EMPLOYEES_OWN=['employees.own_profile_gaps','employees.own_profile_requests','employees.request_profile_change'];
 const EMPLOYEES_APPROVALS=['employees.profile_requests_to_decide','employees.reject_profile_request'];
-const EMPLOYEES_ADMIN=['employees.compliance_deadlines','employees.documents','employees.update_document_details'];
+const EMPLOYEES_ADMIN=['employees.compliance_deadlines','employees.delete_document','employees.documents','employees.update_document_details'];
 const ALL_EMPLOYEES=sorted(EMPLOYEES_OWN,EMPLOYEES_APPROVALS,EMPLOYEES_ADMIN);
 const EMPLOYEES_NO_PERSON=sorted(EMPLOYEES_APPROVALS,EMPLOYEES_ADMIN);
+// Lifecycle (phase 3, P3-1): the one read sits on My onboarding & offboarding, the person's own page, offered only where the
+// billable On/Off Boarding module is active. The owner shows each person only their own case and the work assigned to them.
+const LIFECYCLE_OWN=['lifecycle.my_work'];
+const LIFECYCLE={enabledModules:['lifecycle']};
 
 // Every row of the shell's menu inventory, by href, with the role rule its row and its group put on it: each place an
 // href appears, so that a page listed twice must carry the same rule in both.
@@ -97,7 +101,7 @@ describe('the catalogue',()=>{
  });
 
  it('matches the pinned Attendance, Claims, Employees and Payroll catalogues, byte for byte',()=>{
-  for(const [pack,count] of [['attendance',7],['claims',6],['employees',7],['payroll',9]] as const){
+  for(const [pack,count] of [['attendance',7],['claims',6],['employees',9],['lifecycle',1],['payroll',9]] as const){
    const pinned=readFileSync(new URL('./tool-catalogue/'+pack+'-catalogue.json',import.meta.url),'utf8');
    expect(JSON.stringify(toolCatalogue(pack),null,1)+'\n',pack).toBe(pinned);
    expect(JSON.parse(pinned),pack).toHaveLength(count);
@@ -108,8 +112,8 @@ describe('the catalogue',()=>{
   const first=JSON.stringify(toolCatalogue()),again=JSON.stringify(toolCatalogue());
   expect(again).toBe(first);
   const all=toolCatalogue();
-  expect(toolPacks()).toEqual(['attendance','claims','employees','leave','payroll']);
-  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_EMPLOYEES,ALL_LEAVE,ALL_PAYROLL));
+  expect(toolPacks()).toEqual(['attendance','claims','employees','leave','lifecycle','payroll']);
+  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_EMPLOYEES,ALL_LEAVE,LIFECYCLE_OWN,ALL_PAYROLL));
   expect(all.map(entry=>entry.name)).toEqual(listTools().map(contract=>contract.name));
   for(const entry of all){
    expect(Object.isFrozen(entry)).toBe(true);
@@ -141,7 +145,7 @@ describe('the catalogue',()=>{
   expect(preview?.output.fields.map(field=>field.path+':'+field.disclosure)).toEqual(['days:minimum','balanceAvailable:bands','balanceAfter:bands',
    'hasHalfScheduleDate:full','isEmergencySplit:full','availableBalance:bands','availableAfter:bands','unpaidDays:bands','holidayWarnings:full',
    'holidayWarnings.country:full','holidayWarnings.state:full','holidayWarnings.year:full','holidayWarnings.loaded:full','holidayWarnings.required:full',
-   'dayRows:never','overrides:never']);
+   'dayRows:never','overrides:never','halfDayEdgeNotWorkingDay:never']);
   const balance=toolCatalogue('leave').find(entry=>entry.name==='leave.balance');
   expect(balance?.output.fields.find(field=>field.path==='leaveType')).toEqual({path:'leaveType',disclosure:'full',screen:'sensitive_label'});
  });
@@ -290,6 +294,18 @@ describe('the caller filter, before its query',()=>{
   expect(names(caller(['hr_admin']))).toEqual(sorted(ALL_EMPLOYEES,WITHOUT_TOIL));
   process.env.MODULE_KILL='claims';
   expect(names(caller(['hr_admin'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_EMPLOYEES,WITHOUT_TOIL));
+ });
+
+ it('offers the Lifecycle read only where On/Off Boarding is active, to anyone with a person record',()=>{
+  const lifecycle=(ctx:Ctx)=>names(ctx).filter(name=>name.startsWith('lifecycle.'));
+  for(const role of ['employee','manager','hr_admin'])expect(lifecycle(caller([role],{snapshot:LIFECYCLE})),role).toEqual(LIFECYCLE_OWN);
+  expect(names(caller(['employee'],{snapshot:LIFECYCLE}))).toEqual(sorted(EMPLOYEES_OWN,LEAVE_OWN,LIFECYCLE_OWN));
+  // Not bought, bought for one company only, switched off, or a login with no person record: not offered.
+  expect(lifecycle(caller(['hr_admin']))).toEqual([]);
+  expect(lifecycle(caller(['employee'],{snapshot:{scopedModules:{lifecycle:[COMPANY]}}}))).toEqual([]);
+  expect(lifecycle(caller(['hr_admin'],{personId:undefined,snapshot:LIFECYCLE}))).toEqual([]);
+  process.env.MODULE_KILL='lifecycle';
+  expect(lifecycle(caller(['employee'],{snapshot:LIFECYCLE}))).toEqual([]);
  });
 
  it('hides what it cannot decide: no snapshot, an exempt context, or another tenant\'s snapshot',()=>{

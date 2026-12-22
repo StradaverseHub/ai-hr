@@ -776,13 +776,16 @@ export function listCp38Revisions(
     ctx,
     async (tx) =>
       Array.from(
-        await tx.execute<Cp38Revision>(sql`select v.id, v.cp38_id as "cp38Id", v.employment_id as "employmentId", v.action,
+        await tx.execute<Cp38Revision>(sql`with listed as (
+            select v.* from employee_cp38_revision v
+            where ${employmentId ? sql`v.employment_id = ${employmentId}::uuid` : sql`v.cp38_id = any(${uuidArrayParam(ids)})`}
+            order by v.at desc, v.id desc limit ${CP38_REVISION_LIMIT})
+          select v.id, v.cp38_id as "cp38Id", v.employment_id as "employmentId", v.action,
             v.before, v.after, ap.full_name as "actorName", (v.actor_user_id is not null) as "byUser", v.at
-          from employee_cp38_revision v
-          left join app_user au on au.id = v.actor_user_id
-          left join person ap on ap.id = au.person_id
-          where ${employmentId ? sql`v.employment_id = ${employmentId}::uuid` : sql`v.cp38_id = any(${uuidArrayParam(ids)})`}
-          order by v.at desc, v.id desc limit ${CP38_REVISION_LIMIT}`),
+          from listed v
+          -- 0bf0b3f9 D3 option A: the acting login named through app.actor_display_names, once for the page.
+          left join app.actor_display_names((select array_agg(distinct l.actor_user_id) from listed l)) ap on ap.id = v.actor_user_id
+          order by v.at desc, v.id desc`),
       ).map((r) => ({
         ...r,
         // The raw driver may hand jsonb and timestamptz back as text; the screens get objects and a Date.

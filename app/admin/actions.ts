@@ -153,7 +153,7 @@ import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_
 import { REPLACEMENT_ELIGIBILITY_CRITERIA, type ReplacementRequestEligibility } from '@/core/replacement-eligibility';
 import { setEncashmentPolicy } from '@/core/leave-encashment';
 import { LeaveTeamMinimumError, OverlappingEntitlementSelectionError, setLeaveTeamMinimum } from '@/packs/leave/service';
-import type { ToilAccrualBasis, ToilExpiryAction, ToilExpiryUnit, ToilReplacementLeaveFrom } from '@/db/schema';
+import type { ToilAccrualBasis, ToilExpiryAction, ToilExpiryBasis, ToilExpiryUnit, ToilReplacementLeaveFrom } from '@/db/schema';
 import { upsertCompanyBankProfile, removeCompanyBankProfile, type DisbursementBank } from '@/core/bank-profile';
 import { isMyBankKey, myBankLabel } from '@/lib/my-banks';
 import { accountLast4 } from '@/lib/bank-account-last4';
@@ -1354,7 +1354,20 @@ export async function saveHolidayAction(
   const state = formData.has('state') ? String(formData.get('state') ?? '').trim() || null : undefined;
   // 2f9fa1de — National / State is a multi-select. `statesPosted` says the picker was on the form, so no `states`
   // at all means National; without it the older single `state` field (or nothing: leave the scope alone) applies.
-  const states = formData.has('statesPosted') ? formData.getAll('states').map((v) => String(v).trim()).filter(Boolean) : undefined;
+  //
+  // 66b9acc6 (stage 3) — NATIONAL IS CHOSEN, NOT LEFT BLANK. The picker posts `statesNational` (and no `states`) when
+  // every state is ticked ("Select all (National)") or the country has no states; that is one National row. The
+  // marker with NO state and no National is refused here, in the dialog, before the service refuses it too
+  // (core/admin.ts holidayScopeStates).
+  const states: (string | null)[] | undefined = formData.has('statesPosted')
+    ? formData.get('statesNational') === '1'
+      ? [null]
+      : formData.getAll('states').map((v) => String(v).trim()).filter(Boolean)
+    : undefined;
+  if (states && states.length === 0) {
+    const t = await getTranslations('admin.holidays');
+    return { ok: false, error: t('statesRequired') };
+  }
   // 2f9fa1de — "Gazetted Public Holiday" is the stored `tentative` flag inverted (gazetted = !tentative). The box
   // shows for Public Holidays only; when it was not on the form, an edit leaves the flag alone and an add is gazetted.
   const tentative = formData.has('gazettedPosted')
@@ -1382,7 +1395,9 @@ export async function saveHolidayAction(
     if (id) {
       await updateHoliday(s, { id, ...fields, state, states });
     } else {
-      const created = await createHoliday(s, { country, ...fields, tentative: tentative ?? false, state: state ?? null, states, holidayGroupId });
+      // 66b9acc6 (stage 2) — the Holiday Groups ticked in the dialog's "Add to Holiday Groups" list (same transaction).
+      const addToGroupIds = formData.getAll('addToGroups').map((v) => String(v).trim()).filter(Boolean);
+      const created = await createHoliday(s, { country, ...fields, tentative: tentative ?? false, state: state ?? null, states, holidayGroupId, addToGroupIds });
       rowId = created.id;
     }
   } catch (e) {
@@ -1414,9 +1429,9 @@ export async function deleteHolidayAction(formData: FormData) {
 }
 
 // ── Holiday groups (66b8f5a8 — dedicated Holiday Group tab + add/edit pages) ──
-// Groups keep their state engine (states/archetype/parentGroupId — MY state auto-resolution + inheritance)
-// AND gain the master fields (code/description/active) plus the reporter's tick-list (holidayIds → the
-// holiday_group_holiday junction). The resolver UNIONs the ticked holidays with the automatic result.
+// 66b9acc6 (stage 2) — a group is its master fields plus the holidays ticked for each year (holidayIds → the
+// holiday_group_holiday junction). The screen no longer has Member States, Kind or Parent Group, so these actions
+// never pass them: the service keeps what is stored (it only shapes a year the group has not saved, owner decision D1).
 export async function createHolidayGroupAction(formData: FormData) {
   const s = await requireAdmin();
   try {
@@ -1425,10 +1440,6 @@ export async function createHolidayGroupAction(formData: FormData) {
       code: String(formData.get('code') ?? '') || null,
       description: String(formData.get('description') ?? '') || null,
       active: formData.get('active') === 'on',
-      states: formData.getAll('states').map(String),
-      archetype: String(formData.get('archetype') ?? '') || undefined,
-      // R18 a519a96e: optional parent group — the child inherits the parent's calendar live.
-      parentGroupId: String(formData.get('parentGroupId') ?? '') || null,
       // 66b8f5a8: the ticked holidays from the master list.
       holidayIds: formData.getAll('holidayIds').map(String),
     });
@@ -1448,10 +1459,6 @@ export async function updateHolidayGroupAction(formData: FormData) {
       code: String(formData.get('code') ?? '') || null,
       description: String(formData.get('description') ?? '') || null,
       active: formData.get('active') === 'on',
-      states: formData.getAll('states').map(String),
-      archetype: String(formData.get('archetype') ?? '') || undefined,
-      // R18 a519a96e: the form always posts the select, so '' means "clear the parent" (service tri-state).
-      parentGroupId: String(formData.get('parentGroupId') ?? '') || null,
       holidayIds: formData.getAll('holidayIds').map(String),
     });
   } catch (e) {
@@ -2705,6 +2712,9 @@ export async function setToilPolicyAction(fd: FormData) {
       // and flipping back does not lose the other count — see the two-column note in migration 0380.
       expiryUnit: String(fd.get('expiryUnit') ?? 'days') as ToilExpiryUnit,
       expiryMonths: Number(fd.get('expiryMonths') ?? 3),
+      // 29246f3d stage 2 — Expiry Date Basis. Read by PRESENCE like replacementLeaveFrom: a form that does not post
+      // it leaves the stored basis alone (setToilPolicy validates the value).
+      expiryBasis: fd.has('expiryBasis') ? (String(fd.get('expiryBasis')) as ToilExpiryBasis) : undefined,
       employeeRequestEnabled: fd.get('employeeRequestEnabled') === 'on',
       // 3fb1a611 (r299) — NOT POSTED ANY MORE: the Rules tab dropped "Replacement leave from" (nothing reads
       // it), so an absent field is passed as undefined and setToilPolicy keeps the stored value rather than

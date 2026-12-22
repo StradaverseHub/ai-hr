@@ -2699,6 +2699,11 @@ export const leaveRequest = pgTable(
     // metadata for display + audit; `days` remains the single deduction source of truth. NOT NULL
     // DEFAULT 'full_day' backfills existing rows to the prior full-day behaviour.
     durationType: text('duration_type').notNull().default('full_day'),
+    // b19e17cd (migration 10300): a half day on the edge of a multi-day full-day request — 'first' = the
+    // afternoon off on start_date, 'last' = the morning off on end_date. NULL (every existing row) ⇒ none. The
+    // row stays duration_type 'full_day'; `days` already counts the edge date as 0.5. CHECKs: the two values,
+    // and only on a full_day row.
+    halfDayEdge: text('half_day_edge'),
     // ADR-0048: original hours for an 'hourly' request (null otherwise). Kept because round(hours/8,2)
     // can be lossy (1h → 0.13), so the displayed "1h" is recovered from here, not back-computed from days.
     hours: numeric('hours', { precision: 4, scale: 2 }),
@@ -5497,6 +5502,11 @@ export const toilAccrualStatusEnum = pgEnum('toil_accrual_status', ['active', 't
 // and is the default every existing row lands on; `months` is calendar-month addition (see addMonths in
 // core/toil.ts), never 30-day arithmetic.
 export const toilExpiryUnitEnum = pgEnum('toil_expiry_unit', ['days', 'months']);
+// 29246f3d stage 2 (migration 10310): the date a credit's expiry period is counted FROM. 'approval_date' is the
+// 00307068 rule and the default every existing row lands on; 'worked_date' is the day the overtime was worked;
+// 'applied_date' is the day the employee applied (requested_on, which is the worked date where nobody applied).
+// core/toil.ts `expiryAnchor` is the one reader.
+export const toilExpiryBasisEnum = pgEnum('toil_expiry_basis', ['approval_date', 'worked_date', 'applied_date']);
 // 296fc027 (migration 0380): "Replacement Leave From" — RECORDED ONLY. Nothing reads this but the form
 // that writes it; no attendance or overtime figure is validated against it, and the page says so on
 // screen. Deliberately NOT folded into `toilAccrualBasisEnum`, which answers a different question (how
@@ -5510,6 +5520,7 @@ export type ToilAccrualBasis = (typeof toilAccrualBasisEnum.enumValues)[number];
 export type ToilExpiryAction = (typeof toilExpiryActionEnum.enumValues)[number];
 export type ToilAccrualStatus = (typeof toilAccrualStatusEnum.enumValues)[number];
 export type ToilExpiryUnit = (typeof toilExpiryUnitEnum.enumValues)[number];
+export type ToilExpiryBasis = (typeof toilExpiryBasisEnum.enumValues)[number];
 export type ToilReplacementLeaveFrom = (typeof toilReplacementLeaveFromEnum.enumValues)[number];
 // 296fc027 (migration 0381): which path minted a credit. NULL on every row banked before this existed.
 // 3fb1a611 (migration 0469) adds 'hr_manual_grant' — a credit HR added on the Leave Credit screen for a day
@@ -5554,6 +5565,10 @@ export const toilPolicy = pgTable(
     // reader of the trio — nothing else may do the arithmetic.
     expiryUnit: toilExpiryUnitEnum('expiry_unit').notNull().default('days'),
     expiryMonths: integer('expiry_months').notNull().default(3),
+    // 29246f3d stage 2 (migration 10310): which date the period above is counted from. Default 'approval_date'
+    // reproduces every existing expiry exactly. Read only when a credit is granted; never re-applied to a credit
+    // already held (expires_on is frozen at grant).
+    expiryBasis: toilExpiryBasisEnum('expiry_basis').notNull().default('approval_date'),
     // The employee-request switch. OFF for every existing row (there is no employee path today). When OFF
     // the employee never sees the button AND cannot submit — `assertEmployeeMaySubmit` enforces it in the
     // service, because the UI is one action POST away from being bypassed.
@@ -9308,6 +9323,33 @@ export const leaveEntitlementRecalcAudit = pgTable(
   (t) => [index('leave_entitlement_recalc_audit_employment_idx').on(t.employmentId, t.leaveTypeId)],
 );
 export type LeaveEntitlementRecalcAuditRow = typeof leaveEntitlementRecalcAudit.$inferSelect;
+
+// 7ee0135e Stage 2 (migration 10330) — BENEFIT PERIOD SNAPSHOT: which entitlement table each leave type gave an employee
+// in a Job Grade period that has ended, recorded inside the movement transaction just before the grade changes. Write-once
+// (only replaced_at changes, on reversal or replay); read only by the Profile > Leave "Benefit Effective" card and by no
+// entitlement, balance, approval or payroll path. No foreign keys beyond the tenant: the record outlives the catalogue.
+export const benefitPeriodSnapshot = pgTable(
+  'benefit_period_snapshot',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    employmentId: uuid('employment_id').notNull(),
+    periodStart: date('period_start').notNull(),
+    periodEnd: date('period_end').notNull(),
+    gradeId: uuid('grade_id'),
+    leaveTypeId: uuid('leave_type_id').notNull(),
+    templateLineageId: uuid('template_lineage_id'),
+    templateName: text('template_name'),
+    viaDefault: boolean('via_default').notNull().default(false),
+    movementId: uuid('movement_id').notNull(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+    replacedAt: timestamp('replaced_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('benefit_period_snapshot_live_idx').on(t.tenantId, t.employmentId, t.periodEnd).where(sql`replaced_at is null`),
+    index('benefit_period_snapshot_movement_idx').on(t.tenantId, t.employmentId, t.movementId),
+  ],
+);
 
 // 93249794 — GENERATE ENTITLEMENT: the processing log (0399 / 0400).
 //

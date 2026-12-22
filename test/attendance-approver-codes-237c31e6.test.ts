@@ -149,17 +149,23 @@ describe('app.attendance_workflow_route_approver_codes (before Submit)',()=>{
 
 /** Shared buffers of one captured read, replayed with EXPLAIN (ANALYZE, BUFFERS) under the reader's own identity
  * statement, rolled back. The first replay warms the connection's catalog caches (a fresh pooled connection counted
- * up to 3x the buffers in catalog reads); the second is the measure. A runner stall cannot change it. */
+ * up to 3x the buffers in catalog reads); the measure is the smallest of the next three. The count includes the
+ * catalog reads of planning the access functions inside the read, so a catalog cache reset caused by other work on
+ * the shared test cluster can inflate one replay: gate 50728074163 measured 5,368 for another company HR where the
+ * read itself costs 926 (diagnostic 50806601765: fresh connection 3,601 then 926, 926, 926; an ANALYZE or DDL
+ * between replays adds at most 192). A real regression raises every replay, so the minimum still catches it, and
+ * the limits are unchanged. A runner stall cannot change it. */
 async function readBuffers(ctx:SessionContext,query:NativeReadQuery):Promise<number>{
  const observed=await observeStatements(()=>withTenant(ctx,tx=>tx.execute(sql`select 1`)));
  const identity=observed.statements.find(s=>isIdentityStatement(s.sql))!;
  let buffers=-1;
  await client.begin(async tx=>{
   await tx.unsafe(identity.sql,identity.params as never[]);
-  for(let replay=0;replay<2;replay++){
+  for(let replay=0;replay<4;replay++){
    const [row]=await tx.unsafe(`explain (analyze, buffers, format json) ${query.sql}`,query.params as never[]);
    const [plan]=(row as Record<string,unknown>)['QUERY PLAN'] as [{Plan:{'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number}}];
-   buffers=(plan.Plan['Shared Hit Blocks']??0)+(plan.Plan['Shared Read Blocks']??0);
+   const measured=(plan.Plan['Shared Hit Blocks']??0)+(plan.Plan['Shared Read Blocks']??0);
+   if(replay>0)buffers=buffers<0?measured:Math.min(buffers,measured);
   }
   throw ROLLBACK;
  }).catch(error=>{if(error!==ROLLBACK)throw error;});

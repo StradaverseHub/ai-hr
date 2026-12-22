@@ -6,11 +6,11 @@
 import {cloneElement,isValidElement,type ReactElement,type ReactNode} from 'react';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,render,screen,within} from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import {NextIntlClientProvider} from 'next-intl';
 import en from '../messages/en.json';
 
 const m=vi.hoisted(()=>({
+ leaveHistoryList:vi.fn(),leaveBfList:vi.fn(),redirect:vi.fn((to:string)=>{throw new Error('redirect:'+to);}),
  jobs:vi.fn(),legacy:vi.fn(),readImport:vi.fn(),readJob:vi.fn(),historyList:vi.fn(),historyGet:vi.fn(),clockList:vi.fn(),clockGet:vi.fn(),personnelRun:vi.fn(),
  // 0ec0ee00 — the details page reads the attempt's summary (counts and facts, no rows); built here from the same fixture.
  summary:(a:{id:string;sourceName:string;method:string;createdAt:string;state:string;preview:{total:number;valid:number;invalid:number};written:number;revertedAt:string|null;createdByActor:unknown;revertedByActor:unknown;jobId:string|null;events:unknown[]})=>({
@@ -22,7 +22,10 @@ vi.mock('next-intl/server',async()=>{
  const {createTranslator:tr,createFormatter:fmt}=await import('next-intl');const messages=(await import('../messages/en.json')).default;
  return {getTranslations:async(namespace?:string)=>tr({locale:'en',messages,namespace:namespace as never}),getFormatter:async()=>fmt({locale:'en',timeZone:'Asia/Kuala_Lumpur'}),getLocale:async()=>'en'};
 });
-vi.mock('next/navigation',()=>({notFound:()=>{throw new Error('notFound');},useRouter:()=>({refresh:vi.fn(),push:vi.fn()})}));
+vi.mock('next/navigation',()=>({notFound:()=>{throw new Error('notFound');},redirect:m.redirect,useRouter:()=>({refresh:vi.fn(),push:vi.fn()})}));
+// 91a2a986 / 623cd002 — the two leave import pages read their own run logs on the server.
+vi.mock('@/core/leave-history-import',()=>({listLeaveHistoryImportRuns:m.leaveHistoryList}));
+vi.mock('@/core/leave-bf-import',()=>({listLeaveBfImportRuns:m.leaveBfList}));
 vi.mock('@/lib/scope',()=>({scopedAdmin:async()=>({s:{userId:'viewer'},scopeIds:['company-a']})}));
 vi.mock('@/lib/authz',()=>({requireAdmin:async()=>({userId:'viewer'})}));
 vi.mock('@/packs/payroll/service',()=>({listIndividualImportJobs:m.jobs,listIndividualImports:m.legacy,readIndividualImport:m.readImport,readIndividualImportSummary:async(...args:unknown[])=>m.summary(await m.readImport(...args)),readIndividualImportJob:m.readJob,listPayrollHistoryAttempts:m.historyList,getPayrollHistoryAttempt:m.historyGet}));
@@ -47,7 +50,8 @@ import PayrollHistoryLogsPage from '../app/payroll/history-import/logs/page';
 import PayrollHistoryLogPage from '../app/payroll/history-import/logs/[attemptId]/page';
 import {RunsTable} from '../app/attendance/import/logs/runs-table';
 import ClockingImportLogPage from '../app/attendance/import/logs/[runId]/page';
-import {LeaveDataImport} from '../app/admin/leave-config/data-import/leave-data-import';
+import LeaveHistoryImportPage from '../app/admin/leave-config/data-import/page';
+import LeaveBfImportPage from '../app/admin/leave-config/bf-import/page';
 import {LeaveBfImport} from '../app/admin/leave-config/bf-import/leave-bf-import';
 import {LeaveHistoryImport} from '../app/admin/leave-config/history-import/leave-history-import';
 import {ImportAttemptEvents,ImportAttemptSummary,ImportHistoryTable} from '../app/admin/personnel/import/history/import-history-views';
@@ -162,17 +166,42 @@ describe('Attendance > Import Clocking Data > Import logs',()=>{
  });
 });
 
-describe('Leave Configuration > Leave Data Import > Import history',()=>{
+describe('Leave Settings > Import Leave History and Import Carry Forward > Import history',()=>{
  const bf={id:JOB,actorName:'Aisyah Rahman',actor:aisyah,fileName:'bf-2026.csv',mode:'replace' as const,totalRows:1,importedRows:1,failedRows:0,ledgerRows:1,errors:[],errorsTruncated:false,reversedAt:null,createdAt:'2026-11-05T02:42:00.000Z'};
  const history={id:LEGACY,actorName:null,actor:admin,fileName:'',totalRows:1,importedRows:1,failedRows:0,duplicateRows:0,errors:[],errorsTruncated:false,createdAt:'2026-11-04T02:42:00.000Z'};
- it('gives the combined table the Batch reference cell and no user column',async()=>{
-  const {container}=wrap(<LeaveDataImport initialType={null} historyRuns={[history]} bfRuns={[bf]}/>);
-  expect(screen.getByText('Batch 7F3A2C19')).toBeInTheDocument();expect(screen.getByText('Batch 2D84E6B0')).toBeInTheDocument();
-  expect(screen.getByText('bf-2026.csv')).toBeInTheDocument();expect(screen.getByText(en.admin.leaveDataImport.pasted)).toBeInTheDocument();
-  expect(screen.queryByText('Imported by')).toBeNull();
+ // 91a2a986 / 623cd002 — UPDATED, NOT DELETED: the r378 combined table is gone. Each page lists only its own
+ // runs, with the Batch reference cell and Imported by, and reads only its own run table.
+ it('Import Leave History opens on its steps and lists leave history imports only',async()=>{
+  m.leaveHistoryList.mockResolvedValue([history]);m.leaveBfList.mockResolvedValue([bf]);
+  const {container}=wrap(await resolveAsync(await LeaveHistoryImportPage({searchParams:Promise.resolve({})})));
+  expect(screen.getByRole('heading',{level:1,name:'Import Leave History'})).toBeInTheDocument();
+  expect(screen.getByText(en.admin.leaveConfigHistoryImport.pageDescription)).toBeInTheDocument();
+  expect(document.querySelector('input[name="leaveImportType"]')).toBeNull();expect(screen.queryByText(en.admin.leaveDataImport.chooseType)).toBeNull();
+  expect(screen.getByText('Batch 2D84E6B0')).toBeInTheDocument();expect(screen.queryByText('Batch 7F3A2C19')).toBeNull();
+  expect(screen.queryByText('bf-2026.csv')).toBeNull();
+  expect(screen.getAllByText('Imported by').length).toBeGreaterThan(0);
+  expect(m.leaveBfList).not.toHaveBeenCalled();
   assertNoRawIds(container);
-  await userEvent.setup().click(screen.getAllByRole('button',{name:en.admin.leaveDataImport.details})[0]);
-  expect(screen.getAllByText('Aisyah Rahman (EMP-0412)').length).toBeGreaterThan(0);
+ });
+ it('Import Carry Forward lists carry-forward imports only, with Roll back',async()=>{
+  m.leaveHistoryList.mockResolvedValue([history]);m.leaveBfList.mockResolvedValue([bf]);
+  const {container}=wrap(await resolveAsync(await LeaveBfImportPage()));
+  expect(screen.getByRole('heading',{level:1,name:'Import Carry Forward'})).toBeInTheDocument();
+  expect(screen.getByText(en.admin.leaveConfigBfImport.pageDescription)).toBeInTheDocument();
+  expect(screen.getByText('Batch 7F3A2C19')).toBeInTheDocument();expect(screen.queryByText('Batch 2D84E6B0')).toBeNull();
+  expect(screen.getByText('bf-2026.csv')).toBeInTheDocument();expect(screen.getByText('Aisyah Rahman (EMP-0412)')).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:en.admin.leaveBfImport.rollback})).toBeInTheDocument();
+  expect(m.leaveHistoryList).not.toHaveBeenCalled();
+  assertNoRawIds(container);
+ });
+ it('sends old ?type=bf bookmarks of the combined screen to Import Carry Forward; ?type=history stays',async()=>{
+  m.leaveHistoryList.mockResolvedValue([]);
+  await expect(LeaveHistoryImportPage({searchParams:Promise.resolve({type:'bf'})})).rejects.toThrow('redirect:/admin/leave-config/bf-import');
+  expect(m.leaveHistoryList).not.toHaveBeenCalled();
+  m.redirect.mockClear();
+  wrap(await resolveAsync(await LeaveHistoryImportPage({searchParams:Promise.resolve({type:'history'})})));
+  expect(m.redirect).not.toHaveBeenCalled();
+  expect(screen.getByRole('heading',{level:1,name:'Import Leave History'})).toBeInTheDocument();
  });
  it('shows Imported by in the Brought-Forward and Leave History logs',()=>{
   const {container}=wrap(<><LeaveBfImport historyOnly runs={[bf]}/><LeaveHistoryImport historyOnly runs={[history]}/></>);

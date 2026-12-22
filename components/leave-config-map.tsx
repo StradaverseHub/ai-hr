@@ -419,6 +419,10 @@ export const LEAVE_CONFIG_MAP: Group[] = [
     navKey: 'leaveDataImport',
     items: [{ id: 'leaveDataImport', href: '/admin/leave-config/data-import' }],
   },
+  // 623cd002 — IMPORT CARRY FORWARD, a group of ONE again (r378 had folded it into Leave Data Import), directly
+  // after Import Leave History (91a2a986) because its Settings card is. The row↔group 1:1 rule holds: the card's
+  // `nav.leaveBfImport` label is the page heading, and being a Settings destination gives it the Back link.
+  { id: 'leaveBfImport', navKey: 'leaveBfImport', items: [{ id: 'leaveBfImport', href: '/admin/leave-config/bf-import' }] },
 ];
 
 /**
@@ -527,7 +531,9 @@ const ROW_DESCRIPTION_KEY: Record<LeaveConfigGroupId, [namespace: string, key: s
   // 3f15ffdb (r362) — its own namespace, the house shape (`admin.leaveConfig<Row>.pageDescription`).
   // It must NOT borrow the Leave Adjustments sentence: that row's sentence is about changing balances,
   // and the one thing this row does not do is change a balance.
-  leaveDataImport: ['admin.leaveDataImport', 'pageDescription'],
+  // 91a2a986 — the screen is Import Leave History, so it reads the history sentence (already translated);
+  // `admin.leaveDataImport.pageDescription` is retired in place.
+  leaveDataImport: ['admin.leaveConfigHistoryImport', 'pageDescription'],
   leaveHistoryImport: ['admin.leaveConfigHistoryImport', 'pageDescription'],
   // db55d08a (r369) — its own namespace, the house shape. It must NOT borrow either neighbour's
   // sentence: the row above is about loading leave RECORDS (this creates none) and Leave Adjustments is

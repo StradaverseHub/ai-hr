@@ -55,12 +55,13 @@ describe('the three registries agree about the new row', () => {
     const children = leavePack.navNodes!.find((n) => n.group === 'admin')!.children;
     expect(children.find((c) => c.href === HREF), 'no HR-group row any more').toBeUndefined();
     expect(children.find((c) => c.href === LEAVE_SETTINGS_HREF)!.ownedSubpaths).toEqual(
-      expect.arrayContaining([HREF, '/admin/leave-config/history-import', '/admin/leave-config/bf-import']));
+      expect.arrayContaining([HREF, '/admin/leave-config/history-import']));
     const row = LEAVE_SETTINGS_DESTINATIONS.find((c) => c.href === HREF);
     expect(row, 'Leave > Settings must carry the card').toBeTruthy();
     expect(row!.labelKey).toBe('leaveDataImport');
-    // One page, no tabs, no sub-screen — so nothing for the row to stay lit on beyond its own href.
-    expect(row!.ownedSubpaths ?? []).toEqual(['/admin/leave-config/history-import', '/admin/leave-config/bf-import']);
+    // 91a2a986 / 623cd002 — UPDATED, NOT LOOSENED: Import Leave History owns only the retired history-import address;
+    // bf-import is Import Carry Forward's own card again.
+    expect(row!.ownedSubpaths ?? []).toEqual(['/admin/leave-config/history-import']);
     // Not module-gated: leave is core (Leave Credit is the only gated row of this node).
     expect(row!.adminOnly).toBeUndefined();
     expect(row!.managerUp).toBeUndefined();
@@ -79,9 +80,12 @@ describe('the three registries agree about the new row', () => {
 
   // 67ecc50f — UPDATED, NOT LOOSENED: the row left the HR group (it sat directly after Leave Adjustments) and is
   // the LAST Leave > Settings card, so every existing card keeps its place. The map follows the row, as r266 asserts.
-  it('is the last Leave > Settings card, and the map group follows it', () => {
-    expect(LEAVE_SETTINGS_DESTINATIONS.at(-1)!.labelKey).toBe('leaveDataImport');
-    expect(LEAVE_CONFIG_MAP.at(-1)!.id).toBe('leaveDataImport');
+  // 623cd002 — UPDATED, NOT LOOSENED: Import Carry Forward follows it as the last card, so it is second to last.
+  it('is the Leave > Settings card directly before Import Carry Forward, and the map group follows it', () => {
+    expect(LEAVE_SETTINGS_DESTINATIONS.at(-2)!.labelKey).toBe('leaveDataImport');
+    expect(LEAVE_SETTINGS_DESTINATIONS.at(-1)!.labelKey).toBe('leaveBfImport');
+    expect(LEAVE_CONFIG_MAP.at(-2)!.id).toBe('leaveDataImport');
+    expect(LEAVE_CONFIG_MAP.at(-1)!.id).toBe('leaveBfImport');
   });
 
   it('the older importer is RENAMED, not moved: same id, same route, new label only', () => {
@@ -104,6 +108,10 @@ describe('the page is the house shape', () => {
     expect(src.startsWith("'use client'")).toBe(false);
     // The log is read on the SERVER so it is RLS-scoped, not fetched from the island.
     expect(src).toContain('listLeaveHistoryImportRuns(s)');
+    // 91a2a986 — history only: no Import Type chooser, no carry-forward runs, the history log on the island.
+    expect(src).not.toContain('listLeaveBfImportRuns');
+    expect(src).not.toContain('LeaveDataImport');
+    expect(src).toContain('<LeaveHistoryImport runs={runs} />');
     // The heading is NOT the tab label (the mismatch r266 measured across four screens).
     const headerBlock = src.slice(src.indexOf('<PageHeader'), src.indexOf('/>', src.indexOf('<PageHeader')));
     expect(headerBlock).not.toContain('leaveConfigScreenTitle(');

@@ -5,6 +5,7 @@ import { organisationChoiceLabel as label, organisationChoiceLabels } from '@/li
 import { lockAccessConfigurationWriteTx } from '@/core/access-configuration-lock';
 import { isAiPresentationPrincipalCurrentTx } from '@/core/ai-principal';
 import { businessUnit, company, department, jobGrade, location, position, profileOption } from '@/db/schema';
+import { actorDisplayNamesTx } from '@/core/actor-display-names';
 import { labelCompanyIdsSql, labelUsableByCompany, lockLabelCriteriaTx, visibleLabelIdsCondition } from '@/core/system-labels';
 import { DEFAULT_FORM, JobDocumentError, normalizedJobCode, projectJobAnswers, validDate, validateDefinition, validateInput, type FormDefinition, type JobInput, type OrgAssignment } from './model';
 export type MasterOption = {
@@ -123,13 +124,16 @@ export async function getJobMasters(ctx: SessionContext): Promise<Masters> {
         const grades = await tx.select({ id: jobGrade.id, name: jobGrade.name, code: jobGrade.code }).from(jobGrade).where(and(eq(jobGrade.tenantId, ctx.tenantId), isNull(jobGrade.archivedAt))).orderBy(asc(jobGrade.rank), asc(jobGrade.id));
         const locations = await tx.select({ id: location.id, name: location.name, companyId: location.companyId }).from(location).where(and(eq(location.tenantId, ctx.tenantId), isNull(location.archivedAt), sql `app.access_workforce_company(${location.companyId},'workforce.view')`)).orderBy(asc(location.name), asc(location.id));
         const profiles = await tx.select().from(profileOption).where(and(eq(profileOption.tenantId, ctx.tenantId), eq(profileOption.isActive, true))).orderBy(asc(profileOption.sortOrder), asc(profileOption.id));
-        const people = await rows<{value:string;label:string;companyIds:string[];isGlobal:boolean}>(tx,sql`
-          select u.id::text as value,coalesce(p.full_name,u.id::text) as label,false as "isGlobal",
+        const eligible = await rows<{value:string;companyIds:string[];isGlobal:boolean}>(tx,sql`
+          select u.id::text as value,false as "isGlobal",
            array(select c.id::text from company c where c.tenant_id=u.tenant_id and app.access_workforce_company(c.id,'workforce.view') and app.job_document_reviewer_eligible(c.id,u.id) order by c.id) as "companyIds"
-          from app_user u left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id
+          from app_user u
           where u.tenant_id=${ctx.tenantId}::uuid and u.archived_at is null and not app.login_blocked(u.id)
-           and exists(select 1 from company c where c.tenant_id=u.tenant_id and app.access_workforce_company(c.id,'workforce.view') and app.job_document_reviewer_eligible(c.id,u.id))
-          order by label,u.id`);
+           and exists(select 1 from company c where c.tenant_id=u.tenant_id and app.access_workforce_company(c.id,'workforce.view') and app.job_document_reviewer_eligible(c.id,u.id))`);
+        // 0bf0b3f9 D3 option A: names through app.actor_display_names (one call per 2,000 logins), not the reader's person rows.
+        const peopleNames = await actorDisplayNamesTx(tx, eligible.map(v => v.value));
+        const people = eligible.map(v => ({ ...v, label: peopleNames.get(v.value) ?? v.value }))
+          .sort((x, y) => x.label.localeCompare(y.label, 'en') || (x.value < y.value ? -1 : x.value > y.value ? 1 : 0));
 
         const map = (rs: readonly ((typeof bus)[number] | (typeof departments)[number] | (typeof positions)[number])[]) => organisationChoiceLabels(rs).map(v => ({ ...v, value: v.id, label: v.displayLabel }));
         return { companies, businessUnit: map(bus), department: map(departments), position: map(positions), grade: organisationChoiceLabels(grades).map(v => ({ value: v.id, label: v.displayLabel })), location: locations.map(v => ({ value: v.id, label: v.name, companyIds: [v.companyId] })), section: organisationChoiceLabels(profiles.filter(v => v.category === 'section')).map(v => ({ value: v.value, label: v.displayLabel })), team: organisationChoiceLabels(profiles.filter(v => v.category === 'team')).map(v => ({ value: v.value, label: v.displayLabel })), family: [...new Set(positions.map(v => v.family).filter((v): v is string => !!v))].sort().map(v => ({ value: v, label: v })), employmentType: ['full_time', 'part_time', 'contract', 'intern'].map(v => ({ value: v, label: v.replaceAll('_', ' ') })), people: people.map(v => ({ ...v, companyIds: v.companyIds ?? [] })) };

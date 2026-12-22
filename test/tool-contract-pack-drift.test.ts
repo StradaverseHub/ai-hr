@@ -35,6 +35,7 @@ import * as attendanceFacade from '../packs/attendance/service';
 import * as claimsFacade from '../packs/claims/service';
 import * as employeesFacade from '../packs/employees/service';
 import * as leaveFacade from '../packs/leave/service';
+import * as lifecycleFacade from '../packs/lifecycle/service';
 import * as payrollFacade from '../packs/payroll/service';
 import {TEAM_AWAY_MAX_DAYS} from '../packs/leave/tools';
 import attendanceInternal from './tool-contract-coverage/attendance-internal.json';
@@ -45,6 +46,8 @@ import employeesInternal from './tool-contract-coverage/employees-internal.json'
 import employeesPending from './tool-contract-coverage/employees-pending.json';
 import leaveInternal from './tool-contract-coverage/leave-internal.json';
 import leavePending from './tool-contract-coverage/leave-pending.json';
+import lifecycleInternal from './tool-contract-coverage/lifecycle-internal.json';
+import lifecyclePending from './tool-contract-coverage/lifecycle-pending.json';
 import payrollInternal from './tool-contract-coverage/payroll-internal.json';
 import payrollPending from './tool-contract-coverage/payroll-pending.json';
 import {runImportRatchet} from './helpers/import-ratchet';
@@ -78,6 +81,10 @@ const CONVERTED:Readonly<Record<string,Converted>>={
   internal:leaveInternal,internalFile:'test/tool-contract-coverage/leave-internal.json',
   toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date','../../db/client',
    '../../core/my-team-scope','../../core/employee-home']},
+ lifecycle:{facade:lifecycleFacade,pending:lifecyclePending,pendingFile:'test/tool-contract-coverage/lifecycle-pending.json',
+  internal:lifecycleInternal,internalFile:'test/tool-contract-coverage/lifecycle-internal.json',
+  // P3-1: one read of the caller's own work; the HR date decides what is overdue (lib/hr-date).
+  toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
 };
 const sorted=(names:readonly string[])=>names.slice().sort();
 const packs=Object.keys(CONVERTED).sort();
@@ -229,7 +236,7 @@ describe('the Leave pilot',()=>{
   // regulated, who is affected, controls, a decision, the revision, the human inputs and whether its steps are bound.
   expect(Object.fromEntries(listTools('leave').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,
    contract.facts?.affects,contract.facts?.changesControls,contract.facts?.decision,contract.change?.revision,contract.change?.humanInputs,contract.change?.steps]])))
-   .toEqual({'leave.apply':[false,true,'others',false,false,1,['reason','employeeRemark'],'bound'],
+   .toEqual({'leave.apply':[false,true,'others',false,false,2,['reason','employeeRemark'],'bound'],
     'leave.cancel_own_request':[false,false,'self',false,false,1,[],'bound'],
     'leave.decide_request':[true,true,'others',false,true,1,['decision','rejectReason'],'bound'],
     'leave.edit_own_request':[false,true,'self',false,false,1,['reason','employeeRemark'],'bound'],
@@ -274,9 +281,16 @@ describe('the Leave pilot',()=>{
 
  it('applying takes a date range as full days or a half day, and nothing the server decides',()=>{
   const apply=tool('leave.apply').input,request={employmentId:GUID,leaveTypeId:GUID,startDate:'2026-12-21',endDate:'2026-12-23'};
-  expect(inputKeys(tool('leave.apply'))).toEqual(['durationType','employeeRemark','employmentId','endDate','leaveTypeId','reason','startDate']);
+  expect(inputKeys(tool('leave.apply'))).toEqual(['durationType','employeeRemark','employmentId','endDate','halfDayEdge','leaveTypeId','reason','startDate']);
   expect(apply.safeParse(request).success).toBe(true);
   for(const durationType of ['full_day','half_day_am','half_day_pm'])expect(apply.safeParse({...request,durationType}).success,durationType).toBe(true);
+  // b19e17cd: a half day on the first or last date is a proposal; requestLeave decides (its refusals are the contract's).
+  for(const halfDayEdge of ['first','last'])expect(apply.safeParse({...request,halfDayEdge}).success,halfDayEdge).toBe(true);
+  expect(inputKeys(tool('leave.preview_application'))).toEqual(['durationType','employmentId','endDate','halfDayEdge','leaveTypeId','startDate']);
+  expect(tool('leave.preview_application').input.safeParse({...request,halfDayEdge:'last'}).success).toBe(true);
+  expect(tool('leave.apply').refusals).toContain('half_day_not_working_day');
+  for(const bad of [{...request,halfDayEdge:'middle'},{...request,halfDayEdge:'AM'},{...request,halfDayEdge:null}])
+   expect(apply.safeParse(bad).success,JSON.stringify(bad)).toBe(false);
   for(const bad of [{...request,durationType:'hourly'},{...request,startDate:'21/12/2026'},{...request,endDate:'2026-02-30'},{...request,employmentId:'someone'},
    {...request,today:'2020-01-01'},{...request,unpaidConsent:true},{...request,overrideConsent:['convert:unpaid']},{...request,reason:''},{startDate:'2026-12-21',endDate:'2026-12-23'}])
    expect(apply.safeParse(bad).success,JSON.stringify(bad)).toBe(false);

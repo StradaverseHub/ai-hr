@@ -1,0 +1,202 @@
+[
+ {
+  "name": "lifecycle.my_work",
+  "pack": "lifecycle",
+  "effect": "read",
+  "purpose": "The caller's own onboarding or offboarding (where it stands, the date, their tasks, documents, items to return and equipment), and the tasks and item returns assigned to them on other employees' cases, soonest due first, at most twenty-five cases. No employee or case number.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "ownCases",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.module",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.state",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.joinDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "ownCases.lastDay",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "ownCases.tasks",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.tasks.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "ownCases.tasks.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.tasks.dueOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "ownCases.tasks.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.tasks.required",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.documents",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.documents.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "ownCases.documents.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.returns",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.returns.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "ownCases.returns.kind",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.returns.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.returns.dueOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "ownCases.returns.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.returns.reported",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.equipment",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.equipment.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "ownCases.equipment.kind",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.equipment.handedOver",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.equipment.receipt",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.module",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.state",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.employee",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "assigned.joinDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "assigned.lastDay",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "assigned.tasks",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.tasks.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "assigned.tasks.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.tasks.dueOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "assigned.tasks.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.returns",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.returns.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "assigned.returns.kind",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.returns.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.returns.dueOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "assigned.returns.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "moreAssigned",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ }
+]

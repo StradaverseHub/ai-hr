@@ -15,6 +15,7 @@ import { assertAiPresentationPrincipalTx, assertAiPrincipalTx } from './ai-princ
 import { isZeroCapped } from './ai-zero-cap';
 import {aiSpendPresentationStatusTx} from './ai-spend-management';
 import { agentSwitchStatesTx, type AgentFeature } from './agent-principal';
+import { actorDisplayNamesTx } from './actor-display-names';
 import {AI_MANAGEMENT_SECTIONS,type AiManagementSection} from '../lib/ai/management-sections';
 
 export class AiControlError extends Error {}
@@ -152,9 +153,12 @@ async function readAiManagement(ctx:SessionContext,search:string,runFilter:AiRun
     // without a named administrator does not run until somebody switches it off and on again.
     const switches = await agentSwitchStatesTx(tx, fresh);
     const switchedBy = switches.flatMap(s => s.state === 'attributed' ? [s.userId] : []);
-    const switchNames = new Map(switchedBy.length ? Array.from(await tx.execute<{id:string;label:string}>(sql`
-      select u.id,coalesce(p.full_name,u.workos_user_id) as label from app_user u left join person p on p.id=u.person_id
-      where u.tenant_id=${ctx.tenantId}::uuid and u.id in (${sql.join(switchedBy.map(id=>sql`${id}::uuid`),sql`,`)})`)).map(r=>[r.id,r.label]) : []);
+    // 0bf0b3f9 D3 option A: the switching administrator's name comes from app.actor_display_names (one call for these
+    // ids), not a person join under row security, so a company-scoped administrator still sees who switched it on.
+    const switchActorNames = switchedBy.length ? await actorDisplayNamesTx(tx, switchedBy) : new Map<string,string>();
+    const switchNames = new Map(switchedBy.length ? Array.from(await tx.execute<{id:string;subject:string|null}>(sql`
+      select u.id::text as id,u.workos_user_id as subject from app_user u
+      where u.tenant_id=${ctx.tenantId}::uuid and u.id in (${sql.join(switchedBy.map(id=>sql`${id}::uuid`),sql`,`)})`)).map(r=>[r.id,switchActorNames.get(r.id.toLowerCase())??r.subject]) : []);
     const agentSwitches: Partial<Record<AgentFeature,{state:'attributed';by:string|null;at:Date}|{state:'unattributed'|'off'}>> =
       Object.fromEntries(switches.map(s => [s.feature, s.state === 'attributed' ? {state:s.state,by:switchNames.get(s.userId)??null,at:s.at} : {state:s.state}]));
     const companyRows = await tx.select({id:company.id,label:company.legalName}).from(company)

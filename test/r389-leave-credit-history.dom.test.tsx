@@ -192,7 +192,7 @@ describe('r389 · the Leave Credit History table', () => {
     expect((form.querySelector('input[name="back"]') as HTMLInputElement).value).toBe('tab=all&size=20');
     fireEvent.click(cancels[0]);
     const dialog = screen.getByRole('alertdialog');
-    expect(dialog.textContent).toContain('Cancel this Leave Credit request?');
+    expect(dialog.textContent).toContain('Cancel this Replacement Credit request?');
     expect(dialog.textContent).toContain('26/09/2026, 27/09/2026');
   });
 
@@ -200,7 +200,7 @@ describe('r389 · the Leave Credit History table', () => {
     show();
     fireEvent.click(within(rowOf(PENDING)).getByTestId('lch-view'));
     const panel = screen.getByRole('dialog');
-    expect(panel.textContent).toContain('Leave Credit request · Request 3F9A2C1D');
+    expect(panel.textContent).toContain('Replacement Credit request · Request 3F9A2C1D');
     const att = within(panel).getByTestId('lch-attendance');
     expect(att.textContent).toContain('18:00');
     expect(att.textContent).toContain('22:05');

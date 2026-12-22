@@ -31,8 +31,8 @@ describe('My Leave uses the shared sidebar flyout',()=>{
   expect(within(panel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/leave','/leave/history','/leave/credit','/leave/credit-details','/leave/details','/leave/tracker?calendar=1']);
   expect(within(panel).getByRole('link',{name:'Leave Request Status'})).toHaveAttribute('aria-current','page');
   expect(within(panel).getByRole('link',{name:'Leave Request'})).not.toHaveAttribute('aria-current');
-  expect(within(panel).getByRole('link',{name:'Leave Credit Status'})).not.toHaveAttribute('aria-current');
-  expect(within(panel).getByRole('link',{name:'Leave Credit Details'})).not.toHaveAttribute('aria-current');
+  expect(within(panel).getByRole('link',{name:'Replacement Credit Status'})).not.toHaveAttribute('aria-current');
+  expect(within(panel).getByRole('link',{name:'Replacement Credit Details'})).not.toHaveAttribute('aria-current');
   expect(within(panel).getAllByRole('link').filter(link=>link.getAttribute('aria-current')==='page').map(link=>link.getAttribute('href'))).toEqual(['/leave/history']);
   // The old name is gone from the panel, not merely joined by the new one.
   expect(within(panel).queryByRole('link',{name:'Leave Overview'})).toBeNull();
@@ -56,19 +56,19 @@ describe('My Leave uses the shared sidebar flyout',()=>{
   const coreLeave=screen.getByRole('button',{name:messages.nav.moduleLeave});expect(coreLeave.classList.contains('bg-accent')).toBe(true);
   expect(screen.queryByRole('button',{name:messages.nav.moduleAttendance})).toBeNull();
   fireEvent.click(coreLeave);const corePanel=screen.getByRole('navigation',{name:messages.nav.moduleLeave});expect(within(corePanel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/leave','/leave/history','/leave/details','/leave/tracker?calendar=1']);
-  expect(within(corePanel).queryByRole('link',{name:'Leave Credit Status'})).toBeNull();expect(within(corePanel).queryByRole('link',{name:'Leave Credit Details'})).toBeNull();
+  expect(within(corePanel).queryByRole('link',{name:'Replacement Credit Status'})).toBeNull();expect(within(corePanel).queryByRole('link',{name:'Replacement Credit Details'})).toBeNull();
  });
  it.each([
-  {path:'/leave/credit',active:'Leave Credit Status',inactive:'Leave Credit Details'},
-  {path:'/leave/credit-details',active:'Leave Credit Details',inactive:'Leave Credit Status'},
+  {path:'/leave/credit',active:'Replacement Credit Status',inactive:'Replacement Credit Details'},
+  {path:'/leave/credit-details',active:'Replacement Credit Details',inactive:'Replacement Credit Status'},
  ])('offers both credit entries only with toil and lights only the current link on $path',({path,active,inactive})=>{
   location.path=path;
   const off=show(false,['attendance']);
   // The Leave module remains available while its paid credit children are absent.
   fireEvent.click(screen.getByRole('button',{name:messages.nav.moduleLeave}));
   expect(within(screen.getByRole('navigation',{name:messages.nav.moduleLeave})).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/leave','/leave/history','/leave/details','/leave/tracker?calendar=1']);
-  expect(within(screen.getByRole('navigation',{name:messages.nav.moduleLeave})).queryByRole('link',{name:'Leave Credit Status'})).toBeNull();
-  expect(within(screen.getByRole('navigation',{name:messages.nav.moduleLeave})).queryByRole('link',{name:'Leave Credit Details'})).toBeNull();
+  expect(within(screen.getByRole('navigation',{name:messages.nav.moduleLeave})).queryByRole('link',{name:'Replacement Credit Status'})).toBeNull();
+  expect(within(screen.getByRole('navigation',{name:messages.nav.moduleLeave})).queryByRole('link',{name:'Replacement Credit Details'})).toBeNull();
   off.unmount();
   show(false,['toil']);
   const leave=screen.getByRole('button',{name:messages.nav.moduleLeave});

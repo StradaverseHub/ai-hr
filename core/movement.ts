@@ -2,6 +2,7 @@ import { assertDirectSuperiorCandidateTx, writeDirectSuperiorTx, DirectSuperiorA
 import { alignedInformationDateSql, withAlignedInformationDate } from './information-correction-date';
 import {readMovementHistoryPayTx} from './movement-history-pay';
 import {movementGradeEvidence} from '../lib/movement-grade-evidence';
+import {recordBenefitPeriodSnapshotTx,replaceBenefitPeriodSnapshotsTx} from './benefit-period-snapshot';
 import {movementPayrollWindows} from '../lib/movement-payroll-windows';
 import {resolveOrganisationProjectionAssignmentTx} from './organisation-projection-lineage';
 import {withMovementPayrollWindowsTx,withContractPostingPayrollDeferralTx,markWorkforcePayrollInputsChangedTx} from './workforce-payroll-invalidation';
@@ -1239,7 +1240,10 @@ export async function latestAppliedMovementForCorrectionDateTx(tx: Tx, tenantId:
 /** Batched canonical lifecycle projection for an already-authorized report snapshot. All database
  * reads are outside the employment loop; projectRows consumes the same preloaded facts as History.
  * No correction affordances, current compensation or employee names are exposed by this seam. */
-export async function movementReportFactsTx(tx: Tx, tenantId: string, employmentIds: readonly string[], asOfDates: readonly string[] = []) {
+export async function movementReportFactsTx(tx: Tx, tenantId: string, employmentIds: readonly string[], asOfDates: readonly string[] = [],
+  /** 7ee0135e — also place the grade on the hire date and on every row's own Effective Date, from the same
+   * in-memory replay, so a caller that needs grade periods does not have to guess its dates before the read. */
+  options: {placeAtRowDates?: boolean} = {}) {
   const ids = [...new Set(employmentIds)];
   if (ids.length > 10000) throw new Error('Movement report scope exceeds 10000 employments.');
   if (!ids.length) return [];
@@ -1290,7 +1294,7 @@ export async function movementReportFactsTx(tx: Tx, tenantId: string, employment
       return !!previous&&previous.basicSalary!==current.basicSalary;
     });
     facts.push({employmentId: emp.id, hireDate:emp.hiredOn,
-      placements:[...new Set(asOfDates)].map(date=>{
+      placements:[...new Set([...asOfDates,...(options.placeAtRowDates?[emp.hiredOn,...projected.rows.map(row=>row.effectiveDate)]:[])])].map(date=>{
         return {date,...gradeEvidence.at(date)};
       }),rows: projected.rows.map(row => ({
       id: row.id, kind: row.kind, behaviourKind: projected.resolvedTypes.get(row.kind)?.behaviourKind ?? row.kind,
@@ -3422,6 +3426,10 @@ async function applyComparisonLegsTx(
     }
 
     if (gradeChanged) {
+      // 7ee0135e Stage 2 — record the OUTGOING Job Grade period's entitlement tables while the old grade is still in
+      // place (core/benefit-period-snapshot.ts). Write-once audit for the Benefit Effective card; nothing that
+      // decides entitlement, balances, approvals or pay reads it.
+      await recordBenefitPeriodSnapshotTx(tx, ctx, { employmentId: p.employmentId, movementId: groupId, effectiveDate: p.effectiveDate });
       await setEmploymentGrade(
         ctx,
         { employmentId: p.employmentId, gradeId: dGrade ?? null, movement: tag({ withRemarks: true }) },
@@ -5376,6 +5384,9 @@ async function reverseLegTx(
         .where(eq(employment.id, employmentId))
         .limit(1);
       if (!emp || (emp.gradeId ?? null) !== ((p.after as string | null) ?? null)) return;
+      // 7ee0135e Stage 2 — the movement being undone no longer ends a Job Grade period: retire its recorded tables.
+      const undone = tagOf(e)?.groupId;
+      if (undone) await replaceBenefitPeriodSnapshotsTx(tx, ctx, { employmentId, movementId: undone });
       await setEmploymentGrade(ctx, { employmentId, gradeId: (p.before as string | null) ?? null, movement: tag }, tx);
       return;
     }

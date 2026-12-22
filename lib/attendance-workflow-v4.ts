@@ -1,10 +1,14 @@
 /** Explicit v4 configuration. Existing v1/v2/v3 parsing and frozen routes keep their meanings. */
 import {z} from 'zod';
 import {attendanceLevelName,validateAttendanceWorkflow,type AttendanceWorkflowInput} from './attendance-workflow';
+import {attendanceSourceTurn,attendanceStageBySource} from './attendance-source-turn';
 import {ATTENDANCE_V3_LIMITS,AttendanceLevelError,parseAttendanceV3Route,resolveAttendanceV3Route,type AttendanceV3Source,type AttendanceV3Identity,type AttendanceV3Resolver,type AttendanceV3Participant,type AttendanceV3ParticipantDecision,type AttendanceV3LevelProgress} from './attendance-workflow-v3';
 export type AttendanceV4Mode='any_one'|'all_required'|'sequential';
 /** escalateAfterDays: optional Escalation Approval period, whole calendar days 1-365 (5141). The final level never escalates. */
-export type AttendanceV4Level={name:string;mode:AttendanceV4Mode;sources:AttendanceV3Source[];hrAlternative:boolean;escalateAfterDays?:number};
+/** sequentialSources (3eb2a3f8, 10340): process the sources one by one, in their listed order; the mode then applies within
+ * each source. Written only when ticked (absent = false), refused with mode 'sequential' or fewer than two sources. The
+ * 'sequential' mode stays readable for stored versions and frozen requests; the editor no longer offers it. */
+export type AttendanceV4Level={name:string;mode:AttendanceV4Mode;sources:AttendanceV3Source[];hrAlternative:boolean;escalateAfterDays?:number;sequentialSources?:true};
 export const ATTENDANCE_ESCALATION_DAYS={min:1,max:365} as const;
 export function validAttendanceEscalationDays(value:unknown):value is number{return typeof value==='number'&&Number.isInteger(value)&&value>=ATTENDANCE_ESCALATION_DAYS.min&&value<=ATTENDANCE_ESCALATION_DAYS.max;}
 export type AttendanceCcSource=AttendanceV3Source|{kind:'custom_email';addresses:string[]};
@@ -33,10 +37,10 @@ export function parseAttendanceV4Route(raw:unknown):AttendanceV4Route {
  if(!object(raw)||!exact(raw,['routingVersion','stages','cc'])||raw.routingVersion!==4||!Array.isArray(raw.stages)||raw.stages.length<1||raw.stages.length>ATTENDANCE_V3_LIMITS.levels)fail(null);
  const employmentIds=new Set<string>();let total=0;
  const stages=raw.stages.map((entry,index):AttendanceV4Level=>{
-  const escalates=object(entry)&&Object.hasOwn(entry,'escalateAfterDays');
-  if(!object(entry)||!exact(entry,escalates?['name','mode','sources','hrAlternative','escalateAfterDays']:['name','mode','sources','hrAlternative'])||typeof entry.name!=='string'||entry.name.length>100||typeof entry.hrAlternative!=='boolean'||escalates&&(!validAttendanceEscalationDays(entry.escalateAfterDays)||index===(raw.stages as unknown[]).length-1))fail(index,'invalid_level');
-  if(!['any_one','all_required','sequential'].includes(String(entry.mode)))fail(index,'invalid_mode');
-  if(!Array.isArray(entry.sources)||!entry.sources.length||entry.sources.length>ATTENDANCE_V3_LIMITS.participantsPerLevel)fail(index,'invalid_source');
+  const escalates=object(entry)&&Object.hasOwn(entry,'escalateAfterDays'),bySource=object(entry)&&Object.hasOwn(entry,'sequentialSources');
+  if(!object(entry)||!exact(entry,['name','mode','sources','hrAlternative',...(escalates?['escalateAfterDays']:[]),...(bySource?['sequentialSources']:[])])||typeof entry.name!=='string'||entry.name.length>100||typeof entry.hrAlternative!=='boolean'||escalates&&(!validAttendanceEscalationDays(entry.escalateAfterDays)||index===(raw.stages as unknown[]).length-1)||bySource&&entry.sequentialSources!==true)fail(index,'invalid_level');
+  if(!['any_one','all_required','sequential'].includes(String(entry.mode))||bySource&&entry.mode==='sequential')fail(index,'invalid_mode');
+  if(!Array.isArray(entry.sources)||!entry.sources.length||entry.sources.length>ATTENDANCE_V3_LIMITS.participantsPerLevel||bySource&&entry.sources.length<2)fail(index,'invalid_source');
   const sources=entry.sources.map(value=>source(value,index));
   if(entry.hrAlternative&&(sources.length!==1||sources[0].kind!=='direct_manager'))fail(index,'invalid_source');
   let count=0;
@@ -45,7 +49,7 @@ export function parseAttendanceV4Route(raw:unknown):AttendanceV4Route {
    if(item.kind==='specific_employee')for(const id of item.employmentIds){if(employmentIds.has(id))fail(index,'duplicate_employment');employmentIds.add(id);}
   }
   total+=count;if(count>ATTENDANCE_V3_LIMITS.participantsPerLevel||total>ATTENDANCE_V3_LIMITS.participantsPerWorkflow)fail(index,'too_many_participants');
-  return {name:attendanceLevelName(index),mode:entry.mode as AttendanceV4Mode,sources,hrAlternative:entry.hrAlternative,...(escalates?{escalateAfterDays:entry.escalateAfterDays as number}:{})};
+  return {name:attendanceLevelName(index),mode:entry.mode as AttendanceV4Mode,sources,hrAlternative:entry.hrAlternative,...(escalates?{escalateAfterDays:entry.escalateAfterDays as number}:{}),...(bySource?{sequentialSources:true as const}:{})};
  });
  if(!Array.isArray(raw.cc)||raw.cc.length>20)throw new AttendanceCcError('invalidCc');
  let recipients=0;
@@ -107,6 +111,7 @@ export async function resolveAttendanceV4Route(raw:unknown,applicant:AttendanceV
 }
 /** Read projection only. The immutable SQL participant owner remains the decision authority. */
 export function attendanceV4LevelProgress(level:AttendanceV4FrozenLevel,evidence:readonly AttendanceV3ParticipantDecision[],index:number):AttendanceV3LevelProgress {
+ if(attendanceStageBySource(level))return sourceTurnProgress(level,evidence,index);
  const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  const slots=level.approvers.map(actor=>actor.slot),hr=`${index}:hr`,seen=new Set<string>(),people=new Set<string>(),users=new Set<string>();let rejected=false;
  if(!slots.length&&!level.hrAlternative)throw new AttendanceLevelError({code:'invalid_evidence',levelIndex:index});
@@ -118,9 +123,38 @@ export function attendanceV4LevelProgress(level:AttendanceV4FrozenLevel,evidence
  const complete=rejected||seen.has(hr)||(level.mode==='any_one'?evidence.length>0:slots.length>0&&evidence.length===slots.length),remaining=complete?[]:slots.filter(slot=>!seen.has(slot));
  return {complete,rejected,pendingSlots:complete?[]:[...(level.mode==='sequential'?remaining.slice(0,1):remaining),...(level.hrAlternative?[hr]:[])]};
 }
+/** 3eb2a3f8: sources one by one. Each record must belong to the source whose turn it was when it was made. */
+function sourceTurnProgress(level:AttendanceV4FrozenLevel,evidence:readonly AttendanceV3ParticipantDecision[],index:number):AttendanceV3LevelProgress {
+ const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i,people=new Set<string>(),users=new Set<string>(),seen:{participantSlot:string;decision:string}[]=[];
+ if(!level.approvers.length)throw new AttendanceLevelError({code:'invalid_evidence',levelIndex:index});
+ for(const record of evidence){
+  const turn=attendanceSourceTurn(level,seen);
+  if(!uuid.test(record.actualPersonId)||!uuid.test(record.actualUserId)||!turn.activeSlots.includes(record.slot)||people.has(record.actualPersonId.toLowerCase())||users.has(record.actualUserId.toLowerCase())||!['approved','rejected'].includes(record.decision))throw new AttendanceLevelError({code:'invalid_evidence',levelIndex:index});
+  people.add(record.actualPersonId.toLowerCase());users.add(record.actualUserId.toLowerCase());seen.push({participantSlot:record.slot,decision:record.decision});
+ }
+ const turn=attendanceSourceTurn(level,seen),complete=turn.complete||turn.rejected;
+ return {complete,rejected:turn.rejected,pendingSlots:complete?[]:turn.activeSlots};
+}
 
 /** A new Direct Superior source starts one step above the deepest earlier Direct Superior level (max 5). */
 export function nextAttendanceSuperiorDepth(previous:readonly AttendanceV4Level[]):number{
  const depths=previous.flatMap(level=>level.sources.flatMap(source=>source.kind==='direct_manager'?[source.depth]:[]));
  return Math.min(5,(depths.length?Math.max(...depths):0)+1);
+}
+/**
+ * Board 3eb2a3f8, decision D1: the editor no longer offers Sequential Approval as a mode. A stored 'sequential' level
+ * opens as Everyone Needs to Approve with sources one by one, and a named source listing several people is split into
+ * one source per person in the same order, so "one person at a time, in the listed order" stays exactly as it was.
+ * Presentation only (D2): nothing changes until HR saves, and saving creates a new version as always.
+ */
+export function attendanceV4EditorLevels(levels:readonly AttendanceV4Level[]):{levels:AttendanceV4Level[];converted:number[];split:boolean}{
+ const converted:number[]=[];let split=false;
+ const mapped=levels.map((level,index):AttendanceV4Level=>{
+  if(level.mode!=='sequential')return level;
+  converted.push(index);
+  const sources=level.sources.flatMap((source):AttendanceV3Source[]=>source.kind==='specific_employee'&&source.employmentIds.length>1?(split=true,source.employmentIds.map(id=>({kind:'specific_employee',employmentIds:[id]}))):[source]);
+  const {sequentialSources:_old,...rest}=level;
+  return {...rest,mode:'all_required',sources,...(sources.length>1?{sequentialSources:true as const}:{})};
+ });
+ return {levels:mapped,converted,split};
 }
