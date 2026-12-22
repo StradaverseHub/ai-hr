@@ -4,17 +4,21 @@
  *     areas (core/tool-catalogue/menu.ts), or none. Nothing else of the path is kept.
  *  2. The switch (D1): an operator server setting, off unless it lists the company; only the floating chat; with the
  *     contract unapproved, the old path with a note, never the fixed tools.
- *  3. The provider-data contract ask_page_turn_v1: declared for hr_assistant, no approval record, so the gateway refuses
- *     every send as unreviewed; its capture admits only the five fixed tools and final_answer, and refuses a request
+ *  3. The provider-data contract ask_page_turn_v1: declared for hr_assistant, approved for staging by the owner on 22 Dec
+ *     2026 for the current transform digest only (any other digest, or an installation without the approval, is refused
+ *     as unreviewed); its capture admits only the five fixed tools and final_answer, and refuses a request
  *     whose tool results or declarations hold a record id, without cleaning it.
  *  4. The runner's two hooks (spec v35): a fixed-tools turn is sent the fixedTools instructions and link note, a binding
  *     with its own disclosure discloses with the turn's ledger and policy (a throw withholds the result), and a result
  *     names the read it counts as. A native turn is unchanged. */
 import {afterEach,describe,expect,it,vi} from 'vitest';
-const review=vi.hoisted(()=>({askPage:'real' as 'real'|'approved'}));
-// Test isolation only, not an approval: `approved` stands for a future owner approval; `real` is the real record set.
+const review=vi.hoisted(()=>({askPage:'real' as 'real'|'approved'|'unapproved'}));
+// Test isolation only, never an approval: `real` is the real record set (the owner approved ask_page_turn_v1 for staging on
+// 22 Dec 2026, 01:11:34Z); `approved` holds it approved whatever the record set; `unapproved` stands for an installation or
+// a transform digest without that approval, so the not-approved path stays tested now the real record exists.
 vi.mock('../lib/ai/provider-data-reviews',async original=>{const actual=await original<typeof import('../lib/ai/provider-data-reviews')>();
- return{...actual,providerDataReviewStatus:(contractId:string)=>contractId==='ask_page_turn_v1'&&review.askPage==='approved'?'approved':actual.providerDataReviewStatus(contractId)};});
+ return{...actual,providerDataReviewStatus:(contractId:string)=>contractId!=='ask_page_turn_v1'||review.askPage==='real'?actual.providerDataReviewStatus(contractId)
+  :review.askPage==='approved'?'approved':'pending'};});
 import type {SessionContext} from '../db/client';
 import {PAGE_MENU_AREAS,PAGE_MENU_AREA_KEYS,isPageMenuArea,pageMenuArea} from '../lib/ai/page-menu-area';
 import {TOOL_MENU_AREAS,TOOL_MENU_ENTRIES} from '../core/tool-catalogue/menu';
@@ -80,11 +84,15 @@ describe('the switch (D1)',()=>{
  });
  it('applies only to the floating chat, and while the contract is not approved gives the old path with a note',()=>{
   vi.stubEnv(ASK_PAGE_COMPANIES_VAR,COMPANY_A);
+  review.askPage='unapproved';
   expect(askPageRoute(COMPANY_A,false)).toBe('off');
   expect(askPageRoute(COMPANY_A,true)).toBe('unavailable');
   for(const value of [undefined,null,42,''])expect(askPageRoute(value,true)).toBe('off');
   review.askPage='approved';
   expect(askPageRoute(COMPANY_A,true)).toBe('fixed');expect(askPageRoute(COMPANY_A,false)).toBe('off');expect(askPageRoute(COMPANY_B,true)).toBe('off');
+  // The real record set: the owner's staging approval, so a listed company gets the fixed tools.
+  review.askPage='real';
+  expect(askPageRoute(COMPANY_A,true)).toBe('fixed');expect(askPageRoute(COMPANY_B,true)).toBe('off');
  });
 });
 
@@ -99,12 +107,17 @@ const refusedAs=(run:()=>unknown,reason:string)=>{let caught:unknown;try{run();}
  expect(caught).toBeInstanceOf(AiPrivacyGateError);expect((caught as AiPrivacyGateError).reason).toBe(reason);};
 
 describe('the provider-data contract ask_page_turn_v1',()=>{
- it('is declared for the Assistant\'s conversations, with no approval record, so the gateway refuses every send',()=>{
+ it('is declared for the Assistant\'s conversations; approved for this digest only, so any other digest is refused',()=>{
   expect(ASK_PAGE_CONTRACT).toBe('ask_page_turn_v1');
   expect([...ASK_PAGE_TOOLS]).toEqual([...FIXED_TOOL_NAMES]);expect(ASK_PAGE_FINAL_TOOL).toBe(HARNESS_SPEC.offer.finalTool);
-  expect(PROVIDER_DATA_REVIEW_RECORDS.filter(row=>row.contractId===ASK_PAGE_CONTRACT)).toEqual([]);
-  expect(providerDataReviewStatus(ASK_PAGE_CONTRACT)).toBe('pending');
-  refusedAs(()=>assertProviderDataContractReviewed(ASK_PAGE_CONTRACT,PROVIDER_DATA_TRANSFORM_SOURCE_DIGEST),'unreviewed');
+  // The owner's staging approval (22 Dec 2026, 01:11:34Z): one record, bound to the current transform digest.
+  const records=PROVIDER_DATA_REVIEW_RECORDS.filter(row=>row.contractId===ASK_PAGE_CONTRACT);
+  expect(records).toHaveLength(1);expect(records[0].status).toBe('approved');expect(records[0].sourceDigest).toBe(PROVIDER_DATA_TRANSFORM_SOURCE_DIGEST);
+  expect(providerDataReviewStatus(ASK_PAGE_CONTRACT)).toBe('approved');
+  expect(()=>assertProviderDataContractReviewed(ASK_PAGE_CONTRACT,PROVIDER_DATA_TRANSFORM_SOURCE_DIGEST)).not.toThrow();
+  // Not approved: a transform digest the approval was not given for is refused by the real gate, not cleaned.
+  refusedAs(()=>assertProviderDataContractReviewed(ASK_PAGE_CONTRACT,'0'.repeat(64)),'unreviewed');
+  review.askPage='unapproved';expect(providerDataReviewStatus(ASK_PAGE_CONTRACT)).toBe('pending');
   expect(privateTaskDescriptor(ASK_PAGE_CONTRACT,'hr_assistant',source())).toBe(ASK_PAGE_DESCRIPTOR);
   expect(ASK_PAGE_DESCRIPTOR.operation).toBe('conversation');
   refusedAs(()=>privateTaskDescriptor(ASK_PAGE_CONTRACT,'report_insight',source()),'unsupported');

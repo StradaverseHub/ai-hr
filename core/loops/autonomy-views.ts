@@ -11,7 +11,8 @@
  * row-level security (migrations 0960 and 0963). Only a group administrator may change a level (canChange). */
 import {and,desc,eq,gte,inArray,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../../db/client';
-import {appUser,company,employment,person} from '../../db/schema';
+import {company,employment,person} from '../../db/schema';
+import {actorDisplayNamesTx} from '../actor-display-names';
 import {terasLoopCase} from '../../db/teras-schema';
 import {terasLoopAction,terasLoopActionUndo} from '../../db/teras-autonomy-schema';
 import {isAdmin,isGroupAdmin} from '../../lib/authz-model';
@@ -40,10 +41,11 @@ export type LoopAutonomyDetail=Readonly<{workerId:LoopId;maxLevel:AutonomyLevel;
  usesCondition:boolean;siteExitRecorded:boolean;windowDays:number;companies:readonly AutonomyCompany[];actions:readonly AutonomyActionView[];figures:AutonomyFigures;
  samples:readonly AutonomySample[]}>;
 
-async function namesTx(tx:Tx,userIds:readonly string[]){
+// 0bf0b3f9 D3 option A: who changed a level, set a condition or reviewed a sample is named through app.actor_display_names
+// (one statement per call), so a company-scoped administrator still sees an actor whose person row lies outside their companies.
+async function namesTx(tx:Tx,userIds:readonly string[]):Promise<Map<string,string|null>>{
  if(!userIds.length)return new Map<string,string|null>();
- const rows=await tx.select({id:appUser.id,name:person.fullName}).from(appUser).leftJoin(person,eq(person.id,appUser.personId)).where(inArray(appUser.id,[...userIds]));
- return new Map(rows.map(row=>[row.id,row.name??null]));
+ return actorDisplayNamesTx(tx,userIds);
 }
 
 export async function loopAutonomyDetail(ctx:SessionContext,workerId:unknown,options:Readonly<{now?:Date}>={}):Promise<LoopAutonomyDetail>{

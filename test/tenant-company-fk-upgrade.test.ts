@@ -528,6 +528,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13730,version:'7',when:1795495010330,tag:'10330_benefit_period_snapshot',breakpoints:true},
  // 21 Dec 2026 (board 3eb2a3f8, 10340, PROVISIONAL) — sequential approval by approver source: resolve_v4, v3_outstanding and v3_completed bodies only. No table, column or company/tenant key.
  {idx:13740,version:'7',when:1795495010340,tag:'10340_attendance_sequential_sources',breakpoints:true},
+ // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
+ {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2151,6 +2153,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.support_ticket_desk_recipients(uuid)',app:true},
    // 10280 (AI-native P1-7): the team efficiency counts, for a Workforce insights holder.
    {fn:'app.ai_team_efficiency(text,timestamp with time zone,timestamp with time zone)',app:true},
+   // 10360 (board 0bf0b3f9 D3): the persons of the tenant that have an employment, read once per statement by person_rls and
+   // employee_statutory_my_rls for a company-scoped HR administrator; evaluated under every role reading either table.
+   {fn:'app.employed_person_ids()',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
+   {fn:'app.actor_display_names(uuid[])',app:true},
    // 9110 (189d139a): budget sharing within a Business Unit — the exemption's save and attachments, a review's transfers,
    // and the transfer commands (lock, raise, decide, reverse); the pair check, row read and Exemptions section stay owner-only.
    {fn:'app.reward_budget_sharing_section(uuid,uuid)',app:false},
@@ -2549,7 +2555,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    const out:string[]=[];
    for(const expression of [
     `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and (((select app.is_admin()) or (id=any((select app.visible_person_ids())::uuid[]))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and (app.can_admin_payroll_for(e.company_id) or app.can_admin_perfcomp_for(e.company_id))))))`,
-    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((select app.is_admin()) or (id in(select unnest((select app.access_visible_person_ids())))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and e.company_id=any((select app.employment_partner_companies())::uuid[])))))`]){
+    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((select app.is_admin()) or (id in(select unnest((select app.access_visible_person_ids())))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and e.company_id=any((select app.employment_partner_companies())::uuid[])))))`,
+    // 10360 (board 0bf0b3f9 D3): the administrator arm scoped to the group administrator, or a company-scoped administrator
+    // for persons with no employment (the rest of their people pass the visible-person set).
+    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((((select app.is_group_admin()) or ((select app.is_admin()) and not (id in (select unnest((select app.employed_person_ids())))))) or (id=any((select app.visible_person_ids())::uuid[]))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and (app.can_admin_payroll_for(e.company_id) or app.can_admin_perfcomp_for(e.company_id))))))`]){
     await tx.unsafe('create policy performance_expected_person on public.person for select to ai_hr_app using ('+expression+')');
     const [row]=await tx<{qual:string}[]>`select qual from pg_policies where schemaname='public' and tablename='person' and policyname='performance_expected_person'`;
     out.push(row.qual);await tx.unsafe('drop policy performance_expected_person on public.person');
@@ -2559,8 +2568,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const isPersonPolicy=(row:(typeof beforePerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='person'&&row.policyname==='person_rls';
   const beforePerson=beforePerformancePrivileges.policies.find(isPersonPolicy),afterPerson=afterPerformancePrivileges.policies.find(isPersonPolicy);
   expect(beforePerson?.qual).toBe(expectedPersonQuals[0]);
-  // 7245 restored the 0676 text after 7240's restatement (expectedPersonQuals[1]).
-  expect(afterPerson?.qual).toBe(expectedPersonQuals[0]);
+  // 7245 restored the 0676 text after 7240's restatement (expectedPersonQuals[1]); 10360 then scoped its administrator
+  // arm (expectedPersonQuals[2]). Nothing else of the policy changed.
+  expect(afterPerson?.qual).toBe(expectedPersonQuals[2]);
   expect({...afterPerson,qual:expectedPersonQuals[0]}).toEqual(beforePerson);
   // 7280 replaced only the per-row delegation term of five leave read policies with the once-per-statement set.
   const delegatedLeavePolicies=['leave_request_rls','leave_approval_step_rls','leave_request_date_rls','replacement_leave_request_rls','replacement_leave_request_date_rls'];
@@ -4484,6 +4494,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(afterPerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:epochOwnerQual,with_check:epochOwnerQual}]);
   expect(beforePerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}]);
   const restoreEpochOwner=(row:PolicyRow):PolicyRow=>isEpochOwner(row)?{...row,qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}:row;
+  // 10360 (board 0bf0b3f9 D3) scoped employee_statutory_my_rls USING's administrator arm to the administrator's companies
+  // (and employment-less persons); WITH CHECK and every other column are unchanged. Checked here, then compared as it was.
+  const isStatutoryMy=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='employee_statutory_my'&&row.policyname==='employee_statutory_my_rls';
+  const beforeStatutoryMy=beforePerformancePrivileges.policies.find(isStatutoryMy)!,afterStatutoryMy=afterPerformancePrivileges.policies.find(isStatutoryMy)!;
+  expect(beforeStatutoryMy.qual).toContain('(app.is_admin() OR app.is_self_person(person_id)');
+  for(const part of ['( SELECT app.is_group_admin() AS is_group_admin)','( SELECT app.admin_company_ids() AS admin_company_ids)','( SELECT app.employed_person_ids() AS employed_person_ids)','app.is_self_person(person_id)','app.can_admin_payroll_for(e.company_id)'])
+   expect(afterStatutoryMy.qual).toContain(part);
+  expect(afterStatutoryMy.qual).not.toContain('(app.is_admin() OR');
+  expect({...afterStatutoryMy,qual:beforeStatutoryMy.qual}).toEqual(beforeStatutoryMy);
+  const restoreStatutoryMy=(row:PolicyRow):PolicyRow=>isStatutoryMy(row)?{...row,qual:beforeStatutoryMy.qual}:row;
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
@@ -4494,7 +4514,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
-     .map(restoreEpochOwner),
+     .map(restoreEpochOwner).map(restoreStatutoryMy),
   };
   // 10010 drops 2126's two row-trigger epoch functions (replaced by statement-trigger functions, listed as added).
   const droppedBy10010=['app.company_org_identity_changed()','app.company_org_source_changed()'];

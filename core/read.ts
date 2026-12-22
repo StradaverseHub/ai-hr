@@ -7131,20 +7131,24 @@ export function auditEvents(ctx: SessionContext, f: AuditFilters = {}): Promise<
         aggregateId: domainEvent.aggregateId,
         eventType: domainEvent.eventType,
         actorType: domainEvent.actorType,
-        actorName: person.fullName,
+        actorName: auditActorName,
         payload: domainEvent.payload,
         occurredAt: domainEvent.occurredAt,
         sequence: domainEvent.sequence,
       })
       .from(domainEvent)
-      .leftJoin(appUser, eq(appUser.id, domainEvent.actorId))
-      .leftJoin(person, eq(person.id, appUser.personId))
       .where(auditWhere(f))
       .orderBy(desc(domainEvent.occurredAt), desc(domainEvent.sequence))
       .limit(limit)
       .offset(f.offset ?? 0),
   ) as Promise<AuditRow[]>;
 }
+
+/** 0bf0b3f9 D3 option A: the acting login's name through app.actor_display_names instead of the reader's own person
+ *  rows (a company-scoped administrator no longer reads other companies' people). It stays inside the page statement,
+ *  so a page is still one statement plus its count: the output expression is evaluated only for the rows the page
+ *  returns (after ORDER BY / LIMIT), at most the page size, one id per call, never the 2000-id limit. */
+const auditActorName = sql<string | null>`(select actor_names.full_name from app.actor_display_names(array[${domainEvent.actorId}]) actor_names)`;
 
 /** How many ledger rows match `f`, ignoring limit/offset — the pager's total. */
 export function auditEventsCount(ctx: SessionContext, f: AuditFilters = {}): Promise<number> {
@@ -7185,14 +7189,12 @@ export function auditEventsPage(
           aggregateId: domainEvent.aggregateId,
           eventType: domainEvent.eventType,
           actorType: domainEvent.actorType,
-          actorName: person.fullName,
+          actorName: auditActorName,
           payload: domainEvent.payload,
           occurredAt: domainEvent.occurredAt,
           sequence: domainEvent.sequence,
         })
         .from(domainEvent)
-        .leftJoin(appUser, eq(appUser.id, domainEvent.actorId))
-        .leftJoin(person, eq(person.id, appUser.personId))
         .where(and(where, seek))
         .orderBy(...(backwards ? [asc(domainEvent.occurredAt), asc(domainEvent.sequence)] : [desc(domainEvent.occurredAt), desc(domainEvent.sequence)]))
         .limit(keysetReadLimit(q)) as Promise<AuditRow[]>;
@@ -7249,12 +7251,22 @@ export function auditActors(
   // (app.audit_filter_actors_legacy); precomputed mode reads the caller's scope anchors. Name resolution and order
   // are unchanged; the user id breaks a tie between equal names (the order was unspecified there before).
   const area = auditAreaTypes(f.module);
+  // 0bf0b3f9 D3 option A: names come from app.actor_display_names, as on the rows, so a company-scoped administrator's
+  // User dropdown names the same actors its rows name. One statement; the ids are named in parts of at most 2000.
   return withTenant(ctx, async (tx) => Array.from(await tx.execute<{ actorId: string | null; actorName: string | null }>(sql`
-    select present.actor_id as "actorId", ${person.fullName} as "actorName"
-    from app.audit_filter_actors(${area.types}, ${area.exclude}::boolean) present(actor_id)
-    left join ${appUser} on ${appUser.id} = present.actor_id
-    left join ${person} on ${person.id} = ${appUser.personId}
-    order by ${person.fullName}, present.actor_id`)));
+    with present as materialized (
+      select actor_id from app.audit_filter_actors(${area.types}, ${area.exclude}::boolean) present(actor_id)
+    ), wanted as (
+      select array_agg(actor_id) as ids from present where actor_id is not null
+    ), named as (
+      select names.id, names.full_name
+      from wanted, generate_series(1, coalesce(cardinality(wanted.ids), 0), 2000) part(start),
+        lateral app.actor_display_names(wanted.ids[part.start:part.start + 1999]) names
+    )
+    select present.actor_id as "actorId", named.full_name as "actorName"
+    from present
+    left join named on named.id = present.actor_id
+    order by named.full_name, present.actor_id`)));
 }
 
 // ─── Approval activity history (bell History tab + /approvals/history) ───────────────────────────────

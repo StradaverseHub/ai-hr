@@ -21,6 +21,7 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { payrollPermissionGrant } from '../db/schema';
+import { actorDisplayNameSql } from './actor-display-names';
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 
 export type LeaveOnBehalfPurpose = 'request' | 'approve';
@@ -279,10 +280,13 @@ export async function leaveOnBehalfQueue(ctx: SessionContext, approverEmployment
     if (!approver) return null;
     const companies = await leaveOnBehalfCompaniesTx(tx, ctx, 'approve');
     const anchor = after ?? null;
+    // 0bf0b3f9 D3 option A: the filer's employment->person join stays (identical where the reader can read that person);
+    // where row security hides it, the filing login (submitted_by_user_id) is named through app.actor_display_names inside
+    // this statement (actorDisplayNameSql), so the queue costs the same statements whoever filed its rows.
     const rows = await tx.execute<LeaveOnBehalfQueueRow>(sql`select lr.id as "leaveRequestId",lr.employment_id as "employmentId",p.full_name as "employeeName",
         e.employee_code as "employeeCode",c.legal_name as company,lt.name as "leaveType",lr.start_date::text as "startDate",lr.end_date::text as "endDate",
         lr.days::text as days,lr.reason,lr.created_at::text as "createdAt",a.step_index as "stepIndex",lr.submitted_by_user_id as "submittedByUserId",
-        sp.full_name as "submittedByName"
+        coalesce(sp.full_name,case when lr.submitted_by_employment_id is not null and sp.id is null then ${actorDisplayNameSql(sql`lr.submitted_by_user_id`)} end) as "submittedByName"
       from (select distinct q.leave_request_id,q.step_index from (${currentLeaveApproversSql(sql`exists(select 1 from employment se where se.id=lr.employment_id and se.company_id=any(${uuidArray(companies.map((x) => x.id))}))`)}) q
         where q.approver_employment_id=${approver.employmentId}::uuid) a
       join leave_request lr on lr.id=a.leave_request_id

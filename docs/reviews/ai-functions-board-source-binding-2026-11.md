@@ -2400,3 +2400,15 @@ Staging batch25 with PR 621 (test only), PR 622 (board 3eb2a3f8, 10340) and PR 6
 Staging batch25 with main 08492575f2 (PR 624, Transaction View): provider-data closure 0dfc8308… → 9b1d5950… . No tool field, contract, purpose or transport change; digest-only re-bind under the standing staging approval.
 
 Staging batch25 without PR 626 (owner 22 Dec: "Release without it"), with PR 625: provider-data closure 9b1d5950… → 90decbe4… . No tool field, contract, purpose or transport change; digest-only re-bind under the standing staging approval.
+
+Staging batch26 with PR 628 (P3-2 Recruitment reads) and PR 630 (P2-7 Ask on every page): provider-data closure 90decbe4… → 542b3480… (2007 files). PR 628 adds recruitment.own_referrals and recruitment.referral_jobs. The owner approved their fields for staging on 22 Dec 2026 at 01:01Z, answering "Approve for staging (Recommended)": statuses, reward state, types and flags sent as written; candidate name, job titles and referral date held; ids, numbers, amounts and contact details never sent. PR 630 adds a new provider contract, recorded below. Production needs its own approval.
+
+### ask_page_turn_v1 owner approval
+
+PR 630 (P2-7 Ask on every page, web) adds the provider-data contract `ask_page_turn_v1`, the protected HARNESS_SPEC v35 with its runner hooks, and the fallback note. The owner approved all three for staging on 22 Dec 2026 at 01:11:34Z, answering "Approve for staging (Recommended)" in the AI REVAMP session, verified as the owner's own answer in that session's transcript. The contract sends tool names, purposes and schemas, each tool's menu page path, the person's screened words, and each tool's output only in its per-tool approved form. It never sends ids, numbers, notes or the open page. Staging only. `AIHR_ASK_EVERY_PAGE_COMPANIES` stays unset, so no company uses it until a separate, leased config change. Production needs its own approval.
+
+Staging batch26 assembled with main 25b49a9cf1 (PR 626 0bf0b3f9 scoped-HR leak fix, migration 10360; PR 631 actor-names follow-up), the PR 630 test fixes (6d058bcf94, adding the '/me/referrals' own_record menu row for PR 628's approved tools) and PR 632 (P3-3 Joiners and leavers team, wording approved by the owner 22 Dec 02:38Z, no tools or fields): provider-data closure 542b3480… → f01d275f… (2008 files). No tool field, contract, purpose or transport change beyond those recorded above; digest-only re-bind under the standing staging approval.
+
+Staging batch26 with main 928d866aa8 (PR 639, gate fix-forward: core/movement-import.ts reads persons once; packs/rewards/service.ts names actors inside the page statements): provider-data closure f01d275f… → af7a3f52… . No tool field, contract, purpose or transport change; digest-only re-bind under the standing staging approval.
+
+Staging batch26 with main a5ba4d33fb (PR 641, second gate fix-forward: actor names folded into the budgeted page statements): provider-data closure af7a3f52… → 5a6214d1… . No tool field, contract, purpose or transport change; digest-only re-bind under the standing staging approval.

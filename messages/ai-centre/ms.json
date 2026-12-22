@@ -2478,6 +2478,11 @@
         "job": "Memantau tarikh akhir yang perlu dipatuhi setiap [[legalEntity.oneLower]]: tempoh percubaan yang tamat tanpa keputusan, dan pasport yang akan tamat tempoh. Seorang manusia membuat susulan dan merekodkan setiap keputusan.",
         "notRunning": "Gelung pasukan ini belum berjalan. Ia hanya membaca; susulan dan rekod keputusan kekal pada seseorang."
       },
+      "joinersLeavers": {
+        "name": "Pasukan pekerja masuk dan keluar",
+        "job": "Menjejaki kerja pada kes setiap pekerja baharu dan pekerja yang keluar: tugas mereka, dokumen mereka dan barang yang perlu dipulangkan. Seorang manusia meluluskan setiap kes, mengesahkan hari bekerja terakhir, menyelesaikan gaji akhir dan menarik balik akses.",
+        "notRunning": "Gelung pasukan ini belum berjalan. Ia hanya membaca; setiap keputusan tentang pekerja baharu atau pekerja yang keluar kekal pada seseorang."
+      },
       "agent": {
         "preparer": {
           "name": "Penyedia",
@@ -2498,6 +2503,10 @@
         "watcher": {
           "name": "Pemantau",
           "role": "Mencari tarikh akhir yang hampir tiba dan menyemak rekod yang disimpan untuknya. Ia tidak mengubah apa-apa."
+        },
+        "coordinator": {
+          "name": "Penyelaras",
+          "role": "Mengumpul tugas dan pemulangan barang yang masih terbuka pada kes pekerja baharu dan pekerja yang keluar yang menunggu orang yang dibantunya, yang paling awal tamat tempoh dahulu, dan menyemak dokumen pekerja baharu. Ia tidak mengubah apa-apa."
         }
       },
       "loop": {
@@ -2506,7 +2515,9 @@
         "audit": "Audit",
         "questions": "Soalan",
         "requests": "Permohonan",
-        "deadlines": "Tarikh akhir"
+        "deadlines": "Tarikh akhir",
+        "onboarding": "Penerimaan pekerja",
+        "offboarding": "Pelepasan pekerja"
       },
       "by": {
         "agent": "Ejen AI",
@@ -2537,7 +2548,17 @@
         "findDeadlines": "Cari tarikh akhir",
         "checkDocuments": "Semak dokumen",
         "followUp": "Buat susulan",
-        "recordOutcome": "Rekod keputusan"
+        "recordOutcome": "Rekod keputusan",
+        "gatherJoinerWork": "Kumpul kerja pekerja baharu",
+        "checkJoinerDocuments": "Semak dokumen pekerja baharu",
+        "doJoinerTasks": "Laksanakan tugas",
+        "approveJoinerCase": "Luluskan kes",
+        "gatherLeaverWork": "Kumpul kerja pekerja yang keluar",
+        "confirmLastDay": "Sahkan hari bekerja terakhir",
+        "trackReturns": "Jejaki pemulangan barang",
+        "removeAccess": "Tarik balik akses",
+        "settleFinalPay": "Selesaikan gaji akhir",
+        "approveLeaverCase": "Luluskan kes"
       },
       "state": {
         "done": "Selesai",

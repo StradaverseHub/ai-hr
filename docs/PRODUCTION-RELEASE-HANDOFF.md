@@ -96,11 +96,51 @@ First verify the target's private SSH alias/origin, service identity, installed 
 
 Prepare a target-specific maintenance, installation, rollback and acceptance plan from the exact package manifest. [DEPLOY.md](../deploy/DEPLOY.md) describes legacy demo operations; [CUSTOMER.md](../deploy/CUSTOMER.md) contains older Keycloak commissioning steps. Resolve authentication through `CLAUDE.md`, [ADR-0117](adr/0117-embedded-hr-authentication.md) and the [embedded-auth guide](../deploy/internal-auth/README.md): the owner-selected direction is `AUTH_PROVIDER=internal`. Inspect the actual candidate preflight/tooling for compatibility before executing an older installer. A guide's existence does not prove its Linux installation path passed acceptance.
 
-The package contract extracts both source and Linux runtime archives into the same application release directory; provide compatible Node and private target configuration separately. It supplies no tested universal atomic installer. Review whether the chosen deployment command rebuilds, migrates or restarts before using it. Preserve the customer database and stable encryption/session keys; use customer-safe operations and apply pending migrations with the designated migration identity. Demo seeding and reseeding are outside this update procedure.
+The package contract extracts both source and Linux runtime archives into the same application release directory; provide compatible Node and private target configuration separately. It supplies no tested universal atomic installer. Review whether the chosen deployment command rebuilds, migrates or restarts before using it. Preserve the customer database and stable encryption/session keys; use customer-safe operations and apply pending migrations with the designated migration identity. Demo seeding and reseeding (`db/seed.ts`) are outside this update procedure. The catalogue and guide steps below are not demo seeding; they are required.
+
+### Run the whole database sequence, not only the migrations
+
+`pnpm db:migrate` is one step of the database update. Before starting the new web build, run every step that `deploy/deploy.sh` runs on a customer deployment between migration and restart. Run them from the staged release directory, with the private target configuration loaded and the designated migration identity, in this order:
+
+| Step | What a missed run leaves behind |
+| --- | --- |
+| `pnpm db:migrate` | Schema older than the code |
+| `node --import tsx scripts/post-migrate-online.ts` | Deferred indexes and notification receipts not built |
+| `node --import tsx scripts/provision-resignation-runtime.ts` | Resignation runtime verifier not provisioned |
+| `node --import tsx scripts/seed-catalogs.ts` | New modules and settings absent; changed settings keep their old scope, so the database refuses the save |
+| `node --import tsx scripts/backfill-plan-history.ts` | Feedback plan history incomplete |
+| `node --import tsx scripts/backfill-country-modules.ts` | Country modules not granted to tenants that operate there |
+| `node --import tsx db/seed-guides.ts --all` | System help articles older than the release |
+
+Each step can be run again safely. `deploy/deploy.sh` stays the authority: compare this table with the candidate's copy when preparing the installation, and include any step added since. Rehearse the same sequence on the production copy. Stop on the first failure, and record each step's output in the private release record. The same script also checks a Rewards database prerequisite, the `EXECUTE` grant on `app.reward_setup_allowed(uuid,text)`; confirm it before activation.
+
+Then prove that the installed catalogues match the release. This command only reads. It prints each difference and exits 1 if there is any:
+
+```sh
+node --import tsx --input-type=module -e '
+import postgres from "postgres";
+const loaded = await import("./packs/catalog.ts");
+const { MODULE_CATALOG, SETTING_CATALOG } = loaded.MODULE_CATALOG ? loaded : loaded.default;
+const sql = postgres(process.env.MIGRATION_DATABASE_URL, { max: 1, connection: { default_transaction_read_only: true } });
+const modules = await sql`select code, is_core, billable, pack_backed from module`;
+const settings = await sql`select key, scope, value_type, customer_visible from setting_definition`;
+await sql.end();
+const line = (...parts) => parts.join(" | ");
+const live = new Set([...modules.map((m) => line("module", m.code, m.is_core, m.billable, m.pack_backed)), ...settings.map((s) => line("setting", s.key, s.scope, s.value_type, s.customer_visible))]);
+const release = new Set([...MODULE_CATALOG.map((m) => line("module", m.code, m.isCore, m.billable, m.packBacked)), ...SETTING_CATALOG.map((s) => line("setting", s.key, s.scope, s.valueType, s.customerVisible))]);
+const missing = [...release].filter((row) => !live.has(row)), extra = [...live].filter((row) => !release.has(row));
+for (const row of missing) console.log("release only:", row);
+for (const row of extra) console.log("database only:", row);
+console.log(missing.length + extra.length ? "FAIL catalogues differ" : `PASS ${live.size} catalogue rows match the release`);
+process.exitCode = missing.length + extra.length ? 1 : 0;
+'
+```
+
+The 22 December 2026 installation ran the migrations and the online step but not the catalogue step. Production then served a settings switch that its database still treated as platform-only, and every save was refused until the step was run.
 
 Retain the actual prior release and matching database/key/configuration backups. Code rollback uses that retained compatible release, not an assumed previous main commit. Schema rollback requires the reviewed restore path or an approved forward repair; migrations have no general down-migration path.
 
-**Complete when:** the authorized live target independently proves source/build arrival, migration integrity, restart/health and real login/MFA plus changed workflows, including denied access. Record owner acceptance and remaining limitations. Keep package publication, staging acceptance and live acceptance as separate claims. Continue through board reconciliation below before reporting the release complete.
+**Complete when:** the authorized live target independently proves source/build arrival, migration integrity, every step of the database sequence, catalogues matching the release, restart/health and real login/MFA plus changed workflows, including denied access. Record owner acceptance and remaining limitations. Keep package publication, staging acceptance and live acceptance as separate claims. Continue through board reconciliation below before reporting the release complete.
 
 ## 5. Reconcile the board before completing production
 
@@ -126,6 +166,7 @@ If board access or recording fails, report **production installed; board reconci
 | Publisher refuses `Absolute archive link` | Inspect the link on staging. CI-installed builds (`.github/ci/build-bundle.py`) link Next's `sharp`/`fontkit` aliases under `.next/node_modules` to absolute paths. Do not edit the accepted staging build; repair the publisher or installer through the gate, then rerun with the same acceptance if the build is unchanged. |
 | Deploy is running or connection drops | Reconnect to deployment state/logs; establish whether the existing detached operation finished before starting another. |
 | Deploy is failed, stale or incomplete | Preserve logs, diagnose and repair; establish a complete compatible build before restart. |
+| A settings save fails on production but works on staging, and the database log shows `new row violates row-level security policy for table "tenant_setting"` | Run the read-only catalogue comparison in section 4. If it reports a difference, the catalogue step was missed: with production authorization, run `scripts/seed-catalogs.ts` from the installed release, then compare again. It leaves customers' saved settings unchanged and needs no restart. |
 | Publisher interrupted | Resume with identical SHA, build ID, evidence, approval kind and output root. Preserve the checkpoint and prepared bytes. |
 | Existing asset differs or checkpoint is lost | Inspect the private draft/tag and recover deliberately under package policy; preserve published assets/tags. |
 

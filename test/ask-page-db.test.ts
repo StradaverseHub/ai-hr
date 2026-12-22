@@ -23,12 +23,17 @@ import {eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 const review=vi.hoisted(()=>({askPage:true}));
 // teras_harness_turn_v1 is approved by the real record since the rebind (72ead258); held approved here so these tests do not
-// depend on the provider-data manifest of this branch, which the coordinator re-binds. ask_page_turn_v1 has no record:
-// `askPage` true stands for its future approval, false runs the real lookup, which refuses it.
+// depend on the provider-data manifest of this branch, which the coordinator re-binds. ask_page_turn_v1 has the owner's
+// staging approval since 22 Dec 2026 (01:11:34Z): `askPage` true holds it approved; false stands for an installation or a
+// transform digest without that approval, so the not-approved path stays tested: pending, and the gate refuses it as the
+// real gate refuses a contract with no record ('unreviewed').
 vi.mock('../lib/ai/provider-data-reviews',async original=>{const actual=await original<typeof import('../lib/ai/provider-data-reviews')>();
+ const {AiPrivacyGateError}=await import('../lib/ai/provider-privacy-error');
  const approved=(contractId:string)=>contractId==='teras_harness_turn_v1'||(contractId==='ask_page_turn_v1'&&review.askPage);
- return{...actual,providerDataReviewStatus:(contractId:string)=>approved(contractId)?'approved':actual.providerDataReviewStatus(contractId),
-  assertProviderDataContractReviewed:(contractId:string,digest:string)=>{if(approved(contractId))return;actual.assertProviderDataContractReviewed(contractId,digest);}};});
+ const withheld=(contractId:string)=>contractId==='ask_page_turn_v1'&&!review.askPage;
+ return{...actual,providerDataReviewStatus:(contractId:string)=>approved(contractId)?'approved':withheld(contractId)?'pending':actual.providerDataReviewStatus(contractId),
+  assertProviderDataContractReviewed:(contractId:string,digest:string)=>{if(approved(contractId))return;
+   if(withheld(contractId))throw new AiPrivacyGateError('unreviewed');actual.assertProviderDataContractReviewed(contractId,digest);}};});
 import * as schema from '../db/schema';
 import type {SessionContext} from '../db/client';
 import {grantAssistant} from '../core/assistant-grant';

@@ -2638,8 +2638,9 @@ One read and one team. No migration, and it grants nothing.
   loop's own rule for "decided" (a decision recorded for the current end date). A resignation that is pending or an
   ended employment is left out. Passports are the recorded expiry on the employee's statutory record, read as the
   caller under row-level security. "Today" is the HR date.
-- Only an administrator of the company may read it, and the database decides that (`app.is_admin_for`). Anyone else,
-  and a company that does not exist, is refused rather than answered as empty.
+- Only an administrator who may view the company's employee records may read it: `app.is_admin()`, then the Workforce
+  owner's company check, as the first bullet says. Anyone else, and a company that does not exist, is refused rather
+  than answered as empty.
 - The Compliance team (`COMPLIANCE_TEAM`): one agent, the Watcher, which only reads, and one loop, Deadlines, of four
   stages. It finds the deadlines and checks the records kept for them; following up and recording the outcome (the
   probation decision on its review, a renewed passport's details) are a person's, with no tool. Its loop does not run
@@ -2725,6 +2726,46 @@ Phase 3 starts with On/Off Boarding. One read, no change, no team, no screen and
 - The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
   approval of these fields.
 
+### P3-2 The Recruitment pack and its first reads
+
+Owner, 22 December 2026: "Build the next slice". Two reads, no change, no team, no screen and no migration.
+
+- **Which pages.** The recruiter's and hiring manager's pages sit under one menu row (`/recruitment`), which the menu
+  shows to recruitment administrators and to anyone on a job team, scheduled to interview or asked to approve, looked
+  up per person (`recruitmentTeamPresence`). No menu area for tools expresses that: `own_record` would offer the tools
+  to every employee, and `admin` is not the row's rule. Their overview and job list also check each company one by one.
+  So the first reads are the employee's own referral pages, My referrals (`/me/referrals`), whose owners already answer
+  each person with their own data through the 5857 definer functions. The area is `own_record`, and the tools are
+  offered only while the billable Recruitment module is active.
+- `recruitment.own_referrals` wraps `myReferrals` (My referrals tab). Audience `visible_scope`, because each row is about
+  an outside person, the candidate. Newest first, at most fifty:
+  - `referrals` (full), each with `candidate` (name, `minimum`: always a placeholder the person sees restored; none
+    once the candidate's data was removed), `job` (label, `minimum`, sensitive-label screen), `referredOn` (date,
+    `minimum`, the Kuala Lumpur day from the HR date owner), `status` (enum, full: in review, interviewing, offer,
+    hired, not progressing, removed) and `reward` (enum, full: none, if hired, waiting, approved, sent, not payable);
+  - `moreReferrals` (boolean, full).
+- `recruitment.referral_jobs` wraps `referralPortal` (the portal tab). Audience `self`: the jobs are company postings
+  about no person. In the portal's own order, at most fifty:
+  - `eligible` (boolean, full): whether the caller may refer anyone;
+  - `jobs` (full), each with `title` (label, `minimum`, sensitive-label screen), `employmentType` (enum, full),
+    `recruitmentType` (enum, full) and `hasReward` (boolean, full);
+  - `moreJobs` (boolean, full).
+- **Never sent:** record ids, job numbers, the company, the work location, job levels and description HR typed, every
+  reward amount, currency and pay month, and anything about a candidate beyond the held name: the owners return no
+  e-mail, phone, resume, reason or HR note, and the contracts map only the fields above.
+- The pack's drift guard (`test/recruitment-pack-drift.test.ts`) now counts `tools.ts` as declared pack surface beside
+  the facade and the client-safe wiring, so `packs/register-tools.ts` may load it; a new check pins the tools file's own
+  imports of the pack to `./service`. The allowlist stays empty.
+- Like My referrals itself, the reads answer a person with no active employment in a company with Recruitment with
+  "may not refer" and nothing else; the menu hides the row from them, the catalogue (which reads no per-person query)
+  does not.
+- Still pending: every other recruitment read and every change, including referring a candidate (the form takes the
+  candidate's contact details, a typed reason and a file); the recruiter's, hiring manager's and interviewer's pages until
+  a menu area can express the Recruitment row's rule; and the public careers and agency pages, which have no login.
+  Functions that only run inside a caller's transaction are marked as not tools.
+- The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
+  approval of these fields.
+
 ### P2-7 Ask on every page (web)
 
 Owner, 22 December 2026, on the plan "Ask on every page" (the floating chat moves from its old chat-only reads onto the
@@ -2785,6 +2826,117 @@ only, off by default): "Build as recommended (Recommended)".
   sign-off of the spec v35 and runner hooks, the drift-pin updates (`fixed-tools.ts` importing the catalogue and the
   checkpoint) and the note's wording and translations; mobile (D5); and removing the old chat once this path has proved
   itself.
+
+### P3-3 The Joiners and leavers team, first part
+
+Owner, 22 December 2026: "Build the next slice". Like the Employee service (P2-3) and Compliance (P2-4) teams:
+`core/teams/definitions.ts` says what the team is (`JOINERS_LEAVERS_TEAM`), and AI Centre › Operations › Teams shows it.
+It grants nothing. No new contract, no new output field, no migration and no change to the pack catalogue.
+
+- One agent, the Coordinator, which only reads. From the live On/Off Boarding work (`lifecycle.my_work`, P3-1) it
+  gathers the open tasks and item returns on joiners' and leavers' cases that wait on the person it works for, soonest
+  due first, with what is overdue. It checks the documents kept on a joiner's record (`employees.documents`). It
+  changes nothing, so there is no Clerk in this part: no On/Off Boarding change contract exists yet for one to prepare.
+- Two loops, ten stages:
+  - Onboarding: gather the joiners' work (Coordinator, `lifecycle.my_work`); check the joiner's documents
+    (Coordinator, `employees.documents`); do the tasks (a person); approve the case (a person).
+  - Offboarding: gather the leavers' work (Coordinator, `lifecycle.my_work`); confirm the last day (a person); track
+    item returns (Coordinator, `lifecycle.my_work`); remove access (a person); settle final pay (a person); approve the
+    case (a person).
+- Every decision is a person's, with no tool: approving a case, the last day, final pay and removing access, and the
+  tasks themselves. Every stage names only read contracts on main; none is a decision contract or one an agent skill
+  may never name (test/payroll-team.test.ts).
+- Its loops do not run yet, so its stages show no state, and the page reads nothing more for it. It has no stored
+  settings: `TEAM_KEYS` stays Payroll only.
+- What the Coordinator can see is what `lifecycle.my_work` gives the person it works for: the tasks and item returns
+  assigned to them on other people's cases, and their own case. A joiner's documents HR sent and the equipment handed
+  over are on the joiner's own case only, and `lifecycle.my_work` sends no record id, so a case is not yet linked to the
+  employee's record for the document check, as with the Compliance team's deadlines.
+- Not in this part: running the loops; an agent skill for the team (a new one is an owner decision); the HR registers
+  (New Joiners and Leavers) as a read, which would give HR every case and not only the work assigned to them; any
+  change to tasks, item returns, documents or cases, and so a Clerk; reminders; requisitions and assets; and the
+  resignation journey.
+
+### P4-1 The Performance pack and its first reads
+
+Owner, 20 December 2026: "build all the phases ... and release it to staging"; 22 December 2026: "Build the next slice".
+Phase 4 starts with Performance. Two reads, no change, no team, no screen and no migration.
+
+- **Which page.** My Performance (`/me/performance`) is the person's own page, reached from the Performance & Talent
+  row (`/performance/home`, which owns it). Its owners answer each person with their own records only, under row-level
+  security. The area is `own_record`, and the tools are offered only while the billable Performance module is active
+  (the row's own gate, so no extra module is declared).
+- `performance.own_goals` wraps `myGoals` (My goals). Audience `self`. Newest first, at most fifty:
+  - `goals` (list, full), each with `title` (label, `minimum`, sensitive-label screen), `status` (enum, full: active,
+    achieved, missed, dropped), `cycle` (label, `minimum`, sensitive-label screen; none for a goal outside any cycle),
+    `dueOn` (date, `minimum`) and `overdue` (boolean, full: still active after its due date, by the HR date);
+  - `moreGoals` (boolean, full).
+- `performance.own_check_ins` wraps `myCheckIns` (My 1:1 check-ins). Audience `self`. Latest day first, at most fifty:
+  - `checkIns` (list, full), each with `scheduledOn` (date, `minimum`) and `status` (enum, full: scheduled, completed,
+    cancelled);
+  - `moreCheckIns` (boolean, full).
+- **Held:** a goal's title and a cycle's name are typed wording. Both are `minimum` and pass the sensitive-label screen,
+  which releases only a name a non-sensitive type shows, so on any turn they leave as placeholders the person sees
+  restored. The dates are the caller's own.
+- **Never sent:** record ids; a goal's description, measure, target, weight and progress figure; a check-in's notes; the
+  manager's or anyone's name; and every rating, score, comment and class. The contracts map only the fields above.
+- **Reviews stay pending.** `myReviews` returns the newer Performance & Talent reviews beside the standard ones with
+  nothing to tell them apart, and those keep the status they opened with until their cycle closes; the page separates
+  them with a second owner (`onehrAssignments`), and a contract wraps one owner. `ownPerformanceWorkStatusesTx`, which
+  does tell them apart, runs only inside a caller's transaction and no screen renders it. A review read waits for an
+  owner that gives both kinds their real stage.
+- The pack's drift guard (`test/performance-pack-drift.test.ts`) needs no change: it guards the implementation file
+  (`core/performance`), and the whole pack directory, `tools.ts` included, is surface. The tools file's own imports are
+  pinned to the facade and the kernel by `test/tool-contract-pack-drift.test.ts`. The allowlist does not grow.
+- Still pending: every other Performance read and every change (goals, check-ins, reviews, feedback, calibration,
+  release, leader seats and the assessment workflow), the manager's and HR's pages, and the reviews above. Functions
+  that only run inside a caller's transaction, and the shared task bundles' query fragments, are marked as not tools.
+
+### P4-2 The Rewards pack and its first read
+
+Owner, 20 December 2026: "build all the phases ... and release it to staging"; phase 4 includes the Rewards tools. One
+read, no change, no team, no screen and no migration.
+
+- **Which screen.** Rewards has no page of the person's own: its reviews are run by the people who hold a step on them.
+  Its desk pages (Reward Desk, its approvals board, Off-Cycle, Analytics and the rest) are menu rows the Rewards access
+  policy places (`rewardMenuDestinations`), which no menu area for tools can express. The one Rewards list on a menu
+  row an area can express is the Rewards card of Approvals (`/approvals`), which renders `pendingRewardReviews`. So
+  `rewards.reviews_waiting` wraps that owner, and sits in the Approvals area (a manager or an administrator, like every
+  Approvals tool) only while the billable Rewards module is active.
+- **Who sees what.** The database decides: a review at the BG CEO, Group Rewards, CTRO or Executive Chairman step is
+  listed only for the person who holds that step on it (`app.reward_roles`), under the Rewards module gate and row
+  security. The contract adds no access rule. The companies are the caller's own company list as the Approvals page
+  passes it (`allowedCompanies`, the page's own scope when no company is picked), so the read lists what the card
+  lists. The model gives no input.
+- **What it sends**, per review (oldest first, at most fifty), with the total:
+
+  | Field | Class | Why |
+  | --- | --- | --- |
+  | `reviews[].kind` (annual, ad hoc, mid-year) | full | a closed list |
+  | `reviews[].stage` (bg, gr, ctro, ec) | full | a closed list: the step it waits at |
+  | `reviews[].businessUnit` | minimum, screened | company wording |
+  | `reviews[].cycle` | minimum, screened | company wording |
+  | `reviews[].company` | minimum, screened | company wording |
+  | `reviews[].dueOn` | minimum | the step's date on the company's reward calendar, or none |
+  | `reviews[].overdue` | full | counted from the HR date |
+  | `waiting` | full | how many reviews wait at the caller's step |
+
+  The audience is `assigned_approver`: the reviews wait for the caller to decide them.
+- **Never sent, and not read.** Rewards is pay. No salary, increase, percentage, bonus, budget, pool, band, salary
+  range, rating, talent mark, recommendation, typed justification, return reason, person or record id: the owner
+  selects none of them, and the contract declares none. `test/rewards-tool-contract-db.test.ts` proves it on a real
+  review whose employees have a salary and whose policy has ranges.
+- **Left out on purpose.** `pendingRewardTasks` (the bell and Home) also lists drafts returned to the caller, but it
+  first records a Rewards access observation, a write, so it is not a read. A whole-group step holder (Group Rewards,
+  CTRO or Executive Chairman) is also reached there for companies outside their own company list; this read follows
+  the Approvals card, which does not. A step holder who is neither a manager nor an administrator has no Approvals row
+  in the menu, so is not offered the read yet (fail closed, as for every Approvals tool).
+- **Still pending**: every other function of the facade (`test/tool-contract-coverage/rewards-pending.json`), among them
+  the review itself (`getRewardUnit`, which carries pay), the approvals board, decisions, Off-Cycle and every setting.
+  The task bundle's query fragments are marked as not tools. Deciding a review is a review outcome on the
+  always-a-person list.
+- The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
+  approval of these fields.
 
 ### P2-8 Ask on mobile
 
