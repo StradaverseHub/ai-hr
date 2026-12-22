@@ -11,7 +11,7 @@ import {transferEmploymentCompanyTx} from '../../core/org';
 import {assignDefaultShift,createShift} from '../../core/roster';
 import {setStatutoryProfileMY} from '../../localization/my/statutory';
 import {readOvertimeCalculationTx} from '../../packs/attendance/service';
-import {createBatch,generatePayslips,transferOvertimePatternToPayroll} from '../../packs/payroll/service';
+import {createBatch,generatePayslips,resetProcessedBatch,transferOvertimePatternToPayroll} from '../../packs/payroll/service';
 import {adminCtx,createAppUser,owner,type Base} from '../harness';
 import {employeeCtx,groupAdmin,hireOn,type Approver} from './auto-preplanned-fixture';
 import {dayFromToday} from './auto-preplanned-setting-fixture';
@@ -22,8 +22,8 @@ export async function weekShiftIn(b:Base,ruleId?:string){
 }
 let icNumbers=1000;
 /** Someone Payroll can pay: RM 5,000 a month. */
-export async function payableWorker(b:Base,ctx:SessionContext,shiftId:string,name:string){
- const hired=await hireOn(b,null,{name});
+export async function payableWorker(b:Base,ctx:SessionContext,shiftId:string,name:string,departmentId?:string){
+ const hired=await hireOn(b,null,{name,...(departmentId?{departmentId}:{})});
  await assignDefaultShift(adminCtx(b),{employmentId:hired.employmentId,shiftId});
  await setCompensation(ctx,{employmentId:hired.employmentId,basicSalary:5000,monthlyAllowance:0,effectiveFrom:'2024-01-01'});
  await setStatutoryProfileMY(ctx,{personId:hired.personId,icNumber:`90010101${++icNumbers}`});
@@ -61,9 +61,12 @@ export async function markOf(employmentId:string,date:string):Promise<string|nul
  const [row]=await owner.db.select({trace:schema.attendance.calcTrace}).from(schema.attendance).where(and(eq(schema.attendance.employmentId,employmentId),eq(schema.attendance.attendanceDate,date)));
  return (row?.trace as {overtimePattern?:{status?:string}}|null)?.overtimePattern?.status??null;
 }
-/** Processes one run for the date's month and returns the employee's overtime pay. A counted day is first put on the run, as Payroll does. */
+/** Processes one run for the date's month and returns the employee's overtime pay. A counted day is first put on the run, as Payroll does;
+ *  a run already processed goes back to a draft for it. */
 export async function overtimePaid(ctx:SessionContext,p:{companyId:string;employmentId:string;date:string;batchId?:string}){
  const batchId=p.batchId??(await createBatch(ctx,{companyId:p.companyId,payPeriod:p.date.slice(0,7)})).batchId,day={employmentId:p.employmentId,date:p.date};
+ const [run]=await owner.db.select({status:schema.payrollBatch.status}).from(schema.payrollBatch).where(eq(schema.payrollBatch.id,batchId));
+ if(run.status==='processed')await resetProcessedBatch(ctx,{batchId,reason:'Fictional journey'});
  const read=await withTenant(ctx,tx=>readOvertimeCalculationTx(tx,ctx,day));
  if(read?.calculation?.transferable&&Number(read.calculation.payableNumerator)>0)
   await transferOvertimePatternToPayroll(ctx,{...day,expectedCalculationId:read.calculation.id,expectedSourceRevision:read.source.revision,batchId,reason:'Fictional journey'});

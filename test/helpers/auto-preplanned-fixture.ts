@@ -41,12 +41,14 @@ export async function seedAutoPreplannedBase(p:{levels?:1|2}={}){
 }
 export type Approver={ctx:SessionContext;expectedParticipantSlot?:string};
 /** Puts a one-level participant workflow (routing version 3, one named HR approver from another department) in front of the
- *  seeded one, for department A, as the approval screens save it today. Only its final decisions carry the receipt the Overtime Setting's plan methods ask for. */
-export async function participantApprover(b:Base):Promise<Approver>{
- const reviewer=await hireOn(b,null,{name:'Fictional Approver',departmentId:b.deptB}),userId=await createAppUser(b.tenantId,reviewer.personId,'hr_admin');
- await saveAttendanceWorkflow(adminCtx(b),{companyId:b.companyId,routingVersion:3,code:'PARTICIPANT',name:'Fictional participant review',applicationType:'self_overtime',
-  priority:1,criteria:{departmentIds:[b.deptA]},active:true,stages:[{name:'Review',mode:'sequential',source:{kind:'specific_employee',employmentIds:[reviewer.employmentId]},hrAlternative:false}]});
- return {ctx:{...groupAdmin(b),userId,personId:reviewer.personId},expectedParticipantSlot:'0:0'};
+ *  seeded one, for department A, as the approval screens save it today. Only its final decisions carry the receipt the Overtime Setting's plan methods ask for.
+ *  `plain` names someone without an HR role instead, for another department. */
+export async function participantApprover(b:Base,plain?:{code:string;departmentId:string}):Promise<Approver>{
+ const reviewer=await hireOn(b,null,{name:plain?`Fictional Approver ${plain.code}`:'Fictional Approver',departmentId:b.deptB});
+ const ctx=plain?await employeeCtx(b,reviewer.personId,'manager'):{...groupAdmin(b),userId:await createAppUser(b.tenantId,reviewer.personId,'hr_admin'),personId:reviewer.personId};
+ await saveAttendanceWorkflow(adminCtx(b),{companyId:b.companyId,routingVersion:3,code:plain?.code??'PARTICIPANT',name:'Fictional participant review',applicationType:'self_overtime',
+  priority:1,criteria:{departmentIds:[plain?.departmentId??b.deptA]},active:true,stages:[{name:'Review',mode:'sequential',source:{kind:'specific_employee',employmentIds:[reviewer.employmentId]},hrAlternative:false}]});
+ return {ctx,expectedParticipantSlot:'0:0'};
 }
 /** A group-wide HR administrator, as getSession carries one. */
 export const groupAdmin=(b:Base):SessionContext=>({...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]});
