@@ -97,7 +97,7 @@ describe('94b2edd0 · ranges from the clock to the payslip',()=>{
   await work(employmentId,date,'19:45:00');
   // The group's own rounding, up to 15, leaves 105. The money owner refuses the pattern, so nothing reaches Payroll.
   expect((await recorded(employmentId,date)).result).toEqual({outcome:'refused',transferable:false,minutes:'105/1',parts:[[date,'normal',versionId,105]],lines:[]});
-  expect(await pay(employmentId,date)).toEqual({transfer:'refused: approval',cash:[],paid:'0.00'});
+  expect(await pay(employmentId,date)).toEqual({transfer:'refused: unavailable',cash:[],paid:'0.00'});
  },240_000);
  it('a range with No Rounding uses the general rounding: 105 minutes up to 30 are 2 hours, RM 80.00',async()=>{
   const item=await perHour('RANGE_H',40),date=day(source()),{employmentId}=await company({version:2,rows:[hours('0','',item)],rules:{rounding:{mode:'up',step:30}}});
