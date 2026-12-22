@@ -37,6 +37,7 @@ import { readAccountTaskBundle, withOwnerTaskReads } from '../core/account-task-
 import { listPendingTasks } from '../core/approvals-inbox';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { requestCurrentProfileChange } from './helpers/profile-requests';
+import { observeStatements } from './helpers/statement-observer';
 import { closeAll, harnessSnapshot, ledgerBalance, migrateTestDb, owner, resetDb, setModule } from './harness';
 import { addDays, MON, outsideApproverFixture, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 
@@ -321,6 +322,27 @@ describe('the people the HR Admin role is for', () => {
     });
     afterAll(() => owner.db.update(schema.company).set({ parentCompanyId: null }).where(eq(schema.company.id, f.b.companyId)));
     it.each(every)('HR of the parent company still %s', asHrOf(async () => parent));
+  });
+});
+
+describe('the to-do lists of an HR Admin of named companies', () => {
+  const KINDS: readonly Case[] = ['rejects leave that needs only the Direct Superior', 'approves a leave cancellation that needs only the Direct Superior', 'rejects a Leave Credit request',
+    'rejects an attendance correction without a workflow', 'rejects a claim', 'rejects a resignation', 'gives the HR decision of a probation review', 'rejects a profile change'];
+  it('offer two waiting requests of every kind without a question about any one of them', async () => {
+    const hr = await f.hire('Fictional HR'), waiting: (string | undefined)[] = [];
+    await hrAdminOf(hr, f.b.companyId);
+    for (const name of [...KINDS, ...KINDS]) {
+      const prepared: Prepared = await CASES[name](await stranger());
+      waiting.push(prepared.task);
+    }
+    expect(waiting).toHaveLength(16);
+    expect(waiting).not.toContain(undefined);
+    const { ctx } = await signIn(hr);
+    const { result, statements } = await observeStatements(() => withOwnerTaskReads(() =>
+      listPendingTasks(ctx, undefined, { attendance: true, claims: true, performance: false, rewards: false, probation: false })));
+    expect(result.map((task) => task.id)).toEqual(expect.arrayContaining(waiting));
+    expect(statements.filter((row) => row.sql.includes('employment_admin_maps')).length, 'the lists do ask about the role').toBeGreaterThan(0);
+    expect(statements.filter((row) => row.sql.includes('can_admin_employment')).length, 'questions about one request').toBe(0);
   });
 });
 

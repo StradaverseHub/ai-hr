@@ -10,7 +10,7 @@ import { approversOf } from '../lib/leave-approval-kinds';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { resolveOrgCriteriaTargets } from './org-criteria';
 import { ownPersonPredicate } from './own-person';
-import { assertCanDecide,decisionEmploymentAuthorityTx } from './approvals';
+import { assertCanDecide,decisionEmploymentAuthorityTx,type AdminStanding } from './approvals';
 import { canApproveOnBehalfForCompanyTx } from './attendance-on-behalf-permission';
 import { scopeOf } from '../lib/delegation-scope';
 import { CATEGORY_EMPLOYMENT_COLUMN, EMPLOYMENT_PROFILE_CATEGORIES } from './profile-options';
@@ -429,7 +429,7 @@ export async function snapshotAttendanceWorkflowTx(tx: Tx, ctx: SessionContext, 
     return snapshot;
 }
 /** A workflow assignment grants authority only for its request, never generic Personnel correction access. */
-export async function assertCanDecideAttendanceApplicationTx(tx: Tx, ctx: SessionContext, correctionId: string, employmentId: string) {
+export async function assertCanDecideAttendanceApplicationTx(tx: Tx, ctx: SessionContext, correctionId: string, employmentId: string, known?: AdminStanding) {
     const [flow] = await tx.select({ routingVersion: request.routingVersion, employmentId: request.employmentId }).from(request).where(eq(request.correctionId, correctionId)).limit(1);
     if ((flow?.routingVersion === 3 || flow?.routingVersion === 4)) {
         if (flow.employmentId !== employmentId) throw new AttendanceWorkflowError('scope', 'The application subject does not match its frozen workflow.');
@@ -443,7 +443,7 @@ export async function assertCanDecideAttendanceApplicationTx(tx: Tx, ctx: Sessio
         if (!allowed?.ok) throw new AttendanceWorkflowError('notApprover', 'Only the current frozen approver, their valid delegate or scoped HR may decide this level. Each level requires a different authorized person.');
         return;
     }
-    await assertCanDecide(tx, ctx, employmentId, 'attendance application', scopeOf('attendance.correction'));
+    await assertCanDecide(tx, ctx, employmentId, 'attendance application', scopeOf('attendance.correction'), known);
 }
 /** Read-only task projection using the same live decision owners as the scalar command guard.
  * Caller validates its native principal first. This set never authorizes a command or survives

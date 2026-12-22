@@ -50,7 +50,7 @@ import { type Tx, withTenant, type SessionContext } from '../db/client';
 import { queueRowUpdate } from '../db/row-write-batch';
 import { actorOf, appendEvent, subjectEmploymentForPerson } from '../db/events';
 import { company,domainEvent,employeeDependent,employeeQualification,personEmergencyContact,employeeStatutoryMy, employment, person, profileChangeRequest,profileChangeAttachment,personPhoto } from '../db/schema';
-import { assertCanDecide, assertAssignedWorkPrincipalTx, isApprovalDecisionRefusal } from './approvals';
+import { administersEmploymentSql, assertCanDecide, assertAssignedWorkPrincipalTx, isApprovalDecisionRefusal, standingWhere, type AdminStanding } from './approvals';
 // 9583deac stage two — the ONE declaration of which fields may be requested, what each is called on
 // both screens, and which table/column an approval writes it to. See the header of that file.
 import {
@@ -1020,11 +1020,12 @@ export function actionableProfileChangeIds(ctx:SessionContext,requestIds:readonl
   for(let offset=0;offset<ids.length;offset+=1000){
    const rows=await tx.select({id:profileChangeRequest.id,employmentId:profileChangeRequest.employmentId,personId:profileChangeRequest.personId,
     routeId:profileChangeRequest.routeId,routeRevision:profileChangeRequest.routeRevision,routeApproverUserId:profileChangeRequest.routeApproverUserId,
-    routeApproverEmploymentId:profileChangeRequest.routeApproverEmploymentId,routeContext:profileChangeRequest.routeContext,requestType:sql<'fields'|'photo'|null>`app.profile_task_request_type(${profileChangeRequest.id})`}).from(profileChangeRequest)
+    routeApproverEmploymentId:profileChangeRequest.routeApproverEmploymentId,routeContext:profileChangeRequest.routeContext,requestType:sql<'fields'|'photo'|null>`app.profile_task_request_type(${profileChangeRequest.id})`,
+    administers:administersEmploymentSql(current,sql`profile_change_request.employment_id`)}).from(profileChangeRequest)
     .where(and(inArray(profileChangeRequest.id,ids.slice(offset,offset+1000)),eq(profileChangeRequest.status,'pending'),profileRouteReaderPredicate(current))).orderBy(profileChangeRequest.id);
    for(const row of rows){
     if(row.personId===current.personId||row.requestType===null)continue;
-    try{await assertProfileChangeDecisionAuthorityTx(tx,current,{...row,requestType:row.requestType},'rejected',{lockRows:false});result.push(row.id);}
+    try{await assertProfileChangeDecisionAuthorityTx(tx,current,{...row,requestType:row.requestType},'rejected',{lockRows:false},standingWhere(current,row.administers));result.push(row.id);}
     catch(error){
      if(isApprovalDecisionRefusal(error,'profile change'))continue;
      if(error instanceof ProfileRoutingError&&['changed','unauthorized'].includes(error.code))continue;
@@ -1038,10 +1039,10 @@ export function actionableProfileChangeIds(ctx:SessionContext,requestIds:readonl
 }
 
 
-async function assertProfileChangeDecisionAuthorityTx(tx:Tx,ctx:SessionContext,req:ProfileRouteDecisionSubject&{personId:string},decision:'approved'|'rejected',options:{lockRows?:boolean}={}){
+async function assertProfileChangeDecisionAuthorityTx(tx:Tx,ctx:SessionContext,req:ProfileRouteDecisionSubject&{personId:string},decision:'approved'|'rejected',options:{lockRows?:boolean}={},known?:AdminStanding){
  await assertProfileRouteDecisionTx(tx,ctx,req,options);
  if(req.personId===ctx.personId&&decision==='approved')throw new EssProfileError('permission');
- await assertCanDecide(tx,ctx,req.employmentId,'profile change');
+ await assertCanDecide(tx,ctx,req.employmentId,'profile change',undefined,known);
  const roles=ctx.roles??[];
  if(!(roles.includes('super_admin')||roles.includes('hr_admin')))throw new Error('Only an admin can approve a profile change');
  if(profileChangeApprover(ctx)==='group_admin'&&!isGroupAdmin(ctx))throw new Error('Only a group administrator can approve a profile change');

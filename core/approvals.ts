@@ -62,7 +62,8 @@ function adminReach(ctx:SessionContext):'none'|'companies'|'group'{
 }
 /** Whether the caller's HR role covers every company, so that no list or control needs the company question. */
 export const administersEveryCompany=(ctx:SessionContext)=>adminReach(ctx)==='group';
-const standingWhere=(ctx:SessionContext,administers:boolean):AdminStanding=>
+/** The standing that adminStandingTx's answer gives, for a list that read the answer itself (administersEmploymentSql). */
+export const standingWhere=(ctx:SessionContext,administers:boolean):AdminStanding=>
  administers?{admin:true,superAdmin:(ctx.roles??[]).includes('super_admin')}:NO_ADMIN_STANDING;
 /** The caller's standing for one employee. One short question, asked only of an HR role given for named companies. */
 export async function adminStandingTx(tx:Tx,ctx:SessionContext,employmentId:string):Promise<AdminStanding>{
@@ -110,7 +111,8 @@ export async function assertCanDecide(
   // delegation still covers everything. When OMITTED (legacy callers: profile, performance, …) the
   // 1-arg helper runs → whole-scope behaviour, unchanged.
   scope?: { module: string; taskType: string },
-  /** The caller's standing for this subject, when the caller has read it already (a list, or an approval level). */
+  /** The caller's standing for this subject, when the caller has read it already (an approval level). A list must pass it:
+   * without it an HR role given for named companies costs one more question for every waiting request. */
   known?: AdminStanding,
 ): Promise<void> {
   const { admin: isAdminRole, superAdmin: isSuperAdmin } = known ?? await adminStandingTx(tx, ctx, subjectEmploymentId);
@@ -190,6 +192,12 @@ export type AdministersSql=boolean|SQL;
 export function administersCompanySql(ctx:SessionContext,company:SQL,caller?:TaskCallerSql):AdministersSql{
  const reach=adminReach(ctx);
  return reach==='companies'?sql`coalesce(${company}=any(${caller?.companies??administeredCompanyIdsSql}),false)`:reach==='group';
+}
+/** adminStandingTx's `admin` as a column of a list whose rows name the employee and not the company: the statement that reads
+ * the rows answers for all of them, so the gate asks nothing more for each (standingWhere). */
+export function administersEmploymentSql(ctx:SessionContext,employmentId:SQL):SQL<boolean>{
+ const administers=administersCompanySql(ctx,sql`(select listed.company_id from public.employment listed where listed.id=${employmentId})`);
+ return typeof administers==='boolean'?sql<boolean>`${sql.raw(String(administers))}`:sql<boolean>`${administers}`;
 }
 /** administersCompanySql as a query condition: the rows of the employees whose HR the caller is. */
 export function administersCompanyWhere(ctx:SessionContext,company:SQL):SQL|undefined{

@@ -45,8 +45,11 @@ another company only. 41 of 194 cases differed. The largest effects:
 
 5. **The lists give the same answer without a question per request.** Every waiting row already carries the employee's current
    company. A list compares it with the role's companies, read once for the statement (`administersCompanySql`,
-   `app.employment_admin_maps`). A list read in TypeScript asks once for each 1,000 employees (`adminStandingsTx`). For a
-   group-wide role, and for people without an HR role, the statement's text is what it was.
+   `app.employment_admin_maps`). A list read in TypeScript asks once for each 1,000 employees (`adminStandingsTx`), and the
+   list of profile changes, which is read on every page, asks inside the statement that reads its rows
+   (`administersEmploymentSql`). For a group-wide role, and for people without an HR role, the text of the to-do statement is
+   what it was. A list must pass the gate the answer it read: a gate that is not given one asks for itself, which would be one
+   more query for every waiting request.
 
 6. **Screens offer what the service accepts.** On the Approvals page a company's HR Admin gets the decide buttons on the
    requests that are theirs to decide; before, on every row. Resignations and HR reviews of another company's employees are not
@@ -94,7 +97,10 @@ has not been tested:
 - An HR Admin of named companies pays one short question per decision. Group-wide HR and everyone else pay nothing.
 - Home's to-do statement has a third text, for an HR role given for named companies. A web process keeps the plans of the
   first two texts it sends (`PREPARED_READ_TEXT_LIMITS`, a memory limit the owner set), so the third is sent unnamed and is
-  planned on every call: it must not take the place of the text every employee sends.
+  planned on every call: it must not take the place of the text every employee sends. Measured on 500 fictional people with
+  every module on: about 100 ms to plan and 780 ms to run, where the old text ran in 705 ms. Other people's texts are unchanged.
 - `test/hr-admin-company-scope-scale-db.test.ts` holds the lists to one read of the role's companies, on 70 companies and
-  1,050 employees.
+  1,050 employees. `test/route-read-budget.test.ts` holds every page of such an administrator to the number of queries it sent
+  before this change, and `test/hr-admin-other-company.test.ts` and `test/assigned-decision-review-store.test.ts` count the
+  questions about the role in the to-do lists and the AI Centre's lists: none about a single request.
 - Rollback: the previous release runs unchanged; there is no schema change.
