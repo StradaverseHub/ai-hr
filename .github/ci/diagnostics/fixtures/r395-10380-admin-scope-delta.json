@@ -1,7 +1,7 @@
 {
  "kind": "EXACT_REVIEWED_R395_10380_ADMIN_SCOPE_DELTA_NOT_RELEASE",
- "baseCommit": "2ca8ac125cd103ae58d072539a78336449580781",
- "reviewedCommit": "746b5c9fb4fb18c2888fcfb7b41243ae36a1b9ec",
+ "baseCommit": "411b8dc50a4f0654dab1289d73fe14e6da856193",
+ "reviewedCommit": "0c5079aedd569cf7a15bc69929d97e13de73fdf5",
  "releaseAuthorized": false,
  "note": "Migration 10380 (board 0bf0b3f9 follow-up) scoped the administrator arm of five person-keyed rules (dependants, emergency contacts, photo, TP3, TP1). liveOldQual() applies the same scope per row to their old text so the live swap compares like with like. Applied after the 10360 delta.",
  "files": {

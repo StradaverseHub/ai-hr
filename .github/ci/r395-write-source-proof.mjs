@@ -20,7 +20,7 @@ const REVIEWED_10360_SOURCES=Object.freeze({
 // Later reviewed org-only deltas, applied in order after 10360. Each is separately pinned (bytes, provenance, baseline
 // and reviewed source); earlier records stay byte-identical.
 const FOLLOWUP_DELTAS=Object.freeze([
- {tag:'10380',deltaSha256:'1c27d986789a9498e8b224af5f4830c6a0a2df75f2adc17093896ea2f76e2692',baseCommit:'2ca8ac125cd103ae58d072539a78336449580781',reviewedCommit:'746b5c9fb4fb18c2888fcfb7b41243ae36a1b9ec',
+ {tag:'10380',deltaSha256:'af4d200fe5a8f91731cb4dacc716490cf0b389138036cca32491b9734f958d8d',baseCommit:'411b8dc50a4f0654dab1289d73fe14e6da856193',reviewedCommit:'0c5079aedd569cf7a15bc69929d97e13de73fdf5',
   sources:Object.freeze({org:Object.freeze({baselineSha256:'aeb00d430fc63118ecc8bfda6d45f21528ec9908a3e09d52ce9e4a3a47918bfb',reviewedSha256:'b4c33ee7b5d6447a9c2970535a9833f86b8fc20686eeff57d20c6059145177dc',hunks:2})})},
 ]);
 const sha=text=>createHash('sha256').update(text).digest('hex');
