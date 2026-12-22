@@ -31,7 +31,7 @@ beforeAll(migrateTestDb);afterAll(closeAll);afterEach(()=>hrDay.release());
 beforeEach(async()=>{
  hrDay.pin();await resetDb();b=await seedBase();
  await setModule(b.tenantId,'attendance','active');await setModule(b.tenantId,'payroll','active');await setModule(b.tenantId,'toil','active');await setModule(b.tenantId,'typed_pay_components',null);
- await setSetting(b.tenantId,'payroll.individual_txn_pay_enabled',false);
+ await setSetting(b.tenantId,'payroll.individual_txn_pay_enabled',false);await setSetting(b.tenantId,'payroll.reset_enabled',true);
  ctx=await entitledCtx(b);f={b,ctx,day};
 });
 /** The first day after the setting starts whose next day is in the same pay month. */
