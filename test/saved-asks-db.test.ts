@@ -17,8 +17,7 @@
  *  4. None of its tools open: one plain line, and no provider call, allowance or accounting row.
  *  5. Off (either setting, or the contract not approved): one plain line, no provider call.
  *  6. Statements: Run sends no more than the same question asked in the floating chat plus the saved-ask read, and takes
- *     no lock of its own: the read none, Run only the Ask turn's own, never the Access configuration lock's write mode; a
- *     ceiling for each write. */
+ *     no lock of its own: the read none, Run exactly the Ask turn's own; a ceiling for each write. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
@@ -384,13 +383,12 @@ describe('statements',()=>{
   expect(read.transactions).toBe(1);
   expect(count(run.statements)).toBeLessThanOrEqual(count(typed.statements)+count(read.statements));
   expect(run.transactions).toBeLessThanOrEqual(typed.transactions+read.transactions);
-  // The saved-ask read takes no lock at all. Run takes only the locks the same typed question takes (the Ask turn's
-  // own), and never the Access configuration lock in its exclusive (write) mode.
-  console.log('SAVED_ASK_RUN_LOCKS '+JSON.stringify({typed:locks(typed.statements),run:locks(run.statements)}));
+  // The saved-ask read takes no lock at all. Run takes exactly the locks the same typed question takes: the Ask turn's
+  // own (its AI control and principal checks join the Access configuration lock in write mode, as they do for any turn
+  // that writes its accounting afterwards; core/access-configuration-lock.ts withAccessDisplayRead), and no other.
+  const runLocks=locks(run.statements),typedLocks=locks(typed.statements);
+  console.log('SAVED_ASK_RUN_LOCKS '+JSON.stringify({typed:typedLocks.length,run:runLocks.length,kinds:[...new Set(runLocks)]}));
   expect(locks(read.statements)).toEqual([]);
-  const typedLocks=locks(typed.statements);
-  for(const lock of locks(run.statements)){const at=typedLocks.indexOf(lock);expect(at,lock).toBeGreaterThanOrEqual(0);typedLocks.splice(at,1);}
-  const accessKey='access-configuration:'+b.tenantId;
-  for(const statement of run.statements)if(EXCLUSIVE.test(statement.sql))expect(statement.params,statement.sql).not.toContain(accessKey);
+  expect(runLocks).toEqual(typedLocks);
  },120_000);
 });

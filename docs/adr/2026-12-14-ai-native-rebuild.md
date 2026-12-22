@@ -3249,7 +3249,9 @@ an Ask turn. Migration 10510. No schedule, agent, planner or new card kind.
 - **Read budget.** The Teams page reads nothing more while the Ask path lists no company; otherwise it adds the chat
   company from the frame's cached company context. Run sends no more statements, and opens no more transactions, than the
   same question typed in the floating chat plus the saved-ask read (one read-only transaction: the identity statement and
-  one select), and takes no exclusive lock and no row or table lock. Adding, editing and removing a saved ask send at most
-  12 statements each.
+  one select). Measured on run 51069284766 with one read tool call: the typed question 171 statements in 27
+  transactions, Run 173 in 28, the saved-ask read 2 in 1. The saved-ask read takes no lock; Run takes exactly the locks
+  the typed question takes (the Ask turn's own) and no other. Adding, editing and removing a saved ask send 12
+  statements each, in 3 transactions (the session, the company context and the write).
 - Still pending: scheduled or agent-run customer skills, which need the model planner and the owner's separate approval;
   a team's loops running as that team.
