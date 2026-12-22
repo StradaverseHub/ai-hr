@@ -8243,3 +8243,17 @@ baseline contains 1,069 ordered entries, maximum `1794988006501`; this
 reservation is not installation or acceptance evidence. Recheck the actual target's
 ordered ledger, watermarks and ownership at final admission. No live seed, registry
 update, deployment or provider approval is authorised by this source reservation.
+
+# person_rls read cost for company-scoped HR administrators (board 0bf0b3f9 follow-up), 22 December 2026
+
+Requested `10420_person_rls_scoped_admin_cost`, journal index `13820`, timestamp `1795495010420`, SQL SHA-256
+`c14765e9c0ab025fb10aac0cdc5d727d52ba358466af50830019acf908c4d989`. PROVISIONAL: the number and its release order are
+to be confirmed by the release coordinator; 10370–10400 are reserved for batch27 and 10410 is claimed by board b19e17cd (`10410_leave_half_day_both_edges`), so 10420 ships after them. Built on
+main `a5ba4d33fb`, whose journal ends at `10360_person_statutory_admin_scope` (index `13760`). Every lower five-digit
+migration that ships must reach an installation before this one, since a lower number arriving after a higher one is
+applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation. Applies as the restricted owner. Needs 10360 installed first (guarded on its exact pieces).
+
+Policy text only, same rows for every reader: `person_rls` is re-assembled from five read-switch pieces (7460/7910),
+two of them the `person_admin_companies` step, and re-installed under the installation's current modes. No function,
+grant, table, data, WITH CHECK, role or command changes. Source reservation only; it carries no deployment authority.

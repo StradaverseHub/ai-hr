@@ -530,6 +530,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13740,version:'7',when:1795495010340,tag:'10340_attendance_sequential_sources',breakpoints:true},
  // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
+ // 22 Dec 2026 (board 0bf0b3f9 follow-up, 10420, PROVISIONAL) — person_rls restated with the same rows: a company-scoped HR administrator is decided by three once-per-statement sets; person_rls has five read-switch pieces.
+ {idx:13820,version:'7',when:1795495010420,tag:'10420_person_rls_scoped_admin_cost',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2556,9 +2558,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    for(const expression of [
     `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and (((select app.is_admin()) or (id=any((select app.visible_person_ids())::uuid[]))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and (app.can_admin_payroll_for(e.company_id) or app.can_admin_perfcomp_for(e.company_id))))))`,
     `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((select app.is_admin()) or (id in(select unnest((select app.access_visible_person_ids())))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and e.company_id=any((select app.employment_partner_companies())::uuid[])))))`,
-    // 10360 (board 0bf0b3f9 D3): the administrator arm scoped to the group administrator, or a company-scoped administrator
-    // for persons with no employment (the rest of their people pass the visible-person set).
-    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((((select app.is_group_admin()) or ((select app.is_admin()) and not (id in (select unnest((select app.employed_person_ids())))))) or (id=any((select app.visible_person_ids())::uuid[]))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and (app.can_admin_payroll_for(e.company_id) or app.can_admin_perfcomp_for(e.company_id))))))`]){
+    // 10360 (board 0bf0b3f9 D3) scoped the administrator arm to the group administrator, or a company-scoped administrator
+    // for persons with no employment (the rest of their people pass the visible-person set); 10420 restated it, same rows,
+    // so a company-scoped administrator is decided by three once-per-statement sets and everybody else keeps 10360's arms.
+    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((select app.is_group_admin()) or ((select app.is_admin()) and (not (id in (select unnest((select app.employed_person_ids())))) or (id in (select unnest((select app.visible_person_ids())))) or (id in (select e.person_id from employment e where e.tenant_id=app.current_tenant_id() and (app.can_admin_payroll_for(e.company_id) or app.can_admin_perfcomp_for(e.company_id)))))) or ((not (select app.is_admin())) and ((id=any((select app.visible_person_ids())::uuid[])) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and (app.can_admin_payroll_for(e.company_id) or app.can_admin_perfcomp_for(e.company_id))))))))`]){
     await tx.unsafe('create policy performance_expected_person on public.person for select to ai_hr_app using ('+expression+')');
     const [row]=await tx<{qual:string}[]>`select qual from pg_policies where schemaname='public' and tablename='person' and policyname='performance_expected_person'`;
     out.push(row.qual);await tx.unsafe('drop policy performance_expected_person on public.person');
@@ -2569,7 +2572,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const beforePerson=beforePerformancePrivileges.policies.find(isPersonPolicy),afterPerson=afterPerformancePrivileges.policies.find(isPersonPolicy);
   expect(beforePerson?.qual).toBe(expectedPersonQuals[0]);
   // 7245 restored the 0676 text after 7240's restatement (expectedPersonQuals[1]); 10360 then scoped its administrator
-  // arm (expectedPersonQuals[2]). Nothing else of the policy changed.
+  // arm and 10420 restated it with the same rows (expectedPersonQuals[2]). Nothing else of the policy changed.
   expect(afterPerson?.qual).toBe(expectedPersonQuals[2]);
   expect({...afterPerson,qual:expectedPersonQuals[0]}).toEqual(beforePerson);
   // 7280 replaced only the per-row delegation term of five leave read policies with the once-per-statement set.

@@ -45,5 +45,6 @@
  "10270_ai_team_settings.sql": "test/team-settings-10270-timing.test.ts",
  "10280_ai_team_efficiency.sql": "test/team-efficiency-10280-scale.test.ts",
  "10330_benefit_period_snapshot.sql": "test/benefit-period-snapshot-10330-timing.test.ts",
- "10360_person_statutory_admin_scope.sql": "test/person-statutory-admin-scope-10360-timing.test.ts"
+ "10360_person_statutory_admin_scope.sql": "test/person-statutory-admin-scope-10360-timing.test.ts",
+ "10420_person_rls_scoped_admin_cost.sql": "test/person-rls-scoped-admin-cost-10420.test.ts"
 }

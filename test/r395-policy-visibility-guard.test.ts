@@ -132,9 +132,16 @@ describe('r395 — per-row visibility functions are gone from every policy USING
     const employment7240 = await deparsedUsing(client, 'employment', VISIBILITY_7240.employmentBefore);
     // 10360 (board 0bf0b3f9 D3) then scoped person_rls's administrator arm to the group administrator, or a company-scoped
     // HR administrator for persons with no employment (the rest of that administrator's people pass the visible-person set).
-    const PERSON_ADMIN_10360 = '((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (NOT (id IN (SELECT unnest((SELECT app.employed_person_ids())))))))';
-    expect(VISIBILITY_7240.personBefore.split('(SELECT app.is_admin())')).toHaveLength(2);
-    const person7240 = await deparsedUsing(client, 'person', VISIBILITY_7240.personBefore.replace('(SELECT app.is_admin())', PERSON_ADMIN_10360));
+    // 10420 restated it, same rows: a company-scoped administrator is decided by the employment-less set, the visible-person
+    // set and the step's employment set, each hashed once per statement; everybody else keeps 10360's arms.
+    const exists7240 = VISIBILITY_7240.personBefore.slice(VISIBILITY_7240.personBefore.indexOf('(EXISTS ( SELECT 1'), -2);
+    expect(VISIBILITY_7240.personBefore.endsWith(exists7240 + '))')).toBe(true);
+    const adminEmployments = exists7240.replace('(EXISTS ( SELECT 1 FROM employment e WHERE ((e.person_id = person.id) AND ', '(id IN ( SELECT e.person_id FROM employment e WHERE (');
+    expect(adminEmployments).not.toBe(exists7240);
+    const PERSON_10420 = '(voided_at IS NULL) AND ((tenant_id = app.current_tenant_id()) AND ((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND '
+      + '((NOT (id IN (SELECT unnest((SELECT app.employed_person_ids()))))) OR (id IN (SELECT unnest((SELECT app.visible_person_ids())))) OR ' + adminEmployments
+      + ')) OR ((NOT (SELECT app.is_admin())) AND ((id = ANY ((SELECT app.visible_person_ids())::uuid[])) OR ' + exists7240 + '))))';
+    const person7240 = await deparsedUsing(client, 'person', PERSON_10420);
     const reconciledFeedbackKeys = new Set<string>();
     for (const p of FIXTURE.policies) {
       // These historical invariants still apply to all 57 fixture entries, including the five 0560/0561 cases.
