@@ -232,6 +232,20 @@ REVOKE ALL ON FUNCTION app.payroll_txn_submission_cycles(uuid, text) FROM PUBLIC
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.payroll_txn_submission_cycles(uuid, text) TO ai_hr_app;
 --> statement-breakpoint
+-- The names of payroll cycles a caller's lists show: those of the companies they administer payroll for, and those their own
+-- submissions name (kept readable after their access ends). An id and a name; anything else asked for returns no row.
+CREATE FUNCTION app.payroll_txn_submission_cycle_names(p_ids uuid[]) RETURNS TABLE(id uuid, name text)
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+ SELECT c.id, c.name::text FROM public.payroll_cycle c
+ WHERE c.tenant_id = app.current_tenant_id() AND c.id = ANY (p_ids)
+   AND (c.company_id = ANY (app.payroll_admin_company_ids())
+     OR EXISTS (SELECT 1 FROM public.payroll_txn_submission x WHERE x.payroll_cycle_id = c.id AND x.submitted_by = app.current_user_id()))
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.payroll_txn_submission_cycle_names(uuid[]) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.payroll_txn_submission_cycle_names(uuid[]) TO ai_hr_app;
+--> statement-breakpoint
 
 -- ── C. What a payroll administrator may see and change ──
 -- The configurations that hold a company the caller administers, with how many of their companies the caller does NOT
@@ -274,30 +288,31 @@ GRANT EXECUTE ON FUNCTION app.payroll_txn_config_ids(boolean) TO ai_hr_app;
 -- ── D. Recording what a submission was sent under ──
 -- Called by the submitter while sending (core/payroll-txn-submission.ts submitSubmission), before the status changes: one
 -- row for each active configuration that ticks them for the company and permits a Pay Item the submission uses. Returns how
--- many were written. The guard refuses to send a submission without them.
+-- many were written; the guard refuses to send a submission without them. The rows are for the round being sent, so a call
+-- that is never followed by a send is replaced by the next one and is read by nobody (the readers ask for sent rounds).
 CREATE FUNCTION app.payroll_txn_submission_record_use(p_submission uuid) RETURNS integer
- LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
- WITH me AS (
-   SELECT x.id, x.tenant_id, x.company_id, x.submitted_by, x.round + 1 AS round FROM public.payroll_txn_submission x
-   WHERE x.id = p_submission AND x.tenant_id = app.current_tenant_id() AND x.submitted_by = app.current_user_id() AND x.status IN ('draft','returned')
- ), items AS MATERIALIZED (
-   SELECT DISTINCT l.component_id FROM public.payroll_txn_submission_line l JOIN me ON l.submission_id = me.id
- ), written AS (
-   INSERT INTO public.payroll_txn_submission_config_use (submission_id, round, config_id, tenant_id, company_id, submitter_user_id, config_name, masters, pay_items)
-   SELECT me.id, me.round, c.id, me.tenant_id, me.company_id, me.submitted_by, c.name,
-     coalesce((SELECT jsonb_agg(jsonb_build_object('userId', m.app_user_id, 'name', p.full_name) ORDER BY p.full_name, m.app_user_id)
-       FROM public.payroll_txn_submission_config_master m JOIN public.app_user u ON u.id = m.app_user_id LEFT JOIN public.person p ON p.id = u.person_id
-       WHERE m.config_id = c.id), '[]'::jsonb),
-     coalesce((SELECT jsonb_agg(jsonb_build_object('id', pc.id, 'code', pc.code, 'name', pc.name) ORDER BY pc.code, pc.id)
-       FROM public.payroll_txn_submission_config_pay_item i JOIN public.pay_component pc ON pc.id = i.component_id WHERE i.config_id = c.id), '[]'::jsonb)
-   FROM me
-   JOIN public.payroll_txn_submitter_grant g ON g.tenant_id = me.tenant_id AND g.app_user_id = me.submitted_by AND g.company_id = me.company_id AND g.active
-   JOIN public.payroll_txn_submission_config c ON c.id = g.config_id AND c.tenant_id = g.tenant_id AND c.active
-   WHERE EXISTS (SELECT 1 FROM public.payroll_txn_submission_config_pay_item i WHERE i.config_id = c.id AND i.component_id IN (SELECT component_id FROM items))
-   ON CONFLICT (submission_id, round, config_id) DO NOTHING RETURNING 1
- )
- SELECT count(*)::integer FROM written
-$$;
+ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_row public.payroll_txn_submission; v_written integer;
+BEGIN
+ SELECT * INTO v_row FROM public.payroll_txn_submission x WHERE x.id = p_submission AND x.tenant_id = app.current_tenant_id()
+   AND x.submitted_by = app.current_user_id() AND x.status IN ('draft','returned') FOR UPDATE;
+ IF NOT FOUND THEN RETURN 0; END IF;
+ DELETE FROM public.payroll_txn_submission_config_use u WHERE u.submission_id = v_row.id AND u.round = v_row.round + 1;
+ INSERT INTO public.payroll_txn_submission_config_use (submission_id, round, config_id, tenant_id, company_id, submitter_user_id, config_name, masters, pay_items)
+ SELECT v_row.id, v_row.round + 1, c.id, v_row.tenant_id, v_row.company_id, v_row.submitted_by, c.name,
+   coalesce((SELECT jsonb_agg(jsonb_build_object('userId', m.app_user_id, 'name', p.full_name) ORDER BY p.full_name, m.app_user_id)
+     FROM public.payroll_txn_submission_config_master m JOIN public.app_user u ON u.id = m.app_user_id LEFT JOIN public.person p ON p.id = u.person_id
+     WHERE m.config_id = c.id), '[]'::jsonb),
+   coalesce((SELECT jsonb_agg(jsonb_build_object('id', pc.id, 'code', pc.code, 'name', pc.name) ORDER BY pc.code, pc.id)
+     FROM public.payroll_txn_submission_config_pay_item i JOIN public.pay_component pc ON pc.id = i.component_id WHERE i.config_id = c.id), '[]'::jsonb)
+ FROM public.payroll_txn_submitter_grant g
+ JOIN public.payroll_txn_submission_config c ON c.id = g.config_id AND c.tenant_id = g.tenant_id AND c.active
+ WHERE g.tenant_id = v_row.tenant_id AND g.app_user_id = v_row.submitted_by AND g.company_id = v_row.company_id AND g.active
+   AND EXISTS (SELECT 1 FROM public.payroll_txn_submission_config_pay_item i WHERE i.config_id = c.id
+     AND i.component_id IN (SELECT l.component_id FROM public.payroll_txn_submission_line l WHERE l.submission_id = v_row.id));
+ GET DIAGNOSTICS v_written = ROW_COUNT;
+ RETURN v_written;
+END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.payroll_txn_submission_record_use(uuid) FROM PUBLIC;
 --> statement-breakpoint
@@ -314,9 +329,21 @@ REVOKE ALL ON FUNCTION app.payroll_txn_coordinates() FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.payroll_txn_coordinates() TO ai_hr_app;
 --> statement-breakpoint
+-- Whether Payroll > My Payroll Transaction Submission has anything for the caller: access to submit, a configuration they
+-- coordinate, or submissions of their own (kept readable after their access ends). Asked by the navigation and the page.
+CREATE FUNCTION app.payroll_txn_my_page_available() RETURNS boolean
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+ SELECT cardinality(app.payroll_txn_submit_company_ids()) > 0 OR app.payroll_txn_coordinates()
+   OR EXISTS (SELECT 1 FROM public.payroll_txn_submission x WHERE x.tenant_id = app.current_tenant_id() AND x.submitted_by = app.current_user_id())
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.payroll_txn_my_page_available() FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.payroll_txn_my_page_available() TO ai_hr_app;
+--> statement-breakpoint
 -- The submissions sent under a configuration the caller is a Master Person of: these named columns and nothing else (no
 -- description, reason, employee, Pay Item, amount or file). One keyset page, newest first (p_backwards: the page before
--- the cursor, oldest first), with the matching count capped at 1,001. A draft never appears: it was not sent.
+-- the cursor, oldest first), with the matching count capped at 2,001. A draft never appears: it was not sent.
 CREATE FUNCTION app.payroll_txn_master_submissions(p_submission uuid, p_company uuid, p_period text, p_term text, p_statuses text[], p_cursor uuid,
    p_backwards boolean, p_limit integer)
  RETURNS TABLE(id uuid, reference text, submitter_name text, company_id uuid, company_name text, pay_period text, cycle_name text, status text,
@@ -325,6 +352,7 @@ CREATE FUNCTION app.payroll_txn_master_submissions(p_submission uuid, p_company 
  WITH sent AS (
    SELECT DISTINCT u.submission_id FROM public.payroll_txn_submission_config_master m
    JOIN public.payroll_txn_submission_config_use u ON u.config_id = m.config_id AND u.tenant_id = m.tenant_id
+   JOIN public.payroll_txn_submission y ON y.id = u.submission_id AND y.round >= u.round
    WHERE m.tenant_id = app.current_tenant_id() AND m.app_user_id = app.current_user_id() AND (p_submission IS NULL OR u.submission_id = p_submission)
  ), population AS MATERIALIZED (
    SELECT x.id, x.created_at FROM sent JOIN public.payroll_txn_submission x ON x.id = sent.submission_id AND x.tenant_id = app.current_tenant_id()
@@ -337,11 +365,11 @@ CREATE FUNCTION app.payroll_txn_master_submissions(p_submission uuid, p_company 
    SELECT p.id, p.created_at FROM population p LEFT JOIN anchor a ON true
    WHERE p_cursor IS NULL OR (CASE WHEN p_backwards THEN (p.created_at, p.id) > (a.created_at, a.id) ELSE (p.created_at, p.id) < (a.created_at, a.id) END)
    ORDER BY CASE WHEN p_backwards THEN p.created_at END, CASE WHEN p_backwards THEN p.id END, p.created_at DESC, p.id DESC
-   LIMIT least(greatest(coalesce(p_limit, 25), 1), 501)
+   LIMIT least(greatest(coalesce(p_limit, 25), 1), 2001)
  )
  SELECT x.id, x.reference, x.submitter_name, x.company_id, c.legal_name, x.pay_period, y.name, x.status, x.submitted_at,
    (SELECT count(*)::integer FROM public.payroll_txn_submission_line l WHERE l.submission_id = x.id), x.created_at,
-   (SELECT count(*)::integer FROM (SELECT 1 FROM population LIMIT 1001) bounded)
+   (SELECT count(*)::integer FROM (SELECT 1 FROM population LIMIT 2001) bounded)
  FROM page JOIN public.payroll_txn_submission x ON x.id = page.id JOIN public.company c ON c.id = x.company_id
  LEFT JOIN public.payroll_cycle y ON y.id = x.payroll_cycle_id
  ORDER BY CASE WHEN p_backwards THEN page.created_at END, CASE WHEN p_backwards THEN page.id END, page.created_at DESC, page.id DESC

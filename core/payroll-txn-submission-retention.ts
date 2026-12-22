@@ -43,6 +43,10 @@ export async function sweepPayrollTxnSubmissionRetention(ctx: SessionContext, ru
           delete from payroll_txn_submission_line_version v where v.submission_id in (select id from due) returning 1
         ), files as (
           delete from payroll_txn_submission_attachment a where a.submission_id in (select id from due) returning 1
+        ), masters as (
+          -- The configurations it was sent under stay on record; the people named on them at the time do not.
+          update payroll_txn_submission_config_use u set masters = coalesce((select jsonb_agg(m - 'name') from jsonb_array_elements(u.masters) m), '[]'::jsonb)
+          where u.submission_id in (select id from due)
         ), headers as (
           update payroll_txn_submission x set purged_at = now(), description = null, decision_reason = null, submitter_name = null
           from due where x.id = due.id returning x.id

@@ -1,7 +1,8 @@
 /**
  * Board 6e7d2d2f (stage 1) — the transfer of a confirmed Payroll Transaction Submission into Individual Transaction, as
  * the bulk-job kind 'payroll_txn_submission_transfer' (migration 10180, default lane). Admission is
- * core/payroll-txn-submission.ts startSubmissionTransfer: a reviewer of the company who also administers its payroll.
+ * core/payroll-txn-submission.ts startSubmissionTransfer: a payroll administrator of the company who did not send the
+ * submission and has no pay of their own in it, while its payroll month and cycle still takes transactions.
  *
  * ONE STEP PER ROW not yet transferred, 'per-step': a refused row is stamped with its reason and the others go on.
  * Each step, under the reviewer's own session (the kernel's fenced transaction):
@@ -11,8 +12,8 @@
  *  2. prices it exactly as the Individual Transaction screen does: a Pay Item whose rule prices the entry
  *     (core/pay-components.ts deriveIndividualTxnAmountTx) is written with that price, otherwise the keyed amount;
  *  3. writes it through core/payroll-individual-txn.ts createIndividualTxnsBulkTx, the save Individual Transaction
- *     uses, so every existing check applies (Pay Item, company, payroll month, closed run, exclusion, last day), with
- *     source 'submission' and the row's id as its source reference. payroll_individual_txn_source_ref_uq makes a
+ *     uses, so every existing check applies (Pay Item, company, payroll month and cycle, closed run, exclusion, last day),
+ *     into the cycle chosen on the submission, with source 'submission' and the row's id as its source reference. payroll_individual_txn_source_ref_uq makes a
  *     second write of the same row impossible; a conflict finds the existing transaction and stamps it.
  * Writes run in a savepoint, so a refusal rolls back only that row's attempt and is recorded on the row.
  *
@@ -49,7 +50,7 @@ export function transferErrorCode(e: unknown): string {
     EmploymentNotActiveInPeriodError: 'notEmployed', PayrollExclusionCoversPeriodError: 'excluded', ComponentRequiredError: 'payItem',
     InvalidTxnComponentError: 'payItem', AmountNotPositiveError: 'amount', DuplicateTxnRowError: 'duplicate', InvalidTxnDateError: 'date',
     TxnEffectiveDateInvalidError: 'date', TxnQuantityRequiredError: 'quantity', EmployeeDailyRateUnavailableError: 'dailyRate',
-    MissingTxnTargetError: 'noRun', InvalidPayPeriodError: 'month',
+    MissingTxnTargetError: 'noRun', InvalidPayPeriodError: 'month', InvalidTxnCycleError: 'cycle', BatchNotDraftError: 'runClosed',
   };
   if (known[name]) return known[name];
   if (/closed|not writable|locked/i.test(e instanceof Error ? e.message : '')) return 'runClosed';
@@ -57,12 +58,12 @@ export function transferErrorCode(e: unknown): string {
 }
 
 type LineRow = { id: string; submission_id: string; company_id: string; employment_id: string; component_id: string; txn_date: string; unit: string | null;
-  quantity: string | null; amount: string | null; remarks: string | null; txn_id: string | null; status: SubmissionStatus; pay_period: string; reference: string;
-  is_reviewer: boolean; kind: string };
+  quantity: string | null; amount: string | null; remarks: string | null; txn_id: string | null; status: SubmissionStatus; pay_period: string; payroll_cycle_id: string | null;
+  reference: string; is_reviewer: boolean; kind: string };
 
 async function applyLineTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, lineId: string): Promise<BulkJobStepOutcome> {
   const [line] = await tx.execute<LineRow>(sql`select l.id, l.submission_id, l.company_id, l.employment_id, l.component_id, l.txn_date::text as txn_date, l.unit,
-      l.quantity::text as quantity, l.amount::text as amount, l.remarks, l.txn_id, x.status, x.pay_period, x.reference, p.kind::text as kind,
+      l.quantity::text as quantity, l.amount::text as amount, l.remarks, l.txn_id, x.status, x.pay_period, x.payroll_cycle_id, x.reference, p.kind::text as kind,
       x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) as is_reviewer
     from payroll_txn_submission_line l join payroll_txn_submission x on x.id = l.submission_id join pay_component p on p.id = l.component_id
     where l.id = ${lineId}::uuid and l.tenant_id = ${ctx.tenantId}::uuid for update of l`);
@@ -86,6 +87,8 @@ async function applyLineTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, lineId:
       if (amount == null || !(amount > 0)) throw Object.assign(new Error('The Pay Item did not price this row.'), { name: 'AmountNotPositiveError' });
       const written = await createIndividualTxnsBulkTx(sp, ctx, {
         companyId: line.company_id, payPeriod: line.pay_period, employmentIds: [line.employment_id], refuseAfterLeavingDate: true, entry: 'lump',
+        // The cycle chosen on the submission: the writer puts the row in that cycle's run and refuses a cycle that is not the company's.
+        intendedCycleId: line.payroll_cycle_id,
         rows: [{ kind, txnDate: line.txn_date, amount, quantity, unit: line.unit, componentId: line.component_id,
           notes: [line.reference, line.remarks].filter(Boolean).join(' · ').slice(0, 500) || null, source: 'submission', sourceRef: line.id }],
       });
