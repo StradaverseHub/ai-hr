@@ -88,6 +88,11 @@ export function withAttendancePolicyPattern(revision:ResolvedAttendanceGroupPoli
  if(revision.pattern?.state!=='unavailable')return revision;
  return {...revision,...effectiveAttendanceGroupPolicy(attendanceGroupPolicyV2From(revision.policy),4320,binding)};
 }
+/** The switch-over check only: a version-1 revision as it would read once its company is switched over. Its own rules and
+ * pattern choices are dropped, so the day's rules can come only from the Overtime Pattern resolved for it. */
+export function attendancePolicyWithoutOwnRules(revision:ResolvedAttendanceGroupPolicy):ResolvedAttendanceGroupPolicy{
+ return revision.pattern?revision:{...revision,...effectiveAttendanceGroupPolicy(attendanceGroupPolicyV2From(revision.policy),4320)};
+}
 /** 87bd9656 — whether any revision of this employer in force by `date` carries an Overtime Backdate Control
  * limit. One indexed tenant/company read, so the submission owner resolves a legacy date's Schedule Group only
  * for employers that use the control. */
