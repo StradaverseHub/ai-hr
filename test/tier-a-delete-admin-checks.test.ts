@@ -17,10 +17,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
-import type { SessionContext } from '../db/client';
+import { withTenant, type SessionContext } from '../db/client';
 import {
   createCostCenter,
   createDepartment,
@@ -44,6 +44,7 @@ import {
   AdminDeleteForbiddenError,
   COMPANY_ADMIN_DELETE_MESSAGE,
   SHIFT_PAY_ADMIN_MESSAGE,
+  companyAdminQuery,
 } from '../core/admin-delete-guard';
 import {
   adminCtx,
@@ -293,6 +294,67 @@ describe('an HR administrator can still delete', () => {
   });
 });
 
+describe('the company check is app.is_admin_for, read set-based', () => {
+  it('lets an administrator of the parent company delete a subsidiary\'s department', async () => {
+    const [child] = await owner.db
+      .insert(schema.company)
+      .values({ tenantId: b.tenantId, legalName: 'Fictional Tier A Child Sdn Bhd', parentCompanyId: b.companyId })
+      .returning({ id: schema.company.id });
+    const parentAdmin: SessionContext = { ...otherCompanyAdmin, grants: [{ role: 'hr_admin', companyId: b.companyId }] };
+    const { id } = await createDepartment(adminCtx(b), { companyId: child.id, name: `Fictional Tier A child dept ${tag()}` });
+    await expect(deleteDepartment(otherCompanyAdmin, { id })).rejects.toThrow(COMPANY_ADMIN_DELETE_MESSAGE);
+    expect(await count(schema.department, id)).toBe(1);
+    await deleteDepartment(parentAdmin, { id });
+    expect(await count(schema.department, id)).toBe(0);
+  });
+
+  it('gives the same answer as app.is_admin_for for every grant shape and company', async () => {
+    const [root] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Fictional Tier A Root' }).returning({ id: schema.company.id });
+    await owner.db.update(schema.company).set({ parentCompanyId: root.id }).where(eq(schema.company.id, b.companyId));
+    const [child] = await owner.db
+      .insert(schema.company)
+      .values({ tenantId: b.tenantId, legalName: 'Fictional Tier A Grandchild', parentCompanyId: b.companyId })
+      .returning({ id: schema.company.id });
+    const other = otherCompanyAdmin.grants![0].companyId!;
+    const companies = [root.id, b.companyId, child.id, other];
+    const shapes: SessionContext['grants'][] = [
+      [{ role: 'hr_admin', companyId: null }],
+      [{ role: 'super_admin', companyId: null }],
+      [{ role: 'hr_admin', companyId: root.id }],
+      [{ role: 'hr_admin', companyId: b.companyId }],
+      [{ role: 'super_admin', companyId: child.id }],
+      [{ role: 'hr_admin', companyId: other }],
+      [{ role: 'employee', companyId: null }],
+      [{ role: 'manager', companyId: b.companyId }, { role: 'hr_admin', companyId: other }],
+    ];
+    let compared = 0;
+    for (const grants of shapes) {
+      const ctx: SessionContext = { ...otherCompanyAdmin, roles: [...new Set(grants!.map((g) => g.role))], grants };
+      const answers = await withTenant(ctx, async (tx) => {
+        const out: [boolean, boolean][] = [];
+        for (const companyId of companies) {
+          const [mine] = await tx.execute<{ ok: boolean }>(companyAdminQuery(companyId));
+          const [theirs] = await tx.execute<{ ok: boolean }>(sql`select app.is_admin_for(${companyId}::uuid) as ok`);
+          out.push([mine.ok, theirs.ok]);
+        }
+        return out;
+      });
+      for (const [mine, theirs] of answers) {
+        expect(mine, JSON.stringify(grants)).toBe(theirs);
+        compared++;
+      }
+    }
+    expect(compared).toBe(shapes.length * companies.length);
+    // Both answers occur, so the comparison is not vacuous.
+    const any = await withTenant({ ...otherCompanyAdmin, grants: [{ role: 'hr_admin', companyId: b.companyId }] }, async (tx) => {
+      const [yes] = await tx.execute<{ ok: boolean }>(companyAdminQuery(child.id));
+      const [no] = await tx.execute<{ ok: boolean }>(companyAdminQuery(root.id));
+      return [yes.ok, no.ok];
+    });
+    expect(any).toEqual([true, false]);
+  });
+});
+
 /** The text of one top-level function, from its declaration to its first closing brace in column 0. */
 function body(src: string, declaration: string): string {
   const start = src.indexOf(declaration);
@@ -347,7 +409,7 @@ describe('source: every Tier A path checks the administrator', () => {
     expect(at, `${declaration} checks before withTenant`).toBeLessThan(text.indexOf('withTenant('));
   });
 
-  it('the company-scoped deletes also ask app.is_admin_for for the row company inside the transaction', () => {
+  it('the company-scoped deletes also check the row company inside the transaction, with no per-row access function', () => {
     const core = read('core/admin.ts');
     for (const declaration of ['export async function removeCompanyLogo(', 'export async function deleteDepartment(', 'export async function deletePosition(', 'export async function deleteCostCenter(']) {
       const text = body(core, declaration);
@@ -355,7 +417,10 @@ describe('source: every Tier A path checks the administrator', () => {
       expect(at, declaration).toBeGreaterThan(text.indexOf('withTenant('));
       expect(at, `${declaration} checks before it deletes`).toBeLessThan(text.indexOf('.delete('));
     }
-    expect(read('core/admin-delete-guard.ts')).toContain('select app.is_admin_for(${companyId}::uuid) as ok');
+    const guard = read('core/admin-delete-guard.ts');
+    expect(guard).toContain('from app.current_grants() as g');
+    expect(guard).toContain('app.is_company_descendant(${companyId}::uuid, g.company_id)');
+    expect(guard).not.toMatch(/app\.(is_admin_for|admin_company_ids|can_admin_payroll_for|has_role_for)\s*\(/);
   });
 
   it("the shift delete's comment no longer claims row security gates it", () => {

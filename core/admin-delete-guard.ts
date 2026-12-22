@@ -31,13 +31,26 @@ export function assertAdminDelete(ctx: SessionContext, message = ADMIN_DELETE_ME
 }
 
 /**
- * Refuse unless the caller administers `companyId`. Asks the database's own app.is_admin_for, the same term as the
- * table's WITH CHECK, so a parent-company administrator keeps exactly the reach the write policies give them.
- * One statement for one company. A null company (the row does not exist or is not visible) passes: the delete that
- * follows then removes nothing.
+ * The caller administers `companyId`: an hr_admin or super_admin grant that is group-wide, on the company, or on one of
+ * its ancestors. That is app.is_admin_for's rule (2303, and the tables' WITH CHECK), written out so the statement reads
+ * the session's grants once and calls no per-row access function (read-cost ratchet, ADR 2026-12-14 access-primitive
+ * sweep). Same shape as the reviewed ai-sensitivity turnStrictnessQuery. test/tier-a-delete-admin-checks.test.ts
+ * compares the answer with app.is_admin_for for every grant shape.
+ */
+export function companyAdminQuery(companyId: string) {
+  return sql`select exists(
+    select 1 from app.current_grants() as g
+     where g.role in ('hr_admin', 'super_admin')
+       and (g.company_id is null or g.company_id = ${companyId}::uuid or app.is_company_descendant(${companyId}::uuid, g.company_id))) as ok`;
+}
+
+/**
+ * Refuse unless the caller administers `companyId` (companyAdminQuery), so a parent-company administrator keeps exactly
+ * the reach the write policies give them. One statement. A null company (the row does not exist or is not visible)
+ * passes: the delete that follows then removes nothing.
  */
 export async function assertAdminForCompanyTx(tx: Tx, companyId: string | null | undefined): Promise<void> {
   if (companyId == null) return;
-  const [row] = await tx.execute<{ ok: boolean }>(sql`select app.is_admin_for(${companyId}::uuid) as ok`);
+  const [row] = await tx.execute<{ ok: boolean }>(companyAdminQuery(companyId));
   if (row?.ok !== true) throw new AdminDeleteForbiddenError(COMPANY_ADMIN_DELETE_MESSAGE);
 }
