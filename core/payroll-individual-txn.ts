@@ -30,7 +30,7 @@ import {payrollEmploymentEnd,payrollEmploymentPredicate,type PayrollEligibilityR
  * Substrate discipline: every write appends a DomainEvent. Payloads are redaction-safe (reference ids + kind,
  * no cleartext amounts — ADR-0030 Layer-0 precedent, mirroring setEmploymentPayComponent).
  */
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent, appendEvents } from '../db/events';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
@@ -57,6 +57,7 @@ import { employedByCompanyDuring } from './employment-company';
 import { PayrollExclusionCoversPeriodError, payrollExclusionCoversPeriodTx } from './payroll-exclusion';
 import { settingEnabled } from './entitlements';
 import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
+import { collectingRun } from '../lib/payroll-collecting-run';
 import {lockNativePayrollPeriodsTx,lockNativePayrollBatchPeriodTx} from './payroll-period-lock';
 
 const money = (v: number) => Number(v).toFixed(2);
@@ -559,23 +560,17 @@ async function collectingRunForPeriodTx(
   tx: Tx,
   p: { companyId: string; payPeriod: string; intendedCycleId: string | null },
 ): Promise<string | null> {
-  const cycle = p.intendedCycleId && /^[0-9a-f-]{36}$/i.test(p.intendedCycleId) ? p.intendedCycleId : null;
+  const cycle = p.intendedCycleId && /^[0-9a-f-]{36}$/i.test(p.intendedCycleId) ? p.intendedCycleId.toLowerCase() : null;
   const runs = await tx
-    .select({ id: payrollBatch.id, status: payrollBatch.status, runType: payrollBatch.runType })
+    .select({ id: payrollBatch.id, status: payrollBatch.status, runType: payrollBatch.runType, payrollCycleId: payrollBatch.payrollCycleId,
+      cycleRegular: cycle
+        ? sql<boolean>`exists(select 1 from ${payrollCycle} c where c.id=${cycle}::uuid and c.company_id=${p.companyId}::uuid and c.run_type='regular')`
+        : sql<boolean>`false` })
     .from(payrollBatch)
-    .where(and(
-      eq(payrollBatch.companyId, p.companyId),
-      eq(payrollBatch.payPeriod, p.payPeriod),
-      cycle
-        ? or(
-          eq(payrollBatch.payrollCycleId, cycle),
-          and(eq(payrollBatch.runType, 'regular'), sql`exists(select 1 from ${payrollCycle} c where c.id=${cycle}::uuid and c.company_id=${p.companyId}::uuid and c.run_type='regular')`),
-        )
-        : eq(payrollBatch.runType, 'regular'),
-    ))
+    .where(and(eq(payrollBatch.companyId, p.companyId), eq(payrollBatch.payPeriod, p.payPeriod)))
     .orderBy(asc(payrollBatch.createdAt), asc(payrollBatch.id));
-  if (runs.length === 0 || runs.some((r) => r.status === 'draft')) return null;
-  return runs[0].id;
+  // 6e7d2d2f — the choice itself is the shared rule (lib/payroll-collecting-run.ts), which Transaction Submission asks too.
+  return collectingRun(runs, cycle ? { id: cycle, runType: runs[0]?.cycleRegular ? 'regular' : 'other' } : null)?.id ?? null;
 }
 
 export type IndividualTxnRow = {

@@ -9038,6 +9038,13 @@
       "when": 1795495010360,
       "tag": "10360_person_statutory_admin_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 13860,
+      "version": "7",
+      "when": 1795495010460,
+      "tag": "10460_payroll_txn_submission_config",
+      "breakpoints": true
     }
   ]
 }
