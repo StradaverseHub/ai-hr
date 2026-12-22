@@ -10,13 +10,14 @@
 import { TXN_UNITS, isTxnUnit, type TxnUnit } from './payroll-transaction-units';
 
 export const SUBMISSION_STATUSES = [
-  'draft', 'submitted', 'in_review', 'returned', 'resubmitted', 'confirmed', 'partly_transferred', 'transferred', 'rejected', 'withdrawn',
+  'draft', 'submitted', 'in_review', 'returned', 'resubmitted', 'confirmed', 'transfer_failed', 'partly_transferred', 'transferred', 'rejected', 'withdrawn',
 ] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 export const isSubmissionStatus = (v: unknown): v is SubmissionStatus => SUBMISSION_STATUSES.includes(v as SubmissionStatus);
 
-/** Who may move a submission from one status to another. Mirrored by the database guard in migration 10180
- *  (app.payroll_txn_submission_guard), which refuses any other change whatever the screen sent. */
+/** Who may move a submission from one status to another. Mirrored by the database guard (app.payroll_txn_submission_guard,
+ *  migrations 10180 to 10470), which refuses any other change whatever the screen sent. Back to the submitter after
+ *  confirming only while no row has been transferred and no transfer runs (the guard asks both). */
 export type SubmissionActor = 'submitter' | 'reviewer';
 export const SUBMISSION_TRANSITIONS: Readonly<Record<SubmissionActor, readonly (readonly [SubmissionStatus, SubmissionStatus])[]>> = Object.freeze({
   submitter: [
@@ -27,7 +28,8 @@ export const SUBMISSION_TRANSITIONS: Readonly<Record<SubmissionActor, readonly (
   reviewer: [
     ['submitted', 'in_review'], ['resubmitted', 'in_review'],
     ['in_review', 'returned'], ['in_review', 'rejected'], ['in_review', 'confirmed'],
-    ['confirmed', 'confirmed'], ['confirmed', 'transferred'], ['confirmed', 'partly_transferred'],
+    ['confirmed', 'confirmed'], ['confirmed', 'transferred'], ['confirmed', 'partly_transferred'], ['confirmed', 'transfer_failed'], ['confirmed', 'returned'],
+    ['transfer_failed', 'transfer_failed'], ['transfer_failed', 'transferred'], ['transfer_failed', 'partly_transferred'], ['transfer_failed', 'returned'],
     ['partly_transferred', 'partly_transferred'], ['partly_transferred', 'transferred'],
   ],
 });
@@ -37,10 +39,12 @@ export function canTransition(actor: SubmissionActor, from: SubmissionStatus, to
 /** The submitter may change rows and attachments only while the submission is a draft or returned for correction. */
 export const isEditableBySubmitter = (status: SubmissionStatus) => status === 'draft' || status === 'returned';
 /** Statuses waiting for a reviewer (the Review & Confirmation queue's default view). */
-export const REVIEW_QUEUE_STATUSES: readonly SubmissionStatus[] = ['submitted', 'resubmitted', 'in_review', 'confirmed', 'partly_transferred'];
+export const REVIEW_QUEUE_STATUSES: readonly SubmissionStatus[] = ['submitted', 'resubmitted', 'in_review', 'confirmed', 'transfer_failed', 'partly_transferred'];
 /** Statuses that can still change: neither transferred in full nor rejected or withdrawn. */
 export const isOpenSubmission = (status: SubmissionStatus) => status === 'draft' || status === 'returned' || REVIEW_QUEUE_STATUSES.includes(status);
-export const isTransferable = (status: SubmissionStatus) => status === 'confirmed' || status === 'partly_transferred';
+/** Confirmed, and not every row transferred yet. A partly transferred submission whose remaining rows were closed is finished
+ *  (rest_closed_at, migration 10470): the screens and the service ask for that beside the status. */
+export const isTransferable = (status: SubmissionStatus) => status === 'confirmed' || status === 'transfer_failed' || status === 'partly_transferred';
 
 /** TS-2026-00042: tenant-wide sequence per calendar year of creation. */
 export function submissionReference(year: number, seq: number): string {

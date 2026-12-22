@@ -125,5 +125,6 @@ export {readDraftTaxReadiness,requestDraftTaxReadiness} from '../../core/payroll
 export * from '../../core/payroll-txn-submission';
 // 10460 — Payroll > Settings > Transaction Submission Settings: the configurations that give access.
 export * from '../../core/payroll-txn-submission-config';
-// 6e7d2d2f (10210): a file of more than 2,000 rows is added by the background import job, kept beside the transfer.
-export {payrollTxnSubmissionImportJobHandler,payrollTxnSubmissionTransferJobHandler,transferErrorCode} from '../../core/payroll-txn-submission-transfer';
+// 6e7d2d2f (10210): a file of more than 2,000 rows is added by the background import job, kept beside the transfer; (10470)
+// the check before a transfer too.
+export {payrollTxnSubmissionCheckJobHandler,payrollTxnSubmissionImportJobHandler,payrollTxnSubmissionTransferJobHandler,transferErrorCode} from '../../core/payroll-txn-submission-transfer';
