@@ -7,6 +7,7 @@ import {
   addSubmissionAttachment,
   addSubmissionLine,
   addSubmissionReviewer,
+  closeRemainingLines,
   createSubmission,
   decideSubmission,
   deleteSubmissionConfig,
@@ -20,6 +21,7 @@ import {
   searchSubmissionPeople,
   searchSubmitterEmployees,
   setSubmissionConfigActive,
+  startSubmissionCheck,
   startSubmissionTransfer,
   submissionPeriodChoices,
   submitSubmission,
@@ -137,13 +139,17 @@ export async function submissionAttachmentAction(formData: FormData): Promise<Su
   }
 }
 
-/** A payroll administrator's Start review, Return, Reject, Confirm and Transfer. */
-export async function submissionReviewAction(input: { op: 'start' | 'return' | 'reject' | 'confirm' | 'transfer'; id: string; expectedVersion: number; reason?: string }):
+/** A payroll administrator's Start review, Return, Reject and Confirm, then Check before transfer, Transfer (every row, or
+ *  knowingly only the valid ones) and Close the remaining rows. */
+export async function submissionReviewAction(input: { op: 'start' | 'return' | 'reject' | 'confirm' | 'check' | 'transfer' | 'closeRest'; id: string; expectedVersion: number; reason?: string;
+  validOnly?: boolean }):
   Promise<SubmissionActionResult> {
   const s = await payrollSession();
   if (!s) return { ok: false, code: 'module' };
   try {
-    if (input.op === 'transfer') return { ok: true, jobId: (await startSubmissionTransfer(s, input)).jobId };
+    if (input.op === 'check') return { ok: true, jobId: (await startSubmissionCheck(s, input)).jobId };
+    if (input.op === 'transfer') return { ok: true, jobId: (await startSubmissionTransfer(s, { id: input.id, expectedVersion: input.expectedVersion, validOnly: input.validOnly === true })).jobId };
+    if (input.op === 'closeRest') return { ok: true, version: (await closeRemainingLines(s, input)).version };
     if (!['start', 'return', 'reject', 'confirm'].includes(input.op)) return { ok: false, code: 'invalid' };
     const r = await decideSubmission(s, { id: input.id, expectedVersion: input.expectedVersion, decision: input.op as 'start' | 'return' | 'reject' | 'confirm', reason: input.reason });
     return { ok: true, version: r.version };

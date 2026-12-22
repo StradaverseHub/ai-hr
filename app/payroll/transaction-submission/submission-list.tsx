@@ -52,7 +52,8 @@ export async function SubmissionTable({ rows, state, basePath, params, view }: {
                 {review
                   ? <td className="px-3 py-2 text-right tabular-nums">{money(r.keyedTotal)}{r.pricedRows > 0 && <div className="text-xs text-muted-foreground">{t('pricedRows', { count: r.pricedRows })}</div>}</td>
                   : <td className="px-3 py-2 tabular-nums">{r.submittedAt ? formatDmy(r.submittedAt) : '—'}</td>}
-                <td className="px-3 py-2"><Badge>{t(`status.${r.status}` as never)}</Badge>
+                <td className="px-3 py-2"><Badge variant={r.status === 'transfer_failed' ? 'danger' : undefined}>{t(`status.${r.status}` as never)}</Badge>
+                  {r.restClosed && <span data-rest-closed>{' '}<Badge>{t('restClosed')}</Badge></span>}
                   {r.late && <span data-submission-late title={r.cutoffOn ? t('lateHint', { date: formatDmy(r.cutoffOn) }) : undefined}>
                     {' '}<Badge variant="warning">{t('late')}</Badge></span>}
                   {r.duplicates > 0 && <div className="text-xs text-muted-foreground" data-submission-duplicates>{t('possibleDuplicate')} · {r.duplicates}</div>}

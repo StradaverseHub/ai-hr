@@ -3,11 +3,11 @@ import { getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
 import { requireModule } from '@/lib/authz';
 import { getSubmission, masterSubmission, submitterPayItems } from '@/packs/payroll/service';
-import { isEditableBySubmitter, isOpenSubmission, isTransferable } from '@/lib/payroll-txn-submission-model';
+import { isEditableBySubmitter, isTransferable } from '@/lib/payroll-txn-submission-model';
 import { formatDmyTime } from '@/lib/date-display';
 import { Badge, Card, PageHeader, pageWideCls } from '@/components/ui';
 import { HeaderEditor, SubmissionEditor, WithdrawButton } from '../../transaction-submission/submission-client';
-import { SubmissionBadges, SubmissionNotices, SubmissionRecord, SubmissionRows } from '../../transaction-submission/submission-view';
+import { SubmissionBadges, SubmissionNotices, SubmissionRecord, SubmissionRows, stillOpen } from '../../transaction-submission/submission-view';
 
 /**
  * Board 6e7d2d2f (plan revision 2) — one submission on its submitter's own page: the rows, files and history, with the
@@ -62,7 +62,7 @@ export default async function MyTransactionSubmissionDetailPage({ params, search
       <SubmissionNotices x={x} />
       {correcting && !x.submitterHasAccess && <Card role="alert" className="border-amber-300 p-4 text-sm" data-access-ended>{t('accessEnded')}</Card>}
       {editable && x.blockedPayItems.length > 0 && <Card role="alert" className="border-amber-300 p-4 text-sm" data-blocked-pay-items>{t('blockedPayItems', { items: x.blockedPayItems.join(', ') })}</Card>}
-      {x.reviewer && isOpenSubmission(x.status) && !correcting && <Card className="p-4 text-sm" data-own-submission>{t('ownSubmissionHint')}</Card>}
+      {x.reviewer && stillOpen(x) && !correcting && <Card className="p-4 text-sm" data-own-submission>{t('ownSubmissionHint')}</Card>}
       {editable && (
         <Card className="p-4">
           <HeaderEditor id={x.id} version={x.version} company={x.company} companyId={x.companyId} payPeriod={x.payPeriod} cycleId={x.cycleId} description={x.description}
@@ -80,7 +80,7 @@ export default async function MyTransactionSubmissionDetailPage({ params, search
         </Card>
       )}
       {x.submitterHasAccess && !importing && !x.purged && ['draft', 'submitted', 'resubmitted'].includes(x.status) && <WithdrawButton id={x.id} version={x.version} draft={x.status === 'draft'} />}
-      {isTransferable(x.status) && !x.reviewer && <p className="text-sm text-muted-foreground">{t('confirmedHint')}</p>}
+      {isTransferable(x.status) && !x.restClosedAt && !x.reviewer && <p className="text-sm text-muted-foreground">{t('confirmedHint')}</p>}
       <SubmissionRecord x={x} />
     </div>
   );

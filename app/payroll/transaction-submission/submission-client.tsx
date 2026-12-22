@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { inAppHref, redrawPageKeepingFrame } from '@/lib/action-navigation';
+import { formatDmyTime } from '@/lib/date-display';
 import { ATTACHMENT_ACCEPT, PAY_PERIOD_RE, SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES, type PayItemEntry } from '@/lib/payroll-txn-submission-model';
 import { ActionNavigateForm } from '@/components/action-navigate-form';
 import { inputCls } from '@/components/ui';
@@ -395,7 +396,7 @@ export function WithdrawButton({ id, version, draft }: { id: string; version: nu
   );
 }
 
-/** A payroll administrator's decisions on one submission. Confirm and Transfer only while its payroll takes transactions. */
+/** A payroll administrator's decisions on one submission. Confirm only while its payroll takes transactions. */
 export function ReviewPanel({ id, version, status, periodOpen }: { id: string; version: number; status: string; periodOpen: boolean }) {
   const t = useTranslations('payroll.transactionSubmission');
   const router = useRouter();
@@ -403,7 +404,7 @@ export function ReviewPanel({ id, version, status, periodOpen }: { id: string; v
   const [pending, start] = useTransition();
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState<string | null>(null);
-  const act = (op: 'start' | 'return' | 'reject' | 'confirm' | 'transfer', ok: string) => start(async () => {
+  const act = (op: 'start' | 'return' | 'reject' | 'confirm', ok: string) => start(async () => {
     const r = await submissionReviewAction({ op, id, expectedVersion: version, reason: reason || undefined });
     const refused = refusal(r);
     setMessage(refused ?? ok);
@@ -426,8 +427,82 @@ export function ReviewPanel({ id, version, status, periodOpen }: { id: string; v
           </div>
         </div>
       )}
-      {(status === 'confirmed' || status === 'partly_transferred') && (
-        <Button type="button" disabled={pending || !periodOpen} onClick={() => { if (window.confirm(t('transferConfirm'))) act('transfer', t('transferStarted')); }}>{t('transfer')}</Button>
+    </div>
+  );
+}
+
+/** What the check found, as the server read it (SubmissionCheck). */
+type CheckView = { finished: boolean; checkedBy: string | null; checkedAt: string | null; rows: number; employees: number; total: string; valid: { rows: number; employees: number; total: string };
+  invalid: { rows: number; total: string }; problems: { problem: string; rows: number }[]; same: number };
+
+/** Send to Individual Transaction: every row is checked first and what was found is shown; then a payroll administrator
+ *  transfers all the rows, or knowingly only the valid ones. Nothing transferred yet: it can still be returned. Some rows
+ *  transferred: the rest can be closed with a reason. */
+export function TransferPanel({ id, version, periodOpen, company, payMonth, cycle, check, checkRunning, transferRunning, openRows, transferredRows }: {
+  id: string; version: number; periodOpen: boolean; company: string; payMonth: string; cycle: string | null; check: CheckView | null; checkRunning: boolean; transferRunning: boolean;
+  openRows: number; transferredRows: number;
+}) {
+  const t = useTranslations('payroll.transactionSubmission');
+  const router = useRouter();
+  const refusal = useRefusal();
+  const [pending, start] = useTransition();
+  const [reason, setReason] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const act = (input: { op: 'check' | 'return' | 'closeRest' } | { op: 'transfer'; validOnly: boolean }, ok: string | null) => start(async () => {
+    const r = await submissionReviewAction({ ...input, id, expectedVersion: version, reason: reason.trim() || undefined });
+    const refused = refusal(r);
+    setMessage(refused ?? ok);
+    if (!refused) { setReason(''); redrawPageKeepingFrame(router); }
+  });
+  const money = (v: string) => Number(v).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const busy = checkRunning || transferRunning;
+  const found = !busy && check?.finished ? check : null;
+  const facts = found ? [['company', company], ['payMonth', payMonth], ['payCycle', cycle ?? t('regularPayroll')], ['employees', String(found.employees)], ['rows', String(found.rows)],
+    ['total', money(found.total)]] as const : [];
+  return (
+    <div className="space-y-4" data-transfer-panel>
+      <h2 className="text-base font-semibold">{t('sendTitle')}</h2>
+      {message && <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">{message}</p>}
+      {checkRunning && <p role="status" className="text-sm" data-check-running>{t('checkProgress', { done: check?.rows ?? 0, total: openRows })}</p>}
+      {transferRunning && <p role="status" className="text-sm" data-transfer-running>{t('transferProgress')}</p>}
+      {!busy && !found && <p className="text-sm text-muted-foreground">{t(check ? 'checkUnfinished' : 'checkIntro')}</p>}
+      {found && (
+        <div className="space-y-3" data-check-result>
+          <dl className="grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6" data-check-facts>
+            {facts.map(([key, value]) => <div key={key}><dt className="text-xs text-muted-foreground">{t(key)}</dt><dd className="font-medium tabular-nums">{value}</dd></div>)}
+          </dl>
+          <div role="status" data-check-summary className={`rounded-md border px-3 py-2 text-sm ${found.invalid.rows ? 'border-amber-300' : 'border-border'}`}>
+            <p>{t('checkValid', { count: found.valid.rows, total: money(found.valid.total) })}
+              {found.invalid.rows > 0 && <> {t('checkInvalid', { count: found.invalid.rows, total: money(found.invalid.total) })}</>} {t('checkNothingSent')}</p>
+            {found.problems.length > 0 && <ul className="mt-1 list-disc ps-5" data-check-problems>
+              {found.problems.map((p) => <li key={p.problem}>{t(`transferError.${p.problem}` as never)}: {p.rows}</li>)}
+            </ul>}
+            {found.same > 0 && <p className="mt-1" data-check-same>{t('checkSame', { count: found.same })}</p>}
+          </div>
+          {found.checkedBy && found.checkedAt && <p className="text-xs text-muted-foreground">{t('checkedBy', { name: found.checkedBy, at: formatDmyTime(found.checkedAt) })}</p>}
+        </div>
+      )}
+      {!busy && (
+        <div className="flex flex-wrap gap-2">
+          {found && found.valid.rows > 0 && (
+            <Button type="button" disabled={pending || !periodOpen} data-transfer={found.invalid.rows ? 'valid' : 'all'} onClick={() => {
+              if (window.confirm(t(found.invalid.rows ? 'transferValidConfirm' : 'transferConfirm', { left: found.invalid.rows }))) act({ op: 'transfer', validOnly: found.invalid.rows > 0 }, null);
+            }}>{t(found.invalid.rows ? 'transferValid' : 'transferAll', { count: found.valid.rows })}</Button>
+          )}
+          <Button type="button" variant={found ? 'outline' : undefined} disabled={pending || !periodOpen} data-check onClick={() => act({ op: 'check' }, null)}>{t(found ? 'checkAgain' : 'checkBefore')}</Button>
+        </div>
+      )}
+      {!busy && (
+        <div className="space-y-2 border-t border-border pt-3">
+          <label className="block space-y-1 text-sm">
+            <span>{t(transferredRows ? 'closeReason' : 'returnReason')}</span>
+            <textarea className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={2} />
+          </label>
+          {transferredRows > 0
+            ? openRows > 0 && <Button type="button" variant="outline" disabled={pending || !reason.trim()} data-close-rest onClick={() => {
+                if (window.confirm(t('closeRestConfirm', { count: openRows }))) act({ op: 'closeRest' }, t('restClosedDone')); }}>{t('closeRest', { count: openRows })}</Button>
+            : <Button type="button" variant="outline" disabled={pending || !reason.trim()} data-return onClick={() => act({ op: 'return' }, t('returned'))}>{t('return')}</Button>}
+        </div>
       )}
     </div>
   );

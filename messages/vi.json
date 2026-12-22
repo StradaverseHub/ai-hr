@@ -12558,7 +12558,6 @@
       "rejectConfirm": "Reject this submission? Nothing in it will reach payroll.",
       "rejected": "Rejected.",
       "transferConfirm": "Transfer the confirmed rows to Individual Transaction? Each row is checked again by Individual Transaction.",
-      "transferStarted": "Transfer started. This page shows each row's result when it finishes.",
       "saved": "Saved.",
       "status": {
         "draft": "Draft",
@@ -12567,6 +12566,7 @@
         "returned": "Returned",
         "resubmitted": "Resubmitted",
         "confirmed": "Confirmed",
+        "transfer_failed": "Transfer Failed",
         "partly_transferred": "Partly transferred",
         "transferred": "Transferred",
         "rejected": "Rejected",
@@ -12586,7 +12586,10 @@
         "confirmed": "Confirmed",
         "transfer_started": "Transfer started",
         "transferred": "Transferred",
-        "partly_transferred": "Partly transferred"
+        "partly_transferred": "Partly transferred",
+        "checked": "Checked before transfer",
+        "transfer_failed": "Transfer failed",
+        "rest_closed": "Remaining rows closed"
       },
       "unit": {
         "amount": "Amount",
@@ -12664,7 +12667,12 @@
         "configCompanies": "Tick at least one [[legalEntity.oneLower]] for each submitter, or remove the submitter.",
         "configOtherCompany": "This includes a [[legalEntity.oneLower]] you do not administer payroll for, so nothing was changed.",
         "configUsed": "Submissions were sent under this configuration, so it can only be deactivated.",
-        "recipient": "Choose a payroll administrator of this [[legalEntity.oneLower]]."
+        "recipient": "Choose a payroll administrator of this [[legalEntity.oneLower]].",
+        "checkFirst": "Check the rows before transferring. The submission may have changed since the last check.",
+        "checkRunning": "A check is running. Wait for it to finish.",
+        "checkInvalid": "Some rows have a problem. Choose to transfer only the valid rows.",
+        "checkNoneValid": "No row can be transferred. Correct the problems or return the submission.",
+        "alreadyTransferred": "Some rows are already in Individual Transaction, so it cannot be returned. Close the remaining rows instead."
       },
       "settings": {
         "title": "Transaction Submission Settings",
@@ -12760,7 +12768,7 @@
       "duplicateOfSubmission": "Same employee, Pay Item, month and amount as {reference}",
       "duplicateOfTxn": "Same employee, Pay Item, month and amount as an Individual Transaction row",
       "duplicatesFound": "{count, plural, one {# row is a possible duplicate} other {# rows are possible duplicates}} of another submission or an Individual Transaction row. The reviewer decides.",
-      "duplicatesColumn": "Check",
+      "duplicatesColumn": "Duplicates",
       "importQueued": "The file has more than 2,000 rows, so it is being added in the background. This page shows its progress.",
       "importProgress": "Adding the file in the background: {done} of {total} parts done.",
       "importPreparing": "Reading the file in the background…",
@@ -12809,7 +12817,37 @@
       "ownPayHint": "This submission contains your own pay, so another payroll administrator must review it. The review buttons are not available to you.",
       "confirmedHint": "HR has confirmed this submission. Its rows reach payroll when HR transfers them.",
       "submitterAccessEnded": "The submitter's access was removed after this was sent. You can still confirm and transfer it.",
-      "submitterBlockedPayItems": "The submitter may no longer submit these Pay Items: {items}. You can still confirm and transfer them."
+      "submitterBlockedPayItems": "The submitter may no longer submit these Pay Items: {items}. You can still confirm and transfer them.",
+      "sendTitle": "Send to Individual Transaction",
+      "checkBefore": "Check before transfer",
+      "checkAgain": "Check again",
+      "checkColumn": "Check",
+      "checkIntro": "Check every row against Individual Transaction first. Nothing is sent by the check.",
+      "checkUnfinished": "The last check did not finish. Check again.",
+      "checkProgress": "Checking {done} of {total} rows…",
+      "transferProgress": "The transfer is running. This page updates when it finishes.",
+      "checkValid": "{count, plural, one {# valid row} other {# valid rows}} ({total}).",
+      "checkInvalid": "{count, plural, one {# row with a problem} other {# rows with a problem}} ({total}).",
+      "checkNothingSent": "Nothing is sent until you choose. Payroll is not processed automatically.",
+      "checkSame": "{count, plural, one {# row looks} other {# rows look}} the same as a transaction already in Individual Transaction for the month. Look at them before you transfer.",
+      "checkedBy": "Checked by {name}, {at}",
+      "checkedCounts": "{rows} checked, {invalid} with a problem",
+      "total": "Total",
+      "valid": "Valid",
+      "sameTxn": "Already in Individual Transaction?",
+      "transferAll": "{count, plural, one {Transfer # row} other {Transfer all # rows}}",
+      "transferValid": "{count, plural, one {Transfer the # valid row} other {Transfer the # valid rows}}",
+      "transferValidConfirm": "Transfer only the valid rows? {left, plural, one {# row} other {# rows}} with a problem will stay behind. Afterwards this submission can no longer be returned to the submitter.",
+      "returnReason": "Reason for returning it",
+      "closeReason": "Reason for closing the remaining rows",
+      "closeRest": "{count, plural, one {Close the remaining row} other {Close the # remaining rows}}",
+      "closeRestConfirm": "Close {count, plural, one {# row} other {# rows}} without transferring? This cannot be undone.",
+      "restClosed": "Remaining rows closed",
+      "restClosedDone": "The remaining rows were closed.",
+      "lineClosed": "Closed",
+      "sentUnder": "Sent under",
+      "sentUnderHelp": "The configuration, Master Persons and Pay Items that applied when it was sent.",
+      "sentUnderRound": "Round {round}"
     }
   },
   "admin": {
@@ -46221,6 +46259,20 @@
         "cancelled": {
           "title": "Transaction Submission file import stopped",
           "body": "Rows already added stay in the draft. Open the submission to check them."
+        }
+      },
+      "payrollTxnSubmissionCheck": {
+        "completed": {
+          "title": "Transaction Submission checked",
+          "body": "Open the submission to see which rows can be transferred."
+        },
+        "failed": {
+          "title": "Transaction Submission check stopped",
+          "body": "Nothing was sent. Open the submission and check it again."
+        },
+        "cancelled": {
+          "title": "Transaction Submission check cancelled",
+          "body": "Nothing was sent. Open the submission and check it again."
         }
       },
       "holidayPackLoad": {
