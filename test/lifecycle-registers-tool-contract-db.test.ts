@@ -243,7 +243,7 @@ describe('the registers\' open cases',()=>{
   // Employed at company A, HR administrator of company B only, and in On/Off Boarding's access.
   const elsewhere=await login(b,'Fictional Register Administrator Elsewhere');
   await owner.client`insert into role_assignment(tenant_id,app_user_id,role,company_id)
-   values(${b.tenantId}::uuid,${elsewhere.userId}::uuid,'hr_admin',${companyB}::uuid)`;
+   values(${b.tenantId}::uuid,${elsewhere.userId}::uuid,'hr_admin',${companyB}::uuid),(${b.tenantId}::uuid,${elsewhere.userId}::uuid,'manager',null)`;
   const context=await onboardingContext(admin);
   context.config.access.onboarding=[...context.config.access.onboarding,elsewhere.userId];
   context.config.access.offboarding=[...context.config.access.offboarding,elsewhere.userId];
