@@ -191,7 +191,8 @@ export async function listQueuedTaxBasisRuns(ctx:SessionContext):Promise<TaxBasi
     from jsonb_array_elements(coalesce(pj.result->'refs','[]'::jsonb)) r(ref)
     join payroll_tax_basis_preview p on p.id=(r.ref->>'previewId')::uuid and p.company_id=c.id and p.tenant_id=j.tenant_id
    ) pv
-   left join app_user u on u.id=j.created_by left join person actor on actor.id=u.person_id
+   -- 0bf0b3f9 D3 option A: only the caller's own jobs are listed, so the one actor is the caller.
+   left join app.actor_display_names(array[${ctx.userId}::uuid]) actor on actor.id=j.created_by
    where j.tenant_id=${ctx.tenantId}::uuid and j.created_by=${ctx.userId}::uuid and j.kind=${KIND} and j.input->>'previewJobId' is not null
     and j.state in ('queued','preparing','running','finalizing') and pv.employee_count>0
     and app.payroll_tax_basis_permission(c.id,'payroll.tax-basis.view')

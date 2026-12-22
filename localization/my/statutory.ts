@@ -596,6 +596,29 @@ export class NoStatutoryProfileError extends Error {
   }
 }
 
+/** A native statutory writer was asked about a person the caller cannot see. Same answer as an unknown person, so the
+ * refusal says nothing about whether the person exists or has a profile (board 0bf0b3f9 D3, migration 10360). */
+export class StatutorySubjectNotFoundError extends Error {
+  constructor() {
+    super('Employee not found.');
+    this.name = 'StatutorySubjectNotFoundError';
+  }
+}
+
+/** The native writers' authority is the caller's row security on the statutory row (core/statutory-source-lock.ts);
+ * since 10360 a company-scoped HR administrator sees only their companies' people. When that load finds nothing, say
+ * "no profile yet" only to a caller who can see the person; anyone else gets the same refusal as an unknown person.
+ * Read only on the refusal path, so every successful write keeps its existing reads. */
+/** withWrite hands a missing profile to its caller (which explains "save the IC first"); refuse first when the caller
+ * cannot see the person at all. */
+async function refuseUnseenStatutoryPersonMYTx(tx:Tx,personId:string){const e=await missingStatutoryProfileMYTx(tx,personId);if(e instanceof StatutorySubjectNotFoundError)throw e;}
+async function missingStatutoryProfileMYTx(tx:Tx,personId:string):Promise<Error>{
+  const id=String(personId).toLowerCase();
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))return new StatutorySubjectNotFoundError();
+  const [seen]=await tx.select({id:person.id}).from(person).where(eq(person.id,id)).limit(1);
+  return seen?new NoStatutoryProfileError():new StatutorySubjectNotFoundError();
+}
+
 /** Just the four TP3 opening-balance columns (ADR-0014). Used by the dedicated Payroll-tab TP3 card. */
 export type Tp3Input = {
   personId: string;
@@ -643,7 +666,7 @@ export async function setTp3ProfileMY(ctx: SessionContext, p: Tp3Input,outerTx?:
       .from(employeeStatutoryMy)
       .where(eq(employeeStatutoryMy.personId, p.personId))
       .limit(1).for('update');
-    if (!existing) throw new NoStatutoryProfileError();
+    if (!existing) throw await missingStatutoryProfileMYTx(tx,p.personId);
     const [written]=await tx
       .update(employeeStatutoryMy)
       .set({ ...values, updatedAt: sql`now()` })
@@ -806,7 +829,7 @@ export async function setBankProfileMY(ctx: SessionContext, p: BankInput,
       .from(employeeStatutoryMy)
       .where(eq(employeeStatutoryMy.personId, p.personId))
       .limit(1);
-    if (!existing) throw new NoStatutoryProfileError();
+    if (!existing) throw await missingStatutoryProfileMYTx(tx,p.personId);
     await tx
       .update(employeeStatutoryMy)
       .set({ ...values, updatedAt: sql`now()` })
@@ -871,7 +894,7 @@ export async function setOthersStatutoryMY(ctx: SessionContext, p: OthersStatuto
       .from(employeeStatutoryMy)
       .where(eq(employeeStatutoryMy.personId, p.personId))
       .limit(1);
-    if (!existing) throw new NoStatutoryProfileError();
+    if (!existing) throw await missingStatutoryProfileMYTx(tx,p.personId);
     await tx
       .update(employeeStatutoryMy)
       .set({ subjectToHrdf, updatedAt: sql`now()` })
@@ -1657,7 +1680,7 @@ export async function setRegistrationNumbersMY(ctx:SessionContext,p:{personId:st
   const run=async(tx:Tx)=>{
     await statutoryWriteIntervalMYTx(tx,ctx,{personId:p.personId});
     const [before]=await tx.select({id:employeeStatutoryMy.id,epfNumber:employeeStatutoryMy.epfNumber,socsoNumber:employeeStatutoryMy.socsoNumber}).from(employeeStatutoryMy).where(eq(employeeStatutoryMy.personId,p.personId)).limit(1).for('update');
-    if(!before)throw new NoStatutoryProfileError();
+    if(!before)throw await missingStatutoryProfileMYTx(tx,p.personId);
     const fields=Object.entries(values).filter(([field,value])=>before[field as 'epfNumber'|'socsoNumber']!==value).map(([field])=>field);
     if(!fields.length)return {id:before.id};
     await tx.update(employeeStatutoryMy).set({...values,updatedAt:sql`now()`}).where(eq(employeeStatutoryMy.id,before.id));
@@ -1741,7 +1764,7 @@ export async function readReviewedStatutoryProfileReferenceMYTx(tx:Tx,ctx:Sessio
  * No nested withTenant: callback readers and canonical setters receive this actual Tx explicitly. */
 export function withStatutoryProfileWriteMY<T>(supplied:SessionContext,personId:string,work:(tx:Tx,current:Awaited<ReturnType<typeof getStatutoryProfileMYTx>>)=>Promise<T>){
  const ctx=captureStatutoryContext(supplied),id=personId;
- return withTenant(ctx,async tx=>{await statutoryWriteIntervalMYTx(tx,ctx,{personId:id});const current=await getStatutoryProfileMYTx(tx,ctx,id,{forUpdate:true});return work(tx,current);});
+ return withTenant(ctx,async tx=>{await statutoryWriteIntervalMYTx(tx,ctx,{personId:id});const current=await getStatutoryProfileMYTx(tx,ctx,id,{forUpdate:true});if(!current)await refuseUnseenStatutoryPersonMYTx(tx,id);return work(tx,current);});
 }
 
 /** Current mutable section fields only, after actual native person/statutory ownership. */

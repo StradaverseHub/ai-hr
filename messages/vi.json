@@ -14671,7 +14671,9 @@
         "leaveApproveOnBehalf": "Chỉ liệt kê người duyệt trong [[legalEntity.otherLower]] mà bạn có quyền leave.approve_on_behalf (mặc định HR Admin và Super Admin). Mỗi quyết định cần ghi chú và được ghi nhận là thực hiện thay người duyệt.",
         "supportTickets": "Mọi tài khoản đã đăng nhập đều có thể gửi phiếu và chỉ thấy phiếu cùng bản nháp của chính mình. Bộ phận hỗ trợ dành cho người có vai trò mang quyền Trả lời phiếu hỗ trợ (Vai trò và Nhóm người dùng), cho các [[legalEntity.otherLower]] mà quyền đó bao phủ; mặc định là quản trị viên HR và Quản trị viên hệ thống.",
         "supportDesk": "Cần quyền Trả lời phiếu hỗ trợ (Vai trò và Nhóm người dùng), mặc định được cấp cho quản trị viên HR và Quản trị viên hệ thống. Chỉ hiển thị phiếu của các [[legalEntity.otherLower]] mà quyền đó bao phủ.",
-        "payrollTransactionSubmission": "Only logins a payroll administrator granted for a [[legalEntity.oneLower]] (submitters, with the Pay Items they may key) or named as its reviewers. Submitters see their own submissions only and get no other payroll screen or data; reviewers see the submissions of their [[legalEntity.otherLower]]. Settings are for payroll administrators."
+        "payrollTransactionSubmission": "Only logins a payroll administrator granted for a [[legalEntity.oneLower]] (submitters, with the Pay Items they may key) or named as its reviewers. Submitters see their own submissions only and get no other payroll screen or data; reviewers see the submissions of their [[legalEntity.otherLower]]. Settings are for payroll administrators.",
+        "orgChart": "Mọi người đều có thể mở. Bạn thấy chính mình; quản lý trực tiếp và trưởng bộ phận thấy thêm nhân viên cấp dưới; quản trị viên HR thấy các [[legalEntity.otherLower]] họ quản trị.",
+        "employeeMasterReports": "Cần quyền báo cáo. Nếu không có, báo cáo sẽ từ chối chạy."
       },
       "scopedTo": "Phạm vi đến {company} và các [[legalEntity.otherLower]] con của nó",
       "screen": {
@@ -35721,6 +35723,26 @@
     },
     "builtInHelp": "Vai trò mặc định này giữ thành viên từ Người dùng & vai trò. Bạn có thể thay đổi quyền và thêm người dùng khác tại đây.",
     "details": "Chi tiết vai trò",
+    "dataAccess": {
+      "title": "Quyền xem dữ liệu nhân viên",
+      "intro": "Người dùng có vai trò này được xem dữ liệu của ai. Bảng này chỉ để tham khảo; không thể thay đổi gì tại đây.",
+      "own": {
+        "label": "Hồ sơ của chính mình",
+        "text": "Luôn bật. Mỗi nhân viên đều xem được hồ sơ của chính mình trong mọi phân hệ.",
+        "note": "Đây không phải ô chọn vì tự phục vụ, nghỉ phép và phiếu lương phụ thuộc vào nó. Để ẩn hoặc khóa từng trường, hãy dùng",
+        "link": "Yêu cầu thay đổi hồ sơ"
+      },
+      "reportingLine": {
+        "label": "Tuyến báo cáo",
+        "text": "Quản lý trực tiếp và trưởng bộ phận cũng xem được nhân viên cấp dưới. Điều này theo cơ cấu tổ chức, không theo vai trò này."
+      },
+      "company": {
+        "label": "[[legalEntity.one]]",
+        "text": "Hồ sơ của nhân viên khác chỉ xem được qua quyền giới hạn theo [[legalEntity.oneLower]]:",
+        "none": "Không có",
+        "grant": "{permission} · {scope}"
+      }
+    },
     "matrix": {
       "title": "Quyền",
       "area": "Mô-đun / menu con",

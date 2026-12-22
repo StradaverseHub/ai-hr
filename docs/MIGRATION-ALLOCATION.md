@@ -60,6 +60,24 @@ key). The migration stops if any installed body differs from 5141/0592. Same sig
 search_path; grants kept. No table, column, index, policy, trigger, grant or row changes; no backfill. This entry carries
 no deployment authority.
 
+# Employee data access (board 0bf0b3f9, D3): company-scoped HR administrators and person / statutory rows, 21 December 2026
+
+Requested `10360_person_statutory_admin_scope`, journal index `13760`, timestamp `1795495010360`, SQL SHA-256
+`690ca93dbcf201f6071425bfeedf3322080376ab8a67440bb7e0232223867a31`. PROVISIONAL: the number is to be confirmed by the release coordinator; 10340 and 10350 are
+claimed on other branches. Built on main `f77b647dd2`, whose journal ends at `10280_ai_team_efficiency` (index `13680`), then merged with main `4aa85efc5c` (batch25), whose journal ends at `10340_attendance_sequential_sources` (index `13740`); 10360 follows it. Every lower
+five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher one
+is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation. Applies as the restricted owner.
+
+Changes one arm of two existing row rules, each guarded by the exact text it replaces: `person_rls` (piece 1 of its 7910
+read-switch pieces, re-installed under the installation's current modes) and `employee_statutory_my_rls` (0492). The
+unscoped `app.is_admin()` arm becomes the group administrator (`app.is_group_admin()`), or a company-scoped HR administrator
+for persons of companies they administer and for persons with no employment. Adds the definer reader
+`app.employed_person_ids()` and (owner 22 December 2026, option A) `app.actor_display_names(uuid[])`, which names
+history actors (login id to current full name only, same tenant, at most 2,000 ids, EXECUTE to `ai_hr_app` only). Amended
+before any installation applied it, so its SHA-256 changed. No table, data, WITH CHECK, role or command changes. Source reservation only; it carries no
+deployment authority.
+
 # AI-native phase 1: the team efficiency page, 21 December 2026
 
 Requested `10280_ai_team_efficiency`, journal index `13680`, timestamp `1795495010280`, SQL SHA-256
