@@ -18,7 +18,7 @@ import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {listPendingTasks} from '../core/approvals-inbox';
-import {decideLeave,decideLeaveCancellation,requestLeave,requestLeaveCancellation,setLeaveApprovalPolicy} from '../packs/leave/service';
+import {decideLeave,decideLeaveCancellation,decideLeaveDates,requestLeave,requestLeaveCancellation,setLeaveApprovalPolicy} from '../packs/leave/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,harnessSnapshot,ledgerBalance,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {giveBackWeekdays} from './helpers/leave-year-days';
@@ -113,6 +113,13 @@ describe('the stand-in gives the FINAL decision on a leave request',()=>{
   const id=await application(employee,giveBackWeekdays(1));
   expect(await decideLeave(standIn.ctx,{leaveRequestId:id,decision:'approved'})).toMatchObject({status:'approved'});
   expect(await debits(id)).toEqual([{days:'-1.00'}]);expect(await balance(employee)).toBe(OPENING-1);
+ });
+ it.each([['the Direct Superior (control)','superior'],['the stand-in','standIn']] as const)('decides a multi-day request date by date in one submit, as %s',async(_name,who)=>{
+  const t=await team();
+  await owner.db.update(s.leaveType).set({counting:'working_days',perDateApproval:true}).where(eq(s.leaveType.id,b.annualLeaveTypeId));
+  const days=giveBackWeekdays(2),id=await application(t.employee,days);
+  expect(await decideLeaveDates(t[who].ctx,{leaveRequestId:id,decisions:[{leaveDate:days[0],decision:'approved'},{leaveDate:days[1],decision:'rejected',rejectReason:'Fictional stocktake'}]})).toMatchObject({status:'approved'});
+  expect(await debits(id)).toEqual([{days:'-1.00'}]);expect(await balance(t.employee)).toBe(OPENING-1);
  });
  it('rejects on a one-level chain, and nothing is debited',async()=>{
   const {employee,standIn}=await team(),id=await application(employee,giveBackWeekdays(1));
