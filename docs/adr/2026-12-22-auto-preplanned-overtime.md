@@ -87,8 +87,9 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
     A clock time that is missing, entered or corrected by HR, or imported: a dated Overtime Setting counts captured clockings only
     (ADR-0134), so adding, correcting or importing one leaves the day held, and the text does not advise it. It names what does free
     the day: a clock-out the employee still makes, their own complete clockings restored, or, without clock times, approved unclocked
-    work. That last one needs a setting on Auto that allows backdated overtime without clocking (on Manual the box has no effect), a date
-    still inside its backdate limit, and at least one minute of overtime. A day
+    work. That last one needs a setting that pays Actual Hours and allows backdated overtime without clocking, a date still inside its
+    backdate limit, and at least one minute of overtime. On Manual the box has no effect. Under Intersect and Approved Overtime the
+    request is accepted and approved, but the day stays held: they count a planned time, and unclocked work cannot have one. A day
     without overtime, or under another setting, has no step. Whether clock times HR approved or imported should count is with the
     owner, as a separate item. `test/overtime-held-clock-cd72cebb.test.ts` follows each piece of advice until the day is free.
     A day longer than the last range of its Overtime Pattern (94b2edd0, `rangeNotCovered`, only where the rules come from patterns)

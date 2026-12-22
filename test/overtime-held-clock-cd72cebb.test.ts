@@ -5,7 +5,8 @@
  *
  *  - a clock-out the employee still makes frees the day;
  *  - the employee's own complete clockings, put back as the Restore button does, free it and are paid;
- *  - without clock times, approved unclocked work frees it and is paid, where the setting is on Auto and allows it and overtime was worked;
+ *  - without clock times, approved unclocked work frees it and is paid, where the setting pays Actual Hours and allows it and overtime was
+ *    worked; Intersect and Approved Overtime accept the work and still cannot count it, and Manual refuses it, so the text names the method;
  *  - adding, correcting or importing a clock time, or saving the day again, does not free it.
  *
  * Everyone works 09:00 to 18:00 at RM 12 an hour × 1.5. Real PostgreSQL, settings, clockings, requests and payslips. All names are invented.
@@ -19,6 +20,7 @@ import {attendanceClockData} from '../core/attendance-clock-data';
 import {commitClockingImport} from '../core/attendance-clocking-import';
 import {canSubmitUnclockedAttendanceWork} from '../packs/attendance/service';
 import {BUILTIN_MAPPING_ID} from '../lib/clocking-file';
+import {overtimeHeldMessage} from '../lib/overtime-held';
 import {closeAll,migrateTestDb,owner,type Base} from './harness';
 import type {Approver} from './helpers/auto-preplanned-fixture';
 import {PAID,approveBy,journeyBase,journeySteps,markOf,payableWorker} from './helpers/auto-preplanned-journey';
@@ -92,8 +94,8 @@ describe('clock times the overtime calculation cannot use',()=>{
  const recordWork=(employmentId:string,minutes=45)=>requestAttendanceCorrection(ctx,{employmentId,date:YESTERDAY,reason:'Fictional forgotten clock-out',requestedOtMinutes:minutes,
   unclockedWork:{completeWorkedDay:true,intervals:[{fromEpochMillisecond:at('09:00'),toEpochMillisecond:at('18:45')}],...(minutes?{requestedIntervals:[{fromEpochMillisecond:at('18:00'),toEpochMillisecond:at('18:45')}]}:{})}});
 
- it.each(['actual','intersect'] as const)('%s: a forgotten clock-out is not freed by adding it; without clock times, approved unclocked work frees the day and is paid',async autoMethod=>{
-  await steps.intersect({autoMethod,allowBackdatedWithoutClock:true});await inForceSinceBefore();
+ it('Actual Hours: a forgotten clock-out is not freed by adding it; without clock times, approved unclocked work frees the day and is paid',async()=>{
+  await steps.intersect({autoMethod:'actual',allowBackdatedWithoutClock:true});await inForceSinceBefore();
   const who=await payableWorker(b,ctx,shiftId,'Fictional Forgot'),held=(remedy:string)=>[['Fictional Forgot',YESTERDAY,[remedy]]];
   await clockOnSetting(b,ctx,who.employmentId,YESTERDAY,'in','09:00:00');
   const batch=await steps.runOf(YESTERDAY);
@@ -112,6 +114,16 @@ describe('clock times the overtime calculation cannot use',()=>{
   expect(await steps.heldBy(batch)).toBeNull();
   // 45 minutes at RM 18 an hour.
   expect(await steps.paid(who,YESTERDAY,batch)).toBe('13.50');
+ },300_000);
+
+ it.each(['intersect','preApproved'] as const)('%s: approved unclocked work leaves the day held, so the text does not send HR there',async autoMethod=>{
+  await steps.intersect({autoMethod,allowBackdatedWithoutClock:true});await inForceSinceBefore();
+  const who=await payableWorker(b,ctx,shiftId,'Fictional Planned Method');
+  await clockOnSetting(b,ctx,who.employmentId,YESTERDAY,'in','09:00:00');
+  await changeClocks(who.employmentId,YESTERDAY,()=>[]);
+  const {correctionId}=await recordWork(who.employmentId);await approveBy(approver,correctionId);
+  expect(await markOf(who.employmentId,YESTERDAY)).toBe('refused');
+  expect(overtimeHeldMessage({more:0,days:[{employeeName:'Fictional Planned Method',employeeCode:null,date:YESTERDAY,remedies:['clock']}]})).toContain('that day’s Overtime Setting pays Actual Hours and still allows');
  },300_000);
 
  it.each([['Auto without that box',{autoMethod:'actual'}],['Manual with that box',{approval:'manual',autoMethod:'actual',allowBackdatedWithoutClock:true}]] as const)('%s refuses the unclocked work, as the text says',async(_,over)=>{
