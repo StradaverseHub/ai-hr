@@ -2003,7 +2003,7 @@ export function seedOvertimeMultipliers(
  * should use archivePayComponent to retire an in-use component instead. RLS confines all reads/writes to
  * the tenant + admin.
  */
-export function deletePayComponent(ctx: SessionContext, id: string) {
+export async function deletePayComponent(ctx: SessionContext, id: string) {
   assertAdminDelete(ctx);
   ctx=capturePayCatalogContext(ctx);
   return withTenant(ctx, async (tx) => {

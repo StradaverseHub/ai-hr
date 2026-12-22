@@ -1145,7 +1145,7 @@ export function setAttendanceRuleStatus(
 
 /** Delete a rule. Refuses the Standard (is_default) rule and any rule still assigned to a shift. Appends
  *  attendance-rule.deleted. OT rows cascade via the FK. */
-export function deleteAttendanceRule(ctx: SessionContext, p: { ruleId: string }): Promise<{ id: string }> {
+export async function deleteAttendanceRule(ctx: SessionContext, p: { ruleId: string }): Promise<{ id: string }> {
   assertAdminDelete(ctx);
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
