@@ -33,6 +33,9 @@ vi.mock('next-intl/server', async () => {
 
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
+// Before the actions: core/movement and core/hire-correction import each other, and the actions module alone starts that
+// cycle from hire-correction, which leaves movement's list of event types with a hole. The page loads movement first too.
+import { createMovementEvent, movementHistory } from '../core/movement';
 import { correctBenefitStartDateAction } from '../app/admin/personnel/[employmentId]/actions';
 import { previewAccessConfiguration, saveAccessConfiguration } from '../core/access-configuration';
 import { accessConfigurationStore } from '../core/access-configuration-store';
@@ -41,7 +44,6 @@ import { correctBenefitStartDate } from '../core/benefit-start-date';
 import { setCompensation } from '../core/comp';
 import { createEligibilityRule, createEntitlementTemplate } from '../core/entitlement-template';
 import { openLeaveYear, reprojectEntitlementForEmployment } from '../core/leave';
-import { createMovementEvent, movementHistory } from '../core/movement';
 import { hireEmployee } from '../core/org';
 import { leaveBalances } from '../core/read';
 import { workforceEmploymentAccess } from '../core/workforce-access';
