@@ -15,7 +15,7 @@ import {ClaimOverlapError} from '../core/credit-ot-overlap';
 import {decideReplacementLeaveRequest,submitReplacementLeaveRequest} from '../core/replacement-request';
 import {setToilPolicy} from '../core/toil';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
-import {MONDAY,WORKING_DAYS,applicationsOf,autoPlansOf,clockAt,datesOf,drain,employeeCtx,groupAdmin,hireOn,planOn,seedAutoPreplannedBase,shiftOf,switchOn} from './helpers/auto-preplanned-fixture';
+import {MONDAY,WORKING_DAYS,applicationsOf,autoPlansOf,clockAt,datesOf,drain,employeeCtx,groupAdmin,hireOn,planOn,runNightly,seedAutoPreplannedBase,shiftOf,switchOn} from './helpers/auto-preplanned-fixture';
 
 const TUESDAY='2027-02-02';
 let b:Base,ctx:SessionContext;
@@ -111,6 +111,19 @@ describe('a Replacement Credit claim and a waiting auto plan',()=>{
   expect([planOn(await autoPlansOf(employmentId),MONDAY).status,await statusOf(claim.requestId)],'both still wait').toEqual(['pending','pending']);
   await decide(plan.id,'rejected');
   expect(await decideReplacementLeaveRequest(ctx,{requestId:claim.requestId,decision:'approved'})).toMatchObject({status:'approved',daysCredited:0.5});
+ },240_000);
+ it('a changed time does not take the waiting plan off the date the claim holds: the old plan stays, the run says so, and it is replaced once the claim is rejected',async()=>{
+  const {shiftId,employmentId,claim,plan}=await claiming();
+  // Back to the morning of the day: the start of either plan is still ahead.
+  clockAt(MONDAY);
+  await switchOn(ctx,shiftId,'17:00','19:30');
+  const {result}=await drain(b);
+  expect(planOn(await autoPlansOf(employmentId),MONDAY),'one row, never withdrawn').toMatchObject({id:plan.id,status:'pending',plannedStartTime:'16:00:00',plannedEndTime:'19:00:00'});
+  expect(result).toMatchObject({withdrawn:WORKING_DAYS.length-1,created:WORKING_DAYS.length-1,skipped:0,refused:1,refusals:[{date:MONDAY,message:expect.stringContaining('01-Feb-2027')}]});
+  expect(await statusOf(claim.requestId)).toBe('pending');
+  await decideReplacementLeaveRequest(ctx,{requestId:claim.requestId,decision:'rejected'});
+  expect((await runNightly(b,ctx)).result).toMatchObject({withdrawn:1,created:1,refused:0});
+  expect(planOn(await autoPlansOf(employmentId),MONDAY,'pending')).toMatchObject({plannedStartTime:'17:00:00',plannedEndTime:'19:30:00'});
  },240_000);
  it('rejecting the claim lets the plan through, and an approved plan blocks a claim as before',async()=>{
   const {me,employmentId,claim,plan}=await claiming();
