@@ -536,6 +536,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13780,version:'7',when:1795495010380,tag:'10380_admin_scope_followup',breakpoints:true},
  // 22 Dec 2026 (board 0bf0b3f9, owner "Narrow them (b)", 10390, PROVISIONAL; after 10380) — domain_event_read: a company-scoped HR administrator no longer reads events about other companies' employees; the 8040 Audit Trail anchors re-pinned; app.catalogue_codes_in_history for the termination-reason / movement-type delete checks.
  {idx:13790,version:'7',when:1795495010390,tag:'10390_domain_event_admin_scope',breakpoints:true},
+ // 22 Dec 2026 (10400, PROVISIONAL) — a fully reverted payroll history import returns the employee to their AIHR run: owner-only app.payroll_history_native_return, one revision trigger, two history filter bodies. No company/tenant key.
+ {idx:13800,version:'7',when:1795495010400,tag:'10400_payroll_history_revert_returns_to_run',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1718,6 +1720,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_history_ineffective_history_changed()',app:false},
    {fn:'app.payroll_history_ineffective_verify(uuid)',app:false},
    {fn:'app.payroll_history_ineffective_rebuild(uuid)',app:false},
+   // 10400: a full revert returns the employee to their AIHR run. The planner asks which run; the rule and its trigger are owner only.
+   {fn:'app.payroll_history_native_return_run(uuid,uuid)',app:false},
+   {fn:'app.payroll_history_native_return_record()',app:false},
+   {fn:'app.payroll_history_native_returns(uuid[])',app:true},
    // 7500 (payroll read F): the summary state and served check are evaluated through the security-invoker effective-run view; projection, maintenance, verify and the view swap are owner only.
    {fn:'app.payroll_batch_summary_state()',app:true},
    {fn:'app.payroll_batch_summary_served(uuid,jsonb)',app:true},
@@ -3512,6 +3518,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   //6601/6650 replace function bodies while retaining ACLs;6630–6642 add no tables or policies;6641 adds only a job-kind row.
   const approvedRelations:Record<string,{rls:boolean;force:boolean;acl:string}>={
    'app.payroll_history_native_capture':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 10400: the runs reverts returned employees to. Owner only, as the capture it completes.
+   'app.payroll_history_native_return':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'payroll_history_native_payslip':{rls:false,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
    'payroll_history_native_payslip_write':{rls:false,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
    'app.reward_review_plan_company_outbox':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
@@ -3771,6 +3779,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {rel:'payslip',name:'payroll_history_retained_insert_custody',kind:5,fn:'app.payroll_history_retained_insert_custody()'},
   ].map(row=>({...row,enabled:'O',condition:null,args:0})).sort((a,b)=>a.rel===b.rel?(a.name<b.name?-1:1):a.rel<b.rel?-1:1);
   expect(await storage.client`select t.tgrelid::regclass::text as rel,t.tgname::text as name,t.tgtype::integer as kind,t.tgfoid::regprocedure::text as fn,t.tgenabled::text as enabled,pg_get_expr(t.tgqual,t.tgrelid) as condition,t.tgnargs::integer as args from pg_trigger t where t.tgname=any(${historyTriggers.map(trigger=>trigger.name)}::text[]) order by t.tgrelid::regclass::text,t.tgname`).toEqual(historyTriggers);
+  // 10400: the one revision trigger with a WHEN clause, which pg_get_expr cannot print; its owner-only table has no policy.
+  expect(await storage.client`select t.tgtype::integer as kind,t.tgenabled::text as enabled,pg_get_triggerdef(t.oid) as definition from pg_trigger t where t.tgname='payroll_history_native_return'`)
+   .toEqual([{kind:5,enabled:'O',definition:"CREATE TRIGGER payroll_history_native_return AFTER INSERT ON public.payroll_history_import_revision FOR EACH ROW WHEN (((new.kind = 'revert'::text) AND (new.snapshot_id IS NOT NULL))) EXECUTE FUNCTION app.payroll_history_native_return_record()"}]);
+  expect(await storage.client`select policyname from pg_policies where schemaname='app' and tablename='payroll_history_native_return'`).toEqual([]);
+  expect(await storage.client`select con.conname::text as name,con.contype::text as kind,con.confrelid::regclass::text as target,con.confdeltype::text as "delete",con.convalidated as validated from pg_constraint con where con.conrelid='app.payroll_history_native_return'::regclass and con.contype in('p','f') order by con.conname`).toEqual([
+   {name:'payroll_history_native_return_pkey',kind:'p',target:'-',delete:' ',validated:true},
+   {name:'payroll_history_native_return_revision_id_fkey',kind:'f',target:'payroll_history_import_revision',delete:'c',validated:true},
+   {name:'payroll_history_native_return_tenant_id_fkey',kind:'f',target:'tenant',delete:'c',validated:true}]);
   // A normal AFTER trigger is insufficient: the accepted revision is written after the payslip
   // in the same worker step, so custody must be a real, initially deferred constraint trigger.
   expect(await storage.client`select t.tgconstraint<>0 as "constraint",t.tgisinternal as internal,t.tgdeferrable as deferrable,t.tginitdeferred as deferred from pg_trigger t where t.tgrelid='public.payslip'::regclass and t.tgname='payroll_history_retained_insert_custody'`)

@@ -52122,6 +52122,7 @@
     "itemComparison": "Thay đổi Khoản lương",
     "withdrawalHelp": "Sẽ thu hồi phần đóng góp nhập còn hiệu lực; giữ lịch sử kiểm toán.",
     "restoreHelp": "Khôi phục dữ liệu lương gốc được giữ lại làm bản ghi hiệu lực. Không đổi tài liệu đã phát hành.",
+    "returnsToRunHelp": "Nhân viên trở lại kỳ chạy lương tháng này trong AIHR và số liệu của kỳ đó lại được áp dụng. Không đổi tài liệu đã phát hành.",
     "before": "Trước",
     "after": "Sau",
     "removed": "Đã xóa",

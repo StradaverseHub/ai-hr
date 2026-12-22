@@ -1171,6 +1171,54 @@ export async function markHistoryAffectedPayrollTx(tx:Tx,ctx:SessionContext,targ
 }
 
 /**
+ * 22 Dec 2026 — take off the recalculation mark the employees whose result on the run an active history import replaces.
+ *
+ * WHY. An import over an open run sets the run's own payslip aside: the import's figures are the month's. The Reprocess
+ * page lists only results that count, so it cannot show those employees, and a mark naming them could be cleared by
+ * nobody while Close refused the run for it. They owe the run nothing until the import is reverted; the revert then marks
+ * the run again (markHistoryAffectedPayrollTx), when they are back on it and can be reprocessed.
+ *
+ * WHO. Exactly the marked employees who have a physical payslip on the run (`nativePayrollPayslip`) and no effective one.
+ * An employee with no payslip on the run at all is left to the New / Pending list, and everyone else keeps their mark.
+ *
+ * One read for all the runs, locked in id order, then one update; only processed runs, and only runs this session may
+ * update (row security). The probes run per distinct marked employee through the run and employment index, the effective
+ * one first, as payrollRunOutstandingCounts does. Audited: `payroll-batch.recalc-cleared` when the mark empties (what
+ * clearBatchRecalc writes), `payroll-batch.recalc-released` when others are still waiting; both name who and why.
+ * Returns the runs it changed.
+ */
+export async function settleImportHeldRecalcTx(tx:Tx,ctx:SessionContext,batchIds:readonly string[]):Promise<string[]>{
+ const ids=[...new Set(batchIds)];if(!ids.length)return[];
+ const rows=await tx.execute<{id:string;ids:unknown;held:string[]}>(sql`with run as materialized(
+   select b.id,b.recalc_employment_ids as ids from ${payrollBatch} b
+   where b.id in(select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)) and b.status='processed' and b.needs_recalc_at is not null
+   order by b.id for update),
+  marked as materialized(select distinct r.id as batch_id,(elem #>> '{}')::uuid as emp from run r
+   cross join lateral jsonb_array_elements(case when jsonb_typeof(r.ids)='array' then r.ids else '[]'::jsonb end) elem
+   where jsonb_typeof(elem)='string' and elem #>> '{}' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
+  counted as materialized(select m.batch_id,m.emp,exists(select 1 from ${payslip} p where p.batch_id=m.batch_id and p.employment_id=m.emp) as counts from marked m),
+  held as materialized(select c.batch_id,c.emp,exists(select 1 from ${nativePayrollPayslip} n where n.batch_id=c.batch_id and n.employment_id=c.emp) as set_aside from counted c where not c.counts)
+  select r.id,r.ids,array_agg(h.emp::text order by h.emp::text) as held from run r join held h on h.batch_id=r.id and h.set_aside group by r.id,r.ids order by r.id`);
+ if(!rows.length)return[];
+ const changes=rows.map(row=>{const held=new Set(row.held),remaining=asIdArray(row.ids).filter(id=>!held.has(id.toLowerCase()));return{id:row.id,held:row.held,remaining};});
+ await tx.execute(sql`update payroll_batch b set needs_recalc_at=case when jsonb_array_length(u.ids)=0 then null else b.needs_recalc_at end,recalc_employment_ids=case when jsonb_array_length(u.ids)=0 then null else u.ids end
+  from jsonb_to_recordset(${JSON.stringify(changes.map(row=>({id:row.id,ids:row.remaining})))}::jsonb) u(id uuid,ids jsonb) where b.id=u.id and b.tenant_id=${ctx.tenantId}::uuid`);
+ await appendEvents(tx,changes.map(row=>({tenantId:ctx.tenantId,aggregateType:'payroll-batch',aggregateId:row.id,eventType:row.remaining.length?'payroll-batch.recalc-released':'payroll-batch.recalc-cleared',actor:actorOf(ctx),
+  payload:{reason:'held_by_history_import',releasedEmploymentIds:row.held,...(row.remaining.length?{employmentIds:row.remaining}:{})}})));
+ return changes.map(row=>row.id);
+}
+/** settleImportHeldRecalcTx after a history change: the marked AIHR runs of the changed months and of the later months of
+ * the same year, which is what markHistoryAffectedPayrollTx marks (a later month may be held by its own import). */
+export async function settleImportHeldMonthsTx(tx:Tx,ctx:SessionContext,months:readonly {companyId:string;period:string}[]):Promise<string[]>{
+ if(!months.length)return[];
+ const selected=JSON.stringify([...new Map(months.map(row=>[row.companyId+':'+row.period,{companyId:row.companyId,period:row.period}])).values()]);
+ const runs=await tx.execute<{id:string}>(sql`select b.id from jsonb_to_recordset(${selected}::jsonb) s("companyId" uuid,period text)
+  join ${payrollBatch} b on b.company_id=s."companyId" and b.pay_period>=s.period and left(b.pay_period,4)=left(s.period,4) and b.tenant_id=${ctx.tenantId}::uuid
+  where b.status='processed' and b.needs_recalc_at is not null and b.history_import_attempt_id is null`);
+ return settleImportHeldRecalcTx(tx,ctx,runs.map(row=>row.id));
+}
+
+/**
  * 3244584c — WHAT KIND OF EMPLOYEE CHANGE made a processed run stale. Carried on the existing
  * `payroll-batch.recalc-required` event (no column, no migration) and read back by
  * `listRecalcChangeCategories` for the run screen.
@@ -10058,7 +10106,12 @@ async function preparePayrollCloseTx(tx:Tx,ctx:SessionContext,p:{batchId:string}
     // is the one outcome the post-processing editing window must not be able to produce. Thrown BEFORE any
     // write, so a refused close changes nothing.
     if (batch.needsRecalcAt != null) {
-      throw new BatchNeedsRecalculationError(asIdArray(batch.recalcEmploymentIds));
+      // 22 Dec 2026 — employees whose result here an active history import replaces owe this run no recalculation, and
+      // nobody can select them for one. Anyone else still marked refuses the close (which rolls this back with it).
+      const settled = await settleImportHeldRecalcTx(tx, ctx, [p.batchId]);
+      const [left] = settled.length === 0 ? [batch] : await tx.select({ needsRecalcAt: payrollBatch.needsRecalcAt, recalcEmploymentIds: payrollBatch.recalcEmploymentIds })
+        .from(payrollBatch).where(eq(payrollBatch.id, p.batchId)).limit(1);
+      if (left.needsRecalcAt != null) throw new BatchNeedsRecalculationError(asIdArray(left.recalcEmploymentIds));
     }
     // Fixed CLOSE-only scope returns just the native cutoff/release inputs. Payroll partners must
     // not silently fall back to immediate release/default windows because config RLS is HR-admin-only.

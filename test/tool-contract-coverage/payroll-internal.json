@@ -258,6 +258,8 @@
  "saveImportedTp3Tx",
  "saveTaxBasisPreviewTx",
  "selectPayslipInformation",
+ "settleImportHeldMonthsTx",
+ "settleImportHeldRecalcTx",
  "simulatePayFormulaTx",
  "stageHistoryBatchTx",
  "stageHistoryRevertTx",

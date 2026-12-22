@@ -9059,6 +9059,13 @@
       "when": 1795495010390,
       "tag": "10390_domain_event_admin_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 13800,
+      "version": "7",
+      "when": 1795495010400,
+      "tag": "10400_payroll_history_revert_returns_to_run",
+      "breakpoints": true
     }
   ]
 }

@@ -52122,6 +52122,7 @@
     "itemComparison": "Perubahan Item Gaji",
     "withdrawalHelp": "Sumbangan import berkuat kuasa akan ditarik balik; sejarah audit dikekalkan.",
     "restoreHelp": "Garis dasar gaji asal yang disimpan akan dipulihkan sebagai rekod berkuat kuasa. Artifak yang dikeluarkan kekal tidak berubah.",
+    "returnsToRunHelp": "Pekerja kembali kepada proses gaji bulan ini dalam AIHR, dan angka proses gaji itu dikira semula. Dokumen yang dikeluarkan kekal tidak berubah.",
     "before": "Sebelum",
     "after": "Selepas",
     "removed": "Dibuang",
