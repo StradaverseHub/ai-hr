@@ -25,6 +25,7 @@ vi.mock('../packs/attendance/policy-pattern-source',async importOriginal=>{
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {setRestDay} from '../core/roster';
+import {saveScheduleGroupControl} from '../core/schedule-group-controls';
 import type {OvertimePatternCalculationRules} from '../lib/overtime-pattern-calculation-rules';
 import type {OvertimeAssignmentTarget} from '../lib/overtime-pattern-model';
 import {saveOvertimePatternAssignment} from '../packs/attendance/service';
@@ -81,6 +82,7 @@ describe('94b2edd0 · stored minutes and money of a group whose rules come from 
   const employmentId=await rulesWorker(f,ruleId,'Fictional night worker');
   // The same priority: they never share a day type, so they do not conflict.
   await assignPattern(f,workday,[employmentId]);await assignPattern(f,rest,[employmentId]);
+  await saveScheduleGroupControl(ctx,{ruleId,kind:'duty',enabled:true});
   await setRestDay(ctx,{employmentId,shiftDate:day(3)});
   await clockDay(f,employmentId,'early',day(2),day(3));
   const stored=await storedDay(f,employmentId,day(2),day(3));
@@ -96,6 +98,7 @@ describe('94b2edd0 · stored minutes and money of a group whose rules come from 
   const rest=await rulesPattern(f,{earningId,name:'Fictional rest day',dayTypes:['rest_day'],hourly:'20',rules:{...PLAIN_RULES,splitAtMidnight:true}});
   const employmentId=await rulesWorker(f,ruleId,'Fictional whole worker');
   await assignPattern(f,workday,[employmentId]);await assignPattern(f,rest,[employmentId]);
+  await saveScheduleGroupControl(ctx,{ruleId,kind:'duty',enabled:true});
   await setRestDay(ctx,{employmentId,shiftDate:day(3)});
   await clockDay(f,employmentId,'early',day(2),day(3));
   const stored=await storedDay(f,employmentId,day(2),day(3));
