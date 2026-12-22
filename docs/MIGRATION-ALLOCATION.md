@@ -1,13 +1,13 @@
 # Leave: an approver outside the reporting line gets the one request that waits for them, 22 December 2026
 
 Reserve `10420_leave_approver_turn_access`, journal index `13820`, timestamp `1795495010420`, SQL SHA-256
-`be293fd3ad22c9fc29e635ffaf10950d0b0b566628c9de333ee879e83f6961ff`. The number was given by the release coordinator
+`e602cff5102c3c736e198acdd2c10809ab56c718224f31fd4cdf3ce6fb9aa896`. The number was given by the release coordinator
 (first reserved as 10480, renumbered when main was merged). Built on main `5a4d9d12aa`, whose journal ends at
 `10410_leave_half_day_both_edges` (index `13810`). Every lower five-digit migration that ships must reach an installation
 before this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both
 installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
 
-Adds the owner-only table `app.leave_decision_window`, ten functions (five granted to the application role) and nine
+Adds the owner-only table `app.leave_decision_window` (with 9520's `a_ai_agent_no_decision('any')` trigger), ten functions (five granted to the application role) and nine
 partial or lookup indexes through `online_migration.index_or_defer`, so a table over the size limit is indexed by the
 post-migration index pass. Restates two functions, each guarded by the md5 of the body it replaces:
 `app.attendance_effect_window_employment()` (5144) and `app.approval_history_events(...)` (7290). No policy, no shared

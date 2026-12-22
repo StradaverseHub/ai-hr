@@ -306,7 +306,7 @@ describe('who gets it', () => {
     });
     expect([...await asAgent(sql`select id from app.leave_waiting_outside('leave.application')`)]).toEqual([]);
     expect([...await asAgent(sql`select id from app.leave_requests_waiting_outside(${id}::uuid,1)`)]).toEqual([]);
-    // No window either, and no row of one: test/agent-run-acting.test.ts lists app.leave_decision_window on this ground.
+    // No window either, and no row of one. The table also refuses an acting session itself (test/agent-run-acting.test.ts).
     const windows = async () => (await owner.client<{ n: number }[]>`select count(*)::int as n from app.leave_decision_window`)[0]!.n;
     const none = await windows();
     expect([...await asAgent(sql`select app.open_leave_decision('leave.application',${id}::uuid) as opened`)]).toEqual([{ opened: false }]);

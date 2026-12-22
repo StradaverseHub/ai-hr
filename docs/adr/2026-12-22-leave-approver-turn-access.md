@@ -66,9 +66,8 @@ could see the request could decide it only on the phone.
 9. **People only.** An AI agent working under the approver's login gets none of these requests
    (`app.ai_agent_acting_present`), and the leave decision card in the Assistant does not offer them. The Assistant's and
    the daily digest's counts of waiting approvals include them, as a number only, so a person is never told that nothing
-   waits for them when something does. No AI tool changed. `app.leave_decision_window` is the pass for one deciding
-   transaction, not the decision, which lands on the leave tables 9520 already guards; an acting session never gets a row, so
-   `test/agent-run-acting.test.ts` lists the table with that reason instead of guarding it.
+   waits for them when something does. No AI tool changed. An acting session gets no decision window, and
+   `app.leave_decision_window` carries 9520's guard as well, so the database refuses such a row whatever asks for it.
 
 10. **An HR Admin role clears a level only in the companies it was given for.** A level accepted the role without asking for
     which company it was given. An HR Admin of another company who stands in here reads the request at this company's HR level,

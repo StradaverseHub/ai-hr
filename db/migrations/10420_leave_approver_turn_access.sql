@@ -342,6 +342,11 @@ ALTER TABLE app.leave_decision_window ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 REVOKE ALL ON app.leave_decision_window FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
+-- 9520's guard, as on every decision table: an AI agent's acting session never writes a window. app.leave_turn_caller
+-- already finds nothing for one, so no row is tried; this holds whatever opens a window later.
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON app.leave_decision_window
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
 -- The employee of this transaction's open window, or NULL. Owner only: asked by the two visibility functions' hook.
 CREATE FUNCTION app.leave_decision_window_employment() RETURNS uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$

@@ -283,10 +283,6 @@ describe('decision and control tables refuse an acting session (the triggers the
    +'refuse an acting session), and the application role has no direct write.',
   'app.recruitment_survey_invitation':'A survey link\'s private row (digest, e-mail, company, expiry). Its outcome copies the application\'s, which '
    +'is decided on recruitment_application_event (guarded); 5874 keeps it owner-only, so the application role has no access.',
-  'app.leave_decision_window':'10420\'s pass for one deciding transaction: which person, which leave request, opened and closed when. It is not the '
-   +'decision, which is written on leave_request, leave_request_date, leave_approval_step and the two cancellation tables (all guarded). An acting '
-   +'session never gets a row: the opening function finds nothing that waits for it and writes nothing (test/leave-outside-approver.test.ts). '
-   +'10420 keeps the table owner-only, so the application role has no access.',
   'leave_approval_cc_delivery':'8970\'s outbound CC e-mail queue, not a decision: the owner\'s AFTER INSERT trigger on domain_event queues it '
    +'from a decision already recorded (guarded on the leave rows), including the agent\'s own withdrawal of the grantor\'s leave, which a '
    +'guard here would refuse. Only the dispatcher\'s definers change it; the application role only reads it.',
