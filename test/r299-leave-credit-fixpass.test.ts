@@ -14,6 +14,7 @@ import {
   setModule,
   type Base,
 } from './harness';
+import { insertRequestSentBeforeAttendanceTimes } from './helpers/replacement-credit-claims';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { checkIn, checkOut } from '../core/attendance';
@@ -37,7 +38,7 @@ import {
   ToilSweepForbiddenError,
   type ToilPolicyInput,
 } from '../core/toil';
-import { decideReplacementLeaveRequest, submitReplacementLeaveRequest } from '../core/replacement-request';
+import { decideReplacementLeaveRequest } from '../core/replacement-request';
 
 type Cycle = { seq: number; from: string; to: string; amount: number };
 
@@ -215,12 +216,11 @@ describe('fix pass · an expired credit is valued on what is LEFT of it, never o
     const { subCtx, mgrCtx } = await mgrSetup(e);
     await setToilPolicy(ctx, policy({ employeeRequestEnabled: true }));
     const sat = firstWeekdayOf(6);
-    const { requestId } = await submitReplacementLeaveRequest(subCtx, {
-      employmentId: e.employmentId,
-      unit: 'day',
-      lines: [{ workedDate: sat, days: 3 }],
-      firstScheduleConsent: true,
-      today: TODAY,
+    // 29246f3d Point 2 — a new request cannot declare three days for one date, so this is one sent before that rule. It
+    // keeps what it declared, which is the only way a credit of more than one day still arises from a request.
+    const requestId = await insertRequestSentBeforeAttendanceTimes({
+      tenantId: b.tenantId, employmentId: e.employmentId, submittedOn: TODAY, firstScheduleConsent: true,
+      lines: [{ workedDate: sat, sourceType: 'non_working_day', workedDayKind: 'rest_day', days: 3, minutes: 1440 }],
     });
     await decideReplacementLeaveRequest(mgrCtx, { requestId, decision: 'approved' });
     const [row] = await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.employmentId, e.employmentId));

@@ -22,13 +22,13 @@ import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setRestDay } from '../core/roster';
 import { checkIn, checkOut } from '../core/attendance';
+import { recordWorkedHours, type WorkedLine } from './helpers/replacement-credit-claims';
 import { accrueToil, resolveExpiry, setToilPolicy, type ToilPolicyInput } from '../core/toil';
 import {
   decideReplacementLeaveRequest,
   listReplacementLeaveRequests,
   replacementRequestAvailability,
   submitReplacementLeaveRequest,
-  totalsFor,
   ReplacementRequestDisabledError,
   ReplacementRequestNotEligibleError,
 } from '../core/replacement-request';
@@ -78,6 +78,12 @@ async function hire(basic = 8000, departmentId?: string) {
   return e.employmentId;
 }
 
+/** 29246f3d Point 2 — a request's times and credit are attendance's, so the hours each line declares are recorded first. */
+async function submitWorked(p: { employmentId: string; unit: 'day' | 'hour'; lines: WorkedLine[]; today: string; reason?: string; firstScheduleConsent?: boolean }) {
+  await recordWorkedHours(ctx, p.employmentId, p.lines);
+  return submitReplacementLeaveRequest(ctx, p);
+}
+
 const accrualsFor = (employmentId: string) =>
   owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.employmentId, employmentId));
 
@@ -103,44 +109,15 @@ beforeEach(async () => {
   ctx = await entitledCtx(b);
 });
 
-// ── The totals shown at the bottom of the table ──────────────────────────────────────────────────────
-describe('Multi-row totals (296fc027)', () => {
-  it('DAY unit sums the declared days across rows', () => {
-    const t = totalsFor('day', [
-      { workedDate: WORKED_A, days: 1 },
-      { workedDate: WORKED_B, days: 0.5 },
-    ]);
-    expect(t.totalDays).toBe(1.5);
-    expect(t.totalHours).toBe(12); // 1.5 × the 8-hour standard day
-    expect(t.perLine.map((l) => l.days)).toEqual([1, 0.5]);
-  });
-
-  it('HOUR unit totals the From/To spans and converts to days on the standard 8-hour day', () => {
-    const t = totalsFor('hour', [
-      { workedDate: WORKED_A, fromTime: '09:00', toTime: '17:00' }, // 8h
-      { workedDate: WORKED_B, fromTime: '13:00', toTime: '17:30' }, // 4.5h
-    ]);
-    expect(t.totalHours).toBe(12.5);
-    expect(t.totalDays).toBe(1.56); // 12.5 / 8, rounded to 2dp
-    expect(t.perLine.map((l) => l.minutes)).toEqual([480, 270]);
-  });
-
-  it('refuses a reversed or zero time span rather than crediting nothing', () => {
-    // An employee who typed 17:00 → 08:00 made a mistake. Silently banking zero days would leave them
-    // believing they had claimed something.
-    expect(() => totalsFor('hour', [{ workedDate: WORKED_A, fromTime: '17:00', toTime: '08:00' }])).toThrow(
-      /must be later/i,
-    );
-    expect(() => totalsFor('day', [{ workedDate: WORKED_A, days: 0 }])).toThrow(/greater than zero/i);
-  });
-});
+// 29246f3d Point 2 — the `totalsFor` cases that stood here added up declared days and typed From/To spans. Neither is read
+// any more, so the function is gone; the totals a request stores are asserted below, from recorded attendance.
 
 // ── The expiry anchor: the thing the request is most explicit about ──────────────────────────────────
 describe('The credit is granted on APPROVAL, and expires from that date (296fc027)', () => {
   it('submitting grants NOTHING — no accrual, no ledger movement', async () => {
     const employmentId = await hire();
     await setToilPolicy(ctx, policy(b.companyId));
-    await submitReplacementLeaveRequest(ctx, {
+    await submitWorked({
       employmentId,
       unit: 'day',
       lines: [{ workedDate: WORKED_A, days: 1 }],
@@ -155,7 +132,7 @@ describe('The credit is granted on APPROVAL, and expires from that date (296fc02
   it('approval mints one credit per worked date, expiring from the APPROVAL date not the date worked', async () => {
     const employmentId = await hire();
     await setToilPolicy(ctx, policy(b.companyId, { expiryDays: 90 }));
-    const { requestId } = await submitReplacementLeaveRequest(ctx, {
+    const { requestId } = await submitWorked({
       employmentId,
       unit: 'day',
       lines: [
@@ -185,7 +162,7 @@ describe('The credit is granted on APPROVAL, and expires from that date (296fc02
       // the roster election which has to fall back to the worked day.
       expect(a.requestedOn).toBe(TODAY);
       expect(a.source).toBe('employee_request');
-      // Self-declared: no attendance row was consulted. 3fb1a611 (r299) — the day KIND is RESOLVED from the
+      // Banked through the self-declared executor, with attendance's hours since 29246f3d Point 2. 3fb1a611 (r299) — the day KIND is RESOLVED from the
       // employee's schedule (never guessed) and an ordinary working day is refused; both worked dates are
       // Saturdays, a rest day under the seeded company's working week. The valuation `day_type` stays NULL
       // (r299 fix pass — see test/toil-expiry.test.ts).
@@ -198,7 +175,7 @@ describe('The credit is granted on APPROVAL, and expires from that date (296fc02
   it('a MONTHS expiry period is counted in calendar months from the approval too', async () => {
     const employmentId = await hire();
     await setToilPolicy(ctx, policy(b.companyId, { expiryUnit: 'months', expiryMonths: 3 }));
-    const { requestId } = await submitReplacementLeaveRequest(ctx, {
+    const { requestId } = await submitWorked({
       employmentId,
       unit: 'day',
       lines: [{ workedDate: WORKED_A, days: 1 }],
@@ -272,7 +249,7 @@ describe('The credit is granted on APPROVAL, and expires from that date (296fc02
     ).rejects.toBeInstanceOf(Error);
 
     // 2. THE EXPIRY PERIOD is read per company, and anchored on the APPROVAL date in both.
-    const { requestId } = await submitReplacementLeaveRequest(ctx, {
+    const { requestId } = await submitWorked({
       employmentId: inA,
       unit: 'day',
       lines: [{ workedDate: WORKED_A, days: 1 }],
@@ -288,10 +265,10 @@ describe('The credit is granted on APPROVAL, and expires from that date (296fc02
     expect(resolveExpiry('2026-07-25', { expiryUnit: 'months', expiryDays: 90, expiryMonths: 3 })).toBe('2026-10-25');
   });
 
-  it('an HOUR request banks the declared hours as a fraction of the standard day', async () => {
+  it('an HOUR request banks the hours attendance shows as a fraction of the standard day', async () => {
     const employmentId = await hire();
     await setToilPolicy(ctx, policy(b.companyId));
-    const { requestId, totalHours } = await submitReplacementLeaveRequest(ctx, {
+    const { requestId, totalHours } = await submitWorked({
       employmentId,
       unit: 'hour',
       lines: [
@@ -311,7 +288,7 @@ describe('The credit is granted on APPROVAL, and expires from that date (296fc02
   it('a REJECTED request grants nothing and leaves no accrual behind', async () => {
     const employmentId = await hire();
     await setToilPolicy(ctx, policy(b.companyId));
-    const { requestId } = await submitReplacementLeaveRequest(ctx, {
+    const { requestId } = await submitWorked({
       employmentId,
       unit: 'day',
       lines: [{ workedDate: WORKED_A, days: 1 }],
@@ -402,7 +379,7 @@ describe('Eligibility criteria gate the request (296fc027)', () => {
       policy(b.companyId, { requestEligibility: { departmentIds: [b.deptA], employmentIds: [outside] } }),
     );
     expect((await replacementRequestAvailability(ctx, outside, TODAY)).allowed).toBe(true);
-    const r = await submitReplacementLeaveRequest(ctx, {
+    const r = await submitWorked({
       employmentId: outside,
       unit: 'day',
       lines: [{ workedDate: WORKED_A, days: 1 }],
@@ -448,7 +425,8 @@ describe('A worked date already banked cannot be claimed again (296fc027)', () =
     // a half-granted request would leave the employee unable to tell what they had been given.
     const employmentId = await hire(8000);
     await setToilPolicy(ctx, policy(b.companyId));
-    const { requestId } = await submitReplacementLeaveRequest(ctx, {
+    await setRestDay(ctx, { employmentId, shiftDate: WORKED_B });
+    const { requestId } = await submitWorked({
       employmentId,
       unit: 'day',
       lines: [
@@ -458,9 +436,6 @@ describe('A worked date already banked cannot be claimed again (296fc027)', () =
       today: TODAY,
     });
 
-    await setRestDay(ctx, { employmentId, shiftDate: WORKED_B });
-    await checkIn(ctx, { employmentId, date: WORKED_B, time: '08:00:00' });
-    await checkOut(ctx, { employmentId, date: WORKED_B, time: '17:00:00' });
     await accrueToil(ctx, { employmentId, workedDate: WORKED_B, approvedOn: new Date('2026-07-13T02:00:00.000Z') });
 
     await expect(
@@ -543,7 +518,7 @@ describe('The First Schedule gate is not bypassable from self-service (296fc027)
   it('permitted with BOTH the override and recorded consent — and the credit carries the floor protection', async () => {
     const employmentId = await hire(FIRST_SCHEDULE_WAGE);
     await setToilPolicy(ctx, policy(b.companyId, { allowFirstScheduleEligible: true, onExpiry: 'lapse' }));
-    const { requestId } = await submitReplacementLeaveRequest(ctx, {
+    const { requestId } = await submitWorked({
       employmentId,
       unit: 'day',
       lines: [{ workedDate: WORKED_A, days: 1 }],
@@ -567,7 +542,7 @@ describe('The First Schedule gate is not bypassable from self-service (296fc027)
     const avail = await replacementRequestAvailability(ctx, employmentId, TODAY);
     expect(avail.allowed).toBe(true);
     expect(avail.requiresFirstScheduleConsent).toBe(false);
-    const { requestId } = await submitReplacementLeaveRequest(ctx, {
+    const { requestId } = await submitWorked({
       employmentId,
       unit: 'day',
       lines: [{ workedDate: WORKED_A, days: 1 }],
@@ -607,7 +582,7 @@ describe('Request validation (296fc027)', () => {
   it('stores the totals as submitted and reads them back with their lines', async () => {
     const employmentId = await hire();
     await setToilPolicy(ctx, policy(b.companyId));
-    await submitReplacementLeaveRequest(ctx, {
+    await submitWorked({
       employmentId,
       unit: 'hour',
       lines: [
@@ -631,7 +606,7 @@ describe('The employee path reaches the same register the manager path writes (2
   it('an approved request is visible on the replacement-leave register and the balance', async () => {
     const employmentId = await hire();
     await setToilPolicy(ctx, policy(b.companyId));
-    const { requestId } = await submitReplacementLeaveRequest(ctx, {
+    const { requestId } = await submitWorked({
       employmentId,
       unit: 'day',
       lines: [{ workedDate: WORKED_A, days: 1 }],
@@ -662,6 +637,8 @@ describe('The employee path reaches the same register the manager path writes (2
     expect(events.map((e) => e.t).sort()).toEqual([
       'replacement-leave-request.approved',
       'replacement-leave-request.submitted',
+      // 29246f3d Point 2 — records that the times came from attendance, which is what the approval reads again.
+      'replacement-leave-request.times-from-attendance',
     ]);
   });
 });
@@ -674,7 +651,7 @@ describe('replacement-request decision dependency interval', () => {
       const employmentId = await hire();
       await setToilPolicy(ctx, policy(b.companyId));
       for (const date of [WORKED_A, WORKED_B]) await setRestDay(ctx, { employmentId, shiftDate: date });
-      const { requestId } = await submitReplacementLeaveRequest(ctx, { employmentId, unit: 'day',
+      const { requestId } = await submitWorked({ employmentId, unit: 'day',
         lines: [{ workedDate: WORKED_A, days: 1 }, { workedDate: WORKED_B, days: 1 }], today: TODAY });
       const snapshot = async () => ({
         requests: await owner.db.select().from(schema.replacementLeaveRequest).orderBy(schema.replacementLeaveRequest.id),

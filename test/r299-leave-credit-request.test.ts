@@ -14,6 +14,7 @@ import { asc, eq } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import { adminCtx, closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { assignDefaultShift, assignShift, createShift, setRestDay } from '../core/roster';
@@ -65,14 +66,11 @@ async function hire() {
   return e.employmentId;
 }
 
-const submit = (employmentId: string, dates: string[]) =>
-  submitReplacementLeaveRequest(ctx, {
-    employmentId,
-    unit: 'day',
-    lines: dates.map((workedDate) => ({ workedDate, days: 1 })),
-    reason: 'Covered the weekend',
-    today: TODAY,
-  });
+const submit = async (employmentId: string, dates: string[]) => {
+  const lines = dates.map((workedDate) => ({ workedDate, days: 1 }));
+  await recordWorkedHours(adminCtx(b), employmentId, lines);
+  return submitReplacementLeaveRequest(ctx, { employmentId, unit: 'day', lines, reason: 'Covered the weekend', today: TODAY });
+};
 
 const creditsOf = (employmentId: string) =>
   owner.db

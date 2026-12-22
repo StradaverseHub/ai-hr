@@ -28,6 +28,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq, isNull } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import type { SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
@@ -188,6 +189,7 @@ describe('the tenant’s OWN replacement leave type is the one used (5ff7daff)',
     await setToilPolicy(ctx, policy(b.companyId));
 
     const before = await replacementTypes();
+    await recordWorkedHours(ctx, employmentId, [{ workedDate: WORKED, days: 1 }]);
     const { requestId } = await submitReplacementLeaveRequest(ctx, {
       employmentId,
       unit: 'day',
@@ -220,6 +222,7 @@ describe('the tenant’s OWN replacement leave type is the one used (5ff7daff)',
     // create the seeded REPLACEMENT type on first need.
     const employmentId = await hire();
     await setToilPolicy(ctx, policy(b.companyId));
+    await recordWorkedHours(ctx, employmentId, [{ workedDate: WORKED, days: 1 }, { workedDate: '2026-07-11', days: 1 }]);
     const { requestId } = await submitReplacementLeaveRequest(ctx, {
       employmentId,
       unit: 'day',
@@ -249,6 +252,10 @@ describe('listPendingReplacementLeaveRequests (5ff7daff)', () => {
     await seedCustomerOwnReplacementType();
     const employmentId = await hire('Farah Pending');
     await setToilPolicy(ctx, policy(b.companyId));
+    await recordWorkedHours(ctx, employmentId, [
+      { workedDate: WORKED, fromTime: '09:00', toTime: '18:00' },
+      { workedDate: '2026-07-11', fromTime: '09:00', toTime: '13:00' },
+    ]);
     const { requestId } = await submitReplacementLeaveRequest(ctx, {
       employmentId,
       unit: 'hour',

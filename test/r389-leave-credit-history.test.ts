@@ -54,6 +54,7 @@ import { randomUUID } from 'node:crypto';
 import * as schema from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
 import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setRestDay } from '../core/roster';
@@ -166,6 +167,7 @@ async function managed(name: string, mgrName: string) {
 /** A rest-day claim through the request layer, one line per date. */
 async function claim(ctx: SessionContext, employmentId: string, dates: string[], submittedOn = TODAY, base: Base = b) {
   for (const shiftDate of dates) await setRestDay(adminCtx(base), { employmentId, shiftDate });
+  await recordWorkedHours(adminCtx(base), employmentId, dates.map((workedDate) => ({ workedDate, days: 1 })));
   const { requestId } = await submitReplacementLeaveRequest(ctx, {
     employmentId,
     unit: 'day',

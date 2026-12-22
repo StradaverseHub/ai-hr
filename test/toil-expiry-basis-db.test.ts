@@ -14,6 +14,7 @@ import { eq } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { seedAttendanceSubmissionBase } from './helpers/attendance-submission-fixture';
 import { closeAll, entitledCtx, latestEventPayload, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import type { SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
@@ -263,6 +264,7 @@ describe('a credit already expired on its approval day is refused (D2)', () => {
     const employmentId = await hire();
     // Overtime Date + 18 days: 04-Jul expires 22-Jul (before the 25-Jul decision), 11-Jul expires 29-Jul.
     await setToilPolicy(ctx, policy(b.companyId, { expiryBasis: 'worked_date', expiryDays: 18 }));
+    await recordWorkedHours(ctx, employmentId, [{ workedDate: '2026-07-04' }, { workedDate: '2026-07-11' }]);
     const { requestId } = await submitReplacementLeaveRequest(ctx, {
       employmentId,
       unit: 'day',
@@ -291,6 +293,7 @@ describe('a credit already expired on its approval day is refused (D2)', () => {
   it('employee request on Applied Date counts from the submission day', async () => {
     const employmentId = await hire();
     await setToilPolicy(ctx, policy(b.companyId, { expiryBasis: 'applied_date', expiryDays: 90 }));
+    await recordWorkedHours(ctx, employmentId, [{ workedDate: '2026-07-04' }]);
     const { requestId } = await submitReplacementLeaveRequest(ctx, {
       employmentId,
       unit: 'day',

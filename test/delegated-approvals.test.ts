@@ -21,6 +21,7 @@ import {setToilPolicy,submitReplacementLeaveRequest,decideReplacementLeaveReques
 import {claimDecisionReviews,attendanceDecisionReviews,toilDecisionReviews,readClaimDecisionChoices,readAttendanceDecisionChoices,readToilDecisionChoices} from '../core/assistant-actions/assigned-decision-review-store';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {recordWorkedHours} from './helpers/replacement-credit-claims';
 
 type Person={employmentId:string;personId:string};
 let b:Base,root:SessionContext,subject:Person,manager:Person,stand:Person,me:SessionContext,delegate:SessionContext,lineId:string,claimTypeId:string;
@@ -50,7 +51,7 @@ async function attendance(workflow=false){
  if(workflow){await saveAttendanceWorkflow(root,{companyId:b.companyId,code:'DELEGATE_OT',name:'Fictional delegated OT',applicationType:'self_overtime',priority:100,criteria:{departmentIds:[b.deptA]},stages:[{name:'Manager',level:{kind:'direct_manager',employmentId:null,alternates:[]}}],active:true});await setAttendanceWorkflowEnabled(root,b.companyId,'self_overtime',true);}
  return (await requestAttendanceCorrection(me,{employmentId:subject.employmentId,date:day(7),plannedStartTime:'18:00',plannedEndTime:'19:00',requestedOtMinutes:60,reason:'Fictional planned release work',requestKind:'self_overtime'})).correctionId;
 }
-async function toil(){await setRestDay(root,{employmentId:subject.employmentId,shiftDate:day(-3)});return (await submitReplacementLeaveRequest(me,{employmentId:subject.employmentId,unit:'day',lines:[{workedDate:day(-3),days:1}],reason:'Fictional rest-day support',today:todayInKualaLumpur()})).requestId;}
+async function toil(){await setRestDay(root,{employmentId:subject.employmentId,shiftDate:day(-3)});await recordWorkedHours(root,subject.employmentId,[{workedDate:day(-3),days:1}]);return (await submitReplacementLeaveRequest(me,{employmentId:subject.employmentId,unit:'day',lines:[{workedDate:day(-3),days:1}],reason:'Fictional rest-day support',today:todayInKualaLumpur()})).requestId;}
 async function noPersonnel(){
  await withTenant(delegate,async tx=>{
   expect(await tx.select().from(schema.employment).where(eq(schema.employment.id,subject.employmentId))).toEqual([]);
