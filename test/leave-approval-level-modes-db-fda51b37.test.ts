@@ -32,7 +32,7 @@ import { saveApprovalTemplateAction } from '../app/admin/leave-approval/actions'
 type Hired = { personId: string; employmentId: string };
 let b: Base;
 let subject: Hired, unlinked: Hired, manager: Hired, aina: Hired, daniel: Hired;
-let mgrCtx: SessionContext, ainaCtx: SessionContext, danielCtx: SessionContext;
+let mgrCtx: SessionContext, ainaCtx: SessionContext, danielCtx: SessionContext, employeeCtx: SessionContext;
 const ctx = () => adminCtx(b);
 const year = todayInKualaLumpur().slice(0, 4);
 /** The nth weekday of the year's second half, so no test depends on which year it runs in. */
@@ -65,6 +65,9 @@ const stepsOf = async (leaveRequestId: string) => (await owner.db
 const requestRow = async (id: string) => (await owner.db.select({ status: schema.leaveRequest.status, cc: schema.leaveRequest.approvalCc })
   .from(schema.leaveRequest).where(eq(schema.leaveRequest.id, id)))[0];
 
+/** A refusal of the person, not "not found": they can see the request and it is somebody else's step. */
+const NOT_THEIR_TURN = /Only .* can decide/;
+
 beforeAll(migrateTestDb);
 afterAll(closeAll);
 beforeEach(async () => {
@@ -76,10 +79,15 @@ beforeEach(async () => {
   aina = await hire('Fictional Aina');
   daniel = await hire('Fictional Daniel');
   mgrCtx = await session(manager, 'manager');
-  ainaCtx = await session(aina, 'employee');
-  danielCtx = await session(daniel, 'employee');
+  ainaCtx = await session(aina, 'manager');
+  danielCtx = await session(daniel, 'manager');
+  employeeCtx = await session(await hire('Fictional Colleague'), 'employee');
   SESSION = ctx();
-  await setReportingLine(ctx(), { subordinateEmploymentId: subject.employmentId, managerEmploymentId: manager.employmentId, lineType: 'administrative', validFrom: '2020-01-01' });
+  // Aina and Daniel sit above the superior. A named approver outside the applicant's reporting line cannot see the
+  // request at all and leaves it to HR (pinned by test/r293-approval-builder.test.ts, unchanged by this item).
+  for (const [below, above] of [[subject, manager], [manager, aina], [aina, daniel]]) {
+    await setReportingLine(ctx(), { subordinateEmploymentId: below.employmentId, managerEmploymentId: above.employmentId, lineType: 'administrative', validFrom: '2020-01-01' });
+  }
   await owner.db.insert(schema.leaveLedger).values([subject, unlinked].map((who) => ({
     tenantId: b.tenantId, employmentId: who.employmentId, leaveTypeId: b.annualLeaveTypeId, entryType: 'accrual' as const, days: '30.00', effectiveOn: `${year}-01-01`,
   })));
@@ -95,7 +103,7 @@ describe('fda51b37 — the steps a request writes', () => {
       [1, 'specific_employee', aina.employmentId, danielStored, 'pending'],
     ]);
     // Daniel belongs to the second source; the superior has not decided yet.
-    await expect(decideLeave(danielCtx, { leaveRequestId, decision: 'approved' })).rejects.toThrow();
+    await expect(decideLeave(danielCtx, { leaveRequestId, decision: 'approved' })).rejects.toThrow(NOT_THEIR_TURN);
     expect((await stepsOf(leaveRequestId)).map((s) => s[4])).toEqual(['pending', 'pending']);
     expect(await decideLeave(mgrCtx, { leaveRequestId, decision: 'approved' })).toMatchObject({ status: 'pending', advancedTo: 'specific_employee' });
     expect((await requestRow(leaveRequestId)).status).toBe('pending');
@@ -113,7 +121,7 @@ describe('fda51b37 — the steps a request writes', () => {
       [3, 'hr_admin', null, null, 'pending'],
     ]);
     await decideLeave(mgrCtx, { leaveRequestId, decision: 'approved' });
-    await expect(decideLeave(danielCtx, { leaveRequestId, decision: 'approved' })).rejects.toThrow();
+    await expect(decideLeave(danielCtx, { leaveRequestId, decision: 'approved' })).rejects.toThrow(NOT_THEIR_TURN);
     await decideLeave(ainaCtx, { leaveRequestId, decision: 'approved' });
     await decideLeave(danielCtx, { leaveRequestId, decision: 'approved' });
     expect((await requestRow(leaveRequestId)).status).toBe('pending');
@@ -282,7 +290,7 @@ describe('fda51b37 — saving', () => {
   it('refuses a manager and an employee who forge the post', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      for (const who of [mgrCtx, ainaCtx]) {
+      for (const who of [mgrCtx, employeeCtx]) {
         SESSION = who;
         const outcome = await post([inOrder()]).catch(() => ({ ok: false as const }));
         expect(outcome.ok).toBe(false);

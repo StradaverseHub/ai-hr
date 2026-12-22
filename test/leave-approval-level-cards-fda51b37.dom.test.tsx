@@ -88,7 +88,7 @@ describe('fda51b37 — approval mode and Sequential Approval', () => {
     const group = within(level(1).getByRole('group', { name: 'Approval mode' }));
     expect(group.getByRole('radio', { name: 'Any One Approver' })).toHaveAccessibleDescription('The first authorised approver to act completes this level.');
     expect(group.getByRole('radio', { name: 'All Approvers' })).toHaveAccessibleDescription('Every approver must approve.');
-    expect(screen.queryByText(LA.modeTitle)).toBeNull();
+    expect(screen.queryByText(LA.modeSequential)).toBeNull();
     expect(screen.getAllByRole('radio')).toHaveLength(2);
   });
 });
