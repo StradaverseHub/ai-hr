@@ -2856,3 +2856,69 @@ It grants nothing. No new contract, no new output field, no migration and no cha
   (New Joiners and Leavers) as a read, which would give HR every case and not only the work assigned to them; any
   change to tasks, item returns, documents or cases, and so a Clerk; reminders; requisitions and assets; and the
   resignation journey.
+
+### P3-4 Tools for module staff, and the first HR register reads
+
+Owner, 22 December 2026: "Build the next slice". A menu area for a module's staff row, and one read on it. No change
+contract, no team, no screen, no migration and no change to the pack catalogue.
+
+- **The area, `module_staff`.** The other areas are the menu's role rules for whole menus. A module's staff pages instead
+  hang from one row with the module's own rule. A pack now hands that row and its rule to the kernel with its contracts
+  (`registerPackTools({…, staffRow})`, type `ToolStaffRow` in `core/tool-contract/types.ts`), because the kernel imports
+  no pack. The rule has two parts, each the owner the shell itself asks for that row, never a copy:
+  - `shown`, the session-only part, decided with no query;
+  - `presence`, the rest as one boolean SQL expression, run as the caller under tenant isolation and row security, or
+    null without a login.
+
+  `core/tool-catalogue/menu.ts` answers each contract with offered, hidden, or "offered if its pack's presence answers
+  true". A `module_staff` contract must sit on its pack's row and nowhere else: a pack with no row, or a contract
+  placed on another row, is hidden. Like every area it only hides. The owner's guard and row security decide every call.
+- **Recruitment's row.** `/recruitment` (the pack's own navLink, `RECRUITMENT_ROW`), declared as `RECRUITMENT_STAFF_ROW` in
+  `packs/recruitment/data.ts` and exported by the facade:
+  - `shown` is `canAdminRecruitment` (`lib/authz-model.ts`: an `hr_admin`, `super_admin` or `recruiting_partner` grant),
+    the call `app/layout.tsx` makes;
+  - `presence` is the job-team, interview, pending-offer-approval and pending-requisition-approval expression. It now has
+    one owner, `recruitmentTeamPresenceSql`, which the shell's `recruitmentTeamPresence` also runs.
+
+  The module itself is step 1, as for every pack.
+- **Statements per session: unchanged.** Opening a session is still one transaction with one statement after its
+  identity statement. When step 2 leaves a staff-row tool to its presence, that expression is one more column of the same
+  statement (`staff_<n>`, once per pack, never per tool or row). That happens only where Recruitment is active, for a
+  login that is not a Recruitment administrator. An administrator's statement does not carry it. For the people who
+  need it, it is the same four `exists` checks the menu already runs on every page. `callerToolCandidates`, which sends
+  no query (the agent runner's change grant uses it), never offers a presence-only tool: it fails closed.
+  `test/tool-catalogue-db.test.ts` counts the statements and shows each answer: an administrator by grant, an approver
+  by presence, a bystander and a manager not, and another tenant nothing.
+- **`recruitment.my_approvals`** wraps `myApprovals`, which Recruitment › Approvals (`/recruitment/approvals`) renders.
+  The owner reads only the offers and requisitions whose pending approver is the caller, under row security, in one
+  transaction, with no per-company or per-row access check. Audience `assigned_approver`. Least recently changed first,
+  at most fifty of each:
+  - `requisitions` (list, full), each with `title` (label, `minimum`, sensitive-label screen), `vacancies` (integer,
+    full), `step` (integer, full) and `steps` (integer, full);
+  - `moreRequisitions` (boolean, full);
+  - `offers` (list, full), each with `step` (integer, full) and `steps` (integer, full);
+  - `moreOffers` (boolean, full).
+- **Never sent:** record ids, requisition numbers, the company, the approval round, and anything about an offer beyond
+  its step. The page reads the candidate, the job and the offer's values one offer at a time through `offerForApprover`,
+  which no tool wraps. Decision comments are never read.
+- **Ask on every page.** `/recruitment` is now a menu row with tools, so `lib/ai/page-menu-area.ts` gains it with the key
+  `module_staff`. That makes five closed keys, kept equal to the menu by `test/ask-page.test.ts`. The file is a
+  provider-data transform source, so the transform digest moves. Regenerating the manifest and re-binding
+  `ask_page_turn_v1` are left to the release coordinator.
+- **The HR registers (New Joiners, Leavers) are blocked**, both the row and the owners:
+  - **The row.** It needs `onboardingV9Access`. `onboardingNavigation` works that out in TypeScript from the On/Off
+    Boarding configuration and the actor over several statements, together with
+    `app.onboarding_v9_page_reader()` and `app.lc_v9_off_access()`. No single expression gives it without copying that
+    rule.
+  - **The owners.** `v9Workspace` checks each company in turn (`companySignersTx`) and calls `app.is_admin_for` per
+    company and employment row. `onboardingList` loads the whole configuration and every case without a limit, calling
+    `app.onboarding_current_personnel` for each open case.
+
+  The way forward is a set-based register owner and the row's rule as one definer function, which needs a migration.
+  It is not built here.
+- **The other recruitment staff pages are blocked too.** The overview, job list, requisition list, interview schedule,
+  screening, updates and pipeline counts each check access one company or one row at a time, so they stay pending.
+- **Pending:** the HR registers; every other `/recruitment` read; the offer detail an approver sees; and every
+  recruitment change. Deciding an offer or a requisition is a hiring outcome, always a person's.
+- The new output fields and the moved transform digest change what the model may be given. The staging re-bind for this
+  slice needs the owner's own approval of these fields.

@@ -17,10 +17,11 @@
 import {readFileSync} from 'node:fs';
 import {afterEach,describe,expect,it} from 'vitest';
 import {z} from 'zod';
-import {ADDITIONAL_ROWS,GROUPS,MODULE_OF_HREF,isCollapsible} from '../lib/navigation/shell-inventory';
+import {ADDITIONAL_ROWS,GROUPS,MODULE_OF_HREF,RECRUITMENT_ROW,isCollapsible} from '../lib/navigation/shell-inventory';
 import {FIND_LIMIT,FIXED_TOOLS,FIXED_TOOL_NAMES,TOOL_MENU_AREAS,TOOL_MENU_ENTRIES,TOOL_MODULES,ToolCatalogueError,ToolSessionError,callFixedTool,callerToolCandidates,catalogueEntry,
- describeTool,findTool,inputJsonSchema,openToolSession,packInMenu,previewTool,readTool,runTool,searchCatalogue,toolCatalogue,type MenuArea,type ToolSession} from '../core/tool-catalogue';
-import {defineTool,listTools,toolByName,toolPacks,type ToolContract,type ToolDefinition,type ToolOwner} from '../core/tool-contract';
+ describeTool,findTool,inputJsonSchema,menuOffer,menuOffers,openToolSession,packInMenu,previewTool,readTool,runTool,searchCatalogue,toolCatalogue,type MenuArea,
+ type ToolSession} from '../core/tool-catalogue';
+import {defineTool,listTools,packTools,toolByName,toolPacks,type ToolContract,type ToolDefinition,type ToolOwner} from '../core/tool-contract';
 
 type Ctx=Parameters<typeof callerToolCandidates>[0];
 const TENANT='00000000-0000-4000-8000-00000000c0a1',OTHER_TENANT='00000000-0000-4000-8000-00000000c0a2';
@@ -75,6 +76,11 @@ const LIFECYCLE={enabledModules:['lifecycle']};
 // Recruitment module is active. The owners answer each person with their own referrals and their own portal, nothing else.
 const RECRUITMENT_OWN=['recruitment.own_referrals','recruitment.referral_jobs'];
 const RECRUITMENT={enabledModules:['recruitment']};
+// Recruitment (phase 3, P3-4): Recruitment › Approvals sits on the module's staff row, /recruitment. The menu shows that
+// row to a Recruitment administrator (hr_admin, super_admin, recruiting_partner: grants only, so no query) or to a login on
+// a job team, an interview or an approval step, which only the session's one statement can answer
+// (test/tool-catalogue-db.test.ts). Before that statement such a login is not offered the tool.
+const RECRUITMENT_STAFF=['recruitment.my_approvals'];
 
 // Every row of the shell's menu inventory, by href, with the role rule its row and its group put on it: each place an
 // href appears, so that a page listed twice must carry the same rule in both.
@@ -86,8 +92,9 @@ for(const group of GROUPS)for(const row of group.items)for(const item of isColla
 for(const item of ADDITIONAL_ROWS)MENU_ROWS.set(item.href,[...MENU_ROWS.get(item.href)??[],{adminOnly:item.adminOnly===true,managerUp:item.managerUp===true}]);
 // The menu's own rule for each area: an own page has no role rule, My Team and Approvals are managerUp, administration
 // is adminOnly.
+// A module's staff row carries neither flag: its pack's own rule decides it (checked below).
 const AREA_ROWS:Readonly<Record<MenuArea,MenuRow>>={own_record:{adminOnly:false,managerUp:false},team:{adminOnly:false,managerUp:true},
- approvals:{adminOnly:false,managerUp:true},admin:{adminOnly:true,managerUp:false}};
+ approvals:{adminOnly:false,managerUp:true},admin:{adminOnly:true,managerUp:false},module_staff:{adminOnly:false,managerUp:false}};
 
 // A contract for the schema checks only: declared, never registered, its owner never called.
 async function fixtureOwner(){return {label:'Fictional claim label'};}
@@ -105,7 +112,7 @@ describe('the catalogue',()=>{
  });
 
  it('matches the pinned Attendance, Claims, Employees and Payroll catalogues, byte for byte',()=>{
-  for(const [pack,count] of [['attendance',7],['claims',6],['employees',9],['lifecycle',1],['payroll',9],['recruitment',2]] as const){
+  for(const [pack,count] of [['attendance',7],['claims',6],['employees',9],['lifecycle',1],['payroll',9],['recruitment',3]] as const){
    const pinned=readFileSync(new URL('./tool-catalogue/'+pack+'-catalogue.json',import.meta.url),'utf8');
    expect(JSON.stringify(toolCatalogue(pack),null,1)+'\n',pack).toBe(pinned);
    expect(JSON.parse(pinned),pack).toHaveLength(count);
@@ -117,7 +124,7 @@ describe('the catalogue',()=>{
   expect(again).toBe(first);
   const all=toolCatalogue();
   expect(toolPacks()).toEqual(['attendance','claims','employees','leave','lifecycle','payroll','recruitment']);
-  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_EMPLOYEES,ALL_LEAVE,LIFECYCLE_OWN,ALL_PAYROLL,RECRUITMENT_OWN));
+  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_EMPLOYEES,ALL_LEAVE,LIFECYCLE_OWN,ALL_PAYROLL,RECRUITMENT_OWN,RECRUITMENT_STAFF));
   expect(all.map(entry=>entry.name)).toEqual(listTools().map(contract=>contract.name));
   for(const entry of all){
    expect(Object.isFrozen(entry)).toBe(true);
@@ -313,7 +320,7 @@ describe('the caller filter, before its query',()=>{
  });
 
  it('offers the Recruitment referral reads only where Recruitment is active, to anyone with a person record',()=>{
-  const recruitment=(ctx:Ctx)=>names(ctx).filter(name=>name.startsWith('recruitment.'));
+  const recruitment=(ctx:Ctx)=>names(ctx).filter(name=>RECRUITMENT_OWN.includes(name));
   for(const role of ['employee','manager','hr_admin'])expect(recruitment(caller([role],{snapshot:RECRUITMENT})),role).toEqual(RECRUITMENT_OWN);
   expect(names(caller(['employee'],{snapshot:RECRUITMENT}))).toEqual(sorted(EMPLOYEES_OWN,LEAVE_OWN,RECRUITMENT_OWN));
   // Not bought, bought for one company only, switched off, or a login with no person record: not offered.
@@ -322,6 +329,51 @@ describe('the caller filter, before its query',()=>{
   expect(recruitment(caller(['hr_admin'],{personId:undefined,snapshot:RECRUITMENT}))).toEqual([]);
   process.env.MODULE_KILL='recruitment';
   expect(recruitment(caller(['employee'],{snapshot:RECRUITMENT}))).toEqual([]);
+ });
+
+ it('places a staff-row tool on its pack\'s staff row, the module row the shell gates by the pack\'s own rule',()=>{
+  const staff=listTools().filter(contract=>TOOL_MENU_AREAS[contract.name]==='module_staff');
+  expect(staff.map(contract=>contract.name)).toEqual(RECRUITMENT_STAFF);
+  for(const contract of staff){
+   const row=packTools(contract.pack)?.staffRow;
+   expect(row,contract.name).toBeDefined();
+   expect(TOOL_MENU_ENTRIES[contract.name],contract.name).toBe(row?.href);
+   // The row is the pack's own module row: the shell inventory gates it behind this pack and nothing else.
+   expect(MODULE_OF_HREF.get(row?.href as string),contract.name).toBe(contract.pack);
+  }
+  // Recruitment's is the pack's own navLink, the row lib/navigation/shell-resolver.ts shows by canAdministerRecruitment.
+  expect(packTools('recruitment')?.staffRow?.href).toBe(RECRUITMENT_ROW.href);
+  // Only Recruitment hands one over so far.
+  expect(toolPacks().filter(pack=>packTools(pack)?.staffRow!==undefined)).toEqual(['recruitment']);
+ });
+
+ it('offers Recruitment › Approvals to a Recruitment administrator with no query, and leaves anyone else to the session\'s statement',()=>{
+  const staff=(ctx:Ctx)=>names(ctx).filter(name=>RECRUITMENT_STAFF.includes(name));
+  // The grants the shell's own rule reads (canAdminRecruitment): an administrator and a recruiting partner, company-wide
+  // or for one company.
+  for(const role of ['hr_admin','super_admin','recruiting_partner'])expect(staff(caller([role],{snapshot:RECRUITMENT})),role).toEqual(RECRUITMENT_STAFF);
+  expect(staff(caller(['employee'],{snapshot:RECRUITMENT,grants:[{role:'recruiting_partner',companyId:OTHER_COMPANY}]}))).toEqual(RECRUITMENT_STAFF);
+  // A staff row needs no person record: an administrator's login without one keeps it.
+  expect(staff(caller(['hr_admin'],{personId:undefined,snapshot:RECRUITMENT}))).toEqual(RECRUITMENT_STAFF);
+  // Anyone else: hidden until the session's statement answers (fail closed), with the pack's one presence expression.
+  for(const role of ['employee','manager','auditor']){
+   const ctx=caller([role],{snapshot:RECRUITMENT});
+   expect(staff(ctx),role).toEqual([]);
+   expect(menuOffers(ctx,'recruitment.my_approvals'),role).toBe(false);
+   const offer=menuOffer(ctx,toolByName('recruitment.my_approvals') as ToolContract);
+   expect(offer.offer,role).toBe('presence');
+   expect(offer.offer==='presence'&&offer.pack,role).toBe('recruitment');
+  }
+  // No login: no presence to ask, so nothing.
+  expect(menuOffer(caller(['employee'],{userId:undefined,snapshot:RECRUITMENT}),toolByName('recruitment.my_approvals') as ToolContract)).toEqual({offer:'no'});
+  // A staff-row tool the pack has no row for, or placed on another row, is hidden whatever the role.
+  expect(menuOffer(caller(['hr_admin']),{name:'recruitment.no_such_tool',pack:'recruitment'})).toEqual({offer:'no'});
+  expect(menuOffer(caller(['hr_admin']),{name:'recruitment.my_approvals',pack:'claims'})).toEqual({offer:'no'});
+  // Not bought, bought for one company only, or switched off: not offered, administrator or not.
+  expect(staff(caller(['hr_admin']))).toEqual([]);
+  expect(staff(caller(['hr_admin'],{snapshot:{scopedModules:{recruitment:[COMPANY]}}}))).toEqual([]);
+  process.env.MODULE_KILL='recruitment';
+  expect(staff(caller(['hr_admin'],{snapshot:RECRUITMENT}))).toEqual([]);
  });
 
  it('hides what it cannot decide: no snapshot, an exempt context, or another tenant\'s snapshot',()=>{

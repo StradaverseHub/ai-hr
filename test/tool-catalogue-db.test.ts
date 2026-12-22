@@ -7,7 +7,10 @@
  *     alone takes 3 (own) or 4 (a team member's). preview is the kernel's one read-only transaction. Invalid input
  *     sends none.
  *  2. Each role sees the tools its menu leads to; a switched-off module hides its own, and Leave Credit History
- *     needs the paid `toil` add-on, which these fixture tenants do not have until a test switches it on.
+ *     needs the paid `toil` add-on, which these fixture tenants do not have until a test switches it on. P3-4:
+ *     Recruitment › Approvals sits on the Recruitment row, offered to a Recruitment administrator by grant and to anyone
+ *     else only when the Recruitment row's own presence expression, asked in the session's same one statement, finds
+ *     them on an approval step; never across tenants.
  *  3. Isolation: another tenant's administrator, naming this tenant's company, gets an empty session, and the tools
  *     answer it as if no tool existed. So does a context claiming a role its login does not hold.
  *  4. A hidden tool answers exactly as a name that does not exist, for every fixed tool.
@@ -27,6 +30,7 @@ import * as schema from '../db/schema';
 import type {SessionContext,Tx} from '../db/client';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {myCurrentLeaveCards,requestLeave} from '../packs/leave/service';
+import {createRequisition,saveApprovalFlow,submitRequisition} from '../packs/recruitment/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {bookableWeekdays} from './helpers/leave-year-days';
 import {ToolFailedError,defineTool,invokePreview,invokeRead,listTools,revealInProduct,toolByName,type ToolContract,type ToolDefinition,
@@ -200,6 +204,59 @@ describe('opening a session',()=>{
    const found=findTool(observed.result,{query:'credit history'});
    expect(found.ok&&'matches' in found?found.matches.map(match=>match.name):null).toContain('leave.own_credit_history');
   }finally{await setModule(b.tenantId,'toil',null);}
+ });
+
+ it('offers Recruitment › Approvals by the Recruitment row\'s own rule, asking its presence in the same one statement',async()=>{
+  const MY_APPROVALS='recruitment.my_approvals';
+  const staffOf=(session:ToolSession)=>toolNames(session).filter(name=>name===MY_APPROVALS);
+  await setModule(b.tenantId,'recruitment','active');
+  await setModule(otherTenant.tenantId,'recruitment','active');
+  try{
+   // Sessions made after the switch-on, as a real sign-in would be: each snapshot is resolved from the tenant's rows.
+   const fresh=async(who:Login,role:Role,base:Base=b):Promise<Login>=>({...who,ctx:{...who.ctx,entitlements:(await entitledCtx(base,[role])).entitlements} as SessionContext});
+   const admin=await fresh(hr,'hr_admin'),lead=await fresh(boss,'manager'),approver=await fresh(applicant,'employee'),bystander=await fresh(colleague,'employee');
+   // An administrator has the row by grant alone (canAdminRecruitment): one statement, which asks no presence.
+   let observed=await observeStatements(()=>open(admin));
+   expect(staffOf(observed.result)).toEqual([MY_APPROVALS]);
+   expect(observed.transactions).toBe(1);
+   expect(observed.statements).toHaveLength(2);
+   expect(observed.statements[1].sql).toMatch(/from public\.company c/);
+   expect(observed.statements[1].sql).not.toMatch(/recruitment_/);
+   // Nobody is on a job team, an interview or an approval step yet: the others' presence is asked in the same one
+   // statement, answers no, and hides only this tool (their own referral pages stay).
+   for(const who of [lead,approver,bystander]){
+    observed=await observeStatements(()=>open(who));
+    expect(staffOf(observed.result)).toEqual([]);
+    expect(toolNames(observed.result)).toContain('recruitment.own_referrals');
+    expect(observed.transactions).toBe(1);
+    expect(observed.statements).toHaveLength(2);
+    expect(observed.statements[1].sql).toMatch(/from public\.company c/);
+    expect(observed.statements[1].sql).toMatch(/recruitment_requisition r/);
+   }
+   // The applicant is asked to approve a requisition: now the Recruitment row is theirs, and so is the tool, still in one
+   // statement. The colleague is not asked, and stays without it.
+   await saveApprovalFlow(admin.ctx,b.companyId,'requisition',[approver.ctx.userId]);
+   const {id}=await createRequisition(admin.ctx,{companyId:b.companyId,title:'Fictional catalogue analysts',vacancies:'2',workLocation:'Fictional Location',
+    employmentType:'full_time',recruitmentType:'budgeted'});
+   expect(await submitRequisition(admin.ctx,id)).toBe('pending');
+   observed=await observeStatements(()=>open(approver));
+   expect(staffOf(observed.result)).toEqual([MY_APPROVALS]);
+   expect(observed.transactions).toBe(1);
+   expect(observed.statements).toHaveLength(2);
+   expect(staffOf(await open(bystander))).toEqual([]);
+   expect(staffOf(await open(lead))).toEqual([]);
+   // Another tenant: its administrator naming this tenant's company gets nothing at all, and its employee, with no
+   // assignment of their own, is not offered the tool in their own company, whoever is assigned here.
+   expect(await openToolSession((await fresh(foreignAdmin,'hr_admin',otherTenant)).ctx,{companyId:b.companyId})).toEqual(EMPTY);
+   const outsider=await fresh(await login(otherTenant,'Fictional Other Tenant Employee','employee'),'employee',otherTenant);
+   const theirs=await openToolSession(outsider.ctx,{companyId:otherTenant.companyId});
+   expect(theirs.companyId).toBe(otherTenant.companyId);
+   expect(staffOf(theirs)).toEqual([]);
+   expect(await openToolSession(outsider.ctx,{companyId:b.companyId})).toEqual(EMPTY);
+  }finally{
+   await setModule(b.tenantId,'recruitment',null);
+   await setModule(otherTenant.tenantId,'recruitment',null);
+  }
  });
 
  it('gives nothing to a context that claims a role its login does not hold',async()=>{
