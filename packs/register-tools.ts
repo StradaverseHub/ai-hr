@@ -16,4 +16,6 @@ import './employees/tools';
 import './leave/tools';
 import './lifecycle/tools';
 import './payroll/tools';
+import './performance/tools';
 import './recruitment/tools';
+import './rewards/tools';

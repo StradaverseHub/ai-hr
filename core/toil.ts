@@ -494,7 +494,7 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
   // 1cf5b37c ungated this writer so a tenant without the add-on could configure ahead of purchase. r281
   // (8a494721) found the cost of that: the reporter spent days in August filling in a form that could never
   // take effect, and the Company Rules section was gated away. With the rules now living on the Leave Credit
-  // screen's Rules tab — itself gated on `toil` — an ungated writer would be the one door left open behind
+  // screen's Rules tab (Leave > Settings > Replacement Credit Configuration since 75bdb706) — itself gated on `toil` — an ungated writer would be the one door left open behind
   // a closed screen: a direct action POST could still write configuration for a module the tenant has not
   // bought. The approved plan (3fb1a611 rev 3, gap 6) puts the check back. Saved rows are untouched: the
   // eligibility entered in August is still there for the Rules tab to show once the module is on.
@@ -507,7 +507,7 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
   if (!Number.isInteger(expiryMonths) || expiryMonths < 1 || expiryMonths > 24)
     throw new Error('Expiry months must be a whole number between 1 and 24.');
   if (p.expiryBasis !== undefined && !TOIL_EXPIRY_BASES.includes(p.expiryBasis))
-    throw new Error('Choose an expiry date basis: Approval Date, Overtime Date or Applied Date.');
+    throw new Error('Choose an expiry date basis: Approval Date, Overtime Date or Submitted Date.');
   // ── r334 928f0454 · the extended-hours thresholds, VALIDATED HERE because this is the only writer ────
   //
   // Bounded at one calendar day (1440) rather than at an OT-hours ceiling: the figure being described is a
@@ -1199,7 +1199,7 @@ export async function bankToilCreditTx(
   const eligible = wages != null && wages <= ceiling; // First-Schedule: statutory OT pay normally applies
   if (eligible && !policy.allowFirstScheduleEligible) {
     throw new ToilNotEligibleError(
-      'Statutory overtime pay applies to this employee (within the First Schedule), so time in lieu is not permitted under the current policy. Enable "allow First-Schedule staff" on the company TOIL policy to override.',
+      'Statutory overtime pay applies to this employee (within the First Schedule), so time in lieu is not permitted under the current policy. To allow it, switch on "Allow employees within the First Schedule" in Leave > Settings > Replacement Credit Configuration.',
     );
   }
   // Phase-B #14 (safer default): the company toggle alone must NOT be a blanket default. Substituting TOIL for
@@ -2429,7 +2429,7 @@ export async function previewLeaveCredit(
       overtimeMinutes: formula.kind==='formula'?formula.minutes:await overtimeMinutesOnTx(tx, p.employmentId, p.workedDate),
       // The same arithmetic bankToilCreditTx applies on save (approval instant → resolveExpiry), so the date
       // the form pre-fills is the date an untouched save freezes.
-      // 29246f3d stage 2: counted from the company's basis; nobody applied for an HR-added credit, so Applied Date is the
+      // 29246f3d stage 2: counted from the company's basis; nobody applied for an HR-added credit, so Submitted Date is the
       // date worked here, as on save.
       defaultExpiresOn: policy?.enabled
         ? resolveExpiry(expiryAnchor(policy, { workedDate: p.workedDate, requestedOn: p.workedDate, approvedOnDate }), policy)

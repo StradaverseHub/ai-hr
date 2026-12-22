@@ -186,9 +186,9 @@ const duration=z.enum(['full_day','half_day_am','half_day_pm','hourly']);
 const calendarDate=isoDate.refine(v=>{const d=new Date(v+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;});
 export const LeaveCommand=z.object({
   requestId:z.string().uuid(),leaveTypeId:z.string().uuid(),startDate:calendarDate,endDate:calendarDate,durationType:duration,
-  // b19e17cd — optional: a half day on the first date (afternoon off) or the last date (morning off) of a multi-day
-  // full-day application. Absent ⇒ exactly the v1 behaviour, so a phone that never sends it is unchanged.
-  halfDayEdge:z.enum(['first','last']).optional(),
+  // b19e17cd — optional: a half day on the first date (afternoon off), the last date (morning off) or both of a
+  // multi-day full-day application. Absent ⇒ exactly the v1 behaviour, so a phone that never sends it is unchanged.
+  halfDayEdge:z.enum(['first','last','both']).optional(),
   fromTime:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),toTime:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
   reason:z.string().trim().max(2000).optional(),employeeRemark:z.string().trim().max(2000).optional(),
   reasonCategory:z.enum(['illness','personal','other']).optional(),unpaidConsent:z.boolean().optional(),
