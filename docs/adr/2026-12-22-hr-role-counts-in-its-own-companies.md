@@ -72,12 +72,18 @@ that already asks for the company. The tests keep them:
 
 A stand-in could also not cancel claims or decide resignations and reviews: the rows are not visible to them.
 
+Read in the source, not tested here: Replacement Credits added, reviewed or reversed by HR (`core/toil.ts`, which asks
+`app.can_admin_employment` or `app.is_admin_for`) and HR's employee documents (`core/employee-documents.ts`, which asks the
+employee-record service).
+
 ## Not covered
 
-These services also ask only whether the caller is an HR Admin. They were not in this task, and what each lets through for a
-manager's own team has not been tested: self-review and check-in rights in `core/performance.ts`, Replacement Credits added by
-HR (`core/toil.ts`), the notice, backdating and future-year exceptions when leave is submitted (`core/leave.ts`), and HR's
-employee documents (`core/employee-documents.ts`).
+Two groups of services still ask only whether the caller is an HR Admin. They were not in this task, and what they let through
+has not been tested:
+
+- `core/performance.ts`: submitting an employee's self-review for them, and the administration of a performance cycle;
+- `core/leave.ts`: the notice, backdating and future-year exceptions for HR when leave is submitted or edited. They would also
+  apply to the person's own leave in a company where they are not HR.
 
 ## Consequences
 
