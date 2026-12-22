@@ -54,7 +54,8 @@ import {explainStatements,observeStatements} from './helpers/statement-observer'
 type Key='page'|'start'|'accept'|'acceptCompanies'|'end'|'save';
 /** Budgets only go down, except with a reason: after the review of 22 December 2026 the page also reads the companies (+1), a
  * start locks the shift and stores its unfinished report (+2), accepting asks for payroll authority (+1), and ending reads the
- * companies of the report and those with people on the shift now (+2). `save` writes two windows. */
+ * companies of the report and those with people on the shift now (+2). `save` writes two windows. Each is the number measured on
+ * CI (run 51032964608, the SHIFT_WINDOWS_BUDGET lines), with nothing to spare. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  page:{transactions:1,statements:9},
  start:{transactions:1,statements:8},
