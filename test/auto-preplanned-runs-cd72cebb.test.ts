@@ -4,12 +4,12 @@
  * night, and every administrator who may save the setting sees the last run. Real PostgreSQL, workflows and worker ticks; the
  * calendar is pinned to Monday 01-Feb-2027. All names are invented.
  */
-import {eq} from 'drizzle-orm';
+import {and,eq,isNull} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {shiftAutoOvertimeView} from '../core/attendance-auto-overtime';
-import {setAttendanceWorkflowEnabled} from '../core/attendance-workflow';
+import {archiveAttendanceWorkflow,restoreAttendanceWorkflow} from '../core/attendance-workflow';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,type Base} from './harness';
 import {MONDAY,WORKING_DAYS,autoPlansOf,clockAt,datesOf,drain,groupAdmin,hhmm,hireOn,planOn,runNightly,seedAutoPreplannedBase,shiftOf,switchOn} from './helpers/auto-preplanned-fixture';
 
@@ -19,6 +19,14 @@ afterAll(closeAll);
 beforeEach(async()=>{await resetDb();clockAt(MONDAY);b=await seedAutoPreplannedBase();ctx=groupAdmin(b);});
 afterEach(()=>{vi.useRealTimers();});
 const later=WORKING_DAYS.filter(date=>date!==MONDAY);
+/** Archives the company's only Self Overtime workflow, so that no new request finds a route; requests already filed keep theirs.
+ *  Returns what brings the workflow back. */
+async function withoutRoute(){
+ const template=schema.attendanceWorkflowTemplate,[route]=await owner.db.select({lineageId:template.lineageId,version:template.version}).from(template)
+  .where(and(eq(template.companyId,b.companyId),eq(template.applicationType,'self_overtime'),isNull(template.supersededAt)));
+ await archiveAttendanceWorkflow(adminCtx(b),route.lineageId,route.version);
+ return ()=>restoreAttendanceWorkflow(adminCtx(b),route.lineageId,route.version,[b.companyId]);
+}
 
 describe('a changed time',()=>{
  it('on the day itself keeps today\'s plan when the new start has already passed, and replaces it when it has not',async()=>{
@@ -45,12 +53,12 @@ describe('a changed time',()=>{
   const shiftId=await shiftOf(b),worker=await hireOn(b,shiftId);
   await switchOn(ctx,shiftId);await drain(b);
   const before=await autoPlansOf(worker.employmentId);
-  await setAttendanceWorkflowEnabled(adminCtx(b),b.companyId,'self_overtime',false);
+  const restore=await withoutRoute();
   await switchOn(ctx,shiftId,'17:00','20:00');
   expect((await drain(b)).result).toMatchObject({withdrawn:0,created:0,refused:WORKING_DAYS.length});
   expect((await autoPlansOf(worker.employmentId)).map(row=>[row.id,row.status])).toEqual(before.map(row=>[row.id,'pending']));
   // As soon as they can be filed again, the next run brings them in line.
-  await setAttendanceWorkflowEnabled(adminCtx(b),b.companyId,'self_overtime',true);
+  await restore();
   expect((await runNightly(b,ctx)).result).toMatchObject({withdrawn:WORKING_DAYS.length,created:WORKING_DAYS.length,refused:0});
  },240_000);
 });
@@ -97,18 +105,20 @@ describe('what HR is told',()=>{
 
  it('a cause that went away and came back is news again',async()=>{
   const shiftId=await shiftOf(b),worker=await hireOn(b,shiftId);
-  await setAttendanceWorkflowEnabled(adminCtx(b),b.companyId,'self_overtime',false);
-  await switchOn(ctx,shiftId);await drain(b);
+  const restore=await withoutRoute();
+  await switchOn(ctx,shiftId);
+  expect((await drain(b)).result).toMatchObject({refused:WORKING_DAYS.length,news:true});
   clockAt('2027-02-02');
   await runNightly(b,ctx);
   expect(await notices()).toBe(1);
-  await setAttendanceWorkflowEnabled(adminCtx(b),b.companyId,'self_overtime',true);
+  await restore();
   await runNightly(b,ctx);
   expect(datesOf(await autoPlansOf(worker.employmentId)).length).toBeGreaterThan(0);
   expect(await notices(),'a run without problems is silent').toBe(1);
-  await setAttendanceWorkflowEnabled(adminCtx(b),b.companyId,'self_overtime',false);
+  await withoutRoute();
   clockAt('2027-02-03');
-  expect((await runNightly(b,ctx)).result).toMatchObject({news:true});
+  // 17-Feb-2027 has come into the window and cannot be filed.
+  expect((await runNightly(b,ctx)).result).toMatchObject({refused:1,news:true});
   expect(await notices()).toBe(2);
  },300_000);
 

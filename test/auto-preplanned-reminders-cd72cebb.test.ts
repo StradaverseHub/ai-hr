@@ -30,12 +30,13 @@ async function forgotten(){
  const shift=await shiftOf(b),manager=await hireOn(b,null,{name:'Fictional Manager'});
  const [forgot,corrected]=[await hireOn(b,shift,{name:'Fictional Forgot'}),await hireOn(b,shift,{name:'Fictional Corrected'})];
  await reportsTo(b,forgot.employmentId,manager.employmentId);
- for(const who of [forgot,corrected])await checkIn(adminCtx(b),{employmentId:who.employmentId,date:MONDAY,time:'08:00'});
- await requestAttendanceCorrection(adminCtx(b),{employmentId:corrected.employmentId,date:MONDAY,checkOut:'16:00',reason:'Forgot to clock out'});
  await switchOn(ctx,shift);
  await drain(b);
- expect(datesOf(await autoPlansOf(forgot.employmentId),'pending')).toEqual(WORKING_DAYS);
+ // Tuesday: Monday's clock-in is recorded for a day that has passed, because the database takes "today" from its own clock.
  clockAt('2027-02-02');
+ for(const who of [forgot,corrected])await checkIn(adminCtx(b),{employmentId:who.employmentId,date:MONDAY,time:'08:00'});
+ await requestAttendanceCorrection(adminCtx(b),{employmentId:corrected.employmentId,date:MONDAY,checkOut:'16:00',reason:'Forgot to clock out'});
+ for(const who of [forgot,corrected])expect(datesOf(await autoPlansOf(who.employmentId),'pending')).toEqual(WORKING_DAYS);
  return {forgot,corrected,manager};
 }
 
