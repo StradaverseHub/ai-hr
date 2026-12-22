@@ -9,12 +9,14 @@
  *  - every entry was made by defineTool and belongs to the registering pack;
  *  - names are unique, within the pack and across packs;
  *  - a change that says it is undone "with" other contracts names changes registered in the same call;
- *  - every internal mark carries a reason and lists its exports by name. A suffix or any other pattern is refused.
+ *  - every internal mark carries a reason and lists its exports by name. A suffix or any other pattern is refused;
+ *  - a staff menu row (P3-4, ./types.ts ToolStaffRow), when a pack hands one over, names an in-app row and gives both
+ *    parts of its rule as functions.
  *
  * Registering a pack again replaces its earlier registration (a module evaluated twice under hot reload), like
  * registerPack. No session, read or effect. */
 import {isToolContract} from './contract';
-import type {ToolContract,ToolInternalRule} from './types';
+import type {ToolContract,ToolInternalRule,ToolStaffRow} from './types';
 
 export class ToolRegistryError extends Error{
  readonly pack:string;
@@ -22,9 +24,13 @@ export class ToolRegistryError extends Error{
 }
 export type PackTools=Readonly<{pack:string;contracts:readonly ToolContract[];
  /** Facade functions of this pack that are not tools, with the reason (./coverage.ts). */
- internal:readonly ToolInternalRule[]}>;
+ internal:readonly ToolInternalRule[];
+ /** The pack's staff menu row and the menu's own rule for it, for its `module_staff` contracts (P3-4). Absent: the pack
+  * has none, and a contract placed on one is never offered. */
+ staffRow?:ToolStaffRow}>;
 
 const PACK=/^[a-z][a-z0-9-]*$/;
+const ROW=/^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/;
 const REGISTERED=new Map<string,PackTools>();
 const text=(value:unknown):value is string=>typeof value==='string'&&value.trim().length>0;
 
@@ -62,7 +68,17 @@ export function registerPackTools(registration:PackTools):void{
   if(!Array.isArray(names)||!names.length||!names.every(text))return fail('an internal mark lists the exports it covers by name');
   marks.push(Object.freeze({reason:mark.reason,names:Object.freeze(names.slice() as string[])}));
  }
- REGISTERED.set(pack,Object.freeze({pack,contracts:Object.freeze(mine.slice().sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)),internal:Object.freeze(marks)}));
+ const given:unknown=(registration as {staffRow?:unknown}).staffRow;
+ let staffRow:ToolStaffRow|undefined;
+ if(given!==undefined){
+  const row=given as Partial<Record<keyof ToolStaffRow,unknown>>|null;
+  if(!row||typeof row!=='object'||Object.keys(row).some(key=>key!=='href'&&key!=='shown'&&key!=='presence'))return fail('a staff row is its href, shown and presence, and nothing else');
+  if(typeof row.href!=='string'||!ROW.test(row.href))return fail('a staff row names an in-app menu row');
+  if(typeof row.shown!=='function'||typeof row.presence!=='function')return fail('a staff row gives its rule as two functions, shown and presence');
+  staffRow=Object.freeze({href:row.href,shown:row.shown as ToolStaffRow['shown'],presence:row.presence as ToolStaffRow['presence']});
+ }
+ REGISTERED.set(pack,Object.freeze({pack,contracts:Object.freeze(mine.slice().sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)),internal:Object.freeze(marks),
+  ...(staffRow?{staffRow}:{})}));
 }
 
 /** One pack's registration, or undefined when the pack has registered no tools. */

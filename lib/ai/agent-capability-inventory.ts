@@ -275,6 +275,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/api/assistant/module-actions/route.ts#route":{"POST":"internal:assistant_surface"},
  "app/api/assistant/own-leave/route.ts#route":{"POST":"internal:assistant_surface"},
  "app/api/assistant/turn-stream/route.ts#route":{"POST":"internal:assistant_surface"},
+ "app/api/mobile/v2/ask/route.ts#route":{"POST":"internal:assistant_surface"},
  "app/api/attendance/clock/route.ts#route":{"POST":"internal:other_client_same_service"},
  "app/api/employee-choices/route.ts#route":{"POST":"internal:session_and_presentation"},
  "app/api/home/greetings/route.ts#route":{"POST":"internal:session_and_presentation"},
