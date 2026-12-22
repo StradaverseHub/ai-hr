@@ -122,7 +122,8 @@ describe('94b2edd0 · the form post',()=>{
   const ruleId=await scheduleGroup(f,'Fictional office hours');
   state.session=ctx;
   const token=(await view(ruleId)).token;
-  for(const extra of [{otRoundingMode:'up',otRoundingStep:'15'},{otBeforeShift:'on'},{otPattern_normal:randomUUID()},{otEffectiveFrom:day(1)},{otScope:'all'}])
+  const moved:Record<string,string>[]=[{otRoundingMode:'up',otRoundingStep:'15'},{otBeforeShift:'on'},{otPattern_normal:randomUUID()},{otEffectiveFrom:day(1)},{otScope:'all'}];
+  for(const extra of moved)
    await expect(saveScheduleGroupOvertimeSettingAction(post(ruleId,token,extra)),Object.keys(extra)[0]).rejects.toThrow(/NEXT_REDIRECT/);
   await expect(saveScheduleGroupOvertimeSettingAction(post(ruleId,'0'.repeat(64)))).rejects.toThrow(/NEXT_REDIRECT/);
   // Another administrator's page: the token covers other companies.
