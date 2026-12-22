@@ -54,7 +54,10 @@ rule: dropping it changes overtime on every shift that has one.
    and the open companies again.
 8. **Who.** A shift is shared by every company of the customer, so only a group-wide HR administrator who may also manage the
    payroll of every company checks, accepts and ends. The database refuses an AI agent. Other administrators change the
-   windows while they have no end date, as they change the rest of the shift, and read them afterwards.
+   windows while they have no end date, as they change the rest of the shift, and read them afterwards. Nobody can change or
+   cancel an end date. The saves open with `requireAdmin()`, and the services refuse before their transaction: the window save and
+   the premium with the rule of the audit of 20 December 2026 (`core/admin-delete-guard.ts`), because leaving a window out
+   deletes it and row security does not ask who deletes; the rest with the narrower rule above.
 9. **The database checks what a report receives once per statement**, over the rows the statement adds, never once per row: a
    check or an acceptance of hundreds of employees reads the protected tables once. One row that does not fit refuses the whole
    statement.
@@ -85,6 +88,6 @@ One owner for "work this day out again with one setting changed" is worth making
 worked out by both owners, days not compared, companies with too few closed months, that nothing else is written),
 `test/shift-ot-window-retirement-cd72cebb.test.ts` (the page and its actions, the save of the windows, forged posts, refusals,
 another administrator's running check, the database's own rules once per statement, read budgets), `test/shift-ot-window.test.ts`
-(the save and what it refuses),
+(the save and what it refuses), `test/tier-a-delete-admin-checks.test.ts` (who may save the premium and the windows, and end them),
 `test/shift-ot-window-retirement-10470-timing.test.ts` (rules at group scale), `test/shift-premium-cd72cebb.test.ts` (the premium
 and payroll's Shift differential).

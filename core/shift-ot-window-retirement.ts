@@ -54,7 +54,9 @@ const SHOWN_EMPLOYEES = 200;
 /** The most companies one accept may name. */
 const MAX_COMPANIES = 500;
 
-/** THE permission of the check, its report, accepting a difference and the end date. The database asks it again on every row. */
+/** THE permission of the check, its report, accepting a difference and the end date: narrower than changing a window or the
+ *  premium, which every HR administrator may do (core/admin-delete-guard.ts). Asked before each transaction, so nobody else
+ *  waits for or holds the configuration locks. The database asks it again on every row. */
 export const mayEndShiftWindows = (ctx: SessionContext) => !!ctx.userId && isGroupAdmin(withEffectiveGrants(ctx));
 /** Without a payroll administrator's reading of every company its closed months would look empty, not equal. */
 export async function assertShiftWindowPayrollTx(tx: Tx, ctx: SessionContext): Promise<void> {
@@ -144,10 +146,10 @@ async function applyingWindowsTx(tx: Tx, ctx: SessionContext, shiftId: string): 
  * background job is visible to the person who started it only, so the unfinished report is stored here, with the job, for the
  * others to see. The shift's row lock orders this with the save that ends the windows.
  */
-export function startShiftWindowComparison(ctx: SessionContext, p: { shiftId: string }): Promise<{ jobId: string }> {
+export async function startShiftWindowComparison(ctx: SessionContext, p: { shiftId: string }): Promise<{ jobId: string }> {
   const { shiftId } = p;
+  if (!mayEndShiftWindows(ctx)) refuse('notAllowed');
   return withAttendanceTenant(ctx, async (tx) => {
-    if (!mayEndShiftWindows(ctx)) refuse('notAllowed');
     if (isUuid(shiftId)) await tx.execute(sql`select id from public.shift where id=${shiftId}::uuid and tenant_id=${ctx.tenantId}::uuid for share`);
     await applyingWindowsTx(tx, ctx, shiftId);
     await assertShiftWindowPayrollTx(tx, ctx);
@@ -275,10 +277,10 @@ const reasonOf = (value: unknown) => typeof value === 'string' ? value.trim() : 
 const chosen = (ids: readonly string[]) => [...new Set(ids.map((id) => String(id).toLowerCase()))];
 
 /** Accepts employees' differences with one reason. A person's decision: the database refuses an AI agent. */
-export function acceptShiftWindowDifferences(ctx: SessionContext, p: { shiftId: string; comparisonId: string; employmentIds: readonly string[]; reason: string }): Promise<{ accepted: number }> {
+export async function acceptShiftWindowDifferences(ctx: SessionContext, p: { shiftId: string; comparisonId: string; employmentIds: readonly string[]; reason: string }): Promise<{ accepted: number }> {
   const reason = reasonOf(p.reason), ids = chosen(p.employmentIds), { shiftId, comparisonId } = p;
+  if (!mayEndShiftWindows(ctx)) refuse('notAllowed');
   return withAttendanceTenant(ctx, async (tx) => {
-    if (!mayEndShiftWindows(ctx)) refuse('notAllowed');
     await applyingWindowsTx(tx, ctx, shiftId);
     if (!reason || reason.length > 500) refuse('reason');
     if (!ids.length || ids.length > SHOWN_EMPLOYEES || !ids.every(isUuid)) refuse('choice');
@@ -297,10 +299,10 @@ export function acceptShiftWindowDifferences(ctx: SessionContext, p: { shiftId: 
 }
 
 /** Accepts companies with employees on the shift about which the check says little (ShiftWindowCompanyAsks). */
-export function acceptShiftWindowCompanies(ctx: SessionContext, p: { shiftId: string; comparisonId: string; companyIds: readonly string[]; reason: string }): Promise<{ accepted: number }> {
+export async function acceptShiftWindowCompanies(ctx: SessionContext, p: { shiftId: string; comparisonId: string; companyIds: readonly string[]; reason: string }): Promise<{ accepted: number }> {
   const reason = reasonOf(p.reason), ids = chosen(p.companyIds), { shiftId, comparisonId } = p;
+  if (!mayEndShiftWindows(ctx)) refuse('notAllowed');
   return withAttendanceTenant(ctx, async (tx) => {
-    if (!mayEndShiftWindows(ctx)) refuse('notAllowed');
     await applyingWindowsTx(tx, ctx, shiftId);
     if (!reason || reason.length > 500) refuse('reason');
     if (!ids.length || ids.length > MAX_COMPANIES || !ids.every(isUuid)) refuse('companyChoice');
@@ -324,11 +326,11 @@ export function acceptShiftWindowCompanies(ctx: SessionContext, p: { shiftId: st
  * shift is in it with three closed months and a compared day, or accepted. It changes that date and nothing else: no window is deleted, no day is
  * recalculated. Same locks, in the same order, as every other save of a shift.
  */
-export function endShiftWindows(ctx: SessionContext, p: { shiftId: string; comparisonId: string; retiredFrom: string }): Promise<{ retiredFrom: string }> {
+export async function endShiftWindows(ctx: SessionContext, p: { shiftId: string; comparisonId: string; retiredFrom: string }): Promise<{ retiredFrom: string }> {
   const { shiftId, comparisonId, retiredFrom } = p;
+  if (!mayEndShiftWindows(ctx)) refuse('notAllowed');
   return withAttendanceTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
-    if (!mayEndShiftWindows(ctx)) refuse('notAllowed');
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     if (!isUuid(shiftId)) refuse('shiftNotFound');
     await tx.execute(sql`select id from public.shift where id=${shiftId}::uuid and tenant_id=${ctx.tenantId}::uuid for update`);

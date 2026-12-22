@@ -185,14 +185,16 @@ describe('cd72cebb: the page and its actions at group scale',()=>{
  it('refuses forged posts, and everyone else reads the windows without the check',async()=>{
   const id=await finishedCheck(1);
   const posts=[()=>start(),()=>accept(id,fixture.employmentIds.slice(0,1)),()=>acceptCompanies(id,fixture.operatingCompanyIds.slice(0,1)),()=>end(id)];
-  for(const ctx of [session('multi'),session('single'),employee()]){
+  for(const ctx of [session('multi'),session('single')]){
    state.session=ctx;
    for(const post of posts)expect(await post()).toMatchObject(refused('notAllowed'));
   }
+  // Somebody who is no administrator goes home before the form is read (requireAdmin); the services refuse them too
+  // (test/tier-a-delete-admin-checks.test.ts).
+  state.session=employee();
+  for(const post of [...posts,()=>save([{startTime:'18:00',endTime:'20:00'}])])await expect(post()).rejects.toMatchObject({digest:expect.stringMatching(/^NEXT_REDIRECT;(?:push|replace);\/;/)});
   // Changing the windows is every administrator's, as any other shift save, and nobody else's.
   const before=await shiftOtWindowRows(shiftId);
-  state.session=employee();
-  const post=await save([{startTime:'18:00',endTime:'20:00'}]);expect(post.toast).toBeNull();expect(post.error).toBeTruthy();
   as('group');
   const foreign=await save([{startTime:'18:00',endTime:'20:00'}],foreignShift);expect(foreign.toast).toBeNull();expect(foreign.error).toBeTruthy();
   expect(await shiftOtWindowRows(shiftId)).toEqual(before);expect(await shiftOtWindowRows(foreignShift)).toMatchObject([{endTime:'19:00:00'}]);

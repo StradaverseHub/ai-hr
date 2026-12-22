@@ -1388,12 +1388,14 @@ export type ShiftOtWindowInput = {
  * cd72cebb — the windows are being retired (core/shift-ot-window-retirement.ts). A shift that has windows without an end date
  * keeps this editor, and a changed window makes a check of the shift out of date. A shift without windows gets none, windows
  * with an end date are history, and the last window is never removed here: that would stop them from every date at once,
- * without the check and the end date.
+ * without the check and the end date. Only an HR administrator may save it: it deletes the windows left out, and row security
+ * does not ask who deletes (audit 2026-12-20, A8, when saveShiftPay still did this).
  */
 export async function replaceShiftOtWindows(
   ctx: SessionContext,
   p: { shiftId: string; windows: ShiftOtWindowInput[] },
 ): Promise<{ id: string; windows: number }> {
+  assertAdminDelete(ctx, SHIFT_PAY_ADMIN_MESSAGE);
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async tx => {
