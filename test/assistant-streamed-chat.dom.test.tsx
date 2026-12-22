@@ -143,18 +143,19 @@ describe('the floating window with streamed replies',()=>{
   first.send('done',{card:'tk2.fictional-l1',continuation:'continuation-l1',exchangeId:'teras-l1',chatId:'0c4a7100-0000-4000-8000-000000000001'});
   await within(log).findByText('Floating card one');
   expect(screen.getByRole('link',{name:launcherCopy.openInAssistant})).toHaveAttribute('href','/assistant?chat=0c4a7100-0000-4000-8000-000000000001');
-  expect(bodyOf(fetcher,0)).toEqual({question:'How much annual leave do I have?'});
+  // AI-native P2-7 (D4): the floating window also posts its page's menu area, a closed key (/leave is own_record), never the path.
+  expect(bodyOf(fetcher,0)).toEqual({question:'How much annual leave do I have?',page:{area:'own_record'}});
   expect(actions.launcher).not.toHaveBeenCalled();
   // A stream that breaks before its end: the person is told, and the conversation goes on from what was held.
   send('And sick leave?');
   await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(2));
-  expect(bodyOf(fetcher,1)).toEqual({question:'And sick leave?',previousConversationToken:'continuation-l1'});
+  expect(bodyOf(fetcher,1)).toEqual({question:'And sick leave?',previousConversationToken:'continuation-l1',page:{area:'own_record'}});
   second.send('text',{text:'You have 14 days of'});
   second.end();
   expect(await within(log).findByRole('alert')).toHaveTextContent(streamCopy.interrupted);
   send('And sick leave, please?');
   await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(3));
-  expect(bodyOf(fetcher,2)).toEqual({question:'And sick leave, please?',previousConversationToken:'continuation-l1'});
+  expect(bodyOf(fetcher,2)).toEqual({question:'And sick leave, please?',previousConversationToken:'continuation-l1',page:{area:'own_record'}});
   third.end();
   await waitFor(()=>expect(within(log).getAllByRole('alert')).toHaveLength(2));
   expect(actions.launcher).not.toHaveBeenCalled();
