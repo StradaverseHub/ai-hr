@@ -1015,6 +1015,9 @@
         "provider_error": "AI 中心暂时无法回答。请重试。"
       },
       "letterRequestTitle": "{letterType}申请",
+      "askPage": {
+        "unavailable": "使用本页面自身工具作答的功能暂不可用，因此 AI 中心按常规方式作答。"
+      },
       "privacy": {
         "strict": "“不向 AI 发送任何名称”已开启，因此本次回答没有向 AI 发送任何名称：人员姓名以及休假、报销和薪资项目类型的名称均已替换为占位符。此处显示的名称仅在本屏幕上填回。",
         "unavailable": "无法检查隐私设置，因此本次回答没有向 AI 发送任何名称：人员姓名以及休假、报销和薪资项目类型的名称均已替换为占位符。此处显示的名称仅在本屏幕上填回。"
@@ -2475,6 +2478,11 @@
         "job": "关注每家[[legalEntity.oneLower]]必须遵守的期限：尚无决定即将结束的试用期，以及即将到期的护照。由人跟进并记录每项结果。",
         "notRunning": "该团队的循环尚未运行。它只读取信息；跟进和记录结果仍由人负责。"
       },
+      "joinersLeavers": {
+        "name": "入职与离职团队",
+        "job": "跟踪每位新入职员工和离职员工案例中的工作：他们的任务、文件以及需要归还的物品。由人批准每个案例、确认最后工作日、结算最终薪资并移除访问权限。",
+        "notRunning": "该团队的循环尚未运行。它只读取信息；关于入职或离职员工的每项决定仍由人负责。"
+      },
       "agent": {
         "preparer": {
           "name": "准备员",
@@ -2495,6 +2503,10 @@
         "watcher": {
           "name": "观察员",
           "role": "找出即将到来的期限，并核对为此保存的记录。它不更改任何内容。"
+        },
+        "coordinator": {
+          "name": "协调员",
+          "role": "汇总入职和离职员工案例中等待其所服务之人处理的未完成任务和物品归还，按最早到期排序，并核对新入职员工的文件。它不更改任何内容。"
         }
       },
       "loop": {
@@ -2503,7 +2515,9 @@
         "audit": "审计",
         "questions": "问题",
         "requests": "申请",
-        "deadlines": "期限"
+        "deadlines": "期限",
+        "onboarding": "入职",
+        "offboarding": "离职"
       },
       "by": {
         "agent": "AI 代理",
@@ -2534,7 +2548,17 @@
         "findDeadlines": "找出期限",
         "checkDocuments": "核对文件",
         "followUp": "跟进",
-        "recordOutcome": "记录结果"
+        "recordOutcome": "记录结果",
+        "gatherJoinerWork": "汇总新员工的工作",
+        "checkJoinerDocuments": "核对新员工的文件",
+        "doJoinerTasks": "完成任务",
+        "approveJoinerCase": "批准案例",
+        "gatherLeaverWork": "汇总离职员工的工作",
+        "confirmLastDay": "确认最后工作日",
+        "trackReturns": "跟踪物品归还",
+        "removeAccess": "移除访问权限",
+        "settleFinalPay": "结算最终薪资",
+        "approveLeaverCase": "批准案例"
       },
       "state": {
         "done": "已完成",
