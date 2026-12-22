@@ -19,9 +19,9 @@ export const dayFromToday=(offset:number)=>addDaysIso(STARTED,offset);
 /** Moves the process clock to 09:00 Kuala Lumpur, `offset` days on. The database clock stays; vi.useRealTimers() undoes it. */
 export const onDay=(offset:number)=>clockAt(dayFromToday(offset));
 
-/** An active fictional pattern (RM 12 an hour × 1.5, overtime after the shift) for everyone in the one company, from tomorrow. */
-export async function activePattern(b:Base,ctx:SessionContext):Promise<string>{
- const scope={b,ctx,day:dayFromToday},versionId=await rulesPattern(scope,{earningId:await overtimeEarning(scope),name:'Fictional pattern',rules:PLAIN_RULES});
+/** An active fictional pattern (RM 12 an hour × 1.5, overtime after the shift) for everyone in the given companies, else the one company, from tomorrow. */
+export async function activePattern(b:Base,ctx:SessionContext,companyIds?:string[]):Promise<string>{
+ const scope={b,ctx,day:dayFromToday},versionId=await rulesPattern(scope,{earningId:await overtimeEarning(scope),name:'Fictional pattern',rules:PLAIN_RULES,...(companyIds?{companyIds}:{})});
  await saveOvertimePatternAssignment(ctx,{versionId,target:{type:'group',condition:{id:'everyone',type:'constant',value:true}},priority:100,from:dayFromToday(1),to:null});
  return versionId;
 }

@@ -38,8 +38,12 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
 6. **"Nobody has acted on it" is decided under the row lock.** The job withdraws only its own pending plan with no recorded
    decision or reassignment, after locking the row, so an approver who acts at the same moment wins and nothing approved is
    ever withdrawn by the job.
-7. **A date is planned again only after the job's own withdrawal.** A plan a person withdrew, cancelled or rejected is never
-   filed again for that date, and an employee's own plan (rejected included) keeps the date.
+7. **A date is planned again only after the job's own withdrawal, or when HR had to clear a plan that was out of date.** A plan a
+   person withdrew, cancelled or rejected is never filed again for that date, and an employee's own plan (rejected included) keeps
+   the date. The one exception is an approved plan that no longer matched the rules of its date at the moment a person withdrew it
+   (decision 11): while its start is still ahead, the job files the date again. That fact is worked out under the row lock from the
+   plan's recorded contract and kept in the withdrawal's own event (`outdatedPlan`); the job's own withdrawal is told by its event
+   too (`autoPreplannedShiftId`). The reason a person typed is never read.
 8. **The database has the last word.** A partial unique index over auto rows allows one live auto plan per employee and date.
 9. **An undecided auto plan never blocks the employee.** It is not their request, so it may wait beside their clock correction,
    clocking removal or Replacement Credit claim for the same date (`mayWaitSideBySide`). Everything a person files keeps the
@@ -56,10 +60,14 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
     Overtime Setting, and the switch-over of a company's overtime rules to Overtime Patterns (94b2edd0), start a run as soon as
     they have committed (`packs/attendance/schedule-overtime-save.ts`); if that start fails, the nightly run does the same work. A plan an
     approver has acted on is left as it is and listed on the shift page, each with a link to its application, where HR withdraws
-    it. No automatic plan is made for that date again; the employee may file their own.
-12. **A replacement is one transaction.** The old plan is withdrawn and the new one filed together. When a new time cannot be filed
-    the old plan stays. On the day itself, a new start that has already passed leaves the old plan for that date. A plan that is
-    out of date is withdrawn even when the new one is refused, because payroll could not use it.
+    it, one at a time for now. A date still ahead is then filed again at once (decision 7). A date that has passed is not: its
+    overtime is paid only after a new overtime request is approved, which the shift page and the application say before HR
+    withdraws. An outdated approved plan of a date that has passed stays on the list until the payroll month that pays its overtime
+    is closed (at most 366 days), with the total when there are more than the page shows.
+12. **A replacement is one transaction.** The old plan is withdrawn and the new one filed together. When the new one is refused, or a
+    Replacement Credit claim holds the date, the old plan stays and the run reports it. The old plan goes without a new one only
+    when the date is taken by something that replaces it: the employee's own overtime request, an approved plan, counted overtime or
+    another run's plan. On the day itself, a new start that has already passed leaves the old plan for that date.
 13. **Every run leaves a record** (`shift_auto_overtime_run`), because a bulk job is visible only to the person it ran as. Every
     administrator who may save the setting sees the last run that covered the shift.
 14. **HR is told about a problem once.** A run nobody asked for sends its notice only when it found a problem that the last full
@@ -70,7 +78,23 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
     counts approved overtime as requested or as the greater figure, for employees no dated setting decides.
 16. **A held payroll run says who.** A run refused because of undecided or incomplete overtime days names the first ten employees
     and dates and counts the rest. The run's result page reads them through `app.payroll_run_review` (7100), restated in 10460
-    with that one field added, so the names reach only a reader who administers that company's payroll.
+    with that one field added, so the names reach only a reader who administers that company's payroll. Each day shown carries what
+    frees it: decide the waiting request, withdraw the approved plan made under an earlier Overtime Setting or employer, or correct
+    the missing clock time (`packs/attendance/held-overtime-remedies.ts`). A day clocked before a transfer with an earlier date was
+    entered keeps its record under the former employer (0551), and every one of those steps is refused for it or changes nothing.
+    Only the transfer frees it, so the text names that alone: change its Effective Date to a later day, or roll it back. A day no
+    record explains is told the first three, and that saving the day counts it again.
+17. **An overtime request that ends counts its day again.** Until now only a plan filed under an Auto setting that pays by
+    approval did. Withdrawing any other approved request left the day refused, or on the older calculation; and a request that still
+    waited on a day already worked made the day refused, which stayed so after the request was rejected or withdrawn. Either way the
+    payroll run was held with nothing left to decide. The day is now counted again in the transaction that ends the request:
+    withdrawing an approved request keeps the locks and refusals the Auto case already had (a closed payroll month, a settlement, a
+    Replacement Credit), while ending a request that only waited never fails because of them, nor because the calculation itself is refused: the count
+    runs in a savepoint of its own, and the day is then left as it is.
+    This changes every overtime request, not only auto plans. Two days are not counted: one first counted for another employer, whose
+    source never changes (0551), and one whose request is rejected by an approver who may not correct the employee's attendance,
+    because a rejection opens no write authority (0592). HR counts the second by saving the day in Attendance Records; the held text
+    says so whenever none of the remedies above fits.
 
 ## Consequences
 
@@ -84,6 +108,10 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
 - After an Overtime Setting change or a switch-over the approvers receive the plans of its dates again, as new requests.
 - Plans the ordinary submission would refuse (no Self Overtime approval workflow, closed payroll) are not made; the run lists
   them on the shift page and tries again every night.
+- After an Overtime Setting change there can be many approved plans to withdraw. One action that files them all again would send one
+  notice per plan, so it waits for the owner's decision on notices.
+- Overtime Backdate Control has no exemption for a withdrawn outdated plan: a new request for a date older than the group's limit is
+  refused. The application says so, with the earliest date, before HR withdraws.
 - Notifications are unchanged: one bell notice per plan to its approver, and an email per plan only where the customer switched
   attendance emails on and the approver opted in. Combining them into one message is an open owner decision.
 - Stage 1 (removing step 4 of the shift page) is separate work.

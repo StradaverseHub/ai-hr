@@ -69,7 +69,7 @@ export * from '../../core/attendance-shortfall';
 // ADR0123 — canonical recorded inputs, consumed through this facade by Attendance writers.
 export { captureCanonicalOvertimePersonnelContextTx } from './overtime-input';
 
-export { previewOvertimePatternEmployee, previewOvertimePatternSample, calculateOvertimePatternDay, reconcileOvertimePatternDayTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, overtimeSourceRevisionTx } from './overtime-calculation';
+export { previewOvertimePatternEmployee, previewOvertimePatternSample, calculateOvertimePatternDay, reconcileOvertimePatternDayTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, overtimeSourceRevisionTx, endedRequestRecountsDayTx, overtimeDayEmployersTx } from './overtime-calculation';
 export { canonicalOvertimeInputTx, canonicalOvertimePayrollInputTx, canonicalOvertimeToilInputTx, proposedOvertimeInputTx } from './overtime-input';
 // 94b2edd0 — recorded overtime against the same days worked out another way; read-only, reusable by any setting under review.
 export { compareOvertimeDaysTx, type OvertimeDayReader } from './overtime-comparison';
@@ -99,6 +99,8 @@ export {deriveAttendancePolicyDurationProposal,deriveAttendancePolicyClockDurati
 export {attendancePolicyPatternBindingTx} from './policy-pattern-source';
 // Internal raw-writer routing; this detector never establishes final-effect authority.
 export {hasRecordedAttendanceGroupPolicyTx} from './policy-selection';
+// cd72cebb: what frees an overtime day that holds a payroll run, for the refusal that names it.
+export {heldOvertimeRemediesTx} from './held-overtime-remedies';
 // Prospective source seam for the canonical raw writer; no figure, approval or settlement write.
 export {attendancePolicyRawInputTx} from './policy-raw-input';
 export { recordedPolicyClockSourceTx, type AttendanceClockSourcePunch } from './policy-clock-input';

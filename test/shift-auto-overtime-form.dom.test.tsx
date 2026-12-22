@@ -99,7 +99,20 @@ it('lists the plans HR has to withdraw, each linking to its application, with ho
  const list=within(document.querySelector('[data-auto-overtime-outdated]') as HTMLElement);
  expect(list.getByRole('link',{name:'FIC-001, 04-Feb-2027: approved; the Overtime Setting changed'})).toHaveAttribute('href','/attendance/application-history/plan-1');
  expect(list.getAllByRole('link')).toHaveLength(2);
- expect(list.getByText(/choose Withdraw application and give a reason/)).toBeVisible();
+ expect(list.getByText(/^Withdraw them one at a time for now: .*choose Withdraw application and give a reason/)).toBeVisible();
+ expect(list.getByText(/^A date still ahead: a new plan is then filed for approval automatically/)).toBeVisible();
+ expect(list.getByText(/^A date that has passed: its overtime is not paid until a new overtime request for that date is submitted and approved/)).toBeVisible();
+ expect(list.queryByText(/^Showing the first/),'all of them are named').toBeNull();
+});
+
+it('gives the total when there are more plans to withdraw than it names',async()=>{
+ const plans=Array.from({length:20},(_,index)=>({id:`plan-${index}`,code:`FIC-${index}`,date:'2027-01-20',cause:'settingChanged' as const,approved:true}));
+ await show({latest:{revision:1,effectiveFrom:'2027-01-04',enabled:true,startTime:'16:00',endTime:'19:00'},lastRun:{finishedAt:'2027-02-01T01:01:00.000Z',shiftOnly:false,
+  result:{from:'2027-02-01',to:'2027-02-15',trigger:'nightly',employees:40,created:0,withdrawn:0,kept:0,skipped:0,refused:0,failed:0,refusals:[],outdated:137,outdatedPlans:plans,news:true}}});
+ const list=within(document.querySelector('[data-auto-overtime-outdated]') as HTMLElement);
+ expect(list.getByText(/^137 plans were filed under an earlier Overtime Setting/)).toBeVisible();
+ expect(list.getAllByRole('link')).toHaveLength(20);
+ expect(list.getByText('Showing the first 20 of 137.')).toBeVisible();
 });
 
 it('says that a run did not finish',async()=>{
