@@ -253,6 +253,7 @@
  "app/admin/holidays/pack-load-actions.ts#startHolidayPackLoadAction": "test/holiday-pack-load-read-budget-0c726f32.test.ts",
  "app/admin/holidays/pack-load-actions.ts#stopHolidayPackLoadAction": "test/holiday-pack-load-read-budget-0c726f32.test.ts",
  "app/admin/attendance/schedule/overtime-switch-actions.ts#acceptOvertimeRulesDifferencesAction": "test/overtime-rules-switch-read-budget-94b2edd0.test.ts",
+ "app/admin/attendance/schedule/overtime-switch-actions.ts#acceptOvertimeRulesGroupsAction": "test/overtime-rules-switch-read-budget-94b2edd0.test.ts",
  "app/admin/attendance/schedule/overtime-switch-actions.ts#startOvertimeRulesCheckAction": "test/overtime-rules-switch-read-budget-94b2edd0.test.ts",
  "app/admin/attendance/schedule/overtime-switch-actions.ts#switchOvertimeRulesAction": "test/overtime-rules-switch-read-budget-94b2edd0.test.ts",
  "app/control-tower/teams/page.tsx": "test/payroll-team-page-read-budget.test.ts",

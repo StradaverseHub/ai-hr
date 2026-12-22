@@ -1,6 +1,7 @@
 [
  "abandonNativeClock",
  "acceptOvertimeRulesDifferences",
+ "acceptOvertimeRulesGroups",
  "actionableAttendanceApplicationIdsTx",
  "addClockingImportPunchesTx",
  "addImportedPunchesBatchTx",

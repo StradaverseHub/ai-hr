@@ -495,7 +495,7 @@ export async function ScheduleGroupSections({
     <ErrorBanner message={bannerFor('overtime')}/>
     {switchView && (switchView.state === 'ready'
       ? <OvertimeRulesSwitch view={switchView.view} closeHref={scheduleGroupSectionHref(rule.id, 'overtime')}/>
-      : <ErrorBanner message={tsw('refused.outside')}/>)}
+      : <ErrorBanner message={switchView.code === 'tooManyPatterns' ? tsw('refused.tooManyPatterns') : tsw('refused.outside')}/>)}
     {editing && settingBody ? <AttendanceSettingsActionForm submitAction={saveScheduleGroupOvertimeSettingAction} data-attendance-save-scope=""
       data-attendance-saved-receipt={savedSection === 'overtime' ? savedReceipt : undefined} className="space-y-6">
       <input type="hidden" name="ruleId" value={rule.id}/>

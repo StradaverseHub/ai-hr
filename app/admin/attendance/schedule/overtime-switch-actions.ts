@@ -4,6 +4,7 @@
  * Board 94b2edd0 — Schedule Group › Overtime › Switch over. The actions behind the panel (./overtime-rules-switch.tsx):
  *  - startOvertimeRulesCheckAction: queues the read-only check (bulk_job_kind 'overtime_rules_comparison', migration 10420).
  *  - acceptOvertimeRulesDifferencesAction: accepts the chosen employees' differences with one reason.
+ *  - acceptOvertimeRulesGroupsAction: accepts Schedule Groups whose patterns have other rules and no compared day, with one reason.
  *  - switchOvertimeRulesAction: switches the company from the check's start date.
  * Each answers with a value and the panel draws the page below the frame again (ADR 0181 rule 4): no revalidatePath, no
  * redirect. requireAdmin stays OUTSIDE the try: a caller with no admin role is refused, never painted a message. Which
@@ -15,6 +16,7 @@ import { BULK_JOB_ALREADY_RUNNING, BulkJobError } from '@/core/bulk-job';
 import {
   OvertimeRulesSwitchRefused,
   acceptOvertimeRulesDifferences,
+  acceptOvertimeRulesGroups,
   startOvertimeRulesComparison,
   switchOvertimeRules,
   type OvertimeRulesRefusal,
@@ -44,6 +46,14 @@ export async function acceptOvertimeRulesDifferencesAction(
   const s = await requireAdmin();
   return answer(() => acceptOvertimeRulesDifferences(s, { companyId: String(companyId), comparisonId: String(comparisonId),
     employmentIds: Array.isArray(employmentIds) ? employmentIds.map(String) : [], reason: String(reason ?? '') }));
+}
+
+export async function acceptOvertimeRulesGroupsAction(
+  companyId: string, comparisonId: string, ruleIds: string[], reason: string,
+): Promise<OvertimeRulesActionResult> {
+  const s = await requireAdmin();
+  return answer(() => acceptOvertimeRulesGroups(s, { companyId: String(companyId), comparisonId: String(comparisonId),
+    ruleIds: Array.isArray(ruleIds) ? ruleIds.map(String) : [], reason: String(reason ?? '') }));
 }
 
 export async function switchOvertimeRulesAction(companyId: string, comparisonId: string): Promise<OvertimeRulesActionResult> {

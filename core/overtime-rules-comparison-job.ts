@@ -13,7 +13,7 @@ import type {SessionContext,Tx} from '../db/client';
 import {overtimeRulesComparison,overtimeRulesComparisonAmount,overtimeRulesComparisonLine} from '../db/schema';
 import {isCalendarDate} from '../lib/calendar-date';
 import {todayInKualaLumpur} from '../lib/hr-date';
-import {OVERTIME_RULES_COMPARISON_JOB,overtimeRulesMonth,overtimeRulesPlanGroups,type OvertimeRulesPlan} from '../lib/overtime-rules-comparison';
+import {OVERTIME_RULES_COMPARISON_JOB,overtimeRulesMonth,overtimeRulesPlanGroups,type OvertimeDayUnavailable,type OvertimeRulesPlan} from '../lib/overtime-rules-comparison';
 import {compareOvertimeDaysTx,proposedOvertimeInputTx} from '../packs/attendance/service';
 import {closedBatchesCoveringAttendanceDates} from '../packs/payroll/service';
 import type {BulkJobRow} from './bulk-job';
@@ -22,10 +22,11 @@ import {withAttendanceTenant} from './module-gate';
 import {OvertimeRulesSwitchRefused,assertOvertimeRulesPayrollTx,overtimeRulesAdministratorTx,overtimeRulesNamedPatternsTx,overtimeRulesSettingsTx,overtimeRulesSwitchable} from './overtime-rules-switch';
 
 export type OvertimeRulesComparisonInput={companyId:string;effectiveFrom:string;comparisonId:string};
-type Step={employmentId:string;month:string;dates:string[]};
+type Step={employmentId:string;month:string;/** Compared. */dates:string[];/** Counted with this reason, not compared. */noSetting:string[];manualThen:string[]};
 type Report={months:string[];digest:string;plan:OvertimeRulesPlan};
 const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const REFUSED='This check can no longer run for this company. Open Schedule › Overtime and start it again.';
+const TOO_MANY='This company has more Overtime Pattern Eligibility entries than one check can read. End the ones that are no longer used, then start it again.';
 function inputOf(job:BulkJobRow):OvertimeRulesComparisonInput{
  const input=job.input as OvertimeRulesComparisonInput|null;
  if(!input||!UUID.test(input.companyId)||!UUID.test(input.comparisonId)||!isCalendarDate(input.effectiveFrom))throw new Error('This check is not valid. Start it again.');
@@ -34,38 +35,44 @@ function inputOf(job:BulkJobRow):OvertimeRulesComparisonInput{
 const label=(tx:Tx,phase:string)=>tx.execute(sql`select set_config('application_name',${`aihr-bulk:${OVERTIME_RULES_COMPARISON_JOB}:${phase}`},true)`);
 const monthStart=(period:string,months=0)=>{const [year,month]=period.split('-').map(Number);return new Date(Date.UTC(year,month-1+months,1)).toISOString().slice(0,10);};
 
-/** The attendance days the last closed months paid, per employee and month, that a Schedule Group's own rules worked out.
- * `outside`: days of those months, in a group that is on Auto today, from before its Overtime Setting started. */
-export async function overtimeRulesClosedDaysTx(tx:Tx,ctx:SessionContext,p:{companyId:string;months:readonly string[];autoRuleIds:readonly string[]}):Promise<{steps:Step[];outside:number}>{
- if(!p.months.length||!p.autoRuleIds.length)return {steps:[],outside:0};
+type ClosedDay={employment_id:string;dates:string[]|null;no_setting:string[]|null;manual_then:string[]|null};
+/** The attendance days the last closed months paid, per employee and month. `dates` were worked out by a Schedule Group's own rules and
+ * are compared. The other two lists are the days of groups that are on Auto today, from before their Overtime Setting started and
+ * from when they were still on Manual. Those are counted with their reason, never dropped.
+ *
+ * It starts from the company's own assignments, so it reads the attendance of its employees and of nobody else's. A month holds
+ * the days Payroll pays OVERTIME for in it (`cutOff`), which can differ from the attendance cut-off, and counts only the
+ * runs of `runIds`. */
+export async function overtimeRulesClosedDaysTx(tx:Tx,ctx:SessionContext,p:{companyId:string;months:readonly string[];runIds:readonly string[];autoRuleIds:readonly string[]}):Promise<Step[]>{
+ if(!p.months.length||!p.autoRuleIds.length)return [];
  const months=[...p.months].sort();
- // An attendance cut-off window never starts before the previous calendar month, nor ends after its own (payroll-closed-runs).
- const from=monthStart(months[0],-1),before=monthStart(months[months.length-1],1);
- const rows=Array.from(await tx.execute<{employment_id:string;dates:string[]|null;outside:string[]|null}>(sql`
-  with day as (select a.employment_id,to_char(a.attendance_date,'YYYY-MM-DD') as on_date,a.calc_trace->'schedule'->>'ruleId' as rule_id,a.attendance_date,a.attested_work_correction_id is not null as attested
-   from attendance a where a.tenant_id=${ctx.tenantId}::uuid and a.attendance_date>=${from}::date and a.attendance_date<${before}::date
-    and exists(select 1 from assignment s where s.tenant_id=a.tenant_id and s.employment_id=a.employment_id and s.superseded_at is null and s.company_id=${p.companyId}::uuid
-     and s.valid_from<=a.attendance_date and (s.valid_to is null or s.valid_to>a.attendance_date))
-    and (a.check_in_at is not null or a.check_out_at is not null
-     or exists(select 1 from attendance_overtime_source o where o.tenant_id=a.tenant_id and o.employment_id=a.employment_id and o.attendance_date=a.attendance_date and o.current_calculation_id is not null))),
+ // A cut-off window never starts before the previous calendar month, nor ends after its own (payroll-closed-runs).
+ const from=monthStart(months[0],-1),before=monthStart(months[months.length-1],1),auto=sql`(select jsonb_array_elements_text(${JSON.stringify(p.autoRuleIds)}::jsonb))`;
+ const rows=Array.from(await tx.execute<ClosedDay>(sql`
+  with member as (select s.employment_id,greatest(s.valid_from,${from}::date) as first,least(coalesce(s.valid_to,${before}::date),${before}::date) as past from assignment s
+    where s.tenant_id=${ctx.tenantId}::uuid and s.company_id=${p.companyId}::uuid and s.superseded_at is null and s.valid_from<${before}::date and (s.valid_to is null or s.valid_to>${from}::date)),
+  day as (select a.employment_id,to_char(a.attendance_date,'YYYY-MM-DD') as on_date,a.calc_trace->'schedule'->>'ruleId' as rule_id,a.attendance_date,a.attested_work_correction_id is not null as attested
+   from member m join attendance a on a.tenant_id=${ctx.tenantId}::uuid and a.employment_id=m.employment_id and a.attendance_date>=m.first and a.attendance_date<m.past
+   where a.check_in_at is not null or a.check_out_at is not null
+    or exists(select 1 from attendance_overtime_source o where o.tenant_id=a.tenant_id and o.employment_id=a.employment_id and o.attendance_date=a.attendance_date and o.current_calculation_id is not null)),
   revision as (select r.rule_id::text as rule_id,r.effective_from,lead(r.effective_from) over(partition by r.rule_id order by r.effective_from,r.ordinal) as ends,(r.policy->'overtime'->>'enabled')='true' as enabled
    from attendance_group_policy_revision r where r.tenant_id=${ctx.tenantId}::uuid and r.company_id=${p.companyId}::uuid)
-  select d.employment_id,array_agg(d.on_date order by d.on_date) filter(where v.enabled or d.attested) as dates,
-   array_agg(d.on_date order by d.on_date) filter(where v.rule_id is null and not d.attested and d.rule_id in (select jsonb_array_elements_text(${JSON.stringify(p.autoRuleIds)}::jsonb))) as outside
+  select d.employment_id,array_agg(distinct d.on_date order by d.on_date) filter(where v.enabled or d.attested) as dates,
+   array_agg(distinct d.on_date order by d.on_date) filter(where v.rule_id is null and not d.attested and d.rule_id in ${auto}) as no_setting,
+   array_agg(distinct d.on_date order by d.on_date) filter(where not v.enabled and not d.attested and d.rule_id in ${auto}) as manual_then
   from day d left join revision v on v.rule_id=d.rule_id and v.effective_from<=d.attendance_date and (v.ends is null or v.ends>d.attendance_date)
   group by d.employment_id order by d.employment_id`));
- const entries=rows.flatMap(row=>[...(row.dates??[]),...(row.outside??[])].map(date=>({employmentId:row.employment_id,date})));
- const included=new Set(rows.flatMap(row=>(row.dates??[]).map(date=>row.employment_id+'|'+date))),wanted=new Set(months);
- const owned=new Map<string,string>();
- for(const run of await closedBatchesCoveringAttendanceDates(tx,{companyId:p.companyId,entries}))if(wanted.has(run.payPeriod))
+ const entries=rows.flatMap(row=>([['dates',row.dates],['noSetting',row.no_setting],['manualThen',row.manual_then]] as const)
+  .flatMap(([kind,dates])=>(dates??[]).map(date=>({employmentId:row.employment_id,date,kind}))));
+ const counted=new Set(p.runIds),wanted=new Set(months),owned=new Map<string,string>();
+ for(const run of await closedBatchesCoveringAttendanceDates(tx,{companyId:p.companyId,entries,cutOff:'overtime'}))if(counted.has(run.batchId)&&wanted.has(run.payPeriod))
   for(const entry of run.entries)if(!owned.has(entry.employmentId+'|'+entry.date))owned.set(entry.employmentId+'|'+entry.date,run.payPeriod);
- const steps=new Map<string,Step>();let outside=0;
- for(const {employmentId,date} of entries){
-  const key=employmentId+'|'+date,month=owned.get(key);if(!month)continue;
-  if(!included.has(key)){outside++;continue;}
-  const step=steps.get(employmentId+'|'+month)??{employmentId,month,dates:[]};step.dates.push(date);steps.set(employmentId+'|'+month,step);
+ const steps=new Map<string,Step>();
+ for(const {employmentId,date,kind} of entries){
+  const month=owned.get(employmentId+'|'+date);if(!month)continue;
+  const step=steps.get(employmentId+'|'+month)??{employmentId,month,dates:[],noSetting:[],manualThen:[]};step[kind].push(date);steps.set(employmentId+'|'+month,step);
  }
- return {steps:[...steps.values()].sort((a,b)=>a.employmentId<b.employmentId?-1:a.employmentId>b.employmentId?1:a.month<b.month?-1:1),outside};
+ return [...steps.values()].sort((a,b)=>a.employmentId<b.employmentId?-1:a.employmentId>b.employmentId?1:a.month<b.month?-1:1);
 }
 
 export const overtimeRulesComparisonJobHandler:BulkJobHandler<Step>={
@@ -84,12 +91,12 @@ export const overtimeRulesComparisonJobHandler:BulkJobHandler<Step>={
     const settings=await overtimeRulesSettingsTx(tx,ctx,{companyId:entity.id,effectiveFrom:input.effectiveFrom}),own=overtimeRulesSwitchable(settings.groups,input.effectiveFrom);
     const auto=own.flatMap(row=>row.policy.version===1&&row.policy.overtime.enabled?[{ruleId:row.ruleId,name:row.name,revisionId:row.revisionId,policy:row.policy}]:[]);
     const groups=overtimeRulesPlanGroups({groups:auto,named:await overtimeRulesNamedPatternsTx(tx,ctx,own),live:settings.live});
-    const {steps,outside}=await overtimeRulesClosedDaysTx(tx,ctx,{companyId:entity.id,months:settings.months,autoRuleIds:auto.map(row=>row.ruleId)});
-    const report:Report={months:settings.months,digest:settings.digest,plan:{version:1,groups,daysOutside:outside}};
+    const steps=await overtimeRulesClosedDaysTx(tx,ctx,{companyId:entity.id,months:settings.months,runIds:settings.runIds,autoRuleIds:auto.map(row=>row.ruleId)});
+    const report:Report={months:settings.months,digest:settings.digest,plan:{version:1,groups}};
     return {steps:steps.map((payload,index)=>({kind:'employee',rowNum:index+1,payload})),plan:report,
      counters:{employees:new Set(steps.map(step=>step.employmentId)).size,days:steps.reduce((sum,step)=>sum+step.dates.length,0)}};
    });
-  }catch(error){if(error instanceof OvertimeRulesSwitchRefused)return {refused:REFUSED};throw error;}
+  }catch(error){if(error instanceof OvertimeRulesSwitchRefused)return {refused:error.code==='tooManyPatterns'?TOO_MANY:REFUSED};throw error;}
  },
  /** The unfinished report is created with the steps that will fill it. */
  async commitPrepareTx(tx,ctx,job,prepared){
@@ -99,13 +106,15 @@ export const overtimeRulesComparisonJobHandler:BulkJobHandler<Step>={
    months:report.months.map(month=>month+'-01'),settingsDigest:report.digest,plan:report.plan,createdByUserId:ctx.userId!});
  },
  async applyStepTx(tx,ctx,job,step):Promise<BulkJobStepOutcome>{
-  const input=inputOf(job),{employmentId,month,dates}=step.payload;
+  const input=inputOf(job),{employmentId,month,dates,noSetting,manualThen}=step.payload;
   const entity=await overtimeRulesAdministratorTx(tx,ctx,input.companyId);
   await assertOvertimeRulesPayrollTx(tx,entity.id);
-  const {days}=await compareOvertimeDaysTx(tx,ctx,{employmentId,dates},(tx,ctx,day)=>proposedOvertimeInputTx(tx,ctx,day,input.effectiveFrom));
+  const skipped=new Map<string,OvertimeDayUnavailable>([...noSetting.map(date=>[date,'noSetting'] as const),...manualThen.map(date=>[date,'manualThen'] as const)]);
+  const {days}=await compareOvertimeDaysTx(tx,ctx,{employmentId,dates,skipped},(tx,ctx,day)=>proposedOvertimeInputTx(tx,ctx,day,input.effectiveFrom));
   const total=overtimeRulesMonth(days),key={comparisonId:input.comparisonId,employmentId,month:month+'-01',tenantId:ctx.tenantId,companyId:entity.id};
   await tx.insert(overtimeRulesComparisonLine).values({...key,paidMinutes:total.paidMinutes,proposedMinutes:total.proposedMinutes,daysCompared:total.daysCompared,
-   daysDiffering:total.daysDiffering,daysUnavailable:total.daysUnavailable,amountState:total.amountState,days:total.days});
+   daysDiffering:total.daysDiffering,daysUnavailable:total.daysUnavailable,amountState:total.amountState,days:total.days,
+   notCompared:total.notCompared,groupDays:total.groupDays,quantities:total.quantities});
   if(total.paidMinorUnits!==null&&total.proposedMinorUnits!==null)
    await tx.insert(overtimeRulesComparisonAmount).values({...key,currency:entity.currency,paidMinorUnits:total.paidMinorUnits,proposedMinorUnits:total.proposedMinorUnits});
   // Counts only: the job row is shown outside the payroll administrators' amounts.
