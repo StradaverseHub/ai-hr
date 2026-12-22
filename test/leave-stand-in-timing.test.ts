@@ -8,6 +8,7 @@
  *  - standIn: the stand-in of a manager with 150 direct reports, about two thirds of them in the company the cover reaches;
  *  - claims:  the stand-in of the same manager for claims only, who is asked about the same 150 and gets none;
  *  - unit:    the stand-in of the head of a group-wide business unit of 700 employees, each with a request at the head's level;
+ *  - above:   the stand-in of the superior of the manager of 150, for the requests at the manager's manager level;
  *  - admin:   a group administrator, who sees every employee in the ordinary way.
  * Each figure is EXPLAIN (ANALYZE, BUFFERS) of the statement in the application role, warm, printed as one
  * `LEAVE_STAND_IN_TIMING {json}` line. */
@@ -21,7 +22,7 @@ import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-
 
 const TEAM = 150;
 let b: Base, fixture: ScaleFixture;
-let nobody: SessionContext, standIn: SessionContext, claims: SessionContext, unit: SessionContext;
+let nobody: SessionContext, standIn: SessionContext, claims: SessionContext, unit: SessionContext, above: SessionContext;
 let unitWaiting = 0;
 beforeAll(async () => {
   await migrateTestDb(); await resetDb(); b = await seedBase();
@@ -31,16 +32,16 @@ beforeAll(async () => {
   const people = [...await owner.db.execute<{ id: string; person_id: string }>(sql`select e.id,e.person_id from employment e where e.terminated_on is null and e.voided_at is null
     and e.company_id=(select x.company_id from employment x where x.tenant_id=${b.tenantId}::uuid and x.terminated_on is null and x.voided_at is null
      and not exists(select 1 from reporting_line r where x.id in (r.manager_employment_id,r.subordinate_employment_id)) group by x.company_id order by count(*) desc,x.company_id limit 1)
-    and not exists(select 1 from reporting_line r where e.id in (r.manager_employment_id,r.subordinate_employment_id)) order by e.id limit 4`)];
-  expect(people).toHaveLength(4);
-  const [manager, first, second, third] = people;
+    and not exists(select 1 from reporting_line r where e.id in (r.manager_employment_id,r.subordinate_employment_id)) order by e.id limit 6`)];
+  expect(people).toHaveLength(6);
+  const [manager, first, second, third, boss, sixth] = people;
   const [home] = await owner.db.execute<{ company_id: string }>(sql`select company_id from employment where id=${manager!.id}::uuid`);
   const login = async (row: { person_id: string }): Promise<SessionContext> => {
     const [existing] = await owner.db.execute<{ id: string }>(sql`select id from app_user where person_id=${row.person_id}::uuid limit 1`);
     const userId = existing?.id ?? await createAppUser(b.tenantId, row.person_id, 'employee');
     return { tenantId: b.tenantId, userId, personId: row.person_id, roles: ['employee'], entitlements: harnessSnapshot(b.tenantId) };
   };
-  nobody = await login(first!); standIn = await login(second!); claims = await login(third!);
+  nobody = await login(first!); standIn = await login(second!); claims = await login(third!); above = await login(sixth!);
   const cover = async (to: string) => (await owner.db.insert(schema.reportingLine).values({ tenantId: b.tenantId, subordinateEmploymentId: manager!.id, managerEmploymentId: to,
     lineType: 'delegate', validFrom: '2024-01-01', scopeCompanyId: null, reason: 'Fictional cover' }).returning({ id: schema.reportingLine.id }))[0]!.id;
   await cover(second!.id);
@@ -48,7 +49,7 @@ beforeAll(async () => {
   // A team of 150: everybody free in the manager's own company first, then employees of the group's other companies.
   await owner.db.execute(sql`insert into reporting_line(tenant_id,subordinate_employment_id,manager_employment_id,line_type,valid_from)
     select e.tenant_id,e.id,${manager!.id}::uuid,'administrative',date '2024-01-01' from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null and e.voided_at is null
-     and e.id not in (${manager!.id}::uuid,${first!.id}::uuid,${second!.id}::uuid,${third!.id}::uuid)
+     and e.id not in (${manager!.id}::uuid,${first!.id}::uuid,${second!.id}::uuid,${third!.id}::uuid,${boss!.id}::uuid,${sixth!.id}::uuid)
      and not exists(select 1 from reporting_line r where r.subordinate_employment_id=e.id and r.line_type='administrative')
     order by (e.company_id=${home!.company_id}::uuid) desc,e.id limit ${TEAM}`);
   await owner.db.execute(sql`insert into leave_request(tenant_id,employment_id,leave_type_id,start_date,end_date,days,status,created_at)
@@ -71,11 +72,18 @@ beforeAll(async () => {
     scopeBusinessUnitId: bu!.id, reason: 'Fictional cover' });
   await owner.db.execute(sql`insert into assignment(tenant_id,employment_id,department_id,employment_type,valid_from)
     select e.tenant_id,e.id,${department!.id}::uuid,'full_time',date '2024-01-01' from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null and e.voided_at is null
-     and e.id not in (${manager!.id}::uuid,${first!.id}::uuid,${second!.id}::uuid,${third!.id}::uuid,${head!.id}::uuid,${second2!.id}::uuid) and not exists(select 1 from assignment a where a.employment_id=e.id) order by e.id limit 700`);
+     and e.id not in (${manager!.id}::uuid,${first!.id}::uuid,${second!.id}::uuid,${third!.id}::uuid,${boss!.id}::uuid,${sixth!.id}::uuid,${head!.id}::uuid,${second2!.id}::uuid) and not exists(select 1 from assignment a where a.employment_id=e.id) order by e.id limit 700`);
   const asked = await owner.db.execute(sql`insert into leave_approval_step(tenant_id,leave_request_id,subject_employment_id,step_index,approver_kind,status)
     select q.tenant_id,q.id,q.employment_id,0,'business_unit_head','pending' from leave_request q join assignment a on a.employment_id=q.employment_id and a.department_id=${department!.id}::uuid
      where q.status='pending' returning id`);
   unitWaiting = asked.length;
+  // The rest of the team of 150 asks the manager's own superior.
+  await owner.db.insert(schema.reportingLine).values([
+    { tenantId: b.tenantId, subordinateEmploymentId: manager!.id, managerEmploymentId: boss!.id, lineType: 'administrative', validFrom: '2024-01-01' },
+    { tenantId: b.tenantId, subordinateEmploymentId: boss!.id, managerEmploymentId: sixth!.id, lineType: 'delegate', validFrom: '2024-01-01', reason: 'Fictional cover' }]);
+  await owner.db.execute(sql`insert into leave_approval_step(tenant_id,leave_request_id,subject_employment_id,step_index,approver_kind,status)
+    select q.tenant_id,q.id,q.employment_id,0,'manager_manager','pending' from leave_request q join reporting_line l on l.subordinate_employment_id=q.employment_id and l.manager_employment_id=${manager!.id}::uuid and l.line_type='administrative'
+     where q.status='pending' and not exists(select 1 from leave_approval_step s where s.leave_request_id=q.id)`);
   await owner.client.unsafe('analyze');
 }, 300_000);
 afterAll(closeAll);
@@ -145,6 +153,15 @@ describe('what waits for a stand-in', () => {
     const one = await measure('unit, open', unit, sql`select app.open_leave_stand_in_decision('leave.application',${target!.id}::uuid)`);
     expect(one.rows).toBe(1);
     expect(one.executionMs).toBeLessThan(100);
+  }, 120_000);
+
+  it('costs the stand-in of a manager\'s manager no more, though the cover is asked about the superior between as well', async () => {
+    const [expected] = await owner.db.execute<{ n: number }>(sql`select count(*)::int as n from leave_approval_step s join employment e on e.id=s.subject_employment_id
+      where s.status='pending' and s.approver_kind='manager_manager' and e.company_id=(select company_id from employment where person_id=${above.personId}::uuid)`);
+    expect(expected!.n).toBeGreaterThan(5);
+    const all = await measure('above', above, requests);
+    expect(all.rows).toBe(expected!.n);
+    expect(all.executionMs).toBeLessThan(250);
   }, 120_000);
 
   it('opens one decision by reading one request, not the team\'s', async () => {

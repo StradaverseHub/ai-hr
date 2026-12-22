@@ -6131,7 +6131,7 @@ async function assertCanDecidePerDateTx(tx: Tx, ctx: SessionContext, req: { id: 
     .where(and(eq(leaveApprovalStep.leaveRequestId, req.id), eq(leaveApprovalStep.status, 'pending')))
     .orderBy(asc(leaveApprovalStep.stepIndex)).limit(1).for('update');
   if (!step) return assertCanDecide(tx, ctx, req.employmentId, 'leave request', scopeOf('leave.application'));
-  await assertCanDecideLeaveStep(tx, ctx, req.employmentId, step.approverKind, 'leave request', step.approverEmploymentId, step.approverAlternates);
+  await assertCanDecideLeaveStep(tx, await chainStepDeciderTx(tx, ctx, req.employmentId), req.employmentId, step.approverKind, 'leave request', step.approverEmploymentId, step.approverAlternates);
 }
 
 /** The gate for ONE approver of a step — the per-kind decider authority. Unchanged by phase 4 except
@@ -6193,6 +6193,8 @@ async function assertCanDecideAsApprover(
           and(
             eq(reportingLine.subordinateEmploymentId, subjectEmploymentId),
             eq(reportingLine.lineType, 'administrative'),
+            // A corrected superior's old line keeps its dates: superseded, it names nobody (as in assertCanDecide).
+            isNull(reportingLine.supersededAt),
             lte(reportingLine.validFrom, sql`current_date`),
             or(isNull(reportingLine.validTo), sql`${reportingLine.validTo} > current_date`),
           ),
@@ -14043,7 +14045,7 @@ export function leaveApproverDecisionSql(ctx:SessionContext,facts:LeaveSubjectFa
       when ${personOf(sql`line.manager_employment_id`)} then 'refuse'
       when ${canDecideSql(ctx,sql`line.manager_employment_id`,scope,undefined,own)} then 'allow' else 'refuse' end as outcome
      from public.reporting_line line
-     where line.subordinate_employment_id=${subject} and line.line_type='administrative' and line.valid_from<=current_date
+     where line.subordinate_employment_id=${subject} and line.line_type='administrative' and line.superseded_at is null and line.valid_from<=current_date
       and (line.valid_to is null or line.valid_to>current_date)) manager_line)`;
   // The head the owner's `limit 1` returns: the caller holding it allows; otherwise the head handover delegation, which
   // re-resolves the head inside its definer function and so does not depend on the row; otherwise a refusal.

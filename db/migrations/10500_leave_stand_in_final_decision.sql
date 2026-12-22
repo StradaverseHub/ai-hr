@@ -20,7 +20,7 @@
 --   4. app.open_leave_stand_in_decision opens the one-time window of 10480 for one such request.
 --
 -- READ COST (ADR 0181, docs/SCALE-AND-RELEASE-RULES.md). Somebody who stands in for nobody costs one short lookup of their
--- own delegation lines. Otherwise the cover is asked once for each company and unit in which something waits, never once per
+-- own delegation lines. Otherwise the cover is asked once for each company and unit of the people concerned, never once per
 -- person or request. test/leave-stand-in-timing.test.ts holds the figures.
 --
 -- Applies as the restricted owner. Additive except for three guarded function bodies (10480), so the previous release keeps
@@ -42,11 +42,13 @@ $source_guard$;
 -- means all). A step waits for the person covered as core/leave.ts decides it (assertCanDecideAsApprover), its alternates
 -- included, and only where the answer is certain:
 --   direct_manager: they are the employee's Direct Superior; also for a request without steps;
---   manager_manager: they are that superior's own Direct Superior, and the cover reaches the superior AND the employee;
+--   manager_manager: they are that superior's own Direct Superior (another person), and the cover reaches the superior AND
+--     the employee;
 --   department_head / business_unit_head: they head the unit of EVERY current assignment of the employee (as in 10480).
--- A Selected Employee, Payroll and HR have no stand-in, and a stand-in never decides the leave of the person they cover.
--- Owner only.
-CREATE FUNCTION app.leave_stand_in_targets(p_task text,p_target uuid) RETURNS TABLE(target_id uuid,employment_id uuid,step_id uuid)
+-- A Selected Employee, Payroll and HR have no stand-in, and a cover never reaches the leave of the person it covers.
+-- is_report: the caller covers the employee's Direct Superior here, so they read the employee's leave requests already
+-- (7280) and find them in their ordinary list, whichever level waits. Owner only.
+CREATE FUNCTION app.leave_stand_in_targets(p_task text,p_target uuid) RETURNS TABLE(target_id uuid,employment_id uuid,step_id uuid,is_report boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE v_tenant uuid:=app.current_tenant_id();v_person uuid;v_lines uuid[];v_subject uuid;
@@ -109,32 +111,36 @@ BEGIN
   SELECT q.id,q.employment_id FROM public.leave_cancellation_request q
    WHERE p_task='leave.cancellation' AND q.tenant_id=v_tenant AND q.status='pending' AND (p_target IS NULL OR q.id=p_target)
     AND q.employment_id IN (SELECT r.subject FROM answers r)
- ), subjects AS MATERIALIZED (
-  -- `units` is everything the cover rule reads of an employee beside their company: the units of their current assignments.
-  SELECT e.id,e.company_id,e.person_id,coalesce((SELECT string_agg(DISTINCT row(a.department_id,coalesce(a.business_unit_id,place.business_unit_id))::text,';')
+ ), people AS MATERIALIZED (
+  -- The employees something waits for and the superiors between. `units` is everything the cover rule reads of an employee
+  -- beside their company: the units of their current assignments. `asks` is false for a superior asked about only as such.
+  SELECT e.id,e.company_id,e.person_id,(e.voided_at IS NULL AND e.person_id<>v_person
+     AND (e.import_pending_attempt_id IS NULL OR e.import_pending_attempt_id=ANY(app.import_released_attempt_ids()))) AS asks,
+    coalesce((SELECT string_agg(DISTINCT row(a.department_id,coalesce(a.business_unit_id,place.business_unit_id))::text,';')
      FROM public.assignment a LEFT JOIN public.department place ON place.id=a.department_id AND place.tenant_id=a.tenant_id
      WHERE a.employment_id=e.id AND a.tenant_id=e.tenant_id AND a.valid_to IS NULL AND a.superseded_at IS NULL),'') AS units
-   FROM public.employment e
-   WHERE e.id IN (SELECT q.employment_id FROM pending q) AND e.tenant_id=v_tenant AND e.voided_at IS NULL AND e.person_id<>v_person
-    AND (e.import_pending_attempt_id IS NULL OR e.import_pending_attempt_id=ANY(app.import_released_attempt_ids()))
+   FROM public.employment e WHERE e.tenant_id=v_tenant AND e.id IN (SELECT q.employment_id FROM pending q
+     UNION SELECT r.middle FROM answers r JOIN pending q ON q.employment_id=r.subject WHERE r.middle IS NOT NULL)
  ), reached AS MATERIALIZED (
-  -- The cover rule, asked for one employee of each company and set of units: the others get the same answer.
+  -- The cover rule, asked for one person of each company and set of units: the others get the same answer. The rule refuses
+  -- the caller's own person, who therefore never stands for a group.
   SELECT g.line_id,g.company_id,g.units,app.delegation_line_covers(g.line_id,g.sample,'leave',p_task) AS yes FROM (
-   SELECT r.line_id,s.company_id,s.units,(array_agg(s.id))[1] AS sample FROM answers r JOIN subjects s ON s.id=r.subject GROUP BY r.line_id,s.company_id,s.units) g
- ), reached_middle AS MATERIALIZED (
-  SELECT g.line_id,g.middle,app.delegation_line_covers(g.line_id,g.middle,'leave',p_task) AS yes FROM (
-   SELECT DISTINCT r.line_id,r.middle FROM answers r JOIN subjects s ON s.id=r.subject WHERE r.middle IS NOT NULL) g
+   SELECT m.line_id,p.company_id,p.units,(array_agg(p.id))[1] AS sample
+    FROM (SELECT r.line_id,r.subject AS id FROM answers r UNION SELECT r.line_id,r.middle FROM answers r WHERE r.middle IS NOT NULL) m
+    JOIN people p ON p.id=m.id AND p.person_id<>v_person GROUP BY m.line_id,p.company_id,p.units) g
  ), reach AS MATERIALIZED (
   SELECT s.id AS employment_id,s.company_id,array_agg(DISTINCT r.kind) AS kinds
-   FROM answers r JOIN subjects s ON s.id=r.subject
+   FROM answers r JOIN people s ON s.id=r.subject AND s.asks
    -- Never the leave of the person covered: a head is their own unit's head, and chose this stand-in.
    JOIN cover c ON c.line_id=r.line_id AND c.covered_person<>s.person_id
    JOIN reached k ON k.line_id=r.line_id AND k.company_id=s.company_id AND k.units=s.units AND k.yes
-   LEFT JOIN reached_middle m ON m.line_id=r.line_id AND m.middle=r.middle
-   WHERE r.middle IS NULL OR m.yes
+   LEFT JOIN people mid ON mid.id=r.middle
+   LEFT JOIN reached via ON via.line_id=r.line_id AND via.company_id=mid.company_id AND via.units=mid.units
+   -- The superior between is neither the caller nor, through a second employment, the person covered (10480).
+   WHERE r.middle IS NULL OR (via.yes AND mid.person_id<>v_person AND mid.person_id<>c.covered_person)
    GROUP BY s.id,s.company_id
  ), waiting AS MATERIALIZED (
-  SELECT q.id,q.employment_id,reach.company_id,current_step.id AS step_id FROM pending q JOIN reach ON reach.employment_id=q.employment_id
+  SELECT q.id,q.employment_id,reach.company_id,current_step.id AS step_id,'direct_manager'=ANY(reach.kinds) AS report FROM pending q JOIN reach ON reach.employment_id=q.employment_id
    LEFT JOIN LATERAL (
     (SELECT s.id,s.approver_kind,s.approver_alternates FROM public.leave_approval_step s
       WHERE p_task='leave.application' AND s.leave_request_id=q.id AND s.status='pending' ORDER BY s.step_index,s.id LIMIT 1)
@@ -155,7 +161,7 @@ BEGIN
  ), related AS MATERIALIZED (
   SELECT unnest(app.access_visible_employment_ids()) AS id WHERE EXISTS(SELECT 1 FROM waiting)
  )
- SELECT w.id,w.employment_id,w.step_id FROM waiting w CROSS JOIN proved p CROSS JOIN administered a
+ SELECT w.id,w.employment_id,w.step_id,w.report FROM waiting w CROSS JOIN proved p CROSS JOIN administered a
   WHERE p.yes AND NOT coalesce((a.part ? 'all') OR (a.part->'ids') ? w.company_id::text,false)
    AND NOT EXISTS(SELECT 1 FROM related r WHERE r.id=w.employment_id);
 END;
@@ -163,16 +169,15 @@ $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.leave_stand_in_targets(text,uuid) FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
--- What the three readers below return: the caller's own turns first, then those they decide as a stand-in. A leave request
--- the caller reads already as a stand-in of the Direct Superior (7280) stays in their ordinary list only.
+-- What the three readers below return: the caller's own turns first, then those they decide as a stand-in. A leave request of
+-- somebody whose Direct Superior they cover stays in their ordinary list only.
 CREATE FUNCTION app.leave_request_turn_targets(p_target uuid) RETURNS TABLE(target_id uuid,employment_id uuid,step_id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  WITH own AS MATERIALIZED (SELECT o.target_id,o.employment_id,o.step_id FROM app.leave_request_outside_targets(p_target) o)
  SELECT o.target_id,o.employment_id,o.step_id FROM own o
  UNION ALL
  SELECT s.target_id,s.employment_id,s.step_id FROM app.leave_stand_in_targets('leave.application',p_target) s
-  WHERE NOT EXISTS(SELECT 1 FROM own o WHERE o.target_id=s.target_id)
-   AND NOT s.employment_id=ANY((SELECT app.delegated_decision_employment_ids())::uuid[])
+  WHERE NOT s.is_report AND NOT EXISTS(SELECT 1 FROM own o WHERE o.target_id=s.target_id)
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.leave_request_turn_targets(uuid) FROM PUBLIC,ai_hr_app;

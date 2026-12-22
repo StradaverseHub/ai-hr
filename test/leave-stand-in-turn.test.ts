@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { withTenant } from '../db/client';
-import { decideLeave, decideLeaveCancellation } from '../core/leave';
+import { decideLeave, decideLeaveCancellation, decideLeaveDates } from '../core/leave';
 import { LeaveOutsideApproverReviewError, listOutsideLeaveWaiting, outsideLeaveCancellation, outsideLeaveRequest, pendingLeaveCancellationTaskMetadata, pendingLeaveTaskMetadata } from '../packs/leave/service';
 import { approvalsLeaveTurn } from '../core/account-task-bundle';
 import { listPendingTasks } from '../core/approvals-inbox';
@@ -320,15 +320,51 @@ describe('the stand-in of a head or of a manager\'s manager', () => {
     await expect(approve(sara, own)).rejects.toThrow(NOT_FOUND);
   });
 
-  it('is not asked where the head is uncertain, or where the cover reaches the manager and not the employee', async () => {
+  it('who covers the manager for claims only still finds the request, once', async () => {
+    await f.coverFor(await holder('department_head'), sara);
+    await f.coverFor(f.manager, sara, 'claims');
+    await f.levels(['department_head']);
+    const id = await f.apply(f.nurul);
+    expect(await waitingFor(sara)).toEqual({ requests: [id], cancellations: [] });
+    expect((await pendingLeaveTaskMetadata(sara.ctx)).map((t) => t.id)).toEqual([id]);
+    expect(await approve(sara, id)).toMatchObject({ status: 'approved' });
+  });
+
+  it('follows a corrected superior: the replaced line names nobody', async () => {
+    const boss = await f.hire('Bella Boss', 'manager'), mira = await f.hire('Mira Manager', 'manager'), tina = await f.hire('Tina Top', 'manager'), former = await f.hire('Farid Former');
+    await f.line(f.manager, boss);
+    await f.line(mira, tina);
+    await f.coverFor(boss, former);
+    await f.coverFor(tina, sara);
+    await f.levels(['manager_manager']);
+    const id = await f.apply(f.nurul);
+    expect([(await waitingFor(former)).requests, (await waitingFor(sara)).requests]).toEqual([[id], []]);
+    // HR corrects the superior from Marcus to Mira: the old line is superseded and keeps its dates.
+    await owner.db.update(schema.reportingLine).set({ supersededAt: new Date() }).where(and(eq(schema.reportingLine.lineType, 'administrative'), eq(schema.reportingLine.subordinateEmploymentId, f.nurul.employmentId)));
+    await owner.db.insert(schema.reportingLine).values({ tenantId: f.b.tenantId, subordinateEmploymentId: f.nurul.employmentId, managerEmploymentId: mira.employmentId, lineType: 'administrative', validFrom: '2024-01-01' });
+    expect([(await waitingFor(former)).requests, (await waitingFor(sara)).requests]).toEqual([[], [id]]);
+    await expect(approve(former, id)).rejects.toThrow(NOT_FOUND);
+    expect(await approve(sara, id)).toMatchObject({ status: 'approved' });
+  });
+
+  it('is not offered the level of somebody who is their own superior through a second employment', async () => {
+    const [second] = await owner.db.insert(schema.employment).values({ tenantId: f.b.tenantId, personId: f.manager.personId, companyId: f.secondCompanyId, employeeCode: 'FX-SECOND', hiredOn: '2024-01-01' }).returning({ id: schema.employment.id });
+    await owner.db.insert(schema.reportingLine).values({ tenantId: f.b.tenantId, subordinateEmploymentId: f.manager.employmentId, managerEmploymentId: second!.id, lineType: 'administrative', validFrom: '2024-01-01' });
+    await f.coverFor({ ...f.manager, employmentId: second!.id }, sara);
+    await f.levels(['manager_manager']);
+    const id = await f.apply(f.nurul);
+    expect(await waitingFor(sara)).toEqual(NOTHING);
+    await expect(approve(sara, id)).rejects.toThrow(NOT_FOUND);
+  });
+
+  it('ends when the employee moves to another department, and needs a cover that reaches the employee, not only their manager', async () => {
     await f.coverFor(await holder('department_head'), sara);
     await f.levels(['department_head']);
     const id = await f.apply(f.nurul);
     expect((await waitingFor(sara)).requests).toEqual([id]);
-    // A second current assignment in a department without this head.
-    const [second] = await owner.db.insert(schema.assignment).values({ tenantId: f.b.tenantId, employmentId: f.nurul.employmentId, departmentId: f.b.deptB, employmentType: 'full_time', validFrom: '2024-01-01' }).returning({ id: schema.assignment.id });
+    await owner.db.update(schema.assignment).set({ departmentId: f.b.deptB }).where(eq(schema.assignment.employmentId, f.nurul.employmentId));
     expect(await waitingFor(sara)).toEqual(NOTHING);
-    await owner.db.delete(schema.assignment).where(eq(schema.assignment.id, second!.id));
+    await expect(approve(sara, id)).rejects.toThrow(NOT_FOUND);
 
     const tina = await f.hire('Tina Top', 'manager'), cover = await f.hire('Cara Cover');
     await f.line(f.manager, tina);
@@ -452,6 +488,18 @@ describe('a stand-in who is an HR Admin of another company', () => {
     expect(await approve(omar, id)).toMatchObject({ status: 'approved' });
     expect(await stepsOf(id)).toMatchObject([{ kind: 'hr_admin', status: 'approved', by: f.hr.userId }, { kind: 'direct_manager', status: 'approved', by: omar.ctx.userId, mode: 'delegate' }]);
     expect(before - await balance(f.nurul)).toBe(3);
+  });
+  it('nor date by date', async () => {
+    const omar = await omarOfTheSecond(), dates = [MON, addDays(MON, 1), addDays(MON, 2)];
+    await f.dateByDate(true);
+    await f.levels(['hr_admin']);
+    const id = await f.apply(f.nurul);
+    for (const decision of ['approved', 'rejected'] as const) {
+      await expect(decideLeaveDates(omar.ctx, { leaveRequestId: id, decisions: dates.map((leaveDate) => ({ leaveDate, decision, ...(decision === 'rejected' ? { rejectReason: 'Stock count' } : {}) })) }))
+        .rejects.toThrow('Only HR can decide this leave request');
+    }
+    expect(await f.status(id)).toBe('pending');
+    expect(await decideLeaveDates(f.hr, { leaveRequestId: id, decisions: dates.map((leaveDate) => ({ leaveDate, decision: 'approved' as const })) })).toMatchObject({ status: 'approved' });
   });
   it.each(['payroll', 'department_head'] as const)('nor a %s level that is not theirs', async (kind) => {
     const omar = await omarOfTheSecond(), head = await f.hire('Hana Head', 'manager');
