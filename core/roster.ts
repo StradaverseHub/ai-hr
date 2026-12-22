@@ -1151,6 +1151,8 @@ export async function copyShift(ctx: SessionContext, p: { shiftId: string }): Pr
           maxMinutes: w.maxMinutes,
           adjustAfterMinutes: w.adjustAfterMinutes,
           adjustDeltaMinutes: w.adjustDeltaMinutes,
+          // cd72cebb — with the date they stop applying, when they have one.
+          retiredFrom: w.retiredFrom,
         })),
       );
     }
@@ -1358,158 +1360,6 @@ export function listShiftsForTenant(ctx: SessionContext, opts?: { includeArchive
     return rows.map(sh=>({...sh,allowedRuleIds:ruleIds.filter(ruleId=>pools.get(ruleId)!.has(sh.id))}));
   };
   return existingTx?perform(existingTx):withTenant(ctx,perform);
-}
-
-// ── cf21e554 STAGE 2 · the shift's own Overtime Schedule ────────────────────────────────────────────
-
-/** One row of the Overtime Schedule tab, as the form posts it. */
-export type ShiftOtWindowInput = {
-  id?:string;
-  label?: string | null;
-  startTime: string;
-  endTime: string;
-  endNextDay?: boolean | null;
-  minMinutes?: number | null;
-  maxMinutes?: number | null;
-  adjustAfterMinutes?: number | null;
-  adjustDeltaMinutes?: number | null;
-};
-
-/** Every overtime window of one shift, in grid order. Read by the settings screen AND (through the engine's
- *  own query) by attendance derivation — one ordering, so what HR sees is what the engine applied. */
-export function listShiftOtWindows(ctx: SessionContext, shiftId: string) {
-  return withTenant(ctx, (tx) =>
-    tx.select().from(shiftOtWindow).where(eq(shiftOtWindow.shiftId, shiftId)).orderBy(asc(shiftOtWindow.sortOrder)),
-  );
-}
-
-/**
- * Replace a shift's whole overtime grid in one write — the same shape as the break rows on the General tab,
- * and for the same reason: the tab is edited as a grid, so a partial update path would need per-row identity
- * the UI does not have. Delete-then-insert inside one transaction; an empty array clears the grid, which is
- * how a shift goes back to plain past-the-shift-end overtime.
- */
-export async function replaceShiftOtWindows(
-  ctx: SessionContext,
-  p: { shiftId: string; windows: ShiftOtWindowInput[] },
-): Promise<{ id: string; windows: number }> {
-  p=structuredClone(p);
-  ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
-  return withTenant(ctx, async tx => {
-    await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
-    return replaceShiftOtWindowsTx(tx, ctx, p);
-  });
-}
-
-async function replaceShiftOtWindowsTx(tx: Tx, ctx: SessionContext, p: { shiftId: string; windows: ShiftOtWindowInput[] }) {
-    const [sh] = await tx
-      .select({ id: shift.id, startTime: shift.startTime })
-      .from(shift)
-      .where(eq(shift.id, p.shiftId))
-      .limit(1).for('update');
-    if (!sh) throw new Error('Shift not found (or not visible)');
-
-    if(p.windows.length>120)throw new Error('Use at most 120 overtime windows for one shift.');
-    const rows = p.windows.map((w, i) => {
-      const startTime = asShiftTime(w.startTime, 'Overtime window start');
-      const endTime = asShiftTime(w.endTime, 'Overtime window end');
-      const endNextDay = w.endNextDay === true;
-      const length = hhmmToMin(endTime) + (endNextDay ? 1440 : 0) - hhmmToMin(startTime);
-      if (length <= 0) {
-        throw new Error('An overtime window must start before it ends (tick “next day” if it ends after midnight)');
-      }
-      if (length > 1440) throw new Error('An overtime window must not be longer than 24 hours');
-      const minMinutes = optMinutes(w.minMinutes, 'Overtime window minimum');
-      const maxMinutes = optMinutes(w.maxMinutes, 'Overtime window maximum');
-      if (minMinutes != null && maxMinutes != null && minMinutes > maxMinutes) {
-        throw new Error('An overtime window’s minimum must not exceed its maximum');
-      }
-      const adjustAfterMinutes = optMinutes(w.adjustAfterMinutes, 'Overtime adjustment threshold');
-      // The DELTA is the one signed figure in the shift model: the reporter's own row deducts 30 minutes.
-      let adjustDeltaMinutes: number | null = null;
-      if (w.adjustDeltaMinutes != null) {
-        const d = Math.trunc(w.adjustDeltaMinutes);
-        if (!Number.isFinite(d)) throw new Error('Overtime adjustment must be a whole number of minutes');
-        if (Math.abs(d) > 1440) throw new Error('Overtime adjustment must not exceed 24 hours');
-        adjustDeltaMinutes = d;
-      }
-      // Both or neither — mirrors the DB CHECK. A threshold with no delta is a rule the engine would have
-      // to guess at, and a delta with no threshold is one that would apply to every minute.
-      if ((adjustAfterMinutes == null) !== (adjustDeltaMinutes == null)) {
-        throw new Error('An overtime adjustment needs both a threshold and an amount');
-      }
-      return {
-        tenantId: ctx.tenantId,
-        shiftId: p.shiftId,
-        sortOrder: i,
-        label: optText(w.label),
-        startTime,
-        endTime,
-        endNextDay,
-        minMinutes,
-        maxMinutes,
-        adjustAfterMinutes,
-        adjustDeltaMinutes,
-      };
-    });
-
-    // OVERLAPPING WINDOWS WOULD DOUBLE-COUNT. The engine credits each window independently and sums them
-    // (core/shift-ot-window.ts), so two windows sharing an hour would pay that hour twice — silently, with
-    // no figure anywhere reading wrong. Refuse it at the only place it can be refused: the write. The check
-    // runs on the SHIFT'S OWN timeline, anchored exactly as the engine anchors, so "22:00–02:00 next day"
-    // and "01:00–03:00" are correctly seen as overlapping on a night shift.
-    const startAbs = sh.startTime ? hhmmToMin(sh.startTime) : 0;
-    const anchored = rows
-      .map((r) => {
-        const s = hhmmToMin(r.startTime) < startAbs - 720 ? hhmmToMin(r.startTime) + 1440 : hhmmToMin(r.startTime);
-        return { s, e: s + (hhmmToMin(r.endTime) + (r.endNextDay ? 1440 : 0) - hhmmToMin(r.startTime)) };
-      })
-      .sort((a, b) => a.s - b.s);
-    for (let i = 1; i < anchored.length; i++) {
-      if (anchored[i].s < anchored[i - 1].e) throw new Error('Overtime windows must not overlap each other');
-    }
-
-    const existing = await tx.select().from(shiftOtWindow).where(eq(shiftOtWindow.shiftId, p.shiftId)).orderBy(asc(shiftOtWindow.sortOrder), asc(shiftOtWindow.id));
-    const retained=new Set<string>();
-    const writes=rows.map((row,i)=>{
-      const postedId=p.windows[i].id;
-      if(postedId&&!existing.some(w=>w.id===postedId))throw new Error('An overtime window is unavailable for this shift. Reopen the editor.');
-      const old=postedId?existing.find(w=>w.id===postedId):existing.find(w=>!retained.has(w.id)&&w.sortOrder===row.sortOrder);
-      if(old){if(retained.has(old.id))throw new Error('Select each overtime window once.');retained.add(old.id);}
-      return {row,old};
-    });
-    const removed=existing.filter(w=>!retained.has(w.id)).map(w=>w.id);
-    if(removed.length)await tx.delete(shiftOtWindow).where(inArray(shiftOtWindow.id,removed));
-    // Reserve distinct temporary positions so a row reorder cannot collide with the unique sort key.
-    const temporaryBase=existing.reduce((n,w)=>Math.max(n,w.sortOrder),0)+rows.length+1;
-    for(const [i,{old}] of writes.entries())if(old)await tx.update(shiftOtWindow).set({sortOrder:temporaryBase+i}).where(eq(shiftOtWindow.id,old.id));
-    for(const {row,old} of writes){
-      if(old){const changed=old.sortOrder!==row.sortOrder||old.label!==row.label||old.startTime.slice(0,5)!==row.startTime.slice(0,5)||old.endTime.slice(0,5)!==row.endTime.slice(0,5)||old.endNextDay!==row.endNextDay||old.minMinutes!==row.minMinutes||old.maxMinutes!==row.maxMinutes||old.adjustAfterMinutes!==row.adjustAfterMinutes||old.adjustDeltaMinutes!==row.adjustDeltaMinutes;await tx.update(shiftOtWindow).set({...row,updatedAt:changed?new Date():old.updatedAt}).where(eq(shiftOtWindow.id,old.id));}
-      else await tx.insert(shiftOtWindow).values(row);
-    }
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId,
-      aggregateType: 'shift',
-      aggregateId: p.shiftId,
-      eventType: 'shift.ot-windows.replaced',
-      actor: actorOf(ctx),
-      payload: {
-        shiftId: p.shiftId,
-        windows: rows.map((r) => ({
-          sortOrder: r.sortOrder,
-          label: r.label,
-          startTime: r.startTime,
-          endTime: r.endTime,
-          endNextDay: r.endNextDay,
-          minMinutes: r.minMinutes,
-          maxMinutes: r.maxMinutes,
-          adjustAfterMinutes: r.adjustAfterMinutes,
-          adjustDeltaMinutes: r.adjustDeltaMinutes,
-        })),
-      },
-    });
-    return { id: p.shiftId, windows: rows.length };
 }
 
 /**
@@ -3753,8 +3603,10 @@ async function administrativeManagerNameTx(tx: Tx, employmentId: string): Promis
   return admin?.name ?? null;
 }
 
-/** Dedicated pay editor: validation and both changes commit together; basic shift saves omit pay fields. */
-export async function saveShiftPay(ctx: SessionContext, p: { shiftId: string; windows: ShiftOtWindowInput[]; differential: ShiftDifferential | null; confirmClear: boolean }) {
+/** The shift's premium, on its own (section "Shift premium (pay)" of the shift page): a basic shift save omits it, so it cannot
+ *  clear it. Payroll fills the Shift differential pay item from it. The overtime windows it used to be saved with are no longer
+ *  edited (cd72cebb): they end on a date, core/shift-ot-window-retirement.ts. */
+export async function saveShiftPay(ctx: SessionContext, p: { shiftId: string; differential: ShiftDifferential | null; confirmClear: boolean }): Promise<{ id: string }> {
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   const differential = validateDifferential(p.differential);
@@ -3763,12 +3615,9 @@ export async function saveShiftPay(ctx: SessionContext, p: { shiftId: string; wi
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     const [before] = await tx.select().from(shift).where(eq(shift.id, p.shiftId)).for('update');
     if (!before) throw new Error('Shift not found (or not visible)');
-    const oldWindows = await tx.select({id:shiftOtWindow.id}).from(shiftOtWindow).where(eq(shiftOtWindow.shiftId, p.shiftId));
-    if (((oldWindows.length > 0 && p.windows.length === 0) || (before.differential && !differential)) && !p.confirmClear)
-      throw new Error('Confirm clearing the saved overtime windows or shift premium before saving.');
-    const result = await replaceShiftOtWindowsTx(tx, ctx, p);
+    if (before.differential && !differential && !p.confirmClear) throw new Error('Confirm clearing the saved shift premium before saving.');
     await tx.update(shift).set({differential, updatedAt:new Date()}).where(eq(shift.id,p.shiftId));
-    await appendEvent(tx,{tenantId:ctx.tenantId, aggregateType:'shift', aggregateId:p.shiftId, eventType:'shift.pay-settings.saved', actor:actorOf(ctx),payload:{beforeDifferential:before.differential,differential,windowCount:p.windows.length}});
-    return result;
+    await appendEvent(tx,{tenantId:ctx.tenantId, aggregateType:'shift', aggregateId:p.shiftId, eventType:'shift.pay-settings.saved', actor:actorOf(ctx),payload:{beforeDifferential:before.differential,differential}});
+    return { id: p.shiftId };
   });
 }

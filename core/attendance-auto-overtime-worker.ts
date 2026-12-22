@@ -34,6 +34,7 @@ import { ClaimOverlapError } from './credit-ot-overlap';
 import { provenCompanyDatesTx } from './employment-company';
 import { isModuleEnabled } from './entitlements';
 import { LeaveDependencyUnavailable } from './leave-dependency-lock';
+import { employeesOnShiftsCte, uuidArray } from './shift-employees';
 import { approvedLeaveDates } from '../packs/leave/service';
 
 /** Employees looked at together. Each write commits before the next employee is taken. */
@@ -45,7 +46,6 @@ type Window = { from: string; to: string };
 type Step = { employmentId: string; code: string | null };
 type Refusal = AutoPreplannedRunResult['refusals'][number];
 
-const uuids = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
 const inputOf = (job: { input: unknown }): AutoPreplannedJobInput => {
   const raw = job.input as { trigger?: unknown; shiftId?: unknown } | null;
   return { trigger: raw?.trigger === 'setting' ? 'setting' : 'nightly', ...(typeof raw?.shiftId === 'string' ? { shiftId: raw.shiftId } : {}) };
@@ -53,24 +53,11 @@ const inputOf = (job: { input: unknown }): AutoPreplannedJobInput => {
 const mayRun = (ctx: SessionContext) => !!ctx.userId && isGroupAdmin(withEffectiveGrants(ctx));
 const isTransient = (error: unknown) => isTransientBulkJobError(error) || error instanceof LeaveDependencyUnavailable;
 
-/**
- * Every employee whose schedule could put them on one of `shiftIds` in the window, and everyone whose auto plan is still
- * waiting. A superset on purpose, in one statement: which shift a date really has is answered by the schedule owner. A
- * rotation counts for its own Schedule Group and for employees who have no group of their own (their shift names it).
- */
+/** Every employee whose schedule could put them on one of `shiftIds` in the window (core/shift-employees.ts), and everyone
+ *  whose auto plan is still waiting. A superset, in one statement: which shift a date really has the schedule owner answers. */
 async function nominateTx(tx: Tx, ctx: SessionContext, shiftIds: readonly string[], window: Window): Promise<Step[]> {
   const rows = await tx.execute<{ id: string; employee_code: string | null }>(sql`
-    with rotating as (select distinct r.rule_id from public.attendance_rotation r where r.tenant_id=${ctx.tenantId}::uuid and r.allowed_shift_ids && ${uuids(shiftIds)}),
-    asked(id) as (
-      select e.id from public.employment e where e.tenant_id=${ctx.tenantId}::uuid and (e.default_shift_id=any(${uuids(shiftIds)})
-        or e.attendance_rule_id in (select rule_id from rotating) or (e.attendance_rule_id is null and exists(select 1 from rotating)))
-      union select a.employment_id from public.employment_shift_arrangement a where a.tenant_id=${ctx.tenantId}::uuid and a.superseded_at is null
-        and a.shift_id=any(${uuids(shiftIds)}) and a.valid_from<=${window.to}::date and (a.valid_to is null or a.valid_to>=${window.from}::date)
-      union select r.employment_id from public.roster_assignment r where r.tenant_id=${ctx.tenantId}::uuid and r.shift_id=any(${uuids(shiftIds)})
-        and r.shift_date between ${window.from}::date and ${window.to}::date
-      union select d.employment_id from public.attendance_day_adjustment d where d.tenant_id=${ctx.tenantId}::uuid and d.shift_id=any(${uuids(shiftIds)})
-        and d.attendance_date between ${window.from}::date and ${window.to}::date
-    )
+    with ${employeesOnShiftsCte(ctx.tenantId, shiftIds, window)}
     select e.id, e.employee_code from public.employment e where e.tenant_id=${ctx.tenantId}::uuid and (
       e.id in (select c.employment_id from public.attendance_correction c where c.tenant_id=${ctx.tenantId}::uuid and c.auto_preplanned_shift_id is not null
         and c.status='pending' and c.attendance_date between ${window.from}::date and ${window.to}::date)
@@ -95,7 +82,7 @@ async function factsTx(tx: Tx, ctx: SessionContext, employmentIds: readonly stri
     select c.id, c.employment_id, c.attendance_date::text as date, c.auto_preplanned_shift_id as auto_shift_id, c.status::text as status,
       (c.requested_ot_minutes is not null and c.proposed_check_in is null and c.proposed_check_out is null and c.clock_changes is null) as overtime_only,
       left(c.planned_start_time::text,5) as start_time, left(c.planned_end_time::text,5) as end_time, c.cancellation_reason
-    from public.attendance_correction c where c.tenant_id=${ctx.tenantId}::uuid and c.employment_id=any(${uuids(ids)})
+    from public.attendance_correction c where c.tenant_id=${ctx.tenantId}::uuid and c.employment_id=any(${uuidArray(ids)})
       and c.attendance_date between ${window.from}::date and ${window.to}::date order by c.created_at, c.id`);
   const rows = new Map<string, AutoPlanRow[]>();
   for (const a of applications) {

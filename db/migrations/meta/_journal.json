@@ -9045,6 +9045,13 @@
       "when": 1795495010430,
       "tag": "10430_shift_auto_overtime",
       "breakpoints": true
+    },
+    {
+      "idx": 13840,
+      "version": "7",
+      "when": 1795495010440,
+      "tag": "10440_shift_ot_window_retirement",
+      "breakpoints": true
     }
   ]
 }

@@ -76,6 +76,7 @@
  "clockPolicyTrace",
  "clockPunchOrderRefusal",
  "clockScheduleForTx",
+ "compareShiftWindowDaysTx",
  "consolidatedOvertimeStarterIdentity",
  "countOfflineClaimsAwaitingReview",
  "countOfflineClaimsAwaitingReviewTx",
@@ -249,6 +250,7 @@
  "weekPatternFor",
  "weekPatternWorkingDayCount",
  "withdrawUntouchedAutoPreplannedTx",
+ "withoutOtWindows",
  "workedDayKindForTx",
  "workingShiftSchedule"
 ]

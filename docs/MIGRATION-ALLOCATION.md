@@ -1,3 +1,25 @@
+# Shift: overtime time windows end on a chosen date (board cd72cebb, stage 1), 22 December 2026
+
+Reserve `10440_shift_ot_window_retirement`, journal index `13840`, timestamp `1795495010440`, SQL SHA-256
+`25c1c44de1e1921f0668f05b0bca5cacdf47e8b914a2e7de9fa4419360033ada`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on `10430_shift_auto_overtime` (board cd72cebb, stage 2), which must reach every installation
+first. Every lower five-digit migration that ships must reach an installation before this one, since a lower number arriving
+after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner (the owner of `shift_ot_window`, `shift` and
+the two functions below).
+
+Additive: one nullable column `shift_ot_window.retired_from` (no default, no backfill: every existing window keeps applying to
+every date), three new tables `shift_ot_window_comparison`, `_line` and `_acceptance` (row security on, not forced; read and
+inserted by a group-wide HR administrator only, never by an AI agent; `ai_hr_app` SELECT and INSERT, and UPDATE of
+`completed_at` only), two trigger functions with three triggers (a finished check keeps its figures; a window's end date is set
+once, on a future date, after a finished check without an unaccepted difference, and the row then cannot be changed or directly
+deleted) and one `bulk_job_kind` row (`shift_ot_window_comparison`, one runs at a time per tenant, input
+`{shiftId, comparisonId}`, 4 KB). `app.home_own_clock_day` (5082) and `app.home_own_schedule_range` (5083) are restated with one
+more returned field, `retiredFrom`, after their installed bodies are proved to be the reviewed ones. `lock_timeout` 5 s. No data
+script. The application of the previous release keeps working: it ignores the date (a window that has ended would apply again
+under it) and is refused when it tries to change windows that have a date. The import worker must be upgraded with the
+application (a new job kind). This entry carries no deployment authority.
+
 # Shift: Auto Pre-Planned Overtime (board cd72cebb, stage 2), 22 December 2026
 
 Reserve `10430_shift_auto_overtime`, journal index `13830`, timestamp `1795495010430`, SQL SHA-256

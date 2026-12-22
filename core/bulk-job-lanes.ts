@@ -57,7 +57,9 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   // 0c726f32 — the Malaysia public holiday load (10220): about ten holidays per step, then the Holiday Group ticks.
   'holiday_pack_load',
   // cd72cebb — Auto Pre-Planned Overtime (10430): one employee per step, about 30 looked at together; idle employees take no lock.
-  'auto_preplanned_overtime']),
+  'auto_preplanned_overtime',
+  // cd72cebb — the check before a shift's overtime windows end (10440): one employee per step, read-only, no exclusive lock.
+  'shift_ot_window_comparison']),
 });
 
 export const WORKER_LANE_ENV='AIHR_WORKER_LANE';

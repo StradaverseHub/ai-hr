@@ -83,6 +83,8 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  holiday_pack_load:{messages:'holidayPackLoad',linkPath:'/admin/holidays'},
  // cd72cebb (10430) — Auto Pre-Planned Overtime. A nightly run without a refusal is quiet (quietNotice).
  auto_preplanned_overtime:{messages:'autoPreplannedOvertime',linkPath:'/admin/attendance'},
+ // cd72cebb (10440) — the check before a shift's overtime time windows end.
+ shift_ot_window_comparison:{messages:'shiftWindowComparison',linkPath:'/admin/attendance'},
 };
 export function bulkJobNoticeKeys(kind:string,outcome:string){
  const notice=BULK_JOB_NOTICES[kind];

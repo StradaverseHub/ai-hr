@@ -9,7 +9,7 @@
 --     administrator, on a future date, when a finished check of the shift has no difference left without a reason; after that
 --     the row can be neither changed nor removed (a shift nobody ever used can still be deleted, and takes its rows with it).
 --  2. The check: shift_ot_window_comparison (one stored report of one shift), _line (an employee's closed month: overtime
---     minutes as paid and as they would be without the windows) and _acceptance (an employee's difference accepted with a
+--     minutes as recorded for pay and as they would be without the windows) and _acceptance (an employee's difference accepted with a
 --     reason). A background job writes the report and nothing else.
 --  3. The two bundled own-schedule reads (5082, 5083) also return the date. Each body is the applied one with that one field
 --     added; the migration stops if the installed body is not the reviewed one.
@@ -61,16 +61,16 @@ CREATE TABLE public.shift_ot_window_comparison_line (
   employment_id uuid NOT NULL,
   month date NOT NULL,
   tenant_id uuid NOT NULL,
-  paid_minutes integer NOT NULL,
+  recorded_minutes integer NOT NULL,
   proposed_minutes integer NOT NULL,
   days_compared integer NOT NULL,
   days_differing integer NOT NULL,
   days jsonb NOT NULL,
-  differs boolean NOT NULL GENERATED ALWAYS AS (paid_minutes <> proposed_minutes OR days_differing > 0) STORED,
+  differs boolean NOT NULL GENERATED ALWAYS AS (recorded_minutes <> proposed_minutes OR days_differing > 0) STORED,
   PRIMARY KEY (comparison_id, employment_id, month),
   CONSTRAINT shift_ot_window_comparison_line_report_fk FOREIGN KEY (comparison_id, tenant_id)
    REFERENCES public.shift_ot_window_comparison (id, tenant_id) ON DELETE CASCADE,
-  CONSTRAINT shift_ot_window_comparison_line_counts_check CHECK (paid_minutes >= 0 AND proposed_minutes >= 0
+  CONSTRAINT shift_ot_window_comparison_line_counts_check CHECK (recorded_minutes >= 0 AND proposed_minutes >= 0
    AND days_compared > 0 AND days_differing BETWEEN 0 AND days_compared),
   CONSTRAINT shift_ot_window_comparison_line_days_check CHECK (jsonb_typeof(days) = 'array' AND jsonb_array_length(days) = days_differing)
 );

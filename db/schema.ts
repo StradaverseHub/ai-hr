@@ -12,6 +12,7 @@ import type {AttendanceClockPolicy} from '../lib/attendance-clock-policy';
 import type {AttendancePolicyInterval} from '../lib/attendance-policy-intervals';
 import type {PolicyMoneyDay} from '../lib/attendance-policy-calendar';
 import type {EmployeeHomeConfiguration} from '../lib/employee-home';
+import type {ShiftWindowDay} from '../lib/shift-ot-window-retirement';
 /**
  * Slice 0 schema — "the spine".
  *
@@ -5374,6 +5375,9 @@ export const shiftOtWindow = pgTable(
      *  the reporter's deduction. Both columns or neither (DB CHECK). */
     adjustAfterMinutes: integer('adjust_after_minutes'),
     adjustDeltaMinutes: integer('adjust_delta_minutes'),
+    /** cd72cebb (migration 10440) — the first date the window no longer applies to; NULL = it applies to every date. Set once,
+     *  for the whole shift, by core/shift-ot-window-retirement.ts; the row stays as history. */
+    retiredFrom: date('retired_from'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -5383,6 +5387,62 @@ export const shiftOtWindow = pgTable(
     // row order after a re-save.
     uniqueIndex('shift_ot_window_shift_sort_uq').on(t.shiftId, t.sortOrder),
   ],
+);
+
+/**
+ * cd72cebb (migration 10440) — the check behind ending a shift's overtime windows: one stored report of one shift, a line per
+ * employee and closed payroll month, and the differences HR accepted with a reason. Written by the background job
+ * (core/shift-ot-window-comparison-job.ts) and read and answered by core/shift-ot-window-retirement.ts; a finished report
+ * keeps its figures. No foreign key to employment: a stored report must not block a delete elsewhere.
+ */
+export const shiftOtWindowComparison = pgTable(
+  'shift_ot_window_comparison',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    shiftId: uuid('shift_id').notNull().references(() => shift.id, { onDelete: 'cascade' }),
+    bulkJobId: uuid('bulk_job_id').notNull(),
+    /** The closed payroll months compared, per company: {"<company id>": ["2026-11", ...]}. */
+    months: jsonb('months').$type<Record<string, string[]>>().notNull(),
+    settingsDigest: text('settings_digest').notNull(),
+    createdByUserId: uuid('created_by_user_id').notNull(),
+    createdAt: createdAt(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('shift_ot_window_comparison_identity_uq').on(t.id, t.tenantId),
+    uniqueIndex('shift_ot_window_comparison_job_uq').on(t.bulkJobId),
+    index('shift_ot_window_comparison_shift_idx').on(t.tenantId, t.shiftId, t.createdAt.desc()),
+  ],
+);
+export const shiftOtWindowComparisonLine = pgTable(
+  'shift_ot_window_comparison_line',
+  {
+    comparisonId: uuid('comparison_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    /** First day of the closed payroll month. */
+    month: date('month').notNull(),
+    tenantId: tenantId(),
+    recordedMinutes: integer('recorded_minutes').notNull(),
+    proposedMinutes: integer('proposed_minutes').notNull(),
+    daysCompared: integer('days_compared').notNull(),
+    daysDiffering: integer('days_differing').notNull(),
+    days: jsonb('days').$type<ShiftWindowDay[]>().notNull(),
+    differs: boolean('differs').notNull().generatedAlwaysAs(sql`recorded_minutes <> proposed_minutes OR days_differing > 0`),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.employmentId, t.month] })],
+);
+export const shiftOtWindowComparisonAcceptance = pgTable(
+  'shift_ot_window_comparison_acceptance',
+  {
+    comparisonId: uuid('comparison_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    tenantId: tenantId(),
+    reason: text('reason').notNull(),
+    acceptedByUserId: uuid('accepted_by_user_id').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.employmentId] })],
 );
 
 /**

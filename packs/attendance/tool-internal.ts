@@ -13,7 +13,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'attendancePolicyPlanProtectionDatesTx','attendancePolicyRawInputTx','attendanceWorkflowCatalogueTx','attendanceWorkflowForTx',
   'attendanceWorkflowsForTx','canApproveOnBehalfForCompanyTx','canonicalOvertimeInputTx','canonicalOvertimePayrollInputTx',
   'canonicalOvertimeToilInputTx','captureCanonicalOvertimePersonnelContextTx','captureNativeClockInTx','captureOfflineClockTx','checkInTx',
-  'checkOutTx','clockAttendanceDateTx','clockCaptureEffectiveAtTx','clockCaptureInstantTx','clockScheduleForTx','countOfflineClaimsAwaitingReviewTx',
+  'checkOutTx','clockAttendanceDateTx','clockCaptureEffectiveAtTx','clockCaptureInstantTx','clockScheduleForTx','compareShiftWindowDaysTx','countOfflineClaimsAwaitingReviewTx',
   'countOpenOfflineContextsTx','currentShiftIdsForEmploymentTx','decideAttendanceWorkflowStageTx','decideClockingDaysTx',
   'employeeClockingLocationLabelsTx','enforceDeviceGateTx','exceptionDecisionsTx','exceptionLookupTx','extendedHoursDayForTx',
   'fileAutoPreplannedOvertimeTx','formulaOvertimeCashForRowsTx','formulaOvertimeForRowsTx','hasAttendanceBackdateLimitRevisionTx','hasOvertimePatternForDayTx',
@@ -62,5 +62,5 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'resolveApprovedOt','resolveGeofence','resolvedAttendanceRuleFrom','rotationLookupFrom','rotationScheduleRow','scheduleGroupDisplayName',
   'scheduleGroupEmployeeWhere','scheduleGroupLookupFrom','scheduleGroupRosterWhere','shiftDayKindFor','shiftSpan','splitOtMinutes','statusOf',
   'upgradeAllowanceEmployeeRules','upgradeAllowanceRules','validateAllowanceRules','weekPatternFor','weekPatternWorkingDayCount',
-  'workingShiftSchedule']},
+  'withoutOtWindows','workingShiftSchedule']},
 ]);
