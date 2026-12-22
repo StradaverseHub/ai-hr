@@ -70,3 +70,18 @@ is added; nothing on the right-hand panel shows or edits it (step 1 keeps Icon a
 - A tenant with an unrecognised type name sees it under Operational until support moves it.
 - The fill trigger is the one place the database decides a category. It can be dropped by a later migration once no
   supported release inserts without the column, together with any test fixture that relies on it.
+
+## Amendment 2026-12-21 — groups removed from the screen (board a32e894e, Stage 1)
+
+The owner-approved plan for a32e894e reverses the screen side of this decision. The plan asked the owner to confirm
+that both requests come from the same customer view; this amendment records the reversal as the plan describes it.
+
+- The Leave types rail is one A–Z list of the active types under one "+ Add New Leave". No category is asked for: the
+  Add dialog posts none, `createLeaveType` accepts an omitted category, and the BEFORE INSERT trigger
+  `leave_type_category_fill` gives the rule's answer (consequence 3 above becomes the normal path). A category that is
+  passed is still checked and a forged value refused.
+- The page no longer reads `listLeaveTypeCategories`; the function and the column stay, so nothing stored is lost and
+  the grouping could return. The column is still read by nothing else (test/leave-category-readers.test.ts).
+- Archived types are shown as "Removed leave types (n)" at the foot of the list (point 7 above is superseded); a removed
+  type's panel offers Restore (the existing unarchive, with the one-Annual-Leave rule).
+- No migration.

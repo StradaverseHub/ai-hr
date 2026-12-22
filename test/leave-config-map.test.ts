@@ -33,7 +33,8 @@ const mapItems = LEAVE_CONFIG_MAP.flatMap((g) => g.items);
 
 describe('a6fe37fc — the leave configuration map', () => {
   it('points only at routes the permission registry actually declares', () => {
-    const undeclared = mapItems.filter((i) => !declaredRoutes.has(i.href)).map((i) => i.href);
+    // a32e894e Stage 1 — Payroll Impact is a VIEW of the Leave Type page (`?view=payroll`), so its route is that page's.
+    const undeclared = mapItems.filter((i) => !declaredRoutes.has(i.href.split('?')[0])).map((i) => i.href);
     // A menu entry outside the screen key's routes is a link that renders and then refuses.
     expect(undeclared).toEqual([]);
   });
@@ -107,7 +108,8 @@ describe('a6fe37fc — the leave configuration map', () => {
       missing,
       'a route on the leaveConfig screen key that the menu never reaches is a screen nobody can find — ' +
         'the defect a6fe37fc exists to fix. The Reset records sub-screen is the one named exception.',
-    ).toEqual(['/admin/leave-config/settings', '/admin/leave-config/history-import', '/admin/leave-config/bf-import', LEAVE_CONFIG_RECORDS_HREF]);
+    ).toEqual(['/admin/leave-config/settings', '/admin/leave-config/history-import', LEAVE_CONFIG_RECORDS_HREF]);
+    // 623cd002 — bf-import left this list: Import Carry Forward is a map group (and a Settings card) again.
     expect(LEAVE_CONFIG_RECORDS_HREF).toBe('/admin/leave-config/records');
     expect(readFileSync(new URL('../app/admin/leave-config/adjustments/page.tsx', import.meta.url), 'utf8')).toContain(
       '<Link href={LEAVE_CONFIG_RECORDS_HREF}',
@@ -200,6 +202,9 @@ describe('a6fe37fc — the leave configuration map', () => {
       // 67ecc50f — UPDATED, NOT LOOSENED: `leaveDataImport` is LAST, because its row is now the last Leave >
       // Settings card. Still a group of ONE (asserted below), so no tab row is drawn for it.
       'leaveDataImport',
+      // 623cd002 — UPDATED, NOT LOOSENED: `leaveBfImport` (Import Carry Forward) is a group of ONE again, LAST,
+      // directly after Import Leave History, because its Settings card is.
+      'leaveBfImport',
     ]);
     const byGroup = Object.fromEntries(LEAVE_CONFIG_MAP.map((g) => [g.id, g.items.map((i) => i.id)]));
     // The two rows with tabs, exactly as the approved pictures draw them; the other three own one screen.
@@ -207,7 +212,8 @@ describe('a6fe37fc — the leave configuration map', () => {
     // records sub-screen (its own test: test/reset-records-screen.test.ts). Put either back and this fails.
     // 9fc1a7ab — Leave Configuration: four tabs, in the approved order (Leave Type · Leave Policy · Entitlement Table ·
     // Employee Assignment).
-    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment']);
+    // a32e894e Stage 1 — and a fifth, Payroll Impact.
+    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment', 'leavePayrollImpact']);
     // r279 — one screen, so no tab row is drawn for it (`LeaveConfigMap` returns null below two items).
     expect(byGroup.balanceHealth).toEqual<LeaveConfigScreenId[]>(['balanceHealth']);
     // 50d9b809 — one screen, so no tab row is drawn for it; the page carries only the Back to Leave Settings link.
@@ -218,13 +224,15 @@ describe('a6fe37fc — the leave configuration map', () => {
     expect(byGroup.leaveDataImport).toEqual<LeaveConfigScreenId[]>(['leaveDataImport']);
     // db55d08a (r369) — one screen, so no tab row is drawn for it. A SECOND TAB of `leaveHistoryImport`
     // would have been the wrong shape, for the reason given at that entry above.
-    expect(byGroup.leaveBfImport).toBeUndefined();
+    // 623cd002 — Import Carry Forward is its own group of one again (r378 had removed it).
+    expect(byGroup.leaveBfImport).toEqual<LeaveConfigScreenId[]>(['leaveBfImport']);
     expect(byGroup.leaveHistoryImport).toBeUndefined();
-    for (const [type, path] of [['history', '/admin/leave-config/history-import'], ['bf', '/admin/leave-config/bf-import']]) {
-      const stub = readFileSync(new URL(`../app${path}/page.tsx`, import.meta.url), 'utf8');
-      expect(stub).toContain('requireAdmin()');
-      expect(stub).toContain(`/admin/leave-config/data-import?type=${type}`);
-    }
+    const stub = readFileSync(new URL('../app/admin/leave-config/history-import/page.tsx', import.meta.url), 'utf8');
+    expect(stub).toContain('requireAdmin()');
+    expect(stub).toContain('/admin/leave-config/data-import?type=history');
+    // …and the combined screen's old carry-forward address now lands on Import Carry Forward.
+    expect(readFileSync(new URL('../app/admin/leave-config/data-import/page.tsx', import.meta.url), 'utf8')).toContain(
+      "redirect('/admin/leave-config/bf-import')");
     // 3fb1a611 (r299) — two tabs: Credits (the movements, Add, Reverse, sweeps) and Rules (the policy that left
     // Company rules). A row with tabs is drawn by this component, never by a page.
     expect(byGroup.leaveCredit).toEqual<LeaveConfigScreenId[]>(['leaveCredit', 'leaveCreditRules']);

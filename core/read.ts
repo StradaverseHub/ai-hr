@@ -2441,18 +2441,28 @@ export function employeeAssignmentOverviewFor(
   ctx: SessionContext,
   p: { employmentId: string; asOf: string },
 ): Promise<EmployeeAssignmentRow[] | null> {
-  return withTenant(ctx, async (tx) => {
+  return withTenant(ctx, (tx) => employeeAssignmentOverviewTx(tx, { ...p, tenantId: ctx.tenantId }));
+}
+
+/** 7ee0135e — the same answer inside a caller's transaction, so the Profile > Leave "Benefit Effective" card reads
+ * it beside Employment History in one tenant session rather than opening a second one. Row security is the
+ * caller's session, exactly as above. The catalogue and employee reads also name the tenant explicitly, because the
+ * Stage 2 recorder runs inside the scheduled sweep's owner-connection transaction, where row security does not bind. */
+export async function employeeAssignmentOverviewTx(
+  tx: Tx,
+  p: { tenantId: string; employmentId: string; asOf: string },
+): Promise<EmployeeAssignmentRow[] | null> {
     const [types, [emp]] = await Promise.all([
       tx
         .select({ id: leaveType.id, name: leaveType.name, eligibility: leaveType.eligibility, probationEligibility: leaveType.probationEligibility })
         .from(leaveType)
-        .where(isNull(leaveType.archivedAt))
+        .where(and(eq(leaveType.tenantId, p.tenantId), isNull(leaveType.archivedAt)))
         .orderBy(asc(leaveType.name)),
       tx
         .select({ employmentId: employment.id, ...applyMenuEmpColumns })
         .from(employment)
         .innerJoin(person, eq(person.id, employment.personId))
-        .where(eq(employment.id, p.employmentId))
+        .where(and(eq(employment.tenantId, p.tenantId), eq(employment.id, p.employmentId)))
         .limit(1),
     ]);
     if (!emp) return null;
@@ -2478,7 +2488,6 @@ export function employeeAssignmentOverviewFor(
         hasTables: resolver.hasTemplatesFor(t.id),
       };
     });
-  });
 }
 
 /**
@@ -2514,6 +2523,8 @@ const leaveRequestSelection = {
   // they must not be merged.
   unpaidDays: leaveRequest.unpaidDays,
   durationType: leaveRequest.durationType,
+  // b19e17cd — the half day on the first or last date, so the request summary can say which ("(afternoon)").
+  halfDayEdge: leaveRequest.halfDayEdge,
   hours: leaveRequest.hours,
   // Hourly-leave time window (0129): surfaced on the admin/leave history table AND the approvals inbox
   // (app/approvals/page.tsx) so the approver sees the actual window (09:00–11:00), not a bare days
@@ -3341,6 +3352,8 @@ export function plannedAbsences(
         days: leaveRequest.days,
         durationType: leaveRequest.durationType,
         hours: leaveRequest.hours,
+        // b19e17cd Stage 2: read for halfDayEdgeDate below and NOT returned on the pill.
+        halfDayEdge: leaveRequest.halfDayEdge,
         // Leave Calendar Blocked View (c238010b): the hourly window, so the dashboard calendar can render an
         // hourly pill's exact start/end in its hover tooltip. NULL for full/half-day rows (time cols unset).
         fromTime: leaveRequest.fromTime,
@@ -3384,8 +3397,11 @@ export function plannedAbsences(
       .orderBy(leaveRequest.startDate);
 
     type LeaveRow = (typeof leaves)[number];
-    type Leave = Omit<LeaveRow, 'cancelRuleRole' | 'cancelRuleAllowed' | 'cancelRuleNoticeDays' | 'cancelRuleUnpaidDays' | 'cancelRuleCounting' | 'cancelRuleDayTypeInclusion'> & {
+    type Leave = Omit<LeaveRow, 'cancelRuleRole' | 'cancelRuleAllowed' | 'cancelRuleNoticeDays' | 'cancelRuleUnpaidDays' | 'cancelRuleCounting' | 'cancelRuleDayTypeInclusion' | 'halfDayEdge'> & {
       candidateCancelDates: string[];
+      /** b19e17cd Stage 2: the request's half day (first → its start date, the afternoon off 'pm'; last → its end date,
+       *  the morning off 'am'), or null. The same on every pill of the request; a pill shows it only when its run holds it. */
+      halfDayEdgeDay: { date: string; half: 'am' | 'pm' } | null;
     };
     // r301 (83511d3b) — the type's Cancel Approved Leave rule for one row, through the ONE resolver.
     const cancelSettingFor = (l: LeaveRow) =>
@@ -3504,7 +3520,12 @@ export function plannedAbsences(
     const expandedLeaves: Leave[] = [];
     for (const row of leaves) {
       // r301 — the rule columns were read for the candidate list only; the pill carries no new fields.
-      const { cancelRuleRole: _r, cancelRuleAllowed: _a, cancelRuleNoticeDays: _n, cancelRuleUnpaidDays: _u, cancelRuleCounting: _c, cancelRuleDayTypeInclusion: _i, ...l } = row;
+      const { cancelRuleRole: _r, cancelRuleAllowed: _a, cancelRuleNoticeDays: _n, cancelRuleUnpaidDays: _u, cancelRuleCounting: _c, cancelRuleDayTypeInclusion: _i, halfDayEdge, ...rest } = row;
+      // b19e17cd Stage 2: the edge date off the request's own span, before the per-date runs rewrite start/end.
+      const halfDayEdgeDay = rest.durationType !== 'full_day' ? null
+        : halfDayEdge === 'first' ? { date: rest.startDate, half: 'pm' as const }
+        : halfDayEdge === 'last' ? { date: rest.endDate, half: 'am' as const } : null;
+      const l = { ...rest, halfDayEdgeDay };
       const candidateCancelDates = candidatesFor(l.id);
       // A per-date request that is APPROVED with per-date rows → emit one leave per contiguous approved run.
       if (hasDateRows.has(l.id) && l.status === 'approved') {
@@ -6330,6 +6351,8 @@ export function leaveRequestsFor(ctx: SessionContext, employmentId: string, loca
         endDate: leaveRequest.endDate,
         days: leaveRequest.days,
         durationType: leaveRequest.durationType,
+        // b19e17cd — the half day on the first or last date, shown on the employee's own history row.
+        halfDayEdge: leaveRequest.halfDayEdge,
         hours: leaveRequest.hours,
         // Hourly-leave time window (0129): the employee sees their own window on the /me history row.
         fromTime: leaveRequest.fromTime,

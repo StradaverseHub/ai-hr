@@ -33,14 +33,9 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 
 export type HolidayGroupUsage = { holidays: number; employees: number };
 
-export async function holidayGroupUsage(
-  ctx: SessionContext,
-  onDate: string = todayInKualaLumpur(),
-): Promise<Map<string, HolidayGroupUsage>> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(onDate)) throw new Error('Date must be YYYY-MM-DD');
-  return withTenant(ctx, async (tx) => {
-    const rows = await tx.execute<{ id: string; holidays: number; employees: number }>(sql`
-      with current_calendar as (
+/** The employments counted on `onDate` and the group of each (see the header): shared by both reads below. */
+const currentCalendar = (ctx: SessionContext, onDate: string) => sql`
+      current_calendar as (
         select case when c.id is null then e.holiday_group_id
                     when c.kind = 'group' then c.holiday_group_id end as group_id
         from employment e
@@ -55,7 +50,16 @@ export async function holidayGroupUsage(
           and e.company_id = any((select app.employment_read_companies())::uuid[])
           and e.voided_at is null
           and (e.terminated_on is null or e.terminated_on >= ${onDate}::date)
-      ),
+      )`;
+
+export async function holidayGroupUsage(
+  ctx: SessionContext,
+  onDate: string = todayInKualaLumpur(),
+): Promise<Map<string, HolidayGroupUsage>> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(onDate)) throw new Error('Date must be YYYY-MM-DD');
+  return withTenant(ctx, async (tx) => {
+    const rows = await tx.execute<{ id: string; holidays: number; employees: number }>(sql`
+      with ${currentCalendar(ctx, onDate)},
       employees as (
         select group_id, count(*)::int as n from current_calendar where group_id is not null group by group_id
       ),
@@ -76,5 +80,77 @@ export async function holidayGroupUsage(
       left join employees es on es.group_id = g.id
       where g.tenant_id = ${ctx.tenantId}::uuid`);
     return new Map(rows.map((r) => [r.id, { holidays: Number(r.holidays), employees: Number(r.employees) }] as const));
+  });
+}
+
+/**
+ * Board 66b9acc6, stage 2 (owner decision D1) — the years the groups have NOT set up yet, for the Holiday Groups list.
+ * A Holiday Group year is set up once the group ticks something in it; until then its employees follow the group's
+ * older automatic holidays (core/holidays.ts). For every year from this year on whose public holidays are loaded
+ * (a public gazette row exists), the groups with no tick in it and the employees whose calendar today is one of those
+ * groups (counted as holidayGroupUsage counts them). ONE statement for every group and year: no per-group loop.
+ */
+export type HolidayGroupYearNotSetUp = { year: number; groupIds: string[]; employees: number };
+
+export async function holidayGroupYearsNotSetUp(
+  ctx: SessionContext,
+  onDate: string = todayInKualaLumpur(),
+): Promise<HolidayGroupYearNotSetUp[]> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(onDate)) throw new Error('Date must be YYYY-MM-DD');
+  return withTenant(ctx, async (tx) => {
+    const rows = await tx.execute<{ year: number; group_ids: string[]; employees: number }>(sql`
+      with ${currentCalendar(ctx, onDate)},
+      employees as (
+        select group_id, count(*)::int as n from current_calendar where group_id is not null group by group_id
+      ),
+      loaded as (
+        select distinct extract(year from h.holiday_date)::int as year from holiday h
+        where h.tenant_id = ${ctx.tenantId}::uuid and h.company_id is null and h.holiday_group_id is null
+          and h.holiday_date >= date_trunc('year', ${onDate}::date)::date
+      ),
+      saved as (
+        select distinct j.holiday_group_id as group_id, extract(year from h.holiday_date)::int as year
+        from holiday_group_holiday j join holiday h on h.id = j.holiday_id
+        where h.tenant_id = ${ctx.tenantId}::uuid and h.holiday_date >= date_trunc('year', ${onDate}::date)::date
+      )
+      select l.year, array_agg(g.id::text order by g.name) as group_ids, coalesce(sum(es.n), 0)::int as employees
+      from loaded l
+      join holiday_group g on g.tenant_id = ${ctx.tenantId}::uuid
+      left join employees es on es.group_id = g.id
+      where not exists (select 1 from saved s where s.group_id = g.id and s.year = l.year)
+      group by l.year
+      order by l.year`);
+    return rows.map((r) => ({ year: Number(r.year), groupIds: [...r.group_ids], employees: Number(r.employees) }));
+  });
+}
+
+/**
+ * Board 66b9acc6, stage 2 — for the Holidays dialog's Add: per (country, year), the Holiday Groups that have set the
+ * year up (tick at least one holiday of that country in it), with the states they tick and whether they tick a National
+ * holiday, so the dialog can offer the new holiday to them and pre-tick it (National: every such group; a state
+ * holiday: the groups already ticking that state). ONE statement over the tenant's ticks, grouped in SQL.
+ */
+export type HolidayGroupYearTicks = { groupId: string; name: string; country: string; year: number; states: string[]; national: boolean };
+
+export async function holidayGroupYearTicks(ctx: SessionContext): Promise<HolidayGroupYearTicks[]> {
+  return withTenant(ctx, async (tx) => {
+    const rows = await tx.execute<{ group_id: string; name: string; country: string; year: number; states: string[] | null; national: boolean }>(sql`
+      select g.id::text as group_id, g.name, h.country, extract(year from h.holiday_date)::int as year,
+             array_agg(distinct h.state) filter (where h.state is not null) as states,
+             bool_or(h.state is null and h.company_id is null and h.holiday_group_id is null) as national
+      from holiday_group_holiday j
+      join holiday h on h.id = j.holiday_id
+      join holiday_group g on g.id = j.holiday_group_id
+      where g.tenant_id = ${ctx.tenantId}::uuid
+      group by g.id, g.name, h.country, extract(year from h.holiday_date)
+      order by g.name, g.id`);
+    return rows.map((r) => ({
+      groupId: r.group_id,
+      name: r.name,
+      country: r.country,
+      year: Number(r.year),
+      states: [...(r.states ?? [])],
+      national: !!r.national,
+    }));
   });
 }

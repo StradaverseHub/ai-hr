@@ -1,4 +1,5 @@
 [
+ "deleteEmployeeDocumentTx",
  "employeeDocumentMetadataSubjectTx",
  "fileAcceptedContractDocumentTx",
  "fileLetterArtifactTx",

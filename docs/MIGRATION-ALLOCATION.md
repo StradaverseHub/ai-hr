@@ -1,8 +1,70 @@
+# Leave: a half day on the first or last day of a multi-day leave (board b19e17cd, stage 1), 21 December 2026
+
+Reserve `10300_leave_half_day_edge`, journal index `13700`, timestamp `1795495010300`, SQL SHA-256
+`bd302952d08b0fe88c9ba1a2c2305ec064f4dad403608a196a39a6998290964e`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on main `0b67a68b18`, whose journal ends at `10270_ai_team_settings` (index `13670`); another
+branch claims 10280, so 10300 leaves room. Every lower five-digit migration that ships must reach an installation before
+this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner
+(the owner of `leave_request`).
+
+Additive: one nullable column `leave_request.half_day_edge` (text) and two CHECK constraints
+(`leave_request_half_day_edge_check`: NULL, 'first' or 'last'; `leave_request_half_day_edge_full_day_check`: only on a
+`full_day` row with `start_date <= end_date`), each added NOT VALID and then validated in the same migration (VALIDATE
+takes SHARE UPDATE EXCLUSIVE; precedent 8910). The ADD COLUMN's ACCESS EXCLUSIVE lock is still held until the Drizzle
+batch commits, so the exclusive window is the validation scan of a column that is NULL on every row; `lock_timeout` 5 s.
+Every existing row is NULL, so both hold at once; no data script, grant, policy, function, trigger or index changes.
+This entry carries no deployment authority.
+# Holiday Groups: every group's current calendar written in as its ticks, year by year (board 66b9acc6 stage 2), 21 December 2026
+
+Reserve `10320_holiday_group_year_ticks`, journal index `13720`, timestamp `1795495010320`, SQL SHA-256
+`e183fc7380d2256c15d2ce3836fb7edfb2cc1bd26e1c0d2afbfd9eae004bd592`. PROVISIONAL: the number is to be confirmed by the release coordinator (10300, 10310 and
+10330 belong to other builders). Built on main `0b67a68b18`, whose journal ended at `10270_ai_team_settings` (index `13670`); main `f77b647dd2` (batch24) then added `10280_ai_team_efficiency` (index `13680`), which this branch carries before 10320. Every
+lower five-digit migration that ships must reach an installation before this one, since a lower number arriving after a
+higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner (the owner of `holiday_group_holiday`).
+
+Data only: one set-based `INSERT … SELECT … ON CONFLICT DO NOTHING` into the existing `holiday_group_holiday` (grants and
+row security unchanged; no column, constraint, policy, function or trigger definition changes; `holiday_group.archetype`,
+`states` and `parent_group_id` are kept). The 0547 `replacement_holiday_dirty` row trigger is disabled for the insert and
+enabled again in the same migration, as 10230 did, because it would re-queue every employment of the tenant once per
+inserted row. Run the read-only rehearsal on the target first (`scripts/rehearse-holiday-group-year-ticks.sql` over read-only psql as the migration owner, or `scripts/rehearse-holiday-group-year-ticks.ts`); any
+differing employment-year stops the release. This entry carries no deployment authority.
+
+# Replacement Credit Expiry Date Basis (board 29246f3d stage 2), 21 December 2026
+
+Reserve `10310_toil_expiry_basis`, journal index `13710`, timestamp `1795495010310`, SQL SHA-256
+`8a4b84bd164dc97ffc9d96e9edd4aac547782b3cae7d197438f7db402d5b922b`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Five-digit numbering. Built on main `0b67a68b18`, then merged with main `f77b647dd2`, whose journal ends at
+`10280_ai_team_efficiency` (index `13680`); 10290, 10300, 10320 and 10330 belong to other builders. Every lower five-digit migration that ships must reach an
+installation before this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+
+Additive: one enum type `toil_expiry_basis` and one column `toil_policy.expiry_basis` (NOT NULL DEFAULT `'approval_date'`, a
+catalogue-only default with no table rewrite, bounded by `lock_timeout`). No backfill, no data change; `toil_accrual.expires_on`
+is untouched. The column is covered by `toil_policy`'s existing row security and table-level grants (0076); no grant, policy,
+trigger or function changes. Applies as the restricted owner. Source reservation only; it carries no deployment authority.
+# Attendance approval workflow: Sequential approval by approver source (board 3eb2a3f8), 21 December 2026
+
+Reserve `10340_attendance_sequential_sources`, journal index `13740`, timestamp `1795495010340`, SQL SHA-256
+`00e26d201a83032e2f748b2e0296095cf58e2219c816ce533b2c76910a034306`. PROVISIONAL: the number is to be confirmed by the release coordinator. Five-digit numbering. Built on main
+`2a28ca0db0`, whose journal ends at `10270_ai_team_settings` (index `13670`); a scan of main, alpha and 400 recent remote
+branches found the highest claim at 10330. Every lower five-digit migration that ships must reach an installation before
+this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Function bodies only: `app.attendance_workflow_resolve_v4` (5141 body plus the optional `sequentialSources` level key,
+refused with mode `sequential` or fewer than two sources and frozen only when set), `app.attendance_workflow_v3_outstanding`
+and `app.attendance_workflow_v3_completed` (0592 bodies plus a source-by-source branch only for frozen stages carrying the
+key). The migration stops if any installed body differs from 5141/0592. Same signatures, owner, SECURITY DEFINER and
+search_path; grants kept. No table, column, index, policy, trigger, grant or row changes; no backfill. This entry carries
+no deployment authority.
+
 # Employee data access (board 0bf0b3f9, D3): company-scoped HR administrators and person / statutory rows, 21 December 2026
 
 Requested `10360_person_statutory_admin_scope`, journal index `13760`, timestamp `1795495010360`, SQL SHA-256
 `690ca93dbcf201f6071425bfeedf3322080376ab8a67440bb7e0232223867a31`. PROVISIONAL: the number is to be confirmed by the release coordinator; 10340 and 10350 are
-claimed on other branches. Built on main `f77b647dd2`, whose journal ends at `10280_ai_team_efficiency` (index `13680`). Every lower
+claimed on other branches. Built on main `f77b647dd2`, whose journal ends at `10280_ai_team_efficiency` (index `13680`), then merged with main `4aa85efc5c` (batch25), whose journal ends at `10340_attendance_sequential_sources` (index `13740`); 10360 follows it. Every lower
 five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher one
 is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every
 competing reservation. Applies as the restricted owner.
@@ -26,6 +88,21 @@ Additive: the tenant-wide permission `ai.workforce_insights` ("Workforce insight
 groups only, one new table `ai_team_standard_time` with forced row security, grants and the 9520 person-only trigger, and
 the SECURITY DEFINER reader `app.ai_team_efficiency`, which returns tenant-wide counts per kind of work and no person. No
 existing table, row, policy or function changes. Source reservation only; it carries no deployment authority.
+
+# Profile > Leave Benefit Effective: the entitlement tables a Job Grade period had as it ended (board 7ee0135e, stage 2), 21 December 2026
+
+Reserve `10330_benefit_period_snapshot`, journal index `13730`, timestamp `1795495010330`, SQL SHA-256
+`ea215047337e770f60898ab4342cc7d1d7cf212cf008622e3b338b9d7a526b5a`. PROVISIONAL: the number is to be confirmed by the
+release coordinator (10300, 10310 and 10320 are held by other builders). Built on main `0b67a68b18`, whose journal ends at
+`10270_ai_team_settings` (index `13670`). Every lower five-digit migration that ships must reach an installation before this
+one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Additive: one new table `benefit_period_snapshot` (write-once; only `replaced_at` changes) with two indexes, row security
+enabled (not forced, as its sibling `leave_entitlement_recalc_audit`), three policies (administrator read for the employments
+they see, administrator insert, replaced-only update) and grants (SELECT, INSERT; UPDATE of `replaced_at` only; no DELETE).
+No foreign key beyond the tenant. No existing table, row, policy, function or grant changes, and no backfill.
+This entry carries no deployment authority.
 
 # AI-native phase 1: an AI Centre team's settings, 20 December 2026
 

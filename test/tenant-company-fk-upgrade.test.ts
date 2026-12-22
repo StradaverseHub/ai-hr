@@ -518,6 +518,16 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13670,version:'7',when:1795495010270,tag:'10270_ai_team_settings',breakpoints:true},
  // 21 Dec 2026 (AI-native P1-7, 10280) — the team efficiency page: the Workforce insights permission, ai_team_standard_time and app.ai_team_efficiency. Additive.
  {idx:13680,version:'7',when:1795495010280,tag:'10280_ai_team_efficiency',breakpoints:true},
+ // 21 Dec 2026 (board b19e17cd stage 1, 10300) — leave_request.half_day_edge (nullable, 'first'/'last') and its two CHECKs: a half day on the first or last date of a multi-day full-day leave. Additive.
+ {idx:13700,version:'7',when:1795495010300,tag:'10300_leave_half_day_edge',breakpoints:true},
+ // 21 Dec 2026 (board 29246f3d stage 2, 10310) — toil_policy.expiry_basis: a new enum type and a NOT NULL DEFAULT 'approval_date' column on an existing company-keyed table. No company/tenant key, no backfill.
+ {idx:13710,version:'7',when:1795495010310,tag:'10310_toil_expiry_basis',breakpoints:true},
+ // 21 Dec 2026 (board 66b9acc6 stage 2, 10320) — a Holiday Group's current calendar written in as its ticks, year by year (data only, re-queue trigger held). No table, column or company/tenant key.
+ {idx:13720,version:'7',when:1795495010320,tag:'10320_holiday_group_year_ticks',breakpoints:true},
+ // 21 Dec 2026 (7ee0135e Stage 2, 10330) — benefit_period_snapshot: the entitlement tables a Job Grade period had as it ended. Additive.
+ {idx:13730,version:'7',when:1795495010330,tag:'10330_benefit_period_snapshot',breakpoints:true},
+ // 21 Dec 2026 (board 3eb2a3f8, 10340, PROVISIONAL) — sequential approval by approver source: resolve_v4, v3_outstanding and v3_completed bodies only. No table, column or company/tenant key.
+ {idx:13740,version:'7',when:1795495010340,tag:'10340_attendance_sequential_sources',breakpoints:true},
  // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
 ];
@@ -3645,6 +3655,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10270 (AI-native P1-6): a team's autonomy choice (never deleted) and its people (added and removed).
    'ai_team_setting':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
    'ai_team_member':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   // 10330 (7ee0135e Stage 2): write-once period tables; administrators read and insert, only replaced_at changes, never deleted.
+   'benefit_period_snapshot':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10280 (AI-native P1-7): a team's standard minutes per kind of work, set by a Workforce insights holder.
    'ai_team_standard_time':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
   };
@@ -3669,6 +3681,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const approvedColumns=[
    // 8300 (02e2e6f6): Unlock stamps a change consumed; no other column of the log is ever updated.
    ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),
+   // 10330 (7ee0135e Stage 2): a recorded period is only ever stamped replaced.
+   {rel:'benefit_period_snapshot',col:'replaced_at',acl:'{ai_hr_app=w/OWNER}'},
    // 8990 (d2736b4c part 2): a rule version is only ever stamped superseded.
    ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
    ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
@@ -4043,6 +4057,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"ai_team_member",name:"ai_team_member_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND cardinality((SELECT app.payroll_admin_company_ids())) > 0",check:null},
    {table:"ai_team_member",name:"ai_team_member_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.is_group_admin()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND added_by_user_id = (SELECT app.current_user_id())"},
    {table:"ai_team_member",name:"ai_team_member_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.is_group_admin()) AND (SELECT app.principal_snapshot_current()) IS TRUE",check:null},
+   // 10330 (7ee0135e Stage 2): the entitlement tables a Job Grade period had as it ended. Administrators, for the employments they see.
+   {table:"benefit_period_snapshot",name:"benefit_period_snapshot_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
+   {table:"benefit_period_snapshot",name:"benefit_period_snapshot_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())"},
+   {table:"benefit_period_snapshot",name:"benefit_period_snapshot_replace",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND replaced_at IS NOT NULL"},
    // 10280 (AI-native P1-7): a team's standard times. A Workforce insights holder reads and writes them, as themselves.
    {table:"ai_team_standard_time",name:"ai_team_standard_time_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE",check:null},
    {table:"ai_team_standard_time",name:"ai_team_standard_time_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE AND (SELECT app.principal_snapshot_current()) IS TRUE AND changed_by_user_id = (SELECT app.current_user_id())"},

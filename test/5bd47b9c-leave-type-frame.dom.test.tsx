@@ -1,8 +1,9 @@
 /**
  * 5bd47b9c stage 1 (owner-approved plan) — the leave type screen's frame, rendered.
  *
- *   · the rail's search filters types by name or code (case- and accent-insensitive); a group with no match is hidden
- *     while searching; "no match" says so; clearing the box brings everything back, folds as they were;
+ *   · the rail's search filters types by name or code (case- and accent-insensitive); removed types that match are
+ *     listed while searching; "no match" says so; clearing the box brings everything back, the removed list closed
+ *     again (a32e894e: the rail is one A–Z list, no category groups);
  *   · a type whose tabs hold unsaved changes carries a dot in the rail;
  *   · choosing another type while the open one holds unsaved changes asks "Leave without saving?": Stay keeps the
  *     type and its edits, Leave opens the other type; with nothing unsaved there is no question;
@@ -28,7 +29,6 @@ import zh from '../messages/zh.json';
 import { LeaveTypeWorkspace, type LeaveTypeWorkspaceItem } from '../components/leave-type-workspace';
 import { useReportLeaveTypeUnsaved } from '../components/leave-type-unsaved';
 import { foldForSearch, matchesLeaveTypeSearch } from '../lib/leave-type-search';
-import { LEAVE_CATEGORY_LABEL_KEYS } from '../lib/leave-category';
 
 const CATALOGUES = { en, ms, ta, th, vi, zh } as const;
 type Locale = keyof typeof CATALOGUES;
@@ -36,22 +36,21 @@ const LOCALES = Object.keys(CATALOGUES) as Locale[];
 const L = (loc: Locale) => (CATALOGUES[loc] as unknown as { admin: { leave: Record<string, string> } }).admin.leave;
 const EN = L('en');
 
-const item = (id: string, name: string, code: string, category: LeaveTypeWorkspaceItem['category'], archived = false): LeaveTypeWorkspaceItem => ({
+const item = (id: string, name: string, code: string, archived = false): LeaveTypeWorkspaceItem => ({
   id,
   name,
   code,
   archived,
-  category,
   color: null,
   icon: null,
 });
 const ITEMS: LeaveTypeWorkspaceItem[] = [
-  item('al', 'Annual Leave', 'AL', 'statutory'),
-  item('sl', 'Sick Leave', 'SL', 'statutory'),
-  item('el', 'Emergency Leave', 'EL', 'operational'),
-  item('ct', 'Cutí Khas', 'CK', 'special_event'),
-  item('st', 'Study Leave', 'STUDY', 'extended'),
-  item('old', 'Old Exam Leave', 'OEX', 'special_event', true),
+  item('al', 'Annual Leave', 'AL'),
+  item('sl', 'Sick Leave', 'SL'),
+  item('el', 'Emergency Leave', 'EL'),
+  item('ct', 'Cutí Khas', 'CK'),
+  item('st', 'Study Leave', 'STUDY'),
+  item('old', 'Old Exam Leave', 'OEX', true),
 ];
 
 /** A stand-in for a type's tabs: one field whose edit is reported as one unsaved card, as LeaveTypeTabs reports. */
@@ -82,7 +81,8 @@ const rail = () => screen.getByRole('navigation', { name: EN.workspaceTypeListLa
 const search = () => within(rail()).getByTestId('leave-type-search') as HTMLInputElement;
 const shownNames = () =>
   [...rail().querySelectorAll('li button')].map((b) => b.querySelector('span.truncate')?.textContent ?? '');
-const groupLabels = () => within(rail()).getAllByRole('group').map((g) => g.getAttribute('aria-label'));
+/** a32e894e — whether the removed types' list is drawn (its toggle stays while a removed type matches). */
+const removedShown = () => within(rail()).queryByTestId('leave-type-removed-list') !== null;
 const rowOf = (name: string) => within(rail()).getByText(name).closest('button') as HTMLButtonElement;
 
 beforeEach(() => {
@@ -103,26 +103,25 @@ describe('5bd47b9c · the search rule', () => {
 });
 
 describe('5bd47b9c · the rail search', () => {
-  it('filters by name, hides groups with no match, and clearing brings back the groups as they were folded', async () => {
+  it('filters by name, and clearing brings back the list with the removed types closed as they were', async () => {
     const user = userEvent.setup();
     mount();
-    const before = groupLabels();
-    expect(shownNames()).not.toContain('Old Exam Leave'); // Archived starts folded
+    expect(shownNames()).not.toContain('Old Exam Leave'); // the removed list starts closed
     await user.type(search(), 'sick');
     expect(shownNames()).toEqual(['Sick Leave']);
-    expect(groupLabels()).toEqual([EN[LEAVE_CATEGORY_LABEL_KEYS.statutory]]);
+    expect(within(rail()).queryByTestId('leave-type-removed-toggle')).toBeNull(); // no removed type matches
     await user.clear(search());
-    expect(groupLabels()).toEqual(before);
-    expect(shownNames()).not.toContain('Old Exam Leave'); // still folded after the search
+    expect(removedShown()).toBe(false);
+    expect(shownNames()).not.toContain('Old Exam Leave'); // still closed after the search
     expect(shownNames()).toContain('Annual Leave');
   });
 
-  it('filters by code, and finds archived types while searching', async () => {
+  it('filters by code, and finds removed types while searching', async () => {
     const user = userEvent.setup();
     mount();
     await user.type(search(), 'oex');
     expect(shownNames()).toEqual(['Old Exam Leave']);
-    expect(groupLabels()).toEqual([EN.workspaceArchivedGroup]);
+    expect(removedShown()).toBe(true);
   });
 
   it('is accent-insensitive', async () => {

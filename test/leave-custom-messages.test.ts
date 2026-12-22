@@ -98,7 +98,10 @@ beforeEach(async () => {
 });
 
 describe('requestLeave — custom backdating message', () => {
-  it('Scenario 1: a custom message wins — the typed error carries it verbatim', async () => {
+  // a32e894e Stage 1 (owner-approved plan) — the custom backdating message box is gone from Application Timing and the
+  // guard no longer passes stored text: the employee sees the STANDARD message, which names the rule and the limit,
+  // even when custom text is still stored. (Was: "a custom message wins — the typed error carries it verbatim".)
+  it('Scenario 1 (a32e894e): stored custom text is NOT shown — the refusal carries the standard message', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
     const custom = 'Please pick Emergency Leave instead — this type cannot be applied so far back.';
     const ltId = await leaveType(uniqCode(), 3, { backdatingLimitDays: custom });
@@ -109,10 +112,14 @@ describe('requestLeave — custom backdating message', () => {
     } catch (e) {
       expect(e).toBeInstanceOf(LeaveBackdatingNotAllowedError);
       const err = e as LeaveBackdatingNotAllowedError;
-      // The localizer returns `e.customMessage ?? default`, so this is exactly what the employee sees.
-      expect(err.customMessage).toBe(custom);
-      expect(err.message).toBe(custom);
+      // The localizer returns `e.customMessage ?? default`: no custom message ⇒ the standard, localised one.
+      expect(err.customMessage).toBeUndefined();
+      expect(err.message).not.toBe(custom);
+      expect(err.limitDays).toBe(3);
     }
+    // The stored text is kept in the database, unread.
+    const [row] = await owner.db.select({ m: schema.leaveType.customMessages }).from(schema.leaveType).where(eq(schema.leaveType.id, ltId));
+    expect((row?.m as Record<string, string> | null)?.backdatingLimitDays).toBe(custom);
   });
 
   it('Scenario 2: no custom message ⇒ error carries none and falls back to the interpolated default', async () => {
@@ -144,25 +151,23 @@ describe('requestLeave — custom backdating message', () => {
     }
   });
 
-  it('near-500-char message round-trips through the redirect query-string path without corruption', async () => {
+  // a32e894e Stage 1 — a stored 500-character message is no longer delivered at all (was: it round-trips through the
+  // ?error= redirect transport). The standard message is what travels.
+  it('a32e894e: a stored near-500-char message is not delivered; the standard message is', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
-    // A 500-char message containing quotes, a colon and non-ASCII chars — all expand under encodeURIComponent.
     const prefix = 'Note: "cutoff" reached — ' + 'é'.repeat(10) + ' ';
     const custom = (prefix + 'x'.repeat(500 - prefix.length));
     expect(custom.length).toBe(500);
     const ltId = await leaveType(uniqCode(), 3, { backdatingLimitDays: custom });
     const start = shift(TODAY, -5);
-    let delivered = '';
+    let delivered: string | undefined = 'unset';
     try {
       await requestLeave(ctx, { employmentId, leaveTypeId: ltId, startDate: start, endDate: start, today: TODAY });
       throw new Error('expected LeaveBackdatingNotAllowedError');
     } catch (e) {
-      delivered = (e as LeaveBackdatingNotAllowedError).customMessage ?? '';
+      delivered = (e as LeaveBackdatingNotAllowedError).customMessage;
     }
-    expect(delivered).toBe(custom);
-    // Exercise the exact ?error= redirect transport used by /me and /leave actions: encode → decode.
-    const roundTripped = decodeURIComponent(encodeURIComponent(delivered));
-    expect(roundTripped).toBe(custom);
+    expect(delivered).toBeUndefined();
   });
 });
 

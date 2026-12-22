@@ -5,6 +5,7 @@ import { AttendanceWorkflowSubmissionError } from '@/lib/attendance-workflow-sub
 import { AttendanceLevelError } from '@/lib/attendance-workflow-v3';
 import { attendanceWorkflowErrorMessage } from '@/lib/attendance-workflow-error-message';
 import { publicErrorMessage } from '@/lib/public-error';
+import { halfDayEdgeFromForm } from '@/lib/leave-duration';
 import { LeavePayrollBusyError, LeavePayrollClosedError } from '@/packs/payroll/service';
 import { plannedOvertimeMinutes } from '@/lib/overtime-duration';
 import { revalidatePath } from 'next/cache';
@@ -34,6 +35,7 @@ import {
   LeaveOverrideTargetMissingError,
   HourlyLeaveTimeRangeError,
   LeaveNoDaysInRangeError,
+  LeaveHalfDayEdgeNotWorkingDayError,
   DuplicateLeaveApplicationError,
   MarriageLeaveAlreadyPendingError,
   InsufficientLeaveBalanceOnSubmitError,
@@ -143,6 +145,8 @@ export async function myPreviewLeaveDeduction(p: {
   startDate: string;
   endDate: string;
   durationType: LeaveDurationType;
+  /** b19e17cd — a half day on the first or last date (validated by the preview itself). */
+  halfDayEdge?: 'first' | 'last';
 }) {
   const { s, employmentId } = await resolveMe();
   if (!p.leaveTypeId || !p.startDate || !p.endDate) return null;
@@ -153,6 +157,7 @@ export async function myPreviewLeaveDeduction(p: {
       startDate: p.startDate,
       endDate: p.endDate,
       durationType: p.durationType,
+      halfDayEdge: p.halfDayEdge,
       // Override Leave Application (56910869): the same tenant-local "today" myRequestLeave passes below, so
       // the pop-out and the submission judge the notice period against one date.
       today: todayInKualaLumpur(),
@@ -212,6 +217,7 @@ export async function myRequestLeave(formData: FormData) {
       hasDocument: hasFile,
       employeeRemark,
       durationType,
+      halfDayEdge: halfDayEdgeFromForm(formData),
       fromTime: durationType === 'hourly' && fromTime !== '' ? fromTime : undefined,
       toTime: durationType === 'hourly' && toTime !== '' ? toTime : undefined,
       reasonCategory,
@@ -272,6 +278,7 @@ export async function myEditLeave(formData: FormData) {
       ...reason,
       employeeRemark,
       durationType,
+      halfDayEdge: halfDayEdgeFromForm(formData),
       fromTime: durationType === 'hourly' && fromTime !== '' ? fromTime : undefined,
       toTime: durationType === 'hourly' && toTime !== '' ? toTime : undefined,
       today: todayInKualaLumpur(),
@@ -409,6 +416,10 @@ export async function localizeLeaveError(
   // that lands on a non-working day (fires for HR admins on the on-behalf path too). Localized so the reason
   // reads clearly instead of raw English via the fallback below.
   if (e instanceof LeaveNoDaysInRangeError) return t('noLeaveDaysInRange');
+  // b19e17cd (owner decision D2) — the half day was put on a holiday or rest day; the message names the date and
+  // tells the employee to start (or end) the leave on a working day instead.
+  if (e instanceof LeaveHalfDayEdgeNotWorkingDayError)
+    return t(e.edge === 'first' ? 'halfDayEdgeFirstNotWorkingDay' : 'halfDayEdgeLastNotWorkingDay', { date: e.date });
   // Duplicate Leave Application Restriction (d5e51c34): the leave type's duplicate_application_policy blocked
   // this same-date double-booking. Localized so all 6 locales see the reporter's requested message.
   if (e instanceof DuplicateLeaveApplicationError) return t('duplicateApplication');

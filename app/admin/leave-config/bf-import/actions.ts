@@ -17,7 +17,7 @@ import type {
 } from '@/lib/leave-bf-import-schema';
 
 /**
- * db55d08a (r369) — the three server actions behind Leave B/F Data Import.
+ * db55d08a (r369) — the three server actions behind Leave B/F Data Import (623cd002: Import Carry Forward).
  *
  * Both import actions receive plain CSV TEXT, never a workbook: the .xlsx is decoded IN THE BROWSER by
  * `lib/import-file.ts` (the repo's single decode path) into exactly the text a paste would have produced, so
@@ -88,8 +88,8 @@ export async function reverseLeaveBfImportAction(runId: string): Promise<{ rever
  */
 function revalidateBfSurfaces(): void {
   // The import log lives on this page and is server-rendered, so it must be re-read after a write.
+  // 623cd002 — Import Carry Forward is its own page again; Import Leave History no longer shows these runs.
   revalidatePath('/admin/leave-config/bf-import');
-  revalidatePath('/admin/leave-config/data-import');
   // The balance surfaces. Employee Balances is the tab whose Brought Forward / B/F Forfeited columns move.
   revalidatePath('/leave/employee-balances');
   revalidatePath('/me');

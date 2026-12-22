@@ -110,7 +110,7 @@ import {OvertimeBackdateNotAllowedError,overtimeBackdateEarliestDate} from '../l
 export {OvertimeBackdateNotAllowedError} from '../lib/overtime-backdate';
 import {HR_LOCAL_TZ} from '../lib/hr-date';
 import {overtimeUuid,overtimeDate} from '../lib/overtime-pattern-schema';
-import { approvedLeaveDates, approvedLeavePresenceByEmploymentTx } from './leave';
+import { approvedLeaveDates } from './leave';
 import { calendarWindowInputsFor, type CalendarWindowInputs } from './calendar-window-inputs';
 // cf21e554 stage 2 — the shift's own clock-time overtime windows. Pure, DB-free arithmetic in its own
 // module (see its header): this file reads the rows and hands them over, it does not restate the rule.
@@ -3686,8 +3686,7 @@ export const LIVE_ATTENDANCE_RANGE_DATED_FACTS:AttendanceRangeDatedFacts=Object.
   approvedLeaveDates:(tx:Tx,employmentIds:string[],from:string,to:string)=>approvedLeaveDates(tx,employmentIds,from,to),
   holidayDates:(tx:Tx,p:{employmentIds:readonly string[];startDate:string;endDate:string})=>holidayDatesByEmployment(tx,p)});
 /** The same two facts answered from one calendar window statement (core/calendar-window-inputs.ts) that covers the range:
- *  - approved full-day leave: the presence owner's own calendar (approvedLeavePresenceByEmploymentTx with the window, its
- *    every day's presence of the same reader) kept to its full days, which is approvedLeaveDates' own filter;
+ *  - approved full-day leave: approvedLeaveDates itself, answered from the window's presence rows (its own full-day filter);
  *  - the holiday calendar: holidayDatesFor with the window, the originals and retained replacements of that employment,
  *    which for a visible employment is holidayDatesByEmployment's set (the same two owners, unioned the same way).
  * A request the window does not answer (another employment, a wider range) reads the live owners. */
@@ -3695,8 +3694,9 @@ export function calendarWindowDatedFacts(pre:CalendarWindowInputs):AttendanceRan
   return Object.freeze({
     approvedLeaveDates:async(tx:Tx,employmentIds:string[],from:string,to:string)=>{
       if(employmentIds.length!==1||!pre.answers(tx,employmentIds[0],from,to))return approvedLeaveDates(tx,employmentIds,from,to);
-      const presence=await approvedLeavePresenceByEmploymentTx(tx,employmentIds,from,to,pre);
-      return new Map([...presence].map(([id,dates])=>[id,new Set([...dates].filter(([,kind])=>kind==='full_day').map(([date])=>date))]));
+      // approvedLeaveDates itself over the window: its full days are the function's own, so the edge date of a
+      // half-day-edge request stays relieved (b19e17cd), where the display presence would show it as a half day.
+      return approvedLeaveDates(tx,employmentIds,from,to,pre);
     },
     holidayDates:async(tx:Tx,p:{employmentIds:readonly string[];startDate:string;endDate:string})=>{
       if(p.employmentIds.length!==1||!pre.answers(tx,p.employmentIds[0],p.startDate,p.endDate))return holidayDatesByEmployment(tx,p);
@@ -8034,11 +8034,11 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
                 for(const date of retained.protectedDates)await lockOvertimeDayForAttendanceWriteTx(tx,{employmentId:cor.employmentId,date});
                 await lockAttendancePolicyImportTx(tx,ctx,[{employmentId:cor.employmentId,date:cor.attendanceDate}]);
                 const reserved=await readOvertimeSettlementForDayTx(tx,ctx,{employmentId:cor.employmentId,date:cor.attendanceDate});
-                if(reserved?.settlement)throw Error('Release the existing Payroll contribution or reverse its Leave Credit before withdrawing this approved plan.');
+                if(reserved?.settlement)throw Error('Release the existing Payroll contribution or reverse its Replacement Credit before withdrawing this approved plan.');
                 const batches=await lockAttendancePayrollTx(tx,cor.employmentId,retained.protectedDates);
                 const [credit]=await tx.select({id:toilAccrual.id}).from(toilAccrual).where(and(eq(toilAccrual.employmentId,cor.employmentId),
                     eq(toilAccrual.workedDate,cor.attendanceDate),sql`${toilAccrual.status}<>'reversed'`)).limit(1);
-                if(credit)throw Error('Review and reverse the dependent Leave Credit before cancelling this application.');
+                if(credit)throw Error('Review and reverse the dependent Replacement Credit before cancelling this application.');
                 await markAttendancePayrollTx(tx,ctx,batches,cor.employmentId);
                 plannedCancellation=true;
             }
@@ -8054,11 +8054,11 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
             for(const date of retained.protectedDates)await lockOvertimeDayForAttendanceWriteTx(tx,{employmentId:cor.employmentId,date});
             await lockAttendancePolicyImportTx(tx,ctx,[{employmentId:cor.employmentId,date:cor.attendanceDate}]);
             const reserved=await readOvertimeSettlementForDayTx(tx,ctx,{employmentId:cor.employmentId,date:cor.attendanceDate});
-            if(reserved?.settlement)throw Error('Release the existing Payroll contribution or reverse its Leave Credit before cancelling this unclocked-work approval.');
+            if(reserved?.settlement)throw Error('Release the existing Payroll contribution or reverse its Replacement Credit before cancelling this unclocked-work approval.');
             const batches=await lockAttendancePayrollTx(tx,cor.employmentId,retained.protectedDates);
             const credits=await tx.select({id:toilAccrual.id}).from(toilAccrual).where(and(eq(toilAccrual.employmentId,cor.employmentId),
                 eq(toilAccrual.workedDate,cor.attendanceDate),sql`${toilAccrual.status}<>'reversed'`)).limit(1);
-            if(credits.length)throw Error('Review and reverse the dependent Leave Credit before cancelling this application.');
+            if(credits.length)throw Error('Review and reverse the dependent Replacement Credit before cancelling this application.');
             await tx.update(attendance).set({attestedWorkCorrectionId:null,attestedWorkContext:null})
                 .where(and(eq(attendance.id,retained.attendanceId),eq(attendance.tenantId,ctx.tenantId),eq(attendance.attestedWorkCorrectionId,cor.id)));
             await markAttendancePayrollTx(tx,ctx,batches,cor.employmentId);
@@ -8070,7 +8070,7 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
                 throw new Error('A later approval affects this day. Use a new correction so its decisions are preserved.');
             const credits = await tx.select({ id: toilAccrual.id }).from(toilAccrual).where(and(eq(toilAccrual.employmentId, cor.employmentId), eq(toilAccrual.workedDate, cor.attendanceDate), sql `${toilAccrual.status}<>'reversed'`)).limit(1);
             if (credits.length)
-                throw new Error('This day has a dependent Leave Credit. Review and reverse that credit through Leave Credits before cancelling this application.');
+                throw new Error('This day has a dependent Replacement Credit. Review and reverse that credit through Replacement Credits before cancelling this application.');
             const [day] = await tx.select({ id: attendance.id }).from(attendance).where(and(eq(attendance.employmentId, cor.employmentId), eq(attendance.attendanceDate, cor.attendanceDate))).limit(1).for('update');
             const [effect] = await tx.select({ payload: domainEvent.payload }).from(domainEvent).where(and(eq(domainEvent.aggregateId, cor.id), eq(domainEvent.eventType, 'attendance-correction.effect.recorded'))).orderBy(desc(domainEvent.occurredAt), desc(domainEvent.id)).limit(1);
             type Figures = NonNullable<Awaited<ReturnType<typeof attendanceFiguresByIdTx>>>;

@@ -294,7 +294,9 @@ describe('requestLeave — minimum advance-notice rule', () => {
     expect(res.leaveRequestId).toBeTruthy();
   });
 
-  it('Scenario 1: a custom message wins — the typed error carries it verbatim', async () => {
+  // a32e894e Stage 1 (owner-approved plan) — the advance notice custom message box is gone and the guard no longer passes
+  // stored text: the employee sees the STANDARD message even when custom text is stored. (Was: "a custom message wins".)
+  it('Scenario 1 (a32e894e): stored custom text is NOT shown — the refusal carries the standard message', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
     const custom =
       'Please select "Emergency Leave" if your leave application is submitted less than 7 days before the leave start date.';
@@ -306,9 +308,10 @@ describe('requestLeave — minimum advance-notice rule', () => {
     } catch (e) {
       expect(e).toBeInstanceOf(LeaveAdvanceNoticeRequiredError);
       const err = e as LeaveAdvanceNoticeRequiredError;
-      // The localizer returns `e.customMessage ?? default`, so this is exactly what the employee sees.
-      expect(err.customMessage).toBe(custom);
-      expect(err.message).toBe(custom);
+      // The localizer returns `e.customMessage ?? default`: no custom message ⇒ the standard, localised one.
+      expect(err.customMessage).toBeUndefined();
+      expect(err.message).not.toBe(custom);
+      expect(err.minDays).toBe(7);
     }
   });
 
@@ -505,7 +508,8 @@ describe('requestLeave — the requirement read in WORKING days (7daac043)', () 
     }
   });
 
-  it('a custom message still wins VERBATIM on a working-days type — it is never re-worded', async () => {
+  // a32e894e — a stored message is not shown on a working-days type either; the standard message names working days.
+  it('a32e894e: stored custom text is not shown on a working-days type — the standard message names the unit', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
     const custom = 'Please select "Emergency Leave" if you cannot give the required notice.';
     const ltId = await leaveType(uniqCode(), 7, { minAdvanceDays: custom }, 'working_days');
@@ -520,8 +524,9 @@ describe('requestLeave — the requirement read in WORKING days (7daac043)', () 
       throw new Error('expected LeaveAdvanceNoticeRequiredError');
     } catch (e) {
       const err = e as LeaveAdvanceNoticeRequiredError;
-      expect(err.customMessage).toBe(custom);
-      expect(err.message).toBe(custom);
+      expect(err.customMessage).toBeUndefined();
+      expect(err.message).not.toBe(custom);
+      expect(err.dayType).toBe('working_days');
     }
   });
 

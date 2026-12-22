@@ -13,12 +13,12 @@
  */
 export {
   ALLOWED_EMPLOYEE_DOCUMENT_MIME, EMPLOYEE_DOCUMENT_ACCEPT, EMPLOYEE_DOCUMENT_MAX_BYTES, EmployeeDocumentError,
-  addEmployeeDocument, deleteEmployeeDocument, employeeDocumentMetadataSubjectTx, fileAcceptedContractDocumentTx, fileLetterArtifactTx,
+  addEmployeeDocument, deleteEmployeeDocument, deleteEmployeeDocumentTx, employeeDocumentMetadataSubjectTx, fileAcceptedContractDocumentTx, fileLetterArtifactTx,
   getEmployeeDocument, listEmployeeDocuments, normalizeEmployeeDocumentMetadata, prepareEmployeeDocumentMetadataTx,
   replaceEmployeeDocumentContent, resolveDocumentUpload, updateEmployeeDocumentMeta,
   type EmployeeDocumentMeta, type EmployeeDocumentMetadataInput,
 } from '../../core/employee-documents';
 export { complianceDeadlines } from './compliance';
 export {
-  decideProfileChange, myProfile, myProfileChangeRequests, pendingProfileTaskMetadata,
+  decideProfileChange, myProfile, myProfileChangeRequests, pendingProfileTaskMetadata, requestProfileChange,
 } from '../../core/profile';

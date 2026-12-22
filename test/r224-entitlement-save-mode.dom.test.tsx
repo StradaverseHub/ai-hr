@@ -36,7 +36,7 @@
  * file's business.
  */
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
 import en from '../messages/en.json';
@@ -81,16 +81,51 @@ function renderTemplateForm(locale: Locale, openValidFrom: string | null) {
       </EntitlementSaveModeProvider>
     </NextIntlClientProvider>,
   );
-  const input = view.container.querySelector('input[name="validFrom"]') as HTMLInputElement;
+  // a32e894e Stage 1 — the date box sits behind "Schedule for a later date": closed, a HIDDEN validFrom posts the
+  // same value the box would have opened on (today on create, the version's own date on edit). `input` reads
+  // whichever is mounted; `type` opens the disclosure first, as an operator would.
+  const current = () => view.container.querySelector('input[name="validFrom"]') as HTMLInputElement;
   return {
     ...view,
-    input,
-    button: () => screen.getByRole('button'),
+    get input() {
+      return current();
+    },
+    button: () => view.container.querySelector('button[type="submit"]') as HTMLButtonElement,
     /** Every caption the form is currently showing, joined — note and warning both count as "what it says". */
     caption: () => [...view.container.querySelectorAll('p')].map((p) => p.textContent ?? '').join(' | '),
-    type: (date: string) => fireEvent.change(input, { target: { value: date } }),
+    type: (date: string) => {
+      const open = view.container.querySelector('[data-testid="entitlement-schedule-later"]');
+      if (open) fireEvent.click(open);
+      fireEvent.change(current(), { target: { value: date } });
+    },
   };
 }
+
+describe('a32e894e · Effective Date behind "Schedule for a later date"', () => {
+  it('create posts today and edit posts the version\'s own date, with no date box shown', () => {
+    for (const [open, expected] of [[null, TODAY], [IN_FORCE, IN_FORCE]] as const) {
+      const f = renderTemplateForm('en', open);
+      expect(f.input.type).toBe('hidden');
+      expect(f.input.value).toBe(expected);
+      expect(f.container.querySelector('input[type="date"]')).toBeNull();
+      expect(f.container.querySelector('[data-testid="entitlement-schedule-later"]')).toHaveTextContent(
+        en.admin.entitlementTemplates.scheduleLater,
+      );
+      f.unmount();
+    }
+  });
+
+  it('a scheduled later date supersedes; "Use today" style cancel puts the posted date back', () => {
+    const f = renderTemplateForm('en', IN_FORCE);
+    f.type('2027-01-01');
+    expect(f.input.type).toBe('date');
+    expect(f.button()).toHaveTextContent('Save as a new version');
+    fireEvent.click(f.container.querySelector('[data-testid="entitlement-schedule-cancel"]')!);
+    expect(f.input.type).toBe('hidden');
+    expect(f.input.value).toBe(IN_FORCE);
+    expect(f.button()).toHaveTextContent('Save changes');
+  });
+});
 
 // ── §A the pre-fill, which is the fix ────────────────────────────────────────────────────────────────
 

@@ -20,7 +20,7 @@
  *    refuses them. The fence is what keeps a model planner, when one is allowed, from applying for anything the person
  *    did not pick. */
 import {z} from 'zod';
-import {DURATION_TYPES,GOAL_INTENTS,PLANNER_KINDS,type GoalIntent,type PlannerGoalView,type PlannerKind,type StoredGoal} from './planner-contract';
+import {DURATION_TYPES,GOAL_INTENTS,HALF_DAY_EDGES,PLANNER_KINDS,type GoalIntent,type PlannerGoalView,type PlannerKind,type StoredGoal} from './planner-contract';
 import type {HandleTable} from './handles';
 
 const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,6 +36,9 @@ const day=z.string().regex(DAY).refine(value=>{
 const STORED_GOAL=z.strictObject({
  intent:z.enum(GOAL_INTENTS),employmentId:id,leaveTypeId:id.optional(),leaveRequestId:id.optional(),startDate:day.optional(),
  endDate:day.optional(),durationType:z.enum(DURATION_TYPES).optional(),
+ // b19e17cd: optional. The goal store (9540 app.ai_agent_run_goal_put) does not take it yet, so no stored goal holds it
+ // until that definer is widened; requestLeave decides whether the half day is allowed.
+ halfDayEdge:z.enum(HALF_DAY_EDGES).optional(),
 }).superRefine((goal,check)=>{
  if(goal.intent==='apply'&&(!goal.leaveTypeId||!goal.startDate||!goal.endDate||goal.leaveRequestId!==undefined))
   check.addIssue({code:'custom',message:'An application names a leave type and both dates, and no request.'});
@@ -52,7 +55,7 @@ export function storedGoalOf(value:unknown):RunGoal|null{
  const g=parsed.data.goal;
  const goal:StoredGoal=g.intent==='apply'
   ?Object.freeze({intent:'apply' as const,employmentId:g.employmentId,leaveTypeId:g.leaveTypeId,startDate:g.startDate,endDate:g.endDate,
-   ...(g.durationType?{durationType:g.durationType}:{})})
+   ...(g.durationType?{durationType:g.durationType}:{}),...(g.halfDayEdge?{halfDayEdge:g.halfDayEdge}:{})})
   // A cancellation is about its request alone: dates or a type stored beside it bind nothing.
   :Object.freeze({intent:'cancel' as const,employmentId:g.employmentId,leaveRequestId:g.leaveRequestId});
  return Object.freeze({goal,planner:parsed.data.planner});
@@ -64,7 +67,7 @@ export function goalView(goal:StoredGoal,handles:HandleTable):PlannerGoalView{
  if(goal.intent==='cancel')
   return Object.freeze({intent:'cancel' as const,employment,leaveRequest:handles.issue('leave_request',String(goal.leaveRequestId))});
  return Object.freeze({intent:'apply' as const,employment,leaveType:handles.issue('leave_type',String(goal.leaveTypeId)),
-  startDate:goal.startDate,endDate:goal.endDate,...(goal.durationType?{durationType:goal.durationType}:{})});
+  startDate:goal.startDate,endDate:goal.endDate,...(goal.durationType?{durationType:goal.durationType}:{}),...(goal.halfDayEdge?{halfDayEdge:goal.halfDayEdge}:{})});
 }
 
 /** The one change and its preview each intent allows. */
@@ -84,7 +87,7 @@ export function goalProjection(goal:StoredGoal,tool:'read'|'preview'|'run',contr
  if(tool==='preview'?contract!==allowed.preview:contract!==allowed.change)return null;
  if(goal.intent==='cancel')return Object.freeze({leaveRequestId:String(goal.leaveRequestId)});
  return Object.freeze({employmentId:goal.employmentId,leaveTypeId:String(goal.leaveTypeId),startDate:String(goal.startDate),
-  endDate:String(goal.endDate),...(goal.durationType?{durationType:goal.durationType}:{})});
+  endDate:String(goal.endDate),...(goal.durationType?{durationType:goal.durationType}:{}),...(goal.halfDayEdge?{halfDayEdge:goal.halfDayEdge}:{})});
 }
 
 /** The goal fence for one step whose handles are resolved: null when the step does exactly what the goal says, else
