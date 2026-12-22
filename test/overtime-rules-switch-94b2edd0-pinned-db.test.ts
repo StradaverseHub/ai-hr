@@ -51,7 +51,7 @@ async function group(index:number,versionId:string,overtime:Overtime){
  await scheduleAttendanceGroupPolicy(ctx,{companyId:b.companyId,ruleId:rule.id,expectedOrdinal:0,effectiveFrom:day(1),reason:'Fictional pinned setting',policy});
  const hired=await hireEmployee(ctx,{person:{fullName:'Fictional pinned worker '+index,primaryEmail:randomUUID()+'@fixture.invalid'},companyId:b.companyId,departmentId:b.deptA,
   employmentType:'full_time',hiredOn:day(-10)});
- const shift=await createShift(ctx,{code:'PIN_'+index,name:'Fictional 09:00–18:00',startTime:'09:00',endTime:'18:00',breakMinutes:0,weeklyPattern:[1,2,3,4,5,6,7],ruleId:rule.id});
+ const shift=await createShift(ctx,{code:'PIN_'+index,name:'Fictional pinned 09:00–18:00 '+index,startTime:'09:00',endTime:'18:00',breakMinutes:0,weeklyPattern:[1,2,3,4,5,6,7],ruleId:rule.id});
  await assignDefaultShift(ctx,{employmentId:hired.employmentId,shiftId:shift.id});
  await setCompensation(ctx,{employmentId:hired.employmentId,basicSalary:5000,monthlyAllowance:0,effectiveFrom:day(-10)});
  return hired.employmentId;
