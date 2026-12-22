@@ -3,7 +3,8 @@
  *  - the decide controls follow whose turn it is, for every kind of step, and nobody else gets them;
  *  - an approver outside the reporting line gets one row with the approved fields, no profile or document link and no
  *    unpaid split, whole or date by date, for a request and for a cancellation;
- *  - a stand-in gets the cancellation that waits for the person they stand in for in the same row (migration 10500);
+ *  - a stand-in gets what waits for the person they stand in for in the same row (migration 10500): a cancellation, and a
+ *    request at a head's level;
  *  - afterwards they land on Approval History, which shows their own decision with the leave dates and nothing more;
  *  - what the page costs an approver with one assigned request (budget). */
 import { createElement } from 'react';
@@ -151,6 +152,24 @@ describe('an approver outside the reporting line', () => {
       expect(all(tree, 'tr').filter((r) => String(r.props?.id ?? '').length > 0)).toHaveLength(1);
     }
     expect((await page(other.ctx, visits[1])).redirect, 'the same link for a colleague').toContain('404');
+  });
+
+  it('the stand-in of a department head gets the request that waits for the head, and the buttons', async () => {
+    const hana = await f.hire('Hana Head', 'manager'), sara = await f.hire('Sara Standin');
+    await owner.db.update(schema.department).set({ headEmploymentId: hana.employmentId }).where(eq(schema.department.id, f.b.deptA));
+    await f.coverFor(hana, sara);
+    await f.levels(['direct_manager', 'department_head']);
+    const id = await f.apply(f.nurul), visits: Params[] = [{}, { task: 'leave', requestId: id }];
+    expect((await page(sara.ctx, visits[1])).redirect, 'not before the head\'s level').toContain('404');
+    await decideLeave(f.manager.ctx, { leaveRequestId: id, decision: 'approved' });
+    for (const params of visits) {
+      const { tree } = await page(sara.ctx, params), row = rowOf(tree, id);
+      expect(row, 'the request is listed').toBeDefined();
+      for (const fact of ['Nurul Aina', 'Annual', 'My cousin\'s wedding']) expect(text(row)).toContain(fact);
+      expect(links(row).filter((href) => /personnel|attachment/.test(href))).toEqual([]);
+      expect(idsWithControls(tree)).toEqual([id]);
+      expect(all(tree, 'tr').filter((r) => String(r.props?.id ?? '').length > 0)).toHaveLength(1);
+    }
   });
 
   it('a manager of another team gets it beside their own team\'s requests', async () => {
