@@ -1,0 +1,228 @@
+/** Board cd72cebb, Stage 1 — a shift's overtime windows stop applying from a date, and the check before it, on real clockings,
+ * closed pay months and the real background worker (core/attendance.ts, core/shift-ot-window-comparison-job.ts,
+ * packs/attendance/shift-window-comparison.ts, core/shift-ot-window-retirement.ts, migration 10440).
+ *
+ *  - The engine: before the end date a day counts the minutes inside the windows exactly as it always did; from it, the time past
+ *    the shift end, as on any shift without windows.
+ *  - The check lists what the last three closed months of each company would have been without the windows, employee by employee,
+ *    against figures worked out by hand here, and writes nothing but its own report.
+ *  - Days worked out by a Schedule Group's own overtime setting are compared through that owner.
+ *  - After HR ends the windows, earlier days and closed payroll keep what they have.
+ * The shift is 09:00 to 18:00 without a break, every day of the week; its windows are 07:00 to 09:00 and 18:00 to 19:00. All names
+ * are invented. */
+import {randomUUID} from 'node:crypto';
+import {and,asc,eq,sql} from 'drizzle-orm';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
+import {withTenant,type SessionContext} from '../db/client';
+import * as schema from '../db/schema';
+import {checkIn,checkOut,recomputeDayFigures} from '../core/attendance';
+import {hireEmployee} from '../core/org';
+import {assignDefaultShift,copyShift,createShift} from '../core/roster';
+import {acceptShiftWindowDifferences,endShiftWindows,shiftWindowRetirementView} from '../core/shift-ot-window-retirement';
+import {ATTENDANCE_POLICY_DAY_CLASSES} from '../lib/attendance-group-policy';
+import {prepareOvertimeStarter} from '../lib/overtime-pattern-starters';
+import {defaultScheduleOvertimeSetting,type ScheduleOvertimeSetting} from '../lib/schedule-overtime-setting';
+import {requirePackFor} from '../localization/registry';
+import {activateOvertimePattern,checkInTx,checkOutTx,ensureStandardRule,saveOvertimePatternDraft,saveScheduleGroupOvertimeSetting,scheduleGroupOvertimeSetting,
+ validateOvertimePatternActivation} from '../packs/attendance/service';
+import {createPayComponent} from '../packs/payroll/service';
+import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {restoreHistoricalAttendanceSubmission} from './helpers/attendance-submission-fixture';
+import {createPinnedHrDay} from './helpers/pinned-hr-day';
+import {seedShiftOtWindows,shiftOtWindowRows,type SeedWindow} from './helpers/shift-ot-windows';
+import {attendanceAndPayDigest,checkShift,closeMonth,groupAdmin,monthBefore} from './helpers/shift-window-fixture';
+
+const WINDOWS:SeedWindow[]=[{label:'Before',startTime:'07:00',endTime:'09:00'},{label:'Evening',startTime:'18:00',endTime:'19:00'}];
+const hrDay=createPinnedHrDay(),day=hrDay.day;
+let b:Base,ctx:SessionContext;
+beforeAll(migrateTestDb);
+afterAll(closeAll);
+beforeEach(async()=>{hrDay.pin();await resetDb();b=await seedBase();await setModule(b.tenantId,'attendance','active');await setModule(b.tenantId,'typed_pay_components',null);ctx=groupAdmin(b);});
+afterEach(()=>hrDay.release());
+
+let codes=0;
+async function shiftWith(windows:readonly SeedWindow[]=WINDOWS,over:{ruleId?:string}={}){
+ const code=`WIN_${++codes}`;
+ const {id}=await createShift(adminCtx(b),{code,name:`Fictional ${code}`,startTime:'09:00',endTime:'18:00',breakMinutes:0,weeklyPattern:[1,2,3,4,5,6,7],...over});
+ if(windows.length)await seedShiftOtWindows(b.tenantId,id,windows);
+ return id;
+}
+async function hireOn(shiftId:string,name:string,over:{companyId?:string;departmentId?:string}={}){
+ const {employmentId}=await hireEmployee(adminCtx(b),{person:{fullName:name,primaryEmail:`win-${randomUUID().slice(0,8)}@fixture.test`},companyId:over.companyId??b.companyId,
+  departmentId:over.departmentId??b.deptA,employmentType:'full_time',hiredOn:'2024-01-01'});
+ await assignDefaultShift(adminCtx(b),{employmentId,shiftId});
+ return employmentId;
+}
+/** Clocks one day in and out and returns its overtime minutes. */
+async function work(employmentId:string,date:string,inAt:string,outAt:string){
+ await checkIn(adminCtx(b),{employmentId,date,time:inAt});
+ return (await checkOut(adminCtx(b),{employmentId,date,time:outAt})).otMinutes;
+}
+
+describe('cd72cebb: a window applies to the dates before its end date only',()=>{
+ it('counts the minutes inside the windows until the day before, and the time past the shift end from the date',async()=>{
+  const ended='2026-07-09',shiftId=await shiftWith(WINDOWS.map(window=>({...window,retiredFrom:ended}))),plain=await shiftWith([]),open=await shiftWith();
+  // 07:30 to 20:00. In the windows: 90 before 09:00 and 60 of the evening. Past the shift end: 120.
+  const minutes=async(shift:string)=>{
+   const employmentId=await hireOn(shift,'Fictional long day'),out:Record<string,number|null>={};
+   for(const date of ['2026-07-07','2026-07-08','2026-07-09','2026-07-10'])out[date]=await work(employmentId,date,'07:30','20:00');
+   return out;
+  };
+  expect(await minutes(shiftId)).toEqual({'2026-07-07':150,'2026-07-08':150,'2026-07-09':120,'2026-07-10':120});
+  expect(await minutes(open),'windows without a date apply to every day').toEqual({'2026-07-07':150,'2026-07-08':150,'2026-07-09':150,'2026-07-10':150});
+  expect(await minutes(plain),'the same as a shift without windows').toEqual({'2026-07-07':120,'2026-07-08':120,'2026-07-09':120,'2026-07-10':120});
+  // A day before the date, worked out again later, still counts its windows.
+  const again=await hireOn(shiftId,'Fictional recalculated');
+  for(const date of ['2026-07-08','2026-07-09'])await work(again,date,'07:30','20:00');
+  const recalculated=(date:string)=>withTenant(ctx,async tx=>(await recomputeDayFigures(tx,ctx,{employmentId:again,date,checkInAt:'07:30:00',checkOutAt:'20:00:00'})).columns.otMinutes);
+  expect([await recalculated('2026-07-08'),await recalculated('2026-07-09')]).toEqual([150,120]);
+ },240_000);
+
+ it('a copied shift carries the windows and their end date',async()=>{
+  const shiftId=await shiftWith(WINDOWS.map(window=>({...window,retiredFrom:'2026-07-09'}))),copy=await copyShift(ctx,{shiftId});
+  expect((await shiftOtWindowRows(copy.id)).map(row=>[row.label,row.startTime,row.endTime,row.retiredFrom])).toEqual([['Before','07:00:00','09:00:00','2026-07-09'],['Evening','18:00:00','19:00:00','2026-07-09']]);
+ });
+});
+
+describe('cd72cebb: the check of closed payroll without the windows',()=>{
+ it('lists every difference of the last three closed months by employee, writes only its report, and the windows end from a future date',async()=>{
+  const shiftId=await shiftWith(),elsewhere=await shiftWith([]);
+  const period=(back:number)=>monthBefore(hrDay.today(),back),at=(back:number,date='10')=>`${period(back)}-${date}`;
+  const [other]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Second Sdn Bhd'}).returning({id:schema.company.id});
+  const [otherTeam]=await owner.db.insert(schema.department).values({tenantId:b.tenantId,companyId:other.id,name:'Fictional second team'}).returning({id:schema.department.id});
+  const ids:Record<string,string>={};
+  for(const name of ['even','late','early','changed','rest','unpaid','agreed','measured'])ids[name]=await hireOn(shiftId,`Fictional ${name}`);
+  ids.other=await hireOn(shiftId,'Fictional other company',{companyId:other.id,departmentId:otherTeam.id});
+  ids.elsewhere=await hireOn(elsewhere,'Fictional other shift');
+
+  // 45 minutes past the end, all of them inside the evening window: the same with and without it.
+  for(const back of [1,2,3])expect(await work(ids.even,at(back),'09:00','18:45')).toBe(45);
+  // 60 of 120 minutes are inside the window. The oldest month is outside the last three.
+  for(const back of [1,2,3,4])expect(await work(ids.late,at(back),'09:00','20:00')).toBe(60);
+  // An hour before the shift counts through the window only.
+  expect(await work(ids.early,at(1),'08:00','18:00')).toBe(60);
+  expect(await work(ids.changed,at(1),'09:00','19:00')).toBe(60);
+  // A rest day is all overtime with or without windows, so only the working day is compared.
+  await owner.db.insert(schema.rosterAssignment).values({tenantId:b.tenantId,employmentId:ids.rest,shiftDate:at(1),isRestDay:true});
+  expect(await work(ids.rest,at(1),'09:00','13:00')).toBe(240);
+  expect(await work(ids.rest,at(1,'11'),'09:00','18:30')).toBe(30);
+  // On no payslip of the closed run: nothing of theirs was paid by it.
+  expect(await work(ids.unpaid,at(1),'09:00','20:00')).toBe(60);
+  // Two approved requests: one keeps the figure the approver agreed, the other the figure Attendance measured.
+  for(const [name,requested,approved,method] of [['agreed',45,45,'requested'],['measured',120,60,'system_calculated']] as const){
+   expect(await work(ids[name],at(1),'09:00','20:00')).toBe(60);
+   await restoreHistoricalAttendanceSubmission(b,{employmentId:ids[name],attendanceDate:at(1),requestedOtMinutes:requested,approvedOtMinutes:approved,otApprovalMethod:method,
+    reason:'Fictional approved overtime',status:'approved',decidedAt:new Date(`${at(1)}T12:00:00Z`)});
+  }
+  // The second company closed only the month before last.
+  for(const back of [1,2])expect(await work(ids.other,at(back),'09:00','20:00')).toBe(60);
+  expect(await work(ids.elsewhere,at(1),'09:00','20:00')).toBe(120);
+  await owner.db.transaction(async tx=>{
+   await tx.execute(sql`set local session_replication_role='replica'`);
+   // What was recorded under settings that no longer apply, and the approver's figure on the day.
+   for(const [name,minutes] of [['changed',75],['agreed',45]] as const)await tx.update(schema.attendance).set({otMinutes:minutes}).where(eq(schema.attendance.employmentId,ids[name]));
+  });
+  const paid=['even','late','early','changed','rest','agreed','measured'].map(name=>ids[name]);
+  for(const back of [1,2,3,4])await closeMonth(b,period(back),paid);
+  await closeMonth(b,period(2),[ids.other],other.id);
+
+  const before=await attendanceAndPayDigest(),{report,steps}=await checkShift(ctx,shiftId);
+  expect(await attendanceAndPayDigest(),'the check writes nothing of attendance, pay or the shift').toEqual(before);
+  expect(steps,'every employee with a worked working day on the shift').toBe(9);
+  expect(report.months).toEqual([period(3),period(2),period(1)]);
+  const row=(name:string)=>{const found=report.rows.find(line=>line.employmentId===ids[name]);return found&&[found.recordedMinutes,found.proposedMinutes,found.differs,found.days];};
+  expect(row('even')).toEqual([135,135,false,[]]);
+  expect(row('late')).toEqual([180,360,true,[3,2,1].map(back=>({date:at(back),recorded:60,without:120}))]);
+  expect(row('early')).toEqual([60,0,true,[{date:at(1),recorded:60,without:0}]]);
+  expect(row('changed'),'today\'s settings give 60, not the recorded 75').toEqual([75,60,true,[{date:at(1),recorded:75,without:60,reason:'dayChanged'}]]);
+  expect(row('rest')).toEqual([30,30,false,[]]);
+  expect(row('agreed'),'the approver\'s figure does not depend on the windows').toEqual([45,45,false,[]]);
+  expect(row('measured')).toEqual([60,120,true,[{date:at(1),recorded:60,without:120}]]);
+  expect(row('other'),'the month its own company closed').toEqual([60,120,true,[{date:at(2),recorded:60,without:120}]]);
+  expect(row('unpaid')).toBeUndefined();expect(row('elsewhere')).toBeUndefined();
+  expect(report).toMatchObject({current:true,employees:8,days:3+3+1+1+1+1+1+1,differing:5,open:5});
+
+  const differing=['late','early','changed','measured','other'].map(name=>ids[name]),from=day(5);
+  await expect(endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:from})).rejects.toMatchObject({code:'differences'});
+  expect(await acceptShiftWindowDifferences(ctx,{shiftId,comparisonId:report.id,employmentIds:differing,reason:' Fictional new rule agreed '})).toEqual({accepted:5});
+  expect(await endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:from})).toEqual({retiredFrom:from});
+
+  // The rows stay, with the date; nothing of attendance or pay moved.
+  const {shift_ot_window:_windows,...kept}=before,after=await attendanceAndPayDigest();void _windows;
+  expect(after).toMatchObject(kept);
+  expect((await shiftOtWindowRows(shiftId)).map(window=>[window.label,window.startTime,window.endTime,window.retiredFrom])).toEqual([['Before','07:00:00','09:00:00',from],['Evening','18:00:00','19:00:00',from]]);
+  expect(await shiftWindowRetirementView(ctx,shiftId)).toMatchObject({retiredFrom:from,check:{report:{open:0,rows:expect.arrayContaining([expect.objectContaining({employmentId:ids.late,accepted:'Fictional new rule agreed'})])}}});
+  const events=await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId,shiftId),sql`${schema.domainEvent.eventType} like 'shift.ot-windows.%'`)).orderBy(asc(schema.domainEvent.occurredAt));
+  expect(events.map(event=>event.eventType).sort()).toEqual(['shift.ot-windows.differences-accepted','shift.ot-windows.retired']);
+  // The day before the date counts the windows, the date itself the time past the shift end.
+  vi.setSystemTime(new Date(`${day(6)}T12:00:00+08:00`));
+  expect(await work(ids.unpaid,day(4),'08:00','19:30'),'60 before the shift and 60 of the evening').toBe(120);
+  expect(await work(ids.unpaid,from,'08:00','19:30'),'the 90 past the shift end').toBe(90);
+  expect(await attendanceAndPayDigest()).toMatchObject({payroll_batch:before.payroll_batch,payslip:before.payslip,attendance_correction:before.attendance_correction});
+ },600_000);
+
+ it('a shift nobody used in a closed month gives an empty report and can be ended',async()=>{
+  const shiftId=await shiftWith(),employmentId=await hireOn(shiftId,'Fictional newcomer');
+  expect(await work(employmentId,`${monthBefore(hrDay.today(),1)}-10`,'09:00','20:00')).toBe(60);
+  const {report,steps}=await checkShift(ctx,shiftId);
+  expect(steps).toBe(0);
+  expect(report).toMatchObject({months:[],current:true,employees:0,days:0,differing:0,open:0,rows:[]});
+  expect(await endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:day(1)})).toEqual({retiredFrom:day(1)});
+ },120_000);
+});
+
+describe('cd72cebb: days worked out by a Schedule Group\'s own overtime setting',()=>{
+ async function pattern(){
+  const pack=requirePackFor('MY'),seed=pack.payComponents.defaults.find(row=>row.code===pack.payComponents.backfillCodes.overtime)!;
+  const earning=await createPayComponent(ctx,{...seed,code:'WIN_OT',name:'Fictional overtime',label:'Fictional overtime'});
+  const definition=prepareOvertimeStarter('ot15','day','earliest');definition.currency={code:'MYR',minorScale:2};
+  definition.eligibility={id:'eligible',type:'constant',value:true};definition.rates[0].when={id:'rate_eligible',type:'constant',value:true};
+  const tier=definition.rates[0].tiers[0];tier.mapping={earningItemId:earning.id,currency:'MYR'};
+  if(tier.payment.method!=='hourly')throw Error('Retain the standard fixture formula');
+  tier.payment.rate={id:'fictional_hourly',unit:'moneyPerHour',type:'literal',value:'12',currency:'MYR'};
+  const draft=await saveOvertimePatternDraft(ctx,{draft:{code:'WIN_'+randomUUID().slice(0,8),name:'Fictional pattern',creationCompanyId:b.companyId,companyIds:[b.companyId],definition}});
+  const validation=await validateOvertimePatternActivation(ctx,{versionId:draft.versionId,expectedRevision:draft.revision});
+  expect(validation.issues).toEqual([]);
+  await activateOvertimePattern(ctx,{versionId:draft.versionId,expectedRevision:draft.revision,validationDigest:validation.validationDigest!,effectiveFrom:day(1)});
+  return draft.versionId;
+ }
+ async function clock(employmentId:string,date:string,direction:'in'|'out',time:string){
+  const [capture]=await owner.db.insert(schema.attendanceClockCapture).values({tenantId:b.tenantId,employmentId,attendanceDate:date,direction,requestId:randomUUID(),
+   commandDigest:'a'.repeat(64),serverRecordedAt:new Date(Date.parse(`${date}T${time}+08:00`))}).returning();
+  return (direction==='in'?checkInTx:checkOutTx)(ctx,{employmentId,date,time,clockCaptureId:capture.id,preciseOrder:true});
+ }
+ it('are compared through that owner: the recorded calculation against the same day without the windows',async()=>{
+  const versionId=await pattern(),ruleId=(await ensureStandardRule(ctx)).id;
+  const setting:ScheduleOvertimeSetting={...defaultScheduleOvertimeSetting(versionId),approval:'auto',autoMethod:'actual',afterShift:true,roundingMode:'none',roundingStep:null,
+   patternVersionIds:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,versionId])) as ScheduleOvertimeSetting['patternVersionIds']};
+  await saveScheduleGroupOvertimeSetting(ctx,{ruleId,scope:{kind:'companies',companyIds:[b.companyId]},effectiveFrom:day(1),setting,expectedToken:(await scheduleGroupOvertimeSetting(ctx,{ruleId})).token,reason:'Fictional setting'});
+  const shiftId=await shiftWith([{label:'Evening',startTime:'18:00',endTime:'19:00'}],{ruleId});
+  const even=await hireOn(shiftId,'Fictional even'),late=await hireOn(shiftId,'Fictional late'),worked=day(2);
+  for(const [employmentId,out] of [[even,'18:40:00'],[late,'19:30:00']] as const){await clock(employmentId,worked,'in','09:00:00');await clock(employmentId,worked,'out',out);}
+  await closeMonth(b,worked.slice(0,7),[even,late]);
+  vi.setSystemTime(new Date(`${day(70)}T12:00:00+08:00`));
+  const before=await attendanceAndPayDigest(),{report}=await checkShift(ctx,shiftId);
+  expect(await attendanceAndPayDigest()).toEqual(before);
+  expect(before.attendance_overtime_calculation.startsWith('0:'),'the days have their own calculation').toBe(false);
+  const row=(employmentId:string)=>report.rows.find(line=>line.employmentId===employmentId);
+  expect(row(even)).toMatchObject({recordedMinutes:40,proposedMinutes:40,differs:false,days:[]});
+  expect(row(late)).toMatchObject({recordedMinutes:60,proposedMinutes:90,differs:true,days:[{date:worked,recorded:60,without:90}]});
+
+  await acceptShiftWindowDifferences(ctx,{shiftId,comparisonId:report.id,employmentIds:[late],reason:'Fictional reason'});
+  const from=day(75);await endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:from});
+  const minutes=async(date:string)=>{await clock(late,date,'in','09:00:00');await clock(late,date,'out','19:30:00');
+   const [stored]=await owner.db.select({n:schema.attendanceOvertimeCalculation.payableNumerator}).from(schema.attendanceOvertimeSource)
+    .innerJoin(schema.attendanceOvertimeCalculation,eq(schema.attendanceOvertimeCalculation.id,schema.attendanceOvertimeSource.currentCalculationId))
+    .where(and(eq(schema.attendanceOvertimeSource.employmentId,late),eq(schema.attendanceOvertimeSource.attendanceDate,date)));return Number(stored?.n);};
+  expect(await minutes(day(74))).toBe(60);
+  expect(await minutes(from)).toBe(90);
+ },600_000);
+});
+
+it('cd72cebb: a company-scoped administrator and an employee of the shift read the windows but never the report',async()=>{
+ const shiftId=await shiftWith();await checkShift(ctx,shiftId);
+ const scoped:SessionContext={...ctx,grants:[{role:'hr_admin',companyId:b.companyId}]};
+ expect(await shiftWindowRetirementView(scoped,shiftId)).toMatchObject({retiredFrom:null,check:null});
+ expect(await shiftWindowRetirementView({...ctx,roles:['employee'],grants:[{role:'employee',companyId:b.companyId}]},shiftId)).toBeNull();
+ expect(await withTenant(ctx,tx=>tx.select({id:schema.shiftOtWindowComparison.id}).from(schema.shiftOtWindowComparison))).toHaveLength(1);
+},120_000);

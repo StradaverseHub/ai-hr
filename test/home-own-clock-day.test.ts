@@ -102,7 +102,10 @@ beforeAll(async()=>{
   return row;
  });
  const fixed=await shiftRow({ruleId:rule.id,lateGraceMinutes:10});
- await owner.db.insert(S.shiftOtWindow).values([{tenantId:base.tenantId,shiftId:fixed,sortOrder:0,label:'Evening',startTime:'18:30:00',endTime:'21:00:00',minMinutes:30}]);
+ await owner.db.insert(S.shiftOtWindow).values([{tenantId:base.tenantId,shiftId:fixed,sortOrder:0,label:'Evening',startTime:'18:30:00',endTime:'21:00:00',minMinutes:30},
+  // cd72cebb: a window applies to the dates before its end date only.
+  {tenantId:base.tenantId,shiftId:fixed,sortOrder:1,label:'Ended yesterday',startTime:'21:00:00',endTime:'22:00:00',retiredFrom:YESTERDAY},
+  {tenantId:base.tenantId,shiftId:fixed,sortOrder:2,label:'Ends today',startTime:'22:00:00',endTime:'23:00:00',retiredFrom:TODAY}]);
  const other=await shiftRow({startTime:'08:00:00',endTime:'17:00:00'});
  // A rotation version can only start tomorrow or later: the bundle carries it and its shift, and the lookup finds no
  // version in force on yesterday or today, exactly as the live lookup does.
@@ -162,6 +165,8 @@ describe('the own clock day from one bundled statement',()=>{
    const group=subjects.find(s=>s.name==='schedule group')!;
    const [arrangedDay,datedDay]=await withTenant(group.ctx,tx=>Promise.all([yesterday,today].map(date=>clockScheduleForTx(tx,group.employmentId,date))),{readOnlySnapshot:true});
    expect([arrangedDay.start,datedDay.start]).toEqual(['09:00:00','08:00:00']);
+   const windows=await withTenant(group.ctx,async tx=>(await resolvedScheduleForTx(tx,group.employmentId,yesterday)).otWindows,{readOnlySnapshot:true});
+   expect(windows?.map(row=>row.label),'cd72cebb: the ended one is left out by both').toEqual(['Evening','Ends today']);
    await withTenant(group.ctx,async tx=>expect((await readOwnClockDayInputsTx(tx,group.employmentId,frozen)).memo(today)).toBeTruthy(),{readOnlySnapshot:true});
   }finally{vi.useRealTimers();}
  },120_000);
