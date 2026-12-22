@@ -34,7 +34,8 @@ export default async function TransactionSubmissionDetailPage({ params, searchPa
   const x = await getSubmission(s, submissionId, { lineFrom: Number.isInteger(from) && from > 0 ? from : 1 });
   if (!x && !(await masterSubmission(s, submissionId))) notFound();
   if (!x || x.mine) redirect(`/payroll/my-transaction-submission/${submissionId}`);
-  const open = stillOpen(x) && x.status !== 'returned';
+  // With HR; one returned for correction is with its submitter, and can only be rejected here.
+  const open = stillOpen(x) && x.status !== 'returned', returned = stillOpen(x) && x.status === 'returned';
   const accepts = x.periodState === 'open' || x.periodState === 'processed';
 
   return (
@@ -54,6 +55,7 @@ export default async function TransactionSubmissionDetailPage({ params, searchPa
               : <ReviewPanel id={x.id} version={x.version} status={x.status} periodOpen={accepts} />}
           </Card>
         : <Card className="p-4 text-sm" data-review-refused>{t('ownPayHint')}</Card>)}
+      {returned && x.canReview && <Card className="p-4"><ReviewPanel id={x.id} version={x.version} status={x.status} periodOpen={accepts} /></Card>}
       <SubmissionRecord x={x} />
     </div>
   );

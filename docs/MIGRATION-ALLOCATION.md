@@ -1,7 +1,7 @@
 # Payroll: Transaction Submission check before transfer (board 6e7d2d2f, plan revision 2, stage 2), 22 December 2026
 
 Reserve `10470_payroll_txn_submission_transfer_check`, journal index `13870`, timestamp `1795495010470`, SQL SHA-256
-`79511db2287b956b66e2e49c00ad771fa274591b4c3b3ee1414b2544099c6d23`. PROVISIONAL: the number is to be confirmed by the
+`00fd59ee1db79d15bb0a5152014746dc98d267641e81d5b5b88b22f6c3ecf889`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Built on the stage 1 branch, whose journal ends at `10460_payroll_txn_submission_config` (index
 `13860`), and never installed before it: a lower number arriving after a higher one is applied would be silently skipped.
 Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as

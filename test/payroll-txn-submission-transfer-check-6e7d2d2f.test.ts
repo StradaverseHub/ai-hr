@@ -280,6 +280,20 @@ describe('6e7d2d2f stage 2: after confirming', () => {
     expect(await detail(id)).toMatchObject({ status: 'resubmitted', round: 2 });
   });
 
+  it('can be rejected by HR while it is back with its submitter, so one whose submitter left does not stay open', async () => {
+    const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00')] });
+    await act(hr, id, 'start');
+    await act(hr, id, 'return', 'Fictional: wrong month');
+    await saveSubmissionConfig(w.admin, { id: configId, expectedVersion: 1, name: 'Fictional sites', description: null, active: true, masterIds: [], submitters: [], componentIds: [comm] });
+    expect(await codeOf(submitSubmission(clerk, { id, expectedVersion: await versionOf(id), today: TODAY }))).toBe('forbidden');
+    for (const decision of ['start', 'confirm', 'return'] as const) expect(await codeOf(act(hr, id, decision, 'Fictional'))).toBe('notEditable');
+    expect(await codeOf(act(hr, id, 'reject'))).toBe('reasonRequired');
+    expect(await codeOf(act(clerk, id, 'reject', 'Forged'))).toBe('forbidden');
+    await act(hr, id, 'reject', 'Fictional: keyed again by a colleague');
+    expect(await detail(id, clerk)).toMatchObject({ status: 'rejected', decisionReason: 'Fictional: keyed again by a colleague' });
+    for (const s of [hr, clerk]) expect(await sqlStateOf(direct(s, sql`update payroll_txn_submission set status = 'resubmitted', version = version + 1 where id = ${id}::uuid`))).toBe('42501');
+  });
+
   it('cannot go back while a transfer runs, nor once a row was transferred', async () => {
     const id = await oneGoodOneBad();
     await check(hr, id);

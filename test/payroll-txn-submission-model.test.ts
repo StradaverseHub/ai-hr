@@ -26,6 +26,9 @@ describe('6e7d2d2f: submission states', () => {
     expect(SUBMISSION_STATUSES.filter((to) => canTransition('reviewer', 'transfer_failed', to))).toEqual(['returned', 'transfer_failed', 'partly_transferred', 'transferred']);
     expect(SUBMISSION_STATUSES.filter((to) => canTransition('submitter', 'transfer_failed', to) || canTransition('submitter', 'confirmed', to))).toEqual([]);
   });
+  it('lets HR reject one that is back with its submitter, and nothing else', () => {
+    expect(SUBMISSION_STATUSES.filter((to) => canTransition('reviewer', 'returned', to))).toEqual(['rejected']);
+  });
   it('numbers references TS-year-five digits', () => {
     expect(submissionReference(2026, 7)).toBe('TS-2026-00007');
     expect(submissionReference(2027, 12345)).toBe('TS-2027-12345');

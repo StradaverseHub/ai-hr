@@ -9,7 +9,8 @@
 --    'payroll_txn_submission_check' (default lane) fills it and writes no payroll row. A transfer is started from a
 --    finished check of the submission as it stands, names itself on it (transfer_job_id) and leaves out the rows it refused.
 -- B. Statuses. 'transfer_failed': a transfer ran and no row went through; it can be transferred again or returned.
---    'confirmed' and 'transfer_failed' can go back to 'returned' while no row has been transferred.
+--    'confirmed' and 'transfer_failed' can go back to 'returned' while no row has been transferred. 'returned' can be
+--    rejected by a payroll administrator, so that a submission whose submitter has left does not stay open for good.
 -- C. Closing the rest. A payroll administrator closes the rows of a partly transferred submission that will not be
 --    transferred, with a reason, kept on each row; rest_closed_at on the submission then ends it: a closed row is never
 --    transferred and nothing on the submission changes again.
@@ -178,7 +179,7 @@ BEGIN
    END IF;
  ELSIF OLD.company_id = ANY (app.payroll_txn_review_company_ids()) THEN
    v_ok := (OLD.status, NEW.status) IN (('submitted','in_review'),('resubmitted','in_review'),('in_review','returned'),
-     ('in_review','rejected'),('in_review','confirmed'),('confirmed','confirmed'),('confirmed','transferred'),
+     ('in_review','rejected'),('in_review','confirmed'),('returned','rejected'),('confirmed','confirmed'),('confirmed','transferred'),
      ('confirmed','partly_transferred'),('confirmed','transfer_failed'),('confirmed','returned'),('transfer_failed','transfer_failed'),
      ('transfer_failed','transferred'),('transfer_failed','partly_transferred'),('transfer_failed','returned'),
      ('partly_transferred','partly_transferred'),('partly_transferred','transferred'))

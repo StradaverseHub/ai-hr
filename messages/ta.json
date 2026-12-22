@@ -12817,6 +12817,7 @@
       "ownPayHint": "This submission contains your own pay, so another payroll administrator must review it. The review buttons are not available to you.",
       "confirmedHint": "HR has confirmed this submission. Its rows reach payroll when HR transfers them.",
       "submitterAccessEnded": "The submitter's access was removed after this was sent. You can still confirm and transfer it.",
+      "returnedHint": "This submission is with the submitter for correction. If they can no longer correct it, reject it with a reason so that someone else can key it again.",
       "submitterBlockedPayItems": "The submitter may no longer submit these Pay Items: {items}. You can still confirm and transfer them.",
       "sendTitle": "Send to Individual Transaction",
       "checkBefore": "Check before transfer",

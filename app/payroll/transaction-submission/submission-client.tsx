@@ -396,7 +396,8 @@ export function WithdrawButton({ id, version, draft }: { id: string; version: nu
   );
 }
 
-/** A payroll administrator's decisions on one submission. Confirm only while its payroll takes transactions. */
+/** A payroll administrator's decisions on one submission. Confirm only while its payroll takes transactions. One that is with
+ *  its submitter for correction can only be rejected (the submitter may have left). */
 export function ReviewPanel({ id, version, status, periodOpen }: { id: string; version: number; status: string; periodOpen: boolean }) {
   const t = useTranslations('payroll.transactionSubmission');
   const router = useRouter();
@@ -414,16 +415,19 @@ export function ReviewPanel({ id, version, status, periodOpen }: { id: string; v
     <div className="space-y-3" data-review-panel>
       {message && <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">{message}</p>}
       {(status === 'submitted' || status === 'resubmitted') && <Button type="button" disabled={pending} onClick={() => act('start', t('reviewStarted'))}>{t('startReview')}</Button>}
-      {status === 'in_review' && (
+      {status === 'returned' && <p className="text-sm text-muted-foreground">{t('returnedHint')}</p>}
+      {(status === 'in_review' || status === 'returned') && (
         <div className="space-y-2">
           <label className="block space-y-1 text-sm">
             <span>{t('reason')}</span>
             <textarea className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={3} />
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" disabled={pending || !periodOpen} onClick={() => act('confirm', t('confirmed'))}>{t('confirm')}</Button>
-            <Button type="button" variant="outline" disabled={pending || !reason.trim()} onClick={() => act('return', t('returned'))}>{t('return')}</Button>
-            <Button type="button" variant="outline" disabled={pending || !reason.trim()} onClick={() => { if (window.confirm(t('rejectConfirm'))) act('reject', t('rejected')); }}>{t('reject')}</Button>
+            {status === 'in_review' && <>
+              <Button type="button" disabled={pending || !periodOpen} onClick={() => act('confirm', t('confirmed'))}>{t('confirm')}</Button>
+              <Button type="button" variant="outline" disabled={pending || !reason.trim()} onClick={() => act('return', t('returned'))}>{t('return')}</Button>
+            </>}
+            <Button type="button" variant="outline" disabled={pending || !reason.trim()} data-reject onClick={() => { if (window.confirm(t('rejectConfirm'))) act('reject', t('rejected')); }}>{t('reject')}</Button>
           </div>
         </div>
       )}

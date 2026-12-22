@@ -312,6 +312,17 @@ describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
     expect(draft).toContain('data-access-ended');
     expect(draft).not.toContain('data-row-editor');
     expect(await open(adminA, `${REVIEW}/${x.id}`)).toContain('data-access-ended');
+    // Returned to someone who can no longer correct it: HR can reject it, and do nothing else with it.
+    expect(await open(adminA, `${REVIEW}/${x.id}`)).not.toContain('data-reject');
+    state.session = adminA;
+    await submissionReviewAction({ op: 'start', id: x.id, expectedVersion: await versionOf(x.id) });
+    expect(await submissionReviewAction({ op: 'return', id: x.id, expectedVersion: await versionOf(x.id), reason: 'Fictional' })).toMatchObject({ ok: true });
+    const returned = await open(adminA, `${REVIEW}/${x.id}`);
+    expect(returned).toContain('data-reject');
+    expect(returned).toContain('reject it with a reason so that someone else can key it again');
+    expect(returned).not.toMatch(/data-transfer-panel|>Confirm<|>Return for correction</);
+    expect(await submissionReviewAction({ op: 'reject', id: x.id, expectedVersion: await versionOf(x.id), reason: 'Fictional: keyed again' })).toMatchObject({ ok: true });
+    expect(await open(adminA, `${REVIEW}/${x.id}`)).not.toContain('data-review-panel');
   });
 
   it('shows a closed payroll to the submitter and to HR, with the reporter\'s message', async () => {

@@ -17,7 +17,8 @@ export const isSubmissionStatus = (v: unknown): v is SubmissionStatus => SUBMISS
 
 /** Who may move a submission from one status to another. Mirrored by the database guard (app.payroll_txn_submission_guard,
  *  migrations 10180 to 10470), which refuses any other change whatever the screen sent. Back to the submitter after
- *  confirming only while no row has been transferred and no transfer runs (the guard asks both). */
+ *  confirming only while no row has been transferred and no transfer runs (the guard asks both). A returned one can be
+ *  rejected by HR: when its submitter has left, it is keyed again by someone else. */
 export type SubmissionActor = 'submitter' | 'reviewer';
 export const SUBMISSION_TRANSITIONS: Readonly<Record<SubmissionActor, readonly (readonly [SubmissionStatus, SubmissionStatus])[]>> = Object.freeze({
   submitter: [
@@ -27,7 +28,7 @@ export const SUBMISSION_TRANSITIONS: Readonly<Record<SubmissionActor, readonly (
   ],
   reviewer: [
     ['submitted', 'in_review'], ['resubmitted', 'in_review'],
-    ['in_review', 'returned'], ['in_review', 'rejected'], ['in_review', 'confirmed'],
+    ['in_review', 'returned'], ['in_review', 'rejected'], ['in_review', 'confirmed'], ['returned', 'rejected'],
     ['confirmed', 'confirmed'], ['confirmed', 'transferred'], ['confirmed', 'partly_transferred'], ['confirmed', 'transfer_failed'], ['confirmed', 'returned'],
     ['transfer_failed', 'transfer_failed'], ['transfer_failed', 'transferred'], ['transfer_failed', 'partly_transferred'], ['transfer_failed', 'returned'],
     ['partly_transferred', 'partly_transferred'], ['partly_transferred', 'transferred'],
