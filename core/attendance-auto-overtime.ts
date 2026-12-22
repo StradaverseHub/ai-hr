@@ -9,23 +9,26 @@
  *
  * THE JOB (core/attendance-auto-overtime-worker.ts) is a human-captured bulk job: it runs under the freshly resolved access
  * of the administrator who saved a setting, never as an anonymous system user. A save that switches the setting on queues
- * one at once; the nightly sweep queues one per customer. Nothing here files or withdraws a plan.
+ * one at once; so does a save of a Schedule Group's Overtime Setting, because a plan is bound to the setting it was filed
+ * under; and the nightly sweep queues one per customer. Nothing here files or withdraws a plan.
  */
 import { sql } from 'drizzle-orm';
 import { withTenant, type Grant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { isAdmin, isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
-import { AUTO_PREPLANNED_HORIZON_DAYS, autoOvertimeOn, type AutoOvertimeRevision } from '../lib/auto-preplanned-overtime';
+import { AUTO_PREPLANNED_HORIZON_DAYS, autoOvertimeOn, isAutoPreplannedRunResult, type AutoOvertimeRevision, type AutoPreplannedRunResult, type AutoPreplannedTrigger } from '../lib/auto-preplanned-overtime';
 import { plannedOvertimeMinutes } from '../lib/overtime-duration';
+import { pgSqlState } from '../lib/db-error';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { addDaysIso, isIsoDate } from '../lib/roster-month';
-import type { BulkJobProgress } from '../lib/bulk-job';
-import { BULK_JOB_BEING_INSTALLED, BulkJobError, bulkJobProgress, enqueueBulkJobTx, listBulkJobsTx } from './bulk-job';
+import { bulkJobActive } from '../lib/bulk-job';
+import { BULK_JOB_BEING_INSTALLED, BulkJobError, enqueueBulkJobTx, listBulkJobsTx } from './bulk-job';
 import { isModuleEnabled } from './entitlements';
 import { withAttendanceTenant } from './module-gate';
+import { employeesOnShiftsCte } from './shift-employees';
 
 export const AUTO_PREPLANNED_JOB = 'auto_preplanned_overtime';
-export type AutoPreplannedJobInput = { trigger: 'setting' | 'nightly'; shiftId?: string };
+export type AutoPreplannedJobInput = { trigger: AutoPreplannedTrigger; shiftId?: string };
 
 export type AutoOvertimeRefusal = 'notAllowed' | 'shiftNotFound' | 'times' | 'equalTimes' | 'date' | 'pastDate' | 'tooFar';
 /** A refusal the screen translates (admin.autoOvertime.refused.<code>). */
@@ -72,20 +75,37 @@ export const shiftsPlannedIn = (rows: readonly ShiftAutoOvertimeRow[], window: {
     autoOvertimeOn(revisions, window.from)?.enabled || revisions.some((r) => r.enabled && r.effectiveFrom > window.from && r.effectiveFrom <= window.to))
     .map(([shiftId]) => shiftId);
 
-/** Schedule Groups that use this shift and pay by the Approved Overtime method now or from a later date: there, an approved
- *  plan pays its full planned time even when less was worked, which HR must know before switching the setting on. */
-async function approvedOvertimeGroupsTx(tx: Tx, ctx: SessionContext, shiftId: string, today: string): Promise<string[]> {
-  const rows = await tx.execute<{ name: string }>(sql`
-    select distinct r.name from public.attendance_rule r
-    join public.attendance_group_policy_revision v on v.tenant_id=r.tenant_id and v.rule_id=r.id
-    where r.tenant_id=${ctx.tenantId}::uuid
-      and (exists (select 1 from public.attendance_rule_shift l where l.rule_id=r.id and l.shift_id=${shiftId}::uuid)
-        or r.id=(select s.rule_id from public.shift s where s.id=${shiftId}::uuid))
-      and v.policy->'overtime'->>'enabled'='true' and v.policy->'overtime'->>'approval'='auto' and v.policy->'overtime'->>'autoMethod'='preApproved'
-      and not exists (select 1 from public.attendance_group_policy_revision n where n.tenant_id=v.tenant_id and n.company_id=v.company_id
-        and n.rule_id=v.rule_id and n.effective_from>v.effective_from and n.effective_from<=${today}::date)
-    order by r.name limit 20`);
-  return rows.map((row) => row.name);
+/**
+ * Where an approved plan on this shift can pay its full planned time even when less was worked, which HR must know before
+ * switching the setting on:
+ *  - `groups`: Schedule Groups on the Approved Overtime method now or from a later date, for a group that uses the shift and for
+ *    the group of anyone who can be put on it in the window (rostered here from another group, say);
+ *  - `companies`: employers whose approved overtime counts as "requested" or "greater of". That older company policy decides
+ *    for people in no group with a dated setting today, and for a group whose setting leaves overtime to Manual approval.
+ * One statement whatever the number of people.
+ */
+async function fullPlanPaidTx(tx: Tx, ctx: SessionContext, shiftId: string, window: { from: string; to: string }): Promise<{ groups: string[]; companies: string[] }> {
+  const [row] = await tx.execute<{ groups: string[] | null; companies: string[] | null }>(sql`
+    with ${employeesOnShiftsCte(ctx.tenantId, [shiftId], window)},
+    people as (select distinct e.company_id, coalesce(e.attendance_rule_id,(select s.rule_id from public.shift s where s.id=${shiftId}::uuid),
+          (select standard.id from public.attendance_rule standard where standard.tenant_id=${ctx.tenantId}::uuid and standard.is_default)) as rule_id
+      from public.employment e where e.tenant_id=${ctx.tenantId}::uuid and e.id in (select id from asked)
+        and e.hired_on<=${window.to}::date and (e.terminated_on is null or e.terminated_on>=${window.from}::date)),
+    live as (select v.company_id, v.rule_id, v.effective_from<=${window.from}::date as in_force, v.policy->'overtime' as overtime
+      from public.attendance_group_policy_revision v where v.tenant_id=${ctx.tenantId}::uuid
+        and not exists (select 1 from public.attendance_group_policy_revision n where n.tenant_id=v.tenant_id and n.company_id=v.company_id
+          and n.rule_id=v.rule_id and n.effective_from>v.effective_from and n.effective_from<=${window.from}::date))
+    select (select array_agg(g.name order by g.name) from (select distinct r.name from public.attendance_rule r join live v on v.rule_id=r.id
+        where r.tenant_id=${ctx.tenantId}::uuid and v.overtime->>'enabled'='true' and v.overtime->>'approval'='auto' and v.overtime->>'autoMethod'='preApproved'
+          and (r.id=(select s.rule_id from public.shift s where s.id=${shiftId}::uuid)
+            or exists (select 1 from public.attendance_rule_shift l where l.rule_id=r.id and l.shift_id=${shiftId}::uuid)
+            or exists (select 1 from people p where p.rule_id=v.rule_id and p.company_id=v.company_id)) order by r.name limit 20) g) as groups,
+      (select array_agg(c.name order by c.name) from (select distinct co.legal_name as name from people p
+        join public.attendance_policy ap on ap.tenant_id=${ctx.tenantId}::uuid and ap.company_id=p.company_id and ap.ot_approval_calculation in ('requested','greater_of')
+        join public.company co on co.id=p.company_id
+        left join live v on v.company_id=p.company_id and v.rule_id=p.rule_id and v.in_force
+        where v.company_id is null or (v.overtime->>'enabled'='true' and v.overtime->>'approval'='manual') order by 1 limit 20) c) as companies`);
+  return { groups: row?.groups ?? [], companies: row?.companies ?? [] };
 }
 
 /**
@@ -116,12 +136,25 @@ export type ShiftAutoOvertimeView = {
   /** What applies today, when the last saved setting starts on a later date. */
   inForce: AutoOvertimeRevision | null;
   maySave: boolean;
+  /** Schedule Groups and employers for which an approved plan can pay its full planned time (fullPlanPaidTx). */
   approvedOvertimeGroups: string[];
+  fullPlanCompanies: string[];
   /** On, but no administrator who saved a setting still holds group-wide HR access, so no new plans are made. */
   stopped: boolean;
-  /** The reader's own latest run, for the counts and the refusals. */
-  lastRun: BulkJobProgress | null;
+  /** The reader's own run is queued or running. */
+  running: boolean;
+  /** The last finished run that covered this shift, whoever started it; null for a reader who may not save the setting. */
+  lastRun: AutoPreplannedLastRun | null;
 };
+/** `result` is null when the run did not finish. `shiftOnly`: a save of this shift started it, so it covered no other shift. */
+export type AutoPreplannedLastRun = { finishedAt: string; shiftOnly: boolean; result: AutoPreplannedRunResult | null };
+
+/** Row security shows the runs to group-wide administrators only, who are the ones who may save the setting. */
+async function lastRunTx(tx: Tx, ctx: SessionContext, shiftId: string): Promise<AutoPreplannedLastRun | null> {
+  const [row] = await tx.execute<{ finished_at: Date | string; shift_only: boolean; result: unknown }>(sql`select finished_at, shift_id is not null as shift_only, result
+    from public.shift_auto_overtime_run where tenant_id=${ctx.tenantId}::uuid and (shift_id is null or shift_id=${shiftId}::uuid) order by finished_at desc limit 1`);
+  return row ? { finishedAt: new Date(row.finished_at).toISOString(), shiftOnly: row.shift_only, result: isAutoPreplannedRunResult(row.result) ? row.result : null } : null;
+}
 
 /** What section 5 of the shift page shows. Null when Attendance is off for the customer. */
 export async function shiftAutoOvertimeView(ctx: SessionContext, shiftId: string): Promise<ShiftAutoOvertimeView | null> {
@@ -131,13 +164,15 @@ export async function shiftAutoOvertimeView(ctx: SessionContext, shiftId: string
     const revisions = await liveAutoOvertimeRevisionsTx(tx, ctx, today, shiftId);
     const latest = revisions.at(-1) ?? null, inForce = autoOvertimeOn(revisions, today);
     const on = revisions.some((row) => row.enabled);
-    const [lastRun] = on && ctx.userId ? await listBulkJobsTx(tx, ctx, AUTO_PREPLANNED_JOB, 1) : [];
+    const [own] = on && ctx.userId ? await listBulkJobsTx(tx, ctx, AUTO_PREPLANNED_JOB, 1) : [];
+    const { groups, companies } = await fullPlanPaidTx(tx, ctx, shiftId, autoPreplannedWindow());
     return {
       latest, inForce: latest && latest.effectiveFrom > today ? inForce : null,
       maySave: isGroupAdmin(withEffectiveGrants(ctx)),
-      approvedOvertimeGroups: await approvedOvertimeGroupsTx(tx, ctx, shiftId, today),
+      approvedOvertimeGroups: groups, fullPlanCompanies: companies,
       stopped: on && (await autoPreplannedSponsorTx(tx, ctx)) === null,
-      lastRun: lastRun ? bulkJobProgress(lastRun) : null,
+      running: own ? bulkJobActive(own.state) : false,
+      lastRun: latest ? await lastRunTx(tx, ctx, shiftId) : null,
     };
   });
 }
@@ -192,32 +227,49 @@ export async function saveShiftAutoOvertime(ctx: SessionContext, input: SaveShif
   });
 }
 
-export type NightlyAutoPreplannedStart = 'off' | 'no_sponsor' | 'queued' | 'already_queued';
+export type AutoPreplannedStart = 'off' | 'no_sponsor' | 'queued' | 'already_queued';
 /**
- * The nightly start (scripts/review-sweep.ts), one job per customer: queued when a setting is on for a date of the window or
- * an auto plan is still waiting for a decision (its day may since have changed). `agent` is the sweep's own context; the job
- * is admitted as the sponsoring administrator. A run missed for days needs no catch-up: every run covers the whole window.
+ * Queues one run over every shift, when a setting is on for a date of the window or an auto plan in it is still waiting or
+ * approved (its day, employer or Overtime Setting may since have changed). `base` only opens the read; the job is admitted as
+ * the sponsoring administrator, never as the caller. A run missed for days needs no catch-up: every run covers the whole window.
  */
-export async function startNightlyAutoPreplannedOvertime(agent: SessionContext): Promise<NightlyAutoPreplannedStart> {
+async function startFullRun(base: SessionContext, trigger: 'nightly' | 'rules'): Promise<AutoPreplannedStart> {
   const window = autoPreplannedWindow();
-  const start = await withTenant(agent, async (tx) => {
-    const planned = shiftsPlannedIn(await liveAutoOvertimeRevisionsTx(tx, agent, window.from), window).length > 0;
+  const start = await withTenant(base, async (tx) => {
+    const planned = shiftsPlannedIn(await liveAutoOvertimeRevisionsTx(tx, base, window.from), window).length > 0;
     if (!planned) {
-      const [waiting] = await tx.execute<{ any: boolean }>(sql`select exists(select 1 from public.attendance_correction
-        where tenant_id=${agent.tenantId}::uuid and auto_preplanned_shift_id is not null and status='pending' and attendance_date>=${window.from}::date) as any`);
-      if (!waiting?.any) return { needed: false as const };
+      const [live] = await tx.execute<{ any: boolean }>(sql`select exists(select 1 from public.attendance_correction
+        where tenant_id=${base.tenantId}::uuid and auto_preplanned_shift_id is not null and status in ('pending','approved') and attendance_date>=${window.from}::date) as any`);
+      if (!live?.any) return { needed: false as const };
     }
-    return { needed: true as const, sponsor: await autoPreplannedSponsorTx(tx, agent) };
+    return { needed: true as const, sponsor: await autoPreplannedSponsorTx(tx, base) };
   });
   if (!start.needed) return 'off';
   const sponsor = start.sponsor;
   if (!sponsor) return 'no_sponsor';
   return withTenant(sponsor, async (tx) => {
-    // A worker that has been down for days must not find one waiting run per night: they would all do the same work.
+    // A worker that has been down for days must not find one waiting run per night: they would all do the same work. A run
+    // that has not started yet reads the settings as they are when it does, so it answers a change made now as well.
     const [open] = await tx.execute<{ any: boolean }>(sql`select exists(select 1 from public.bulk_job where kind=${AUTO_PREPLANNED_JOB}
-      and state='queued' and input->>'trigger'='nightly') as any`);
+      and state='queued' and input->>'shiftId' is null) as any`);
     if (open?.any) return 'already_queued';
-    await enqueueBulkJobTx(tx, sponsor, { kind: AUTO_PREPLANNED_JOB, input: { trigger: 'nightly' } satisfies AutoPreplannedJobInput });
+    await enqueueBulkJobTx(tx, sponsor, { kind: AUTO_PREPLANNED_JOB, input: { trigger } satisfies AutoPreplannedJobInput });
     return 'queued';
   });
+}
+/** The nightly start (scripts/review-sweep.ts), one job per customer. `agent` is the sweep's own context. */
+export const startNightlyAutoPreplannedOvertime = (agent: SessionContext) => startFullRun(agent, 'nightly');
+/**
+ * After a Schedule Group's Overtime Setting was saved (its transaction has committed): the waiting plans that are bound to the
+ * setting before it are filed again without waiting for the night. The administrator who saved may look after a few companies
+ * only, so the run is the sponsor's. Never throws: the setting is saved whatever happens here, and the nightly run does the
+ * same work.
+ */
+export async function startAutoPreplannedAfterRuleChange(ctx: SessionContext): Promise<AutoPreplannedStart | 'failed'> {
+  try {
+    return isModuleEnabled(ctx, 'attendance') ? await startFullRun(ctx, 'rules') : 'off';
+  } catch (error) {
+    if (!(error instanceof BulkJobError)) console.error('[auto pre-planned overtime] the run after an Overtime Setting change was not queued; the nightly run covers it', pgSqlState(error) ?? (error as Error).name);
+    return 'failed';
+  }
 }

@@ -45,7 +45,7 @@ import { hasGrantFor, isGroupAdmin, withEffectiveGrants } from '../lib/authz-mod
 import { prepareAttendanceWorkflowSnapshotTx, snapshotAttendanceWorkflowTx, assertCanDecideAttendanceApplicationTx, actionableAttendanceApplicationIdsTx, decideAttendanceWorkflowStageTx, attendanceWorkflowsForTx, AttendanceWorkflowError } from './attendance-workflow';
 import { attendanceApplicationType } from '../lib/attendance-workflow';
 import { plannedOvertimeMinutes } from '../lib/overtime-duration';
-import { autoPreplannedWithdrawalReason, type AutoPreplannedWithdrawal } from '../lib/auto-preplanned-overtime';
+import { autoPreplannedWithdrawalReason, mayWaitSideBySide, type AutoPreplannedWithdrawal, type WaitingRequest } from '../lib/auto-preplanned-overtime';
 import { and, asc, desc, eq, getTableColumns, gt, gte, ilike, inArray, isNotNull, isNull, lte, or, sql, type Column, type SQL, type Table } from 'drizzle-orm';
 import { decodeJsonRow, jsonRowSql, projectFields } from '../db/json-row';
 import { decodeJsonFieldRows, jsonFieldsSql, jsonRowsSql } from '../db/json-fields';
@@ -133,7 +133,7 @@ import {
 import { extendedMinutesAfterShiftEnd, findReplacementLeaveTypeIdTx, maybeAutoAccrueOnApprovalTx } from './toil';
 // r336 cbfa8b0b — the ONE double-claim predicate, shared with core/replacement-request.ts. See that file's
 // header for why a second copy of the rule here would have been the defect rather than the fix.
-import { assertNoCreditClaimForDatesTx } from './credit-ot-overlap';
+import { assertAutoPlanMayBeApprovedTx, assertNoCreditClaimForDatesTx } from './credit-ot-overlap';
 import {
   assignment,
   attendance,
@@ -4321,7 +4321,7 @@ function normalizeAttendanceCorrectionRequest(input:AttendanceCorrectionRequestI
 const retryAttendanceSubmissionExclusively = new Error('Attendance submission requires the exclusive configuration path.');
 
 async function prepareAttendanceCorrectionInputTx(
- tx:Tx,ctx:SessionContext,input:AttendanceCorrectionRequestInput,access:'shared'|'exclusive'|'held'='exclusive',
+ tx:Tx,ctx:SessionContext,input:AttendanceCorrectionRequestInput,access:'shared'|'exclusive'|'held'='exclusive',auto=false,
 ){
  ctx=captureAttendanceContext(ctx);assertModuleGate(ctx,'attendance');
  const {p,hasOt,clockChanges,checkIn,checkOut,requestedOtMinutes,reason,plannedStartTime,plannedEndTime,otReasonCategory,remark,requestKind,unclockedWork}=normalizeAttendanceCorrectionRequest(input);
@@ -4463,8 +4463,16 @@ async function prepareAttendanceCorrectionInputTx(
         await assertNoCreditClaimForDatesTx(tx, p.employmentId, [p.date]);
       }
     }
- const pending=await tx.select({id:attendanceCorrection.id}).from(attendanceCorrection).where(and(eq(attendanceCorrection.employmentId,p.employmentId),eq(attendanceCorrection.attendanceDate,p.date),eq(attendanceCorrection.status,'pending'))).limit(1);if(pending.length)throw new AttendanceCorrectionPendingError();
+ await assertNothingWaitingTx(tx,p.employmentId,p.date,{auto,overtime:requestedOtMinutes!==null});
  return {employmentId:p.employmentId,date:p.date,clockChanges,checkIn,checkOut,requestedOtMinutes,reason,plannedStartTime,plannedEndTime,otReasonCategory,remark,requestKind,unclockedWork};
+}
+/** One waiting request per employee and date, except that an undecided auto pre-planned overtime plan and a request without
+ * overtime (a clock correction, a clocking removal) wait side by side (cd72cebb, lib/auto-preplanned-overtime.ts). The
+ * caller holds the employee's own key; the partial unique indexes of migration 10430 are the last word. */
+async function assertNothingWaitingTx(tx:Tx,employmentId:string,date:string,request:WaitingRequest){
+ const waiting=await tx.select({autoShiftId:attendanceCorrection.autoPreplannedShiftId,minutes:attendanceCorrection.requestedOtMinutes}).from(attendanceCorrection)
+  .where(and(eq(attendanceCorrection.employmentId,employmentId),eq(attendanceCorrection.attendanceDate,date),eq(attendanceCorrection.status,'pending'))).limit(3);
+ if(waiting.some(row=>!mayWaitSideBySide(request,{auto:row.autoShiftId!==null,overtime:row.minutes!==null})))throw new AttendanceCorrectionPendingError();
 }
 /** Canonical preflight for supplied transactions and reviewed work always takes exclusive Access. */
 /** `access` 'held': the caller already holds the Access lock (a checkpoint preview holds it shared), so this never asks for
@@ -4496,7 +4504,7 @@ function attendanceCorrectionSubmissionFailure(error:unknown):never{
     let cause: unknown = error;
     for (let depth = 0; cause && typeof cause === 'object' && depth < 5; depth++) {
       const dbError = cause as { code?: string; constraint_name?: string; constraint?: string; cause?: unknown };
-      if (dbError.code === '23505' && (dbError.constraint_name ?? dbError.constraint) === 'attendance_correction_one_pending_uq') {
+      if (dbError.code === '23505' && ['attendance_correction_one_pending_uq','attendance_correction_one_pending_ot_uq'].includes(dbError.constraint_name ?? dbError.constraint ?? '')) {
         throw new AttendanceCorrectionPendingError();
       }
       cause = dbError.cause;
@@ -4975,6 +4983,8 @@ export async function decideAttendanceCorrection(
       const dayType = sched.dayType;
       const hasClockCorrection = cor.proposedCheckIn != null || cor.clockChanges != null;
       const hasOtRequest = cor.requestedOtMinutes != null;
+      // cd72cebb: an auto plan may have waited beside the employee's Replacement Credit claim. The day is cash or time in lieu.
+      if(cor.autoPreplannedShiftId)await assertAutoPlanMayBeApprovedTx(tx,cor.employmentId,cor.attendanceDate);
       if(hasOtRequest&&Object.keys(sched.manualOtRows??{}).length)throw new Error('Return this day’s manual overtime rows to Auto before deciding an aggregate overtime request.');
       // 1e9145d4 — THE DEFERRED CASE, and the whole point of the item. An OT-only plan for a day that has
       // not happened yet cannot be measured against anything and must not create an attendance row (see the
@@ -6996,8 +7006,9 @@ export async function lockAutoPreplannedSubjectTx(tx: Tx, ctx: SessionContext, e
   await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, [employmentId]);
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.tenantId + ':' + employmentId}, 0))`);
 }
-/** Files one plan through the ordinary submission owner, for the employee's own workflow. The employee's own open request,
- *  approved plan, counted overtime or Replacement Credit claim for the date refuses it exactly as it would refuse theirs. */
+/** Files one plan through the ordinary submission owner, for the employee's own workflow. The employee's own open overtime
+ *  request, approved plan, counted overtime or Replacement Credit claim for the date refuses it exactly as it would refuse
+ *  theirs. Their waiting clock correction does not: the two wait side by side (mayWaitSideBySide). */
 export async function fileAutoPreplannedOvertimeTx(tx: Tx, ctx: SessionContext, p: {
   employmentId: string; date: string; shiftId: string; startTime: string; endTime: string; reason: string;
 }): Promise<{ correctionId: string }> {
@@ -7008,7 +7019,7 @@ export async function fileAutoPreplannedOvertimeTx(tx: Tx, ctx: SessionContext, 
   try {
     await joinAttendanceAccessTx(tx, ctx);
     const data = await prepareAttendanceCorrectionInputTx(tx, ctx, { employmentId: p.employmentId, date: p.date, requestedOtMinutes,
-      plannedStartTime: p.startTime, plannedEndTime: p.endTime, reason: p.reason, requestKind: 'self_overtime' }, 'held');
+      plannedStartTime: p.startTime, plannedEndTime: p.endTime, reason: p.reason, requestKind: 'self_overtime' }, 'held', true);
     return await insertAttendanceCorrectionRequestTx(tx, ctx, { ...data, autoPreplannedShiftId: p.shiftId });
   } catch (error) { return attendanceCorrectionSubmissionFailure(error); }
 }
@@ -7037,6 +7048,22 @@ export async function withdrawUntouchedAutoPreplannedTx(tx: Tx, ctx: SessionCont
       autoPreplannedShiftId: plan.autoPreplannedShiftId, cancellationReason },
   });
   return 'withdrawn';
+}
+
+/** Whether an application filed now for the plan's date would be bound to another employer or another dated Overtime Setting
+ *  than the plan was: the submission owner's own resolution (prepareAttendanceCorrectionInsertSourceTx) against the plan's
+ *  immutable contract. False whenever either cannot be told, so a plan is never replaced by one that would be no better bound. */
+export async function autoPreplannedPlanOutdatedTx(tx: Tx, ctx: SessionContext, p: { correctionId: string; employmentId: string; date: string }): Promise<boolean> {
+  const [filed] = await tx.select({ companyId: attendancePolicyRequestContract.companyId, binding: attendancePolicyRequestContract.policyBinding })
+    .from(attendancePolicyRequestContract)
+    .where(and(eq(attendancePolicyRequestContract.correctionId, p.correctionId), eq(attendancePolicyRequestContract.tenantId, ctx.tenantId))).limit(1);
+  const company = (await provenCompanyDatesTx(tx, [p])).get(`${p.employmentId}|${p.date}`);
+  if (!filed?.companyId || !company?.companyId || company.reason) return false;
+  const context = await attendancePolicyExecutionContextTx(tx, ctx, { employmentId: p.employmentId, date: p.date });
+  if (context.state === 'unavailable') return false;
+  const binding = context.state === 'policy' ? attendancePolicyTraceBinding(context) : null;
+  if (context.state === 'policy' && !binding) return false;
+  return company.companyId !== filed.companyId || !isDeepStrictEqual(filed.binding ?? null, binding);
 }
 
 /** One row of "My requests" — every request this employee has filed, whatever it was for. */
@@ -7114,6 +7141,8 @@ async function hasPendingAttendanceCorrectionInDayHistoryTx(tx: Tx, employmentId
         where pending.employment_id = ${employmentId}::uuid
           and pending.attendance_date = ${date}::date
           and pending.status = 'pending'
+          -- cd72cebb: an undecided auto plan is not the employee's request and does not stop them correcting the day.
+          and pending.auto_preplanned_shift_id is null
           and not exists (
             select 1 from public.attendance_correction newer
             where newer.employment_id = pending.employment_id
@@ -8442,8 +8471,7 @@ export async function requestOwnClockRemoval(ctx:SessionContext,p:{punchId:strin
     if(payroll.some(batch=>batch.status==='closed'))throw new AttendancePayrollClosedError();
     await tx.select({id:attendance.id}).from(attendance).where(eq(attendance.id,target.punch.attendanceId)).for('update');
     await assertDayNotOwnedByCorrectionTx(tx,me.employmentId,date);
-    const [pending]=await tx.select({id:attendanceCorrection.id}).from(attendanceCorrection).where(and(eq(attendanceCorrection.employmentId,me.employmentId),eq(attendanceCorrection.attendanceDate,date),eq(attendanceCorrection.status,'pending'))).limit(1);
-    if(pending)throw new AttendanceCorrectionPendingError();
+    await assertNothingWaitingTx(tx,me.employmentId,date,{auto:false,overtime:false});
     const rows=await punchesForCorrectionTx(tx,me.employmentId,date);
     if(clockFingerprint(rows)!==p.baseline)throw new ClockDataChangedError();
     const active=rows.filter(row=>!row.voidedAt),schedule=await clockScheduleForTx(tx,me.employmentId,date);

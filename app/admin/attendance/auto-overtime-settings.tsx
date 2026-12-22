@@ -1,9 +1,9 @@
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { ShiftAutoOvertimeForm } from '@/components/shift-auto-overtime-form';
 import { SectionCard } from '@/components/ui/section-card';
 import type { ShiftAutoOvertimeView } from '@/core/attendance-auto-overtime';
-import { isAutoPreplannedRunResult, type AutoOvertimeRevision } from '@/lib/auto-preplanned-overtime';
-import { bulkJobActive } from '@/lib/bulk-job';
+import type { AutoOvertimeRevision } from '@/lib/auto-preplanned-overtime';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { addDaysIso } from '@/lib/roster-month';
@@ -12,7 +12,8 @@ import { saveShiftAutoOvertimeAction } from './auto-overtime-actions';
 /**
  * Board cd72cebb — section 5 of the shift page. A form of its own with its own save (core/attendance-auto-overtime.ts
  * saveShiftAutoOvertime), like the shift's pay settings above it, so a basic shift edit never touches it. An administrator
- * who may not save it (a shift is shared by every company) reads it. What the last background run did is shown below it.
+ * who may not save it (a shift is shared by every company) reads it. What the last background run did, whoever started it, is
+ * shown below it to every administrator who may save the setting, with the plans that are theirs to withdraw.
  */
 export async function AutoOvertimeSettings({ shiftId, view }: { shiftId: string; view: ShiftAutoOvertimeView }) {
   const t = await getTranslations('admin.autoOvertime');
@@ -20,8 +21,7 @@ export async function AutoOvertimeSettings({ shiftId, view }: { shiftId: string;
   const { latest, inForce } = view;
   const says = (row: AutoOvertimeRevision | null) => row?.enabled ? t('stateOn', { start: row.startTime ?? '', end: row.endTime ?? '' }) : t('stateOff');
   const upcoming = latest !== null && latest.effectiveFrom > today;
-  const run = view.lastRun, result = run && isAutoPreplannedRunResult(run.result) ? run.result : null;
-  const running = run !== null && bulkJobActive(run.state);
+  const run = view.lastRun, result = run?.result ?? null;
   return (
     <SectionCard id="auto-overtime" index={5} title={t('title')} description={t('description')} className="scroll-mt-6" bodyClassName="space-y-4">
       {latest && (
@@ -44,6 +44,7 @@ export async function AutoOvertimeSettings({ shiftId, view }: { shiftId: string;
           minDate={today}
           maxDate={addDaysIso(today, 366)}
           approvedOvertimeGroups={view.approvedOvertimeGroups}
+          fullPlanCompanies={view.fullPlanCompanies}
         />
       ) : <p className="text-sm text-muted-foreground" data-auto-overtime-read-only>{t('readOnly')}</p>}
       <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
@@ -51,20 +52,36 @@ export async function AutoOvertimeSettings({ shiftId, view }: { shiftId: string;
         <li>{t('noteSkips')}</li>
         <li>{t('noteNormalTime')}</li>
         <li>{t('noteChanges')}</li>
+        <li>{t('noteRules')}</li>
       </ul>
-      {run && (
+      {(view.running || run) && (
         <div className="space-y-1 border-t border-border pt-3 text-xs text-muted-foreground" data-auto-overtime-last-run>
-          {running && <p>{t('running')}</p>}
-          {!running && result && (
-            <p>{t('lastRun', { date: formatDmyTime(run.finishedAt ?? run.createdAt), from: formatDmy(result.from), to: formatDmy(result.to), created: result.created, withdrawn: result.withdrawn })}</p>
+          {view.running && <p>{t('running')}</p>}
+          {run && !result && <p className="text-destructive">{t('lastRunFailed', { date: formatDmyTime(run.finishedAt) })}</p>}
+          {run && result && (
+            <p>{t('lastRun', { date: formatDmyTime(run.finishedAt), scope: run.shiftOnly ? 'shift' : 'all', from: formatDmy(result.from), to: formatDmy(result.to), created: result.created, withdrawn: result.withdrawn })}</p>
           )}
-          {!running && !result && <p className="text-destructive">{t('lastRunFailed', { date: formatDmyTime(run.finishedAt ?? run.createdAt) })}</p>}
-          {!running && result && (result.refused > 0 || result.failed > 0) && (
+          {result && (result.refused > 0 || result.failed > 0) && (
             <div className="text-destructive">
               <p>{t('lastRunRefused', { count: result.refused + result.failed })}</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-5">
                 {result.refusals.map((row) => <li key={`${row.code}|${row.date}`}>{t('refusalRow', { employee: row.code ?? '—', date: formatDmy(row.date), reason: row.message })}</li>)}
               </ul>
+            </div>
+          )}
+          {result && result.outdated > 0 && (
+            <div className="text-destructive" data-auto-overtime-outdated>
+              <p>{t('outdated', { count: result.outdated })}</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {result.outdatedPlans.map((row) => (
+                  <li key={row.id}>
+                    <Link href={`/attendance/application-history/${row.id}`} className="underline">
+                      {t('outdatedRow', { employee: row.code ?? '—', date: formatDmy(row.date), state: row.approved ? 'approved' : 'waiting', cause: row.cause })}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1">{t('outdatedHow')}</p>
             </div>
           )}
         </div>

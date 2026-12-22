@@ -73,14 +73,16 @@ export async function detectMissedClockOuts(sponsor:SessionContext,input:LoopDet
   for(const [employmentId,rows] of range)for(const row of rows)
    days.set(`${employmentId}:${row.date}`,{checkIn:clockOf(row.checkInAt),checkOut:clockOf(row.checkOutAt),shiftStart:row.shiftStart,shiftEnd:row.shiftEnd});
  }
- // Corrections the employee already sent for these days, as the attendance owner stores them.
+ // Clock corrections the employee already sent for these days, as the attendance owner stores them. An overtime request
+ // waiting for the same day (requestedOtMinutes set; cd72cebb files one for every planned day) corrects no clocking, so it
+ // never stands in for one: the Pre-salary checks' own filter.
  const pending=new Set<string>();
  if(ids.length){
   await withTenant(sponsor,async tx=>{
    for(let offset=0;offset<ids.length;offset+=500){
     const rows=await tx.select({employmentId:attendanceCorrection.employmentId,date:attendanceCorrection.attendanceDate}).from(attendanceCorrection)
      .where(and(inArray(attendanceCorrection.employmentId,ids.slice(offset,offset+500)),gte(attendanceCorrection.attendanceDate,start),lte(attendanceCorrection.attendanceDate,to),
-      eq(attendanceCorrection.status,'pending'),isNull(attendanceCorrection.cancelledAt)));
+      isNull(attendanceCorrection.requestedOtMinutes),eq(attendanceCorrection.status,'pending'),isNull(attendanceCorrection.cancelledAt)));
     for(const row of rows)pending.add(`${row.employmentId}:${row.date}`);
    }
   });

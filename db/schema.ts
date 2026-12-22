@@ -4958,9 +4958,16 @@ export const attendanceCorrection = pgTable(
     // ADR-0069 data-integrity: at most ONE pending request per (employment, date) — stops a clock-fix and a
     // separate OT-only request for the same date both approving and clobbering each other on the attendance
     // upsert. Partial unique so decided rows don't collide with a fresh request for the same date.
+    // cd72cebb (10430): of the requests a PERSON files. An undecided auto plan may wait beside a clock correction
+    // (lib/auto-preplanned-overtime.ts mayWaitSideBySide); the clobbering above cannot happen between those two, because
+    // approving the correction re-asserts an approved plan and approving the plan writes overtime only.
     uniqueIndex('attendance_correction_one_pending_uq')
       .on(t.employmentId, t.attendanceDate)
-      .where(sql`status = 'pending'`),
+      .where(sql`status = 'pending' and auto_preplanned_shift_id is null`),
+    // cd72cebb (10430): and never two waiting requests for overtime on one date, whoever filed them.
+    uniqueIndex('attendance_correction_one_pending_ot_uq')
+      .on(t.employmentId, t.attendanceDate)
+      .where(sql`status = 'pending' and requested_ot_minutes is not null`),
     // 1e9145d4 (migration 0424) — "the approved, not-yet-applied OT plan for this employee on this day".
     // Partial, so it indexes the handful of live plans rather than every correction ever decided.
     //
@@ -5469,6 +5476,25 @@ export const shiftAutoOvertime = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('shift_auto_overtime_revision_uq').on(t.tenantId, t.shiftId, t.revision)],
+);
+/**
+ * cd72cebb (migration 10430) — what each finished run of the Auto Pre-Planned Overtime job did, append-only, for every
+ * administrator who may save the setting (a bulk job itself is visible to the person it ran as only). `shiftId` is null for a
+ * run over every shift. `causes`: short hashes of the problems found (core/attendance-auto-overtime-worker.ts).
+ */
+export const shiftAutoOvertimeRun = pgTable(
+  'shift_auto_overtime_run',
+  {
+    jobId: uuid('job_id').primaryKey(),
+    tenantId: tenantId(),
+    shiftId: uuid('shift_id'),
+    trigger: text('trigger').notNull(),
+    completed: boolean('completed').notNull(),
+    result: jsonb('result'),
+    causes: text('causes').array().notNull().default(sql`'{}'::text[]`),
+    finishedAt: timestamp('finished_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('shift_auto_overtime_run_latest_idx').on(t.tenantId, t.finishedAt.desc())],
 );
 
 // The per-employee "expected" schedule the time engine consumes (C2). One concrete (employment, date) →

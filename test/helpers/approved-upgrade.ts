@@ -813,7 +813,7 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13740,when:1795495010340,tag:'10340_attendance_sequential_sources'},
  // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
  {idx:13760,when:1795495010360,tag:'10360_person_statutory_admin_scope'},
- // 22 Dec 2026 (board cd72cebb Stage 2, 10430, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date. Additive.
+ // 22 Dec 2026 (board cd72cebb Stage 2, 10430, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date; attendance_correction_one_pending_uq is recreated for requests a person files, beside a new one for overtime requests.
  {idx:13830,when:1795495010430,tag:'10430_shift_auto_overtime'},
  // 22 Dec 2026 (board cd72cebb Stage 1, 10440, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (three tables, two trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
  {idx:13840,when:1795495010440,tag:'10440_shift_ot_window_retirement'},
@@ -954,7 +954,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10310_toil_expiry_basis':'8a4b84bd164dc97ffc9d96e9edd4aac547782b3cae7d197438f7db402d5b922b',
  '10340_attendance_sequential_sources':'00e26d201a83032e2f748b2e0296095cf58e2219c816ce533b2c76910a034306',
  '10360_person_statutory_admin_scope':'690ca93dbcf201f6071425bfeedf3322080376ab8a67440bb7e0232223867a31',
- '10430_shift_auto_overtime':'a24394c2780997fc00bce2445189e3587cfd9fcdf76c0713c7115ddcfa1bdc33',
+ '10430_shift_auto_overtime':'dd3c25fd1b3c7b8a134e39aafc9c48795f025a8bdc95ebe245dafa4153be51f3',
  '10440_shift_ot_window_retirement':'a9fd49b6b00bf13e9118f51ae386510d330a87c2c3d8746623fc669307c93e07',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',

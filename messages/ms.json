@@ -8260,6 +8260,8 @@
       "closeBlockedReprocessRunning": "Proses ini tidak boleh ditutup semasa proses semula masih berjalan padanya. Tunggu sehingga proses semula selesai, kemudian tutup semula.",
       "closeBlockedReprocessFailed": "Proses ini tidak boleh ditutup: proses semula terkini gagal bagi {n} pekerja: {names}. Betulkan masalah yang dilaporkan dan proses semula mereka, kemudian tutup semula.",
       "closeBlockedAndMore": " dan {n} lagi",
+      "closeBlockedOvertimeHeld": "Proses ini tidak boleh ditutup: kerja lebih masa bagi {n} hari belum boleh digunakan oleh Gaji: {names}. Buat keputusan bagi permohonan kerja lebih masa yang masih menunggu untuk hari ini, atau betulkan kehadirannya, kemudian tutup semula.",
+      "closeBlockedAndMoreDays": " dan {n} lagi",
       "reprocessStopped_LATER_CYCLE_FINALIZED": "Kitaran gaji yang kemudian telah dimuktamadkan. Keputusan tersimpan kekal sah. Semak dan buka semula kitaran itu sebelum mengubah bayaran terdahulu.",
       "reprocessCheckTax": "Semak kesediaan cukai ({n})",
       "reprocessCheckPending": "Semak {n} pekerja yang masih menunggu",
@@ -9539,6 +9541,8 @@
         "failed": "Gagal"
       },
       "transactionAfterLeaving": "{employeeName} ({employeeCode}) — {itemName} ({itemCode}): tarikh transaksi {dates} adalah selepas hari terakhir pekerja, {lastDay}. Semak tarikh kuat kuasa transaksi sebelum memproses semula.",
+      "overtimeHeld": "Gaji belum boleh menggunakan kerja lebih masa bagi {n} hari: {names}. Buat keputusan bagi permohonan kerja lebih masa yang masih menunggu untuk hari ini, atau betulkan kehadirannya, kemudian proses draf ini semula.",
+      "overtimeHeldAndMore": " dan {n} lagi",
       "historicalTaxForPeriod": "Gaji yang diimport bagi {period} perlu disemak sebelum cukai pendapatan boleh dikira. Buka Pengiraan Semula Cukai Pendapatan dan pratonton sejarah [[legalEntity.oneLower]]. Selesaikan isu yang disenaraikan dan gunakan pembetulan yang telah disahkan sebelum memproses semula draf.",
       "openIncomeTaxRecalculation": "Buka Pengiraan Semula Cukai Pendapatan",
       "runSupportReference": "Rujukan pemprosesan {ref}",
@@ -9561,6 +9565,7 @@
         "INVALID_CYCLE": "Tiada kitaran gaji sah untuk [[legalEntity.oneLower]] ini",
         "PRE_PROCESS_BLOCKED": "Pekerja dalam skop tiada rekod gaji semasa",
         "TRANSACTION_AFTER_LEAVING": "Transaksi bertarikh selepas hari terakhir pekerja",
+        "OVERTIME_HELD": "Kerja lebih masa bagi satu atau lebih hari belum boleh digunakan oleh Gaji",
         "IMPORTED_TAX_HISTORY_REVIEW_REQUIRED": "Gaji yang diimport perlu disemak sebelum cukai pendapatan boleh dikira. Buka Pengiraan Semula Cukai Pendapatan, pratonton sejarah [[legalEntity.oneLower]] dan selesaikan isu yang disenaraikan sebelum mencuba semula draf ini.",
         "SYSTEM_VALIDATION_ERROR": "Pemprosesan gaji [[legalEntity.oneLower]] ini tidak dapat diselesaikan. Buka Proses Gaji dan semak draf serta keputusan semakan kesediaannya. Jika puncanya masih tidak jelas, hubungi sokongan dan berikan nama [[legalEntity.oneLower]], tempoh dan rujukan yang dipaparkan.",
         "MISSING_SALARY": "Maklumat gaji tiada",
@@ -18054,6 +18059,7 @@
       "duration": "{start} hingga {end}: {hours} dirancang",
       "durationNextDay": "{start} hingga {end} hari berikutnya: {hours} dirancang, pada tarikh mula",
       "approvedMethodWarning": "Syif ini digunakan oleh Kumpulan Jadual dengan kaedah Kerja Lebih Masa Diluluskan: {groups}. Di situ, rancangan yang diluluskan membayar masa penuh yang dirancang walaupun pekerja bekerja kurang.",
+      "fullPlanCompanyWarning": "Pekerja pada syif ini bekerja untuk [[legalEntity.otherLower]] yang mengira kerja lebih masa yang diluluskan dengan “Guna jam yang dimohon pekerja” atau “Guna yang lebih besar”: {companies}. Di situ juga, rancangan yang diluluskan boleh membayar masa penuh yang dirancang walaupun pekerja bekerja kurang.",
       "save": "Simpan Kerja Lebih Masa Pradirancang Automatik",
       "savedQueued": "Disimpan. Rancangan sedang dibuat di latar belakang; anda akan dimaklumkan apabila siap.",
       "savedOn": "Disimpan. Rancangan akan dibuat oleh larian malam ini.",
@@ -18068,12 +18074,16 @@
       "noteSkips": "Tidak dibuat bagi hari rehat, hari tidak bekerja, cuti umum atau cuti ganti, cuti sehari penuh yang diluluskan, atau tarikh yang pekerja sudah memfailkan rancangan sendiri.",
       "noteNormalTime": "Masa yang dirancang dalam waktu bekerja syif masih masa biasa: hanya masa di luarnya boleh dikira sebagai kerja lebih masa.",
       "noteChanges": "Masa baharu menggantikan rancangan akan datang yang belum diambil tindakan. Rancangan yang diluluskan, ditolak dan lalu dikekalkan, dan kehadiran serta gaji lalu tidak dikira semula.",
+      "noteRules": "Apabila Tetapan Kerja Lebih Masa bagi Kumpulan Jadual atau [[legalEntity.oneLower]] pekerja berubah, rancangan yang belum diambil tindakan ditarik balik dan difailkan semula di bawah yang baharu. Rancangan yang diluluskan dikekalkan dan disenaraikan di sini.",
       "afterAdd": "Kerja Lebih Masa Pradirancang Automatik boleh dihidupkan dari halaman syif selepas syif ditambah.",
       "running": "Rancangan sedang dikemas kini di latar belakang.",
-      "lastRun": "Kemas kini terakhir anda, {date}, semua syif dengan tetapan ini: {created} rancangan dibuat dan {withdrawn} rancangan ditarik balik bagi {from} hingga {to}.",
+      "lastRun": "Kemas kini terakhir, {date}, {scope, select, shift {syif ini} other {semua syif dengan tetapan ini}}: {created} rancangan dibuat dan {withdrawn} rancangan ditarik balik bagi {from} hingga {to}.",
       "lastRunFailed": "Kemas kini terakhir, {date}, tidak selesai. Simpan semula tetapan untuk mencuba lagi; larian malam juga akan mencuba semula.",
       "lastRunRefused": "{count} rancangan tidak dapat dibuat. Ia dicuba semula setiap malam:",
       "refusalRow": "{employee}, {date}: {reason}",
+      "outdated": "{count} rancangan difailkan di bawah Tetapan Kerja Lebih Masa atau [[legalEntity.oneLower]] terdahulu dan tidak dapat difailkan semula. Gaji boleh terhenti pada tarikh ini, atau menggunakan pengiraan lama, sehingga HR menarik balik rancangan itu.",
+      "outdatedRow": "{employee}, {date}: {state, select, approved {diluluskan} other {menunggu kelulusan}}; {cause, select, companyChanged {[[legalEntity.oneLower]] berubah} other {Tetapan Kerja Lebih Masa berubah}}",
+      "outdatedHow": "Untuk menarik balik, buka rancangan itu, pilih Tarik balik permohonan dan berikan sebab. Tiada rancangan automatik dibuat lagi bagi tarikh itu; pekerja boleh memfailkan rancangan sendiri.",
       "refused": {
         "notAllowed": "Hanya pentadbir HR bagi seluruh kumpulan boleh mengubah tetapan ini.",
         "shiftNotFound": "Syif tidak ditemui. Buka semula dari senarai.",
@@ -32494,7 +32504,9 @@
       "shiftChanged": "Ditarik balik secara automatik: syif bagi tarikh ini berubah.",
       "dayChanged": "Ditarik balik secara automatik: tarikh ini bukan lagi hari bekerja.",
       "onLeave": "Ditarik balik secara automatik: cuti sehari penuh diluluskan bagi tarikh ini.",
-      "notEmployed": "Ditarik balik secara automatik: tarikh ini di luar tempoh pekerjaan."
+      "notEmployed": "Ditarik balik secara automatik: tarikh ini di luar tempoh pekerjaan.",
+      "settingChanged": "Ditarik balik secara automatik: Tetapan Kerja Lebih Masa bagi Kumpulan Jadual berubah. Rancangan difailkan semula jika tarikh ini masih memerlukannya.",
+      "companyChanged": "Ditarik balik secara automatik: [[legalEntity.oneLower]] pekerja bagi tarikh ini berubah. Rancangan difailkan semula jika tarikh ini masih memerlukannya."
     }
   },
   "scheduleDrafts": {

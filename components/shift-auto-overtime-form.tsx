@@ -16,7 +16,7 @@ import { formatMinutesToHM, plannedOvertimeMinutes } from '@/lib/overtime-durati
  * to how it was first drawn, so the box keeps its own default in step with the state (the times and the date already do). The
  * page remounts the form (its key is the saved revision) once a save went through.
  */
-export function ShiftAutoOvertimeForm({ action, shiftId, enabled, startTime, endTime, effectiveFrom, minDate, maxDate, approvedOvertimeGroups }: {
+export function ShiftAutoOvertimeForm({ action, shiftId, enabled, startTime, endTime, effectiveFrom, minDate, maxDate, approvedOvertimeGroups, fullPlanCompanies }: {
   action: (formData: FormData) => Promise<ActionNavigation>;
   shiftId: string;
   enabled: boolean;
@@ -25,8 +25,10 @@ export function ShiftAutoOvertimeForm({ action, shiftId, enabled, startTime, end
   effectiveFrom: string;
   minDate: string;
   maxDate: string;
-  /** Schedule Groups of this shift that pay by the Approved Overtime method. */
+  /** Where an approved plan can pay its full planned time: Schedule Groups on the Approved Overtime method, and employers that
+   *  count approved overtime as requested or as the greater figure. */
   approvedOvertimeGroups: string[];
+  fullPlanCompanies: string[];
 }) {
   const t = useTranslations('admin.autoOvertime');
   const [on, setOn] = useState(enabled), [start, setStart] = useState(startTime), [end, setEnd] = useState(endTime), [from, setFrom] = useState(effectiveFrom);
@@ -45,10 +47,11 @@ export function ShiftAutoOvertimeForm({ action, shiftId, enabled, startTime, end
         <input ref={box} type="checkbox" checked={on} onChange={(event) => setOn(event.target.checked)} className="mt-0.5 size-4 accent-primary" />
         {t('title')}
       </label>
-      {on && approvedOvertimeGroups.length > 0 && (
-        <p role="status" data-approved-overtime-warning className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
-          {t('approvedMethodWarning', { groups: approvedOvertimeGroups.join(', ') })}
-        </p>
+      {on && (approvedOvertimeGroups.length > 0 || fullPlanCompanies.length > 0) && (
+        <div role="status" data-approved-overtime-warning className="space-y-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+          {approvedOvertimeGroups.length > 0 && <p>{t('approvedMethodWarning', { groups: approvedOvertimeGroups.join(', ') })}</p>}
+          {fullPlanCompanies.length > 0 && <p data-full-plan-companies>{t('fullPlanCompanyWarning', { companies: fullPlanCompanies.join(', ') })}</p>}
+        </div>
       )}
       <div className="grid gap-3 sm:grid-cols-3">
         {on && (

@@ -530,7 +530,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13740,version:'7',when:1795495010340,tag:'10340_attendance_sequential_sources',breakpoints:true},
  // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
- // 22 Dec 2026 (board cd72cebb Stage 2, 10430, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date. Additive.
+ // 22 Dec 2026 (board cd72cebb Stage 2, 10430, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date; attendance_correction_one_pending_uq is recreated for requests a person files, beside a new one for overtime requests.
  {idx:13830,version:'7',when:1795495010430,tag:'10430_shift_auto_overtime',breakpoints:true},
  // 22 Dec 2026 (board cd72cebb Stage 1, 10440, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (three tables, two trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
  {idx:13840,version:'7',when:1795495010440,tag:'10440_shift_ot_window_retirement',breakpoints:true},
@@ -3666,6 +3666,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'benefit_period_snapshot':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10430 (cd72cebb Stage 2): a shift's Auto Pre-Planned Overtime setting; append-only, so inserted and read, never changed or deleted.
    'shift_auto_overtime':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10430 (cd72cebb Stage 2): what each run of its job did; append-only as well.
+   'shift_auto_overtime_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10440 (cd72cebb Stage 1): the check before a shift's overtime windows end; read and inserted, only completed_at is set later, never deleted.
    'shift_ot_window_comparison':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'shift_ot_window_comparison_line':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
@@ -4079,6 +4081,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10430 (cd72cebb Stage 2): read by an administrator, saved by a group-wide administrator (a shift is shared by every company).
    {table:"shift_auto_overtime",name:"shift_auto_overtime_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())",check:null},
    {table:"shift_auto_overtime",name:"shift_auto_overtime_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())"},
+   // A run covers employees of every company, so only a group-wide administrator reads it.
+   {table:"shift_auto_overtime_run",name:"shift_auto_overtime_run_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
+   {table:"shift_auto_overtime_run",name:"shift_auto_overtime_run_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())"},
    // 10440 (cd72cebb Stage 1): the check before a shift's overtime windows end. A group-wide administrator, as themselves, never an AI agent.
    {table:"shift_ot_window_comparison",name:"shift_ot_window_comparison_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
    {table:"shift_ot_window_comparison",name:"shift_ot_window_comparison_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL"},

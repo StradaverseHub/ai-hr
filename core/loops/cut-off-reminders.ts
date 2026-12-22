@@ -70,8 +70,10 @@ export async function pendingForCutOff(sponsor:SessionContext,p:Readonly<{compan
  if(p.types.includes('attendance')){
   const from=p.windows.attendance.start,to=yesterday<p.windows.attendance.end?yesterday:p.windows.attendance.end;
   if(from<=to){
+   // A clock correction already sent answers the day; an overtime request waiting for it does not (cd72cebb, the
+   // Pre-salary checks' own filter).
    const pending=new Set((await withTenant(sponsor,tx=>tx.select({employmentId:attendanceCorrection.employmentId,date:attendanceCorrection.attendanceDate}).from(attendanceCorrection)
-    .where(and(inArray(attendanceCorrection.employmentId,ids),eq(attendanceCorrection.status,'pending'),isNull(attendanceCorrection.cancelledAt),
+    .where(and(inArray(attendanceCorrection.employmentId,ids),isNull(attendanceCorrection.requestedOtMinutes),eq(attendanceCorrection.status,'pending'),isNull(attendanceCorrection.cancelledAt),
      gte(attendanceCorrection.attendanceDate,from),lte(attendanceCorrection.attendanceDate,to))))).map(row=>`${row.employmentId}:${row.date}`));
    for(let offset=0;offset<ids.length;offset+=BATCH){
     for(const [employmentId,rows] of await attendanceForEmploymentsRange(sponsor,ids.slice(offset,offset+BATCH),from,to)){
@@ -105,9 +107,17 @@ export async function pendingForCutOff(sponsor:SessionContext,p:Readonly<{compan
     for(const approver of (await currentApproverEmploymentsTx(tx,'replacement_leave',row.id,row.employmentId,'pending'))??[])add(approver,'approvals');
    }
   }
-  // Attendance corrections and leave waiting for a decision: their first approver (the person's direct manager, or HR).
-  const firstApprover=async(employmentId:string)=>{const managers=await approverEmploymentsForKind(tx,employmentId,'direct_manager');
-   return managers.length?managers:await approverEmploymentsForKind(tx,employmentId,'hr_admin');};
+  // Attendance corrections and leave waiting for a decision: their first approver (the person's direct manager, or HR),
+  // looked up once per person however many of their requests wait (cd72cebb files one overtime plan for each planned day).
+  const approvers=new Map<string,Promise<string[]>>();
+  const firstApprover=(employmentId:string)=>{
+   let found=approvers.get(employmentId);
+   if(!found){
+    found=approverEmploymentsForKind(tx,employmentId,'direct_manager').then(managers=>managers.length?managers:approverEmploymentsForKind(tx,employmentId,'hr_admin'));
+    approvers.set(employmentId,found);
+   }
+   return found;
+  };
   if(p.types.includes('attendance')){
    for(const row of await tx.select({employmentId:attendanceCorrection.employmentId}).from(attendanceCorrection)
     .where(and(inArray(attendanceCorrection.employmentId,ids),eq(attendanceCorrection.status,'pending'),isNull(attendanceCorrection.cancelledAt),

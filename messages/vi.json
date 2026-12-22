@@ -8260,6 +8260,8 @@
       "closeBlockedReprocessRunning": "Không thể đóng kỳ lương này khi việc xử lý lại vẫn đang chạy. Hãy chờ xử lý lại hoàn tất, sau đó đóng lại.",
       "closeBlockedReprocessFailed": "Không thể đóng kỳ lương này: lần xử lý lại gần nhất đã thất bại cho {n} nhân viên: {names}. Hãy khắc phục vấn đề được báo cáo và xử lý lại cho họ, sau đó đóng lại.",
       "closeBlockedAndMore": " và {n} người khác",
+      "closeBlockedOvertimeHeld": "Không thể đóng kỳ lương này: Bảng lương chưa thể dùng giờ làm thêm của {n} ngày: {names}. Hãy quyết định các yêu cầu làm thêm giờ còn đang chờ cho những ngày này, hoặc sửa chấm công, sau đó đóng lại.",
+      "closeBlockedAndMoreDays": " và {n} ngày khác",
       "reprocessStopped_LATER_CYCLE_FINALIZED": "Kỳ lương sau đã được chốt. Kết quả đã lưu vẫn có hiệu lực. Hãy xem xét và mở lại kỳ đó trước khi thay đổi khoản thanh toán trước.",
       "reprocessCheckTax": "Kiểm tra điều kiện về thuế ({n} người)",
       "reprocessCheckPending": "Kiểm tra {n} nhân viên đang chờ",
@@ -9539,6 +9541,8 @@
         "failed": "Thất bại"
       },
       "transactionAfterLeaving": "{employeeName} ({employeeCode}) — {itemName} ({itemCode}): ngày giao dịch {dates} sau ngày làm việc cuối cùng của nhân viên, {lastDay}. Hãy kiểm tra ngày hiệu lực của giao dịch trước khi xử lý lại.",
+      "overtimeHeld": "Bảng lương chưa thể dùng giờ làm thêm của {n} ngày: {names}. Hãy quyết định các yêu cầu làm thêm giờ còn đang chờ cho những ngày này, hoặc sửa chấm công, sau đó xử lý lại bản nháp này.",
+      "overtimeHeldAndMore": " và {n} ngày khác",
       "historicalTaxForPeriod": "Cần rà soát tiền lương đã nhập cho kỳ {period} trước khi tính thuế thu nhập. Mở Tính lại thuế thu nhập và xem trước lịch sử của [[legalEntity.oneLower]]. Xử lý các vấn đề được liệt kê và áp dụng các điều chỉnh đã xác minh trước khi xử lý lại bản nháp.",
       "openIncomeTaxRecalculation": "Mở Tính lại thuế thu nhập",
       "runSupportReference": "Mã tham chiếu đợt chạy {ref}",
@@ -9561,6 +9565,7 @@
         "INVALID_CYCLE": "Không có chu kỳ lương hợp lệ cho [[legalEntity.oneLower]] này",
         "PRE_PROCESS_BLOCKED": "Nhân viên trong phạm vi chưa có hồ sơ lương hiện hành",
         "TRANSACTION_AFTER_LEAVING": "Ngày giao dịch sau ngày làm việc cuối cùng của nhân viên",
+        "OVERTIME_HELD": "Bảng lương chưa thể dùng giờ làm thêm của một hoặc nhiều ngày",
         "IMPORTED_TAX_HISTORY_REVIEW_REQUIRED": "Cần rà soát tiền lương đã nhập trước khi tính thuế thu nhập. Mở Tính lại thuế thu nhập, xem trước lịch sử của [[legalEntity.oneLower]] và xử lý các vấn đề được liệt kê trước khi thử lại bản nháp.",
         "SYSTEM_VALIDATION_ERROR": "Không thể hoàn tất xử lý lương cho [[legalEntity.oneLower]] này. Mở Xử lý lương để xem bản nháp và kết quả kiểm tra mức độ sẵn sàng. Nếu vẫn chưa rõ nguyên nhân, hãy liên hệ bộ phận hỗ trợ và cung cấp [[legalEntity.oneLower]], kỳ lương và mã tham chiếu hiển thị tại đây.",
         "MISSING_SALARY": "Thiếu thông tin lương",
@@ -18054,6 +18059,7 @@
       "duration": "{start} đến {end}: dự kiến {hours}",
       "durationNextDay": "{start} đến {end} ngày hôm sau: dự kiến {hours}, tính vào ngày bắt đầu",
       "approvedMethodWarning": "Ca này được dùng bởi các Nhóm lịch theo phương thức Làm thêm đã duyệt: {groups}. Ở đó, kế hoạch đã duyệt được trả đủ thời gian dự kiến ngay cả khi nhân viên làm ít hơn.",
+      "fullPlanCompanyWarning": "Nhân viên của ca này thuộc các [[legalEntity.otherLower]] tính giờ tăng ca đã duyệt theo “Dùng số giờ nhân viên yêu cầu” hoặc “Dùng giá trị lớn hơn”: {companies}. Ở đó cũng vậy, kế hoạch đã duyệt có thể được trả đủ thời gian dự kiến ngay cả khi nhân viên làm ít hơn.",
       "save": "Lưu làm thêm giờ lên kế hoạch trước tự động",
       "savedQueued": "Đã lưu. Các kế hoạch đang được tạo ở chế độ nền; bạn sẽ được thông báo khi hoàn tất.",
       "savedOn": "Đã lưu. Các kế hoạch sẽ được tạo trong lần chạy tối nay.",
@@ -18068,12 +18074,16 @@
       "noteSkips": "Không tạo cho ngày nghỉ, ngày không làm việc, ngày lễ hoặc ngày nghỉ bù, nghỉ phép cả ngày đã duyệt, hoặc ngày nhân viên đã tự nộp kế hoạch.",
       "noteNormalTime": "Thời gian dự kiến nằm trong giờ làm của ca vẫn là giờ thường: chỉ thời gian ngoài giờ đó mới có thể tính là làm thêm.",
       "noteChanges": "Thời gian mới thay thế các kế hoạch sắp tới chưa ai xử lý. Kế hoạch đã duyệt, bị từ chối và đã qua được giữ nguyên, chấm công và bảng lương đã qua không bao giờ được tính lại.",
+      "noteRules": "Khi Cài đặt làm thêm giờ của Nhóm lịch hoặc [[legalEntity.oneLower]] của nhân viên thay đổi, các kế hoạch chưa ai xử lý sẽ được rút và nộp lại theo quy định mới. Kế hoạch đã duyệt được giữ nguyên và liệt kê tại đây.",
       "afterAdd": "Có thể bật làm thêm giờ lên kế hoạch trước tự động từ trang của ca sau khi thêm ca.",
       "running": "Các kế hoạch đang được cập nhật ở chế độ nền.",
-      "lastRun": "Lần cập nhật gần nhất của bạn, {date}, mọi ca có cài đặt này: đã tạo {created} kế hoạch và rút {withdrawn} kế hoạch cho {from} đến {to}.",
+      "lastRun": "Lần cập nhật gần nhất, {date}, {scope, select, shift {ca này} other {mọi ca có cài đặt này}}: đã tạo {created} kế hoạch và rút {withdrawn} kế hoạch cho {from} đến {to}.",
       "lastRunFailed": "Lần cập nhật gần nhất, {date}, chưa hoàn tất. Lưu lại cài đặt để thử lại; lần chạy hằng đêm cũng sẽ thử lại.",
       "lastRunRefused": "Không thể tạo {count} kế hoạch. Hệ thống thử lại mỗi đêm:",
       "refusalRow": "{employee}, {date}: {reason}",
+      "outdated": "{count} kế hoạch được nộp theo Cài đặt làm thêm giờ hoặc [[legalEntity.oneLower]] trước đây và không thể nộp lại. Bảng lương có thể dừng ở các ngày này, hoặc dùng cách tính cũ, cho đến khi nhân sự rút kế hoạch.",
+      "outdatedRow": "{employee}, {date}: {state, select, approved {đã duyệt} other {đang chờ duyệt}}; {cause, select, companyChanged {[[legalEntity.oneLower]] đã thay đổi} other {Cài đặt làm thêm giờ đã thay đổi}}",
+      "outdatedHow": "Để rút, hãy mở kế hoạch, chọn Rút đơn và nêu lý do. Hệ thống không tạo lại kế hoạch tự động cho ngày đó; nhân viên có thể tự nộp.",
       "refused": {
         "notAllowed": "Chỉ quản trị viên nhân sự của toàn tập đoàn mới thay đổi được cài đặt này.",
         "shiftNotFound": "Không tìm thấy ca. Hãy mở lại từ danh sách.",
@@ -32494,7 +32504,9 @@
       "shiftChanged": "Tự động rút: ca của ngày này đã thay đổi.",
       "dayChanged": "Tự động rút: ngày này không còn là ngày làm việc.",
       "onLeave": "Tự động rút: nghỉ phép cả ngày cho ngày này đã được duyệt.",
-      "notEmployed": "Tự động rút: ngày này nằm ngoài thời gian làm việc."
+      "notEmployed": "Tự động rút: ngày này nằm ngoài thời gian làm việc.",
+      "settingChanged": "Tự động rút: Cài đặt làm thêm giờ của Nhóm lịch đã thay đổi. Kế hoạch được nộp lại nếu ngày này vẫn cần.",
+      "companyChanged": "Tự động rút: [[legalEntity.oneLower]] của nhân viên cho ngày này đã thay đổi. Kế hoạch được nộp lại nếu ngày này vẫn cần."
     }
   },
   "scheduleDrafts": {

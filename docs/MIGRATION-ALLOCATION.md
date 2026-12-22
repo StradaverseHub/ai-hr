@@ -23,21 +23,24 @@ application (a new job kind). This entry carries no deployment authority.
 # Shift: Auto Pre-Planned Overtime (board cd72cebb, stage 2), 22 December 2026
 
 Reserve `10430_shift_auto_overtime`, journal index `13830`, timestamp `1795495010430`, SQL SHA-256
-`a24394c2780997fc00bce2445189e3587cfd9fcdf76c0713c7115ddcfa1bdc33`. PROVISIONAL: the number is to be confirmed by the
+`dd3c25fd1b3c7b8a134e39aafc9c48795f025a8bdc95ebe245dafa4153be51f3`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Built on main `928d866aa8`, whose journal ends at `10360_person_statutory_admin_scope` (index `13760`);
 other branches claim 10370, 10380, 10390 and 10400, so 10430 leaves room. Every lower five-digit migration that ships must
 reach an installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
 Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
 restricted owner (the owner of `attendance_correction` and `shift`).
 
-Additive: one new table `shift_auto_overtime` (append-only setting per shift; row security on, not forced; `ai_hr_app` SELECT
-and INSERT only; read by an administrator, inserted by a group-wide administrator), one nullable column
+One new table `shift_auto_overtime` (append-only setting per shift; row security on, not forced; `ai_hr_app` SELECT
+and INSERT only; read by an administrator, inserted by a group-wide administrator), one new table `shift_auto_overtime_run`
+(append-only outcome of each run; the same grants; read and inserted by a group-wide administrator), one nullable column
 `attendance_correction.auto_preplanned_shift_id` with a CHECK (added NOT VALID, then validated) and one partial unique index
 over auto rows only (one auto plan per employee and date that is not cancelled), and one `bulk_job_kind` row
-(`auto_preplanned_overtime`, one runs at a time per tenant, input `{trigger, shiftId?}`, 4 KB). `lock_timeout` 5 s; the ACCESS
-EXCLUSIVE lock on `attendance_correction` is held until the Drizzle batch commits, for a validation scan and a partial index
-build over a column that is NULL on every row. Every existing row stays NULL; no data script, and no existing policy,
-function or trigger changes. The import worker must be upgraded with the application (a new job kind). This entry carries no
+(`auto_preplanned_overtime`, one runs at a time per tenant, input `{trigger, shiftId?}`, 4 KB). One existing index changes:
+`attendance_correction_one_pending_uq` is dropped and recreated for requests a person files, beside a new
+`attendance_correction_one_pending_ot_uq` for waiting overtime requests, whoever filed them; every existing row satisfies both,
+because the old index covered them all. `lock_timeout` 5 s; the ACCESS EXCLUSIVE lock on `attendance_correction` is held until
+the Drizzle batch commits, for a validation scan of a column that is NULL on every row and three partial index builds. Every
+existing row stays NULL; no data script, and no existing policy, function or trigger changes. The import worker must be upgraded with the application (a new job kind). This entry carries no
 deployment authority.
 
 # Leave: a half day on the first or last day of a multi-day leave (board b19e17cd, stage 1), 21 December 2026

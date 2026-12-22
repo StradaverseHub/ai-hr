@@ -7510,6 +7510,8 @@
       "closeBlockedReprocessRunning": "This run cannot be closed while a reprocess is still running on it. Wait for the reprocess to finish, then close again.",
       "closeBlockedReprocessFailed": "This run cannot be closed: the latest reprocess failed for {n} employee(s): {names}. Fix the reported problem and reprocess them, then close again.",
       "closeBlockedAndMore": " and {n} more",
+      "closeBlockedOvertimeHeld": "This run cannot be closed: the overtime of {n, plural, one {# day} other {# days}} cannot be used by Payroll yet: {names}. Decide any overtime request still waiting for these days, or correct their attendance, then close again.",
+      "closeBlockedAndMoreDays": " and {n} more",
       "reprocessStopped_LATER_CYCLE_FINALIZED": "A later payroll cycle is finalized. Saved outcomes remain valid. Review and reopen that cycle before changing the earlier payment.",
       "reprocessCheckTax": "Check tax readiness ({n})",
       "reprocessCheckPending": "Review {n} pending employees",
@@ -9539,6 +9541,8 @@
         "failed": "Failed"
       },
       "transactionAfterLeaving": "{employeeName} ({employeeCode}) — {itemName} ({itemCode}): transaction date(s) {dates} are after the employee’s last day, {lastDay}. Review the transaction’s effective date before processing again.",
+      "overtimeHeld": "Payroll cannot use the overtime of {n, plural, one {# day} other {# days}} yet: {names}. Decide any overtime request still waiting for these days, or correct their attendance, then process this draft again.",
+      "overtimeHeldAndMore": " and {n} more",
       "historicalTaxForPeriod": "Imported wages for {period} need review before payroll can calculate income tax. Open Income Tax Recalculation and preview the [[legalEntity.oneLower]]’s history. Resolve the issues listed and apply the verified corrections before reprocessing the draft.",
       "openIncomeTaxRecalculation": "Open Income Tax Recalculation",
       "runSupportReference": "Run reference {ref}",
@@ -9561,6 +9565,7 @@
         "INVALID_CYCLE": "No valid payroll cycle for this [[legalEntity.oneLower]]",
         "PRE_PROCESS_BLOCKED": "Employees in scope have no current salary record",
         "TRANSACTION_AFTER_LEAVING": "Transaction dated after the employee’s last day",
+        "OVERTIME_HELD": "The overtime of one or more days cannot be used by Payroll yet",
         "IMPORTED_TAX_HISTORY_REVIEW_REQUIRED": "Payroll could not calculate income tax because imported wages need review. Open Income Tax Recalculation, preview the [[legalEntity.oneLower]]’s history, and resolve the issues listed before retrying this draft.",
         "SYSTEM_VALIDATION_ERROR": "Payroll could not finish for this [[legalEntity.oneLower]]. Open Payroll Process and review the draft and its readiness results. If the cause is still unclear, contact support with the [[legalEntity.oneLower]], period and run reference shown here.",
         "MISSING_SALARY": "Missing salary information",
@@ -18054,6 +18059,7 @@
       "duration": "{start} to {end}: {hours} planned",
       "durationNextDay": "{start} to {end} the next day: {hours} planned, on the start date",
       "approvedMethodWarning": "This shift is used by Schedule Groups on the Approved Overtime method: {groups}. There, an approved plan pays its full planned time even when the employee works less.",
+      "fullPlanCompanyWarning": "People on this shift work for [[legalEntity.otherLower]] that count approved overtime with “Use the employee-requested hours” or “Use whichever is greater”: {companies}. There too, an approved plan can pay its full planned time even when the employee works less.",
       "save": "Save Auto Pre-Planned Overtime",
       "savedQueued": "Saved. The plans are being made in the background; you will be told when they are ready.",
       "savedOn": "Saved. The plans will be made by tonight’s run.",
@@ -18068,12 +18074,16 @@
       "noteSkips": "Not made for rest days, off days, public or replacement holidays, approved full-day leave, or a date where the employee already filed their own plan.",
       "noteNormalTime": "Planned time inside the shift’s working hours is still normal time: only time outside them can count as overtime.",
       "noteChanges": "A new time replaces upcoming plans nobody has acted on. Approved, rejected and past plans stay, and past attendance and payroll are never recalculated.",
+      "noteRules": "When the Schedule Group’s Overtime Setting or the employee’s [[legalEntity.oneLower]] changes, plans nobody has acted on are withdrawn and filed again under the new one. Approved plans stay and are listed here.",
       "afterAdd": "Auto Pre-Planned Overtime can be switched on from the shift’s page once the shift is added.",
       "running": "The plans are being updated in the background.",
-      "lastRun": "Your last update, {date}, all shifts with this setting: {created, plural, one {# plan made} other {# plans made}} and {withdrawn, plural, one {# plan withdrawn} other {# plans withdrawn}} for {from} to {to}.",
+      "lastRun": "Last update, {date}, {scope, select, shift {this shift} other {all shifts with this setting}}: {created, plural, one {# plan made} other {# plans made}} and {withdrawn, plural, one {# plan withdrawn} other {# plans withdrawn}} for {from} to {to}.",
       "lastRunFailed": "The last update, {date}, did not finish. Save the setting again to retry; the nightly run also tries again.",
       "lastRunRefused": "{count, plural, one {# plan could not be made. It is tried again every night:} other {# plans could not be made. They are tried again every night:}}",
       "refusalRow": "{employee}, {date}: {reason}",
+      "outdated": "{count, plural, one {# plan was filed} other {# plans were filed}} under an earlier Overtime Setting or [[legalEntity.oneLower]] and could not be filed again. Payroll can stop on these dates, or use the older calculation, until HR withdraws the plan.",
+      "outdatedRow": "{employee}, {date}: {state, select, approved {approved} other {waiting for approval}}; {cause, select, companyChanged {the [[legalEntity.oneLower]] changed} other {the Overtime Setting changed}}",
+      "outdatedHow": "To withdraw one, open it, choose Withdraw application and give a reason. No automatic plan is made for that date again; the employee can file their own.",
       "refused": {
         "notAllowed": "Only an HR administrator for the whole group can change this setting.",
         "shiftNotFound": "The shift was not found. Open it again from the list.",
@@ -32494,7 +32504,9 @@
       "shiftChanged": "Withdrawn automatically: the shift for this date changed.",
       "dayChanged": "Withdrawn automatically: this date is no longer a working day.",
       "onLeave": "Withdrawn automatically: full-day leave was approved for this date.",
-      "notEmployed": "Withdrawn automatically: this date is outside the employment."
+      "notEmployed": "Withdrawn automatically: this date is outside the employment.",
+      "settingChanged": "Withdrawn automatically: the Overtime Setting of the Schedule Group changed. The plan was filed again if the date still asks for one.",
+      "companyChanged": "Withdrawn automatically: the employee’s [[legalEntity.oneLower]] for this date changed. The plan was filed again if the date still asks for one."
     }
   },
   "scheduleDrafts": {

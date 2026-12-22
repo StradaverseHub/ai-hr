@@ -301,6 +301,36 @@ describe('a company job that fails inside a wizard run group renders as its reas
     } finally {spy.mockRestore();}
   });
 
+  it('cd72cebb: a run held by overtime days names the first ten employees and dates of the whole run, and how many more', async () => {
+    const a = groupAdmin();
+    // More employees than one coverage read takes (200), every one with a day Payroll cannot use yet.
+    const EMPLOYEES = 205;
+    await owner.client`with people as (
+      insert into person(tenant_id,full_name,primary_email)
+      select ${base.tenantId}::uuid,'Held Employee '||lpad(n::text,3,'0'),'held-'||n||'@fixture.invalid' from generate_series(1,${EMPLOYEES}::int) n returning id,full_name
+    ), hired as (
+      insert into employment(tenant_id,person_id,company_id,department_id,employee_code,hired_on)
+      select ${base.tenantId}::uuid,id,${companyB}::uuid,${deptB}::uuid,'HELD'||right(full_name,3),'2026-01-01'::date from people returning id
+    ), salaried as (
+      insert into compensation(tenant_id,employment_id,basic_salary,valid_from) select ${base.tenantId}::uuid,id,4000,'2026-01-01'::date from hired returning employment_id
+    ) insert into attendance(tenant_id,employment_id,attendance_date,status,calc_trace)
+      select ${base.tenantId}::uuid,employment_id,'2026-05-12'::date,'present','{"overtimePattern":{"status":"refused","reason":"sourceUnavailable"}}'::jsonb from salaried`;
+    const { groupId } = await startMultiCompanyPayroll(a, { companyIds: [companyB], payPeriod: '2026-05', payrollCycleId: await regularCycleId(companyB), employmentIds: [] });
+    const result = await drainRunGroup(groupId);
+    expect(result.perCompany[0]).toMatchObject({ status: 'failed', reason: 'OVERTIME_HELD', overtimeHeld: { more: EMPLOYEES - 10 } });
+    expect(result.perCompany[0].overtimeHeld!.days).toEqual(Array.from({ length: 10 }, (_, i) => {
+      const n = String(i + 1).padStart(3, '0');
+      return { employeeName: `Held Employee ${n}`, employeeCode: `HELD${n}`, date: '2026-05-12' };
+    }));
+    expect((await jobOf(companyB)).status).toBe('draft');
+    const row = rowOf(await renderResult(groupId), 'Beta Sdn Bhd');
+    expect(row).toContain('Held Employee 001 (HELD001) 12-May-2026');
+    expect(row).toContain('Held Employee 010 (HELD010) 12-May-2026');
+    expect(row).not.toContain('Held Employee 011');
+    expect(row).toContain('overtimeHeldAndMore');
+    expect(row).not.toContain('reason.');
+  }, 180_000);
+
   it('recomputes visible totals and order across 70 companies and 1,000 employments', async () => {
     const a = groupAdmin();
     const others = await owner.client<{id:string;legal_name:string}[]>`

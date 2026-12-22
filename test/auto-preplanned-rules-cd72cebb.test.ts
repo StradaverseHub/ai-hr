@@ -1,14 +1,15 @@
 /** Board cd72cebb — Auto Pre-Planned Overtime: the pure rules (lib/auto-preplanned-overtime.ts). Which setting applies on a
  * date, and the one decision the background job takes for one employee and one day. No database. */
 import {describe,expect,it} from 'vitest';
-import {AUTO_PREPLANNED_HORIZON_DAYS,AUTO_PREPLANNED_WITHDRAWALS,autoOvertimeOn,autoPlanAction,autoPreplannedReason,autoPreplannedWithdrawalCause,autoPreplannedWithdrawalReason,
- isAutoPreplannedRunResult,type AutoOvertimeRevision,type AutoPlanDay,type AutoPlanRow} from '../lib/auto-preplanned-overtime';
+import {AUTO_PREPLANNED_HORIZON_DAYS,AUTO_PREPLANNED_WITHDRAWALS,autoOvertimeOn,autoPlanAction,autoPreplannedCause,autoPreplannedReason,autoPreplannedWithdrawalCause,autoPreplannedWithdrawalReason,
+ isAutoPreplannedRunResult,mayWaitSideBySide,outdatedPlanLeft,type AutoOvertimeRevision,type AutoPlanDay,type AutoPlanRow} from '../lib/auto-preplanned-overtime';
 
 const DAY='00000000-0000-4000-8000-00000000000a',NIGHT='00000000-0000-4000-8000-00000000000b';
 const on=(revision:number,effectiveFrom:string,startTime='16:00',endTime='19:00'):AutoOvertimeRevision=>({revision,effectiveFrom,enabled:true,startTime,endTime});
 const off=(revision:number,effectiveFrom:string):AutoOvertimeRevision=>({revision,effectiveFrom,enabled:false,startTime:null,endTime:null});
-const day=(over:Partial<AutoPlanDay>={}):AutoPlanDay=>({proven:true,working:true,employed:true,onLeave:false,shiftId:DAY,setting:on(1,'2027-02-01'),...over});
-const auto=(over:Partial<AutoPlanRow>={}):AutoPlanRow=>({id:'auto',autoShiftId:DAY,status:'pending',overtimeOnly:true,startTime:'16:00',endTime:'19:00',cancellationReason:null,...over});
+const HERE='00000000-0000-4000-8000-0000000000c1',THERE='00000000-0000-4000-8000-0000000000c2',RULES={companyId:HERE,revisionId:'rev-1'};
+const day=(over:Partial<AutoPlanDay>={}):AutoPlanDay=>({proven:true,working:true,employed:true,onLeave:false,shiftId:DAY,setting:on(1,'2027-02-01'),rules:RULES,...over});
+const auto=(over:Partial<AutoPlanRow>={}):AutoPlanRow=>({id:'auto',autoShiftId:DAY,status:'pending',overtimeOnly:true,overtime:true,startTime:'16:00',endTime:'19:00',cancellationReason:null,filedUnder:RULES,...over});
 const own=(over:Partial<AutoPlanRow>={}):AutoPlanRow=>auto({id:'own',autoShiftId:null,...over});
 const NONE={kind:'none'};
 
@@ -44,9 +45,16 @@ describe('creating',()=>{
   for(const status of ['pending','approved','rejected'] as const)expect(autoPlanAction(day(),[own({status})]),status).toEqual(NONE);
   expect(autoPlanAction(day(),[own({status:'cancelled',cancellationReason:'Changed my mind'})])).toMatchObject({kind:'create'});
  });
- it('waits while a clock correction is pending, and is not stopped by a decided one',()=>{
-  expect(autoPlanAction(day(),[own({overtimeOnly:false,startTime:null,endTime:null})])).toEqual(NONE);
-  expect(autoPlanAction(day(),[own({overtimeOnly:false,status:'approved',startTime:null,endTime:null})])).toMatchObject({kind:'create'});
+ it('plans beside a clock correction, waiting or decided, and waits for a correction that asks for overtime itself',()=>{
+  const correction=(over:Partial<AutoPlanRow>={})=>own({overtimeOnly:false,overtime:false,startTime:null,endTime:null,...over});
+  for(const status of ['pending','approved','rejected'] as const)expect(autoPlanAction(day(),[correction({status})]),status).toMatchObject({kind:'create'});
+  expect(autoPlanAction(day(),[correction({overtime:true})])).toEqual(NONE);
+  expect(autoPlanAction(day(),[correction({overtime:true,status:'approved'})])).toMatchObject({kind:'create'});
+ });
+ it('two requests wait side by side only when one is an auto plan and the other asks for no overtime',()=>{
+  const plan={auto:true,overtime:true},ownPlan={auto:false,overtime:true},clock={auto:false,overtime:false};
+  expect([mayWaitSideBySide(plan,clock),mayWaitSideBySide(clock,plan)]).toEqual([true,true]);
+  for(const [a,z] of [[plan,plan],[plan,ownPlan],[ownPlan,plan],[ownPlan,clock],[clock,ownPlan],[clock,clock],[ownPlan,ownPlan]] as const)expect(mayWaitSideBySide(a,z)).toBe(false);
  });
  it('never files again a date a person withdrew or rejected, and does after its own withdrawal',()=>{
   expect(autoPlanAction(day(),[auto({status:'cancelled',cancellationReason:null})])).toEqual(NONE);
@@ -59,13 +67,12 @@ describe('creating',()=>{
 
 describe('withdrawing',()=>{
  it.each([
-  ['timeChanged',day({setting:on(2,'2027-02-01','17:00','20:00')})],
   ['shiftChanged',day({shiftId:NIGHT,setting:null})],
   ['dayChanged',day({working:false})],
   ['onLeave',day({onLeave:true})],
   ['notEmployed',day({employed:false,working:false})],
  ] as const)('gives the cause %s',(cause,facts)=>{
-  expect(autoPlanAction(facts,[auto()])).toEqual({kind:'withdraw',id:'auto',cause,startTime:'16:00'});
+  expect(autoPlanAction(facts,[auto()])).toEqual({kind:'withdraw',id:'auto',cause});
  });
  it('keeps approved and rejected plans, plans of a setting that was switched off, and everything when the employer is unknown',()=>{
   const changed=day({shiftId:NIGHT,setting:null,working:false,onLeave:true});
@@ -78,6 +85,57 @@ describe('withdrawing',()=>{
  it('leaves a plan that already matches alone, and never touches the employee\'s own',()=>{
   expect(autoPlanAction(day(),[auto()])).toEqual(NONE);
   expect(autoPlanAction(day({working:false}),[own()])).toEqual(NONE);
+ });
+});
+
+describe('replacing',()=>{
+ const later=day({setting:on(2,'2027-02-01','17:00','20:00')}),earlier=day({setting:on(2,'2027-02-01','14:00','15:00')});
+ it('files a changed time in one move, and keeps the old plan if the new one is refused',()=>{
+  expect(autoPlanAction(later,[auto()])).toEqual({kind:'replace',id:'auto',cause:'timeChanged',shiftId:DAY,startTime:'17:00',endTime:'20:00',minutes:180,orKeep:true});
+ });
+ it('on the day itself never leaves the date without a plan: a new start that has passed keeps the old plan',()=>{
+  const at=(now:string)=>(start:string)=>start>now;
+  expect(autoPlanAction(earlier,[auto()],at('13:00'))).toMatchObject({kind:'replace',startTime:'14:00'});
+  expect(autoPlanAction(earlier,[auto()],at('14:30')),'14:00 has passed, 16:00 is still to come').toEqual(NONE);
+  expect(autoPlanAction(later,[auto()],at('16:30')),'the old plan has started').toEqual(NONE);
+  expect(autoPlanAction(day(),[],at('16:30')),'no plan is made for a time that has passed').toEqual(NONE);
+ });
+ it.each([
+  ['settingChanged',{companyId:HERE,revisionId:'rev-2'}],
+  ['settingChanged',{companyId:HERE,revisionId:null}],
+  ['companyChanged',{companyId:THERE,revisionId:'rev-1'}],
+ ] as const)('files again a waiting plan bound to other rules: %s',(cause,rules)=>{
+  expect(autoPlanAction(day({rules}),[auto()])).toEqual({kind:'replace',id:'auto',cause,shiftId:DAY,startTime:'16:00',endTime:'19:00',minutes:180,orKeep:false});
+ });
+ it('files again a plan made before the first setting, and leaves one whose rules cannot be told',()=>{
+  const before=auto({filedUnder:{companyId:HERE,revisionId:null}});
+  expect(autoPlanAction(day(),[before])).toMatchObject({kind:'replace',cause:'settingChanged'});
+  expect(autoPlanAction(day({rules:null}),[before])).toEqual(NONE);
+  expect(autoPlanAction(day(),[auto({filedUnder:null})])).toEqual(NONE);
+ });
+ it('a shift that was switched off since keeps its plans: one that is out of date is filed again with its own times',()=>{
+  const facts=day({setting:off(2,'2027-02-01'),rules:{companyId:HERE,revisionId:'rev-2'}});
+  expect(autoPlanAction(facts,[auto({startTime:'16:30',endTime:'18:00'})])).toEqual({kind:'replace',id:'auto',cause:'settingChanged',shiftId:DAY,startTime:'16:30',endTime:'18:00',minutes:90,orKeep:true});
+ });
+ it('leaves a decided plan to HR and says which ones are out of date',()=>{
+  const facts=day({rules:{companyId:HERE,revisionId:'rev-2'}}),ahead=()=>true;
+  expect(autoPlanAction(facts,[auto({status:'approved'})])).toEqual(NONE);
+  expect(outdatedPlanLeft(facts,[auto({status:'approved'})],ahead)).toMatchObject({id:'auto',outdated:'settingChanged'});
+  expect(outdatedPlanLeft(day({rules:{companyId:THERE,revisionId:'rev-1'}}),[auto({status:'approved'})],ahead)).toMatchObject({outdated:'companyChanged'});
+  expect(outdatedPlanLeft(facts,[auto()],ahead),'still waiting: the job files it again itself').toBeNull();
+  expect(outdatedPlanLeft(facts,[auto()],()=>false),'its time has come').toMatchObject({outdated:'settingChanged',status:'pending'});
+  expect(outdatedPlanLeft(facts,[auto({status:'rejected'})],ahead)).toBeNull();
+  expect(outdatedPlanLeft(day(),[auto({status:'approved'})],ahead)).toBeNull();
+  expect(outdatedPlanLeft(facts,[own({status:'approved'})],ahead)).toBeNull();
+ });
+});
+
+describe('what counts as the same problem from one night to the next',()=>{
+ it('is the employee and the words, not a date, a reference or an Error ID',()=>{
+  const first=autoPreplannedCause('one','The payroll for 04-Feb-2027 is closed. Error ID ERR-9F2C');
+  expect(autoPreplannedCause('one','The payroll for 05-Feb-2027 is closed. Error ID ERR-77AB')).toBe(first);
+  expect(autoPreplannedCause('two','The payroll for 04-Feb-2027 is closed.')).not.toBe(first);
+  expect(autoPreplannedCause('one','No approval workflow applies.')).not.toBe(first);
  });
 });
 

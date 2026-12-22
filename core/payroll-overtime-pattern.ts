@@ -29,7 +29,8 @@ import { applyOvertimeCapsDetailed } from './payroll-policy-config';
 import { employedByCompanyDuring, provenCompanyDatesTx } from './employment-company';
 import { payrollExcludedDaysTx } from './payroll-exclusion';
 import { payrollDaysOutsideTenureTx } from './payroll-employment-eligibility';
-import { EXCLUDE_TOIL_BANKED_DAYS, collectableCycleIds, prefillOvertimeFromAttendanceTx, resolveBatchScopeFilter, resolveEmploymentOvertimeWindowTx, type BatchScope } from './payroll';
+import { EXCLUDE_TOIL_BANKED_DAYS, collectableCycleIds, prefillOvertimeFromAttendanceTx, resolveBatchScopeFilter, resolveEmploymentOvertimeWindowTx, resolveEmploymentOvertimeWindowsTx, type BatchScope } from './payroll';
+import { OVERTIME_HELD_SHOWN, clipHeldName, overtimeHeldMessage, type OvertimeHeld } from '../lib/overtime-held';
 
 /** Shared policy configuration precedes a batch lock; source locking remains the transfer
  * owner's employee/source order, and generation/close retain their no-source-lock read path. */
@@ -50,7 +51,8 @@ const SAFE: Record<OvertimePayrollErrorCode,string> = {
 };
 /** `detail` (board 11feba6f): a refusal that names the employee and day it is about; the code, and so every caller's
  * handling, is unchanged. Without it the message is the code's safe sentence, exactly as before. */
-export class OvertimePayrollError extends Error { constructor(readonly code:OvertimePayrollErrorCode,detail?:string){super(detail??SAFE[code]);this.name='OvertimePayrollError';} }
+/** `held` (board cd72cebb): the days an 'unavailable' refusal is about, for a screen that shows them in its own language. */
+export class OvertimePayrollError extends Error { constructor(readonly code:OvertimePayrollErrorCode,detail?:string,readonly held?:OvertimeHeld){super(detail??SAFE[code]);this.name='OvertimePayrollError';} }
 function fail(code:OvertimePayrollErrorCode):never{throw new OvertimePayrollError(code);}
 const round2=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 function uuid(v:string){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))fail('invalid');return v;}
@@ -83,8 +85,28 @@ export async function assertOvertimeCashInsideTenureTx(tx:Tx,p:{lines:readonly {
  throw new OvertimePayrollError('coverage',`Overtime for ${who} on ${first.date} is ${bound}, so it cannot be paid. Remove it from this payroll run.`);
 }
 
-/** All selected formula outcomes exclude legacy payment. Missing source identity is a durable refusal. */
-export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{companyId:string;from:string;to:string;employmentIds?:readonly string[];refuseUnresolved?:boolean;payPeriod?:string}){
+type HeldOvertimeDay={employmentId:string;date:string};
+/** Board cd72cebb (review, item 1) — refuse a run because of held overtime days, naming the employees and dates. Whatever
+ * holds a day (a request waiting for a decision, incomplete facts, any other recorded refusal), the reader is told whose
+ * day it is. The code stays 'unavailable'. One statement, whatever the number of days. */
+export async function assertNoHeldOvertimeDaysTx(tx:Tx,days:readonly HeldOvertimeDay[]){
+ if(!days.length)return;
+ // An employee who has since left this employer can be outside the reader's directory: their code stands in for the name,
+ // and a day with neither is counted in "more".
+ const rows=await tx.execute<{name:string;code:string|null;date:string}>(sql`
+  select coalesce(p.full_name,e.employee_code) as name,e.employee_code as code,d.day::text as date
+  from unnest(${`{${days.map(d=>uuid(d.employmentId)).join(',')}}`}::uuid[],${`{${days.map(d=>date(d.date)).join(',')}}`}::date[]) as d(employment_id,day)
+  join employment e on e.id=d.employment_id left join person p on p.id=e.person_id
+  where coalesce(p.full_name,e.employee_code) is not null order by d.day,1,2 limit ${OVERTIME_HELD_SHOWN}`);
+ const shown=Array.from(rows,row=>({employeeName:clipHeldName(row.name),employeeCode:row.code,date:row.date}));
+ const held:OvertimeHeld={days:shown,more:days.length-shown.length};
+ throw new OvertimePayrollError('unavailable',overtimeHeldMessage(held),held);
+}
+
+/** All selected formula outcomes exclude legacy payment. Missing source identity is a durable refusal.
+ * `refuseUnresolved` refuses the held days inside each employee's own overtime cut-off, by name; 'collect' returns them in
+ * `held` instead, for a caller that asks in groups and names them all at once (assertNoHeldOvertimeDaysTx). */
+export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{companyId:string;from:string;to:string;employmentIds?:readonly string[];refuseUnresolved?:boolean|'collect';payPeriod?:string}){
  await financial(tx,p.companyId);
  const days=await tx.select({employmentId:attendance.employmentId,date:attendance.attendanceDate,trace:attendance.calcTrace,minutes:attendance.otMinutes,dayType:attendance.dayType,cashEligible:EXCLUDE_TOIL_BANKED_DAYS}).from(attendance).innerJoin(employment,eq(employment.id,attendance.employmentId)).where(and(employedByCompanyDuring(p.companyId,p.from,p.to),gte(attendance.attendanceDate,p.from),lte(attendance.attendanceDate,p.to),p.employmentIds?inArray(attendance.employmentId,[...p.employmentIds]):undefined)).orderBy(asc(attendance.employmentId),asc(attendance.attendanceDate)).limit(50001);
  if(days.length>50000)fail('unavailable');
@@ -93,8 +115,13 @@ export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{
  const keys=new Set(covered.filter(r=>r.companyId===p.companyId).map(r=>r.employmentId+'|'+r.date));
  const unresolved:{employmentId:string;date:string}[]=[];
  for(const day of days){const marker=record(record(day.trace)?.overtimePattern);if(marker?.status==='refused'&&marker.reason==='sourceUnavailable'){keys.add(day.employmentId+'|'+day.date);unresolved.push(day);}}
- if(p.refuseUnresolved&&unresolved.length){for(const day of unresolved){const window=await resolveEmploymentOvertimeWindowTx(tx,{companyId:p.companyId,employmentId:day.employmentId,payPeriod:p.payPeriod??p.to.slice(0,7)});if(day.date>=window.start&&day.date<=window.end)fail('unavailable');}}
- return {keys,days,employmentIds:[...new Set([...covered.filter(r=>r.companyId===p.companyId).map(r=>r.employmentId),...unresolved.map(r=>r.employmentId)])],unresolved};
+ const held:HeldOvertimeDay[]=[];
+ if(p.refuseUnresolved&&unresolved.length){
+  const windows=await resolveEmploymentOvertimeWindowsTx(tx,{companyId:p.companyId,employmentIds:unresolved.map(day=>day.employmentId),payPeriod:p.payPeriod??p.to.slice(0,7)});
+  for(const day of unresolved){const window=windows.get(day.employmentId)!;if(day.date>=window.start&&day.date<=window.end)held.push({employmentId:day.employmentId,date:day.date});}
+  if(p.refuseUnresolved!=='collect')await assertNoHeldOvertimeDaysTx(tx,held);
+ }
+ return {keys,days,employmentIds:[...new Set([...covered.filter(r=>r.companyId===p.companyId).map(r=>r.employmentId),...unresolved.map(r=>r.employmentId)])],unresolved,held};
 }
 
 export type PayrollOvertimePatternLine={sourceId:string;calculationId:string;formulaBindingId?:string;sourceRevision:number;settlementId:string;employmentId:string;date:string;dayType:'workday'|'rest_day'|'holiday';lineId:string;earningItemId:string;earningItemCode:string;earningItemName:string;treatment:{epf:boolean;socso:boolean;pcb:boolean;hrdf:boolean};floorEvidence:{countryMinimumApplicable:boolean;minimumMinorUnits:string;periodEnd:string};amountMinorUnits:string;payableMinutes:OvertimeExact;

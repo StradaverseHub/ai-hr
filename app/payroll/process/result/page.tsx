@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { dateTimeFormatter } from '@/lib/date-time-formatter';
 import { HR_LOCAL_TZ } from '@/lib/hr-date';
+import { isOvertimeHeld, overtimeHeldNames, overtimeHeldTotal } from '@/lib/overtime-held';
 import { requirePayrollAccess } from '@/lib/authz';
 import { Badge, Card, ErrorBanner, EmployeeCode, PageHeader } from '@/components/ui';
 import { listEmployeesForPayrollRun } from '@/core/read';
@@ -96,6 +97,8 @@ export default async function PayrollProcessResultPage({
   const reasonDetail = (c: (typeof result.perCompany)[number]): string =>
     c.reason === 'TRANSACTION_AFTER_LEAVING' && c.transactionFailure
       ? t('transactionAfterLeaving', c.transactionFailure)
+      : c.reason === 'OVERTIME_HELD' && isOvertimeHeld(c.overtimeHeld)
+      ? t('overtimeHeld', { n: overtimeHeldTotal(c.overtimeHeld), names: overtimeHeldNames(c.overtimeHeld) + (c.overtimeHeld.more > 0 ? t('overtimeHeldAndMore', { n: c.overtimeHeld.more }) : '') })
       : c.reason === 'INVALID_CYCLE' && c.missingCycleRunType
       ? t('payrollCycleMissingForCompanyType', { company: c.companyName, runType: t(`runType.${c.missingCycleRunType}`) })
       : t(`reason.${c.reason as RunGroupReasonCode}`);

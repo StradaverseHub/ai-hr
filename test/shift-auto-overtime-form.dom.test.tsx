@@ -21,7 +21,7 @@ import type {ShiftAutoOvertimeView} from '../core/attendance-auto-overtime';
 
 beforeEach(()=>{vi.useFakeTimers({toFake:['Date'],now:new Date('2027-02-01T09:00:00+08:00')});state.posted.length=0;});
 afterEach(()=>{vi.useRealTimers();});
-const view=(over:Partial<ShiftAutoOvertimeView>={}):ShiftAutoOvertimeView=>({latest:null,inForce:null,maySave:true,approvedOvertimeGroups:[],stopped:false,lastRun:null,...over});
+const view=(over:Partial<ShiftAutoOvertimeView>={}):ShiftAutoOvertimeView=>({latest:null,inForce:null,maySave:true,approvedOvertimeGroups:[],fullPlanCompanies:[],stopped:false,running:false,lastRun:null,...over});
 const wrap=(node:ReactElement)=>render(<NextIntlClientProvider locale="en" messages={en}>{node}</NextIntlClientProvider>);
 const show=async(over:Partial<ShiftAutoOvertimeView>={})=>wrap(await AutoOvertimeSettings({shiftId:'shift-1',view:view(over)}));
 const box=()=>screen.getByRole('checkbox',{name:'Auto Pre-Planned Overtime'});
@@ -64,6 +64,13 @@ it('warns on ticking when a Schedule Group of the shift pays the full approved p
  expect(document.querySelector('[data-approved-overtime-warning]')).toHaveTextContent('Fictional Warehouse');
 });
 
+it('warns the same way when the older attendance policy of an employer pays the full approved plan',async()=>{
+ await show({fullPlanCompanies:['Fictional Holdings']});
+ expect(document.querySelector('[data-full-plan-companies]')).toBeNull();
+ fireEvent.click(box());
+ expect(document.querySelector('[data-full-plan-companies]')).toHaveTextContent('Fictional Holdings');
+});
+
 it('shows what applies now and from when, and only the text to an administrator who may not change it',async()=>{
  const now={revision:1,effectiveFrom:'2027-01-04',enabled:true,startTime:'16:00',endTime:'19:00'},later={...now,revision:2,effectiveFrom:'2027-02-10',startTime:'17:00',endTime:'20:00'};
  await show({latest:later,inForce:now,maySave:false,stopped:true});
@@ -76,11 +83,28 @@ it('shows what applies now and from when, and only the text to an administrator 
 
 it('lists what the last run could not do',async()=>{
  const refusals=[{code:'FIC-001',date:'2027-02-04',message:'No approval workflow applies.'}];
- await show({latest:{revision:1,effectiveFrom:'2027-02-01',enabled:true,startTime:'16:00',endTime:'19:00'},lastRun:{id:'job',kind:'auto_preplanned_overtime',state:'completed',
-  createdAt:'2027-02-01T01:00:00.000Z',finishedAt:'2027-02-01T01:01:00.000Z',result:{from:'2027-02-01',to:'2027-02-15',trigger:'setting',employees:2,created:10,withdrawn:0,kept:0,skipped:0,refused:1,failed:0,refusals}} as never});
+ await show({latest:{revision:1,effectiveFrom:'2027-02-01',enabled:true,startTime:'16:00',endTime:'19:00'},lastRun:{finishedAt:'2027-02-01T01:01:00.000Z',shiftOnly:true,
+  result:{from:'2027-02-01',to:'2027-02-15',trigger:'setting',employees:2,created:10,withdrawn:0,kept:0,skipped:0,refused:1,failed:0,refusals,outdated:0,outdatedPlans:[],news:true}}});
  const last=document.querySelector('[data-auto-overtime-last-run]') as HTMLElement;
- expect(last).toHaveTextContent('10 plans made');
+ expect(last).toHaveTextContent('this shift: 10 plans made');
  expect(within(last).getByText('FIC-001, 04-Feb-2027: No approval workflow applies.')).toBeVisible();
+ expect(document.querySelector('[data-auto-overtime-outdated]')).toBeNull();
+});
+
+it('lists the plans HR has to withdraw, each linking to its application, with how to do it',async()=>{
+ const plans=[{id:'plan-1',code:'FIC-001',date:'2027-02-04',cause:'settingChanged',approved:true},{id:'plan-2',code:'FIC-002',date:'2027-02-05',cause:'companyChanged',approved:false}] as const;
+ await show({latest:{revision:1,effectiveFrom:'2027-02-01',enabled:true,startTime:'16:00',endTime:'19:00'},running:true,lastRun:{finishedAt:'2027-02-01T01:01:00.000Z',shiftOnly:false,
+  result:{from:'2027-02-01',to:'2027-02-15',trigger:'nightly',employees:2,created:0,withdrawn:0,kept:0,skipped:0,refused:0,failed:0,refusals:[],outdated:2,outdatedPlans:[...plans],news:true}}});
+ expect(document.querySelector('[data-auto-overtime-last-run]')).toHaveTextContent('all shifts with this setting');
+ const list=within(document.querySelector('[data-auto-overtime-outdated]') as HTMLElement);
+ expect(list.getByRole('link',{name:'FIC-001, 04-Feb-2027: approved; the Overtime Setting changed'})).toHaveAttribute('href','/attendance/application-history/plan-1');
+ expect(list.getAllByRole('link')).toHaveLength(2);
+ expect(list.getByText(/choose Withdraw application and give a reason/)).toBeVisible();
+});
+
+it('says that a run did not finish',async()=>{
+ await show({latest:{revision:1,effectiveFrom:'2027-02-01',enabled:true,startTime:'16:00',endTime:'19:00'},lastRun:{finishedAt:'2027-02-01T01:01:00.000Z',shiftOnly:false,result:null}});
+ expect(document.querySelector('[data-auto-overtime-last-run]')).toHaveTextContent('did not finish');
 });
 
 it('labels a Self Overtime plan by where it came from',()=>{
