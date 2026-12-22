@@ -24,11 +24,6 @@ could see the request could decide it only on the phone.
    bar. A stand-in reads some leave requests without seeing the employee (7280), which is not enough to give a final
    decision, so an approver who is also a stand-in still gets their own turn, listed once. What a stand-in may decide as
    a stand-in is not changed here.
-   The HR Admin role now counts on a level only for an employee its holder can see. A level accepted the role without asking
-   for which company it was given. An HR Admin of another company who stands in here reads the request at this company's HR
-   level, so they could clear that level and then, as the last approver, approve the leave alone. For an employee they cannot
-   see the role is left out (`chainStepDeciderTx`, core/leave.ts), at the cost of one short question per decision by an admin.
-   HR Admins of the employee's company are unaffected.
 
 3. **One request, for one turn.** The approver gets a request while its lowest pending step waits for them. Before that
    they do not know it exists. When they decide, or the employee withdraws or changes it, or HR decides the step, it is
@@ -72,6 +67,12 @@ could see the request could decide it only on the phone.
    (`app.ai_agent_acting_present`), and the leave decision card in the Assistant does not offer them. The Assistant's and
    the daily digest's counts of waiting approvals include them, as a number only, so a person is never told that nothing
    waits for them when something does. No AI tool changed.
+
+10. **An HR Admin role counts on a level only for an employee its holder can see.** A level accepted the role without asking for
+    which company it was given. An HR Admin of another company who stands in here reads the request at this company's HR level,
+    so they could clear that level and then, as the last approver, approve the leave alone. For an employee they cannot see
+    the role is left out (`chainStepDeciderTx`, core/leave.ts), at the cost of one short question per decision by an admin.
+    HR Admins of the employee's company are unaffected.
 
 ## Consequences
 
