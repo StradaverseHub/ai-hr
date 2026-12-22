@@ -50,7 +50,11 @@ Before creating a new pattern, select one company in the company switcher; the n
 4. **Range.** The minutes that are left choose exactly one range.
 5. **One rounding.** A range with **Round down** or **Round up** uses its own rounding. A range with **No rounding** uses the **Overtime Rounding** in **Calculation Rules**. The minutes are never rounded twice, and rounding never moves them to another range.
 
-For example, with the ranges 0 to 120 and 121 or more, 200 minutes of overtime and a maximum of 120 minutes give 120 minutes in the first range. Payroll then prices the quantity with the setting of that range's Pay Item. A Schedule Group that still holds its own overtime rules does not pay a pattern with ranges; switch the company over in [Schedule](/admin/attendance/schedule) first.
+For example, with the ranges 0 to 120 and 121 or more, 200 minutes of overtime and a maximum of 120 minutes give 120 minutes in the first range. Payroll then prices the quantity with the setting of that range's Pay Item.
+
+Leave the end of the last range empty. If a day's minutes lie in no range, they are not paid as zero: payroll processing stops and asks you to review the Attendance day.
+
+A Schedule Group that still holds its own overtime rules does not pay a pattern with ranges; switch the company over in [Schedule](/admin/attendance/schedule) first.
 
 ## Payroll handoff
 
