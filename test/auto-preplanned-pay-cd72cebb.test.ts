@@ -128,7 +128,7 @@ describe('employees counted by the older attendance policy',()=>{
   await setAttendancePolicy(ctx,{companyId:b.companyId,workStart:'09:00',workEnd:'18:00',breakMinutes:0,lateAfter:'09:15',halfDayBefore:'13:00',workingDays:[1,2,3,4,5,6,7],otApprovalCalculation:method});
   const date=day(2),people=await everyone(date);
   for(const state of STATES){await checkIn(ctx,{employmentId:people[state].employmentId,date,time:'09:00'});await checkOut(ctx,{employmentId:people[state].employmentId,date,time:'19:30'});}
-  const minutes={} as Record<State,number>;
+  const minutes={} as Record<State,number|null>;
   for(const state of STATES){
    const [row]=await owner.db.select({ot:schema.attendance.otMinutes}).from(schema.attendance).where(and(eq(schema.attendance.employmentId,people[state].employmentId),eq(schema.attendance.attendanceDate,date)));
    minutes[state]=row.ot;

@@ -55,7 +55,7 @@ describe('routing, visibility and notices are those of a plan the employee files
   // The audit trail names the administrator whose setting made the plan, on the ordinary event.
   const [requested]=await eventsOf(auto.id);
   expect(requested).toMatchObject({eventType:'attendance-correction.requested',subjectEmploymentId:worker.employmentId});
-  expect(JSON.stringify(requested.actor)).toContain(b.adminUserId);
+  expect(requested.actorId).toBe(b.adminUserId);
  },240_000);
 
  it('tells the manager once per plan, tells the employee when it is decided, and sends nothing when the job withdraws',async()=>{
