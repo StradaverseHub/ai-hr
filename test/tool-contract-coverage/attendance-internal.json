@@ -46,6 +46,7 @@
  "attendancePolicyTraceBinding",
  "attendancePolicyUncapturedRawDay",
  "attendancePolicyUnclockedWorkComparison",
+ "attendancePolicyWithoutOwnRules",
  "attendanceRangeChecklistBundleSql",
  "attendanceRangeChecklistFromBundle",
  "attendanceWorkflowCatalogueTx",
@@ -252,6 +253,7 @@
  "weekLookupTx",
  "weekPatternFor",
  "weekPatternWorkingDayCount",
+ "withAttendancePolicyPattern",
  "workedDayKindForTx",
  "workingShiftSchedule"
 ]

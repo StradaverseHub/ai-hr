@@ -17,7 +17,7 @@ import { CATEGORY_EMPLOYMENT_COLUMN, EMPLOYMENT_PROFILE_CATEGORIES } from './pro
 import { labelUsableByCompany, visibleLabelIdsCondition } from './system-labels';
 import { ATTENDANCE_APPLICATION_TYPES, type AttendanceWorkflowOptions } from '../lib/attendance-workflow';
 import { uuidArrayParam } from '../db/sql-arrays';
-import { actorDisplayNamesTx } from './actor-display-names';
+import { actorDisplayNameSql } from './actor-display-names';
 import { hasGrantFor, withEffectiveGrants } from '../lib/authz-model';
 import { attendanceSourceTurn, attendanceStageBySource } from '../lib/attendance-source-turn';
 import { AttendanceWorkflowError, attendanceScopesOverlap, attendanceCriteriaGroups, attendanceStageLevelNumber, validateAttendanceWorkflow, type AttendanceWorkflowInput, type AttendanceApplicationType, type AttendanceResolvedStage, type AttendanceResolvedApprover, type AttendanceSkippedLevel, type AttendanceCriteriaGroup } from '../lib/attendance-workflow';
@@ -1043,12 +1043,12 @@ export async function generateAttendanceWorkflowPreview(ctx:SessionContext,linea
   return{id:stored.id,generatedAt:stored.generatedAt,totalMatching:total,warningCount};
  });
 }
-const previewHeader={id:previewSnapshot.id,lineageId:previewSnapshot.lineageId,templateVersion:previewSnapshot.templateVersion,generatedAt:previewSnapshot.generatedAt,totalMatching:previewSnapshot.totalMatching,warningCount:previewSnapshot.warningCount,truncated:previewSnapshot.truncated,generatedByUserId:previewSnapshot.generatedByUserId};
-// 0bf0b3f9 D3 option A: who generated a preview is named through app.actor_display_names (one call per page), not a
-// person join under row security, so a company-scoped administrator still sees the generator's name.
-async function withPreviewGeneratorNames<T extends {generatedByUserId:string|null}>(tx:Tx,rows:readonly T[]){
- const names=await actorDisplayNamesTx(tx,rows.map(r=>r.generatedByUserId));
- return rows.map(({generatedByUserId,...rest})=>({...rest,generatedBy:generatedByUserId?names.get(generatedByUserId.toLowerCase())??null:null}));
+const previewHeader={id:previewSnapshot.id,lineageId:previewSnapshot.lineageId,templateVersion:previewSnapshot.templateVersion,generatedAt:previewSnapshot.generatedAt,totalMatching:previewSnapshot.totalMatching,warningCount:previewSnapshot.warningCount,truncated:previewSnapshot.truncated,generatedByUserId:previewSnapshot.generatedByUserId,generatedByName:actorDisplayNameSql(previewSnapshot.generatedByUserId)};
+// 0bf0b3f9 D3 option A: who generated a preview is named through app.actor_display_names inside the preview read itself
+// (actorDisplayNameSql), not a person join under row security, so a company-scoped administrator still sees the
+// generator's name and the page costs the same statements with or without stored previews.
+async function withPreviewGeneratorNames<T extends {generatedByUserId:string|null;generatedByName:string|null}>(_tx:Tx,rows:readonly T[]){
+ return rows.map(({generatedByUserId:_id,generatedByName,...rest})=>({...rest,generatedBy:generatedByName}));
 }
 /** Latest stored previews of a workflow the caller manages (RLS: administrator of every workflow company). */
 export async function listAttendanceWorkflowPreviews(ctx:SessionContext,lineageId:string,companyIds:string[]){

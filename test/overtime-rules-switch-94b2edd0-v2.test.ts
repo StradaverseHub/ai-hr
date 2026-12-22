@@ -137,9 +137,9 @@ describe('94b2edd0 · nothing is calculated without resolved rules',()=>{
    selected:{id:id(3),companyId,ruleId:id(4),ordinal:1,effectiveFrom:SOURCE,policy,pattern,activation:{epoch:1,actorUserId:id(5),recordedAt:'2026-11-09T00:00:00.000Z',reason:'Fictional switch'}},
    resolvedClock:policy.clock,schedule:{source:'default-shift',shiftId:null,ruleId:id(4),start:'09:00',end:'18:00',crossesMidnight:false,dailyCutoffMinutes:null,durationOnly:false,
     flexiDuration:false,normalMinutes:540,breakMinutes:0,breakPeriods:null,flexibleBreakMinutes:null},placement,calendar:[calendar(SOURCE),calendar(NEXT)]};
-  const worked=PINNED_DAYS.late.worked;
+  const worked=[...PINNED_DAYS.late.worked];
   const work:PolicyWorkInput={state:'known',authority:'sourceOnly',periodMinutes:4320,workedIntervals:worked,
-   eligibleActualIntervals:placement.state==='known'?intersectAttendancePolicyIntervals(worked,placement.eligibilityWindows,4320):[],unpaidIntervals:[],lateOffsetIntervals:PINNED_DAYS.late.late,lateMinutes:23,earlyOutMinutes:0};
+   eligibleActualIntervals:placement.state==='known'?intersectAttendancePolicyIntervals(worked,placement.eligibilityWindows,4320):[],unpaidIntervals:[],lateOffsetIntervals:[...PINNED_DAYS.late.late],lateMinutes:23,earlyOutMinutes:0};
   const definition=prepareOvertimeStarter('ot15','day','earliest');
   const formulas:PolicyFormulaInput={state:'known',authority:'sourceOnly',references:[SOURCE,NEXT].map(date=>({state:'known',date,dayClass:'normal',moneyDay:'workday',versionId:workdayPattern,
    definition,definitionDigest:'a'.repeat(64),activeState:{id:id(7),sequence:1,effectiveFrom:SOURCE},earningReferences:[]}))};

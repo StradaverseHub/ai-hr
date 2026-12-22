@@ -584,11 +584,12 @@ writes version 2 yet, so no company's figures change with it.
 - **Refusal, never a default.** No company, calendar, pattern, readable day types or Calculation Rules means
   `patternRulesUnavailable`: the clocks are recorded and the day's overtime is held. Old or default rules are never used.
   An Eligibility on a field captured with the day's first clock-in is unknown on a day without that capture and refuses.
-- **Day-type aware conflicts.** Two patterns at one priority conflict only if some day type is included by both. The older
-  calculation (no Overtime Setting) asks the same question, which can only turn an equal-priority refusal into the single
-  pattern that includes the day.
+- **Day-type aware conflicts.** Two patterns at one priority conflict only if some day type is included by both. The Eligibility
+  preview, both savers and the database's own check (0551, restated in 10420) agree on this. The older calculation (no
+  Overtime Setting) asks the same question, which can only turn an equal-priority refusal into the single pattern that
+  includes the day.
 - **Database (migration 10420).** The guards of 0581 and 0590 accepted version 1 only, so version 2 needs a migration. The
-  version-1 branch of each guard is unchanged. A version-2 revision carries no calculation rule and no pattern choice; after a
+  version-1 branch of each guard is the applied text. A version-2 revision carries no calculation rule and no pattern choice; after a
   version-1 revision it needs the company's switch row (`overtime_rules_switch`) from the same or an earlier date; after it,
   version 1 is refused. The report tables of the switch-over check are added in the same migration and are unused until the
   Switch ships. All revisions stay future-dated and append-only, so past attendance and closed payroll are never recalculated.
