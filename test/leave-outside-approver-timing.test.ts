@@ -51,8 +51,8 @@ beforeAll(async () => {
      select q.id,q.employment_id,q.status,q.in_unit,row_number() over(partition by q.status,q.in_unit order by q.id) as place
      from (select r.*,exists(select 1 from assignment a where a.employment_id=r.employment_id and a.department_id=${department!.id}::uuid and a.valid_to is null and a.superseded_at is null) as in_unit
       from leave_request r where r.tenant_id=${b.tenantId}::uuid) q)
-    insert into leave_approval_step(tenant_id,leave_request_id,step_index,approver_kind,approver_employment_id,status)
-    select ${b.tenantId}::uuid,n.id,0,
+    insert into leave_approval_step(tenant_id,leave_request_id,subject_employment_id,step_index,approver_kind,approver_employment_id,status)
+    select ${b.tenantId}::uuid,n.id,n.employment_id,0,
      case when n.in_unit then 'business_unit_head' when n.place<=case when n.status='pending' then 60 else 400 end then 'specific_employee' else 'hr_admin' end,
      case when not n.in_unit and n.place<=case when n.status='pending' then 60 else 400 end then ${second!.id}::uuid end,
      n.status from numbered n`);

@@ -90,8 +90,10 @@ const BUDGETS:Record<BudgetRoute,Partial<Record<'group'|'multi'|'single'|'manage
  home:{group:{transactions:16,statements:122},multi:{transactions:16,statements:122},single:{transactions:14,statements:82},
   manager:{transactions:2,statements:29},employee:{transactions:1,statements:52},payroll:{transactions:1,statements:52}},
  // Recorded before package 1.4 (set-based leave breakdowns); lower these once it is on main. Employees are redirected.
- approvals:{group:{transactions:8,statements:47},multi:{transactions:8,statements:47},single:{transactions:7,statements:35},
-  manager:{transactions:7,statements:31}},
+ // +1 statement each for whose turn a leave request is and what waits for an approver outside the reporting line, one
+ // statement for both however many requests there are: ADR 2026-12-22-leave-approver-turn-access.
+ approvals:{group:{transactions:8,statements:48},multi:{transactions:8,statements:48},single:{transactions:7,statements:36},
+  manager:{transactions:7,statements:32}},
  personnel:{group:{transactions:3,statements:28},multi:{transactions:3,statements:28},single:{transactions:2,statements:16},
   manager:{transactions:3,statements:20},employee:{transactions:3,statements:20},payroll:{transactions:3,statements:20}},
 };

@@ -167,6 +167,7 @@ describe('who gets it', () => {
   it('a Direct Superior in another company, with and without a written level', async () => {
     const aina = await f.hire('Aina Without Manager');
     await f.line(aina, f.daniel);
+    await f.levels(['direct_manager']);
     const plain = await f.apply(aina, 0);
     expect(await owner.db.select().from(schema.leaveApprovalStep).where(eq(schema.leaveApprovalStep.leaveRequestId, plain))).toEqual([]);
     await f.levels(['direct_manager', 'hr_admin']);
@@ -273,12 +274,14 @@ describe('who gets it', () => {
 });
 
 describe('the decision is the ordinary one', () => {
-  it('a request decided date by date: the dates are listed, one is approved and one rejected, and only the approved day comes off', async () => {
-    // A date-by-date type keeps its single level: the Direct Superior, here in another company.
-    await owner.db.update(schema.leaveType).set({ perDateApproval: true }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
+  // Date by date needs a single level: a Direct Superior in another company (no written step) or one named person.
+  it.each([['a Direct Superior', 0], ['a Selected Employee', 1]] as const)('a request decided date by date by %s: the dates are listed, two are approved and one rejected, and only the approved days come off', async (_name, steps) => {
+    await f.dateByDate(true);
     const aina = await f.hire('Aina Without Manager');
-    await f.line(aina, f.daniel);
+    if (steps === 0) await f.line(aina, f.daniel);
+    await f.levels([steps === 0 ? 'direct_manager' : f.named(f.daniel)]);
     const id = await f.apply(aina), before = await balance(aina);
+    expect((await outsideLeaveRequest(f.daniel.ctx, id))!.stepCount).toBe(steps);
     const dates = [MON, addDays(MON, 1), addDays(MON, 2)];
     expect((await outsideLeaveRequest(f.daniel.ctx, id))!.dates).toEqual(dates.map((leaveDate) => ({ leaveDate, days: '1.00', status: 'pending' })));
     expect(await leaveRequestDateBreakdown(f.daniel.ctx, id)).toEqual([]);
@@ -378,7 +381,7 @@ describe('what stays in Approval History', () => {
       [rejected, 'leave-request.rejected', 'Nurul Aina', { decision: 'rejected', actingMode: 'assigned', leaveDates: { startDate: addDays(MON, 7), endDate: addDays(MON, 9) } }],
       [stepped, 'leave-request.step.approved', 'Nurul Aina', { actingMode: 'assigned', leaveDates: { startDate: MON, endDate: addDays(MON, 2) } }],
     ]);
-    expect(mine.total).toEqual(2);
+    expect(mine.total).toEqual({ count: 2, capped: false });
     expect(shapeApprovalHistoryItems(mine.rows).map((i) => [i.actionKey, i.leaveDates])).toEqual([
       ['rejected', { startDate: addDays(MON, 7), endDate: addDays(MON, 9) }], ['stepApproved', { startDate: MON, endDate: addDays(MON, 2) }]]);
     expect(JSON.stringify(mine.rows)).not.toMatch(/Annual|wedding|Fleet/);

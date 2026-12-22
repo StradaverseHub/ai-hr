@@ -196,7 +196,8 @@ describe('33bf1a2d — the Attachment column costs no extra query', () => {
     // added for the attachment column.
     const perRowAwaits = [...approvals.matchAll(/pendingLeave\.map\(async/g)];
     expect(perRowAwaits, 'no per-row async map may be added for the attachment column').toHaveLength(0);
-    expect(approvals).toContain('leaveRequestDateBreakdowns(s, pendingLeave.map((r) => r.id))');
+    // UPDATED BY 10480: a request that waits for an outside approver arrives with its dates, so only the listed rows ask.
+    expect(approvals).toContain('leaveRequestDateBreakdowns(s, listedLeave.map((r) => r.id))');
   });
 
   it('the icon links at the existing RLS-scoped attachment route, opened in a new tab', () => {
@@ -317,7 +318,8 @@ describe('33bf1a2d r80 — the leave CANCELLATION queue uses the SAME cells', ()
     expect(section).toContain('action={decideLeaveCancellationAction}');
     expect(section).toContain('<BulkRowCheckbox id={c.id} type="leaveCancellation" />');
     // The self-approval ban is upstream of the table and stays there.
-    expect(approvals).toContain('const pendingCancellations = leaveCancellations.filter((c) => !mine(c.personId))');
+    // UPDATED BY 10480: the rows of an outside approver are added after it; the database never returns the caller's own.
+    expect(approvals).toContain('...leaveCancellations.filter((c) => !mine(c.personId) && ');
   });
 });
 

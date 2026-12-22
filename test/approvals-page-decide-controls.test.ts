@@ -108,7 +108,7 @@ describe('an approver outside the reporting line', () => {
       const { tree } = await page(f.daniel.ctx, params), row = rowOf(tree, id);
       expect(row, 'the request is listed').toBeDefined();
       const shown = text(row);
-      for (const fact of ['Nurul Aina', 'Contoh Retail Sdn Bhd', 'Annual Leave', 'My cousin\'s wedding', 'approvals.documentAttached', 'approvals.documentAskHr', 'approvals.stageSelectedEmployee']) expect(shown).toContain(fact);
+      for (const fact of ['Nurul Aina', 'Contoh Retail Sdn Bhd', 'Annual', 'My cousin\'s wedding', 'approvals.documentAttached', 'approvals.documentAskHr', 'approvals.stageSelectedEmployee']) expect(shown).toContain(fact);
       expect(links(row).filter((href) => /personnel|attachment/.test(href))).toEqual([]);
       expect(JSON.stringify(row)).not.toMatch(/invitation\.pdf|\/me\/leave\/attachment/);
       expect(idsWithControls(tree)).toEqual([id]);
@@ -145,15 +145,16 @@ describe('an approver outside the reporting line', () => {
   });
 
   it('a request decided date by date opens with its dates, and a cancellation with the dates given back', async () => {
-    await owner.db.update(schema.leaveType).set({ perDateApproval: true }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
+    await f.dateByDate(true);
     const aina = await f.hire('Aina Without Manager');
     await f.line(aina, f.daniel);
+    await f.levels(['direct_manager']);
     const id = await f.apply(aina);
     const { tree } = await page(f.daniel.ctx);
     const [breakdown] = all(rowOf(tree, id), 'LeaveDateBreakdown');
     expect((breakdown!.props!.dates as { leaveDate: string }[]).map((d) => d.leaveDate)).toEqual([MON, addDays(MON, 1), addDays(MON, 2)]);
 
-    await owner.db.update(schema.leaveType).set({ perDateApproval: false }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
+    await f.dateByDate(false);
     await f.levels([f.named(f.daniel)]);
     const approved = await f.apply(f.nurul, 1);
     await decideLeave(f.daniel.ctx, { leaveRequestId: approved, decision: 'approved' });

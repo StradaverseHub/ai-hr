@@ -60,13 +60,13 @@ describe('a leave approver outside the reporting line, on the phone', () => {
     // An answer built on the step before is stale; the current one decides, once.
     expect(await post(f.daniel, 'leave', id, { requestId: randomUUID(), decision: 'approve', expected: { stepIndex: 0 } })).toEqual({ outcome: 'refused', code: 'stale_step' });
     const command = { requestId: randomUUID(), decision: 'approve', expected: { stepIndex: 1 } };
-    expect(await post(f.daniel, 'leave', id, command)).toMatchObject({ outcome: 'decided' });
+    expect(await post(f.daniel, 'leave', id, command)).toMatchObject({ outcome: 'accepted' });
     expect(await f.status(id)).toBe('approved');
     expect(before - await ledgerBalance(f.nurul.employmentId, f.b.annualLeaveTypeId)).toBe(3);
     expect(await tasks(f.daniel)).toEqual([]);
     expect(await detail(f.daniel, 'leave', id)).toEqual(NOT_ASSIGNED);
     // Sending the same command again never decides twice.
-    expect(['decided', 'refused']).toContain((await post(f.daniel, 'leave', id, command)).outcome);
+    expect(['accepted', 'refused']).toContain((await post(f.daniel, 'leave', id, command)).outcome);
     expect(before - await ledgerBalance(f.nurul.employmentId, f.b.annualLeaveTypeId)).toBe(3);
   });
 
@@ -79,20 +79,21 @@ describe('a leave approver outside the reporting line, on the phone', () => {
     expect(refusal.outcome).toBe('refused');
     expect(JSON.stringify(refusal)).not.toMatch(/balance|insufficient|days/i);
     expect(await f.status(id)).toBe('pending');
-    expect(await post(f.daniel, 'leave', id, { requestId: randomUUID(), ...body, reason: 'Fleet is short that week' })).toMatchObject({ outcome: 'decided' });
+    expect(await post(f.daniel, 'leave', id, { requestId: randomUUID(), ...body, reason: 'Fleet is short that week' })).toMatchObject({ outcome: 'accepted' });
     expect(await f.status(id)).toBe('rejected');
   });
 
   it('decides date by date, and a cancellation', async () => {
-    await owner.db.update(schema.leaveType).set({ perDateApproval: true }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
+    await f.dateByDate(true);
     const aina = await f.hire('Aina Without Manager');
     await f.line(aina, f.daniel);
+    await f.levels(['direct_manager']);
     const id = await f.apply(aina), before = await ledgerBalance(aina.employmentId, f.b.annualLeaveTypeId), dates = [MON, addDays(MON, 1), addDays(MON, 2)];
     expect((await detail(f.daniel, 'leave', id)).task).toMatchObject({ expected: { stepIndex: null }, dates: dates.map((date) => ({ date, days: 1, status: 'pending' })) });
-    expect(await post(f.daniel, 'leave', id, { requestId: randomUUID(), decision: 'approve', expected: { stepIndex: null }, dates: [dates[0]], reason: 'Stock count' })).toMatchObject({ outcome: 'decided' });
+    expect(await post(f.daniel, 'leave', id, { requestId: randomUUID(), decision: 'approve', expected: { stepIndex: null }, dates: [dates[0]], reason: 'Stock count' })).toMatchObject({ outcome: 'accepted' });
     expect(before - await ledgerBalance(aina.employmentId, f.b.annualLeaveTypeId)).toBe(1);
 
-    await owner.db.update(schema.leaveType).set({ perDateApproval: false }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
+    await f.dateByDate(false);
     await f.levels([f.named(f.daniel)]);
     const approved = await f.apply(f.nurul, 1);
     await decideLeave(f.daniel.ctx, { leaveRequestId: approved, decision: 'approved' });
@@ -103,7 +104,7 @@ describe('a leave approver outside the reporting line, on the phone', () => {
     expect(TaskDetailV2.safeParse(seen.task).success).toBe(true);
     const stranger = await f.hire('Stranger', 'employee', 'second');
     expect(await post(stranger, 'leaveCancellation', cancellation, { requestId: randomUUID(), decision: 'approve', expected: { stepIndex: 0 } })).toEqual(NOT_ASSIGNED);
-    expect(await post(f.daniel, 'leaveCancellation', cancellation, { requestId: randomUUID(), decision: 'approve', expected: { stepIndex: 0 } })).toMatchObject({ outcome: 'decided' });
+    expect(await post(f.daniel, 'leaveCancellation', cancellation, { requestId: randomUUID(), decision: 'approve', expected: { stepIndex: 0 } })).toMatchObject({ outcome: 'accepted' });
     expect(await tasks(f.daniel)).toEqual([]);
   });
 });

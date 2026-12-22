@@ -31,7 +31,7 @@ export type OutsideLeaveRequest = {
   /** The pending step this approver decides; null for a plain Direct Superior level, which writes no step. */
   currentStepIndex: number | null; currentStepKind: string | null; stepCount: number;
   /** A request decided date by date: each requested date. Empty when it is decided whole. */
-  dates: { leaveDate: string; days: string; status: string }[];
+  dates: { leaveDate: string; days: string; status: 'pending' | 'approved' | 'rejected' | 'cancelled' }[];
 };
 export type OutsideLeaveCancellation = {
   id: string; leaveRequestId: string; employmentId: string; personId: string; employee: string; employeeCode: string | null; companyId: string;

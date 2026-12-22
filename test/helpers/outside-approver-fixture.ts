@@ -44,6 +44,8 @@ export async function outsideApproverFixture() {
     const { id } = await createApprovalTemplate(adminCtx(b), { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels: chain });
     await assignApprovalTemplate(adminCtx(b), { templateId: id, companyIds: [b.companyId], leaveTypeIds: [b.annualLeaveTypeId] });
   };
+  /** Annual Leave decided date by date (it needs a working-days type and a single level), or whole again. */
+  const dateByDate = (on: boolean) => owner.db.update(schema.leaveType).set({ counting: 'working_days', perDateApproval: on }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
   const named = (person: Person) => ({ kind: 'specific_employee', employmentId: person.employmentId });
   /** Monday to Wednesday of week n, with the employee's own words. */
   const apply = async (who: Person, n = 0, extra: Partial<Parameters<typeof requestLeave>[1]> = {}) => (await requestLeave(who.ctx, { employmentId: who.employmentId,
@@ -53,6 +55,6 @@ export async function outsideApproverFixture() {
   const status = async (leaveRequestId: string) => (await owner.db.select({ s: schema.leaveRequest.status }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, leaveRequestId)))[0]?.s;
   const nurul = await hire('Nurul Aina'), manager = await hire('Marcus Manager', 'manager'), daniel = await hire('Daniel Lim', 'employee', 'second');
   await line(nurul, manager);
-  return { b, secondCompanyId: second!.id, secondDepartmentId: secondDepartment!.id, hire, line, coverFor, levels, named, apply, cancel, status, nurul, manager, daniel, hr: adminCtx(b) };
+  return { b, secondCompanyId: second!.id, secondDepartmentId: secondDepartment!.id, hire, line, coverFor, levels, dateByDate, named, apply, cancel, status, nurul, manager, daniel, hr: adminCtx(b) };
 }
 export type OutsideApproverFixture = Awaited<ReturnType<typeof outsideApproverFixture>>;

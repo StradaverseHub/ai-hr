@@ -71,8 +71,10 @@ could see the request could decide it only on the phone.
 ## Consequences
 
 - HR sees, beside a Selected Employees level, that the person will see the name, leave type, dates and reason.
-- The Approvals page reads one more statement for an administrator (what waits for them outside their own access). A
-  manager's page reads it in the statement that already answered whose turn it is.
+- The Approvals page reads one more statement, whatever the number of requests: whose turn each leave request is, and
+  what waits for the viewer outside their own access. Its recorded read budget rises by one statement for every role
+  that has one (administrator of several companies 47 to 48, of one company 35 to 36, manager 31 to 32); the number of
+  transactions does not change.
 - The phone lists, shows and decides these requests on the server. The wording "Attached. Ask HR to check it." and the
   company line need the next app release; an older app shows its present text for an attached document.
 - After deciding, repeating the same command from the phone answers "not assigned", as for an id that does not exist.
