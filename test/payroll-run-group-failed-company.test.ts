@@ -320,7 +320,7 @@ describe('a company job that fails inside a wizard run group renders as its reas
     expect(result.perCompany[0]).toMatchObject({ status: 'failed', reason: 'OVERTIME_HELD', overtimeHeld: { more: EMPLOYEES - 10 } });
     expect(result.perCompany[0].overtimeHeld!.days).toEqual(Array.from({ length: 10 }, (_, i) => {
       const n = String(i + 1).padStart(3, '0');
-      return { employeeName: `Held Employee ${n}`, employeeCode: `HELD${n}`, date: '2026-05-12', remedies: ['correct'] };
+      return { employeeName: `Held Employee ${n}`, employeeCode: `HELD${n}`, date: '2026-05-12', remedies: ['clock'] };
     }));
     expect((await jobOf(companyB)).status).toBe('draft');
     const row = rowOf(await renderResult(groupId), 'Beta Sdn Bhd');
@@ -328,7 +328,7 @@ describe('a company job that fails inside a wizard run group renders as its reas
     expect(row).toContain('Held Employee 010 (HELD010) 12-May-2026');
     expect(row).not.toContain('Held Employee 011');
     // The remedy that fits the days shown, and every remedy for the days that are not.
-    expect(row).toContain('correct:');
+    expect(row).toContain('clock:');
     expect(row).toContain('moreDays');
     expect(row).not.toContain('reason.');
     // The names are the company's payroll administrators' only.
@@ -350,7 +350,7 @@ describe('a company job that fails inside a wizard run group renders as its reas
       select ${base.tenantId}::uuid,employment_id,'2026-05-12'::date,'present','{"overtimePattern":{"status":"refused","reason":"sourceUnavailable"}}'::jsonb from salaried`;
     await held(base.companyId, 'Alpha Held', 12);
     await held(companyB, 'Beta Held', 3);
-    const days = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => ({ employeeName: `${prefix} ${String(i + 1).padStart(2, '0')}`, employeeCode: null, date: '2026-05-12', remedies: ['correct'] }));
+    const days = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => ({ employeeName: `${prefix} ${String(i + 1).padStart(2, '0')}`, employeeCode: null, date: '2026-05-12', remedies: ['clock'] }));
     const [adminA, adminB, noPayroll] = [await reviewer(base.companyId), await reviewer(companyB), await reviewer(base.companyId, 'employee')];
     const { groupId } = await startMultiCompanyPayroll(a, { companyIds: [base.companyId, companyB], payPeriod: '2026-05', payrollCycleId: await regularCycleId(base.companyId), employmentIds: [] });
     const [jobA, jobB] = [(await jobOf(base.companyId)).job!, (await jobOf(companyB)).job!];

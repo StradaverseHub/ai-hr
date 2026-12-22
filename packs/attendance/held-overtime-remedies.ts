@@ -4,12 +4,16 @@
  *  - 'moved'    the day was recorded under another employer than the one proven for it now: a transfer entered later with an
  *               earlier date. Its overtime source keeps the employer it was recorded under (0551), so every step below is refused
  *               or changes nothing, and none of them is named;
- *  - 'decide'   an overtime request of the day still waits for a decision;
+ *  - 'decide'   an overtime request of the day, or the unclocked work recorded for it, still waits for a decision;
  *  - 'withdraw' an approved overtime plan of the day is bound to another employer or another dated Overtime Setting than the one
  *               in force for the day (policy-plan-input.ts refuses it as policyBindingUnavailable). A plan older than the first
  *               setting is not one of them: it keeps its day on the older calculation (policy-selection.ts);
- *  - 'correct'  a clock-in or clock-out is missing;
- *  - 'range'    the day's minutes lie beyond the last range of its Overtime Pattern (94b2edd0), as the current calculation recorded.
+ *  - 'clock'    a clock-in or clock-out is missing, or a clock time is not the employee's own: HR entered or corrected it, or a clocking
+ *               file brought it. A dated Overtime Setting counts captured clockings only (policy-clock-input.ts, ADR-0134), so adding
+ *               or correcting a time leaves the day held. The employee's own complete clockings, put back, free it; so does unclocked
+ *               work, which needs a day without clockings and a setting that allows it. Not said while that work waits: 'decide' is;
+ *  - 'range'    the day's minutes lie beyond the last range of its Overtime Pattern (94b2edd0), as the current calculation recorded;
+ *               that is the one from before the clock times changed while 'clock' fits, so it is not said then.
  *               Only a company that takes its rules from patterns has it. A changed pattern never starts in the past, so it counts
  *               later days and leaves this one as it is.
  * A day none of them explains is left out, and the reader is told every remedy. Read-only, two statements whatever the number of
@@ -30,8 +34,8 @@ export async function heldOvertimeRemediesTx(tx:Tx,ctx:SessionContext,days:reado
  });
  const rows=await tx.execute<{employment_id:string;date:string}&Record<OvertimeHeldRemedy,boolean|null>>(sql`
   select d."employmentId" as employment_id,d.date::text as date,recorded.elsewhere as moved,
-   not recorded.elsewhere and coalesce(chosen.by_request,false) and exists(select 1 from public.attendance_correction c where c.tenant_id=a.tenant_id and c.employment_id=a.employment_id
-     and c.attendance_date=a.attendance_date and c.requested_ot_minutes is not null and c.status='pending') as decide,
+   not recorded.elsewhere and (recorded.attesting or coalesce(chosen.by_request,false) and exists(select 1 from public.attendance_correction c where c.tenant_id=a.tenant_id
+     and c.employment_id=a.employment_id and c.attendance_date=a.attendance_date and c.requested_ot_minutes is not null and c.status='pending')) as decide,
    not recorded.elsewhere and coalesce(chosen.by_request,false) and exists(select 1 from public.attendance_correction
      left join public.attendance_policy_request_contract on attendance_policy_request_contract.correction_id=attendance_correction.id
       and attendance_policy_request_contract.tenant_id=attendance_correction.tenant_id
@@ -40,12 +44,16 @@ export async function heldOvertimeRemediesTx(tx:Tx,ctx:SessionContext,days:reado
       and (attendance_policy_request_contract.company_id is distinct from chosen.company_id
        or attendance_policy_request_contract.policy_binding->>'revisionId' is distinct from chosen.id::text)
       and not ${legacyAttendancePolicyAdmissionSql(ctx,{companyId:sql`chosen.company_id`,ruleId:sql`chosen.rule_id`,date:sql`a.attendance_date`})}) as withdraw,
-   not recorded.elsewhere and a.attested_work_correction_id is null and (a.check_in_at is null or a.check_out_at is null) as correct,
-   not recorded.elsewhere and coalesce(recorded.reason='rangeNotCovered',false) as range
+   not recorded.elsewhere and recorded.unclocked and not recorded.attesting as clock,
+   not recorded.elsewhere and not recorded.unclocked and coalesce(recorded.reason='rangeNotCovered',false) as range
   from jsonb_to_recordset(${JSON.stringify(points)}::jsonb) as d("employmentId" uuid,date date,"companyId" uuid)
   join public.attendance a on a.tenant_id=${ctx.tenantId}::uuid and a.employment_id=d."employmentId" and a.attendance_date=d.date
   cross join lateral (select exists(select 1 from public.attendance_overtime_source o where o.tenant_id=a.tenant_id and o.employment_id=a.employment_id
      and o.attendance_date=a.attendance_date and o.company_id<>d."companyId") as elsewhere,
+    a.attested_work_correction_id is null and (a.check_in_at is null or a.check_out_at is null or exists(select 1 from public.attendance_punch p
+     where p.tenant_id=a.tenant_id and p.attendance_id=a.id and p.voided_at is null and p.clock_capture_id is null)) as unclocked,
+    exists(select 1 from public.attendance_correction w where w.tenant_id=a.tenant_id and w.employment_id=a.employment_id and w.attendance_date=a.attendance_date
+     and w.status='pending' and w.original_clock_snapshot->'unclockedWork' is not null) as attesting,
     (select e.evidence#>>'{policyExecutionProposal,duration,reason}' from public.attendance_overtime_source o
      join public.attendance_overtime_calculation_evidence e on e.calculation_id=o.current_calculation_id
      where o.tenant_id=a.tenant_id and o.employment_id=a.employment_id and o.attendance_date=a.attendance_date) as reason) recorded
