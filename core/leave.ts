@@ -6669,6 +6669,20 @@ type ChainStepOutcome<S extends ChainStepRow> =
   | { outcome: 'advanced'; current: S; next: S }
   | { outcome: 'final'; current: S };
 
+/**
+ * The caller as one level of a chain knows them. The HR Admin role clears a level for the employees of the companies it was
+ * given for, and an HR Admin sees those employees. A stand-in reads the leave requests of people they cannot see, so an HR
+ * Admin of ANOTHER company who stands in here would clear this company's HR level, and could then give the last approval
+ * too: one person for both. For an employee the caller cannot see the role is left out, and they decide as what they are
+ * here: the stand-in, or the approver named on the level. One question per decision, asked of admin roles only.
+ */
+async function chainStepDeciderTx(tx: Tx, ctx: SessionContext, subjectEmploymentId: string): Promise<SessionContext> {
+  const isAdminRole = (role: string) => role === 'hr_admin' || role === 'super_admin';
+  if (!(ctx.roles ?? []).some(isAdminRole)) return ctx;
+  const [row] = await tx.execute<{ sees: boolean }>(sql`select app.can_see_employment(${subjectEmploymentId}::uuid) as sees`);
+  return row?.sees ? ctx : { ...ctx, roles: ctx.roles!.filter((role) => !isAdminRole(role)) };
+}
+
 async function decideCurrentChainStep<S extends ChainStepRow>(
   tx: Tx,
   ctx: SessionContext,
@@ -6694,7 +6708,7 @@ async function decideCurrentChainStep<S extends ChainStepRow>(
   if (!p.authorizedOnBehalf) {
     await assertCanDecideLeaveStep(
       tx,
-      ctx,
+      await chainStepDeciderTx(tx, ctx, p.subjectEmploymentId),
       p.subjectEmploymentId,
       current.approverKind,
       p.label,
