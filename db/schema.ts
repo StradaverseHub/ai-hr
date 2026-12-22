@@ -4942,9 +4942,18 @@ export const attendanceCorrection = pgTable(
     submittedByUserId: uuid('submitted_by_user_id'),
     submittedByPersonId: uuid('submitted_by_person_id'),
     submittedByName: text('submitted_by_name'),
+    /** cd72cebb (10430): the shift whose Auto Pre-Planned Overtime setting made this plan. NULL = filed by a person (every
+     *  application before 10430). Written at insert by core/attendance.ts fileAutoPreplannedOvertimeTx only, never from a
+     *  request's input, and immutable afterwards (0592's correction guard). Screens read it as the plan's Source. */
+    autoPreplannedShiftId: uuid('auto_preplanned_shift_id'),
   },
   (t) => [
     index('attendance_correction_employment_idx').on(t.employmentId, t.attendanceDate),
+    // cd72cebb (10430): one auto pre-planned plan per employee and date unless it was cancelled. Auto rows only: a plan or
+    // correction filed by a person is never constrained by it.
+    uniqueIndex('attendance_correction_auto_preplanned_uq')
+      .on(t.tenantId, t.employmentId, t.attendanceDate)
+      .where(sql`auto_preplanned_shift_id is not null and status <> 'cancelled'`),
     // ADR-0069 data-integrity: at most ONE pending request per (employment, date) — stops a clock-fix and a
     // separate OT-only request for the same date both approving and clobbering each other on the attendance
     // upsert. Partial unique so decided rows don't collide with a fresh request for the same date.
@@ -5374,6 +5383,32 @@ export const shiftOtWindow = pgTable(
     // row order after a re-save.
     uniqueIndex('shift_ot_window_shift_sort_uq').on(t.shiftId, t.sortOrder),
   ],
+);
+
+/**
+ * cd72cebb (migration 10430) — a shift's AUTO PRE-PLANNED OVERTIME setting, append-only. Each save adds a revision with the
+ * date it applies from; the setting on a date is the highest revision that has started by then (core/attendance-auto-overtime
+ * settingOn). A background job files one ordinary Self Overtime plan per employee and working day from it; the plan pays
+ * nothing by itself. `savedByUserId`: the administrator under whose current authority the job runs.
+ */
+export const shiftAutoOvertime = pgTable(
+  'shift_auto_overtime',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    shiftId: uuid('shift_id')
+      .notNull()
+      .references(() => shift.id, { onDelete: 'cascade' }),
+    revision: integer('revision').notNull(),
+    effectiveFrom: date('effective_from').notNull(),
+    enabled: boolean('enabled').notNull(),
+    /** Both or neither (CHECK): present and different when enabled. An end earlier than the start is the next day. */
+    startTime: time('start_time'),
+    endTime: time('end_time'),
+    savedByUserId: uuid('saved_by_user_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('shift_auto_overtime_revision_uq').on(t.tenantId, t.shiftId, t.revision)],
 );
 
 // The per-employee "expected" schedule the time engine consumes (C2). One concrete (employment, date) →

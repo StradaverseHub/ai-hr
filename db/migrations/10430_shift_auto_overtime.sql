@@ -1,0 +1,66 @@
+-- 10430 — Shift: Auto Pre-Planned Overtime (board cd72cebb, Stage 2; owner decisions D3–D5 of 22 December 2026).
+--
+-- A shift may say "everyone on this shift is planned for overtime from this time to that time". A background job then files
+-- one ordinary Self Overtime plan per employee and working day for the next 14 days. The plan goes through the employee's
+-- own approval workflow and pays nothing by itself: clocking and the existing overtime rules decide.
+--
+--  1. shift_auto_overtime: the setting, append-only. Each save adds a revision with the date it applies from. The setting
+--     on a date is the highest revision that has started by then, so the last saved change wins from its start date onwards
+--     and what applied on an earlier date can always be read back. Off is a revision too (enabled = false, no times).
+--     An end earlier than the start is the next day; equal times are refused. saved_by_user_id is the administrator under
+--     whose current authority the job runs (no foreign key: the record must outlive the account).
+--  2. attendance_correction.auto_preplanned_shift_id: the shift whose setting made the plan; NULL = filed by a person (every
+--     existing row). No foreign key: a decided plan outlives a deleted shift. Written at insert only (the 0592 guard refuses
+--     any later change). A CHECK keeps it on overtime-only plans, and a partial unique index allows one auto plan per
+--     employee and date that is not cancelled, so two overlapping runs can never file a second one. The index covers auto
+--     rows only: no plan or correction filed by a person is constrained by it.
+--  3. One bulk_job_kind row for the job (tenant_queue: one runs at a time per customer, a later save is always admitted).
+--
+-- Access: row security enabled (not forced, as shift_ot_window's siblings). Read by an administrator; inserted by a group-wide
+-- administrator, because a shift is shared by every company of the customer. No UPDATE and no DELETE grant.
+--
+-- Additive: one new table, one nullable column without a backfill, one CHECK, two indexes, its policies and grants, one kind
+-- row. No existing policy, function, trigger or row changes. Applies as the restricted owner. Carries no deployment authority.
+CREATE TABLE public.shift_auto_overtime (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES public.tenant(id) ON DELETE CASCADE,
+  shift_id uuid NOT NULL REFERENCES public.shift(id) ON DELETE CASCADE,
+  revision integer NOT NULL,
+  effective_from date NOT NULL,
+  enabled boolean NOT NULL,
+  start_time time,
+  end_time time,
+  saved_by_user_id uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT shift_auto_overtime_revision_positive CHECK (revision > 0),
+  CONSTRAINT shift_auto_overtime_times CHECK (
+    (enabled AND start_time IS NOT NULL AND end_time IS NOT NULL AND start_time <> end_time)
+    OR (NOT enabled AND start_time IS NULL AND end_time IS NULL))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX shift_auto_overtime_revision_uq ON public.shift_auto_overtime (tenant_id, shift_id, revision);
+--> statement-breakpoint
+REVOKE ALL ON public.shift_auto_overtime FROM PUBLIC, ai_hr_app;
+--> statement-breakpoint
+GRANT SELECT, INSERT ON public.shift_auto_overtime TO ai_hr_app;
+--> statement-breakpoint
+ALTER TABLE public.shift_auto_overtime ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY shift_auto_overtime_read ON public.shift_auto_overtime FOR SELECT
+ USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()));
+--> statement-breakpoint
+CREATE POLICY shift_auto_overtime_insert ON public.shift_auto_overtime FOR INSERT
+ WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()));
+--> statement-breakpoint
+ALTER TABLE public.attendance_correction ADD COLUMN auto_preplanned_shift_id uuid;
+--> statement-breakpoint
+ALTER TABLE public.attendance_correction ADD CONSTRAINT attendance_correction_auto_preplanned_ck CHECK (
+  auto_preplanned_shift_id IS NULL
+  OR (requested_ot_minutes IS NOT NULL AND planned_start_time IS NOT NULL AND planned_end_time IS NOT NULL
+    AND proposed_check_in IS NULL AND proposed_check_out IS NULL AND clock_changes IS NULL));
+--> statement-breakpoint
+CREATE UNIQUE INDEX attendance_correction_auto_preplanned_uq ON public.attendance_correction (tenant_id, employment_id, attendance_date)
+ WHERE auto_preplanned_shift_id IS NOT NULL AND status <> 'cancelled';
+--> statement-breakpoint
+INSERT INTO public.bulk_job_kind(kind,scope_kind,exclusive,input_shape,input_max_bytes,finalize_owner)
+VALUES ('auto_preplanned_overtime',null,'tenant_queue','{"trigger":"string","shiftId":"string?"}',4096,false);

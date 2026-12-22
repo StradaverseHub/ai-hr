@@ -41,10 +41,11 @@ import { removalPreservesSequence } from '../lib/attendance-removal';
 import { applyClockChangesTx, clockFingerprint, punchesForCorrectionTx, validateClockEntries, lockAttendancePayrollTx, markAttendancePayrollTx, ClockDataChangedError, AttendancePayrollClosedError, type ClockChanges } from './attendance-punch-change';
 import { rotationLookupFrom, rotationLookupTx, rotationScheduleRow } from './attendance-rotation';
 import { isDeepStrictEqual } from 'node:util';
-import { hasGrantFor, withEffectiveGrants } from '../lib/authz-model';
+import { hasGrantFor, isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
 import { prepareAttendanceWorkflowSnapshotTx, snapshotAttendanceWorkflowTx, assertCanDecideAttendanceApplicationTx, actionableAttendanceApplicationIdsTx, decideAttendanceWorkflowStageTx, attendanceWorkflowsForTx, AttendanceWorkflowError } from './attendance-workflow';
 import { attendanceApplicationType } from '../lib/attendance-workflow';
 import { plannedOvertimeMinutes } from '../lib/overtime-duration';
+import { autoPreplannedWithdrawalReason, type AutoPreplannedWithdrawal } from '../lib/auto-preplanned-overtime';
 import { and, asc, desc, eq, getTableColumns, gt, gte, ilike, inArray, isNotNull, isNull, lte, or, sql, type Column, type SQL, type Table } from 'drizzle-orm';
 import { decodeJsonRow, jsonRowSql, projectFields } from '../db/json-row';
 import { decodeJsonFieldRows, jsonFieldsSql, jsonRowsSql } from '../db/json-fields';
@@ -5663,6 +5664,8 @@ export type PlanOtDayType = 'workday' | 'rest_day' | 'holiday';
 
 type AttendanceWorkflowRead = NonNullable<ReturnType<Awaited<ReturnType<typeof attendanceWorkflowsForTx>>['get']>>;
 /** One row of the Plan OT list. */
+/** cd72cebb: whether the shift's setting made the plan. The shift id itself never leaves the row. */
+const AUTO_PREPLANNED = sql<boolean>`${attendanceCorrection.autoPreplannedShiftId} is not null`;
 export type OvertimePlanRow = {
   id: string;
   /** Saved current-level names; null/absent identifies a legacy reporting-line request. */
@@ -5685,6 +5688,10 @@ export type OvertimePlanRow = {
   appliedAt: Date | null;
   createdAt: Date;
   decidedAt: Date | null;
+  /** cd72cebb: made by the shift's Auto Pre-Planned Overtime setting, not filed by a person (the list's Source). */
+  autoPreplanned?: boolean;
+  /** Why it was withdrawn or cancelled, when a reason was recorded (a machine code for an auto plan the job withdrew). */
+  cancellationReason?: string | null;
 };
 
 /**
@@ -6427,6 +6434,8 @@ export function myOvertimePlans(
         appliedAt: attendanceCorrection.appliedAt,
         createdAt: attendanceCorrection.createdAt,
         decidedAt: attendanceCorrection.decidedAt,
+        autoPreplanned: AUTO_PREPLANNED,
+        cancellationReason: attendanceCorrection.cancellationReason,
       })
       .from(attendanceCorrection)
       .where(and(...window))
@@ -6955,6 +6964,70 @@ export async function cancelPlannedOvertime(
   });
 }
 
+/**
+ * cd72cebb — AUTO PRE-PLANNED OVERTIME, the three writes the background job makes (packs/attendance/auto-overtime-worker.ts).
+ * They live here so an auto plan meets the same preparation, locks, workflow snapshot, guards and events as a plan the
+ * employee files; the job adds nothing of its own to them.
+ *
+ * WHO. A group-wide HR administrator (a shift is shared by every company), under their current access: the job runs as the
+ * administrator who saved the setting, and the audit trail names them.
+ */
+function assertAutoPreplannedAuthority(ctx: SessionContext) {
+  if (!ctx.userId || !isGroupAdmin(withEffectiveGrants(ctx)))
+    throw new Error('Only a group-wide HR administrator may run Auto Pre-Planned Overtime.');
+}
+/** One employee's writer locks, taken BEFORE the job reads the rows it decides from: the Access lock as a submission joins it,
+ *  the leave dependency and the employee's own key. A decision, a filing, a leave approval or a schedule change of this
+ *  employee either committed before this returns, and is read, or waits until the job's step has committed. */
+export async function lockAutoPreplannedSubjectTx(tx: Tx, ctx: SessionContext, employmentId: string): Promise<void> {
+  assertAutoPreplannedAuthority(ctx);
+  await joinAttendanceAccessTx(tx, ctx);
+  await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, [employmentId]);
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.tenantId + ':' + employmentId}, 0))`);
+}
+/** Files one plan through the ordinary submission owner, for the employee's own workflow. The employee's own open request,
+ *  approved plan, counted overtime or Replacement Credit claim for the date refuses it exactly as it would refuse theirs. */
+export async function fileAutoPreplannedOvertimeTx(tx: Tx, ctx: SessionContext, p: {
+  employmentId: string; date: string; shiftId: string; startTime: string; endTime: string; reason: string;
+}): Promise<{ correctionId: string }> {
+  p = structuredClone(p); ctx = captureAttendanceContext(ctx);
+  assertAutoPreplannedAuthority(ctx);
+  const requestedOtMinutes = plannedOvertimeMinutes(p.startTime, p.endTime);
+  if (requestedOtMinutes == null) throw new Error('Enter different valid start and end times.');
+  try {
+    await joinAttendanceAccessTx(tx, ctx);
+    const data = await prepareAttendanceCorrectionInputTx(tx, ctx, { employmentId: p.employmentId, date: p.date, requestedOtMinutes,
+      plannedStartTime: p.startTime, plannedEndTime: p.endTime, reason: p.reason, requestKind: 'self_overtime' }, 'held');
+    return await insertAttendanceCorrectionRequestTx(tx, ctx, { ...data, autoPreplannedShiftId: p.shiftId });
+  } catch (error) { return attendanceCorrectionSubmissionFailure(error); }
+}
+/** Withdraws one auto plan NOBODY HAS ACTED ON. Decided under the application's row lock (the lock an approver's decision takes),
+ *  so an approver who acted first always wins: anything but a pending auto plan without a single approver decision or
+ *  reassignment is kept, and nothing approved is ever withdrawn. An automatic escalation is nobody's act. */
+export async function withdrawUntouchedAutoPreplannedTx(tx: Tx, ctx: SessionContext, p: {
+  correctionId: string; cause: AutoPreplannedWithdrawal;
+}): Promise<'withdrawn' | 'kept'> {
+  p = structuredClone(p); ctx = captureAttendanceContext(ctx);
+  assertAutoPreplannedAuthority(ctx);
+  await joinAttendanceAccessTx(tx, ctx);
+  const plan = await lockAttendanceApplicationTx(tx, ctx, p.correctionId, undefined, 'held');
+  if (!plan?.autoPreplannedShiftId || plan.status !== 'pending') return 'kept';
+  const flow = (await attendanceWorkflowsForTx(tx, [plan.id])).get(plan.id);
+  if (flow && (flow.decisions.length || flow.participantDecisions.length || flow.reassignments.length || flow.participantReassignments.length)) return 'kept';
+  const cancellationReason = autoPreplannedWithdrawalReason(p.cause);
+  await tx.update(attendanceCorrection)
+    // The administrator the job runs as, not 'system': the CC notice of a cancellation is sent only for the actor who made it.
+    .set({ status: 'cancelled', cancelledAt: new Date(), cancelledByUserId: actorOf(ctx).id ?? 'system', cancellationKind: 'withdrawn', cancellationReason })
+    .where(eq(attendanceCorrection.id, plan.id));
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId, aggregateType: 'attendance-correction', aggregateId: plan.id, eventType: 'attendance-correction.cancelled',
+    actor: actorOf(ctx), subjectEmploymentId: plan.employmentId,
+    payload: { date: plan.attendanceDate, previousStatus: plan.status, requestedOtMinutes: plan.requestedOtMinutes,
+      autoPreplannedShiftId: plan.autoPreplannedShiftId, cancellationReason },
+  });
+  return 'withdrawn';
+}
+
 /** One row of "My requests" — every request this employee has filed, whatever it was for. */
 export type MyAttendanceRequestRow = {
   id: string;
@@ -6980,6 +7053,8 @@ export type MyAttendanceRequestRow = {
   /** 237c31e6: approverCodes are the frozen identities' Employee IDs (5697), read once per page. */
   workflow?: (NonNullable<Awaited<ReturnType<typeof import('./attendance-workflow').attendanceWorkflowForTx>>> & { approverCodes?: Record<string, string | null> }) | null;
   cancellationKind?: 'cancelled' | 'withdrawn' | null;
+  /** cd72cebb: an auto pre-planned overtime plan (OvertimePlanRow.autoPreplanned). */
+  autoPreplanned?: boolean;
 };
 
 /**
@@ -7185,6 +7260,7 @@ async function ownAttendanceRequestRowsTx(
         remark: attendanceCorrection.remark,
         requestKind: attendanceCorrection.requestKind,
         cancellationKind: attendanceCorrection.cancellationKind,
+        autoPreplanned: AUTO_PREPLANNED,
         status: attendanceCorrection.status,
         appliedAt: attendanceCorrection.appliedAt,
         decidedAt: attendanceCorrection.decidedAt,
@@ -8200,6 +8276,8 @@ type AttendanceCorrectionInsertInput={
   checkIn:string|null;checkOut:string|null;requestedOtMinutes:number|null;reason:string;
   plannedStartTime:string|null;plannedEndTime:string|null;otReasonCategory:OtReasonCategory|null;
   remark:string|null;requestKind:AttendanceRequestKind;unclockedWork?:AttendancePolicyUnclockedWork;
+  /** cd72cebb: set by fileAutoPreplannedOvertimeTx alone. No request input type carries it, so no form or API can post it. */
+  autoPreplannedShiftId?:string;
 };
 /** 87bd9656 — Overtime Backdate Control, checked in the ONE submission owner below, so the employee's own web and
  * mobile requests, the AI assistant's reviewed requests, Request On Behalf and HR's day screens all meet the same
@@ -8296,6 +8374,7 @@ async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:At
         requestKind,
         originalClockSnapshot,
         clockChanges,
+        ...(p.autoPreplannedShiftId?{autoPreplannedShiftId:p.autoPreplannedShiftId}:{}),
       })
       .returning({ id: attendanceCorrection.id });
     await snapshotAttendanceWorkflowTx(tx, ctx, row.id, p.employmentId, attendanceApplicationType({ requestKind, proposedCheckIn: checkIn, proposedCheckOut: checkOut, clockChanges, requestedOtMinutes }), options?.workflowFingerprint);
@@ -8320,6 +8399,7 @@ async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:At
         requestKind,
         originalClockSnapshot,
         clockChanges,
+        ...(p.autoPreplannedShiftId?{autoPreplannedShiftId:p.autoPreplannedShiftId}:{}),
       },
     },{returnId:!!options?.returnEventId});
     if(options?.returnEventId){if(!eventId)throw Error('Attendance event reference unavailable.');return {correctionId:row.id,eventId};}
