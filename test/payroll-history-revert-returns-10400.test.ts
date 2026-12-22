@@ -28,6 +28,7 @@ import {previewPayrollHistoryUpload,confirmPayrollHistoryUpload,previewPayrollHi
 import {previewTaxBasisRecalculation,confirmTaxBasisRecalculation} from '../core/payroll-tax-basis';
 import {requestPayrollHistoryConfirm,requestPayrollHistoryRevert,payrollHistoryJobHandler} from '../core/payroll-history-job';
 import {runBulkJobTick} from '../core/bulk-job-worker';
+import {payrollChangedCompanies} from '../core/loops/payroll-freshness';
 import {groupPayrollMonthRows} from '../app/payroll/dashboard-logic';
 import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
@@ -158,7 +159,12 @@ describe('10400 — a reverted import returns the employee to the AIHR payroll r
   // Something else marks the held employee and one the import does not hold (the two October runs, and an ordinary change).
   await withTenant(ctx,tx=>markBatchNeedsRecalc(tx,ctx,{batchId,employmentIds:[ids['0101'],ids['0102']],category:'compensation'}));
   expect(await marked()).toEqual({at:true,ids:[ids['0101'],ids['0102']].sort()});
+  // The payroll loop last ran right after that mark, so only what happens from here on is news to it.
+  const [{at:since}]=await owner.client<{at:Date}[]>`select max(occurred_at) as at from domain_event where aggregate_id=${batchId}::uuid`;
+  const changed=()=>payrollChangedCompanies(ctx,{companies:[b.companyId],since:new Map([[b.companyId,new Date(since)]])});
+  expect(await changed()).toEqual([]);await owner.client`select pg_sleep(0.01)`;
   await refresh();
+  expect(await changed(),'a partly released mark is a change the 15-minute payroll checks pick up').toEqual([b.companyId]);
   expect(await marked()).toEqual({at:true,ids:[ids['0102']]});expect(await owed()).toEqual({total:1,ids:[ids['0102']]});
   // Not "cleared": that event would forget why the remaining employee is marked.
   expect(await runEvents('payroll-batch.recalc-released')).toEqual([{reason:'held_by_history_import',releasedEmploymentIds:[ids['0101']],employmentIds:[ids['0102']]}]);
