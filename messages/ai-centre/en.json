@@ -2475,6 +2475,11 @@
         "job": "Watches the deadlines each [[legalEntity.oneLower]] must keep: probations that end with no decision, and passports that expire. A person follows up and records every outcome.",
         "notRunning": "This team's loops are not running yet. It only reads; following up and recording the outcome stay with a person."
       },
+      "joinersLeavers": {
+        "name": "Joiners and leavers team",
+        "job": "Keeps track of the work on each joiner's and leaver's case: their tasks, their documents and the items they must return. A person approves every case, confirms the last day, settles final pay and removes access.",
+        "notRunning": "This team's loops are not running yet. It only reads; every decision about a joiner or leaver stays with a person."
+      },
       "agent": {
         "preparer": {
           "name": "Preparer",
@@ -2495,6 +2500,10 @@
         "watcher": {
           "name": "Watcher",
           "role": "Finds the deadlines that come up soon and checks the records kept for them. It changes nothing."
+        },
+        "coordinator": {
+          "name": "Coordinator",
+          "role": "Gathers the open tasks and item returns on joiners' and leavers' cases that wait on the person it works for, soonest due first, and checks a joiner's documents. It changes nothing."
         }
       },
       "loop": {
@@ -2503,7 +2512,9 @@
         "audit": "Audit",
         "questions": "Questions",
         "requests": "Requests",
-        "deadlines": "Deadlines"
+        "deadlines": "Deadlines",
+        "onboarding": "Onboarding",
+        "offboarding": "Offboarding"
       },
       "by": {
         "agent": "AI agent",
@@ -2534,7 +2545,17 @@
         "findDeadlines": "Find the deadlines",
         "checkDocuments": "Check the documents",
         "followUp": "Follow up",
-        "recordOutcome": "Record the outcome"
+        "recordOutcome": "Record the outcome",
+        "gatherJoinerWork": "Gather the joiners' work",
+        "checkJoinerDocuments": "Check the joiner's documents",
+        "doJoinerTasks": "Do the tasks",
+        "approveJoinerCase": "Approve the case",
+        "gatherLeaverWork": "Gather the leavers' work",
+        "confirmLastDay": "Confirm the last day",
+        "trackReturns": "Track item returns",
+        "removeAccess": "Remove access",
+        "settleFinalPay": "Settle final pay",
+        "approveLeaverCase": "Approve the case"
       },
       "state": {
         "done": "Done",

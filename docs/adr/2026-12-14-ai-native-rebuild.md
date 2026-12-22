@@ -2638,8 +2638,9 @@ One read and one team. No migration, and it grants nothing.
   loop's own rule for "decided" (a decision recorded for the current end date). A resignation that is pending or an
   ended employment is left out. Passports are the recorded expiry on the employee's statutory record, read as the
   caller under row-level security. "Today" is the HR date.
-- Only an administrator of the company may read it, and the database decides that (`app.is_admin_for`). Anyone else,
-  and a company that does not exist, is refused rather than answered as empty.
+- Only an administrator who may view the company's employee records may read it: `app.is_admin()`, then the Workforce
+  owner's company check, as the first bullet says. Anyone else, and a company that does not exist, is refused rather
+  than answered as empty.
 - The Compliance team (`COMPLIANCE_TEAM`): one agent, the Watcher, which only reads, and one loop, Deadlines, of four
   stages. It finds the deadlines and checks the records kept for them; following up and recording the outcome (the
   probation decision on its review, a renewed passport's details) are a person's, with no tool. Its loop does not run
@@ -2724,3 +2725,33 @@ Phase 3 starts with On/Off Boarding. One read, no change, no team, no screen and
   not tools.
 - The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
   approval of these fields.
+
+### P3-3 The Joiners and leavers team, first part
+
+Owner, 22 December 2026: "Build the next slice". Like the Employee service (P2-3) and Compliance (P2-4) teams:
+`core/teams/definitions.ts` says what the team is (`JOINERS_LEAVERS_TEAM`), and AI Centre › Operations › Teams shows it.
+It grants nothing. No new contract, no new output field, no migration and no change to the pack catalogue.
+
+- One agent, the Coordinator, which only reads. From the live On/Off Boarding work (`lifecycle.my_work`, P3-1) it
+  gathers the open tasks and item returns on joiners' and leavers' cases that wait on the person it works for, soonest
+  due first, with what is overdue. It checks the documents kept on a joiner's record (`employees.documents`). It
+  changes nothing, so there is no Clerk in this part: no On/Off Boarding change contract exists yet for one to prepare.
+- Two loops, ten stages:
+  - Onboarding: gather the joiners' work (Coordinator, `lifecycle.my_work`); check the joiner's documents
+    (Coordinator, `employees.documents`); do the tasks (a person); approve the case (a person).
+  - Offboarding: gather the leavers' work (Coordinator, `lifecycle.my_work`); confirm the last day (a person); track
+    item returns (Coordinator, `lifecycle.my_work`); remove access (a person); settle final pay (a person); approve the
+    case (a person).
+- Every decision is a person's, with no tool: approving a case, the last day, final pay and removing access, and the
+  tasks themselves. Every stage names only read contracts on main; none is a decision contract or one an agent skill
+  may never name (test/payroll-team.test.ts).
+- Its loops do not run yet, so its stages show no state, and the page reads nothing more for it. It has no stored
+  settings: `TEAM_KEYS` stays Payroll only.
+- What the Coordinator can see is what `lifecycle.my_work` gives the person it works for: the tasks and item returns
+  assigned to them on other people's cases, and their own case. A joiner's documents HR sent and the equipment handed
+  over are on the joiner's own case only, and `lifecycle.my_work` sends no record id, so a case is not yet linked to the
+  employee's record for the document check, as with the Compliance team's deadlines.
+- Not in this part: running the loops; an agent skill for the team (a new one is an owner decision); the HR registers
+  (New Joiners and Leavers) as a read, which would give HR every case and not only the work assigned to them; any
+  change to tasks, item returns, documents or cases, and so a Clerk; reminders; requisitions and assets; and the
+  resignation journey.
