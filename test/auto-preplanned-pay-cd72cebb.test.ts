@@ -26,7 +26,7 @@ import {activateOvertimePattern,checkInTx,checkOutTx,ensureStandardRule,readOver
  scheduleGroupOvertimeSetting,validateOvertimePatternActivation} from '../packs/attendance/service';
 import {createPayComponent} from '../packs/payroll/service';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
-import {autoPlansOf,drain,employeeCtx,groupAdmin,hireOn,seedAutoPreplannedBase,switchOn} from './helpers/auto-preplanned-fixture';
+import {autoPlansOf,drain,employeeCtx,groupAdmin,hireOn,participantApprover,seedAutoPreplannedBase,switchOn,type Approver} from './helpers/auto-preplanned-fixture';
 
 let b:Base,ctx:SessionContext;
 beforeAll(migrateTestDb);
@@ -38,9 +38,11 @@ const STATES=['none','ownPending','ownApproved','autoPending','autoApproved','au
 type State=typeof STATES[number];
 
 /** One employee for each state, on one 09:00 to 18:00 shift with the auto plan 18:00 to 20:00, all on `date`. */
-async function everyone(date:string,ruleId?:string){
+async function everyone(date:string,ruleId?:string,approver:Approver={ctx}){
  const shift=await createShift(adminCtx(b),{code:'PAY_'+randomUUID().slice(0,6),name:'Fictional 09:00 to 18:00',startTime:'09:00',endTime:'18:00',breakMinutes:0,weeklyPattern:[1,2,3,4,5,6,7],...(ruleId?{ruleId}:{})});
  const plain=await createShift(adminCtx(b),{code:'NOP_'+randomUUID().slice(0,6),name:'Fictional same hours, no auto plan',startTime:'09:00',endTime:'18:00',breakMinutes:0,weeklyPattern:[1,2,3,4,5,6,7],...(ruleId?{ruleId}:{})});
+ const {ctx:reviewer,...slot}=approver;
+ const decide=(correctionId:string,decision:'approved'|'rejected')=>decideAttendanceCorrection(reviewer,{correctionId,decision,...(decision==='rejected'?{rejectReason:'Not needed'}:{}),expectedStageIndex:0,...slot});
  const people={} as Record<State,{employmentId:string;personId:string}>;
  for(const state of STATES){
   people[state]=await hireOn(b,null,{name:`Fictional ${state}`});
@@ -49,7 +51,7 @@ async function everyone(date:string,ruleId?:string){
  for(const state of ['ownPending','ownApproved'] as const){
   const me=await employeeCtx(b,people[state].personId);
   const own=await requestAttendanceCorrection(me,{employmentId:people[state].employmentId,date,requestedOtMinutes:120,plannedStartTime:'18:00',plannedEndTime:'20:00',reason:'My own plan'});
-  if(state==='ownApproved')await decideAttendanceCorrection(ctx,{correctionId:own.correctionId,decision:'approved',expectedStageIndex:0});
+  if(state==='ownApproved')await decide(own.correctionId,'approved');
  }
  await switchOn(ctx,shift.id,'18:00','20:00',date);
  await drain(b);
@@ -57,8 +59,8 @@ async function everyone(date:string,ruleId?:string){
   const plan=(await autoPlansOf(people[state].employmentId)).find(row=>row.attendanceDate===date);
   if(!plan)throw new Error(`no auto plan for ${state}`);
   expect(plan.requestedOtMinutes).toBe(120);
-  if(state==='autoApproved')await decideAttendanceCorrection(ctx,{correctionId:plan.id,decision:'approved',expectedStageIndex:0});
-  if(state==='autoRejected')await decideAttendanceCorrection(ctx,{correctionId:plan.id,decision:'rejected',rejectReason:'Not needed',expectedStageIndex:0});
+  if(state==='autoApproved')await decide(plan.id,'approved');
+  if(state==='autoRejected')await decide(plan.id,'rejected');
   if(state==='autoWithdrawn')await cancelPlannedOvertime(await employeeCtx(b,people[state].personId),{correctionId:plan.id});
  }
  return people;
@@ -106,7 +108,7 @@ describe('Schedule Groups with the Overtime Setting',()=>{
   ['Approved Overtime',{autoMethod:'preApproved'},{withPlan:120,without:0}],
   ['Manual',{approval:'manual'},{withPlan:0,without:0}],
  ] as const)('%s',async(_,over,expected)=>{
-  const ruleId=await groupWith(over),date=day(2),people=await everyone(date,ruleId);
+  const ruleId=await groupWith(over),date=day(2),people=await everyone(date,ruleId,await participantApprover(b));
   for(const state of STATES){await clock(people[state].employmentId,date,'in','09:00:00');await clock(people[state].employmentId,date,'out','19:30:00');}
   const rows={} as Record<State,Awaited<ReturnType<typeof counted>>>;
   for(const state of STATES)rows[state]=await counted(people[state].employmentId,date);

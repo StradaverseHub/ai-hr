@@ -4944,7 +4944,7 @@ export const attendanceCorrection = pgTable(
     submittedByName: text('submitted_by_name'),
     /** cd72cebb (10430): the shift whose Auto Pre-Planned Overtime setting made this plan. NULL = filed by a person (every
      *  application before 10430). Written at insert by core/attendance.ts fileAutoPreplannedOvertimeTx only, never from a
-     *  request's input, and immutable afterwards (0592's correction guard). Screens read it as the plan's Source. */
+     *  request's input. No writer changes it later (0592's guard refuses it on participant routing). Screens read it as the plan's Source. */
     autoPreplannedShiftId: uuid('auto_preplanned_shift_id'),
   },
   (t) => [

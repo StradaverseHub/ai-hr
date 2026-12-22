@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ActionNavigateForm } from '@/components/action-navigate-form';
 import { Field, btnPrimary, inputCls } from '@/components/ui';
@@ -12,8 +12,9 @@ import { formatMinutesToHM, plannedOvertimeMinutes } from '@/lib/overtime-durati
 /**
  * Board cd72cebb — the shift's Auto Pre-Planned Overtime setting (app/admin/attendance/auto-overtime-settings.tsx).
  * Start and End are asked for, and required, only while the box is ticked. The same rules are checked again by the service.
- * What was typed stays after a refusal: the browser's form reset is not applied, and the page remounts the form (its key is
- * the saved revision) once a save went through.
+ * What was typed stays after a refusal. React resets a form after its action, and that reset puts a controlled checkbox back
+ * to how it was first drawn, so the box keeps its own default in step with the state (the times and the date already do). The
+ * page remounts the form (its key is the saved revision) once a save went through.
  */
 export function ShiftAutoOvertimeForm({ action, shiftId, enabled, startTime, endTime, effectiveFrom, minDate, maxDate, approvedOvertimeGroups }: {
   action: (formData: FormData) => Promise<ActionNavigation>;
@@ -30,14 +31,18 @@ export function ShiftAutoOvertimeForm({ action, shiftId, enabled, startTime, end
   const t = useTranslations('admin.autoOvertime');
   const [on, setOn] = useState(enabled), [start, setStart] = useState(startTime), [end, setEnd] = useState(endTime), [from, setFrom] = useState(effectiveFrom);
   const hint = useId();
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (box.current) box.current.defaultChecked = on;
+  }, [on]);
   const minutes = start && end ? plannedOvertimeMinutes(start, end) : null;
   const equal = start !== '' && start === end;
   return (
-    <ActionNavigateForm action={action} onReset={(event) => event.preventDefault()} className="space-y-4">
+    <ActionNavigateForm action={action} className="space-y-4">
       <input type="hidden" name="shiftId" value={shiftId} />
       <input type="hidden" name="enabled" value={on ? '1' : ''} />
       <label className="flex items-start gap-2 text-sm font-medium">
-        <input type="checkbox" checked={on} onChange={(event) => setOn(event.target.checked)} className="mt-0.5 size-4 accent-primary" />
+        <input ref={box} type="checkbox" checked={on} onChange={(event) => setOn(event.target.checked)} className="mt-0.5 size-4 accent-primary" />
         {t('title')}
       </label>
       {on && approvedOvertimeGroups.length > 0 && (
