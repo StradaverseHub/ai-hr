@@ -11,7 +11,9 @@
  *  - start queues exactly one job and compares nothing in the request; accept writes one row per chosen employee or group; the switch
  *    writes one switch row and one version-2 revision per group.
  * The save of the section covers 71 companies in the same number of statements as one company, on Manual and on Auto (which also asks,
- * once, which companies have a pattern that can work the overtime out).
+ * once, which companies have a pattern that can work the overtime out). Two of its reads are also held to the rows they examine, which
+ * does not depend on the runner: only the employees of the person's own companies, and each pattern once however many companies it
+ * covers.
  * cd72cebb: once the switch or a save has committed, a transaction of its own asks whether an auto pre-planned overtime plan waits to be
  * filed again (one transaction and three statements when none does, as here), whatever the number of companies.
  * Measurements are printed as `OVERTIME_SWITCH_BUDGET {json}` lines. Budgets only go down. All names are invented. */
@@ -36,7 +38,7 @@ import {saveOvertimePatternAssignment,saveScheduleGroupOvertimeSetting,scheduleG
 import {acceptOvertimeRulesDifferencesAction,acceptOvertimeRulesGroupsAction,startOvertimeRulesCheckAction,switchOvertimeRulesAction} from '../app/admin/attendance/schedule/overtime-switch-actions';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
-import {explainStatements,observeStatements} from './helpers/statement-observer';
+import {explainStatements,observeStatements,type ExplainedStatement} from './helpers/statement-observer';
 import {PLAIN_RULES,overtimeEarning,planGroup,rulesPattern,scheduleGroup,versionOne} from './helpers/overtime-rules-fixture';
 
 type Key='startOvertimeRulesCheckAction'|'acceptOvertimeRulesDifferencesAction'|'acceptOvertimeRulesGroupsAction'|'switchOvertimeRulesAction'|'saveScheduleGroupOvertimeSetting'|'saveScheduleGroupOvertimeSetting (Auto)';
@@ -71,13 +73,20 @@ async function measure<T>(key:Key,persona:Persona,work:()=>Promise<T>){
  state.session=session(persona);
  const observed=await observeStatements(work);
  let dbMs=0;
- for(const e of await explainStatements(observed.statements))if(e.executionMs!==null)dbMs+=e.executionMs+(e.planningMs??0);
+ const plans=await explainStatements(observed.statements,Infinity);
+ for(const e of plans)if(e.executionMs!==null)dbMs+=e.executionMs+(e.planningMs??0);
  const row={key,persona,transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms),dbMs:Math.round(dbMs*100)/100};
  console.log('OVERTIME_SWITCH_BUDGET '+JSON.stringify(row));measured[`${key}|${persona}`]=row;
  expect(row.transactions,`${key} ${persona} transactions`).toBeGreaterThan(0);
  expect(row.transactions,`${key} ${persona} transactions`).toBeLessThanOrEqual(BUDGETS[key].transactions);
  expect(row.statements,`${key} ${persona} statements`).toBeLessThanOrEqual(BUDGETS[key].statements);
- return {result:observed.result,row};
+ return {result:observed.result,row,plans};
+}
+/** What the one captured statement that starts with `text` read from `relation`: rows looked at, and how many times it was asked. */
+function examined(plans:readonly ExplainedStatement[],text:string,relation:string){
+ const found=plans.filter(plan=>plan.sql.startsWith(text));expect(found,`one statement starts with: ${text}`).toHaveLength(1);
+ const nodes=found[0]!.hotspots.filter(node=>node.relation===relation);expect(nodes.length,`${text} reads ${relation}`).toBeGreaterThan(0);
+ return {rows:nodes.reduce((sum,node)=>sum+(node.rows+node.removed)*node.loops,0),loops:nodes.reduce((sum,node)=>sum+node.loops,0)};
 }
 /** The driver's one-time type lookups, and the pool's first connection, belong to no persona. */
 async function warm(){state.session=session('single');await startOvertimeRulesCheckAction(target.single,day(40));await owner.client`delete from bulk_job`;}
@@ -134,8 +143,17 @@ describe('94b2edd0: the switch-over at group scale',()=>{
    const rows=[];
    for(const persona of PERSONAS){
     const ruleId=await newGroup(`Fictional new ${approval} group ${persona}`),ctx=session(persona),view=await scheduleGroupOvertimeSetting(ctx,{ruleId});
-    const {result,row}=await measure(key,persona,()=>saveScheduleGroupOvertimeSetting(ctx,{ruleId,setting:defaultScheduleOvertimeSetting(approval),expectedToken:view.token,reason:'Fictional setting'}));
+    const {result,row,plans}=await measure(key,persona,()=>saveScheduleGroupOvertimeSetting(ctx,{ruleId,setting:defaultScheduleOvertimeSetting(approval),expectedToken:view.token,reason:'Fictional setting'}));
     expect(result).toMatchObject({notCovered:[]});expect(result.revisions).toHaveLength(persona==='single'?1:fixture.companyIds.length);rows.push(row);
+    const companies=persona==='single'?[fixture.singleCompanyId]:[...fixture.companyIds];
+    const [staff]=await owner.client<{n:number}[]>`select count(*)::int as n from employment where company_id=any(${companies}::uuid[])`;
+    const employees=examined(plans,'select distinct e.company_id::text as id from employment e','employment');
+    expect(employees.rows,`${key} ${persona} employees examined`).toBeLessThanOrEqual(staff!.n);
+    if(approval==='auto'){
+     const [named]=await owner.client<{n:number}[]>`select count(*)::int as n from overtime_pattern_version`;
+     for(const relation of ['overtime_pattern_version','overtime_pattern'])
+      expect(examined(plans,'with co as materialized',relation).loops,`${key} ${persona} reads of ${relation}`).toBeLessThanOrEqual(named!.n);
+    }
    }
    sameForAll(rows);
   }

@@ -35,7 +35,7 @@ async function forgotten(){
  // Tuesday: Monday's clock-in is recorded for a day that has passed, because the database takes "today" from its own clock.
  clockAt('2027-02-02');
  for(const who of [forgot,corrected])await checkIn(adminCtx(b),{employmentId:who.employmentId,date:MONDAY,time:'08:00'});
- await requestAttendanceCorrection(adminCtx(b),{employmentId:corrected.employmentId,date:MONDAY,checkOut:'16:00',reason:'Forgot to clock out'});
+ await requestAttendanceCorrection(adminCtx(b),{employmentId:corrected.employmentId,date:MONDAY,checkIn:'08:00',checkOut:'16:00',reason:'Forgot to clock out',requestKind:'incomplete_entry'});
  for(const who of [forgot,corrected])expect(datesOf(await autoPlansOf(who.employmentId),'pending')).toEqual(WORKING_DAYS);
  return {forgot,corrected,manager};
 }
