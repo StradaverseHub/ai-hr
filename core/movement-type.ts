@@ -175,26 +175,14 @@ async function overlayTx(tx: Tx, tenantId: string) {
  * movement table to join against. This is the in-use guard behind "types already in use cannot be
  * deleted, only deactivated": deleting a referenced code would leave every past record unlabelled.
  */
-async function inUseCodesTx(tx: Tx, tenantId: string): Promise<Set<string>> {
+async function inUseCodesTx(tx: Tx, _tenantId: string): Promise<Set<string>> {
   // The two places — and ONLY the two places — a movement's chosen type is recorded:
   //   • `payload.movement.type`, the MovementTag every leg of a movement carries (core/movement.ts);
-  //   • `payload.type` on the movement events that own a history row outright.
-  //
-  // The top-level read is SCOPED BY event_type on purpose. `type` is an ordinary word and other aggregates
-  // put their own unrelated `type` in a payload; an unscoped read would mark a brand-new custom type as
-  // "already used by recorded movements" because some leave or payroll event happened to carry a string
-  // equal to its slug, and the screen would then refuse a deletion that is perfectly safe.
-  const res = await tx.execute(sql`
-    SELECT DISTINCT payload->'movement'->>'type' AS code
-      FROM domain_event
-     WHERE tenant_id = ${tenantId}
-       AND payload->'movement'->>'type' IS NOT NULL
-     UNION
-    SELECT DISTINCT payload->>'type' AS code
-      FROM domain_event
-     WHERE tenant_id = ${tenantId}
-       AND event_type IN ('employment.movement.recorded', 'employment.movement.scheduled')
-       AND payload->>'type' IS NOT NULL`);
+  //   • `payload.type` on the movement events that own a history row outright (event_type-scoped on purpose: `type` is
+  //     an ordinary word other aggregates use in their payloads).
+  // Read for the whole tenant by app.catalogue_codes_in_history (10390): the codes are tenant-wide, and a company-scoped
+  // administrator's own read no longer includes other companies' employee events.
+  const res = await tx.execute(sql`SELECT unnest(app.catalogue_codes_in_history('movement_type')) AS code`);
   const rows = res as unknown as { code: string | null }[];
   return new Set(rows.map((r) => r.code).filter((c): c is string => !!c));
 }

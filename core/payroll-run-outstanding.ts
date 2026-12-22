@@ -34,7 +34,7 @@ import {payrollBatch, payrollRunOutstanding} from '../db/schema';
 import {BulkJobError, bulkJobTx, enqueueBulkJobTx} from './bulk-job';
 import type {BulkJobHandler, BulkJobPrepared, BulkJobStep} from './bulk-job-worker';
 import {assertModuleGate} from './module-gate';
-import {consumeRecalcPendingTx, forgetRunOutstandingTx, runOutstandingTx} from './payroll';
+import {consumeRecalcPendingTx, forgetRunOutstandingTx, runOutstandingTx, settleImportHeldRecalcTx} from './payroll';
 
 export const PAYROLL_RUN_OUTSTANDING_KIND = 'payroll_run_outstanding_refresh';
 /** How old a stored answer may be before the list asks for it again, and how long a request is not repeated. */
@@ -76,6 +76,9 @@ export async function refreshRunOutstandingTx(tx: Tx, ctx: SessionContext, batch
     await forgetRunOutstandingTx(tx, batchId);
     return 'cleared';
   }
+  // A mark naming employees whose result here an active history import replaces is one nobody can clear on the Reprocess
+  // page: it is taken off (audited) before the answer is worked out, which also heals marks left before 22 Dec 2026.
+  await settleImportHeldRecalcTx(tx, ctx, [batchId]);
   const outstanding = await runOutstandingTx(tx, ctx, batchId);
   const pending = [...new Set(outstanding.pending.map((r) => r.employmentId))].sort();
   await tx.insert(payrollRunOutstanding)

@@ -23,6 +23,7 @@
  * counter-advance is plumbing (no per-generation event — the resulting employee_code already rides on the
  * existing employment.hired event), and is documented as such at the UPDATE below.
  */
+import { assertAdminDelete } from './admin-delete-guard';
 import { and, count, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
@@ -328,6 +329,7 @@ export async function setStatus(ctx: SessionContext, p: { id: string; status: st
 }
 
 export async function deleteConfig(ctx: SessionContext, p: { id: string }): Promise<{ id: string }> {
+  assertAdminDelete(ctx);
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await tx.delete(employeeIdConfig).where(eq(employeeIdConfig.id, p.id));

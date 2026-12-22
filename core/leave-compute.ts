@@ -858,6 +858,11 @@ export type LeaveTypeRules = {
   entitlementRoundingThreshold?: string | number | null;
   entitlementRoundingBands?: unknown;
   maxBalanceDays?: string | number | null;
+  /** a32e894e Stage 2 (migration 10370) — THE CARRY FORWARD SWITCH: the first leave year whose carry forward comes
+   *  from each employee's entitlement table (core/leave-table-carry.ts `carryPolicyForOpening`). NOT A RULE OF ITS
+   *  OWN: deliberately absent from `hasAnyLeaveTypeRule` and from `applyLeaveTypeRules`, so it can never decide
+   *  whether the leave type's other rules engage. It rides `leaveTypeRuleColumns` so every carry reader sees it. */
+  carryByTableFromYear?: number | null;
 };
 
 /** A finite number, or null — the same "absent / garbage ⇒ not configured" contract every other resolver
