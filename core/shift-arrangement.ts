@@ -35,7 +35,8 @@ import { lockAccessConfigurationTx } from './access-configuration-lock';
 // 8cd601d0 — `attendanceRule` is the SCHEDULE GROUP table (870b79e2 named it; there is no second table
 // behind the name). The table is imported from db/schema, never core/attendance-rule: this file is not on
 // the attendance pack's import allowlist and a schema import is not a pack import (ADR-0080 D9).
-import { attendanceRule, appUser, company, employment, employmentShiftArrangement, person, shift } from '../db/schema';
+import { attendanceRule, company, employment, employmentShiftArrangement, person, shift } from '../db/schema';
+import { actorDisplayNamesTx } from './actor-display-names';
 // 07ebd04d — the shared "does this pattern declare a working day?" count, through the PACK FACADE and not
 // `core/attendance` directly: this file is not on the attendance pack's import allowlist
 // (test/pack-drift-allowlist.json, which only ever shrinks), and ADR-0080 D9 says a core file that needs a
@@ -488,12 +489,9 @@ export function shiftArrangementHistory(
         shiftName: shift.name,
         createdAt: employmentShiftArrangement.createdAt,
         createdBy: employmentShiftArrangement.createdBy,
-        changedByName: person.fullName,
       })
       .from(employmentShiftArrangement)
       .innerJoin(shift, eq(shift.id, employmentShiftArrangement.shiftId))
-      .leftJoin(appUser, eq(appUser.id, employmentShiftArrangement.createdBy))
-      .leftJoin(person, eq(person.id, appUser.personId))
       .where(
         and(
           eq(employmentShiftArrangement.employmentId, employmentId),
@@ -501,6 +499,9 @@ export function shiftArrangementHistory(
         ),
       )
       .orderBy(asc(employmentShiftArrangement.validFrom), desc(employmentShiftArrangement.createdAt));
+    // 0bf0b3f9 D3 option A: who changed the shift is named through app.actor_display_names (one statement for the list),
+    // so a company-scoped administrator still sees an actor whose person row lies outside their companies.
+    const names = await actorDisplayNamesTx(tx, rows.map((r) => r.createdBy));
     return rows.map((r, i) => {
       const prev = i > 0 ? rows[i - 1] : undefined;
       return {
@@ -513,7 +514,7 @@ export function shiftArrangementHistory(
         shiftName: r.shiftName,
         previousShiftCode: prev?.shiftCode ?? null,
         previousShiftName: prev?.shiftName ?? null,
-        changedByName: r.changedByName ?? null,
+        changedByName: r.createdBy ? names.get(r.createdBy) ?? null : null,
         changedAt: r.createdAt.toISOString(),
         // The backfilled period: nobody made that change — it is the shift the employee already had,
         // recorded as applying since their start date. Only the FIRST period can be it.

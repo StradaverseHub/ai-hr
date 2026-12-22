@@ -14671,7 +14671,9 @@
         "leaveApproveOnBehalf": "நீங்கள் leave.approve_on_behalf வைத்திருக்கும் [[legalEntity.otherLower]] இல் உள்ள அங்கீகரிப்பாளர்கள் மட்டும் பட்டியலிடப்படுவர் (இயல்பாக HR Admin மற்றும் Super Admin). ஒவ்வொரு முடிவுக்கும் குறிப்பு தேவை, அது அங்கீகரிப்பாளர் சார்பாக எடுக்கப்பட்டதாகப் பதிவுசெய்யப்படும்.",
         "supportTickets": "உள்நுழைந்த ஒவ்வொரு கணக்கும் டிக்கெட்டுகளைச் சமர்ப்பிக்கலாம், தனது சொந்த டிக்கெட்டுகளையும் வரைவுகளையும் மட்டுமே பார்க்கும். ஆதரவு மேசை, பாத்திரத்தில் ஆதரவு டிக்கெட்டுகளுக்குப் பதிலளி அனுமதி (பாத்திரங்கள் மற்றும் பயனர் குழுக்கள்) உள்ளவர்களுக்கு, அது உள்ளடக்கும் [[legalEntity.otherLower]] மட்டும்; இயல்பாக HR நிர்வாகிகளும் கணினி நிர்வாகிகளும்.",
         "supportDesk": "ஆதரவு டிக்கெட்டுகளுக்குப் பதிலளி அனுமதி (பாத்திரங்கள் மற்றும் பயனர் குழுக்கள்) தேவை; இயல்பாக HR நிர்வாகிகளுக்கும் கணினி நிர்வாகிகளுக்கும் வழங்கப்படுகிறது. அந்த அனுமதி உள்ளடக்கும் [[legalEntity.otherLower]] டிக்கெட்டுகளை மட்டுமே காட்டும்.",
-        "payrollTransactionSubmission": "Only logins a payroll administrator granted for a [[legalEntity.oneLower]] (submitters, with the Pay Items they may key) or named as its reviewers. Submitters see their own submissions only and get no other payroll screen or data; reviewers see the submissions of their [[legalEntity.otherLower]]. Settings are for payroll administrators."
+        "payrollTransactionSubmission": "Only logins a payroll administrator granted for a [[legalEntity.oneLower]] (submitters, with the Pay Items they may key) or named as its reviewers. Submitters see their own submissions only and get no other payroll screen or data; reviewers see the submissions of their [[legalEntity.otherLower]]. Settings are for payroll administrators.",
+        "orgChart": "அனைவரும் இதைத் திறக்கலாம். நீங்கள் உங்களைப் பார்க்கிறீர்கள்; வரிசை மேலாளர்களும் துறைத் தலைவர்களும் தங்களுக்குக் கீழ் உள்ளவர்களையும் பார்க்கிறார்கள்; HR நிர்வாகிகள் தாங்கள் நிர்வகிக்கும் [[legalEntity.otherLower]] பார்க்கிறார்கள்.",
+        "employeeMasterReports": "அறிக்கை அனுமதி தேவை. அது இல்லையெனில் அறிக்கைகள் இயங்க மறுக்கும்."
       },
       "scopedTo": "{company} மற்றும் அதன் துணை நிறுவனங்களுக்கு வரையறுக்கப்பட்டது",
       "screen": {
@@ -35721,6 +35723,26 @@
     },
     "builtInHelp": "இந்த இயல்புநிலைப் பங்கு அதன் உறுப்பினர்களைப் பயனர்கள் & பங்குகளிலிருந்து பெறுகிறது. இங்கே அதன் அனுமதிகளை மாற்றி மேலும் பயனர்களைச் சேர்க்கலாம்.",
     "details": "பங்கு விவரங்கள்",
+    "dataAccess": {
+      "title": "பணியாளர் தரவு அணுகல்",
+      "intro": "இந்தப் பங்கின் பயனர்கள் யாரைப் பார்க்கலாம். இந்தப் பலகம் தகவலுக்கு மட்டுமே; இங்கே எதையும் மாற்ற முடியாது.",
+      "own": {
+        "label": "சொந்தப் பதிவு",
+        "text": "எப்போதும் இயக்கத்தில். ஒவ்வொரு பணியாளரும் ஒவ்வொரு தொகுதியிலும் தங்கள் சொந்தப் பதிவுகளைப் பார்க்கிறார்கள்.",
+        "note": "சுய சேவை, விடுப்பு மற்றும் சம்பளச் சீட்டுகள் இதைச் சார்ந்திருப்பதால் இது தேர்வுப்பெட்டி அல்ல. தனிப்பட்ட புலங்களை மறைக்க அல்லது பூட்ட, பயன்படுத்தவும்",
+        "link": "சுயவிவரக் கோரிக்கைகள்"
+      },
+      "reportingLine": {
+        "label": "அறிக்கையிடல் வரிசை",
+        "text": "வரிசை மேலாளர்களும் துறைத் தலைவர்களும் தங்களுக்குக் கீழ் உள்ளவர்களைப் பார்க்கிறார்கள். இது இந்தப் பங்கை அல்ல, நிறுவன அமைப்பைப் பின்பற்றுகிறது."
+      },
+      "company": {
+        "label": "[[legalEntity.one]]",
+        "text": "[[legalEntity.oneLower]] வரம்புக்குட்பட்ட அனுமதி மூலம் மட்டுமே பிற பணியாளர்களின் பதிவுகள்:",
+        "none": "இல்லை",
+        "grant": "{permission} · {scope}"
+      }
+    },
     "matrix": {
       "title": "அனுமதிகள்",
       "area": "தொகுதி / துணை மெனு",

@@ -38,6 +38,20 @@ export const ROLE_PERMISSION_MATRIX:readonly RoleMatrixRow[]=[
 /** The protected recovery authority is never a matrix cell; its holders come from the real role owner. */
 export const ROLE_MATRIX_EXCLUDED=new Set(['access.system_admin']);
 
+/** Board 0bf0b3f9 — the grants a role gives over other employees' records, for the read-only "Employee data access"
+ * panel. The role's own grant rows, nothing derived: own-record and reporting-line visibility are not grants (they
+ * come from the login's person and the organisation structure), and the protected recovery authority is excluded as
+ * it is from the matrix. Ordered by scope (all companies first) then capability, so the panel is stable. */
+export function roleCompanyGrants(grants:readonly CapabilityGrant[]):CapabilityGrant[]{
+ const seen=new Set<string>(),out:CapabilityGrant[]=[];
+ for(const grant of grants){
+  const key=grant.capabilityId+'\u0000'+(grant.companyId??'');
+  if(ROLE_MATRIX_EXCLUDED.has(grant.capabilityId)||seen.has(key))continue;
+  seen.add(key);out.push({capabilityId:grant.capabilityId,companyId:grant.companyId});
+ }
+ return out.sort((a,b)=>Number(a.companyId!==null)-Number(b.companyId!==null)||(a.companyId??'').localeCompare(b.companyId??'')||a.capabilityId.localeCompare(b.capabilityId));
+}
+
 export function roleMatrixCell(capabilityId:string):RoleMatrixCell|undefined{
  for(const row of ROLE_PERMISSION_MATRIX)for(const cell of row.cells)if(cell.capabilityId===capabilityId)return cell;
  return undefined;

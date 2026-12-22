@@ -24,9 +24,10 @@
  */
 import {and,asc,eq,inArray,isNull,or} from 'drizzle-orm';
 import type {Tx} from '../db/client';
-import {appUser,assignment,domainEvent,person} from '../db/schema';
+import {assignment,domainEvent} from '../db/schema';
 import {INFORMATION_CORRECTION_WITHDRAWN_EVENT,correctionWithdrawalBlock,editedCorrectionSequences,editsSequenceOf,isWithdrawnCorrection,withdrawnCorrections,type CorrectionActionsUnavailable} from '../lib/information-correction-withdrawal';
 import {INFORMATION_SCREEN_FIELDS} from '../lib/information-correction';
+import {actorDisplayNamesTx} from './actor-display-names';
 
 /** The dated placement fields a record can change, in display order. */
 export const ASSIGNMENT_RECORD_FIELDS=['companyId','employmentType','businessUnitId','departmentId','positionId'] as const;
@@ -190,8 +191,8 @@ async function readRecordFactsTx(tx:Tx,tenantId:string,employmentId:string,inclu
 export async function nameActorsTx(tx:Tx,sources:readonly AssignmentRecordSource[]){
  const ids=[...new Set(sources.flatMap(s=>[s.actorId,...(s.earlier??[]).map(e=>e.actorId),s.withdrawn?.actorId??null]).filter((id):id is string=>!!id))];
  if(!ids.length)return;
- const names=await tx.select({id:appUser.id,name:person.fullName}).from(appUser).innerJoin(person,eq(person.id,appUser.personId)).where(inArray(appUser.id,ids));
- const byId=new Map(names.map(n=>[n.id,n.name]));
+ // 0bf0b3f9 D3 option A: names through app.actor_display_names, not the reader's own person rows.
+ const byId=await actorDisplayNamesTx(tx,ids);
  for(const s of sources){
   s.actorName=s.actorId?byId.get(s.actorId)??null:null;
   for(const e of s.earlier??[])e.actorName=e.actorId?byId.get(e.actorId)??null:null;
