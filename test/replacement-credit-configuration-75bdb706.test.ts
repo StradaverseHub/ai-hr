@@ -151,6 +151,28 @@ describe('saving from the moved screen changes nothing that was not edited', () 
     expect(await storedPolicy()).toEqual(before);
   });
 
+  it.each([
+    { unit: 'days', count: 'expiryDays', hidden: 'expiryMonths', max: 730, label: 'Number of days' },
+    { unit: 'months', count: 'expiryMonths', hidden: 'expiryDays', max: 24, label: 'Number of months' },
+  ] as const)('29246f3d — on $unit the screen has one count box, and its range is the range the save accepts', async ({ unit, count, hidden, max, label }) => {
+    await setToilPolicy(ctx, EVERY_SETTING(b.companyId, { expiryUnit: unit }));
+    const { document } = await configurationPage({ company: b.companyId });
+    const box = document.querySelector<HTMLInputElement>(`input[name="${count}"]`)!;
+    expect([box.type, box.min, box.max, box.required]).toEqual(['number', '1', String(max), true]);
+    expect(box.closest('label')!.textContent).toContain(label);
+    expect(document.querySelector<HTMLInputElement>(`input[name="${hidden}"]`)!.type).toBe('hidden');
+    const before = await storedPolicy();
+    const posted = await postedForm();
+    for (const refused of ['0', String(max + 1)]) {
+      posted.set(count, refused);
+      expect(await save(posted), refused).toContain('error=');
+    }
+    expect(await storedPolicy()).toEqual(before);
+    posted.set(count, String(max));
+    expect(await save(posted)).not.toContain('error=');
+    expect(await storedPolicy()).toEqual({ ...before, [count]: max });
+  });
+
   it.each(CHECKBOXES)('only %s ticked: it stays ticked and the rest stay off', async (ticked) => {
     const off = Object.fromEntries(CHECKBOXES.map((k) => [k, false])) as Record<(typeof CHECKBOXES)[number], boolean>;
     await setToilPolicy(ctx, EVERY_SETTING(b.companyId, { ...off, [ticked]: true }));

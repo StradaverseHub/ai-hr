@@ -12,6 +12,7 @@ import { REPLACEMENT_ELIGIBILITY_CRITERIA } from '@/core/replacement-eligibility
 import { Card, Field, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
 import { CompanyFilterSelect } from '@/components/company-filter-select';
 import { ReplacementEligibilityPicker } from '@/components/replacement-eligibility-picker';
+import { ReplacementCreditExpiryField } from '@/components/leave/replacement-credit-expiry-field';
 import { setToilPolicyAction } from '../../actions';
 
 /**
@@ -164,25 +165,23 @@ export async function LeaveCreditRulesTab({
                   </Field>
                 </div>
 
-                {/* The expiry period: a NUMBER plus a UNIT. BOTH counts are posted every time and stored in their
-                    own columns, so switching the unit and back loses nothing. core/toil.ts `resolveExpiry` is
-                    the only reader of the trio. */}
+                {/* The expiry period: a NUMBER plus a UNIT (29246f3d revision 2: one box, named by the unit). BOTH
+                    counts are still posted every time and stored in their own columns, so switching the unit and
+                    back loses nothing. core/toil.ts `resolveExpiry` is the only reader of the trio. */}
                 <div>
                   <SectionHeader title={tr('expiryTitle')} />
-                  <div className="grid grid-cols-1 gap-3 px-0 pt-3 sm:grid-cols-3">
-                    <Field label={tr('expiryUnit')}>
-                      <select name="expiryUnit" defaultValue={p.expiryUnit} className={inputCls}>
-                        <option value="days">{tr('expiryUnitDays')}</option>
-                        <option value="months">{tr('expiryUnitMonths')}</option>
-                      </select>
-                    </Field>
-                    <Field label={tr('expiryDays')}>
-                      <input type="number" name="expiryDays" min={1} max={730} required defaultValue={p.expiryDays} className={inputCls} />
-                    </Field>
-                    <Field label={tr('expiryMonths')}>
-                      <input type="number" name="expiryMonths" min={1} max={24} required defaultValue={p.expiryMonths} className={inputCls} />
-                    </Field>
-                  </div>
+                  <ReplacementCreditExpiryField
+                    unit={p.expiryUnit}
+                    days={p.expiryDays}
+                    months={p.expiryMonths}
+                    labels={{
+                      unit: tr('expiryUnit'),
+                      unitDays: tr('expiryUnitDays'),
+                      unitMonths: tr('expiryUnitMonths'),
+                      days: tr('expiryDays'),
+                      months: tr('expiryMonths'),
+                    }}
+                  />
                   {/* 29246f3d stage 2 · Expiry Date Basis: which date the period above is counted from. core/toil.ts
                       `expiryAnchor` is the one reader; every company starts on Approval Date (today's rule).
                       75bdb706 — `applied_date` is labelled Submitted Date; the stored value did not change. */}
