@@ -2724,3 +2724,49 @@ Phase 3 starts with On/Off Boarding. One read, no change, no team, no screen and
   not tools.
 - The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
   approval of these fields.
+
+### P4-2 The Rewards pack and its first read
+
+Owner, 20 December 2026: "build all the phases ... and release it to staging"; phase 4 includes the Rewards tools. One
+read, no change, no team, no screen and no migration.
+
+- **Which screen.** Rewards has no page of the person's own: its reviews are run by the people who hold a step on them.
+  Its desk pages (Reward Desk, its approvals board, Off-Cycle, Analytics and the rest) are menu rows the Rewards access
+  policy places (`rewardMenuDestinations`), which no menu area for tools can express. The one Rewards list on a menu
+  row an area can express is the Rewards card of Approvals (`/approvals`), which renders `pendingRewardReviews`. So
+  `rewards.reviews_waiting` wraps that owner, and sits in the Approvals area (a manager or an administrator, like every
+  Approvals tool) only while the billable Rewards module is active.
+- **Who sees what.** The database decides: a review at the BG CEO, Group Rewards, CTRO or Executive Chairman step is
+  listed only for the person who holds that step on it (`app.reward_roles`), under the Rewards module gate and row
+  security. The contract adds no access rule. The companies are the caller's own company list as the Approvals page
+  passes it (`allowedCompanies`, the page's own scope when no company is picked), so the read lists what the card
+  lists. The model gives no input.
+- **What it sends**, per review (oldest first, at most fifty), with the total:
+
+  | Field | Class | Why |
+  | --- | --- | --- |
+  | `reviews[].kind` (annual, ad hoc, mid-year) | full | a closed list |
+  | `reviews[].stage` (bg, gr, ctro, ec) | full | a closed list: the step it waits at |
+  | `reviews[].businessUnit` | minimum, screened | company wording |
+  | `reviews[].cycle` | minimum, screened | company wording |
+  | `reviews[].company` | minimum, screened | company wording |
+  | `reviews[].dueOn` | minimum | the step's date on the company's reward calendar, or none |
+  | `reviews[].overdue` | full | counted from the HR date |
+  | `waiting` | full | how many reviews wait at the caller's step |
+
+  The audience is `assigned_approver`: the reviews wait for the caller to decide them.
+- **Never sent, and not read.** Rewards is pay. No salary, increase, percentage, bonus, budget, pool, band, salary
+  range, rating, talent mark, recommendation, typed justification, return reason, person or record id: the owner
+  selects none of them, and the contract declares none. `test/rewards-tool-contract-db.test.ts` proves it on a real
+  review whose employees have a salary and whose policy has ranges.
+- **Left out on purpose.** `pendingRewardTasks` (the bell and Home) also lists drafts returned to the caller, but it
+  first records a Rewards access observation, a write, so it is not a read. A whole-group step holder (Group Rewards,
+  CTRO or Executive Chairman) is also reached there for companies outside their own company list; this read follows
+  the Approvals card, which does not. A step holder who is neither a manager nor an administrator has no Approvals row
+  in the menu, so is not offered the read yet (fail closed, as for every Approvals tool).
+- **Still pending**: every other function of the facade (`test/tool-contract-coverage/rewards-pending.json`), among them
+  the review itself (`getRewardUnit`, which carries pay), the approvals board, decisions, Off-Cycle and every setting.
+  The task bundle's query fragments are marked as not tools. Deciding a review is a review outcome on the
+  always-a-person list.
+- The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
+  approval of these fields.

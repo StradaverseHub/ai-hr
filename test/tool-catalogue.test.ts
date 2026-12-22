@@ -71,6 +71,11 @@ const EMPLOYEES_NO_PERSON=sorted(EMPLOYEES_APPROVALS,EMPLOYEES_ADMIN);
 // billable On/Off Boarding module is active. The owner shows each person only their own case and the work assigned to them.
 const LIFECYCLE_OWN=['lifecycle.my_work'];
 const LIFECYCLE={enabledModules:['lifecycle']};
+// Rewards (phase 4, P4-2): the one read sits on Approvals, beside its Rewards card, offered only where the billable Rewards
+// module is active. Approvals is managerUp, so a manager or an administrator is offered it; the owner itself answers each
+// caller with the reviews at their own approval step only. A step holder who is neither is not offered it yet (fail closed).
+const REWARDS_APPROVALS=['rewards.reviews_waiting'];
+const REWARDS={enabledModules:['rewards']};
 
 // Every row of the shell's menu inventory, by href, with the role rule its row and its group put on it: each place an
 // href appears, so that a page listed twice must carry the same rule in both.
@@ -101,7 +106,7 @@ describe('the catalogue',()=>{
  });
 
  it('matches the pinned Attendance, Claims, Employees and Payroll catalogues, byte for byte',()=>{
-  for(const [pack,count] of [['attendance',7],['claims',6],['employees',9],['lifecycle',1],['payroll',9]] as const){
+  for(const [pack,count] of [['attendance',7],['claims',6],['employees',9],['lifecycle',1],['payroll',9],['rewards',1]] as const){
    const pinned=readFileSync(new URL('./tool-catalogue/'+pack+'-catalogue.json',import.meta.url),'utf8');
    expect(JSON.stringify(toolCatalogue(pack),null,1)+'\n',pack).toBe(pinned);
    expect(JSON.parse(pinned),pack).toHaveLength(count);
@@ -112,8 +117,8 @@ describe('the catalogue',()=>{
   const first=JSON.stringify(toolCatalogue()),again=JSON.stringify(toolCatalogue());
   expect(again).toBe(first);
   const all=toolCatalogue();
-  expect(toolPacks()).toEqual(['attendance','claims','employees','leave','lifecycle','payroll']);
-  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_EMPLOYEES,ALL_LEAVE,LIFECYCLE_OWN,ALL_PAYROLL));
+  expect(toolPacks()).toEqual(['attendance','claims','employees','leave','lifecycle','payroll','rewards']);
+  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_EMPLOYEES,ALL_LEAVE,LIFECYCLE_OWN,ALL_PAYROLL,REWARDS_APPROVALS));
   expect(all.map(entry=>entry.name)).toEqual(listTools().map(contract=>contract.name));
   for(const entry of all){
    expect(Object.isFrozen(entry)).toBe(true);
@@ -306,6 +311,20 @@ describe('the caller filter, before its query',()=>{
   expect(lifecycle(caller(['hr_admin'],{personId:undefined,snapshot:LIFECYCLE}))).toEqual([]);
   process.env.MODULE_KILL='lifecycle';
   expect(lifecycle(caller(['employee'],{snapshot:LIFECYCLE}))).toEqual([]);
+ });
+
+ it('offers the Rewards read only where Rewards is active, to the roles Approvals is for',()=>{
+  const rewards=(ctx:Ctx)=>names(ctx).filter(name=>name.startsWith('rewards.'));
+  for(const role of ['manager','hr_admin','super_admin'])expect(rewards(caller([role],{snapshot:REWARDS})),role).toEqual(REWARDS_APPROVALS);
+  expect(names(caller(['manager'],{snapshot:REWARDS}))).toEqual(sorted(EMPLOYEES_OWN,EMPLOYEES_APPROVALS,LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS,REWARDS_APPROVALS));
+  // An employee's menu has no Approvals row; a login with no person record keeps it, as administrators keep Approvals.
+  expect(rewards(caller(['employee'],{snapshot:REWARDS}))).toEqual([]);
+  expect(rewards(caller(['hr_admin'],{personId:undefined,snapshot:REWARDS}))).toEqual(REWARDS_APPROVALS);
+  // Not bought, bought for one company only, or switched off: not offered.
+  expect(rewards(caller(['hr_admin']))).toEqual([]);
+  expect(rewards(caller(['manager'],{snapshot:{scopedModules:{rewards:[COMPANY]}}}))).toEqual([]);
+  process.env.MODULE_KILL='rewards';
+  expect(rewards(caller(['manager'],{snapshot:REWARDS}))).toEqual([]);
  });
 
  it('hides what it cannot decide: no snapshot, an exempt context, or another tenant\'s snapshot',()=>{

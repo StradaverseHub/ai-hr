@@ -101,6 +101,8 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  'leave.team_minimums':'admin',
  // Lifecycle: My onboarding & offboarding, which shows the person's own case and the work assigned to them (P3-1).
  'lifecycle.my_work':'own_record',
+ // Rewards: Approvals, whose Rewards card lists the reviews waiting at the caller's own approval step (P4-2).
+ 'rewards.reviews_waiting':'approvals',
 });
 
 /** The menu row each registered contract is reached from: its href, exactly as the shell inventory spells it. */
@@ -168,6 +170,8 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  'leave.team_minimums':'/admin/leave-config/settings',
  // My onboarding & offboarding: the person's own case, and the tasks for other people's cases assigned to them.
  'lifecycle.my_work':'/me/lifecycle',
+ // Approvals: its Rewards card.
+ 'rewards.reviews_waiting':'/approvals',
 });
 
 /** The module a contract's menu row needs beyond the contract's own pack, by name. Absent: none. */

@@ -37,6 +37,7 @@ import * as employeesFacade from '../packs/employees/service';
 import * as leaveFacade from '../packs/leave/service';
 import * as lifecycleFacade from '../packs/lifecycle/service';
 import * as payrollFacade from '../packs/payroll/service';
+import * as rewardsFacade from '../packs/rewards/service';
 import {TEAM_AWAY_MAX_DAYS} from '../packs/leave/tools';
 import attendanceInternal from './tool-contract-coverage/attendance-internal.json';
 import attendancePending from './tool-contract-coverage/attendance-pending.json';
@@ -50,6 +51,8 @@ import lifecycleInternal from './tool-contract-coverage/lifecycle-internal.json'
 import lifecyclePending from './tool-contract-coverage/lifecycle-pending.json';
 import payrollInternal from './tool-contract-coverage/payroll-internal.json';
 import payrollPending from './tool-contract-coverage/payroll-pending.json';
+import rewardsInternal from './tool-contract-coverage/rewards-internal.json';
+import rewardsPending from './tool-contract-coverage/rewards-pending.json';
 import {runImportRatchet} from './helpers/import-ratchet';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
@@ -85,6 +88,11 @@ const CONVERTED:Readonly<Record<string,Converted>>={
   internal:lifecycleInternal,internalFile:'test/tool-contract-coverage/lifecycle-internal.json',
   // P3-1: one read of the caller's own work; the HR date decides what is overdue (lib/hr-date).
   toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
+ rewards:{facade:rewardsFacade,pending:rewardsPending,pendingFile:'test/tool-contract-coverage/rewards-pending.json',
+  internal:rewardsInternal,internalFile:'test/tool-contract-coverage/rewards-internal.json',
+  // P4-2: one read of the reviews waiting at the caller's own approval step, under the caller's own company list as the
+  // Approvals page passes it (core/read allowedCompanies); the HR date decides what is overdue (lib/hr-date).
+  toolsImports:['zod','./service','../../core/read','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
 };
 const sorted=(names:readonly string[])=>names.slice().sort();
 const packs=Object.keys(CONVERTED).sort();
@@ -366,6 +374,26 @@ describe('Payroll (phase 1)',()=>{
   }
   const amounts=listTools('payroll').flatMap(contract=>contract.output.fields).filter(field=>/amount|total|net|gross/i.test(field.name));
   expect(amounts.map(field=>[field.name,field.disclosure])).toEqual([['totalAmount','never']]);
+ });
+});
+
+describe('Rewards (phase 4)',()=>{
+ it('declares one read and no change, and no field that could carry pay, a figure or typed words',()=>{
+  expect(Object.fromEntries(listTools('rewards').map(contract=>[contract.name,contract.effect]))).toEqual({'rewards.reviews_waiting':'read'});
+  type Field=ToolContract['output']['fields'][number];
+  const all=(fields:readonly Field[],at:string):Field[]=>fields.flatMap(field=>[{...field,name:at+field.name},...(field.of?all(field.of,at+field.name+'.'):[])]);
+  const fields=listTools('rewards').flatMap(contract=>all(contract.output.fields,contract.name+':'));
+  expect(fields.map(field=>field.name+':'+field.type+':'+field.disclosure)).toEqual(['rewards.reviews_waiting:reviews:list:full',
+   'rewards.reviews_waiting:reviews.kind:enum:full','rewards.reviews_waiting:reviews.stage:enum:full','rewards.reviews_waiting:reviews.businessUnit:label:minimum',
+   'rewards.reviews_waiting:reviews.cycle:label:minimum','rewards.reviews_waiting:reviews.company:label:minimum','rewards.reviews_waiting:reviews.dueOn:date:minimum',
+   'rewards.reviews_waiting:reviews.overdue:boolean:full','rewards.reviews_waiting:waiting:integer:full']);
+  // No number, no free text, and no name that reads as pay, a budget, a rating or someone's reasons.
+  expect(fields.filter(field=>field.type==='number'||field.type==='text')).toEqual([]);
+  expect(fields.map(field=>field.name).filter(name=>/amount|salary|pay|bonus|budget|merit|increase|percent|band|rating|recommend|reason|justif|comment/i.test(name))).toEqual([]);
+  // Company wording is held and screened.
+  expect(fields.filter(field=>field.type==='label').every(field=>field.disclosure==='minimum'&&field.screen==='sensitive_label')).toBe(true);
+  // The read takes nothing from the model: the companies and the date are the server's.
+  expect(inputKeys(tool('rewards.reviews_waiting'))).toEqual([]);
  });
 });
 
