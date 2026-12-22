@@ -1354,7 +1354,7 @@ export async function listPendingReplacementLeaveRequests(
   ctx: SessionContext,
   opts: { companyIds?: string[];requestId?:string } = {},
 ): Promise<PendingReplacementRequestRow[]> {
-  /** The lines whose attendance has changed since the request was sent, or cannot be read by this reader directly. */
+  /** The lines whose attendance may have changed since the request was sent, or cannot be read by this reader directly. */
   const movedLines = new Set<ReplacementClaimLineView>();
   const pending=await withTenant(ctx, async (tx) => {
     const heads = await pendingReplacementHeads(tx, opts);
@@ -1365,10 +1365,19 @@ export async function listPendingReplacementLeaveRequests(
       .where(inArray(replacementLeaveRequestDate.requestId, heads.map((h) => h.id)))
       .orderBy(replacementLeaveRequestDate.workedDate).limit(5001);
     if(lines.length>5000)throw new ReplacementRequestInvalidError('Narrow the pending Replacement Credit review.');
-    // 29246f3d Point 2 — the lines whose stored window is not what attendance shows to this reader now, in one statement.
-    // A line left out needs no second reading. A line typed before the change can be a candidate too; the loop below asks
-    // each candidate's request which rule it was sent under, and a typed one keeps its times.
-    const clock = (column: AnyPgColumn) => sql`left(${column}::text,5)`;
+    // 29246f3d Point 2 — the lines whose stored window may not be what attendance shows to this reader now, in one
+    // statement. The loop below reads each of them again, so one too many costs a read and one too few shows the approver
+    // a credit the approval will not grant. A line typed before the change can be selected too; the loop asks each
+    // request which rule it was sent under, and a typed one keeps its times.
+    //
+    // The condition states what proves a window UNCHANGED, and anything else is selected, a cleared clock included. The
+    // clock-out is the end. The start is the clock-in; on a working day it can be the shift end instead, and then the
+    // clock-in must still be within the twelve hours up to that end, with the clock-out after the end or past midnight.
+    // A later clock-in, or one from the next morning, starts the window itself (`attendanceClaimWindow`). A night shift
+    // ends earlier in the day than it starts, so a clock-in at its start is outside those hours and is read again too.
+    const clock = (column: AnyPgColumn) => sql`date_trunc('minute', ${column}::interval)`;
+    const from = clock(replacementLeaveRequestDate.fromTime), to = clock(replacementLeaveRequestDate.toTime);
+    const shiftEnd = clock(replacementLeaveRequestDate.shiftEnd), clockIn = clock(attendance.checkInAt);
     const moved = await tx
       .select({ id: replacementLeaveRequestDate.id })
       .from(replacementLeaveRequestDate)
@@ -1378,9 +1387,10 @@ export async function listPendingReplacementLeaveRequests(
       .where(and(
         inArray(replacementLeaveRequestDate.requestId, heads.map((h) => h.id)),
         isNotNull(replacementLeaveRequestDate.actualClockOut),
-        sql`(${clock(attendance.checkOutAt)} is distinct from ${clock(replacementLeaveRequestDate.toTime)}
-          or ${replacementLeaveRequestDate.sourceType} is distinct from 'extended_hours'
-            and ${clock(attendance.checkInAt)} is distinct from ${clock(replacementLeaveRequestDate.fromTime)})`,
+        sql`(${to} = ${clock(attendance.checkOutAt)} and (${from} = ${clockIn}
+          or ${replacementLeaveRequestDate.sourceType} = 'extended_hours' and ${from} = ${shiftEnd}
+            and ${clockIn} between ${shiftEnd} - interval '12 hours' and ${shiftEnd}
+            and (${to} > ${shiftEnd} or ${to} < ${clockIn}))) is not true`,
       ));
     const movedIds = new Set(moved.map((l) => l.id));
     const byRequest = new Map<string, ReplacementClaimLineView[]>();
