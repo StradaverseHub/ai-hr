@@ -530,8 +530,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13740,version:'7',when:1795495010340,tag:'10340_attendance_sequential_sources',breakpoints:true},
  // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
- // 22 Dec 2026 (board 94b2edd0, 10420, PROVISIONAL) — overtime rules from Overtime Patterns: version-2 group settings, day-type aware equal priorities, the switch-over check and the switch. Six new tables, four restated guards, one evidence check.
- {idx:13820,version:'7',when:1795495010420,tag:'10420_overtime_rules_switch',breakpoints:true},
+ // 22 Dec 2026 (board 94b2edd0, 10440, PROVISIONAL) — overtime rules from Overtime Patterns: version-2 group settings, day-type aware equal priorities, the switch-over check and the switch. Six new tables, four restated guards, one evidence check.
+ {idx:13840,version:'7',when:1795495010440,tag:'10440_overtime_rules_switch',breakpoints:true},
  // 22 Dec 2026 (board cd72cebb Stage 2, 10460, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date; attendance_correction_one_pending_uq is recreated for requests a person files, beside a new one for overtime requests.
  {idx:13860,version:'7',when:1795495010460,tag:'10460_shift_auto_overtime',breakpoints:true},
 ];
@@ -2323,7 +2323,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // Contract posting check both its triggers read. Trigger side only; owner execution.
    {fn:'app.company_org_assignment_framed(uuid,uuid)',app:false},
    {fn:'app.company_org_assignment_record_rows()',app:false},
-   // 10420 (board 94b2edd0): the switch-over's own guards, the version-2 form of a resolved policy, and the deferred check of
+   // 10440 (board 94b2edd0): the switch-over's own guards, the version-2 form of a resolved policy, and the deferred check of
    // recorded evidence. Trigger side only; owner execution.
    {fn:'app.attendance_group_policy_pattern_source(jsonb)',app:false},
    {fn:'app.overtime_pattern_day_types(jsonb)',app:true},
@@ -3676,7 +3676,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'shift_auto_overtime_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10280 (AI-native P1-7): a team's standard minutes per kind of work, set by a Workforce insights holder.
    'ai_team_standard_time':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
-   // 10420 (board 94b2edd0): the overtime rules check and switch. Written once; only completed_at is ever updated.
+   // 10440 (board 94b2edd0): the overtime rules check and switch. Written once; only completed_at is ever updated.
    'overtime_rules_comparison':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'overtime_rules_comparison_line':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'overtime_rules_comparison_amount':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
@@ -3709,7 +3709,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {rel:'benefit_period_snapshot',col:'replaced_at',acl:'{ai_hr_app=w/OWNER}'},
    // 8990 (d2736b4c part 2): a rule version is only ever stamped superseded.
    ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
-   // 10420 (board 94b2edd0): a check is only ever stamped finished.
+   // 10440 (board 94b2edd0): a check is only ever stamped finished.
    {rel:'overtime_rules_comparison',col:'completed_at',acl:'{ai_hr_app=w/OWNER}'},
    ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
   ];
@@ -4087,7 +4087,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"benefit_period_snapshot",name:"benefit_period_snapshot_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
    {table:"benefit_period_snapshot",name:"benefit_period_snapshot_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())"},
    {table:"benefit_period_snapshot",name:"benefit_period_snapshot_replace",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND replaced_at IS NOT NULL"},
-   // 10420 (board 94b2edd0): the overtime rules check and switch: the company's current administrators, as themselves; its
+   // 10440 (board 94b2edd0): the overtime rules check and switch: the company's current administrators, as themselves; its
    // money only by its payroll administrators.
    {table:"overtime_rules_comparison",name:"overtime_rules_comparison_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
    {table:"overtime_rules_comparison",name:"overtime_rules_comparison_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL"},
@@ -4607,7 +4607,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'payroll_txn_submission', conname: 'payroll_txn_submission_company_tenant_fk', convalidated: true, action: 'a' },
    // 10210 (board 6e7d2d2f owner answers): the cut-off setting's validated NO ACTION company/tenant key.
    { rel: 'payroll_txn_submission_setting', conname: 'payroll_txn_submission_setting_company_tenant_fk', convalidated: true, action: 'a' },
-   // 10420 (board 94b2edd0): the overtime rules check and switch's validated NO ACTION company/tenant keys.
+   // 10440 (board 94b2edd0): the overtime rules check and switch's validated NO ACTION company/tenant keys.
    { rel: 'overtime_rules_comparison', conname: 'overtime_rules_comparison_company_tenant_fk', convalidated: true, action: 'a' },
    { rel: 'overtime_rules_switch', conname: 'overtime_rules_switch_company_tenant_fk', convalidated: true, action: 'a' },
   ];

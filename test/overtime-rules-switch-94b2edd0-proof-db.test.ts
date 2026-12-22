@@ -1,5 +1,5 @@
 /** Board 94b2edd0 — what the switch-over check proves, and what it must not claim (the independent review's findings), on real clocks,
- * closed pay months, the real background worker and the database guard of migration 10420.
+ * closed pay months, the real background worker and the database guard of migration 10440.
  *
  *  - A group on Auto whose pattern is missing or has no Calculation Rules cannot be switched. One whose pattern has other rules
  *    and that had no compared day waits for a reason; who, when and why is kept. A row written straight into
@@ -121,7 +121,7 @@ describe('94b2edd0 · a check that compared nothing proves nothing',()=>{
 });
 
 describe('94b2edd0 · overtime that Payroll prices from a quantity',()=>{
- const RANGE_RULES={...PLAIN_RULES,rounding:{mode:'down' as const,step:30}};
+ const RANGE_RULES:Parameters<typeof rulesPattern>[1]['rules']={...PLAIN_RULES,rounding:{mode:'down',step:30}};
  it('has no amount under a Schedule Group, before or after: never 0, never "the same total", and it waits for a reason',async()=>{
   const {ruleId,versionId,employmentId}=await company({own:{rounding:{mode:'up',step:30}},rules:RANGE_RULES,hours:true});
   const level=await rulesWorker(f,ruleId,'Fictional level worker');await assignPattern(f,versionId,[level]);
@@ -150,7 +150,8 @@ describe('94b2edd0 · overtime that Payroll prices from a quantity',()=>{
   await insertRevision(f,{ruleId,ordinal:1,effectiveFrom:day(40),policy:versionOne(versionId)});
   await closeMonth(f,month(5),[employmentId]);moveTo(f,CHECKED);
   const found=await check();
-  expect(found).toMatchObject({days:0,employees:1,listed:1,differing:1,open:1,notCompared:{noSetting:1}});
+  // One employee is listed and waits for a reason; none has a compared day.
+  expect(found).toMatchObject({days:0,employees:0,listed:1,differing:1,open:1,notCompared:{noSetting:1}});
   expect(found.rows).toEqual([expect.objectContaining({employmentId,daysCompared:0,amount:'unavailable',paidMinorUnits:null,proposedMinorUnits:null,quantities:[],
    days:[expect.objectContaining({date:day(5),proposedMinutes:null,amount:'unavailable',reason:'noSetting'})]})]);
   expect(found.rows[0].paidMinutes).toBeGreaterThan(0);

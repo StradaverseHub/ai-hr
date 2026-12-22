@@ -1,4 +1,4 @@
-/** Board 94b2edd0 — what adding rows to a switch-over check costs (migration 10420), measured without a clock.
+/** Board 94b2edd0 — what adding rows to a switch-over check costs (migration 10440), measured without a clock.
  *
  * The cost that grew was the signed-in person's companies, worked out again for every row added: 200 accepted differences took
  * seconds for an administrator of one company, or of 71 granted one by one. The measure is therefore how many times the

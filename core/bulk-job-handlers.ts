@@ -42,7 +42,7 @@ import {payrollTxnSubmissionImportJobHandler,payrollTxnSubmissionTransferJobHand
 import {companyBusinessUnitRetagJobHandler} from './company-business-unit-retag-job';
 // 0c726f32 — System Configuration > Holiday: load a published public holiday calendar (migration 10220).
 import {holidayPackLoadJobHandler} from './holiday-pack-load';
-// 94b2edd0 — the read-only check before a company takes its overtime rules from Overtime Patterns (migration 10420).
+// 94b2edd0 — the read-only check before a company takes its overtime rules from Overtime Patterns (migration 10440).
 import {overtimeRulesComparisonJobHandler} from './overtime-rules-comparison-job';
 // 87757bca — Group structure publication brings employees in line in the background (migration 8630).
 import {companyOrganisationPublicationJobHandler} from './company-organisation-publication-job';

@@ -1,5 +1,5 @@
 /** Board 94b2edd0, steps 3 and 4 — the switch-over check and the switch, on real clocks, closed pay months and the real
- * background worker (core/overtime-rules-switch.ts, core/overtime-rules-comparison-job.ts, migration 10420).
+ * background worker (core/overtime-rules-switch.ts, core/overtime-rules-comparison-job.ts, migration 10440).
  *
  *  - Pattern rules that equal the group's: three closed months, no difference in minutes or money, and nothing of attendance,
  *    overtime or payroll is written. The switch then starts on its date; earlier days keep their calculation.
