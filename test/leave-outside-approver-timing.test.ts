@@ -39,8 +39,10 @@ beforeAll(async () => {
   const [away] = await owner.db.execute<{ id: string }>(sql`select id from company where tenant_id=${b.tenantId}::uuid and id<>${home!.company_id}::uuid order by id limit 1`);
   const [unit] = await owner.db.insert(schema.businessUnit).values({ tenantId: b.tenantId, companyId: away!.id, code: 'TIMING', name: 'Fictional Unit', headEmploymentId: third!.id }).returning({ id: schema.businessUnit.id });
   const [department] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: away!.id, name: 'Fictional Unit Department', businessUnitId: unit!.id }).returning({ id: schema.department.id });
-  await owner.db.execute(sql`update assignment set department_id=${department!.id}::uuid where valid_to is null and superseded_at is null and employment_id in (
-    select e.id from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null and e.id not in (${first!.id}::uuid,${second!.id}::uuid,${third!.id}::uuid) order by e.id limit 700)`);
+  // (The group fixture gives its employees no placement at all.)
+  await owner.db.execute(sql`insert into assignment(tenant_id,employment_id,department_id,employment_type,valid_from)
+    select e.tenant_id,e.id,${department!.id}::uuid,'full_time',date '2024-01-01' from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null and e.voided_at is null
+     and e.id not in (${first!.id}::uuid,${second!.id}::uuid,${third!.id}::uuid) and not exists(select 1 from assignment a where a.employment_id=e.id) order by e.id limit 700`);
 
   // Four waiting and twelve decided requests per employment, each with one step. Every
   // request of the unit's employees asks its head; the named person has up to 60 waiting and 400 decided steps; the rest wait for HR.
