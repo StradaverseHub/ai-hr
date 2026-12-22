@@ -243,7 +243,7 @@ describe('the Leave pilot',()=>{
   // regulated, who is affected, controls, a decision, the revision, the human inputs and whether its steps are bound.
   expect(Object.fromEntries(listTools('leave').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,
    contract.facts?.affects,contract.facts?.changesControls,contract.facts?.decision,contract.change?.revision,contract.change?.humanInputs,contract.change?.steps]])))
-   .toEqual({'leave.apply':[false,true,'others',false,false,2,['reason','employeeRemark'],'bound'],
+   .toEqual({'leave.apply':[false,true,'others',false,false,3,['reason','employeeRemark'],'bound'],
     'leave.cancel_own_request':[false,false,'self',false,false,1,[],'bound'],
     'leave.decide_request':[true,true,'others',false,true,1,['decision','rejectReason'],'bound'],
     'leave.edit_own_request':[false,true,'self',false,false,1,['reason','employeeRemark'],'bound'],
@@ -291,10 +291,11 @@ describe('the Leave pilot',()=>{
   expect(inputKeys(tool('leave.apply'))).toEqual(['durationType','employeeRemark','employmentId','endDate','halfDayEdge','leaveTypeId','reason','startDate']);
   expect(apply.safeParse(request).success).toBe(true);
   for(const durationType of ['full_day','half_day_am','half_day_pm'])expect(apply.safeParse({...request,durationType}).success,durationType).toBe(true);
-  // b19e17cd: a half day on the first or last date is a proposal; requestLeave decides (its refusals are the contract's).
-  for(const halfDayEdge of ['first','last'])expect(apply.safeParse({...request,halfDayEdge}).success,halfDayEdge).toBe(true);
+  // b19e17cd: a half day on the first date, the last or both is a proposal; requestLeave decides (its refusals are the contract's).
+  for(const halfDayEdge of ['first','last','both'])expect(apply.safeParse({...request,halfDayEdge}).success,halfDayEdge).toBe(true);
   expect(inputKeys(tool('leave.preview_application'))).toEqual(['durationType','employmentId','endDate','halfDayEdge','leaveTypeId','startDate']);
-  expect(tool('leave.preview_application').input.safeParse({...request,halfDayEdge:'last'}).success).toBe(true);
+  for(const halfDayEdge of ['first','last','both'])expect(tool('leave.preview_application').input.safeParse({...request,halfDayEdge}).success,halfDayEdge).toBe(true);
+  expect(tool('leave.preview_application').input.safeParse({...request,halfDayEdge:'middle'}).success).toBe(false);
   expect(tool('leave.apply').refusals).toContain('half_day_not_working_day');
   for(const bad of [{...request,halfDayEdge:'middle'},{...request,halfDayEdge:'AM'},{...request,halfDayEdge:null}])
    expect(apply.safeParse(bad).success,JSON.stringify(bad)).toBe(false);

@@ -821,6 +821,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13790,when:1795495010390,tag:'10390_domain_event_admin_scope'},
  // 22 Dec 2026 (10400, PROVISIONAL) — a fully reverted payroll history import returns the employee to their AIHR run: owner-only app.payroll_history_native_return, one revision trigger, two history filter bodies. No company/tenant key.
  {idx:13800,when:1795495010400,tag:'10400_payroll_history_revert_returns_to_run'},
+ // 22 Dec 2026 (board b19e17cd revision 2, 10410, PROVISIONAL) — leave_request_half_day_edge_check also admits 'both' (dropped and re-added in one statement, then validated). No table, column, data or company/tenant key.
+ {idx:13810,when:1795495010410,tag:'10410_leave_half_day_both_edges'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -962,6 +964,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10380_admin_scope_followup':'4215181b39d0e8c44f426c80bcad4cb1daa6664e360c6970bbb6f04c804def49',
  '10390_domain_event_admin_scope':'374e1691fb7e796b1706302582310316e3d40cd88291e996c2b3f93516b7a9ac',
  '10400_payroll_history_revert_returns_to_run':'4d5836f60db6cd68ee5c45d45991c7223022009b553bc93d3c8858abd133a21f',
+ '10410_leave_half_day_both_edges':'09beabb71220d15aa1cd7766dc8b35ab9c0f7f24cf52a0a1e3d950211bae9be2',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

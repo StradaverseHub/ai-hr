@@ -9066,6 +9066,13 @@
       "when": 1795495010400,
       "tag": "10400_payroll_history_revert_returns_to_run",
       "breakpoints": true
+    },
+    {
+      "idx": 13810,
+      "version": "7",
+      "when": 1795495010410,
+      "tag": "10410_leave_half_day_both_edges",
+      "breakpoints": true
     }
   ]
 }

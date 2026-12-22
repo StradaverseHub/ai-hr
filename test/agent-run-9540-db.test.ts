@@ -87,7 +87,7 @@ async function call<T>(ctx:SessionContext,query:SQL,acting=false):Promise<T>{
 const outcome=(promise:Promise<unknown>)=>promise.then(()=>'ok',(error:unknown)=>pgCode(error)??pgMessage(error));
 /** The real grant (9520, restated by 9540), as the grantor. */
 function grant(x:World,who:Login,validUntil=new Date(Date.now()+7*86_400_000)):Promise<string>{
- return call<string>(who.ctx,sql`select app.ai_agent_mandate_grant(${x.agentId}::uuid,'{leave.apply_for_me}'::text[],'{leave.apply@2}'::text[],
+ return call<string>(who.ctx,sql`select app.ai_agent_mandate_grant(${x.agentId}::uuid,'{leave.apply_for_me}'::text[],'{leave.apply@3}'::text[],
   ${uuids([x.base.companyId])}::uuid[],'{employee}'::text[],${JSON.stringify(LIMITS)}::jsonb,${validUntil.toISOString()}::timestamptz,'each_action')::text as v`);
 }
 /** The real admission ("run now"), as the grantor: a proposed run. */
@@ -122,7 +122,7 @@ async function insertCard(x:World,who:Login,runId:string,mandateId:string,id=ran
  const rows=await owner.client`insert into app.ai_change_review(id,tenant_id,company_id,contract,contract_revision,rule_version,run_kind,run_id,
    run_step,mandate_id,agent_identity_id,starter_user_id,undo,moves_money,affects,regulated,unusual,outside_text,changes_controls,decision,dial,
    holds_authority,other_decider,run_state,answer,reason,state,intent_digest,reviewed_digest,prepare_key,ai_generation,created_at,expires_at)
-  select ${id}::uuid,${x.base.tenantId}::uuid,${x.base.companyId}::uuid,'leave.apply',2,'checkpoint-rule:v1','mandate',${runId}::uuid,1,m.id,
+  select ${id}::uuid,${x.base.tenantId}::uuid,${x.base.companyId}::uuid,'leave.apply',3,'checkpoint-rule:v1','mandate',${runId}::uuid,1,m.id,
    m.agent_identity_id,${who.userId}::uuid,true,false,'self',false,false,false,false,false,'ask_first',true,false,'mandate_covers','ask_me',
    'dial_ask_first','prepared',${hex('intent '+id)},${hex('reviewed '+id)},${hex('prepare '+id)},0,clock_timestamp(),clock_timestamp()+interval '10 minutes'
   from public.teras_mandate m where m.id=${mandateId}::uuid returning id`;
@@ -473,7 +473,7 @@ describe('ended mandates end their open runs',()=>{
     grantor_person_id,scope,limits,schedule,notify,valid_from,valid_until,agent_id,company_ids,contracts)
    values(${w.base.tenantId}::uuid,'agent_skill',${gus.userId}::uuid,${gus.personId}::uuid,${JSON.stringify({skills:[SKILL]})}::jsonb,
     ${JSON.stringify(LIMITS)}::jsonb,'{}'::jsonb,'each_action',now()-interval '2 days',now()-interval '1 minute',${w.agentId}::uuid,
-    ${uuids([w.base.companyId])}::uuid[],'{leave.apply@2}'::text[]) returning id::text as id`);
+    ${uuids([w.base.companyId])}::uuid[],'{leave.apply@3}'::text[]) returning id::text as id`);
   const now=Date.now(),ago=(minutes:number)=>new Date(now-minutes*60_000);
   const expiredProposed=await insertRun(w,gus,expiredMandate.id,{state:'proposed',createdAt:ago(120)});
   const expiredWaiting=await waitingRun(w,gus,expiredMandate.id,ago(90));
@@ -554,7 +554,7 @@ describe('ended mandates end their open runs',()=>{
     tenant_id,job_type,grantor_user_id,grantor_person_id,scope,limits,schedule,notify,valid_from,valid_until,agent_id,company_ids,contracts)
    values(${w.base.tenantId}::uuid,'agent_skill',${who.userId}::uuid,${who.personId}::uuid,${JSON.stringify({skills:[SKILL]})}::jsonb,
     ${JSON.stringify(LIMITS)}::jsonb,'{}'::jsonb,'each_action',now()-make_interval(mins=>${minutes}+3*24*60),now()-make_interval(mins=>${minutes}),
-    ${w.agentId}::uuid,${uuids([w.base.companyId])}::uuid[],'{leave.apply@2}'::text[]) returning id::text as id`))[0].id;
+    ${w.agentId}::uuid,${uuids([w.base.companyId])}::uuid[],'{leave.apply@3}'::text[]) returning id::text as id`))[0].id;
   // The application role never reads it.
   expect(await outcome(withTenant(ivy.ctx,tx=>tx.execute(sql`select swept_until from app.ai_agent_run_expiry_sweep`)))).toBe('42501');
   // Ten days without a pass (a tick outage): the watermark is that far back.
@@ -644,7 +644,7 @@ describe('one active helper per person per agent',()=>{
     scope,limits,schedule,notify,valid_from,valid_until,agent_id,company_ids,contracts)
    values(${w.base.tenantId}::uuid,'agent_skill',${ivy.userId}::uuid,${ivy.personId}::uuid,${JSON.stringify({skills:[SKILL]})}::jsonb,
     ${JSON.stringify(LIMITS)}::jsonb,'{}'::jsonb,'each_action',now(),now()+interval '1 day',${w.agentId}::uuid,${uuids([w.base.companyId])}::uuid[],
-    '{leave.apply@2}'::text[])`));
+    '{leave.apply@3}'::text[])`));
   expect(duplicate).toBe('23505');
   const [index]=await owner.client<{def:string}[]>`select pg_get_indexdef('public.teras_mandate_agent_skill_one_active'::regclass) as def`;
   expect(index.def).toBe("CREATE UNIQUE INDEX teras_mandate_agent_skill_one_active ON public.teras_mandate USING btree (tenant_id, grantor_user_id, agent_id)"
