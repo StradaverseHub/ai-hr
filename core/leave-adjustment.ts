@@ -170,7 +170,7 @@ export async function applyLeaveAdjustmentBatchTx(
     // unchanged. Asked second, so a batch with no Replacement Leave type never asks it (core/leave-credit-live.ts).
     if (types.some((t) => isReplacementLeaveType(t)) && leaveCreditRegisterLive(ctx)) {
       throw new LeaveAdjustmentError(
-        'Replacement Leave balances are changed on Leave Config › Leave Credit, so every day has a date worked, an expiry date and a history. Remove Replacement Leave from this adjustment.',
+        'Replacement Leave balances are changed on Leave Config › Replacement Credit, so every day has a date worked, an expiry date and a history. Remove Replacement Leave from this adjustment.',
       );
     }
 

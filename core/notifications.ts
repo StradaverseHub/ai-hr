@@ -26,6 +26,8 @@ import { rewardConfigChangeRecipients,rewardDataSyncRecipients,rewardOffcycleOpe
  */
 import { randomUUID } from 'node:crypto';
 import { notificationEmailCategory } from '../lib/notification-email-model';
+import { attendanceSourceTurn, attendanceStageBySource } from '../lib/attendance-source-turn';
+import type { AttendanceResolvedStage } from '../lib/attendance-workflow';
 import {assertNotificationSweepConnection,noticeNotificationRecipientsTx,noticeSnapshotIdsTx,type NoticeRecipientReader,type NoticeEventReader,probationSweepRecipientsForTx,type NoticeSweepAccess,type NotificationSweepConnection} from './notice-projection';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
@@ -420,10 +422,13 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
       const toStage = typeof p.toStageIndex === 'number' ? p.toStageIndex : null;
       if (!requestId || toStage == null || !ev.subjectEmploymentId) return [];
       // Freshness: still pending at exactly the level it was escalated to.
-      const [live] = await tx.execute<{ ok: boolean }>(sql`select exists(select 1 from attendance_workflow_request w join attendance_correction c on c.id=w.correction_id and c.tenant_id=w.tenant_id
-        where w.id=${requestId}::uuid and w.correction_id::text=${ev.aggregateId} and w.current_stage=${toStage} and c.status='pending') as ok`);
+      const [live] = await tx.execute<{ ok: boolean; stage: AttendanceResolvedStage | null }>(sql`select true as ok,w.stages->${toStage}::integer as stage from attendance_workflow_request w join attendance_correction c on c.id=w.correction_id and c.tenant_id=w.tenant_id
+        where w.id=${requestId}::uuid and w.correction_id::text=${ev.aggregateId} and w.current_stage=${toStage} and c.status='pending'`);
       if (!live?.ok) return [];
-      const next = Array.isArray(p.nextParticipants) ? p.nextParticipants as { kind?: unknown; employmentId?: unknown }[] : [];
+      // 3eb2a3f8: a level that runs its sources one by one is reached at its first source; only that source is told.
+      const turn = live.stage && attendanceStageBySource(live.stage) ? new Set(attendanceSourceTurn(live.stage, []).activeSlots) : null;
+      const next = (Array.isArray(p.nextParticipants) ? p.nextParticipants as { kind?: unknown; employmentId?: unknown; slot?: unknown }[] : [])
+        .filter(actor => !turn || typeof actor.slot === 'string' && turn.has(actor.slot));
       const ids = next.flatMap(actor => actor.kind !== 'hr_admin' && typeof actor.employmentId === 'string' ? [actor.employmentId] : []);
       const hr = next.some(actor => actor.kind === 'hr_admin') ? await hrAdminsForCompany(tx, ev.subjectEmploymentId) : [];
       return [...new Set([...ids, ...hr])].filter(id => id !== ev.subjectEmploymentId);

@@ -85,11 +85,11 @@ const rulesCard = (entries: [string, string][]): LeaveTypeTabCard => ({ kind: 'r
 
 /** What tab 4's cards post (app/admin/leave-config/types/leave-type-tabs.tsx), with the name they were drawn with. */
 const backdating = (id: string, name: string, days: string): LeaveTypeTabCard =>
-  typeCard([['id', id], ['name', name], ['backdating', '1'], ['backdatingLimitDays', days], ['customMessageBackdating', '']]);
+  typeCard([['id', id], ['name', name], ['backdating', '1'], ['backdatingLimitDays', days]]);
 const duplicatePolicy = (id: string, name: string, value: string): LeaveTypeTabCard =>
   typeCard([['id', id], ['name', name], ['duplicatePolicy', '1'], ['duplicatePolicyValue', value]]);
 const minAdvance = (id: string, name: string, days: string): LeaveTypeTabCard =>
-  typeCard([['id', id], ['name', name], ['minAdvance', '1'], ['minAdvanceDays', days], ['minAdvanceDayType', 'calendar_days'], ['customMessageMinAdvance', '']]);
+  typeCard([['id', id], ['name', name], ['minAdvance', '1'], ['minAdvanceDays', days], ['minAdvanceDayType', 'calendar_days']]);
 const applyNotice = (id: string, name: string, text: string): LeaveTypeTabCard =>
   typeCard([['id', id], ['name', name], ['applyNotice', '1'], ['enableApplyNotice', 'on'], ['customMessageApplyNotice', text]]);
 const dayTypeInclusion = (id: string, name: string): LeaveTypeTabCard =>
@@ -222,9 +222,9 @@ describe('3ac01b97 · one name per save', () => {
     const { id } = await createLeaveType(ctx(), { category: 'operational', code: c, name: 'Sabbatical (fictional)', paid: true });
     const identity = typeCard([
       ['id', id], ['identity', '1'], ['visual', '1'], ['code', c], ['icon', ''], ['color', ''],
-      ['name', 'Career Break (fictional)'], ['paid', 'on'], ['description', ''],
+      ['name', 'Career Break (fictional)'],
     ]);
-    // Tab 1's payroll card, drawn before the rename, carries the old name.
+    // The Payroll Impact tab's card, drawn before the rename, carries the old name.
     const payroll = typeCard([['id', id], ['name', 'Sabbatical (fictional)'], ['payrollImpact', '1'], ['sendToPayroll', 'on']]);
     const result = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [identity, payroll] });
     expect(result).toEqual({ ok: true, saved: 2 });
@@ -235,6 +235,31 @@ describe('3ac01b97 · one name per save', () => {
     expect(stale).toEqual({ ok: true, saved: 1 });
     expect((await row(id)).name).toBe('Career Break (fictional)');
     expect((await row(id)).backdatingLimitDays).toBe(3);
+  });
+});
+
+describe('a32e894e · Basic Information: three sections, one save, no section wipes its neighbour', () => {
+  it('the identity and Who approves it cards save together; each leaves the other section, Paid and Description alone', async () => {
+    const c = code();
+    const { id } = await createLeaveType(ctx(), { category: 'operational', code: c, name: 'Volunteer Leave (fictional)', paid: false });
+    await owner.db.update(schema.leaveType).set({ description: 'Kept (fictional).', backdatingLimitDays: 5 }).where(eq(schema.leaveType.id, id));
+    const identity = typeCard([
+      ['id', id], ['identity', '1'], ['visual', '1'], ['code', c], ['icon', ''], ['color', ''], ['name', 'Community Leave (fictional)'],
+    ]);
+    const approvers = typeCard([['id', id], ['name', 'Volunteer Leave (fictional)'], ['partialApproval', '1'], ['perDateApproval', 'on']]);
+    const result = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [identity, approvers] });
+    expect(result).toEqual({ ok: true, saved: 2 });
+    const r = await row(id);
+    expect(r.name).toBe('Community Leave (fictional)');
+    expect(r.perDateApproval).toBe(true);
+    expect(r.paid, 'Paid is the Payroll Impact card’s alone').toBe(false);
+    expect(r.description).toBe('Kept (fictional).');
+    expect(r.backdatingLimitDays, 'a Leave Policy setting is untouched').toBe(5);
+
+    // The next save of the identity section alone leaves the approvers section as saved.
+    const again = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [identity] });
+    expect(again).toEqual({ ok: true, saved: 1 });
+    expect((await row(id)).perDateApproval).toBe(true);
   });
 });
 

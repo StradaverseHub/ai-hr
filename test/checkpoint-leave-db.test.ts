@@ -289,14 +289,15 @@ describe('a Leave change through the checkpoint',()=>{
   const [row]=await owner.client<{intent_digest:string;company_id:string|null;subject_employment_id:string|null}[]>`select intent_digest,
    company_id::text,subject_employment_id::text from app.ai_change_review where starter_user_id=${applicant.userId}::uuid and contract='leave.apply'
    order by created_at desc limit 1`;
-  const digestOf=(digested:unknown)=>changeIntentDigest({contract:'leave.apply',revision:1,ruleVersion:CHECKPOINT_RULE_VERSION,input:digested,
+  const digestOf=(digested:unknown)=>changeIntentDigest({contract:'leave.apply',revision:2,ruleVersion:CHECKPOINT_RULE_VERSION,input:digested,
    companyId:null,subjectKind:null,subjectId:null,subjectEmploymentId:null});
   expect(row).toMatchObject({company_id:null,subject_employment_id:null});
   // Pinned, not recomputed by the code under test: sha256 of the canonical JSON
-  // {"companyId":null,"contract":"leave.apply","input":null,"revision":1,"ruleVersion":"checkpoint-rule:v1",
-  //  "subject":{"employmentId":null,"id":null,"kind":null},"v":1} (computed independently when this test was written).
+  // {"companyId":null,"contract":"leave.apply","input":null,"revision":2,"ruleVersion":"checkpoint-rule:v1",
+  //  "subject":{"employmentId":null,"id":null,"kind":null},"v":1} (computed independently when this test was written;
+  //  revision 2 since b19e17cd added the optional halfDayEdge input — revision 1's pin was 771b5771…6212).
   expect(CHECKPOINT_RULE_VERSION).toBe('checkpoint-rule:v1');
-  expect(row.intent_digest).toBe('771b577188a39239ba009b047e30bbd4c22e591f30d1f6c4069ce6ae2bde6212');
+  expect(row.intent_digest).toBe('c5c29d9a250461725e07e294bccf205114bd7aac11a95e1d1c96dcddecc32047');
   expect(row.intent_digest).not.toBe(digestOf(input));
  });
 

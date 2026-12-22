@@ -24,6 +24,7 @@
  * imported payslip up WITHOUT double-counting, and a non-admin commit is refused at the DB layer (RLS).
  */
 import { and, eq } from 'drizzle-orm';
+import { addCalendarMonths, todayInKualaLumpur } from '../lib/hr-date';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
@@ -331,6 +332,21 @@ describe('import payroll history — the long (seven-column) contract', () => {
     expect(badPeriod[0].period).toBe('202413'); // reported as supplied, so it is findable in their file
     // The good month is untouched by the bad line — it is a different month.
     expect(dry.months.find((m) => m.period === '2024-01')!.ok).toBe(true);
+  });
+
+  it('refuses a month after next, as typed, and keeps next month importable', async () => {
+    // "292610" for "202610" is a valid YYYYMM shape; only the HR date can tell it is not history.
+    const a = adminCtx(b);
+    await hire(a, 'A1001');
+    const next = addCalendarMonths(todayInKualaLumpur(), 1).slice(0, 7), afterNext = addCalendarMonths(todayInKualaLumpur(), 2).slice(0, 7);
+    const yyyymm = (period: string) => period.replace('-', '');
+    const records = file(...completeMonth('A1001', '292610'), ...completeMonth('A1001', yyyymm(afterNext)), ...completeMonth('A1001', yyyymm(next)));
+    const dry = await validatePayrollHistoryImport(a, { companyId: b.companyId, records });
+    const future = dry.issues.filter((i) => i.type === 'Invalid Payroll Period');
+    expect(future.length).toBeGreaterThan(0);
+    expect(new Set(future.map((i) => i.period))).toEqual(new Set(['292610', yyyymm(afterNext)]));
+    expect(future[0].description).toContain(`up to ${next}`);
+    expect(dry.issues.filter((i) => i.type === 'Invalid Payroll Period' && i.period === yyyymm(next))).toEqual([]);
   });
 
   it('resolves Company Code against company_label, and hard-errors on unknown or ambiguous', async () => {

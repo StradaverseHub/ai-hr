@@ -48,6 +48,7 @@ describe('dc3ec3c6 · Add Leave Type form field order (Leave Unit → Paid) + ca
   it('has no Leave Unit field (5dce39eb) — the column default, day, applies', () => {
     expect(form).not.toContain('name="leaveUnit"');
     expect(form).not.toContain("t('leaveUnitLabel')");
+    // a32e894e — Paid is a hidden "on" (new types start paid, as before).
     expect(form.indexOf('name="paid"')).toBeGreaterThan(-1);
   });
 
@@ -60,24 +61,14 @@ describe('dc3ec3c6 · Add Leave Type form field order (Leave Unit → Paid) + ca
     expect(classMatch![1]).toMatch(/sm:grid-cols-2/);
   });
 
-  it('keeps Paid as the last field, straight after Status (positional, not just textual, order)', () => {
-    // Exactly four named fields precede Paid, with Status (name="active") the last of them, so Status and Paid
-    // share the dialog's last row. The requirement is POSITIONAL — insert any field before Paid and the pair
-    // lands on different grid rows even though a bare ordering check would stay green.
+  // a32e894e Stage 1 (owner-approved plan) — Description and Paid left the Add dialog. Paid is "Unpaid leave" on the
+  // Payroll Impact tab; a new type still starts PAID, which the dialog now posts as a hidden "on" (the checkbox's
+  // old default), so createLeaveTypeAction reads exactly what it read before.
+  it('asks for Code, Name and Status only, in that order, and posts Paid as a hidden "on"', () => {
     const names = [...form.matchAll(/\bname="([^"]+)"/g)].map((m) => m[1]);
-    expect(names).toEqual(['code', 'name', 'description', 'active', 'paid']);
-  });
-
-  it('gives Paid the captioned Field wrapper with an explicit aria-label', () => {
-    const paidIdx = form.indexOf('name="paid"');
-    const fieldTagStart = form.lastIndexOf('<Field', paidIdx);
-    expect(fieldTagStart).toBeGreaterThan(-1);
-    const fieldTag = form.slice(fieldTagStart, form.indexOf('>', fieldTagStart));
-    expect(fieldTag).toContain("label={t('paidLabel')}");
-    // The checkbox itself: explicit accessible name (it no longer sits inside a bare wrapping <label>).
-    const paidInput = form.slice(form.lastIndexOf('<input', paidIdx), form.indexOf('/>', paidIdx) + 2);
-    expect(paidInput).toMatch(/aria-label=\{t\('paidLabel'\)\}/);
-    // defaultChecked survives the restructure — dropping it would flip the default for every new type.
-    expect(paidInput).toMatch(/defaultChecked/);
+    expect(names).toEqual(['paid', 'code', 'name', 'active']);
+    expect(form).toContain('<input type="hidden" name="paid" value="on" />');
+    expect(form).not.toContain("t('paidLabel')");
+    expect(form).not.toMatch(/type="checkbox"/);
   });
 });

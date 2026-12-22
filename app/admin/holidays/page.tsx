@@ -11,7 +11,15 @@ import { HolidayTabs } from '@/components/holiday-tabs';
 import { paginateRows, parsePageQuery } from '@/lib/pagination';
 import { Pager } from '@/components/pager';
 import { deleteHolidayAction } from '../actions';
-import { HolidayDialog, type HolidayDialogFilter, type HolidayDialogLabels, type HolidayDialogOption } from './holiday-dialog';
+import {
+  HolidayDialog,
+  type HolidayDialogFilter,
+  type HolidayDialogLabels,
+  type HolidayDialogOption,
+  type HolidayDialogYearGroup,
+} from './holiday-dialog';
+// 66b9acc6 (stage 2) — the groups that have set each year up, for the Add dialog's group offer (one statement).
+import { holidayGroupYearTicks } from '@/core/holiday-group-usage';
 import { holidayStatesByCountry } from './holiday-state-options';
 import { HolidayPackLoad } from './holiday-pack-load';
 import { HolidayPackJobProgress, type HolidayPackJobView } from './holiday-pack-job-progress';
@@ -76,7 +84,14 @@ export default async function HolidaysPage({
 
   // 0c726f32 — the person's latest Malaysia public holiday load (progress, result, affected applications), read beside
   // the list. Offered only when the tenant has a Malaysian company; the service checks the person's role covers one.
-  const [holidays, packJob] = await Promise.all([listHolidays(s, { country, year }), latestHolidayPackLoadJob(s)]);
+  const [holidays, packJob, groupYearTicks] = await Promise.all([
+    listHolidays(s, { country, year }),
+    latestHolidayPackLoadJob(s),
+    holidayGroupYearTicks(s),
+  ]);
+  const yearGroups: Record<string, HolidayDialogYearGroup[]> = {};
+  for (const g of groupYearTicks)
+    (yearGroups[`${g.country}|${g.year}`] ??= []).push({ id: g.groupId, name: g.name, states: g.states, national: g.national });
 
   // STATIC holiday-type key map (never t(`holidayType.${x}`) — the i18n coverage test requires literal keys).
   // 2f9fa1de: 'company' is "Company Holiday" (it read "Replacement holiday" since 3e831868), and 'optional' reads
@@ -169,6 +184,10 @@ export default async function HolidaysPage({
     nationalState: t('nationalStateLabel'),
     nationalStateHint: t('nationalStateHint'),
     national: t('national'),
+    // 66b9acc6 (stage 3) — nothing ticked is not National any more; every state ticked is.
+    statesNone: t('statesNone'),
+    nationalHoliday: t('nationalHoliday'),
+    statesRequired: t('statesRequired'),
     statesSearch: t('statesSearch'),
     statesSelectAll: t('statesSelectAll'),
     statesClear: t('statesClear'),
@@ -186,6 +205,8 @@ export default async function HolidaysPage({
     appliesToPlaceholder: t('appliesToPlaceholder'),
     appliesToHint: t('appliesToHint'),
     companyTypeNeedsScope: t('companyTypeNeedsScope'),
+    addToGroupsTemplate: t('addToGroups', { year: '{year}' }),
+    addToGroupsHint: t('addToGroupsHint'),
     submit: t('save'),
     saving: t('saving'),
     cancel: t('cancel'),
@@ -358,6 +379,7 @@ export default async function HolidaysPage({
             statesByCountry={statesByCountry}
             typeOptions={typeOptions}
             scopeOwners={scopeOwners}
+            yearGroups={yearGroups}
             filter={dialogFilter}
             labels={addLabels}
           />

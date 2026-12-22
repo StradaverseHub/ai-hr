@@ -137,6 +137,8 @@ const ADDED_SINCE: readonly { href: string; labelKey: string }[] = [
   // 67ecc50f — Leave Data Import, MOVED here from ADDED_AFTER_ADJUSTMENTS: it is now the LAST Leave > Settings card
   // (LEAVE_SETTINGS_KEYS), so it left the HR group and every existing Settings card keeps its place ahead of it.
   { href: '/admin/leave-config/data-import', labelKey: 'leaveDataImport' },
+  // 623cd002 — Import Carry Forward, its own Leave > Settings card again, directly after Import Leave History.
+  { href: '/admin/leave-config/bf-import', labelKey: 'leaveBfImport' },
 ] as const;
 
 /**
@@ -300,7 +302,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
       // screenKey of its own would invent a permission NOBODY HAS BEEN GRANTED and split one area's
       // access in two: anyone who could open Leave Balance Import could already load balance movements,
       // which is a strictly wider power than stating an opening figure.
-
+      // 623cd002 — and it is a card of its own again (Import Carry Forward), still on `leaveConfig`.
+      '/admin/leave-config/bf-import': 'leaveConfig',
     };
     for (const child of DESTINATIONS.children) {
       expect(exists(routeFile(child.href)), `${child.href} has no route file`).toBe(true);
@@ -361,7 +364,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     expect(group, 'every Leave Config row is a group; this one must be too').toBeTruthy();
     expect(group.items.map((i) => i.href)).toEqual([BALANCE_HEALTH_ROW.href]);
     // 9fc1a7ab — Leave Configuration has four tabs now; still none of them is Balance Health.
-    expect(LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveEntitlements')!.items).toHaveLength(4);
+    // a32e894e Stage 1 — five, with Payroll Impact.
+    expect(LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveEntitlements')!.items).toHaveLength(5);
     expect(DESTINATIONS.children.find((c) => c.labelKey === 'leaveEntitlements')!.ownedSubpaths).not.toContain(
       BALANCE_HEALTH_ROW.href,
     );
@@ -434,13 +438,15 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // `ownedSubpaths` for it — which is the right answer and is derived, not written down here.
     const SUB_SCREENS: Record<string, string[]> = {
       leaveAdjustments: [LEAVE_CONFIG_RECORDS_HREF],
-      leaveDataImport: ['/admin/leave-config/history-import', '/admin/leave-config/bf-import'],
+      // 623cd002 — bf-import is Import Carry Forward's own row again.
+      leaveDataImport: ['/admin/leave-config/history-import'],
     };
     const MAPLESS_ROWS: Record<string, string[]> = { employeeLeaveInquiry: ['/leave/employee-records'] };
     for (const group of LEAVE_CONFIG_MAP) {
       const row = DESTINATIONS.children.find((c) => c.labelKey === group.navKey)!;
       expect(row, `${group.navKey} has no fly-out row`).toBeTruthy();
-      const tabs = group.items.slice(1).map((i) => i.href);
+      // a32e894e Stage 1 — a tab that is a VIEW of another tab's page (`?view=payroll`) adds no path to own.
+      const tabs = group.items.slice(1).map((i) => i.href).filter((h) => !h.includes('?'));
       expect(row.ownedSubpaths ?? [], `${group.navKey} ownedSubpaths must be exactly its other tabs (plus its named sub-screen)`).toEqual([
         ...tabs,
         ...(SUB_SCREENS[group.navKey] ?? []),
@@ -561,19 +567,21 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // 73772a36 — UPDATED, NOT LOOSENED: Leave Management is appended below Special Setting and names itself here.
     // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import is appended below Leave Management and names itself here.
     // f03e1456 — UPDATED, NOT LOOSENED: Leave Reasons is inserted between Special Setting and Leave Management.
-    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-6)).toEqual([
+    // 623cd002 — UPDATED, NOT LOOSENED: Import Carry Forward is appended below Import Leave History and names itself here.
+    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-7)).toEqual([
       'leaveCompanyRules',
       'employeeLeaveInquiry',
       'leaveSpecialSetting',
       'leaveReasons',
       'leaveManagement',
       'leaveDataImport',
+      'leaveBfImport',
     ]);
-    expect(DESTINATIONS.children.at(-1)!.href).toBe('/admin/leave-config/data-import');
+    expect(DESTINATIONS.children.at(-1)!.href).toBe('/admin/leave-config/bf-import');
     // Company rules is still the last of the rows the a6fe37fc cutover left, which is what that round
     // promised: the only config row below it is the one r281 named above.
     const CONFIG_ROWS = DESTINATIONS.children.filter((c) => c.href.startsWith('/admin/leave-config/'));
-    expect(CONFIG_ROWS.at(-5)!.href).toBe('/admin/leave-config/company-rules');
+    expect(CONFIG_ROWS.at(-6)!.href).toBe('/admin/leave-config/company-rules');
     expect(read('packs/leave/index.ts')).not.toContain("labelKey: 'leaveAudit'");
   });
 

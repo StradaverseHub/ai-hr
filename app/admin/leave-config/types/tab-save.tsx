@@ -127,7 +127,7 @@ const valuesOf = (entries: [string, string][], name: string) =>
     .map(([, v]) => v)
     .join('\u0001');
 
-/** Open every folded <details> around `el`, so a problem inside "More settings" can be seen and fixed. */
+/** Open every folded <details> around `el`, so a problem inside a folded section can be seen and fixed. */
 function openFoldsAround(el: Element) {
   for (let fold = el.closest('details'); fold; fold = fold.parentElement?.closest('details') ?? null) {
     fold.open = true;
@@ -428,6 +428,15 @@ export function TabCardForm({
     };
     const EDITS = ['input', 'change', 'click', 'keydown', 'focusin'] as const;
     for (const type of EDITS) form.addEventListener(type, edited);
+    // 808b50ea — a control drawn elsewhere on the tab that belongs to this card through the HTML `form` attribute
+    // (the AI name box, drawn under Name inside the details card's markup but posted by its own card). Its events do
+    // not reach this <form>, so they are heard on the document; `new FormData(form)` already includes it.
+    const doc = form.ownerDocument;
+    const outside = (event: Event) => {
+      const target = event.target as (Element & { form?: HTMLFormElement | null }) | null;
+      if (target && target.form === form && !form.contains(target)) edited();
+    };
+    for (const type of EDITS) doc.addEventListener(type, outside, true);
     const observer = new MutationObserver(later);
     observer.observe(form, { subtree: true, childList: true, attributes: true });
     const unregister = panel.register(id, {
@@ -460,6 +469,7 @@ export function TabCardForm({
     });
     return () => {
       for (const type of EDITS) form.removeEventListener(type, edited);
+      for (const type of EDITS) doc.removeEventListener(type, outside, true);
       observer.disconnect();
       if (timer !== undefined) clearTimeout(timer);
       unregister();

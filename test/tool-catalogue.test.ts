@@ -149,7 +149,7 @@ describe('the catalogue',()=>{
   expect(preview?.output.fields.map(field=>field.path+':'+field.disclosure)).toEqual(['days:minimum','balanceAvailable:bands','balanceAfter:bands',
    'hasHalfScheduleDate:full','isEmergencySplit:full','availableBalance:bands','availableAfter:bands','unpaidDays:bands','holidayWarnings:full',
    'holidayWarnings.country:full','holidayWarnings.state:full','holidayWarnings.year:full','holidayWarnings.loaded:full','holidayWarnings.required:full',
-   'dayRows:never','overrides:never']);
+   'dayRows:never','overrides:never','halfDayEdgeNotWorkingDay:never']);
   const balance=toolCatalogue('leave').find(entry=>entry.name==='leave.balance');
   expect(balance?.output.fields.find(field=>field.path==='leaveType')).toEqual({path:'leaveType',disclosure:'full',screen:'sensitive_label'});
  });

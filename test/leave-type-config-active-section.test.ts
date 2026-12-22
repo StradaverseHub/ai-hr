@@ -33,6 +33,7 @@ const LEAVE_TYPE_SCREEN = [
   'app/admin/leave-config/types/leave-type-sub-forms.tsx',
 ];
 const panelSrc = LEAVE_TYPE_SCREEN.map((f) => readFileSync(resolve(here, '..', f), 'utf8')).join('\n');
+const stepsSrc = readFileSync(resolve(here, '../lib/leave-configuration-tabs.ts'), 'utf8');
 
 /**
  * ⚠️ a6fe37fc ROUND 5 — THE FOUR `STEP_KEYS` ARE GONE AND THESE ARE THEIR SUCCESSORS.
@@ -69,9 +70,23 @@ describe('27136ea6 · c979aa8b · a6fe37fc · the active tab is visually disting
       // 3ac01b97 — a tab the administrator left stays drawn (its unsaved changes are kept) but hidden: only the
       // active tab is ever visible.
       expect(panelSrc.includes(`{drawn('${key}') && (`), `section for '${key}' drawn on its own key`).toBe(true);
+    }
+    // a32e894e Stage 1 — the Basic Information tab (view `type`: identity, eligibility, approvers) has no step
+    // buttons; its three steps are drawn one after another under ONE Save, so none of them is hidden there
+    // (`hiddenStep` is false when `stacked`). Where a tab has step buttons (Leave Policy), each step is still shown
+    // only while it is the active step.
+    for (const key of ['identity', 'eligibility', 'approvers'] as const) {
+      expect(panelSrc.includes(`hidden={hiddenStep('${key}')}`), `section for '${key}' hidden unless active or stacked`).toBe(true);
+    }
+    for (const key of ['entitlement', 'application'] as const) {
       expect(panelSrc.includes(`hidden={activeTab !== '${key}'}`), `section for '${key}' hidden unless active`).toBe(true);
     }
-    expect(panelSrc).toContain('const drawn = (key: TabKey) => key === activeTab || leftTabs.has(key);');
+    expect(panelSrc).toContain('const hiddenStep = (key: TabKey) => !stacked && activeTab !== key;');
+    expect(panelSrc).toContain(
+      'const drawn = (key: TabKey) => (stacked ? (steps as readonly string[]).includes(key) : key === activeTab || leftTabs.has(key));',
+    );
+    // Only the Basic Information view stacks.
+    expect(stepsSrc).toMatch(/export function leaveWorkspaceStacked\(view: LeaveWorkspaceView\): boolean \{\s*return view === 'type';/);
     // The accordion's per-card open flags are gone, and so is the step walk that replaced them —
     // activeTab is the only visibility mechanism now.
     expect(panelSrc.includes('openCards')).toBe(false);

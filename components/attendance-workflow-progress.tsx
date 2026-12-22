@@ -3,6 +3,7 @@ import {attendanceLevelStatusLabel, attendanceProgressHeadlineText} from '@/lib/
 import { getLocale, getTranslations } from 'next-intl/server';
 import { attendanceStageLevelNumber, type AttendanceResolvedStage, type AttendanceSkippedLevel } from '@/lib/attendance-workflow';
 import type { AttendanceProgress } from '@/lib/attendance-progress';
+import { attendanceModeLabelKey } from '@/lib/attendance-source-turn';
 
 type Decision = { id?:string; stageIndex:number; decision:string; actualActorName:string; actualEmploymentId:string|null; actingMode:string; decidedAt:Date; remarks:string|null };
 type ParticipantDecision = Decision & { participantSlot:string; assigned:{kind:string;name:string} };
@@ -40,7 +41,7 @@ export async function AttendanceWorkflowProgress({ workflow, status, progress, c
     {workflow.submittedByName&&<p className="text-sm text-muted-foreground">{t('submittedOnBehalfBy',{name:workflow.submittedByName})}</p>}
     {headline&&<p className="font-semibold" data-approval-headline>{attendanceProgressHeadlineText(t,locale,headline)}</p>}
     {/* HR detail only: the live eligibility of the current level (attendanceProgressTx), never read in lists. */}
-    {status==='pending'&&progress&&(progress.state==='pending'?<div className="space-y-1"><p>{t('currentLevel',{level:progress.level??'—'})}</p><p>{t('nextApprover')}: {progress.next.filter(a=>a.eligible).map(a=>attendanceNextApproverLabel(a,{hr:t('hrApprover'),onBehalf:t('modes.administrator')})).join(' / ')}</p><p className="text-sm text-muted-foreground">{t(progress.mode==='sequential'?'modeSequential':progress.mode==='all_required'?'modeAllRequired':'modeAnyOne')}</p>{progress.next.some(a=>!a.eligible)&&<p className="text-sm text-muted-foreground">{t('someApproversUnavailable')}</p>}</div>:<div className="space-y-1">{progress.level!=null&&<p>{t('currentLevel',{level:progress.level})}</p>}<p role="status" className="text-sm">{t('routeUnavailable')}</p></div>)}
+    {status==='pending'&&progress&&(progress.state==='pending'?<div className="space-y-1"><p>{t('currentLevel',{level:progress.level??'—'})}</p><p>{t('nextApprover')}: {progress.next.filter(a=>a.eligible).map(a=>attendanceNextApproverLabel(a,{hr:t('hrApprover'),onBehalf:t('modes.administrator')})).join(' / ')}</p><p className="text-sm text-muted-foreground">{t(attendanceModeLabelKey(progress))}</p>{progress.next.some(a=>!a.eligible)&&<p className="text-sm text-muted-foreground">{t('someApproversUnavailable')}</p>}</div>:<div className="space-y-1">{progress.level!=null&&<p>{t('currentLevel',{level:progress.level})}</p>}<p role="status" className="text-sm">{t('routeUnavailable')}</p></div>)}
     <ol className="divide-y divide-border">{skipped.filter(entry=>entry.levelSkipped&&entry.configuredLevel<attendanceStageLevelNumber(workflow.stages[0],0)).map(skippedItem)}{workflow.stages.map((original,index)=>{
       const levelNumber=attendanceStageLevelNumber(original,index),nextNumber=index+1<workflow.stages.length?attendanceStageLevelNumber(workflow.stages[index+1],index+1):Infinity;
       const partial=skipped.filter(entry=>!entry.levelSkipped&&entry.configuredLevel===levelNumber),after=skipped.filter(entry=>entry.levelSkipped&&entry.configuredLevel>levelNumber&&entry.configuredLevel<nextNumber);
@@ -57,7 +58,7 @@ export async function AttendanceWorkflowProgress({ workflow, status, progress, c
       return [<li key={index} className="space-y-2 py-4 text-sm" data-approval-level={levelNumber} data-approval-status={state.status}>
         <h3 className="font-semibold">{t('levelNumber',{level:levelNumber})} · {attendanceLevelStatusLabel(t,state.status)}</h3>
         <p>{t('assigned')}: {names(stage)||t('routeUnavailable')}{stage.hrAlternative?` / ${t('hrApprover')}`:''}</p>
-        {stage.approvers.length>1&&<p className="text-xs text-muted-foreground">{t(stage.mode==='sequential'?'modeSequential':stage.mode==='all_required'?'modeAllRequired':'modeAnyOne')}</p>}
+        {stage.approvers.length>1&&<p className="text-xs text-muted-foreground">{t(attendanceModeLabelKey(original))}</p>}
         {perPerson&&<ol className="space-y-3">{state.participants.map(p=>{const record=decisionFor(p.slot);return <li key={p.slot} className="space-y-1" data-approval-participant={p.slot} data-approval-status={p.status}><p className="font-medium">{person(p.approver)} · {record?decidedLabel(record):attendanceLevelStatusLabel(t,p.status)}</p>{record&&actor(record)}</li>;})}</ol>}
         {participants.some(record=>!listed.has(record.participantSlot))&&<ol className="space-y-3">{participants.filter(record=>!listed.has(record.participantSlot)).map((record,i)=><li key={record.id??i} className="space-y-1"><p className="font-medium">{record.assigned.kind==='hr_admin'?t('hrApprover'):record.assigned.name} · {decidedLabel(record)}</p>{actor(record)}</li>)}</ol>}
         {participants.length===0&&decision&&actor(decision)}
