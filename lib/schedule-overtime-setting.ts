@@ -44,6 +44,8 @@ export function scheduleOvertimeSettingFromPolicy(policy:StoredAttendanceGroupPo
 }
 export const scheduleOvertimeOwnRules=(policy:AttendanceGroupPolicy):ScheduleOvertimeOwnRules=>({rules:attendanceGroupPolicyCalculationRules(policy),
  patternVersionIds:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,policy.overtime.days[key].patternVersionId])) as ScheduleOvertimeOwnRules['patternVersionIds']});
+/** Whether a save would change anything today: at least one covered company has no change already scheduled. */
+export const scheduleOvertimeCanSave=(p:{companies:readonly unknown[];scheduled:readonly unknown[]})=>p.companies.length>p.scheduled.length;
 /** Fields of the older form. A page opened before the change (or a crafted post) must not lose a rule silently. */
 const OLDER_FIELD=/^ot(?:BeforeShift|AfterShift|SplitAtMidnight|OffsetLateness|ShowLatenessException|RoundingMode|RoundingStep|Scope|CompanyIds|EffectiveFrom|Pattern_.*)$/;
 /** Read the section's own fields by VALUE. Checkboxes are absent when unticked; selects always post. */

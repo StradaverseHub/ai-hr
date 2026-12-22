@@ -159,8 +159,7 @@ export async function createAttendanceRuleAction(fd: FormData) {
         // Same transaction as the group: the Overtime Setting is saved with it or not at all.
         section = 'overtime';
         const reason = (await getTranslations('scheduleOvertimeSetting'))('systemReason');
-        await saveScheduleGroupOvertimeSetting(s, {ruleId: result.id, scope: overtime.scope, effectiveFrom: overtime.effectiveFrom,
-          setting: overtime.setting, expectedToken: overtime.token, reason}, tx);
+        await saveScheduleGroupOvertimeSetting(s, {ruleId: result.id, setting: overtime.setting, expectedToken: overtime.token, reason}, tx);
       }
       return result;
     });

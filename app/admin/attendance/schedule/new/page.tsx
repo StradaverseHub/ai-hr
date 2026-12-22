@@ -85,7 +85,7 @@ export default async function AddScheduleGroupPage({
         error={sp.error}
         initialSection={resolveSection(sp.section)}
         clockCompanies={clockCompanies}
-        overtimeSetting={overtimeSetting}
+        overtimeSetting={overtimeSetting.fields ?? undefined}
         canEditShared={isGroupAdmin(s)}
         cancel={{ href: SCHEDULE, label: tr('cancel') }}
       />

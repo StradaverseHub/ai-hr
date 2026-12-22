@@ -12,6 +12,7 @@ import {actorOf,appendEvents} from '../db/events';
 import {attendanceGroupPolicyV2From,validateStoredAttendanceGroupPolicy,type StoredAttendanceGroupPolicy} from '../lib/attendance-group-policy';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {isCalendarDate} from '../lib/calendar-date';
+import {currencyMinorScale} from '../lib/currencies';
 import type {BulkJobState} from '../lib/bulk-job';
 import {bulkJobActive} from '../lib/bulk-job';
 import {OVERTIME_RULES_COMPARISON_JOB,type OvertimeRulesComparedDay,type OvertimeRulesPlan} from '../lib/overtime-rules-comparison';
@@ -94,6 +95,7 @@ export function overtimeRulesSwitchable(groups:readonly OvertimeRulesGroup[],eff
  if(own.some(row=>row.effectiveFrom>=effectiveFrom))return refuse('laterSetting');
  return own;
 }
+const nextDay=(date:string)=>new Date(Date.parse(date+'T00:00:00Z')+86_400_000).toISOString().slice(0,10);
 const futureDate=(value:unknown)=>typeof value==='string'&&isCalendarDate(value)&&value>todayInKualaLumpur()?value:refuse('futureDate');
 /** Without the payroll administrator's reading of the company, its closed months and amounts would look empty, not equal. */
 export async function assertOvertimeRulesPayrollTx(tx:Tx,companyId:string):Promise<void>{
@@ -116,7 +118,9 @@ export function startOvertimeRulesComparison(ctx:SessionContext,p:{companyId:str
 
 export type OvertimeRulesReportRow={employmentId:string;name:string|null;code:string|null;paidMinutes:number;proposedMinutes:number;differs:boolean;
  daysUnavailable:number;amount:'same'|'different'|'unavailable';paidMinorUnits:number|null;proposedMinorUnits:number|null;days:OvertimeRulesComparedDay[];accepted:string|null};
-export type OvertimeRulesSwitchView={company:{id:string;name:string;currency:string};minimumDate:string;switchedFrom:string|null;
+export type OvertimeRulesSwitchView={company:{id:string;name:string;currency:string};/** Decimal places of the currency's minor unit. */minorScale:number;
+ /** The earliest date a switch could start, and the one offered: the check's own while it still counts, else the next month's first day. */
+ minimumDate:string;suggestedDate:string;switchedFrom:string|null;
  /** Schedule Groups whose setting still holds its own rules. None: nothing to check or switch. */
  groups:number;
  /** The person's own latest check of this company, while it runs or after it stopped without a report. */
@@ -155,14 +159,17 @@ export function overtimeRulesSwitchView(ctx:SessionContext,companyId:string):Pro
  return withAttendanceTenant(ctx,async tx=>{
   const entity=await overtimeRulesAdministratorTx(tx,ctx,companyId),today=todayInKualaLumpur();
   const switchedFrom=await switchedOnTx(tx,ctx,entity.id),report=await overtimeRulesReportTx(tx,ctx,entity.id);
-  const minimumDate=new Date(Date.parse(today+'T00:00:00Z')+86_400_000).toISOString().slice(0,10);
-  const settings=await overtimeRulesSettingsTx(tx,ctx,{companyId:entity.id,effectiveFrom:report?.effectiveFrom??minimumDate});
+  const settings=await overtimeRulesSettingsTx(tx,ctx,{companyId:entity.id,effectiveFrom:report?.effectiveFrom??nextDay(today)}),own=settings.groups.filter(row=>row.policy.version===1);
+  // After today and after every setting that is still to start: a switch never passes over one.
+  const minimumDate=nextDay(own.reduce((date,row)=>row.effectiveFrom>date?row.effectiveFrom:date,today));
+  const nextMonth=minimumDate.endsWith('-01')?minimumDate:new Date(Date.UTC(Number(minimumDate.slice(0,4)),Number(minimumDate.slice(5,7)),1)).toISOString().slice(0,10);
+  const current=!!report&&!switchedFrom&&report.settingsDigest===settings.digest&&report.effectiveFrom>today;
   const last=(await listBulkJobsTx(tx,ctx,OVERTIME_RULES_COMPARISON_JOB,10)).find(row=>row.company_ids.includes(entity.id));
   const job=last&&(bulkJobActive(last.state)||last.state!=='completed'&&(!report||new Date(last.created_at)>report.createdAt))
    ?{id:last.id,state:last.state,active:bulkJobActive(last.state),stepsDone:last.steps_done,stepsTotal:last.steps_total,error:last.error}:null;
-  return {company:entity,minimumDate,switchedFrom,groups:settings.groups.filter(row=>row.policy.version===1).length,job,
+  return {company:entity,minorScale:currencyMinorScale(entity.currency),minimumDate,suggestedDate:current?report.effectiveFrom:nextMonth,switchedFrom,groups:own.length,job,
    report:report?{id:report.id,effectiveFrom:report.effectiveFrom,months:report.months.map(month=>month.slice(0,7)),createdAt:report.createdAt.toISOString(),plan:report.plan,
-    current:!switchedFrom&&report.settingsDigest===settings.digest&&report.effectiveFrom>today,employees:report.employees,differing:report.differing,open:report.open,days:report.days,rows:report.rows}:null};
+    current,employees:report.employees,differing:report.differing,open:report.open,days:report.days,rows:report.rows}:null};
  });
 }
 

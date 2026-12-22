@@ -17,6 +17,9 @@ export * from '../../core/attendance-allowance';
 export * from '../../core/attendance-calc';
 export * from '../../core/attendance-group-policy';
 export * from '../../core/attendance-overtime-setting';
+// 94b2edd0 — the switch-over of a company's overtime rules to Overtime Patterns: check, report, accepted differences, switch.
+export {OvertimeRulesSwitchRefused,overtimeRulesSwitchView,startOvertimeRulesComparison,acceptOvertimeRulesDifferences,switchOvertimeRules,
+  type OvertimeRulesRefusal,type OvertimeRulesReportRow,type OvertimeRulesSwitchView} from '../../core/overtime-rules-switch';
 export {attendanceClockPolicyGroupHistory, attendanceClockPolicyHistory, lockAttendanceClockPolicyConfigurationTx, saveScheduleGroupClockPolicy} from '../../core/attendance-clock-policy';
 export * from '../../core/attendance-derive';
 export * from '../../core/attendance-device';

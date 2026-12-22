@@ -62,4 +62,6 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'scheduleGroupEmployeeWhere','scheduleGroupLookupFrom','scheduleGroupRosterWhere','shiftDayKindFor','shiftSpan','splitOtMinutes','statusOf',
   'upgradeAllowanceEmployeeRules','upgradeAllowanceRules','validateAllowanceRules','weekPatternFor','weekPatternWorkingDayCount',
   'workingShiftSchedule']},
+ {reason:'The switch-over of a company’s overtime rules: an administrator reads the check, accepts each pay difference and switches on the Schedule Group’s own screen, so the AI is never offered any step of it.',names:[
+  'acceptOvertimeRulesDifferences','overtimeRulesSwitchView','startOvertimeRulesComparison','switchOvertimeRules']},
 ]);
