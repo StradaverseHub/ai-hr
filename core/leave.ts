@@ -961,32 +961,37 @@ export function isEmergencyReasonCategory(v: unknown): v is EmergencyReasonCateg
 // company-wide constant (matches core/toil.ts STD_DAY_MINUTES = 480 = 8h), not a per-type column.
 export type LeaveDurationType = 'full_day' | 'half_day_am' | 'half_day_pm' | 'hourly';
 
-// ── Half day at the start or end of a multi-day leave (b19e17cd stage 1, migration 10300) ─────────────────
-// A full-day application over more than one date may carry ONE half day on its edge: 'first' = the afternoon
-// off on the first date (the employee works that morning), 'last' = the morning off on the last date (they come
-// back for the afternoon). Owner decision D1 (21 Dec 2026): the sides are fixed. The request stays
+// ── Half day at the start and end of a multi-day leave (b19e17cd, migrations 10300 and 10410) ──────────────
+// A full-day application over more than one date may carry a half day on either edge or on both: 'first' = the
+// afternoon off on the first date (the employee works that morning), 'last' = the morning off on the last date
+// (they come back for the afternoon), 'both' = the two together. Owner decision D1 (21 Dec 2026): the sides are
+// fixed. The request stays
 // duration_type 'full_day' on purpose — every reader that treats a non-full-day request as "one date" (roster,
 // absence days, the payroll time-off subset, the slot clash) keeps working, and an unpaid edge half is valued at
 // the day rate like the rest of the leave (owner decision D3). `days` remains the deduction source of truth.
-export type LeaveHalfDayEdge = 'first' | 'last';
-// The three helpers below stay private to the leave owner (not facade exports, so not tool candidates).
+export type LeaveHalfDayEdge = 'first' | 'last' | 'both';
+/** One end of a leave whose half day falls on a date the leave type does not count. */
+export type LeaveHalfDayEdgeNotWorkingDay = { date: string; edge: 'first' | 'last' };
+// The two helpers below stay private to the leave owner (not facade exports, so not tool candidates).
 function isLeaveHalfDayEdge(v: unknown): v is LeaveHalfDayEdge {
-  return v === 'first' || v === 'last';
+  return v === 'first' || v === 'last' || v === 'both';
 }
-/** The single-date half-day duration an edge stands for: 'first' is the afternoon off, 'last' the morning off. */
-function leaveHalfDayEdgeSlot(edge: LeaveHalfDayEdge): 'half_day_pm' | 'half_day_am' {
-  return edge === 'first' ? 'half_day_pm' : 'half_day_am';
-}
-/** The date that carries the half day, or null when the request has none. */
-function leaveHalfDayEdgeDate(span: { startDate: string; endDate: string; halfDayEdge?: string | null }): string | null {
-  return span.halfDayEdge === 'first' ? span.startDate : span.halfDayEdge === 'last' ? span.endDate : null;
+/** Every date that carries a half day, start first: none, one, or both ends. `slot` is the single-date half-day
+ *  duration that end stands for: the start is the afternoon off, the end the morning off. */
+function leaveHalfDayEdgeDays(
+  span: { startDate: string; endDate: string; halfDayEdge?: string | null },
+): (LeaveHalfDayEdgeNotWorkingDay & { slot: 'half_day_pm' | 'half_day_am' })[] {
+  const days: (LeaveHalfDayEdgeNotWorkingDay & { slot: 'half_day_pm' | 'half_day_am' })[] = [];
+  if (span.halfDayEdge === 'first' || span.halfDayEdge === 'both') days.push({ date: span.startDate, edge: 'first', slot: 'half_day_pm' });
+  if (span.halfDayEdge === 'last' || span.halfDayEdge === 'both') days.push({ date: span.endDate, edge: 'last', slot: 'half_day_am' });
+  return days;
 }
 
-/** Owner decision D2 (21 Dec 2026): the half day must fall on a day this leave type counts. A holiday or rest day
- *  on the chosen edge is refused, naming the date, rather than the half day silently moving. */
+/** Owner decision D2 (21 Dec 2026): a half day must fall on a day this leave type counts. A holiday or rest day
+ *  on a chosen end is refused, naming every such date, rather than the half day silently moving. */
 export class LeaveHalfDayEdgeNotWorkingDayError extends Error {
-  constructor(readonly date: string, readonly edge: LeaveHalfDayEdge) {
-    super(`The ${edge} day of this leave (${date}) is not a working day, so it cannot be a half day`);
+  constructor(readonly days: readonly LeaveHalfDayEdgeNotWorkingDay[]) {
+    super(days.map((d) => `The ${d.edge} day of this leave (${d.date}) is not a working day, so it cannot be a half day`).join('. '));
     this.name = 'LeaveHalfDayEdgeNotWorkingDayError';
   }
 }
@@ -994,8 +999,8 @@ export class LeaveHalfDayEdgeNotWorkingDayError extends Error {
 /**
  * Same-date slot clash (ADR-0048, extended by b19e17cd). `slot` is the part of `date` the new request takes:
  * a single-date half day or hourly request, or the edge half of a multi-day request. An existing request holds
- * a slot on `date` when it is a single-date request there (its own duration) or when `date` is its edge date
- * (first → afternoon, last → morning). Complementary morning + afternoon is allowed; the same half, a full day
+ * a slot on `date` when it is a single-date request there (its own duration) or when `date` is one of its edge
+ * dates (start → afternoon, end → morning). Complementary morning + afternoon is allowed; the same half, a full day
  * or an hourly request conflicts, and a new hourly request conflicts with any slot. A full day inside a longer
  * span holds no slot, exactly as before: range overlap is the duplicate-application policy's question.
  */
@@ -1003,8 +1008,8 @@ async function assertNoLeaveSlotConflictTx(tx:Tx,p:{
   employmentId:string;date:string;slot:LeaveDurationType;excludeRequestId?:string;
 }){
   const existingSlot=sql`case
-    when ${leaveRequest.halfDayEdge}='first' and ${leaveRequest.startDate}=${p.date} then 'half_day_pm'
-    when ${leaveRequest.halfDayEdge}='last' and ${leaveRequest.endDate}=${p.date} then 'half_day_am'
+    when ${leaveRequest.halfDayEdge} in ('first','both') and ${leaveRequest.startDate}=${p.date} then 'half_day_pm'
+    when ${leaveRequest.halfDayEdge} in ('last','both') and ${leaveRequest.endDate}=${p.date} then 'half_day_am'
     when ${leaveRequest.halfDayEdge} is null and ${leaveRequest.startDate}=${p.date} and ${leaveRequest.endDate}=${p.date} then ${leaveRequest.durationType}
   end`;
   const [conflict]=await tx.select({id:leaveRequest.id}).from(leaveRequest).where(and(
@@ -3194,7 +3199,7 @@ function countedDayWeight(
 
 /**
  * b19e17cd — THE ONE place a half day on the first or last date of a leave is weighed. Every date weighs its
- * countedDayWeight; the request's edge date weighs min(0.5, that weight), so a half working day already worth 0.5
+ * countedDayWeight; each edge date of the request weighs min(0.5, that weight), so a half working day already worth 0.5
  * stays 0.5 and a date worth 0 stays 0 (submission refuses that case, D2). A request without an edge weighs
  * exactly countedDayWeight on every date, so every existing figure is unchanged. Used by submission (days,
  * per-date rows, replacement credit dates), the preview and its day rows, the edit, the partial-cancellation
@@ -3209,7 +3214,7 @@ function edgeAwareDayWeight(
   inclusion?: DayTypeInclusion,
 ): number {
   const weight = counting === 'calendar_days' ? 1 : countedDayWeight(date, counting, sched!, holidays!, inclusion);
-  return date === leaveHalfDayEdgeDate(span) ? Math.min(0.5, weight) : weight;
+  return leaveHalfDayEdgeDays(span).some((half) => half.date === date) ? Math.min(0.5, weight) : weight;
 }
 
 /** The edge-aware total over a request's span: the sum of edgeAwareDayWeight, rounded like workingDaysWeighted. */
@@ -3228,9 +3233,9 @@ function edgeAwareSpanDays(
 /**
  * b19e17cd — may this application carry `halfDayEdge`? Thrown before any day is counted, by submission and edit:
  * the edge needs a full-day application over more than one date; 'first' (afternoon off) needs Second Half ticked
- * on the type and 'last' (morning off) needs First Half; Maternity Leave (a run of whole statutory days) and the
- * Emergency Leave decomposition (requestEmergencyLeave refuses it itself) never take one. Then D2: the edge date
- * must be a day the type counts, else LeaveHalfDayEdgeNotWorkingDayError with the date.
+ * on the type, 'last' (morning off) needs First Half and 'both' needs the two; Maternity Leave (a run of whole
+ * statutory days) and the Emergency Leave decomposition (requestEmergencyLeave refuses it itself) never take one.
+ * Then D2: each edge date must be a day the type counts, else LeaveHalfDayEdgeNotWorkingDayError with every one that is not.
  */
 function assertLeaveHalfDayEdgeAllowed(
   lt: { durations?: unknown; role?: string | null; code?: string | null } | null | undefined,
@@ -3243,7 +3248,7 @@ function assertLeaveHalfDayEdgeAllowed(
   }
   if (leaveTypeIs(lt, 'maternity')) throw new LeaveDurationNotAllowedError();
   const allow = (lt?.durations as string[] | null) ?? [];
-  if (!allow.includes(leaveHalfDayEdgeSlot(p.halfDayEdge))) throw new LeaveDurationNotAllowedError();
+  if (!leaveHalfDayEdgeDays(p).every((half) => allow.includes(half.slot))) throw new LeaveDurationNotAllowedError();
 }
 function assertLeaveHalfDayEdgeCounted(
   p: { startDate: string; endDate: string; halfDayEdge: LeaveHalfDayEdge | null },
@@ -3252,10 +3257,9 @@ function assertLeaveHalfDayEdgeCounted(
   holidays: Set<string> | null,
   inclusion?: DayTypeInclusion,
 ): void {
-  const edgeDate = leaveHalfDayEdgeDate(p);
-  if (edgeDate == null || p.halfDayEdge == null) return;
-  const weight = counting === 'calendar_days' ? 1 : countedDayWeight(edgeDate, counting, sched!, holidays!, inclusion);
-  if (!(weight > 0)) throw new LeaveHalfDayEdgeNotWorkingDayError(edgeDate, p.halfDayEdge);
+  if (counting === 'calendar_days') return;
+  const failed = leaveHalfDayEdgeDays(p).filter((half) => !(countedDayWeight(half.date, counting, sched!, holidays!, inclusion) > 0));
+  if (failed.length > 0) throw new LeaveHalfDayEdgeNotWorkingDayError(failed.map(({ date, edge }) => ({ date, edge })));
 }
 
 /** True when `date` carries a non-zero leave DEDUCTION weight for the given schedule/holiday set and optional
@@ -3765,8 +3769,8 @@ export async function requestLeave(
     hasDocument?: boolean; // 2A-2: asserts a supporting document accompanies this request
     employeeRemark?: string; // doc-config: required when the type sets employeeRemarkRequired
     durationType?: LeaveDurationType; // ADR-0048: defaults to 'full_day'
-    /** b19e17cd — a half day on the first date ('first', afternoon off) or the last date ('last', morning off) of
-     *  a multi-day full-day application. Absent/null ⇒ today's behaviour. */
+    /** b19e17cd — a half day on the first date ('first', afternoon off), the last date ('last', morning off) or
+     *  'both' of a multi-day full-day application. Absent/null ⇒ today's behaviour. */
     halfDayEdge?: LeaveHalfDayEdge | null;
     hours?: number; // ADR-0048: legacy/importer hourly figure — used only when fromTime/toTime are absent
     // Hourly-leave time window (0129): when durationType==='hourly' these are MANDATORY; `hours` is derived
@@ -4267,10 +4271,10 @@ export async function requestLeave(
       days = lt?.counting === 'working_days'
         ? workingDayWeight!
         : halfDayEdge ? edgeAwareSpanDays(edgeSpan, 'calendar_days', null, null) : dayCount(p.startDate, p.endDate);
-      // b19e17cd — the edge half holds its slot on the edge date, so a single-date half day there clashes unless
+      // b19e17cd — each edge half holds its slot on its edge date, so a single-date half day there clashes unless
       // the halves are complementary (and a new edge clashes with a single-date request there the same way).
-      if (halfDayEdge) {
-        await assertNoLeaveSlotConflictTx(tx,{employmentId:p.employmentId,date:leaveHalfDayEdgeDate(edgeSpan)!,slot:leaveHalfDayEdgeSlot(halfDayEdge)});
+      for (const half of leaveHalfDayEdgeDays(edgeSpan)) {
+        await assertNoLeaveSlotConflictTx(tx,{employmentId:p.employmentId,date:half.date,slot:half.slot});
       }
       if (leaveTypeIs(lt, 'replacement') && lt?.counting !== 'working_days' && dayCount(p.startDate, p.endDate) <= 400)
         creditDateWeights = eachDate(p.startDate, p.endDate).map(date => ({date, days: edgeAwareDayWeight(date, edgeSpan, 'calendar_days', null, null)}));
@@ -4669,7 +4673,7 @@ export async function requestLeave(
         // Feedback 31474452: each date carries ITS OWN weight (1 for Full, 0.5/1.0 for Half per the company
         // toggle) rather than always-1 "one whole working day by construction" — so sum(perDate.days) equals
         // the request's WEIGHTED total (days, set above from workingDayWeight), not merely its date count.
-        // b19e17cd — the edge date's row carries 0.5 (edgeAwareDayWeight), so the rows still sum to `days`.
+        // b19e17cd — each edge date's row carries 0.5 (edgeAwareDayWeight), so the rows still sum to `days`.
         perDate = dates.map((d) => ({ date: d, days: edgeAwareDayWeight(d, edgeSpan, lt?.counting, sched, hols, incl) }));
         await tx.insert(leaveRequestDate).values(
           perDate.map((pd) => ({
@@ -4751,7 +4755,7 @@ export async function previewLeaveDeduction(
     startDate: string;
     endDate: string;
     durationType?: LeaveDurationType;
-    /** b19e17cd — the half day on the first or last date. Counted only on a multi-day full-day span that is not
+    /** b19e17cd — the half days on the first and last dates. Counted only on a multi-day full-day span that is not
      *  the Emergency decomposition (the cases submission accepts); ignored otherwise, as submission refuses them. */
     halfDayEdge?: LeaveHalfDayEdge | null;
     /** Employee apply-popup day-by-day panel: when set (and only for a full_day span) the SAME computation
@@ -4812,7 +4816,7 @@ export async function previewLeaveDeduction(
   eventQuota?: EventQuotaStatus;
   /** b19e17cd D2 — the chosen half-day date when it is not a day this type counts (a holiday or rest day). The
    *  submission refuses it (LeaveHalfDayEdgeNotWorkingDayError); the form says so before the employee submits. */
-  halfDayEdgeNotWorkingDay?: { date: string; edge: LeaveHalfDayEdge };
+  halfDayEdgeNotWorkingDay?: readonly LeaveHalfDayEdgeNotWorkingDay[];
 }> {
   const previewDurationType: LeaveDurationType = p.durationType ?? 'full_day';
   // D5(c): resolved before the transaction, as requestLeave resolves the window before it counts a day.
@@ -4870,7 +4874,7 @@ export async function previewLeaveDeduction(
       isLeaveHalfDayEdge(p.halfDayEdge) && durationType === 'full_day' && !isEmergencySplit && p.startDate < p.endDate
         ? p.halfDayEdge : null;
     const edgeSpan = { startDate: p.startDate, endDate: p.endDate, halfDayEdge: previewEdge };
-    let halfDayEdgeNotWorkingDay: { date: string; edge: LeaveHalfDayEdge } | undefined;
+    let halfDayEdgeNotWorkingDay: readonly LeaveHalfDayEdgeNotWorkingDay[] | undefined;
     // Resolved lazily on the working_days branch below; the day-rows path re-uses them when present and
     // resolves them itself on the calendar_days branch (rows still need a SCHEDULE LABEL there).
     let hols: Set<string> | null = null;
@@ -4886,7 +4890,7 @@ export async function previewLeaveDeduction(
             assertLeaveHalfDayEdgeCounted(edgeSpan, lt?.counting, sched, hols, incl);
           } catch (e) {
             if (!(e instanceof LeaveHalfDayEdgeNotWorkingDayError)) throw e;
-            halfDayEdgeNotWorkingDay = { date: e.date, edge: e.edge };
+            halfDayEdgeNotWorkingDay = e.days;
           }
           days = edgeAwareSpanDays(edgeSpan, lt?.counting, sched, hols, incl);
         } else {
@@ -7282,8 +7286,8 @@ export function nextApprovedLeavePresenceSql(employmentId:string,today:string){
   SELECT candidate."requestId",candidate.date,candidate.duration FROM (
    SELECT ${leaveRequest.id} AS "requestId",${leaveRequestDate.leaveDate}::text AS date,
     CASE WHEN ${leaveRequest.durationType}<>'full_day' THEN 'part_day'
-     WHEN ${leaveRequest.halfDayEdge}='first' AND ${leaveRequestDate.leaveDate}=${leaveRequest.startDate} THEN 'part_day'
-     WHEN ${leaveRequest.halfDayEdge}='last' AND ${leaveRequestDate.leaveDate}=${leaveRequest.endDate} THEN 'part_day'
+     WHEN ${leaveRequest.halfDayEdge} IN ('first','both') AND ${leaveRequestDate.leaveDate}=${leaveRequest.startDate} THEN 'part_day'
+     WHEN ${leaveRequest.halfDayEdge} IN ('last','both') AND ${leaveRequestDate.leaveDate}=${leaveRequest.endDate} THEN 'part_day'
      ELSE 'full_day' END AS duration
    FROM ${leaveRequestDate} INNER JOIN ${leaveRequest} ON ${leaveRequest.id}=${leaveRequestDate.leaveRequestId}
    WHERE ${leaveRequest.employmentId}=${employmentId}::uuid AND ${leaveRequestDate.status}='approved'
@@ -7292,8 +7296,8 @@ export function nextApprovedLeavePresenceSql(employmentId:string,today:string){
    SELECT ${leaveRequest.id} AS "requestId",greatest(${leaveRequest.startDate},${today}::date)::text AS date,
     -- b19e17cd Stage 2: the edge date of a full-day request is a half day.
     CASE WHEN ${leaveRequest.durationType}<>'full_day' THEN 'part_day'
-     WHEN ${leaveRequest.halfDayEdge}='first' AND greatest(${leaveRequest.startDate},${today}::date)=${leaveRequest.startDate} THEN 'part_day'
-     WHEN ${leaveRequest.halfDayEdge}='last' AND greatest(${leaveRequest.startDate},${today}::date)=${leaveRequest.endDate} THEN 'part_day'
+     WHEN ${leaveRequest.halfDayEdge} IN ('first','both') AND greatest(${leaveRequest.startDate},${today}::date)=${leaveRequest.startDate} THEN 'part_day'
+     WHEN ${leaveRequest.halfDayEdge} IN ('last','both') AND greatest(${leaveRequest.startDate},${today}::date)=${leaveRequest.endDate} THEN 'part_day'
      ELSE 'full_day' END AS duration
    FROM ${leaveRequest} WHERE ${leaveRequest.employmentId}=${employmentId}::uuid AND ${leaveRequest.status}='approved'
     AND ${leaveRequest.endDate}>=${today}::date
@@ -8326,17 +8330,19 @@ async function applyLeaveCancellationApprovalTx(
     .from(leaveRequestDate)
     .where(eq(leaveRequestDate.leaveRequestId, req.id));
   const approvedDateSet = dateRows.length > 0 ? new Set(dateRows.filter((d) => d.status === 'approved').map((d) => d.leaveDate)) : null;
-  // b19e17cd — the half day on the first or last date weighs 0.5 (edgeAwareDayWeight), so cancelling it gives
+  // b19e17cd — a half day on the first or last date weighs 0.5 (edgeAwareDayWeight), so cancelling it gives
   // back 0.5 and the segments still sum to what the row was charged.
   const workingDates = eachDate(req.startDate, req.endDate)
     .map((date) => ({ date, weight: edgeAwareDayWeight(date, req, decLt?.counting, sched, hols, decIncl) }))
     .filter((day) => day.weight > 0 && (!approvedDateSet || approvedDateSet.has(day.date)));
-  // b19e17cd — the segment that still holds the edge date keeps the edge (as its own first or last date); every
-  // other segment has none.
-  const reqEdgeDate = leaveHalfDayEdgeDate(req);
-  const segmentEdge = (seg: { from: string; to: string }): LeaveHalfDayEdge | null =>
-    reqEdgeDate != null && isLeaveHalfDayEdge(req.halfDayEdge)
-      && (req.halfDayEdge === 'first' ? seg.from === reqEdgeDate : seg.to === reqEdgeDate) ? req.halfDayEdge : null;
+  // b19e17cd — a segment that still holds an edge date keeps that edge (as its own first or last date), so a leave
+  // with both ends half splits into a 'first' piece and a 'last' piece; every other segment has none.
+  const reqHalves = leaveHalfDayEdgeDays(req);
+  const segmentEdge = (seg: { from: string; to: string }): LeaveHalfDayEdge | null => {
+    const first = reqHalves.some((half) => half.edge === 'first' && half.date === seg.from);
+    const last = reqHalves.some((half) => half.edge === 'last' && half.date === seg.to);
+    return first && last ? 'both' : first ? 'first' : last ? 'last' : null;
+  };
   // r301 hand-fix (verifier defect 4) — EVERY DATE ASKED FOR MUST STILL BE ON THIS ROW. A cancellation decided
   // after another one split the row (a second pending request from before the one-pending rule, or the row
   // changed some other way) used to be approved with 0 days given back and a notification saying the leave was
@@ -8909,7 +8915,7 @@ type LeaveEditInput = {
   listedReasonOnly?: boolean;
   employeeRemark?: string;
   durationType?: LeaveDurationType;
-  /** b19e17cd — the half day on the first or last date: a value sets it, null removes it. Absent (undefined) keeps
+  /** b19e17cd — the half days on the first and last dates: a value sets them, null removes them. Absent (undefined) keeps
    *  the request's own edge while the edited request is still a multi-day full-day one, and drops it otherwise. */
   halfDayEdge?: LeaveHalfDayEdge | null;
   fromTime?: string;
@@ -9157,8 +9163,8 @@ async function editLeaveRequestInTransaction(
       days = lt.counting === 'working_days'
         ? workingDayWeight!
         : halfDayEdge ? edgeAwareSpanDays(edgeSpan, 'calendar_days', null, null) : dayCount(p.startDate, p.endDate);
-      if (halfDayEdge) {
-        await assertNoLeaveSlotConflictTx(tx,{employmentId:req.employmentId,date:leaveHalfDayEdgeDate(edgeSpan)!,slot:leaveHalfDayEdgeSlot(halfDayEdge),excludeRequestId:req.id});
+      for (const half of leaveHalfDayEdgeDays(edgeSpan)) {
+        await assertNoLeaveSlotConflictTx(tx,{employmentId:req.employmentId,date:half.date,slot:half.slot,excludeRequestId:req.id});
       }
     } else {
       if (lt.counting === 'working_days' && workingDayCount === 0) throw new LeaveNoDaysInRangeError();
@@ -13776,19 +13782,19 @@ async function leaveProjectionTx(tx:Tx,p:{employmentIds:string[];from:string;to:
     const session=req.durationType==='half_day_am' ? 'AM' as const : req.durationType==='half_day_pm' ? 'PM' as const : req.durationType==='hourly' ? 'hourly' as const : 'full_day' as const;
     // b19e17cd — a half day on the first or last date: that date weighs 0.5 (edgeAwareDayWeight) and carries its
     // own session (first → PM, the afternoon off; last → AM, the morning off). Every other date is the request's.
-    const edgeDate=session==='full_day'&&isLeaveHalfDayEdge(req.halfDayEdge)?leaveHalfDayEdgeDate(req):null;
-    const edgeSession=req.halfDayEdge==='first'?'PM' as const:'AM' as const;
-    const atEdge=(date:string)=>date===edgeDate?{session:edgeSession}:{};
+    const halves=session==='full_day'?leaveHalfDayEdgeDays(req):[];
+    const halfOn=(date:string)=>halves.find(half=>half.date===date);
+    const atEdge=(date:string):{session?:'AM'|'PM'}=>{const half=halfOn(date);return half?{session:half.edge==='first'?'PM':'AM'}:{};};
     type ProjectedDate={date:string;days:number;status:'approved'|'pending';session?:'AM'|'PM';measurementUnknown?:true};
     const legacyDates=():ProjectedDate[]=>{
       if(p.purpose!=='allowance')return eachDate(req.startDate,req.endDate).filter(date=>isDeductibleDay(date,sched,hols,inclusion)).map(date=>({date,days:session==='full_day'?edgeAwareDayWeight(date,req,undefined,sched,hols,inclusion):Number(req.days),status:req.status as 'approved'|'pending',...atEdge(date)}));
       // A financial reader cannot redistribute an old approval using today's company/calendar.
       // One known date or a full one-day-per-calendar-date amount has a recoverable allocation.
       // Otherwise keep each affected date explicitly Unknown rather than inventing charge dates.
-      // b19e17cd — a request with an edge half is "full" when it charged one day per calendar date less the half.
+      // b19e17cd — a request with edge halves is "full" when it charged one day per calendar date less each half.
       const span=(Date.parse(req.endDate+'T00:00:00Z')-Date.parse(req.startDate+'T00:00:00Z'))/86400000+1;
-      const amount=Number(req.days),single=span===1&&amount>0&&amount<=1,full=session==='full_day'&&amount===span-(edgeDate?0.5:0);
-      return eachDate(req.startDate<p.from?p.from:req.startDate,req.endDate>p.to?p.to:req.endDate).map(date=>({date,days:single?amount:full?(date===edgeDate?0.5:1):0,status:req.status as 'approved'|'pending',...atEdge(date),...(!single&&!full?{measurementUnknown:true as const}:{})}));
+      const amount=Number(req.days),single=span===1&&amount>0&&amount<=1,full=session==='full_day'&&amount===span-0.5*halves.length;
+      return eachDate(req.startDate<p.from?p.from:req.startDate,req.endDate>p.to?p.to:req.endDate).map(date=>({date,days:single?amount:full?(halfOn(date)?0.5:1):0,status:req.status as 'approved'|'pending',...atEdge(date),...(!single&&!full?{measurementUnknown:true as const}:{})}));
     };
     const projected:ProjectedDate[]=stored.length ? stored.filter(d=>d.status==='approved'||d.status==='pending')
       .map(d=>({date:d.leaveDate,days:Number(d.days),status:d.status as 'approved'|'pending',...atEdge(d.leaveDate)})) : legacyDates();
