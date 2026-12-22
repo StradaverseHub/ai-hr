@@ -6,6 +6,7 @@
  */
 import { PayItemFormulaRepriceError } from '../lib/pay-item-reprice-error';
 import { NonCashBenefitConfigurationError } from '../localization/noncash-benefits';
+import { overtimeHeldOf, type OvertimeHeld } from '../lib/overtime-held';
 /** Machine-stable failure reasons the result page renders as friendly, localized text. */
 export type RunGroupReasonCode =
   | 'PERIOD_ALREADY_PROCESSED'
@@ -33,6 +34,8 @@ export type RunGroupReasonCode =
   | 'NON_CASH_CONFIGURATION_INVALID'
   | 'IMPORTED_TAX_HISTORY_REVIEW_REQUIRED'
   | 'TRANSACTION_AFTER_LEAVING'
+  // cd72cebb — overtime days Payroll cannot use yet (a request still waiting, incomplete facts); `overtimeHeld` names them.
+  | 'OVERTIME_HELD'
   | 'SYSTEM_VALIDATION_ERROR'
   | 'EMPTY_SELECTION'
   | 'INVALID_SELECTION'
@@ -92,6 +95,8 @@ export type CompanyOutcome = {
   /** Set on a failed company. */
   reason?: RunGroupReasonCode;
   transactionFailure?: PayrollTransactionFailure;
+  /** cd72cebb — set with OVERTIME_HELD: the first employees and dates, and how many more. */
+  overtimeHeld?: OvertimeHeld;
   historicalTaxPeriod?: string;
   /** Organization Module (361e3b15) — on an INVALID_CYCLE failure, the run TYPE that had no active cycle in
    *  this company, so the result page can name the company AND the missing cycle type (not a bare "no cycle"). */
@@ -139,6 +144,7 @@ export function reasonForError(message: string): RunGroupReasonCode {
 /** Typed calculation refusals retain actionable reasons without exposing engine text. */
 export function reasonForPayrollError(error: unknown): RunGroupReasonCode {
   if (transactionFailureForPayrollError(error)) return 'TRANSACTION_AFTER_LEAVING';
+  if (overtimeHeldOf(error)) return 'OVERTIME_HELD';
   if (error instanceof Error && error.name === 'TaxSelectionError' && 'code' in error) {
     const codes = {confirmation_required:'TAX_SELECTION_CONFIRMATION_REQUIRED',invalid_scheme:'TAX_SELECTION_INVALID_SCHEME',citizenship_unknown:'TAX_SELECTION_CITIZENSHIP_UNKNOWN',not_resident:'TAX_SELECTION_NOT_RESIDENT'} as const;
     if (typeof error.code === 'string' && Object.hasOwn(codes, error.code)) return codes[error.code as keyof typeof codes];
