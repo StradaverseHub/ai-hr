@@ -8241,7 +8241,7 @@ const submissionChild = (t: { submissionId: AnyPgColumn; tenantId: AnyPgColumn; 
     foreignColumns: [payrollTxnSubmission.id, payrollTxnSubmission.tenantId, payrollTxnSubmission.companyId, payrollTxnSubmission.submittedBy] });
 
 /** 10460: the configurations a submission was sent under, once per round, with their name, Master Persons and permitted Pay
- *  Items at that moment. Written only by app.payroll_txn_submission_record_use. */
+ *  Items at that moment. Written only by the status guard while sending (app.payroll_txn_submission_record_use). */
 export const payrollTxnSubmissionConfigUse = pgTable(
   'payroll_txn_submission_config_use',
   {

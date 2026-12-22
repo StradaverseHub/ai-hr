@@ -16,8 +16,8 @@
 --    see a count, never a company or a person.
 -- D. payroll_txn_submission_config_use records, when a submission is sent, which configurations gave its Pay Items,
 --    with the configuration's name, Master Persons and permitted Pay Items at that moment. It is what a Master Person's
---    list reads, and it keeps a used configuration from being deleted (ON DELETE RESTRICT). Written only by
---    app.payroll_txn_submission_record_use.
+--    list reads, and it keeps a used configuration from being deleted (ON DELETE RESTRICT). Written only by the status
+--    guard, at the moment of sending (app.payroll_txn_submission_record_use), so no code path can send without it.
 -- E. Master Persons read named header columns through app.payroll_txn_master_submissions (reference, submitter, company,
 --    month, cycle, status, sent date, number of rows). No row security is widened: the header row carries free text and
 --    the rows carry amounts.
@@ -286,18 +286,18 @@ GRANT EXECUTE ON FUNCTION app.payroll_txn_config_ids(boolean) TO ai_hr_app;
 --> statement-breakpoint
 
 -- ── D. Recording what a submission was sent under ──
--- Called by the submitter while sending (core/payroll-txn-submission.ts submitSubmission), before the status changes: one
--- row for each active configuration that ticks them for the company and permits a Pay Item the submission uses. Returns how
--- many were written; the guard refuses to send a submission without them. The rows are for the round being sent, so a call
--- that is never followed by a send is replaced by the next one and is read by nobody (the readers ask for sent rounds).
+-- Called only by the status guard below while the submitter sends (it writes nothing outside a trigger): one row for each
+-- active configuration that ticks them for the company and permits a Pay Item the submission uses, for the round being sent.
+-- Returns how many were written; none refuses the send. The guard holds the submission's row lock, and the row still reads
+-- as it was before the change.
 CREATE FUNCTION app.payroll_txn_submission_record_use(p_submission uuid) RETURNS integer
  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_row public.payroll_txn_submission; v_written integer;
 BEGIN
+ IF pg_trigger_depth() = 0 THEN RETURN 0; END IF;
  SELECT * INTO v_row FROM public.payroll_txn_submission x WHERE x.id = p_submission AND x.tenant_id = app.current_tenant_id()
-   AND x.submitted_by = app.current_user_id() AND x.status IN ('draft','returned') FOR UPDATE;
+   AND x.submitted_by = app.current_user_id() AND x.status IN ('draft','returned');
  IF NOT FOUND THEN RETURN 0; END IF;
- DELETE FROM public.payroll_txn_submission_config_use u WHERE u.submission_id = v_row.id AND u.round = v_row.round + 1;
  INSERT INTO public.payroll_txn_submission_config_use (submission_id, round, config_id, tenant_id, company_id, submitter_user_id, config_name, masters, pay_items)
  SELECT v_row.id, v_row.round + 1, c.id, v_row.tenant_id, v_row.company_id, v_row.submitted_by, c.name,
    coalesce((SELECT jsonb_agg(jsonb_build_object('userId', m.app_user_id, 'name', p.full_name) ORDER BY p.full_name, m.app_user_id)
@@ -486,7 +486,7 @@ BEGIN
    v_ok := (OLD.status, NEW.status) IN (('draft','draft'),('draft','submitted'),('draft','withdrawn'),('returned','returned'),
      ('returned','resubmitted'),('submitted','withdrawn'),('resubmitted','withdrawn'));
    IF v_ok AND (OLD.status, NEW.status) IN (('draft','submitted'),('returned','resubmitted')) THEN
-     IF NOT EXISTS (SELECT 1 FROM public.payroll_txn_submission_config_use u WHERE u.submission_id = OLD.id AND u.round = NEW.round)
+     IF NEW.round <> OLD.round + 1 OR app.payroll_txn_submission_record_use(OLD.id) = 0
         OR EXISTS (SELECT 1 FROM public.payroll_txn_submission_line l WHERE l.submission_id = OLD.id
           AND l.component_id NOT IN (SELECT i.component_id FROM app.payroll_txn_submit_items(OLD.company_id) i)) THEN
        RAISE EXCEPTION 'This submission holds a Pay Item that is not permitted for the company.' USING ERRCODE = '42501';
@@ -552,7 +552,7 @@ GRANT SELECT, INSERT, DELETE ON public.payroll_txn_submission_config_pay_item TO
 --> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON public.payroll_txn_submission_config_master TO ai_hr_app;
 --> statement-breakpoint
--- Written only by app.payroll_txn_submission_record_use, never changed by the application.
+-- Written only while a submission is sent (app.payroll_txn_submission_record_use), never by the application.
 GRANT SELECT ON public.payroll_txn_submission_config_use TO ai_hr_app;
 --> statement-breakpoint
 ALTER TABLE public.payroll_txn_submission_config ENABLE ROW LEVEL SECURITY;

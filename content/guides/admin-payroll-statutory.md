@@ -33,6 +33,19 @@ Open **Import log** to find a batch by its reference, file, user and time. **Vie
 
 To undo an eligible batch, select **Revert Import** and check the batch named in the confirmation. The action reverses only transactions created by that batch. If an affected transaction has changed or payroll controls prohibit reversal, the whole reversal is refused. Where processed payroll may be changed, acknowledge the recalculation warning and reprocess the affected payroll before relying on its results. Manual transactions and other batches are unaffected, and the import log remains available after reversal.
 
+## Transactions sent in by people outside HR
+
+People you name can key or import payroll transactions for the companies and Pay Items you choose. Nothing they send reaches payroll until a payroll administrator confirms and transfers it.
+
+1. Open **Payroll > Settings > Transaction Submission Settings** and select **Create configuration**. Give it a name, choose the Permitted Pay Item Codes, search for each Authorised Submitter by Employee ID or name, and tick the companies that person may submit for. Working for a company gives no access by itself. You can add only companies whose payroll you administer; a configuration that also holds another company opens for viewing only.
+2. A person named in several active configurations gets one combined list, but each configuration keeps its own pairs: a Pay Item permitted for one company is never offered for another.
+3. A **Master Person** follows what is sent under the configuration: the reference, who sent it, the company, month, cycle, status and number of rows. They do not see employees, amounts or files, and cannot submit unless they are also named as a submitter.
+4. Under the configurations, choose per company who is told about new submissions and, if you use one, the monthly cut-off day. If nobody chosen can be told, all payroll administrators of that company are. A submission sent after the cut-off day is accepted and marked Late.
+5. Open [Transaction Submission](/payroll/transaction-submission) to review what was sent. Any payroll administrator of the company can return it with a reason, reject it, or confirm it and then transfer it. Rows are not edited during review; return the submission to have a row changed. You cannot review a submission you sent, or one that holds your own pay.
+6. **Transfer** creates the rows in Individual Transaction for the month and payroll cycle the submitter chose. A closed or processing payroll is refused at every step. A payroll that is processed but still open accepts the rows and is marked for reprocessing.
+
+Switch a configuration off to stop new submissions under it. Drafts and returned submissions can then no longer be sent; what was already submitted stays with HR. A configuration can be deleted only if nothing was ever sent under it.
+
 ## Create, process and review
 
 1. Open [Payroll](/payroll), start the process, and choose the company, period, cycle and payment date.

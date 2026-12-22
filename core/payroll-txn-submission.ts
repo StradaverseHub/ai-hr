@@ -879,10 +879,6 @@ export async function submitSubmission(s: SessionContext, p: { id: unknown; expe
       unit: l.unit, quantity: l.quantity, amount: l.amount, remarks: l.remarks, source: l.source as 'manual' | 'import', importRow: l.import_row })), null);
     if (problems.length) throw new SubmissionError('lines', { problems: [...new Set(problems.flatMap((x) => x.problems))] });
     const round = row.round + 1;
-    // Which configurations it is sent under, with their name, Master Persons and Pay Items now: what a Master Person's list
-    // and the record of access read. The status guard refuses to send without it.
-    const [used] = await tx.execute<{ n: number }>(sql`select app.payroll_txn_submission_record_use(${row.id}::uuid) as n`);
-    if (!Number(used?.n)) throw new SubmissionError('forbidden');
     // The round's version is built in the database from the saved rows (one statement, whatever the number of rows),
     // led by the marking of possible duplicates against what was sent since the rows were saved.
     await tx.execute(sql`with ${duplicatesSql(row.id)} insert into payroll_txn_submission_line_version (tenant_id, submission_id, company_id, submitter_user_id, round, lines, created_by)
@@ -893,6 +889,8 @@ export async function submitSubmission(s: SessionContext, p: { id: unknown; expe
       from payroll_txn_submission_line l where l.submission_id = ${row.id}::uuid`);
     const cutoffOn = submissionCutoffDate(row.pay_period, row.cutoff_day ?? null);
     const late = isLateSubmission(p.today, cutoffOn);
+    // The status guard (10460) records which configurations it is sent under, with their name, Master Persons and Pay Items
+    // now, in this same change, and refuses to send a Pay Item none of them permits.
     const version = await bumpTx(tx, row, sql`status = ${next}, round = ${round}, submitted_at = now(), decided_by = null, decided_at = null, decision_reason = null,
       late = ${late}, cutoff_on = ${cutoffOn}::date`);
     await logTx(tx, s, row, next, { round, counts: { rows: lines.length, employees: new Set(lines.map((l) => l.employment_id)).size, ...(late ? { late: 1 } : {}) } });

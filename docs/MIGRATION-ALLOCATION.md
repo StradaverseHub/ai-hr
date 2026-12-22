@@ -1,3 +1,29 @@
+# Payroll: Transaction Submission configurations, Master Persons and payroll cycle (board 6e7d2d2f, plan revision 2, stage 1), 22 December 2026
+
+Reserve `10460_payroll_txn_submission_config`, journal index `13860`, timestamp `1795495010460`, SQL SHA-256
+`bb13aab2f9a97919b4f6c349320bcbfae0d7e7dbc15462dcdee8d7ca82659a66`. PROVISIONAL: the number is to be confirmed by the
+release coordinator (10370 to 10450 belong to other builders). Built on main `411b8dc50a`, whose journal ends at
+`10360_person_statutory_admin_scope` (index `13760`). Every lower five-digit migration that ships must reach an
+installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner (the owner of the 10180 tables).
+
+New tables `payroll_txn_submission_config`, `…_config_pay_item`, `…_config_master` and `…_config_use`, each with row
+security and grants. `payroll_txn_submitter_grant` gains `config_id`: existing grants of one company with the same Pay
+Items become one configuration with a neutral name, every grant keeps its row, company and active flag, and the column is
+then NOT NULL with a new unique key (tenant, configuration, login, company). `payroll_txn_submission` gains a nullable
+`payroll_cycle_id` (NULL = the regular payroll, as every earlier row). The backfill reads and writes only this item's own
+10180 tables; `payroll_txn_submitter_pay_item` is copied, kept and no longer read. No existing payroll table changes
+(`payroll_cycle` gains only an incoming foreign key).
+
+`app.payroll_txn_review_company_ids()` now answers the companies whose payroll the caller administers (owner, 22 December
+2026: every payroll administrator reviews; the reviewer rows only decide who is notified). The submission and row guards,
+the employee lookup, the reference counter and the notice recipients are restated in place. While the previous web code is
+still serving it can read, submit, review and transfer as before; only its settings page cannot save a person's access (it
+does not name a configuration, and its upsert names the replaced unique key), and that save fails without changing anything.
+The release coordinator decides whether that is acceptable for a zero-downtime release (owner rule of 15 November 2026 on
+breaking migrations). This entry carries no deployment authority.
+
 # Leave: a half day on the first or last day of a multi-day leave (board b19e17cd, stage 1), 21 December 2026
 
 Reserve `10300_leave_half_day_edge`, journal index `13700`, timestamp `1795495010300`, SQL SHA-256

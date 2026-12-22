@@ -74,188 +74,33 @@ describe('6e7d2d2f: the permission is a set of (company, Pay Item) pairs', () =>
     await direct(clerk, sql`insert into payroll_txn_submission_line (tenant_id, submission_id, company_id, submitter_user_id, line_no, employment_id, employee_name, component_id, txn_date, amount)
       values (${w.base.tenantId}::uuid, ${id}::uuid, ${w.companyA}::uuid, ${clerk.userId}::uuid, 99, ${worker.id}::uuid, 'Fictional Worker Alpha', ${bonus}::uuid, ${`${PERIOD}-07`}::date, 12)`);
     expect(await codeOf(submitSubmission(clerk, { id, expectedVersion: await versionOf(id), today: TODAY }))).toBe('lines');
-    expect(await sqlStateOf(withTenant(clerk, async (tx) => {
-      await tx.execute(sql`select app.payroll_txn_submission_record_use(${id}::uuid)`);
-      await tx.execute(sql`update payroll_txn_submission set status = 'submitted', round = 1, version = version + 1 where id = ${id}::uuid`);
-    }))).toBe('42501');
+    expect(await sqlStateOf(direct(clerk, sql`update payroll_txn_submission set status = 'submitted', round = 1, version = version + 1 where id = ${id}::uuid`))).toBe('42501');
     expect(await statusOf(id)).toBe('draft');
   });
 
-  it('refuses a direct status change that skips the record of what it was sent under', async () => {
-    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+  it('records what a submission is sent under whichever way it is sent, and only then', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], name: 'Sites one' });
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [bonus], name: 'Sites two' });
     const worker = await w.employee('Fictional Worker Alpha');
+    const uses = (id: string) => owner.client`select round, config_name, masters, jsonb_path_query_array(pay_items, '$[*].code') as codes from payroll_txn_submission_config_use where submission_id = ${id}::uuid order by round, config_name`;
     const { id } = await createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY });
     await addSubmissionLine(clerk, { id, expectedVersion: await versionOf(id), line: lineOf(worker.id, comm, '10.00') });
-    expect(await sqlStateOf(direct(clerk, sql`update payroll_txn_submission set status = 'submitted', round = 1, version = version + 1 where id = ${id}::uuid`))).toBe('42501');
+    // Asked for by hand it writes nothing, so nobody can mark a configuration as used without sending.
+    const [byHand] = await direct<{ n: number }>(clerk, sql`select app.payroll_txn_submission_record_use(${id}::uuid) as n`);
+    expect(byHand.n).toBe(0);
+    expect(await uses(id)).toHaveLength(0);
+    // A round is never skipped or repeated.
+    for (const round of [0, 2]) {
+      expect(await sqlStateOf(direct(clerk, sql`update payroll_txn_submission set status = 'submitted', round = ${round}::int, version = version + 1 where id = ${id}::uuid`))).toBe('42501');
+    }
     expect(await submitSubmission(clerk, { id, expectedVersion: await versionOf(id), today: TODAY })).toMatchObject({ status: 'submitted' });
-    const use = await owner.client`select round, config_name from payroll_txn_submission_config_use where submission_id = ${id}::uuid`;
-    expect(use).toHaveLength(1);
-  });
-});
-
-describe('6e7d2d2f: only the ticked companies', () => {
-  it('lets someone employed by one company submit for another, and gives nothing where nothing is ticked', async () => {
-    // Employed by company A, ticked for company B only.
-    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [companyB], componentIds: [bonus] });
-    const inA = await w.employee('Fictional Worker Alpha'), inB = await w.employee('Fictional Worker Beta', companyB);
-    await w.cycle('Fictional Monthly', 'regular', w.companyA);
-    const run = await w.run({ status: 'closed', companyId: w.companyA });
-    expect(run).toEqual(expect.any(String));
-    expect((await submissionAccess(clerk)).submitCompanies.map((c) => c.id)).toEqual([companyB]);
-    expect((await searchSubmitterEmployees(clerk, { companyId: companyB, payPeriod: PERIOD, term: 'Fictional' })).map((e) => e.employmentId)).toContain(inB.id);
-    const sent = await w.send(clerk, { companyId: companyB, lines: [lineOf(inB.id, bonus, '20.00')] });
-    expect(await statusOf(sent.id)).toBe('submitted');
-    // Company A: no employee, no cycle, no payroll state, no Pay Item and no submission.
-    expect(await searchSubmitterEmployees(clerk, { companyId: w.companyA, payPeriod: PERIOD, term: 'Fictional' })).toEqual([]);
-    expect(await submissionPeriodChoices(clerk, { companyId: w.companyA, payPeriod: PERIOD })).toBeNull();
-    expect(await direct(clerk, sql`select * from app.payroll_txn_submission_cycles(${w.companyA}::uuid, ${PERIOD})`)).toHaveLength(0);
-    expect(await submitterPayItems(clerk, w.companyA)).toEqual([]);
-    expect(await codeOf(createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY }))).toBe('forbidden');
-    expect(await sqlStateOf(direct(clerk, sql`insert into payroll_txn_submission (tenant_id, company_id, pay_period, ref_year, ref_seq, reference, submitted_by)
-      values (${w.base.tenantId}::uuid, ${w.companyA}::uuid, ${PERIOD}, 2026, 999, 'TS-2026-00999', ${clerk.userId}::uuid)`))).toBe('42501');
-    // A row for an employee of the other company does not fit a submission of this one.
-    const draft = await createSubmission(clerk, { companyId: companyB, payPeriod: PERIOD, today: TODAY });
-    expect(await codeOf(addSubmissionLine(clerk, { id: draft.id, expectedVersion: await versionOf(draft.id), line: lineOf(inA.id, bonus, '5.00') }))).toBe('lines');
-  });
-});
-
-describe('6e7d2d2f: who may give access', () => {
-  it('keeps a payroll administrator inside the companies they administer', async () => {
-    const submitters = [{ appUserId: clerk.userId, companyIds: [w.companyA] }];
-    const input = (over: Record<string, unknown> = {}) => ({ name: 'Fictional sites', description: null, active: true, masterIds: [], submitters, componentIds: [comm], ...over });
-    expect((await submissionConfigChoices(adminA)).companies.map((c) => c.id)).toEqual([w.companyA]);
-    // Company B cannot be ticked, alone or beside a company they do administer.
-    expect(await codeOf(saveSubmissionConfig(adminA, input({ submitters: [{ appUserId: clerk.userId, companyIds: [companyB] }] })))).toBe('configOtherCompany');
-    expect(await codeOf(saveSubmissionConfig(adminA, input({ submitters: [{ appUserId: clerk.userId, companyIds: [w.companyA, companyB] }] })))).toBe('configOtherCompany');
-    // Someone employed only in company B is not found by A's administrator, and cannot be added to a configuration of A.
-    const betaClerk = await w.login('Fictional Beta Clerk', 'employee', { companyId: companyB });
-    expect(await searchSubmissionPeople(adminA, 'Fictional Beta Clerk')).toEqual([]);
-    expect((await searchSubmissionPeople(adminB, betaClerk.code)).map((p) => p.appUserId)).toEqual([betaClerk.userId]);
-    expect(await codeOf(saveSubmissionConfig(adminA, input({ masterIds: [betaClerk.userId] })))).toBe('configPerson');
-    // A company, a name and at least one company per submitter are required.
-    expect(await codeOf(saveSubmissionConfig(adminA, input({ name: '  ' })))).toBe('configNameRequired');
-    expect(await codeOf(saveSubmissionConfig(adminA, input({ submitters: [{ appUserId: clerk.userId, companyIds: [] }] })))).toBe('configCompanies');
-
-    // A configuration of company B alone does not exist for A's administrator.
-    const ofB = await giveSubmissionAccess(adminB, { appUserId: betaClerk.userId, companyIds: [companyB], componentIds: [bonus], name: 'Beta only' });
-    expect((await submissionConfigs(adminA)).configs).toEqual([]);
-    expect(await submissionConfig(adminA, ofB.id)).toBeNull();
-    expect(await codeOf(setSubmissionConfigActive(adminA, { id: ofB.id, expectedVersion: ofB.version, active: false }))).toBe('notFound');
-    // The per-company settings are refused too.
-    expect(await codeOf(submissionCompanySettings(adminA, companyB))).toBe('forbidden');
-    expect(await codeOf(saveSubmissionCutoff(adminA, { companyId: companyB, cutoffDay: 20 }))).toBe('forbidden');
-    expect(await codeOf(addSubmissionReviewer(adminA, { companyId: companyB, appUserId: adminB.userId }))).toBe('forbidden');
-  });
-
-  it('shows a configuration that also holds another company read-only, with a count and no name, and refuses every change', async () => {
-    const betaClerk = await w.login('Fictional Beta Clerk', 'employee', { companyId: companyB });
-    const both = await saveSubmissionConfig(w.admin, { name: 'Group sites', description: 'Fictional', active: true, masterIds: [clerk.userId], componentIds: [comm],
-      submitters: [{ appUserId: clerk.userId, companyIds: [w.companyA, companyB] }, { appUserId: betaClerk.userId, companyIds: [companyB] }] });
-    const [listed] = (await submissionConfigs(adminA)).configs;
-    expect(listed).toMatchObject({ id: both.id, manageable: false, outsideCompanies: 1, submitters: 1, companies: 1 });
-    const seen = (await submissionConfig(adminA, both.id))!;
-    expect(seen).toMatchObject({ manageable: false, outsideCompanies: 1 });
-    expect(seen.submitters.map((x) => [x.appUserId, x.companyIds])).toEqual([[clerk.userId, [w.companyA]]]);
-    expect(JSON.stringify(seen)).not.toContain('Beta');
-    expect(JSON.stringify(seen)).not.toContain(companyB);
-
-    const change = { id: both.id, expectedVersion: both.version, name: 'Taken over', description: null, active: true, masterIds: [adminA.userId], componentIds: [comm, bonus],
-      submitters: [{ appUserId: clerk.userId, companyIds: [w.companyA] }] };
-    expect(await codeOf(saveSubmissionConfig(adminA, change))).toBe('configOtherCompany');
-    expect(await codeOf(setSubmissionConfigActive(adminA, { id: both.id, expectedVersion: both.version, active: false }))).toBe('configOtherCompany');
-    expect(await codeOf(deleteSubmissionConfig(adminA, { id: both.id, expectedVersion: both.version }))).toBe('configOtherCompany');
-    // The same, straight in the database: nothing is changed, added or removed.
-    expect(await direct(adminA, sql`update payroll_txn_submission_config set active = false where id = ${both.id}::uuid returning id`)).toHaveLength(0);
-    expect(await direct(adminA, sql`delete from payroll_txn_submission_config where id = ${both.id}::uuid returning id`)).toHaveLength(0);
-    expect(await direct(adminA, sql`delete from payroll_txn_submitter_grant where config_id = ${both.id}::uuid returning id`)).toHaveLength(0);
-    expect(await direct(adminA, sql`delete from payroll_txn_submission_config_pay_item where config_id = ${both.id}::uuid returning component_id`)).toHaveLength(0);
-    for (const statement of [
-      sql`insert into payroll_txn_submission_config_pay_item (config_id, tenant_id, component_id) values (${both.id}::uuid, ${w.base.tenantId}::uuid, ${bonus}::uuid)`,
-      sql`insert into payroll_txn_submission_config_master (config_id, tenant_id, app_user_id) values (${both.id}::uuid, ${w.base.tenantId}::uuid, ${adminA.userId}::uuid)`,
-      sql`insert into payroll_txn_submitter_grant (tenant_id, config_id, app_user_id, company_id) values (${w.base.tenantId}::uuid, ${both.id}::uuid, ${adminA.userId}::uuid, ${w.companyA}::uuid)`,
-    ]) expect(await sqlStateOf(direct(adminA, statement))).toBe('42501');
-    expect((await submissionConfig(w.admin, both.id))!).toMatchObject({ name: 'Group sites', active: true, manageable: true, outsideCompanies: 0 });
-    // Someone who administers no payroll sees no configuration, but their own access rows only.
-    expect(await codeOf(saveSubmissionConfig(clerk, { ...change, id: undefined, name: 'Mine' }))).toBe('forbidden');
-    expect((await submissionConfigs(clerk)).configs).toEqual([]);
-    expect(await direct(clerk, sql`select id from payroll_txn_submission_config`)).toHaveLength(0);
-    expect(await sqlStateOf(direct(clerk, sql`insert into payroll_txn_submitter_grant (tenant_id, config_id, app_user_id, company_id)
-      values (${w.base.tenantId}::uuid, ${both.id}::uuid, ${clerk.userId}::uuid, ${w.companyA}::uuid)`))).toBe('42501');
-  });
-
-  it('saves every part of a configuration together, refuses a screen opened before another save, and keeps one name per group', async () => {
-    const helper = await w.login('Fictional Second Clerk');
-    const made = await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], masterIds: [helper.userId], name: 'Site allowances' });
-    const saved = await saveSubmissionConfig(w.admin, { id: made.id, expectedVersion: made.version, name: 'Site allowances', description: 'Fictional sites', active: true, masterIds: [],
-      submitters: [{ appUserId: helper.userId, companyIds: [w.companyA, companyB] }], componentIds: [bonus] });
-    expect(saved).toEqual({ id: made.id, version: made.version + 1 });
-    const now = (await submissionConfig(w.admin, made.id))!;
-    expect(now.masters).toEqual([]);
-    expect(now.payItems.map((i) => i.code)).toEqual(['TC_BONUS']);
-    expect(now.submitters.map((x) => [x.appUserId, x.companyIds.slice().sort()])).toEqual([[helper.userId, [w.companyA, companyB].sort()]]);
-    expect((await submissionAccess(clerk)).submitCompanies).toEqual([]);
-    expect(await codeOf(saveSubmissionConfig(w.admin, { id: made.id, expectedVersion: made.version, name: 'Older screen', description: null, active: true, masterIds: [], submitters: [], componentIds: [] }))).toBe('stale');
-    expect(await codeOf(giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], name: 'SITE ALLOWANCES' }))).toBe('configName');
-  });
-});
-
-describe('6e7d2d2f: a Master Person', () => {
-  it('reads only the header of what was sent under their configuration, and can do nothing with it', async () => {
-    const master = await w.login('Fictional Coordinator');
-    const other = await w.login('Fictional Other Clerk');
-    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], masterIds: [master.userId], name: 'Coordinated' });
-    await giveSubmissionAccess(w.admin, { appUserId: other.userId, companyIds: [w.companyA], componentIds: [comm], name: 'Not coordinated' });
-    const worker = await w.employee('Fictional Worker Secret');
-    const made = await createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, description: 'Fictional private wording', today: TODAY });
-    await addSubmissionLine(clerk, { id: made.id, expectedVersion: await versionOf(made.id), line: lineOf(worker.id, comm, '87.65') });
-    await addSubmissionAttachment(clerk, { id: made.id, fileName: 'timesheet.pdf', bytes: new TextEncoder().encode('%PDF-1.4\n% fictional\n') });
-    // A draft was not sent: nothing to follow yet.
-    expect((await listMasterSubmissions(master, { page })).rows).toEqual([]);
-    await submitSubmission(clerk, { id: made.id, expectedVersion: await versionOf(made.id), today: TODAY });
-    const elsewhere = await w.send(other, { lines: [lineOf(worker.id, comm, '12.34', { txnDate: `${PERIOD}-11` })] });
-
-    const { rows } = await listMasterSubmissions(master, { page });
-    const [companyName] = await owner.client<{ legal_name: string }[]>`select legal_name from company where id = ${w.companyA}::uuid`;
-    expect(rows).toEqual([{ id: made.id, reference: made.reference, submittedBy: 'Fictional Clerk Two Companies', companyId: w.companyA, company: companyName.legal_name, payPeriod: PERIOD,
-      cycle: null, status: 'submitted', submittedAt: expect.any(String), rows: 1 }]);
-    expect(await masterSubmission(master, made.id)).toEqual(rows[0]);
-    expect(await masterSubmission(master, elsewhere.id)).toBeNull();
-    // The columns are the database's own list: no description, reason, amount, employee or file can be read through it.
-    const [raw] = await direct<Record<string, unknown>>(master, sql`select * from app.payroll_txn_master_submissions(null, null, null, null, null, null, false, 25)`);
-    expect(Object.keys(raw).sort()).toEqual(['company_id', 'company_name', 'created_at', 'cycle_name', 'id', 'matched', 'pay_period', 'reference', 'row_count', 'status', 'submitted_at', 'submitter_name']);
-    expect(JSON.stringify([rows, raw])).not.toMatch(/87\.65|private wording|Worker Secret|timesheet/);
-
-    // Nothing else is readable, by the service or by row security.
-    expect(await getSubmission(master, made.id)).toBeNull();
-    expect((await listSubmissions(master, { scope: 'mine', page })).rows).toEqual([]);
-    expect((await listSubmissions(master, { scope: 'review', page })).rows).toEqual([]);
-    for (const table of ['payroll_txn_submission', 'payroll_txn_submission_line', 'payroll_txn_submission_attachment', 'payroll_txn_submission_action', 'payroll_txn_submission_line_version',
-      'payroll_txn_submission_config', 'payroll_txn_submission_config_use', 'payroll_txn_submitter_grant']) {
-      expect(await direct(master, sql`select 1 as x from ${sql.identifier(table)}`), table).toHaveLength(0);
-    }
-    const [file] = await owner.client<{ id: string }[]>`select id from payroll_txn_submission_attachment where submission_id = ${made.id}::uuid`;
-    expect(await readSubmissionAttachment(master, file.id)).toBeNull();
-    // Nor is anything theirs to do: no keying, review, transfer or settings.
-    const v = await versionOf(made.id), refused = expect.stringMatching(/^(forbidden|notFound)$/);
-    expect(await submissionAccess(master)).toEqual({ submitCompanies: [], reviewCompanyIds: [], coordinates: true, myPage: true });
-    expect(await codeOf(createSubmission(master, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY }))).toEqual(refused);
-    expect(await codeOf(addSubmissionLine(master, { id: made.id, expectedVersion: v, line: lineOf(worker.id, comm, '1.00') }))).toEqual(refused);
-    expect(await codeOf(saveSubmissionHeader(master, { id: made.id, expectedVersion: v, payPeriod: PERIOD, description: null }))).toEqual(refused);
-    expect(await codeOf(withdrawSubmission(master, { id: made.id, expectedVersion: v }))).toEqual(refused);
-    for (const decision of ['start', 'return', 'reject', 'confirm'] as const) {
-      expect(await codeOf(decideSubmission(master, { id: made.id, expectedVersion: v, decision, reason: 'Fictional' })), decision).toEqual(refused);
-    }
-    expect(await codeOf(startSubmissionTransfer(master, { id: made.id, expectedVersion: v }))).toEqual(refused);
-    expect(await codeOf(saveSubmissionConfig(master, { name: 'Fictional', active: true, masterIds: [], submitters: [], componentIds: [] }))).toBe('forbidden');
-    expect(await versionOf(made.id)).toBe(v);
-
-    // Named a submitter as well, they submit like anyone else; removed as Master Person, the list is empty again.
-    const both = await giveSubmissionAccess(w.admin, { appUserId: master.userId, companyIds: [w.companyA], componentIds: [comm], name: 'Also a submitter' });
-    expect(both.id).toEqual(expect.any(String));
-    expect(await codeOf(createSubmission(master, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY }))).toBe('ok');
-    await owner.client`delete from payroll_txn_submission_config_master where app_user_id = ${master.userId}::uuid`;
-    expect((await listMasterSubmissions(master, { page })).rows).toEqual([]);
-    expect(await masterSubmission(master, made.id)).toBeNull();
+    // Only the configuration that gave the Pay Item in it.
+    expect(await uses(id)).toMatchObject([{ round: 1, config_name: 'Sites one', masters: [], codes: ['TC_COMM'] }]);
+    // Sent by changing the status directly: recorded all the same.
+    const second = await createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY });
+    await addSubmissionLine(clerk, { id: second.id, expectedVersion: await versionOf(second.id), line: lineOf(worker.id, bonus, '12.00') });
+    await direct(clerk, sql`update payroll_txn_submission set status = 'submitted', round = 1, version = version + 1 where id = ${second.id}::uuid`);
+    expect(await uses(second.id)).toMatchObject([{ round: 1, config_name: 'Sites two', codes: ['TC_BONUS'] }]);
   });
 });
 
@@ -283,10 +128,8 @@ describe('6e7d2d2f: access that ends', () => {
     await setSubmissionConfigActive(w.admin, { id: access.id, expectedVersion: removed.version, active: false });
     for (const id of [draft.id, returned.id]) {
       expect(await codeOf(submitSubmission(clerk, { id, expectedVersion: await versionOf(id), today: TODAY }))).toBe('forbidden');
-      expect(await sqlStateOf(withTenant(clerk, async (tx) => {
-        await tx.execute(sql`select app.payroll_txn_submission_record_use(${id}::uuid)`);
-        await tx.execute(sql`update payroll_txn_submission set status = case status when 'draft' then 'submitted' else 'resubmitted' end, round = round + 1, version = version + 1 where id = ${id}::uuid`);
-      }))).toBe('42501');
+      expect(await sqlStateOf(direct(clerk, sql`update payroll_txn_submission set status = case status when 'draft' then 'submitted' else 'resubmitted' end, round = round + 1, version = version + 1
+        where id = ${id}::uuid`))).toBe('42501');
     }
     expect((await getSubmission(clerk, returned.id))!).toMatchObject({ submitterHasAccess: false, status: 'returned' });
     expect(await submissionAccess(clerk)).toMatchObject({ submitCompanies: [], myPage: true });

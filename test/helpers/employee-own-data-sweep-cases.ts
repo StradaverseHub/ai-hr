@@ -46,7 +46,7 @@ export const SCREEN_SWEEP_CASES:Readonly<Record<string,string>>={
  rewardsHistoryUpload:'rewardHistoryUploadCompanies (packs/rewards/person-history-upload)',
  rewardsPolicy:'rewardVisibleCompanies (packs/rewards/access-policy)',
  myReferrals:'referralPortal (packs/recruitment/referrals)',
- payrollTransactionSubmission:'submissionAccess + listSubmissions(mine) (core/payroll-txn-submission)',
+ payrollTransactionSubmission:'submissionAccess + listSubmissions(mine) + listMasterSubmissions (core/payroll-txn-submission)',
  recruitment:'recruitmentOverview (packs/recruitment/data)',
  rewardsDataCentre:'rewardDataCentre (packs/rewards/data-check)',
  rewardsMatrices:'rewardMatricesView (packs/rewards/libraries)',
