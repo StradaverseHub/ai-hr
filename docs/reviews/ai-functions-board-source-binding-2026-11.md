@@ -2419,3 +2419,5 @@ Staging batch27 (main 411b8dc50a + PR 623 10370, PRs 647/648 10380/10390, PR 638
 - No contract, purpose or transport change. Staging only; production needs its own owner approval.
 
 Staging batch27 + PR 657 (Tier A delete admin checks, owner "Confirm and fix (Recommended)" 22 Dec 2026): provider-data closure e694812f… → 192ded7b…; agent manifest f0736ae8 → b50ae60c. Admin guards only in core/ and app/ files; no tool field, contract, purpose or transport change. Digest-only under the standing staging pre-approval.
+
+Staging batch27 gate fixes (BOARD 1 fd3259edd4 set-based admin delete guard; AI REVAMP 5026463df3 comment wording and allowedCompanies classification; APPROVED 166255e0fb upgrade-test fixtures): provider-data closure 192ded7b… → c3b137a8…; agent manifest b1e13500. No tool field, contract, purpose or transport change; digest-only under the standing staging pre-approval.
