@@ -96,13 +96,13 @@ CREATE POLICY payroll_txn_submission_check_read ON public.payroll_txn_submission
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_check_insert ON public.payroll_txn_submission_check FOR INSERT
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])
-   AND checked_by = (SELECT app.current_user_id()) AND submitter_user_id <> (SELECT app.current_user_id()));
+   AND checked_by = (SELECT app.current_user_id()) AND NOT (SELECT app.payroll_txn_same_person(submitter_user_id)));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_check_update ON public.payroll_txn_submission_check FOR UPDATE
  USING (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])
-   AND submitter_user_id <> (SELECT app.current_user_id()))
+   AND NOT (SELECT app.payroll_txn_same_person(submitter_user_id)))
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])
-   AND submitter_user_id <> (SELECT app.current_user_id()));
+   AND NOT (SELECT app.payroll_txn_same_person(submitter_user_id)));
 --> statement-breakpoint
 ALTER TABLE public.payroll_txn_submission_check_line ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
@@ -195,6 +195,9 @@ BEGIN
        AND l.txn_id IS NULL AND l.closed_at IS NULL) THEN
      RAISE EXCEPTION 'Every remaining row is closed with a reason first.' USING ERRCODE = '42501';
    END IF;
+   IF v_ok AND app.payroll_txn_same_person(OLD.submitted_by) THEN
+     RAISE EXCEPTION 'You sent this submission yourself.' USING ERRCODE = '42501';
+   END IF;
    IF v_ok AND app.payroll_txn_submission_own_pay(OLD.id) THEN
      RAISE EXCEPTION 'This submission contains your own pay.' USING ERRCODE = '42501';
    END IF;
@@ -222,7 +225,7 @@ BEGIN
  END IF;
  SELECT s.status INTO v_status FROM public.payroll_txn_submission s WHERE s.id = v_row.submission_id FOR SHARE;
  IF TG_OP = 'UPDATE' AND v_status IN ('confirmed','transfer_failed','partly_transferred') AND v_row.company_id = ANY (app.payroll_txn_review_company_ids())
-    AND v_user IS DISTINCT FROM v_row.submitter_user_id
+    AND NOT app.payroll_txn_same_person(v_row.submitter_user_id)
     AND (NEW.id, NEW.tenant_id, NEW.submission_id, NEW.company_id, NEW.submitter_user_id, NEW.line_no, NEW.employment_id, NEW.employee_code, NEW.employee_name, NEW.component_id,
          NEW.txn_date, NEW.unit, NEW.quantity, NEW.amount, NEW.remarks, NEW.source, NEW.import_row, NEW.created_at,
          NEW.duplicate_of_submission_id, NEW.duplicate_of_reference, NEW.duplicate_of_txn_id)
