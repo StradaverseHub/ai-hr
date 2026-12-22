@@ -1,5 +1,5 @@
 /** Board 6e7d2d2f, plan revision 2, stage 1 — configurations, Master Persons and who may do what
- * (core/payroll-txn-submission-config.ts, core/payroll-txn-submission.ts, migration 10460), against the real database and
+ * (core/payroll-txn-submission-config.ts, core/payroll-txn-submission.ts, migration 10480), against the real database and
  * under each person's own session. Fictional people, companies and amounts only.
  *
  * Every rule is asked twice: through the service, and directly in the database under the person's session, so removing

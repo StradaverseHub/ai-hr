@@ -8050,7 +8050,7 @@ export const payrollIndividualTxn = pgTable(
 // company's reviewers return, reject or confirm them, and a confirmed submission is transferred into
 // payroll_individual_txn (source 'submission', source_ref = line id) by core/payroll-txn-submission-transfer.ts. The one
 // owner of every write is core/payroll-txn-submission.ts. Row security and the status guard are in the migration.
-// 10460 (plan revision 2): a grant belongs to a named configuration, which holds the permitted Pay Items and the Master
+// 10480 (plan revision 2): a grant belongs to a named configuration, which holds the permitted Pay Items and the Master
 // Persons (core/payroll-txn-submission-config.ts).
 export const payrollTxnSubmissionConfig = pgTable(
   'payroll_txn_submission_config',
@@ -8130,7 +8130,7 @@ export const payrollTxnSubmitterGrant = pgTable(
   ],
 );
 
-/** 10180, no longer read or written: 10460 copied it to payroll_txn_submission_config_pay_item. A later release drops it. */
+/** 10180, no longer read or written: 10480 copied it to payroll_txn_submission_config_pay_item. A later release drops it. */
 export const payrollTxnSubmitterPayItem = pgTable(
   'payroll_txn_submitter_pay_item',
   {
@@ -8150,7 +8150,7 @@ export const payrollTxnSubmitterPayItem = pgTable(
   ],
 );
 
-/** Who is told about a company's submissions. Since 10460 it decides notices only: every payroll administrator reviews. */
+/** Who is told about a company's submissions. Since 10480 it decides notices only: every payroll administrator reviews. */
 export const payrollTxnSubmissionReviewer = pgTable(
   'payroll_txn_submission_reviewer',
   {
@@ -8203,7 +8203,7 @@ export const payrollTxnSubmission = pgTable(
     cutoffOn: date('cutoff_on'),
     importJobId: uuid('import_job_id'),
     purgedAt: timestamp('purged_at', { withTimezone: true }),
-    // 10460: the payroll cycle the rows are meant for. Null is the regular payroll, as every earlier submission.
+    // 10480: the payroll cycle the rows are meant for. Null is the regular payroll, as every earlier submission.
     payrollCycleId: uuid('payroll_cycle_id').references(() => payrollCycle.id),
   },
   (t) => [
@@ -8240,7 +8240,7 @@ const submissionChild = (t: { submissionId: AnyPgColumn; tenantId: AnyPgColumn; 
   foreignKey({ name, columns: [t.submissionId, t.tenantId, t.companyId, t.submitterUserId],
     foreignColumns: [payrollTxnSubmission.id, payrollTxnSubmission.tenantId, payrollTxnSubmission.companyId, payrollTxnSubmission.submittedBy] });
 
-/** 10460: the configurations a submission was sent under, once per round, with their name, Master Persons and permitted Pay
+/** 10480: the configurations a submission was sent under, once per round, with their name, Master Persons and permitted Pay
  *  Items at that moment. Written only by the status guard while sending (app.payroll_txn_submission_record_use). */
 export const payrollTxnSubmissionConfigUse = pgTable(
   'payroll_txn_submission_config_use',

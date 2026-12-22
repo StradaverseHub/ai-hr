@@ -25,7 +25,7 @@
  *    statements, the cut-off save is measured as submissionSettingsAction, the detail page reads one page of rows with
  *    the count, duplicates and import job folded into its header statement, and the possible-duplicate definer
  *    (app.payroll_txn_submission_duplicates) is timed over the 500-row submission against the 600 others of its month.
- *  - 10460 (plan revision 2, db/migrations/10460_payroll_txn_submission_config.sql): the new configuration tables' rules and
+ *  - 10480 (plan revision 2, db/migrations/10480_payroll_txn_submission_config.sql): the new configuration tables' rules and
  *    the altered grant and submission rules are timed on the settings page's and the pages' real statements; the
  *    configuration set (app.payroll_txn_config_ids) is one InitPlan per statement; the Master Person's list
  *    (app.payroll_txn_master_submissions) is timed over every submission of the group.
@@ -277,7 +277,7 @@ describe('6e7d2d2f: the Transaction Submission pages at group scale',()=>{
   await expect(serverTreeSnapshot(createElement(OldSettingsPage,{searchParams:Promise.resolve({company:fixture.singleCompanyId})}))).rejects
    .toMatchObject({digest:expect.stringContaining(`/payroll/setup/transaction-submission?company=${fixture.singleCompanyId}`)});
 
-  // Migrations 10180 and 10460: the read rules on the pages' real statements.
+  // Migrations 10180 and 10480: the read rules on the pages' real statements.
   await timed('landing',landing.statements);
   await timed('coordinated',coordinated.statements);
   await timed('master detail',header.statements);

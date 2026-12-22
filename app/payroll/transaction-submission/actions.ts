@@ -40,7 +40,7 @@ import { todayInKualaLumpur } from '@/lib/hr-date';
  * review) and Payroll > Settings > Transaction Submission Settings. Every write and lookup goes through its ONE owner
  * (core/payroll-txn-submission.ts and core/payroll-txn-submission-config.ts, through the payroll pack), which re-checks
  * the caller's own access itself: the (company, Pay Item) pairs of a submitter, payroll administration of the company for
- * a reviewer, and of every company in a configuration. Row security and the status guard (10180, 10460) refuse again.
+ * a reviewer, and of every company in a configuration. Row security and the status guard (10180, 10480) refuse again.
  * The Payroll module must be on. VALUE-RETURNING (ADR 0181 decision 4): no revalidatePath, refresh or redirect; the
  * islands redraw the page below the frame themselves. A refusal answers with a stable code the screen translates.
  */

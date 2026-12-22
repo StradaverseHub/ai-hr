@@ -414,7 +414,7 @@ export async function deletePayrollCycle(ctx: SessionContext, id: string) {
       .select({ n: sql<number>`count(*)::int` })
       .from(payrollIndividualTxn)
       .where(eq(payrollIndividualTxn.intendedCycleId, id));
-    // 6e7d2d2f (10460) — Transaction Submissions that name this cycle, with the same foreign key behind the count.
+    // 6e7d2d2f (10480) — Transaction Submissions that name this cycle, with the same foreign key behind the count.
     const [submissionRefs] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(payrollTxnSubmission)

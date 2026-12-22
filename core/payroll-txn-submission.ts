@@ -1,6 +1,6 @@
 /**
  * Board 6e7d2d2f — Payroll > Transaction Submission. The ONE owner of every write to the submission tables (migrations
- * 10180, 10210 and 10460): submissions and their rows, attachments, the status machine and the start of a transfer. Who
+ * 10180, 10210 and 10480): submissions and their rows, attachments, the status machine and the start of a transfer. Who
  * may submit what is owned by core/payroll-txn-submission-config.ts (named configurations). The transfer itself is the
  * bulk-job kind in core/payroll-txn-submission-transfer.ts, which writes each row through Individual Transaction's own writer.
  *
@@ -888,7 +888,7 @@ export async function submitSubmission(s: SessionContext, p: { id: unknown; expe
       from payroll_txn_submission_line l where l.submission_id = ${row.id}::uuid`);
     const cutoffOn = submissionCutoffDate(row.pay_period, row.cutoff_day ?? null);
     const late = isLateSubmission(p.today, cutoffOn);
-    // The status guard (10460) records which configurations it is sent under, with their name, Master Persons and Pay Items
+    // The status guard (10480) records which configurations it is sent under, with their name, Master Persons and Pay Items
     // now, in this same change, and refuses to send a Pay Item none of them permits.
     const version = await bumpTx(tx, row, sql`status = ${next}, round = ${round}, submitted_at = now(), decided_by = null, decided_at = null, decision_reason = null,
       late = ${late}, cutoff_on = ${cutoffOn}::date`);
