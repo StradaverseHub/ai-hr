@@ -136,4 +136,34 @@ describe.each([{ label: 'employment-backed', employed: true }, { label: 'NULL-em
       expect(await snapshot(binding.id)).toEqual(before);
     }
   });
+
+  // 773bab8f, 18 Dec 2026: build-complete on an item still `approved` appended an event, moved nothing
+  // and reported success. A transition whose status guard matches nothing must now RAISE and write nothing.
+  it.each([
+    { op: operations[1], from: 'planned', expected: 'approved' },
+    { op: operations[2], from: 'approved', expected: 'building' },
+    { op: operations[1], from: 'building', expected: 'approved' },
+  ])('$op.name on an item that is $from refuses, naming both statuses, and records nothing', async ({ op, from, expected }) => {
+    const binding = await report(employed);
+    await setFeedbackPlan(adminCtx(base), { feedbackId: binding.id, plan: 'Fictional plan for a refused transition.' });
+    if (from !== 'planned') await approveFeedbackPlan(adminCtx(base), { feedbackId: binding.id });
+    if (from === 'building') await startFeedbackBuild(adminCtx(base), { feedbackId: binding.id });
+    const before = await snapshot(binding.id);
+    expect(before.requests[0].status).toBe(from);
+    const error = await runCaptured(captureSql(() => op.send(binding))).then(() => null, (e: unknown) => e);
+    expect(pgSqlState(error)).toBe('P0001');
+    const message = pgErrorChain(error).map(e => e.message).join(' | ');
+    expect(message).toContain(`was NOT moved to`);
+    expect(message).toContain(`it is ${from}, and ${op.name} needs an item in ${expected}`);
+    expect(await snapshot(binding.id)).toEqual(before);
+  });
+
+  it('the CLI surfaces psql\'s refusal as its own error rather than "Command failed: ssh"', async () => {
+    const binding = await report(employed);
+    const reason = `Feedback ${binding.id} was NOT moved to done: it is approved, and build-complete needs an item in building. Nothing was recorded: no status change, no event.`;
+    transport.run.mockImplementation(() => {
+      throw Object.assign(new Error('Command failed: ssh fictional'), { status: 3, stderr: `psql:<stdin>:9: ERROR:  ${reason}\nCONTEXT:  PL/pgSQL function inline_code_block line 6 at RAISE\n` });
+    });
+    expect(() => markBuildCompleted({ ...binding, buildRef })).toThrow(reason);
+  });
 });
