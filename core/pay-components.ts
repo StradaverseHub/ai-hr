@@ -1,4 +1,5 @@
 import { preparePayComponentCompaniesTx, assertPayComponentCompaniesTx } from './pay-component-company';
+import { assertAdminDelete } from './admin-delete-guard';
 import { payComponentAppliesToCompany } from '../lib/pay-component-company';
 import {normalizeFormulaDecimal} from '../lib/pay-formula-language';
 import {createHash} from 'node:crypto';
@@ -2002,7 +2003,8 @@ export function seedOvertimeMultipliers(
  * should use archivePayComponent to retire an in-use component instead. RLS confines all reads/writes to
  * the tenant + admin.
  */
-export function deletePayComponent(ctx: SessionContext, id: string) {
+export async function deletePayComponent(ctx: SessionContext, id: string) {
+  assertAdminDelete(ctx);
   ctx=capturePayCatalogContext(ctx);
   return withTenant(ctx, async (tx) => {
     await lockPayComponentCatalogTx(tx,ctx);

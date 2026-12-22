@@ -446,7 +446,7 @@ export async function setCompanyLogoAction(formData: FormData) {
 }
 
 export async function removeCompanyLogoAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   const companyId = String(formData.get('companyId'));
   try {
     await removeCompanyLogo(s, { companyId });
@@ -731,7 +731,7 @@ export async function archiveDepartmentAction(formData: FormData) {
 }
 
 export async function deleteDepartmentAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await deleteDepartment(s, { id: String(formData.get('id')) });
   } catch (e) {
@@ -1684,7 +1684,7 @@ export async function archivePositionAction(fd: FormData) {
   ok(ORG);
 }
 export async function deletePositionAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try { await deletePosition(s, { id: String(fd.get('id')) }); } catch (e) { fail(ORG, e); }
   ok(ORG);
 }
@@ -1702,7 +1702,7 @@ export async function archiveCostCenterAction(fd: FormData) {
   ok(ORG);
 }
 export async function deleteCostCenterAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try { await deleteCostCenter(s, { id: String(fd.get('id')) }); } catch (e) { fail(ORG, e); }
   ok(ORG);
 }
@@ -2607,7 +2607,7 @@ export async function duplicateLeaveTypeAction(fd: FormData) {
   redirect(`/admin/leave-config/policy?toast=${encodeURIComponent(t('done', { tables: created!.tablesCopied }))}#type-${created!.id}`);
 }
 export async function deleteLeaveTypeAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try { await deleteLeaveType(s, { id: String(fd.get('id')) }); } catch (e) { fail(LEAVE, e); }
   ok(LEAVE);
 }

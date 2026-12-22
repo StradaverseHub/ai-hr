@@ -1,5 +1,6 @@
 'use server';
 
+import { requireAdmin } from '@/lib/authz';
 import { publicErrorMessage } from '@/lib/public-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -127,6 +128,6 @@ export async function setStatusAction(formData: FormData) {
 }
 
 export async function deleteCardAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   await run(() => deleteCard(s, { id: String(formData.get('id') ?? '') }).then(() => undefined), 'deleted', formData);
 }

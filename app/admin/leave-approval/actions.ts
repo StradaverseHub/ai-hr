@@ -147,7 +147,7 @@ export async function setApprovalTemplateActiveAction(formData: FormData) {
 
 /** Delete a template (only when nothing references it). */
 export async function deleteApprovalTemplateAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   const templateId = String(formData.get('templateId') ?? '');
   try {
     await deleteApprovalTemplate(s, templateId);
