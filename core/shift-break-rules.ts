@@ -18,9 +18,8 @@
  *
  * `checkBreakRow` classifies ONE row against its shift; `findBreakOverlaps` sweeps every row that passed
  * (paid rows INCLUDED — two breaks sharing a minute is nonsense whether or not either is paid) using the
- * SAME anchor-to-shift-start rule core/roster.ts `replaceShiftOtWindows` already uses for the overtime
- * grid, so "22:00–02:00" and "01:00–03:00" are seen overlapping on a night shift exactly as two overtime
- * windows are. Two rows with IDENTICAL times anchor to the same point and a positive length makes them
+ * SAME anchor-to-shift-start rule the overtime windows are measured by (core/shift-ot-window.ts), so
+ * "22:00–02:00" and "01:00–03:00" are seen overlapping on a night shift. Two rows with IDENTICAL times anchor to the same point and a positive length makes them
  * overlap by construction, so "two identical breaks count as overlapping" falls out for free rather than
  * needing its own special case.
  */
@@ -111,8 +110,8 @@ export function checkBreakRow(row: BreakClock, shift: BreakRuleShift): BreakRowC
  * Every pair of rows that share a minute, among the rows that passed `checkBreakRow` (paid rows included).
  * Returns the ORIGINAL indices of each overlapping pair, in the order `rows` was given — enough to name
  * both rows in a refusal ("Break 2 overlaps Break 1"). Only ADJACENT pairs after sorting by anchored start
- * are reported, the same depth `replaceShiftOtWindows` reports at for the overtime grid: if any two
- * intervals in a set overlap, at least one adjacent pair in start order does too, so nothing real is missed.
+ * are reported: if any two intervals in a set overlap, at least one adjacent pair in start order does too, so
+ * nothing real is missed.
  */
 export function findBreakOverlaps(
   rows: readonly BreakClock[],

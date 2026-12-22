@@ -20,21 +20,22 @@ export async function ShiftWindowsState({ retiredFrom }: { retiredFrom: string |
 
 /** A shift's overtime windows as they are stored (shift_ot_window), in grid order. Read-only: they are no longer edited. */
 export async function ShiftWindowsTable({ windows }: { windows: ShiftWindowRow[] }) {
-  const t = await getTranslations('admin.attendancePolicy'), tw = await getTranslations('admin.shiftWindows');
+  const t = await getTranslations('admin.shiftWindows');
+  const tp = await getTranslations('admin.attendancePolicy');
   const number = (value: number | null) => value ?? '—';
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm" data-shift-windows>
         <thead className="text-left text-xs text-muted-foreground">
           <tr>
-            <th scope="col" className="py-1 pr-3 font-medium">{t('otWindowSeq')}</th>
-            <th scope="col" className="py-1 pr-3 font-medium">{t('otWindowLabel')}</th>
-            <th scope="col" className="py-1 pr-3 font-medium">{t('otWindowStart')}</th>
-            <th scope="col" className="py-1 pr-3 font-medium">{t('otWindowEnd')}</th>
-            <th scope="col" className="py-1 pr-3 text-right font-medium">{t('otWindowMin')}</th>
-            <th scope="col" className="py-1 pr-3 text-right font-medium">{t('otWindowMax')}</th>
-            <th scope="col" className="py-1 pr-3 text-right font-medium">{t('otWindowAdjustAfter')}</th>
-            <th scope="col" className="py-1 text-right font-medium">{t('otWindowAdjustDelta')}</th>
+            <th scope="col" className="py-1 pr-3 font-medium">{tp('otWindowSeq')}</th>
+            <th scope="col" className="py-1 pr-3 font-medium">{tp('otWindowLabel')}</th>
+            <th scope="col" className="py-1 pr-3 font-medium">{tp('otWindowStart')}</th>
+            <th scope="col" className="py-1 pr-3 font-medium">{tp('otWindowEnd')}</th>
+            <th scope="col" className="py-1 pr-3 text-right font-medium">{tp('otWindowMin')}</th>
+            <th scope="col" className="py-1 pr-3 text-right font-medium">{tp('otWindowMax')}</th>
+            <th scope="col" className="py-1 pr-3 text-right font-medium">{tp('otWindowAdjustAfter')}</th>
+            <th scope="col" className="py-1 text-right font-medium">{tp('otWindowAdjustDelta')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border tabular-nums">
@@ -43,7 +44,7 @@ export async function ShiftWindowsTable({ windows }: { windows: ShiftWindowRow[]
               <td className="py-1.5 pr-3 text-muted-foreground">{index + 1}</td>
               <td className="py-1.5 pr-3">{row.label ?? '—'}</td>
               <td className="py-1.5 pr-3">{row.startTime.slice(0, 5)}</td>
-              <td className="py-1.5 pr-3">{row.endNextDay ? tw('endNextDay', { time: row.endTime.slice(0, 5) }) : row.endTime.slice(0, 5)}</td>
+              <td className="py-1.5 pr-3">{row.endNextDay ? t('endNextDay', { time: row.endTime.slice(0, 5) }) : row.endTime.slice(0, 5)}</td>
               <td className="py-1.5 pr-3 text-right">{number(row.minMinutes)}</td>
               <td className="py-1.5 pr-3 text-right">{number(row.maxMinutes)}</td>
               <td className="py-1.5 pr-3 text-right">{number(row.adjustAfterMinutes)}</td>

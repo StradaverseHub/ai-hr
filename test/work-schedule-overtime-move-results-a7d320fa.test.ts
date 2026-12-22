@@ -1,7 +1,7 @@
 /** Board a7d320fa: the statutory overtime rates and each shift's overtime windows and premium changed screens, not
- * meaning. This file uses only the two save actions, the engine and the tables, so the SAME file runs on the code before
- * the move and after it; the figures are worked out by hand, never read back from the product.
- *  - what a save stores: the 'ot' override row, the shift's windows and its premium;
+ * meaning. The figures are worked out by hand, never read back from the product. Since cd72cebb the windows are no longer
+ * edited, so they are put in the table directly and only the premium is saved through its action.
+ *  - what a save stores: the 'ot' override row and the shift's premium;
  *  - what they pay: overtime minutes from the windows, the overtime amount and the SHIFT_DIFFERENTIAL amount;
  *  - a later save of either setting rewrites no attendance, payroll input, pay item or payslip already stored.
  * All names are invented. */
@@ -25,6 +25,7 @@ import {seedPayComponentCatalog} from '../core/pay-components';
 import {createBatch,generatePayslips,prefillOvertimeFromAttendance,prefillShiftDifferentialFromRoster} from '../core/payroll';
 import {assignShift,createShift} from '../core/roster';
 import {setStatutoryProfileMY} from '../localization/my/statutory';
+import {seedShiftOtWindows} from './helpers/shift-ot-windows';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
 let b:Base;
@@ -37,7 +38,6 @@ async function saved(run:()=>Promise<unknown>){
  try{await run();}catch(error){if(error instanceof Redirected){expect(error.path).not.toContain('error=');return;}throw error;}
  throw new Error('the action did not redirect');
 }
-const otWindow=(over:Record<string,string>={})=>JSON.stringify([{label:'Evening',startTime:'17:00',endTime:'23:59',endNextDay:false,minMinutes:'27',maxMinutes:'',adjustAfterMinutes:'90',adjustDeltaMinutes:'-30',...over}]);
 
 it('stores the same rows, pays the same amounts, and leaves every stored result alone',async()=>{
  const ctx=await entitledCtx(b);state.session=ctx;
@@ -47,7 +47,8 @@ it('stores the same rows, pays the same amounts, and leaves every stored result 
  await seedPayComponentCatalog(ctx);
  const shift=await createShift(ctx,{companyId:b.companyId,name:'Fictional Day',code:'A7D-DAY',startTime:'08:00:00',endTime:'17:00:00',breakMinutes:60,weeklyPattern:[1,2,3,4,5]});
 
- await saved(()=>saveShiftPayAction(form({shiftId:shift.id,otWindows:otWindow(),differentialKind:'flat_per_shift',differentialValue:'15'})));
+ await seedShiftOtWindows(b.tenantId,shift.id,[{label:'Evening',startTime:'17:00',endTime:'23:59',minMinutes:27,adjustAfterMinutes:90,adjustDeltaMinutes:-30}]);
+ await saved(()=>saveShiftPayAction(form({shiftId:shift.id,differentialKind:'flat_per_shift',differentialValue:'15'})));
  await saved(()=>setStatutoryComponentAction(form({body:'ot',version:'a7d-1',effectiveFrom:'2026-07-01',wageCeiling:'4500',restDayExcessMultiplier:'2.5',holidayExcessMultiplier:'3.5'})));
 
  const windows=await owner.db.select().from(schema.shiftOtWindow).where(eq(schema.shiftOtWindow.shiftId,shift.id)).orderBy(asc(schema.shiftOtWindow.sortOrder));
@@ -90,7 +91,7 @@ it('stores the same rows, pays the same amounts, and leaves every stored result 
  expect(before.attendance).toHaveLength(3);
 
  // Both settings change later: nothing already stored moves.
- await saved(()=>saveShiftPayAction(form({shiftId:shift.id,otWindows:otWindow({id:windows[0].id,minMinutes:'',adjustAfterMinutes:'',adjustDeltaMinutes:''}),differentialKind:'flat_per_shift',differentialValue:'50',confirmClear:'1'})));
+ await saved(()=>saveShiftPayAction(form({shiftId:shift.id,differentialKind:'flat_per_shift',differentialValue:'50'})));
  await saved(()=>setStatutoryComponentAction(form({body:'ot',version:'a7d-2',effectiveFrom:'2026-08-01',wageCeiling:'4000',restDayExcessMultiplier:'3',holidayExcessMultiplier:'4'})));
  expect(await stored()).toEqual(before);
 },180_000);
