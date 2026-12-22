@@ -16,7 +16,7 @@ import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {client,withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
-import type {BulkJobRow} from '../core/bulk-job-worker';
+import type {BulkJobRow} from '../core/bulk-job';
 import {shiftWindowComparisonJobHandler} from '../core/shift-ot-window-comparison-job';
 import {shiftWindowRetirementView} from '../core/shift-ot-window-retirement';
 import {closedMonthsRange} from '../lib/shift-ot-window-retirement';
