@@ -308,8 +308,21 @@ describe('who gets it', () => {
     });
     expect([...await asAgent(sql`select id from app.leave_waiting_outside('leave.application')`)]).toEqual([]);
     expect([...await asAgent(sql`select id from app.leave_requests_waiting_outside(${id}::uuid,1)`)]).toEqual([]);
+    // No window either, and no row of one. The table also refuses an acting session itself (test/agent-run-acting.test.ts).
+    const windows = async () => (await owner.client<{ n: number }[]>`select count(*)::int as n from app.leave_decision_window`)[0]!.n;
+    const none = await windows();
     expect([...await asAgent(sql`select app.open_leave_decision('leave.application',${id}::uuid) as opened`)]).toEqual([{ opened: false }]);
+    expect(await windows()).toBe(none);
     expect((await waitingFor(f.daniel)).requests).toEqual([id]);
+    // The person decides the same request, which leaves one row; then a cancellation, the same way.
+    await approve(f.daniel, id);
+    const decided = await windows();
+    expect(decided).toBe(none + 1);
+    const cancellation = await f.cancel(f.nurul, id, [MON]);
+    expect([...await asAgent(sql`select id from app.leave_waiting_outside('leave.cancellation')`)]).toEqual([]);
+    expect([...await asAgent(sql`select app.open_leave_decision('leave.cancellation',${cancellation}::uuid) as opened`)]).toEqual([{ opened: false }]);
+    expect(await windows()).toBe(decided);
+    expect((await waitingFor(f.daniel)).cancellations).toEqual([cancellation]);
   });
 });
 
