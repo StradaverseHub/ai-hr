@@ -18,7 +18,8 @@ import {dayFromToday} from './auto-preplanned-setting-fixture';
 
 /** A 09:00 to 18:00 shift every day of the week, in the given Schedule Group. */
 export async function weekShiftIn(b:Base,ruleId?:string){
- return (await createShift(adminCtx(b),{code:'JR_'+randomUUID().slice(0,6),name:'Fictional 09:00 to 18:00',startTime:'09:00',endTime:'18:00',breakMinutes:0,weeklyPattern:[1,2,3,4,5,6,7],...(ruleId?{ruleId}:{})})).id;
+ const code='JR_'+randomUUID().slice(0,6);
+ return (await createShift(adminCtx(b),{code,name:`Fictional 09:00 to 18:00 ${code}`,startTime:'09:00',endTime:'18:00',breakMinutes:0,weeklyPattern:[1,2,3,4,5,6,7],...(ruleId?{ruleId}:{})})).id;
 }
 let icNumbers=1000;
 /** Someone Payroll can pay: RM 5,000 a month. */

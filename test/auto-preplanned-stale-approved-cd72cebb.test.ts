@@ -14,7 +14,8 @@
  *
  * Everyone works 09:00 to 18:00 and clocks out at 19:30; the plan is 18:00 to 20:00. RM 12 an hour × 1.5, so the 90 minutes are
  * RM 27.00. Real PostgreSQL, workflows, worker ticks, clockings and payslips. A setting only accepts a future start by the database
- * clock, so dates are counted from the real today and the process clock moves ahead. All names are invented.
+ * clock, so dates are counted from the real today and the process clock moves ahead. A clock-in is recorded while its date is not
+ * the process clock's today: the database takes the personnel facts of a day on its own today only. All names are invented.
  */
 import {and,eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
@@ -83,7 +84,7 @@ describe('after a change of the Overtime Setting',()=>{
   onDay(2);await intersect();
   expect((await drain(b)).result).toMatchObject({outdated:1,outdatedPlans:[{id:plan.id,date,cause:'settingChanged',approved:true}]});
   // The morning of the day itself: clocked in, and Payroll is processed.
-  onDay(4);await clock(who.employmentId,date,'in');
+  await clock(who.employmentId,date,'in');onDay(4);
   const batch=await runOf(date);
   expect(await heldBy(batch)).toEqual([['Fictional Ahead',date,['withdraw','correct']]]);
   expect(await effectOf(plan.id)).toEqual({outcome:'filedAgain',tooOld:null});
@@ -197,7 +198,7 @@ describe('ending a request that waited on a day already worked counts the day to
   const planned=await payableWorker(b,ctx,shiftId,'Fictional A Auto Plan',departmentId),asked=await payableWorker(b,ctx,await weekShiftIn(b,ruleId),'Fictional B Own Request',departmentId);
   await switchOn(ctx,shiftId,'18:00','20:00',day(1));await drain(b);
   const waiting=[{who:planned,id:planOn(await autoPlansOf(planned.employmentId),date,'pending').id},{who:asked,id:await requestOvertime(b,asked,date)}];
-  onDay(2);await p.beforeWork?.();for(const {who} of waiting)await clocked(who.employmentId,date);
+  onDay(1);await p.beforeWork?.();for(const {who} of waiting)await clocked(who.employmentId,date);
   onDay(3);return waiting;
  }
  const marks=(waiting:{who:{employmentId:string}}[],date:string)=>Promise.all(waiting.map(({who})=>markOf(who.employmentId,date)));

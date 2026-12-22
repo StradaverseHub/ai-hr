@@ -119,7 +119,7 @@ describe('a Replacement Credit claim and a waiting auto plan',()=>{
   await switchOn(ctx,shiftId,'17:00','19:30');
   const {result}=await drain(b);
   expect(planOn(await autoPlansOf(employmentId),MONDAY),'one row, never withdrawn').toMatchObject({id:plan.id,status:'pending',plannedStartTime:'16:00:00',plannedEndTime:'19:00:00'});
-  expect(result).toMatchObject({withdrawn:WORKING_DAYS.length-1,created:WORKING_DAYS.length-1,skipped:0,refused:1,refusals:[{date:MONDAY,message:expect.stringContaining('01-Feb-2027')}]});
+  expect(result).toMatchObject({withdrawn:WORKING_DAYS.length-1,created:WORKING_DAYS.length-1,skipped:0,refused:1,refusals:[{date:MONDAY,message:expect.stringContaining('A Replacement Credit request is already open')}]});
   expect(await statusOf(claim.requestId)).toBe('pending');
   await decideReplacementLeaveRequest(ctx,{requestId:claim.requestId,decision:'rejected'});
   expect((await runNightly(b,ctx)).result).toMatchObject({withdrawn:1,created:1,refused:0});
