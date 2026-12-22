@@ -1,3 +1,21 @@
+# AI-native phase 4: a customer's own teams (P4-3), 22 December 2026
+
+Reserve `10490_ai_own_teams`, journal index `13890`, timestamp `1795495010490`, SQL SHA-256
+`d494c1c7371c81a7c39d9688287cb6572199d600fac6245a4a8559009e549cc3`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Five-digit numbering. Built on `16d0913662` (the AI-native stack over main `411b8dc50a`, whose journal
+ends at `10360_person_statutory_admin_scope`, index `13760`). `node .github/ci/check-migration-collisions.mjs --local --next`
+over main and 398 recent branch journals found the highest claim at `10480_leave_approver_turn_access`, so 10490 is the next
+free slot. Every lower five-digit migration that ships must reach an installation before this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Additive: one new table, `ai_own_team` (a team a group administrator built from AI Centre's loops: name, job, loop keys,
+members with their duty, autonomy choice; archived, never deleted), with forced row security, three policies (read: a
+group administrator, or a member; insert and update: a current group administrator as themselves, never an agent), grants
+(`SELECT, INSERT, UPDATE` to `ai_hr_app`, nothing to the public role), one partial unique index on the active names and
+the 9520 person-only trigger. No existing table, row, policy or function changes; no data script. This entry carries no
+deployment authority.
+
 # Leave: a half day on the first or last day of a multi-day leave (board b19e17cd, stage 1), 21 December 2026
 
 Reserve `10300_leave_half_day_edge`, journal index `13700`, timestamp `1795495010300`, SQL SHA-256

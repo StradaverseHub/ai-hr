@@ -2643,6 +2643,41 @@
           "unavailable": "Ini tidak dapat disimpan. Cuba lagi."
         }
       },
+      "own": {
+        "new": "Pasukan baharu",
+        "editTitle": "Ubah {name}",
+        "name": "Nama",
+        "job": "Tugas",
+        "jobHelp": "Tujuan pasukan, dalam beberapa perkataan.",
+        "loops": "Gelung",
+        "loopsHelp": "Pilih sekurang-kurangnya satu gelung AI Centre. Setiap gelung mengekalkan peringkatnya sendiri.",
+        "dialHelp": "Disimpan bersama pasukan untuk masa gelungnya berjalan. Buat masa ini ia tidak mengubah apa-apa.",
+        "save": "Simpan pasukan",
+        "cancel": "Batal",
+        "edit": "Ubah",
+        "editNamed": "Ubah {name}",
+        "archive": "Arkibkan",
+        "archiveNamed": "Arkibkan {name}",
+        "archiveConfirm": "Arkibkan {name}? Ia tidak lagi ditunjukkan di sini. Gelungnya dan rekodnya tidak berubah.",
+        "archiveYes": "Arkibkan pasukan",
+        "created": "Pasukan dicipta.",
+        "note": "Dibina oleh kumpulan anda daripada gelung AI Centre sendiri. Ia belum menjalankan apa-apa, dan menjadi ahlinya tidak memberi akses baharu.",
+        "loopFrom": "Daripada {team}",
+        "membersOf": "Ahli {name}",
+        "refused": {
+          "access": "Hanya pentadbir kumpulan boleh mengubah pasukan anda sendiri.",
+          "off": "Pasukan anda sendiri belum dihidupkan di sini.",
+          "full": "Kumpulan anda sudah mempunyai 20 pasukan sendiri. Arkibkan satu dahulu.",
+          "duplicate": "Pasukan lain sudah menggunakan nama ini.",
+          "notFound": "Pasukan ini telah diarkibkan atau diubah. Muat semula halaman.",
+          "name": "Beri pasukan nama sehingga 80 aksara.",
+          "job": "Nyatakan tugas pasukan dalam 200 aksara atau kurang.",
+          "loops": "Pilih sekurang-kurangnya satu gelung.",
+          "members": "Pilih sehingga 20 ahli dengan log masuk aktif, setiap orang sekali bagi setiap tugas.",
+          "dial": "Pilih Mati, Cadangkan atau Tanya dahulu.",
+          "unavailable": "Ini tidak dapat disimpan. Cuba lagi."
+        }
+      },
       "efficiency": {
         "open": "Kecekapan",
         "back": "Kembali ke Pasukan",

@@ -35,9 +35,13 @@ vi.mock('../core/entitlements',()=>({isModuleEnabled:()=>true,isModuleEnabledOrF
 vi.mock('../core/loops/payroll-cycle-views',()=>({payrollCycleOverview:async(_ctx:unknown,options:{period?:string})=>{
  state.reads.push(options.period);return {period:'2026-11',companies:state.companies,audit:null};}}));
 vi.mock('../core/teams/settings',()=>({readTeam:async()=>state.team}));
-const posts=vi.hoisted(()=>({prepare:vi.fn(),confirm:vi.fn(),discard:vi.fn(),dial:vi.fn(),add:vi.fn(),remove:vi.fn(),search:vi.fn()}));
+// A customer's own teams (P4-3) are off here; test/own-teams.dom.test.tsx draws them.
+vi.mock('../core/teams/own-teams',()=>({readOwnTeams:async()=>({enabled:false})}));
+vi.mock('../app/control-tower/teams/own-teams-scope',()=>({ownTeamsCompanyIds:async()=>[]}));
+const posts=vi.hoisted(()=>({prepare:vi.fn(),confirm:vi.fn(),discard:vi.fn(),dial:vi.fn(),add:vi.fn(),remove:vi.fn(),search:vi.fn(),create:vi.fn(),edit:vi.fn(),archive:vi.fn()}));
 vi.mock('../app/control-tower/teams/actions',()=>({prepareStartRunAction:posts.prepare,confirmStartRunAction:posts.confirm,discardStartRunAction:posts.discard,
- setTeamDialAction:posts.dial,addTeamMemberAction:posts.add,removeTeamMemberAction:posts.remove,searchTeamLoginsAction:posts.search}));
+ setTeamDialAction:posts.dial,addTeamMemberAction:posts.add,removeTeamMemberAction:posts.remove,searchTeamLoginsAction:posts.search,
+ createOwnTeamAction:posts.create,editOwnTeamAction:posts.edit,archiveOwnTeamAction:posts.archive}));
 import TeamsPage from '../app/control-tower/teams/page';
 
 const check=(key:string,open=0,waiting=0)=>({key,status:'open',open,waiting,warnings:0,info:0});
