@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import type { SessionContext } from '@/db/client';
+import { formatDmy } from '@/lib/date-display';
 import { formatMinutesToHM } from '@/lib/overtime-duration';
 import { keysetPageState, pageHref, parseKeysetPageQuery } from '@/lib/pagination';
 import {
@@ -52,6 +53,7 @@ export async function OvertimeRecordsView({
   const t = await getTranslations('me');
   const attendanceLabels = await getTranslations('attendance');
   const historyT = await getTranslations('attendanceHistory');
+  const weekday = new Intl.DateTimeFormat(await getLocale(), { weekday: 'short', timeZone: 'UTC' });
   const status: OwnOvertimeRecordStatus | undefined = OWN_OVERTIME_RECORD_STATUSES.includes(searchParams.status as never)
     ? (searchParams.status as OwnOvertimeRecordStatus)
     : undefined;
@@ -137,7 +139,7 @@ export async function OvertimeRecordsView({
                 const a = r.application;
                 return (
                   <tr key={r.id} data-record-date={r.date} data-record-status={r.status}>
-                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{r.date}</td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{weekday.format(new Date(`${r.date}T00:00:00Z`))} {formatDmy(r.date)}</td>
                     <td className="whitespace-nowrap px-3 py-2">{TYPE_LABEL[r.type]}</td>
                     <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">
                       {a?.plannedStart && a.plannedEnd ? `${a.plannedStart} – ${a.plannedEnd}` : '—'}

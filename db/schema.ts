@@ -4953,7 +4953,7 @@ export const attendanceCorrection = pgTable(
     // correction filed by a person is never constrained by it.
     uniqueIndex('attendance_correction_auto_preplanned_uq')
       .on(t.tenantId, t.employmentId, t.attendanceDate)
-      .where(sql`auto_preplanned_shift_id is not null and status <> 'cancelled'`),
+      .where(sql`auto_preplanned_shift_id is not null and status in ('pending','approved','rejected')`),
     // ADR-0069 data-integrity: at most ONE pending request per (employment, date) — stops a clock-fix and a
     // separate OT-only request for the same date both approving and clobbering each other on the attendance
     // upsert. Partial unique so decided rows don't collide with a fresh request for the same date.

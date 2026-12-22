@@ -204,6 +204,15 @@ describe('one day', () => {
 });
 
 describe('own applications', () => {
+  it('cd72cebb: marks an overtime plan the shift made, and no other', async () => {
+    const f = fixture();
+    const overtime = { application: 'overtime', requestKind: 'self_overtime', asked: { checkIn: null, checkOut: null, requestedOtMinutes: 180, plannedStart: '16:00', plannedEnd: '19:00', clockEntries: null } };
+    f.apiGetPage.mockResolvedValue({ items: [summary({ ...overtime, autoPreplanned: true }), summary({ ...overtime, id: APP.replace(/a/g, 'b') })], nextCursor: null });
+    render(<f.AttendanceApplicationsScreen />);
+    expect(await screen.findByRole('button', { name: /attKindOvertime · attSourceAuto/ })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /attKindOvertime/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /attSourceAuto/ })).toHaveLength(1);
+  });
   it('lists the server’s rows with counts on the chips and opens detail', async () => {
     const f = fixture();
     render(<f.AttendanceApplicationsScreen />);

@@ -13,7 +13,9 @@
 --     existing row). No foreign key: a decided plan outlives a deleted shift. Written at insert only (the 0592 guard refuses
 --     any later change). A CHECK keeps it on overtime-only plans, and a partial unique index allows one auto plan per
 --     employee and date that is not cancelled, so two overlapping runs can never file a second one. The index covers auto
---     rows only: no plan or correction filed by a person is constrained by it.
+--     rows only: no plan or correction filed by a person is constrained by it. Its predicate names the three live statuses:
+--     'cancelled' was added to the type by 0424, and a value cannot be used in the transaction that adds it (a new
+--     installation applies every migration in one).
 --  3. One bulk_job_kind row for the job (tenant_queue: one runs at a time per customer, a later save is always admitted).
 --
 -- Access: row security enabled (not forced, as shift_ot_window's siblings). Read by an administrator; inserted by a group-wide
@@ -66,7 +68,7 @@ ALTER TABLE public.attendance_correction ADD CONSTRAINT attendance_correction_au
 ALTER TABLE public.attendance_correction VALIDATE CONSTRAINT attendance_correction_auto_preplanned_ck;
 --> statement-breakpoint
 CREATE UNIQUE INDEX attendance_correction_auto_preplanned_uq ON public.attendance_correction (tenant_id, employment_id, attendance_date)
- WHERE auto_preplanned_shift_id IS NOT NULL AND status <> 'cancelled';
+ WHERE auto_preplanned_shift_id IS NOT NULL AND status IN ('pending','approved','rejected');
 --> statement-breakpoint
 INSERT INTO public.bulk_job_kind(kind,scope_kind,exclusive,input_shape,input_max_bytes,finalize_owner)
 VALUES ('auto_preplanned_overtime',null,'tenant_queue','{"trigger":"string","shiftId":"string?"}',4096,false);

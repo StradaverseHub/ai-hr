@@ -26,6 +26,7 @@ import { addMonths, isMonthParam, monthRange } from '@/lib/roster-month';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { myWithdrawOvertimePlan } from '@/app/me/actions';
 import { autoPreplannedWithdrawalCause } from '@/lib/auto-preplanned-overtime';
+import { formatDmy } from '@/lib/date-display';
 import { OvertimeSource, Pill, REQUEST_STATUSES, statusLabel, type RequestStatus } from '../request-ui';
 import { OvertimeRecordsView } from './overtime-records-view';
 
@@ -494,7 +495,7 @@ export default async function SelfOvertimePage({
                       const autoWithdrawal = p.status === 'cancelled' ? autoPreplannedWithdrawalCause(p.cancellationReason) : null;
                       return (
                         <tr key={p.id}>
-                          <td className="px-3 py-2 tabular-nums">{p.attendanceDate}</td>
+                          <td className="whitespace-nowrap px-3 py-2 tabular-nums">{dowFmt.format(new Date(`${p.attendanceDate}T00:00:00Z`))} {formatDmy(p.attendanceDate)}</td>
                           <td className="px-3 py-2 tabular-nums text-muted-foreground">
                             {p.plannedStartTime && p.plannedEndTime
                               ? `${p.plannedStartTime.slice(0, 5)} – ${p.plannedEndTime.slice(0, 5)}`
