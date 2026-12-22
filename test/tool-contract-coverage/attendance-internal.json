@@ -231,6 +231,7 @@
  "rotationLookupFrom",
  "rotationLookupTx",
  "rotationScheduleRow",
+ "scheduleGroupAdministratorSql",
  "scheduleGroupDisplayName",
  "scheduleGroupEmployeeWhere",
  "scheduleGroupLookupFrom",

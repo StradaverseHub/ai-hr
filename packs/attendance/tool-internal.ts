@@ -58,7 +58,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'latenessMinutes','netScheduledMinutes','newScheduleMemo','normaliseMappingInput','normalizeWeekPattern','offlineClockPolicyRevision',
   'offlineEffectiveInstant','otByRate','otMonthToDateDuration','otSplitTotal','otherRateFromTrace','overtimeCalculationRows',
   'overtimeStarterIdentity','ownClockScheduleMemo','payableHoursForCycle','personalAttendanceStatus','punchOrderKey','radiusWarning','rateForDay',
-  'resolveApprovedOt','resolveGeofence','resolvedAttendanceRuleFrom','rotationLookupFrom','rotationScheduleRow','scheduleGroupDisplayName',
+  'resolveApprovedOt','resolveGeofence','resolvedAttendanceRuleFrom','rotationLookupFrom','rotationScheduleRow','scheduleGroupAdministratorSql','scheduleGroupDisplayName',
   'scheduleGroupEmployeeWhere','scheduleGroupLookupFrom','scheduleGroupRosterWhere','shiftDayKindFor','shiftSpan','splitOtMinutes','statusOf',
   'upgradeAllowanceEmployeeRules','upgradeAllowanceRules','validateAllowanceRules','weekPatternFor','weekPatternWorkingDayCount',
   'workingShiftSchedule','withAttendancePolicyPattern','attendancePolicyWithoutOwnRules']},

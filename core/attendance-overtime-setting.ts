@@ -21,7 +21,6 @@ import {ATTENDANCE_POLICY_DAY_CLASSES,validateStoredAttendanceGroupPolicy,type A
 import {scheduleOvertimeOwnRules,scheduleOvertimeSettingFromPolicy,scheduleOvertimeSettingPolicy,type ScheduleOvertimeSetting} from '../lib/schedule-overtime-setting';
 import type {OvertimePatternCalculationRules} from '../lib/overtime-pattern-calculation-rules';
 import {overtimeUuid} from '../lib/overtime-pattern-schema';
-import {scheduleGroupAdministratorSql} from './overtime-rules-switch';
 
 const MAX_COMPANIES=500;
 export type ScheduleOvertimeCompany={id:string;name:string};
@@ -53,6 +52,9 @@ function historyToken(rows:readonly Latest[],companyIds:readonly string[],covere
  const latest=new Map(rows.map(row=>[row.companyId,row.ordinal]));
  return createHash('sha256').update([...companyIds].sort().map(id=>`${id}:${latest.get(id)??0}`).join('|')+'#'+[...covered].sort().join('|')).digest('hex');
 }
+/** A Schedule Group administrator of the company in the row: who may set its overtime, and who may switch it over
+ * (core/overtime-rules-switch.ts overtimeRulesAdministratorTx). */
+export const scheduleGroupAdministratorSql=()=>sql<boolean>`(app.attendance_policy_principal_current() AND app.is_admin_for(${company.id}))`;
 async function adminCompaniesTx(tx:Tx,ctx:SessionContext):Promise<ScheduleOvertimeCompany[]>{
  const rows=await tx.select({id:company.id,name:company.legalName}).from(company)
   .where(and(eq(company.tenantId,ctx.tenantId),isNull(company.archivedAt),scheduleGroupAdministratorSql()))

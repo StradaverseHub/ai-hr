@@ -38,10 +38,10 @@ import {scheduleGroup,versionOne} from './helpers/overtime-rules-fixture';
 
 type Key='startOvertimeRulesCheckAction'|'acceptOvertimeRulesDifferencesAction'|'switchOvertimeRulesAction'|'saveScheduleGroupOvertimeSetting';
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- startOvertimeRulesCheckAction:{transactions:1,statements:30},
- acceptOvertimeRulesDifferencesAction:{transactions:1,statements:30},
- switchOvertimeRulesAction:{transactions:1,statements:30},
- saveScheduleGroupOvertimeSetting:{transactions:1,statements:30},
+ startOvertimeRulesCheckAction:{transactions:1,statements:10},
+ acceptOvertimeRulesDifferencesAction:{transactions:1,statements:7},
+ switchOvertimeRulesAction:{transactions:1,statements:15},
+ saveScheduleGroupOvertimeSetting:{transactions:1,statements:10},
 };
 type Persona='group'|'multi'|'single';
 const PERSONAS=['group','multi','single'] as const,GROUPS=12,DIFFERING=200;
