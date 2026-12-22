@@ -41,12 +41,12 @@ END;
 $source_guard$;
 --> statement-breakpoint
 -- The step's own kind and its alternates' kinds, each asked as core/leave.ts asks it (assertCanDecideAsApprover):
---   direct_manager: a stand-in of the employee's Direct Superior;
+--   direct_manager: a stand-in of the employee's Direct Superior (p_direct, which the caller below has asked already);
 --   manager_manager: a stand-in of that superior's own Direct Superior (never the superior themself);
 --   department_head / business_unit_head: a stand-in of the head of the employee's unit (0286).
 -- The authority functions check the period, the cover's module, task and company, and both people's employments. A
 -- Selected Employee, Payroll and HR have no stand-in. An alternate is a kind or {kind, employmentId}, as 10480 reads it.
-CREATE FUNCTION app.leave_stand_in_decides(p_subject uuid,p_kind text,p_alternates jsonb,p_task text) RETURNS boolean
+CREATE FUNCTION app.leave_stand_in_decides(p_subject uuid,p_kind text,p_alternates jsonb,p_task text,p_direct boolean) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT EXISTS(SELECT 1 FROM (
    SELECT p_kind AS kind
@@ -55,7 +55,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
     FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_alternates)='array' THEN p_alternates ELSE '[]'::jsonb END) AS a(entry)
   ) k
   WHERE CASE k.kind
-   WHEN 'direct_manager' THEN app.can_decide_via_delegation(p_subject,'leave',p_task)
+   WHEN 'direct_manager' THEN p_direct
    WHEN 'manager_manager' THEN EXISTS(SELECT 1 FROM public.reporting_line line
      WHERE line.subordinate_employment_id=p_subject AND line.tenant_id=app.current_tenant_id() AND line.line_type::text='administrative'
       AND line.superseded_at IS NULL AND line.valid_from<=current_date AND (line.valid_to IS NULL OR line.valid_to>current_date)
@@ -65,14 +65,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
    ELSE false END)
 $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION app.leave_stand_in_decides(uuid,text,jsonb,text) FROM PUBLIC,ai_hr_app;
+REVOKE ALL ON FUNCTION app.leave_stand_in_decides(uuid,text,jsonb,text,boolean) FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
 -- What waits for the caller as somebody's stand-in, among the employees they cannot see (p_target narrows to one; NULL
 -- means all). Owner only.
 CREATE FUNCTION app.leave_stand_in_targets(p_task text,p_target uuid) RETURNS TABLE(target_id uuid,employment_id uuid,step_id uuid)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 #variable_conflict use_column
-DECLARE v_tenant uuid:=app.current_tenant_id();v_person uuid;v_covered uuid[];candidates uuid[];
+DECLARE v_tenant uuid:=app.current_tenant_id();v_person uuid;v_covered uuid[];v_direct uuid[];candidates uuid[];
 BEGIN
  -- An AI agent working under a person's login is not that person's turn (10480).
  IF v_tenant IS NULL OR app.current_user_id() IS NULL OR app.ai_agent_acting_present() THEN RETURN; END IF;
@@ -91,6 +91,9 @@ BEGIN
  IF cardinality(candidates)=0 OR app.principal_snapshot_current() IS NOT TRUE THEN RETURN; END IF;
  SELECT u.person_id INTO v_person FROM public.app_user u WHERE u.id=app.current_user_id() AND u.tenant_id=v_tenant AND u.archived_at IS NULL;
  IF v_person IS NULL THEN RETURN; END IF;
+ -- For a list, whose Direct Superior's stand-in the caller is, asked once for all of them (0818, the same rule as
+ -- app.can_decide_via_delegation); asked per request it was the whole cost of this function.
+ IF p_target IS NULL THEN v_direct:=app.delegated_subject_ids('leave',p_task); END IF;
  RETURN QUERY
  WITH pending AS MATERIALIZED (
   SELECT q.id,q.employment_id,s.id AS step_id,s.approver_kind,s.approver_alternates,
@@ -122,7 +125,8 @@ BEGIN
     AND NOT EXISTS(SELECT 1 FROM related r WHERE r.id=w.employment_id)
  )
  SELECT u.id,u.employment_id,u.step_id FROM unseen u
-  WHERE app.leave_stand_in_decides(u.employment_id,coalesce(u.approver_kind,'direct_manager'),u.approver_alternates,p_task);
+  WHERE app.leave_stand_in_decides(u.employment_id,coalesce(u.approver_kind,'direct_manager'),u.approver_alternates,p_task,
+   CASE WHEN p_target IS NULL THEN u.employment_id=ANY(v_direct) ELSE app.can_decide_via_delegation(u.employment_id,'leave',p_task) END);
 END;
 $$;
 --> statement-breakpoint

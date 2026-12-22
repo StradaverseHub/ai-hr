@@ -91,14 +91,14 @@ describe('what waits for a stand-in', () => {
     expect(expected!.home).toBeGreaterThan(5);
     const covered = await measure('standIn', standIn, waiting);
     expect(covered.rows).toBe(expected!.home);
-    expect(covered.executionMs).toBeLessThan(500);
+    expect(covered.executionMs).toBeLessThan(250);
     const page = await measure('standIn, page', standIn, sql`select * from app.leave_cancellations_waiting_outside(null,200)`);
     expect(page.rows).toBe(expected!.home);
-    expect(page.executionMs).toBeLessThan(500);
+    expect(page.executionMs).toBeLessThan(250);
 
     const other = await measure('claims', claims, waiting);
     expect(other.rows).toBe(0);
-    expect(other.executionMs).toBeLessThan(500);
+    expect(other.executionMs).toBeLessThan(250);
     const admin = await measure('admin', fixture.personas.group, waiting);
     expect(admin.rows).toBe(0);
     expect(admin.executionMs).toBeLessThan(100);

@@ -2173,7 +2173,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.close_leave_decision()',app:true},
    // 10500 (a stand-in's final leave decision): the application opens a stand-in's window; the rule, what waits for a
    // stand-in and the two cancellation readers' shared source stay owner only.
-   {fn:'app.leave_stand_in_decides(uuid,text,jsonb,text)',app:false},
+   {fn:'app.leave_stand_in_decides(uuid,text,jsonb,text,boolean)',app:false},
    {fn:'app.leave_stand_in_targets(text,uuid)',app:false},
    {fn:'app.leave_cancellation_turn_targets(uuid)',app:false},
    {fn:'app.open_leave_stand_in_decision(text,uuid)',app:true},

@@ -1,7 +1,7 @@
 # Leave: a stand-in gives the final decision and decides leave cancellations, 22 December 2026
 
 Reserve `10500_leave_stand_in_final_decision`, journal index `13900`, timestamp `1795495010500`, SQL SHA-256
-`01daf1ad9dd34d599d8f664e1d2e99a17998bba048402d0e10d8da39ef6ceb5e`. PROVISIONAL and temporary: it
+`3497b1e4c192e66d699d56dfb7646c72ef48e968971466de40d43e082174d5c4`. PROVISIONAL and temporary: it
 moves to 10430 with PR 656 (`10430_leave_stand_in_final_decision`, index `13830`, timestamp `1795495010430`, assigned by the
 release coordinator), in the change that merges PR 656's own move to 10420. 10500 belongs to the AI own-teams work, so a clash
 on it is expected until then. Built on `claude/leave-named-approver-access`, whose journal ends at

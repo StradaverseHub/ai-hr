@@ -293,7 +293,7 @@ describe('the decision window of a stand-in', () => {
     expect(await run(sara, [sql`select app.open_leave_decision('leave.application',${id}::uuid) as v`, sees(f.nurul)])).toEqual([false, 0]);
   });
   it('the rule and the target lists are out of the application\'s reach', async () => {
-    for (const forbidden of [sql`select app.leave_stand_in_decides(${f.nurul.employmentId}::uuid,'direct_manager',null,'leave.application')`,
+    for (const forbidden of [sql`select app.leave_stand_in_decides(${f.nurul.employmentId}::uuid,'direct_manager',null,'leave.application',true)`,
       sql`select * from app.leave_stand_in_targets('leave.cancellation',null)`, sql`select * from app.leave_cancellation_turn_targets(null)`]) {
       const refused = await withTenant(sara.ctx, (tx) => tx.execute(forbidden)).then(() => null, (error: { cause?: { code?: string }; code?: string }) => error.cause?.code ?? error.code);
       expect(refused).toBe('42501');
