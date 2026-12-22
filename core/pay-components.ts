@@ -1,4 +1,5 @@
 import { preparePayComponentCompaniesTx, assertPayComponentCompaniesTx } from './pay-component-company';
+import { assertAdminDelete } from './admin-delete-guard';
 import { payComponentAppliesToCompany } from '../lib/pay-component-company';
 import {normalizeFormulaDecimal} from '../lib/pay-formula-language';
 import {createHash} from 'node:crypto';
@@ -2003,6 +2004,7 @@ export function seedOvertimeMultipliers(
  * the tenant + admin.
  */
 export function deletePayComponent(ctx: SessionContext, id: string) {
+  assertAdminDelete(ctx);
   ctx=capturePayCatalogContext(ctx);
   return withTenant(ctx, async (tx) => {
     await lockPayComponentCatalogTx(tx,ctx);
