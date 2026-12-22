@@ -79,25 +79,26 @@ type Key='landing'|'create'|'review'|'detail'|'masterDetail'|'settings'|'oldAddr
  * raising one needs an ADR note. First recorded from alpha-focused-checks run 50256686134 on this branch (the maxima
  * measured there). Plan revision 2 keeps every one of them on the page that took the work over (landing: the submitter's own
  * page; review: HR's list; settings: the configurations page) and adds three keys: the submitter's page with the create form
- * open (one read more), the header a Master Person opens, and the two addresses that only redirect. */
+ * open (one read more), the header a Master Person opens, and the two addresses that only redirect. The settings page and
+ * the edit action are recorded lower than before (run 51023299313). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  landing:{transactions:3,statements:7},
  create:{transactions:4,statements:9},
  review:{transactions:3,statements:7},
  detail:{transactions:2,statements:8},
  masterDetail:{transactions:3,statements:6},
- settings:{transactions:4,statements:11},
- oldAddress:{transactions:2,statements:4},
+ settings:{transactions:4,statements:9},
+ oldAddress:{transactions:1,statements:2},
  createSubmissionAction:{transactions:1,statements:6},
  submissionLookupAction:{transactions:1,statements:2},
- submissionEditAction:{transactions:1,statements:10},
+ submissionEditAction:{transactions:1,statements:9},
  submissionAttachmentAction:{transactions:1,statements:6},
  submissionReviewAction:{transactions:1,statements:5},
  submissionSettingsAction:{transactions:1,statements:8},
 };
 /** Ceilings for one statement reading a submission table (ms on the CI runner, EXPLAIN ANALYZE overhead included). */
 const PLAN_LIMITS={executionMs:400,planningMs:400};
-const SUBMISSION_TABLE=/payroll_txn_(submission|submitter)/;
+const SUBMISSION_TABLE=/payroll_txn_(submission|submitter|master_submissions)/;
 const PERIOD='2026-11';
 let b:Base,fixture:ScaleFixture;
 let submitter:SessionContext,master:SessionContext,componentId:string,bigId:string,smallId:string,configId:string;
