@@ -242,10 +242,10 @@ export async function saveSubmissionConfig(s: SessionContext, p: SubmissionConfi
         await tx.execute(sql`insert into payroll_txn_submission_config (id, tenant_id, name, description, active, created_by, updated_by)
           values (${id}::uuid, ${s.tenantId}::uuid, ${name}, ${description}, ${p.active}, ${actor}::uuid, ${actor}::uuid)`);
       }
-      await tx.execute(sql`with gone as (delete from payroll_txn_submission_config_master where config_id = ${id}::uuid and not (app_user_id = any (${uuidArray(masters)})))
-        insert into payroll_txn_submission_config_master (config_id, tenant_id, app_user_id, created_by)
-        select ${id}::uuid, ${s.tenantId}::uuid, u, ${actor}::uuid from unnest(${uuidArray(masters)}) u on conflict (config_id, app_user_id) do nothing`);
-      await tx.execute(sql`with gone as (delete from payroll_txn_submission_config_pay_item where config_id = ${id}::uuid and not (component_id = any (${uuidArray(components)})))
+      await tx.execute(sql`with gone_masters as (delete from payroll_txn_submission_config_master where config_id = ${id}::uuid and not (app_user_id = any (${uuidArray(masters)}))),
+          gone_items as (delete from payroll_txn_submission_config_pay_item where config_id = ${id}::uuid and not (component_id = any (${uuidArray(components)}))),
+          new_masters as (insert into payroll_txn_submission_config_master (config_id, tenant_id, app_user_id, created_by)
+            select ${id}::uuid, ${s.tenantId}::uuid, u, ${actor}::uuid from unnest(${uuidArray(masters)}) u on conflict (config_id, app_user_id) do nothing)
         insert into payroll_txn_submission_config_pay_item (config_id, tenant_id, component_id, created_by)
         select ${id}::uuid, ${s.tenantId}::uuid, c, ${actor}::uuid from unnest(${uuidArray(components)}) c on conflict (config_id, component_id) do nothing`);
       const [changed] = await tx.execute<{ added: AccessPair[] | null; removed: AccessPair[] | null }>(sql`

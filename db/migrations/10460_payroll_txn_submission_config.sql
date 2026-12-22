@@ -83,7 +83,7 @@ ALTER TABLE public.payroll_txn_submitter_grant ADD COLUMN config_id uuid;
 -- statements name the same one. ──
 INSERT INTO public.payroll_txn_submission_config (id, tenant_id, name, active, created_by, created_at, updated_by, updated_at)
 SELECT g.config_id, g.tenant_id,
-  'Submission access ' || row_number() OVER (PARTITION BY g.tenant_id ORDER BY c.legal_name, g.company_id, g.config_id) || ' - ' || btrim(left(c.legal_name, 80)),
+  btrim('Submission access ' || row_number() OVER (PARTITION BY g.tenant_id ORDER BY c.legal_name, g.company_id, g.config_id) || ' - ' || left(c.legal_name, 80)),
   true, g.created_by, g.created_at, g.created_by, g.created_at
 FROM (
   SELECT md5('payroll-txn-submission-config:' || s.company_id::text || ':' || s.items)::uuid AS config_id, s.tenant_id, s.company_id,

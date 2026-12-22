@@ -18,8 +18,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import {
-  SubmissionError, addSubmissionLine, createSubmission, getSubmission, importSubmissionLines, saveSubmitterGrant, searchSubmitterEmployees,
+  SubmissionError, addSubmissionLine, createSubmission, getSubmission, importSubmissionLines, searchSubmitterEmployees,
 } from '../packs/payroll/service';
+import { giveSubmissionAccess } from './helpers/payroll-submission-config';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
 
 const PERIOD = '2026-11';
@@ -80,7 +81,7 @@ beforeEach(async () => {
     .returning({ id: schema.appUser.id });
   await owner.db.insert(schema.roleAssignment).values({ tenantId: base.tenantId, appUserId: u.id, companyId: null, role: 'employee' });
   submitter = { ...(await entitledCtx(base, ['employee'])), userId: u.id, roles: ['employee'], grants: [{ role: 'employee', companyId: null }] };
-  await saveSubmitterGrant(admin, { companyId: base.companyId, appUserId: u.id, active: true, componentIds: [allowanceId] });
+  await giveSubmissionAccess(admin, { companyIds: [base.companyId], appUserId: u.id, componentIds: [allowanceId] });
 });
 
 describe('6e7d2d2f × a1412a3d: an Employee ID kept across a rehire names the right period', () => {

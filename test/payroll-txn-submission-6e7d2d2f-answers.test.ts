@@ -29,9 +29,10 @@ import { dispatchNotifications } from '../core/notifications';
 import { sweepPayrollTxnSubmissionRetention, submissionRetentionCutoff } from '../core/payroll-txn-submission-retention';
 import {
   SubmissionError, addSubmissionAttachment, addSubmissionLine, addSubmissionReviewer, createSubmission, decideSubmission, getSubmission, importSubmissionLines,
-  listSubmissions, payrollTxnSubmissionImportJobHandler, payrollTxnSubmissionTransferJobHandler, saveSubmissionCutoff, saveSubmitterGrant, startSubmissionTransfer,
-  submissionSettings, submitSubmission, withdrawSubmission,
+  listSubmissions, payrollTxnSubmissionImportJobHandler, payrollTxnSubmissionTransferJobHandler, saveSubmissionCutoff, startSubmissionTransfer,
+  submissionCompanySettings, submitSubmission, withdrawSubmission,
 } from '../packs/payroll/service';
+import { giveSubmissionAccess } from './helpers/payroll-submission-config';
 import { closeAll, entitledCtx, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
 
 const PERIOD = '2026-11';
@@ -100,7 +101,7 @@ beforeEach(async () => {
   allowanceId = c.id;
   submitter = await login('Fictional Site Clerk');
   reviewer = await login('Fictional Payroll Reviewer', 'hr_admin');
-  await saveSubmitterGrant(admin, { companyId: base.companyId, appUserId: submitter.userId, active: true, componentIds: [allowanceId] });
+  await giveSubmissionAccess(admin, { companyIds: [base.companyId], appUserId: submitter.userId, componentIds: [allowanceId] });
   await addSubmissionReviewer(admin, { companyId: base.companyId, appUserId: reviewer.userId });
 });
 
@@ -111,7 +112,7 @@ describe('6e7d2d2f answers A: the company cut-off day', () => {
     expect(await codeOf(saveSubmissionCutoff(admin, { companyId: base.companyId, cutoffDay: 0 }))).toBe('invalid');
     expect(await codeOf(saveSubmissionCutoff(admin, { companyId: base.companyId, cutoffDay: 32 }))).toBe('invalid');
     await saveSubmissionCutoff(admin, { companyId: base.companyId, cutoffDay: 15 });
-    expect((await submissionSettings(admin, base.companyId)).cutoffDay).toBe(15);
+    expect((await submissionCompanySettings(admin, base.companyId)).cutoffDay).toBe(15);
 
     // On the cut-off day: not late.
     const onTime = await draftWith([{ employmentId: worker.id, amount: '10.00' }]);
@@ -239,7 +240,7 @@ describe('6e7d2d2f answers E: imports above 2,000 rows', () => {
   it('registers the import kind in the default lane with a notice and a bounded kind row', async () => {
     expect(BULK_JOB_HANDLERS.filter((h) => h.kind === 'payroll_txn_submission_import')).toHaveLength(1);
     expect(bulkJobLaneOf('payroll_txn_submission_import')).toBe('default');
-    expect(BULK_JOB_NOTICES.payroll_txn_submission_import).toEqual({ messages: 'payrollTxnSubmissionImport', linkPath: '/payroll/transaction-submission' });
+    expect(BULK_JOB_NOTICES.payroll_txn_submission_import).toEqual({ messages: 'payrollTxnSubmissionImport', linkPath: '/payroll/my-transaction-submission' });
     const [kind] = await owner.client<{ exclusive: string; input_max_bytes: number; finalize_owner: boolean }[]>`
       select exclusive, input_max_bytes, finalize_owner from bulk_job_kind where kind = 'payroll_txn_submission_import'`;
     expect(kind).toEqual({ exclusive: 'creator', input_max_bytes: 1024, finalize_owner: false });
