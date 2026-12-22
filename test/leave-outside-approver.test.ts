@@ -234,12 +234,13 @@ describe('who gets it', () => {
   it.each(['hr_admin', 'payroll'] as const)('an HR Admin of another company does not clear a %s level here, so they cannot approve the leave alone', async (first) => {
     const omar = await f.hire('Omar Otherhr', 'employee', 'second');
     await owner.db.insert(schema.roleAssignment).values({ tenantId: f.b.tenantId, appUserId: omar.ctx.userId!, companyId: f.secondCompanyId, role: 'hr_admin' });
-    omar.ctx = { ...omar.ctx, roles: ['employee', 'hr_admin'] };
+    // The grants carry the company, as a login's do; roles alone would make an HR Admin of the whole group.
+    omar.ctx = { ...omar.ctx, roles: ['employee', 'hr_admin'], grants: [{ role: 'employee', companyId: null }, { role: 'hr_admin', companyId: f.secondCompanyId }] };
     await f.coverFor(f.manager, omar);
     await f.levels([first, f.named(omar)]);
     const id = await f.apply(f.nurul), before = await balance(f.nurul);
     const refusal = first === 'payroll' ? 'Only Payroll or HR can decide this leave request' : 'Only HR can decide this leave request';
-    expect((await directReads(omar, f.nurul)).requests, 'reads the request as a stand-in').toBe(1);
+    expect(await directReads(omar, f.nurul), 'reads the request as a stand-in, and not the employee').toEqual({ ...SEES_NOTHING, requests: 1, steps: 2, dates: expect.any(Number) });
     await expect(approve(omar, id)).rejects.toThrow(refusal);
     await expect(decideLeave(omar.ctx, { leaveRequestId: id, decision: 'rejected', rejectReason: 'Stock count' })).rejects.toThrow(refusal);
     expect(await waitingFor(omar)).toEqual(NOTHING);
