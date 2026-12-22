@@ -1,3 +1,33 @@
+# Domain events follow the HR administrator's companies (board 0bf0b3f9, owner "Narrow them (b)"), 22 December 2026
+
+Requested `10390_domain_event_admin_scope`, journal index `13790`, timestamp `1795495010390`, SQL SHA-256
+`374e1691fb7e796b1706302582310316e3d40cd88291e996c2b3f93516b7a9ac`. PROVISIONAL: the number is reserved through the release coordinator. Built on
+`claude/admin-scope-followup-0bf0b3f9` at `42d18c2ffe` (10380 on main `411b8dc50a`, where 10360 is merged). It must apply after `10380_admin_scope_followup` and every lower five-digit migration that ships;
+admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner.
+
+Changes `domain_event_read`'s administrator arm (guarded on its exact installed text), restates the 8040 definer
+`app.audit_filter_anchor_set()` and moves `app.audit_filter_pins_hold()`'s policy digest (both guarded on their 8040
+bodies), and adds one definer, `app.catalogue_codes_in_history(text)`, executable by `ai_hr_app` only. No table, data,
+role or command changes. Source reservation only; it carries no deployment authority.
+
+# Employee data access follow-up (board 0bf0b3f9): the other admin-scope rules, 22 December 2026
+
+Requested `10380_admin_scope_followup`, journal index `13780`, timestamp `1795495010380`, SQL SHA-256
+`4215181b39d0e8c44f426c80bcad4cb1daa6664e360c6970bbb6f04c804def49`. PROVISIONAL: reserved by the coordinator for this number; built on main `411b8dc50a`, where 10360 (PR 626) is merged. It must apply after `10360_person_statutory_admin_scope` (it reads
+`app.employed_person_ids()` and restates the WITH CHECK of the two rules 10360 scoped) and after a32e894e's `10370`, which
+lives on another branch and is not added here. Every lower five-digit migration that ships must reach an installation
+before this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted
+owner.
+
+Changes only existing row rules, each guarded by the exact text it replaces: the unscoped `app.is_admin()` arm of
+`employee_tp3_rls`, `tp1_relief_rls`, `employee_dependent_rls`, `person_emergency_contact_rls`, `person_photo_rls`,
+`overtime_assignment_employment_read`, `payroll_employee_result_history_rls` and `pii_key_rls` (USING and, where they have
+one, WITH CHECK), and the WITH CHECK of `person_rls` and `employee_statutory_my_rls`. `domain_event_read` is left as it is
+(owner decision, ADR-0182 Phase 2). No table, data, function, role or command changes; EXECUTE grants on existing readers
+only to roles already holding the affected tables. Source reservation only; it carries no deployment authority.
+
 # Leave: a half day on the first or last day of a multi-day leave (board b19e17cd, stage 1), 21 December 2026
 
 Reserve `10300_leave_half_day_edge`, journal index `13700`, timestamp `1795495010300`, SQL SHA-256
