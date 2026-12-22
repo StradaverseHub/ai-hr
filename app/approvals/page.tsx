@@ -188,8 +188,9 @@ export default async function ApprovalsPage({
 
 }) {
   const { s, scopeIds } = await scopedSession();
+  const admin=isAdmin(s),manager=(s.roles??[]).includes('manager');
   // An HR role decides only for the companies it was given for, so only a group-wide one decides every row on this page.
-  const admin=isAdmin(s),decidesAll=isGroupAdmin(s),manager=(s.roles??[]).includes('manager');
+  const decidesAll=isGroupAdmin(s);
   const attendanceOn=isModuleEnabledOrFalse(s,'attendance'),claimsOn=isModuleEnabledOrFalse(s,'claims');
   const {error,sort:sortParam,category:categoryParam,claimsPage,claimsSize,resignationPage,resignationSize,contractPage,contractSize,task,requestId,leaveFilter}=await searchParams;
 
