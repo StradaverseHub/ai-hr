@@ -30,7 +30,10 @@ import { isAdmin, isGroupAdmin, hasGrantFor, withEffectiveGrants } from '../lib/
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 import {calendarWindowDates} from '../lib/calendar-window';
 import {
+  approvalSourcesOf,
   approversOf,
+  expandApprovalChain,
+  expandLevelToSteps,
   FIXED_LEVEL_KINDS,
   LEVEL_KINDS,
   resolveApprovalDecision,
@@ -5404,7 +5407,9 @@ async function resolveRequestApprovalChain(tx: Tx, employmentId: string, leaveTy
   const decision =
     (await resolveLeaveRuleDecisionTx(tx, { employmentId, companyId, leaveTypeId, days })) ??
     (await resolveApprovalDecision(tx, companyId, leaveTypeId, { ...attr, gradeGroupId, days }));
-  return { companyId, chain: decision.levels, decision, attr };
+  // fda51b37 — `chain` is the steps the request runs: a sequential level counts once per step it compiles to, so the
+  // per-date gate never treats a one-level template that needs two decisions as a single-approver request.
+  return { companyId, chain: expandApprovalChain(decision.resolvedLevels).map((l) => l.kind), decision, attr };
 }
 
 /** The requester's company and current assignment, read together (d2736b4c: shared with the template
@@ -5456,10 +5461,12 @@ export function isMultiStepChain(chain: readonly string[]): boolean {
  *  now does too unless it is a plain Direct Superior level: the no-step path decides through the generic
  *  gate (the subject's administrative manager, a delegate or an HR admin), which is exactly what a plain
  *  Direct Superior level means, but would let the superior decide a level configured for, say, a selected
- *  employee or the department head. Like isMultiStepChain, it reads the chain BEFORE the drop rules. */
+ *  employee or the department head. Like isMultiStepChain, it reads the chain BEFORE the drop rules.
+ *  fda51b37: a sequential level is counted as the steps it compiles to (expandApprovalChain). */
 export function requiresApprovalSteps(levels: readonly ApprovalLevel[]): boolean {
-  if (levels.length !== 1) return levels.length > 1;
-  return levels[0].kind !== 'direct_manager' || levels[0].alternates.length > 0;
+  const steps = expandApprovalChain(levels);
+  if (steps.length !== 1) return steps.length > 1;
+  return steps[0].kind !== 'direct_manager' || steps[0].alternates.length > 0;
 }
 
 /** r293 — the org facts the chain's DROP RULES consult, read once per request. Nothing else decides
@@ -5756,7 +5763,8 @@ export async function previewApprovalChain(
     const resolved = await resolveRequestApprovalChain(tx, p.employmentId, p.leaveTypeId, days);
     if (!resolved) return null;
     const facts = await resolveChainFacts(tx, p.employmentId, resolved.attr, resolved.decision.resolvedLevels);
-    const levels = applyChainDropRules(resolved.decision.resolvedLevels, facts);
+    // fda51b37 — the steps the request would run, as prepareApprovalSteps writes them.
+    const levels = applyChainDropRules(expandApprovalChain(resolved.decision.resolvedLevels), facts);
     return {
       levels,
       source: resolved.decision.source,
@@ -5772,11 +5780,21 @@ export async function previewApprovalChain(
 
 /** d2736b4c — one person the template preview names. */
 export type ApprovalPreviewPerson = { employmentId: string; name: string; ended: boolean };
+/** fda51b37 — one approver of a previewed level: the person it resolves to for this employee (null for a role, or for
+ *  somebody the reader cannot see), or why it resolves to nobody. */
+export type ApprovalPreviewApprover = { kind: ApprovalApprover['kind']; person: ApprovalPreviewPerson | null; droppedBecause: DropReason | null };
 /** d2736b4c — what the template page's Preview shows for one employee: each level with the person it
  *  would go to (null for a role level, which any holder of the role may clear), the skipped levels with
  *  the reason, and who would be copied. */
 export type ApprovalTemplatePreview = {
-  levels: (ResolvedChainLevel & { approvers: { kind: ApprovalApprover['kind']; person: ApprovalPreviewPerson | null }[] })[];
+  levels: (ResolvedChainLevel & {
+    approvers: ApprovalPreviewApprover[];
+    /** fda51b37 — how the level decides, its sources in order, and how many steps it adds for this employee. */
+    mode: 'any_one' | 'all_required';
+    sequential: boolean;
+    sources: ApprovalPreviewApprover[][];
+    steps: number;
+  })[];
   cc: { source: LeaveCcRecipient['source']; person: ApprovalPreviewPerson }[];
   /** A Direct Superior CC source that resolves to nobody for this employee. */
   ccWithoutSuperior: boolean;
@@ -5831,8 +5849,19 @@ async function previewApprovalTemplateTx(
     const people = new Map(rows.map((r) => [r.id, { employmentId: r.id, name: r.name, ended: isEmploymentEnded(r) }]));
     // An id this admin cannot read is shown as unavailable rather than guessed at.
     const named = (id: string | null) => (id ? people.get(id) ?? null : null);
+    const previewed = (a: ApprovalApprover): ApprovalPreviewApprover => ({ kind: a.kind, person: named(personFor(a)), droppedBecause: approverResolves(a, facts) });
     return {
-      levels: resolved.map((l, i) => ({ ...l, approvers: approversOf(p.levels[i]).map((a) => ({ kind: a.kind, person: named(personFor(a)) })) })),
+      levels: resolved.map((l, i) => {
+        const level = p.levels[i];
+        return {
+          ...l,
+          approvers: approversOf(level).map(previewed),
+          mode: level.mode ?? 'any_one',
+          sequential: !!level.sequentialSources,
+          sources: approvalSourcesOf(level).map((source) => source.map(previewed)),
+          steps: applyChainDropRules(expandLevelToSteps(level), facts).filter((step) => step.kept).length,
+        };
+      }),
       cc: cc.flatMap((c) => { const person = people.get(c.employmentId); return person ? [{ source: c.source, person }] : []; }),
       ccWithoutSuperior: p.cc.some((x) => x.kind === 'direct_manager') && !facts.manager,
       multiStep: requiresApprovalSteps(p.levels),
@@ -5894,7 +5923,9 @@ async function prepareApprovalSteps(
   if (!requiresApprovalSteps(resolved.decision.resolvedLevels)) return { steps: [], cc };
 
   const facts = await resolveChainFacts(tx, employmentId, attr, resolved.decision.resolvedLevels);
-  const kept = applyChainDropRules(resolved.decision.resolvedLevels, facts).filter((l) => l.kept);
+  // fda51b37 — a sequential level becomes consecutive plain steps FIRST, so the drop rule skips one source (or, for
+  // All Approvers, one approver) that resolves to nobody and keeps the others.
+  const kept = applyChainDropRules(expandApprovalChain(resolved.decision.resolvedLevels), facts).filter((l) => l.kept);
   // r293 phase 3 — the kind and the named approver are written TOGETHER, from one sanitised level.
   // That pairing is the invariant migration 0467 deliberately does not put in a check constraint, and
   // this is the single writer it is enforced in.
