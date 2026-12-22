@@ -38,13 +38,14 @@ import { publicErrorMessage } from '../lib/public-error';
 import { datesBetween } from '../lib/roster-month';
 import { AttendanceCorrectionPendingError, OvertimeAlreadyCountedError, OvertimePlanAlreadyApprovedError, autoPreplannedPlanOutdatedTx, fileAutoPreplannedOvertimeTx,
   lockAutoPreplannedSubjectTx, newScheduleMemo, resolvedScheduleForTx, withdrawUntouchedAutoPreplannedTx, workedDayKindForTx } from './attendance';
-import { AUTO_PREPLANNED_JOB, autoOvertimeByShift, autoPlanInPlaySql, autoPreplannedWindow, employeesOnShiftsSql, liveAutoOvertimeRevisionsTx, outdatedPlansSince, shiftsPlannedIn, uuids, type AutoPreplannedJobInput } from './attendance-auto-overtime';
+import { AUTO_PREPLANNED_JOB, autoOvertimeByShift, autoPlanInPlaySql, autoPreplannedWindow, liveAutoOvertimeRevisionsTx, outdatedPlansSince, shiftsPlannedIn, type AutoPreplannedJobInput } from './attendance-auto-overtime';
 import type { BulkJobRow } from './bulk-job';
 import { isTransientBulkJobError, type BulkJobHandler, type BulkJobPrepared, type BulkJobRefused } from './bulk-job-worker';
 import { ClaimOverlapError } from './credit-ot-overlap';
 import { provenCompanyDatesTx } from './employment-company';
 import { isModuleEnabled } from './entitlements';
 import { LeaveDependencyUnavailable } from './leave-dependency-lock';
+import { employeesOnShiftsCte, uuidArray } from './shift-employees';
 import { approvedLeaveDates } from '../packs/leave/service';
 import { closedBatchesCoveringAttendanceDates } from '../packs/payroll/service';
 
@@ -70,16 +71,16 @@ const mayRun = (ctx: SessionContext) => !!ctx.userId && isGroupAdmin(withEffecti
 const isTransient = (error: unknown) => isTransientBulkJobError(error) || error instanceof LeaveDependencyUnavailable;
 
 /**
- * Every employee whose schedule could put them on one of `shiftIds` in the window, and everyone with an auto plan in it that is
+ * Every employee whose schedule could put them on one of `shiftIds` in the window (core/shift-employees.ts), and everyone with an auto plan in it that is
  * waiting, approved, or withdrawn by a person (one that was out of date is filed again). A superset on purpose, in one statement: which shift a date really has is answered by the schedule owner.
  */
 async function nominateTx(tx: Tx, ctx: SessionContext, shiftIds: readonly string[], window: Window): Promise<Person[]> {
   const rows = await tx.execute<{ id: string; employee_code: string | null }>(sql`
-    with ${employeesOnShiftsSql(ctx, shiftIds, window)}
+    with ${employeesOnShiftsCte(ctx.tenantId, shiftIds, window)}
     select e.id, e.employee_code from public.employment e where e.tenant_id=${ctx.tenantId}::uuid and (
       e.id in (select c.employment_id from public.attendance_correction c where c.tenant_id=${ctx.tenantId}::uuid and c.auto_preplanned_shift_id is not null
         and ${autoPlanInPlaySql} and c.attendance_date between ${window.from}::date and ${window.to}::date)
-      or (e.id in (select id from on_shifts) and e.hired_on<=${window.to}::date and (e.terminated_on is null or e.terminated_on>=${window.from}::date)))
+      or (e.id in (select id from asked) and e.hired_on<=${window.to}::date and (e.terminated_on is null or e.terminated_on>=${window.from}::date)))
     order by e.id`);
   return rows.map((row) => ({ employmentId: row.id, code: row.employee_code }));
 }
@@ -108,7 +109,7 @@ async function factsTx(tx: Tx, ctx: SessionContext, employmentIds: readonly stri
     left join lateral (select ev.payload->>'autoPreplannedShiftId' is not null as by_job, ev.payload->>'outdatedPlan'='true' as was_outdated from public.domain_event ev
       where c.auto_preplanned_shift_id is not null and c.status='cancelled' and ev.tenant_id=c.tenant_id and ev.aggregate_type='attendance-correction'
         and ev.aggregate_id=c.id and ev.event_type='attendance-correction.cancelled' order by ev.sequence desc limit 1) gone on true
-    where c.tenant_id=${ctx.tenantId}::uuid and c.employment_id=any(${uuids(ids)})
+    where c.tenant_id=${ctx.tenantId}::uuid and c.employment_id=any(${uuidArray(ids)})
       and c.attendance_date between ${window.from}::date and ${window.to}::date order by c.created_at, c.id`);
   const rows = new Map<string, AutoPlanRow[]>();
   for (const a of applications) {

@@ -167,6 +167,9 @@ const ALL_TABLES = [
   // cd72cebb (10460) — a shift's Auto Pre-Planned Overtime revisions, listed explicitly.
   'shift_auto_overtime',
   'shift_auto_overtime_run',
+  // cd72cebb (10470) — the check before a shift's overtime windows end, listed explicitly.
+  'shift_ot_window_comparison', 'shift_ot_window_comparison_company', 'shift_ot_window_comparison_line',
+  'shift_ot_window_comparison_acceptance', 'shift_ot_window_comparison_company_acceptance',
   'tp1_relief', 'employee_tp3_draft',
   'employee_dependent',
   // 23ad620e — emergency-contact register: a leaked live 'primary' row would trip the partial unique

@@ -49,5 +49,6 @@
  "10380_admin_scope_followup.sql": "test/admin-scope-followup-10380-timing.test.ts",
  "10390_domain_event_admin_scope.sql": "test/domain-event-admin-scope-10390-timing.test.ts",
  "10440_overtime_rules_switch.sql": "test/overtime-rules-switch-10440-timing.test.ts",
- "10460_shift_auto_overtime.sql": "test/shift-auto-overtime-10460-timing.test.ts"
+ "10460_shift_auto_overtime.sql": "test/shift-auto-overtime-10460-timing.test.ts",
+ "10470_shift_ot_window_retirement.sql": "test/shift-ot-window-retirement-10470-timing.test.ts"
 }

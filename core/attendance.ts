@@ -980,7 +980,7 @@ export type OwnClockScheduleJson = {
   roster: { shiftDate: string; isRestDay: boolean; shiftId: string | null }[];
   arrangements: { employmentId: string; shiftType: string; shiftId: string; validFrom: string }[];
   defaultShiftId: string | null; shiftIds: string[]; shifts: Record<string, unknown>[];
-  otWindows: (ShiftOtWindowSpec & { shiftId: string })[]; rotations: Record<string, unknown>[];
+  otWindows: (ShiftOtWindowSpec & { shiftId: string; retiredFrom?: string | null })[]; rotations: Record<string, unknown>[];
   defaultRuleId: string | null; ruleIds: string[]; rules: Record<string, unknown>[]; otRows: Record<string, unknown>[];
   exceptions: { ruleId: string; id: string; effectiveFrom: string; enabled: boolean }[];
 };
@@ -1027,8 +1027,8 @@ export function ownClockScheduleMemo(rows: OwnClockSchedule, employmentId: strin
   put('rule|default', rows.defaultRuleId ? resolved(rows.defaultRuleId) : null);
   for (const id of rows.shiftIds) {
     const windows = rows.otWindows.filter((row) => row.shiftId === id).map(({ label, startTime, endTime, endNextDay, minMinutes, maxMinutes,
-      adjustAfterMinutes, adjustDeltaMinutes }) => ({ label, startTime, endTime, endNextDay, minMinutes, maxMinutes, adjustAfterMinutes, adjustDeltaMinutes }));
-    put(`otw|${id}`, windows.length > 0 ? windows : null);
+      adjustAfterMinutes, adjustDeltaMinutes, retiredFrom }) => ({ label, startTime, endTime, endNextDay, minMinutes, maxMinutes, adjustAfterMinutes, adjustDeltaMinutes, retiredFrom }));
+    put(otWindowsKey(id), windows.length > 0 ? windows : null);
     const row = shiftById.get(id);
     put(`shift|${id}`, row ? [fromShift(defaultShiftColumns, row)] : []);
   }
@@ -1049,6 +1049,13 @@ export function ownClockScheduleMemo(rows: OwnClockSchedule, employmentId: strin
   if (dated) datedShifts.set(dated.id, fromShift<RosterRow>(rosterRowCols, dated, false));
   return { from: date, to: date, cache, roster, adjustments, datedShifts };
 }
+
+/** A shift's stored overtime windows with the date each stops applying (cd72cebb); kept per shift, so a memo answers every date. */
+type DatedOtWindow = ShiftOtWindowSpec & { retiredFrom?: string | null };
+const otWindowsKey = (shiftId: string) => `otw|${shiftId}`;
+/** cd72cebb — the same schedules, read once, with one shift's overtime windows left out: what its days would be without them. */
+export const withoutOtWindows = (memo: ScheduleMemo, shiftId: string): ScheduleMemo =>
+  ({ ...memo, cache: new Map(memo.cache).set(otWindowsKey(shiftId), Promise.resolve(null)) });
 
 function memoized<T>(memo: ScheduleMemo | undefined, key: string, f: () => Promise<T>): Promise<T> {
   if (!memo) return f();
@@ -1143,11 +1150,14 @@ async function scheduleBaseFor(tx: Tx, employmentId: string, date: string, memo?
   // cf21e554 — the OT windows of one shift, in grid order, or null when it declares none (which is every
   // shift until someone opens the new tab). Null and [] are deliberately the same thing to the caller: no
   // windows ⇒ workday OT stays "time worked past the shift end", byte-identical.
+  // cd72cebb — a window with an end date applies to the dates before it and to none from it on.
   const otWindowsFor = async (shiftId: string | null): Promise<ShiftOtWindowSpec[] | null> => {
     if (!shiftId) return null;
-    return memoized(memo, `otw|${shiftId}`, () => otWindowsRead(shiftId));
+    const applying = (await memoized(memo, otWindowsKey(shiftId), () => otWindowsRead(shiftId)) ?? [])
+      .flatMap(({ retiredFrom, ...window }) => (!retiredFrom || date < retiredFrom ? [window] : []));
+    return applying.length > 0 ? applying : null;
   };
-  const otWindowsRead = async (shiftId: string): Promise<ShiftOtWindowSpec[] | null> => {
+  const otWindowsRead = async (shiftId: string): Promise<DatedOtWindow[] | null> => {
     const rows = await tx
       .select({
         label: shiftOtWindow.label,
@@ -1158,6 +1168,7 @@ async function scheduleBaseFor(tx: Tx, employmentId: string, date: string, memo?
         maxMinutes: shiftOtWindow.maxMinutes,
         adjustAfterMinutes: shiftOtWindow.adjustAfterMinutes,
         adjustDeltaMinutes: shiftOtWindow.adjustDeltaMinutes,
+        retiredFrom: shiftOtWindow.retiredFrom,
       })
       .from(shiftOtWindow)
       .where(eq(shiftOtWindow.shiftId, shiftId))
@@ -2217,12 +2228,12 @@ async function retainClockPolicyWithoutTraceTx(tx:Tx,ctx:SessionContext,p:{
  * calendar recompute owners; ordinary clock mutations retain the day classification already stored.
  * The helper does not write a raw day or grant approval and never accepts a posted day type. */
 async function policyRawDayProjectionTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string;
- fallbackIn:string|null;fallbackOut:string|null;classification?:'stored'|'currentSchedule'},
+ fallbackIn:string|null;fallbackOut:string|null;classification?:'stored'|'currentSchedule';schedules?:ScheduleMemo},
  rawInput?: Awaited<ReturnType<typeof attendancePolicyRawInputTx>>){
   const raw=rawInput ?? await attendancePolicyRawInputTx(tx,ctx,p);
   if(raw.state==='unavailable')throw Error('Canonical raw Attendance inputs are unavailable.');
   if(raw.state!=='policy')return {state:'legacy' as const};
-  const current=await scheduleFor(tx,p.employmentId,p.date);
+  const current=await scheduleFor(tx,p.employmentId,p.date,p.schedules);
   const [day]=await tx.select({dayType:attendance.dayType}).from(attendance).where(and(eq(attendance.tenantId,ctx.tenantId),
     eq(attendance.employmentId,p.employmentId),eq(attendance.attendanceDate,p.date))).limit(1);
   const sched=p.classification!=='currentSchedule'&&day?.dayType?{...current,dayType:day.dayType}:current;
@@ -5964,7 +5975,7 @@ export type AttendancePolicyExecutionContext=
 /** Selection seam for the canonical calculation writer. No form-supplied company/group/policy ID.
  * This is live input, not final-effect authority or an immutable receipt: the writer must freeze its
  * selected revision and complete facts before financial consumers can use the resulting calculation. */
-export async function attendancePolicyExecutionContextTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string;classification?:'stored'|'currentSchedule';
+export async function attendancePolicyExecutionContextTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string;classification?:'stored'|'currentSchedule';schedules?:ScheduleMemo;
   /** The switch-over check only (packs/attendance/overtime-input.ts proposedOvertimeInputTx): work the day out as if the
    * company's rules came from Overtime Patterns, as they are configured on this date. Nothing that records passes it. */
   patternRulesConfiguredOn?:string}):Promise<AttendancePolicyExecutionContext>{
@@ -5976,7 +5987,7 @@ export async function attendancePolicyExecutionContextTx(tx:Tx,ctx:SessionContex
   if(!subject)return {state:'unavailable',reason:'subjectUnavailable'};
   const company=(await provenCompanyDatesTx(tx,[p])).get(`${p.employmentId}|${p.date}`);
   if(!company?.companyId||company.reason)return {state:'unavailable',reason:'companyUnavailable'};
-  const liveSchedule=await scheduleFor(tx,p.employmentId,p.date);
+  const liveSchedule=await scheduleFor(tx,p.employmentId,p.date,p.schedules);
   const [rawDay]=await tx.select({dayType:attendance.dayType,trace:attendance.calcTrace}).from(attendance).where(and(eq(attendance.tenantId,ctx.tenantId),
     eq(attendance.employmentId,p.employmentId),eq(attendance.attendanceDate,p.date))).limit(1);
   const schedule=p.classification!=='currentSchedule'&&rawDay?.dayType?{...liveSchedule,dayType:rawDay.dayType}:liveSchedule;
@@ -8191,13 +8202,15 @@ export async function recomputeDayFigures(
     checkInAt: string;
     checkOutAt: string | null;
     approvedOtMinutes?: number | null;
+    /** Schedules already read for this day (cd72cebb: also read without a shift's overtime windows). */
+    schedules?: ScheduleMemo;
   },
 ) {
   // Projection only: actual write roots own the complete interval BEFORE their earlier reads,
   // Payroll/credit/day locks and writes. Do not introduce a late leaf lock or affect dry-run scopes.
   p={...p};ctx=captureAttendanceContext(ctx);
   const projected=await policyRawDayProjectionTx(tx,ctx,{employmentId:p.employmentId,date:p.date,
-    fallbackIn:p.checkInAt,fallbackOut:p.checkOutAt,classification:'currentSchedule'});
+    fallbackIn:p.checkInAt,fallbackOut:p.checkOutAt,classification:'currentSchedule',schedules:p.schedules});
   if(projected.state==='policy'){
     // Clock labels are outside the range-recompute contract. A scalar historical OT approval cannot
     // replace this policy owner's future positioned receipt and independent financial replay.
@@ -8207,7 +8220,7 @@ export async function recomputeDayFigures(
       shiftCode:projected.schedule.displayShiftCode??null,otPreserved:false,clockPolicyReview,
       columns:{...columns,dayType:projected.schedule.dayType}};
   }
-  const sched = await scheduleFor(tx, p.employmentId, p.date);
+  const sched = await scheduleFor(tx, p.employmentId, p.date, p.schedules);
   const independent=await currentIndependentClockDayTx(tx,ctx,{...p,schedule:sched});
   const clockPolicyReview=!!independent&&(independent.clockPolicy.requiresReview
     ||independent.set.checkInAt!==p.checkInAt||independent.set.checkOutAt!==p.checkOutAt);

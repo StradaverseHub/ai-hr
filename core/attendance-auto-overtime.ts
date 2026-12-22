@@ -25,6 +25,7 @@ import { bulkJobActive } from '../lib/bulk-job';
 import { BULK_JOB_BEING_INSTALLED, BulkJobError, enqueueBulkJobTx, listBulkJobsTx } from './bulk-job';
 import { isModuleEnabled } from './entitlements';
 import { withAttendanceTenant } from './module-gate';
+import { employeesOnShiftsCte } from './shift-employees';
 
 export const AUTO_PREPLANNED_JOB = 'auto_preplanned_overtime';
 export type AutoPreplannedJobInput = { trigger: AutoPreplannedTrigger; shiftId?: string };
@@ -82,23 +83,6 @@ export const shiftsPlannedIn = (rows: readonly ShiftAutoOvertimeRow[], window: {
     autoOvertimeOn(revisions, window.from)?.enabled || revisions.some((r) => r.enabled && r.effectiveFrom > window.from && r.effectiveFrom <= window.to))
     .map(([shiftId]) => shiftId);
 
-export const uuids = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
-/** CTEs `rotating` and `on_shifts(id)`: every employment whose schedule could put it on one of these shifts in the window (its
- *  default shift, a dated shift arrangement, the roster, a day adjustment, or a rotation of its Schedule Group; a rotation
- *  counts for employees without a group of their own too, because their shift names the group). A superset. */
-export const employeesOnShiftsSql = (ctx: SessionContext, shiftIds: readonly string[], window: { from: string; to: string }) => sql`
-    rotating as (select distinct r.rule_id from public.attendance_rotation r where r.tenant_id=${ctx.tenantId}::uuid and r.allowed_shift_ids && ${uuids(shiftIds)}),
-    on_shifts(id) as (
-      select e.id from public.employment e where e.tenant_id=${ctx.tenantId}::uuid and (e.default_shift_id=any(${uuids(shiftIds)})
-        or e.attendance_rule_id in (select rule_id from rotating) or (e.attendance_rule_id is null and exists(select 1 from rotating)))
-      union select a.employment_id from public.employment_shift_arrangement a where a.tenant_id=${ctx.tenantId}::uuid and a.superseded_at is null
-        and a.shift_id=any(${uuids(shiftIds)}) and a.valid_from<=${window.to}::date and (a.valid_to is null or a.valid_to>=${window.from}::date)
-      union select r.employment_id from public.roster_assignment r where r.tenant_id=${ctx.tenantId}::uuid and r.shift_id=any(${uuids(shiftIds)})
-        and r.shift_date between ${window.from}::date and ${window.to}::date
-      union select d.employment_id from public.attendance_day_adjustment d where d.tenant_id=${ctx.tenantId}::uuid and d.shift_id=any(${uuids(shiftIds)})
-        and d.attendance_date between ${window.from}::date and ${window.to}::date
-    )`;
-
 /**
  * Where an approved plan on this shift can pay its full planned time even when less was worked, which HR must know before
  * switching the setting on:
@@ -110,10 +94,10 @@ export const employeesOnShiftsSql = (ctx: SessionContext, shiftIds: readonly str
  */
 async function fullPlanPaidTx(tx: Tx, ctx: SessionContext, shiftId: string, window: { from: string; to: string }): Promise<{ groups: string[]; companies: string[] }> {
   const [row] = await tx.execute<{ groups: string[] | null; companies: string[] | null }>(sql`
-    with ${employeesOnShiftsSql(ctx, [shiftId], window)},
+    with ${employeesOnShiftsCte(ctx.tenantId, [shiftId], window)},
     people as (select distinct e.company_id, coalesce(e.attendance_rule_id,(select s.rule_id from public.shift s where s.id=${shiftId}::uuid),
           (select standard.id from public.attendance_rule standard where standard.tenant_id=${ctx.tenantId}::uuid and standard.is_default)) as rule_id
-      from public.employment e where e.tenant_id=${ctx.tenantId}::uuid and e.id in (select id from on_shifts)
+      from public.employment e where e.tenant_id=${ctx.tenantId}::uuid and e.id in (select id from asked)
         and e.hired_on<=${window.to}::date and (e.terminated_on is null or e.terminated_on>=${window.from}::date)),
     live as (select v.company_id, v.rule_id, v.effective_from<=${window.from}::date as in_force, v.policy->'overtime' as overtime
       from public.attendance_group_policy_revision v where v.tenant_id=${ctx.tenantId}::uuid

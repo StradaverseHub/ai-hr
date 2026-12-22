@@ -14,7 +14,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'attendancePolicyPlanProtectionDatesTx','attendancePolicyRawInputTx','attendanceWorkflowCatalogueTx','attendanceWorkflowForTx',
   'attendanceWorkflowsForTx','autoPreplannedPlanOutdatedTx','canApproveOnBehalfForCompanyTx','canonicalOvertimeInputTx','canonicalOvertimePayrollInputTx',
   'canonicalOvertimeToilInputTx','captureCanonicalOvertimePersonnelContextTx','captureNativeClockInTx','captureOfflineClockTx','checkInTx',
-  'checkOutTx','clockAttendanceDateTx','clockCaptureEffectiveAtTx','clockCaptureInstantTx','clockScheduleForTx','compareOvertimeDaysTx','countOfflineClaimsAwaitingReviewTx',
+  'checkOutTx','clockAttendanceDateTx','clockCaptureEffectiveAtTx','clockCaptureInstantTx','clockScheduleForTx','compareOvertimeDaysTx','compareShiftWindowDaysTx','countOfflineClaimsAwaitingReviewTx',
   'countOpenOfflineContextsTx','currentShiftIdsForEmploymentTx','decideAttendanceWorkflowStageTx','decideClockingDaysTx',
   'employeeClockingLocationLabelsTx','endedRequestRecountsDayTx','enforceDeviceGateTx','exceptionDecisionsTx','exceptionLookupTx','extendedHoursDayForTx',
   'fileAutoPreplannedOvertimeTx','formulaOvertimeCashForRowsTx','formulaOvertimeForRowsTx','hasAttendanceBackdateLimitRevisionTx','hasOvertimePatternForDayTx',
@@ -63,7 +63,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'resolveApprovedOt','resolveGeofence','resolvedAttendanceRuleFrom','rotationLookupFrom','rotationScheduleRow','scheduleGroupAdministratorSql','scheduleGroupDisplayName',
   'scheduleGroupEmployeeWhere','scheduleGroupLookupFrom','scheduleGroupRosterWhere','shiftDayKindFor','shiftSpan','splitOtMinutes','statusOf',
   'upgradeAllowanceEmployeeRules','upgradeAllowanceRules','validateAllowanceRules','weekPatternFor','weekPatternWorkingDayCount',
-  'workingShiftSchedule','withAttendancePolicyPattern','attendancePolicyWithoutOwnRules']},
+  'withoutOtWindows','workingShiftSchedule','withAttendancePolicyPattern','attendancePolicyWithoutOwnRules']},
  {reason:'The switch-over of a company’s overtime rules: an administrator reads the check, accepts each pay difference and each group the check could not prove, and switches on the Schedule Group’s own screen, so the AI is never offered any step of it.',names:[
   'acceptOvertimeRulesDifferences','acceptOvertimeRulesGroups','overtimeRulesSwitchView','startOvertimeRulesComparison','switchOvertimeRules']},
 ]);

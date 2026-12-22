@@ -4,7 +4,7 @@
  *  - the Overtime tab shows the resolved ruleset's three rates (legal defaults, then a published override), lists only
  *    overtime's own history, and costs the same for one company as for 71;
  *  - its save returns to the tab; a shift's save returns to that shift's page, refusals included;
- *  - the shift page has the windows and premium in a form of their own, filled from what is stored;
+ *  - the shift page has the premium and the windows it still has (cd72cebb) each in a form of its own, filled from what is stored;
  *  - Company Policy Settings names the employees without a backup shift, from its own companies only;
  *  - the removed address and its three old anchors open the new screens, after the guard, and the route stays registered.
  * All names are invented. */
@@ -37,9 +37,11 @@ import RemovedPage from '../app/admin/attendance/settings/work-schedule-overtime
 import ShiftPage from '../app/admin/attendance/[shiftId]/page';
 import CompanyPolicyPage from '../app/admin/attendance/settings/company-policy/page';
 import {setStatutoryComponentAction} from '../app/payroll/configuration/actions';
+import {saveShiftWindowsAction} from '../app/admin/attendance/[shiftId]/overtime-windows/actions';
 import {saveShiftPayAction} from '../app/admin/attendance/shift-actions';
 import {ATTENDANCE_SETTINGS_CARDS} from '../app/admin/attendance/settings/cards';
-import {createShift,employmentsWithoutBackupShift,listShiftOtWindows} from '../core/roster';
+import {createShift,employmentsWithoutBackupShift} from '../core/roster';
+import {seedShiftOtWindows,shiftOtWindowRows} from './helpers/shift-ot-windows';
 import {REGISTERED_ROUTES} from '../lib/permissions';
 import {legacyScheduleAnchorRedirect} from '../lib/legacy-schedule-redirect';
 import {adminCtx,closeAll,migrateTestDb,resetDb,seedBase,setModule,type Base} from './harness';
@@ -111,33 +113,59 @@ describe('the Overtime tab in Statutory Configuration',()=>{
  });
 });
 
-describe('overtime and pay on the shift page',()=>{
- it('is a form of its own, filled from the stored windows and premium, and its save returns to the shift',async()=>{
+describe('the shift premium and the overtime windows on the shift page (cd72cebb)',()=>{
+ it('each is a form of its own whose save returns to the shift; the windows can be changed until they have an end date',async()=>{
   as('group');
   const shift=await createShift(state.session as SessionContext,{name:'Fictional Evening',code:'A7D-EVE',startTime:'09:00',endTime:'18:00',weeklyPattern:[1,2,3,4,5]});
   const at=`/admin/attendance/${shift.id}`;
-  const windows=JSON.stringify([{label:'After work',startTime:'18:00',endTime:'21:00',endNextDay:false,minMinutes:'30',maxMinutes:'',adjustAfterMinutes:'',adjustDeltaMinutes:''}]);
-  expect(await goes(()=>saveShiftPayAction(form({shiftId:shift.id,otWindows:windows,differentialKind:'percent',differentialValue:'12.5'})))).toBe(`${at}#shift-pay`);
+  await seedShiftOtWindows(b.tenantId,shift.id,[{label:'After work',startTime:'18:00',endTime:'21:00',minMinutes:30}]);
+  const windows=await shiftOtWindowRows(shift.id);
+  expect(await goes(()=>saveShiftPayAction(form({shiftId:shift.id,differentialKind:'percent',differentialValue:'12.5'})))).toBe(`${at}#shift-pay`);
   // Clearing without the tick is refused back on the same shift, and keeps what is stored.
   const refused=await goes(()=>saveShiftPayAction(form({shiftId:shift.id,otWindows:'[]',differentialKind:'',differentialValue:''})));
   expect(refused.startsWith(`${at}?error=`),refused).toBe(true);
-  expect(await listShiftOtWindows(state.session as SessionContext,shift.id)).toHaveLength(1);
+  // An old copy of the form still posts the windows: they are ignored.
+  expect(await shiftOtWindowRows(shift.id)).toEqual(windows);
 
   const tree=nodes(await serverTreeSnapshot(createElement(ShiftPage,{params:Promise.resolve({shiftId:shift.id}),searchParams:Promise.resolve({})})));
   const pay=tree.filter(n=>n.type==='form'&&text(n).includes('"differentialKind"'));
   expect(pay,'one pay form').toHaveLength(1);
   const inside=text(pay[0]);
-  for(const value of [shift.id,'After work','18:00','21:00','percent','12.5','confirmClear'])expect(inside).toContain(value);
+  for(const value of [shift.id,'percent','12.5','confirmClear'])expect(inside).toContain(value);
+  expect(inside).not.toContain('After work');
+  const editors=(from:typeof tree)=>from.filter(n=>n.props?.['data-shift-windows-form']!==undefined),tables=(from:typeof tree)=>from.filter(n=>n.type==='table'&&n.props?.['data-shift-windows']!==undefined);
+  expect(editors(tree),'one form of windows').toHaveLength(1);expect(tables(tree)).toHaveLength(0);
+  const grid=text(editors(tree)[0]);
+  for(const value of [shift.id,windows[0].id,'After work','18:00','21:00','admin.shiftWindows.saveWindows'])expect(grid).toContain(value);
+  expect(grid,'the premium is not in it').not.toContain('differentialKind');
+  expect(text(tree)).toContain(`${at}/overtime-windows`);
+  // Its save returns to the shift, writes the windows and leaves the premium.
+  const posted=JSON.stringify([{id:windows[0].id,label:'After work',startTime:'18:00',endTime:'22:00',endNextDay:false,minMinutes:30,maxMinutes:null,adjustAfterMinutes:null,adjustDeltaMinutes:null}]);
+  expect(await saveShiftWindowsAction(form({shiftId:shift.id,otWindows:posted}))).toEqual({navigate:`${at}?toast=admin.shiftWindows.windowsSaved#overtime-windows`});
+  expect(await shiftOtWindowRows(shift.id)).toMatchObject([{id:windows[0].id,endTime:'22:00:00',minMinutes:30}]);
+  const damaged=await saveShiftWindowsAction(form({shiftId:shift.id,otWindows:'{'}));
+  expect(damaged.navigate.startsWith(`${at}?error=`),damaged.navigate).toBe(true);
+  expect(await shiftOtWindowRows(shift.id)).toMatchObject([{id:windows[0].id,endTime:'22:00:00'}]);
   // Neither form contains the other: each save posts only its own fields.
   expect(inside).not.toContain('"id":"shift-form"');
   const main=tree.find(n=>n.type==='form'&&n.props?.id==='shift-form');
   expect(main).toBeTruthy();
-  expect(text(main)).not.toContain('differentialKind');
+  expect(text(main)).not.toContain('differentialKind');expect(text(main)).not.toContain('After work');
+
+  // A shift without windows gets no editor; one whose windows have an end date shows them as they are.
+  const page=async(id:string)=>nodes(await serverTreeSnapshot(createElement(ShiftPage,{params:Promise.resolve({shiftId:id}),searchParams:Promise.resolve({})})));
+  const make=async(code:string)=>(await createShift(state.session as SessionContext,{name:`Fictional ${code}`,code,startTime:'09:00',endTime:'18:00',weeklyPattern:[1,2,3,4,5]})).id;
+  const plain=await page(await make('A7D-NONE'));
+  expect([editors(plain).length,tables(plain).length]).toEqual([0,0]);expect(text(plain)).not.toContain('/overtime-windows');
+  const datedId=await make('A7D-DATED');await seedShiftOtWindows(b.tenantId,datedId,[{label:'Kept',startTime:'18:00',endTime:'21:00',retiredFrom:'2026-07-01'}]);
+  const dated=await page(datedId);
+  expect(editors(dated)).toHaveLength(0);expect(tables(dated)).toHaveLength(1);
+  expect(text(tables(dated)[0])).toContain('Kept');expect(text(tables(dated)[0]),'nothing to type in').not.toContain('"type":"input"');
  },120_000);
 
  it('cannot turn a posted shift id into another address',async()=>{
   as('group');
-  const target=await goes(()=>saveShiftPayAction(form({shiftId:'../../evil?x=1#y',otWindows:'[]'})));
+  const target=await goes(()=>saveShiftPayAction(form({shiftId:'../../evil?x=1#y'})));
   expect(target.startsWith('/admin/attendance/..%2F..%2Fevil%3Fx%3D1%23y?error='),target).toBe(true);
  });
 });

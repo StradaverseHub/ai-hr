@@ -82,6 +82,7 @@
  "clockPunchOrderRefusal",
  "clockScheduleForTx",
  "compareOvertimeDaysTx",
+ "compareShiftWindowDaysTx",
  "consolidatedOvertimeStarterIdentity",
  "countOfflineClaimsAwaitingReview",
  "countOfflineClaimsAwaitingReviewTx",
@@ -265,6 +266,7 @@
  "weekPatternWorkingDayCount",
  "withAttendancePolicyPattern",
  "withdrawUntouchedAutoPreplannedTx",
+ "withoutOtWindows",
  "workedDayKindForTx",
  "workingShiftSchedule"
 ]

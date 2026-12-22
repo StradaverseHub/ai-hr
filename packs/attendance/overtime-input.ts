@@ -15,7 +15,7 @@ import {assignment, attendance, attendanceCorrection, attendancePolicyRequestCon
 import {provenCompanyDatesTx} from '../../core/employment-company';
 import {compensationEffectiveOn} from '../../core/comp';
 import {isAttendanceTrace} from '../../core/attendance-trace';
-import {recordedIndependentClockPolicyAgreesTx,attendancePolicyExecutionContextTx} from '../../core/attendance';
+import {recordedIndependentClockPolicyAgreesTx,attendancePolicyExecutionContextTx,type ScheduleMemo} from '../../core/attendance';
 import {assertModuleGate} from '../../core/module-gate';
 import {currencyMinorScale, isCurrencyCode} from '../../lib/currencies';
 import {todayInKualaLumpur} from '../../lib/hr-date';
@@ -104,7 +104,8 @@ export function recordedOvertimeWorkIntervals(day: typeof attendance.$inferSelec
   return used.size === punches.length ? out : null;
 }
 
-export async function canonicalOvertimeInputTx(tx: Tx, ctx: SessionContext, p: {employmentId: string; date: string}): Promise<CanonicalOvertimeSnapshot> {
+/** `schedules`: read-only comparisons hand in the schedules to use (cd72cebb: one shift without its overtime windows). */
+export async function canonicalOvertimeInputTx(tx: Tx, ctx: SessionContext, p: {employmentId: string; date: string; schedules?: ScheduleMemo}): Promise<CanonicalOvertimeSnapshot> {
   assertModuleGate(ctx, 'attendance');
   return readCanonicalInputsTx(tx, ctx, p);
 }
@@ -151,7 +152,7 @@ export async function proposedOvertimeInputTx(tx: Tx, ctx: SessionContext, p: {e
   if (!isCalendarDate(patternRulesConfiguredOn)) unavailable();
   return readCanonicalInputsTx(tx, ctx, p, 'money', patternRulesConfiguredOn);
 }
-async function readCanonicalInputsTx(tx: Tx, ctx: SessionContext, p: {employmentId: string; date: string}, purpose:'money'|'duration'='money', patternRulesConfiguredOn?: string): Promise<CanonicalOvertimeSnapshot> {
+async function readCanonicalInputsTx(tx: Tx, ctx: SessionContext, p: {employmentId: string; date: string; schedules?: ScheduleMemo}, purpose:'money'|'duration'='money', patternRulesConfiguredOn?: string): Promise<CanonicalOvertimeSnapshot> {
   if (!isCalendarDate(p.date) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.employmentId)) unavailable();
   const proof = (await provenCompanyDatesTx(tx, [p])).get(p.employmentId + '|' + p.date);
   if (!proof?.companyId) unavailable();

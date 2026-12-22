@@ -1099,6 +1099,8 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/admin/attendance/schedule-assignment/bulk',
       '/admin/attendance/schedule-assignment/[employmentId]',
       '/admin/attendance/[shiftId]',
+      // cd72cebb — a shift's overtime windows: the check of the closed months and the date they stop applying.
+      '/admin/attendance/[shiftId]/overtime-windows',
       '/attendance/import',
       '/roster/import',
       '/roster/edit/[employmentId]',

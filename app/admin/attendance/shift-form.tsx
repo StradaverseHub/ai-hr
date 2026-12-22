@@ -2,7 +2,8 @@ import { ActionButton } from '@/components/ui/action-button';
 import { getTranslations } from 'next-intl/server';
 import { AttendanceSettingsNavigation } from '@/components/attendance-settings-navigation';
 import Link from 'next/link';
-import type { listShiftOtWindows, listShiftsForTenant } from '@/core/roster';
+import type { listShiftsForTenant } from '@/core/roster';
+import type { ShiftWindowRow } from '@/core/shift-ot-window-retirement';
 import type { listAttendanceRules } from '@/core/attendance-rule';
 import { weekPatternFor, weekPatternGroupFor } from '@/core/week-pattern';
 import { ErrorBanner, Field, PageHeader, btnPrimary, inputCls, pageWideCls } from '@/components/ui';
@@ -13,6 +14,7 @@ import { scheduleGroupSectionHref } from './schedule/sections';
 import type { ShiftAutoOvertimeView } from '@/core/attendance-auto-overtime';
 import { ShiftPaySettings } from '../attendance-policy/shift-pay-settings';
 import { AutoOvertimeSettings } from './auto-overtime-settings';
+import { ShiftOvertimeWindows } from './shift-overtime-windows';
 import { createShiftAction, updateShiftAction } from './shift-actions';
 
 const LIST = '/admin/attendance';
@@ -30,7 +32,6 @@ const COLOR_KEY: Record<string, string> = {
 };
 
 export type ShiftRow = Awaited<ReturnType<typeof listShiftsForTenant>>[number];
-export type ShiftOtWindowRow = Awaited<ReturnType<typeof listShiftOtWindows>>[number];
 export type ShiftRuleOption = Awaited<ReturnType<typeof listAttendanceRules>>[number];
 
 /**
@@ -38,7 +39,7 @@ export type ShiftRuleOption = Awaited<ReturnType<typeof listAttendanceRules>>[nu
  * days it is worked is set by its Schedule Group." (the reporter's own words, from the mockup header).
  *
  * ── D1-D8 OF THE APPROVED PLAN, IN ONE PLACE ─────────────────────────────────────────────────────────────
- * THREE sections in the shift form, then two with a form and save of their own:
+ * THREE sections in the shift form, then the shift's other settings outside it:
  *   1. SHIFT INFORMATION — name, label (code), colour, description, category, and — READ ONLY — the
  *      Schedule Group this shift belongs to and the working days actually in force, with a link to change
  *      them on the Group's own page. (components/ui/section-card.tsx LabelValueList/LabelValue, the r427
@@ -48,10 +49,12 @@ export type ShiftRuleOption = Awaited<ReturnType<typeof listAttendanceRules>>[nu
  *      accepted clocking and the daily cut-off.                       (components/shift-time-fields.tsx)
  *   3. BREAKS — an always-visible table, one row per break, Flexible as the ONE way to set a break.
  *                                                                      (components/shift-time-fields.tsx)
- *   4. OVERTIME AND PAY FOR THIS SHIFT — the overtime schedule and the shift premium. A SEPARATE form with
- *      its own save (a7d320fa, ../attendance-policy/shift-pay-settings.tsx), so the shift form never posts them.
+ *   4. SHIFT PREMIUM (PAY) — what payroll fills the Shift differential pay item from. A SEPARATE form with its own
+ *      save (a7d320fa, cd72cebb, ../attendance-policy/shift-pay-settings.tsx), so the shift form never posts it.
  *   5. AUTO PRE-PLANNED OVERTIME — whether a Self Overtime plan is made for every working day on this shift, its times and
  *      the date a change applies from (cd72cebb, ./auto-overtime-settings.tsx).
+ *   6. OVERTIME WINDOWS — only on a shift that has them: a SEPARATE form with its own save until they have an end date, then
+ *      read-only, with that date and the link to the check that ends them (cd72cebb, ./shift-overtime-windows.tsx).
  *
  * GONE (D1/D2/D3/D4): the Mon–Sun working-day row (now the Schedule Group's own "Working Days" section),
  * the Schedule Group picker (now the Group's own "Shifts in this group" — changed FROM the group, not the
@@ -65,8 +68,7 @@ export type ShiftRuleOption = Awaited<ReturnType<typeof listAttendanceRules>>[nu
  * (core/roster.ts normalizeShiftInput), the same undefined-means-preserve contract 88e94371 established for
  * otRule / ruleId.
  *
- * Server component: it RENDERS ShiftTimeFields and ShiftOtWindowFields as JSX (never imports+calls them),
- * keeping the RSC boundary clean.
+ * Server component: it RENDERS ShiftTimeFields as JSX (never imports+calls it), keeping the RSC boundary clean.
  */
 export async function ShiftForm({
   shift,
@@ -76,7 +78,7 @@ export async function ShiftForm({
   error,
 }: {
   shift: ShiftRow | null;
-  otWindows: ShiftOtWindowRow[];
+  otWindows: ShiftWindowRow[];
   ruleOptions: ShiftRuleOption[];
   /** cd72cebb — null on the Add page (a setting needs the saved shift) and when Attendance is off. */
   autoOvertime?: ShiftAutoOvertimeView | null;
@@ -233,11 +235,13 @@ export async function ShiftForm({
         </div>
       </form>
 
-      {/* ── SECTION 4 · OVERTIME AND PAY (a7d320fa) — its own form and save; a new shift has it once it is added. */}
-      {editing && <ShiftPaySettings shift={editing} otWindows={otWindows} />}
+      {/* ── SECTION 4 · SHIFT PREMIUM (a7d320fa, cd72cebb) — its own form and save; a new shift has it once it is added. */}
+      {editing && <ShiftPaySettings shift={editing} />}
 
       {/* ── SECTION 5 · AUTO PRE-PLANNED OVERTIME (cd72cebb) — its own form and save. */}
       {editing && autoOvertime && <AutoOvertimeSettings shiftId={editing.id} view={autoOvertime} />}
+      {/* ── SECTION 6 · OVERTIME WINDOWS (cd72cebb) — only a shift that has them; its own form and save until they have an end date. */}
+      {editing && otWindows.length > 0 && <ShiftOvertimeWindows index={autoOvertime ? 6 : 5} shiftId={editing.id} windows={otWindows} />}
       {!editing && <p className="text-xs text-muted-foreground" data-auto-overtime-after-add>{ta('afterAdd')}</p>}
 
       <div className="space-y-1">
