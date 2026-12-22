@@ -565,3 +565,35 @@ mode and step, and two groups sharing one pattern; a Schedule Group target picks
 pattern rules refuse instead of throwing),
 `test/overtime-calculation-rules-24f1f0c9-db.test.ts` (Step 3 save refused for non-admin, out-of-scope company, stale
 revision and malformed rules; Remove drops saved rules; a posted Schedule Group criterion is refused) and `test/overtime-pattern-workspace.dom.test.tsx` (Step 3 in six locales).
+
+## Amendment — 94b2edd0 Stage 2: version 2 is calculated (22 December 2026)
+
+Owner-approved plan (board 94b2edd0). This part makes a version-2 Schedule Group calculable; nothing in the application
+writes version 2 yet, so no company's figures change with it.
+
+- **Two versions, one reader.** Every stored reader validates through `validateStoredAttendanceGroupPolicy` and uses the
+  policy from `effectiveAttendanceGroupPolicy`. Version 1 is used exactly as stored and its evidence gains no key. Its
+  minutes, dated parts and money were pinned on the unmodified code first, across the rule combinations, and the same
+  pinned tests run after every change.
+- **The pattern of the day.** For version 2 with overtime on, `packs/attendance/policy-pattern-source.ts` resolves the
+  employee's Overtime Pattern for the attendance day in one statement, through Eligibility, Day Types Included and the
+  shared rank and priority rules. Its Calculation Rules go to the schedule-window, execution and manual-duration owners in
+  the shape version 1 has, so there is still one calculation. The evidence records the version, assignment and rules used.
+- **Across midnight.** A block uses the rules of the pattern resolved for the day it **starts** (HR question 1). With Split
+  at Midnight each later date is priced by the pattern resolved for that date.
+- **Refusal, never a default.** No company, calendar, pattern, readable day types or Calculation Rules means
+  `patternRulesUnavailable`: the clocks are recorded and the day's overtime is held. Old or default rules are never used.
+  An Eligibility on a field captured with the day's first clock-in is unknown on a day without that capture and refuses.
+- **Day-type aware conflicts.** Two patterns at one priority conflict only if some day type is included by both. The older
+  calculation (no Overtime Setting) asks the same question, which can only turn an equal-priority refusal into the single
+  pattern that includes the day.
+- **Database (migration 10420).** The guards of 0581 and 0590 accepted version 1 only, so version 2 needs a migration. The
+  version-1 branch of each guard is unchanged. A version-2 revision carries no calculation rule and no pattern choice; after a
+  version-1 revision it needs the company's switch row (`overtime_rules_switch`) from the same or an earlier date; after it,
+  version 1 is refused. The report tables of the switch-over check are added in the same migration and are unused until the
+  Switch ships. All revisions stay future-dated and append-only, so past attendance and closed payroll are never recalculated.
+- **Still held.** The plain Schedule Group Eligibility criterion remains refused, for the reason given in Stage 1.
+
+Evidence: `test/overtime-rules-switch-94b2edd0-pinned.test.ts` and `-pinned-db.test.ts` (version 1, before and after),
+`test/overtime-rules-switch-94b2edd0-v2.test.ts` and `-v2-db.test.ts` (each rule from the pattern, across midnight, every
+rounding mode and step, refusals, the database guards), `test/overtime-rules-switch-10420-timing.test.ts`.
