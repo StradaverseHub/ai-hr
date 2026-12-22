@@ -2504,9 +2504,9 @@
         "preview": "Sau khi lưu: {grade} bắt đầu {start}, và dòng {previous} kết thúc {end}.",
         "previewWaiting": "Nhập ngày đáp ứng các kiểm tra bên dưới để xem kết quả.",
         "alsoChanged": {
-          "salary": "Sự kiện này cũng thay đổi lương. Thay đổi lương cũng chuyển sang ngày mới, nhưng các tháng lương đã khóa giữ nguyên mức lương đã trả.",
+          "salary": "Sự kiện này cũng thay đổi lương. Thay đổi lương cũng chuyển sang ngày mới, nhưng lương giữ nguyên cho mọi tháng cho đến hết tháng lương cuối cùng đã khóa.",
           "otherDetails": "Sự kiện này cũng thay đổi các thông tin khác, chẳng hạn như phòng ban hoặc cấp trên trực tiếp. Những thay đổi đó cũng chuyển sang ngày mới.",
-          "both": "Sự kiện này cũng thay đổi lương và các thông tin khác, chẳng hạn như phòng ban hoặc cấp trên trực tiếp. Những thay đổi đó cũng chuyển sang ngày mới, nhưng các tháng lương đã khóa giữ nguyên mức lương đã trả."
+          "both": "Sự kiện này cũng thay đổi lương và các thông tin khác, chẳng hạn như phòng ban hoặc cấp trên trực tiếp. Những thay đổi đó cũng chuyển sang ngày mới, nhưng lương giữ nguyên cho mọi tháng cho đến hết tháng lương cuối cùng đã khóa."
         },
         "checkedHere": "Kiểm tra tại đây",
         "checkAfterPrevious": "Sau ngày bắt đầu của dòng trước ({date})",

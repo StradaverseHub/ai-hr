@@ -75,9 +75,9 @@ describe('the Edit start date pop-up', () => {
   });
 
   it.each([
-    ['salary', ['salary'], 'This event also changed the salary. The salary change moves to the new date too, but closed payroll months keep the salary they were paid on.'],
+    ['salary', ['salary'], 'This event also changed the salary. The salary change moves to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.'],
     ['other details', ['otherDetails'], 'This event also changed other details, such as the department or superior. Those changes move to the new date too.'],
-    ['both', ['salary', 'otherDetails'], 'This event also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but closed payroll months keep the salary they were paid on.'],
+    ['both', ['salary', 'otherDetails'], 'This event also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.'],
   ] as const)('says above the checks that the event also changed %s, as information only', async (_kind, kinds, sentence) => {
     const save = vi.fn<Save>(async () => ({ status: 'saved', message: 'Saved.' }));
     const d = openDialog(save, undefined, [...kinds]);

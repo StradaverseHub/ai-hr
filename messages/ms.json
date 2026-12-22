@@ -2504,9 +2504,9 @@
         "preview": "Selepas disimpan: {grade} bermula {start}, dan baris {previous} tamat {end}.",
         "previewWaiting": "Masukkan tarikh yang memenuhi semakan di bawah untuk melihat hasilnya.",
         "alsoChanged": {
-          "salary": "Peristiwa ini juga mengubah gaji. Perubahan gaji turut berpindah ke tarikh baharu, tetapi bulan gaji yang telah ditutup mengekalkan gaji yang telah dibayar.",
+          "salary": "Peristiwa ini juga mengubah gaji. Perubahan gaji turut berpindah ke tarikh baharu, tetapi gaji kekal seperti sedia ada bagi setiap bulan sehingga dan termasuk bulan gaji terakhir yang telah ditutup.",
           "otherDetails": "Peristiwa ini juga mengubah butiran lain, seperti jabatan atau ketua langsung. Perubahan itu turut berpindah ke tarikh baharu.",
-          "both": "Peristiwa ini juga mengubah gaji dan butiran lain, seperti jabatan atau ketua langsung. Perubahan itu turut berpindah ke tarikh baharu, tetapi bulan gaji yang telah ditutup mengekalkan gaji yang telah dibayar."
+          "both": "Peristiwa ini juga mengubah gaji dan butiran lain, seperti jabatan atau ketua langsung. Perubahan itu turut berpindah ke tarikh baharu, tetapi gaji kekal seperti sedia ada bagi setiap bulan sehingga dan termasuk bulan gaji terakhir yang telah ditutup."
         },
         "checkedHere": "Disemak di sini",
         "checkAfterPrevious": "Selepas tarikh mula baris sebelumnya ({date})",

@@ -152,9 +152,9 @@ describe('7ee0135e r2 · the words, in every language', () => {
   });
   it('what else the event changed: only the salary is held back by closed payroll months', () => {
     expect([en['alsoChanged.salary'], en['alsoChanged.otherDetails'], en['alsoChanged.both']]).toEqual([
-      'This event also changed the salary. The salary change moves to the new date too, but closed payroll months keep the salary they were paid on.',
+      'This event also changed the salary. The salary change moves to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.',
       'This event also changed other details, such as the department or superior. Those changes move to the new date too.',
-      'This event also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but closed payroll months keep the salary they were paid on.',
+      'This event also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.',
     ]);
     // In every language the two sentences about salary end with the same closed-payroll clause, and the other one has none.
     for (const locale of ['en', 'ms', 'zh', 'ta', 'th', 'vi']) {

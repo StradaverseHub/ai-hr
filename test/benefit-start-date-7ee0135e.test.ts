@@ -399,30 +399,56 @@ describe('7ee0135e r2 · what else the event changed, and where it goes when the
     expect((await card(id))![0].alsoChanges).toEqual(['salary', 'otherDetails']);
   });
 
-  // Employment History's own rule (salaryStartAfterClosedPayrollTx): a corrected salary never starts inside or before a
-  // closed payroll month. The other details have no such rule and always start on the corrected date.
+  // Employment History's own rule (salaryStartAfterClosedPayrollTx): a corrected salary never starts before the end of the
+  // last closed payroll month. The other details have no such rule and always start on the corrected date. The pop-up
+  // tells HR exactly that, so each case also checks its sentence against the records, day by day.
+  const SENTENCE = 'This event also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.';
+  const on = (rows: unknown[][], day: string) => rows.find(([, from, to]) => String(from) <= day && (to === null || day < String(to)))?.[0];
+  const days = (from: string, to: string) => { const all: string[] = []; for (let day = from; day <= to; day = addCalendarDays(day, 1)) all.push(day); return all; };
   it.each([
-    ['earlier, into a closed month', ['2025-11'], '2025-11-15',
+    ['earlier, into a closed month', ['2025-11'], '2025-11-30', '2025-11-15',
       [[3000, '2025-01-01', '2025-12-01'], [4500, '2025-12-01', null]]],
-    ['later, out of a closed month', ['2025-12'], '2026-01-15',
+    ['later, out of a closed month', ['2025-12'], '2025-12-31', '2026-01-15',
       [[3000, '2025-01-01', '2025-12-31'], [4500, '2025-12-31', '2026-01-01'], [3000, '2026-01-01', '2026-01-15'], [4500, '2026-01-15', null]]],
-    ['later, inside closed months', ['2025-12', '2026-01'], '2026-01-15',
+    ['later, inside closed months', ['2025-12', '2026-01'], '2026-01-31', '2026-01-15',
       [[3000, '2025-01-01', '2025-12-31'], [4500, '2025-12-31', '2026-02-01'], [4500, '2026-02-01', null]]],
-    // The open days before a closed month are held as well: 15 to 30 December stay on 3000 although December is open.
-    ['earlier, with a closed month only after both dates', ['2026-02'], '2025-12-15',
+    // December and January are open, and stay as they are because February is closed.
+    ['earlier, with a closed month only after both dates', ['2026-02'], '2026-02-28', '2025-12-15',
       [[3000, '2025-01-01', '2025-12-31'], [4500, '2025-12-31', '2026-03-01'], [4500, '2026-03-01', null]]],
-  ] as const)('closed payroll, moved %s: closed months keep their salary, and the other details still start on the corrected date', async (_case, closed, date, expected) => {
+  ] as const)('closed payroll, moved %s: the pop-up\'s sentence is true of the salary and of the other details', async (_case, closed, lastClosedDay, date, expected) => {
     const [before, after] = [await hire('BSD-SUP-1'), await hire('BSD-SUP-2')];
     const id = await hire('BSD-HELD', before);
     await event(id, { basicSalary: 4500, departmentId: b.deptB, managerEmploymentId: after, paymentMethod: 'cheque' });
     for (const period of closed) await closePayroll(id, period);
+    const salaryBefore = await salaries(id);
+    expect((await card(id))![0].alsoChanges).toEqual(['salary', 'otherDetails']);
+    expect((await import('../messages/en.json')).default.people.detail.benefitEffective.alsoChanged.both).toBe(SENTENCE);
     expect(await post(id, { date })).toMatchObject({ status: 'refused', needsClosedPayrollConfirmation: true });
     expect(await post(id, { date, confirmed: true })).toMatchObject({ status: 'saved' });
     expect((await liveMovement(id)).effectiveDate).toBe(date);
+    // "Those changes move to the new date too"
     expect(await departments(id)).toEqual([['A', '2025-01-01', date], ['B', date, null]]);
     expect(await superiors(id)).toEqual([[before, '2025-01-01', date], [after, date, null]]);
     expect(await chequeFrom(id)).toEqual([date]);
-    expect(await salaries(id)).toEqual(expected);
+    const salaryAfter = await salaries(id);
+    expect(salaryAfter).toEqual(expected);
+    // "but the salary stays as it is for every month up to and including the last closed payroll month"
+    const held = days(HIRED, lastClosedDay);
+    expect(held.length).toBeGreaterThan(300);
+    expect(held.filter((day) => on(salaryAfter, day) !== on(salaryBefore, day))).toEqual([]);
+    // and from the day after it, the salary is the one the corrected date gives.
+    const open = days(addCalendarDays(lastClosedDay, 1), '2026-04-30');
+    expect(open.length).toBeGreaterThan(30);
+    expect(open.filter((day) => on(salaryAfter, day) !== (day >= date ? 4500 : 3000))).toEqual([]);
+  });
+
+  it('an open month before a closed one keeps its salary too, which is why the sentence names every month up to the last closed one', async () => {
+    const id = await hire('BSD-GAP');
+    await event(id, { basicSalary: 4500, departmentId: b.deptB });
+    await closePayroll(id, '2026-02');
+    expect(await post(id, { date: '2025-12-15', confirmed: true })).toMatchObject({ status: 'saved' });
+    // 20 December is after the corrected date, in a month that is not closed: the department moved, the salary did not.
+    expect([on(await departments(id), '2025-12-20'), on(await salaries(id), '2025-12-20')]).toEqual(['B', 3000]);
   });
 });
 
