@@ -4,13 +4,16 @@
  * 1. Every automatic Schedule Group of the company must be in the finished check as it is now, and every pattern it uses must have
  *    been active with Calculation Rules. A check that compared nothing is no reason to switch: Manual groups alone are.
  * 2. A group whose pattern has other rules than its own, and that had no compared day to show the change, waits for a reason;
- *    who gave it, when and why is kept, and only the company's own administrator gives it. All names are invented. */
+ *    who gave it, when and why is kept, and only the company's own administrator gives it.
+ * 3. Only an administrator of the company switches it over. The guard and the table's access rule each refuse everyone else on
+ *    their own; the guard calls no per-row access function (test/read-cost-function-authority.test.ts). All names are invented. */
 import {randomUUID} from 'node:crypto';
-import {eq} from 'drizzle-orm';
+import {eq,sql} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {asApp} from './helpers/payroll-read-access';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {insertRevision,insertSwitch,overtimeEarning,PLAIN_RULES,planGroup,rulesPattern,scheduleGroup,switchCheck,versionOne,versionTwo,type FixtureScope} from './helpers/overtime-rules-fixture';
 
@@ -112,5 +115,64 @@ describe('10420: other rules with no compared day need a reason',()=>{
   expect(await outcome(write({reason:'   '}))).toMatch(/^23514 .*reason_check/);
   expect(await outcome(write({acceptedByUserId:user.id}))).toMatch(/^42501 /);
   expect(await outcome(switchOver(comparisonId))).toMatch(NO_REASON);
+ },120_000);
+});
+
+describe('10420: only an administrator of the company switches it over',()=>{
+ const OUTSIDE=/^42501 The switch-over is outside company administrator scope$/,NO_ADMINISTRATOR=/^42501 Overtime configuration is outside administrator scope$/,ACCESS_RULE=/^42501 .*row-level security/;
+ type Role=typeof s.roleAssignment.$inferInsert['role'];
+ /** A signed-in person who really holds these roles. */
+ async function person(...grants:{role:Role;companyId:string}[]):Promise<SessionContext>{
+  const [user]=await owner.db.insert(s.appUser).values({tenantId:b.tenantId,workosUserId:'fixture_'+randomUUID()}).returning({id:s.appUser.id});
+  await owner.db.insert(s.roleAssignment).values(grants.map(grant=>({tenantId:b.tenantId,appUserId:user.id,...grant})));
+  return {...ctx,userId:user.id,personId:undefined,roles:[...new Set(grants.map(grant=>grant.role))],grants};
+ }
+ const elsewhere=async()=>(await owner.db.insert(s.company).values({tenantId:b.tenantId,legalName:'Fictional other company Sdn Bhd'}).returning({id:s.company.id}))[0].id;
+ const as=(who:SessionContext,comparisonId:string,companyId=b.companyId)=>outcome(insertSwitch(f,{comparisonId,companyId,effectiveFrom:day(5),ctx:who}));
+ /** The same row with one of the two layers taken away, in a transaction that is rolled back. */
+ async function without(layer:'guard'|'access rule',who:SessionContext,comparisonId:string){
+  const result=await asApp(who,'1',async tx=>{
+   await tx.execute(sql`set local role none`);
+   if(layer==='guard')await tx.execute(sql`alter table public.overtime_rules_switch disable trigger overtime_rules_switch_guard`);
+   else{
+    await tx.execute(sql`drop policy overtime_rules_switch_insert on public.overtime_rules_switch`);
+    await tx.execute(sql`create policy fixture_open_insert on public.overtime_rules_switch for insert with check(true)`);
+   }
+   await tx.execute(sql`set local role ai_hr_app`);
+   await tx.insert(s.overtimeRulesSwitch).values({tenantId:who.tenantId,companyId:b.companyId,comparisonId,effectiveFrom:day(5),switchedByUserId:who.userId!});
+  });
+  return result.error?`${result.error.code} ${result.error.message}`:'accepted';
+ }
+ it("another company's administrator, and a person with no administrator role anywhere, are refused by a row written past the service",async()=>{
+  const other=await elsewhere(),comparisonId=await check();
+  const outsider=await person({role:'hr_admin',companyId:other}),payroll=await person({role:'payroll_partner',companyId:b.companyId});
+  expect(await as(outsider,comparisonId),"another company's administrator").toMatch(OUTSIDE);
+  expect(await as(outsider,comparisonId,other),'the same check named for their own company').toMatch(OUTSIDE);
+  expect(await as(payroll,comparisonId),'no administrator role at all').toMatch(NO_ADMINISTRATOR);
+  // A role the person does not hold is no role.
+  for(const who of [outsider,payroll])
+   expect(await as({...who,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:b.companyId}]},comparisonId),'a claimed role').toMatch(OUTSIDE);
+  expect(await switched()).toBe(0);
+  // The company alone makes the difference: with it, the same kind of person is accepted.
+  expect(await as(await person({role:'hr_admin',companyId:other},{role:'hr_admin',companyId:b.companyId}),comparisonId)).toBe('accepted');
+ },120_000);
+ it('the guard refuses them without the access rule, and the access rule without the guard',async()=>{
+  const comparisonId=await check(),outsider=await person({role:'hr_admin',companyId:await elsewhere()}),payroll=await person({role:'payroll_partner',companyId:b.companyId});
+  expect(await without('access rule',outsider,comparisonId)).toMatch(OUTSIDE);
+  expect(await without('access rule',payroll,comparisonId)).toMatch(NO_ADMINISTRATOR);
+  for(const who of [outsider,payroll])expect(await without('guard',who,comparisonId)).toMatch(ACCESS_RULE);
+  for(const layer of ['guard','access rule'] as const)expect(await without(layer,ctx,comparisonId),layer).toBe('accepted');
+  expect(await switched(),'every one of these was rolled back').toBe(0);
+ },120_000);
+ it("another person's name, a check of another company, one that is not finished and another start date are refused",async()=>{
+  const other=await elsewhere(),comparisonId=await check(),theirs=await check({companyId:other}),open=await check({finished:false});
+  const write=(over:Partial<typeof s.overtimeRulesSwitch.$inferInsert>)=>outcome(withTenant(ctx,tx=>tx.insert(s.overtimeRulesSwitch).values({tenantId:b.tenantId,companyId:b.companyId,comparisonId,
+   effectiveFrom:day(5),switchedByUserId:ctx.userId!,...over})));
+  expect(await write({switchedByUserId:(await person({role:'hr_admin',companyId:b.companyId})).userId!})).toMatch(OUTSIDE);
+  expect(await write({comparisonId:theirs}),'a check of another company').toMatch(OUTSIDE);
+  expect(await write({comparisonId:open}),'not finished').toMatch(/^23514 Switch from the start date of a finished check$/);
+  expect(await write({effectiveFrom:day(6)}),'another start date').toMatch(/^23514 Switch from the start date of a finished check$/);
+  expect(await switched()).toBe(0);
+  expect(await write({})).toBe('accepted');
  },120_000);
 });

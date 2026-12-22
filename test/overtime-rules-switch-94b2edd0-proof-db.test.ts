@@ -4,7 +4,8 @@
  *  - A group on Auto whose pattern is missing or has no Calculation Rules cannot be switched. One whose pattern has other rules
  *    and that had no compared day waits for a reason; who, when and why is kept. A row written straight into
  *    overtime_rules_switch, past the service, meets the same two refusals.
- *  - Overtime that Payroll prices from a quantity has no amount here: both quantities are shown, never 0 and never "the same".
+ *  - Overtime that Payroll prices from a quantity has no amount here, never 0 and never "the same". Under a Schedule Group the money
+ *    owner refuses it altogether (ADR 0123), so it waits for a reason even when the minutes are equal.
  *  - A day that was not compared is counted with its reason, and is not "no difference". When something was paid for it, it
  *    waits for a reason like any difference.
  *  - A pay month is a closed regular run that was made here: not a bonus run, not an imported one. Its days are the days
@@ -120,17 +121,40 @@ describe('94b2edd0 · a check that compared nothing proves nothing',()=>{
 });
 
 describe('94b2edd0 · overtime that Payroll prices from a quantity',()=>{
- it('shows both quantities and no amount; fewer hours are never "the same total"',async()=>{
-  const {ruleId,versionId,employmentId}=await company({own:{rounding:{mode:'up',step:30}},rules:{...PLAIN_RULES,rounding:{mode:'down',step:30}},hours:true});
+ const RANGE_RULES={...PLAIN_RULES,rounding:{mode:'down' as const,step:30}};
+ it('has no amount under a Schedule Group, before or after: never 0, never "the same total", and it waits for a reason',async()=>{
+  const {ruleId,versionId,employmentId}=await company({own:{rounding:{mode:'up',step:30}},rules:RANGE_RULES,hours:true});
   const level=await rulesWorker(f,ruleId,'Fictional level worker');await assignPattern(f,versionId,[level]);
   // 105 minutes: 120 with the group's rounding, 90 with the pattern's. 60 minutes are 60 either way.
   await work(employmentId,2,'19:45:00');await work(level,2,'19:00:00');
+  // ADR 0123 (948d1662): the money owner refuses a pattern of ranges under a Schedule Group. The minutes are recorded, no line is.
+  const kept=await owner.db.select().from(s.attendanceOvertimeCalculation);
+  expect(kept.filter(row=>row.durationOutcome==='ready').map(row=>[row.payableNumerator,row.outcome,row.transferable]).sort()).toEqual([['120','refused',false],['60','refused',false]]);
+  expect(await owner.db.$count(s.attendanceOvertimeLine)).toBe(0);
   await closeMonth(f,month(2),[employmentId,level]);moveTo(f,CHECKED);
-  const found=await check(),row=(id:string)=>found.rows.find(at=>at.employmentId===id),name='Fictional overtime by the hour';
-  expect(found).toMatchObject({days:2,employees:2,differing:1,open:1,groups:[{state:'ready'}]});
-  expect(row(employmentId)).toMatchObject({paidMinutes:120,proposedMinutes:90,differs:true,amount:'different',paidMinorUnits:null,proposedMinorUnits:null,quantities:[{name,unit:'hours',paid:2,proposed:1.5}]});
-  expect(row(level)).toMatchObject({paidMinutes:60,proposedMinutes:60,differs:false,amount:'same',paidMinorUnits:null,proposedMinorUnits:null,quantities:[{name,unit:'hours',paid:1,proposed:1}]});
+  const found=await check(),row=(id:string)=>found.rows.find(at=>at.employmentId===id);
+  expect(found).toMatchObject({days:2,employees:2,differing:2,open:2,groups:[{state:'ready'}]});
+  for(const [id,paidMinutes,proposedMinutes] of [[employmentId,120,90],[level,60,60]] as const)
+   expect(row(id)).toMatchObject({paidMinutes,proposedMinutes,differs:true,amount:'unavailable',paidMinorUnits:null,proposedMinorUnits:null,quantities:[],daysCompared:1,
+    days:[{date:day(2),paidMinutes,proposedMinutes,amount:'unavailable',reason:'notPriced'}]});
   expect(await owner.db.$count(s.overtimeRulesComparisonAmount),'no amount is stored for either').toBe(0);
+  expect(await refusal(switchOver(found.id))).toBe('differences');
+  expect(await acceptOvertimeRulesDifferences(ctx,{companyId:b.companyId,comparisonId:found.id,employmentIds:[employmentId],reason:'Fictional checked by hand'})).toEqual({accepted:1});
+  expect(await refusal(switchOver(found.id)),'equal minutes without an amount wait as well').toBe('differences');
+ },240_000);
+ it('hours that Payroll did price, from before the setting, are not an amount of 0',async()=>{
+  const {ruleId,versionId,employmentId}=await company({rules:RANGE_RULES,hours:true,policy:false});
+  await work(employmentId,5,'19:00:00');
+  const lines=await owner.db.select().from(s.attendanceOvertimeLine);
+  expect(lines.map(line=>[line.amountMinorUnits,line.quantityUnit]),'the pattern was used on its own that day').toEqual([['0','hours']]);
+  await insertRevision(f,{ruleId,ordinal:1,effectiveFrom:day(40),policy:versionOne(versionId)});
+  await closeMonth(f,month(5),[employmentId]);moveTo(f,CHECKED);
+  const found=await check();
+  expect(found).toMatchObject({days:0,employees:1,listed:1,differing:1,open:1,notCompared:{noSetting:1}});
+  expect(found.rows).toEqual([expect.objectContaining({employmentId,daysCompared:0,amount:'unavailable',paidMinorUnits:null,proposedMinorUnits:null,quantities:[],
+   days:[expect.objectContaining({date:day(5),proposedMinutes:null,amount:'unavailable',reason:'noSetting'})]})]);
+  expect(found.rows[0].paidMinutes).toBeGreaterThan(0);
+  expect(await owner.db.$count(s.overtimeRulesComparisonAmount)).toBe(0);
   expect(await refusal(switchOver(found.id))).toBe('differences');
  },240_000);
 });

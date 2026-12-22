@@ -133,6 +133,8 @@ export function OvertimeRulesSwitch({ view, closeHref }: { view: OvertimeRulesSw
   };
   const amountCell = (row: OvertimeRulesReportRow) => {
     if (row.daysCompared === 0 && !row.differs) return t('notCompared');
+    // One day without an amount leaves the total unknown, also beside days with a quantity.
+    if (row.amount === 'unavailable') return t('amountUnknown');
     // Payroll prices a quantity when it runs, with that run's rates: there is no amount to show, and none is made up.
     if (row.quantities.length > 0) return (
       <>
@@ -140,7 +142,7 @@ export function OvertimeRulesSwitch({ view, closeHref }: { view: OvertimeRulesSw
         <p className="text-xs text-muted-foreground">{t('pricedInPayroll')}</p>
       </>
     );
-    if (row.amount === 'unavailable' || row.paidMinorUnits === null || row.proposedMinorUnits === null) return row.differs ? t('amountUnknown') : t('amountSame');
+    if (row.paidMinorUnits === null || row.proposedMinorUnits === null) return row.differs ? t('amountUnknown') : t('amountSame');
     if (row.amount === 'same') return t('amountSame');
     const change = row.proposedMinorUnits - row.paidMinorUnits;
     return change === 0 ? t('amountSplit') : t('amountChange', { paid: money(row.paidMinorUnits), proposed: money(row.proposedMinorUnits) });

@@ -147,6 +147,12 @@ describe('94b2edd0 · the report',()=>{
   expect([...amount.querySelectorAll('p')].map(line=>line.textContent)).toEqual(['Fictional hourly overtime: 2 hours paid, 1.5 with pattern rules',words.quantityUnnamed+': 1 days paid, 0 with pattern rules',words.pricedInPayroll]);
   expect(screen.queryByText(words.amountSplit)).toBeNull();
  });
+ it('a month with a day that has no amount is not shown as quantities, 0 or "the same total"',()=>{
+  const unknown=row({employmentId:'employee-6',code:'F006',paidMinutes:120,proposedMinutes:120,differs:true,amount:'unavailable',paidMinorUnits:null,proposedMinorUnits:null,
+   quantities:[{name:'Fictional hourly overtime',unit:'hours',paid:2,proposed:2}]});
+  show(view({report:report({differing:1,open:1,rows:[unknown]})}));
+  expect(within(screen.getByRole('row',{name:/F006/})).getAllByRole('cell')[4].textContent).toBe(words.amountUnknown);
+ });
 });
 
 describe('94b2edd0 · nothing was compared',()=>{
