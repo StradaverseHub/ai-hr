@@ -31,8 +31,10 @@ export type ScheduleOvertimeSettingIslandProps={
  saved:{effectiveFrom:string;differingCount:number}|null;
  /** Companies whose next change is already scheduled: a save leaves them as they are. */
  scheduled:(Named&{effectiveFrom:string})[];
- /** Companies with no active Overtime Pattern that carries Calculation Rules. */
+ /** Of the companies a save writes, those with no active Overtime Pattern that carries Calculation Rules. */
  withoutPattern:Named[];
+ /** A company uses the group: Auto is then refused while `withoutPattern` names one. While nobody does, they are left out. */
+ used:boolean;
 };
 export type ScheduleOvertimeOwnSettingProps={setting:ScheduleOvertimeSetting;rules:OvertimePatternCalculationRules;
  patternNames:Record<AttendancePolicyDayClass,string|null>;companies:(Named&{effectiveFrom:string;href:string})[]};
@@ -44,12 +46,14 @@ const CARD='space-y-3 rounded-lg border border-border p-4';
 const NOTE='text-sm text-amber-800 dark:text-amber-200';
 
 export function ScheduleOvertimeSettingFields(props:ScheduleOvertimeSettingIslandProps){
- const {initial,companies,startsOn,token,saved,scheduled,withoutPattern}=props;
+ const {initial,companies,startsOn,token,saved,scheduled,withoutPattern,used}=props;
  const t=useTranslations('scheduleOvertimeSetting');
  const [value,setValue]=useState(initial);
  const [daysText,setDaysText]=useState(initial.backdateDays===null?'':String(initial.backdateDays));
  // Nothing can be saved while every company waits for a scheduled change: the values are then shown, not offered.
  const editing=props.editing&&scheduleOvertimeCanSave(props);
+ // The server refuses Auto while a company that uses the group, or every company of a new one, has no usable pattern.
+ const autoRefused=used||withoutPattern.length>=companies.length-scheduled.length;
  const set=<K extends keyof ScheduleOvertimeSetting>(key:K,next:ScheduleOvertimeSetting[K])=>setValue(current=>({...current,[key]:next}));
  const check=(key:'allowBackdatedWithoutClock'|'backdateControl',name:string,label:string,hint:string)=><label className="flex items-start gap-2 text-sm" data-ot-setting={key}>
    {editing?<input type="checkbox" name={name} checked={value[key]} onChange={event=>set(key,event.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-primary"/>
@@ -97,7 +101,7 @@ export function ScheduleOvertimeSettingFields(props:ScheduleOvertimeSettingIslan
       :read(t(METHOD_KEY[value.autoMethod]))}
      <span className="block text-xs text-muted-foreground">{t(HINT_KEY[value.autoMethod])}</span></label>
     <p className="text-xs text-muted-foreground" data-ot-setting="rulesMoved">{t('rulesMoved')} <Link href={PATTERNS} className="text-primary hover:underline">{t('openPatterns')}</Link></p>
-    {withoutPattern.length>0&&<p className={NOTE} role="note" data-ot-setting="withoutPattern">{t('withoutPattern',{names:withoutPattern.map(row=>row.name).join(', ')})}</p>}
+    {withoutPattern.length>0&&<p className={NOTE} role="note" data-ot-setting="withoutPattern">{t(autoRefused?'autoRefused':'autoNotCovered',{names:withoutPattern.map(row=>row.name).join(', ')})}</p>}
    </div>}
    <div className="overflow-x-auto" data-ot-setting="limits">
     <table className="w-full text-left text-sm">

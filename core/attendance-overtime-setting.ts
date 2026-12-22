@@ -8,7 +8,11 @@
  *
  * 94b2edd0 — it writes version 2 only: the calculation rules belong to each Overtime Pattern. A company that still holds its
  * own rules is shown as saved and is never written here; core/overtime-rules-switch.ts switches it over. A company whose
- * next change is already scheduled keeps it: a save neither replaces nor jumps past a later start. */
+ * next change is already scheduled keeps it: a save neither replaces nor jumps past a later start.
+ *
+ * Auto is saved only where an Overtime Pattern can work the overtime out (one with Calculation Rules, active on the start
+ * date): without one, every day of that company would be held. A company that uses the group and has none refuses the whole
+ * save; a group nobody uses yet is prepared for the companies that have one, and the others are named. */
 import {createHash} from 'node:crypto';
 import {and,asc,desc,eq,inArray,isNull,sql} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../db/client';
@@ -39,8 +43,11 @@ export type ScheduleOvertimeSettingView={
  startsOn:string;
  /** Companies whose next change already starts on or after that day. A save leaves them as they are. */
  scheduled:ScheduleOvertimeScheduled[];
- /** Companies with no active Overtime Pattern that carries Calculation Rules: Auto could not work out their overtime. */
+ /** Of the companies a save would write, those with no active Overtime Pattern that carries Calculation Rules: Auto is refused
+  * while one of them uses the group, and leaves them out while nobody does (`used`). */
  withoutPattern:ScheduleOvertimeCompany[];
+ /** At least one of the administrator's companies uses the group. */
+ used:boolean;
  /** Companies not switched over yet, one entry per distinct setting. */
  own:ScheduleOvertimeOwnSetting[];
  /** Optimistic concurrency over the companies a save covers and every company's latest ordinal for this group. */
@@ -73,17 +80,21 @@ async function latestRevisionsTx(tx:Tx,ctx:SessionContext,ruleId:string,companyI
   .orderBy(attendanceGroupPolicyRevision.companyId,desc(attendanceGroupPolicyRevision.ordinal));
  return rows.map(row=>({...row,policy:validateStoredAttendanceGroupPolicy(row.policy,4320)}));
 }
-/** Companies with a current employee in the group: their own Schedule Group, or none and a shift of this group (or, for the
- * Standard group, no group at all). One statement. */
+/** Companies with a current employee in the group: their own Schedule Group, or none and a shift of this group, as their default,
+ * their arrangement or on the roster from today (or, for the Standard group, no group at all). The day's group comes from the
+ * rostered shift, so a company can use the group through the roster alone. One statement; the roster is read by employee and
+ * date (roster_assignment_emp_date_uq). */
 async function employingCompaniesTx(tx:Tx,ctx:SessionContext,ruleId:string,companyIds:readonly string[]):Promise<Set<string>>{
  if(!companyIds.length)return new Set();
+ const today=todayInKualaLumpur();
  const rows=await tx.execute<{id:string}>(sql`select distinct e.company_id::text as id from employment e
   where e.tenant_id=${ctx.tenantId}::uuid and e.company_id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(companyIds)}::jsonb))
-   and (e.terminated_on is null or e.terminated_on>=${todayInKualaLumpur()}::date)
+   and (e.terminated_on is null or e.terminated_on>=${today}::date)
    and (e.attendance_rule_id=${ruleId}::uuid or (e.attendance_rule_id is null and (
      exists(select 1 from attendance_rule d where d.id=${ruleId}::uuid and d.is_default)
      or exists(select 1 from shift s where s.id=e.default_shift_id and s.rule_id=${ruleId}::uuid)
-     or exists(select 1 from employment_shift_arrangement a join shift s on s.id=a.shift_id where a.employment_id=e.id and a.superseded_at is null and s.rule_id=${ruleId}::uuid))))`);
+     or exists(select 1 from employment_shift_arrangement a join shift s on s.id=a.shift_id where a.employment_id=e.id and a.superseded_at is null and s.rule_id=${ruleId}::uuid)
+     or exists(select 1 from roster_assignment ra join shift s on s.id=ra.shift_id where ra.tenant_id=e.tenant_id and ra.employment_id=e.id and ra.shift_date>=${today}::date and s.rule_id=${ruleId}::uuid))))`);
  return new Set(Array.from(rows,row=>row.id));
 }
 /** Of the listed companies, those with a pattern that could work out overtime on the date: active, assigned and with its
@@ -99,7 +110,7 @@ async function companiesWithRulesTx(tx:Tx,ctx:SessionContext,companyIds:readonly
  return new Set(Array.from(rows,row=>row.id));
 }
 /** The companies a save covers, and what each of the others is waiting for. */
-type Coverage={latest:Latest[];byCompany:Map<string,Latest>;own:Latest[];companies:ScheduleOvertimeCompany[];scheduled:ScheduleOvertimeScheduled[];token:string};
+type Coverage={used:boolean;latest:Latest[];byCompany:Map<string,Latest>;own:Latest[];companies:ScheduleOvertimeCompany[];scheduled:ScheduleOvertimeScheduled[];token:string};
 async function coverageTx(tx:Tx,ctx:SessionContext,ruleId:string|null,administered:readonly ScheduleOvertimeCompany[],startsOn:string):Promise<Coverage>{
  const ids=administered.map(row=>row.id);
  const latest=ruleId?await latestRevisionsTx(tx,ctx,ruleId,ids):[],byCompany=new Map(latest.map(row=>[row.companyId,row]));
@@ -108,19 +119,19 @@ async function coverageTx(tx:Tx,ctx:SessionContext,ruleId:string|null,administer
  // A group nobody uses yet is prepared for every company the person administers.
  const companies=(used.length?used:administered).filter(row=>byCompany.get(row.id)?.policy.version!==1);
  const scheduled=companies.flatMap(row=>{const from=byCompany.get(row.id)?.effectiveFrom;return from&&from>=startsOn?[{...row,effectiveFrom:from}]:[];});
- return {latest,byCompany,own:latest.filter(row=>row.policy.version===1),companies:[...companies],scheduled,token:historyToken(latest,ids,companies.map(row=>row.id))};
+ return {used:used.length>0,latest,byCompany,own:latest.filter(row=>row.policy.version===1),companies:[...companies],scheduled,token:historyToken(latest,ids,companies.map(row=>row.id))};
 }
 
 export async function scheduleGroupOvertimeSettingTx(tx:Tx,ctx:SessionContext,p:{ruleId:string|null}):Promise<ScheduleOvertimeSettingView>{
  const ruleId=p.ruleId===null?null:overtimeUuid(p.ruleId,'ruleId').toLowerCase(),startsOn=nextDay(todayInKualaLumpur());
  const administered=await adminCompaniesTx(tx,ctx),names=new Map(administered.map(row=>[row.id,row.name]));
- const coverage=await coverageTx(tx,ctx,ruleId,administered,startsOn),covered=coverage.companies.map(row=>row.id);
+ const coverage=await coverageTx(tx,ctx,ruleId,administered,startsOn),later=new Set(coverage.scheduled.map(row=>row.id)),covered=coverage.companies.map(row=>row.id);
  const ready=await companiesWithRulesTx(tx,ctx,covered,startsOn);
  const mine=coverage.latest.filter(row=>row.policy.version===2);
  const shown=mine.reduce<Latest|null>((a,b)=>!a||b.createdAt>a.createdAt?b:a,null);
  const same=(a:Latest,b:Latest)=>JSON.stringify(scheduleOvertimeSettingFromPolicy(a.policy))===JSON.stringify(scheduleOvertimeSettingFromPolicy(b.policy));
  const matching=shown?mine.filter(row=>same(row,shown)).map(row=>row.companyId):[];
- return {companies:coverage.companies,startsOn,scheduled:coverage.scheduled,withoutPattern:coverage.companies.filter(row=>!ready.has(row.id)),token:coverage.token,
+ return {companies:coverage.companies,startsOn,scheduled:coverage.scheduled,used:coverage.used,withoutPattern:coverage.companies.filter(row=>!later.has(row.id)&&!ready.has(row.id)),token:coverage.token,
   saved:shown?{setting:scheduleOvertimeSettingFromPolicy(shown.policy),effectiveFrom:shown.effectiveFrom,companyIds:matching,differingCompanyIds:covered.filter(id=>!matching.includes(id))}:null,
   own:await ownSettingsTx(tx,ctx,coverage.own,names)};
 }
@@ -145,7 +156,14 @@ export function scheduleGroupOvertimeSetting(ctx:SessionContext,p:{ruleId:string
 
 export type ScheduleOvertimeSettingSaveResult={effectiveFrom:string;revisions:{companyId:string;id:string;ordinal:number}[];
  /** Companies left as they are, because a change of theirs is already scheduled. */
- scheduled:ScheduleOvertimeScheduled[]};
+ scheduled:ScheduleOvertimeScheduled[];
+ /** Auto on a group nobody uses yet: the companies left out, because no active pattern of theirs has Calculation Rules. */
+ notCovered:ScheduleOvertimeCompany[]};
+/** Auto refused: these companies have no active Overtime Pattern with Calculation Rules on the start date. */
+export class ScheduleOvertimePatternMissing extends Error{
+ constructor(readonly companies:ScheduleOvertimeCompany[]){
+  super('Auto needs an active Overtime Pattern with Calculation Rules. Missing for: '+companies.map(row=>row.name).join(', '));this.name='ScheduleOvertimePatternMissing';}
+}
 /** Writes the Overtime Setting of one Schedule Group for every company of the administrator that uses it, from tomorrow.
  * A caller-owned transaction (Add Schedule Group) composes this after creating the group. */
 export async function saveScheduleGroupOvertimeSetting(ctx:SessionContext,p:{ruleId:string;setting:ScheduleOvertimeSetting;expectedToken:string;reason:string},existingTx?:Tx):Promise<ScheduleOvertimeSettingSaveResult>{
@@ -166,11 +184,14 @@ export async function saveScheduleGroupOvertimeSetting(ctx:SessionContext,p:{rul
   const [rule]=await tx.select({id:attendanceRule.id,late:attendanceRule.lateGracePeriodMinutes,early:attendanceRule.earlyGracePeriodMinutes})
    .from(attendanceRule).where(and(eq(attendanceRule.id,ruleId),eq(attendanceRule.tenantId,ctx.tenantId))).limit(1);
   if(!rule)throw new Error('This Schedule Group is unavailable.');
-  const {token,byCompany,companies,scheduled}=await coverageTx(tx,ctx,ruleId,administered,effectiveFrom);
+  const {token,used,byCompany,companies,scheduled}=await coverageTx(tx,ctx,ruleId,administered,effectiveFrom);
   if(token!==p.expectedToken)throw new Error('The Overtime Setting changed since this page opened. Reload the Schedule Group and save again.');
   if(!companies.length)throw new Error('Switch a company over before changing its Overtime Setting. Its saved setting still holds its own calculation rules.');
-  const later=new Set(scheduled.map(row=>row.id)),targets=companies.filter(row=>!later.has(row.id));
-  if(!targets.length)throw new Error('A change of the Overtime Setting is already scheduled. Save the next change once it has started.');
+  const later=new Set(scheduled.map(row=>row.id)),open=companies.filter(row=>!later.has(row.id));
+  if(!open.length)throw new Error('A change of the Overtime Setting is already scheduled. Save the next change once it has started.');
+  const ready=p.setting.approval==='auto'?await companiesWithRulesTx(tx,ctx,open.map(row=>row.id),effectiveFrom):null;
+  const notCovered=ready?open.filter(row=>!ready.has(row.id)):[],targets=open.filter(row=>!notCovered.includes(row));
+  if(notCovered.length&&(used||!targets.length))throw new ScheduleOvertimePatternMissing(notCovered);
   const rows=targets.map(({id:companyId})=>{const previous=byCompany.get(companyId)??null;
    return {tenantId:ctx.tenantId,companyId,ruleId,ordinal:(previous?.ordinal??0)+1,effectiveFrom,reason,createdByUserId:ctx.userId!,
     policy:scheduleOvertimeSettingPolicy(p.setting,{previous:previous?.policy??null,lateGraceMinutes:rule.late,earlyGraceMinutes:rule.early}) as StoredAttendanceGroupPolicy};});
@@ -182,7 +203,7 @@ export async function saveScheduleGroupOvertimeSetting(ctx:SessionContext,p:{rul
   await appendEvents(tx,saved.map(row=>({tenantId:ctx.tenantId,aggregateType:'attendance-rule',aggregateId:ruleId,
    eventType:'attendance-rule.policy.scheduled',actor:actorOf(ctx),payload:{versionId:row.id,companyId:row.companyId,
     previousOrdinal:row.ordinal-1,ordinal:row.ordinal,effectiveFrom,reason,policy:byId.get(row.companyId)!.policy,source:'scheduleGroupOvertimeSetting'}})));
-  return {effectiveFrom,revisions:saved.map(row=>({...row})).sort((a,b)=>a.companyId.localeCompare(b.companyId)),scheduled};
+  return {effectiveFrom,revisions:saved.map(row=>({...row})).sort((a,b)=>a.companyId.localeCompare(b.companyId)),scheduled,notCovered};
  };
  return existingTx?write(existingTx):withAttendanceTenant(ctx,write);
 }
