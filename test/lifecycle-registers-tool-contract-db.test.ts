@@ -5,7 +5,8 @@
  *     it is a joiner or a leaver, its stage and date, its open and overdue tasks, the items not returned, the person and
  *     the company. A closed joiner and a cancelled one are not listed.
  *  2. A company-scoped HR administrator in the same access reads only their own company's cases (the register page's own
- *     narrowing), a member of a joiner viewing group only the joiners of their own company, and an employee with no place
+ *     narrowing), a member of a joiner viewing group only the joiners of their own company. An HR
+ *     administrator who only works at, or only manages in, another company reads none of its cases. An employee with no place
  *     in that access, the person a task is assigned to and the leaver read nothing. Another tenant reads nothing of this one.
  *  3. Never read, never sent: a joiner's case carrying an IC, a passport, a personal email, a phone, an address, a salary,
  *     a bank account, a typed note, a contact address and a replaced person's name sends none of them, nor any task or item
@@ -17,7 +18,8 @@
  *     a tenant without the V9 set-up and a switched-off module are offered nothing. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
-import type {SessionContext} from '../db/client';
+import {sql} from 'drizzle-orm';
+import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
 import {grantAssistant} from '../core/assistant-grant';
@@ -233,6 +235,31 @@ describe('the registers\' open cases',()=>{
   expect(joiners.product.total).toBe(3);
   for(const {product,sent} of [company,joiners]){
    for(const value of [LEAVER_B,JOINER_B,COMPANY_B])expect(JSON.stringify(product),value).not.toContain(value);
+   for(const value of never())expect(sent,value).not.toContain(value);
+  }
+ });
+
+ it('reads no joiner of a company an HR administrator only works at, nor of one where they are only a manager',async()=>{
+  // Employed at company A, HR administrator of company B only, and in On/Off Boarding's access.
+  const elsewhere=await login(b,'Fictional Register Administrator Elsewhere');
+  await owner.client`insert into role_assignment(tenant_id,app_user_id,role,company_id)
+   values(${b.tenantId}::uuid,${elsewhere.userId}::uuid,'hr_admin',${companyB}::uuid)`;
+  const context=await onboardingContext(admin);
+  context.config.access.onboarding=[...context.config.access.onboarding,elsewhere.userId];
+  context.config.access.offboarding=[...context.config.access.offboarding,elsewhere.userId];
+  await onboardingSaveConfig(admin,context.revision,context.config);
+  const asAdministrator={...elsewhere.ctx,roles:['employee','hr_admin'],
+   grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:companyB}]} as SessionContext;
+  const asManagerToo={...asAdministrator,roles:['employee','manager','hr_admin'],
+   grants:[...asAdministrator.grants!,{role:'manager',companyId:null}]} as SessionContext;
+  for(const ctx of [asAdministrator,asManagerToo]){
+   // Not vacuous: row security alone does show this login company A's joiners, because the joiner readers are group-wide.
+   const visible=await withTenant(ctx,tx=>tx.execute<{n:number}>(sql`select count(*)::int as n from lc_onboarding_case where company_id=${companyA}::uuid`));
+   expect(Number(visible[0].n)).toBeGreaterThan(0);
+   const {product,sent}=await read(ctx);
+   expect(product.cases.map(c=>[c.kind,c.name,c.company])).toEqual([['joiner',JOINER_B,COMPANY_B],['leaver',LEAVER_B,COMPANY_B]]);
+   expect(product.total).toBe(2);
+   for(const value of [LEAVER_A,JOINER_A,JOINER_PRIVATE,JOINER_REQUISITION,nameA])expect(JSON.stringify(product),value).not.toContain(value);
    for(const value of never())expect(sent,value).not.toContain(value);
   }
  });

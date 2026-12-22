@@ -1,5 +1,6 @@
 'use server';
 
+import { requireAdmin } from '@/lib/authz';
 import { publicErrorMessage } from '@/lib/public-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -88,7 +89,7 @@ export async function archiveClaimTypeAction(formData: FormData) {
 }
 
 export async function deleteClaimTypeAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await deleteClaimType(s, String(formData.get('id')));
   } catch (e) {

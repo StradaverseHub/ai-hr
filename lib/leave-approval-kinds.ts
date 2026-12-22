@@ -122,34 +122,90 @@ export type ApprovalApprover = {
   kind: LeaveLevelKind;
   /** The named approver's employment id — non-null exactly when `kind` is a FIXED kind. */
   employmentId: string | null;
+  /** fda51b37 — which approver SOURCE of a sequential level this approver belongs to (1, 2, 3…). Present on every
+   *  approver of a level with `sequentialSources`, and absent (not undefined) everywhere else. */
+  source?: number;
 };
 
 export type ApprovalLevel = ApprovalApprover & {
   /**
-   * r293 phase 4 — ANY-ONE APPROVAL. Additional approvers for THIS level, any ONE of whom may clear it
-   * (the reporter's "Sarah OR Ahmad at level 2"). Empty on every level that has ever existed, and empty
-   * is the sequential behaviour byte-for-byte: one approver, who must approve.
-   *
-   * ⚠️ THERE IS NO STORED "MODE", AND THAT IS DELIBERATE — r79 0322's lesson, in this same file's
-   * neighbourhood. The per-company "Require multi-step approval" switch was deleted because the chain's
-   * own LENGTH already answered it and a flag that could disagree with the chain beside it was the whole
-   * defect. A template-level `mode: sequential | any_one` is the same shape of mistake: it could say
-   * "any one" over levels that hold a single approver, or "sequential" over levels that hold three. The
-   * ALTERNATES ARE THE ANSWER — a level with alternates is an any-one level, and a level without one is
-   * not. The screen still shows the reporter the two-way choice they asked for; it derives it from the
-   * levels, exactly as the multi-step checkbox now derives from the chain's length.
+   * r293 phase 4 — the OTHER approvers of this level. Without the flags below any ONE of the approvers may clear it
+   * (the reporter's "Sarah OR Ahmad at level 2"), and an empty list is a single approver who must approve. That is
+   * every level stored before fda51b37, byte for byte.
    */
   alternates: ApprovalApprover[];
+  /**
+   * fda51b37 — "Sequential Approval": the level's sources are asked ONE AFTER ANOTHER, in the order listed.
+   *
+   * ⚠️ THE FLAGS EXIST ONLY WHERE THEY CHANGE SOMETHING. Until fda51b37 there was deliberately no stored mode: a flag
+   * that can disagree with the list beside it was the r79 0322 defect. "One approval per source, in order" and "any
+   * one of these" hold the same list of approvers, so the list alone can no longer answer, and a flag is needed. The
+   * old rule survives in the sanitizer: a level with fewer than two sources never keeps either flag, and `mode` never
+   * survives without `sequentialSources`. So a stored flag always means a different chain, never a decoration.
+   */
+  sequentialSources?: true;
+  /** fda51b37 — "All Approvers": every approver approves, one after another in the listed order. Absent = any one
+   *  approver of each source. Only ever beside `sequentialSources` (owner decision D1: no "all, in any order"). */
+  mode?: 'all_required';
 };
 
 /** Every approver who may clear a level, primary first. One entry unless the level is any-one. */
 export function approversOf(level: ApprovalLevel): ApprovalApprover[] {
-  return [{ kind: level.kind, employmentId: level.employmentId }, ...level.alternates];
+  const primary: ApprovalApprover = { kind: level.kind, employmentId: level.employmentId };
+  if (level.source !== undefined) primary.source = level.source;
+  return [primary, ...level.alternates];
 }
 
 /** True when any ONE of several approvers is enough for this level. */
 export function isAnyOneLevel(level: ApprovalLevel): boolean {
-  return level.alternates.length > 0;
+  return level.alternates.length > 0 && !level.sequentialSources;
+}
+
+/**
+ * fda51b37 — a level's approver SOURCES in order, each with its approvers.
+ *
+ * On a sequential level the stored source numbers say it. On any other level nothing is stored, because the grouping
+ * changes nothing there: each relationship or role is a source, and named employees listed next to each other are one
+ * "Selected Employees" source.
+ */
+export function approvalSourcesOf(level: ApprovalLevel): ApprovalApprover[][] {
+  const out: ApprovalApprover[][] = [];
+  for (const approver of approversOf(level)) {
+    const last = out.at(-1);
+    const joins = last && (level.sequentialSources
+      ? last[0].source === approver.source
+      : isFixedLevelKind(approver.kind) && isFixedLevelKind(last[0].kind));
+    if (joins) last.push(approver);
+    else out.push([approver]);
+  }
+  return out;
+}
+
+/** fda51b37 — the most steps a chain with a sequential level may compile to. The CC message carries the step's number
+ *  and refuses one above 20 (lib/leave-approval-cc.ts `leaveCcMessage`). */
+export const MAX_APPROVAL_STEPS = 20;
+
+/**
+ * fda51b37 — THE CONSECUTIVE STEPS ONE LEVEL COMPILES TO. The single owner of what the mode and the tick box mean.
+ *
+ *   Any One Approver, Sequential off  → the level itself: one step any one of its approvers clears (unchanged)
+ *   Any One Approver, Sequential on   → one step per source, in order; any one person of that source clears it
+ *   All Approvers (Sequential on)     → one step per approver, in the listed order
+ *
+ * Each result is a plain level (no flags, no source numbers), so the drop rules, the step rows, escalation, the
+ * decision gate and per-date approval all work on it exactly as they do on a level an administrator wrote by hand.
+ */
+export function expandLevelToSteps(level: ApprovalLevel): ApprovalLevel[] {
+  if (!level.sequentialSources) return [level];
+  const sources = approvalSourcesOf(level);
+  const steps = level.mode === 'all_required' ? sources.flat().map((approver) => [approver]) : sources;
+  const plain = (a: ApprovalApprover): ApprovalApprover => ({ kind: a.kind, employmentId: a.employmentId });
+  return steps.map(([first, ...others]) => ({ ...plain(first), alternates: others.map(plain) }));
+}
+
+/** fda51b37 — the whole chain as the steps a request runs. Unchanged for a chain with no sequential level. */
+export function expandApprovalChain(levels: readonly ApprovalLevel[]): ApprovalLevel[] {
+  return levels.flatMap(expandLevelToSteps);
 }
 
 /**
@@ -160,6 +216,9 @@ export function isAnyOneLevel(level: ApprovalLevel): boolean {
  * cannot be resolved, cannot be decided and cannot be dropped at generation time, so it would be a
  * permanent stall written by a save that looked like it worked. A dynamic level carrying a stray
  * employment id has it cleared — the id would be unreachable and a later reader might believe it.
+ *
+ * fda51b37 — `sequentialSources`, `mode` and the source numbers are read only from a level that has two or more sources
+ * once cleaned; any other level comes back exactly as it did before they existed.
  */
 export function sanitizeApprovalLevels(raw: unknown): ApprovalLevel[] {
   if (!Array.isArray(raw)) return [];
@@ -190,10 +249,62 @@ export function sanitizeApprovalLevels(raw: unknown): ApprovalLevel[] {
           alternates.push(a);
         }
       }
-      out.push({ ...primary, alternates });
+      out.push(withSequentialSources(entry, { ...primary, alternates }));
     }
   }
   return out;
+}
+
+/** fda51b37 — put the sequential flags on a cleaned level when the stored entry asks for them AND two or more sources
+ *  remain. Sources are renumbered 1, 2, 3… in the order they are first listed, and each source's people are kept
+ *  together. An approver stored without a usable source number is a source of its own. */
+function withSequentialSources(entry: object, level: ApprovalLevel): ApprovalLevel {
+  if ((entry as { sequentialSources?: unknown }).sequentialSources !== true) return level;
+  const stored = new Map<string, unknown>();
+  const note = (raw: unknown) => {
+    const approver = sanitizeApprover(raw);
+    if (approver && !stored.has(approverKey(approver))) stored.set(approverKey(approver), (raw as { source?: unknown }).source);
+  };
+  note(entry);
+  const alternates = (entry as { alternates?: unknown }).alternates;
+  if (Array.isArray(alternates)) alternates.forEach(note);
+  const sources = new Map<string, ApprovalApprover[]>();
+  approversOf(level).forEach((approver, i) => {
+    const number = stored.get(approverKey(approver));
+    const group = typeof number === 'number' && Number.isInteger(number) ? `source ${number}` : `alone ${i}`;
+    sources.set(group, [...(sources.get(group) ?? []), approver]);
+  });
+  if (sources.size < 2) return level;
+  const [first, ...others] = [...sources.values()].flatMap((group, i) => group.map((a) => ({ ...a, source: i + 1 })));
+  return {
+    ...first,
+    alternates: others,
+    sequentialSources: true,
+    ...((entry as { mode?: unknown }).mode === 'all_required' ? { mode: 'all_required' as const } : {}),
+  };
+}
+
+/**
+ * fda51b37 — why a POSTED level cannot be saved as it was chosen, or null when it can.
+ *
+ * Only for a level that asks for one of the new flags: the sanitizer quietly cleans what it cannot use, and here that
+ * would route a request differently from what the administrator chose. Levels without the flags keep the old handling.
+ *   - `all_needs_sources`: All Approvers over several people in ONE source. The level has no order between sources to
+ *     run by, so the flag would be dropped and any one of those people could approve alone.
+ *   - `approver_dropped`: an approver is repeated, unknown or names nobody.
+ *   - `unknown_mode`: a mode this version does not know (for example "all, in any order").
+ */
+export type ApprovalLevelProblem = 'all_needs_sources' | 'approver_dropped' | 'unknown_mode';
+export function approvalLevelProblem(posted: unknown): ApprovalLevelProblem | null {
+  if (!posted || typeof posted !== 'object') return null;
+  const { mode, sequentialSources, alternates } = posted as { mode?: unknown; sequentialSources?: unknown; alternates?: unknown };
+  if (mode == null && sequentialSources !== true) return null;
+  if (mode != null && mode !== 'all_required') return 'unknown_mode';
+  const [level] = sanitizeApprovalLevels([posted]);
+  if (!level) return null;
+  const kept = approversOf(level).length;
+  if (kept !== 1 + (Array.isArray(alternates) ? alternates.length : 0)) return 'approver_dropped';
+  return mode === 'all_required' && kept > 1 && level.mode !== 'all_required' ? 'all_needs_sources' : null;
 }
 
 /** One approver, from a bare kind string or a `{ kind, employmentId }` object. Null when unusable. */
@@ -219,9 +330,18 @@ export function approverKey(a: ApprovalApprover): string {
 }
 
 /** The value to store in the jsonb column. Dynamic levels stay bare strings so pre-r293 rows round-trip
- *  byte-identically and no migration is needed for the template itself. */
+ *  byte-identically and no migration is needed for the template itself. fda51b37: a sequential level is always an
+ *  object, with a source number on every approver; every other level is stored exactly as before. */
 export function serializeApprovalLevels(levels: readonly ApprovalLevel[]): unknown[] {
   return levels.map((l) => {
+    if (l.sequentialSources) {
+      return {
+        kind: l.kind, employmentId: l.employmentId, source: l.source,
+        alternates: l.alternates.map((a) => (a.employmentId ? { kind: a.kind, employmentId: a.employmentId, source: a.source } : { kind: a.kind, source: a.source })),
+        sequentialSources: true,
+        ...(l.mode ? { mode: l.mode } : {}),
+      };
+    }
     // Still a bare STRING for the plain, single, relationship-resolved level — which is every level in
     // every template written before r293 — so those rows round-trip byte-identically and neither phase
     // needed a migration on the template.
@@ -241,7 +361,17 @@ export function levelKey(level: ApprovalLevel): string {
   // r293 phase 4 — the alternates are part of the identity: "Direct manager" and "Direct manager OR
   // Sarah" are different levels, and a comparison that could not tell them apart would let
   // core/leave-approval-consolidation.ts reuse one template for the other.
-  return approversOf(level).map(approverKey).join('|');
+  const approvers = approversOf(level);
+  if (!level.sequentialSources) return approvers.map(approverKey).join('|');
+  // fda51b37 — "any one of these", "one of each, in order" and "every one, in order" can list the same approvers, so
+  // the flags and the source numbers are part of the identity too.
+  return `${level.mode === 'all_required' ? 'all' : 'each'}-in-order[${approvers.map((a) => `${a.source}:${approverKey(a)}`).join('|')}]`;
+}
+
+/** fda51b37 — a whole chain's identity. The separator between LEVELS must differ from the one between a level's
+ *  approvers: joined with `|`, a one-level "Direct Superior or HR" read the same as Direct Superior THEN HR. */
+export function approvalChainKey(levels: readonly ApprovalLevel[]): string {
+  return levels.map(levelKey).join(' → ');
 }
 
 /** The kind sequence alone — every reader that routes on WHO APPROVES rather than on WHICH PERSON.

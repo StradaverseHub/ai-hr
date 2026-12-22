@@ -140,26 +140,12 @@ function resolveRow(code: string, row: OverlayRow | undefined): ResolvedTerminat
 /**
  * Which reason codes history already references: the employment column the termination writer sets, and
  * every ledger payload that carries the code (employment.terminated, a scheduled termination, its field
- * diff). The payload key is specific to this field, so unlike an event type's generic `type` it needs no
- * event_type scoping. Admins read the whole tenant's ledger (domain_event_read), so the ledger half is
- * complete even for an admin whose employment visibility is company-scoped.
+ * diff). The codes are tenant-wide, so the answer covers every company's history: since 10390 a company-scoped
+ * administrator's own read no longer includes other companies' employee events, so the count runs in
+ * app.catalogue_codes_in_history (a definer that answers HR administrators with codes only).
  */
-async function inUseCodesTx(tx: Tx, tenantId: string): Promise<Set<string>> {
-  const res = await tx.execute(sql`
-    SELECT DISTINCT termination_reason_code AS code
-      FROM employment
-     WHERE tenant_id = ${tenantId}
-       AND termination_reason_code IS NOT NULL
-     UNION
-    SELECT DISTINCT payload->>'terminationReasonCode' AS code
-      FROM domain_event
-     WHERE tenant_id = ${tenantId}
-       AND payload ? 'terminationReasonCode'
-     UNION
-    SELECT DISTINCT payload->'input'->>'terminationReasonCode' AS code
-      FROM domain_event
-     WHERE tenant_id = ${tenantId}
-       AND payload->'input' ? 'terminationReasonCode'`);
+async function inUseCodesTx(tx: Tx, _tenantId: string): Promise<Set<string>> {
+  const res = await tx.execute(sql`SELECT unnest(app.catalogue_codes_in_history('termination_reason')) AS code`);
   const rows = res as unknown as { code: string | null }[];
   return new Set(rows.map((r) => r.code).filter((c): c is string => !!c));
 }

@@ -245,7 +245,10 @@ describe('0a9934e0 stage 1 · Step 1 holds the application rules, in the plan\'s
         name: new RegExp(en.admin.leaveConfigTypes.tab[tab]),
       }));
     }
-    for (const marker of ['carryBlockRendered', 'maxConsecutive', 'backdating', 'minAdvance', 'dayTypeInclusion', 'minDays', 'counting', 'applicationFields']) {
+    // a32e894e Stage 2 — carry forward left the leave type (each entitlement table has its own): no form anywhere.
+    expect(view.container.querySelector('input[type="hidden"][name="carryBlockRendered"]'), 'no carry forward form').toBeNull();
+    expect(identityPanel(view.container).querySelector('[data-testid="carry-in-tables-note"]'), 'Step 1 says where it went').not.toBeNull();
+    for (const marker of ['maxConsecutive', 'backdating', 'minAdvance', 'dayTypeInclusion', 'minDays', 'counting', 'applicationFields']) {
       const forms = view.container.querySelectorAll(`input[type="hidden"][name="${marker}"][value="1"]`);
       expect(forms, marker).toHaveLength(1);
       expect(identityPanel(view.container).contains(forms[0]), `${marker} is on Step 1`).toBe(true);
@@ -256,7 +259,7 @@ describe('0a9934e0 stage 1 · Step 1 holds the application rules, in the plan\'s
       }
     }
     for (const [tab, ids] of [
-      ['entitlement', ['moved-carry-forward']],
+      ['entitlement', ['carry-in-tables']],
       ['application', ['moved-max-consecutive', 'moved-backdating', 'moved-min-advance', 'moved-day-type-inclusion', 'moved-attachment', 'moved-reason']],
     ] as const) {
       for (const id of ids) {
@@ -292,11 +295,13 @@ describe('0a9934e0 stage 1 · Step 1 holds the application rules, in the plan\'s
       expect(within(row).queryByRole('button', { name: R.movedEdit })).toBeNull();
     }
     expect(errors).toEqual([]);
-    // The rules step (drawn when opened) carries the same link for carry forward.
+    // a32e894e Stage 2 — the rules step's carry forward line no longer points at Step 1: it says carry forward is set
+    // on each entitlement table, and has nothing to edit.
     cleanup();
     const policy = mount('en', 'entitlement', saveSpy(), { view: 'policy' });
-    const carry = panel(policy.view.container, 'entitlement').querySelector('[data-testid="moved-carry-forward"]') as HTMLElement;
-    expect(within(carry).getByRole('link', { name: R.movedEdit }).getAttribute('href')).toBe(href);
+    const carry = panel(policy.view.container, 'entitlement').querySelector('[data-testid="carry-in-tables"]') as HTMLElement;
+    expect(carry).not.toBeNull();
+    expect(within(carry).queryByRole('link', { name: R.movedEdit })).toBeNull();
   });
 
   // 9fc1a7ab — the attachment hint in Application Fields names where the attachment details are from the tab the reader
