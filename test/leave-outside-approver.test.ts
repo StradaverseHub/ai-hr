@@ -190,7 +190,8 @@ describe('who gets it', () => {
 
   // A stand-in reads the leave requests of the people they cover for (7280) without seeing the employee, their balance or
   // their department. That is enough to pass a middle level and not enough for a last one, so an approver who is also a
-  // stand-in needs their own turn like any other approver outside the reporting line.
+  // stand-in needs their own turn like any other approver outside the reporting line. (What a stand-in decides as a
+  // stand-in is 10500's: test/leave-stand-in-turn.test.ts.)
   it.each([['every approval', undefined], ['claims only', 'claims']] as const)('a Selected Employee who also stands in for the manager (%s) is listed once and gives the final approval', async (_name, module) => {
     const sara = await f.hire('Sara Standin');
     await f.coverFor(f.manager, sara, module);
@@ -210,7 +211,8 @@ describe('who gets it', () => {
     expect(await waitingFor(sara)).toEqual(NOTHING);
 
     const cancellation = await f.cancel(f.nurul, id, [MON]);
-    expect(await waitingFor(sara)).toEqual(NOTHING);
+    // UPDATED BY 10500: the manager's level of a cancellation also waits for a stand-in who covers leave.
+    expect(await waitingFor(sara)).toEqual(module ? NOTHING : { requests: [], cancellations: [cancellation] });
     await decideLeaveCancellation(f.manager.ctx, { cancellationRequestId: cancellation, decision: 'approved' });
     expect(await waitingFor(sara)).toEqual({ requests: [], cancellations: [cancellation] });
     expect((await pendingLeaveCancellationTaskMetadata(sara.ctx)).map((t) => t.id)).toEqual([cancellation]);

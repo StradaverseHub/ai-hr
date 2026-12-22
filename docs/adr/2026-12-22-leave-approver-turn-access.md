@@ -23,7 +23,7 @@ could see the request could decide it only on the phone.
    out: HR keeps clearing it. HR steps are unchanged. Being a stand-in for the employee's manager is neither a way in nor a
    bar. A stand-in reads some leave requests without seeing the employee (7280), which is not enough to give a final
    decision, so an approver who is also a stand-in still gets their own turn, listed once. What a stand-in may decide as
-   a stand-in is not changed here.
+   a stand-in is not changed here; that is docs/adr/2026-12-22-leave-stand-in-final-decision.md (10500).
 
 3. **One request, for one turn.** The approver gets a request while its lowest pending step waits for them. Before that
    they do not know it exists. When they decide, or the employee withdraws or changes it, or HR decides the step, it is

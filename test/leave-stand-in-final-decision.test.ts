@@ -10,6 +10,9 @@
  * (the R51 rule), with no other route to seeing the employee. The controls decide the same request, on the same
  * balance, as the Direct Superior and as a stand-in who sees the employee anyway, so a refusal of the outside
  * stand-in is about the stand-in and not about the fixture. Fictional people only; real database and row security.
+ *
+ * Seven of these cases failed until migration 10500 (docs/adr/2026-12-22-leave-stand-in-final-decision.md); its limits are
+ * in test/leave-stand-in-turn.test.ts.
  */
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';

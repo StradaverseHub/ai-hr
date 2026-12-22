@@ -107,4 +107,29 @@ describe('a leave approver outside the reporting line, on the phone', () => {
     expect(await post(f.daniel, 'leaveCancellation', cancellation, { requestId: randomUUID(), decision: 'approve', expected: { stepIndex: 0 } })).toMatchObject({ outcome: 'accepted' });
     expect(await tasks(f.daniel)).toEqual([]);
   });
+
+  // Migration 10500: the same screens for the stand-in of the employee's Direct Superior.
+  it('a stand-in gives the final approval, and lists, shows and decides a cancellation', async () => {
+    const sara = await f.hire('Sara Standin');
+    await f.coverFor(f.manager, sara);
+    await f.levels(['direct_manager']);
+    const id = await f.apply(f.nurul), before = await ledgerBalance(f.nurul.employmentId, f.b.annualLeaveTypeId);
+    expect(await tasks(sara)).toMatchObject([{ id, kind: 'leave', nativeDecision: true }]);
+    expect((await detail(sara, 'leave', id)).task).toMatchObject({ subject: { name: 'Nurul Aina' }, days: 3, expected: { stepIndex: null } });
+    expect(await post(sara, 'leave', id, { requestId: randomUUID(), decision: 'approve', expected: { stepIndex: null } })).toMatchObject({ outcome: 'accepted', status: 'approved' });
+    expect(before - await ledgerBalance(f.nurul.employmentId, f.b.annualLeaveTypeId)).toBe(3);
+
+    const cancellation = await f.cancel(f.nurul, id, [addDays(MON, 2)]);
+    expect(await tasks(sara)).toMatchObject([{ id: cancellation, kind: 'leaveCancellation', nativeDecision: true, subject: { name: 'Nurul Aina' },
+      summary: { label: 'Annual Leave', from: MON, to: addDays(MON, 2), days: 1 } }]);
+    const seen = await detail(sara, 'leaveCancellation', cancellation);
+    expect(seen.task).toMatchObject({ cancelDates: [addDays(MON, 2)], requestedDays: 1, employeeReason: 'The wedding moved', expected: { stepIndex: null } });
+    expect(TaskDetailV2.safeParse(seen.task).success).toBe(true);
+    const command = { requestId: randomUUID(), decision: 'approve', expected: { stepIndex: null } };
+    expect(await post(await f.hire('Stranger'), 'leaveCancellation', cancellation, { ...command, requestId: randomUUID() })).toEqual(NOT_ASSIGNED);
+    expect(await post(sara, 'leaveCancellation', cancellation, command)).toMatchObject({ outcome: 'accepted', status: 'approved' });
+    expect(before - await ledgerBalance(f.nurul.employmentId, f.b.annualLeaveTypeId)).toBe(2);
+    expect(await tasks(sara)).toEqual([]);
+    expect(await detail(sara, 'leaveCancellation', cancellation)).toEqual(NOT_ASSIGNED);
+  });
 });

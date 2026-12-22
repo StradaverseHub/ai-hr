@@ -6884,9 +6884,10 @@ async function readLeaveRequestWithDependenciesTx<T extends { employmentId: stri
 }
 
 /** 10480 — the refusals of a decision that say why the leave cannot be approved: a balance, a quota or limit, a
- * payroll period, a credit. An approver outside the reporting line may not see that, so they get one neutral sentence
- * instead (LeaveOutsideApproverReviewError). A missing reject reason, a step that moved on, a busy record and every
- * authority refusal keep their own answer: they say nothing about the employee. */
+ * payroll period, a credit. An approver outside the reporting line, or a stand-in who cannot see the employee (10500), may
+ * not see that, so they get one neutral sentence instead (LeaveOutsideApproverReviewError). A missing reject reason, a
+ * step that moved on, a busy record and every authority refusal keep their own answer: they say nothing about the
+ * employee. */
 const concealedFromOutsideApprover = (error: unknown): boolean => [
   InsufficientLeaveBalanceError, EventLeaveQuotaExceededError, NegativeLeaveBalanceLimitExceededError, CombinedLeaveLimitExceededError,
   CombinedLeaveApplicationTooLongError, LeaveTypeApplicationTooLongError, LeaveYearApplicationLimitExceededError,

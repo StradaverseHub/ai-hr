@@ -323,6 +323,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13810,version:'7',when:1795495010410,tag:'10410_leave_half_day_both_edges',breakpoints:true},
  // 22 Dec 2026 (named leave approvers outside the reporting line, 10480) — app.leave_decision_window (owner only), its functions and readers, nine lookup indexes, and two restated functions (the 5144 window hook, 7290's history events). No company/tenant key, no data.
  {idx:13880,version:'7',when:1795495010480,tag:'10480_leave_approver_turn_access',breakpoints:true},
+ // 22 Dec 2026 (a stand-in's final leave decision and cancellations, 10500, PROVISIONAL) — four functions (one granted to the application) and two restated 10480 readers. No policy, table, index, data or company/tenant key.
+ {idx:13900,version:'7',when:1795495010500,tag:'10500_leave_stand_in_final_decision',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

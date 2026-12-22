@@ -1,3 +1,18 @@
+# Leave: a stand-in gives the final decision and decides leave cancellations, 22 December 2026
+
+Reserve `10500_leave_stand_in_final_decision`, journal index `13900`, timestamp `1795495010500`, SQL SHA-256
+`01daf1ad9dd34d599d8f664e1d2e99a17998bba048402d0e10d8da39ef6ceb5e`. PROVISIONAL: the next free slot by the collision check, to be
+confirmed by the release coordinator at integration. Built on `claude/leave-named-approver-access`, whose journal ends at
+`10480_leave_approver_turn_access` (index `13880`), and needs it. Every lower five-digit migration that ships must reach an
+installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner.
+
+Adds four functions (one granted to the application role) and restates two readers of 10480, each guarded by the md5 of the
+body it replaces: `app.leave_waiting_outside(text)` and `app.leave_cancellations_waiting_outside(uuid,integer)`. No policy,
+no shared visibility function, no table, column, index or data. Decisions and rollback:
+docs/adr/2026-12-22-leave-stand-in-final-decision.md. Source reservation only; it carries no deployment authority.
+
 # Leave: an approver outside the reporting line gets the one request that waits for them, 22 December 2026
 
 Reserve `10480_leave_approver_turn_access`, journal index `13880`, timestamp `1795495010480`, SQL SHA-256

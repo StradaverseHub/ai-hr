@@ -534,6 +534,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13810,version:'7',when:1795495010410,tag:'10410_leave_half_day_both_edges',breakpoints:true},
  // 22 Dec 2026 (named leave approvers outside the reporting line, 10480) — app.leave_decision_window (owner only), its functions and readers, nine lookup indexes, and two restated functions (the 5144 window hook, 7290's history events). No company/tenant key, no data.
  {idx:13880,version:'7',when:1795495010480,tag:'10480_leave_approver_turn_access',breakpoints:true},
+ // 22 Dec 2026 (a stand-in's final leave decision and cancellations, 10500, PROVISIONAL) — four functions (one granted to the application) and two restated 10480 readers. No policy, table, index, data or company/tenant key.
+ {idx:13900,version:'7',when:1795495010500,tag:'10500_leave_stand_in_final_decision',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2169,6 +2171,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.leave_decision_window_employment()',app:false},
    {fn:'app.open_leave_decision(text,uuid)',app:true},
    {fn:'app.close_leave_decision()',app:true},
+   // 10500 (a stand-in's final leave decision): the application opens a stand-in's window; the rule, what waits for a
+   // stand-in and the two cancellation readers' shared source stay owner only.
+   {fn:'app.leave_stand_in_decides(uuid,text,jsonb,text)',app:false},
+   {fn:'app.leave_stand_in_targets(text,uuid)',app:false},
+   {fn:'app.leave_cancellation_turn_targets(uuid)',app:false},
+   {fn:'app.open_leave_stand_in_decision(text,uuid)',app:true},
    // 10360 (board 0bf0b3f9 D3): the persons of the tenant that have an employment, read once per statement by person_rls and
    // employee_statutory_my_rls for a company-scoped HR administrator; evaluated under every role reading either table.
    {fn:'app.employed_person_ids()',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
