@@ -31,7 +31,8 @@ const one = (stored: unknown): ApprovalLevel => {
 const sequential = { kind: 'direct_manager', employmentId: null, source: 1, alternates: [person(A, 2), person(B, 2)], sequentialSources: true };
 const everyone = { ...sequential, mode: 'all_required' };
 /** A step as "kind or person, or …", so an expected chain reads as one. */
-const step = (l: ApprovalLevel) => [l, ...l.alternates].map((a) => a.employmentId ?? a.kind).join(' or ');
+type StepLike = { kind: string; employmentId?: string | null };
+const step = (l: StepLike & { alternates: readonly StepLike[] }) => [l, ...l.alternates].map((a) => a.employmentId ?? a.kind).join(' or ');
 
 describe('fda51b37 — what a stored level may say', () => {
   it('a sequential level comes back as it was stored, byte for byte', () => {
