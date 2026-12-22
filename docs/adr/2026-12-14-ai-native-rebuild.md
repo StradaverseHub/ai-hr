@@ -3065,3 +3065,84 @@ contract, no team, no screen, no migration and no change to the pack catalogue.
   recruitment change. Deciding an offer or a requisition is a hiring outcome, always a person's.
 - The new output fields and the moved transform digest change what the model may be given. The staging re-bind for this
   slice needs the owner's own approval of these fields.
+
+### P3-5 The HR joiner and leaver registers
+
+Owner, 22 December 2026, on the plan page for this slice: "Build as recommended". One new bounded read of the open
+cases on New Joiners and Leavers, offered only to On/Off Boarding's own staff on the registers' row. No change contract,
+no team, no screen, no migration, no definer function and no new database privilege. Staging only.
+
+- **Which data.** New Joiners and Leavers are two views of one page, `/lifecycle/v9`. Joiners are the native onboarding
+  cases (`lc_onboarding_case`); leavers are the V9 offboarding cases (`lc_v9_case`, module `off`). The page's loaders,
+  `v9Workspace` and `onboardingList`, stay untouched and are not wrapped: they read every case the tenant ever had and
+  check signers company by company (P3-4).
+- **The owner, `openLifecycleCases`** (`packs/lifecycle/v9/registers.ts`, exported by the facade). It reads only open
+  cases, as the caller, under row security:
+  - a joiner is open while being prepared, or once submitted while a task is not done or the current equipment
+    requisition is not handed over. That is the active part of `visibleRecentJoiner`, with the same facts rule as
+    `packs/lifecycle/onboarding/navigation-count.ts`. Only a New Joiners page or record reader is listed joiners
+    (`app.onboarding_v9_page_reader()` or `app.onboarding_v9_record_reader()`, asked once per statement), so a person
+    who merely has a task on a joiner's case reads none;
+  - a leaver is open while pending or submitted. Row security (`app.lc_v9_off_access(company)`) already limits leavers to
+    the Offboarding members who administer that company;
+  - both are narrowed to the caller's own companies (`allowedCompaniesTx`), the narrowing the register page applies in
+    `app/lifecycle/v9/read-workspace.ts`. Without it a company-scoped HR administrator who is a joiner page reader would
+    see every company's joiners, because the joiner readers are group-wide. The tool uses all the caller's companies,
+    not the page's scope cookie.
+
+  Soonest date first (the joiner's start date, the leaver's last working day; no date last), at most fifty, plus a
+  total.
+- **`lifecycle.open_cases`**, audience `visible_scope`, no input:
+
+  | Field | Type | Class |
+  |---|---|---|
+  | `cases` | list | full |
+  | `cases.kind` | enum `joiner`, `leaver` | full |
+  | `cases.stage` | enum `pending`, `submitted` | full |
+  | `cases.date` | date | minimum |
+  | `cases.openTasks` | integer | full |
+  | `cases.overdueTasks` | integer (open tasks due before the HR date) | full |
+  | `cases.itemsNotReturned` | integer (a leaver's items still to return or recorded not returned; 0 for a joiner) | full |
+  | `cases.name` | name | minimum |
+  | `cases.company` | label, sensitive-label screen | minimum |
+  | `more` | boolean | full |
+  | `total` | integer | full |
+
+  The plan named three stages ("pending, submitted, in progress"). A case stores two states while it is open, so
+  `submitted` covers "submitted and in progress". The joiner's date is the one stored on the case. The page also refreshes
+  it from current Personnel through `app.onboarding_current_personnel`, which reads statutory data, so the tool does not.
+- **Never read or sent:** IC and passport numbers, personal email, phone, address, salary, bank details, the leaving
+  type or reason, a cancellation reason, notes, a replaced person's name, the case contact, documents, task and item
+  names, case and requisition numbers, employee numbers and every record id. The statement selects none of them.
+  `test/lifecycle-registers-tool-contract-db.test.ts` stores those values on a joiner's case and proves that none is sent.
+- **Statements.** The read is one read-only transaction (repeatable read), with no lock: the identity statement, then
+  the caller's company list (`allowedCompaniesTx`), then one statement over both registers. That is two statements
+  after the identity statement, not the one the plan asked for. The company list has one owner in `core/read.ts`;
+  copying its SQL would make a second owner, and the per-company `app.is_admin_for` is banned in packs by the read-cost
+  ratchet. A login with no person and no grant reads nothing, after the identity statement only. The statement reads the
+  caller's companies' open leavers through `lc_v9_case_company`, and all their joiner cases through
+  `lc_onboarding_case_tenant_company`, before filtering on the stored state. No index is added. A tenant with very many
+  closed joiner cases pays for scanning them.
+- **The row.** `/lifecycle/v9`, declared as `LIFECYCLE_STAFF_ROW` next to the owner. It equals `V9_NAVIGATION`'s
+  New Joiners row and the `module_staff` entry in `core/tool-catalogue/menu.ts`.
+  - `shown` is never true. No grant alone shows the registers: an administrator also needs a place in On/Off Boarding's
+    access, so the session always asks `presence`.
+  - `presence` is `(app.onboarding_v9_page_reader() or app.lc_v9_off_access()) and (app.is_group_admin() or
+    app.onboarding_v9_checklists() is not null)`. The shell shows New Joiners for V9 access and a page reader, and
+    Leavers for V9 access and `app.lc_v9_off_access()`. For anyone who reads either register, `onboardingNavigation`'s
+    V9 access reduces to "a group administrator, or the V9 configuration exists". Every part is the database function
+    the shell asks.
+
+  The rule now has two forms: the shell's TypeScript in `onboardingNavigation` and this expression. The DB test checks
+  them login by login (a group administrator, a company administrator, a joiner viewer, a bystander, the person with a
+  leaver's task, and the leaver).
+- **Statements per session: unchanged.** Still one statement after the identity statement. Where Lifecycle is active,
+  every login's statement carries one more `staff_<n>` column. It is the two reader functions the shell already runs on
+  every page.
+- **Ask on every page.** `lib/ai/page-menu-area.ts` gains `/lifecycle/v9` as `module_staff`. The transform digest moves.
+  Regenerating `lib/ai/provider-data-source-manifest.ts` and re-binding `ask_page_turn_v1` are left to the release
+  coordinator.
+- **Pending:** a register case's detail and every register change; the asset, IT and requisition registers;
+  resignations and probation; adding the read to a team; and `v9Workspace` and `onboardingList` themselves.
+- The new output fields and the moved transform digest change what the model may be given. The staging re-bind for this
+  slice needs the owner's own approval of these fields.

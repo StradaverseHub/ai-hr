@@ -60,6 +60,7 @@ describe('the page\'s menu area (D4)',()=>{
    ['/payroll/transaction-view','admin'],['/payroll','admin'],['/me','own_record'],['/me/payslip','own_record'],['/me/lifecycle/tasks','own_record'],
    ['/admin/personnel/0c4a7100-0000-4000-8000-000000000002','admin'],['/admin/leave-config/settings','admin'],['/admin/leave-config',null],
    ['/recruitment','module_staff'],['/recruitment/approvals','module_staff'],['/recruitments',null],
+   ['/lifecycle/v9','module_staff'],['/lifecycle/v9/onboarding','module_staff'],['/lifecycle',null],['/lifecycle/v90',null],
    ['/leaves',null],['/',null],['/assistant',null],
    ['//elsewhere.example/leave',null],['leave',null],['/leave?employee=7',null],['/leave#top',null],['/leave\\x',null],['/le ave',null],
    ['/'+'a'.repeat(600),null],[undefined,null],[null,null],[42,null],[{area:'admin'},null],['own_record',null],

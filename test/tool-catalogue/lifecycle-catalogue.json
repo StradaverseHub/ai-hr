@@ -198,5 +198,68 @@
    ]
   },
   "checkpoint": null
+ },
+ {
+  "name": "lifecycle.open_cases",
+  "pack": "lifecycle",
+  "effect": "read",
+  "purpose": "The open cases on the New Joiners and Leavers registers, soonest start date or last working day first, at most fifty: joiner or leaver, stage, date, open and overdue tasks, items not returned, person and company. No IC, contact detail, pay, reason, note or number.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "cases",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.kind",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.stage",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.date",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "cases.openTasks",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.overdueTasks",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.itemsNotReturned",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.name",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "cases.company",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "more",
+     "disclosure": "full"
+    },
+    {
+     "path": "total",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
  }
 ]

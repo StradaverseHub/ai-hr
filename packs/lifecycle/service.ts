@@ -25,6 +25,9 @@ export async function createProbationOffboardingTx(tx:import('../../db/client').
  const{v9CreateOffboardingTx}=await import('./v9/service');return v9CreateOffboardingTx(tx,ctx,{employmentId:row.intent.employmentId,type:row.intent.type,noticeDate:row.intent.noticeDate,lastDay:row.intent.lastDay},{kind:'probation',caseId});
 }
 export {v9WorkflowNavigationAllowed} from './v9/navigation';
+/** AI-native P3-5: the registers' open cases (one bounded read) and the registers' menu row with its rule. */
+export {openLifecycleCases,LIFECYCLE_OPEN_CASES_MAX,LIFECYCLE_STAFF_ROW} from './v9/registers';
+export type {LifecycleOpenCase,LifecycleOpenCases} from './v9/registers';
 
 export async function searchOnboardingRecipientUsers(...args: Parameters<typeof import('./v9/recipient-directory').searchOnboardingRecipientUsers>) {
   return (await import('./v9/recipient-directory')).searchOnboardingRecipientUsers(...args);

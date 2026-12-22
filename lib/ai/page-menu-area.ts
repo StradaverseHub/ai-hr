@@ -1,8 +1,9 @@
 /** AI-native P2-7, Ask on every page (web), owner decision D4 (22 December 2026): the one thing the floating chat may say
  * about the page a person has open is its MENU AREA, one of the closed keys of core/tool-catalogue/menu.ts MenuArea: the
- * person's own pages, My Team, Approvals, the administration menus or (P3-4) a module's staff row such as Recruitment.
- * Never the path itself, a record id or anything on the screen. The area only reorders the chat's `find`
- * (core/teras-wiring/fixed-tools.ts): it grants, hides and sends nothing else, and the model never reads it.
+ * person's own pages, My Team, Approvals, the administration menus or (P3-4) a module's staff row such as Recruitment or
+ * (P3-5) On/Off Boarding's registers. Never the path itself, a record id or anything on the screen. The area only
+ * reorders the chat's `find` (core/teras-wiring/fixed-tools.ts): it grants, hides and sends nothing else, and the model
+ * never reads it.
  *
  * PAGE_MENU_AREAS is the menu row of every tool (core/tool-catalogue/menu.ts TOOL_MENU_ENTRIES, the row's href) with the
  * area that tool is placed in (TOOL_MENU_AREAS). menu.ts stays the owner: test/ask-page.test.ts fails unless this table is
@@ -26,6 +27,7 @@ export const PAGE_MENU_AREAS:Readonly<Record<string,PageMenuArea>>=Object.freeze
  '/leave':'own_record',
  '/leave/credit':'own_record',
  '/leave/history':'own_record',
+ '/lifecycle/v9':'module_staff',
  '/manage/my-team':'team',
  '/me':'own_record',
  '/me/lifecycle':'own_record',
