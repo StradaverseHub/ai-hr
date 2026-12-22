@@ -2,8 +2,7 @@
 
 Requested `10390_domain_event_admin_scope`, journal index `13790`, timestamp `1795495010390`, SQL SHA-256
 `374e1691fb7e796b1706302582310316e3d40cd88291e996c2b3f93516b7a9ac`. PROVISIONAL: the number is reserved through the release coordinator. Built on
-`claude/admin-scope-followup-0bf0b3f9` at `199c894d41` (10380, itself stacked on 10360) and must be rebased onto that
-branch's final head. It must apply after `10380_admin_scope_followup` and every lower five-digit migration that ships;
+`claude/admin-scope-followup-0bf0b3f9` at `42d18c2ffe` (10380 on main `411b8dc50a`, where 10360 is merged). It must apply after `10380_admin_scope_followup` and every lower five-digit migration that ships;
 admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
 the restricted owner.
 
