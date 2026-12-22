@@ -145,11 +145,11 @@ describe('cd72cebb: what the section shows',()=>{
  it('names the Schedule Groups that pay the full approved plan, by the revision in force or still to come',async()=>{
   const group=fixture.personas.group,companyId=fixture.singleCompanyId;
   const rule=async(name:string,methods:[string,string][])=>{
-   const [row]=await owner.db.insert(schema.attendanceRule).values({tenantId:b.tenantId,name}).returning();
-   await owner.db.execute(sql`insert into attendance_rule_shift(tenant_id,rule_id,shift_id) values (${b.tenantId}::uuid,${row.id}::uuid,${shiftId}::uuid)`);
    let ordinal=0;
-   // History as it stands after its dates have passed: the table's own guard only accepts a future start, so it is set aside here.
+   // History as it stands after its dates have passed: the tables' own guards only accept a future start, so they are set aside here.
    await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role='replica'`);
+    const [row]=await tx.insert(schema.attendanceRule).values({tenantId:b.tenantId,name}).returning();
+    await tx.execute(sql`insert into attendance_rule_shift(tenant_id,rule_id,shift_id) values (${b.tenantId}::uuid,${row.id}::uuid,${shiftId}::uuid)`);
     for(const [effectiveFrom,autoMethod] of methods)await tx.execute(sql`insert into attendance_group_policy_revision(tenant_id,company_id,rule_id,ordinal,effective_from,policy,reason,created_by_user_id)
     values (${b.tenantId}::uuid,${companyId}::uuid,${row.id}::uuid,${++ordinal},${effectiveFrom}::date,${JSON.stringify({version:1,clock:{},overtime:{enabled:true,approval:'auto',autoMethod}})}::jsonb,'fixture',${group.userId}::uuid)`);
    });

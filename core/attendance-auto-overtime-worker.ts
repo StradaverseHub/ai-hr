@@ -107,8 +107,9 @@ async function factsTx(tx: Tx, ctx: SessionContext, employmentIds: readonly stri
   for (const employmentId of ids) for (const date of dates) {
     const at = key(employmentId, date), company = companies.get(at);
     const outside = company?.reason === 'outside_tenure' || company?.reason === 'employment_unavailable';
-    // A company that does not use Attendance is left alone, like a date whose employer is not known.
-    const proven = outside || (!!company?.companyId && !company.reason && isModuleEnabled(ctx, 'attendance', company.companyId));
+    // Left alone: a date whose employer is not known, and every date once the customer has no Attendance (the question every
+    // Attendance service asks, so an ordinary plan would be refused too).
+    const proven = outside || (!!company?.companyId && !company.reason && isModuleEnabled(ctx, 'attendance'));
     if (!proven || outside) { days.set(at, { proven, employed: false, working: false, onLeave: false, shiftId: null, setting: null }); continue; }
     const shiftId = (await resolvedScheduleForTx(tx, employmentId, date, memo)).displayShiftId ?? null;
     days.set(at, { proven, employed: true, working: (await workedDayKindForTx(tx, employmentId, date, memo)) === 'workday',
