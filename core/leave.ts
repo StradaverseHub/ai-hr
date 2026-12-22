@@ -44,7 +44,7 @@ import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps } from '../l
 import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
 // 10480 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
-import { inLeaveDecisionTurnTx, inOutsideTurn, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
+import { decidesUnseenEmployee, inLeaveDecisionTurnTx, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
 import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, LEAVE_ON_BEHALF_NOTE_MAX, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
 // r293 phase 3 — "no longer an active employment" is the SAME predicate every screen's status badge
@@ -6595,8 +6595,9 @@ async function finalizeLeaveApproval(
       ...(mixed && perDateOutcome ? { perDateOutcome } : {}),
       // Optional advisory telemetry stays separate from Payroll's transactional stale/closed-run follow-up.
       // Deductions still read the approved leave facts; this payload never supplies an amount. It names the leave type,
-      // and a login may read the events of its own decisions, so an approver outside the reporting line leaves none (10480).
-      ...(lt?.sendToPayroll && !inOutsideTurn(tx)
+      // and a login may read the events of its own decisions, so an approver who cannot see the employee leaves none
+      // (10480), a stand-in included.
+      ...(lt?.sendToPayroll && !decidesUnseenEmployee(tx)
         ? {
             payrollImpact: {
               employmentId: req.employmentId,
@@ -6669,6 +6670,20 @@ type ChainStepOutcome<S extends ChainStepRow> =
   | { outcome: 'advanced'; current: S; next: S }
   | { outcome: 'final'; current: S };
 
+/**
+ * The caller as one level of a chain knows them. The HR Admin role clears a level for the employees of the companies it was
+ * given for, and an HR Admin sees those employees. A stand-in reads the leave requests of people they cannot see, so an HR
+ * Admin of ANOTHER company who stands in here would clear this company's HR level, and could then give the last approval
+ * too: one person for both. For an employee the caller cannot see the role is left out, and they decide as what they are
+ * here: the stand-in, or the approver named on the level. One question per decision, asked of admin roles only.
+ */
+async function chainStepDeciderTx(tx: Tx, ctx: SessionContext, subjectEmploymentId: string): Promise<SessionContext> {
+  const isAdminRole = (role: string) => role === 'hr_admin' || role === 'super_admin';
+  if (!(ctx.roles ?? []).some(isAdminRole)) return ctx;
+  const [row] = await tx.execute<{ sees: boolean }>(sql`select app.can_see_employment(${subjectEmploymentId}::uuid) as sees`);
+  return row?.sees ? ctx : { ...ctx, roles: ctx.roles!.filter((role) => !isAdminRole(role)) };
+}
+
 async function decideCurrentChainStep<S extends ChainStepRow>(
   tx: Tx,
   ctx: SessionContext,
@@ -6694,7 +6709,7 @@ async function decideCurrentChainStep<S extends ChainStepRow>(
   if (!p.authorizedOnBehalf) {
     await assertCanDecideLeaveStep(
       tx,
-      ctx,
+      await chainStepDeciderTx(tx, ctx, p.subjectEmploymentId),
       p.subjectEmploymentId,
       current.approverKind,
       p.label,

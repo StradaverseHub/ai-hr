@@ -20,7 +20,9 @@ a last level:
 ## Decisions
 
 1. **A stand-in's leave approval is final.** Where the superior could give the last approval, so can their stand-in, for a
-   whole request or date by date. The record keeps the stand-in as the person who decided and `delegate` as how.
+   whole request or date by date. The record keeps the stand-in as the person who decided and, for a whole request, `delegate`
+   as how, whatever other role they hold. (A date-by-date decision and a cancellation record who decided and no "how", for
+   every approver, as before.)
 
 2. **A stand-in sees and decides waiting leave cancellations** of the people they cover: the employee's name and ID, company,
    leave type, leave dates, the dates to cancel, days and reason. The fields are those of the reader in 10480.
@@ -44,6 +46,15 @@ a last level:
 
 7. **People only.** An AI agent working under the stand-in's login gets none of this, as in 10480.
 
+8. **An HR Admin role counts only for employees its holder can see.** The level gate accepts the HR Admin role without asking
+   for which company it was given. An HR Admin of another company who stands in here reads the request, so they could already
+   clear this company's HR level; with decision 1 they could then give the last approval too, alone. While a level is being
+   decided, the role is now left out for an employee the caller cannot see (`chainStepDeciderTx`, core/leave.ts). They still
+   decide as the stand-in, or as the approver named on the level. HR Admins of the employee's company are unaffected.
+
+9. **The approval event of an unseen employee carries no payroll note.** A login may read the events of its own decisions, so
+   the leave type sent to Payroll is left out for a stand-in as it is for an outside approver (10480).
+
 ## Not covered
 
 - **The stand-in of a department head, a business unit head or a manager's manager who does not also cover the employee's
@@ -52,13 +63,18 @@ a last level:
   also the Direct Superior, their stand-in gives the final decision on the head's step too.
 - **A decision confirmed from the AI Centre's reviewed decision card** (`decideReviewedLeaveTx`). It does not run inside the
   window, for outside approvers or stand-ins, and behaves as before.
+- **The lists.** The person of decision 8 is still offered a request that waits at this company's HR level, and is refused when
+  they decide it. The lists ask the same role question in SQL for every pending request; changing it belongs with the other
+  places that accept an HR Admin role without its company (`assertCanDecide`, `adminCancelLeave`), as separate work.
 
 ## Consequences
 
 - The Approvals page, Home, the bell and the phone show a stand-in's cancellations without a screen change: they already
   read `app.leave_waiting_outside` and `app.leave_cancellations_waiting_outside`. No statement is added to any page.
 - Somebody who stands in for nobody pays one more set read, the one each leave read already makes. The cost for a stand-in
-  is bounded by the cancellations waiting in the teams they cover (`test/leave-stand-in-timing.test.ts`).
+  grows with the size of the teams they cover once something waits there, because the cover is asked about each person: about
+  106 ms for 105 cancellations waiting in a team of 150 (`test/leave-stand-in-timing.test.ts`).
+- An HR Admin's decision on a level asks the database one more short question.
 - Cancellations that were already waiting on the day of the installation appear to current stand-ins.
 - Rollback: restore the 10480 bodies of the two replaced readers, then drop the four new functions. The previous release
   runs on this schema unchanged.

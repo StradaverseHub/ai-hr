@@ -124,13 +124,15 @@ export class LeaveOutsideApproverReviewError extends Error {
 const NOT_VISIBLE = new Set(['leave request not found (or not visible)', 'cancellation request not found (or not visible)']);
 const notVisible = (error: unknown) => error instanceof Error && error.constructor === Error && NOT_VISIBLE.has(error.message);
 
-/** The transactions deciding for an approver outside the reporting line, for the event marker below. Never a stand-in's:
- * the owner did not decide that their Approval History should grow (10500). */
-const outsideTurns = new WeakSet<Tx>();
+/** Whose turn a transaction is deciding: the caller's own ('outside') or the person's they stand in for. */
+type LeaveTurn = 'outside' | 'stand_in';
+/** The transactions deciding for somebody who cannot see the employee. */
+const turns = new WeakMap<Tx, LeaveTurn>();
 /** The marker each decision event of such a turn carries: the leave dates Approval History may keep showing this
- * approver (10480). Nothing for every other decision. */
+ * approver (10480). Nothing for every other decision, a stand-in's included: the owner did not decide that their Approval
+ * History should grow (10500). */
 export function outsideTurnPayload(tx: Tx, dates: () => { startDate: string; endDate: string }): { outsideReportingLine?: { startDate: string; endDate: string } } {
-  if (!outsideTurns.has(tx)) return {};
+  if (turns.get(tx) !== 'outside') return {};
   const { startDate, endDate } = dates();
   return { outsideReportingLine: { startDate, endDate } };
 }
@@ -140,8 +142,10 @@ export function outsideDateRange(dates: readonly string[]): { startDate: string;
   return { startDate: sorted[0]!, endDate: sorted[sorted.length - 1]! };
 }
 
-/** Whether this transaction is deciding for an approver outside the reporting line, in their own right (not a stand-in). */
-export const inOutsideTurn = (tx: Tx): boolean => outsideTurns.has(tx);
+/** Whether this transaction is deciding for somebody who cannot see the employee, in their own right or as a stand-in. */
+export const decidesUnseenEmployee = (tx: Tx): boolean => turns.has(tx);
+/** Whether it is deciding for a stand-in, whose decision is recorded as one whatever other role they hold. */
+export const inStandInTurn = (tx: Tx): boolean => turns.get(tx) === 'stand_in';
 
 /**
  * Run one leave decision. `lock` is the owner's own dependency lock, which reads the request as the caller; `decide` is
@@ -165,7 +169,7 @@ export async function inLeaveDecisionTurnTx<T>(tx: Tx, p: {
     if (missing) throw missing;
     return p.decide();
   }
-  if (turn === 'outside') outsideTurns.add(tx);
+  turns.set(tx, turn);
   try {
     await p.lock();
     const decided = await p.decide();
@@ -176,12 +180,12 @@ export async function inLeaveDecisionTurnTx<T>(tx: Tx, p: {
     // outlives the attempt. After a database error the transaction is over, and the window with it.
     await closeTurnTx(tx).catch(() => undefined);
     throw p.concealed(failure) ? new LeaveOutsideApproverReviewError({ cause: failure }) : failure;
-  } finally { outsideTurns.delete(tx); }
+  } finally { turns.delete(tx); }
 }
 /** Whose turn the window was opened for: the caller's own ('outside'), or the person they stand in for. Null: not opened.
  * One statement. CASE asks in order, so a stand-in who is also the approver named on the step gets their own turn. */
-async function openTurnTx(tx: Tx, task: OutsideLeaveTask, targetId: string): Promise<'outside' | 'stand_in' | null> {
-  const [row] = await tx.execute<{ turn: 'outside' | 'stand_in' | null }>(sql`select case
+async function openTurnTx(tx: Tx, task: OutsideLeaveTask, targetId: string): Promise<LeaveTurn | null> {
+  const [row] = await tx.execute<{ turn: LeaveTurn | null }>(sql`select case
     when app.open_leave_decision(${task},${targetId}::uuid) then 'outside'
     when app.open_leave_stand_in_decision(${task},${targetId}::uuid) then 'stand_in' end as turn`);
   return row?.turn ?? null;
