@@ -148,7 +148,7 @@ describe('10390: domain_event_read follows the HR administrator\'s companies for
  });
 
  it('termination reasons and movement types used only on another company\'s events still count as in use',async()=>{
-  const {code}=await saveTerminationReason(G,{label:'Fictional scope 10390 reason',category:null});
+  const {code}=await saveTerminationReason(G,{label:'Fictional scope 10390 reason',category:'other'});
   await seedEvent('employment',emp.P2,{terminationReasonCode:code});
   await seedEvent('employment',emp.P2,{movement:{type:'fictional_scope_10390_type'}});
   const codes=async(ctx:SessionContext,catalogue:string)=>(await withTenant(ctx,tx=>tx.execute<{c:string[]}>(sql`select app.catalogue_codes_in_history(${catalogue}) as c`)))[0].c;

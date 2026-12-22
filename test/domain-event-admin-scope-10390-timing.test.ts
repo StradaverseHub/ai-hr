@@ -17,7 +17,7 @@ const CASE_TIMEOUT=900_000;
 const STATEMENTS=[
  ['ai centre last run',`select count(*)::int as n from (select max(occurred_at) from domain_event where tenant_id=app.current_tenant_id() and event_type='orchestrator.readiness-checked') x`,'max'],
  ['notification page',`select count(*)::int as n from (select id from domain_event where tenant_id=app.current_tenant_id() order by sequence limit 200) x`,'page'],
- ['payroll audit batch events',`select count(*)::int as n from domain_event where tenant_id=app.current_tenant_id() and aggregate_type='payroll-batch'`,'count'],
+ ['payroll audit events',`select count(*)::int as n from domain_event where tenant_id=app.current_tenant_id() and aggregate_type='payroll'`,'count'],
  ['audit trail newest page',`select count(*)::int as n from (select id from domain_event where tenant_id=app.current_tenant_id() order by occurred_at desc,id desc limit 50) x`,'page'],
  ['whole ledger',`select count(*)::int as n from domain_event where tenant_id=app.current_tenant_id()`,'count'],
  ['about an employee',`select count(*)::int as n from domain_event where tenant_id=app.current_tenant_id() and subject_employment_id is not null`,'count'],
@@ -61,20 +61,23 @@ async function timed(ctx:SessionContext,rule:'old'|'new',statement:string):Promi
 
 type Persona='group'|'multi'|'single'|'employee';
 const ctxOf=(persona:Persona)=>persona==='employee'?employee:fixture.personas[persona];
-/** Independent owner count (row security off) of what each text admits, for the count statements: every event for an
- * administrator under the old text, and for the group and all-companies administrators under the new one; for the
- * one-company administrator under the new text, events about no employee or about an employment of their company or
- * their own. The other SELECT policies (agent, delegated decisions)
- * and the restrictive ones admit or remove none of the fixture's system events. */
+/** Expected counts for the count statements. The group administrator: an independent owner count (row security off) of
+ * every event of the tenant. The other administrators also pass the restrictive policies, which hide the fixture's
+ * feedback events from a non-group administrator, so their count is taken under the OLD text as the same persona with
+ * the intended narrowing written out as a plain predicate: every event for the all-companies administrator; for the
+ * one-company administrator events about no employee, about an employment of their company, or about their own. */
 async function expected(persona:Exclude<Persona,'employee'>,rule:'old'|'new',filter:string):Promise<number>{
- const ctx=ctxOf(persona),t=b.tenantId;
- const own=`(select id from employment where person_id='${ctx.personId}')`;
- const admits=rule==='old'||persona!=='single'?'true'
-  :`(subject_employment_id is null or subject_employment_id in (select id from employment where company_id='${fixture.singleCompanyId}') or subject_employment_id in ${own})`;
- const [row]=await owner.client.unsafe(`select count(*)::int as n from domain_event where tenant_id='${t}' and ${filter} and ${admits}`) as unknown as {n:number}[];
- return row.n;
+ const ctx=ctxOf(persona);
+ if(persona==='group'){
+  const [row]=await owner.client.unsafe(`select count(*)::int as n from domain_event where tenant_id='${b.tenantId}' and ${filter}`) as unknown as {n:number}[];
+  return row.n;
+ }
+ const narrowed=rule==='new'&&persona==='single'
+  ?` and (subject_employment_id is null or subject_employment_id in (select id from employment where company_id='${fixture.singleCompanyId}')
+    or subject_employment_id in (select id from employment where person_id='${ctx.personId}'))`:'';
+ return (await timed(ctx,'old',`select count(*)::int as n from domain_event where tenant_id=app.current_tenant_id() and ${filter}${narrowed}`)).n;
 }
-const FILTERS:Record<string,string>={'payroll audit batch events':`aggregate_type='payroll-batch'`,'whole ledger':'true','about an employee':'subject_employment_id is not null'};
+const FILTERS:Record<string,string>={'payroll audit events':`aggregate_type='payroll'`,'whole ledger':'true','about an employee':'subject_employment_id is not null'};
 
 describe('10390 old vs new domain_event_read at group scale (71 companies, 1,000 employments)',()=>{
  it('stays bounded for every persona, costs no more than the old text, and narrows only the one-company administrator',async()=>{
