@@ -3197,10 +3197,11 @@ ships. Migration 10500. Saved asks (P4-4) are not in this slice.
   action is refused, and stored teams stay as they are, hidden. Staging only until the owner says otherwise.
 - **Read budget.** Off, the page reads nothing more. On, the page reads the teams in one read-only transaction of two
   statements (the identity statement and one statement for the teams with their people's names, at most 20 teams) and
-  takes no lock; its company context is the frame's cached read. The page's ceiling with own teams on is
-  `test/payroll-team-page-read-budget.test.ts`'s second budget. Create, edit and archive each have a ceiling in
-  `test/own-teams-db.test.ts`. The new rules are timed at 71 companies with 20 teams of 20 people
-  (`test/own-teams-10500-timing.test.ts`).
+  takes no lock; its company context is the frame's cached read. Measured on the 71-company fixture, the page goes
+  from 44 statements in 3 transactions to 47 in 5 with own teams on (the read-budget test has no frame, so it reads the
+  company context itself). Create and edit send 12 statements and archive 11, each in 3 transactions (the session, the
+  company context and the write). The new rules are timed at 71 companies with 20 teams of 20 people
+  (`test/own-teams-10500-timing.test.ts`): at most 14 ms.
 - **Nothing reaches a model.** No model is involved and nothing is sent to any provider. The migration's name puts it in
   the AI source digest; regenerating the manifests is left to the release coordinator.
 - Still pending: saved asks (P4-4); a team's loops running as that team, with its people and its autonomy choice; and
