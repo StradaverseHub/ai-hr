@@ -31,13 +31,12 @@ import {mobileRewardPersonBlock} from './mobile-review-projection';
 import {rewardRefreshCategories,rewardRefreshedFacts,rewardSourceChangeCounts,rewardSourceChanges,type RewardRefreshCategory,type RewardSourceChange,type RewardSourceLeaver} from './source-changes';
 import type { Tx as AiReadTx } from '../../db/client';
 import { withCanonicalAiReadTx } from '../../core/ai-read-transaction';
-import { actorDisplayNamesTx } from '../../core/actor-display-names';
 import {withModulePresentationRead} from '../../core/module-presentation-read';
 import { lockAccessConfigurationWriteTx } from '../../core/access-configuration-lock';
 import { isAdmin } from '../../lib/authz-model';
 import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, inArray, isNull, lte, or, gt, sql } from 'drizzle-orm';
+import { type AnyColumn, and, asc, desc, eq, inArray, isNull, lte, or, gt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../db/client';
 import { actorOf, appendEvent, appendEvents } from '../../db/events';
@@ -181,8 +180,9 @@ export async function getRewardUnitGovernance(ctx:SessionContext,unitId:string){
    senior:senior.map(entry=>({entryId:entry.id,employmentId:entry.employmentId,name:entry.source.name,employeeCode:entry.source.employeeCode,grade:entry.source.grade,
     basicCents:canAmounts?entry.source.basicCents:null,award:canAmounts?awardProjection[entry.id]??null:null,awaiting:!awardProjection[entry.id]?.confirmedBy})),
    totals:canAmounts?{count:senior.length,incrementCents:senior.reduce((n,e)=>n+Math.max(0,(awardProjection[e.id]?.confirmedBy?awardProjection[e.id].newBasicCents:e.source.basicCents)-e.source.basicCents),0),bonusCents:senior.reduce((n,e)=>n+(awardProjection[e.id]?.confirmedBy?awardProjection[e.id].bonusCents:0),0)}:null,
-   // 0bf0b3f9 D3 option A: governance history actors named by withActorNames (app.actor_display_names), not person RLS.
-   history:isGr&&ready?.ready?(await tx.select({id:rewardGovernanceHistory.id,kind:rewardGovernanceHistory.kind,reason:rewardGovernanceHistory.reason,actorId:rewardGovernanceHistory.actorId,createdAt:rewardGovernanceHistory.createdAt,before:rewardGovernanceHistory.before,after:rewardGovernanceHistory.after}).from(rewardGovernanceHistory).where(eq(rewardGovernanceHistory.unitId,unitId)).orderBy(desc(rewardGovernanceHistory.createdAt),desc(rewardGovernanceHistory.id)).then(rows=>withActorNames(tx,rows))).map(event=>({...event,before:governanceHistoryProjection(event.before,visible),after:governanceHistoryProjection(event.after,visible)})):[],
+   // 0bf0b3f9 D3 option A: governance history actors named through app.actor_display_names inside the history statement
+   // (actorNameOf), not through person RLS and not by a second statement.
+   history:isGr&&ready?.ready?(await tx.select({id:rewardGovernanceHistory.id,kind:rewardGovernanceHistory.kind,reason:rewardGovernanceHistory.reason,actorId:rewardGovernanceHistory.actorId,actorName:actorNameOf(rewardGovernanceHistory.actorId),createdAt:rewardGovernanceHistory.createdAt,before:rewardGovernanceHistory.before,after:rewardGovernanceHistory.after}).from(rewardGovernanceHistory).where(eq(rewardGovernanceHistory.unitId,unitId)).orderBy(desc(rewardGovernanceHistory.createdAt),desc(rewardGovernanceHistory.id))).map(event=>({...event,before:governanceHistoryProjection(event.before,visible),after:governanceHistoryProjection(event.after,visible)})):[],
   };
  });
 }
@@ -477,15 +477,15 @@ async function touch(tx: Tx, unitId: string) {
 /**
  * Approval history, newest first by (created_at DESC, id DESC). Reads only rows reward_decision RLS
  * already grants this viewer. Person RLS is never widened: the actor is named through app.actor_display_names
- * (name only, one call per read); when no name comes back the screen falls back to the actor's Reward Desk role.
+ * (name only, inside the same statement, actorNameOf); when no name comes back the screen falls back to the actor's Reward Desk role.
  */
-// 0bf0b3f9 D3 option A: no app_user->person join under the reader's row security; withActorNames names the actor ids.
-const decisionColumns = { id: rewardDecision.id, action: rewardDecision.action, fromStage: rewardDecision.fromStage, toStage: rewardDecision.toStage, actorId: rewardDecision.actorId, reason: rewardDecision.reason, createdAt: rewardDecision.createdAt, revision: rewardDecision.revision, roleSummaryConfirmed: rewardDecision.roleSummaryConfirmed };
-/** 0bf0b3f9 D3 option A: the acting login's current name for each row, one app.actor_display_names call for the whole read. */
-async function withActorNames<D extends { actorId: string | null }>(tx: Tx, rows: readonly D[]): Promise<(D & { actorName: string | null })[]> {
-  const names = await actorDisplayNamesTx(tx, rows.map(r => r.actorId));
-  return rows.map(r => ({ ...r, actorName: r.actorId ? names.get(r.actorId.toLowerCase()) ?? null : null }));
+// 0bf0b3f9 D3 option A: no app_user->person join under the reader's row security. The actor is named through the
+// names-only app.actor_display_names inside the same statement (as the Audit Trail page does), so naming adds no
+// statement to any page or action: an output expression, evaluated once per returned row with that row's one id.
+function actorNameOf(actorId: AnyColumn) {
+  return sql<string | null>`(select actor_names.full_name from app.actor_display_names(array[${actorId}]::uuid[]) actor_names)`;
 }
+const decisionColumns = { id: rewardDecision.id, action: rewardDecision.action, fromStage: rewardDecision.fromStage, toStage: rewardDecision.toStage, actorId: rewardDecision.actorId, actorName: actorNameOf(rewardDecision.actorId), reason: rewardDecision.reason, createdAt: rewardDecision.createdAt, revision: rewardDecision.revision, roleSummaryConfirmed: rewardDecision.roleSummaryConfirmed };
 type DecisionRead = { actorId: string | null; fromStage: string };
 const withActorRole = <D extends DecisionRead>(rows: D[], members: readonly { role: string; userId: string }[]) =>
   rows.map(d => ({ ...d, actorRole: decisionActorRole(d.fromStage, members.filter(m => m.userId === d.actorId).map(m => m.role as RewardRole)) }));
@@ -493,7 +493,7 @@ async function decisionHistory(tx: Tx, unitId: string, members: { role: string; 
   const rows = await tx.select(decisionColumns)
     .from(rewardDecision)
     .where(eq(rewardDecision.unitId, unitId)).orderBy(desc(rewardDecision.createdAt), desc(rewardDecision.id));
-  return withActorRole(await withActorNames(tx, rows), members);
+  return withActorRole(rows, members);
 }
 type DecisionRow = Awaited<ReturnType<typeof decisionHistory>>[number];
 /** Returned state and due dates of one review from its decisions (newest first) and its company calendar. One owner for
@@ -796,15 +796,14 @@ export async function returnedRewardUnits(ctx: SessionContext, companyIds?: stri
       .orderBy(asc(rewardUnit.updatedAt), asc(rewardUnit.id));
     const out = [];
     for (const row of rows) {
-      // 0bf0b3f9 D3 option A: the actor id only here; the returned rows are named together below.
-      const [latest] = await tx.select({ action: rewardDecision.action, fromStage: rewardDecision.fromStage, toStage: rewardDecision.toStage, reason: rewardDecision.reason, actorId: rewardDecision.actorId, createdAt: rewardDecision.createdAt })
+      // 0bf0b3f9 D3 option A: the actor named in this same statement through app.actor_display_names (actorNameOf).
+      const [latest] = await tx.select({ action: rewardDecision.action, fromStage: rewardDecision.fromStage, toStage: rewardDecision.toStage, reason: rewardDecision.reason, actorId: rewardDecision.actorId, actorName: actorNameOf(rewardDecision.actorId), createdAt: rewardDecision.createdAt })
         .from(rewardDecision)
         .where(eq(rewardDecision.unitId, row.id)).orderBy(desc(rewardDecision.createdAt), desc(rewardDecision.id)).limit(1);
       const state = returnedState('draft', latest, row.toSeat === 'bg');
-      if (state) out.push({ id: row.id, kind: row.kind, name: row.name, cycle: row.cycle, company: row.company, due: row.due, toSeat: state.toSeat, reason: state.reason, returnedAt: state.at, actorId: latest.actorId });
+      if (state) out.push({ id: row.id, kind: row.kind, name: row.name, cycle: row.cycle, company: row.company, due: row.due, toSeat: state.toSeat, reason: state.reason, returnedAt: state.at, actorName: latest.actorName ?? null });
     }
-    // 0bf0b3f9 D3 option A: one app.actor_display_names call for every returned review (output shape unchanged).
-    return (await withActorNames(tx, out)).map(({ actorId: _actor, ...r }) => r);
+    return out;
   });
 }
 
@@ -2721,10 +2720,10 @@ async function boardRowsTx(tx: Tx, ctx: SessionContext, units: readonly { id: st
     .where(inArray(businessUnit.id, [...new Set(projections.map(p => p.unit.businessUnitId))]))).map(row => [row.id, row.name]));
   const members = await tx.select({ unitId: rewardMember.unitId, id: rewardMember.id, role: rewardMember.role, userId: rewardMember.userId }).from(rewardMember)
     .where(inArray(rewardMember.unitId, ids)).orderBy(asc(rewardMember.unitId), asc(rewardMember.role), asc(rewardMember.userId));
-  // 0bf0b3f9 D3 option A: actors named once for the whole board read (withActorNames), not through person RLS.
-  const decisions = await withActorNames(tx, await tx.select({ unitId: rewardDecision.unitId, ...decisionColumns })
+  // 0bf0b3f9 D3 option A: actors named inside this statement (decisionColumns.actorName), not through person RLS.
+  const decisions = await tx.select({ unitId: rewardDecision.unitId, ...decisionColumns })
     .from(rewardDecision)
-    .where(inArray(rewardDecision.unitId, ids)).orderBy(desc(rewardDecision.createdAt), desc(rewardDecision.id)));
+    .where(inArray(rewardDecision.unitId, ids)).orderBy(desc(rewardDecision.createdAt), desc(rewardDecision.id));
   const calendars = new Map((await tx.select().from(rewardCalendar).where(inArray(rewardCalendar.cycleId, [...new Set(projections.map(p => p.unit.cycleId))])))
     .map(c => [`${c.cycleId}:${c.companyId}`, calendarValues(c)]));
   const meta = new Map(units.map(u => [u.id, u]));
