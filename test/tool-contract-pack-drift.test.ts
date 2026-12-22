@@ -37,7 +37,9 @@ import * as employeesFacade from '../packs/employees/service';
 import * as leaveFacade from '../packs/leave/service';
 import * as lifecycleFacade from '../packs/lifecycle/service';
 import * as payrollFacade from '../packs/payroll/service';
+import * as performanceFacade from '../packs/performance/service';
 import * as recruitmentFacade from '../packs/recruitment/service';
+import * as rewardsFacade from '../packs/rewards/service';
 import {TEAM_AWAY_MAX_DAYS} from '../packs/leave/tools';
 import attendanceInternal from './tool-contract-coverage/attendance-internal.json';
 import attendancePending from './tool-contract-coverage/attendance-pending.json';
@@ -51,8 +53,12 @@ import lifecycleInternal from './tool-contract-coverage/lifecycle-internal.json'
 import lifecyclePending from './tool-contract-coverage/lifecycle-pending.json';
 import payrollInternal from './tool-contract-coverage/payroll-internal.json';
 import payrollPending from './tool-contract-coverage/payroll-pending.json';
+import performanceInternal from './tool-contract-coverage/performance-internal.json';
+import performancePending from './tool-contract-coverage/performance-pending.json';
 import recruitmentInternal from './tool-contract-coverage/recruitment-internal.json';
 import recruitmentPending from './tool-contract-coverage/recruitment-pending.json';
+import rewardsInternal from './tool-contract-coverage/rewards-internal.json';
+import rewardsPending from './tool-contract-coverage/rewards-pending.json';
 import {runImportRatchet} from './helpers/import-ratchet';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
@@ -88,10 +94,19 @@ const CONVERTED:Readonly<Record<string,Converted>>={
   internal:lifecycleInternal,internalFile:'test/tool-contract-coverage/lifecycle-internal.json',
   // P3-1: one read of the caller's own work; the HR date decides what is overdue (lib/hr-date).
   toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
+ performance:{facade:performanceFacade,pending:performancePending,pendingFile:'test/tool-contract-coverage/performance-pending.json',
+  internal:performanceInternal,internalFile:'test/tool-contract-coverage/performance-internal.json',
+  // P4-1: two reads of the caller's own goals and check-ins; the HR date decides which goal is past due (lib/hr-date).
+  toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
  recruitment:{facade:recruitmentFacade,pending:recruitmentPending,pendingFile:'test/tool-contract-coverage/recruitment-pending.json',
   internal:recruitmentInternal,internalFile:'test/tool-contract-coverage/recruitment-internal.json',
   // P3-2: two reads of the caller's own referral pages; the HR date gives the day a referral was made (lib/hr-date).
   toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
+ rewards:{facade:rewardsFacade,pending:rewardsPending,pendingFile:'test/tool-contract-coverage/rewards-pending.json',
+  internal:rewardsInternal,internalFile:'test/tool-contract-coverage/rewards-internal.json',
+  // P4-2: one read of the reviews waiting at the caller's own approval step, under the caller's own company list as the
+  // Approvals page passes it (core/read allowedCompanies); the HR date decides what is overdue (lib/hr-date).
+  toolsImports:['zod','./service','../../core/read','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
 };
 const sorted=(names:readonly string[])=>names.slice().sort();
 const packs=Object.keys(CONVERTED).sort();
@@ -243,7 +258,7 @@ describe('the Leave pilot',()=>{
   // regulated, who is affected, controls, a decision, the revision, the human inputs and whether its steps are bound.
   expect(Object.fromEntries(listTools('leave').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,
    contract.facts?.affects,contract.facts?.changesControls,contract.facts?.decision,contract.change?.revision,contract.change?.humanInputs,contract.change?.steps]])))
-   .toEqual({'leave.apply':[false,true,'others',false,false,2,['reason','employeeRemark'],'bound'],
+   .toEqual({'leave.apply':[false,true,'others',false,false,3,['reason','employeeRemark'],'bound'],
     'leave.cancel_own_request':[false,false,'self',false,false,1,[],'bound'],
     'leave.decide_request':[true,true,'others',false,true,1,['decision','rejectReason'],'bound'],
     'leave.edit_own_request':[false,true,'self',false,false,1,['reason','employeeRemark'],'bound'],
@@ -291,10 +306,11 @@ describe('the Leave pilot',()=>{
   expect(inputKeys(tool('leave.apply'))).toEqual(['durationType','employeeRemark','employmentId','endDate','halfDayEdge','leaveTypeId','reason','startDate']);
   expect(apply.safeParse(request).success).toBe(true);
   for(const durationType of ['full_day','half_day_am','half_day_pm'])expect(apply.safeParse({...request,durationType}).success,durationType).toBe(true);
-  // b19e17cd: a half day on the first or last date is a proposal; requestLeave decides (its refusals are the contract's).
-  for(const halfDayEdge of ['first','last'])expect(apply.safeParse({...request,halfDayEdge}).success,halfDayEdge).toBe(true);
+  // b19e17cd: a half day on the first date, the last or both is a proposal; requestLeave decides (its refusals are the contract's).
+  for(const halfDayEdge of ['first','last','both'])expect(apply.safeParse({...request,halfDayEdge}).success,halfDayEdge).toBe(true);
   expect(inputKeys(tool('leave.preview_application'))).toEqual(['durationType','employmentId','endDate','halfDayEdge','leaveTypeId','startDate']);
-  expect(tool('leave.preview_application').input.safeParse({...request,halfDayEdge:'last'}).success).toBe(true);
+  for(const halfDayEdge of ['first','last','both'])expect(tool('leave.preview_application').input.safeParse({...request,halfDayEdge}).success,halfDayEdge).toBe(true);
+  expect(tool('leave.preview_application').input.safeParse({...request,halfDayEdge:'middle'}).success).toBe(false);
   expect(tool('leave.apply').refusals).toContain('half_day_not_working_day');
   for(const bad of [{...request,halfDayEdge:'middle'},{...request,halfDayEdge:'AM'},{...request,halfDayEdge:null}])
    expect(apply.safeParse(bad).success,JSON.stringify(bad)).toBe(false);
@@ -373,6 +389,26 @@ describe('Payroll (phase 1)',()=>{
   }
   const amounts=listTools('payroll').flatMap(contract=>contract.output.fields).filter(field=>/amount|total|net|gross/i.test(field.name));
   expect(amounts.map(field=>[field.name,field.disclosure])).toEqual([['totalAmount','never']]);
+ });
+});
+
+describe('Rewards (phase 4)',()=>{
+ it('declares one read and no change, and no field that could carry pay, a figure or typed words',()=>{
+  expect(Object.fromEntries(listTools('rewards').map(contract=>[contract.name,contract.effect]))).toEqual({'rewards.reviews_waiting':'read'});
+  type Field=ToolContract['output']['fields'][number];
+  const all=(fields:readonly Field[],at:string):Field[]=>fields.flatMap(field=>[{...field,name:at+field.name},...(field.of?all(field.of,at+field.name+'.'):[])]);
+  const fields=listTools('rewards').flatMap(contract=>all(contract.output.fields,contract.name+':'));
+  expect(fields.map(field=>field.name+':'+field.type+':'+field.disclosure)).toEqual(['rewards.reviews_waiting:reviews:list:full',
+   'rewards.reviews_waiting:reviews.kind:enum:full','rewards.reviews_waiting:reviews.stage:enum:full','rewards.reviews_waiting:reviews.businessUnit:label:minimum',
+   'rewards.reviews_waiting:reviews.cycle:label:minimum','rewards.reviews_waiting:reviews.company:label:minimum','rewards.reviews_waiting:reviews.dueOn:date:minimum',
+   'rewards.reviews_waiting:reviews.overdue:boolean:full','rewards.reviews_waiting:waiting:integer:full']);
+  // No number, no free text, and no name that reads as pay, a budget, a rating or someone's reasons.
+  expect(fields.filter(field=>field.type==='number'||field.type==='text')).toEqual([]);
+  expect(fields.map(field=>field.name).filter(name=>/amount|salary|pay|bonus|budget|merit|increase|percent|band|rating|recommend|reason|justif|comment/i.test(name))).toEqual([]);
+  // Company wording is held and screened.
+  expect(fields.filter(field=>field.type==='label').every(field=>field.disclosure==='minimum'&&field.screen==='sensitive_label')).toBe(true);
+  // The read takes nothing from the model: the companies and the date are the server's.
+  expect(inputKeys(tool('rewards.reviews_waiting'))).toEqual([]);
  });
 });
 

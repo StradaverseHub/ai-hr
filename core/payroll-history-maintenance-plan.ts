@@ -1,4 +1,4 @@
-import {nativeHistoryBaselineSourcesTx,nativeHistoryBaselineIds,nativeHistoryBaselineValueHash,type DetachedNativeHistoryBaseline} from './payroll-history-native-baseline';
+import {nativeHistoryBaselineSourcesTx,nativeHistoryBaselineIds,nativeHistoryBaselineValueHash,nativeReturnsTx,type DetachedNativeHistoryBaseline} from './payroll-history-native-baseline';
 import {PayrollHistoryRevisionError} from '../lib/payroll-history-revisions';
 /** Canonical preprocessing for versioned maintenance. Originals and contribution chains stay immutable. */
 import {and,desc,eq,inArray,sql} from 'drizzle-orm';
@@ -12,7 +12,7 @@ import {historyRevertTargets} from '../lib/payroll-history-maintenance';
 import {toIsoPeriod,type HistoryAnalyzeBatchContext,type HistoryMaintenanceSubject} from './payroll-history-import';
 export type MaintenanceOptions=NonNullable<HistoryRevisionPlan['maintenance']>;
 export type MaintenanceGroup={company:{id:string;name:string;label:string|null};cycle:{id:string;name:string;code:string|null};records:PayrollHistoryRecord[];indices:number[]};
-export type MaintenanceRecordPreparation={sourceRows:number[];detachedNativeBaseline?:DetachedNativeHistoryBaseline;before:HistoryContributionState;after:HistoryContributionState;beforeValues:ImportedPayrollValues|null;withdrawal:boolean;restoreSnapshotId:string|null;restoreValues:ImportedPayrollValues|null;itemChanges:NonNullable<HistoryRevisionRow['itemChanges']>};
+export type MaintenanceRecordPreparation={sourceRows:number[];detachedNativeBaseline?:DetachedNativeHistoryBaseline;before:HistoryContributionState;after:HistoryContributionState;beforeValues:ImportedPayrollValues|null;withdrawal:boolean;restoreSnapshotId:string|null;restoreValues:ImportedPayrollValues|null;returnsToRun:string|null;itemChanges:NonNullable<HistoryRevisionRow['itemChanges']>};
 function fail(message:string):never{throw new PayrollHistoryRevisionError(message);}
 const up=(s:string)=>s.trim().toUpperCase();
 export const maintenanceIdentity=(value:{companyId:string;employmentId:string;period:string;cycleId:string})=>[value.companyId,value.employmentId,value.period,value.cycleId].join(':');
@@ -23,6 +23,8 @@ export async function maintenanceSubjectsTx(tx:Tx,groups:readonly MaintenanceGro
  const result:HistoryMaintenanceSubject[]=[];for(let offset=0;;offset+=500){const page=await tx.execute<HistoryMaintenanceSubject>(sql`select * from app.payroll_history_maintenance_subjects(${array(companies,'uuid')},${array(codes,'text')},${array(periods,'text')},${offset},500)`);result.push(...page);if(page.length<500)break;if(result.length>50000)fail('Select fewer original history records.');}return result;
 }
 function baselineState(id:string|null,items:HistoryOwnedItem[]):HistoryContributionState{return{version:1,baselineSnapshotId:id,chains:Object.fromEntries(items.map(item=>[item.key,[{attemptId:null,item}]]))};}
+/** Payroll figures as text with their keys in order, to compare a run's payslip with the kept copy of it. */
+const canonicalValues=(value:unknown):string=>JSON.stringify(value,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a<b?-1:a>b?1:0)):item);
 function valuesOf(row:typeof payslip.$inferSelect):ImportedPayrollValues{return{basicSalary:row.basicSalary,allowance:row.allowance,overtimePay:row.overtimePay,bonus:row.bonus,grossPay:row.grossPay,statutory:row.statutory as Record<string,unknown>,otherDeductions:row.otherDeductions,totalDeductions:row.totalDeductions,netPay:row.netPay,employerCost:row.employerCost};}
 export async function preprocessHistoryMaintenanceTx(tx:Tx,ctx:SessionContext,groups:MaintenanceGroup[],options:MaintenanceOptions,attemptId:string,batch:HistoryAnalyzeBatchContext){
  const subjects=await maintenanceSubjectsTx(tx,groups),keys:{companyId:string;employmentId:string;period:string;cycleId:string;employeeNo:string}[]=[];
@@ -41,10 +43,18 @@ export async function preprocessHistoryMaintenanceTx(tx:Tx,ctx:SessionContext,gr
   const identity={companyId:group.company.id,employmentId,period,cycleId:group.cycle.id,employeeNo},key=maintenanceIdentity(identity),month=months.get(key)??{group,subject:historical[0]??null,records:[]};month.records.push({record:input,row:group.indices[index]});months.set(key,month);if(!selectedKeys.has(key)){selectedKeys.add(key);keys.push(identity);}
  }}
  const employmentIds=[...new Set(keys.map(row=>row.employmentId))],companyIds=[...new Set(keys.map(row=>row.companyId))],periods=[...new Set(keys.map(row=>row.period))],wanted=new Set(keys.map(maintenanceIdentity));
- const identities=keys.length?(await tx.select().from(record).where(and(inArray(record.employmentId,employmentIds),inArray(record.companyId,companyIds),inArray(record.period,periods)))).filter(row=>wanted.has(maintenanceIdentity(row))):[];
+ const monthRecords=keys.length?await tx.select().from(record).where(and(inArray(record.employmentId,employmentIds),inArray(record.companyId,companyIds),inArray(record.period,periods))):[];
+ const identities=monthRecords.filter(row=>wanted.has(maintenanceIdentity(row)));
  const latest=identities.length?await tx.selectDistinctOn([revision.recordId]).from(revision).where(inArray(revision.recordId,identities.map(row=>row.id))).orderBy(revision.recordId,desc(revision.ordinal)):[];
  const identitiesByKey=new Map(identities.map(row=>[maintenanceIdentity(row),row])),latestByRecord=new Map(latest.map(row=>[row.recordId,row]));
  const states=await historyMaintenanceStatesTx(tx,ctx,identities.map(row=>row.id));
+ // 22 Dec 2026 — the AIHR run behind each record that kept a copy of an open run's payslip (migration 10400): after a full
+ // revert that run holds the month, so its current figures are what a new file replaces and what a revert goes back to.
+ const returns=new Map((await nativeReturnsTx(tx,identities.flatMap(row=>{const last=latestByRecord.get(row.id);return last?[{recordId:row.id,employmentId:row.employmentId,revisionId:last.id}]:[];}))).map(row=>[row.recordId,row]));
+ // A run's payslip is captured once, by one record. After a full revert it counts again, so the same month under another
+ // Pay Cycle would try to capture it a second time; the planned row is refused with its reason instead.
+ const elsewhere=monthRecords.filter(row=>!wanted.has(maintenanceIdentity(row))),capturedElsewhere=new Set<string>();
+ if(elsewhere.length){const owners=new Map(elsewhere.map(row=>[row.id,row]));for(const first of await tx.select({recordId:revision.recordId,nativeSource:revision.nativeSource}).from(revision).where(and(inArray(revision.recordId,[...owners.keys()]),eq(revision.ordinal,1)))){const source=(first.nativeSource as {sourceBatchId?:string}|null)?.sourceBatchId;if(source)capturedElsewhere.add(source+':'+owners.get(first.recordId)!.employmentId);}}
  const collisions=keys.length?await tx.select({slip:payslip,batch:payrollBatch}).from(payslip).innerJoin(payrollBatch,eq(payrollBatch.id,payslip.batchId)).where(and(inArray(payslip.employmentId,employmentIds),inArray(payrollBatch.companyId,companyIds),inArray(payrollBatch.payPeriod,periods))):[];
  const collisionKey=(companyId:string,employmentId:string,period:string,cycleId:string|null)=>[companyId,employmentId,period,cycleId??'*'].join(':');
  const collisionByKey=new Map<string,typeof collisions>();for(const collision of collisions){const key=collisionKey(collision.batch.companyId,collision.slip.employmentId,collision.batch.payPeriod,collision.batch.payrollCycleId),rows=collisionByKey.get(key)??[];rows.push(collision);collisionByKey.set(key,rows);}
@@ -59,7 +69,18 @@ export async function preprocessHistoryMaintenanceTx(tx:Tx,ctx:SessionContext,gr
   let before=loaded?.state??baselineState(null,[]),beforeValues=loaded?.values??null;let detachedNativeBaseline:DetachedNativeHistoryBaseline|undefined;
   // Board 6a93d02e — a run of exactly this Pay Cycle when there is one, otherwise a run recorded without a Pay Cycle (as
   // the planner reads them). More than one candidate adopts nothing here: the planner refuses that row and names its runs.
-  if(!existing){const exact=collisionByKey.get(collisionKey(identity.companyId,identity.employmentId,identity.period,identity.cycleId))??[],candidates=exact.length?exact:collisionByKey.get(collisionKey(identity.companyId,identity.employmentId,identity.period,null))??[];if(candidates.length===1){const original=candidates[0];if(original.batch.historyImportAttemptId)fail('The original import record identity is unavailable.');beforeValues=valuesOf(original.slip);let baselineId=original.slip.id;if(original.batch.status!=='closed'){const source=nativeSources.get(original.slip.id)??fail('The open native payroll source is unavailable. Review its original run.');detachedNativeBaseline={...source,...nativeHistoryBaselineIds(attemptId,source.sourceBatchId,source.sourcePayslipId),valueHash:nativeHistoryBaselineValueHash(source.values)};beforeValues=source.values;baselineId=detachedNativeBaseline.snapshotId;}before=baselineState(baselineId,maintenanceNativeItems(beforeValues,batch.codes));baselines.set(baselineId,beforeValues);}}
+  if(!existing){const exact=collisionByKey.get(collisionKey(identity.companyId,identity.employmentId,identity.period,identity.cycleId))??[],candidates=exact.length?exact:collisionByKey.get(collisionKey(identity.companyId,identity.employmentId,identity.period,null))??[];if(candidates.length===1){const original=candidates[0];if(original.batch.historyImportAttemptId)fail('The original import record identity is unavailable.');if(capturedElsewhere.has(original.batch.id+':'+identity.employmentId))fail(`Employee ${identity.employeeNo}, ${identity.period}: this month was imported before under another Pay Cycle. Use that Pay Cycle in the Pay Cycle column.`);beforeValues=valuesOf(original.slip);let baselineId=original.slip.id;if(original.batch.status!=='closed'){const source=nativeSources.get(original.slip.id)??fail('The open native payroll source is unavailable. Review its original run.');detachedNativeBaseline={...source,...nativeHistoryBaselineIds(attemptId,source.sourceBatchId,source.sourcePayslipId),valueHash:nativeHistoryBaselineValueHash(source.values)};beforeValues=source.values;baselineId=detachedNativeBaseline.snapshotId;}before=baselineState(baselineId,maintenanceNativeItems(beforeValues,batch.codes));baselines.set(baselineId,beforeValues);}}
+  // After a full revert the AIHR run holds the month. `shown` are the items the review compares with: the run's own when it
+  // was reprocessed or reset since, while `before` stays the immutable lineage the database proves every change against.
+  const back=existing?returns.get(existing.id):undefined,runState=()=>baselineState(before.baselineSnapshotId,back?.values?maintenanceNativeItems(back.values,batch.codes):[]);
+  // A revert is never refused for how its result is listed: a run whose Pay Items cannot be listed shows its totals only.
+  const runStateForRevert=()=>{try{return runState();}catch(error){if(error instanceof PayrollHistoryRevisionError)return baselineState(before.baselineSnapshotId,[]);throw error;}};
+  const sameAsCopy=(copy:ImportedPayrollValues|null|undefined)=>!!back?.values&&!!copy&&canonicalValues(back.values)===canonicalValues(copy);
+  let shown=before;
+  if(back?.returned&&!sameAsCopy(beforeValues)){
+   if(options.mode==='update_listed')fail(`Employee ${identity.employeeNo}, ${identity.period}: payroll in AIHR changed after the earlier import was reverted. Choose Replace, with all of this month's Pay Items in the file.`);
+   beforeValues=back.values;shown=runState();
+  }
   const request=options.request;if(request&&request.operation!=='remove_batch'&&(!existing||request.recordId!==existing.id||request.expectedRevisionId!==current?.id))fail('The history revision changed. Review the current record.');
   const incoming=request?[]:maintenanceSourceItems(month.records.map(({record,row})=>({rowNum:row,code:readHistoryField(record,'doe_code'),amount:readHistoryField(record,'amount').replace(/[,_\s]/g,'')})),batch.codes);
   let after:HistoryContributionState;
@@ -67,12 +88,14 @@ export async function preprocessHistoryMaintenanceTx(tx:Tx,ctx:SessionContext,gr
   else if(request?.operation==='remove_items')after=removeHistoryItems(before,attemptId,request.itemKeys);
   else if(request?.operation==='remove_batch')after=historyRevertTargets(request).reduce(removeHistoryAttempt,before);
   else after=appendHistoryContribution(before,attemptId,incoming,options.mode==='update_listed'?'update_listed':'replace');
-  if(!request||request.operation==='edit'){const signature=(state:HistoryContributionState)=>JSON.stringify(effectiveHistoryItems(state).map(item=>[item.key,item.code,item.destination,item.direction,item.amount]));if(signature(before)===signature(after))after=structuredClone(before);}
-  let items=effectiveHistoryItems(after),restoreSnapshotId:string|null=null,restoreValues:ImportedPayrollValues|null=null;
+  if(!request||request.operation==='edit'){const signature=(state:HistoryContributionState)=>JSON.stringify(effectiveHistoryItems(state).map(item=>[item.key,item.code,item.destination,item.direction,item.amount]));if(signature(shown)===signature(after))after=structuredClone(before);}
+  let items=effectiveHistoryItems(after),restoreSnapshotId:string|null=null,restoreValues:ImportedPayrollValues|null=null,returnsToRun:string|null=null,shownAfter:HistoryContributionState|null=null;
   const withdrawal=!Object.values(after.chains).some(entries=>entries[0]?.item&&entries[0].attemptId!==null);
-  if(withdrawal){restoreSnapshotId=after.baselineSnapshotId;restoreValues=restoreSnapshotId?baselines.get(restoreSnapshotId)??fail('The adopted native baseline is unavailable.'):null;after=restoreValues?retainedNativeHistoryBaseline(before):baselineState(null,[]);items=effectiveHistoryItems(after);}
-  const changes=historyContributionChanges(before,after,request?.operation==='remove_batch'?historyRevertTargets(request):undefined);
-  metadata.set(key,{sourceRows:[...new Set(month.records.map(source=>source.row))].sort((a,b)=>a-b),...(detachedNativeBaseline?{detachedNativeBaseline}:{}),before,after,beforeValues,withdrawal,restoreSnapshotId,restoreValues,itemChanges:changes});
+  if(withdrawal){restoreSnapshotId=after.baselineSnapshotId;const copy=restoreSnapshotId?baselines.get(restoreSnapshotId)??fail('The adopted native baseline is unavailable.'):null;after=copy?retainedNativeHistoryBaseline(before):baselineState(null,[]);items=effectiveHistoryItems(after);restoreValues=copy;
+   // The run holds the month again (it already does when the record was returned before, even if the draft was deleted since).
+   if(back&&copy&&(back.returned||back.runId)){returnsToRun=back.runId;restoreValues=back.values;if(!sameAsCopy(copy))shownAfter=runStateForRevert();}}
+  const changes=historyContributionChanges(shown,shownAfter??after,request?.operation==='remove_batch'?historyRevertTargets(request):undefined);
+  metadata.set(key,{sourceRows:[...new Set(month.records.map(source=>source.row))].sort((a,b)=>a-b),...(detachedNativeBaseline?{detachedNativeBaseline}:{}),before,after,beforeValues,withdrawal,restoreSnapshotId,restoreValues,returnsToRun,itemChanges:changes});
   // Board 6a93d02e — a record whose first revision adopted a processed payslip has no retained calendar segment (the
   // payslip carried none), so a later upload of the same month would drop the segment the accepted import saved and an
   // identical file would plan a change. Reuse the accepted snapshot's own segment when it is valid for this company and
@@ -89,7 +112,7 @@ export async function preprocessHistoryMaintenanceTx(tx:Tx,ctx:SessionContext,gr
   const target=output.get(group)!;for(const item of rows){target.records.push({employee_no:identity.employeeNo,payroll_period:identity.period,payroll_cycle:group.cycle.id,doe_code:item.code,company_code:group.company.id,amount:item.amount});target.indices.push(month.records[0].row);}
   for(const source of month.records){const entry=batch.codes.get(up(readHistoryField(source.record,'doe_code')));if(entry?.direction==='check'){target.records.push({...source.record,employee_no:identity.employeeNo,payroll_period:identity.period,payroll_cycle:group.cycle.id,company_code:group.company.id});target.indices.push(source.row);}}
   if(beforeValues&&options.mode!=='replace'){
-   const old=effectiveHistoryItems(before),cash=old.filter(item=>['other_deduction','epf_employee','socso_employee','socso_skbbk','eis_employee','pcb','cp38','zakat'].includes(item.destination)).reduce((sum,item)=>sum+historyMoneyCents(item.amount),BigInt(0)),paid=historyMoneyCents(beforeValues.totalDeductions),zakat=old.filter(item=>item.destination==='zakat').reduce((sum,item)=>sum+historyMoneyCents(item.amount),BigInt(0));
+   const old=effectiveHistoryItems(shown),cash=old.filter(item=>['other_deduction','epf_employee','socso_employee','socso_skbbk','eis_employee','pcb','cp38','zakat'].includes(item.destination)).reduce((sum,item)=>sum+historyMoneyCents(item.amount),BigInt(0)),paid=historyMoneyCents(beforeValues.totalDeductions),zakat=old.filter(item=>item.destination==='zakat').reduce((sum,item)=>sum+historyMoneyCents(item.amount),BigInt(0));
    const mode=cash===paid?'separate':zakat>BigInt(0)&&cash-paid===zakat?'zakat_in_pcb':null;if(!mode)fail('The original cash-deduction ownership does not reconcile. Review the retained net-pay evidence.');const modes=netModes.get(group)??new Map();modes.set(up(identity.employeeNo)+'|'+identity.period,mode);netModes.set(group,modes);
   }
   // Only immutable retained, unlisted owners may extend analysis. Incoming listed mappings already passed the live resolver.
