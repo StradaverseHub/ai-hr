@@ -24,6 +24,7 @@ import {todayInKualaLumpur, HR_LOCAL_TZ} from '../../lib/hr-date';
 import type {FormulaOvertimeRecord} from '../../lib/overtime-records';
 import {attendanceWorkflowsForTx} from '../../core/attendance-workflow';
 import {ownOvertimeBackdateLimitTx} from '../../core/attendance';
+import {autoPreplannedWithdrawalCause, type AutoPreplannedWithdrawal} from '../../lib/auto-preplanned-overtime';
 import {formulaOvertimeForRowsTx} from './overtime-records';
 
 /** What the row's status column says. `counted` = recorded for payroll with no application (no application was needed).
@@ -57,6 +58,10 @@ export type OwnOvertimeRecord = {
     count: number;
     /** Same rule as cancelPlannedOvertime; the service is the authority. */
     canWithdraw: boolean;
+    /** cd72cebb: made by the shift's Auto Pre-Planned Overtime setting, not filed by a person. Absent otherwise. */
+    autoPreplanned?: true;
+    /** cd72cebb: why the setting's own job withdrew it; absent when a person did, or when it is not withdrawn. */
+    autoWithdrawal?: AutoPreplannedWithdrawal;
     assignedApproverNames: string[] | null;
     workflow: Awaited<ReturnType<typeof attendanceWorkflowsForTx>> extends Map<string, infer W> ? W | null : never;
   } | null;
@@ -101,6 +106,7 @@ type RawRecord = {
   req_id: string | null; req_status: 'pending' | 'approved' | 'rejected' | 'cancelled' | null;
   planned_start: string | null; planned_end: string | null; requested: number | null; approved: number | null;
   reason: string | null; remark: string | null; reject_reason: string | null; applied: boolean;
+  auto_preplanned: boolean; cancellation_reason: string | null;
   submitted_on: string | null; decided_on: string | null; counted_on: string | null; req_count: number | null;
 };
 
@@ -116,6 +122,7 @@ function recordsCte(tenantId: string, employmentId: string, w: {from?: string; t
   return sql`req as (
     select distinct on (c.attendance_date) c.id, c.attendance_date, c.status::text as status, c.planned_start_time, c.planned_end_time,
       c.requested_ot_minutes, c.approved_ot_minutes, c.applied_at, c.created_at, c.decided_at, c.reject_reason, c.reason, c.remark,
+      c.auto_preplanned_shift_id is not null as auto_preplanned, c.cancellation_reason,
       count(*) over (partition by c.attendance_date) as req_count
     from attendance_correction c
     where c.tenant_id = ${tenantId}::uuid and c.employment_id = ${employmentId}::uuid
@@ -147,7 +154,7 @@ function recordsCte(tenantId: string, employmentId: string, w: {from?: string; t
       day.calc_trace, coalesce(day.has_source, false) as has_source,
       req.id as req_id, req.status as req_status, req.planned_start_time::text as planned_start, req.planned_end_time::text as planned_end,
       req.requested_ot_minutes as requested, req.approved_ot_minutes as approved, req.reason, req.remark, req.reject_reason,
-      req.applied_at is not null as applied,
+      req.applied_at is not null as applied, coalesce(req.auto_preplanned, false) as auto_preplanned, req.cancellation_reason,
       (req.created_at at time zone ${HR_LOCAL_TZ})::date::text as submitted_on,
       (req.decided_at at time zone ${HR_LOCAL_TZ})::date::text as decided_on,
       (req.applied_at at time zone ${HR_LOCAL_TZ})::date::text as counted_on,
@@ -227,6 +234,7 @@ function toRecord(r: RawRecord, employmentId: string, today: string, formulas: M
   // would replace the automatic figure (the plan's warning). Past the backdate limit the row says so instead.
   const reopen = reqStatus === 'rejected' || reqStatus === 'cancelled';
   const apply = !reopen ? null : r.day >= today || !backdate || r.day >= backdate.earliestDate ? 'available' : 'tooLate';
+  const autoWithdrawal = reqStatus === 'cancelled' ? autoPreplannedWithdrawalCause(r.cancellation_reason) : null;
   const formulaOvertime = r.attendance_id ? formulas.get(`${employmentId}|${r.day}`) ?? null : null;
   return {
     id: r.row_id, date: r.day, type: r.type, status: r.status,
@@ -235,6 +243,7 @@ function toRecord(r: RawRecord, employmentId: string, today: string, formulas: M
       requestedMinutes: r.requested, approvedMinutes: r.approved, reason: r.reason, remark: r.remark, rejectReason: r.reject_reason,
       submittedOn: r.submitted_on ?? '', decidedOn: r.decided_on, countedOn: r.counted_on, count: Number(r.req_count ?? 1),
       canWithdraw: reqStatus === 'pending' || (reqStatus === 'approved' && !r.applied && r.day >= today),
+      ...(r.auto_preplanned ? {autoPreplanned: true as const} : {}), ...(autoWithdrawal ? {autoWithdrawal} : {}),
       assignedApproverNames: workflow ? (workflow.effectiveStages[workflow.currentStage]?.approvers.map((a) => a.name) ?? []) : null,
       workflow,
     } : null,

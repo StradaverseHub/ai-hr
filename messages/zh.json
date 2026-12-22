@@ -6553,7 +6553,12 @@
     "maRejectReason": "拒绝说明",
     "maRejectNotRecorded": "未记录说明",
     "maAskedClockData": "打卡数据更正：拟保留 {count} 条打卡记录",
-    "otPolicyPlanTotalsHelp": "这些合计按每项申请统计。已批准的重叠时段在加班计算中只计一次。"
+    "otPolicyPlanTotalsHelp": "这些合计按每项申请统计。已批准的重叠时段在加班计算中只计一次。",
+    "otSourceColumn": "来源",
+    "otSourceAuto": "自动预排",
+    "otSourceYou": "由您提交",
+    "otSourceOther": "由 {name} 提交",
+    "otAutoPlanNote": "自动预排加班来自您的班次设置。休息日、非工作日、公共假日或补假日、已批准的全天请假，以及您已自行提交计划的日期不会创建。您可以像撤回其他计划一样撤回自动计划。"
   },
   "approvals": {
     "title": "审批",
@@ -18039,6 +18044,49 @@
       "viaSole": "唯一的表",
       "explain": "说明",
       "invalidAsOf": "“{value}”不是日期。改为显示今天。"
+    },
+    "autoOvertime": {
+      "title": "自动预排加班",
+      "description": "为此班次的每个工作日（今天及未来 14 天）创建自助加班计划。此设置与上方的班次资料分开保存。",
+      "start": "预排加班开始时间",
+      "end": "预排加班结束时间",
+      "from": "生效日期",
+      "offFrom": "关闭日期",
+      "required": "必填",
+      "hint": "可在班次之前、之内或之后。结束时间早于开始时间表示次日结束（晚上 10:00 至凌晨 2:00 为 4 小时）。更改仅自其开始日期起生效。",
+      "offHint": "关闭后，自该日期起不再创建计划。已有的计划会保留。",
+      "duration": "{start} 至 {end}：计划 {hours}",
+      "durationNextDay": "{start} 至次日 {end}：计划 {hours}，计入开始日期",
+      "approvedMethodWarning": "此班次被采用“已批准加班”方式的排班组使用：{groups}。在这些组中，即使员工实际工作较少，已批准的计划也按全部计划时长支付。",
+      "save": "保存自动预排加班",
+      "savedQueued": "已保存。计划正在后台创建，完成后会通知您。",
+      "savedOn": "已保存。计划将在今晚的运行中创建。",
+      "savedOff": "已保存。自该日期起不再创建新计划。现有计划保留。",
+      "stateOn": "开启，{start} 至 {end}",
+      "stateOff": "关闭",
+      "stateSince": "当前：{now}，自 {date} 起。",
+      "stateChanges": "当前：{now}。自 {date} 起：{next}。",
+      "stopped": "目前不会创建新计划：保存过此设置的管理员均不再管理整个集团。请重新保存以继续。",
+      "readOnly": "班次由所有[[legalEntity.otherLower]]共用，因此只有负责整个集团的 HR 管理员可以更改。",
+      "noteApproval": "每个计划都经过正常的自助加班审批。未批准、被拒绝或已撤回的计划不产生支付；打卡和加班规则决定支付内容。",
+      "noteSkips": "休息日、非工作日、公共假日或补假日、已批准的全天请假，以及员工已自行提交计划的日期不会创建。",
+      "noteNormalTime": "班次工作时间内的计划时间仍为正常工时：只有工作时间之外的时间才可计为加班。",
+      "noteChanges": "新的时间会替换尚无人处理的未来计划。已批准、已拒绝和过去的计划保留，过去的考勤和工资不会重新计算。",
+      "afterAdd": "添加班次后，可在班次页面开启自动预排加班。",
+      "running": "计划正在后台更新。",
+      "lastRun": "您的上次更新（{date}，所有启用此设置的班次）：{from} 至 {to} 创建 {created} 个计划，撤回 {withdrawn} 个计划。",
+      "lastRunFailed": "上次更新（{date}）未完成。请重新保存设置以重试；夜间运行也会再次尝试。",
+      "lastRunRefused": "{count} 个计划无法创建。系统每晚会重试：",
+      "refusalRow": "{employee}, {date}: {reason}",
+      "refused": {
+        "notAllowed": "只有负责整个集团的 HR 管理员可以更改此设置。",
+        "shiftNotFound": "未找到该班次。请从列表重新打开。",
+        "times": "请输入开始时间和结束时间。",
+        "equalTimes": "开始时间和结束时间不能相同。",
+        "date": "请输入更改的生效日期。",
+        "pastDate": "日期必须为今天或之后。",
+        "tooFar": "日期最多可提前一年。"
+      }
     }
   },
   "topbar": {
@@ -32365,7 +32413,14 @@
     "progressFinal": "申请总体状态：{status}。",
     "configurationWarning": "无法确定此级别的审批人。请联系人事部门检查审批设置。",
     "levelOfTotal": "第 {level} 级，共 {total} 级",
-    "viewApprovalProgress": "查看审批进度"
+    "viewApprovalProgress": "查看审批进度",
+    "autoPlanWithdrawn": {
+      "timeChanged": "已自动撤回：班次的预排加班时间已更改。",
+      "shiftChanged": "已自动撤回：该日期的班次已更改。",
+      "dayChanged": "已自动撤回：该日期不再是工作日。",
+      "onLeave": "已自动撤回：该日期的全天请假已获批准。",
+      "notEmployed": "已自动撤回：该日期不在雇佣期内。"
+    }
   },
   "scheduleDrafts": {
     "staleLadder": "“常规”部分的加班时段或费率已更改。您的草稿仍保留在此。保存加班设置前，请重新加载此页面。只有在您确认后，未保存的更改才会被丢弃。",
@@ -46139,6 +46194,20 @@
         "cancelled": {
           "title": "公共假期载入已停止",
           "body": "已添加的假期会保留。打开“公共假期”进行核对。"
+        }
+      },
+      "autoPreplannedOvertime": {
+        "completed": {
+          "title": "自动预排加班已更新",
+          "body": "打开班次查看已创建和已撤回的计划数量，以及无法创建的计划。"
+        },
+        "failed": {
+          "title": "自动预排加班未更新",
+          "body": "打开班次并重新保存设置。夜间运行也会再次尝试。"
+        },
+        "cancelled": {
+          "title": "自动预排加班更新已停止",
+          "body": "已创建的计划会保留。夜间运行会完成其余部分。"
         }
       }
     },

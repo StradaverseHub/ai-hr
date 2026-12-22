@@ -6553,7 +6553,12 @@
     "maRejectReason": "Penjelasan penolakan",
     "maRejectNotRecorded": "Penjelasan tidak direkod",
     "maAskedClockData": "Pembetulan data waktu: {count} rekod dicadangkan",
-    "otPolicyPlanTotalsHelp": "Jumlah ini merujuk kepada setiap permohonan. Tempoh diluluskan yang bertindih dikira sekali sahaja dalam pengiraan kerja lebih masa."
+    "otPolicyPlanTotalsHelp": "Jumlah ini merujuk kepada setiap permohonan. Tempoh diluluskan yang bertindih dikira sekali sahaja dalam pengiraan kerja lebih masa.",
+    "otSourceColumn": "Sumber",
+    "otSourceAuto": "Dirancang automatik",
+    "otSourceYou": "Difailkan oleh anda",
+    "otSourceOther": "Difailkan oleh {name}",
+    "otAutoPlanNote": "Kerja lebih masa yang dirancang automatik datang daripada tetapan syif anda. Ia tidak dibuat bagi hari rehat, hari tidak bekerja, cuti umum atau cuti ganti, cuti sehari penuh yang diluluskan, atau tarikh yang anda sudah memfailkan rancangan sendiri. Anda boleh menarik balik rancangan automatik seperti mana-mana rancangan."
   },
   "approvals": {
     "title": "Kelulusan",
@@ -18039,6 +18044,49 @@
       "viaSole": "Satu-satunya jadual",
       "explain": "Terangkan",
       "invalidAsOf": "“{value}” bukan tarikh. Menunjukkan hari ini sebagai ganti."
+    },
+    "autoOvertime": {
+      "title": "Kerja Lebih Masa Pradirancang Automatik",
+      "description": "Membuat rancangan Kerja Lebih Masa Sendiri bagi setiap hari bekerja pada syif ini, untuk hari ini dan 14 hari berikutnya. Ia disimpan berasingan daripada butiran syif di atas.",
+      "start": "Masa Mula Kerja Lebih Masa Pradirancang",
+      "end": "Masa Tamat Kerja Lebih Masa Pradirancang",
+      "from": "Terpakai mulai",
+      "offFrom": "Dimatikan mulai",
+      "required": "wajib",
+      "hint": "Sebelum, dalam atau selepas syif. Masa tamat yang lebih awal daripada masa mula berakhir pada hari berikutnya (10:00 PM hingga 2:00 AM ialah 4 jam). Perubahan terpakai mulai tarikh mulanya sahaja.",
+      "offHint": "Semasa ia dimatikan, tiada rancangan dibuat mulai tarikh ini. Rancangan sedia ada dikekalkan.",
+      "duration": "{start} hingga {end}: {hours} dirancang",
+      "durationNextDay": "{start} hingga {end} hari berikutnya: {hours} dirancang, pada tarikh mula",
+      "approvedMethodWarning": "Syif ini digunakan oleh Kumpulan Jadual dengan kaedah Kerja Lebih Masa Diluluskan: {groups}. Di situ, rancangan yang diluluskan membayar masa penuh yang dirancang walaupun pekerja bekerja kurang.",
+      "save": "Simpan Kerja Lebih Masa Pradirancang Automatik",
+      "savedQueued": "Disimpan. Rancangan sedang dibuat di latar belakang; anda akan dimaklumkan apabila siap.",
+      "savedOn": "Disimpan. Rancangan akan dibuat oleh larian malam ini.",
+      "savedOff": "Disimpan. Tiada rancangan baharu dibuat mulai tarikh itu. Rancangan sedia ada dikekalkan.",
+      "stateOn": "hidup, {start} hingga {end}",
+      "stateOff": "mati",
+      "stateSince": "Sekarang: {now}, sejak {date}.",
+      "stateChanges": "Sekarang: {now}. Mulai {date}: {next}.",
+      "stopped": "Tiada rancangan baharu dibuat: tiada pentadbir yang menyimpan tetapan ini masih mengurus seluruh kumpulan. Simpan semula untuk meneruskan.",
+      "readOnly": "Syif dikongsi oleh setiap [[legalEntity.oneLower]], jadi hanya pentadbir HR bagi seluruh kumpulan boleh mengubahnya.",
+      "noteApproval": "Setiap rancangan melalui kelulusan Kerja Lebih Masa Sendiri yang biasa. Rancangan yang tidak diluluskan, ditolak atau ditarik balik tidak dibayar; perakaman waktu dan peraturan kerja lebih masa menentukan bayaran.",
+      "noteSkips": "Tidak dibuat bagi hari rehat, hari tidak bekerja, cuti umum atau cuti ganti, cuti sehari penuh yang diluluskan, atau tarikh yang pekerja sudah memfailkan rancangan sendiri.",
+      "noteNormalTime": "Masa yang dirancang dalam waktu bekerja syif masih masa biasa: hanya masa di luarnya boleh dikira sebagai kerja lebih masa.",
+      "noteChanges": "Masa baharu menggantikan rancangan akan datang yang belum diambil tindakan. Rancangan yang diluluskan, ditolak dan lalu dikekalkan, dan kehadiran serta gaji lalu tidak dikira semula.",
+      "afterAdd": "Kerja Lebih Masa Pradirancang Automatik boleh dihidupkan dari halaman syif selepas syif ditambah.",
+      "running": "Rancangan sedang dikemas kini di latar belakang.",
+      "lastRun": "Kemas kini terakhir anda, {date}, semua syif dengan tetapan ini: {created} rancangan dibuat dan {withdrawn} rancangan ditarik balik bagi {from} hingga {to}.",
+      "lastRunFailed": "Kemas kini terakhir, {date}, tidak selesai. Simpan semula tetapan untuk mencuba lagi; larian malam juga akan mencuba semula.",
+      "lastRunRefused": "{count} rancangan tidak dapat dibuat. Ia dicuba semula setiap malam:",
+      "refusalRow": "{employee}, {date}: {reason}",
+      "refused": {
+        "notAllowed": "Hanya pentadbir HR bagi seluruh kumpulan boleh mengubah tetapan ini.",
+        "shiftNotFound": "Syif tidak ditemui. Buka semula dari senarai.",
+        "times": "Masukkan masa mula dan masa tamat.",
+        "equalTimes": "Masa mula dan masa tamat tidak boleh sama.",
+        "date": "Masukkan tarikh perubahan terpakai.",
+        "pastDate": "Tarikh mestilah hari ini atau selepasnya.",
+        "tooFar": "Tarikh boleh selewat-lewatnya setahun ke hadapan."
+      }
     }
   },
   "topbar": {
@@ -32365,7 +32413,14 @@
     "progressFinal": "Status keseluruhan permohonan: {status}.",
     "configurationWarning": "Pelulus bagi peringkat ini tidak dapat ditentukan. Minta HR menyemak tetapan kelulusan.",
     "levelOfTotal": "Peringkat {level} daripada {total}",
-    "viewApprovalProgress": "Lihat kemajuan kelulusan"
+    "viewApprovalProgress": "Lihat kemajuan kelulusan",
+    "autoPlanWithdrawn": {
+      "timeChanged": "Ditarik balik secara automatik: masa kerja lebih masa yang dirancang bagi syif berubah.",
+      "shiftChanged": "Ditarik balik secara automatik: syif bagi tarikh ini berubah.",
+      "dayChanged": "Ditarik balik secara automatik: tarikh ini bukan lagi hari bekerja.",
+      "onLeave": "Ditarik balik secara automatik: cuti sehari penuh diluluskan bagi tarikh ini.",
+      "notEmployed": "Ditarik balik secara automatik: tarikh ini di luar tempoh pekerjaan."
+    }
   },
   "scheduleDrafts": {
     "staleLadder": "Julat masa atau kadar kerja lebih masa telah berubah dalam bahagian Umum. Draf anda masih ada di sini. Muat semula halaman ini sebelum menyimpan tetapan kerja lebih masa. Perubahan yang belum disimpan hanya dibuang selepas pengesahan.",
@@ -46139,6 +46194,20 @@
         "cancelled": {
           "title": "Muatan cuti umum dihentikan",
           "body": "Cuti yang sudah ditambah kekal. Buka Cuti umum untuk menyemaknya."
+        }
+      },
+      "autoPreplannedOvertime": {
+        "completed": {
+          "title": "Kerja lebih masa pradirancang automatik dikemas kini",
+          "body": "Buka syif untuk melihat bilangan rancangan yang dibuat dan ditarik balik, serta yang tidak dapat dibuat."
+        },
+        "failed": {
+          "title": "Kerja lebih masa pradirancang automatik tidak dikemas kini",
+          "body": "Buka syif dan simpan semula tetapan. Larian malam juga akan mencuba semula."
+        },
+        "cancelled": {
+          "title": "Kemas kini kerja lebih masa pradirancang automatik dihentikan",
+          "body": "Rancangan yang sudah dibuat kekal. Larian malam akan melengkapkan selebihnya."
         }
       }
     },

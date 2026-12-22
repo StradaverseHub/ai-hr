@@ -166,6 +166,9 @@ export const AttendanceApplicationSummaryV2 = z.object({
   asked,
   /** The tenant-local calendar day it was filed. */
   submittedOn: isoDate,
+  /** cd72cebb: an overtime plan made by the shift's Auto Pre-Planned Overtime setting, not filed by a person. Sent only
+   *  when true; an app that does not know it ignores it, and an older server never sends it. */
+  autoPreplanned: z.boolean().optional(),
 });
 export type AttendanceApplicationSummaryV2 = z.infer<typeof AttendanceApplicationSummaryV2>;
 /** Keyset tuple: the kernel's own order (attendance date desc, created desc, id desc); `at` is microsecond UTC text. */

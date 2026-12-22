@@ -1,5 +1,6 @@
 import { formatMinutesToHM } from '@/lib/overtime-duration';
 import type { getTranslations } from 'next-intl/server';
+import { Badge } from '@/components/ui/badge';
 
 /**
  * c6bb5f5a — the request-status vocabulary the four My Attendance screens share.
@@ -93,6 +94,15 @@ export function Pill({ status, label }: { status: string; label: string }) {
       {label}
     </span>
   );
+}
+
+/** cd72cebb — where an overtime plan came from: the shift's Auto Pre-Planned Overtime setting, the employee, or a colleague
+ *  who filed it for them (the name recorded with the application). */
+export function OvertimeSource({ autoPreplanned, submittedByName, t }: { autoPreplanned?: boolean; submittedByName?: string | null; t: T }) {
+  if (autoPreplanned) {
+    return <Badge variant="info" className="shrink-0 whitespace-nowrap normal-case" data-overtime-source="auto">{t('otSourceAuto')}</Badge>;
+  }
+  return <span data-overtime-source="person">{submittedByName ? t('otSourceOther', { name: submittedByName }) : t('otSourceYou')}</span>;
 }
 
 /** request_kind → the `me` key naming it. `other` is the free-form "correct another day" route and every

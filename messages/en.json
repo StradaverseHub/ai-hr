@@ -6553,7 +6553,12 @@
     "maRejectReason": "Rejection explanation",
     "maRejectNotRecorded": "Explanation not recorded",
     "maAskedClockData": "Clock data correction: {count} clockings proposed",
-    "otPolicyPlanTotalsHelp": "These totals describe individual requests. Overlapping approved windows count once in calculated overtime."
+    "otPolicyPlanTotalsHelp": "These totals describe individual requests. Overlapping approved windows count once in calculated overtime.",
+    "otSourceColumn": "Source",
+    "otSourceAuto": "Auto pre-planned",
+    "otSourceYou": "Filed by you",
+    "otSourceOther": "Filed by {name}",
+    "otAutoPlanNote": "Auto pre-planned overtime comes from your shift’s setting. It is not created for rest days, off days, public or replacement holidays, approved full-day leave, or a date where you already filed your own plan. You can withdraw an auto plan like any plan."
   },
   "approvals": {
     "title": "Approvals",
@@ -18039,6 +18044,49 @@
       "viaSole": "Only table",
       "explain": "Explain",
       "invalidAsOf": "“{value}” is not a date. Showing today instead."
+    },
+    "autoOvertime": {
+      "title": "Auto Pre-Planned Overtime",
+      "description": "Makes a Self Overtime plan for every working day on this shift, for today and the next 14 days. It is saved separately from the shift details above.",
+      "start": "Pre-Planned Overtime Start Time",
+      "end": "Pre-Planned Overtime End Time",
+      "from": "Applies from",
+      "offFrom": "Off from",
+      "required": "required",
+      "hint": "Before, within or after the shift. An end earlier than the start ends the next day (10:00 PM to 2:00 AM is 4 hours). A change applies from its start date only.",
+      "offHint": "While this is off, no plans are made from this date. Plans that already exist are kept.",
+      "duration": "{start} to {end}: {hours} planned",
+      "durationNextDay": "{start} to {end} the next day: {hours} planned, on the start date",
+      "approvedMethodWarning": "This shift is used by Schedule Groups on the Approved Overtime method: {groups}. There, an approved plan pays its full planned time even when the employee works less.",
+      "save": "Save Auto Pre-Planned Overtime",
+      "savedQueued": "Saved. The plans are being made in the background; you will be told when they are ready.",
+      "savedOn": "Saved. The plans will be made by tonight’s run.",
+      "savedOff": "Saved. No new plans are made from that date. Existing plans are kept.",
+      "stateOn": "on, {start} to {end}",
+      "stateOff": "off",
+      "stateSince": "Now: {now}, since {date}.",
+      "stateChanges": "Now: {now}. From {date}: {next}.",
+      "stopped": "No new plans are being made: no administrator who saved this setting still manages the whole group. Save it again to continue.",
+      "readOnly": "A shift is shared by every [[legalEntity.oneLower]], so only an HR administrator for the whole group can change this.",
+      "noteApproval": "Each plan goes through the normal Self Overtime approval. A plan that is not approved, or is rejected or withdrawn, pays nothing; clocking and the overtime rules decide what is paid.",
+      "noteSkips": "Not made for rest days, off days, public or replacement holidays, approved full-day leave, or a date where the employee already filed their own plan.",
+      "noteNormalTime": "Planned time inside the shift’s working hours is still normal time: only time outside them can count as overtime.",
+      "noteChanges": "A new time replaces upcoming plans nobody has acted on. Approved, rejected and past plans stay, and past attendance and payroll are never recalculated.",
+      "afterAdd": "Auto Pre-Planned Overtime can be switched on from the shift’s page once the shift is added.",
+      "running": "The plans are being updated in the background.",
+      "lastRun": "Your last update, {date}, all shifts with this setting: {created, plural, one {# plan made} other {# plans made}} and {withdrawn, plural, one {# plan withdrawn} other {# plans withdrawn}} for {from} to {to}.",
+      "lastRunFailed": "The last update, {date}, did not finish. Save the setting again to retry; the nightly run also tries again.",
+      "lastRunRefused": "{count, plural, one {# plan could not be made. It is tried again every night:} other {# plans could not be made. They are tried again every night:}}",
+      "refusalRow": "{employee}, {date}: {reason}",
+      "refused": {
+        "notAllowed": "Only an HR administrator for the whole group can change this setting.",
+        "shiftNotFound": "The shift was not found. Open it again from the list.",
+        "times": "Enter a start time and an end time.",
+        "equalTimes": "The start and end time cannot be the same.",
+        "date": "Enter the date the change applies from.",
+        "pastDate": "The date must be today or later.",
+        "tooFar": "The date can be at most one year ahead."
+      }
     }
   },
   "topbar": {
@@ -32365,7 +32413,14 @@
     "progressFinal": "Overall request status: {status}.",
     "configurationWarning": "The approver for this level could not be worked out. Ask HR to check the approval setup.",
     "levelOfTotal": "Level {level} of {total}",
-    "viewApprovalProgress": "View approval progress"
+    "viewApprovalProgress": "View approval progress",
+    "autoPlanWithdrawn": {
+      "timeChanged": "Withdrawn automatically: the shift’s planned overtime time changed.",
+      "shiftChanged": "Withdrawn automatically: the shift for this date changed.",
+      "dayChanged": "Withdrawn automatically: this date is no longer a working day.",
+      "onLeave": "Withdrawn automatically: full-day leave was approved for this date.",
+      "notEmployed": "Withdrawn automatically: this date is outside the employment."
+    }
   },
   "scheduleDrafts": {
     "staleLadder": "The overtime bands or rates changed in General. Your draft is still here. Reload this page before saving overtime settings. Reloading discards unsaved changes only after confirmation.",
@@ -46139,6 +46194,20 @@
         "cancelled": {
           "title": "Public holiday load stopped",
           "body": "Holidays already added stay. Open Public holidays to check them."
+        }
+      },
+      "autoPreplannedOvertime": {
+        "completed": {
+          "title": "Auto pre-planned overtime updated",
+          "body": "Open the shift to see how many plans were made and withdrawn, and any that could not be made."
+        },
+        "failed": {
+          "title": "Auto pre-planned overtime not updated",
+          "body": "Open the shift and save the setting again. The nightly run also tries again."
+        },
+        "cancelled": {
+          "title": "Auto pre-planned overtime update stopped",
+          "body": "Plans already made stay. The nightly run completes the rest."
         }
       }
     },

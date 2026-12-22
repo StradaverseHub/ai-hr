@@ -20,7 +20,7 @@
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
-import { autoOvertimeOn, autoPlanAction, autoPreplannedReason, autoPreplannedWithdrawalReason, type AutoPlanDay, type AutoPlanRow } from '../lib/auto-preplanned-overtime';
+import { autoOvertimeOn, autoPlanAction, autoPreplannedReason, autoPreplannedWithdrawalReason, type AutoPlanDay, type AutoPlanRow, type AutoPreplannedRunResult } from '../lib/auto-preplanned-overtime';
 import { pgErrorDetail } from '../lib/db-error';
 import { instantFromKualaLumpurLocal } from '../lib/hr-date';
 import { publicErrorMessage } from '../lib/public-error';
@@ -43,15 +43,7 @@ const NOT_ALLOWED = 'Only a group-wide HR administrator may run Auto Pre-Planned
 
 type Window = { from: string; to: string };
 type Step = { employmentId: string; code: string | null };
-type Refusal = { code: string | null; date: string; message: string };
-export type AutoPreplannedRunResult = Window & {
-  trigger: AutoPreplannedJobInput['trigger']; employees: number; created: number; withdrawn: number; kept: number; skipped: number; refused: number; failed: number;
-  refusals: Refusal[];
-};
-export function isAutoPreplannedRunResult(value: unknown): value is AutoPreplannedRunResult {
-  const r = value as AutoPreplannedRunResult | null;
-  return !!r && typeof r === 'object' && typeof r.created === 'number' && typeof r.from === 'string' && Array.isArray(r.refusals);
-}
+type Refusal = AutoPreplannedRunResult['refusals'][number];
 
 const uuids = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
 const inputOf = (job: { input: unknown }): AutoPreplannedJobInput => {

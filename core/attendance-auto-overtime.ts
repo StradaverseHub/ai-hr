@@ -19,7 +19,8 @@ import { AUTO_PREPLANNED_HORIZON_DAYS, autoOvertimeOn, type AutoOvertimeRevision
 import { plannedOvertimeMinutes } from '../lib/overtime-duration';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { addDaysIso, isIsoDate } from '../lib/roster-month';
-import { BULK_JOB_BEING_INSTALLED, BulkJobError, enqueueBulkJobTx, listBulkJobsTx, type BulkJobRow } from './bulk-job';
+import type { BulkJobProgress } from '../lib/bulk-job';
+import { BULK_JOB_BEING_INSTALLED, BulkJobError, bulkJobProgress, enqueueBulkJobTx, listBulkJobsTx } from './bulk-job';
 import { isModuleEnabled } from './entitlements';
 import { withAttendanceTenant } from './module-gate';
 
@@ -119,7 +120,7 @@ export type ShiftAutoOvertimeView = {
   /** On, but no administrator who saved a setting still holds group-wide HR access, so no new plans are made. */
   stopped: boolean;
   /** The reader's own latest run, for the counts and the refusals. */
-  lastRun: BulkJobRow | null;
+  lastRun: BulkJobProgress | null;
 };
 
 /** What section 5 of the shift page shows. Null when Attendance is off for the customer. */
@@ -130,12 +131,13 @@ export async function shiftAutoOvertimeView(ctx: SessionContext, shiftId: string
     const revisions = await liveAutoOvertimeRevisionsTx(tx, ctx, today, shiftId);
     const latest = revisions.at(-1) ?? null, inForce = autoOvertimeOn(revisions, today);
     const on = revisions.some((row) => row.enabled);
+    const [lastRun] = on && ctx.userId ? await listBulkJobsTx(tx, ctx, AUTO_PREPLANNED_JOB, 1) : [];
     return {
       latest, inForce: latest && latest.effectiveFrom > today ? inForce : null,
       maySave: isGroupAdmin(withEffectiveGrants(ctx)),
       approvedOvertimeGroups: await approvedOvertimeGroupsTx(tx, ctx, shiftId, today),
       stopped: on && (await autoPreplannedSponsorTx(tx, ctx)) === null,
-      lastRun: on && ctx.userId ? (await listBulkJobsTx(tx, ctx, AUTO_PREPLANNED_JOB, 1))[0] ?? null : null,
+      lastRun: lastRun ? bulkJobProgress(lastRun) : null,
     };
   });
 }

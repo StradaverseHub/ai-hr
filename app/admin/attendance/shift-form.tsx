@@ -10,7 +10,9 @@ import { SectionCard, LabelValue, LabelValueList } from '@/components/ui/section
 import { ShiftTimeFields } from '@/components/shift-time-fields';
 import { ShiftColorPicker } from '@/components/shift-color-picker';
 import { scheduleGroupSectionHref } from './schedule/sections';
+import type { ShiftAutoOvertimeView } from '@/core/attendance-auto-overtime';
 import { ShiftPaySettings } from '../attendance-policy/shift-pay-settings';
+import { AutoOvertimeSettings } from './auto-overtime-settings';
 import { createShiftAction, updateShiftAction } from './shift-actions';
 
 const LIST = '/admin/attendance';
@@ -36,7 +38,7 @@ export type ShiftRuleOption = Awaited<ReturnType<typeof listAttendanceRules>>[nu
  * days it is worked is set by its Schedule Group." (the reporter's own words, from the mockup header).
  *
  * ── D1-D8 OF THE APPROVED PLAN, IN ONE PLACE ─────────────────────────────────────────────────────────────
- * THREE sections in the shift form, then a fourth with its own:
+ * THREE sections in the shift form, then two with a form and save of their own:
  *   1. SHIFT INFORMATION — name, label (code), colour, description, category, and — READ ONLY — the
  *      Schedule Group this shift belongs to and the working days actually in force, with a link to change
  *      them on the Group's own page. (components/ui/section-card.tsx LabelValueList/LabelValue, the r427
@@ -48,6 +50,8 @@ export type ShiftRuleOption = Awaited<ReturnType<typeof listAttendanceRules>>[nu
  *                                                                      (components/shift-time-fields.tsx)
  *   4. OVERTIME AND PAY FOR THIS SHIFT — the overtime schedule and the shift premium. A SEPARATE form with
  *      its own save (a7d320fa, ../attendance-policy/shift-pay-settings.tsx), so the shift form never posts them.
+ *   5. AUTO PRE-PLANNED OVERTIME — whether a Self Overtime plan is made for every working day on this shift, its times and
+ *      the date a change applies from (cd72cebb, ./auto-overtime-settings.tsx).
  *
  * GONE (D1/D2/D3/D4): the Mon–Sun working-day row (now the Schedule Group's own "Working Days" section),
  * the Schedule Group picker (now the Group's own "Shifts in this group" — changed FROM the group, not the
@@ -68,15 +72,19 @@ export async function ShiftForm({
   shift,
   otWindows,
   ruleOptions,
+  autoOvertime = null,
   error,
 }: {
   shift: ShiftRow | null;
   otWindows: ShiftOtWindowRow[];
   ruleOptions: ShiftRuleOption[];
+  /** cd72cebb — null on the Add page (a setting needs the saved shift) and when Attendance is off. */
+  autoOvertime?: ShiftAutoOvertimeView | null;
   error?: string;
 }) {
   const t = await getTranslations('admin.attendancePolicy');
   const tr = await getTranslations('roster');
+  const ta = await getTranslations('admin.autoOvertime');
   const editing = shift;
 
   // ── D2 · THE SCHEDULE GROUP, READ-ONLY ─────────────────────────────────────────────────────────────
@@ -227,6 +235,10 @@ export async function ShiftForm({
 
       {/* ── SECTION 4 · OVERTIME AND PAY (a7d320fa) — its own form and save; a new shift has it once it is added. */}
       {editing && <ShiftPaySettings shift={editing} otWindows={otWindows} />}
+
+      {/* ── SECTION 5 · AUTO PRE-PLANNED OVERTIME (cd72cebb) — its own form and save. */}
+      {editing && autoOvertime && <AutoOvertimeSettings shiftId={editing.id} view={autoOvertime} />}
+      {!editing && <p className="text-xs text-muted-foreground" data-auto-overtime-after-add>{ta('afterAdd')}</p>}
 
       <div className="space-y-1">
         <p className="text-xs text-muted-foreground">{t('breakPaidHint')}</p>

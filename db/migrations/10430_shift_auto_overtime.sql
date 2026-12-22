@@ -21,6 +21,10 @@
 --
 -- Additive: one new table, one nullable column without a backfill, one CHECK, two indexes, its policies and grants, one kind
 -- row. No existing policy, function, trigger or row changes. Applies as the restricted owner. Carries no deployment authority.
+-- Locks: attendance_correction is held ACCESS EXCLUSIVE from the ADD COLUMN until the batch commits, for the validation scan
+-- of a column that is NULL on every row and a partial index that starts empty; lock_timeout keeps a busy table from queueing.
+SET LOCAL lock_timeout = '5s';
+--> statement-breakpoint
 CREATE TABLE public.shift_auto_overtime (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES public.tenant(id) ON DELETE CASCADE,
@@ -57,7 +61,9 @@ ALTER TABLE public.attendance_correction ADD COLUMN auto_preplanned_shift_id uui
 ALTER TABLE public.attendance_correction ADD CONSTRAINT attendance_correction_auto_preplanned_ck CHECK (
   auto_preplanned_shift_id IS NULL
   OR (requested_ot_minutes IS NOT NULL AND planned_start_time IS NOT NULL AND planned_end_time IS NOT NULL
-    AND proposed_check_in IS NULL AND proposed_check_out IS NULL AND clock_changes IS NULL));
+    AND proposed_check_in IS NULL AND proposed_check_out IS NULL AND clock_changes IS NULL)) NOT VALID;
+--> statement-breakpoint
+ALTER TABLE public.attendance_correction VALIDATE CONSTRAINT attendance_correction_auto_preplanned_ck;
 --> statement-breakpoint
 CREATE UNIQUE INDEX attendance_correction_auto_preplanned_uq ON public.attendance_correction (tenant_id, employment_id, attendance_date)
  WHERE auto_preplanned_shift_id IS NOT NULL AND status <> 'cancelled';

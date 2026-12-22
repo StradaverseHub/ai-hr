@@ -92,3 +92,22 @@ export function autoPlanAction(day: AutoPlanDay, rows: readonly AutoPlanRow[]): 
   if (rows.some((row) => row.autoShiftId !== null && row.status === 'cancelled' && !autoPreplannedWithdrawalCause(row.cancellationReason))) return { kind: 'none' };
   return { kind: 'create', shiftId: day.shiftId, startTime: startTime!, endTime: endTime!, minutes };
 }
+
+/** What one run of the job did, as the shift page and the bulk-job record keep it. */
+export type AutoPreplannedRunResult = {
+  from: string; to: string; trigger: 'setting' | 'nightly';
+  employees: number; created: number; withdrawn: number;
+  /** Plans the job would have withdrawn but someone had just acted on. */
+  kept: number;
+  /** Dates that already held a request, an approved plan or counted overtime. */
+  skipped: number;
+  /** Dates an ordinary submission would refuse too (closed payroll, no approval workflow): listed in `refusals`. */
+  refused: number;
+  /** Employees that could not be worked on; the next run tries again. */
+  failed: number;
+  refusals: { code: string | null; date: string; message: string }[];
+};
+export function isAutoPreplannedRunResult(value: unknown): value is AutoPreplannedRunResult {
+  const r = value as AutoPreplannedRunResult | null;
+  return !!r && typeof r === 'object' && typeof r.created === 'number' && typeof r.from === 'string' && Array.isArray(r.refusals);
+}

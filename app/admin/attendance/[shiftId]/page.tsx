@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/authz';
 import { listShiftOtWindows, listShiftsForTenant } from '@/core/roster';
 import { listAttendanceRules } from '@/core/attendance-rule';
+import { shiftAutoOvertimeView } from '@/core/attendance-auto-overtime';
 import { ShiftForm } from '../shift-form';
 
 // af7a8eb4 — Edit one shift template. Admin-only; mirrors /admin/attendance-policy/rules/[ruleId].
@@ -34,5 +35,8 @@ export default async function EditShiftPage({
   const allRules = await listAttendanceRules(s);
   const ruleOptions = allRules.filter((r) => r.status === 'active' || r.id === shift.ruleId || r.isDefault);
 
-  return <ShiftForm shift={shift} otWindows={otWindows} ruleOptions={ruleOptions} error={error} />;
+  // cd72cebb — section 5, the shift's Auto Pre-Planned Overtime setting (null when Attendance is off for the customer).
+  const autoOvertime = await shiftAutoOvertimeView(s, shift.id);
+
+  return <ShiftForm shift={shift} otWindows={otWindows} ruleOptions={ruleOptions} autoOvertime={autoOvertime} error={error} />;
 }

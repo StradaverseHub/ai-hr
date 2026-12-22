@@ -205,3 +205,4 @@ Read only records relevant to the task. A newer decision supersedes an older one
 - [Proposal — Entra sign-in and cloud/hybrid workforce provisioning](entra-workforce-integration-proposal.md) (design only; unnumbered pending integration)
 
 - [ADR-0172: Subject-owned, content-bound document signing](0172-subject-owned-content-bound-signing.md)
+- [Auto Pre-Planned Overtime (built for review 22 Dec 2026)](2026-12-22-auto-preplanned-overtime.md) — a shift's dated setting files ordinary Self Overtime plans 14 days ahead through a background job; approval, routing and pay are those of a plan the employee files; the job withdraws only its own plans nobody acted on

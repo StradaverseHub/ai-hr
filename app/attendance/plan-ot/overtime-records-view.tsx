@@ -15,7 +15,7 @@ import { FormulaOvertimeDuration } from '@/components/formula-overtime-record';
 import { AttendanceWorkflowProgress } from '@/components/attendance-workflow-progress';
 import { attendanceStageLevelNumber } from '@/lib/attendance-workflow';
 import { myWithdrawOvertimePlan } from '@/app/me/actions';
-import { Pill } from '../request-ui';
+import { OvertimeSource, Pill } from '../request-ui';
 
 /**
  * d1ac7134 (Part 1) — Self Overtime > OVERTIME RECORDS, the screen's default view: one row per date with overtime the
@@ -124,6 +124,7 @@ export async function OvertimeRecordsView({
                 </th>
                 <th className={thCls}>{t('otRecColType')}</th>
                 <th className={thCls}>{t('otRecColPlanned')}</th>
+                <th className={thCls}>{t('otSourceColumn')}</th>
                 <th className={thCls}>{t('otRecColActual')}</th>
                 <th className={thCls}>{t('otRecColClocked')}</th>
                 <th className={thCls}>{t('otRecColPayable')}</th>
@@ -140,6 +141,9 @@ export async function OvertimeRecordsView({
                     <td className="whitespace-nowrap px-3 py-2">{TYPE_LABEL[r.type]}</td>
                     <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">
                       {a?.plannedStart && a.plannedEnd ? `${a.plannedStart} – ${a.plannedEnd}` : '—'}
+                    </td>
+                    <td className="px-3 py-2">
+                      {a ? <OvertimeSource autoPreplanned={a.autoPreplanned} submittedByName={a.workflow?.submittedByName} t={t} /> : '—'}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 tabular-nums">
                       {r.clockIn ? `${r.clockIn} – ${r.clockOut ?? '…'}` : <span className="text-muted-foreground">{t('otRecNoClock')}</span>}
@@ -164,6 +168,9 @@ export async function OvertimeRecordsView({
                       )}
                       {a?.status === 'approved' && a.countedOn && (
                         <div className="mt-0.5 text-[11px] text-muted-foreground">{t('otCountedOnDay', { date: a.countedOn })}</div>
+                      )}
+                      {a?.autoWithdrawal && (
+                        <div className="mt-0.5 text-[11px] text-muted-foreground">{historyT(`autoPlanWithdrawn.${a.autoWithdrawal}`)}</div>
                       )}
                       {a?.status === 'rejected' && (
                         <div className="mt-0.5 text-[11px] text-red-700 dark:text-red-300">
@@ -218,6 +225,7 @@ export async function OvertimeRecordsView({
           </table>
         </div>
       )}
+      <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">{t('otAutoPlanNote')}</p>
     </div>
   );
 }

@@ -6553,7 +6553,12 @@
     "maRejectReason": "Giải thích từ chối",
     "maRejectNotRecorded": "Chưa ghi giải thích",
     "maAskedClockData": "Điều chỉnh chấm công: đề xuất {count} lượt chấm công",
-    "otPolicyPlanTotalsHelp": "Các tổng này thể hiện từng yêu cầu. Các khoảng thời gian đã duyệt bị trùng chỉ được tính một lần khi tính làm thêm giờ."
+    "otPolicyPlanTotalsHelp": "Các tổng này thể hiện từng yêu cầu. Các khoảng thời gian đã duyệt bị trùng chỉ được tính một lần khi tính làm thêm giờ.",
+    "otSourceColumn": "Nguồn",
+    "otSourceAuto": "Tự động lên kế hoạch trước",
+    "otSourceYou": "Bạn đã nộp",
+    "otSourceOther": "{name} đã nộp",
+    "otAutoPlanNote": "Làm thêm giờ tự động lên kế hoạch trước đến từ cài đặt ca của bạn. Không tạo cho ngày nghỉ, ngày không làm việc, ngày lễ hoặc ngày nghỉ bù, nghỉ phép cả ngày đã duyệt, hoặc ngày bạn đã tự nộp kế hoạch. Bạn có thể rút kế hoạch tự động như mọi kế hoạch khác."
   },
   "approvals": {
     "title": "Phê duyệt",
@@ -18039,6 +18044,49 @@
       "viaSole": "Bảng duy nhất",
       "explain": "Giải thích",
       "invalidAsOf": "“{value}” không phải là ngày. Đang hiển thị hôm nay thay thế."
+    },
+    "autoOvertime": {
+      "title": "Làm thêm giờ lên kế hoạch trước tự động",
+      "description": "Tạo kế hoạch tự đăng ký làm thêm giờ cho mỗi ngày làm việc của ca này, cho hôm nay và 14 ngày tới. Cài đặt này được lưu riêng với thông tin ca ở trên.",
+      "start": "Giờ bắt đầu làm thêm theo kế hoạch",
+      "end": "Giờ kết thúc làm thêm theo kế hoạch",
+      "from": "Áp dụng từ",
+      "offFrom": "Tắt từ",
+      "required": "bắt buộc",
+      "hint": "Trước, trong hoặc sau ca. Giờ kết thúc sớm hơn giờ bắt đầu nghĩa là kết thúc vào ngày hôm sau (22:00 đến 02:00 là 4 giờ). Thay đổi chỉ áp dụng từ ngày bắt đầu của nó.",
+      "offHint": "Khi tắt, không có kế hoạch nào được tạo từ ngày này. Các kế hoạch đã có được giữ lại.",
+      "duration": "{start} đến {end}: dự kiến {hours}",
+      "durationNextDay": "{start} đến {end} ngày hôm sau: dự kiến {hours}, tính vào ngày bắt đầu",
+      "approvedMethodWarning": "Ca này được dùng bởi các Nhóm lịch theo phương thức Làm thêm đã duyệt: {groups}. Ở đó, kế hoạch đã duyệt được trả đủ thời gian dự kiến ngay cả khi nhân viên làm ít hơn.",
+      "save": "Lưu làm thêm giờ lên kế hoạch trước tự động",
+      "savedQueued": "Đã lưu. Các kế hoạch đang được tạo ở chế độ nền; bạn sẽ được thông báo khi hoàn tất.",
+      "savedOn": "Đã lưu. Các kế hoạch sẽ được tạo trong lần chạy tối nay.",
+      "savedOff": "Đã lưu. Không tạo kế hoạch mới từ ngày đó. Các kế hoạch hiện có được giữ lại.",
+      "stateOn": "bật, {start} đến {end}",
+      "stateOff": "tắt",
+      "stateSince": "Hiện tại: {now}, từ {date}.",
+      "stateChanges": "Hiện tại: {now}. Từ {date}: {next}.",
+      "stopped": "Không có kế hoạch mới nào được tạo: không còn quản trị viên nào từng lưu cài đặt này quản lý toàn tập đoàn. Hãy lưu lại để tiếp tục.",
+      "readOnly": "Ca làm việc được dùng chung cho mọi [[legalEntity.oneLower]], nên chỉ quản trị viên nhân sự của toàn tập đoàn mới thay đổi được.",
+      "noteApproval": "Mỗi kế hoạch đi qua quy trình phê duyệt làm thêm giờ thông thường. Kế hoạch chưa được duyệt, bị từ chối hoặc đã rút không được trả; chấm công và quy tắc làm thêm giờ quyết định khoản được trả.",
+      "noteSkips": "Không tạo cho ngày nghỉ, ngày không làm việc, ngày lễ hoặc ngày nghỉ bù, nghỉ phép cả ngày đã duyệt, hoặc ngày nhân viên đã tự nộp kế hoạch.",
+      "noteNormalTime": "Thời gian dự kiến nằm trong giờ làm của ca vẫn là giờ thường: chỉ thời gian ngoài giờ đó mới có thể tính là làm thêm.",
+      "noteChanges": "Thời gian mới thay thế các kế hoạch sắp tới chưa ai xử lý. Kế hoạch đã duyệt, bị từ chối và đã qua được giữ nguyên, chấm công và bảng lương đã qua không bao giờ được tính lại.",
+      "afterAdd": "Có thể bật làm thêm giờ lên kế hoạch trước tự động từ trang của ca sau khi thêm ca.",
+      "running": "Các kế hoạch đang được cập nhật ở chế độ nền.",
+      "lastRun": "Lần cập nhật gần nhất của bạn, {date}, mọi ca có cài đặt này: đã tạo {created} kế hoạch và rút {withdrawn} kế hoạch cho {from} đến {to}.",
+      "lastRunFailed": "Lần cập nhật gần nhất, {date}, chưa hoàn tất. Lưu lại cài đặt để thử lại; lần chạy hằng đêm cũng sẽ thử lại.",
+      "lastRunRefused": "Không thể tạo {count} kế hoạch. Hệ thống thử lại mỗi đêm:",
+      "refusalRow": "{employee}, {date}: {reason}",
+      "refused": {
+        "notAllowed": "Chỉ quản trị viên nhân sự của toàn tập đoàn mới thay đổi được cài đặt này.",
+        "shiftNotFound": "Không tìm thấy ca. Hãy mở lại từ danh sách.",
+        "times": "Nhập giờ bắt đầu và giờ kết thúc.",
+        "equalTimes": "Giờ bắt đầu và giờ kết thúc không được trùng nhau.",
+        "date": "Nhập ngày thay đổi có hiệu lực.",
+        "pastDate": "Ngày phải là hôm nay hoặc sau đó.",
+        "tooFar": "Ngày chỉ có thể trước tối đa một năm."
+      }
     }
   },
   "topbar": {
@@ -32365,7 +32413,14 @@
     "progressFinal": "Trạng thái chung của đơn: {status}.",
     "configurationWarning": "Không xác định được người phê duyệt cho cấp này. Hãy đề nghị bộ phận nhân sự kiểm tra thiết lập phê duyệt.",
     "levelOfTotal": "Cấp {level}/{total}",
-    "viewApprovalProgress": "Xem tiến trình phê duyệt"
+    "viewApprovalProgress": "Xem tiến trình phê duyệt",
+    "autoPlanWithdrawn": {
+      "timeChanged": "Tự động rút: giờ làm thêm dự kiến của ca đã thay đổi.",
+      "shiftChanged": "Tự động rút: ca của ngày này đã thay đổi.",
+      "dayChanged": "Tự động rút: ngày này không còn là ngày làm việc.",
+      "onLeave": "Tự động rút: nghỉ phép cả ngày cho ngày này đã được duyệt.",
+      "notEmployed": "Tự động rút: ngày này nằm ngoài thời gian làm việc."
+    }
   },
   "scheduleDrafts": {
     "staleLadder": "Các khoảng thời gian hoặc mức tính làm thêm giờ đã thay đổi trong phần Chung. Bản nháp của bạn vẫn còn ở đây. Hãy tải lại trang này trước khi lưu cài đặt làm thêm giờ. Các thay đổi chưa lưu chỉ bị bỏ sau khi bạn xác nhận.",
@@ -46139,6 +46194,20 @@
         "cancelled": {
           "title": "Đã dừng tải ngày lễ",
           "body": "Các ngày lễ đã thêm được giữ lại. Mở Ngày lễ để kiểm tra."
+        }
+      },
+      "autoPreplannedOvertime": {
+        "completed": {
+          "title": "Đã cập nhật làm thêm giờ lên kế hoạch trước tự động",
+          "body": "Mở ca để xem số kế hoạch đã tạo, đã rút và những kế hoạch không tạo được."
+        },
+        "failed": {
+          "title": "Chưa cập nhật làm thêm giờ lên kế hoạch trước tự động",
+          "body": "Mở ca và lưu lại cài đặt. Lần chạy hằng đêm cũng sẽ thử lại."
+        },
+        "cancelled": {
+          "title": "Đã dừng cập nhật làm thêm giờ lên kế hoạch trước tự động",
+          "body": "Các kế hoạch đã tạo được giữ lại. Lần chạy hằng đêm sẽ hoàn tất phần còn lại."
         }
       }
     },

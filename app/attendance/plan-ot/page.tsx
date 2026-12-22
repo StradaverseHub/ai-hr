@@ -25,7 +25,8 @@ import { OtPlanCalendar, type OtCalendarCell, type OtCalendarPlanStatus } from '
 import { addMonths, isMonthParam, monthRange } from '@/lib/roster-month';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { myWithdrawOvertimePlan } from '@/app/me/actions';
-import { Pill, REQUEST_STATUSES, statusLabel, type RequestStatus } from '../request-ui';
+import { autoPreplannedWithdrawalCause } from '@/lib/auto-preplanned-overtime';
+import { OvertimeSource, Pill, REQUEST_STATUSES, statusLabel, type RequestStatus } from '../request-ui';
 import { OvertimeRecordsView } from './overtime-records-view';
 
 /**
@@ -470,6 +471,7 @@ export default async function SelfOvertimePage({
                     <tr>
                       {sortTh('date', t('otDateColumn'))}
                       <th className={thCls}>{t('otPlannedTimeColumn')}</th>
+                      <th className={thCls}>{t('otSourceColumn')}</th>
                       {sortTh('hours', t('otHoursColumn'))}
                       {/* ce5ded11 — the figure that actually reaches payroll, which was fetched and never
                           printed. Blank until a decision exists: a plan still waiting has no approved figure,
@@ -489,6 +491,7 @@ export default async function SelfOvertimePage({
                       const canWithdraw =
                         p.status === 'pending' ||
                         (p.status === 'approved' && p.appliedAt == null && p.attendanceDate >= today);
+                      const autoWithdrawal = p.status === 'cancelled' ? autoPreplannedWithdrawalCause(p.cancellationReason) : null;
                       return (
                         <tr key={p.id}>
                           <td className="px-3 py-2 tabular-nums">{p.attendanceDate}</td>
@@ -496,6 +499,9 @@ export default async function SelfOvertimePage({
                             {p.plannedStartTime && p.plannedEndTime
                               ? `${p.plannedStartTime.slice(0, 5)} – ${p.plannedEndTime.slice(0, 5)}`
                               : '—'}
+                          </td>
+                          <td className="px-3 py-2">
+                            <OvertimeSource autoPreplanned={p.autoPreplanned} submittedByName={p.workflow?.submittedByName} t={t} />
                           </td>
                           <td className="px-3 py-2 tabular-nums">
                             {p.requestedOtMinutes != null ? formatMinutesToHM(p.requestedOtMinutes) : '—'}
@@ -566,6 +572,9 @@ export default async function SelfOvertimePage({
                                   : t('otNotWorkedYet')}
                               </div>
                             )}
+                            {autoWithdrawal && (
+                              <div className="mt-0.5 text-[11px] text-muted-foreground">{historyT(`autoPlanWithdrawn.${autoWithdrawal}`)}</div>
+                            )}
                             {p.status === 'rejected' && <div className="mt-0.5 text-[11px] text-red-700 dark:text-red-300">
                               {attendanceLabels('rejectReasonLabel')}: {p.rejectReason ?? attendanceLabels('rejectNotRecorded')}
                             </div>}
@@ -592,6 +601,7 @@ export default async function SelfOvertimePage({
                 </table>
               </div>
             )}
+            <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">{t('otAutoPlanNote')}</p>
             </>}
           </>
         )}
