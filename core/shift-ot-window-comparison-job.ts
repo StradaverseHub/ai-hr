@@ -43,17 +43,24 @@ const label = (tx: Tx, phase: string) => tx.execute(sql`select set_config('appli
 
 /** A worked (or attested) working day that was recorded on the shift, or whose shift was not recorded: then only for the
  *  employees `asked` names. Windows are never read on another kind of day. */
-const candidateDays = (ctx: SessionContext, shiftId: string, range: { from: string; to: string }) => sql`a.tenant_id=${ctx.tenantId}::uuid
-  and a.attendance_date between ${range.from}::date and ${range.to}::date and (a.day_type is null or a.day_type='workday')
+const candidateDays = (ctx: SessionContext, shiftId: string) => sql`a.tenant_id=${ctx.tenantId}::uuid and (a.day_type is null or a.day_type='workday')
   and (a.check_in_at is not null or a.attested_work_correction_id is not null)
   and (a.calc_trace->'schedule'->>'shiftId'=${shiftId} or (a.calc_trace->'schedule'->>'shiftId' is null and a.employment_id in (select id from asked)))`;
 
 /** The employees to compare, and how many employees each company has on the shift: those its shifts, rosters and rotations can put
- *  there, and those recorded on it. One statement whatever the number of people. */
+ *  there, and those recorded on it. One statement whatever the number of people. Attendance is read company by company: only for
+ *  its own employees (those it has now, and those assigned to it then), only over the dates its own compared months can own, and
+ *  only until an employee's first such day. So one company that last closed a payroll long ago does not make the check read years
+ *  of everybody's attendance. */
 async function nominateTx(tx: Tx, ctx: SessionContext, shiftId: string, months: Months): Promise<{ steps: Step[]; people: Record<string, number> }> {
-  const range = closedMonthsRange(months), window = shiftPeopleWindow(months);
+  const window = shiftPeopleWindow(months), ranges = Object.entries(months).flatMap(([companyId, own]) => { const range = closedMonthsRange({ [companyId]: own }); return range ? [{ companyId, ...range }] : []; });
   const rows = await tx.execute<{ employment_id: string; employee_code: string | null; company_id: string; worked: boolean; employed: boolean }>(sql`with ${employeesOnShiftsCte(ctx.tenantId, [shiftId], window)},
-    recorded(id) as (${range ? sql`select a.employment_id from public.attendance a where ${candidateDays(ctx, shiftId, range)} group by a.employment_id` : sql`select null::uuid where false`})
+    compared as (select * from jsonb_to_recordset(${JSON.stringify(ranges)}::jsonb) as r("companyId" uuid,"from" date,"to" date)),
+    served as (select e.id as employment_id,r."from",r."to" from compared r join public.employment e on e.tenant_id=${ctx.tenantId}::uuid and e.company_id=r."companyId"
+      union select s.employment_id,r."from",r."to" from compared r join public.assignment s on s.tenant_id=${ctx.tenantId}::uuid and s.company_id=r."companyId"
+        and s.superseded_at is null and s.valid_from<=r."to" and (s.valid_to is null or s.valid_to>r."from")),
+    recorded(id) as (select distinct v.employment_id from served v where exists (select 1 from public.attendance a where a.employment_id=v.employment_id
+      and a.attendance_date between v."from" and v."to" and ${candidateDays(ctx, shiftId)}))
     select e.id as employment_id,e.employee_code,e.company_id,e.id in (select id from recorded) as worked,${employedInWindow(window)} as employed
     from public.employment e where e.tenant_id=${ctx.tenantId}::uuid and e.id in (select id from asked union select id from recorded) order by e.id`);
   const people: Record<string, number> = {};
@@ -67,7 +74,8 @@ async function closedDaysTx(tx: Tx, ctx: SessionContext, p: { employmentId: stri
   const range = closedMonthsRange(p.months), owned = new Map<string, { companyId: string; month: string }>();
   if (!range) return owned;
   const rows = await tx.execute<{ date: string }>(sql`with asked(id) as (select ${p.employmentId}::uuid)
-    select a.attendance_date::text as date from public.attendance a where a.employment_id=${p.employmentId}::uuid and ${candidateDays(ctx, p.shiftId, range)} order by 1`);
+    select a.attendance_date::text as date from public.attendance a where a.employment_id=${p.employmentId}::uuid
+      and a.attendance_date between ${range.from}::date and ${range.to}::date and ${candidateDays(ctx, p.shiftId)} order by 1`);
   const entries = rows.map((row) => ({ employmentId: p.employmentId, date: row.date }));
   const companies = await provenCompanyDatesTx(tx, entries), byCompany = new Map<string, typeof entries>();
   for (const entry of entries) {
