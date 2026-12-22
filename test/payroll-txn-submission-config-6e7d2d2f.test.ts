@@ -134,7 +134,7 @@ describe('6e7d2d2f: only the ticked companies', () => {
 
 describe('6e7d2d2f: every department of a ticked company (owner, 22 Dec 2026)', () => {
   it('finds the employees of every department of the company, and nobody of another company', async () => {
-    const place = (employmentId: string, departmentId: string) => owner.db.insert(schema.assignment).values({ tenantId: w.base.tenantId, employmentId, departmentId, employmentType: 'permanent', validFrom: '2024-01-01' });
+    const place = (employmentId: string, departmentId: string) => owner.db.insert(schema.assignment).values({ tenantId: w.base.tenantId, employmentId, departmentId, employmentType: 'full_time', validFrom: '2024-01-01' });
     const [deptOfB] = await owner.db.insert(schema.department).values({ tenantId: w.base.tenantId, companyId: companyB, name: 'Fictional Beta Finance' }).returning({ id: schema.department.id });
     // The clerk works in Finance. The others: Finance, Operations, no department at all, and Finance of company B.
     await place(clerk.employmentId, w.base.deptA);
