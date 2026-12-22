@@ -25,7 +25,7 @@ it('keeps all authorized count/preview/toast/field boundaries while hydrating on
   const index=args.findIndex(arg=>typeof arg==='function'),callback=args[index] as(native:typeof client)=>unknown;
   args[index]=(native:typeof client)=>callback(new Proxy(native,{get(target,key,receiver){
    if(key==='unsafe')return(...query:unknown[])=>{
-    if(active&&typeof query[0]==='string'){const text=query[0].replace(/\s+/g,' ').trim().toLowerCase();add('roundTrips');if(text==='select app.is_admin() as admin')add('detailAdminReads');if(text.includes('from app_user u left join person p'))add('detailOwnerReads');if(text.includes('from "custom_report_schedule"'))add('detailScheduleReads');}
+    if(active&&typeof query[0]==='string'){const text=query[0].replace(/\s+/g,' ').trim().toLowerCase();add('roundTrips');if(text==='select app.is_admin() as admin')add('detailAdminReads');if(text.includes('from app.actor_display_names('))add('detailOwnerReads');if(text.includes('from "custom_report_schedule"'))add('detailScheduleReads');}
     return Reflect.apply(target.unsafe,target,query);
    };return Reflect.get(target,key,receiver);
   }}));return Reflect.apply(nativeBegin,client,args);

@@ -90,8 +90,10 @@ export const V29_TOPIC='shared_leave_groups';
 export const V30_TOPICS=['attendance_on_behalf_subjects','attendance_on_behalf_approvers'] as const;
 /** The v31 public topics are removed when reconstructing the exact released v30 spec. */
 export const V31_GUIDANCE_TOPICS=['offboarding_requisitions','document_signing','payroll_history_records'] as const;
+/** v35's one addition (AI-native P2-7), the fixedTools section, removed: the exact released v34 spec. */
+export function v34ShapedSpec(){const {fixedTools:added,...released}=HARNESS_SPEC;void added;return {...released,version:34};}
 /** v34's one addition (AI-native S5), the stream section, removed: the exact released v33 spec. */
-export function v33ShapedSpec(){const {stream:added,...released}=HARNESS_SPEC;void added;return {...released,version:33};}
+export function v33ShapedSpec(){const {stream:added,...released}=v34ShapedSpec();void added;return {...released,version:33};}
 /** v33's one addition (AI-native S6b), the disclosurePolicy section, removed: the exact released v32 spec. */
 export function v32ShapedSpec(){const {disclosurePolicy:added,...released}=v33ShapedSpec();void added;return {...released,version:32};}
 /** v32's one addition (AI-native S6a), the typedNames section, removed: the exact released v31 spec. */

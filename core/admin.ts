@@ -12,6 +12,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 import { isAdmin } from '../lib/authz-model';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { actorDisplayNamesTx } from './actor-display-names';
 import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { lockAccessConfigurationWriteTx } from './access-configuration-lock';
@@ -1568,7 +1569,7 @@ export function listBusinessUnits(
 /** The outer table's id column, FULLY QUALIFIED ("table"."id"), for correlating into the domain_event
  *  subqueries. Drizzle interpolates a bare column into sql`` unqualified ("id"), which Postgres binds to
  *  the SUBQUERY's own relations first — silently wrong in lastUpdatedAtSql (de.id) and fatally ambiguous
- *  in lastUpdatedBySql (de/au/p all carry id). Caught by the R17 clean-room gate. */
+ *  in lastUpdatedBySql (de/au/p all carried id; now lastUpdatedByIdSql). Caught by the R17 clean-room gate. */
 function qualifiedId(idCol: AnyColumn) {
   return sql.raw(`"${getTableName(idCol.table)}"."${idCol.name}"`);
 }
@@ -1578,14 +1579,23 @@ function lastUpdatedAtSql(agg: string, idCol: AnyColumn) {
   return sql<string | null>`(select max(de.occurred_at) from domain_event de
     where de.aggregate_type = ${agg} and de.aggregate_id = ${qualifiedId(idCol)})`;
 }
-/** Scalar SQL: the display name of the actor on the most-recent domain-event for a label row. SYSTEM /
- *  agent events (no actor_id, or no linked person) resolve to null — the UI shows a system fallback. */
-function lastUpdatedBySql(agg: string, idCol: AnyColumn) {
-  return sql<string | null>`(select p.full_name from domain_event de
-    left join app_user au on au.id = de.actor_id
-    left join person p on p.id = au.person_id
+/** Scalar SQL: the login id of the actor on the most-recent domain-event for a label row. SYSTEM /
+ *  agent events (no actor_id) resolve to null. The name is attached afterwards by withLastUpdatedByNames.
+ *  0bf0b3f9 D3 option A: a person join here ran under the reader's row security, so a company-scoped
+ *  administrator saw no name for an actor outside their companies; the id is named once per page instead. */
+function lastUpdatedByIdSql(agg: string, idCol: AnyColumn) {
+  return sql<string | null>`(select de.actor_id::text from domain_event de
     where de.aggregate_type = ${agg} and de.aggregate_id = ${qualifiedId(idCol)}
     order by de.occurred_at desc limit 1)`;
+}
+/** 0bf0b3f9 D3 option A: lastUpdatedById → lastUpdatedBy (the actor's current full name, null for SYSTEM /
+ *  agent events or a login with no linked person), named through app.actor_display_names in one call per page. */
+async function withLastUpdatedByNames<T extends { lastUpdatedById: string | null }>(tx: Tx, rows: readonly T[]) {
+  const names = await actorDisplayNamesTx(tx, rows.map((r) => r.lastUpdatedById));
+  return rows.map(({ lastUpdatedById, ...rest }) => ({
+    ...rest,
+    lastUpdatedBy: lastUpdatedById ? names.get(lastUpdatedById.toLowerCase()) ?? null : null,
+  }));
 }
 
 
@@ -1594,7 +1604,7 @@ export function listDepartmentsForLabels(
   opts: { companyIds?: string[] } = {},
 ) {
   return withTenant(ctx, async (tx) =>
-    boundedLabelMaintenanceRows(await tx
+    withLastUpdatedByNames(tx, boundedLabelMaintenanceRows(await tx
       .select({
         id: department.id,
         companyId: department.companyId,
@@ -1610,14 +1620,14 @@ export function listDepartmentsForLabels(
         assignedCompanyIds: labelCompanyIdsSql(department, 'department'),
         createdAt: department.createdAt,
         lastUpdatedAt: lastUpdatedAtSql('department', department.id),
-        lastUpdatedBy: lastUpdatedBySql('department', department.id),
+        lastUpdatedById: lastUpdatedByIdSql('department', department.id),
         inUse: sql<boolean>`exists (select 1 from assignment a where a.department_id = department.id and a.superseded_at is null)`,
       })
       .from(department)
       .where(
         and(labelMaintenanceCondition(department, 'department'),opts.companyIds ? opts.companyIds.length ? inArray(department.companyId,opts.companyIds) : sql`false` : undefined),
       )
-      .orderBy(department.name,department.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1)),
+      .orderBy(department.name,department.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1))),
   );
 }
 
@@ -1626,7 +1636,7 @@ export function listPositionsForLabels(
   opts: { companyIds?: string[] } = {},
 ) {
   return withTenant(ctx, async (tx) =>
-    boundedLabelMaintenanceRows(await tx
+    withLastUpdatedByNames(tx, boundedLabelMaintenanceRows(await tx
       .select({
         id: position.id,
         companyId: position.companyId,
@@ -1640,14 +1650,14 @@ export function listPositionsForLabels(
         assignedCompanyIds: labelCompanyIdsSql(position, 'position'),
         createdAt: position.createdAt,
         lastUpdatedAt: lastUpdatedAtSql('position', position.id),
-        lastUpdatedBy: lastUpdatedBySql('position', position.id),
+        lastUpdatedById: lastUpdatedByIdSql('position', position.id),
         inUse: sql<boolean>`exists (select 1 from assignment a where a.position_id = position.id and a.superseded_at is null)`,
       })
       .from(position)
       .where(
         and(labelMaintenanceCondition(position, 'position'),opts.companyIds ? opts.companyIds.length ? inArray(position.companyId,opts.companyIds) : sql`false` : undefined),
       )
-      .orderBy(position.title,position.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1)),
+      .orderBy(position.title,position.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1))),
   );
 }
 
@@ -1656,7 +1666,7 @@ export function listCostCentersForLabels(
   opts: { companyIds?: string[] } = {},
 ) {
   return withTenant(ctx, async (tx) =>
-    boundedLabelMaintenanceRows(await tx
+    withLastUpdatedByNames(tx, boundedLabelMaintenanceRows(await tx
       .select({
         id: costCenter.id,
         companyId: costCenter.companyId,
@@ -1670,14 +1680,14 @@ export function listCostCentersForLabels(
         assignedCompanyIds: labelCompanyIdsSql(costCenter, 'cost_center'),
         createdAt: costCenter.createdAt,
         lastUpdatedAt: lastUpdatedAtSql('cost-center', costCenter.id),
-        lastUpdatedBy: lastUpdatedBySql('cost-center', costCenter.id),
+        lastUpdatedById: lastUpdatedByIdSql('cost-center', costCenter.id),
         inUse: sql<boolean>`exists (select 1 from assignment a where a.cost_center_id = cost_center.id and a.superseded_at is null) or app.cost_allocation_label_in_use(cost_center.id)`,
       })
       .from(costCenter)
       .where(
         and(labelMaintenanceCondition(costCenter, 'cost_center'),opts.companyIds ? opts.companyIds.length ? inArray(costCenter.companyId,opts.companyIds) : sql`false` : undefined),
       )
-      .orderBy(costCenter.code,costCenter.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1)),
+      .orderBy(costCenter.code,costCenter.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1))),
   );
 }
 
@@ -1686,7 +1696,7 @@ export function listBusinessUnitsForLabels(
   opts: { companyIds?: string[] } = {},
 ) {
   return withTenant(ctx, async (tx) =>
-    boundedLabelMaintenanceRows(await tx
+    withLastUpdatedByNames(tx, boundedLabelMaintenanceRows(await tx
       .select({
         id: businessUnit.id,
         companyId: businessUnit.companyId,
@@ -1702,14 +1712,14 @@ export function listBusinessUnitsForLabels(
         assignedCompanyIds: labelCompanyIdsSql(businessUnit, 'business_unit'),
         createdAt: businessUnit.createdAt,
         lastUpdatedAt: lastUpdatedAtSql('business-unit', businessUnit.id),
-        lastUpdatedBy: lastUpdatedBySql('business-unit', businessUnit.id),
+        lastUpdatedById: lastUpdatedByIdSql('business-unit', businessUnit.id),
         inUse: sql<boolean>`exists (select 1 from department d where d.business_unit_id = business_unit.id)`,
       })
       .from(businessUnit)
       .where(
         and(labelMaintenanceCondition(businessUnit, 'business_unit'),opts.companyIds ? opts.companyIds.length ? inArray(businessUnit.companyId,opts.companyIds) : sql`false` : undefined),
       )
-      .orderBy(businessUnit.code,businessUnit.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1)),
+      .orderBy(businessUnit.code,businessUnit.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1))),
   );
 }
 

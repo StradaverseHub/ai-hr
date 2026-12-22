@@ -1,7 +1,8 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { SessionContext,Tx } from '../db/client';
-import { appUser, person, employment, attendance, clockingImportLine, clockingImportRun, attendanceClockCapture, domainEvent } from '../db/schema';
+import { employment, attendance, clockingImportLine, clockingImportRun, attendanceClockCapture, domainEvent } from '../db/schema';
 import { loopActorOf } from '../lib/ai-centre/loop-attribution';
+import { actorDisplayNamesTx } from './actor-display-names';
 import { withAttendanceTenant } from './module-gate';
 import { clockFingerprint, punchesForCorrectionTx } from './attendance-punch-change';
 import { clockCaptureEffectiveAtTx } from './attendance-clock';
@@ -37,7 +38,9 @@ export async function attendanceClockData(ctx: SessionContext, employmentId: str
       return capture.effectiveAt ? { clockSource: 'offline' as const, effectiveAt: capture.effectiveAt.toISOString(), receivedAt: capture.receivedAt.toISOString() } : { clockSource: 'online' as const, effectiveAt: null, receivedAt: null };
     };
     const actors = rows.map(r => r.voidedBy).filter((id): id is string => !!id);
-    const names = actors.length ? await tx.select({ id: appUser.id, name: person.fullName }).from(appUser).leftJoin(person, eq(person.id, appUser.personId)).where(and(eq(appUser.tenantId, ctx.tenantId), inArray(sql<string> `${appUser.id}::text`, actors))) : [];
+    // 0bf0b3f9 D3 option A: who removed a clocking is named through app.actor_display_names (one call for this day's
+    // ids), not a person join under row security, so a company-scoped administrator still sees the remover's name.
+    const names = await actorDisplayNamesTx(tx, actors);
     // AI v2 Phase 2 P2-1: a clocking an AI Centre loop removed (an undo it carried out under its sponsor's authority)
     // names the loop, who asked and its sponsor, from the latest removal's own audit event (migration 0963), never the
     // session's person alone. A clocking a person removed keeps that person's name.
@@ -46,7 +49,7 @@ export async function attendanceClockData(ctx: SessionContext, employmentId: str
       .where(and(eq(domainEvent.tenantId, ctx.tenantId), eq(domainEvent.aggregateType, 'attendance-punch'), eq(domainEvent.eventType, 'attendance.punch.voided'), inArray(domainEvent.aggregateId, voided)))
       .orderBy(desc(domainEvent.occurredAt), desc(domainEvent.sequence)))
       if (!removedBy.has(removal.punchId)) removedBy.set(removal.punchId, loopActorOf(removal.payload)?.label ?? null);
-    return { baseline: clockFingerprint(rows), ...(clockPolicy&&{clockPolicy}), rows: rows.map(r => ({ ...(exclusions.has(r.id)&&{exclusion:exclusions.get(r.id)}),id: r.id, punchAt: r.punchAt, direction: r.direction, method: r.method, captureId: r.clockCaptureId, photoAvailable: captures.some(c => c.id === r.clockCaptureId && !!c.digest && !c.purged), ...source(r.clockCaptureId), lat: r.lat, lng: r.lng, voidedAt: r.voidedAt?.toISOString() ?? null, voidedBy: removedBy.get(r.id) ?? names.find(n => n.id === r.voidedBy)?.name ?? r.voidedBy, voidReason: r.voidReason, importRun: imports.find(i => i.punchId === r.id)?.runId ?? null, importFile: imports.find(i => i.punchId === r.id)?.fileName ?? null })) };
+    return { baseline: clockFingerprint(rows), ...(clockPolicy&&{clockPolicy}), rows: rows.map(r => ({ ...(exclusions.has(r.id)&&{exclusion:exclusions.get(r.id)}),id: r.id, punchAt: r.punchAt, direction: r.direction, method: r.method, captureId: r.clockCaptureId, photoAvailable: captures.some(c => c.id === r.clockCaptureId && !!c.digest && !c.purged), ...source(r.clockCaptureId), lat: r.lat, lng: r.lng, voidedAt: r.voidedAt?.toISOString() ?? null, voidedBy: removedBy.get(r.id) ?? (r.voidedBy ? names.get(r.voidedBy.toLowerCase()) : undefined) ?? r.voidedBy, voidReason: r.voidReason, importRun: imports.find(i => i.punchId === r.id)?.runId ?? null, importFile: imports.find(i => i.punchId === r.id)?.fileName ?? null })) };
   });
 }
 

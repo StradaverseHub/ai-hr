@@ -75,6 +75,10 @@ const LIFECYCLE={enabledModules:['lifecycle']};
 // Talent and offered only where the billable Performance module is active. The owners read the person's own records only.
 const PERFORMANCE_OWN=['performance.own_check_ins','performance.own_goals'];
 const PERFORMANCE={enabledModules:['performance']};
+// Recruitment (phase 3, P3-2): the two reads sit on My referrals, the person's own page, offered only where the billable
+// Recruitment module is active. The owners answer each person with their own referrals and their own portal, nothing else.
+const RECRUITMENT_OWN=['recruitment.own_referrals','recruitment.referral_jobs'];
+const RECRUITMENT={enabledModules:['recruitment']};
 
 // Every row of the shell's menu inventory, by href, with the role rule its row and its group put on it: each place an
 // href appears, so that a page listed twice must carry the same rule in both.
@@ -105,7 +109,7 @@ describe('the catalogue',()=>{
  });
 
  it('matches the pinned Attendance, Claims, Employees and Payroll catalogues, byte for byte',()=>{
-  for(const [pack,count] of [['attendance',7],['claims',6],['employees',9],['lifecycle',1],['payroll',9],['performance',2]] as const){
+  for(const [pack,count] of [['attendance',7],['claims',6],['employees',9],['lifecycle',1],['payroll',9],['performance',2],['recruitment',2]] as const){
    const pinned=readFileSync(new URL('./tool-catalogue/'+pack+'-catalogue.json',import.meta.url),'utf8');
    expect(JSON.stringify(toolCatalogue(pack),null,1)+'\n',pack).toBe(pinned);
    expect(JSON.parse(pinned),pack).toHaveLength(count);
@@ -116,8 +120,8 @@ describe('the catalogue',()=>{
   const first=JSON.stringify(toolCatalogue()),again=JSON.stringify(toolCatalogue());
   expect(again).toBe(first);
   const all=toolCatalogue();
-  expect(toolPacks()).toEqual(['attendance','claims','employees','leave','lifecycle','payroll','performance']);
-  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_EMPLOYEES,ALL_LEAVE,LIFECYCLE_OWN,ALL_PAYROLL,PERFORMANCE_OWN));
+  expect(toolPacks()).toEqual(['attendance','claims','employees','leave','lifecycle','payroll','performance','recruitment']);
+  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_EMPLOYEES,ALL_LEAVE,LIFECYCLE_OWN,ALL_PAYROLL,PERFORMANCE_OWN,RECRUITMENT_OWN));
   expect(all.map(entry=>entry.name)).toEqual(listTools().map(contract=>contract.name));
   for(const entry of all){
    expect(Object.isFrozen(entry)).toBe(true);
@@ -322,6 +326,18 @@ describe('the caller filter, before its query',()=>{
   expect(performance(caller(['hr_admin'],{personId:undefined,snapshot:PERFORMANCE}))).toEqual([]);
   process.env.MODULE_KILL='performance';
   expect(performance(caller(['employee'],{snapshot:PERFORMANCE}))).toEqual([]);
+ });
+
+ it('offers the Recruitment referral reads only where Recruitment is active, to anyone with a person record',()=>{
+  const recruitment=(ctx:Ctx)=>names(ctx).filter(name=>name.startsWith('recruitment.'));
+  for(const role of ['employee','manager','hr_admin'])expect(recruitment(caller([role],{snapshot:RECRUITMENT})),role).toEqual(RECRUITMENT_OWN);
+  expect(names(caller(['employee'],{snapshot:RECRUITMENT}))).toEqual(sorted(EMPLOYEES_OWN,LEAVE_OWN,RECRUITMENT_OWN));
+  // Not bought, bought for one company only, switched off, or a login with no person record: not offered.
+  expect(recruitment(caller(['hr_admin']))).toEqual([]);
+  expect(recruitment(caller(['employee'],{snapshot:{scopedModules:{recruitment:[COMPANY]}}}))).toEqual([]);
+  expect(recruitment(caller(['hr_admin'],{personId:undefined,snapshot:RECRUITMENT}))).toEqual([]);
+  process.env.MODULE_KILL='recruitment';
+  expect(recruitment(caller(['employee'],{snapshot:RECRUITMENT}))).toEqual([]);
  });
 
  it('hides what it cannot decide: no snapshot, an exempt context, or another tenant\'s snapshot',()=>{

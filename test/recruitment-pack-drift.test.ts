@@ -3,9 +3,10 @@
  *
  * Two rules:
  *   1. Nothing outside the pack surface imports a recruitment internal (`packs/recruitment/<file>` other than the
- *      `service` facade and the client-safe `index` wiring). The surface is the pack directory and its own routes
- *      under app/recruitment/. Derived from disk, so a new internal file is guarded the day it is created. The
- *      allowlist is EMPTY and may only stay empty.
+ *      `service` facade, the client-safe `index` wiring and the `tools` contracts, which packs/register-tools.ts loads).
+ *      The surface is the pack directory and its own routes under app/recruitment/. Derived from disk, so a new internal
+ *      file is guarded the day it is created. The allowlist is EMPTY and may only stay empty: the tools file is declared
+ *      surface, not an exception, and it reaches the pack through the facade alone (AI-native rebuild P3-2).
  *   2. The pack imports no other pack (D9). Kernel modules (packs/registry, packs/catalog, core/, db/, lib/) are
  *      allowed; `packs/<other>/…` is not — cross-module effects ride kernel contracts.
  */
@@ -17,7 +18,9 @@ import { runImportRatchet } from './helpers/import-ratchet';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const PACK = join(root, 'packs/recruitment');
-const FACADE = new Set(['service.ts', 'index.ts']);
+// The pack's declared surface: the service facade, the client-safe wiring and the tool contracts (P3-2), whose own
+// imports of the pack are pinned to the facade below.
+const FACADE = new Set(['service.ts', 'index.ts', 'tools.ts']);
 const FILES = readdirSync(PACK).filter((f) => /\.tsx?$/.test(f));
 const BOUNDARIES = FILES.filter((f) => !FACADE.has(f)).map((f) => `packs/recruitment/${f.replace(/\.tsx?$/, '')}`);
 const ALWAYS_ALLOWED = ['packs/recruitment/', 'app/recruitment/'];
@@ -27,6 +30,19 @@ describe('ADR-0080 D9: recruitment pack import ratchet', () => {
     expect(BOUNDARIES).toEqual(expect.arrayContaining(['packs/recruitment/model', 'packs/recruitment/data', 'packs/recruitment/schema']));
     expect(BOUNDARIES).not.toContain('packs/recruitment/service');
     expect(BOUNDARIES).not.toContain('packs/recruitment/index');
+    expect(BOUNDARIES).not.toContain('packs/recruitment/tools');
+  });
+
+  it('the tools file reaches the pack through the service facade only', () => {
+    // tools.ts is surface so that packs/register-tools.ts may load it; it may not itself reach past the facade.
+    const source = readFileSync(join(PACK, 'tools.ts'), 'utf8');
+    const specs = [...source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
+    expect(specs).toContain('./service');
+    const own = specs.filter((spec) => {
+      const target = spec.startsWith('@/') ? spec.slice(2) : spec.startsWith('.') ? relative(root, resolve(PACK, spec)) : spec;
+      return target.startsWith('packs/recruitment');
+    });
+    expect(own).toEqual(['./service']);
   });
 
   const results = BOUNDARIES.map((boundary) => runImportRatchet({

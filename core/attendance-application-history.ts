@@ -5,13 +5,14 @@ import type { AttendanceProgress } from '../lib/attendance-progress';
 import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { type SessionContext, type Tx } from '../db/client';
 import { withAttendanceTenant as withTenant } from './module-gate';
-import { attendanceCorrection as correction, employment, person, company, domainEvent, appUser } from '../db/schema';
+import { attendanceCorrection as correction, employment, person, company, domainEvent } from '../db/schema';
 import { attendanceWorkflowsForTx, attendanceWorkflowForTx, attendanceApproverCodesForRequestsTx, attendanceWorkflowCatalogueTx, selectedAttendanceApproverLabelsTx } from './attendance-workflow';
 
 import { attendanceApplicationType, type AttendanceApplicationType } from '../lib/attendance-workflow';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { checkedAttendanceHistoryFilter, attendanceHistoryId, type AttendanceHistoryFilter } from '../lib/attendance-history-filter';
 import { hasGrantFor, withEffectiveGrants } from '../lib/authz-model';
+import { actorDisplayNamesTx } from './actor-display-names';
 export type { AttendanceHistoryFilter } from '../lib/attendance-history-filter';
 export type AttendanceHistoryCounts = { pending:number; approved:number; rejected:number; cancelled:number; withdrawn:number; cancelledWithdrawn:number; all:number };
 export const EMPTY_ATTENDANCE_HISTORY_COUNTS: AttendanceHistoryCounts = { pending:0, approved:0, rejected:0, cancelled:0, withdrawn:0, cancelledWithdrawn:0, all:0 };
@@ -155,7 +156,10 @@ export async function attendanceApplicationDetail(ctx: SessionContext, companyId
         if (!row)
             return null;
         const workflow = await attendanceWorkflowForTx(tx, id);
-        const events = await tx.select({ id: domainEvent.id, eventType: domainEvent.eventType, actorId: domainEvent.actorId, actorType: domainEvent.actorType, actorName: person.fullName, occurredAt: domainEvent.occurredAt, payload: domainEvent.payload }).from(domainEvent).leftJoin(appUser, eq(appUser.id, domainEvent.actorId)).leftJoin(person, eq(person.id, appUser.personId)).where(and(eq(domainEvent.subjectEmploymentId, row.application.employmentId), sql `(${domainEvent.aggregateId}=${id} OR (${domainEvent.payload}->>'correctionId')=${id})`)).orderBy(asc(domainEvent.occurredAt), asc(domainEvent.sequence), asc(domainEvent.id));
+        const eventRows = await tx.select({ id: domainEvent.id, eventType: domainEvent.eventType, actorId: domainEvent.actorId, actorType: domainEvent.actorType, occurredAt: domainEvent.occurredAt, payload: domainEvent.payload }).from(domainEvent).where(and(eq(domainEvent.subjectEmploymentId, row.application.employmentId), sql `(${domainEvent.aggregateId}=${id} OR (${domainEvent.payload}->>'correctionId')=${id})`)).orderBy(asc(domainEvent.occurredAt), asc(domainEvent.sequence), asc(domainEvent.id));
+        // 0bf0b3f9 D3 option A: the acting login's name through app.actor_display_names, once for the application.
+        const eventNames = await actorDisplayNamesTx(tx, eventRows.map((e) => e.actorId));
+        const events = eventRows.map(({ id, eventType, actorId, actorType, occurredAt, payload }) => ({ id, eventType, actorId, actorType, actorName: actorId ? eventNames.get(actorId) ?? null : null, occurredAt, payload }));
         const self = !!ctx.personId && ctx.personId === row.personId;
         const canDecide = await attendanceApplicationCanDecideTx(tx, id, row.application.status, self, workflow);
         const review=await attendanceApplicationReviewTx(tx,{employmentId:row.application.employmentId,date:row.application.attendanceDate});

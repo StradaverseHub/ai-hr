@@ -104,6 +104,9 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  // Performance: My Performance, the person's own goals and check-ins, reached from Performance & Talent (P4-1).
  'performance.own_check_ins':'own_record',
  'performance.own_goals':'own_record',
+ // Recruitment: My referrals, which shows the person's own referrals and the jobs they may refer someone to (P3-2).
+ 'recruitment.own_referrals':'own_record',
+ 'recruitment.referral_jobs':'own_record',
 });
 
 /** The menu row each registered contract is reached from: its href, exactly as the shell inventory spells it. */
@@ -174,6 +177,9 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  // Performance & Talent: its row owns My Performance (/me/performance), which shows the person's own goals and check-ins.
  'performance.own_check_ins':'/performance/home',
  'performance.own_goals':'/performance/home',
+ // My referrals: the referral portal's jobs, and the person's own referrals (its My referrals tab).
+ 'recruitment.own_referrals':'/me/referrals',
+ 'recruitment.referral_jobs':'/me/referrals',
 });
 
 /** The module a contract's menu row needs beyond the contract's own pack, by name. Absent: none. */

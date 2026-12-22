@@ -130,7 +130,11 @@ describe('r395 — per-row visibility functions are gone from every policy USING
     // 7245 restored both to the pre-7240 text (the restatement made the planner reorder the payslip/employment/person
     // joins): the installed policies are the reviewed predecessors again.
     const employment7240 = await deparsedUsing(client, 'employment', VISIBILITY_7240.employmentBefore);
-    const person7240 = await deparsedUsing(client, 'person', VISIBILITY_7240.personBefore);
+    // 10360 (board 0bf0b3f9 D3) then scoped person_rls's administrator arm to the group administrator, or a company-scoped
+    // HR administrator for persons with no employment (the rest of that administrator's people pass the visible-person set).
+    const PERSON_ADMIN_10360 = '((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (NOT (id IN (SELECT unnest((SELECT app.employed_person_ids())))))))';
+    expect(VISIBILITY_7240.personBefore.split('(SELECT app.is_admin())')).toHaveLength(2);
+    const person7240 = await deparsedUsing(client, 'person', VISIBILITY_7240.personBefore.replace('(SELECT app.is_admin())', PERSON_ADMIN_10360));
     const reconciledFeedbackKeys = new Set<string>();
     for (const p of FIXTURE.policies) {
       // These historical invariants still apply to all 57 fixture entries, including the five 0560/0561 cases.

@@ -27,6 +27,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { uuidArrayParam } from '../db/sql-arrays';
+import { actorDisplayNamesTx } from './actor-display-names';
 import { chooseEmployeeCodePeriod, employmentPeriodEndSql, employmentPeriodOrderSql, periodFactsOf } from './employee-code-subject';
 import { assertModuleEnabled, settingEnabled } from './entitlements';
 import { submitFeedback } from './feedback';
@@ -395,9 +396,13 @@ async function deskHeadTx(tx: Tx, ticketId: string, deskCompanyIds: SupportDeskS
 /** The people a ticket may be assigned to: those who answer tickets of its company (app.support_ticket_answerer_ids,
  *  10150: the "Answer support tickets" permission for that company). Bounded. */
 export async function supportTicketAssigneeChoicesTx(tx: Tx, ticketId: string): Promise<{ userId: string; name: string }[]> {
-  return [...await tx.execute<{ userId: string; name: string }>(sql`select u.id as "userId", coalesce(p.full_name, '') as name
-    from app.support_ticket_answerer_ids(${ticketId}::uuid) a(user_id) join app_user u on u.id = a.user_id
-    left join person p on p.id = u.person_id
+  // 0bf0b3f9 D3 option A: the answerers are named through app.actor_display_names, once for the statement over the answerer
+  // set (bounded to the function's 2,000-id page), so a company-scoped administrator still sees an answerer whose person row
+  // lies outside their companies. Same rows and order (name, then id) as before.
+  return [...await tx.execute<{ userId: string; name: string }>(sql`with a as (select a.user_id from app.support_ticket_answerer_ids(${ticketId}::uuid) a(user_id))
+    select u.id as "userId", coalesce(n.full_name, '') as name
+    from a join app_user u on u.id = a.user_id
+    left join app.actor_display_names((select array_agg(distinct x.user_id) from (select a2.user_id from a a2 limit 2000) x)) n on n.id = u.id
     order by 2, 1 limit 200`)];
 }
 
@@ -678,16 +683,21 @@ function filterSql(f: SupportTicketListFilters, me: string, desk: boolean): SQL[
   return out;
 }
 
-async function listTx(tx: Tx, where: SQL, sortKey: SupportTicketSort, page: ListPage, extraCounts?: SQL): Promise<{ page: SupportTicketListPage; extra: Record<string, number> }> {
+async function listTx(tx: Tx, where: SQL, sortKey: SupportTicketSort, page: ListPage, extraCounts?: SQL, desk = false): Promise<{ page: SupportTicketListPage; extra: Record<string, number> }> {
   const sort = SORTS[sortKey];
   const read = async (cursor: Pick<KeysetPageQuery, 'after' | 'before' | 'last'>) => {
     const backwards = cursor.before !== undefined || cursor.last;
     const seek = cursor.after ? sql`and ${sort.key} < ${sort.anchor(cursor.after)}` : cursor.before ? sql`and ${sort.key} > ${sort.anchor(cursor.before)}` : sql``;
     return [...await tx.execute<{ id: string; ticket_no: string | null; subject: string; company_id: string; company_name: string;
       category: SupportTicketCategory; module_code: string; priority: SupportTicketPriority; status: SupportTicketStatus;
-      assignee_name: string | null; submitted_at: string | null; updated_at: string; created_at: string }>(sql`
-      select t.id, t.ticket_no, t.subject, t.company_id, c.legal_name as company_name, t.category, t.module_code, t.priority, t.status,
-        (select ap.full_name from app_user au join person ap on ap.id = au.person_id where au.id = t.assignee_user_id) as assignee_name,
+      assignee_user_id: string | null; assignee_name: string | null; submitted_at: string | null; updated_at: string; created_at: string }>(sql`
+      select t.id, t.ticket_no, t.subject, t.company_id, c.legal_name as company_name, t.category, t.module_code, t.priority, t.status, t.assignee_user_id,
+        -- 0bf0b3f9 D3 option A: the assignee named through app.actor_display_names inside this page statement (an output
+        -- expression, evaluated for the returned rows only, one id per call), so a company-scoped administrator on the desk
+        -- and a writer on My Tickets still see an assignee whose person row lies outside their companies, and the page
+        -- costs the same statements whether or not its rows have assignees. The person join stays the fallback.
+        coalesce(case when t.assignee_user_id is not null then (select actor_names.full_name from app.actor_display_names(array[t.assignee_user_id]) actor_names) end,
+          (select ap.full_name from app_user au join person ap on ap.id = au.person_id where au.id = t.assignee_user_id)) as assignee_name,
         ${iso(sql`t.submitted_at`)} as submitted_at, ${iso(sql`t.updated_at`)} as updated_at, ${iso(sql`t.created_at`)} as created_at
       from support_ticket t join company c on c.id = t.company_id
       where ${where} ${seek}
@@ -705,7 +715,8 @@ async function listTx(tx: Tx, where: SQL, sortKey: SupportTicketSort, page: List
   return { page: {
     rows: sliced.rows.map((r) => ({
       id: r.id, ticketNo: r.ticket_no, subject: r.subject, companyId: r.company_id, companyName: r.company_name, category: r.category,
-      moduleCode: r.module_code, priority: r.priority, status: r.status, assigneeName: r.assignee_name, submittedAt: r.submitted_at,
+      moduleCode: r.module_code, priority: r.priority, status: r.status,
+      assigneeName: r.assignee_name, submittedAt: r.submitted_at,
       updatedAt: r.updated_at, createdAt: r.created_at,
     })),
     total: cappedTotal(Number(total ?? 0), cap, page.exactCount), hasPrev: sliced.hasPrev, hasNext: sliced.hasNext, anchorFound, sort: sortKey,
@@ -742,7 +753,7 @@ export async function listDeskSupportTickets(ctx: SessionContext, deskCompanyIds
     const extra = sql`,
       (select count(*)::int from (select 1 from support_ticket t where ${scope} and t.status = 'new' limit ${cap + 1}) n) as "newCount",
       (select count(*)::int from (select 1 from support_ticket t where ${scope} and t.status = any(${textArray(WAITING_FOR_DESK_STATUSES)}) limit ${cap + 1}) w) as "waitingCount"`;
-    const { page, extra: counts } = await listTx(tx, where, sortKey, input.page, extra);
+    const { page, extra: counts } = await listTx(tx, where, sortKey, input.page, extra, true);
     return { ...page, newCount: cappedTotal(counts.newCount ?? 0, cap), waitingCount: cappedTotal(counts.waitingCount ?? 0, cap) };
   }, { readOnlySnapshot: true });
 }
@@ -801,17 +812,23 @@ export async function readSupportTicket(ctx: SessionContext, ticketId: string, a
           .map((u) => ({ id: u.id, fileName: u.file_name, contentType: u.content_type, sizeBytes: Number(u.size_bytes) }))
       : [];
     const s = (k: string) => (t[k] == null ? null : String(t[k]));
+    // 0bf0b3f9 D3 option A: reporter, assignee, message authors and event actors are named through app.actor_display_names
+    // (one statement for the ticket), so a company-scoped administrator on the desk, and the writer answered by a desk outside
+    // their companies, still see who acted. Only ids of the rows this view already returned are named: the writer's view
+    // never loads desk-only messages or events, so their authors are never named to it.
+    const actors = await actorDisplayNamesTx(tx, [s('reporter_user_id'), s('assignee_user_id'), ...messages.map((m) => m.author_user_id), ...events.map((e) => e.actor_user_id)]);
+    const named = (userId: string | null, fallback: string | null) => (userId ? actors.get(userId.toLowerCase()) : undefined) ?? fallback;
     return {
       id: String(t.id), ticketNo: s('ticket_no'), status: t.status as SupportTicketStatus, companyId: String(t.company_id), companyName: String(t.company_name),
       category: t.category as SupportTicketCategory, priority: t.priority as SupportTicketPriority, moduleCode: String(t.module_code), page: s('page'),
-      subject: String(t.subject), description: String(t.description), reporterUserId: String(t.reporter_user_id), reporterName: s('reporter_name'),
-      affectedEmployeeCode: s('affected_code'), affectedEmployeeName: s('affected_name'), assigneeUserId: s('assignee_user_id'), assigneeName: s('assignee_name'),
+      subject: String(t.subject), description: String(t.description), reporterUserId: String(t.reporter_user_id), reporterName: named(s('reporter_user_id'), s('reporter_name')),
+      affectedEmployeeCode: s('affected_code'), affectedEmployeeName: s('affected_name'), assigneeUserId: s('assignee_user_id'), assigneeName: named(s('assignee_user_id'), s('assignee_name')),
       assignedTeam: s('assigned_team'), rootCause: s('root_cause'), correctiveAction: s('corrective_action'), resolutionSummary: s('resolution_summary'),
       resolvedAt: s('resolved_at'), closedAt: s('closed_at'), closeReason: (t.close_reason ?? null) as SupportTicketDetail['closeReason'],
       reopenCount: Number(t.reopen_count ?? 0), feedbackRequestId: s('feedback_request_id'), submittedAt: s('submitted_at'), createdAt: String(t.created_at), updatedAt: String(t.updated_at),
-      messages: messages.map((m) => ({ id: m.id, kind: m.kind, authorUserId: m.author_user_id, authorName: m.author_name, body: m.body, createdAt: m.created_at })),
+      messages: messages.map((m) => ({ id: m.id, kind: m.kind, authorUserId: m.author_user_id, authorName: named(m.author_user_id, m.author_name), body: m.body, createdAt: m.created_at })),
       attachments: attachments.map((a) => ({ id: a.id, messageId: a.message_id, messageKind: a.message_kind, fileName: a.file_name, contentType: a.content_type, sizeBytes: Number(a.size_bytes), createdAt: a.created_at })),
-      events: events.map((e) => ({ id: e.id, kind: e.kind, visibility: e.visibility, actorName: e.actor_name, system: e.actor_user_id === null, fromStatus: e.from_status, toStatus: e.to_status, detail: e.detail ?? {}, createdAt: e.created_at })),
+      events: events.map((e) => ({ id: e.id, kind: e.kind, visibility: e.visibility, actorName: named(e.actor_user_id, e.actor_name), system: e.actor_user_id === null, fromStatus: e.from_status, toStatus: e.to_status, detail: e.detail ?? {}, createdAt: e.created_at })),
       draftUploads,
     };
   }, { readOnlySnapshot: true });

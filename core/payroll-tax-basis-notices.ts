@@ -103,7 +103,8 @@ export async function taxBasisCorrectionHistoryForPayslip(ctx: SessionContext, i
         case when jsonb_typeof(h.month->'beforeExempt')='number' then h.month->'beforeExempt' end as "beforeExempt",
         case when jsonb_typeof(h.month->'exempt')='number' then h.month->'exempt' end as exempt,
         h.version_before as "versionBefore",h.version_after as "versionAfter"
-      from history h left join app_user u on u.id=h.actor left join person actor on actor.id=u.person_id
+      -- 0bf0b3f9 D3 option A: actors named through app.actor_display_names, once for the statement.
+      from history h left join app.actor_display_names((select array_agg(distinct h2.actor) from history h2)) actor on actor.id=h.actor
       order by h.created_at,h.kind,h.id limit ${limit + 1}`);
     const entries = rows.slice(0, limit).map(row => ({...row, reference: 'TAX-' + row.batchId.toUpperCase()}));
     return {permitted: true, entries, truncated: rows.length > limit};
