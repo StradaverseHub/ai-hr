@@ -68,6 +68,12 @@ could see the request could decide it only on the phone.
    the daily digest's counts of waiting approvals include them, as a number only, so a person is never told that nothing
    waits for them when something does. No AI tool changed.
 
+10. **An HR Admin role counts on a level only for an employee its holder can see.** A level accepted the role without asking for
+    which company it was given. An HR Admin of another company who stands in here reads the request at this company's HR level,
+    so they could clear that level and then, as the last approver, approve the leave alone. For an employee they cannot see
+    the role is left out (`chainStepDeciderTx`, core/leave.ts), at the cost of one short question per decision by an admin.
+    HR Admins of the employee's company are unaffected.
+
 ## Consequences
 
 - HR sees, beside a Selected Employees level, that the person will see the name, leave type, dates and reason.
