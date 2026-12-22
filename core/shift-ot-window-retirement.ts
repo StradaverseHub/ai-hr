@@ -68,19 +68,24 @@ export type ShiftWindowSettings = {
 };
 /**
  * What the check rests on, with one digest over it: the shift (its hours, breaks and overtime shape), its windows, the Schedule
- * Groups with their rates and dated settings, the clocking rules and the company attendance policies, and the closed payroll
- * months (a month reopened and closed again is not the one that was checked). The check stores the digest; ending the windows
- * compares it again under the configuration locks.
+ * Groups with their rates and dated settings, the Overtime Patterns of companies whose rules come from them (94b2edd0), the
+ * clocking rules and the company attendance policies, and the closed payroll months (a month reopened and closed again is not the
+ * one that was checked). The check stores the digest; ending the windows compares it again under the configuration locks.
  */
 export async function shiftWindowSettingsTx(tx: Tx, ctx: SessionContext, shiftId: string): Promise<ShiftWindowSettings> {
   const tenant = sql`${ctx.tenantId}::uuid`;
-  const [row] = await tx.execute<{ shift: string | null; windows: number; window_rows: string | null; rules: string | null; rows: string | null; revisions: string | null; clocks: string | null; policies: string | null }>(sql`
+  const [row] = await tx.execute<{ shift: string | null; windows: number; window_rows: string | null; rules: string | null; rows: string | null; revisions: string | null; patterns: string | null; clocks: string | null; policies: string | null }>(sql`
     select (select (to_jsonb(s)-'{code,name,color,description,differential,created_at,updated_at,archived_at}'::text[])::text from public.shift s where s.id=${shiftId}::uuid and s.tenant_id=${tenant}) as shift,
       (select count(*)::int from public.shift_ot_window w where w.shift_id=${shiftId}::uuid and w.tenant_id=${tenant}) as windows,
       (select string_agg((to_jsonb(w)-'{created_at,updated_at,retired_from}'::text[])::text,',' order by w.sort_order,w.id) from public.shift_ot_window w where w.shift_id=${shiftId}::uuid and w.tenant_id=${tenant}) as window_rows,
       (select md5(string_agg((to_jsonb(r)-'{created_at,updated_at}'::text[])::text,',' order by r.id)) from public.attendance_rule r where r.tenant_id=${tenant}) as rules,
       (select md5(string_agg((to_jsonb(o)-'created_at')::text,',' order by o.id)) from public.attendance_rule_ot_row o where o.tenant_id=${tenant}) as rows,
       (select md5(string_agg(v.id::text,',' order by v.id)) from public.attendance_group_policy_revision v where v.tenant_id=${tenant}) as revisions,
+      (select md5(string_agg(concat_ws(':',a.id,a.version_id,a.priority,a.valid_from,a.valid_to,md5(a.target::text),pat.archived_at is not null,
+          (select string_agg(st.id::text,',' order by st.sequence) from public.overtime_pattern_version_state st where st.version_id=a.version_id)),',' order by a.id))
+        from public.overtime_pattern_assignment a join public.overtime_pattern_version ver on ver.id=a.version_id join public.overtime_pattern pat on pat.id=ver.pattern_id
+        where a.tenant_id=${tenant} and a.superseded_at is null and exists(select 1 from public.overtime_pattern_version_company co
+          join public.attendance_group_policy_revision g on g.tenant_id=co.tenant_id and g.company_id=co.company_id and g.policy->>'version'='2' where co.version_id=a.version_id)) as patterns,
       (select md5(string_agg(k.id::text,',' order by k.id)) from public.attendance_clock_policy_revision k where k.tenant_id=${tenant}) as clocks,
       (select md5(string_agg((to_jsonb(p)-'{created_at,updated_at}'::text[])::text,',' order by p.company_id)) from public.attendance_policy p where p.tenant_id=${tenant}) as policies`);
   if (!row?.shift) return refuse('shiftNotFound');
@@ -91,7 +96,7 @@ export async function shiftWindowSettingsTx(tx: Tx, ctx: SessionContext, shiftId
       group by b.company_id,b.pay_period) m where n<=${SHIFT_WINDOW_MONTHS} order by company_id,period desc`);
   const months: Record<string, string[]> = {};
   for (const month of closed) (months[month.company_id] ??= []).push(month.period);
-  const digest = createHash('sha256').update(JSON.stringify([row.shift, row.window_rows, row.rules, row.rows, row.revisions, row.clocks, row.policies,
+  const digest = createHash('sha256').update(JSON.stringify([row.shift, row.window_rows, row.rules, row.rows, row.revisions, row.patterns, row.clocks, row.policies,
     Array.from(closed, (month) => [month.company_id, month.period, month.stamp])])).digest('hex');
   return { months, windows: row.windows, digest };
 }

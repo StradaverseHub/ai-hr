@@ -8,7 +8,9 @@
  *    against figures worked out by hand here, and writes nothing but its own report.
  *  - A day neither way can work out is listed as not compared, with why, and never counted as the same.
  *  - Every company with employees on the shift is in the report; one with fewer than three closed months needs a reason.
- *  - Days worked out by a Schedule Group's own overtime setting are compared through that owner.
+ *  - A day belongs to the month whose overtime cut-off holds it.
+ *  - Days worked out by a Schedule Group's own overtime setting are compared through that owner, whether the calculation rules are
+ *    the setting's own or an Overtime Pattern's (94b2edd0); a changed pattern makes the check out of date only for the latter.
  *  - After HR ends the windows, earlier days and closed payroll keep what they have.
  * The shift is 09:00 to 18:00 without a break, every day of the week; its windows are 07:00 to 09:00 and 18:00 to 19:00. All names
  * are invented. */
@@ -21,17 +23,13 @@ import {checkIn,checkOut,recomputeDayFigures,requestAttendanceCorrection} from '
 import {hireEmployee} from '../core/org';
 import {assignDefaultShift,copyShift,createShift} from '../core/roster';
 import {acceptShiftWindowCompanies,acceptShiftWindowDifferences,endShiftWindows,shiftWindowRetirementView} from '../core/shift-ot-window-retirement';
-import {ATTENDANCE_POLICY_DAY_CLASSES} from '../lib/attendance-group-policy';
-import {prepareOvertimeStarter} from '../lib/overtime-pattern-starters';
 import {defaultScheduleOvertimeSetting,type ScheduleOvertimeSetting} from '../lib/schedule-overtime-setting';
 import {SHIFT_WINDOW_NOT_COMPARED_REASONS,shiftWindowMonth,type ShiftWindowDay} from '../lib/shift-ot-window-retirement';
-import {requirePackFor} from '../localization/registry';
-import {activateOvertimePattern,checkInTx,checkOutTx,ensureStandardRule,saveOvertimePatternDraft,saveScheduleGroupOvertimeSetting,scheduleGroupOvertimeSetting,
- validateOvertimePatternActivation} from '../packs/attendance/service';
-import {createPayComponent} from '../packs/payroll/service';
+import {checkInTx,checkOutTx,ensureStandardRule,saveOvertimePatternAssignment,saveScheduleGroupOvertimeSetting,scheduleGroupOvertimeSetting} from '../packs/attendance/service';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {configureAttendanceSubmissionFixtures,restoreHistoricalAttendanceSubmission} from './helpers/attendance-submission-fixture';
 import {participantApprover} from './helpers/auto-preplanned-fixture';
+import {PLAIN_RULES,assignPattern,insertRevision,overtimeEarning,rulesPattern,versionOne} from './helpers/overtime-rules-fixture';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {seedShiftOtWindows,shiftOtWindowRows,type SeedWindow} from './helpers/shift-ot-windows';
 import {attendanceAndPayDigest,checkShift,closeMonth,groupAdmin,monthBefore} from './helpers/shift-window-fixture';
@@ -209,6 +207,21 @@ describe('cd72cebb: the check of closed payroll without the windows',()=>{
   expect(await end(report.id)).toEqual({retiredFrom:day(1)});
  },240_000);
 
+ it('takes a day into the month Payroll paid its overtime in, where overtime and attendance close on different days',async()=>{
+  const shiftId=await shiftWith(),employmentId=await hireOn(shiftId,'Fictional cut-off'),period=(back:number)=>monthBefore(hrDay.today(),back);
+  // Attendance closes on the 15th and overtime on the 20th, so the 18th is next month's attendance and this month's overtime.
+  const cutOff={attendanceCutOffDay:16,overtimeCutOffDay:21};
+  await owner.db.insert(schema.companyPayrollConfig).values({tenantId:b.tenantId,companyId:b.companyId,...cutOff}).onConflictDoUpdate({target:schema.companyPayrollConfig.companyId,set:cutOff});
+  for(const date of [`${period(4)}-18`,`${period(4)}-21`,`${period(2)}-18`])expect(await work(employmentId,date,'09:00','20:00')).toBe(60);
+  for(const back of [1,2,3,4])await closeMonth(b,period(back),[employmentId]);
+  const {report}=await checkShift(ctx,shiftId),line=schema.shiftOtWindowComparisonLine;
+  expect(report.months).toEqual([period(3),period(2),period(1)]);
+  // The 18th of the fourth month back was paid by that month, which is outside the last three.
+  expect((await owner.db.select({month:line.month,recorded:line.recordedMinutes,without:line.proposedMinutes}).from(line).where(eq(line.employmentId,employmentId)).orderBy(asc(line.month))))
+   .toEqual([{month:`${period(3)}-01`,recorded:60,without:120},{month:`${period(2)}-01`,recorded:60,without:120}]);
+  expect(report.rows).toMatchObject([{employmentId,days:[{date:`${period(4)}-21`},{date:`${period(2)}-18`}]}]);
+ },240_000);
+
  it('a shift without employees ends without anybody to accept',async()=>{
   const shiftId=await shiftWith(),{report}=await checkShift(ctx,shiftId);
   expect(report).toMatchObject({employees:0,companies:[],openCompanies:0});
@@ -217,35 +230,25 @@ describe('cd72cebb: the check of closed payroll without the windows',()=>{
 });
 
 describe('cd72cebb: days worked out by a Schedule Group\'s own overtime setting',()=>{
- async function pattern(){
-  const pack=requirePackFor('MY'),seed=pack.payComponents.defaults.find(row=>row.code===pack.payComponents.backfillCodes.overtime)!;
-  const earning=await createPayComponent(ctx,{...seed,code:'WIN_OT',name:'Fictional overtime',label:'Fictional overtime'});
-  const definition=prepareOvertimeStarter('ot15','day','earliest');definition.currency={code:'MYR',minorScale:2};
-  definition.eligibility={id:'eligible',type:'constant',value:true};definition.rates[0].when={id:'rate_eligible',type:'constant',value:true};
-  const tier=definition.rates[0].tiers[0];tier.mapping={earningItemId:earning.id,currency:'MYR'};
-  if(tier.payment.method!=='hourly')throw Error('Retain the standard fixture formula');
-  tier.payment.rate={id:'fictional_hourly',unit:'moneyPerHour',type:'literal',value:'12',currency:'MYR'};
-  const draft=await saveOvertimePatternDraft(ctx,{draft:{code:'WIN_'+randomUUID().slice(0,8),name:'Fictional pattern',creationCompanyId:b.companyId,companyIds:[b.companyId],definition}});
-  const validation=await validateOvertimePatternActivation(ctx,{versionId:draft.versionId,expectedRevision:draft.revision});
-  expect(validation.issues).toEqual([]);
-  await activateOvertimePattern(ctx,{versionId:draft.versionId,expectedRevision:draft.revision,validationDigest:validation.validationDigest!,effectiveFrom:day(1)});
-  return draft.versionId;
- }
+ type Rules='own'|'pattern';
  async function clock(employmentId:string,date:string,direction:'in'|'out',time:string){
   const [capture]=await owner.db.insert(schema.attendanceClockCapture).values({tenantId:b.tenantId,employmentId,attendanceDate:date,direction,requestId:randomUUID(),
    commandDigest:'a'.repeat(64),serverRecordedAt:new Date(Date.parse(`${date}T${time}+08:00`))}).returning();
   return (direction==='in'?checkInTx:checkOutTx)(ctx,{employmentId,date,time,clockCaptureId:capture.id,preciseOrder:true});
  }
- /** A shift with the evening window, of a Schedule Group with its own Overtime Setting from tomorrow. */
- async function groupShift(autoMethod:ScheduleOvertimeSetting['autoMethod']){
-  const versionId=await pattern(),ruleId=(await ensureStandardRule(ctx)).id;
-  const setting:ScheduleOvertimeSetting={...defaultScheduleOvertimeSetting(versionId),approval:'auto',autoMethod,afterShift:true,roundingMode:'none',roundingStep:null,
-   patternVersionIds:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,versionId])) as ScheduleOvertimeSetting['patternVersionIds']};
-  await saveScheduleGroupOvertimeSetting(ctx,{ruleId,scope:{kind:'companies',companyIds:[b.companyId]},effectiveFrom:day(1),setting,expectedToken:(await scheduleGroupOvertimeSetting(ctx,{ruleId})).token,reason:'Fictional setting'});
-  return shiftWith([{label:'Evening',startTime:'18:00',endTime:'19:00'}],{ruleId});
+ /** A shift with the evening window, of a Schedule Group with an Overtime Setting from tomorrow: with its own calculation rules,
+  *  or with those of an Overtime Pattern for everyone, as a save or a switch-over (94b2edd0) stores it. Both pay after the shift. */
+ async function groupShift(autoMethod:ScheduleOvertimeSetting['autoMethod'],rules:Rules='pattern'){
+  const f={b,ctx,day},ruleId=(await ensureStandardRule(ctx)).id,versionId=await rulesPattern(f,{earningId:await overtimeEarning(f),name:'Fictional pattern',rules:PLAIN_RULES});
+  if(rules==='own')await insertRevision(f,{ruleId,ordinal:1,effectiveFrom:day(1),policy:versionOne(versionId,{autoMethod})});
+  else{
+   await saveOvertimePatternAssignment(ctx,{versionId,target:{type:'group',condition:{id:'everyone',type:'constant',value:true}},priority:100,from:day(1),to:null});
+   await saveScheduleGroupOvertimeSetting(ctx,{ruleId,setting:{...defaultScheduleOvertimeSetting('auto'),autoMethod},expectedToken:(await scheduleGroupOvertimeSetting(ctx,{ruleId})).token,reason:'Fictional setting'});
+  }
+  return {versionId,shiftId:await shiftWith([{label:'Evening',startTime:'18:00',endTime:'19:00'}],{ruleId})};
  }
- it('are compared through that owner: the recorded calculation against the same day without the windows',async()=>{
-  const shiftId=await groupShift('actual');
+ it.each(['own','pattern'] as const)('are compared through that owner: the recorded calculation against the same day without the windows (%s rules)',async rules=>{
+  const {shiftId}=await groupShift('actual',rules);
   const even=await hireOn(shiftId,'Fictional even'),late=await hireOn(shiftId,'Fictional late'),worked=day(2);
   for(const [employmentId,out] of [[even,'18:40:00'],[late,'19:30:00']] as const){await clock(employmentId,worked,'in','09:00:00');await clock(employmentId,worked,'out',out);}
   await closeMonth(b,worked.slice(0,7),[even,late]);
@@ -270,7 +273,7 @@ describe('cd72cebb: days worked out by a Schedule Group\'s own overtime setting'
 
  it('a day that still waits for its overtime request is not compared, and says so',async()=>{
   await configureAttendanceSubmissionFixtures(b);await participantApprover(b);
-  const shiftId=await groupShift('intersect'),waiting=await hireOn(shiftId,'Fictional waiting'),none=await hireOn(shiftId,'Fictional without a request'),worked=day(2);
+  const {shiftId}=await groupShift('intersect'),waiting=await hireOn(shiftId,'Fictional waiting'),none=await hireOn(shiftId,'Fictional without a request'),worked=day(2);
   const [person]=await owner.db.select({id:schema.employment.personId}).from(schema.employment).where(eq(schema.employment.id,waiting));
   const self:SessionContext={...adminCtx(b),userId:await createAppUser(b.tenantId,person.id,'employee'),personId:person.id,roles:['employee']};
   await requestAttendanceCorrection(self,{employmentId:waiting,date:worked,requestedOtMinutes:60,plannedStartTime:'18:00',plannedEndTime:'19:00',reason:'Fictional plan'});
@@ -282,6 +285,16 @@ describe('cd72cebb: days worked out by a Schedule Group\'s own overtime setting'
   expect(row(none),'no request is a known answer: no overtime either way').toMatchObject({recordedMinutes:0,proposedMinutes:0,differs:false,compared:1,notCompared:0,days:[]});
   expect(report).toMatchObject({employees:1,days:1,notCompared:1,listed:2,open:0});
  },600_000);
+
+ it.each([['own',true],['pattern',false]] as const)('a later change of an Overtime Pattern makes the check out of date where the rules come from it (%s rules: still current %s)',async(rules,current)=>{
+  const {shiftId,versionId}=await groupShift('actual',rules),employmentId=await hireOn(shiftId,'Fictional reassigned'),{report}=await checkShift(ctx,shiftId);
+  await acceptShiftWindowCompanies(ctx,{shiftId,comparisonId:report.id,companyIds:[b.companyId],reason:'Fictional new company'});
+  await assignPattern({b,ctx,day},versionId,[employmentId],{priority:200});
+  expect(await shiftWindowRetirementView(ctx,shiftId)).toMatchObject({check:{report:{id:report.id,current}}});
+  const ending=endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:day(3)});
+  if(current)expect(await ending).toEqual({retiredFrom:day(3)});
+  else await expect(ending).rejects.toMatchObject({code:'changed'});
+ },240_000);
 });
 
 it('cd72cebb: a company-scoped administrator and an employee of the shift read the windows but never the report',async()=>{

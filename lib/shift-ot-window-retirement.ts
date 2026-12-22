@@ -9,8 +9,9 @@ export const SHIFT_WINDOW_MONTHS = 3;
 /** How far ahead the end date may be. */
 export const SHIFT_WINDOW_END_DAYS = 366;
 
-/** The dates the closed runs of these pay months ("YYYY-MM", per company) can own: a cut-off window starts in the previous
- *  calendar month at the earliest and never ends after its own (core/payroll-closed-runs.ts). Null when no month was closed. */
+/** The dates the closed runs of these pay months ("YYYY-MM", per company) can own: whichever cut-off places a day in a month, its
+ *  window starts in the previous calendar month at the earliest and never ends after its own (core/payroll-policy-config.ts
+ *  cutOffWindowFor). Null when no month was closed. */
 export function closedMonthsRange(months: Readonly<Record<string, readonly string[]>>): { from: string; to: string } | null {
   const all = Object.values(months).flat().sort();
   if (!all.length) return null;

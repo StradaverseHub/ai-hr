@@ -44,8 +44,8 @@ rule: dropping it changes overtime on every shift that has one.
 7. **HR ends the windows on a future date** (tomorrow to 366 days ahead). The server refuses while any check of the shift is
    running, and unless the latest finished one leaves no difference and no such company without a reason, covers every company
    with employees on the shift now, and its digest still matches the shift, its windows, the Schedule Groups and their dated
-   settings, the clocking rules, the company attendance policies and the closed months. The digest is compared under the
-   configuration locks every shift save takes. A trigger asks the authority, the date, a running check, the open differences
+   settings, the Overtime Patterns of companies whose calculation rules come from them (94b2edd0), the clocking rules, the
+   company attendance policies and the closed months. The digest is compared under the configuration locks every shift save takes. A trigger asks the authority, the date, a running check, the open differences
    and the open companies again.
 8. **Who.** A shift is shared by every company of the customer, so only a group-wide HR administrator who may also manage the
    payroll of every company checks, accepts and ends. The database refuses an AI agent. Other administrators change the
@@ -56,9 +56,10 @@ rule: dropping it changes overtime on every shift that has one.
 10. **Nothing is recalculated.** Setting the date changes no attendance day and no payroll run.
 
 The overtime-rules switch of board item 94b2edd0 uses the same shape (a stored report of the last three closed months, a
-settings digest, reasons per employee, a future date) for another setting, on its own branch. The two share no code: its day
+settings digest, reasons per employee, a future date) for another setting. Both place a day in the pay month whose overtime
+cut-off holds it (`core/payroll-closed-runs.ts`, `cutOff: 'overtime'`). Beyond that the two share no code: its day
 comparison covers only days worked out by a Schedule Group's own overtime setting, and this one must also cover the others.
-If both ship, one owner for "work this day out again with one setting changed" is worth making.
+One owner for "work this day out again with one setting changed" is worth making.
 
 ## Consequences
 

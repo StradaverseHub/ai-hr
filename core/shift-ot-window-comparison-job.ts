@@ -61,7 +61,8 @@ async function nominateTx(tx: Tx, ctx: SessionContext, shiftId: string, months: 
   return { steps: Array.from(rows).filter((row) => row.worked).map((row) => ({ employmentId: row.employment_id, code: row.employee_code })), people };
 }
 
-/** The employee's candidate days that a closed run of the compared months paid, with that run's company and month. */
+/** The employee's candidate days that a closed run of the compared months paid overtime for, with that run's company and month. The
+ *  day belongs to the month of the overtime cut-off, which may differ from the attendance cut-off. */
 async function closedDaysTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; shiftId: string; months: Months }): Promise<Map<string, { companyId: string; month: string }>> {
   const range = closedMonthsRange(p.months), owned = new Map<string, { companyId: string; month: string }>();
   if (!range) return owned;
@@ -74,7 +75,7 @@ async function closedDaysTx(tx: Tx, ctx: SessionContext, p: { employmentId: stri
     if (companyId && p.months[companyId]) byCompany.set(companyId, [...(byCompany.get(companyId) ?? []), entry]);
   }
   // The employers of one employee: one in practice, two after a transfer.
-  for (const [companyId, days] of byCompany) for (const run of await closedBatchesCoveringAttendanceDates(tx, { companyId, entries: days })) {
+  for (const [companyId, days] of byCompany) for (const run of await closedBatchesCoveringAttendanceDates(tx, { companyId, entries: days, cutOff: 'overtime' })) {
     if (p.months[companyId].includes(run.payPeriod)) for (const entry of run.entries) if (!owned.has(entry.date)) owned.set(entry.date, { companyId, month: run.payPeriod });
   }
   return owned;
