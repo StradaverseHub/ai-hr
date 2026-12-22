@@ -34086,7 +34086,7 @@
       "custom": "Tetapan tersimpan ini menggunakan pilihan yang tidak dapat ditunjukkan oleh jadual (contohnya formula, amaun tetap, jalur masa atau had). Ia dikekalkan tepat seperti disimpan dan ditunjukkan secara baca sahaja.",
       "posting": {
         "title": "Bagaimana kerja lebih masa sehari dipos",
-        "help": "Cuba minit kerja lebih masa dan jenis hari untuk melihat julat yang digunakan, minit selepas pembundaran, kuantiti yang dipos dan Item Gaji. Gaji menilai kuantiti tepat dengan tetapan Item Gaji itu sendiri.",
+        "help": "Cuba minit kerja lebih masa dan jenis hari untuk melihat julat yang digunakan, minit selepas pembundaran, kuantiti yang dipos dan Item Gaji. Gaji menilai kuantiti tepat dengan tetapan Item Gaji itu sendiri. Contoh ini menunjukkan pembundaran julat itu sendiri sahaja: julat dengan Tiada pembundaran juga mengikut Pembundaran Kerja Lebih Masa dalam 3. Peraturan Pengiraan.",
         "minutes": "Minit kerja lebih masa",
         "dayType": "Jenis hari",
         "notIncluded": "Jenis hari ini tidak ditanda, jadi corak ini tidak membayar kerja lebih masanya.",
@@ -34257,14 +34257,14 @@
     "calculationRules": {
       "title": "Peraturan Pengiraan",
       "intro": "Setiap corak menyimpan Peraturan Pengiraannya sendiri, bertarikh mengikut tarikh Berkuat Kuasa Dari corak itu. Peraturan ini hanya berkuat kuasa apabila kerja lebih masa sesuatu Kumpulan Jadual dialihkan ke Corak Kerja Lebih Masa, iaitu langkah berasingan yang disemak. Sehingga itu, Jadual > Kerja Lebih Masa terus menentukan dan tiada apa-apa yang berubah.",
-      "order": "Peraturan ini memilih dan membundarkan minit kerja lebih masa yang layak pada hari itu terlebih dahulu. Pembundaran julat dalam 1. Tetapan Umum kemudian digunakan dalam julat yang dipilih, jadi tetapkan pembundaran di satu tempat sahaja melainkan anda memang mahukan kedua-duanya.",
+      "order": "Minit kerja lebih masa yang layak pada hari itu dipilih dengan peraturan ini terlebih dahulu. Kemudian kerja lebih masa yang diluluskan, minimum dan maksimum Kumpulan Jadual digunakan. Jika corak ini mempunyai julat dalam 1. Tetapan Umum, minit yang tinggal memilih satu julat dan dibundarkan sekali sahaja: julat dengan Bundar ke bawah atau Bundar ke atas menggunakan pembundarannya sendiri dan Pembundaran Kerja Lebih Masa di bawah dilangkau; julat dengan Tiada pembundaran menggunakan Pembundaran Kerja Lebih Masa di bawah.",
       "notSet": "Belum ada Peraturan Pengiraan untuk corak ini.",
       "add": "Tambah Peraturan Pengiraan",
       "remove": "Buang Peraturan Pengiraan",
       "midnightSource": "Apabila kerja lebih masa melepasi tengah malam ke hari yang dikendalikan oleh corak lain, peraturan corak bagi hari kerja lebih masa itu bermula akan digunakan.",
       "unsupportedRounding": "Pembundaran yang disimpan ({rounding}) tidak ditawarkan di sini. Ia dikekalkan melainkan anda memilih pilihan lain.",
       "savedRounding": "Pembundaran disimpan: {mode} {step}",
-      "rangeOrder": "Pembundaran julat digunakan dalam julat yang dipilih, selepas 3. Peraturan Pengiraan membundarkan minit layak pada hari itu."
+      "rangeOrder": "Apabila Kumpulan Jadual mengambil peraturannya daripada Corak Kerja Lebih Masa, minit yang tinggal selepas kerja lebih masa yang diluluskan, minimum dan maksimum memilih satu julat dan dibundarkan sekali sahaja. Julat dengan Bundar ke bawah atau Bundar ke atas menggunakan pembundarannya sendiri. Julat dengan Tiada pembundaran menggunakan Pembundaran Kerja Lebih Masa dalam 3. Peraturan Pengiraan."
     }
   },
   "systemTestingWorkspace": {
@@ -55896,6 +55896,9 @@
     "quantityMinutes": "{item}: {paid, number} minit dibayar, {proposed, number} dengan peraturan corak",
     "quantityHours": "{item}: {paid, number} jam dibayar, {proposed, number} dengan peraturan corak",
     "quantityDays": "{item}: {paid, number} hari dibayar, {proposed, number} dengan peraturan corak",
+    "quantityMinutesUnpaid": "{item}: yang dibayar tidak dikira bagi setiap hari, {proposed, number} minit dengan peraturan corak",
+    "quantityHoursUnpaid": "{item}: yang dibayar tidak dikira bagi setiap hari, {proposed, number} jam dengan peraturan corak",
+    "quantityDaysUnpaid": "{item}: yang dibayar tidak dikira bagi setiap hari, {proposed, number} hari dengan peraturan corak",
     "pricedInPayroll": "Amaun dikira dalam Gaji",
     "noDifference": "Tiada perbezaan",
     "noDifferenceCompared": "Tiada perbezaan bagi hari yang dibandingkan",
