@@ -13,6 +13,8 @@ import {createAttendanceRule} from '../../core/attendance-rule';
 import {requirePackFor} from '../../localization/registry';
 import {prepareOvertimeStarter} from '../../lib/overtime-pattern-starters';
 import {withOvertimeDayTypes} from '../../lib/overtime-pattern-guided';
+import {blankOvertimePattern} from '../../lib/overtime-pattern-editor-scope';
+import {overtimeSettingsToDefinition} from '../../lib/overtime-pattern-settings';
 import type {OvertimePatternCalculationRules} from '../../lib/overtime-pattern-calculation-rules';
 import type {OvertimeRulesPlanGroup,OvertimeRulesPlanPattern} from '../../lib/overtime-rules-comparison';
 import {ATTENDANCE_POLICY_DAY_CLASSES,attendanceGroupPolicyV2From,type AttendanceGroupPolicy,type AttendanceGroupPolicyV2} from '../../lib/attendance-group-policy';
@@ -30,13 +32,20 @@ export async function overtimeEarning(f:FixtureScope){
  const pack=requirePackFor('MY'),seed=pack.payComponents.defaults.find(row=>row.code===pack.payComponents.backfillCodes.overtime)!;
  return (await createPayComponent(f.ctx,{...seed,code:'RULES_OT',name:'Fictional rules overtime',label:'Fictional rules overtime'})).id;
 }
+/** A Pay Item that Payroll prices by the hour: a pattern posts it a quantity, never an amount. */
+export async function hourlyEarning(f:FixtureScope,name='Fictional overtime by the hour'){
+ const pack=requirePackFor('MY'),seed=pack.payComponents.defaults.find(row=>row.code===pack.payComponents.backfillCodes.overtime)!;
+ return (await createPayComponent(f.ctx,{...seed,code:'RULES_OTH',name,label:name,prorates:false,rule:{kind:'per_hour',rate:40},displayCategory:'overtime'})).id;
+}
 /** An active pattern from `from`. `rules` null leaves Step 3 unsaved; `dayTypes` omitted includes every day. */
-export async function rulesPattern(f:FixtureScope,p:{earningId:string;name:string;rules:OvertimePatternCalculationRules|null;hourly?:string;dayTypes?:string[];from?:string;companyIds?:string[];companyId?:string}){
+export async function rulesPattern(f:FixtureScope,p:{earningId:string;name:string;rules:OvertimePatternCalculationRules|null;hourly?:string;dayTypes?:string[];from?:string;companyIds?:string[];companyId?:string;
+ /** Pays through a Pay Item priced by the hour (hourlyEarning). */hours?:boolean}){
  let definition=prepareOvertimeStarter('ot15','day','earliest');definition.currency={code:'MYR',minorScale:2};
  definition.eligibility={id:'eligible',type:'constant',value:true};definition.rates[0].when={id:'rate_eligible',type:'constant',value:true};
  const tier=definition.rates[0].tiers[0];tier.mapping={earningItemId:p.earningId,currency:'MYR'};
  if(tier.payment.method!=='hourly')throw Error('Retain the standard fixture formula');
  tier.payment.rate={id:'fictional_hourly',unit:'moneyPerHour',type:'literal',value:p.hourly??'12',currency:'MYR'};
+ if(p.hours)definition=overtimeSettingsToDefinition(blankOvertimePattern({code:'MYR',minorScale:2}),{rows:[{from:'0',to:'',rounding:'none',roundTo:'',unit:'hours',earningItemId:p.earningId,remark:''}],dayHours:''});
  if(p.dayTypes)definition=withOvertimeDayTypes(definition,p.dayTypes);
  if(p.rules)definition.calculationRules=p.rules;
  const creationCompanyId=p.companyId??f.b.companyId;
@@ -127,9 +136,10 @@ export async function storedDay(f:FixtureScope,employmentId:string,date:string,n
 /** The process clock at Kuala Lumpur noon, `offset` days after the pinned day. The database clock is untouched. */
 export const moveTo=(f:FixtureScope,offset:number)=>vi.setSystemTime(new Date(f.day(offset)+'T12:00:00+08:00'));
 /** A closed pay month whose run paid these employees (the run and its payslips only; overtime stays as Attendance recorded it). */
-export async function closeMonth(f:FixtureScope,period:string,employmentIds:string[],companyId=f.b.companyId){
- const [at]=await owner.db.insert(s.payPeriod).values({tenantId:f.b.tenantId,companyId,period,status:'closed'}).returning({id:s.payPeriod.id});
- const [batch]=await owner.db.insert(s.payrollBatch).values({tenantId:f.b.tenantId,companyId,payPeriodId:at.id,payPeriod:period,batchDate:period+'-25',status:'closed',closedAt:new Date()}).returning({id:s.payrollBatch.id});
+export async function closeMonth(f:FixtureScope,period:string,employmentIds:string[],companyId=f.b.companyId,runType:'regular'|'bonus'|'off_cycle'='regular'){
+ const [open]=await owner.db.select({id:s.payPeriod.id}).from(s.payPeriod).where(and(eq(s.payPeriod.companyId,companyId),eq(s.payPeriod.period,period)));
+ const at=open??(await owner.db.insert(s.payPeriod).values({tenantId:f.b.tenantId,companyId,period,status:'closed'}).returning({id:s.payPeriod.id}))[0];
+ const [batch]=await owner.db.insert(s.payrollBatch).values({tenantId:f.b.tenantId,companyId,payPeriodId:at.id,payPeriod:period,runType,runSeq:open?2:1,batchDate:period+'-25',status:'closed',closedAt:new Date()}).returning({id:s.payrollBatch.id});
  if(employmentIds.length)await owner.db.insert(s.payslip).values(employmentIds.map(employmentId=>({tenantId:f.b.tenantId,batchId:batch.id,employmentId,basicSalary:'5000.00',grossPay:'5000.00',
   netPay:'5000.00',totalDeductions:'0.00',employerCost:'5000.00',statutory:{fixture:'fictional closed run'}})));
  return batch.id;
