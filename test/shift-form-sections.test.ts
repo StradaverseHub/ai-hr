@@ -44,8 +44,8 @@ const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 
 /** Everything the form POSTS from, in one string — Shift Information + the closed details live in FORM,
- *  Working Time + Breaks live in TIME_FIELDS, the Overtime grid in OT_FIELDS. */
-const RENDERED = stripComments(FORM + TIME_FIELDS + COLOR_FIELDS + OT_FIELDS + PAY_FORM);
+ *  Working Time + Breaks live in TIME_FIELDS, the shift premium in PAY_FORM. */
+const RENDERED = stripComments(FORM + TIME_FIELDS + COLOR_FIELDS + PAY_FORM);
 
 /**
  * The form fields shiftFields() reads off the POST. Collected from the call shapes rather than from a

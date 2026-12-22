@@ -1,7 +1,7 @@
 # Shift: overtime time windows end on a chosen date (board cd72cebb, stage 1), 22 December 2026
 
 Reserve `10440_shift_ot_window_retirement`, journal index `13840`, timestamp `1795495010440`, SQL SHA-256
-`25c1c44de1e1921f0668f05b0bca5cacdf47e8b914a2e7de9fa4419360033ada`. PROVISIONAL: the number is to be confirmed by the
+`a9fd49b6b00bf13e9118f51ae386510d330a87c2c3d8746623fc669307c93e07`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Built on `10430_shift_auto_overtime` (board cd72cebb, stage 2), which must reach every installation
 first. Every lower five-digit migration that ships must reach an installation before this one, since a lower number arriving
 after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered

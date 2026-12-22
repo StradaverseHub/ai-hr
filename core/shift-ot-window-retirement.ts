@@ -46,7 +46,7 @@ const SHOWN_EMPLOYEES = 200;
 export const mayEndShiftWindows = (ctx: SessionContext) => !!ctx.userId && isGroupAdmin(withEffectiveGrants(ctx));
 /** Without a payroll administrator's reading of every company its closed months would look empty, not equal. */
 export async function assertShiftWindowPayrollTx(tx: Tx, ctx: SessionContext): Promise<void> {
-  const [row] = await tx.execute<{ allowed: boolean }>(sql`select coalesce(bool_and(app.can_admin_payroll_for(c.id)),false) as allowed from public.company c where c.tenant_id=${ctx.tenantId}::uuid`);
+  const [row] = await tx.execute<{ allowed: boolean }>(sql`select not exists(select 1 from public.company c where c.tenant_id=${ctx.tenantId}::uuid and c.id<>all((select app.payroll_admin_company_ids())::uuid[])) as allowed`);
   if (!row?.allowed) refuse('payroll');
 }
 

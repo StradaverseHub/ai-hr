@@ -3696,10 +3696,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 10330 (7ee0135e Stage 2): a recorded period is only ever stamped replaced.
    {rel:'benefit_period_snapshot',col:'replaced_at',acl:'{ai_hr_app=w/OWNER}'},
-   {rel:'shift_ot_window_comparison',col:'completed_at',acl:'{ai_hr_app=w/OWNER}'},
    // 8990 (d2736b4c part 2): a rule version is only ever stamped superseded.
    ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
    ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
+   // 10440 (cd72cebb Stage 1): a check of a shift's overtime windows is only ever stamped finished.
+   {rel:'shift_ot_window_comparison',col:'completed_at',acl:'{ai_hr_app=w/OWNER}'},
   ];
   expect(afterPerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel)).map(row=>({...row,acl:ownerAcl(row.acl)}))).toEqual(approvedColumns);
   expect(beforePerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel))).toEqual([]);

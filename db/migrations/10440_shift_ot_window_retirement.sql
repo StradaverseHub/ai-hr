@@ -20,8 +20,8 @@
 --
 -- Additive: one nullable column without a default or backfill, three new tables, two trigger functions, one kind row. The
 -- application of the previous release keeps working: it ignores the date and can still save windows that have none. No foreign
--- key to employment: a stored report must not block a delete elsewhere (as 10330). Applies as the restricted owner. Carries no
--- deployment authority.
+-- key to shift or employment: a stored report must not block a delete elsewhere (as 10330). Applies as the restricted owner.
+-- Carries no deployment authority.
 SET LOCAL lock_timeout = '5s';
 --> statement-breakpoint
 DO $source_guard$
@@ -38,7 +38,7 @@ ALTER TABLE public.shift_ot_window ADD COLUMN retired_from date;
 CREATE TABLE public.shift_ot_window_comparison (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES public.tenant(id) ON DELETE CASCADE,
-  shift_id uuid NOT NULL REFERENCES public.shift(id) ON DELETE CASCADE,
+  shift_id uuid NOT NULL,
   bulk_job_id uuid NOT NULL,
   -- The closed payroll months compared, per company that had employees on the shift: {"<company id>": ["2026-11", ...]}.
   months jsonb NOT NULL,

@@ -47,10 +47,10 @@ import {explainStatements,observeStatements} from './helpers/statement-observer'
 type Key='page'|'start'|'accept'|'end';
 /** The measured values. Budgets only go down. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- page:{transactions:4,statements:40},
- start:{transactions:1,statements:40},
- accept:{transactions:1,statements:40},
- end:{transactions:1,statements:40},
+ page:{transactions:1,statements:8},
+ start:{transactions:1,statements:6},
+ accept:{transactions:1,statements:6},
+ end:{transactions:1,statements:12},
 };
 const DIFFERING=230,EMPLOYEES=250;
 const hrDay=createPinnedHrDay(),day=hrDay.day;
@@ -195,7 +195,8 @@ describe('cd72cebb: the page and its actions at group scale',()=>{
   // A payroll month is closed after the check.
   const batch=await closeMonth(b,monthBefore(hrDay.today(),1),[],fixture.operatingCompanyIds[10]);
   expect(await end(id)).toMatchObject(refused('changed'));
-  await owner.client`delete from payroll_batch where id=${batch}::uuid`;
+  // Taken back with the row guard held off: a closed payroll run cannot be removed.
+  await owner.client.begin(async tx=>{await tx`set local session_replication_role=replica`;await tx`delete from payroll_batch where id=${batch}::uuid`;});
   expect(await dates()).toEqual([null,null]);
   expect(await end(id,day(366))).toMatchObject({error:null});
   expect(await dates()).toEqual([day(366),day(366)]);

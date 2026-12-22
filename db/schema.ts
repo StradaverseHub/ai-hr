@@ -5393,14 +5393,14 @@ export const shiftOtWindow = pgTable(
  * cd72cebb (migration 10440) — the check behind ending a shift's overtime windows: one stored report of one shift, a line per
  * employee and closed payroll month, and the differences HR accepted with a reason. Written by the background job
  * (core/shift-ot-window-comparison-job.ts) and read and answered by core/shift-ot-window-retirement.ts; a finished report
- * keeps its figures. No foreign key to employment: a stored report must not block a delete elsewhere.
+ * keeps its figures. No foreign key to shift or employment: a stored report must not block a delete elsewhere.
  */
 export const shiftOtWindowComparison = pgTable(
   'shift_ot_window_comparison',
   {
     id: id(),
     tenantId: tenantId(),
-    shiftId: uuid('shift_id').notNull().references(() => shift.id, { onDelete: 'cascade' }),
+    shiftId: uuid('shift_id').notNull(),
     bulkJobId: uuid('bulk_job_id').notNull(),
     /** The closed payroll months compared, per company: {"<company id>": ["2026-11", ...]}. */
     months: jsonb('months').$type<Record<string, string[]>>().notNull(),

@@ -616,7 +616,6 @@ export const COMPANY_CONFIG_DEPENDENTS: readonly CompanyConfigDependent[] = [
   { table: 'recruitment_requisition', column: 'department_id', references: 'department', effect: 'blocks', note: 'A requisition keeps its department.' },
   { table: 'shift_ot_window', column: 'shift_id', references: 'shift', effect: 'part', note: 'A shift\'s clock-time OT windows. ON DELETE CASCADE.' },
   { table: 'shift_auto_overtime', column: 'shift_id', references: 'shift', effect: 'part', note: 'A shift\'s Auto Pre-Planned Overtime revisions. ON DELETE CASCADE.' },
-  { table: 'shift_ot_window_comparison', column: 'shift_id', references: 'shift', effect: 'part', note: 'Checks made before a shift\'s overtime windows end. ON DELETE CASCADE.' },
   { table: 'attendance_rule_ot_row', column: 'rule_id', references: 'attendance_rule', effect: 'part', note: 'A rule\'s OT rows. ON DELETE CASCADE.' },
   { table: 'holiday_group_holiday', column: 'holiday_id', references: 'holiday', effect: 'blocks', note: 'ON DELETE CASCADE, but a holiday group may serve another company: removing our holiday from it would change their calendar. Refuses.' },
   { table: 'company_statutory_authority', column: 'bank_profile_id', references: 'company_bank_profile', effect: 'blocks', note: 'ON DELETE SET NULL. Another company paying from our account would silently lose it.' },
