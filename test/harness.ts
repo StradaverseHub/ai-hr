@@ -161,7 +161,7 @@ const ALL_TABLES = [
   'ai_team_standard_time',
   // 7ee0135e Stage 2 (10330) — the entitlement tables a Job Grade period had as it ended.
   'benefit_period_snapshot',
-  // 94b2edd0 (10420) — the overtime rules check, its rows and reasons, and the switch.
+  // 94b2edd0 (10440) — the overtime rules check, its rows and reasons, and the switch.
   'overtime_rules_switch', 'overtime_rules_comparison_group_acceptance', 'overtime_rules_comparison_acceptance', 'overtime_rules_comparison_amount', 'overtime_rules_comparison_line',
   'overtime_rules_comparison',
   'tp1_relief', 'employee_tp3_draft',

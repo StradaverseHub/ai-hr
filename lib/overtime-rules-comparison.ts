@@ -1,5 +1,5 @@
 /** Board 94b2edd0 — the check HR reads before a company takes its overtime rules from Overtime Patterns: its stored shapes
- * (tables of migration 10420) and the list of what each Schedule Group needs. No minutes or money are worked out here. */
+ * (tables of migration 10440) and the list of what each Schedule Group needs. No minutes or money are worked out here. */
 import {ATTENDANCE_POLICY_DAY_CLASSES,attendanceGroupPolicyCalculationRules,type AttendanceGroupPolicy,type AttendancePolicyDayClass} from './attendance-group-policy';
 import type {OvertimePatternCalculationRules} from './overtime-pattern-calculation-rules';
 
@@ -60,7 +60,7 @@ export type OvertimeRulesPlanGroup={ruleId:string;name:string;revisionId:string;
 /** The Schedule Groups of the company whose overtime is calculated automatically, as the check found them. */
 export type OvertimeRulesPlan={version:1;groups:OvertimeRulesPlanGroup[]};
 /** Whether an automatic group could work out overtime after the switch: every pattern it uses is active with Calculation Rules. The
- * database asks the same of a switch (app.guard_overtime_rules_switch(), migration 10420). */
+ * database asks the same of a switch (app.guard_overtime_rules_switch(), migration 10440). */
 export const overtimeRulesGroupReady=(group:OvertimeRulesPlanGroup)=>group.patterns.length>0&&group.patterns.every(pattern=>pattern.state!=='missing');
 const rulesKey=(rules:OvertimePatternCalculationRules)=>JSON.stringify([rules.beforeShift,rules.afterShift,rules.splitAtMidnight,rules.offsetLateness,
  rules.offsetLateness&&rules.showLatenessExceptionAfterOffset===true,rules.rounding.mode,rules.rounding.step]);

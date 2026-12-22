@@ -79,7 +79,7 @@ export function validateAttendanceGroupPolicy(raw:unknown,maxPeriodMinutes:numbe
  * for the day through its Eligibility and Day Types Included; there is no per-day-type pattern choice.
  *
  * A version-2 revision is written only for a group with no earlier setting or by the company's switch-over (0581's
- * guard as restated in 10420). Version-1 revisions stay stored and readable for their dates. */
+ * guard as restated in 10440). Version-1 revisions stay stored and readable for their dates. */
 export const ATTENDANCE_GROUP_POLICY_RULE_KEYS=['beforeShift','afterShift','splitAtMidnight','offsetLateness','showLatenessExceptionAfterOffset','rounding'] as const;
 export type AttendanceGroupPolicyV2={
  version:2;
