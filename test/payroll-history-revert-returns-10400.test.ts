@@ -262,7 +262,10 @@ describe('10400 — a reverted import returns the employee to the AIHR payroll r
   // As production stood before 10400: the revert is on file and nothing says the employee is back on the run.
   await owner.client`delete from app.payroll_history_native_return where tenant_id=${b.tenantId}::uuid`;
   await owner.client`select app.payroll_history_ineffective_rebuild(${b.tenantId}::uuid)`;
-  expect((await counting('0101'))[0].batchId).not.toBe(batchId);expect(await listRow()).toMatchObject({importEmployeeCount:2});
+  expect((await counting('0101'))[0].batchId).not.toBe(batchId);
+  // This fixture's run names no Pay Cycle, so its kept copy is listed on a row of its own: both employees count as imported.
+  const before=groupPayrollMonthRows(await listBatches(ctx,[b.companyId],[january],undefined,'company'));
+  expect(before.reduce((n,row)=>n+row.importEmployeeCount,0)).toBe(2);expect(before.reduce((n,row)=>n+row.nativeEmployeeCount,0)).toBe(1);
   const last=readFileSync('db/migrations/10400_payroll_history_revert_returns_to_run.sql','utf8').split('--> statement-breakpoint').at(-1)!;
   expect(last).toContain('INSERT INTO app.payroll_history_native_return');await owner.client.unsafe(last);
   expect(await returned()).toEqual([{run_id:batchId}]);
