@@ -9,7 +9,8 @@
  *     stand-in of a head who does not also cover the employee's Direct Superior;
  *  3. a head's stand-in decides the head's level where they cover the Direct Superior too;
  *  4. a refusal they may not understand says only that HR must check;
- *  5. the decision window opens for the one waiting request, once in a transaction, and closes.
+ *  5. an HR Admin of another company who stands in here decides as a stand-in only, never as this company's HR;
+ *  6. the decision window opens for the one waiting request, once in a transaction, and closes.
  */
 import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -253,6 +254,26 @@ describe('the decision', () => {
     expect(await history()).toEqual([]);
   });
 
+  it('leaves no payroll note in the event the stand-in may read afterwards; the manager\'s decision keeps it', async () => {
+    await f.coverFor(f.manager, sara);
+    await owner.db.update(schema.leaveType).set({ sendToPayroll: true }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
+    await f.levels(['direct_manager']);
+    const [first, second] = [await f.apply(f.nurul), await f.apply(f.nurul, 1)];
+    await approve(sara, first);
+    await approve(f.manager, second);
+    expect(await latestEventPayload(f.b.tenantId, first, 'leave-request.approved')).not.toHaveProperty('payrollImpact');
+    expect(await latestEventPayload(f.b.tenantId, second, 'leave-request.approved')).toHaveProperty('payrollImpact');
+  });
+
+  it('is recorded as a stand-in\'s where Payroll may decide the same level', async () => {
+    await f.coverFor(f.manager, sara);
+    await f.levels([{ kind: 'direct_manager', alternates: ['payroll'] }]);
+    const id = await f.apply(f.nurul);
+    expect(await approve(sara, id)).toMatchObject({ status: 'approved' });
+    const [request] = await owner.db.select({ mode: schema.leaveRequest.decidedActingMode, by: schema.leaveRequest.decidedByUserId }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, id));
+    expect(request).toEqual({ mode: 'delegate', by: sara.ctx.userId });
+  });
+
   it('of somebody who is also the approver named on the level is their own, listed once', async () => {
     await f.coverFor(f.manager, sara);
     await f.levels([{ kind: 'direct_manager', alternates: [f.named(sara)] }]);
@@ -265,6 +286,42 @@ describe('the decision', () => {
     expect(await waitingFor(sara)).toEqual({ requests: [], cancellations: [cancellation] });
     expect((await pendingLeaveCancellationTaskMetadata(sara.ctx)).map((t) => t.id)).toEqual([cancellation]);
     expect(await decideCancellation(sara, cancellation)).toMatchObject({ status: 'approved' });
+  });
+});
+
+describe('a stand-in who is an HR Admin of another company', () => {
+  /** Omar works in the second company, is its HR Admin only, and covers Nurul's manager in the first. */
+  const omarOfTheSecond = async () => {
+    const hired = await f.hire('Omar Otherhr', 'employee', 'second');
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: f.b.tenantId, appUserId: hired.ctx.userId!, companyId: f.secondCompanyId, role: 'hr_admin' });
+    await f.coverFor(f.manager, hired);
+    await owner.db.update(schema.reportingLine).set({ scopeCompanyId: f.b.companyId })
+      .where(and(eq(schema.reportingLine.lineType, 'delegate'), eq(schema.reportingLine.managerEmploymentId, hired.employmentId)));
+    return { ...hired, ctx: { ...hired.ctx, roles: ['employee', 'hr_admin'] } } as Person;
+  };
+  const stepsOf = async (id: string) => (await owner.db.select({ kind: schema.leaveApprovalStep.approverKind, status: schema.leaveApprovalStep.status, by: schema.leaveApprovalStep.decidedByUserId, mode: schema.leaveApprovalStep.actingMode })
+    .from(schema.leaveApprovalStep).where(eq(schema.leaveApprovalStep.leaveRequestId, id)).orderBy(schema.leaveApprovalStep.stepIndex));
+
+  it('does not clear the HR level of this company, so they cannot approve the leave alone; HR does, then they give the last approval', async () => {
+    const omar = await omarOfTheSecond();
+    await f.levels(['hr_admin', 'direct_manager']);
+    const id = await f.apply(f.nurul), before = await balance(f.nurul);
+    expect(await directReads(omar, f.nurul), 'reads the request as a stand-in, and not the employee').toEqual(ONLY_REQUESTS);
+    await expect(approve(omar, id)).rejects.toThrow('Only HR can decide this leave request');
+    await expect(decideLeave(omar.ctx, { leaveRequestId: id, decision: 'rejected', rejectReason: 'Stock count' })).rejects.toThrow('Only HR can decide this leave request');
+    expect((await stepsOf(id)).map((s) => s.status)).toEqual(['pending', 'pending']);
+    expect(await decideLeave(f.hr, { leaveRequestId: id, decision: 'approved' })).toMatchObject({ status: 'pending', advancedTo: 'direct_manager' });
+    expect(await approve(omar, id)).toMatchObject({ status: 'approved' });
+    expect(await stepsOf(id)).toMatchObject([{ kind: 'hr_admin', status: 'approved', by: f.hr.userId }, { kind: 'direct_manager', status: 'approved', by: omar.ctx.userId, mode: 'delegate' }]);
+    expect(before - await balance(f.nurul)).toBe(3);
+  });
+  it.each(['payroll', 'department_head'] as const)('nor a %s level that is not theirs', async (kind) => {
+    const omar = await omarOfTheSecond(), head = await f.hire('Hana Head', 'manager');
+    await owner.db.update(schema.department).set({ headEmploymentId: head.employmentId }).where(eq(schema.department.id, f.b.deptA));
+    await f.levels([kind, 'direct_manager']);
+    const id = await f.apply(f.nurul);
+    await expect(approve(omar, id)).rejects.toThrow(kind === 'payroll' ? 'Only Payroll or HR can decide this leave request' : /department head/);
+    expect((await stepsOf(id)).map((s) => s.status)).toEqual(['pending', 'pending']);
   });
 });
 
