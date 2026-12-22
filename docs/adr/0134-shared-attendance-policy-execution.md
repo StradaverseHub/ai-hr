@@ -536,8 +536,9 @@ Owner-approved plan (board 24f1f0c9, two stages). Stage 1 builds the new owner w
   (`lib/overtime-pattern-calculation-rules.ts`): Before/After Shift, Split at Midnight, Offset by Lateness, Show
   Lateness Exception After Offset and Overtime Rounding, with the group policy's meanings. Absent on every earlier
   definition (same bytes and digest). Edited on Step 3 Calculation Rules (Preview is now Step 4) through the existing
-  draft owner, so the existing administrator, company-scope and revision checks apply. Order is unchanged: these rules
-  round the day's eligible minutes; range rounding then applies inside the chosen range.
+  draft owner, so the existing administrator, company-scope and revision checks apply. The order was
+  recorded here as: these rules round the day's eligible minutes, then range rounding applies inside the chosen range.
+  Replaced on 22 December 2026 (94b2edd0 below): a day's minutes are rounded only once.
 - **Eligibility (held).** The plain Schedule Group Eligibility criterion is not offered in Stage 1 and the pack refuses
   it. The calculation's `facts.scheduleGroupId` is the attendance day's resolved schedule rule (the employment's group,
   else the shift's rule, else the tenant Standard; `core/attendance.ts`), and is unknown when no schedule was recorded,
@@ -634,9 +635,18 @@ rows).
 - **Overtime priced by quantity.** A pattern can post minutes, hours or days to a Pay Item that Payroll prices when it runs.
   Payroll's own pricing takes one run's whole quantity per Pay Item at the rule of that moment, so a figure worked out here
   could be one that nobody was paid. The money of such a day is stored as unknown and both quantities are kept and shown;
-  it is never zero and never "the same total". Today this has no effect under a Schedule Group: ADR 0123 (948d1662) refuses
-  the money of a pattern of ranges that is reached through an Overtime Setting, and an owner decision is needed before that
-  path is opened. Such a day has minutes and no amount, before and after the switch, so it always waits for a reason.
+  it is never zero and never "the same total". A setting that holds its own rules refuses the money of a pattern of ranges
+  (ADR 0123, 948d1662), so what was recorded has minutes and no amount. With the pattern's rules the day has a quantity, and
+  the check shows it beside a paid quantity that is not known. Such a day always waits for a reason.
+- **Ranges are paid, rounded once** (owner, 22 December 2026: "Approve paying overtime under Auto, rounded only once"). Only for a
+  setting that takes its rules from Overtime Patterns. The order is approved limit, minimum, maximum, range, one rounding;
+  ADR 0123 (94b2edd0 addendum) has the rule and worked examples. The approval method, the lateness offset and the split at
+  midnight keep their places before it. With the split, each date's portion chooses its range from the pattern of that
+  date. If that range has No Rounding, the general Overtime Rounding of the pattern of the day the work STARTED applies, also
+  when the second date uses another pattern, because all Calculation Rules come from that day (HR question 1). Without the
+  split, the whole block belongs to the day the work started and chooses one range. The class row of the duration evidence
+  records the range and the minutes that chose it, and the duration-only source keeps the range table without Pay Items or
+  units, so Replacement Credit reads no money.
 - **The switch.** Refused unless a finished check of that company, for that future date, still matches the settings (a digest
   over every group's latest revision, every pattern assignment and version state, and the closed months) and every
   difference is zero or accepted with a reason. Nothing to compare is not proof: each group on Auto needs, on the start date,
@@ -664,6 +674,7 @@ rows).
 
 Evidence: `test/overtime-rules-switch-94b2edd0-check.test.ts`, `-check-db.test.ts` (equal and differing rules on closed
 months, acceptance, stale checks, permissions and forged posts), `-proof-db.test.ts` (nothing compared, quantities, days not
-compared, which months count, the overtime cut-off, rows read), `-panel.dom.test.tsx`,
+compared, which months count, the overtime cut-off, rows read), `-panel.dom.test.tsx`, `test/overtime-range-pay-94b2edd0.test.ts`,
+`test/overtime-range-pay-94b2edd0-db.test.ts` (ranges),
 `test/overtime-setting-save-94b2edd0-db.test.ts`, `test/schedule-overtime-setting.dom.test.tsx` and
 `test/overtime-rules-switch-read-budget-94b2edd0.test.ts` (71 companies, 200 employees, 12 groups).

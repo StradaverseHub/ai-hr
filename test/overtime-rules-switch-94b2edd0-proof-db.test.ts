@@ -4,8 +4,9 @@
  *  - A group on Auto whose pattern is missing or has no Calculation Rules cannot be switched. One whose pattern has other rules
  *    and that had no compared day waits for a reason; who, when and why is kept. A row written straight into
  *    overtime_rules_switch, past the service, meets the same two refusals.
- *  - Overtime that Payroll prices from a quantity has no amount here, never 0 and never "the same". Under a Schedule Group the money
- *    owner refuses it altogether (ADR 0123), so it waits for a reason even when the minutes are equal.
+ *  - Overtime that Payroll prices from a quantity has no amount here, never 0 and never "the same". A Schedule Group that holds its own
+ *    rules recorded it without an amount (ADR 0123), so what was paid is not known; with the pattern's rules it has a quantity (owner,
+ *    22 December 2026), which is shown. It waits for a reason even when the minutes are equal.
  *  - A day that was not compared is counted with its reason, and is not "no difference". When something was paid for it, it
  *    waits for a reason like any difference.
  *  - A pay month is a closed regular run that was made here: not a bonus run, not an imported one. Its days are the days
@@ -122,20 +123,22 @@ describe('94b2edd0 · a check that compared nothing proves nothing',()=>{
 
 describe('94b2edd0 · overtime that Payroll prices from a quantity',()=>{
  const RANGE_RULES:Parameters<typeof rulesPattern>[1]['rules']={...PLAIN_RULES,rounding:{mode:'down',step:30}};
- it('has no amount under a Schedule Group, before or after: never 0, never "the same total", and it waits for a reason',async()=>{
+ it('was recorded without an amount and has a quantity with the pattern\'s rules: never 0, never "the same total", and it waits for a reason',async()=>{
   const {ruleId,versionId,employmentId}=await company({own:{rounding:{mode:'up',step:30}},rules:RANGE_RULES,hours:true});
   const level=await rulesWorker(f,ruleId,'Fictional level worker');await assignPattern(f,versionId,[level]);
   // 105 minutes: 120 with the group's rounding, 90 with the pattern's. 60 minutes are 60 either way.
   await work(employmentId,2,'19:45:00');await work(level,2,'19:00:00');
-  // ADR 0123 (948d1662): the money owner refuses a pattern of ranges under a Schedule Group. The minutes are recorded, no line is.
+  // ADR 0123 (948d1662): the money owner refuses a pattern of ranges while the group holds its own rules. The minutes are recorded, no line is.
   const kept=await owner.db.select().from(s.attendanceOvertimeCalculation);
   expect(kept.filter(row=>row.durationOutcome==='ready').map(row=>[row.payableNumerator,row.outcome,row.transferable]).sort()).toEqual([['120','refused',false],['60','refused',false]]);
   expect(await owner.db.$count(s.attendanceOvertimeLine)).toBe(0);
   await closeMonth(f,month(2),[employmentId,level]);moveTo(f,CHECKED);
   const found=await check(),row=(id:string)=>found.rows.find(at=>at.employmentId===id);
   expect(found).toMatchObject({days:2,employees:2,differing:2,open:2,groups:[{state:'ready'}]});
-  for(const [id,paidMinutes,proposedMinutes] of [[employmentId,120,90],[level,60,60]] as const)
-   expect(row(id)).toMatchObject({paidMinutes,proposedMinutes,differs:true,amount:'unavailable',paidMinorUnits:null,proposedMinorUnits:null,quantities:[],daysCompared:1,
+  // The pattern's one range does not round, so its general rounding does, down to 30: 90 minutes are 1.5 hours, 60 are 1 hour.
+  for(const [id,paidMinutes,proposedMinutes,proposed] of [[employmentId,120,90,1.5],[level,60,60,1]] as const)
+   expect(row(id)).toMatchObject({paidMinutes,proposedMinutes,differs:true,amount:'unavailable',paidMinorUnits:null,proposedMinorUnits:null,
+    quantities:[{name:'Fictional overtime by the hour',unit:'hours',paid:null,proposed}],daysCompared:1,
     days:[{date:day(2),paidMinutes,proposedMinutes,amount:'unavailable',reason:'notPriced'}]});
   expect(await owner.db.$count(s.overtimeRulesComparisonAmount),'no amount is stored for either').toBe(0);
   expect(await refusal(switchOver(found.id))).toBe('differences');

@@ -34289,7 +34289,7 @@
       "custom": "Các cài đặt đã lưu này dùng những tùy chọn mà bảng không thể hiển thị (ví dụ công thức, số tiền cố định, khung giờ hoặc mức trần). Chúng được giữ nguyên như đã lưu và chỉ hiển thị để xem.",
       "posting": {
         "title": "Tăng ca của một ngày được ghi nhận như thế nào",
-        "help": "Thử số phút tăng ca và loại ngày để xem khoảng áp dụng, số phút sau khi làm tròn, số lượng ghi nhận và Khoản lương. Bảng lương tính tiền cho số lượng chính xác theo cài đặt riêng của Khoản lương.",
+        "help": "Thử số phút tăng ca và loại ngày để xem khoảng áp dụng, số phút sau khi làm tròn, số lượng ghi nhận và Khoản lương. Bảng lương tính tiền cho số lượng chính xác theo cài đặt riêng của Khoản lương. Ví dụ này chỉ cho thấy cách làm tròn của chính khoảng đó: khoảng có Không làm tròn còn theo phần Làm tròn làm thêm giờ ở 3. Quy tắc tính.",
         "minutes": "Số phút tăng ca",
         "dayType": "Loại ngày",
         "notIncluded": "Loại ngày này không được đánh dấu, nên mẫu này không trả tăng ca cho ngày đó.",
@@ -34460,14 +34460,14 @@
     "calculationRules": {
       "title": "Quy tắc tính",
       "intro": "Mỗi mẫu có Quy tắc tính riêng, có hiệu lực theo ngày \"Áp dụng từ\" của mẫu. Các quy tắc này chỉ có hiệu lực khi phần làm thêm giờ của một Nhóm lịch được chuyển sang Mẫu làm thêm giờ, là một bước riêng có kiểm tra. Cho đến lúc đó, Lịch > Làm thêm giờ vẫn quyết định và không có gì thay đổi.",
-      "order": "Các quy tắc này chọn và làm tròn số phút làm thêm đủ điều kiện trong ngày trước. Sau đó, làm tròn theo khoảng ở 1. Cài đặt chung áp dụng bên trong khoảng được chọn, vì vậy chỉ nên đặt làm tròn ở một nơi trừ khi bạn thực sự muốn cả hai.",
+      "order": "Trước tiên, số phút làm thêm đủ điều kiện trong ngày được chọn theo các quy tắc này. Sau đó áp dụng số phút làm thêm được duyệt, mức tối thiểu và mức tối đa của Nhóm lịch. Nếu mẫu này có các khoảng ở 1. Cài đặt chung, số phút còn lại chọn một khoảng và chỉ được làm tròn một lần: khoảng có Làm tròn xuống hoặc Làm tròn lên dùng cách làm tròn của chính khoảng đó và bỏ qua phần Làm tròn làm thêm giờ bên dưới; khoảng có Không làm tròn dùng phần Làm tròn làm thêm giờ bên dưới.",
       "notSet": "Mẫu này chưa có Quy tắc tính.",
       "add": "Thêm Quy tắc tính",
       "remove": "Xóa quy tắc tính",
       "midnightSource": "Khi làm thêm giờ vượt qua nửa đêm sang ngày do mẫu khác xử lý, quy tắc của mẫu áp dụng cho ngày bắt đầu làm thêm sẽ được dùng.",
       "unsupportedRounding": "Cách làm tròn đã lưu ({rounding}) không có ở đây. Cách này được giữ nguyên trừ khi bạn chọn tùy chọn khác.",
       "savedRounding": "Làm tròn đã lưu: {mode} {step}",
-      "rangeOrder": "Làm tròn theo khoảng áp dụng bên trong khoảng được chọn, sau khi 3. Quy tắc tính đã làm tròn số phút đủ điều kiện trong ngày."
+      "rangeOrder": "Khi một Nhóm lịch lấy quy tắc từ Mẫu làm thêm giờ, số phút còn lại sau khi áp dụng số phút làm thêm được duyệt, mức tối thiểu và mức tối đa sẽ chọn một khoảng và chỉ được làm tròn một lần. Khoảng có Làm tròn xuống hoặc Làm tròn lên dùng cách làm tròn của chính khoảng đó. Khoảng có Không làm tròn dùng phần Làm tròn làm thêm giờ ở 3. Quy tắc tính."
     }
   },
   "systemTestingWorkspace": {
@@ -56100,6 +56100,9 @@
     "quantityMinutes": "{item}: đã trả {paid, number} phút, theo quy tắc của mẫu {proposed, number}",
     "quantityHours": "{item}: đã trả {paid, number} giờ, theo quy tắc của mẫu {proposed, number}",
     "quantityDays": "{item}: đã trả {paid, number} ngày, theo quy tắc của mẫu {proposed, number}",
+    "quantityMinutesUnpaid": "{item}: phần đã trả chưa tính được cho mọi ngày, theo quy tắc của mẫu {proposed, number} phút",
+    "quantityHoursUnpaid": "{item}: phần đã trả chưa tính được cho mọi ngày, theo quy tắc của mẫu {proposed, number} giờ",
+    "quantityDaysUnpaid": "{item}: phần đã trả chưa tính được cho mọi ngày, theo quy tắc của mẫu {proposed, number} ngày",
     "pricedInPayroll": "Số tiền được tính trong Bảng lương",
     "noDifference": "Không chênh lệch",
     "noDifferenceCompared": "Không chênh lệch trong các ngày đã so sánh",

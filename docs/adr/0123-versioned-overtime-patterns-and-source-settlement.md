@@ -133,6 +133,8 @@ rate table above (OT Rate, rest/off day rate, PH rate, monthly hours and the sin
   Pay Item to choose again. Closed payroll is not changed.
 - A pattern using quantity ranges is refused (`invalid`) when selected through a Schedule Group Overtime Setting,
   because that policy owns its own duration and rounding; an owner decision is needed before that path is opened.
+  **Decided on 22 December 2026** for a setting that takes its rules from Overtime Patterns: see the 94b2edd0 addendum
+  below. A setting that still holds its own rules keeps refusing it.
 - Permissions are unchanged: the Attendance module and company administration for the editor, and the Payroll
   financial scope at transfer.
 
@@ -195,6 +197,35 @@ board 0f4f9b77 (Minutes as an Individual Transaction input type and Formula Buil
   (`readAttendanceFormulaOvertimeBindingTx`) is unchanged.
 - No migration: the line evidence and payslip lines are JSON, and the unit words already exist. Permissions are
   unchanged: the formula runtime's own Payroll subject check applies when the formula is evaluated.
+
+### Addendum — 94b2edd0 Ranges are paid under a Schedule Group, rounded once (22 December 2026)
+
+Owner decision of 22 December 2026: "Approve paying overtime under Auto, rounded only once". It closes the question the
+948d1662 addendum left open, for a Schedule Group Overtime Setting that takes its rules from Overtime Patterns (version 2,
+ADR 0134). A setting that still holds its own rules (version 1) refuses a pattern with ranges as before, with the same result.
+
+- **The order is: approved limit, minimum, maximum, range, one rounding.** The minutes left after the day's approved overtime,
+  the minimum and the maximum choose exactly one range. This is the order the range calculation already has for a pattern
+  assigned to an employee, so one day gives the same range and Pay Item on both paths. The range is never chosen again from
+  the rounded minutes.
+- **One rounding, decided per range.** A range that rounds down or up uses its own rounding, never above the minutes
+  themselves, and the general Overtime Rounding of the Calculation Rules is skipped. A range with No Rounding uses the general
+  Overtime Rounding, with the meaning it has under a Schedule Group: rounding up may add minutes, up to the maximum and
+  the approved limit. Minutes rounded into another range stay in the range that was chosen.
+- Examples. Ranges 0 to 120 (Item A) and 121 or more (Item B), 200 minutes worked, maximum 120: 120 minutes on Item A, and the
+  same with 120 approved minutes and no maximum. Minimum 60, 40 minutes worked: nothing, and no range is chosen. Maximum 100
+  and a range that rounds down to 30: 90 minutes; one that rounds up to 30: 100 minutes. No Rounding and a general rounding up
+  to 15: 110 minutes become 120 and stay in the range that 110 chose.
+- **One result.** The attendance duration owner (`finalizePolicyOvertimeDuration`) decides the range and the minutes. The
+  recorded payable minutes, the quantity sent to Payroll and the Replacement Credit minutes all come from it. The pricing engine
+  receives the range, checks it against its own range arithmetic and refuses a disagreement; it neither chooses nor rounds
+  again. Minutes that lie in no range are refused, never paid at zero.
+- Unchanged: the Pay Item prices the summed quantity once at transfer, the unit is converted with the minutes in one day of the
+  pattern of that date (b6acf424), and the statutory floor, the caps, the day types and closed payroll stay as they are. No
+  database change.
+
+Evidence: `test/overtime-range-pay-94b2edd0.test.ts` (ranges, limits and rounding worked out by hand, both paths side by side) and
+`test/overtime-range-pay-94b2edd0-db.test.ts` (from the clock to the payslip and to Replacement Credit).
 
 ## Options considered
 

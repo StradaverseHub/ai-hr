@@ -9,8 +9,9 @@
  * "Paid" is the day's current recorded calculation: minutes from its header, money and converted quantities from its lines. An
  * Overtime Pattern can also pay a quantity (hours or days) through a Pay Item that Payroll prices when it runs, with that run's
  * rates; its amount is not on the line and is never taken for zero here: the quantities are compared and shown instead. The money
- * owner refuses such a pattern under a Schedule Group's Overtime Setting (ADR 0123, 948d1662): its minutes are known, its amount
- * is not, on either side (`notPriced`). */
+ * owner refuses such a pattern while a Schedule Group's Overtime Setting holds its own rules (ADR 0123, 948d1662): those minutes
+ * were recorded without an amount (`notPriced`). A setting that takes its rules from Overtime Patterns does price them (owner,
+ * 22 December 2026), so the proposed quantity is shown beside a paid one that is not known. */
 import {randomUUID} from 'node:crypto';
 import {and,eq,inArray} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../../db/client';
@@ -49,10 +50,10 @@ function amountOf(lines:readonly AmountLine[]):Amount|null{
  return {minorUnits:quantity.size?null:Number(total),quantities:new Map([...quantity].map(([key,[n,d]])=>[key,Number(n)/Number(d)])),
   signature:[...[...money].filter(([,value])=>value!==ZERO).map(([key,value])=>key+'='+value),...[...quantity].filter(([,[n]])=>n!==ZERO).map(([key,[n,d]])=>key+'='+n+'/'+d)].sort().join('|')};
 }
-function quantitiesOf(paid:Amount,proposed:Amount):OvertimeRulesQuantity[]{
- return [...new Set([...paid.quantities.keys(),...proposed.quantities.keys()])].map(key=>{
+function quantitiesOf(paid:Amount|null,proposed:Amount):OvertimeRulesQuantity[]{
+ return [...new Set([...paid?.quantities.keys()??[],...proposed.quantities.keys()])].map(key=>{
   const at=key.lastIndexOf(':');
-  return {componentId:key.slice(0,at),unit:key.slice(at+1) as OvertimeRulesQuantity['unit'],paid:paid.quantities.get(key)??0,proposed:proposed.quantities.get(key)??0};
+  return {componentId:key.slice(0,at),unit:key.slice(at+1) as OvertimeRulesQuantity['unit'],paid:paid?paid.quantities.get(key)??0:null,proposed:proposed.quantities.get(key)??0};
  });
 }
 const PATTERN_REASON:Record<AttendancePolicyPatternUnavailable,OvertimeDayUnavailable>={none:'noPattern',notResolved:'noPattern',limit:'patternConflict',assignment:'patternConflict',
@@ -121,8 +122,9 @@ export async function compareOvertimeDaysTx(tx:Tx,ctx:SessionContext,p:{employme
  const older=await olderMinutesTx(tx,ctx,{employmentId:p.employmentId,dates:dates.filter(noSetting)});
  return {days:dates.map((date):OvertimeComparedDay=>{
   const proposed=figures.get(date)!,minutes=older.get(date)??0,paid:Recorded=minutes>0?{minutes,amount:null}:paidOf(date);
-  // Both sides or neither: a side that is not known is not a quantity of zero.
-  const quantities=proposed.state==='known'&&proposed.amount&&paid.amount?quantitiesOf(paid.amount,proposed.amount):[];
+  // A side that is not known is not a quantity of zero: without a proposed one there is nothing to show, and a paid one that was
+  // recorded without an amount stays unknown.
+  const quantities=proposed.state==='known'&&proposed.amount?quantitiesOf(paid.amount,proposed.amount):[];
   const base={date,groupId:proposed.groupId,paidMinutes:paid.minutes,paidMinorUnits:paid.amount?.minorUnits??null,...(quantities.length?{quantities}:{})};
   if(proposed.state==='unavailable')return {...base,proposedMinutes:null,proposedMinorUnits:null,amount:'unavailable',reason:proposed.reason};
   if(!proposed.amount||!paid.amount)return {...base,proposedMinutes:proposed.minutes,proposedMinorUnits:proposed.amount?.minorUnits??null,amount:'unavailable',reason:'notPriced'};

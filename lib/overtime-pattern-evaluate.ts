@@ -494,15 +494,26 @@ function safeIdentity<B extends OvertimeBinding>(input:OvertimeInput<B>,adapter:
     return {source,patternVersionId,...binding};
 }
 /** Output is a calculation proposal. Actual transfer still needs canonical auth, freshness and policy owners. */
+/** Board 948d1662: the one range [from, to) that holds the day's whole minutes, and its own rounding, never above them. */
+const quantityRange = (rate: OvertimeRate, minutes: Q) => rate.tiers.find(t => compare(minutes, decimal(t.from)) >= 0 && (t.to === null || compare(minutes, decimal(t.to)) < 0));
+function quantityRangeRounded(tier: OvertimeRate['tiers'][number], minutes: Q): Q {
+    if (!tier.rounding) return minutes;
+    const step = decimal(tier.rounding.step);
+    return min(minutes, mul(q(roundInteger(div(minutes, step), tier.rounding.mode)), step));
+}
+/** The range that prices each recorded part, by its id: parts of one day may lie in the ranges of different dates. */
+const bracketOf = (work: readonly Work[], tierId: string): ReadonlyMap<string, string> => new Map(work.map(w => [w.id, tierId] as const));
 /** The single duration algorithm shared by cash and TOIL projections; never reads price-only fields. */
-function runDurationStage<B extends OvertimeBinding>(rawPattern:OvertimePattern,rawInput:OvertimeInput<B>,observe:(engine:Engine)=>void,adapter:OvertimeBindingAdapter<B>) {
+function runDurationStage<B extends OvertimeBinding>(rawPattern:OvertimePattern,rawInput:OvertimeInput<B>,observe:(engine:Engine)=>void,adapter:OvertimeBindingAdapter<B>,policyTierId?:string) {
     const pattern = validateOvertimePattern(rawPattern), input = validatedInput(rawInput,adapter);
     if (input.sessionGranularity === 'dayAggregate' && (pattern.eligibilityBasis === 'session' || pattern.deductions.some(d => d.unit === 'minutes' && d.basis === 'session')))
         fail('source', 'sessionGranularity', 'A day aggregate cannot establish actual session eligibility, accumulation, charges or deductions.');
     if(Object.hasOwn(input,'policyBinding')&&input.layer!=='raw')fail('source','layer','A policy part requires canonical raw evidence.');
     // Board 948d1662: a range-table pattern rounds the day's own eligible minutes. A Schedule Group policy owns its
-    // duration (and its own rounding), so applying range rounding there would round twice; refused until the owner decides.
-    if(Object.hasOwn(input,'policyBinding')&&overtimeQuantityPattern(pattern))fail('invalid','pattern','Overtime Settings ranges are not yet available through a Schedule Group policy.');
+    // duration (and its own rounding), so applying range rounding here would round twice. Board 94b2edd0 (owner, 22 December
+    // 2026): under a setting that takes its rules from Overtime Patterns the duration owner has already chosen the range and
+    // rounded once; its range arrives as policyTierId. Without it (a setting that holds its own rules) the pattern is refused.
+    if(Object.hasOwn(input,'policyBinding')&&overtimeQuantityPattern(pattern)&&policyTierId===undefined)fail('invalid','pattern','Overtime Settings ranges are not yet available through a Schedule Group policy.');
     if(input.policyBinding){
         const day=input.facts.dayType;
         if(day?.state!=='known'||day.value!==ATTENDANCE_POLICY_MONEY_DAY[input.policyBinding.dayClass])
@@ -603,20 +614,19 @@ function runDurationStage<B extends OvertimeBinding>(rawPattern:OvertimePattern,
     // Board 948d1662: the day's whole eligible minutes select exactly one range, and that range's rounding decides
     // the final minutes once, here, so duration (TOIL) and cash agree. The range is kept for pricing; it is never
     // selected again from the rounded value.
-    let bracket: {tierId: string} | undefined;
-    if (overtimeQuantityPattern(pattern)) {
+    let bracket: ReadonlyMap<string, string> | undefined;
+    if (policyTierId !== undefined)
+        bracket = bracketOf(work, policyTierId);
+    else if (overtimeQuantityPattern(pattern)) {
         setComputed(work);
         const rate = pattern.rates[0], before = sum(work.map(w => w.payable));
-        const tier = rate.tiers.find(t => compare(before, decimal(t.from)) >= 0 && (t.to === null || compare(before, decimal(t.to)) < 0));
+        const tier = quantityRange(rate, before);
         if (!tier)
             fail('uncovered', rate.id, 'Payable duration exceeds configured range coverage.');
-        let after = before;
-        if (tier.rounding) {
-            const step = decimal(tier.rounding.step);
-            after = min(before, mul(q(roundInteger(div(before, step), tier.rounding.mode)), step));
+        const after = quantityRangeRounded(tier, before);
+        if (tier.rounding)
             allocate(work, after, w => w.payable, (w, v) => { w.payable = v; }, pattern.durationAllocation);
-        }
-        bracket = { tierId: tier.id };
+        bracket = bracketOf(work, tier.id);
         e.emit('rounding', 'range-' + tier.id, { tierId: tier.id, from: tier.from, to: tier.to, before: exact(before, 'minutes'), step: tier.rounding ? tier.rounding.step : null, mode: tier.rounding ? tier.rounding.mode : null, after: exact(after, 'minutes'), approvalBounded: true });
     }
     const roundedTotal = sum(work.map(w => w.payable));
@@ -743,7 +753,16 @@ function validateApprovedPlanPriceCount(pattern:OvertimePattern,input:OvertimeIn
   ||row.fromEpochMillisecond>=row.toEpochMillisecond||physicalEnd!==null&&row.fromEpochMillisecond<physicalEnd)return false;physicalEnd=row.toEpochMillisecond;}
  return true;
 }
-function policyAllocatedStage(rawPattern:OvertimePattern,rawInput:OvertimeInput<OvertimePolicyBinding>,roundedCounts:readonly OvertimePolicyRoundedCount[]=[],approvedPlan?:OvertimePolicyApprovedPlanCount){
+/** Board 94b2edd0 — the range the duration owner chose for this date, and the minutes that chose it (after the approved limit,
+ * minimum and maximum, before its one rounding). Checked here with this module's own range arithmetic, never chosen again. */
+export type OvertimePolicyRange={tierId:string;minutes:number};
+function policyRangeAgrees(pattern:OvertimePattern,range:OvertimePolicyRange,total:Q):boolean{
+ if(!overtimeQuantityPattern(pattern)||!Number.isSafeInteger(range.minutes)||range.minutes<=0||range.minutes>4320)return false;
+ const before=q(BigInt(range.minutes)),tier=quantityRange(pattern.rates[0],before);
+ // A range with No Rounding leaves the count to the setting's general rounding, which the duration owner has proved.
+ return tier?.id===range.tierId&&(!tier.rounding||compare(quantityRangeRounded(tier,before),total)===0);
+}
+function policyAllocatedStage(rawPattern:OvertimePattern,rawInput:OvertimeInput<OvertimePolicyBinding>,roundedCounts:readonly OvertimePolicyRoundedCount[]=[],approvedPlan?:OvertimePolicyApprovedPlanCount,range?:OvertimePolicyRange){
  const unavailable=(reason:Extract<OvertimePolicyAllocatedPrice,{state:'unavailable'}>['reason']):Extract<OvertimePolicyAllocatedPrice,{state:'unavailable'}>=>
   ({state:'unavailable',authority:'pricingProposalOnly',reason});
  try{
@@ -773,10 +792,11 @@ function policyAllocatedStage(rawPattern:OvertimePattern,rawInput:OvertimeInput<
   }
   if(total.n<=BigInt('0')||total.d!==BigInt('1')||total.n>BigInt(Number.MAX_SAFE_INTEGER)||roundedCounts.length>0&&total.n>BigInt('4320')
    ||input.approval.minutes.state!=='known'||compare(total,decimal(input.approval.minutes.value))!==0)return unavailable('allocationUnavailable');
+  if(range&&!policyRangeAgrees(pattern,range,total))return unavailable('durationChanged');
   const pricing:OvertimePattern={...pattern,eligibleMinutes:null,durationCap:null,durationRounding:null,
    deductions:pattern.deductions.filter(rule=>rule.unit==='money')};
   let stage:ReturnType<typeof runDurationStage<OvertimePolicyBinding>>;
-  try{stage=runDurationStage(pricing,input,()=>{},overtimePolicyBinding);}
+  try{stage=runDurationStage(pricing,input,()=>{},overtimePolicyBinding,range?.tierId);}
   catch{return unavailable('formulaUnavailable');}
   if(compare(physicalTotal,sum(stage.work.map(w=>w.payable)))!==0)return unavailable('durationChanged');
   for(const work of stage.work){
@@ -784,6 +804,11 @@ function policyAllocatedStage(rawPattern:OvertimePattern,rawInput:OvertimeInput<
    work.payable=add(work.payable,extra);work.approved=add(work.approved,extra);work.approvalAllocated=add(work.approvalAllocated,extra);
   }
   stage.canonicalApproved=total;
+  if(range){
+   const tier=pattern.rates[0].tiers.find(t=>t.id===range.tierId)!;
+   stage.e.emit('rounding','range-'+tier.id,{tierId:tier.id,from:tier.from,to:tier.to,before:exact(q(BigInt(range.minutes)),'minutes'),
+    step:tier.rounding?.step??null,mode:tier.rounding?.mode??null,after:exact(total,'minutes'),durationOwner:'attendanceGroupPolicy'});
+  }
   if(approvedPlan)stage.e.emit('duration','approvedPlanPricingCoordinates',{...approvedPlan,physicalClockExtended:false});
   if(roundedCounts.length)stage.e.emit('duration','policyRoundedCountAttribution',{...(approvedPlan?{selectedPlanMinutes:exact(physicalTotal,'minutes')}:{physicalMinutes:exact(physicalTotal,'minutes')}),
    payableMinutes:exact(total,'minutes'),attributions:roundedCounts,physicalClockExtended:false});
@@ -801,8 +826,8 @@ function allocatedPriceProjection(prepared:Extract<ReturnType<typeof policyAlloc
   retainedDurationConfiguration:{eligibleMinutes:pattern.eligibleMinutes,cap:pattern.durationCap,rounding:pattern.durationRounding,
    minuteDeductionIds:pattern.deductions.filter(rule=>rule.unit==='minutes').map(rule=>rule.id)}};
 }
-export function evaluateOvertimePolicyAllocatedPrice(rawPattern:OvertimePattern,rawInput:OvertimeInput<OvertimePolicyBinding>,roundedCounts:readonly OvertimePolicyRoundedCount[]=[],approvedPlan?:OvertimePolicyApprovedPlanCount):OvertimePolicyAllocatedPrice{
- const prepared=policyAllocatedStage(rawPattern,rawInput,roundedCounts,approvedPlan);if(prepared.state==='unavailable')return prepared;
+export function evaluateOvertimePolicyAllocatedPrice(rawPattern:OvertimePattern,rawInput:OvertimeInput<OvertimePolicyBinding>,roundedCounts:readonly OvertimePolicyRoundedCount[]=[],approvedPlan?:OvertimePolicyApprovedPlanCount,range?:OvertimePolicyRange):OvertimePolicyAllocatedPrice{
+ const prepared=policyAllocatedStage(rawPattern,rawInput,roundedCounts,approvedPlan,range);if(prepared.state==='unavailable')return prepared;
  try{return allocatedPriceProjection(prepared,priceOvertimeStage(prepared.stage,undefined,prepared.roundedBySegment));}
  catch{return {state:'unavailable',authority:'pricingProposalOnly',reason:'formulaUnavailable'};}
 }
@@ -823,12 +848,12 @@ function policyDatedRateShape(pattern:OvertimePattern):string{
  * and independently validate the complete dated source and original version tuple.
  * Shared-rule scopes retain their original comparison. Explicit datedFormulaRules
  * gives each dated formula its own money rules and shares deduction-source consumption. */
-export function evaluateOvertimePolicyAllocatedParentPrice(parentRaw:OvertimeInput<OvertimePolicyBinding>,rawParts:{pattern:OvertimePattern;input:OvertimeInput<OvertimePolicyBinding>;roundedCounts?:readonly OvertimePolicyRoundedCount[];approvedPlan?:OvertimePolicyApprovedPlanCount}[],formulaScope:'sameVersion'|'identicalDefinitions'|'datedRateExpressions'|'datedFormulaRules'='sameVersion'):OvertimePolicyAllocatedParentPrice{
+export function evaluateOvertimePolicyAllocatedParentPrice(parentRaw:OvertimeInput<OvertimePolicyBinding>,rawParts:{pattern:OvertimePattern;input:OvertimeInput<OvertimePolicyBinding>;roundedCounts?:readonly OvertimePolicyRoundedCount[];approvedPlan?:OvertimePolicyApprovedPlanCount;range?:OvertimePolicyRange}[],formulaScope:'sameVersion'|'identicalDefinitions'|'datedRateExpressions'|'datedFormulaRules'='sameVersion'):OvertimePolicyAllocatedParentPrice{
  const refuse=(reason:Extract<OvertimePolicyAllocatedParentPrice,{state:'unavailable'}>['reason']):OvertimePolicyAllocatedParentPrice=>
   ({state:'unavailable',authority:'parentPricingProposalOnly',reason});
  try{
   if(!['sameVersion','identicalDefinitions','datedRateExpressions','datedFormulaRules'].includes(formulaScope)||rawParts.length<1||rawParts.length>3)return refuse('parentScopeUnavailable');
-  const parent=validateOvertimePolicyInput(parentRaw),prepared=rawParts.map(p=>policyAllocatedStage(p.pattern,p.input,p.roundedCounts,p.approvedPlan));
+  const parent=validateOvertimePolicyInput(parentRaw),prepared=rawParts.map(p=>policyAllocatedStage(p.pattern,p.input,p.roundedCounts,p.approvedPlan,p.range));
   if(prepared.some(p=>p.state!=='known'))return refuse('allocationUnavailable');
   const parts=prepared.filter((p):p is Extract<typeof p,{state:'known'}>=>p.state==='known'),first=parts[0];
   if(parts.some(p=>p.approvedPlan)&&parts.some(p=>!p.approvedPlan||p.approvedPlan.durationDigest!==first.approvedPlan?.durationDigest
@@ -888,7 +913,9 @@ export function evaluateOvertimePolicyAllocatedParentPrice(parentRaw:OvertimeInp
    facts:p.stage.input.facts,segments:p.stage.input.segments,validationTrace:p.stage.e.trace,
    ...(formulaScope==='datedRateExpressions'?{rateDefinition:p.pattern.rates}:{})})),parentFacts:parent.facts,resources:parent.resources});
   const stage={pattern:first.stage.pattern,input:parent,identity:{source:parent.source,patternVersionId:parent.patternVersionId,...overtimePolicyBinding.read(parent,parent.source.date)},
-   e,work,rawTotal:physicalTotal,eligibleTotal:physicalTotal,canonicalApproved:total,dayApproval:total,setComputed,deductions,bracket:undefined as {tierId:string}|undefined};
+   e,work,rawTotal:physicalTotal,eligibleTotal:physicalTotal,canonicalApproved:total,dayApproval:total,setComputed,deductions,
+   // Each date keeps the range its own minutes chose; one range table prices them all.
+   bracket:parts.some(p=>p.stage.bracket)?new Map(parts.flatMap(p=>[...p.stage.bracket??[]])):undefined};
   const roundedBySegment=new Map(parts.flatMap(part=>[...part.roundedBySegment]));
   const datedPatterns=formulaScope==='datedRateExpressions'?new Map(parts.flatMap(p=>p.stage.work.map(w=>[w.id,p.pattern] as const))):undefined;
   const result=priceOvertimeStage(stage,dated,roundedBySegment,datedPatterns);if(result.status==='refused')return refuse('formulaUnavailable');
@@ -923,8 +950,8 @@ function evaluateMoney<B extends OvertimeBinding>(rawPattern:OvertimePattern,raw
  * Private extraction only: no caller-supplied stage, new policy authority or settlement API. */
 function priceOvertimeStage<B extends OvertimeBinding>(stage:ReturnType<typeof runDurationStage<B>>,datedFacts?:ReadonlyMap<string,OvertimeFacts>,roundedCounts?:ReadonlyMap<string,Q>,datedPatterns?:ReadonlyMap<string,OvertimePattern>):OvertimeEvaluation<B>{
         const { pattern, input, e, work, rawTotal, eligibleTotal, canonicalApproved, dayApproval, setComputed, deductions } = stage;
-        const bracket = (stage as {bracket?: {tierId: string}}).bracket;
-        const forced = (rate: OvertimeRate) => bracket ? rate.tiers.find(t => t.id === bracket.tierId) : undefined;
+        const bracket = stage.bracket;
+        const forced = (rate: OvertimeRate, workId: string) => bracket ? rate.tiers.find(t => t.id === bracket.get(workId)) : undefined;
         const quantityOf = (unit: OvertimeQuantityUnit, minutes: Q): OvertimeQuantity => {
             let value = minutes;
             if (unit === 'hours') value = div(minutes, SIXTY);
@@ -1057,7 +1084,7 @@ function priceOvertimeStage<B extends OvertimeBinding>(stage:ReturnType<typeof r
             const key = slice.rate.id + (slice.rate.accumulation === 'session' ? '/' + slice.w.sessionId : '/day');
             let position = allocationCounters.get(key) ?? ZERO, remaining = slice.minutes;
             while (remaining.n > BigInt('0')) {
-                const whole = rateTotals.get(key)!, tier = forced(slice.rate) ?? slice.rate.tiers.find(t => { const at = slice.rate.tierMode === 'whole' ? whole : position; return compare(at, decimal(t.from)) >= 0 && (t.to === null || compare(at, decimal(t.to)) < 0); });
+                const whole = rateTotals.get(key)!, tier = forced(slice.rate, slice.w.id) ?? slice.rate.tiers.find(t => { const at = slice.rate.tierMode === 'whole' ? whole : position; return compare(at, decimal(t.from)) >= 0 && (t.to === null || compare(at, decimal(t.to)) < 0); });
                 if (!tier) fail('uncovered', slice.rate.id, 'Payable duration exceeds configured tier coverage.');
                 const count = slice.rate.tierMode === 'whole' || tier.to === null ? remaining : min(remaining, sub(decimal(tier.to), position));
                 if (count.n <= BigInt('0')) fail('uncovered', tier.id, 'Tier cannot consume this payable range.');
@@ -1083,7 +1110,7 @@ function priceOvertimeStage<B extends OvertimeBinding>(stage:ReturnType<typeof r
             const { w, rate } = slice, key = rate.id + (rate.accumulation === 'session' ? '/' + w.sessionId : '/day');
             let position = counters.get(key) ?? ZERO, remaining = slice.minutes, part = 0;
             while (remaining.n > BigInt('0')) {
-                const whole = rateTotals.get(key)!, tier = forced(rate) ?? rate.tiers.find(t => { const from = decimal(t.from), to = t.to === null ? null : decimal(t.to), at = rate.tierMode === 'whole' ? whole : position; return compare(at, from) >= 0 && (to === null || compare(at, to) < 0); });
+                const whole = rateTotals.get(key)!, tier = forced(rate, w.id) ?? rate.tiers.find(t => { const from = decimal(t.from), to = t.to === null ? null : decimal(t.to), at = rate.tierMode === 'whole' ? whole : position; return compare(at, from) >= 0 && (to === null || compare(at, to) < 0); });
                 if (!tier)
                     fail('uncovered', rate.id, 'Payable duration exceeds configured tier coverage.');
                 const amountMinutes = rate.tierMode === 'whole' || tier.to === null ? remaining : min(remaining, sub(decimal(tier.to), position));

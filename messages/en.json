@@ -34289,7 +34289,7 @@
       "custom": "These saved settings use options the table cannot show (for example a formula, flat amount, time bands or caps). They are kept exactly as saved and shown read-only.",
       "posting": {
         "title": "How a day's overtime is posted",
-        "help": "Try a day's overtime minutes and day type to see which range applies, the minutes after rounding, the quantity posted and the Pay Item. Payroll prices the exact quantity with the Pay Item's own setting.",
+        "help": "Try a day's overtime minutes and day type to see which range applies, the minutes after rounding, the quantity posted and the Pay Item. Payroll prices the exact quantity with the Pay Item's own setting. The example shows the range's own rounding only: a range with No rounding also follows the Overtime Rounding in 3. Calculation Rules.",
         "minutes": "Overtime minutes",
         "dayType": "Day type",
         "notIncluded": "This day type is not ticked, so this pattern does not pay its overtime.",
@@ -34460,14 +34460,14 @@
     "calculationRules": {
       "title": "Calculation Rules",
       "intro": "Each pattern keeps its own Calculation Rules, dated with the pattern's Applies from. They take effect only when a Schedule Group's overtime is switched over to Overtime Patterns, a separate checked step. Until then, Schedule > Overtime keeps deciding and nothing changes.",
-      "order": "These rules select and round the day's eligible overtime minutes first. The range rounding in 1. General Settings then applies inside the chosen range, so set rounding in one place unless you mean both.",
+      "order": "The day's eligible overtime minutes are selected with these rules first. Then the approved overtime, the minimum and the maximum of the Schedule Group apply. If this pattern has ranges in 1. General Settings, the minutes left choose one range, and they are rounded only once: a range with Round down or Round up uses its own rounding and the Overtime Rounding below is skipped; a range with No rounding uses the Overtime Rounding below.",
       "notSet": "No Calculation Rules are set for this pattern yet.",
       "add": "Add Calculation Rules",
       "remove": "Remove Calculation Rules",
       "midnightSource": "When overtime crosses midnight into a day handled by another pattern, the rules of the pattern for the day the overtime starts apply.",
       "unsupportedRounding": "The saved rounding ({rounding}) is not offered here. It is kept unless you choose another option.",
       "savedRounding": "Saved rounding: {mode} {step}",
-      "rangeOrder": "Range rounding applies inside the chosen range, after 3. Calculation Rules have rounded the day's eligible minutes."
+      "rangeOrder": "Once a Schedule Group takes its rules from Overtime Patterns, the minutes left after the approved overtime, the minimum and the maximum choose one range and are rounded only once. A range with Round down or Round up uses its own rounding. A range with No rounding uses the Overtime Rounding in 3. Calculation Rules."
     }
   },
   "systemTestingWorkspace": {
@@ -56100,6 +56100,9 @@
     "quantityMinutes": "{item}: {paid, number} minutes paid, {proposed, number} with pattern rules",
     "quantityHours": "{item}: {paid, number} hours paid, {proposed, number} with pattern rules",
     "quantityDays": "{item}: {paid, number} days paid, {proposed, number} with pattern rules",
+    "quantityMinutesUnpaid": "{item}: paid not worked out for every day, {proposed, number} minutes with pattern rules",
+    "quantityHoursUnpaid": "{item}: paid not worked out for every day, {proposed, number} hours with pattern rules",
+    "quantityDaysUnpaid": "{item}: paid not worked out for every day, {proposed, number} days with pattern rules",
     "pricedInPayroll": "Priced in Payroll",
     "noDifference": "No difference",
     "noDifferenceCompared": "No difference in the days compared",

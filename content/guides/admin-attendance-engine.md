@@ -36,9 +36,25 @@ Open [Offline Clocking](/admin/attendance/settings/offline-clocking) under Atten
 
 ## Set up overtime patterns
 
-Open [Overtime patterns](/admin/attendance/settings/overtime-patterns) from Attendance settings. The setup has three steps: **General Settings**, **Eligibility** and **Preview**. Enter the pattern label, name, description and day types, define eligibility, then inspect the preview. Resolve validation messages before continuing.
+Open [Overtime patterns](/admin/attendance/settings/overtime-patterns) from Attendance settings. The setup has four steps: **General Settings**, **Eligibility**, **Calculation Rules** and **Preview**. Enter the pattern label, name, description and day types, define eligibility, then inspect the preview. Resolve validation messages before continuing.
 
 Before creating a new pattern, select one company in the company switcher; the new pattern belongs to that company and uses its currency. Patterns saved here stay as drafts for now: overtime rates and switching a pattern on return in a later update. Editing an existing draft keeps its saved companies, currency, duration settings and rates exactly as they are, and patterns that are already active keep calculating as before. Assigning an active pattern to employees remains a separate action; check the intended assignments. A preview does not activate a pattern or authorize payment for recorded hours.
+
+### How a pattern with ranges counts a day
+
+**General Settings** can list ranges of a day's overtime minutes, each with its own rounding, unit and Pay Item. For a Schedule Group that takes its rules from Overtime Patterns, the minutes of a day are counted in this order:
+
+1. **Approved limit.** Where the approval method uses approved overtime, minutes above it are not counted.
+2. **Minimum.** Below the minimum minutes of the day type, nothing is paid.
+3. **Maximum.** Minutes above the maximum of the day type are not counted.
+4. **Range.** The minutes that are left choose exactly one range.
+5. **One rounding.** A range with **Round down** or **Round up** uses its own rounding. A range with **No rounding** uses the **Overtime Rounding** in **Calculation Rules**. The minutes are never rounded twice, and rounding never moves them to another range.
+
+For example, with the ranges 0 to 120 and 121 or more, 200 minutes of overtime and a maximum of 120 minutes give 120 minutes in the first range. Payroll then prices the quantity with the setting of that range's Pay Item.
+
+Leave the end of the last range empty. If a day's minutes lie in no range, they are not paid as zero: payroll processing stops and asks you to review the Attendance day.
+
+A Schedule Group that still holds its own overtime rules does not pay a pattern with ranges; switch the company over in [Schedule](/admin/attendance/schedule) first.
 
 ## Payroll handoff
 
