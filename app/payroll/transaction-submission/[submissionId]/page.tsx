@@ -45,7 +45,7 @@ export default async function TransactionSubmissionDetailPage({ params, searchPa
       <SubmissionRows x={x} basePath={BASE} />
       {open && (x.canReview
         ? <Card className="p-4"><ReviewPanel id={x.id} version={x.version} status={x.status} periodOpen={accepts} /></Card>
-        : <Card className="p-4 text-sm" data-review-refused>{t('ownPayHint')}</Card>)}
+        : <Card className="p-4 text-sm" data-review-refused>{t(x.ownSubmission ? 'ownSubmissionHint' : 'ownPayHint')}</Card>)}
       <SubmissionRecord x={x} />
     </div>
   );

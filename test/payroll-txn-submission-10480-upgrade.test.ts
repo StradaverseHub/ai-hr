@@ -150,8 +150,23 @@ it('keeps every login\'s (company, Pay Item) pairs, grant, submission and review
         expect(c.name).not.toMatch(/zzperson/i);
       }
     }
-    // Nothing was sent under a configuration yet, and nobody was made a Master Person.
-    expect((await db.client`select (select count(*)::int from payroll_txn_submission_config_use) as used, (select count(*)::int from payroll_txn_submission_config_master) as masters`)[0]).toEqual({ used: 0, masters: 0 });
+    // Nobody was made a Master Person. The four submissions sent before (not the draft) are recorded under the one
+    // configuration their submitter's access became, which therefore cannot be deleted; no other one counts as used.
+    expect((await db.client`select count(*)::int as masters from payroll_txn_submission_config_master`)[0]).toEqual({ masters: 0 });
+    for (const g of groups) {
+      const [own] = await db.client<{ config_id: string; name: string }[]>`select g.config_id, c.name from payroll_txn_submitter_grant g join payroll_txn_submission_config c on c.id = g.config_id
+        where g.app_user_id = ${g.users.u1}::uuid and g.company_id = ${g.companies.A}::uuid`;
+      const uses = await db.client`select x.status, u.round, u.config_id, u.config_name, u.masters, u.pay_items from payroll_txn_submission_config_use u join payroll_txn_submission x on x.id = u.submission_id
+        where u.tenant_id = ${g.tenant}::uuid order by x.ref_seq`;
+      expect(uses.map((x) => ({ ...x }))).toEqual(['submitted', 'returned', 'confirmed', 'transferred'].map((status) =>
+        ({ status, round: 1, config_id: own.config_id, config_name: own.name, masters: [], pay_items: [] })));
+      const session = { tenantId: g.tenant, userId: g.users.u6, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: null }] } as unknown as SessionContext;
+      const facts = await db.withTenant(session, (tx) => tx.execute<{ config_id: string; used: boolean }>(sql`select config_id, used from app.payroll_txn_config_facts()`));
+      expect(facts).toHaveLength(configs.filter((c) => c.tenant_id === g.tenant).length);
+      expect(facts.filter((f) => f.used).map((f) => f.config_id)).toEqual([own.config_id]);
+      await expect(db.withTenant(session, (tx) => tx.execute(sql`with access as (delete from payroll_txn_submitter_grant where config_id = ${own.config_id}::uuid)
+        delete from payroll_txn_submission_config where id = ${own.config_id}::uuid`))).rejects.toMatchObject({ cause: { code: '23503' } });
+    }
 
     const ledger = async () => (await db.client`select hash, created_at::text from drizzle.__drizzle_migrations order by created_at, id`).map((r) => ({ ...r }));
     const applied = await ledger();
