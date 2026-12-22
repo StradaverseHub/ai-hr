@@ -326,7 +326,7 @@ describe('6e7d2d2f: the Transaction Submission actions at group scale',()=>{
    expect(r.result,persona).toMatchObject({ok:true});
   }
   for(const persona of ['group','single'] as const){
-   const companyIds=persona==='group'?fixture.companyIds:[fixture.singleCompanyId];
+   const companyIds=persona==='group'?[...fixture.companyIds]:[fixture.singleCompanyId];
    const made=await measure('submissionSettingsAction','new configuration',persona,()=>submissionSettingsAction({op:'saveConfig',name:`Fictional new sites ${persona}`,description:'',active:true,
     masterIds:[master.userId!],submitters:[{appUserId:submitter.userId!,companyIds}],componentIds:[componentId]}));
    expect(made.result,persona).toEqual({ok:true,version:1,navigate:'/payroll/setup/transaction-submission'});

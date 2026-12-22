@@ -10,7 +10,7 @@ import { submissionOfLine } from '@/packs/payroll/service';
  */
 const KEPT = ['company', 'status', 'month', 'q', 'size'] as const;
 
-export default async function TransactionSubmissionReviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function TransactionSubmissionReviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<never> {
   const { s } = await scopedSession();
   await requireModule('payroll', s);
   const sp = await searchParams;

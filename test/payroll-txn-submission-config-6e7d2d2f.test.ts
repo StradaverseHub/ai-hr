@@ -29,7 +29,7 @@ import { PERIOD, TODAY, codeOf, giveSubmissionAccess, lineOf, sqlStateOf, status
 let w: SubmissionWorld;
 let companyB: string, comm: string, bonus: string;
 let adminA: SubmissionLogin, adminB: SubmissionLogin, clerk: SubmissionLogin;
-const page = { size: 25, limit: 25, last: false, exactCount: false };
+const page = { size: 25 as const, limit: 25, last: false, exactCount: false };
 /** One statement under a person's own session, as the application role. */
 const direct = <T extends Record<string, unknown>>(s: SessionContext, statement: ReturnType<typeof sql>) => withTenant(s, (tx) => tx.execute<T>(statement));
 
