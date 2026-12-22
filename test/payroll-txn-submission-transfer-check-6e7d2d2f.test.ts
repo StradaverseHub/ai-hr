@@ -98,8 +98,10 @@ describe('6e7d2d2f stage 2: the check says what Individual Transaction would', (
     await owner.db.update(schema.payComponent).set({ archivedAt: new Date() }).where(eq(schema.payComponent.id, archived));
     await asFixture((tx) => tx`update pay_component set applied_company_ids = array[${companyB}::uuid] where id = ${limited}::uuid`);
     await owner.db.update(schema.payComponent).set({ rule: { kind: 'per_hour', rate: 10 } }).where(eq(schema.payComponent.id, priced));
+    // A processed run (a draft one collects the row later, whoever it covers) that covers everyone but one.
     const run = await w.run({ status: 'draft' });
     await owner.client`update payroll_batch set scope = ${JSON.stringify({ employmentIds: [worker.id, leaver.id, moved.id, excluded.id] })}::text::jsonb where id = ${run}::uuid`;
+    await w.setRun(run, 'processed');
     expect(await runTransfer(jobId)).toMatchObject({ state: 'completed' });
     const expected = Object.fromEntries(rows.map((r) => [r.name, r.reason]));
     // THE WRITER'S answers, row by row…
