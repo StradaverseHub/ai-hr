@@ -33,6 +33,7 @@ export const PAGE_MENU_AREAS:Readonly<Record<string,PageMenuArea>>=Object.freeze
  '/me/referrals':'own_record',
  '/payroll':'admin',
  '/payroll/transaction-view':'admin',
+ '/performance/home':'own_record',
 });
 
 /** The menu area of the page at `path`, or null: not a plain in-app path, or under no tool's menu row. */
