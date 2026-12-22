@@ -45,15 +45,8 @@ export {
   approverKey,
   approversOf,
   isAnyOneLevel,
-  approvalSourcesOf,
-  expandLevelToSteps,
-  expandApprovalChain,
-  approvalChainKey,
-  approvalLevelProblem,
-  MAX_APPROVAL_STEPS,
   type LeaveLevelKind,
   type ApprovalLevel,
-  type ApprovalLevelProblem,
   type ApprovalApprover,
 } from '../lib/leave-approval-kinds';
 

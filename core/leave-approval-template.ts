@@ -30,16 +30,13 @@ import {
   leaveApprovalTemplate,
 } from '../db/schema';
 import {
-  MAX_APPROVAL_STEPS,
-  approvalLevelProblem,
-  expandApprovalChain,
   sanitizeApprovalLevels,
   sanitizeLevels,
   serializeApprovalLevels,
   type ApprovalLevel,
-  type ApprovalLevelProblem,
   type LeaveLevelKind,
 } from './leave-approval-policy';
+import { MAX_APPROVAL_STEPS, approvalLevelProblem, expandApprovalChain, type ApprovalLevelProblem } from '../lib/leave-approval-kinds';
 import { narrowedOrgCriteriaAxes, type OrgCriteria } from './org-criteria';
 import { LeaveCcConfigError, parseLeaveCcSources, storedLeaveCcSources, type LeaveCcSource } from '../lib/leave-approval-cc';
 

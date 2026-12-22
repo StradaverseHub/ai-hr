@@ -30,10 +30,7 @@ import { isAdmin, isGroupAdmin, hasGrantFor, withEffectiveGrants } from '../lib/
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 import {calendarWindowDates} from '../lib/calendar-window';
 import {
-  approvalSourcesOf,
   approversOf,
-  expandApprovalChain,
-  expandLevelToSteps,
   FIXED_LEVEL_KINDS,
   LEVEL_KINDS,
   resolveApprovalDecision,
@@ -43,6 +40,7 @@ import {
   type ApprovalDecisionSource,
   type ApprovalLevel,
 } from './leave-approval-policy';
+import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps } from '../lib/leave-approval-kinds';
 import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.

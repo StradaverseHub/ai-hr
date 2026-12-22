@@ -69,13 +69,13 @@ import {
   loadApprovalRuleSet,
   sanitizeLevels,
   sanitizeApprovalLevels,
-  approvalChainKey,
   levelKey,
   type ApprovalDecisionSource,
   type ApprovalMatchAttrs,
   type ApprovalRuleSet,
   type LeaveLevelKind,
 } from './leave-approval-policy';
+import { approvalChainKey } from '../lib/leave-approval-kinds';
 
 type EmploymentType = (typeof employmentTypeEnum.enumValues)[number];
 
