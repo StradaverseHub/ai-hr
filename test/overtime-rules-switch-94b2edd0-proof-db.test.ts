@@ -121,7 +121,7 @@ describe('94b2edd0 · a check that compared nothing proves nothing',()=>{
 });
 
 describe('94b2edd0 · overtime that Payroll prices from a quantity',()=>{
- const RANGE_RULES={...PLAIN_RULES,rounding:{mode:'down' as const,step:30}};
+ const RANGE_RULES:Parameters<typeof rulesPattern>[1]['rules']={...PLAIN_RULES,rounding:{mode:'down',step:30}};
  it('has no amount under a Schedule Group, before or after: never 0, never "the same total", and it waits for a reason',async()=>{
   const {ruleId,versionId,employmentId}=await company({own:{rounding:{mode:'up',step:30}},rules:RANGE_RULES,hours:true});
   const level=await rulesWorker(f,ruleId,'Fictional level worker');await assignPattern(f,versionId,[level]);
