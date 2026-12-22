@@ -201,9 +201,11 @@ describe('e1a51aea · Details keeps the existing General content — as tab 1', 
  * type, they carry an applies-company-wide badge, and putting them inside a per-type walk would say
  * something untrue about their scope.
  */
-describe('4d6eae7b · Leave Year Type (per-type cycle override) — on tab 1, with Details', () => {
+// 69d66f90 Stage 1 — the Leave Cycle is edited on the Leave Policy page now (its first section), so its home is the
+// `entitlement` section; the one-home invariant is unchanged.
+describe('4d6eae7b · Leave Year Type (per-type cycle override) — on Leave Policy, first', () => {
   it('posts the yearCycle tri-state marker + the yearCycleValue select through updateTypeAction', () => {
-    const seg = tabSegment('identity');
+    const seg = tabSegment('entitlement');
     expect(seg).toContain('<input type="hidden" name="yearCycle" value="1" />');
     expect(seg).toContain('name="yearCycleValue"');
     // 2e1666ba rev 4 — the four cycles, listed by the shared DescribedSelect, and no "Company default" fallback any
@@ -220,7 +222,7 @@ describe('4d6eae7b · Leave Year Type (per-type cycle override) — on tab 1, wi
   // f3a64d90 switched Anniversary-to-Calendar ON (its engine semantics shipped with that item), so the
   // option is now SELECTABLE and its pending-engine note is gone — the inverse of the e1a51aea assertion.
   it('renders Anniversary-to-Calendar SELECTABLE with no pending-engine note (f3a64d90)', () => {
-    const seg = tabSegment('identity');
+    const seg = tabSegment('entitlement');
     // 2e1666ba rev 4 — the option is a DescribedSelect entry with no `disabled` key at all.
     expect(seg).toContain("{ value: 'a2c', label: t('subStep.yearTypeA2c'), description: t('subStep.yearTypeA2cHelp') },");
     expect(seg).not.toContain("t('subStep.pendingEngineNote')");
@@ -231,12 +233,12 @@ describe('4d6eae7b · Leave Year Type (per-type cycle override) — on tab 1, wi
   });
 
   // ONE HOME — the invariant 1e4eb8af introduced, kept verbatim and simply pointed the other way.
-  it('lives ONLY on tab 1 — no other tab hosts a second copy', () => {
+  it('lives ONLY on Leave Policy — no other section hosts a second copy', () => {
     // THE INVARIANT IS THE POINT AND IT IS UNCHANGED: this sub-form has exactly ONE home. Two copies
     // would be two tri-state markers writing one column from different places, which is how a saved
     // override silently gets reset. 1e4eb8af moved it, 4d6eae7b moved it back, a6fe37fc moved it onto a
     // tab — three relocations, one invariant, and this is the assertion that survived all three.
-    for (const other of TABS.filter((k) => k !== 'identity')) {
+    for (const other of TABS.filter((k) => k !== 'entitlement')) {
       expect(tabSegment(other).includes('name="yearCycleValue"'), `${other} has a second copy`).toBe(false);
     }
     // The whole screen contains exactly ONE of each control, wherever it lives.

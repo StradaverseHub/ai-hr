@@ -242,7 +242,8 @@ describe('165baee5 · Criteria — the configurable fields shown directly, no "E
     // Explicit save retained — the tab's one Save in its bar (3ac01b97), never an auto-save; the Cancel that only
     // existed to leave edit mode is gone.
     expect(criteria).not.toContain('type="submit"');
-    expect(criteria).toContain('<TabSaveBar />');
+    // 69d66f90 — the Leave Type page's one bar follows its last section (Who approves it), not each section.
+    expect(tabsSrc.slice(tabsSrc.indexOf("{drawn('approvers') && ("), tabsSrc.indexOf("{drawn('entitlement') && ("))).toContain('<TabSaveBar />');
     expect(criteria.includes("t('cancel')")).toBe(false);
   });
 
@@ -482,11 +483,15 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
       expect(at, `${marker} rule card inside the rules grid, in source order`).toBeGreaterThan(cursor);
       cursor = at;
     }
-    const step1 = tabSegment('identity');
+    // 69d66f90 — they came back to this section as the folds ABOVE the grid (Application Timing), not into it.
+    const gridAt = rules.indexOf('columns-1 gap-3 md:columns-2 xl:columns-3');
+    expect(gridAt).toBeGreaterThan(0);
     for (const marker of MOVED) {
-      expect(rules.includes(`<input type="hidden" ${marker} value="1" />`), `${marker} left tab 4`).toBe(false);
-      expect(step1, `${marker} is on Step 1`).toContain(`<input type="hidden" ${marker} value="1" />`);
+      const at = rules.indexOf(`<input type="hidden" ${marker} value="1" />`);
+      expect(at, `${marker} is in this section`).toBeGreaterThan(-1);
+      expect(at, `${marker} is in a fold above the grid, not in it`).toBeLessThan(gridAt);
     }
+    expect(tabSegment('identity')).not.toContain('name="backdating"');
   });
 
   it('every rule group still carries its own tri-state marker somewhere in the panel', () => {
@@ -498,8 +503,8 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
   });
 
   it('the EMERGENCY gates on backdating + advance-notice survive the re-layout (the EL config-trap)', () => {
-    // 0a9934e0 stage 1 — the two gated groups moved to Step 1's Application Timing, gates and all.
-    const rules = tabSegment('identity');
+    // 0a9934e0 stage 1 — the two gated groups moved to Application Timing, gates and all (69d66f90: on Leave Policy).
+    const rules = tabSegment('application');
     // Both gated groups still render only for non-EMERGENCY types.
     const gates = rules.match(/\{code !== 'EMERGENCY' && \(/g) ?? [];
     expect(gates.length).toBe(2);

@@ -117,7 +117,7 @@ describe('69d66f90 · permissions unchanged', () => {
     const actions = read('app/admin/actions.ts');
     const start = actions.indexOf('export async function saveLeaveTypeTabAction(');
     expect(start).toBeGreaterThan(-1);
-    const body = actions.slice(start, start + 600);
+    const body = actions.slice(start, actions.indexOf('\n}\n', start));
     expect(body.indexOf('const s = await requireAdmin();')).toBeGreaterThan(-1);
     expect(body.indexOf('const s = await requireAdmin();')).toBeLessThan(body.indexOf('saveLeaveTypeTab(s'));
     // The tab only decides whether the overlap check runs; every card still goes through its own writer under `s`.

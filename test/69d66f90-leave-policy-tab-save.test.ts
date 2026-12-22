@@ -71,7 +71,8 @@ const rulesCard = (id: string, entries: [string, string][]): LeaveTypeTabCard =>
 
 /** What each Leave Policy card posts (app/admin/leave-config/types/leave-type-tabs.tsx and leave-type-sub-forms.tsx). */
 const cards = {
-  cycle: (id: string, n: string) => typeCard(id, n, [['yearCycle', '1'], ['yearCycleValue', 'c2c']]),
+  // A new type starts on Calendar to Calendar; the card moves it to Anniversary to Anniversary.
+  cycle: (id: string, n: string) => typeCard(id, n, [['yearCycle', '1'], ['yearCycleValue', 'a2a']]),
   earning: (id: string, method: string) =>
     rulesCard(id, [['earningRendered', '1'], ['method', method], ['entitlementRoundingMethodRendered', '1'], ['entitlementRoundingMethod', 'none']]),
   allowUpl: (id: string, n: string) => typeCard(id, n, [['allowUpl', '1'], ['allowUnpaidLeaveValue', 'yes']]),
@@ -125,7 +126,7 @@ describe('69d66f90 · the Leave Policy page saves every changed card in one call
     const id = await newType(name);
     await owner.db.update(schema.leaveType).set({ description: 'Kept (fictional).', perDateApproval: true }).where(eq(schema.leaveType.id, id));
     const before = await columnsOf(id);
-    expect(before.year_cycle_override).toBe('null');
+    expect(before.year_cycle_override).toBe('"c2c"');
 
     const result = await saveLeaveTypeTabAction({
       leaveTypeId: id,
@@ -143,7 +144,7 @@ describe('69d66f90 · the Leave Policy page saves every changed card in one call
     expect(result).toEqual({ ok: true, saved: 6 });
 
     const r = await row(id);
-    expect(r.yearCycleOverride).toBe('c2c');
+    expect(r.yearCycleOverride).toBe('a2a');
     expect(r.accrualMethod).toBe('grant_on_hire_prorated');
     expect(r.allowUnpaidLeave).toBe(true);
     expect(Number(r.minDaysPerApplication)).toBe(1.5);
@@ -184,7 +185,7 @@ describe('69d66f90 · the Leave Policy page saves every changed card in one call
     });
     expect(result).toEqual({ ok: true, saved: 9 });
     const r = await row(id);
-    expect(r.yearCycleOverride).toBe('c2c');
+    expect(r.yearCycleOverride).toBe('a2a');
     expect(Number(r.minDaysPerApplication)).toBe(1.5);
     expect(Number(r.maxConsecutiveDays)).toBe(6);
     expect(r.maxConsecutiveUnit).toBe('working_days');
