@@ -56,7 +56,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // 6c833a14 (owner exception, 4 Dec 2026, "List like siblings"): the Payroll Exclusion page ships with its
  // guide link (admin-payroll-statutory); its semantic read would be a new AI guidance purpose, so it waits beside CP38.
  'page:/payroll/exclusion',
- // 6e7d2d2f (listed like its sibling payroll pages; owner confirmation of this entry pending): Transaction Submission Settings
+ // 6e7d2d2f (owner standing staging approval 2 Dec 2026, a new page listed beside its siblings): Transaction Submission Settings
  // ships with its guide link (admin-payroll-statutory); its semantic read would be a new AI guidance purpose, so it waits beside
  // Payroll Exclusion.
  'page:/payroll/setup/transaction-submission',

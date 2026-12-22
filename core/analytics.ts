@@ -48,6 +48,7 @@ import {
   // must answer for a PAST date, so it composes through the same helper the engines do.
   policyForDatedReader,
 } from './leave';
+import { carryPolicyForOpening } from './leave-table-carry';
 import { buildTemplateEntitlementResolver } from './entitlement-template';
 import {
   assignment,
@@ -1339,14 +1340,15 @@ async function carryForwardRowsTx(tx:Tx,scopeIds:string[]|undefined,p:CarryForwa
       // so `applyLeaveTypeRules` has a carrier to overlay. Without it this line returns null, carryMax
       // reads 0, and every CLOSED year prints as "everything forfeited" — the exact defect the approved
       // plan named as the one release three would otherwise cause.
-      const policy = applyLeaveTypeRules(
-        policyForDatedReader(
-          templatesAtCycle
-            .get(cycleStart)!
-            .bandFor(e.employmentId, leaveTypeId, serviceYearsAt(e.hiredOn, cycleStart)),
-          annualType,
-        ),
+      // a32e894e Stage 2 — the table's carry once HR confirmed the type for this cycle (the engine's switch).
+      const cycleBand = templatesAtCycle
+        .get(cycleStart)!
+        .bandFor(e.employmentId, leaveTypeId, serviceYearsAt(e.hiredOn, cycleStart));
+      const policy = carryPolicyForOpening(
+        applyLeaveTypeRules(policyForDatedReader(cycleBand, annualType), annualType),
+        cycleBand,
         annualType,
+        cycleStart,
       );
       const carryMax = policy?.carryMax ?? 0;
       // 7cd914b1: this report is ANNUAL-scoped by design, but an ANNUAL type may now carry by percentage.

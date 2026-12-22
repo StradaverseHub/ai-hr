@@ -59,15 +59,16 @@ describe('the page\'s menu area (D4)',()=>{
    ['/attendance','admin'],['/attendance/requests','own_record'],['/attendance/request-status/7','own_record'],
    ['/payroll/transaction-view','admin'],['/payroll','admin'],['/me','own_record'],['/me/payslip','own_record'],['/me/lifecycle/tasks','own_record'],
    ['/admin/personnel/0c4a7100-0000-4000-8000-000000000002','admin'],['/admin/leave-config/settings','admin'],['/admin/leave-config',null],
+   ['/recruitment','module_staff'],['/recruitment/approvals','module_staff'],['/recruitments',null],
    ['/leaves',null],['/',null],['/assistant',null],
    ['//elsewhere.example/leave',null],['leave',null],['/leave?employee=7',null],['/leave#top',null],['/leave\\x',null],['/le ave',null],
    ['/'+'a'.repeat(600),null],[undefined,null],[null,null],[42,null],[{area:'admin'},null],['own_record',null],
   ];
   for(const [path,area] of cases)expect(pageMenuArea(path),String(path)).toBe(area);
  });
- it('accepts only the four closed keys',()=>{
-  for(const key of ['own_record','team','approvals','admin'])expect(isPageMenuArea(key)).toBe(true);
-  for(const value of ['Admin','payroll_admin','/leave','',null,undefined,1,{area:'admin'},['admin']])expect(isPageMenuArea(value),String(value)).toBe(false);
+ it('accepts only the five closed keys',()=>{
+  for(const key of ['own_record','team','approvals','admin','module_staff'])expect(isPageMenuArea(key)).toBe(true);
+  for(const value of ['Admin','payroll_admin','/leave','/recruitment','staff','',null,undefined,1,{area:'admin'},['admin']])expect(isPageMenuArea(value),String(value)).toBe(false);
  });
 });
 

@@ -110,7 +110,12 @@ export function v2Download(path:V2Path,maxBytes=10*1024*1024,types:readonly Prot
   return {kind:'download',path,maxBytes,types};
 }
 type BinaryReply={outcome:'file';bytes:Uint8Array;mimeType:ProtectedDocumentType}|MobileRefusal;
-type RequestMode={schema?:z.ZodType;binary?:{maxBytes:number;types:readonly string[]}};
+type RequestMode={schema?:z.ZodType;binary?:{maxBytes:number;types:readonly string[]};
+  /** How long to wait for the response before giving up; the default is 15 s (LONG_COMMAND_MAX_MS at most). */
+  timeoutMs?:number};
+/** AI-native P2-8: no command waits as long as the proxy's read timeout on /api/mobile/ (45 s,
+ * deploy/internal-auth/abuse-mobile-location.conf): past it the proxy answers 504. Ask waits 42 s. */
+const LONG_COMMAND_MAX_MS=44_000;
 
 const supportReference=(value:string|null)=>value?.length===36&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)?value.toLowerCase():undefined;
 async function apiRequest<T>(path:string,params:Record<string,string|undefined>,request?:{body:FormData|string;json:boolean},signal?:AbortSignal,operation?:{assertCurrent():void},mode:RequestMode={}):Promise<T> {
@@ -129,7 +134,7 @@ async function apiRequest<T>(path:string,params:Record<string,string|undefined>,
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort, {once:true});
     if (signal?.aborted) controller.abort();
-    const timeout = setTimeout(abort, 15_000);
+    const timeout = setTimeout(abort, mode.timeoutMs ?? 15_000);
     try {
       const response = await nativeFetch(url(resource, params,origin), {
         headers: { authorization: `Bearer ${token}`, 'accept-language': locale, ...(request?.json ? {'content-type':'application/json'} : {}) },
@@ -240,10 +245,13 @@ export async function apiGetV2<S extends z.ZodType>(path:V2Path,schema:S,params:
     return apiRequest<z.output<S>>(path,snapshot,undefined,sharedSignal,undefined,{schema});
   },signal);
 }
-/** M07 — one v2 JSON command decoded by its own result schema. Never coordinated or retried here: one call, one POST. */
-export async function apiPostV2<S extends z.ZodType>(path:V2Path,schema:S,body:Record<string,unknown>,params:Record<string,string|undefined>={},operation?:{assertCurrent():void}):Promise<z.output<S>>{
+/** M07 — one v2 JSON command decoded by its own result schema. Never coordinated or retried here: one call, one POST.
+ * `timeoutMs` (AI-native P2-8, Ask): a command the server takes longer than 15 s to answer, at most LONG_COMMAND_MAX_MS. */
+export async function apiPostV2<S extends z.ZodType>(path:V2Path,schema:S,body:Record<string,unknown>,params:Record<string,string|undefined>={},operation?:{assertCurrent():void},options:{timeoutMs?:number}={}):Promise<z.output<S>>{
   operation?.assertCurrent();
-  return apiRequest<z.output<S>>(path,canonicalParams(params),{body:JSON.stringify(body),json:true},undefined,operation,{schema});
+  const {timeoutMs}=options;
+  if(timeoutMs!==undefined&&(!Number.isInteger(timeoutMs)||timeoutMs<15_000||timeoutMs>LONG_COMMAND_MAX_MS))throw new Error('Invalid command timeout');
+  return apiRequest<z.output<S>>(path,canonicalParams(params),{body:JSON.stringify(body),json:true},undefined,operation,{schema,...(timeoutMs===undefined?{}:{timeoutMs})});
 }
 /** M11 — one v2 MULTIPART command (a claim and its receipt) decoded by its own result schema. One call, one POST. */
 export async function apiPostFormV2<S extends z.ZodType>(path:V2Path,schema:S,form:FormData,params:Record<string,string|undefined>={},operation?:{assertCurrent():void}):Promise<z.output<S>>{

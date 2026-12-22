@@ -50,6 +50,7 @@ const ALLOWED_COMPANIES_CALLERS:Record<string,Entry>={
  'core/attendance-breakdown-export.ts':{audience:'admin',why:'Attendance Breakdown "All employees" export (board 383bf151): the requester’s role-covered companies, checked when queued, started and stored'},
  'lib/scope.ts':{audience:'admin',why:'companyContextForPage (mixed frame context) and adminCompanyContextForPage/scopedAdmin (role-covered)'},
  'app/assistant/conversation-scope.ts':{audience:'self',why:'AI Centre conversation key for every signed-in user'},
+ 'app/assistant/turn-stream.ts':{audience:'self',why:'Mobile Ask (P2-8): the chat company for the signed-in person’s own question; every read runs as that person under row security'},
  'app/lifecycle/v9/read-workspace.ts':{audience:'self',why:'Lifecycle workspace for HR, managers and employees; rows bounded by row security'},
  'app/roster/export/route.ts':{audience:'self',why:'Roster export for My Team managers and admins; rows bounded by team authority and row security'},
  'app/roster/population-scope.ts':{audience:'self',why:'Roster population for My Team managers and admins; rows bounded by team authority and row security'},
@@ -58,6 +59,7 @@ const ALLOWED_COMPANIES_CALLERS:Record<string,Entry>={
  'core/module-agent-readers.ts':{audience:'self',why:'Rewards reader of the signed-in person’s assistant (scopedSession)'},
  'core/notification-email.ts':{audience:'self',why:'Notification email for each recipient'},
  'deploy/identity-email/report-renderer.ts':{audience:'self',why:'Scheduled Employee Master report email; the screen is scopedSession (mixed)'},
+ 'packs/rewards/tools.ts':{audience:'self',why:'Rewards read on Approvals (P4-2) for managers and admins, as the Approvals Rewards card; rows bounded by the caller’s own step (app.reward_roles) and row security'},
  'scripts/performance/assistant-history-fixture.ts':{audience:'self',why:'Performance fixture mirroring app/assistant/conversation-scope.ts'},
 };
 
@@ -99,7 +101,7 @@ describe('board 3a58ec92: admin company scope inventory',()=>{
   const unfiltered=admin.filter(file=>!/(?<![\w$])isRoleCovered(?![\w$])/.test(code.get(file)!));
   expect(unfiltered,'An admin caller must keep only role-covered companies (core/admin-company-scope.ts isRoleCovered)').toEqual([]);
   expect(admin.length).toBe(22);
-  expect(self.length).toBe(10);
+  expect(self.length).toBe(12);
   console.log('ADMIN_COMPANY_SCOPE '+JSON.stringify({allowedCompaniesCallers:found.length,admin:admin.length,self:self.length}));
  });
 
