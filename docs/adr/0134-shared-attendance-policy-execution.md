@@ -597,4 +597,6 @@ writes version 2 yet, so no company's figures change with it.
 
 Evidence: `test/overtime-rules-switch-94b2edd0-pinned.test.ts` and `-pinned-db.test.ts` (version 1, before and after),
 `test/overtime-rules-switch-94b2edd0-v2.test.ts` and `-v2-db.test.ts` (each rule from the pattern, across midnight, every
-rounding mode and step, refusals, the database guards), `test/overtime-rules-switch-10420-timing.test.ts`.
+rounding mode and step, refusals, the database guards), `test/overtime-rules-switch-10420-timing.test.ts`,
+`test/overtime-rules-switch-10420-guard.test.ts` (one wrong row refuses the whole statement; the cost does not grow with the
+rows).

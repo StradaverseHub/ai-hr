@@ -210,31 +210,38 @@ CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON publi
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
 --> statement-breakpoint
 -- A finished report keeps its rows: nothing is added to it afterwards, and a difference is accepted only on a finished one.
+-- Asked once for all the rows a statement adds, never once per row: each read of a report or its lines works out every
+-- company the signed-in person administers. One wrong row refuses the whole statement.
 CREATE FUNCTION app.guard_overtime_rules_comparison_rows() RETURNS trigger LANGUAGE plpgsql
  SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE report public.overtime_rules_comparison;
+DECLARE outside boolean;refused boolean;
 BEGIN
- SELECT * INTO report FROM public.overtime_rules_comparison WHERE id=NEW.comparison_id AND tenant_id=NEW.tenant_id AND company_id=NEW.company_id;
- IF NOT FOUND THEN RAISE EXCEPTION 'The switch-over check is outside your administrator scope' USING ERRCODE='42501';END IF;
  IF TG_TABLE_NAME='overtime_rules_comparison_acceptance' THEN
-  IF report.completed_at IS NULL OR NOT EXISTS(SELECT 1 FROM public.overtime_rules_comparison_line l
-   WHERE l.comparison_id=NEW.comparison_id AND l.employment_id=NEW.employment_id AND l.differs) THEN
-   RAISE EXCEPTION 'Accept a difference of a finished check' USING ERRCODE='23514';END IF;
- ELSIF report.completed_at IS NOT NULL OR report.created_by_user_id IS DISTINCT FROM app.current_user_id() THEN
-  RAISE EXCEPTION 'A finished check keeps its figures' USING ERRCODE='23514';END IF;
- RETURN NEW;
+  SELECT bool_or(r.id IS NULL),bool_or(r.completed_at IS NULL OR l.employment_id IS NULL) INTO outside,refused FROM added a
+   LEFT JOIN public.overtime_rules_comparison r ON r.id=a.comparison_id AND r.tenant_id=a.tenant_id AND r.company_id=a.company_id
+   LEFT JOIN public.overtime_rules_comparison_line l ON l.comparison_id=a.comparison_id AND l.employment_id=a.employment_id AND l.differs;
+ ELSE
+  SELECT bool_or(r.id IS NULL),bool_or(r.completed_at IS NOT NULL OR r.created_by_user_id IS DISTINCT FROM (SELECT app.current_user_id()))
+   INTO outside,refused FROM added a
+   LEFT JOIN public.overtime_rules_comparison r ON r.id=a.comparison_id AND r.tenant_id=a.tenant_id AND r.company_id=a.company_id;
+ END IF;
+ IF outside THEN RAISE EXCEPTION 'The switch-over check is outside your administrator scope' USING ERRCODE='42501';END IF;
+ IF refused AND TG_TABLE_NAME='overtime_rules_comparison_acceptance' THEN
+  RAISE EXCEPTION 'Accept a difference of a finished check' USING ERRCODE='23514';END IF;
+ IF refused THEN RAISE EXCEPTION 'A finished check keeps its figures' USING ERRCODE='23514';END IF;
+ RETURN NULL;
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.guard_overtime_rules_comparison_rows() FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
-CREATE TRIGGER overtime_rules_comparison_line_guard BEFORE INSERT ON public.overtime_rules_comparison_line
- FOR EACH ROW EXECUTE FUNCTION app.guard_overtime_rules_comparison_rows();
+CREATE TRIGGER overtime_rules_comparison_line_guard AFTER INSERT ON public.overtime_rules_comparison_line
+ REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION app.guard_overtime_rules_comparison_rows();
 --> statement-breakpoint
-CREATE TRIGGER overtime_rules_comparison_amount_guard BEFORE INSERT ON public.overtime_rules_comparison_amount
- FOR EACH ROW EXECUTE FUNCTION app.guard_overtime_rules_comparison_rows();
+CREATE TRIGGER overtime_rules_comparison_amount_guard AFTER INSERT ON public.overtime_rules_comparison_amount
+ REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION app.guard_overtime_rules_comparison_rows();
 --> statement-breakpoint
-CREATE TRIGGER overtime_rules_comparison_acceptance_guard BEFORE INSERT ON public.overtime_rules_comparison_acceptance
- FOR EACH ROW EXECUTE FUNCTION app.guard_overtime_rules_comparison_rows();
+CREATE TRIGGER overtime_rules_comparison_acceptance_guard AFTER INSERT ON public.overtime_rules_comparison_acceptance
+ REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION app.guard_overtime_rules_comparison_rows();
 --> statement-breakpoint
 -- The switch itself: a finished check of this company, its own future start date, and no difference left without a reason.
 -- Whether the settings still match the check is asked by the one writer (core/overtime-rules-switch.ts) under the same

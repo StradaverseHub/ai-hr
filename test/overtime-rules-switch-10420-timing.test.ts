@@ -25,8 +25,8 @@ async function seedReport(companyId:string){
  const id=randomUUID(),user=fixture.personas.group.userId!;
  await owner.db.execute(sql`insert into overtime_rules_comparison(id,tenant_id,company_id,bulk_job_id,effective_from,months,settings_digest,plan,created_by_user_id)
   values(${id}::uuid,${b.tenantId}::uuid,${companyId}::uuid,gen_random_uuid(),'2099-01-01','{2026-01-01,2026-02-01,2026-03-01}'::date[],${'a'.repeat(64)},'{"version":1,"groups":[]}'::jsonb,${user}::uuid)`);
- // Every employment of the tenant under this one report: the widest a single company's check could be here. The row guard
- // asks who is signed in, so the rows are written with it held off, in one statement, as the owner.
+ // Every employment of the tenant under this one report: the widest a single company's check could be here. The rows' guard
+ // asks who is signed in, so they are written with it held off, in one statement, as the owner.
  await owner.db.transaction(async tx=>{
   await tx.execute(sql`set local session_replication_role=replica`);
   await tx.execute(sql`insert into overtime_rules_comparison_line(comparison_id,employment_id,month,tenant_id,company_id,paid_minutes,proposed_minutes,days_compared,days_differing,days_unavailable,amount_state,days)
