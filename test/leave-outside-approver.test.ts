@@ -253,6 +253,20 @@ describe('who gets it', () => {
       .toMatchObject([{ kind: first, status: 'approved', by: f.hr.userId }, { kind: 'specific_employee', status: 'approved', by: omar.ctx.userId, mode: 'assigned' }]);
   });
 
+  // A manager sees their own team, so the question cannot be whether they see the employee (owner: "Yes, for everyone").
+  it('a manager who is an HR Admin of another company approves as the Direct Superior only', async () => {
+    const mira = await f.hire('Mira Managerhr'), aina = await f.hire('Aina Reports');
+    await f.line(aina, mira);
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: f.b.tenantId, appUserId: mira.ctx.userId!, companyId: f.secondCompanyId, role: 'hr_admin' });
+    mira.ctx = { ...mira.ctx, roles: ['employee', 'hr_admin'], grants: [{ role: 'employee', companyId: null }, { role: 'hr_admin', companyId: f.secondCompanyId }] };
+    await f.levels(['direct_manager', 'hr_admin']);
+    const id = await f.apply(aina), before = await balance(aina);
+    expect(await approve(mira, id), 'their own level').toMatchObject({ status: 'pending', advancedTo: 'hr_admin' });
+    await expect(approve(mira, id)).rejects.toThrow('Only HR can decide this leave request');
+    expect(await decideLeave(f.hr, { leaveRequestId: id, decision: 'approved' })).toMatchObject({ status: 'approved' });
+    expect(before - await balance(aina)).toBe(3);
+  });
+
   it('a Payroll step stays with HR', async () => {
     const paula = await f.hire('Paula Payroll', 'employee', 'second');
     await owner.db.insert(schema.roleAssignment).values({ tenantId: f.b.tenantId, appUserId: paula.ctx.userId!, companyId: null, role: 'payroll_partner' });

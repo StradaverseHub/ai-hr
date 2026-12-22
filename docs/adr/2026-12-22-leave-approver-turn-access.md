@@ -68,11 +68,15 @@ could see the request could decide it only on the phone.
    the daily digest's counts of waiting approvals include them, as a number only, so a person is never told that nothing
    waits for them when something does. No AI tool changed.
 
-10. **An HR Admin role counts on a level only for an employee its holder can see.** A level accepted the role without asking for
+10. **An HR Admin role clears a level only in the companies it was given for.** A level accepted the role without asking for
     which company it was given. An HR Admin of another company who stands in here reads the request at this company's HR level,
-    so they could clear that level and then, as the last approver, approve the leave alone. For an employee they cannot see
-    the role is left out (`chainStepDeciderTx`, core/leave.ts), at the cost of one short question per decision by an admin.
-    HR Admins of the employee's company are unaffected.
+    so they could clear that level and then, as the last approver, approve the leave alone. For an employee of any other
+    company the role is left out (`chainStepDeciderTx`, core/leave.ts), at the cost of one short question per decision by an
+    admin. The owner decided on 22 December 2026 that this holds for everyone, managers included ("Yes, for everyone"): a
+    manager who is HR Admin elsewhere still approves as the Direct Superior, and no longer clears the HR level of their own
+    team. The question is `app.can_admin_employment`, not visibility, because a manager sees their own team; a direct call of
+    the visibility function would also add to a list that only shrinks (test/read-cost-ratchets/access-primitive-sql.json).
+    HR Admins of the employee's company and of the whole group are unaffected.
 
 ## Consequences
 
