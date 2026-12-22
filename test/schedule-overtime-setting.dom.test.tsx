@@ -21,7 +21,7 @@ const catalogues={en,ms,ta,th,vi:viMessages,zh},LOCALES=Object.keys(catalogues) 
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const alpha={id:id(1),name:'Fictional Alpha Sdn Bhd'},beta={id:id(2),name:'Fictional Beta Sdn Bhd'},gamma={id:id(3),name:'Fictional Gamma Sdn Bhd'};
 function props(over:Partial<ScheduleOvertimeSettingIslandProps>={}):ScheduleOvertimeSettingIslandProps{
- return {editing:true,initial:defaultScheduleOvertimeSetting('manual'),companies:[alpha,beta],startsOn:'2030-01-02',token:'f'.repeat(64),saved:null,scheduled:[],withoutPattern:[],...over};
+ return {editing:true,initial:defaultScheduleOvertimeSetting('manual'),companies:[alpha,beta],startsOn:'2030-01-02',token:'f'.repeat(64),saved:null,scheduled:[],withoutPattern:[],used:true,...over};
 }
 const own=(over:Partial<ScheduleOvertimeOwnSettingProps>={}):ScheduleOvertimeOwnSettingProps=>{
  const setting=defaultScheduleOvertimeSetting('auto');
@@ -71,15 +71,23 @@ describe('94b2edd0 · the section of a company whose rules come from Overtime Pa
   expect(screen.getByText(words.scheduledAll)).toBeVisible();
   expect(screen.getByText(words.methodPreApproved)).toBeVisible();
  });
- it('shows the Auto method only for Auto, and who has no pattern to work out overtime with',()=>{
+ it('shows the Auto method only for Auto, and that Auto is refused where nobody can work the overtime out',()=>{
   const {form}=fields(props({withoutPattern:[beta]}));
   expect(form.querySelector('select[name="otAutoMethod"]')).toBeNull();
   expect(screen.getByText(words.approvalManualHint)).toBeVisible();
   fireEvent.change(form.querySelector('select[name="otApproval"]')!,{target:{value:'auto'}});
   expect([...(form.querySelector('select[name="otAutoMethod"]') as HTMLSelectElement).options].map(o=>o.textContent)).toEqual([words.methodIntersect,words.methodActual,words.methodPreApproved]);
-  expect(screen.getByText(words.withoutPattern.replace('{names}',beta.name))).toBeVisible();
+  expect(screen.getByText(words.autoRefused.replace('{names}',beta.name))).toBeVisible();
   fireEvent.change(form.querySelector('select[name="otApproval"]')!,{target:{value:'manual'}});
   expect(form.querySelector('select[name="otAutoMethod"]')).toBeNull();
+ });
+ it('while nobody uses the group, the companies without a pattern are left out; with no company left, Auto is refused',()=>{
+  fields(props({initial:defaultScheduleOvertimeSetting('auto'),withoutPattern:[beta],used:false}));
+  expect(screen.getByText(words.autoNotCovered.replace('{names}',beta.name))).toBeVisible();
+  expect(screen.queryByText(words.autoRefused.replace('{names}',beta.name))).toBeNull();
+  cleanup();
+  fields(props({initial:defaultScheduleOvertimeSetting('auto'),withoutPattern:[alpha,beta],used:false}));
+  expect(screen.getByText(words.autoRefused.replace('{names}',`${alpha.name}, ${beta.name}`))).toBeVisible();
  });
  it('posts the minutes of each day type as typed, blank for no limit',()=>{
   const setting=defaultScheduleOvertimeSetting('manual');
@@ -142,6 +150,6 @@ describe('94b2edd0 · six languages',()=>{
   cleanup();
   const second=show(<ScheduleOvertimeOwnSettings own={[own()]}/>,locale);
   expect(second.errors).toEqual([]);expect(screen.getByText(local.ownTitle)).toBeVisible();
-  if(locale!=='en')for(const key of ['title','intro','startsNote','scheduledNote','rulesMoved','ownIntro','switchOver','limitsHint','backdateRefused'] as const)expect(local[key],key).not.toBe(words[key]);
+  if(locale!=='en')for(const key of ['title','intro','startsNote','scheduledNote','rulesMoved','ownIntro','switchOver','limitsHint','backdateRefused','autoRefused','autoNotCovered','savedNotCovered','createdNotCovered','namesMore'] as const)expect(local[key],key).not.toBe(words[key]);
  });
 });

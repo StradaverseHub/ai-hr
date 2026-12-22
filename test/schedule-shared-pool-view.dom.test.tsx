@@ -24,7 +24,7 @@ vi.mock('../packs/attendance/service',()=>({
   workingShiftSchedule:()=>({normalMinutes:480,shiftEnd:'18:00'}),
   legacyOvertimePatternIdForRule:async()=>null,
   // 2f803985 — the Overtime Setting section's owner read.
-  scheduleGroupOvertimeSetting:async()=>({companies:[],saved:null,startsOn:'2030-01-02',scheduled:[],withoutPattern:[],own:[],token:'0'.repeat(64)}),
+  scheduleGroupOvertimeSetting:async()=>({companies:[],saved:null,startsOn:'2030-01-02',scheduled:[],withoutPattern:[],used:false,own:[],token:'0'.repeat(64)}),
   // 94b2edd0 — the switch-over panel, drawn only with ?switch=.
   overtimeRulesSwitchView:async()=>null,OvertimeRulesSwitchRefused:class extends Error{},
 }));
