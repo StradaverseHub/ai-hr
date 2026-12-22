@@ -104,7 +104,8 @@ describe('an approver outside the reporting line', () => {
     expect((await page(f.daniel.ctx, { task: 'leave', requestId: id })).redirect, 'a link to it does not exist').toContain('404');
     await decideLeave(f.hr, { leaveRequestId: id, decision: 'approved' });
 
-    for (const params of [{}, { task: 'leave', requestId: id }]) {
+    const visits: Params[] = [{}, { task: 'leave', requestId: id }];
+    for (const params of visits) {
       const { tree } = await page(f.daniel.ctx, params), row = rowOf(tree, id);
       expect(row, 'the request is listed').toBeDefined();
       const shown = text(row);
