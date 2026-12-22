@@ -49,6 +49,7 @@
  "attendanceWorkflowCatalogueTx",
  "attendanceWorkflowForTx",
  "attendanceWorkflowsForTx",
+ "autoPreplannedPlanOutdatedTx",
  "breakMinutesOf",
  "bucketForRate",
  "bucketOf",
