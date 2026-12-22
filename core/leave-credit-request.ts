@@ -137,7 +137,8 @@ export type LeaveCreditRowInput = {
    * day … regardless of the Day Type." A field the form no longer offers is removed rather than left
    * optional, so a caller that still sends one fails to compile instead of being quietly ignored.
    */
-  /** The claimed window. EVERY day type carries one since r358. */
+  /** The window HR types on Add Replacement Credit (`grantLeaveCreditRows`, D5). An employee's own request reads its
+   *  window from attendance (29246f3d Point 2), so on that path these two are accepted and never read. */
   claimStart?: string;
   claimEnd?: string;
 };
@@ -197,19 +198,6 @@ async function prepareLeaveCreditInput(ctx:SessionContext,p:SubmitLeaveCreditInp
   if (p.rows.length === 0) throw new ReplacementRequestInvalidError('Add at least one worked date.');
   for (const r of p.rows) {
     if (!isLeaveCreditDayType(r.dayType)) throw new ReplacementRequestInvalidError('Choose a day type for every date worked.');
-    // r358 — EVERY day type, not just an ordinary one. The message no longer says "after your scheduled
-    // shift end", because on the other three there is no scheduled end to be after: the whole entered
-    // window is the claim.
-    if (!r.claimStart || !r.claimEnd)
-      throw new ReplacementRequestInvalidError(`Enter the start and end time claimed for ${r.workedDate}.`);
-    // The owner's validation rule, and the one place it can be stated for all four types. An EMPTY window
-    // is refused here; a window whose end reads earlier than its start is NOT, because that is how a shift
-    // across midnight is entered and `assessExtendedClaim` has rolled it to the following day since r353.
-    // Refusing it would delete the night-shift claim this item exists to make possible. Reported back on
-    // the item as a deviation from the letter of "if Extended End is earlier than Extended Start, display
-    // an error", with this reason.
-    if (r.claimStart === r.claimEnd)
-      throw new ReplacementRequestInvalidError(`The start and end time claimed for ${r.workedDate} are the same.`);
   }
 
   const mismatches = adjudicateDayTypes(
@@ -221,17 +209,13 @@ async function prepareLeaveCreditInput(ctx:SessionContext,p:SubmitLeaveCreditInp
   // The unit is DERIVED and always 'day'. Both halves of the table credit in days — a non-working day
   // because it is claimed as a day, an ordinary day because r334's tier ladder answers 0.5 or 1.0 and never
   // a proportion — so there is nothing left for an Hour request to mean. r336's reasoning, unchanged.
-  // r358 — ONE SHAPE FOR ALL FOUR TYPES: a window, and no declared days. The credit for a non-working day
-  // is derived from the window by the same tier ladder an ordinary day uses, inside
-  // `submitReplacementLeaveRequest`, which is where the company's thresholds are already in hand. The day
-  // type still picks the crediting ROUTE through `sourceTypeForDayType` — see its header for why those are
-  // two different questions now.
+  // r358 — ONE SHAPE FOR ALL FOUR TYPES, credited by the same tier ladder inside `submitReplacementLeaveRequest`, which
+  // is where the company's thresholds are already in hand. The day type still picks the crediting ROUTE through
+  // `sourceTypeForDayType` — see its header for why those are two different questions now.
+  // 29246f3d Point 2 — a line is its date and its route. The posted times stop here: the window comes from attendance.
   const lines: ReplacementRequestLineInput[] = p.rows.map((r) => ({
     workedDate: r.workedDate,
     sourceType: sourceTypeForDayType(r.dayType),
-    workedDayKind: r.dayType,
-    fromTime: r.claimStart,
-    toTime: r.claimEnd,
   }));
 
   return {
