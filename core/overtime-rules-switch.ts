@@ -49,7 +49,8 @@ export type OvertimeRulesSettings={groups:OvertimeRulesGroup[];
  live:{versionId:string;patternId:string;name:string;rules:OvertimePatternCalculationRules|null}[];
  digest:string};
 /** Everything that decides the company's overtime rules on `effectiveFrom`, with one digest over it: the latest revision of every
- * Schedule Group, every live Eligibility assignment and version of its Overtime Patterns, and the closed pay months. The check
+ * Schedule Group, every live Eligibility assignment and version of its Overtime Patterns, and the closed pay months (a month
+ * reopened and closed again is not the one that was checked). The check
  * stores the digest; the switch compares it again under the overtime configuration lock. Four statements, however many groups. */
 export async function overtimeRulesSettingsTx(tx:Tx,ctx:SessionContext,p:{companyId:string;effectiveFrom:string}):Promise<OvertimeRulesSettings>{
  const r=attendanceGroupPolicyRevision;
@@ -68,11 +69,11 @@ export async function overtimeRulesSettingsTx(tx:Tx,ctx:SessionContext,p:{compan
    and exists(select 1 from overtime_pattern_version_company co where co.version_id=a.version_id and co.company_id=${p.companyId}::uuid)
   order by a.id limit ${MAX_PATTERN_ROWS+1}`));
  if(assignments.length>MAX_PATTERN_ROWS)throw new Error('This company has more Overtime Pattern assignments than one check supports.');
- const months=Array.from(await tx.execute<{period:string}>(sql`select distinct b.pay_period as period from payroll_batch b
+ const closed=Array.from(await tx.execute<{period:string;stamp:string}>(sql`select b.pay_period as period,md5(string_agg(concat_ws(':',b.id,extract(epoch from b.closed_at)),',' order by b.id)) as stamp from payroll_batch b
   where b.tenant_id=${ctx.tenantId}::uuid and b.company_id=${p.companyId}::uuid and b.status='closed' and b.pay_period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
-   and b.pay_period<=${todayInKualaLumpur().slice(0,7)} order by b.pay_period desc limit 3`),row=>row.period);
+   and b.pay_period<=${todayInKualaLumpur().slice(0,7)} group by b.pay_period order by b.pay_period desc limit 3`)),months=closed.map(row=>row.period);
  const live=[...new Map(assignments.filter(row=>row.live).map(row=>[row.version_id,{versionId:row.version_id,patternId:row.pattern_id,name:row.name,rules:row.rules}])).values()];
- const digest=createHash('sha256').update(JSON.stringify([p.companyId.toLowerCase(),p.effectiveFrom,months,groups.map(row=>[row.ruleId,row.revisionId]).sort(),
+ const digest=createHash('sha256').update(JSON.stringify([p.companyId.toLowerCase(),p.effectiveFrom,closed.map(row=>[row.period,row.stamp]),groups.map(row=>[row.ruleId,row.revisionId]).sort(),
   assignments.map(row=>[row.id,row.version_id,row.stamp])])).digest('hex');
  return {groups,months,live,digest};
 }
