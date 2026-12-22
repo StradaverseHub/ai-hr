@@ -8,7 +8,8 @@
  * `OVERTIME_RULES_GUARD {json}` lines for the record.
  *
  * app.guard_attendance_policy_switch_rows() asks in the same way, for all the Overtime Settings a save adds, whether each company
- * is switched over: it is tested the same way, for one company and for twelve. All names are invented. */
+ * is switched over: it is tested the same way, for one company and for twelve, and for one group of a switched company and for twelve.
+ * All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -184,23 +185,38 @@ describe('10420: whether a company is switched over is asked once per save',()=>
   expect(await refusal(withTenant(ctx,tx=>save(tx,ctx,[{companyId:switched,ruleId:other,ordinal:1,policy:manual}])))).toMatch(/^23514 This company takes its overtime rules/);
   must(await asApp(ctx,'1',tx=>save(tx,ctx,[{companyId:switched,ruleId:other,ordinal:1,policy:two}])));
  },60_000);
- it("works out the person's companies as often for 12 companies as for 1",async()=>{
-  const cost=async(persona:'group'|'multi',companies:number,guard:'installed'|'previous')=>{
-   const ctx=session(persona),measured=must(await asApp(ctx,'1',async tx=>{
-    if(guard==='previous')await withPreviousSettingGuard(tx);
-    const before=await accessCalls(tx),started=performance.now();
-    await save(tx,ctx,free.slice(0,companies).map(companyId=>({companyId,ruleId,ordinal:1,policy:manual})));
-    const ms=Math.round(performance.now()-started),after=await accessCalls(tx);
-    return {companies:after.companies-before.companies,ms};
-   }));
-   console.log('OVERTIME_RULES_GUARD '+JSON.stringify({table:'setting',persona,rows:companies,guard,...measured}));
-   return measured.companies;
-  };
+ /** Saves these settings in one statement as this administrator, in a transaction that is rolled back. */
+ async function cost(persona:'group'|'multi',what:string,settings:readonly Setting[],guard:'installed'|'previous'){
+  const ctx=session(persona),measured=must(await asApp(ctx,'1',async tx=>{
+   if(guard==='previous')await withPreviousSettingGuard(tx);
+   const before=await accessCalls(tx),started=performance.now();
+   await save(tx,ctx,settings);
+   const ms=Math.round(performance.now()-started),after=await accessCalls(tx);
+   return {companies:after.companies-before.companies,ms};
+  }));
+  console.log('OVERTIME_RULES_GUARD '+JSON.stringify({table:'setting',what,persona,rows:settings.length,guard,...measured}));
+  return measured.companies;
+ }
+ it("a save works out the person's companies as often for 12 companies as for 1",async()=>{
+  const settings=free.slice(0,12).map((companyId):Setting=>({companyId,ruleId,ordinal:1,policy:manual}));
   for(const persona of ['group','multi'] as const){
-   const one=await cost(persona,1,'installed');
+   const one=await cost(persona,'companies',settings.slice(0,1),'installed');
    expect(one,persona+': the measure sees the access rule').toBeGreaterThan(0);
-   expect(await cost(persona,12,'installed'),persona).toBe(one);
-   expect(await cost(persona,12,'previous')-await cost(persona,1,'previous'),persona+': the previous guard').toBeGreaterThanOrEqual(11);
+   expect(await cost(persona,'companies',settings,'installed'),persona).toBe(one);
+  }
+ },120_000);
+ it("the switch-over works out the person's companies as often for 12 groups as for 1",async()=>{
+  const f:FixtureScope={b,ctx:session('group'),day},companyId=free.at(-1)!,groups:string[]=[];
+  for(let i=1;i<=12;i++)groups.push(await scheduleGroup(f,`Fictional switched group ${String(i).padStart(2,'0')}`));
+  await withTenant(f.ctx,tx=>tx.insert(attendanceGroupPolicyRevision).values(groups.map(id=>({tenantId:b.tenantId,companyId,ruleId:id,ordinal:1,effectiveFrom:day(1),policy:manual,reason:'Fictional setting',createdByUserId:f.ctx.userId!}))));
+  await insertSwitch(f,{companyId,effectiveFrom:day(5),comparisonId:await switchCheck(f,{companyId,effectiveFrom:day(5),groups:[]})});
+  const settings=groups.map((id):Setting=>({companyId,ruleId:id,ordinal:2,policy:two}));
+  for(const persona of ['group','multi'] as const){
+   const one=await cost(persona,'groups',settings.slice(0,1),'installed');
+   expect(one,persona+': the measure sees the access rule').toBeGreaterThan(0);
+   expect(await cost(persona,'groups',settings,'installed'),persona).toBe(one);
+   // The first draft of the guard fails the line above: it asked for the switch, and so for the companies, on every group.
+   expect(await cost(persona,'groups',settings,'previous')-await cost(persona,'groups',settings.slice(0,1),'previous'),persona+': the previous guard').toBeGreaterThanOrEqual(11);
   }
  },120_000);
 });
