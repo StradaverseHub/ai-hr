@@ -275,12 +275,19 @@ export async function listSubmissions(s: SessionContext, p: SubmissionListFilter
   }, { readOnlySnapshot: true });
 }
 
-/** The names of the payroll cycles of the companies the caller administers, for the review list's filter. */
-export async function reviewCycleNames(s: SessionContext): Promise<string[]> {
+/** What the HR list opens with, in one statement: the companies the caller administers payroll for, the names of their
+ *  payroll cycles (for the filter; each company has its own row for one), and whether the caller has a page of their own. */
+export type ReviewFilters = { companies: { id: string; name: string }[]; cycles: string[]; myPage: boolean };
+export async function reviewFilters(s: SessionContext): Promise<ReviewFilters> {
+  if (!s.userId) return { companies: [], cycles: [], myPage: false };
   return withTenant(s, async (tx) => {
-    const rows = await tx.execute<{ name: string }>(sql`select min(y.name) as name from payroll_cycle y where y.tenant_id = ${s.tenantId}::uuid
-      and y.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) and y.archived_at is null group by lower(y.name) order by lower(y.name) limit 200`);
-    return rows.map((r) => r.name);
+    const [r] = await tx.execute<{ companies: { id: string; name: string }[] | null; cycles: string[] | null; my_page: boolean }>(sql`
+      select (select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.legal_name) order by c.legal_name, c.id)
+          from company c where c.id = any ((select app.payroll_txn_review_company_ids())::uuid[])) as companies,
+        (select jsonb_agg(y.name order by lower(y.name)) from (select min(name) as name from payroll_cycle where tenant_id = ${s.tenantId}::uuid
+          and company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) and archived_at is null group by lower(name) order by lower(min(name)) limit 200) y) as cycles,
+        app.payroll_txn_my_page_available() as my_page`);
+    return { companies: r?.companies ?? [], cycles: r?.cycles ?? [], myPage: r?.my_page === true };
   }, { readOnlySnapshot: true });
 }
 

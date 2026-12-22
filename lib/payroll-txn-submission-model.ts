@@ -2,9 +2,10 @@
  * Board 6e7d2d2f (stage 1) — Payroll > Transaction Submission: the dependency-free rules shared by the screens, the
  * Excel template and the service (core/payroll-txn-submission.ts). No database, no React.
  *
- * A submission is one company and one payroll month, keyed by a non-HR submitter who holds a grant for that company
- * and the Pay Items on it. HR reviewers of the company decide; only a reviewer who did not submit it may confirm it,
- * and only confirmed rows are transferred into Individual Transaction (source 'submission', one row per line).
+ * A submission is one company, one payroll month and one payroll cycle, keyed by a submitter a payroll administrator named
+ * in a configuration (core/payroll-txn-submission-config.ts). The company's payroll administrators review it; none acts on
+ * their own submission or on one with their own pay, and only confirmed rows are transferred into Individual Transaction
+ * (source 'submission', one row per line).
  */
 import { TXN_UNITS, isTxnUnit, type TxnUnit } from './payroll-transaction-units';
 
@@ -37,6 +38,8 @@ export function canTransition(actor: SubmissionActor, from: SubmissionStatus, to
 export const isEditableBySubmitter = (status: SubmissionStatus) => status === 'draft' || status === 'returned';
 /** Statuses waiting for a reviewer (the Review & Confirmation queue's default view). */
 export const REVIEW_QUEUE_STATUSES: readonly SubmissionStatus[] = ['submitted', 'resubmitted', 'in_review', 'confirmed', 'partly_transferred'];
+/** Statuses that can still change: neither transferred in full nor rejected or withdrawn. */
+export const isOpenSubmission = (status: SubmissionStatus) => status === 'draft' || status === 'returned' || REVIEW_QUEUE_STATUSES.includes(status);
 export const isTransferable = (status: SubmissionStatus) => status === 'confirmed' || status === 'partly_transferred';
 
 /** TS-2026-00042: tenant-wide sequence per calendar year of creation. */
