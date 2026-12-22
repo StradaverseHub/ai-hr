@@ -3,6 +3,7 @@
  *  - the decide controls follow whose turn it is, for every kind of step, and nobody else gets them;
  *  - an approver outside the reporting line gets one row with the approved fields, no profile or document link and no
  *    unpaid split, whole or date by date, for a request and for a cancellation;
+ *  - a stand-in gets the cancellation that waits for the person they stand in for in the same row (migration 10500);
  *  - afterwards they land on Approval History, which shows their own decision with the leave dates and nothing more;
  *  - what the page costs an approver with one assigned request (budget). */
 import { createElement } from 'react';
@@ -131,6 +132,25 @@ describe('an approver outside the reporting line', () => {
     expect(text(rowOf(tree, id))).toContain('Contoh Retail Sdn Bhd');
     expect(links(rowOf(tree, id)).filter((href) => /personnel|attachment/.test(href))).toEqual([]);
     expect(idsWithControls(tree)).toEqual([id]);
+  });
+
+  it('a stand-in for the manager gets the cancellation that waits for them, on the page and from its notice', async () => {
+    const sara = await f.hire('Sara Standin'), other = await f.hire('Other Employee');
+    await f.coverFor(f.manager, sara);
+    await f.levels(['direct_manager']);
+    const id = await f.apply(f.nurul);
+    await decideLeave(f.manager.ctx, { leaveRequestId: id, decision: 'approved' });
+    const cancellation = await f.cancel(f.nurul, id, [addDays(MON, 2)]);
+    const visits: Params[] = [{}, { task: 'leaveCancellation', requestId: cancellation }];
+    for (const params of visits) {
+      const { tree } = await page(sara.ctx, params), row = rowOf(tree, cancellation);
+      expect(row, 'the cancellation is listed').toBeDefined();
+      for (const fact of ['Nurul Aina', 'Annual', 'The wedding moved']) expect(text(row)).toContain(fact);
+      expect(JSON.stringify(row)).toContain('approvals.approve');
+      expect(links(row).filter((href) => /personnel/.test(href))).toEqual([]);
+      expect(all(tree, 'tr').filter((r) => String(r.props?.id ?? '').length > 0)).toHaveLength(1);
+    }
+    expect((await page(other.ctx, visits[1])).redirect, 'the same link for a colleague').toContain('404');
   });
 
   it('a manager of another team gets it beside their own team\'s requests', async () => {
