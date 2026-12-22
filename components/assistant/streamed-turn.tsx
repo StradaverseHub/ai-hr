@@ -35,7 +35,7 @@ export type StreamedAsk=Readonly<{reply:LauncherReply;
 export type StreamedCopy=Readonly<{error:(code:string)=>string;dropped:string}>;
 
 /** One turn through the streamed route. Null when the server would not stream it: ask through the chat action instead. */
-export async function askStreamed(input:Readonly<{question:string;previousConversationToken?:string}>,onView:(view:TurnStreamView)=>void,copy:StreamedCopy):Promise<StreamedAsk|null>{
+export async function askStreamed(input:Parameters<typeof streamTurn>[0],onView:(view:TurnStreamView)=>void,copy:StreamedCopy):Promise<StreamedAsk|null>{
  let last='';
  const outcome=await streamTurn(input,view=>{last=view.text;onView(view);});
  if(outcome.kind==='unavailable')return null;

@@ -2638,8 +2638,9 @@ One read and one team. No migration, and it grants nothing.
   loop's own rule for "decided" (a decision recorded for the current end date). A resignation that is pending or an
   ended employment is left out. Passports are the recorded expiry on the employee's statutory record, read as the
   caller under row-level security. "Today" is the HR date.
-- Only an administrator of the company may read it, and the database decides that (`app.is_admin_for`). Anyone else,
-  and a company that does not exist, is refused rather than answered as empty.
+- Only an administrator who may view the company's employee records may read it: `app.is_admin()`, then the Workforce
+  owner's company check, as the first bullet says. Anyone else, and a company that does not exist, is refused rather
+  than answered as empty.
 - The Compliance team (`COMPLIANCE_TEAM`): one agent, the Watcher, which only reads, and one loop, Deadlines, of four
   stages. It finds the deadlines and checks the records kept for them; following up and recording the outcome (the
   probation decision on its review, a renewed passport's details) are a person's, with no tool. Its loop does not run
@@ -2724,3 +2725,134 @@ Phase 3 starts with On/Off Boarding. One read, no change, no team, no screen and
   not tools.
 - The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
   approval of these fields.
+
+### P3-2 The Recruitment pack and its first reads
+
+Owner, 22 December 2026: "Build the next slice". Two reads, no change, no team, no screen and no migration.
+
+- **Which pages.** The recruiter's and hiring manager's pages sit under one menu row (`/recruitment`), which the menu
+  shows to recruitment administrators and to anyone on a job team, scheduled to interview or asked to approve, looked
+  up per person (`recruitmentTeamPresence`). No menu area for tools expresses that: `own_record` would offer the tools
+  to every employee, and `admin` is not the row's rule. Their overview and job list also check each company one by one.
+  So the first reads are the employee's own referral pages, My referrals (`/me/referrals`), whose owners already answer
+  each person with their own data through the 5857 definer functions. The area is `own_record`, and the tools are
+  offered only while the billable Recruitment module is active.
+- `recruitment.own_referrals` wraps `myReferrals` (My referrals tab). Audience `visible_scope`, because each row is about
+  an outside person, the candidate. Newest first, at most fifty:
+  - `referrals` (full), each with `candidate` (name, `minimum`: always a placeholder the person sees restored; none
+    once the candidate's data was removed), `job` (label, `minimum`, sensitive-label screen), `referredOn` (date,
+    `minimum`, the Kuala Lumpur day from the HR date owner), `status` (enum, full: in review, interviewing, offer,
+    hired, not progressing, removed) and `reward` (enum, full: none, if hired, waiting, approved, sent, not payable);
+  - `moreReferrals` (boolean, full).
+- `recruitment.referral_jobs` wraps `referralPortal` (the portal tab). Audience `self`: the jobs are company postings
+  about no person. In the portal's own order, at most fifty:
+  - `eligible` (boolean, full): whether the caller may refer anyone;
+  - `jobs` (full), each with `title` (label, `minimum`, sensitive-label screen), `employmentType` (enum, full),
+    `recruitmentType` (enum, full) and `hasReward` (boolean, full);
+  - `moreJobs` (boolean, full).
+- **Never sent:** record ids, job numbers, the company, the work location, job levels and description HR typed, every
+  reward amount, currency and pay month, and anything about a candidate beyond the held name: the owners return no
+  e-mail, phone, resume, reason or HR note, and the contracts map only the fields above.
+- The pack's drift guard (`test/recruitment-pack-drift.test.ts`) now counts `tools.ts` as declared pack surface beside
+  the facade and the client-safe wiring, so `packs/register-tools.ts` may load it; a new check pins the tools file's own
+  imports of the pack to `./service`. The allowlist stays empty.
+- Like My referrals itself, the reads answer a person with no active employment in a company with Recruitment with
+  "may not refer" and nothing else; the menu hides the row from them, the catalogue (which reads no per-person query)
+  does not.
+- Still pending: every other recruitment read and every change, including referring a candidate (the form takes the
+  candidate's contact details, a typed reason and a file); the recruiter's, hiring manager's and interviewer's pages until
+  a menu area can express the Recruitment row's rule; and the public careers and agency pages, which have no login.
+  Functions that only run inside a caller's transaction are marked as not tools.
+- The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
+  approval of these fields.
+
+### P2-7 Ask on every page (web)
+
+Owner, 22 December 2026, on the plan "Ask on every page" (the floating chat moves from its old chat-only reads onto the
+five fixed tools, reaches only tools the person's own menu offers, and turns a change into a card they confirm; staging
+only, off by default): "Build as recommended (Recommended)".
+
+- **D1, the tools.** On a switched-on company the floating chat's turn offers the five fixed tools (`find`, `describe`,
+  `read`, `preview`, `run`; `core/tool-catalogue/fixed-tools.ts`) and `final_answer`, bound for the caller by
+  `core/teras-wiring/fixed-tools.ts`. Each turn opens one tool session as the caller for the chat's company, so every
+  name the model gives is looked up in the caller's own menu-scoped catalogue: a tool outside the menu answers as no
+  tool at all, and another company opens an empty session. The model never types a record id. A raw id in any input is
+  refused, a record is named only by a handle this turn's disclosure issued for that same input, and the server fills
+  `employmentId` (the caller's own, for a tool of their own pages), `companyId` and `companyIds` (the chat's company).
+  With the switch off, or on a turn it does not cover, the old chat answers exactly as before; the old stack stays as
+  the fallback.
+- **D2, the model.** This is the chat's own model choice. The agent runner, its planner and `agent_planner_step_v1` are
+  untouched; nothing was approved.
+- **D3, changes.** `run` answers with a card only where the chat already draws one (`CHAT_CHANGE_CONTRACTS`: the Leave
+  changes), through the checkpoint as a person's run at "Ask first"; the person confirms on the card. Any other change
+  answers with what it would do and its menu page, with no database read and no card. There are no new card kinds.
+- **D4, the page.** The browser sends only the open page's menu area (`own_record`, `team`, `approvals`, `admin` or
+  none; `lib/ai/page-menu-area.ts`, kept equal to the menu by test). It only puts `find`'s matches of that area first,
+  over the same matches. No path, record id or anything on the screen is sent, and the area is never given to the model.
+- **D5.** Web only. Mobile is the next slice.
+- **The switch.** `AIHR_ASK_EVERY_PAGE_COMPANIES`, a server setting listing company ids, unset (off) by default. Any
+  malformed entry turns it off for everyone. A database switch would need a migration, which this slice avoids. It
+  applies only on the conversation harness route (the conversation switch is on), to floating-chat turns (the workspace
+  Ask is unchanged), never with an attached file, and only while the contract is approved. On a listed company whose
+  contract is not approved, the chat answers the usual way and says so under the reply
+  (`aiCentre.conversation.askPage.unavailable`); never an error page.
+- **The provider-data contract `ask_page_turn_v1`** (`lib/ai/ask-page-policy.ts`) is declared for `hr_assistant` and
+  **not approved**: there is no record in `provider-data-approvals.ts`, so the gateway refuses every send as
+  unreviewed. It is the harness turn's conversion (`teras_harness_turn_v1`) with two rules added. It declares only the
+  six tools above. A request whose tool results or declarations hold a record id is refused whole, never cleaned. What a
+  request sends, by class:
+  - **closed references:** the spec's `fixedTools` instructions, the fixed tools' definitions, and from the caller's own
+    catalogue only what `find` and `describe` return (tool names, purposes, input schemas without patterns, output field
+    paths and classes, checkpoint facts, menu page paths), refusal codes, and a `run` answer's kind and page;
+  - **the person's own words**, screened, and the model-side history, as on every chat turn;
+  - **read and preview outputs**, disclosed by each contract's own fields with the turn's ledger and S6b policy
+    (`discloseFixedReply`): `full` sent and screened; `bands` as a placeholder and its band; `minimum` kept for the
+    person's own records and a placeholder about anyone else; a type name by its sensitive mark; a marked record id as a
+    handle.
+  - **Never sent:** record ids, employee or case numbers, typed notes and reasons, undeclared and `never` fields, and the
+    page the person has open.
+- **Spec v35** adds a `fixedTools` section (instructions and the link retry note) used only on these turns. Every other
+  section, and so every native turn, is v34's. The runner gains two hooks for a fixed-tools binding: it discloses its own
+  result with the turn's ledger and policy (a failure withholds the result), and a result names the read it counts as
+  (the catalogue tool), so that read's figures are restored for the person on a fixed-tools turn only.
+- **Statements per question**, besides the owners' own: the session (one transaction, one statement) and the policy
+  (one transaction, two statements), the same for every role; the caller's own employment (one read-only transaction,
+  at most once a turn, only when needed); a card is the checkpoint's one prepare transaction. `find`, `describe` and a
+  page-only `run` read nothing. No read takes a lock (`test/ask-page-db.test.ts` counts them).
+- **Not reachable yet:** team tools that take `employmentIds`, and Leave cancel and decide, whose request ids no read
+  marks for a handle; the AI Centre's per-read function switches (the turn-level stop and gateway checks apply); the
+  administrator name release of the native reads (names stay placeholders, the stricter way).
+- **Pending:** the owner's staging re-bind for `ask_page_turn_v1` and the provider-data manifest (the coordinator's);
+  sign-off of the spec v35 and runner hooks, the drift-pin updates (`fixed-tools.ts` importing the catalogue and the
+  checkpoint) and the note's wording and translations; mobile (D5); and removing the old chat once this path has proved
+  itself.
+
+### P3-3 The Joiners and leavers team, first part
+
+Owner, 22 December 2026: "Build the next slice". Like the Employee service (P2-3) and Compliance (P2-4) teams:
+`core/teams/definitions.ts` says what the team is (`JOINERS_LEAVERS_TEAM`), and AI Centre › Operations › Teams shows it.
+It grants nothing. No new contract, no new output field, no migration and no change to the pack catalogue.
+
+- One agent, the Coordinator, which only reads. From the live On/Off Boarding work (`lifecycle.my_work`, P3-1) it
+  gathers the open tasks and item returns on joiners' and leavers' cases that wait on the person it works for, soonest
+  due first, with what is overdue. It checks the documents kept on a joiner's record (`employees.documents`). It
+  changes nothing, so there is no Clerk in this part: no On/Off Boarding change contract exists yet for one to prepare.
+- Two loops, ten stages:
+  - Onboarding: gather the joiners' work (Coordinator, `lifecycle.my_work`); check the joiner's documents
+    (Coordinator, `employees.documents`); do the tasks (a person); approve the case (a person).
+  - Offboarding: gather the leavers' work (Coordinator, `lifecycle.my_work`); confirm the last day (a person); track
+    item returns (Coordinator, `lifecycle.my_work`); remove access (a person); settle final pay (a person); approve the
+    case (a person).
+- Every decision is a person's, with no tool: approving a case, the last day, final pay and removing access, and the
+  tasks themselves. Every stage names only read contracts on main; none is a decision contract or one an agent skill
+  may never name (test/payroll-team.test.ts).
+- Its loops do not run yet, so its stages show no state, and the page reads nothing more for it. It has no stored
+  settings: `TEAM_KEYS` stays Payroll only.
+- What the Coordinator can see is what `lifecycle.my_work` gives the person it works for: the tasks and item returns
+  assigned to them on other people's cases, and their own case. A joiner's documents HR sent and the equipment handed
+  over are on the joiner's own case only, and `lifecycle.my_work` sends no record id, so a case is not yet linked to the
+  employee's record for the document check, as with the Compliance team's deadlines.
+- Not in this part: running the loops; an agent skill for the team (a new one is an owner decision); the HR registers
+  (New Joiners and Leavers) as a read, which would give HR every case and not only the work assigned to them; any
+  change to tasks, item returns, documents or cases, and so a Clerk; reminders; requisitions and assets; and the
+  resignation journey.

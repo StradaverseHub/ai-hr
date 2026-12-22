@@ -60,7 +60,7 @@ import {canonicalJson,type Proposal} from '../proposals/proposal';
 import {prepareChatChange,type ChatChangePrepared,type ChatChangeRequest} from '../change-cards/prepare';
 import type {ChatChangeCard} from '../change-cards/card';
 import {HARNESS_SPEC} from './spec';
-import type {TurnDisclosure} from './disclosure';
+import type {DisclosureApplied,DisclosureLedger,TurnDisclosure} from './disclosure';
 import {readTurnDisclosure} from './turn-disclosure';
 import {PRODUCT_CAPABILITIES_SPEC,productCapabilities} from '../product-context/capability-catalogue';
 import {chatImportKindsFor} from '../chat-import/kinds';
@@ -75,7 +75,10 @@ export type ToolRun=Readonly<{ok:boolean;content:unknown;refusal?:string;suggest
  /** A signed proposal the native preparer issued for this suggestion (never shown to the model). */
  proposal?:Proposal;
  /** AI-native S3b: the checkpoint card prepared for this suggestion (never shown to the model). */
- change?:ChatChangeCard}>;
+ change?:ChatChangeCard;
+ /** AI-native P2-7 (spec v35): the name this result counts as a read under, in place of the binding's name; null when it
+  * is not a read (the fixed tools' find and describe). Absent (every native binding): the binding's name. */
+ readAs?:string|null}>;
 export type ToolBinding=Readonly<{name:string;kind:ToolKind;entity:EntityId|null;spec:AiToolSpec;
  /** Inputs that take a record handle from an earlier result in this turn. */
  identifierInputs:readonly string[];
@@ -88,6 +91,12 @@ export type ToolBinding=Readonly<{name:string;kind:ToolKind;entity:EntityId|null
  /** Spec v23: a topic tool's result is disclosed under the entity of the topic its validated input names
   * (core/semantic-model/topic-tools.ts), never one entity for the whole tool. Absent: `entity` above. */
  entityOf?(input:Record<string,unknown>):EntityId|null;
+ /** AI-native P2-7 (spec v35): a binding that discloses its own result. The fixed tools (core/teras-wiring/fixed-tools.ts)
+  * answer with a contract's declared fields, which no semantic entity describes, so they are disclosed by the contract's
+  * own classes (core/tool-catalogue/disclose.ts) with THIS turn's ledger and disclosure policy, which the runner hands
+  * over: one ledger, one policy and one set of rules for the turn. The runner uses it in place of discloseToolOutput and
+  * treats a throw as a failed source. Absent (every native binding): nothing changes. */
+ disclose?(content:unknown,ledger:DisclosureLedger,policy:TurnDisclosure):Readonly<{value:unknown;applied:DisclosureApplied}>;
  run(input:Record<string,unknown>):Promise<ToolRun>}>;
 /** `personWords` is the person's own question this turn, never model text (core/proposals/suggested.ts). */
 export type ToolScope=Readonly<{companyId:string;locale?:string;personWords?:string;
