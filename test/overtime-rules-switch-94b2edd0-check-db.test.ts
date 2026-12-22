@@ -5,7 +5,8 @@
  *    overtime or payroll is written. The switch then starts on its date; earlier days keep their calculation.
  *  - Pattern rules that differ: the report shows the paid and the proposed minutes and money of independent arithmetic, and the
  *    switch waits until the difference is accepted with a reason.
- *  - An employee no pattern matches is a difference with its reason, never "no overtime".
+ *  - An employee no pattern matches is a difference with its reason, never "no overtime". What an unready pattern, a quantity or
+ *    an uncompared day does to the check is in overtime-rules-switch-94b2edd0-proof-db.test.ts.
  *  - The switch is refused for a past or present date, before a setting that is still to start, and once anything the check
  *    read has changed: a group's setting, a pattern's Eligibility, a closed month closed again.
  *  - A company without closed months, or on Manual only, still switches through an (empty) check.
@@ -25,8 +26,8 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
-import {acceptOvertimeRulesDifferencesAction,startOvertimeRulesCheckAction,switchOvertimeRulesAction} from '../app/admin/attendance/schedule/overtime-switch-actions';
-import {OvertimeRulesSwitchRefused,acceptOvertimeRulesDifferences,overtimeRulesSwitchView,startOvertimeRulesComparison,switchOvertimeRules} from '../packs/attendance/service';
+import {acceptOvertimeRulesDifferencesAction,acceptOvertimeRulesGroupsAction,startOvertimeRulesCheckAction,switchOvertimeRulesAction} from '../app/admin/attendance/schedule/overtime-switch-actions';
+import {OvertimeRulesSwitchRefused,acceptOvertimeRulesDifferences,acceptOvertimeRulesGroups,overtimeRulesSwitchView,startOvertimeRulesComparison,switchOvertimeRules} from '../packs/attendance/service';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {PLAIN_RULES,assignPattern,attendanceAndPayDigest,clockDay,closeMonth,finishJob,insertRevision,moveTo,overtimeEarning,rulesPattern,rulesWorker,scheduleGroup,storedDay,
@@ -83,13 +84,13 @@ describe('94b2edd0 · pattern rules that say what the group says',()=>{
   const {view,report,job}=await check();
   expect(await attendanceAndPayDigest(),'the check is read-only').toEqual(before);
   expect(job.stepsTotal,'one employee, three months').toBe(3);
-  expect(report).toMatchObject({current:true,effectiveFrom:day(SWITCH),employees:1,differing:0,open:0,days:3});
+  expect(report).toMatchObject({current:true,effectiveFrom:day(SWITCH),listed:1,employees:1,differing:0,open:0,days:3,notCompared:{}});
   // The oldest of the four closed months is outside the last three.
   expect([...report.months].sort()).toEqual(periods(WORKED).sort().slice(1));
   // 407 and 137 minutes, each rounded up to 30: 420 + 150 a day, at 30 sen a minute.
   expect(report.rows).toEqual([expect.objectContaining({employmentId,paidMinutes:3*570,proposedMinutes:3*570,differs:false,daysUnavailable:0,amount:'same',
-   paidMinorUnits:3*17_100,proposedMinorUnits:3*17_100,days:[],accepted:null})]);
-  expect(report.plan).toMatchObject({daysOutside:0,groups:[{ruleId,revisionId,patterns:[{state:'same',copy:false}]}]});
+   paidMinorUnits:3*17_100,proposedMinorUnits:3*17_100,days:[],accepted:null,daysCompared:3,notCompared:{},quantities:[]})]);
+  expect(report.groups).toMatchObject([{ruleId,revisionId,state:'ready',accepted:null,patterns:[{state:'same',copy:false}]}]);
   expect(view.suggestedDate).toBe(day(SWITCH));
 
   expect(await switchOvertimeRules(ctx,{companyId:b.companyId,comparisonId:report.id})).toEqual({effectiveFrom:day(SWITCH),groups:2});
@@ -121,7 +122,7 @@ describe('94b2edd0 · pattern rules that differ',()=>{
   await closeMonth(f,day(2).slice(0,7),[employmentId]);moveTo(f,CHECKED);
   const before=await attendanceAndPayDigest(),{report}=await check();
   expect(await attendanceAndPayDigest()).toEqual(before);
-  expect(report).toMatchObject({employees:1,differing:1,open:1,days:1,plan:{groups:[{patterns:[{state:'different',copy:false}]}]}});
+  expect(report).toMatchObject({employees:1,differing:1,open:1,days:1,groups:[{state:'ready',patterns:[{state:'different',copy:false}]}]});
   // Paid 420 + 150; with the pattern's rules 405 + 135. RM 171.00 against RM 162.00.
   expect(report.rows).toEqual([expect.objectContaining({employmentId,paidMinutes:570,proposedMinutes:540,differs:true,daysUnavailable:0,amount:'different',
    paidMinorUnits:17_100,proposedMinorUnits:16_200,accepted:null,days:[{date:day(2),paidMinutes:570,proposedMinutes:540,amount:'different'}]})]);
@@ -143,11 +144,13 @@ describe('94b2edd0 · pattern rules that differ',()=>{
   const {attendance_group_policy_revision:_moved,...kept}=before;void _moved;
   expect(await attendanceAndPayDigest(),'an accepted difference changes no paid day').toMatchObject(kept);
  },240_000);
- it('an employee no pattern matches, and a pattern without Calculation Rules, are differences with their reason',async()=>{
-  const {employmentId}=await company({own:SPLIT,rules:null,worked:[2],assign:false});
+ it('a paid day of an employee no pattern matches is a difference with its reason; it is not a compared day',async()=>{
+  const {ruleId,versionId,employmentId}=await company({own:SPLIT,rules:{...PLAIN_RULES,beforeShift:true,splitAtMidnight:true,rounding:{mode:'up',step:30}},worked:[2],assign:false});
+  // The pattern itself is ready: a colleague who never clocked has it.
+  await assignPattern(f,versionId,[await rulesWorker(f,ruleId,'Fictional second worker')]);
   await closeMonth(f,day(2).slice(0,7),[employmentId]);moveTo(f,CHECKED);
   const {report}=await check();
-  expect(report.plan.groups[0].patterns).toMatchObject([{state:'missing'}]);
+  expect(report).toMatchObject({listed:1,employees:0,days:0,notCompared:{noPattern:1},groups:[{state:'ready',patterns:[{state:'same'}]}]});
   expect(report.rows).toEqual([expect.objectContaining({paidMinutes:570,proposedMinutes:0,differs:true,daysUnavailable:1,amount:'unavailable',paidMinorUnits:null,proposedMinorUnits:null,
    days:[{date:day(2),paidMinutes:570,proposedMinutes:null,amount:'unavailable',reason:'noPattern'}]})]);
   expect(await refusal(switchOvertimeRules(ctx,{companyId:b.companyId,comparisonId:report.id}))).toBe('differences');
@@ -192,20 +195,21 @@ describe('94b2edd0 · what a check authorises',()=>{
   expect(await refusal(startOvertimeRulesComparison(ctx,{companyId:otherCompany,effectiveFrom:day(SWITCH)}))).toBe('nothingToSwitch');
   const {report,job}=await check();
   expect(job.stepsTotal).toBe(0);
-  expect(report).toMatchObject({months:[],employees:0,differing:0,open:0,days:0,rows:[],current:true,plan:{groups:[],daysOutside:0}});
+  expect(report).toMatchObject({months:[],listed:0,employees:0,differing:0,open:0,days:0,rows:[],current:true,groups:[],notCompared:{}});
   expect(await switchOvertimeRules(ctx,{companyId:b.companyId,comparisonId:report.id})).toEqual({effectiveFrom:day(SWITCH),groups:1});
  },120_000);
 });
 
 describe('94b2edd0 · who may switch a company over',()=>{
  it('an administrator of another company is refused at every step, also by a forged post; that company\'s own administrator is not',async()=>{
-  const {employmentId}=await company({own:SPLIT,rules:{...PLAIN_RULES,beforeShift:true,splitAtMidnight:true},worked:[2]});
+  const {ruleId,employmentId}=await company({own:SPLIT,rules:{...PLAIN_RULES,beforeShift:true,splitAtMidnight:true},worked:[2]});
   await closeMonth(f,day(2).slice(0,7),[employmentId]);moveTo(f,CHECKED);
   const {report}=await check();expect(report.open).toBe(1);
   const target={companyId:b.companyId,comparisonId:report.id};
   expect(await refusal(overtimeRulesSwitchView(otherAdmin,b.companyId))).toBe('outside');
   expect(await refusal(startOvertimeRulesComparison(otherAdmin,{companyId:b.companyId,effectiveFrom:day(SWITCH)}))).toBe('outside');
   expect(await refusal(acceptOvertimeRulesDifferences(otherAdmin,{...target,employmentIds:[employmentId],reason:'Fictional forged reason'}))).toBe('outside');
+  expect(await refusal(acceptOvertimeRulesGroups(otherAdmin,{...target,ruleIds:[ruleId],reason:'Fictional forged reason'}))).toBe('outside');
   expect(await refusal(switchOvertimeRules(otherAdmin,target))).toBe('outside');
   // Their own company with this company's report: the report is not theirs.
   expect(await refusal(acceptOvertimeRulesDifferences(otherAdmin,{companyId:otherCompany,comparisonId:report.id,employmentIds:[employmentId],reason:'Fictional forged reason'}))).toBe('notFinished');
@@ -217,11 +221,13 @@ describe('94b2edd0 · who may switch a company over',()=>{
   const outside={ok:false,code:'outside',error:''};
   expect(await startOvertimeRulesCheckAction(b.companyId,day(SWITCH))).toEqual(outside);
   expect(await acceptOvertimeRulesDifferencesAction(b.companyId,report.id,[employmentId],'Fictional forged reason')).toEqual(outside);
+  expect(await acceptOvertimeRulesGroupsAction(b.companyId,report.id,[ruleId],'Fictional forged reason')).toEqual(outside);
   expect(await switchOvertimeRulesAction(b.companyId,report.id)).toEqual(outside);
   // An employee, and nobody, never reach the owner.
   for(const session of [{...ctx,userId:otherAdmin.userId,roles:['employee'],grants:[{role:'employee',companyId:null}]},null]){
    state.session=session;
-   for(const post of [()=>startOvertimeRulesCheckAction(b.companyId,day(SWITCH)),()=>acceptOvertimeRulesDifferencesAction(b.companyId,report.id,[employmentId],'Fictional'),()=>switchOvertimeRulesAction(b.companyId,report.id)])
+   for(const post of [()=>startOvertimeRulesCheckAction(b.companyId,day(SWITCH)),()=>acceptOvertimeRulesDifferencesAction(b.companyId,report.id,[employmentId],'Fictional'),
+    ()=>acceptOvertimeRulesGroupsAction(b.companyId,report.id,[ruleId],'Fictional'),()=>switchOvertimeRulesAction(b.companyId,report.id)])
     await expect(post()).rejects.toThrow();
   }
   // Rows written straight to the tables meet the same rule in the database.

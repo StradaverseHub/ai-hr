@@ -45,7 +45,7 @@ export async function rulesPattern(f:FixtureScope,p:{earningId:string;name:strin
  const tier=definition.rates[0].tiers[0];tier.mapping={earningItemId:p.earningId,currency:'MYR'};
  if(tier.payment.method!=='hourly')throw Error('Retain the standard fixture formula');
  tier.payment.rate={id:'fictional_hourly',unit:'moneyPerHour',type:'literal',value:p.hourly??'12',currency:'MYR'};
- if(p.hours)definition=overtimeSettingsToDefinition(blankOvertimePattern({code:'MYR',minorScale:2}),{rows:[{from:'0',to:'',rounding:'none',roundTo:'',unit:'hours',earningItemId:p.earningId,remark:''}],dayHours:''});
+ if(p.hours)definition=overtimeSettingsToDefinition(withOvertimeDayTypes(blankOvertimePattern({code:'MYR',minorScale:2}),['workday','off_day','rest_day','holiday']),{rows:[{from:'0',to:'',rounding:'none',roundTo:'',unit:'hours',earningItemId:p.earningId,remark:''}],dayHours:''});
  if(p.dayTypes)definition=withOvertimeDayTypes(definition,p.dayTypes);
  if(p.rules)definition.calculationRules=p.rules;
  const creationCompanyId=p.companyId??f.b.companyId;

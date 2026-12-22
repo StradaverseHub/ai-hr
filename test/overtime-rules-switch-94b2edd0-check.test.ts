@@ -4,7 +4,7 @@
  * overtime-rules-switch-94b2edd0-check-db.test.ts. */
 import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
-import {overtimeRulesMonth,overtimeRulesPlanGroups,OVERTIME_DAY_UNAVAILABLE,OVERTIME_RULES_COMPARISON_JOB,type OvertimeComparedDay} from '../lib/overtime-rules-comparison';
+import {overtimeRulesGroupReady,overtimeRulesMonth,overtimeRulesPlanGroups,OVERTIME_DAY_UNAVAILABLE,OVERTIME_RULES_COMPARISON_JOB,type OvertimeComparedDay} from '../lib/overtime-rules-comparison';
 import {ATTENDANCE_POLICY_DAY_CLASSES,type AttendanceGroupPolicy} from '../lib/attendance-group-policy';
 import type {OvertimePatternCalculationRules} from '../lib/overtime-pattern-calculation-rules';
 import {BULK_JOB_HANDLERS} from '../core/bulk-job-handlers';
@@ -44,14 +44,23 @@ describe('94b2edd0 · what each Schedule Group needs',()=>{
   const plan=overtimeRulesPlanGroups({groups:[group('office',RULES,{normal:'work-1'})],named:[named('work-1','work')],live:[live('work-1','work',{...RULES,showLatenessExceptionAfterOffset:true})]});
   expect(plan[0].patterns[0].state).toBe('same');
  });
+ it('a group is ready only when every pattern it uses is active with Calculation Rules',()=>{
+  const ready=(patterns:Partial<Record<string,string>>)=>overtimeRulesGroupReady(overtimeRulesPlanGroups({groups:[group('office',UP,patterns)],
+   named:[named('work-1','work'),named('rest-1','rest'),named('gone-1','gone')],live:[live('work-1','work',UP),live('rest-1','rest',RULES)]})[0]);
+  expect(ready({normal:'work-1'})).toBe(true);
+  // Other rules are HR's decision, not a missing pattern.
+  expect(ready({normal:'work-1',rest:'rest-1'})).toBe(true);
+  expect(ready({normal:'work-1',publicHoliday:'gone-1'})).toBe(false);
+  expect(ready({}),'on Auto without any pattern').toBe(false);
+ });
 });
 
 describe('94b2edd0 · an employee\'s month',()=>{
- const same:OvertimeComparedDay={date:'2029-10-01',paidMinutes:60,proposedMinutes:60,paidMinorUnits:1800,proposedMinorUnits:1800,amount:'same'};
+ const same:OvertimeComparedDay={date:'2029-10-01',groupId:'rule-office',paidMinutes:60,proposedMinutes:60,paidMinorUnits:1800,proposedMinorUnits:1800,amount:'same'};
  it('adds the days up and keeps only the ones that differ',()=>{
-  const less:OvertimeComparedDay={date:'2029-10-02',paidMinutes:45,proposedMinutes:30,paidMinorUnits:1350,proposedMinorUnits:900,amount:'different'};
+  const less:OvertimeComparedDay={date:'2029-10-02',groupId:'rule-office',paidMinutes:45,proposedMinutes:30,paidMinorUnits:1350,proposedMinorUnits:900,amount:'different'};
   expect(overtimeRulesMonth([same,less])).toEqual({paidMinutes:105,proposedMinutes:90,daysCompared:2,daysDiffering:1,daysUnavailable:0,amountState:'different',paidMinorUnits:3150,proposedMinorUnits:2700,
-   days:[{date:'2029-10-02',paidMinutes:45,proposedMinutes:30,amount:'different'}]});
+   days:[{date:'2029-10-02',paidMinutes:45,proposedMinutes:30,amount:'different'}],notCompared:{},groupDays:{'rule-office':2},quantities:[]});
   expect(overtimeRulesMonth([same])).toMatchObject({daysDiffering:0,amountState:'same',days:[]});
  });
  it('differences that cancel out in the month, or in the total alone, are still differences',()=>{
@@ -60,10 +69,24 @@ describe('94b2edd0 · an employee\'s month',()=>{
   expect(overtimeRulesMonth([up,down])).toMatchObject({paidMinutes:120,proposedMinutes:120,daysDiffering:2,amountState:'different',paidMinorUnits:3600,proposedMinorUnits:3600});
   expect(overtimeRulesMonth([otherItem])).toMatchObject({daysDiffering:1,amountState:'different'});
  });
- it('a day that could not be worked out is a difference with its reason, and leaves the month without an amount',()=>{
+ it('a paid day that could not be worked out is a difference with its reason, is not a compared day, and leaves the month without an amount',()=>{
   const lost:OvertimeComparedDay={...same,date:'2029-10-06',proposedMinutes:null,proposedMinorUnits:null,amount:'unavailable',reason:'noPattern'};
-  expect(overtimeRulesMonth([same,lost])).toMatchObject({paidMinutes:120,proposedMinutes:60,daysDiffering:1,daysUnavailable:1,amountState:'unavailable',proposedMinorUnits:null,
-   days:[{date:'2029-10-06',proposedMinutes:null,reason:'noPattern'}]});
+  expect(overtimeRulesMonth([same,lost])).toMatchObject({paidMinutes:120,proposedMinutes:60,daysCompared:1,daysDiffering:1,daysUnavailable:1,amountState:'unavailable',proposedMinorUnits:null,
+   days:[{date:'2029-10-06',proposedMinutes:null,reason:'noPattern'}],notCompared:{noPattern:1},groupDays:{'rule-office':1}});
+  // Paid an amount nobody knows: still paid.
+  expect(overtimeRulesMonth([{...lost,paidMinutes:0,paidMinorUnits:null}])).toMatchObject({daysCompared:0,daysDiffering:1,notCompared:{noPattern:1},groupDays:{}});
+ });
+ it('days nobody was paid for and nobody compared are counted with their reason, never as "no difference"; they need no decision',()=>{
+  const left=(date:string,reason:'manualThen'|'noSetting'|'notRecalculated'):OvertimeComparedDay=>({date,groupId:null,paidMinutes:0,proposedMinutes:null,paidMinorUnits:0,proposedMinorUnits:null,amount:'unavailable',reason});
+  expect(overtimeRulesMonth([left('2029-10-06','manualThen'),left('2029-10-07','manualThen'),left('2029-10-08','notRecalculated'),same])).toEqual({paidMinutes:60,proposedMinutes:60,daysCompared:1,
+   daysDiffering:0,daysUnavailable:0,amountState:'same',paidMinorUnits:1800,proposedMinorUnits:1800,days:[],notCompared:{manualThen:2,notRecalculated:1},groupDays:{'rule-office':1},quantities:[]});
+  expect(overtimeRulesMonth([left('2029-10-06','noSetting')])).toMatchObject({daysCompared:0,daysDiffering:0,notCompared:{noSetting:1},groupDays:{}});
+ });
+ it('a quantity that Payroll prices leaves the month without an amount and is added up on its own',()=>{
+  const hours=(date:string,paid:number,proposed:number):OvertimeComparedDay=>({date,groupId:'rule-office',paidMinutes:paid*60,proposedMinutes:proposed*60,paidMinorUnits:null,proposedMinorUnits:null,
+   amount:paid===proposed?'same':'different',quantities:[{componentId:'item-hours',unit:'hours',paid,proposed}]});
+  expect(overtimeRulesMonth([hours('2029-10-01',2,1.5),hours('2029-10-02',0.1,0.1),hours('2029-10-03',0.2,0.2),same])).toMatchObject({paidMinutes:198,proposedMinutes:168,daysCompared:4,daysDiffering:1,
+   amountState:'different',paidMinorUnits:null,proposedMinorUnits:null,quantities:[{componentId:'item-hours',unit:'hours',paid:2.3,proposed:1.8}]});
  });
 });
 
@@ -76,7 +99,7 @@ describe('94b2edd0 · one owner each',()=>{
  });
  it('every entry point asks the one permission function, which alone names the administrator rule',()=>{
   const owner=readFileSync(new URL('../core/overtime-rules-switch.ts',import.meta.url),'utf8'),job=readFileSync(new URL('../core/overtime-rules-comparison-job.ts',import.meta.url),'utf8');
-  const entries=['startOvertimeRulesComparison','overtimeRulesSwitchView','acceptOvertimeRulesDifferences','switchOvertimeRules'];
+  const entries=['startOvertimeRulesComparison','overtimeRulesSwitchView','acceptOvertimeRulesDifferences','acceptOvertimeRulesGroups','switchOvertimeRules'];
   for(const name of entries){
    const start=owner.indexOf('export function '+name+'(');expect(start,name).toBeGreaterThan(0);
    const end=owner.indexOf('\n}\n',start);expect(owner.slice(start,end),name).toContain('overtimeRulesAdministratorTx(tx,ctx,');
