@@ -920,7 +920,8 @@ export async function decideSubmission(s: SessionContext, p: { id: unknown; expe
   if ((p.decision === 'return' || p.decision === 'reject') && !reason) throw new SubmissionError('reasonRequired');
   return withTenant(s, async (tx) => {
     const row = await lockTx(tx, s, p.id, p.expectedVersion, 'reviewer', { period: p.decision === 'confirm' });
-    if (!canTransition('reviewer', row.status, next)) throw new SubmissionError('notEditable');
+    // Confirmed → confirmed is the start of a transfer (startSubmissionTransfer), never a second confirmation.
+    if (!canTransition('reviewer', row.status, next) || row.status === next) throw new SubmissionError('notEditable');
     if (p.decision === 'confirm') assertPeriodOpen(row.period, row.payroll_cycle_id);
     const set = p.decision === 'start' ? sql`status = 'in_review', review_started_by = ${userOf(s)}::uuid, review_started_at = now()`
       : p.decision === 'confirm' ? sql`status = 'confirmed', confirmed_by = ${userOf(s)}::uuid, confirmed_at = now(), decided_by = ${userOf(s)}::uuid, decided_at = now(), decision_reason = null`

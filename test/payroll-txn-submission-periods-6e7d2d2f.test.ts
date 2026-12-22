@@ -207,6 +207,7 @@ describe('6e7d2d2f: a row is never transferred twice', () => {
   it('writes one transaction when the button is pressed twice and when a step runs again', async () => {
     const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00', day(1)), lineOf(worker.id, comm, '20.00', day(2))] });
     await w.confirm(hr, id);
+    expect(await codeOf(decideSubmission(hr, { id, expectedVersion: await versionOf(id), decision: 'confirm' }))).toBe('notEditable');
     const version = await versionOf(id);
     const pressed = await Promise.all([startSubmissionTransfer(hr, { id, expectedVersion: version }), startSubmissionTransfer(hr, { id, expectedVersion: version })]);
     expect(new Set(pressed.map((p) => p.jobId)).size).toBe(1);

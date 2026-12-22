@@ -129,7 +129,8 @@ it('keeps every login\'s (company, Pay Item) pairs, grant, submission and review
     expect(await table('payroll_txn_submission_reviewer')).toEqual(old.reviewers);
     const submissions = await table('payroll_txn_submission');
     expect(submissions.map((x) => x.payroll_cycle_id)).toEqual(submissions.map(() => null));
-    expect(submissions.map(({ payroll_cycle_id: _none, ...rest }) => rest)).toEqual(old.submissions.map((x) => Object.fromEntries(Object.entries(x))));
+    // Every column a submission had before; a later migration may add one.
+    expect(submissions.map((x, i) => Object.fromEntries(Object.keys(old.submissions[i] ?? {}).map((key) => [key, x[key]])))).toEqual(old.submissions);
 
     const configs = await db.client<{ id: string; tenant_id: string; name: string; active: boolean; companies: number; people: number; items: string[] }[]>`
       select c.id, c.tenant_id, c.name, c.active, (select count(distinct g.company_id)::int from payroll_txn_submitter_grant g where g.config_id = c.id) as companies,
