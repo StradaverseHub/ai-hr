@@ -50,11 +50,14 @@ nothing at all unless they also covered the employee's Direct Superior, so HR ha
 
 7. **People only.** An AI agent working under the stand-in's login gets none of this, as in 10480.
 
-8. **An HR Admin role counts only for employees its holder can see.** The level gate accepts the HR Admin role without asking
-   for which company it was given. An HR Admin of another company who stands in here reads the request, so they could already
+8. **An HR Admin role clears a level only in the companies it was given for.** The level gate accepts the HR Admin role
+   without asking for which company it was given. An HR Admin of another company who stands in here reads the request, so they could already
    clear this company's HR level; with decision 1 they could then give the last approval too, alone. While a level is being
-   decided, whole or date by date, the role is now left out for an employee the caller cannot see (`chainStepDeciderTx`,
-   core/leave.ts). They still decide as the stand-in, or as the approver named on the level. HR Admins of the employee's company are unaffected.
+   decided, whole or date by date, the role is now left out for an employee of any other company (`chainStepDeciderTx`,
+   core/leave.ts). They still decide as the superior, the stand-in or the approver named on the level. HR Admins of the
+   employee's company and of the whole group are unaffected. The owner decided on 22 December 2026 that this holds for
+   everyone, managers included ("Yes, for everyone"). The question asked is `app.can_admin_employment`: visibility would let
+   a manager who is HR elsewhere clear both levels of their own team, and adds a call that the read-cost list only lets shrink.
 
 9. **The approval event of an unseen employee carries no payroll note.** A login may read the events of its own decisions, so
    the leave type sent to Payroll is left out for a stand-in as it is for an outside approver (10480).

@@ -489,6 +489,16 @@ describe('a stand-in who is an HR Admin of another company', () => {
     expect(await stepsOf(id)).toMatchObject([{ kind: 'hr_admin', status: 'approved', by: f.hr.userId }, { kind: 'direct_manager', status: 'approved', by: omar.ctx.userId, mode: 'delegate' }]);
     expect(before - await balance(f.nurul)).toBe(3);
   });
+  it('nor for somebody they manage here: they decide as the Direct Superior only', async () => {
+    const omar = await omarOfTheSecond(), aina = await f.hire('Aina Reports');
+    await f.line(aina, omar);
+    await f.levels(['direct_manager', 'hr_admin']);
+    const id = await f.apply(aina);
+    expect(await approve(omar, id), 'their own level').toMatchObject({ status: 'pending', advancedTo: 'hr_admin' });
+    await expect(approve(omar, id)).rejects.toThrow('Only HR can decide this leave request');
+    expect((await stepsOf(id)).map((s) => s.status)).toEqual(['approved', 'pending']);
+    expect(await decideLeave(f.hr, { leaveRequestId: id, decision: 'approved' })).toMatchObject({ status: 'approved' });
+  });
   it('nor date by date', async () => {
     const omar = await omarOfTheSecond(), dates = [MON, addDays(MON, 1), addDays(MON, 2)];
     await f.dateByDate(true);
