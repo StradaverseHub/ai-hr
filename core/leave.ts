@@ -6149,10 +6149,10 @@ async function assertCanDecideAsApprover(
   const roles = ctx.roles ?? [];
   const isSuper = roles.includes('super_admin');
   // HR admins hold full leave visibility + authority, so they can clear ANY step — this guarantees every
-  // chain completes even when the designated role-holder/head lacks RLS visibility to the request (a payroll
-  // partner or a dept/BU head who is not also the subject's admin manager cannot see it). The designated
-  // decider still clears their own step when they DO have access (checked below). Documented in the
-  // approver-vocabulary note (ADR-0071 §i follow-up: dedicated approver-role visibility).
+  // chain completes even when the designated role-holder/head lacks RLS visibility to the request. The designated
+  // decider still clears their own step when they DO have access (checked below): a named person, a department or
+  // business-unit head, or a superior in another company gets it for their turn (10480, ./leave-outside-approver).
+  // A payroll partner who does not see the employee still does not: HR clears that step.
   const isAdminRole = isSuper || roles.includes('hr_admin');
   // Shared self-approval ban (skipped for super_admin, like assertCanDecide / assertIsHrAdmin).
   const banSelf = async () => {
