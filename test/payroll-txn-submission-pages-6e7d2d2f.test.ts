@@ -250,6 +250,16 @@ describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
     expect(text(await open(clerk, `${MINE}?create=1&error=periodClosed`))).toContain(message);
   });
 
+  it('lists the regular payroll beside the company\'s other cycles until one of them is for it', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    const cycles = async () => [...section(await open(clerk, `${MINE}?create=1`), 'name="payrollCycleId"', 'select').matchAll(/<option[^>]*>([\s\S]*?)<\/option>/g)].map((m) => text(m[1]));
+    expect(await cycles()).toEqual(['Regular payroll']);
+    await w.cycle('Fictional Commission', 'bonus');
+    expect((await cycles()).slice(1)).toEqual(['Regular payroll', 'Fictional Commission']);
+    await w.cycle('Fictional Monthly', 'regular');
+    expect((await cycles()).slice(1).sort()).toEqual(['Fictional Commission', 'Fictional Monthly']);
+  });
+
   it('tells a reviewer who sent it, or whose pay is in it, that someone else reviews it', async () => {
     await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
     const x = await sent();
@@ -259,6 +269,10 @@ describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
     expect(refused).toContain('data-review-refused');
     expect(text(refused)).not.toContain('Start review');
     expect(await open(adminA, `${REVIEW}/${x.id}`)).not.toContain('data-review-refused');
+    // The submitter's other login administers payroll: it reads the submission, is told why, and has no review button.
+    const again = await open(await w.secondLogin(clerk, 'hr_admin', w.companyA), `${REVIEW}/${x.id}`);
+    expect(text(again)).toContain('You sent this submission, so another payroll administrator must review it.');
+    expect(text(again)).not.toContain('Start review');
     // An administrator who is also a submitter opens their own on the submitter's page, without a review button.
     await giveSubmissionAccess(w.admin, { appUserId: adminA.userId, companyIds: [w.companyA], componentIds: [comm] });
     const own = await w.send(adminA, { lines: [lineOf(worker.id, comm, '5.00')] });
