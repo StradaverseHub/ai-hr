@@ -4746,19 +4746,22 @@ async function lockEndedRequestDayTx(tx: Tx, ctx: SessionContext, cor: typeof at
 }
 /** A decision never fails because the day cannot be counted again: for a request that only waited, a refusal of the calculation, of
  *  the row access or of a database guard rolls back the attempt alone. Anything else (a lost connection, a lock conflict that the
- *  caller retries) still fails the whole transaction, as does every refusal for an approved request. */
+ *  caller retries) still fails the whole transaction, as does every refusal for an approved request.
+ *  The driver leaves its own nested savepoint open. Releasing the boundary around it returns the rest of the decision to the outer
+ *  transaction, which a reviewed decision checks its event against (assigned-decision-sources.ts, currentEvent). */
 async function endedRequestAttemptTx<T>(tx: Tx, cor: typeof attendanceCorrection.$inferSelect, work: (attempt: Tx) => Promise<T>): Promise<T | null> {
   if (cor.status === 'approved') return work(tx);
-  try {
-    return await tx.transaction((attempt) => work(attempt));
-  } catch (error) {
-    let cause: unknown = error;
+  await tx.execute(sql`SAVEPOINT ended_overtime_request`);
+  const result = await tx.transaction((attempt) => work(attempt)).catch((error: unknown) => {
+    let cause = error;
     for (let depth = 0; cause && depth < 6; depth++) {
       if (cause instanceof OvertimeOwnerError || ['42501', '23514', 'P0001'].includes(String((cause as { code?: unknown }).code))) return null;
       cause = (cause as { cause?: unknown }).cause;
     }
     throw error;
-  }
+  });
+  await tx.execute(sql`RELEASE SAVEPOINT ended_overtime_request`);
+  return result;
 }
 async function lockRecountableDayTx(tx: Tx, ctx: SessionContext, cor: typeof attendanceCorrection.$inferSelect, own: boolean): Promise<EndedRequestDay | null> {
   const day = { employmentId: cor.employmentId, date: cor.attendanceDate }, approved = cor.status === 'approved';
