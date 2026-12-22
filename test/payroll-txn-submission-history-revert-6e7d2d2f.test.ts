@@ -90,8 +90,8 @@ beforeEach(async () => {
   monthly = (await owner.db.select({ id: schema.payrollCycle.id }).from(schema.payrollCycle).where(and(eq(schema.payrollCycle.companyId, w.companyA), eq(schema.payrollCycle.code, 'ME'))))[0].id;
   await owner.db.insert(schema.payComponent).values({ tenantId: w.base.tenantId, code: 'BASIC', name: 'Basic salary', kind: 'allowance', displayCategory: 'basic', includedInPcb: true,
     pcbRemunerationType: 'normal', pcbExemptionCode: 'PCB_TAXABLE' });
-  comm = (await createPayComponent(ctx, { code: 'FX_COMM', name: 'Fictional commission', label: 'Fictional commission', kind: 'allowance', includedInEpf: false, includedInSocsoEis: false,
-    includedInPcb: false, includedInHrdfBase: false, isNonPayable: false, prorates: false })).id;
+  comm = (await createPayComponent(ctx, { code: 'FX_COMM', name: 'Fictional commission', label: 'Fictional commission', kind: 'allowance', includedInEpf: true, includedInSocsoEis: true,
+    includedInPcb: true, pcbRemunerationType: 'normal', pcbExemptionCode: 'PCB_TAXABLE', includedInHrdfBase: false, isNonPayable: false, prorates: false })).id;
   ids = {} as typeof ids;
   for (const [i, [code, basic]] of ([['0201', 4000], ['0202', 4200], ['0203', 4400]] as const).entries()) {
     const hired = await hireEmployee(ctx, { person: { fullName: `Fictional Return ${code}`, primaryEmail: `return-${code}@fixture.test` }, companyId: w.companyA, departmentId: w.base.deptA,
