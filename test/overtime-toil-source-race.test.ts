@@ -13,6 +13,7 @@ import {setToilPolicy,bankToilCreditTx,accrueToil,leaveCreditClaimReview} from '
 import {checkIn,checkOut,setAttendancePolicy,saveOvertimePatternDraft,validateOvertimePatternActivation,activateOvertimePattern,saveOvertimePatternAssignment,createOvertimeCalculationOwner,canonicalOvertimeInputTx,readOvertimeCalculationTx,resolveOvertimeToilDurationTx,readOvertimeSettlementForDayTx} from '../packs/attendance/service';
 import {createPayComponent} from '../packs/payroll/service';
 import {submitLeaveCreditRequest,listPendingReplacementLeaveRequests,decideReplacementLeaveRequest} from '../packs/leave/service';
+import {replacementLeaveDayV2} from '../core/mobile-attendance';
 import {requirePackFor} from '../localization/registry';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import type {OvertimePattern} from '../lib/overtime-pattern-model';
@@ -75,6 +76,9 @@ describe('duration-only Leave Credit review uses the same formula source and kee
   const f=await fixture('rest_day','60');
   expect(await leaveCreditClaimReview(f.ctx,{employmentId:f.employmentId,workedDate:f.date,timesFrom:'attendance'}))
    .toMatchObject({basis:'formula',status:'ready',reason:null,claimedMinutes:120,boundMinutes:60,eligibleMinutes:60,creditDays:0.5});
+  // The phone still sends two times with the date. The credit it is shown is the one the request below stores.
+  expect(await replacementLeaveDayV2(f.ctx,f.employmentId,{date:f.date,start:'09:00',end:'19:01'}))
+   .toMatchObject({outcome:'found',day:{review:{state:'ready',reason:null,eligibleMinutes:60,creditDays:0.5,crossesMidnight:false}}});
   const submitted=await submitLeaveCreditRequest(f.ctx,{employmentId:f.employmentId,rows:[{workedDate:f.date,dayType:'rest_day',claimStart:'09:00',claimEnd:'19:01'}],reason:'Fictional employee window for review',today:f.date});
   expect(submitted.totalDays).toBe(0.5);
   const request=(await listPendingReplacementLeaveRequests(f.ctx)).find(row=>row.id===submitted.requestId);

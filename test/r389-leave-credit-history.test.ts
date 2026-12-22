@@ -739,6 +739,7 @@ describe('r389 · a Leave Credit request submitted from the dialog returns to My
     const empCtx = await ctxFor(emp, 'employee');
     const worked = d(-2);
     await setRestDay(adminCtx(b), { employmentId: emp.employmentId, shiftDate: worked });
+    await recordWorkedHours(adminCtx(b), emp.employmentId, [{ workedDate: worked, days: 1 }]);
     sessionHolder.s = empCtx;
     const en = cat('en');
     const form = (reason: string) => {
