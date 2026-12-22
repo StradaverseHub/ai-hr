@@ -109,7 +109,7 @@ describe('94b2edd0 · pattern rules that say what the group says',()=>{
   await clockDay(f,employmentId,'early',day(SWITCH-2),day(SWITCH-1));await clockDay(f,employmentId,'early',day(SWITCH),day(SWITCH+1));
   const last=await storedDay(f,employmentId,day(SWITCH-2),day(SWITCH-1)),first=await storedDay(f,employmentId,day(SWITCH),day(SWITCH+1));
   expect(last.evidence.attendanceGroupPolicy).not.toHaveProperty('pattern');
-  expect(first.evidence.attendanceGroupPolicy).toMatchObject({pattern:{storedVersion:2,versionId}});
+  expect(first.evidence.attendanceGroupPolicy).toMatchObject({pattern:{storedVersion:2,state:'known',patternVersionId:versionId}});
   expect(first.result).toEqual(last.result);
   expect(first.result).toMatchObject({outcome:'ready',minutes:'570'});
  },300_000);

@@ -50,8 +50,8 @@ export type OvertimeRulesSettings={groups:OvertimeRulesGroup[];
  digest:string};
 /** Everything that decides the company's overtime rules on `effectiveFrom`, with one digest over it: the latest revision of every
  * Schedule Group, every live Eligibility assignment and version of its Overtime Patterns, and the closed pay months (a month
- * reopened and closed again is not the one that was checked). The check
- * stores the digest; the switch compares it again under the overtime configuration lock. Four statements, however many groups. */
+ * reopened and closed again is not the one that was checked). The check stores the digest; the switch compares it again under
+ * the overtime configuration lock. Three statements, however many groups. */
 export async function overtimeRulesSettingsTx(tx:Tx,ctx:SessionContext,p:{companyId:string;effectiveFrom:string}):Promise<OvertimeRulesSettings>{
  const r=attendanceGroupPolicyRevision;
  const latest=await tx.selectDistinctOn([r.ruleId],{ruleId:r.ruleId,name:attendanceRule.name,label:attendanceRule.label,revisionId:r.id,ordinal:r.ordinal,
