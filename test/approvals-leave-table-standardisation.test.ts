@@ -373,7 +373,7 @@ describe('33bf1a2d — approval behaviour is unchanged (presentation only)', () 
     // Bulk selection offers exactly the rows that show the single control.
     expect(approvals).toContain('!mine(r.personId) && decidesLeave(r.id) && (breakdowns.get(r.id)?.length ?? 0) === 0;');
     expect(approvals).toContain('sortedCancellations.filter((c) => decidesCancellation(c.id)).map(');
-    expect(approvals).toContain('approvalsLeaveTurn(s, { decisions: manager && !admin && !focus');
+    expect(approvals).toContain('approvalsLeaveTurn(s, { decisions: (manager || admin) && !decidesAll && !focus');
   });
 
   it('pages Claims detail separately from queue-wide bulk selection and keeps Leave unpaged', () => {

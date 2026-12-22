@@ -8,8 +8,11 @@
  *  - a manager there, who sees their own team.
  *
  * Every case runs the real service twice in the SAME position: once for a colleague without the extra role, once for the
- * person who is HR Admin of the second company only. Both must get the same answer, and nothing may change. The same case then
- * runs for the HR Admin of the employee's own company, who must succeed: without it a refusal could be a broken fixture.
+ * person who is HR Admin of the second company only. Both must get the same answer, and nothing may change. The same cases then
+ * run for the people the role IS for, who must succeed: HR of the employee's own company, of its parent company, and of the
+ * whole group. And a manager or a stand-in keeps what they may decide without the role.
+ *
+ * Owner's decision of 22 December 2026: docs/adr/2026-12-22-hr-role-counts-in-its-own-companies.md.
  *
  * The contexts carry explicit `grants`: db/client.ts reads roles without grants as grants for the whole tenant.
  */
@@ -21,8 +24,9 @@ import { adminCancelLeave, decideLeave, decideLeaveCancellation, decideLeaveDate
 import { decideReplacementLeaveRequest, setToilPolicy, submitReplacementLeaveRequest } from '../packs/leave/service';
 import { cancelClaim, createClaimType, decideClaim, setClaimPolicy, submitClaim } from '../packs/claims/service';
 import { decideAttendanceCorrection } from '../packs/attendance/service';
-import { decideResignation } from '../core/offboarding';
-import { decideReview, startReview, submitManagerEvaluation, uploadReviewDocument } from '../core/employment-review';
+import { decideResignation, listResignationRequests } from '../core/offboarding';
+import { decideReview, listReviews, startReview, submitManagerEvaluation, uploadReviewDocument } from '../core/employment-review';
+import { administeredEmploymentIds } from '../core/approvals';
 import { decideProfileChange, setPersonComplianceFields } from '../core/profile';
 import * as workforce from '../core/workforce-commands';
 import { setEmploymentBlacklist, setEmploymentInfo, setEmploymentPaymentMethod } from '../core/org';
@@ -59,7 +63,7 @@ const signIn = async (who: Person): Promise<Person> => {
     .from(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId, who.ctx.userId!));
   return { ...who, ctx: { ...who.ctx, entitlements: harnessSnapshot(f.b.tenantId), grants, roles: [...new Set(grants.map((g) => g.role))] } };
 };
-const hrAdminOf = async (who: Person, companyId: string) => {
+const hrAdminOf = async (who: Person, companyId: string | null) => {
   await owner.db.insert(schema.roleAssignment).values({ tenantId: f.b.tenantId, appUserId: who.ctx.userId!, companyId, role: 'hr_admin' });
 };
 
@@ -251,23 +255,23 @@ const offered = async (who: Person, id: string) => {
   const rows = read && [read.leave, read.cancellations, read.resignations, read.managerReviews, read.hrReviews, read.replacement, read.attendance, read.claims?.items ?? null, read.profile ?? read.profileCandidates];
   return { owners: owners.some((task) => task.id === id), statement: rows === null ? 'not read' : rows.some((section) => section?.some((task) => task.id === id) ?? false) };
 };
-const observed: Record<string, unknown>[] = [];
-const run = async (position: string, scene: Scene, name: Case) => {
+const run = async (scene: Scene, name: Case) => {
   const prepared = await CASES[name](scene), who = await signIn(scene.who), before = await prepared.facts();
   const list = prepared.task ? await offered(who, prepared.task) : undefined;
   const result = await attempt(() => prepared.act(who)), after = await prepared.facts();
-  observed.push({ position, name, list, result, before, after });
   return { list, result, before, after };
 };
-afterAll(() => console.info(`OBSERVED ${observed.map((row) => JSON.stringify(row)).join('\nOBSERVED ')}`));
+/** How the services refuse a PERSON. Any other error (a balance, a failed statement) means the gate let them through. */
+const REFUSAL = /^refused: (?:Only |.* not found|Leave date\(s\) cannot be cancelled: only an HR administrator|Employee record or permission is unavailable|The profile change could not be applied|Profile value write unavailable)/;
+const LABELS = [['without an HR role', false], ['who is HR Admin of another company', true]] as const;
 
 const refuses = (position: string, scene: () => Promise<Scene>, names: readonly Case[]) => describe(position, () => {
-  describe.each([['without an HR role', false], ['who is HR Admin of another company', true]] as const)('%s', (label, hr) => {
+  describe.each(LABELS)('%s', (_label, hr) => {
     it.each(names)('is refused: %s', async (name) => {
       const at = await scene();
       if (hr) await hrAdminOf(at.who, f.secondCompanyId);
-      const { list, result, before, after } = await run(`${position} ${label}`, at, name);
-      expect({ list, result, after }).toEqual({ list: list && { owners: false, statement: false }, result: expect.stringMatching(/^refused: /), after: before });
+      const { list, result, before, after } = await run(at, name);
+      expect({ list, result, after }).toEqual({ list: list && { owners: false, statement: false }, result: expect.stringMatching(REFUSAL), after: before });
     });
   });
 });
@@ -286,11 +290,54 @@ refuses('a stand-in for leave only', standIn('leave'), ['rejects a claim', 'canc
 refuses('the Direct Superior', directSuperior, NOT_A_MANAGER_POWER);
 refuses('the superior of the Direct Superior', superiorsSuperior, [...NOT_A_MANAGER_POWER, ...DIRECT_SUPERIOR_POWER, 'rejects a claim', 'gives the manager evaluation of a probation review']);
 
-describe('the HR Admin of the employee\'s own company', () => {
-  it.each(Object.keys(CASES) as Case[])('still %s', async (name) => {
+const accepts = (position: string, scene: () => Promise<Scene>, names: readonly Case[]) => describe(`${position} keeps their own powers`, () => {
+  describe.each(LABELS)('%s', (_label, hr) => {
+    it.each(names)('still %s', async (name) => {
+      const at = await scene();
+      if (hr) await hrAdminOf(at.who, f.secondCompanyId);
+      const { list, result } = await run(at, name);
+      expect({ list, result }).toEqual({ list: list && { owners: true, statement: true }, result: 'accepted' });
+    });
+  });
+});
+accepts('the Direct Superior', directSuperior, [...DIRECT_SUPERIOR_POWER, 'rejects a claim', 'gives the manager evaluation of a probation review']);
+accepts('a stand-in for every approval', standIn(), [...DIRECT_SUPERIOR_POWER, 'rejects a claim']);
+
+describe('the people the HR Admin role is for', () => {
+  const asHrOf = (companyId: () => Promise<string | null>) => async (name: Case) => {
     const at = await stranger();
-    await hrAdminOf(at.who, f.b.companyId);
-    const { list, result } = await run('own HR', at, name);
+    await hrAdminOf(at.who, await companyId());
+    const { list, result } = await run(at, name);
     expect({ list, result }).toEqual({ list: list && { owners: true, statement: true }, result: 'accepted' });
+  };
+  const every = Object.keys(CASES) as Case[];
+  it.each(every)('HR of the employee\'s own company still %s', asHrOf(async () => f.b.companyId));
+  it.each(every)('HR of the whole group still %s', asHrOf(async () => null));
+  describe('when the company belongs to a parent company', () => {
+    let parent = '';
+    beforeAll(async () => {
+      [{ id: parent }] = await owner.db.insert(schema.company).values({ tenantId: f.b.tenantId, legalName: 'Contoh Holdings Bhd' }).returning({ id: schema.company.id }) as [{ id: string }];
+      await owner.db.update(schema.company).set({ parentCompanyId: parent }).where(eq(schema.company.id, f.b.companyId));
+    });
+    afterAll(() => owner.db.update(schema.company).set({ parentCompanyId: null }).where(eq(schema.company.id, f.b.companyId)));
+    it.each(every)('HR of the parent company still %s', asHrOf(async () => parent));
+  });
+});
+
+describe('the lists with HR buttons on the Approvals page and the calendar', () => {
+  it('offer a manager who is HR Admin of another company nothing for their own team, and that company\'s HR everything', async () => {
+    const at = await directSuperior(), hr = await f.hire('Fictional HR');
+    await hrAdminOf(at.who, f.secondCompanyId);
+    await hrAdminOf(hr, f.b.companyId);
+    const resigned = (await resignation('rejected')(at)).task!, reviewed = (await review(at, 'hr')).reviewId;
+    const seen = async (who: Person) => {
+      const { ctx } = await signIn(who), ids = [at.subject.employmentId, f.daniel.employmentId];
+      return { resignation: (await listResignationRequests(ctx, { status: 'pending', asHr: true })).some((row) => row.id === resigned),
+        review: (await listReviews(ctx, { status: 'pending_hr', asHr: true })).some((row) => row.id === reviewed),
+        readable: (await listResignationRequests(ctx, { status: 'pending' })).some((row) => row.id === resigned),
+        administers: [...await administeredEmploymentIds(ctx, ids)] };
+    };
+    expect(await seen(at.who)).toEqual({ resignation: false, review: false, readable: true, administers: [f.daniel.employmentId] });
+    expect(await seen(hr)).toEqual({ resignation: true, review: true, readable: true, administers: [at.subject.employmentId] });
   });
 });

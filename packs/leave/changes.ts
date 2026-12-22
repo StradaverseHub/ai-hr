@@ -164,7 +164,7 @@ const DECIDE='leave.decide_request';
  * SQL (leaveSubjectFactsSql, leaveStepDecisionSql) for one request. No lock: prepare holds Access shared only. */
 async function decideFacts(tx:Tx,ctx:SessionContext,leaveRequestId:string):Promise<DecideRow|undefined>{
  const subject=sql`decide_request.employment_id`,task=sql`'leave.application'::text`;
- const facts={self:sql`decide_subject.self`,canDecide:sql`decide_subject.can_decide`};
+ const {facts,lateral}=leaveSubjectFactsSql(ctx,sql`decide_subject`,subject,sql`decide_owner.company_id`,task);
  const step=leaveStepDecisionSql(ctx,facts,subject,{kind:sql`decide_current.approver_kind`,approver:sql`decide_current.approver_employment_id`,
   alternates:sql`decide_current.approver_alternates`},task);
  const rows=await tx.execute(sql`select decide_request.id::text as "leaveRequestId",decide_request.employment_id::text as "employmentId",
@@ -184,7 +184,7 @@ async function decideFacts(tx:Tx,ctx:SessionContext,leaveRequestId:string):Promi
   left join lateral (select current_step.id,current_step.approver_kind,current_step.approver_employment_id,current_step.approver_alternates
     from public.leave_approval_step current_step where current_step.leave_request_id=decide_request.id and current_step.status='pending'
     order by current_step.step_index,current_step.id limit 1) decide_current on true
-  cross join lateral ${leaveSubjectFactsSql(ctx,subject,task)} decide_subject
+  cross join lateral ${lateral}
   where decide_request.id=${leaveRequestId}::uuid and decide_request.tenant_id=${ctx.tenantId}::uuid`);
  return rowsOf<DecideRow>(rows)[0];
 }

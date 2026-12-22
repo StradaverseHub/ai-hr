@@ -10,7 +10,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { employment, person, resignationRequest, resignationRequestAttachment } from '../db/schema';
-import { assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, isApprovalDecisionRefusal } from './approvals';
+import { administersCompanySql, administersCompanyWhere, adminStandingTx, adminStandingsTx, assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, isApprovalDecisionRefusal, type AdminStanding, type TaskCallerSql } from './approvals';
 import { freezeOnResignationApprovalTx } from './leave-encashment';
 import { validateLeaveDocument } from './leave';
 import { terminateEmploymentTx } from './org';
@@ -197,10 +197,11 @@ export async function decideResignation(
   return outerTx?run(outerTx):withTenant(ctx,run);
 }
 
-/** Admin inbox — pending resignations, RLS-scoped. Recent first. */
+/** Admin inbox — pending resignations, RLS-scoped. Recent first. `asHr`: only the employees whose HR the caller is, for a
+ *  list with decide buttons (a manager who is HR of another company also sees their own team's). */
 export function listResignationRequests(
   ctx: SessionContext,
-  opts: { status?: 'pending' | 'accepted' | 'rejected' | 'withdrawn';requestId?:string } = {},
+  opts: { status?: 'pending' | 'accepted' | 'rejected' | 'withdrawn';requestId?:string;asHr?:boolean } = {},
 ) {
   return withTenant(ctx, async (tx) => {
     const rows = await tx
@@ -218,7 +219,8 @@ export function listResignationRequests(
       .from(resignationRequest)
       .innerJoin(employment, eq(employment.id, resignationRequest.employmentId))
       .innerJoin(person, eq(person.id, resignationRequest.personId))
-      .where(and(sql`not app.resignation_request_is_managed(${resignationRequest.id})`,opts.status ? eq(resignationRequest.status, opts.status) : undefined,opts.requestId?eq(resignationRequest.id,opts.requestId):undefined))
+      .where(and(sql`not app.resignation_request_is_managed(${resignationRequest.id})`,opts.status ? eq(resignationRequest.status, opts.status) : undefined,opts.requestId?eq(resignationRequest.id,opts.requestId):undefined,
+        opts.asHr?administersCompanyWhere(ctx,sql`${employment.companyId}`):undefined))
       .orderBy(desc(resignationRequest.createdAt))
       .limit(100);
     // #42cff598: batch-fetch each request's attachments (metadata only) in one query so the inbox can
@@ -364,7 +366,7 @@ export async function getResignationAttachmentById(
 
 function pendingResignationHeadersQuery(tx:Tx,ctx:SessionContext,companyIds?:string[]){
   return tx.select({id:resignationRequest.id,employmentId:resignationRequest.employmentId,
-      personId:resignationRequest.personId,employee:person.fullName,createdAt:resignationRequest.createdAt})
+      personId:resignationRequest.personId,employee:person.fullName,createdAt:resignationRequest.createdAt,companyId:employment.companyId})
       .from(resignationRequest)
       .innerJoin(employment,and(eq(employment.id,resignationRequest.employmentId),eq(employment.tenantId,resignationRequest.tenantId)))
       .leftJoin(person,and(eq(person.id,resignationRequest.personId),eq(person.tenantId,resignationRequest.tenantId)))
@@ -378,16 +380,16 @@ export function pendingResignationCandidatesExistSql(tx:Tx,ctx:SessionContext,co
 }
 /** pendingResignationTaskMetadata(ctx, companyIds) in one statement for the account task read (core/account-task-bundle.ts):
  * the owner's header query unchanged, kept where assertResignationDecisionAuthorityTx returns: assertCanDecide (canDecideSql,
- * no task scope, as the owner calls it), then an admin role. Both of its throws are refusals the owner skips, so every
+ * no task scope, as the owner calls it), then an admin role that covers the employee. Both of its throws are refusals the owner skips, so every
  * header is decided exactly here; without an admin role every header is refused whatever assertCanDecide answers (its
  * statements read rows and a definer function, none of which can fail). jsonb array of the owner's rows in its order. */
-export function pendingResignationTaskBundleSql(tx:Tx,ctx:SessionContext,companyIds?:string[],own?:SQL):SQL{
-  const roles=ctx.roles??[],admin=roles.includes('super_admin')||roles.includes('hr_admin');
+export function pendingResignationTaskBundleSql(tx:Tx,ctx:SessionContext,companyIds?:string[],caller?:TaskCallerSql):SQL{
+  const administers=administersCompanySql(ctx,sql`resignation_header.company_id`,caller);
   return sql`(select coalesce(jsonb_agg(jsonb_build_object('id',resignation_header.id,'employmentId',resignation_header.employment_id,
      'personId',resignation_header.person_id,'employee',resignation_header.employee,'createdAt',resignation_header.created_at)
      order by resignation_header.created_at desc,resignation_header.id) filter(where decided.allowed),'[]'::jsonb)
-   from (${pendingResignationHeadersQuery(tx,ctx,companyIds).getSQL()}) as resignation_header(id,employment_id,person_id,employee,created_at)
-   cross join lateral (select ${admin?canDecideSql(ctx,sql`resignation_header.employment_id`,undefined,undefined,own):sql`false`} as allowed) decided)`;
+   from (${pendingResignationHeadersQuery(tx,ctx,companyIds).getSQL()}) as resignation_header(id,employment_id,person_id,employee,created_at,company_id)
+   cross join lateral (select ${administers===false?sql`false`:sql`${administers===true?sql``:sql`${administers} and `}${canDecideSql(ctx,sql`resignation_header.employment_id`,administers,undefined,undefined,caller)}`} as allowed) decided)`;
 }
 type BundleResignationRow={id:string;employmentId:string;personId:string;employee:string|null;createdAt:string};
 /** The resignation section's owner result. */
@@ -399,9 +401,9 @@ export function pendingResignationTaskMetadata(ctx:SessionContext,companyIds?:st
   return withTenant(ctx,async tx=>{
     await assertAssignedWorkPrincipalTx(tx,ctx);
     const rows=await pendingResignationHeadersQuery(tx,ctx,companyIds);
-    const result:AssignedApprovalMetadata[]=[];
-    for(const row of rows){
-      try{await assertResignationDecisionAuthorityTx(tx,ctx,row.employmentId);result.push(row);}
+    const standing=await adminStandingsTx(tx,ctx,rows.map(row=>row.employmentId)),result:AssignedApprovalMetadata[]=[];
+    for(const {companyId:_,...row} of rows){
+      try{await assertResignationDecisionAuthorityTx(tx,ctx,row.employmentId,standing(row.employmentId));result.push(row);}
       catch(error){
         if(isApprovalDecisionRefusal(error,'resignation'))continue;
         if(error instanceof ResignationError&&error.message==='Only an admin can decide a resignation.')continue;
@@ -413,10 +415,11 @@ export function pendingResignationTaskMetadata(ctx:SessionContext,companyIds?:st
 }
 
 
-async function assertResignationDecisionAuthorityTx(tx:Tx,ctx:SessionContext,employmentId:string){
-  await assertCanDecide(tx,ctx,employmentId,'resignation');
-  const roles=ctx.roles??[];
-  if(!(roles.includes('super_admin')||roles.includes('hr_admin'))){
+/** HR of the employee's company decides: an HR role counts only in the companies it was given for. */
+async function assertResignationDecisionAuthorityTx(tx:Tx,ctx:SessionContext,employmentId:string,known?:AdminStanding){
+  const standing=known??await adminStandingTx(tx,ctx,employmentId);
+  await assertCanDecide(tx,ctx,employmentId,'resignation',undefined,standing);
+  if(!standing.admin){
     throw new ResignationError('Only an admin can decide a resignation.');
   }
 }

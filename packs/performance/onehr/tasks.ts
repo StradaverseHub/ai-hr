@@ -28,6 +28,7 @@
  */
 import { and, asc, desc, eq, getTableName, inArray, sql, type SQL } from 'drizzle-orm';
 import { decodeJsonColumns, jsonColumnsSql } from '../../../db/json-row';
+import type {TaskCallerSql} from '../../../core/approvals';
 import {settleReadGroup} from '../../../lib/settle-read-group';
 import { withTenant, type SessionContext } from '../../../db/client';
 import { employment, onehrCycle, onehrPlan, onehrReview, reviewCycle } from '../../../db/schema';
@@ -160,8 +161,8 @@ const assessmentReviewColumns = [onehrReview.reviewId, onehrReview.employmentId,
  * rows; assessmentTasks' own employments, rows (the same columns, predicates and order) and the plans of those rows'
  * employments; and pendingCalibrationTasks' session rows with their work. The owners' TypeScript runs on them
  * (pendingPerformanceTasksFromBundle). */
-export function pendingPerformanceTasksBundleSql(ctx: SessionContext, own?: SQL) {
-  const personId = ctx.personId;
+export function pendingPerformanceTasksBundleSql(ctx: SessionContext, caller?: TaskCallerSql) {
+  const personId = ctx.personId, own = caller?.own;
   // assessmentTasks' own employments: the statement's one read of them when it passes `own` (core/approvals.ts
   // callerOwnEmploymentIdsSql, the same rows under the same policy), otherwise the owner's own read.
   const mine = own ? sql`array(select unnest(${own})::text)` : sql`array(select mine.id::text from public.employment mine where mine.person_id=${personId}::uuid)`;

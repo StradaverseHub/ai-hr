@@ -20,8 +20,9 @@
  */
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
-import { payrollPermissionGrant } from '../db/schema';
+import { leaveRequest, payrollPermissionGrant } from '../db/schema';
 import { actorDisplayNameSql } from './actor-display-names';
+import { administersEveryCompany, adminStandingTx } from './approvals';
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 import { inStandInTurn } from './leave-outside-approver';
 
@@ -230,6 +231,13 @@ export async function currentLeaveStepKindsTx(tx: Tx, leaveRequestId: string): P
 /** Roles whose holders clear HR-kind steps (assertIsHrAdmin) — the same two the decision gate names. */
 const isAdminRole = (ctx: SessionContext) => (ctx.roles ?? []).some((role) => role === 'super_admin' || role === 'hr_admin');
 
+/** An HR role held for another company is not why the caller may decide, so it does not label the decision either. */
+async function administersLeaveSubjectTx(tx: Tx, ctx: SessionContext, leaveRequestId: string): Promise<boolean> {
+  if (administersEveryCompany(ctx)) return true;
+  const [request] = await tx.select({ employmentId: leaveRequest.employmentId }).from(leaveRequest).where(eq(leaveRequest.id, leaveRequestId)).limit(1);
+  return request !== undefined && (await adminStandingTx(tx, ctx, request.employmentId)).admin;
+}
+
 /**
  * How an ORDINARY decision (Approvals, mobile, the AI Centre's reviewed decision) is labelled, once its authority
  * has already passed. A label only: nobody's access changes.
@@ -244,7 +252,7 @@ export async function ordinaryLeaveActingTx(tx: Tx, ctx: SessionContext, leaveRe
   const userId = ctx.userId ?? null;
   if (ctx.personId && approvers.some((a) => a.personId === ctx.personId)) return { mode: 'assigned', onBehalfOfEmploymentId: null, userId };
   if (inStandInTurn(tx)) return { mode: 'delegate', onBehalfOfEmploymentId: approvers[0]?.approverEmploymentId ?? null, userId };
-  const admin = isAdminRole(ctx);
+  const admin = isAdminRole(ctx) && await administersLeaveSubjectTx(tx, ctx, leaveRequestId);
   const kinds = await currentLeaveStepKindsTx(tx, leaveRequestId);
   const roleStep = kinds.some((k) => k === 'hr_admin' || k === 'hr_manager' || k === 'custom_role');
   if ((admin && roleStep) || (!admin && kinds.includes('payroll'))) return { mode: 'assigned', onBehalfOfEmploymentId: null, userId };

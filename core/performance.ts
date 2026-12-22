@@ -61,7 +61,7 @@ import type { EmploymentStatus } from './employment-status';
 import { employmentStatusSql } from './employment-status-sql';
 import { setCompensation } from './comp';
 import { setPayrollInput } from './payroll';
-import { assertCanDecide, assertAssignedWorkPrincipalTx } from './approvals';
+import { adminStandingTx, assertCanDecide, assertAssignedWorkPrincipalTx } from './approvals';
 import type {AssignedPersonalTaskMetadata} from '../lib/assigned-work';
 import { generateDraft, redactPII } from '../lib/ai';
 import {preparePrivateAiTask} from './ai-governance';
@@ -224,12 +224,14 @@ const isAdminCtx = (ctx: SessionContext) =>
  */
 const canAdminPerfCtx = (ctx: SessionContext, companyId: string | null) => {
   if (isAdminCtx(ctx)) return true;
-  return (ctx.grants ?? []).some(
+  return hasPerfCompGrant(ctx, companyId);
+};
+const hasPerfCompGrant = (ctx: SessionContext, companyId: string | null) =>
+  (ctx.grants ?? []).some(
     (g) =>
       g.role === 'performance_comp_partner' &&
       (g.companyId == null || (companyId != null && g.companyId === companyId)),
   );
-};
 
 /** Coarse "perf-comp partner somewhere" gate (any grant). Used for cycle-grained calibration, which
  *  has no per-row company_id — matching the coarse `is_admin()` the calibration RLS uses (0099). */
@@ -612,9 +614,10 @@ export async function submitManagerReview(
     }
     // A perf-comp partner scoped to the cycle's company owns the review surface (ADR-0049), so it may
     // finalize a manager review like an admin — but never its own (no self-decide). When the actor is
-    // such a partner (and not a plain admin), authorize here; otherwise fall back to the standard
+    // such a partner (and not an admin of this employee), authorize here; otherwise fall back to the standard
     // admin-or-manager gate (assertCanDecide also handles the no-self rule for admins/managers).
-    const isPartnerForCycle = !isAdminCtx(ctx) && canAdminPerfCtx(ctx, cycle.companyId);
+    const standing = await adminStandingTx(tx, ctx, review.employmentId);
+    const isPartnerForCycle = !standing.admin && hasPerfCompGrant(ctx, cycle.companyId);
     if (isPartnerForCycle) {
       const [subj] = await tx
         .select({ personId: employment.personId })
@@ -625,7 +628,7 @@ export async function submitManagerReview(
         throw new PerfError('You cannot decide your own performance review');
       }
     } else {
-      await assertCanDecide(tx, ctx, review.employmentId, 'performance review');
+      await assertCanDecide(tx, ctx, review.employmentId, 'performance review', undefined, standing);
     }
     const scale = cycle.ratingScale as RatingScale;
     assertRatingInScale(scale, p.managerRating, 'Manager rating');

@@ -142,7 +142,7 @@ describe('the calendar is the SAME screen, not a rebuild', () => {
     );
   });
 
-  it('renders the shared component with the same thirteen props the dashboard passed it', () => {
+  it('renders the shared component with the same thirteen props the dashboard passed it, and whose HR the viewer is', () => {
     expect(trackerPage).toContain("import { PlannedAbsences } from '@/components/planned-absences'");
     // SCOPED TO THE NON-ADMIN BRANCH (388e53c2). Everyone who is not an HR administrator keeps this
     // calendar exactly as it was, and "exactly as it was" is these thirteen props by name.
@@ -157,6 +157,7 @@ describe('the calendar is the SAME screen, not a rebuild', () => {
       'viewerPersonId={s.personId}',
       'cancelAction={requestLeaveCancellationAction}',
       'viewerIsAdmin={admin}',
+      'adminCancelPersonIds={adminCancelPersonIds}', // an HR role counts only in its own companies (22 December 2026)
       'adminCancelAction={adminCancelLeaveAction}',
       'selfCancelAction={cancelOwnLeaveAction}',
       'viewerCanApprove={admin || managerRole}',
