@@ -87,7 +87,8 @@ export async function TemplateFormPage({
         employees={employees}
         endedEmploymentIds={endedEmploymentIds}
         labels={labels}
-        stepLabels={shared.step}
+        levelLabels={shared.level}
+        searchLabels={shared.employeeSearch}
         ccLabels={shared.cc}
         previewLabels={shared.preview}
         saveAction={saveApprovalTemplateAction}

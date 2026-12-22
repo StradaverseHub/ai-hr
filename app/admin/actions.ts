@@ -337,6 +337,7 @@ const TOIL_POLICY = '/admin/leave-config/leave-credit';
 // 3fb1a611 (r299) — REPOINTED AGAIN, at Leave Credit's Rules tab. The replacement-leave policy left Company
 // rules entirely (not re-gated there); the three banners moved with the form, so `?saved=` / `?warning=` /
 // `?error=` land on the screen the change was made on.
+// 75bdb706 — the same address is Leave › Settings › Replacement Credit Configuration now (it left the HR row's tabs).
 const LEAVE_REPLACEMENT = '/admin/leave-config/leave-credit/rules';
 // 639bf4a5 (r336) — `/admin/locations` is a guarded redirect stub; read from the shared contract so the
 // actions cannot land on the old address. rev 2 (r338): the register is Attendance › Locations again and
@@ -445,7 +446,7 @@ export async function setCompanyLogoAction(formData: FormData) {
 }
 
 export async function removeCompanyLogoAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   const companyId = String(formData.get('companyId'));
   try {
     await removeCompanyLogo(s, { companyId });
@@ -730,7 +731,7 @@ export async function archiveDepartmentAction(formData: FormData) {
 }
 
 export async function deleteDepartmentAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await deleteDepartment(s, { id: String(formData.get('id')) });
   } catch (e) {
@@ -1683,7 +1684,7 @@ export async function archivePositionAction(fd: FormData) {
   ok(ORG);
 }
 export async function deletePositionAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try { await deletePosition(s, { id: String(fd.get('id')) }); } catch (e) { fail(ORG, e); }
   ok(ORG);
 }
@@ -1701,7 +1702,7 @@ export async function archiveCostCenterAction(fd: FormData) {
   ok(ORG);
 }
 export async function deleteCostCenterAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try { await deleteCostCenter(s, { id: String(fd.get('id')) }); } catch (e) { fail(ORG, e); }
   ok(ORG);
 }
@@ -2606,7 +2607,7 @@ export async function duplicateLeaveTypeAction(fd: FormData) {
   redirect(`/admin/leave-config/policy?toast=${encodeURIComponent(t('done', { tables: created!.tablesCopied }))}#type-${created!.id}`);
 }
 export async function deleteLeaveTypeAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try { await deleteLeaveType(s, { id: String(fd.get('id')) }); } catch (e) { fail(LEAVE, e); }
   ok(LEAVE);
 }

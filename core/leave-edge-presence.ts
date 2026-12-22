@@ -1,5 +1,5 @@
-/** b19e17cd Stage 2 — the half day on the edge of a multi-day leave (leave_request.half_day_edge, migration 10300), as the
- * calendar displays see it.
+/** b19e17cd Stage 2 — the half days on the edges of a multi-day leave (leave_request.half_day_edge, migrations 10300 and
+ * 10410), as the calendar displays see them.
  *
  * app.leave_calendar_presence answers 'full_day' for every date of a full-day request, the edge date included, and that
  * answer is what absence relief reads (core/leave.ts approvedLeaveDates: absence days, roster no-shows, attendance
@@ -7,8 +7,8 @@
  * absence, and owner decision D3 changes nothing else about pay. So the presence function is left exactly as it is, and
  * the displays mark the edge date beside its row instead:
  *
- *  - `edge` is true when an edge request of the same employment and status has its half on that date ('first': the
- *    start date, afternoon off; 'last': the end date, morning off);
+ *  - `edge` is true when an edge request of the same employment and status has a half on that date ('first': the
+ *    start date, afternoon off; 'last': the end date, morning off; 'both': each of the two dates);
  *  - a display shows a 'full_day' row with `edge` as 'part_day'; absence relief keeps the row's own presence.
  *
  * One correlated EXISTS per presence row inside the same statement (leave_request is indexed by employment), so every
@@ -20,8 +20,9 @@ import {sql,type SQL} from 'drizzle-orm';
 export function leaveEdgePresenceFlagSql(alias:string,status:'approved'|'pending'):SQL{
  const p=sql.raw(alias);
  return sql`EXISTS(SELECT 1 FROM public.leave_request edge_request WHERE edge_request.employment_id=${p}.employment_id
-  AND edge_request.status::text=${status} AND edge_request.half_day_edge IS NOT NULL
-  AND ${p}.on_date=CASE edge_request.half_day_edge WHEN 'first' THEN edge_request.start_date ELSE edge_request.end_date END)`;
+  AND edge_request.status::text=${status}
+  AND ((edge_request.half_day_edge IN ('first','both') AND ${p}.on_date=edge_request.start_date)
+   OR (edge_request.half_day_edge IN ('last','both') AND ${p}.on_date=edge_request.end_date)))`;
 }
 
 /** A display's presence of one row: the edge date of a full-day request is a half day. */

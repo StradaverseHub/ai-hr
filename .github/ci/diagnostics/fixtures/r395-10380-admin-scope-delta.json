@@ -1,0 +1,24 @@
+{
+ "kind": "EXACT_REVIEWED_R395_10380_ADMIN_SCOPE_DELTA_NOT_RELEASE",
+ "baseCommit": "411b8dc50a4f0654dab1289d73fe14e6da856193",
+ "reviewedCommit": "0c5079aedd569cf7a15bc69929d97e13de73fdf5",
+ "releaseAuthorized": false,
+ "note": "Migration 10380 (board 0bf0b3f9 follow-up) scoped the administrator arm of five person-keyed rules (dependants, emergency contacts, photo, TP3, TP1). liveOldQual() applies the same scope per row to their old text so the live swap compares like with like. Applied after the 10360 delta.",
+ "files": {
+  "org": {
+   "path": "test/r395-org.ts",
+   "baselineSha256": "aeb00d430fc63118ecc8bfda6d45f21528ec9908a3e09d52ce9e4a3a47918bfb",
+   "reviewedSha256": "b4c33ee7b5d6447a9c2970535a9833f86b8fc20686eeff57d20c6059145177dc",
+   "edits": [
+    {
+     "before": " if(`${p.table}.${p.policy}`!=='person.person_rls')return p.oldQual;\n",
+     "after": " if(SCOPED_10380.has(p.table)&&p.policy===`${p.table}_rls`)return scoped10380OldQual(p);\n if(`${p.table}.${p.policy}`!=='person.person_rls')return p.oldQual;\n"
+    },
+    {
+     "before": "}\nexport const ACCOUNT_FEEDBACK:{tenantId:string;userId:string;reportId:string;attachmentId:string}[]=[];\n",
+     "after": "}\n/** 10380 (board 0bf0b3f9 follow-up) scoped the same administrator arm of five person-keyed rules: a company-scoped HR\n * administrator keeps the persons employed in a company they administer (for TP1/TP3: a company where they administer\n * payroll) and the persons with no employment. Applied per row to the old text, as for person_rls above. */\nconst SCOPED_10380=new Map<string,'is_admin_for'|'can_admin_payroll_for'>([['employee_dependent','is_admin_for'],['person_emergency_contact','is_admin_for'],\n ['person_photo','is_admin_for'],['employee_tp3','can_admin_payroll_for'],['tp1_relief','can_admin_payroll_for']]);\nfunction scoped10380OldQual(p:Policy):string{\n if(p.oldQual.split('app.can_see_person(person_id)').length!==2)throw new Error(`${p.table} old text changed`);\n const company=SCOPED_10380.get(p.table)!;\n return p.oldQual.replace('app.can_see_person(person_id)',`(app.can_see_person(person_id) AND (NOT app.is_admin() OR app.is_group_admin()\n  OR NOT (person_id IN (SELECT unnest(app.employed_person_ids())))\n  OR EXISTS (SELECT 1 FROM employment x WHERE x.person_id = ${p.table}.person_id AND app.${company}(x.company_id))\n  OR app.is_self_person(person_id)\n  OR EXISTS (SELECT 1 FROM employment x WHERE x.person_id = ${p.table}.person_id AND app.can_see_employment(x.id))))`);\n}\nexport const ACCOUNT_FEEDBACK:{tenantId:string;userId:string;reportId:string;attachmentId:string}[]=[];\n"
+    }
+   ]
+  }
+ }
+}

@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Pencil } from 'lucide-react';
 import { Button, Field, inputCls } from '../ui';
 import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
-import { HalfDayEdgeField, type HalfDayEdgeChoice } from './half-day-edge-field';
+import { HalfDayEndField, halfDayEndsOf, halfDayEndsOffered, type HalfDayEnds } from './half-day-edge-field';
 
 type Action = (fd: FormData) => void | Promise<void>;
 
@@ -39,7 +39,7 @@ export function EditLeaveDialog({
     durationType: Duration;
     startDate: string;
     endDate: string;
-    /** b19e17cd — the request's half day on its first or last date, if any. */
+    /** b19e17cd — the request's half day on its start date, its end date or both, if any. */
     halfDayEdge?: string | null;
     fromTime?: string | null;
     toTime?: string | null;
@@ -59,13 +59,12 @@ export function EditLeaveDialog({
   const [end, setEnd] = useState(current.endDate);
   const [fromTime, setFromTime] = useState((current.fromTime ?? '').slice(0, 5));
   const [toTime, setToTime] = useState((current.toTime ?? '').slice(0, 5));
-  const [halfDayEdge, setHalfDayEdge] = useState<HalfDayEdgeChoice>(
-    current.halfDayEdge === 'first' || current.halfDayEdge === 'last' ? current.halfDayEdge : '',
-  );
+  const [halfDayEnds, setHalfDayEnds] = useState<HalfDayEnds>(() => halfDayEndsOf(current.halfDayEdge));
 
   const selected = types.find((x) => x.id === typeId);
   const allowed = new Set<Duration>(['full_day', ...((selected?.durations ?? []) as Duration[])]);
   const effectiveDuration: Duration = allowed.has(duration) ? duration : 'full_day';
+  const offeredHalfDayEnds = halfDayEndsOffered(selected, effectiveDuration, start, end);
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -173,17 +172,10 @@ export function EditLeaveDialog({
                 // Half/hourly is single-day: force end = start, no visible End-date field.
                 <input type="hidden" name="endDate" value={start} readOnly />
               )}
+              {/* b19e17cd — change or remove the half day under each date (always posted). */}
+              <HalfDayEndField side="start" offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
+              <HalfDayEndField side="end" offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
             </div>
-
-            {/* b19e17cd — change or remove the half day on the first or last date (always posted). */}
-            <HalfDayEdgeField
-              type={selected}
-              duration={effectiveDuration}
-              start={start}
-              end={end}
-              value={halfDayEdge}
-              onChange={setHalfDayEdge}
-            />
 
             <LeaveReasonField reasons={reasons} current={{ reason: current.reason }} />
             <Field label={t('employeeRemarkLabel')}>

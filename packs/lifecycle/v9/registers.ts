@@ -12,13 +12,15 @@
  *  - leavers are the V9 offboarding cases (lc_v9_case, module 'off'), which row security shows only to the Offboarding
  *    module's members for the companies they administer (app.lc_v9_off_access), open while being prepared or submitted;
  *  - both narrowed to the caller's own company list (core/read.ts allowedCompaniesTx), the narrowing the register page
- *    applies (app/lifecycle/v9/read-workspace.ts), so a company-scoped HR administrator sees only their companies. That
- *    list is the one other statement, in the same read-only transaction; a login with no person and no grant has none and
+ *    applies (app/lifecycle/v9/read-workspace.ts), and an HR administrator's to the companies that role covers
+ *    (registerCompanies): the joiner readers are group-wide, so a company they merely work at would otherwise show them
+ *    its joiners. That list is the one other statement, in the same read-only transaction; a login with no person and no grant has none and
  *    reads nothing.
  * Only the stage, the date, task and item counts, the person's name and the company's name are selected. No identity
  * number, contact detail, pay, bank, reason, document, note, case number or record id is read. */
 import {sql} from 'drizzle-orm';
-import type {SessionContext} from '../../../db/client';
+import type {SessionContext,Tx} from '../../../db/client';
+import {isRoleCovered} from '../../../core/admin-company-scope';
 import {withLifecycleTenant} from '../../../core/module-gate';
 import {todayInKualaLumpur} from '../../../lib/hr-date';
 
@@ -43,14 +45,28 @@ export type LifecycleOpenCases=Readonly<{cases:readonly LifecycleOpenCase[];tota
 type Row={kind:string;stage:string;on_day:string|null;open_tasks:number;overdue_tasks:number;items_not_returned:number;name:string;company:string;total:number};
 const NONE:LifecycleOpenCases=Object.freeze({cases:Object.freeze([]),total:0});
 
+const ADMIN_ROLES:ReadonlySet<string>=new Set(['hr_admin','super_admin']);
+/** The companies whose registers the caller reads. An HR administrator: only those an administrator role covers (board
+ * 3a58ec92), asked with the administrator grants alone, so neither working at another company nor a manager role there
+ * adds it. Anyone else is a member of a joiner viewing group, holds no administrator role, and reads their own companies.
+ * This only narrows; row security still decides every row. */
+async function registerCompanies(tx:Tx,ctx:SessionContext):Promise<string[]>{
+ const {allowedCompaniesTx}=await import('../../../core/read');
+ const adminGrants=(ctx.grants??[]).filter(grant=>ADMIN_ROLES.has(grant.role));
+ const administers=adminGrants.length>0||(ctx.roles??[]).some(role=>ADMIN_ROLES.has(role));
+ const companies=administers
+  ?(await allowedCompaniesTx(tx,{...ctx,grants:adminGrants})).filter(isRoleCovered)
+  :await allowedCompaniesTx(tx,ctx);
+ return companies.map(company=>company.id);
+}
+
 /** The open joiners and leavers on the registers the caller may see, soonest date first (no date last), at most
  * LIFECYCLE_OPEN_CASES_MAX + 1, with how many there are in all. One read-only transaction: the caller's company list,
  * then one set-based statement over both registers. No lock, no loop per company or per case. */
 export async function openLifecycleCases(ctx:SessionContext):Promise<LifecycleOpenCases>{
- const {allowedCompaniesTx}=await import('../../../core/read');
  const today=todayInKualaLumpur();
  return withLifecycleTenant(ctx,async (tx):Promise<LifecycleOpenCases>=>{
-  const companies=(await allowedCompaniesTx(tx,ctx)).map(company=>company.id);
+  const companies=await registerCompanies(tx,ctx);
   if(!companies.length)return NONE;
   const scope='{'+companies.join(',')+'}';
   const rows=await tx.execute<Row>(sql`with open_case as (

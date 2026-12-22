@@ -181,7 +181,7 @@ export default async function LeaveConfigApprovalChainsPage({
      by rendering the page and reading the markup with <script> stripped (CLAUDE.md §8). Typed this way, a
      kind added to the vocabulary without a label cannot compile. */
   const kindLabels: Record<LeaveLevelKind, string> = {
-    direct_manager: t('manager'),
+    direct_manager: t('directSuperior'),
     manager_manager: t('managerManager'),
     department_head: t('departmentHead'),
     business_unit_head: t('businessUnitHead'),
@@ -189,7 +189,7 @@ export default async function LeaveConfigApprovalChainsPage({
     hr_manager: t('hrManager'),
     payroll: t('payroll'),
     custom_role: t('customRole'),
-    specific_employee: t('specificEmployee'),
+    specific_employee: t('selectedEmployees'),
   };
 
   const escalationLabels: EscalationLabels = {
@@ -459,7 +459,7 @@ export default async function LeaveConfigApprovalChainsPage({
                             <Link className="font-medium text-primary underline-offset-4 hover:underline" href={templateHref(tpl.id)}>{tpl.name}</Link>
                             {tpl.description && <p className="text-xs text-muted-foreground">{tpl.description}</p>}
                           </td>
-                          <td className="max-w-xs p-3">{levelsSummary(tpl, shared.kindLabels, shared.preview.orLabel, (id) => employeeName.get(id) ?? null)}</td>
+                          <td className="max-w-xs p-3">{levelsSummary(tpl, shared.kindLabels, shared.words, (id) => employeeName.get(id) ?? null)}</td>
                           <td className="p-3">{ccParts.length ? ccParts.join(', ') : p('list.ccNone')}</td>
                           <td className="max-w-xs p-3">
                             {usedTypes.length ? usedTypes.join(', ') : p('list.usedByNone')}

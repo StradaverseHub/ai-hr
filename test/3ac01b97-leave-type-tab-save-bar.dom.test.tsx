@@ -295,20 +295,22 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     expect(fieldsOf(cards[1])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes', maxNegativeBalance: '2' });
   });
 
-  it('0a9934e0 step 1 — the moved carry forward rules card and a moved leave type card go in one call', async () => {
+  // a32e894e Stage 2 — the leave type's Carry Forward form LEFT Step 1 (carry forward is set on each entitlement table
+  // now), so Step 1 has no rules card any more; a moved leave type card still saves on its own, in one call.
+  it('a32e894e — Step 1 carries no carry forward rules card; a moved leave type card still saves in one call', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { view } = mount('en', 'identity', saveTab);
-    const carry = cardWith(view.container, 'carryBlockRendered');
-    await user.selectOptions(within(carry).getByRole('combobox', { name: en.admin.leave.subStep.carryPolicyLabel }), 'fixed_max');
-    await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
-    await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
+    expect(view.container.querySelector('input[type="hidden"][name="carryBlockRendered"]'), 'no carry forward form on the screen').toBeNull();
+    fireEvent.change(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, {
+      target: { value: '5' },
+    });
+    await waitFor(() => expect(visibleBar().textContent).toContain('1 card changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const { cards } = saveTab.mock.calls[0][0];
-    expect(cards.map((c) => c.kind)).toEqual(['rules', 'type']);
-    expect(fieldsOf(cards[0])).toMatchObject({ leaveTypeId: LEAVE_TYPE, carryBlockRendered: '1', carryForwardEnabled: 'on' });
-    expect(fieldsOf(cards[1])).toMatchObject({ backdating: '1', backdatingLimitDays: '5' });
+    expect(cards.map((c) => c.kind)).toEqual(['type']);
+    expect(fieldsOf(cards[0])).toMatchObject({ backdating: '1', backdatingLimitDays: '5' });
   });
 
   it('tab 4 — two changed cards in one call; the rest of the tab is not sent', async () => {
