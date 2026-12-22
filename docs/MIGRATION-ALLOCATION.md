@@ -1,3 +1,17 @@
+# Domain events follow the HR administrator's companies (board 0bf0b3f9, owner "Narrow them (b)"), 22 December 2026
+
+Requested `10390_domain_event_admin_scope`, journal index `13790`, timestamp `1795495010390`, SQL SHA-256
+`26c861af6ba5c80307725a616ee52d8e5ca6c930b3afb92e12eedfcf78a0ea07`. PROVISIONAL: the number is reserved through the release coordinator. Built on
+`claude/admin-scope-followup-0bf0b3f9` at `199c894d41` (10380, itself stacked on 10360) and must be rebased onto that
+branch's final head. It must apply after `10380_admin_scope_followup` and every lower five-digit migration that ships;
+admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner.
+
+Changes `domain_event_read`'s administrator arm (guarded on its exact installed text), restates the 8040 definer
+`app.audit_filter_anchor_set()` and moves `app.audit_filter_pins_hold()`'s policy digest (both guarded on their 8040
+bodies), and adds one definer, `app.catalogue_codes_in_history(text)`, executable by `ai_hr_app` only. No table, data,
+role or command changes. Source reservation only; it carries no deployment authority.
+
 # Employee data access follow-up (board 0bf0b3f9): the other admin-scope rules, 22 December 2026
 
 Requested `10380_admin_scope_followup`, journal index `13780`, timestamp `1795495010380`, SQL SHA-256

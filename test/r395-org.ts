@@ -22,6 +22,7 @@ export const LIVE_SWAPPABLE_POLICIES = POLICIES.filter(p=>!testingFeedbackHistor
  * employment in a company the caller administers (is_admin_for, per row; the live text reads the same set once). */
 export function liveOldQual(p:Policy):string{
  if(SCOPED_10380.has(p.table)&&p.policy===`${p.table}_rls`)return scoped10380OldQual(p);
+ if(`${p.table}.${p.policy}`==='domain_event.domain_event_read')return domainEvent10390OldQual(p);
  if(`${p.table}.${p.policy}`!=='person.person_rls')return p.oldQual;
  if(p.oldQual.split('app.can_see_person(id)').length!==2)throw new Error('person_rls old text changed');
  return p.oldQual.replace('app.can_see_person(id)',`(app.can_see_person(id) AND (NOT app.is_admin() OR app.is_group_admin()
@@ -43,6 +44,13 @@ function scoped10380OldQual(p:Policy):string{
   OR EXISTS (SELECT 1 FROM employment x WHERE x.person_id = ${p.table}.person_id AND app.${company}(x.company_id))
   OR app.is_self_person(person_id)
   OR EXISTS (SELECT 1 FROM employment x WHERE x.person_id = ${p.table}.person_id AND app.can_see_employment(x.id))))`);
+}
+/** 10390 (board 0bf0b3f9, "Narrow them (b)") scoped domain_event_read's administrator arm: the group administrator,
+ * or any HR administrator for an event with no subject employment (a company-scoped administrator's own companies'
+ * employee events pass the visible-employment arm). Applied to the old per-row text the same way. */
+function domainEvent10390OldQual(p:Policy):string{
+ if(p.oldQual.split('app.is_admin()').length!==2)throw new Error('domain_event_read old text changed');
+ return p.oldQual.replace('app.is_admin()','(app.is_group_admin() OR (app.is_admin() AND (subject_employment_id IS NULL)))');
 }
 export const ACCOUNT_FEEDBACK:{tenantId:string;userId:string;reportId:string;attachmentId:string}[]=[];
 export async function seedLegacyFeedbackParent(e:Row){

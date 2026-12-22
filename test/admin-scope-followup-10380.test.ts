@@ -252,9 +252,9 @@ describe('10380: the nine rules and two write checks follow the HR administrator
   expect(MIGRATION_10380).not.toMatch(/ALTER POLICY domain_event_read/);
  });
 
- it('leaves domain_event_read as it was (owner decision, ADR-0182 Phase 2) and lists it for the owner',async()=>{
+ it('leaves domain_event_read to its own migration (10390, owner "Narrow them (b)"), and no rule keeps a bare arm',async()=>{
   const [row]=await owner.client<{q:string}[]>`select qual as q from pg_policies where schemaname='public' and tablename='domain_event' and policyname='domain_event_read'`;
-  expect(row.q.replace(/\s+/g,' ')).toContain('(app.is_admin() OR');
+  expect(row.q.replace(/\s+/g,' ')).not.toContain('(app.is_admin() OR');
   const rows=await owner.client<{t:string;p:string;q:string}[]>`select p.tablename::text as t,p.policyname::text as p,p.qual as q
    from pg_policies p where p.schemaname='public' and p.cmd in ('SELECT','ALL') and p.permissive='PERMISSIVE' and strpos(p.qual,'app.is_admin()')>0
     and exists(select 1 from information_schema.columns c where c.table_schema='public' and c.table_name=p.tablename and c.column_name in ('employment_id','person_id','subject_employment_id','employee_employment_id'))
@@ -262,6 +262,6 @@ describe('10380: the nine rules and two write checks follow the HR administrator
   const bare=rows.filter(r=>!/app\.is_admin\(\)(?: AS is_admin\))?\s*AND/.test(r.q.replace(/\s+/g,' '))).map(r=>`${r.t}.${r.p}`);
   console.info('[10380 remaining]',JSON.stringify(bare));
   for(const r of RULES_10380)expect(bare).not.toContain(`${r.table}.${r.policy}`);
-  expect(bare).toContain('domain_event.domain_event_read');
+  expect(bare).not.toContain('domain_event.domain_event_read');
  });
 });

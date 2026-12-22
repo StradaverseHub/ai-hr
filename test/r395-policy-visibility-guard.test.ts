@@ -25,6 +25,7 @@ import { VISIBILITY_7240, deparsedUsing } from './helpers/reviewed-visibility';
 import { assertTestingFeedbackPolicyGraph,testingFeedbackHistoricalKeys } from './r395-current-feedback-policies';
 import {assertCurrentProfilePolicyGraph,profileHistoricalPolicyKey} from './r395-current-profile-policies';
 import {deparsedRule,rule10380} from './helpers/admin-scope-10380';
+import {NEW_USING_10390} from './helpers/domain-event-scope-10390';
 
 type Policy = { table: string; policy: string; cmd: string; calls: number; oldQual: string; newQual: string; withCheck: string | null };
 const FIXTURE = JSON.parse(readFileSync('test/fixtures/r395-policy-quals.json', 'utf8')) as { policies: Policy[] };
@@ -146,6 +147,8 @@ describe('r395 — per-row visibility functions are gone from every policy USING
     }
     // 10380 also scoped person_rls's WITH CHECK (its USING is 10360's, compared above through person7240).
     const personCheck10380 = (await deparsedRule(owner.client as never, 'person', 'ALL', null, rule10380('person', 'person_rls').check)).with_check;
+    // 10390 (board 0bf0b3f9, "Narrow them (b)") restated domain_event_read's administrator arm; pinned to the migration's text.
+    const domainEvent10390 = (await deparsedRule(owner.client as never, 'domain_event', 'SELECT', NEW_USING_10390, null)).qual;
     const reconciledFeedbackKeys = new Set<string>();
     for (const p of FIXTURE.policies) {
       // These historical invariants still apply to all 57 fixture entries, including the five 0560/0561 cases.
@@ -169,7 +172,7 @@ describe('r395 — per-row visibility functions are gone from every policy USING
           expect({qual:r!.qual,with_check:r!.with_check ?? null},`${historicalKey} 10380`).toEqual(scoped);
           continue;
         }
-        const expectedQual=attachment?assessmentAttachment.qual:historicalKey==='employment.employment_rls'?employment7240:historicalKey==='person.person_rls'?person7240:delegatedLeave.has(historicalKey)?delegated7280(p.newQual):historicalKey==='claim_request.claim_request_rls'?claimMembershipQual:historicalKey==='assignment.assignment_rls'?assignmentInitPlanQual(p.newQual):importVoidNarrowed.has(historicalKey)?voidNarrowedQual(p.newQual):p.newQual;
+        const expectedQual=attachment?assessmentAttachment.qual:historicalKey==='domain_event.domain_event_read'?domainEvent10390:historicalKey==='employment.employment_rls'?employment7240:historicalKey==='person.person_rls'?person7240:delegatedLeave.has(historicalKey)?delegated7280(p.newQual):historicalKey==='claim_request.claim_request_rls'?claimMembershipQual:historicalKey==='assignment.assignment_rls'?assignmentInitPlanQual(p.newQual):importVoidNarrowed.has(historicalKey)?voidNarrowedQual(p.newQual):p.newQual;
         expect(r!.qual, `${historicalKey} USING`).toBe(expectedQual);
         expect(r!.with_check ?? null, `${historicalKey} WITH CHECK`).toBe(attachment?assessmentAttachment.withCheck:historicalKey==='person.person_rls'?personCheck10380:p.withCheck);
       }

@@ -532,6 +532,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
  // 22 Dec 2026 (board 0bf0b3f9 follow-up, 10380, PROVISIONAL; after 10360 and a32e894e's 10370) — the other admin-only and person/employment rules (TP3, TP1, family, contacts, photo, overtime members, result history, PII keys) and the WITH CHECK of person_rls / employee_statutory_my_rls follow the HR administrator's companies.
  {idx:13780,version:'7',when:1795495010380,tag:'10380_admin_scope_followup',breakpoints:true},
+ // 22 Dec 2026 (board 0bf0b3f9, owner "Narrow them (b)", 10390, PROVISIONAL; after 10380) — domain_event_read: a company-scoped HR administrator no longer reads events about other companies' employees; the 8040 Audit Trail anchors re-pinned; app.catalogue_codes_in_history for the termination-reason / movement-type delete checks.
+ {idx:13790,version:'7',when:1795495010390,tag:'10390_domain_event_admin_scope',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2159,6 +2161,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // employee_statutory_my_rls for a company-scoped HR administrator; evaluated under every role reading either table.
    {fn:'app.employed_person_ids()',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    {fn:'app.actor_display_names(uuid[])',app:true},
+   // 10390 (board 0bf0b3f9, "Narrow them (b)"): the codes the tenant's history uses, for the termination reason and movement
+   // type delete checks, which a company-scoped HR administrator's own domain_event read no longer covers.
+   {fn:'app.catalogue_codes_in_history(text)',app:true},
    // 9110 (189d139a): budget sharing within a Business Unit — the exemption's save and attachments, a review's transfers,
    // and the transfer commands (lock, raise, decide, reverse); the pair check, row read and Exemptions section stay owner-only.
    {fn:'app.reward_budget_sharing_section(uuid,uuid)',app:false},
@@ -4533,6 +4538,17 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    expect({...row,qual:before.qual,with_check:before.with_check},String(row.policyname)).toEqual(before);
   }
   const restore10380=(row:PolicyRow):PolicyRow=>{if(!isScoped10380(row))return row;const before=before10380.get(String(row.tablename))!;return {...row,qual:before.qual,with_check:before.with_check};};
+  // 10390 (board 0bf0b3f9, "Narrow them (b)") replaced domain_event_read's bare administrator arm with the group
+  // administrator, or any HR administrator for an event with no subject employment; the rest is unchanged (the exact text
+  // is pinned by test/domain-event-admin-scope-10390.test.ts).
+  const isDomainEventRead=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='domain_event'&&row.policyname==='domain_event_read';
+  const beforeDomainEventRead=beforePerformancePrivileges.policies.find(isDomainEventRead)!,afterDomainEventRead=afterPerformancePrivileges.policies.find(isDomainEventRead)!;
+  expect(String(beforeDomainEventRead.qual)).toContain('(app.is_admin() OR');
+  expect(String(afterDomainEventRead.qual)).toContain('( SELECT app.is_group_admin() AS is_group_admin)');
+  expect(String(afterDomainEventRead.qual)).toContain('(subject_employment_id IS NULL)');
+  expect(String(afterDomainEventRead.qual)).not.toContain('(app.is_admin() OR');
+  expect({...afterDomainEventRead,qual:beforeDomainEventRead.qual}).toEqual(beforeDomainEventRead);
+  const restore10390=(row:PolicyRow):PolicyRow=>isDomainEventRead(row)?{...row,qual:beforeDomainEventRead.qual}:row;
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
@@ -4543,7 +4559,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
-     .map(restoreEpochOwner).map(restoreStatutoryMy).map(restore10380),
+     .map(restoreEpochOwner).map(restoreStatutoryMy).map(restore10380).map(restore10390),
   };
   // 10010 drops 2126's two row-trigger epoch functions (replaced by statement-trigger functions, listed as added).
   const droppedBy10010=['app.company_org_identity_changed()','app.company_org_source_changed()'];

@@ -9045,6 +9045,13 @@
       "when": 1795495010380,
       "tag": "10380_admin_scope_followup",
       "breakpoints": true
+    },
+    {
+      "idx": 13790,
+      "version": "7",
+      "when": 1795495010390,
+      "tag": "10390_domain_event_admin_scope",
+      "breakpoints": true
     }
   ]
 }
