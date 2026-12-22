@@ -425,6 +425,7 @@ const messages: Record<MessageKey, string> = {
   approvalHoliday: "பொது விடுமுறை",
   approvalEmployeeNote: "பணியாளர் குறிப்பு: {note}",
   approvalDocumentOnWeb: "ஆதார ஆவணம் இணைக்கப்பட்டுள்ளது. அதைப் பார்க்க வலையில் கோரிக்கையைத் திறக்கவும்.",
+  approvalDocumentAskHr: "இணைக்கப்பட்டுள்ளது. அதைச் சரிபார்க்க HR-ஐக் கேளுங்கள்.",
   approvalTeamCover: "இந்தத் தேதிகளில் குழு நிலவரம்",
   approvalTeamCoverLine: "{name}: {dates}",
   approvalTeamPendingDate: "{date} (நிலுவையில்)",

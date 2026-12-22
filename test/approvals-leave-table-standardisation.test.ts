@@ -257,7 +257,8 @@ describe('33bf1a2d r80 — the Days column shows JUST the days', () => {
     // what the flat and paginated reads return), and the approver reaches it from the same row: the
     // employee name links to the personnel record, whose leave summary carries the balance.
     expect(read('core/read.ts')).toContain('applicantBalance: sql<string>');
-    expect(approvalsLeaveSection()).toContain('href={`/personnel/${r.employmentId}`}');
+    // 10480: no profile link for an approver outside the reporting line.
+    expect(approvalsLeaveSection()).toContain('href={r.outsideCompany ? undefined : `/personnel/${r.employmentId}`}');
     expect(read('app/personnel/[employmentId]/page.tsx')).toContain('leaveSummary.days');
   });
 });
@@ -290,7 +291,7 @@ describe('33bf1a2d r80 — the leave CANCELLATION queue uses the SAME cells', ()
     // typeCode drives the colour palette (styleFor); passing the NAME would silently fall back to the
     // default chip for every row. employmentId is what /personnel is keyed by — personId would 404.
     expect(section).toContain('typeCode={c.typeCode}');
-    expect(section).toContain('href={`/personnel/${c.employmentId}`}');
+    expect(section).toContain('href={c.outsideCompany ? undefined : `/personnel/${c.employmentId}`}');
     expect(section).toContain('days={c.requestedDays}');
   });
 
@@ -370,7 +371,7 @@ describe('33bf1a2d — approval behaviour is unchanged (presentation only)', () 
     // Bulk selection offers exactly the rows that show the single control.
     expect(approvals).toContain('!mine(r.personId) && decidesLeave(r.id) && (breakdowns.get(r.id)?.length ?? 0) === 0;');
     expect(approvals).toContain('sortedCancellations.filter((c) => decidesCancellation(c.id)).map(');
-    expect(approvals).toContain('await assignedLeaveDecisionIds(s)');
+    expect(approvals).toContain('approvalsLeaveTurn(s, { decisions: manager && !admin && !focus');
   });
 
   it('pages Claims detail separately from queue-wide bulk selection and keeps Leave unpaged', () => {

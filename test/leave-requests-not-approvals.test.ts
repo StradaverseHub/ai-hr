@@ -110,7 +110,7 @@ describe('§1 r80 removal: the leave decide path exists ONLY under Approval Item
     // Rewards unit membership can assign an employee a review without a global manager role.
     // Existing HR/manager admission remains. Other readers need a proved exact focus or an actual scoped
     // assignment, now including managed resignation decisions/FYI. No assignment promotes their role.
-    const admission = approvalsPage.match(/if\(([^;\n]+)\)redirect\('\/'\);/);
+    const admission = approvalsPage.match(/if\(([^;\n]+)\)redirect\('\/approvals\/history'\);/);
     expect(admission, 'the unassigned-reader redirect guard exists').not.toBeNull();
     expect(admission![1].replace(/\s+/g, '').split('&&')).toEqual([
       '!focus', '!admin', '!manager', '!resignationWork.total','!contractWork.total', '!rewardReviews.length',

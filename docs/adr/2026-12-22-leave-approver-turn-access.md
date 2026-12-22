@@ -1,0 +1,72 @@
+# Leave: an approver outside the reporting line sees and decides the one request that waits for them
+
+Date: 22 December 2026. Status: built on branch `claude/leave-named-approver-access` for review. Migration:
+`10480_leave_approver_turn_access` (journal index 13880). Not installed. The owner approved the plan and its seven answers
+on 22 December 2026. This record grants no deployment authority.
+
+## Context
+
+An approval template can send a leave request to somebody who is not in the employee's reporting line: a Selected
+Employee, the head of the department or business unit, or a superior in another group company. The decision rule let that
+person decide, but row security shows a leave request only to the employee, their reporting line, HR and some stand-ins,
+so the approver saw nothing and HR had to clear the step (pinned as KNOWN LIMIT in `test/r293-approval-builder.test.ts`).
+Separately, the web Approvals page hid the buttons on every step that was not a Direct Superior's, so even an approver who
+could see the request could decide it only on the phone.
+
+## Decisions
+
+1. **The buttons follow whose turn it is.** The web Approvals page asks the task owners which requests the viewer decides
+   now (`approvalsLeaveTurn`, core/account-task-bundle.ts) instead of looking at the kind of the step. No access changes.
+
+2. **Who gets the request.** Selected Employees, Department Heads, Business Unit Heads, and a Direct Superior or Manager's
+   Manager in another group company, as the first approver of a step or as one of its alternates. A Payroll step is left
+   out: HR keeps clearing it. HR steps and stand-ins are unchanged.
+
+3. **One request, for one turn.** The approver gets a request while its lowest pending step waits for them. Before that
+   they do not know it exists. When they decide, or the employee withdraws or changes it, or HR decides the step, it is
+   gone. A new unit head gains what waits for that head and the former one loses it. A request that was already waiting on
+   the day of the installation is covered.
+
+4. **What is shown.** Name, Employee ID, company, dates, days, leave type, the employee's reason and remark, whether a
+   document is attached, and which step this is. Not shown: the document itself, the balance, the unpaid split, maternity
+   details, other leave, reject reasons, the profile and the rule check.
+
+5. **Narrow readers, not wider policies.** Row security, `can_see_employment` and the visible-employment functions are
+   untouched. Being named on a step in a policy would open the whole row, and every table that joins to it, to that person,
+   and would cost every leave read a test per row. Instead three functions return the approved fields for the requests that
+   wait for the caller (`app.leave_waiting_outside`, `app.leave_requests_waiting_outside`,
+   `app.leave_cancellations_waiting_outside`). They start from the caller (steps that name them, units they head, their
+   reports in another company) and call none of the per-row access functions, so someone nothing waits for costs a few
+   index probes.
+
+6. **The decision runs the same code.** Approving deducts days, checks the calendar and writes payroll follow-ups, all
+   under the caller's row security. `app.open_leave_decision` opens a window for the employee of one waiting request,
+   inside the deciding transaction only, and `app.close_leave_decision` ends it. It reuses the hook that Attendance's final
+   decision added (5143, 5144). The window is a row in an owner-only table, bound to the transaction, the user and the
+   tenant; a session setting on its own opens nothing. Every other approver's decision sends the same statements as before,
+   because the window is asked for only after the ordinary read of the request found nothing. A wrong id, somebody else's
+   turn and a request that was just decided all give the same answer.
+
+7. **Refusals do not explain.** When the approval is refused for a reason this approver may not see (balance, a limit, a
+   closed payroll), they read "This request was not approved. HR needs to check it before it can be approved. Please
+   contact HR." The request keeps waiting.
+
+8. **What stays afterwards.** Approval History keeps the approver's own decision: the employee's name, the leave dates and
+   the outcome. The decision event records that it was taken from outside the reporting line, and
+   `app.approval_history_events` reduces such a row before it leaves the database. An approver who is neither a manager nor
+   an administrator can open the page for their own decisions only. The bell's History tab is unchanged: it reads the older
+   function and does not list these decisions.
+
+9. **People only.** An AI agent working under the approver's login gets none of these requests
+   (`app.ai_agent_acting_present`), and the AI Centre does not list them. No AI tool changed.
+
+## Consequences
+
+- HR sees, beside a Selected Employees level, that the person will see the name, leave type, dates and reason.
+- The Approvals page reads one more statement for an administrator (what waits for them outside their own access). A
+  manager's page reads it in the statement that already answered whose turn it is.
+- The phone lists, shows and decides these requests on the server. The wording "Attached. Ask HR to check it." and the
+  company line need the next app release; an older app shows its present text for an attached document.
+- After deciding, repeating the same command from the phone answers "not assigned", as for an id that does not exist.
+- Rollback: restore the 5144 and 7290 bodies of the two replaced functions, then drop the new functions, the table and the
+  nine indexes. The previous release runs on this schema unchanged.

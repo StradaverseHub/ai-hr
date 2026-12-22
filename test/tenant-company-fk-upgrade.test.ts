@@ -532,6 +532,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
  // 22 Dec 2026 (board b19e17cd revision 2, 10410, PROVISIONAL) — leave_request_half_day_edge_check also admits 'both' (dropped and re-added in one statement, then validated). No table, column, data or company/tenant key.
  {idx:13810,version:'7',when:1795495010410,tag:'10410_leave_half_day_both_edges',breakpoints:true},
+ // 22 Dec 2026 (named leave approvers outside the reporting line, 10480) — app.leave_decision_window (owner only), its functions and readers, nine lookup indexes, and two restated functions (the 5144 window hook, 7290's history events). No company/tenant key, no data.
+ {idx:13880,version:'7',when:1795495010480,tag:'10480_leave_approver_turn_access',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2155,6 +2157,18 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.support_ticket_desk_recipients(uuid)',app:true},
    // 10280 (AI-native P1-7): the team efficiency counts, for a Workforce insights holder.
    {fn:'app.ai_team_efficiency(text,timestamp with time zone,timestamp with time zone)',app:true},
+   // 10480 (named leave approvers outside the reporting line): the application reads what waits for the caller and opens and
+   // closes one decision window; who the caller is to a step, the two target lists and the window's own read stay owner only.
+   {fn:'app.leave_turn_caller()',app:false},
+   {fn:'app.leave_step_waits_for(text,uuid,jsonb,uuid[],jsonb[],text[])',app:false},
+   {fn:'app.leave_request_outside_targets(uuid)',app:false},
+   {fn:'app.leave_cancellation_outside_targets(uuid)',app:false},
+   {fn:'app.leave_waiting_outside(text)',app:true},
+   {fn:'app.leave_requests_waiting_outside(uuid,integer)',app:true},
+   {fn:'app.leave_cancellations_waiting_outside(uuid,integer)',app:true},
+   {fn:'app.leave_decision_window_employment()',app:false},
+   {fn:'app.open_leave_decision(text,uuid)',app:true},
+   {fn:'app.close_leave_decision()',app:true},
    // 10360 (board 0bf0b3f9 D3): the persons of the tenant that have an employment, read once per statement by person_rls and
    // employee_statutory_my_rls for a company-scoped HR administrator; evaluated under every role reading either table.
    {fn:'app.employed_person_ids()',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
@@ -3661,6 +3675,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'benefit_period_snapshot':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10280 (AI-native P1-7): a team's standard minutes per kind of work, set by a Workforce insights holder.
    'ai_team_standard_time':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   // 10480: one row per deciding transaction of an approver outside the reporting line; reached only through its two functions.
+   'app.leave_decision_window':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

@@ -1,3 +1,20 @@
+# Leave: an approver outside the reporting line gets the one request that waits for them, 22 December 2026
+
+Reserve `10480_leave_approver_turn_access`, journal index `13880`, timestamp `1795495010480`, SQL SHA-256
+`f82203154cfe395659a2e94f7a83a072a1d2ed572ca81826c1fcada721e2b50a`. PROVISIONAL: the number was given by the release
+coordinator and is to be confirmed at integration. Built on `claude/leave-halves-and-levels-b27-20261222`, whose journal
+ends at `10410_leave_half_day_both_edges` (index `13810`); 10370 to 10400 are claimed on other branches and 10460 and 10470
+are reserved for board 6e7d2d2f. Every lower five-digit migration that ships must reach an installation before this one,
+since a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Adds the owner-only table `app.leave_decision_window`, ten functions (five granted to the application role) and nine
+partial or lookup indexes through `online_migration.index_or_defer`, so a table over the size limit is indexed by the
+post-migration index pass. Restates two functions, each guarded by the md5 of the body it replaces:
+`app.attendance_effect_window_employment()` (5144) and `app.approval_history_events(...)` (7290). No policy, no shared
+visibility function, no public table or column, and no data. Decisions and rollback:
+docs/adr/2026-12-22-leave-approver-turn-access.md. Source reservation only; it carries no deployment authority.
+
 # Leave: a half day on both ends of a multi-day leave (board b19e17cd, revision 2), 22 December 2026
 
 Reserve `10410_leave_half_day_both_edges`, journal index `13810`, timestamp `1795495010410`, SQL SHA-256

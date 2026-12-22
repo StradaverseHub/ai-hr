@@ -51,7 +51,8 @@ import { listPendingReplacementLeaveRequests } from '@/packs/leave/service';
 import { decideReplacementLeaveRequestAction } from '@/app/leave/actions';
 import { myOwnEmploymentSubjects } from '@/core/read';
 import {listPendingTasks} from '@/core/approvals-inbox';
-import {assignedLeaveDecisionIds} from '@/core/account-task-bundle';
+import {approvalsLeaveTurn} from '@/core/account-task-bundle';
+import { outsideCancellationRow, outsideLeaveRow, type LeaveApprovalRow, type LeaveCancellationApprovalRow } from './outside-rows';
 import { Button, Card, EmployeeCode, ErrorBanner, PageHeader, SectionHeader, inputCls } from '@/components/ui';
 import {
   approveClaimAction,
@@ -215,7 +216,7 @@ export default async function ApprovalsPage({
     !focus&&probationOn?resignationInbox(s,{kind:'approvals',companyIds:scopeIds,limit:resignationQuery.limit,offset:resignationQuery.offset}):Promise.resolve({items:[],total:0,cases:[],actionableTotal:0,fyiTotal:0}),
     !focus&&probationOn?contractSharedWorkPage(s,{category:'approvals',companyIds:scopeIds,limit:contractQuery.limit,offset:contractQuery.offset}):Promise.resolve({items:[],total:0}),
   ]);
-  if(!focus&&!admin&&!manager&&!resignationWork.total&&!contractWork.total&&!rewardReviews.length&&!probationApprovals.items.length&&!assignedAttendance&&!assignedTasks.length)redirect('/');
+  if(!focus&&!admin&&!manager&&!resignationWork.total&&!contractWork.total&&!rewardReviews.length&&!probationApprovals.items.length&&!assignedAttendance&&!assignedTasks.length)redirect('/approvals/history'); // 10480: their own past decisions; that page goes Home when there are none
   const attendanceOnly=!admin&&!manager&&!resignationWork.total&&!contractWork.total&&!rewardReviews.length&&!probationApprovals.items.length&&assignedAttendance&&assignedTasks.every(task=>task.kind==='attendance');
   if(admin&&categoryParam==='profileChanges')redirect('/admin/personnel/profile-changes');
   // Approvals sort (09cda965): display-only ordering, read from ?sort= so it survives reload + bulk
@@ -268,7 +269,15 @@ export default async function ApprovalsPage({
   // b833a077 (r362) — `travel` stood between `corrections` and `profileChanges` in this destructuring and
   // `listTravelRequests` in the Promise.all below. My Travel was removed completely: no form can create a
   // travel request any more, so there is no queue to decide. The travel_request rows are kept for audit.
-  const [leave, leaveCancellations, replacementRequests, loadedCorrections, claimResult, resignations] = await Promise.all([
+  // 10480 — beside the two leave lists: the leave requests and cancellations that wait for this viewer while the employee
+  // is outside their reporting line, and (for a manager, whose list also shows their team's requests that wait for
+  // somebody else) which requests are theirs to decide now. One statement. An employee without either role is read only
+  // when their own task list has leave work in it.
+  const leaveFocus = focus?.kind === 'leave' ? { task: 'leave.application' as const, id: focus.id }
+    : focus?.kind === 'leaveCancellation' ? { task: 'leave.cancellation' as const, id: focus.id } : undefined;
+  const readsLeaveTurn = focus ? leaveFocus !== undefined
+    : !attendanceOnly && (admin || manager || assignedTasks.some((task) => task.kind === 'leave' || task.kind === 'leaveCancellation'));
+  const [leave, leaveCancellations, replacementRequests, loadedCorrections, claimResult, resignations, leaveTurnRead] = await Promise.all([
     // 8cb7b089 pre-fix: cap the 200-row limit over PENDING rows only. Without the status filter, a pending
     // request older than the 200 most recent rows of ANY status silently never reached this inbox — quietly
     // incomplete before, actively misleading once calendar pills deep-link straight to this section.
@@ -291,6 +300,7 @@ export default async function ApprovalsPage({
         : listPendingClaimsPage(s,{page:claimsPage,size:claimsSize,sort})
       : Promise.resolve({rows:[],page:pageState(parsePageQuery(),0,0)}),
     admin&&include('resignation') ? listResignationRequests(s, { status: 'pending',requestId:focusedId('resignation') }) : Promise.resolve([]),
+    readsLeaveTurn ? approvalsLeaveTurn(s, { decisions: manager && !admin && !focus, only: leaveFocus }) : Promise.resolve(null),
   ]);
   const claims=claimResult.rows;
   const corrections = attendanceOnly&&!focus ? loadedCorrections.filter(row => (row.workflow?.routingVersion === 3 || row.workflow?.routingVersion === 4) && row.canDecide && row.personId !== s.personId) : loadedCorrections;
@@ -323,13 +333,16 @@ export default async function ApprovalsPage({
     admin&&include('hrReview')?listReviews(s,{status:'pending_hr',requestId:focusedId('hrReview')}):Promise.resolve([]),
   ]);
 
-  const pendingLeave = leave.filter((r) => r.status === 'pending');
+  const listedLeave = leave.filter((r) => r.status === 'pending');
+  const outsideLeave = (leaveTurnRead?.outside.requests ?? []).filter((r) => !listedLeave.some((listed) => listed.id === r.id));
+  const pendingLeave: LeaveApprovalRow[] = [...listedLeave, ...outsideLeave.map(outsideLeaveRow)];
   // ADR-0068 §6: eagerly fetch the per-date breakdown for each visible PENDING leave row. A non-empty result
   // means this is a per-date-approval request → render the per-date decision modal trigger instead of the
   // whole-request approve/reject. An empty result → the ordinary single control. RLS scopes each breakdown
   // to the viewer. ADR-0181 1.4: one set read for every pending row (one transaction, one statement), not one
   // read per row; a failed read still fails the page.
-  const breakdowns = await leaveRequestDateBreakdowns(s, pendingLeave.map((r) => r.id));
+  const breakdowns = await leaveRequestDateBreakdowns(s, listedLeave.map((r) => r.id));
+  for (const r of outsideLeave) breakdowns.set(r.id, r.dates.map((d) => ({ id: d.leaveDate, leaveDate: d.leaveDate, days: d.days, status: d.status, rejectReason: null, decidedAt: null, decidedBy: null })));
   // Partial Leave Approval — single-request model (ADR-0068): the per-date expander's label set.
   const locale = await getLocale();
   const dateBreakdownLabels = {
@@ -352,7 +365,9 @@ export default async function ApprovalsPage({
   };
   const mine = (personId: string | null) => s.personId != null && personId === s.personId;
   // Partial Leave Cancellation (ADR-0065): exclude the viewer's OWN cancellation requests (self-approval ban).
-  const pendingCancellations = leaveCancellations.filter((c) => !mine(c.personId));
+  const listedCancellations = leaveCancellations.filter((c) => !mine(c.personId));
+  const pendingCancellations: LeaveCancellationApprovalRow[] = [...listedCancellations,
+    ...(leaveTurnRead?.outside.cancellations ?? []).filter((c) => !listedCancellations.some((listed) => listed.id === c.id)).map(outsideCancellationRow)];
   if(focus){
     const focusedRows={leave:pendingLeave,leaveCancellation:pendingCancellations,attendance:corrections,claim:claims,
       resignation:resignations,managerReview:managerReviews,hrReview:hrReviews,replacementLeave:replacementRequests}[focus.kind];
@@ -362,11 +377,11 @@ export default async function ApprovalsPage({
   // answered by the owner of the task list (the current step's approver, its alternates, the stand-in rules and the
   // self-approval ban), as the phone does; never guessed from the step's kind. An administrator may clear any step
   // but their own request. The focused task and an employee's own task list already carry that answer; a manager's
-  // list also shows their team's requests that wait for somebody else, so it is read here in one statement.
+  // came with the lists above.
   const leaveTurn = admin ? null
     : focus ? { leave: new Set([focus.id]), cancellations: new Set([focus.id]) }
-      : manager && (pendingLeave.length > 0 || pendingCancellations.length > 0) ? await assignedLeaveDecisionIds(s)
-        : { leave: new Set(assignedTasks.filter((task) => task.kind === 'leave').map((task) => task.id)),
+      : leaveTurnRead?.decides
+        ?? { leave: new Set(assignedTasks.filter((task) => task.kind === 'leave').map((task) => task.id)),
           cancellations: new Set(assignedTasks.filter((task) => task.kind === 'leaveCancellation').map((task) => task.id)) };
   const decidesLeave = (id: string) => leaveTurn === null || leaveTurn.leave.has(id);
   const decidesCancellation = (id: string) => leaveTurn === null || leaveTurn.cancellations.has(id);
@@ -426,7 +441,7 @@ export default async function ApprovalsPage({
   // AI v2 W6: the approver recommendation for each visible leave request assigned to this viewer, while its
   // worker may run (./leave-recommendations.tsx). "Passes every check" narrows the leave table to the requests
   // whose recommendation passed every check; it never selects or decides anything by itself.
-  const recommendations = await readApprovalRecommendations(s, visible('leave') ? allSortedLeave.map((r) => r.id) : []);
+  const recommendations = await readApprovalRecommendations(s, visible('leave') ? allSortedLeave.filter((r) => !r.outsideCompany).map((r) => r.id) : []);
   const passing = passingIds(recommendations);
   const leaveFilterPassing = !focus && leaveFilter === 'passing' && passing.size > 0;
   const sortedLeave = leaveFilterPassing ? allSortedLeave.filter((r) => passing.has(r.id)) : allSortedLeave;
@@ -616,8 +631,9 @@ export default async function ApprovalsPage({
                   <td className="px-4 py-2.5">
                     <LeaveEmployeeCell
                       name={r.employee}
-                      href={`/personnel/${r.employmentId}`}
+                      href={r.outsideCompany ? undefined : `/personnel/${r.employmentId}`}
                       linkTitle={t('viewHistory')}
+                      company={r.outsideCompany}
                     />
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">
@@ -633,7 +649,7 @@ export default async function ApprovalsPage({
                           FALSE ⇒ the allowance was withheld → the 98-day leave is granted UNPAID (with a reason);
                           TRUE ⇒ paid; NULL on a maternity row ⇒ inputs unconfirmed → defaulted to paid.
                           Approver-only context, so it rides as a child rather than forking the shared cell. */}
-                      {r.typeCode === 'MATERNITY' && (
+                      {r.typeCode === 'MATERNITY' && !r.outsideCompany && (
                         <div className="mt-0.5 text-xs">
                           {r.allowanceEligible === false ? (
                             <span className="text-amber-700 dark:text-amber-400">
@@ -701,10 +717,18 @@ export default async function ApprovalsPage({
                   {/* 33bf1a2d: Attachment. `hasDocument` is already part of the shared leave-request
                       projection in core/read.ts, so this column adds NO query and no per-row fetch. */}
                   <td className="px-4 py-2.5">
+                    {r.outsideCompany && r.hasDocument ? (
+                      // 10480: this approver is told that a document is attached; HR opens it.
+                      <div className="text-xs" data-document-with-hr="">
+                        <div>{t('documentAttached')}</div>
+                        <div className="text-muted-foreground">{t('documentAskHr')}</div>
+                      </div>
+                    ) : (
                     <LeaveAttachmentCell
                       href={r.hasDocument ? `/me/leave/attachment/${r.id}?inline=1` : null}
                       label={t('viewDocument')}
                     />
+                    )}
                   </td>
                   <td className="px-4 py-2.5">
                     {mine(r.personId) ? (
@@ -789,8 +813,9 @@ export default async function ApprovalsPage({
                   <td className="px-4 py-2.5">
                     <LeaveEmployeeCell
                       name={c.employee}
-                      href={`/personnel/${c.employmentId}`}
+                      href={c.outsideCompany ? undefined : `/personnel/${c.employmentId}`}
                       linkTitle={t('viewHistory')}
+                      company={c.outsideCompany}
                     />
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">

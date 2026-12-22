@@ -258,9 +258,11 @@ export function ApprovalDetailScreen({ kind, id }: { kind: string; id: string })
     {detail.data?.outcome === 'refused' && <Muted>{approvalRefusalText(detail.data)}</Muted>}
     {task && <>
       <Title>{titleOf(task)}</Title>
+      {(task.kind === 'leave' || task.kind === 'leaveCancellation') && task.company && <Muted>{task.company}</Muted>}
       <Text style={{ color: palette.text, fontSize: 17, lineHeight: 24 }}>{taskLine(task)}</Text>
       {task.employeeReason && <Muted>{t('approvalEmployeeNote', { note: task.employeeReason })}</Muted>}
-      {((task.kind === 'leave' && task.hasDocument) || (task.kind === 'attendance' && task.hasAttachment)) && <Muted>{t('approvalDocumentOnWeb')}</Muted>}
+      {task.kind === 'leave' && task.hasDocument && task.documentWithHr ? <Muted>{t('approvalDocumentAskHr')}</Muted>
+        : ((task.kind === 'leave' && task.hasDocument) || (task.kind === 'attendance' && task.hasAttachment)) && <Muted>{t('approvalDocumentOnWeb')}</Muted>}
       {task.kind === 'attendance' && task.original && <Card>
         {heading(t('approvalOriginalHeading'))}
         <Muted>{task.original.state === 'not_captured' ? t('approvalOriginalNotCaptured') : task.original.state === 'no_record' ? t('approvalOriginalNoRecord')

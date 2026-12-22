@@ -9045,6 +9045,13 @@
       "when": 1795495010410,
       "tag": "10410_leave_half_day_both_edges",
       "breakpoints": true
+    },
+    {
+      "idx": 13880,
+      "version": "7",
+      "when": 1795495010480,
+      "tag": "10480_leave_approver_turn_access",
+      "breakpoints": true
     }
   ]
 }

@@ -425,6 +425,7 @@ const messages: Record<MessageKey, string> = {
   approvalHoliday: "Ngày lễ",
   approvalEmployeeNote: "Ghi chú của nhân viên: {note}",
   approvalDocumentOnWeb: "Có tài liệu kèm theo. Hãy mở yêu cầu trên web để xem.",
+  approvalDocumentAskHr: "Có đính kèm. Hãy nhờ HR kiểm tra.",
   approvalTeamCover: "Tình hình nhân sự nhóm trong những ngày này",
   approvalTeamCoverLine: "{name}: {dates}",
   approvalTeamPendingDate: "{date} (đang chờ)",

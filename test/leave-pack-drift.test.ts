@@ -143,6 +143,10 @@ const BOUNDARIES = [
   // calls). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
   'core/leave-reason',
+  // 10480 — a request that waits for an approver outside the reporting line (its reads and the decision turn core/leave.ts
+  // runs inside). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
+  // packs/leave/service.
+  'core/leave-outside-approver',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -180,6 +184,7 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-selection.ts', // 16282297 — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
+  'core/leave-outside-approver.ts', // 10480 — see the BOUNDARIES note above
   'core/leave-generation.ts', // 93249794 — a leave SERVICE (it drives openLeaveYear), so it is pack
   // implementation, not a consumer. Declared here rather than allowlisted, following entitlement-template's
   // precedent: the allowlist is audited debt that may only shrink.
