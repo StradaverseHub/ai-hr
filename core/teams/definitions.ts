@@ -95,11 +95,14 @@ export const COMPLIANCE_TEAM:ComplianceTeamDefinition=Object.freeze({
  * work (lifecycle.my_work) it gathers the tasks and item returns on joiners' and leavers' cases that wait on the person it
  * works for, and it checks the documents kept on a joiner's record. Doing the tasks, approving a case, confirming the last
  * day, settling final pay and removing access are a person's, with no tool. Its loops are not running yet, and it has no
- * settings, like the Employee service and Compliance teams. */
+ * settings, like the Employee service and Compliance teams.
+ * P3-6: each loop now starts with HR's view, the open cases on the New Joiners and Leavers registers
+ * (lifecycle.open_cases, P3-5), which the catalogue offers only to On/Off Boarding's own staff. The Coordinator still
+ * only reads. */
 export type JoinersLeaversAgentKey='coordinator';
 export type JoinersLeaversLoopKey='onboarding'|'offboarding';
-export type JoinersLeaversStageKey='gatherJoinerWork'|'checkJoinerDocuments'|'doJoinerTasks'|'approveJoinerCase'
- |'gatherLeaverWork'|'confirmLastDay'|'trackReturns'|'removeAccess'|'settleFinalPay'|'approveLeaverCase';
+export type JoinersLeaversStageKey='reviewOpenJoiners'|'gatherJoinerWork'|'checkJoinerDocuments'|'doJoinerTasks'|'approveJoinerCase'
+ |'reviewOpenLeavers'|'gatherLeaverWork'|'confirmLastDay'|'trackReturns'|'removeAccess'|'settleFinalPay'|'approveLeaverCase';
 export type JoinersLeaversTeamDefinition=Readonly<{id:'joiners_leavers';agents:readonly Readonly<{key:JoinersLeaversAgentKey;readOnly:boolean}>[];
  loops:readonly Readonly<{key:JoinersLeaversLoopKey;agent:JoinersLeaversAgentKey;stages:readonly Readonly<{key:JoinersLeaversStageKey;by:'agent'|'person';tools:readonly string[]}>[]}>[]}>;
 export const JOINERS_LEAVERS_TEAM:JoinersLeaversTeamDefinition=Object.freeze({
@@ -107,11 +110,13 @@ export const JOINERS_LEAVERS_TEAM:JoinersLeaversTeamDefinition=Object.freeze({
  agents:Object.freeze([{key:'coordinator' as const,readOnly:true}]),
  loops:Object.freeze([
   {key:'onboarding' as const,agent:'coordinator' as const,stages:Object.freeze([
+   {key:'reviewOpenJoiners' as const,by:'agent' as const,tools:['lifecycle.open_cases']},
    {key:'gatherJoinerWork' as const,by:'agent' as const,tools:['lifecycle.my_work']},
    {key:'checkJoinerDocuments' as const,by:'agent' as const,tools:['employees.documents']},
    {key:'doJoinerTasks' as const,by:'person' as const,tools:[]},
    {key:'approveJoinerCase' as const,by:'person' as const,tools:[]}])},
   {key:'offboarding' as const,agent:'coordinator' as const,stages:Object.freeze([
+   {key:'reviewOpenLeavers' as const,by:'agent' as const,tools:['lifecycle.open_cases']},
    {key:'gatherLeaverWork' as const,by:'agent' as const,tools:['lifecycle.my_work']},
    {key:'confirmLastDay' as const,by:'person' as const,tools:[]},
    {key:'trackReturns' as const,by:'agent' as const,tools:['lifecycle.my_work']},

@@ -2506,7 +2506,7 @@
         },
         "coordinator": {
           "name": "Coordinator",
-          "role": "Gathers the open tasks and item returns on joiners' and leavers' cases that wait on the person it works for, soonest due first, and checks a joiner's documents. It changes nothing."
+          "role": "For On/Off Boarding staff, lists the open joiners and leavers on HR's registers. Gathers the open tasks and item returns on joiners' and leavers' cases that wait on the person it works for, soonest due first, and checks a joiner's documents. It changes nothing."
         }
       },
       "loop": {
@@ -2549,10 +2549,12 @@
         "checkDocuments": "Check the documents",
         "followUp": "Follow up",
         "recordOutcome": "Record the outcome",
+        "reviewOpenJoiners": "Review the open joiners",
         "gatherJoinerWork": "Gather the joiners' work",
         "checkJoinerDocuments": "Check the joiner's documents",
         "doJoinerTasks": "Do the tasks",
         "approveJoinerCase": "Approve the case",
+        "reviewOpenLeavers": "Review the open leavers",
         "gatherLeaverWork": "Gather the leavers' work",
         "confirmLastDay": "Confirm the last day",
         "trackReturns": "Track item returns",

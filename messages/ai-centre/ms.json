@@ -2506,7 +2506,7 @@
         },
         "coordinator": {
           "name": "Penyelaras",
-          "role": "Mengumpul tugas dan pemulangan barang yang masih terbuka pada kes pekerja baharu dan pekerja yang keluar yang menunggu orang yang dibantunya, yang paling awal tamat tempoh dahulu, dan menyemak dokumen pekerja baharu. Ia tidak mengubah apa-apa."
+          "role": "Untuk kakitangan On/Off Boarding, menyenaraikan pekerja baharu dan pekerja yang keluar yang masih terbuka dalam daftar HR. Mengumpul tugas dan pemulangan barang yang masih terbuka pada kes pekerja baharu dan pekerja yang keluar yang menunggu orang yang dibantunya, yang paling awal tamat tempoh dahulu, dan menyemak dokumen pekerja baharu. Ia tidak mengubah apa-apa."
         }
       },
       "loop": {
@@ -2549,10 +2549,12 @@
         "checkDocuments": "Semak dokumen",
         "followUp": "Buat susulan",
         "recordOutcome": "Rekod keputusan",
+        "reviewOpenJoiners": "Semak pekerja baharu yang masih terbuka",
         "gatherJoinerWork": "Kumpul kerja pekerja baharu",
         "checkJoinerDocuments": "Semak dokumen pekerja baharu",
         "doJoinerTasks": "Laksanakan tugas",
         "approveJoinerCase": "Luluskan kes",
+        "reviewOpenLeavers": "Semak pekerja yang keluar yang masih terbuka",
         "gatherLeaverWork": "Kumpul kerja pekerja yang keluar",
         "confirmLastDay": "Sahkan hari bekerja terakhir",
         "trackReturns": "Jejaki pemulangan barang",

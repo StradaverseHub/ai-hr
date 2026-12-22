@@ -84,7 +84,7 @@ describe('the Joiners and leavers team (P3-3)',()=>{
  const stages=JOINERS_LEAVERS_TEAM.loops.flatMap(loop=>loop.stages.map(stage=>({...stage,agent:loop.agent})));
  it('only reads, with registered contracts, never a decision, and leaves every decision to a person with no tool',()=>{
   const tools=stages.flatMap(stage=>stage.tools);
-  expect([...new Set(tools)].sort()).toEqual(['employees.documents','lifecycle.my_work']);
+  expect([...new Set(tools)].sort()).toEqual(['employees.documents','lifecycle.my_work','lifecycle.open_cases']);
   for(const name of tools){
    const contract=toolByName(name);
    expect(contract,name).toBeDefined();
@@ -99,6 +99,22 @@ describe('the Joiners and leavers team (P3-3)',()=>{
   for(const stage of stages.filter(item=>item.by==='agent'))expect(stage.tools.length,stage.key).toBeGreaterThan(0);
   expect(TEAM_KEYS).toEqual(['payroll']);
   expect(TEAMS.map(team=>team.id)).toEqual(['payroll','employee_service','compliance','joiners_leavers']);
+ });
+});
+
+describe('the Joiners and leavers team, second part (P3-6)',()=>{
+ it('starts each loop with HR\'s register of open cases, a registered read, and keeps the first part\'s stages in order',()=>{
+  const keys=(loop:string)=>JOINERS_LEAVERS_TEAM.loops.find(item=>item.key===loop)?.stages.map(stage=>[stage.key,stage.by,stage.tools]);
+  expect(keys('onboarding')).toEqual([['reviewOpenJoiners','agent',['lifecycle.open_cases']],['gatherJoinerWork','agent',['lifecycle.my_work']],
+   ['checkJoinerDocuments','agent',['employees.documents']],['doJoinerTasks','person',[]],['approveJoinerCase','person',[]]]);
+  expect(keys('offboarding')).toEqual([['reviewOpenLeavers','agent',['lifecycle.open_cases']],['gatherLeaverWork','agent',['lifecycle.my_work']],
+   ['confirmLastDay','person',[]],['trackReturns','agent',['lifecycle.my_work']],['removeAccess','person',[]],['settleFinalPay','person',[]],
+   ['approveLeaverCase','person',[]]]);
+  const contract=toolByName('lifecycle.open_cases');
+  expect(contract?.effect).toBe('read');
+  expect(contract?.facts?.decision??false).toBe(false);
+  expect(JOINERS_LEAVERS_TEAM.agents).toEqual([{key:'coordinator',readOnly:true}]);
+  expect(TEAM_KEYS).toEqual(['payroll']);
  });
 });
 
