@@ -318,10 +318,13 @@ DECLARE report public.overtime_rules_comparison;
 BEGIN
  PERFORM app.lock_overtime_configuration(NEW.tenant_id);
  IF NEW.tenant_id IS DISTINCT FROM app.current_tenant_id() OR app.attendance_policy_principal_current() IS NOT TRUE
-  OR app.is_admin_for(NEW.company_id) IS NOT TRUE OR NEW.switched_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+  OR NEW.switched_by_user_id IS DISTINCT FROM app.current_user_id() THEN
   RAISE EXCEPTION 'The switch-over is outside company administrator scope' USING ERRCODE='42501';END IF;
+ -- Runs as the person who switches, and overtime_rules_comparison_read shows a check to its company's administrators only: a
+ -- check that is not found, for another company or for none, is outside their scope. overtime_rules_switch_insert asks again.
  SELECT * INTO report FROM public.overtime_rules_comparison WHERE id=NEW.comparison_id AND tenant_id=NEW.tenant_id AND company_id=NEW.company_id;
- IF NOT FOUND OR report.completed_at IS NULL OR report.effective_from IS DISTINCT FROM NEW.effective_from THEN
+ IF NOT FOUND THEN RAISE EXCEPTION 'The switch-over is outside company administrator scope' USING ERRCODE='42501';END IF;
+ IF report.completed_at IS NULL OR report.effective_from IS DISTINCT FROM NEW.effective_from THEN
   RAISE EXCEPTION 'Switch from the start date of a finished check' USING ERRCODE='23514';END IF;
  IF NEW.effective_from<=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date THEN
   RAISE EXCEPTION 'Switch on a future date' USING ERRCODE='23514';END IF;
