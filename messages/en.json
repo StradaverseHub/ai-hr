@@ -21899,7 +21899,8 @@
       "holiday": "Public holiday"
     },
     "workingDayRefused": "An ordinary working day cannot earn a credit.",
-    "grandTotal": "Total credit claimed",
+    "grandTotal": "Total credit (from Replacement Credit rules)",
+    "creditFromRules": "Credit (from Replacement Credit rules)",
     "sectionA": {
       "title": "Non-working-day work",
       "help": "A rest day, off day or public holiday that you worked.",
@@ -21963,7 +21964,7 @@
       "detailShift": "Shift",
       "detailHours": "Hours after shift",
       "noAttendanceRecord": "No attendance record for this date.",
-      "companyRule": "Current [[legalEntity.oneLower]] rule (reference): {half} = 0.5 day · {full} = 1 day",
+      "companyRule": "{half} = 0.5 day, {full} = 1 day, at most 1 day per date; break {breakTime} and grace {graceTime} are taken off first.",
       "duplicateDate": "This date is already in the request.",
       "reasonRequired": "Add a reason to continue.",
       "completeRows": "Complete the eligible rows to continue.",

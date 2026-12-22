@@ -21899,7 +21899,8 @@
       "holiday": "Cuti umum"
     },
     "workingDayRefused": "Hari bekerja biasa tidak boleh memperoleh kredit.",
-    "grandTotal": "Jumlah kredit dituntut",
+    "grandTotal": "Jumlah kredit (daripada peraturan Kredit Ganti)",
+    "creditFromRules": "Kredit (daripada peraturan Kredit Ganti)",
     "sectionA": {
       "title": "Kerja pada hari bukan bekerja",
       "help": "Hari rehat, hari cuti atau cuti umum yang anda bekerja.",
@@ -21963,7 +21964,7 @@
       "detailShift": "Syif",
       "detailHours": "Jam selepas syif",
       "noAttendanceRecord": "Tiada rekod kehadiran untuk tarikh ini.",
-      "companyRule": "Peraturan [[legalEntity.oneLower]] semasa (rujukan): {half} = 0.5 hari · {full} = 1 hari",
+      "companyRule": "{half} = 0.5 hari, {full} = 1 hari, paling banyak 1 hari bagi setiap tarikh; rehat {breakTime} dan tempoh kelonggaran {graceTime} ditolak dahulu.",
       "duplicateDate": "Tarikh ini sudah ada dalam permohonan.",
       "reasonRequired": "Tambah sebab untuk meneruskan.",
       "completeRows": "Lengkapkan baris yang layak untuk meneruskan.",
