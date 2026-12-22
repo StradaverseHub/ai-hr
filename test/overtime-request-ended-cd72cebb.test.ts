@@ -15,6 +15,7 @@ import * as schema from '../db/schema';
 import {cancelPlannedOvertime} from '../core/attendance';
 import {confirmAssignedAttendanceSourceTx,prepareAssignedAttendanceSourceTx} from '../core/assistant-actions/assigned-decision-sources';
 import {createMovementEvent,movementHistory,reverseMovementEvent} from '../core/movement';
+import {ASSIGNED_ATTENDANCE_DECISION_ACTION} from '../lib/assistant-actions/assigned-decision-contract';
 import {OvertimeOwnerError} from '../packs/attendance/overtime-patterns';
 import {generatePayslips} from '../packs/payroll/service';
 import {closeAll,migrateTestDb,owner,type Base} from './harness';
@@ -77,7 +78,7 @@ describe('ending a request that waited on a day already worked',()=>{
   await intersect();
   const date=day(2),waiting=await twoWaiting(date),batch=await runOf(date);
   for(const {who,id} of waiting){
-   const human={employmentId:who.employmentId,subjectId:id,decision:'rejected' as const,note:'Fictional refusal'};
+   const human={action:ASSIGNED_ATTENDANCE_DECISION_ACTION,contractVersion:1 as const,employmentId:who.employmentId,subjectId:id,decision:'rejected' as const,note:'Fictional refusal'};
    const done=await withTenant(approver.ctx,async tx=>{
     const {reviewedDigest}=await prepareAssignedAttendanceSourceTx(tx,approver.ctx,human);
     return confirmAssignedAttendanceSourceTx(tx,approver.ctx,human,reviewedDigest);
