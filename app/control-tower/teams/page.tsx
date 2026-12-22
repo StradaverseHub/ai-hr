@@ -4,7 +4,7 @@ import { Card, PageHeader, pageWideCls } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { requireAdmin } from '@/lib/authz';
 import { payrollCycleOverview } from '@/core/loops/payroll-cycle-views';
-import { COMPLIANCE_TEAM, EMPLOYEE_SERVICE_TEAM, PAYROLL_TEAM } from '@/core/teams/definitions';
+import { COMPLIANCE_TEAM, EMPLOYEE_SERVICE_TEAM, JOINERS_LEAVERS_TEAM, PAYROLL_TEAM } from '@/core/teams/definitions';
 import { PAYROLL_LOOP_HREF, currentStage, payrollStages, type StageState } from '@/core/teams/payroll-stages';
 import { OperationsTabs } from '../operations-tabs';
 import { ATTENTION, DONE, pill } from '../loops/payroll-cycle/loop-states';
@@ -26,7 +26,8 @@ import { TeamSettings } from './team-settings';
  * P1-7: a link to the team's efficiency page, which says itself who may read it.
  * P2-3: the Employee service team, first part: its agents and its loops' stages, with no state, because its loops do not
  * run yet. It reads nothing, so the page's reads are unchanged.
- * P2-4: the Compliance team, first part, drawn the same way (PlannedTeam, below). */
+ * P2-4: the Compliance team, first part, drawn the same way (PlannedTeam, below).
+ * P3-3: the Joiners and leavers team, first part, drawn the same way. */
 const TONE: Readonly<Record<StageState, string | undefined>> = { done: DONE, working: undefined, needs_person: ATTENTION, not_yet: 'text-muted-foreground', off: 'text-muted-foreground' };
 const LINK = 'inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11';
 
@@ -90,14 +91,15 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
       </section>
       <PlannedTeam team={EMPLOYEE_SERVICE_TEAM} slug="employee-service" words="employeeService" t={t} />
       <PlannedTeam team={COMPLIANCE_TEAM} slug="compliance" words="compliance" t={t} />
+      <PlannedTeam team={JOINERS_LEAVERS_TEAM} slug="joiners-leavers" words="joinersLeavers" t={t} />
     </div>
   );
 }
 
 type Words = Awaited<ReturnType<typeof getTranslations>>;
-type PlannedTeamDefinition = typeof EMPLOYEE_SERVICE_TEAM | typeof COMPLIANCE_TEAM;
-/** A team whose loops do not run yet (P2-3, P2-4): its agents and stages, with no state and no settings. It reads nothing. */
-function PlannedTeam({ team, slug, words, t }: { team: PlannedTeamDefinition; slug: string; words: 'employeeService' | 'compliance'; t: Words }) {
+type PlannedTeamDefinition = typeof EMPLOYEE_SERVICE_TEAM | typeof COMPLIANCE_TEAM | typeof JOINERS_LEAVERS_TEAM;
+/** A team whose loops do not run yet (P2-3, P2-4, P3-3): its agents and stages, with no state and no settings. It reads nothing. */
+function PlannedTeam({ team, slug, words, t }: { team: PlannedTeamDefinition; slug: string; words: 'employeeService' | 'compliance' | 'joinersLeavers'; t: Words }) {
   return (
     <section aria-labelledby={`team-${slug}`} data-team={team.id} className="space-y-4">
       <div>

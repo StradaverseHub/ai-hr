@@ -1,0 +1,6 @@
+[
+ "finishCandidateImportTx",
+ "importCandidateRowTx",
+ "newPositionFromTemplateTx",
+ "positionTemplateChoicesTx"
+]
