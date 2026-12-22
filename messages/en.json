@@ -398,6 +398,7 @@
     "employeeLeaveInquiry": "Employee Leave Inquiry",
     "leaveSpecialSetting": "Special Setting",
     "leaveReasons": "Leave Reasons",
+    "replacementCreditConfig": "Replacement Credit Configuration",
     "holidays": "Holidays",
     "payroll": "Payroll",
     "payrollGuide": "Workflow Guide",
@@ -16205,20 +16206,19 @@
       "expiryConvertToPay": "Convert to pay",
       "expiryLapse": "Lapse",
       "expiryTitle": "Expiry period",
-      "expiryUnit": "Expiry unit",
-      "expiryUnitDays": "Day(s)",
-      "expiryUnitMonths": "Month(s)",
+      "expiryUnit": "Unit",
+      "expiryUnitDays": "Days",
+      "expiryUnitMonths": "Months",
       "expiryDays": "Number of days",
       "expiryMonths": "Number of months",
-      "expiryHint": "Counted from the date chosen in Expiry Date Basis (now: {basis}). Months are counted as calendar months. Both counts are kept, so switching the unit and switching back does not lose the other one. Changing this affects only credits granted afterwards — credits already held keep the expiry date they were granted with.",
+      "expiryHint": "Overtime Date and Submitted Date shorten a credit's life when approval is slow. Changes apply to credits granted afterwards.",
       "expiryBasis": "Expiry Date Basis",
       "expiryBasisApproval": "Approval Date",
       "expiryBasisWorked": "Overtime Date",
-      "expiryBasisApplied": "Applied Date",
-      "expiryBasisApprovalHint": "Approval Date: counted from the day the credit is approved. This is the rule every [[legalEntity.oneLower]] starts on.",
-      "expiryBasisWorkedHint": "Overtime Date: counted from the day the overtime was worked.",
-      "expiryBasisAppliedHint": "Applied Date: counted from the day the employee applied for the credit. Where nobody applied (a manager picks the day off the roster, or HR adds the credit by hand), it is counted from the day worked.",
-      "expiryBasisWarning": "Overtime Date and Applied Date give employees a shorter usable life than Approval Date whenever approval is slow. A credit that had already expired on the day it is approved is not granted, and the day stays payable as overtime. For employees within the First Schedule, an unused credit is still paid out when it expires, whatever the basis.",
+      "expiryBasisApplied": "Submitted Date",
+      "expiryBasisApprovalHint": "Approval Date: from the day the credit is approved.",
+      "expiryBasisWorkedHint": "Overtime Date: from the day the overtime was worked.",
+      "expiryBasisAppliedHint": "Submitted Date: from the day the employee submitted the request (the day worked when HR or a manager adds the credit).",
       "leaveFrom": "Replacement leave from",
       "leaveFromWorkingHours": "Working hours",
       "leaveFromOvertime": "Overtime",
@@ -17183,6 +17183,9 @@
     "leaveConfigLeaveCredit": {
       "pageDescription": "Credits earned by working a rest day, off day or public holiday, and the Replacement Leave that uses them."
     },
+    "leaveConfigReplacementCredit": {
+      "pageDescription": "Who can earn a credit, how it is earned and how long it lasts, per [[legalEntity.oneLower]]."
+    },
     "leaveCredit": {
       "addButton": "+ Add Replacement Credit",
       "moduleOffTitle": "Replacement Credit is not switched on for this account",
@@ -17280,10 +17283,10 @@
         "overtime": "This date already has {hours} hour(s) of overtime recorded for this employee. Once credited, that overtime will not also be paid, because the day is being given back as leave instead.",
         "expiredOnGrant": "Under the expiry rule this credit's expiry date ({date}) has already passed, so the credit will expire straight away. Change the date, or save anyway.",
         "alreadyCredited": "This employee already has a Replacement Credit for this date.",
-        "policyOff": "Replacement Credit is switched off for this employee's [[legalEntity.oneLower]]. Switch it on in the Rules tab first.",
+        "policyOff": "Replacement Credit is switched off for this employee's [[legalEntity.oneLower]]. Switch it on in Leave › Settings › Replacement Credit Configuration first.",
         "firstScheduleConsent": "This employee is within the First Schedule, so statutory overtime pay applies. A credit needs their recorded agreement to take leave instead of that pay, and any credit they do not use will be paid out when it expires.",
         "firstScheduleConsentLabel": "The employee has agreed to take this day as leave instead of statutory overtime pay.",
-        "firstScheduleBlocked": "This employee is within the First Schedule and their [[legalEntity.oneLower]] does not allow a Replacement Credit in place of statutory overtime pay. Change that in the Rules tab first.",
+        "firstScheduleBlocked": "This employee is within the First Schedule and their [[legalEntity.oneLower]] does not allow a Replacement Credit in place of statutory overtime pay. Change that in Leave › Settings › Replacement Credit Configuration first.",
         "extendedShort": "This is an ordinary working day. Only {minutes} minute(s) past the scheduled shift end counted for this employee, which is below the [[legalEntity.oneLower]]’s half-day threshold, so this date cannot earn a Replacement Credit.",
         "extendedEarned": "This employee worked {minutes} counted minute(s) past the scheduled shift end, which earns {days} day. The credit amount is fixed at that figure and cannot be changed here.",
         "descriptionRows": "Credit a day an employee worked. The credit is added immediately.",
@@ -17292,7 +17295,7 @@
         "checkingEmployee": "Checking this employee…",
         "ownRecord": "You cannot add a Replacement Credit on your own record. Another HR administrator must do it."
       },
-      "rulesIntro": "Who can earn a Replacement Credit, how it is earned and how long a credit lasts, per [[legalEntity.oneLower]]. A change here applies to credits granted after it; a credit already granted keeps its expiry date."
+      "rulesIntro": "A change here applies to a Replacement Credit granted after it; a credit already granted keeps its expiry date."
     },
     "systemTesting": {
       "title": "System Testing",
@@ -22095,7 +22098,8 @@
       "holiday": "Public holiday"
     },
     "workingDayRefused": "An ordinary working day cannot earn a credit.",
-    "grandTotal": "Total credit claimed",
+    "grandTotal": "Total credit (from Replacement Credit rules)",
+    "creditFromRules": "Credit (from Replacement Credit rules)",
     "sectionA": {
       "title": "Non-working-day work",
       "help": "A rest day, off day or public holiday that you worked.",
@@ -22159,7 +22163,7 @@
       "detailShift": "Shift",
       "detailHours": "Hours after shift",
       "noAttendanceRecord": "No attendance record for this date.",
-      "companyRule": "Current [[legalEntity.oneLower]] rule (reference): {half} = 0.5 day · {full} = 1 day",
+      "companyRule": "{half} = 0.5 day, {full} = 1 day, at most 1 day per date; break {breakTime} and grace {graceTime} are taken off first.",
       "duplicateDate": "This date is already in the request.",
       "reasonRequired": "Add a reason to continue.",
       "completeRows": "Complete the eligible rows to continue.",

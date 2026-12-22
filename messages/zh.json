@@ -398,6 +398,7 @@
     "employeeLeaveInquiry": "员工假期查询",
     "leaveSpecialSetting": "特殊设置",
     "leaveReasons": "请假原因",
+    "replacementCreditConfig": "替假额度配置",
     "holidays": "公共假期",
     "payroll": "薪资",
     "payrollGuide": "工作流程指南",
@@ -16205,20 +16206,19 @@
       "expiryConvertToPay": "Convert to pay",
       "expiryLapse": "Lapse",
       "expiryTitle": "Expiry period",
-      "expiryUnit": "Expiry unit",
-      "expiryUnitDays": "Day(s)",
-      "expiryUnitMonths": "Month(s)",
-      "expiryDays": "Number of days",
-      "expiryMonths": "Number of months",
-      "expiryHint": "从“到期日计算基准”所选日期起计算（当前：{basis}）。月份按日历月计算。两种数值都会保留，因此切换单位后再切回不会丢失另一个数值。此更改仅影响之后发放的额度——已持有的额度保留发放时确定的到期日。",
+      "expiryUnit": "单位",
+      "expiryUnitDays": "天",
+      "expiryUnitMonths": "个月",
+      "expiryDays": "天数",
+      "expiryMonths": "月数",
+      "expiryHint": "审批较慢时，加班日期和提交日期会缩短额度的有效期。更改适用于之后发放的额度。",
       "expiryBasis": "到期日计算基准",
       "expiryBasisApproval": "批准日期",
       "expiryBasisWorked": "加班日期",
-      "expiryBasisApplied": "申请日期",
-      "expiryBasisApprovalHint": "批准日期：从额度获批当天起计算。每个[[legalEntity.oneLower]]初始均采用此规则。",
-      "expiryBasisWorkedHint": "加班日期：从实际加班当天起计算。",
-      "expiryBasisAppliedHint": "申请日期：从员工提交额度申请当天起计算。如无人申请（经理直接从排班中选定日期，或 HR 手动添加额度），则从工作当天起计算。",
-      "expiryBasisWarning": "审批较慢时，加班日期和申请日期会让员工可使用的期限比批准日期更短。在获批当天已过期的额度将不予发放，该日仍按加班支付。对于第一附表范围内的员工，未使用的额度到期时仍会折现，与所选基准无关。",
+      "expiryBasisApplied": "提交日期",
+      "expiryBasisApprovalHint": "批准日期：从额度获批当天起。",
+      "expiryBasisWorkedHint": "加班日期：从实际加班当天起。",
+      "expiryBasisAppliedHint": "提交日期：从员工提交申请当天起（由 HR 或经理添加额度时，从工作当天起）。",
       "leaveFrom": "Replacement leave from",
       "leaveFromWorkingHours": "Working hours",
       "leaveFromOvertime": "Overtime",
@@ -17183,6 +17183,9 @@
     "leaveConfigLeaveCredit": {
       "pageDescription": "在休息日、休假日或公共假期工作所获得的额度，以及使用这些额度的补休假。"
     },
+    "leaveConfigReplacementCredit": {
+      "pageDescription": "按[[legalEntity.oneLower]]设置谁可获得额度、如何获得以及额度有效期。"
+    },
     "leaveCredit": {
       "addButton": "+ 添加替假额度",
       "moduleOffTitle": "此账户未开通替假额度",
@@ -17280,10 +17283,10 @@
         "overtime": "该员工在此日期已记录 {hours} 小时加班。一旦记入额度，该加班将不再另行支付，因为这一天改以假期补偿。",
         "expiredOnGrant": "按到期规则，此额度的到期日（{date}）已过，额度将立即到期。请更改日期，或仍然保存。",
         "alreadyCredited": "该员工在此日期已有替假额度。",
-        "policyOff": "该员工所在[[legalEntity.oneLower]]已关闭替假额度。请先在“规则”标签页中开启。",
+        "policyOff": "该员工所在[[legalEntity.oneLower]]已关闭替假额度。请先在“休假 › 设置 › 替假额度配置”中开启。",
         "firstScheduleConsent": "该员工属于第一附表范围，适用法定加班工资。记入额度须有其已记录的同意，以假期代替该工资；未使用的额度到期时将折现支付。",
         "firstScheduleConsentLabel": "员工已同意以假期代替法定加班工资。",
-        "firstScheduleBlocked": "该员工属于第一附表范围，其[[legalEntity.oneLower]]不允许以替假额度代替法定加班工资。请先在“规则”标签页中修改。",
+        "firstScheduleBlocked": "该员工属于第一附表范围，其[[legalEntity.oneLower]]不允许以替假额度代替法定加班工资。请先在“休假 › 设置 › 替假额度配置”中修改。",
         "extendedShort": "这是普通工作日。该员工在排班下班时间之后仅计入 {minutes} 分钟，低于[[legalEntity.oneLower]]的半天阈值，因此该日期无法获得替假额度。",
         "extendedEarned": "该员工在排班下班时间之后计入 {minutes} 分钟，可获得 {days} 天。额度数量已按该数字固定，在此无法更改。",
         "descriptionRows": "为员工已工作的日子记入假期额度。额度将立即添加。",
@@ -17292,7 +17295,7 @@
         "checkingEmployee": "正在检查该员工…",
         "ownRecord": "您不能在自己的记录上添加替假额度。必须由其他 HR 管理员操作。"
       },
-      "rulesIntro": "按[[legalEntity.oneLower]]设置谁可获得替假额度、如何获得以及额度有效期。此处的修改适用于之后发放的额度；已发放的额度保留原到期日。"
+      "rulesIntro": "此处的修改适用于之后发放的替假额度；已发放的额度保留原到期日。"
     },
     "systemTesting": {
       "title": "系统测试",
@@ -22095,7 +22098,8 @@
       "holiday": "公共假期"
     },
     "workingDayRefused": "普通工作日不能获得额度。",
-    "grandTotal": "申请额度合计",
+    "grandTotal": "额度合计（按替假额度规则）",
+    "creditFromRules": "额度（按替假额度规则）",
     "sectionA": {
       "title": "非工作日工作",
       "help": "您工作过的休息日、休假日或公共假期。",
@@ -22159,7 +22163,7 @@
       "detailShift": "班次",
       "detailHours": "班后工时",
       "noAttendanceRecord": "该日期没有考勤记录。",
-      "companyRule": "当前[[legalEntity.oneLower]]规则（参考）：{half} = 0.5 天 · {full} = 1 天",
+      "companyRule": "{half} = 0.5 天，{full} = 1 天，每个日期最多 1 天；先扣除休息 {breakTime} 和宽限 {graceTime}。",
       "duplicateDate": "申请中已有此日期。",
       "reasonRequired": "请填写原因后继续。",
       "completeRows": "请完成符合条件的日期行后继续。",

@@ -184,7 +184,7 @@ describe('a6fe37fc — the leave configuration map', () => {
       // with. The position is the reporter's own go-live order — entitlements, then B/F, then leave taken.
       // 3fb1a611 (r299) — UPDATED, NOT LOOSENED: `leaveCredit` sits immediately after `adjustments`, because
       // its row does — it is the adjustment screen FOR Replacement Leave (Leave Adjustments refuses that type
-      // now and points here). Two tabs, Credits and Rules, each its own route (asserted below).
+      // now and points here). One screen since 75bdb706 (asserted below).
       'leaveCredit',
       'generate',
       'earnedAccrual',
@@ -197,6 +197,8 @@ describe('a6fe37fc — the leave configuration map', () => {
       'specialSetting',
       // f03e1456 — Leave Reasons, after Special Setting as its row (a Leave > Settings card) is.
       'leaveReasons',
+      // 75bdb706 — Replacement Credit Configuration, because its row (a Leave > Settings card) follows Leave Reasons.
+      'replacementCreditConfig',
       // 73772a36 — Leave Management, because its row (a Leave > HR row since revision 3) follows Leave Reasons.
       'leaveManagement',
       // 67ecc50f — UPDATED, NOT LOOSENED: `leaveDataImport` is LAST, because its row is now the last Leave >
@@ -233,9 +235,10 @@ describe('a6fe37fc — the leave configuration map', () => {
     // …and the combined screen's old carry-forward address now lands on Import Carry Forward.
     expect(readFileSync(new URL('../app/admin/leave-config/data-import/page.tsx', import.meta.url), 'utf8')).toContain(
       "redirect('/admin/leave-config/bf-import')");
-    // 3fb1a611 (r299) — two tabs: Credits (the movements, Add, Reverse, sweeps) and Rules (the policy that left
-    // Company rules). A row with tabs is drawn by this component, never by a page.
-    expect(byGroup.leaveCredit).toEqual<LeaveConfigScreenId[]>(['leaveCredit', 'leaveCreditRules']);
+    // 3fb1a611 (r299) — two tabs stood here: Credits (the movements, Add, Reverse, sweeps) and Rules (the policy that
+    // left Company rules). 75bdb706 — Rules is a Leave > Settings card, a group of its own, so neither draws a tab row.
+    expect(byGroup.leaveCredit).toEqual<LeaveConfigScreenId[]>(['leaveCredit']);
+    expect(byGroup.replacementCreditConfig).toEqual<LeaveConfigScreenId[]>(['leaveCreditRules']);
     expect(byGroup.generate).toEqual<LeaveConfigScreenId[]>(['generateEntitlement']);
     // r281 — one screen, so no tab row is drawn for it. A SECOND TAB of `generate` would have been the
     // wrong shape and is the whole point of the item: it would put the two operations back on one screen.
