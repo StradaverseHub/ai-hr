@@ -534,7 +534,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13840,version:'7',when:1795495010440,tag:'10440_overtime_rules_switch',breakpoints:true},
  // 22 Dec 2026 (board cd72cebb Stage 2, 10460, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date; attendance_correction_one_pending_uq is recreated for requests a person files, beside a new one for overtime requests.
  {idx:13860,version:'7',when:1795495010460,tag:'10460_shift_auto_overtime',breakpoints:true},
- // 22 Dec 2026 (board cd72cebb Stage 1, 10470, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (five tables, two trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
+ // 22 Dec 2026 (board cd72cebb Stage 1, 10470, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (five tables, three trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
  {idx:13870,version:'7',when:1795495010470,tag:'10470_shift_ot_window_retirement',breakpoints:true},
 ];
 
@@ -2334,9 +2334,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.guard_overtime_rules_comparison_rows()',app:false},
    {fn:'app.guard_overtime_rules_switch()',app:false},
    {fn:'app.overtime_rules_comparison_unproved_groups(uuid)',app:true},
-   // 10470 (board cd72cebb): the guards of that check and of a window's end date (owner only; triggers need no grant).
+   // 10470 (board cd72cebb): the guards of that check and of a window's end date, and the mark on a check whose job ended or was
+   // removed (owner only; triggers need no grant).
    {fn:'app.guard_shift_ot_window_comparison_rows()',app:false},
    {fn:'app.guard_shift_ot_window_retirement()',app:false},
+   {fn:'app.stop_shift_ot_window_comparison()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

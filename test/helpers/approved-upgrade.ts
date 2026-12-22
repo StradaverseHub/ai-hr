@@ -817,7 +817,7 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13840,when:1795495010440,tag:'10440_overtime_rules_switch'},
  // 22 Dec 2026 (board cd72cebb Stage 2, 10460, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date; attendance_correction_one_pending_uq is recreated for requests a person files, beside a new one for overtime requests.
  {idx:13860,when:1795495010460,tag:'10460_shift_auto_overtime'},
- // 22 Dec 2026 (board cd72cebb Stage 1, 10470, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (five tables, two trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
+ // 22 Dec 2026 (board cd72cebb Stage 1, 10470, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (five tables, three trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
  {idx:13870,when:1795495010470,tag:'10470_shift_ot_window_retirement'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
