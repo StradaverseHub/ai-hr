@@ -30,6 +30,7 @@ export const PAGE_MENU_AREAS:Readonly<Record<string,PageMenuArea>>=Object.freeze
  '/me':'own_record',
  '/me/lifecycle':'own_record',
  '/me/payslip':'own_record',
+ '/me/referrals':'own_record',
  '/payroll':'admin',
  '/payroll/transaction-view':'admin',
 });
