@@ -29,6 +29,10 @@
  *    the altered grant and submission rules are timed on the settings page's and the pages' real statements; the
  *    configuration set (app.payroll_txn_config_ids) is one InitPlan per statement; the Master Person's list
  *    (app.payroll_txn_master_submissions) is timed over every submission of the group.
+ *  - 10470 (stage 2, db/migrations/10470_payroll_txn_submission_transfer_check.sql): the check tables' rules (the review company
+ *    set, one InitPlan) are timed on the HR page of a confirmed 500-row submission with a finished check of every row; starting a
+ *    check, starting a transfer and closing the remaining rows are measured as submissionReviewAction; and asking what
+ *    Individual Transaction would answer costs the same number of statements for 100 rows as for 3.
  * Every measurement is printed as one `TXN_SUBMISSION_BUDGET {json}` line and every plan as `POLICY_TIMING_10180 {json}`.
  * All names are invented. */
 import {randomUUID} from 'node:crypto';
@@ -68,19 +72,22 @@ import SubmissionConfigurationsPage from '../app/payroll/setup/transaction-submi
 import {createSubmissionAction,submissionAttachmentAction,submissionEditAction,submissionLookupAction,submissionReviewAction,submissionSettingsAction}
  from '../app/payroll/transaction-submission/actions';
 import {withTenant} from '../db/client';
+import {checkIndividualTxnRowsTx} from '../packs/payroll/service';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 type Key='landing'|'create'|'review'|'detail'|'masterDetail'|'settings'|'oldAddress'|'createSubmissionAction'|'submissionLookupAction'|'submissionEditAction'|'submissionAttachmentAction'
- |'submissionReviewAction'|'submissionSettingsAction';
+ |'submissionReviewAction'|'submissionSettingsAction'|'reviewCheck'|'reviewTransfer'|'reviewCloseRest';
 /** Recorded budgets: the largest (transactions, statements) measured over every persona below. Budgets only go down;
  * raising one needs an ADR note. First recorded from alpha-focused-checks run 50256686134 on this branch (the maxima
  * measured there). Plan revision 2 keeps every one of them on the page that took the work over (landing: the submitter's own
  * page; review: HR's list; settings: the configurations page) and adds three keys: the submitter's page with the create form
  * open (one read more), the header a Master Person opens, and the two addresses that only redirect. The settings page and
- * the edit action are recorded lower than before (run 51023299313). */
+ * the edit action are recorded lower than before (run 51023299313). Stage 2 adds three keys for the three operations of
+ * submissionReviewAction never measured before (a transfer already existed; it now also reads its check); the action's own
+ * budget keeps covering Start review, Return, Reject and Confirm. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  landing:{transactions:3,statements:7},
  create:{transactions:4,statements:9},
@@ -94,6 +101,9 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  submissionEditAction:{transactions:1,statements:9},
  submissionAttachmentAction:{transactions:1,statements:6},
  submissionReviewAction:{transactions:1,statements:5},
+ reviewCheck:{transactions:1,statements:9},
+ reviewTransfer:{transactions:1,statements:9},
+ reviewCloseRest:{transactions:1,statements:9},
  submissionSettingsAction:{transactions:1,statements:8},
 };
 /** Ceilings for one statement reading a submission table (ms on the CI runner, EXPLAIN ANALYZE overhead included). */
@@ -103,6 +113,7 @@ const PERIOD='2026-11';
 let b:Base,fixture:ScaleFixture;
 let submitter:SessionContext,master:SessionContext,componentId:string,bigId:string,smallId:string,configId:string;
 const pending:string[]=[];
+let checkedId:string,toCheckId:string,toCloseId:string;
 const measured:Record<string,{transactions:number;statements:number}>={};
 
 beforeAll(async()=>{
@@ -185,9 +196,22 @@ beforeAll(async()=>{
  };
  bigId=await make(500,9001);smallId=await make(3,9002);
  for(let i=0;i<4;i++)pending.push(await make(3,9100+i));
+ // 10470: a confirmed 500-row submission whose check is finished with every row valid, a confirmed one still to check, and a
+ // partly transferred one with rows left.
+ checkedId=await make(500,9003);toCheckId=await make(3,9200);toCloseId=await make(3,9201);
+ await owner.client.begin(async tx=>{
+  await tx`set local session_replication_role = replica`;
+  await tx`update payroll_txn_submission set status = case when id = ${toCloseId}::uuid then 'partly_transferred' else 'confirmed' end where id = any (${[checkedId,toCheckId,toCloseId]}::uuid[])`;
+  await tx`update payroll_txn_submission_line set txn_id = gen_random_uuid(), transferred_at = now() where submission_id = ${toCloseId}::uuid and line_no = 1`;
+  const job=randomUUID();
+  await tx`insert into payroll_txn_submission_check (submission_id, tenant_id, company_id, submitter_user_id, submission_version, job_id, checked_by, checked_by_name, finished_at)
+   select x.id, x.tenant_id, x.company_id, x.submitted_by, x.version, ${job}::uuid, ${group}::uuid, 'Fictional Administrator', now() from payroll_txn_submission x where x.id = ${checkedId}::uuid`;
+  await tx`insert into payroll_txn_submission_check_line (line_id, submission_id, tenant_id, company_id, job_id, amount)
+   select l.id, l.submission_id, l.tenant_id, l.company_id, ${job}::uuid, l.amount from payroll_txn_submission_line l where l.submission_id = ${checkedId}::uuid`;
+ });
  await owner.db.execute(sql`analyze public.payroll_txn_submission, public.payroll_txn_submission_line, public.payroll_txn_submission_action,
   public.payroll_txn_submitter_grant, public.payroll_txn_submission_config, public.payroll_txn_submission_config_pay_item, public.payroll_txn_submission_config_master,
-  public.payroll_txn_submission_config_use, public.payroll_txn_submission_reviewer, public.employment, public.person, public.company`);
+  public.payroll_txn_submission_config_use, public.payroll_txn_submission_reviewer, public.payroll_txn_submission_check, public.payroll_txn_submission_check_line, public.employment, public.person, public.company`);
 },300_000);
 afterAll(async()=>{console.log('TXN_SUBMISSION_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
 
@@ -257,7 +281,7 @@ describe('6e7d2d2f: the Transaction Submission pages at group scale',()=>{
   expect(reviewAll.row.statements,'71 companies cost no more statements than one').toBeLessThanOrEqual(reviewOne.row.statements);
   // The review list's first page: the review queue's statuses in every company, newest first.
   const expected=Array.from(await owner.db.execute<{id:string}>(sql`select x.id from payroll_txn_submission x where x.tenant_id = ${b.tenantId}::uuid
-   and x.status in ('submitted','resubmitted','in_review','confirmed','partly_transferred') order by x.created_at desc, x.id desc limit 25`)).map(r=>r.id);
+   and x.status in ('submitted','resubmitted','in_review','confirmed','transfer_failed','partly_transferred') and x.rest_closed_at is null order by x.created_at desc, x.id desc limit 25`)).map(r=>r.id);
   expect(expected.length).toBe(25);
   expect(linksTo(reviewAll.result,'/payroll/transaction-submission/')).toEqual(expected);
   const detail=(id:string)=>serverTreeSnapshot(createElement(TransactionSubmissionDetailPage,{params:Promise.resolve({submissionId:id}),searchParams:Promise.resolve({})}));
@@ -265,6 +289,8 @@ describe('6e7d2d2f: the Transaction Submission pages at group scale',()=>{
   const big=await measure('detail','500 rows','group',()=>detail(bigId));
   const small=await measure('detail','3 rows','group',()=>detail(smallId));
   expect(big.row.statements,'500 rows cost no more statements than 3').toBeLessThanOrEqual(small.row.statements);
+  const checked=await measure('detail','500 checked rows','group',()=>detail(checkedId));
+  expect(checked.row.statements,'a finished check costs no statement of its own').toBeLessThanOrEqual(small.row.statements);
   await measure('detail','submitter','submitter',()=>myDetail(bigId));
   const header=await measure('masterDetail','master','master',()=>myDetail(bigId));
   const settings=await measure('settings','group','group',()=>configurations({company:fixture.singleCompanyId}));
@@ -277,13 +303,14 @@ describe('6e7d2d2f: the Transaction Submission pages at group scale',()=>{
   await expect(serverTreeSnapshot(createElement(OldSettingsPage,{searchParams:Promise.resolve({company:fixture.singleCompanyId})}))).rejects
    .toMatchObject({digest:expect.stringContaining(`/payroll/setup/transaction-submission?company=${fixture.singleCompanyId}`)});
 
-  // Migrations 10180 and 10460: the read rules on the pages' real statements.
+  // Migrations 10180, 10460 and 10470: the read rules on the pages' real statements.
   await timed('landing',landing.statements);
   await timed('coordinated',coordinated.statements);
   await timed('master detail',header.statements);
   await timed('review all',reviewAll.statements);
   await timed('review one',reviewOne.statements);
   await timed('detail',big.statements);
+  await timed('checked detail',checked.statements);
   await timed('configuration editor',editor.statements);
   await timed('settings',settings.statements);
  },300_000);
@@ -325,6 +352,12 @@ describe('6e7d2d2f: the Transaction Submission actions at group scale',()=>{
    const r=await measure('submissionReviewAction','start',persona,()=>submissionReviewAction({op:'start',id,expectedVersion:v}));
    expect(r.result,persona).toMatchObject({ok:true});
   }
+  // 10470 (stage 2): a check and a transfer are admitted as background jobs, and the rows left over are closed at once.
+  for(const [key,op,id] of [['reviewCheck','check',toCheckId],['reviewTransfer','transfer',checkedId],['reviewCloseRest','closeRest',toCloseId]] as const){
+   const [{version:expectedVersion}]=await owner.client<{version:number}[]>`select version from payroll_txn_submission where id = ${id}::uuid`;
+   const r=await measure(key,op,'group',()=>submissionReviewAction({op,id,expectedVersion,reason:'Fictional reason'}));
+   expect(r.result,op).toMatchObject({ok:true});
+  }
   for(const persona of ['group','single'] as const){
    const companyIds=persona==='group'?[...fixture.companyIds]:[fixture.singleCompanyId];
    const made=await measure('submissionSettingsAction','new configuration',persona,()=>submissionSettingsAction({op:'saveConfig',name:`Fictional new sites ${persona}`,description:'',active:true,
@@ -362,8 +395,22 @@ describe('6e7d2d2f (10210): possible duplicates at group scale',()=>{
    join payroll_txn_submission_line o on o.employment_id = l.employment_id and o.component_id = l.component_id and o.amount = l.amount and o.submission_id <> l.submission_id
    join payroll_txn_submission x on x.id = o.submission_id
    where l.submission_id = ${bigId}::uuid and x.pay_period = ${PERIOD} and x.company_id = ${fixture.singleCompanyId}::uuid
-     and x.status in ('submitted','in_review','resubmitted','confirmed','partly_transferred','transferred')`;
+     and x.status in ('submitted','in_review','resubmitted','confirmed','transfer_failed','partly_transferred','transferred') and o.closed_at is null`;
   expect(r.n).toBe(expected.n);
   await timed('duplicates',observed.statements);
+ },300_000);
+});
+
+describe('6e7d2d2f (10470): the check before transfer at group scale',()=>{
+ it('asks what Individual Transaction would answer in a fixed number of statements, whatever the number of rows',async()=>{
+  const people=(await owner.client<{id:string}[]>`select id from employment where company_id = ${fixture.singleCompanyId}::uuid order by id limit 100`).map(e=>e.id);
+  expect(people.length).toBeGreaterThan(0);
+  const ask=async(rows:number)=>observeStatements(()=>withTenant(ctxOf('group'),tx=>checkIndividualTxnRowsTx(tx,ctxOf('group'),{companyId:fixture.singleCompanyId,payPeriod:PERIOD,intendedCycleId:null,
+   rows:Array.from({length:rows},(_,i)=>({employmentId:people[i%people.length],componentId,txnDate:`${PERIOD}-10`,amount:10+i,quantity:null,unit:null}))})));
+  const few=await ask(3),many=await ask(100);
+  expect(many.result).toHaveLength(100);
+  expect(many.result.filter(r=>r.ok).length).toBeGreaterThan(0);
+  expect(few.statements.length).toBeGreaterThan(0);
+  expect(many.statements.length,'100 rows cost no more statements than 3').toBeLessThanOrEqual(few.statements.length);
  },300_000);
 });

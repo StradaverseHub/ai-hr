@@ -4,7 +4,8 @@
  *
  * Journeys: a payroll administrator sets up a configuration; a submitter with two companies starts, fills and sends a
  * submission; the Master Person follows it without an employee, amount, file, description or reason; HR reviews, confirms
- * and transfers it. Then: every address and notice link from before revision 2 opens the reader's own view, the submitter's
+ * and transfers it. HR checks one with a problem row, transfers only the valid row and closes the rest (stage 2), and
+ * Individual Transaction names the submission a row came from. Then: every address and notice link from before revision 2 opens the reader's own view, the submitter's
  * page stays readable after the access ends, and every action refuses a forged call from someone without the access, and
  * everyone when the Payroll module is off.
  *
@@ -39,6 +40,7 @@ import OldReviewPage from '../app/payroll/transaction-submission/review/page';
 import OldSettingsPage from '../app/payroll/transaction-submission/settings/page';
 import SettingsPage from '../app/payroll/setup/transaction-submission/page';
 import { createSubmissionAction, submissionAttachmentAction, submissionEditAction, submissionLookupAction, submissionReviewAction, submissionSettingsAction } from '../app/payroll/transaction-submission/actions';
+import { fetchEmployeeTxnPanelAction } from '../app/payroll/transactions/individual/actions';
 import { addSubmissionLine, getSubmission, setSubmissionConfigActive } from '../packs/payroll/service';
 import type { SessionContext } from '../db/client';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
@@ -174,6 +176,17 @@ describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
     expect(before).not.toContain('data-row-editor');
     state.session = adminA;
     for (const op of ['start', 'confirm'] as const) expect(await submissionReviewAction({ op, id, expectedVersion: await versionOf(id) })).toMatchObject({ ok: true });
+    // Stage 2: checked before it is sent; the page shows what would happen, then the transfer is chosen.
+    expect(text(await open(adminA, `${REVIEW}/${id}`))).toContain('Check before transfer');
+    state.session = adminA;
+    expect(await submissionReviewAction({ op: 'transfer', id, expectedVersion: await versionOf(id) })).toMatchObject({ ok: false });
+    const checking = await submissionReviewAction({ op: 'check', id, expectedVersion: await versionOf(id) }) as { ok: true; jobId: string };
+    expect(text(await open(adminA, `${REVIEW}/${id}`))).toContain('Checking 0 of 1 rows');
+    expect(await runTransfer(checking.jobId)).toMatchObject({ state: 'completed' });
+    const checked = await open(adminA, `${REVIEW}/${id}`);
+    expect(text(section(checked, 'data-check-summary', 'div'))).toContain('1 valid row (1,234.50).');
+    expect(checked).toContain('data-transfer="all"');
+    state.session = adminA;
     const started = await submissionReviewAction({ op: 'transfer', id, expectedVersion: await versionOf(id) }) as { ok: true; jobId: string };
     expect(started.ok).toBe(true);
     expect(await runTransfer(started.jobId)).toMatchObject({ state: 'completed' });
@@ -187,6 +200,68 @@ describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
     // It left the open list and is found under every status.
     expect(text(await open(adminA, REVIEW))).not.toContain('1,234.50');
     expect(text(await open(adminA, `${REVIEW}?status=all`))).toContain('1,234.50');
+  }, 120_000);
+
+  it('shows HR what a check found, transfers only the valid row when chosen, and closes the rest with a reason (stage 2)', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], masterIds: [master.userId], name: 'Fictional sites' });
+    const leaver = await w.employee('Fictional Worker Leaving');
+    const { id, reference } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '1000.00'), lineOf(leaver.id, comm, '500.00', { txnDate: `${PERIOD}-25` })] });
+    await w.confirm(adminA, id);
+    await owner.client`update employment set terminated_on = ${`${PERIOD}-15`}::date where id = ${leaver.id}::uuid`;
+    const review = async (input: Omit<Parameters<typeof submissionReviewAction>[0], 'id' | 'expectedVersion'>) => { state.session = adminA; return submissionReviewAction({ ...input, id, expectedVersion: await versionOf(id) }); };
+    const page = () => open(adminA, `${REVIEW}/${id}`);
+
+    const confirmed = await page();
+    expect(text(section(confirmed, 'data-transfer-panel', 'div'))).toContain('Send to Individual Transaction');
+    expect(confirmed).not.toContain('data-transfer="');
+    // A confirmed submission can still go back; the button needs a reason first.
+    expect(confirmed).toContain('data-return');
+    const checking = await review({ op: 'check' }) as { ok: true; jobId: string };
+    expect(await runTransfer(checking.jobId)).toMatchObject({ state: 'completed' });
+
+    // 1. What would happen: the counts and amounts, why a row cannot go, and that nothing was sent.
+    const checked = await page();
+    const facts = text(section(checked, 'data-check-facts', 'dl'));
+    for (const fact of [`${COMPANY_WORD} ${nameA}`, `Payroll month ${PERIOD}`, 'Payroll cycle Regular payroll', 'Employees 2', 'Rows 2', 'Total 1,500.00']) expect(facts, fact).toContain(fact);
+    const summary = text(section(checked, 'data-check-summary', 'div'));
+    expect(summary).toContain('1 valid row (1,000.00). 1 row with a problem (500.00). Nothing is sent until you choose. Payroll is not processed automatically.');
+    expect(summary).toContain("After the employee's last day: 1");
+    expect(text(checked)).toContain('Transfer the 1 valid row');
+    expect(checked).toContain('data-transfer="valid"');
+    expect(text(checked)).toMatch(/Checked by Fictional Administrator Alpha, \d{2}-[A-Z][a-z]{2}-\d{4} \d{2}:\d{2}/);
+    expect(checked).toContain('data-line-check="valid"');
+    expect(checked).toContain('data-line-check="afterLastDay"');
+    // The submitter's page says nothing of the check.
+    const theirs = await open(clerk, `${MINE}/${id}`);
+    for (const hidden of ['data-check-summary', 'data-line-check="valid"', 'data-transfer-panel', 'data-sent-under']) expect(theirs, hidden).not.toContain(hidden);
+
+    // 2. Every row was not chosen for them: the plain transfer is refused, the valid rows go when HR says so.
+    expect(await review({ op: 'transfer' })).toMatchObject({ ok: false, code: 'checkInvalid' });
+    const started = await review({ op: 'transfer', validOnly: true }) as { ok: true; jobId: string };
+    expect(text(await page())).toContain('The transfer is running.');
+    expect(await runTransfer(started.jobId)).toMatchObject({ state: 'completed' });
+    const partly = await page();
+    expect(text(partly)).toContain('Partly transferred');
+    expect(partly).toContain('data-close-rest');
+    expect(partly).not.toContain('data-return');
+
+    // 3. The rest is closed: the page is finished, the list no longer waits for HR, and everyone sees the reason.
+    expect(await review({ op: 'closeRest' })).toMatchObject({ ok: false, code: 'reasonRequired' });
+    expect(await review({ op: 'closeRest', reason: 'Fictional: paid by cheque' })).toMatchObject({ ok: true });
+    const ended = await page();
+    expect(text(ended)).toContain('Remaining rows closed');
+    expect(text(ended)).toContain('Closed: Fictional: paid by cheque');
+    for (const gone of ['data-transfer-panel', 'data-close-rest', 'data-check="']) expect(ended, gone).not.toContain(gone);
+    expect(text(section(ended, 'data-sent-under', 'section'))).toContain('Fictional sites');
+    expect(text(section(ended, 'data-sent-under', 'section'))).toContain(`Master Persons: ${master.name}`);
+    expect(text(await open(clerk, `${MINE}/${id}`))).toContain('Closed: Fictional: paid by cheque');
+    expect(text(await open(adminA, REVIEW))).not.toContain(reference);
+    expect(await open(adminA, `${REVIEW}?status=all`)).toContain('data-rest-closed');
+
+    // 4. Individual Transaction names the submission the row came from, for its link.
+    state.session = adminA;
+    const panel = await fetchEmployeeTxnPanelAction({ employmentId: worker.id, companyId: w.companyA, payPeriod: PERIOD });
+    expect(panel.rows.map((r) => [r.amount, r.source, r.submission])).toEqual([['1000.00', 'submission', { id, reference }]]);
   }, 120_000);
 
   it('shows a Master Person the header and nothing else', async () => {
@@ -310,7 +385,7 @@ describe('6e7d2d2f: forged calls', () => {
       ['header', () => submissionEditAction({ op: 'header', id: x.id, expectedVersion, payPeriod: '2026-12', payrollCycleId: null, description: '' })],
       ['withdraw', () => submissionEditAction({ op: 'withdraw', id: x.id, expectedVersion })],
       ['attach', () => submissionAttachmentAction(form({ id: x.id, file: new File([new TextEncoder().encode('%PDF-1.4\n')], 'forged.pdf', { type: 'application/pdf' }) }))],
-      ...(['start', 'return', 'reject', 'confirm', 'transfer'] as const).map((op): [string, () => Promise<unknown>] => [op, () => submissionReviewAction({ op, id: x.id, expectedVersion, reason: 'Forged' })]),
+      ...(['start', 'return', 'reject', 'confirm', 'check', 'transfer', 'closeRest'] as const).map((op): [string, () => Promise<unknown>] => [op, () => submissionReviewAction({ op, id: x.id, expectedVersion, reason: 'Forged' })]),
       ['saveConfig', () => submissionSettingsAction({ op: 'saveConfig', name: 'Forged', description: '', active: true, masterIds: [], submitters: [{ appUserId: stranger.userId, companyIds: [w.companyA] }], componentIds: [bonus] })],
       ['saveConfig of another', () => submissionSettingsAction({ op: 'saveConfig', id: configId, expectedVersion: version, name: 'Forged', description: '', active: true, masterIds: [], submitters: [{ appUserId: stranger.userId, companyIds: [w.companyA] }], componentIds: [bonus] })],
       ['setConfigActive', () => submissionSettingsAction({ op: 'setConfigActive', id: configId, expectedVersion: version, active: false })],

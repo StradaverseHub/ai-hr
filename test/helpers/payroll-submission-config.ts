@@ -7,7 +7,8 @@ import * as schema from '../../db/schema';
 import type { SessionContext } from '../../db/client';
 import { runBulkJobTick } from '../../core/bulk-job-worker';
 import {
-  SubmissionError, addSubmissionLine, createSubmission, decideSubmission, payrollTxnSubmissionTransferJobHandler, saveSubmissionConfig, startSubmissionTransfer,
+  SubmissionError, addSubmissionLine, createSubmission, decideSubmission, payrollTxnSubmissionCheckJobHandler, payrollTxnSubmissionTransferJobHandler, saveSubmissionConfig,
+  startSubmissionCheck, startSubmissionTransfer,
   submitSubmission, type SubmissionConfigInput,
 } from '../../packs/payroll/service';
 import { entitledCtx, owner, seedBase, setModule, setSetting, type Base } from '../harness';
@@ -105,16 +106,23 @@ export async function submissionWorld() {
 }
 export type SubmissionWorld = Awaited<ReturnType<typeof submissionWorld>>;
 
-/** Run the transfer job to its end, one worker tick at a time. */
+/** Run a check or a transfer to its end, one worker tick at a time. */
 export async function runTransfer(jobId: string, max = 400): Promise<{ state: string; error: string | null }> {
   for (let i = 0; i < max; i++) {
     const [row] = await owner.client<{ state: string; error: string | null }[]>`select state, error from bulk_job where id = ${jobId}::uuid`;
     if (['completed', 'failed', 'cancelled'].includes(row.state)) return row;
-    if (!await runBulkJobTick(owner.client, { handlers: [payrollTxnSubmissionTransferJobHandler] })) await new Promise((r) => setTimeout(r, 30));
+    if (!await runBulkJobTick(owner.client, { handlers: [payrollTxnSubmissionCheckJobHandler, payrollTxnSubmissionTransferJobHandler] })) await new Promise((r) => setTimeout(r, 30));
   }
   throw new Error('the transfer did not finish');
 }
+/** Check before transfer (stage 2), run to its end. */
+export async function check(by: SessionContext, id: string): Promise<{ jobId: string; state: string; error: string | null }> {
+  const { jobId } = await startSubmissionCheck(by, { id, expectedVersion: await versionOf(id) });
+  return { jobId, ...await runTransfer(jobId) };
+}
+/** Check, then transfer what the check found valid. */
 export async function transfer(by: SessionContext, id: string): Promise<{ jobId: string; state: string; error: string | null }> {
-  const { jobId } = await startSubmissionTransfer(by, { id, expectedVersion: await versionOf(id) });
+  await check(by, id);
+  const { jobId } = await startSubmissionTransfer(by, { id, expectedVersion: await versionOf(id), validOnly: true });
   return { jobId, ...await runTransfer(jobId) };
 }

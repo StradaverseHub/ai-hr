@@ -117,6 +117,11 @@ A set of payroll transactions that a person outside HR sends for one company, on
 It is not payroll: its rows reach Individual Transaction only when a payroll administrator confirms and transfers it.
 _Avoid_: Payroll batch, import, claim, payment submission (the bank and statutory files)
 
+**Check before transfer**:
+What Individual Transaction would answer now for each row of a confirmed Transaction Submission: valid, or the reason it
+would be refused. It writes nothing; a payroll administrator then transfers all rows, or knowingly only the valid ones.
+_Avoid_: Validation import, payroll processing, dry run
+
 **Submission configuration**:
 A named rule of who may submit payroll transactions, for which companies and with which Pay Items, and who coordinates
 them. Its permission is the pairs of its own ticked companies and its own Pay Items; pairs are never mixed between two

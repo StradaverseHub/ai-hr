@@ -22,7 +22,7 @@ import {
 } from '../packs/payroll/service';
 import { dispatchNotifications } from '../core/notifications';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, setModule } from './harness';
-import { PERIOD, TODAY, codeOf, giveSubmissionAccess, lineOf, runTransfer, sqlStateOf, statusOf, submissionWorld, transfer, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
+import { PERIOD, TODAY, check, codeOf, giveSubmissionAccess, lineOf, runTransfer, sqlStateOf, statusOf, submissionWorld, transfer, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
 
 let w: SubmissionWorld;
 let comm: string;
@@ -130,11 +130,13 @@ describe('6e7d2d2f: a closed or processing payroll', () => {
   it('refuses the rows when the payroll closes between the start of the transfer and the write', async () => {
     const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00')] });
     await w.confirm(hr, id);
+    await check(hr, id);
     const { jobId } = await startSubmissionTransfer(hr, { id, expectedVersion: await versionOf(id) });
     await w.run({ status: 'closed' });
     expect(await runTransfer(jobId)).toMatchObject({ state: 'completed' });
     expect(await w.txns(worker.id)).toEqual([]);
-    expect((await getSubmission(hr, id))!).toMatchObject({ status: 'confirmed', lines: [{ txnId: null, transferError: 'runClosed' }] });
+    // No row went through: Transfer Failed (stage 2), not silently Confirmed.
+    expect((await getSubmission(hr, id))!).toMatchObject({ status: 'transfer_failed', lines: [{ txnId: null, transferError: 'runClosed' }] });
   });
 
   it('accepts a processed payroll that is still open and marks it for recalculation', async () => {
@@ -207,6 +209,7 @@ describe('6e7d2d2f: a row is never transferred twice', () => {
   it('writes one transaction when the button is pressed twice and when a step runs again', async () => {
     const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00', day(1)), lineOf(worker.id, comm, '20.00', day(2))] });
     await w.confirm(hr, id);
+    await check(hr, id);
     const version = await versionOf(id);
     const pressed = await Promise.all([startSubmissionTransfer(hr, { id, expectedVersion: version }), startSubmissionTransfer(hr, { id, expectedVersion: version })]);
     expect(new Set(pressed.map((p) => p.jobId)).size).toBe(1);
