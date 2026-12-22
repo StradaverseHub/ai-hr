@@ -3,7 +3,8 @@
  * The cost that grew was the signed-in person's companies, worked out again for every row added: 200 accepted differences took
  * seconds for an administrator of one company, or of 71 granted one by one. The measure is therefore how many times the
  * database worked them out (track_functions), which is the same on any machine. PREVIOUS_ROW_GUARD puts the first draft of the
- * guard back, inside a transaction that is rolled back, so a test shows that its measure sees that cost. */
+ * guard back, inside a transaction that is rolled back, so a test shows that its measure sees that cost. The first draft of
+ * the Overtime Setting's guard asked for the company's switch on every row in the same way: PREVIOUS_SETTING_GUARD. */
 import {sql} from 'drizzle-orm';
 import type {Tx} from '../../db/client';
 import {calls} from './payroll-read-access';
@@ -35,5 +36,19 @@ end $$`,...GUARDED.flatMap(table=>[`drop trigger ${table}_guard on public.${tabl
 export async function withPreviousRowGuard(tx:Tx){
  await tx.execute(sql`set local role none`);
  for(const statement of PREVIOUS_ROW_GUARD)await tx.execute(sql.raw(statement));
+ await tx.execute(sql`set local role ai_hr_app`);
+}
+const PREVIOUS_SETTING_GUARD=[`create function app.fixture_previous_switch_row_guard() returns trigger language plpgsql
+ set search_path=pg_catalog,public,pg_temp as $$
+begin
+ if new.policy->'version'<>'2'::jsonb and exists(select 1 from public.overtime_rules_switch s where s.tenant_id=new.tenant_id and s.company_id=new.company_id) then
+  raise exception 'This company takes its overtime rules from Overtime Patterns' using errcode='23514';end if;
+ return new;
+end $$`,'drop trigger attendance_policy_switch_rows_guard on public.attendance_group_policy_revision',
+ 'create trigger attendance_policy_switch_rows_guard before insert on public.attendance_group_policy_revision for each row execute function app.fixture_previous_switch_row_guard()'];
+/** As withPreviousRowGuard, for a save of the Overtime Setting. */
+export async function withPreviousSettingGuard(tx:Tx){
+ await tx.execute(sql`set local role none`);
+ for(const statement of PREVIOUS_SETTING_GUARD)await tx.execute(sql.raw(statement));
  await tx.execute(sql`set local role ai_hr_app`);
 }

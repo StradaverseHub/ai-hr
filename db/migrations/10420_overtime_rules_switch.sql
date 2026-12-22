@@ -15,9 +15,11 @@
 --    Workday pattern and a Rest Day pattern may cover the same people at one priority. Everything it accepted stays accepted.
 -- 5. The switch-over check: overtime_rules_comparison (one stored report), _line (an employee's month: minutes),
 --    _amount (the same month's money, payroll administrators only), _acceptance (a difference accepted with a reason),
---    and overtime_rules_switch (one per company, future-dated, refused while a difference is not accepted). Written by a
---    current administrator of the company as themselves; accepting a difference and switching are never an agent's (9520). No foreign key to employment: a
---    stored report must not block a delete elsewhere (as 10330).
+--    _group_acceptance (a Schedule Group whose pattern has other rules and no compared day, accepted with a reason),
+--    and overtime_rules_switch (one per company, future-dated, refused while a difference or such a group is not
+--    accepted, or an automatic group has a pattern without Calculation Rules). Written by a current administrator of the
+--    company as themselves; accepting and switching are never an agent's (9520). No foreign key to employment or to the
+--    Schedule Group: a stored report must not block a delete elsewhere (as 10330).
 -- 6. One bulk_job_kind row for the check.
 --
 -- Additive for data: no existing row changes, no backfill. lock_timeout bounds the CHECK swap on the small settings table.
@@ -66,13 +68,17 @@ CREATE TABLE public.overtime_rules_comparison (
   CONSTRAINT overtime_rules_comparison_job_uq UNIQUE (bulk_job_id),
   CONSTRAINT overtime_rules_comparison_months_check CHECK (cardinality(months) <= 3),
   CONSTRAINT overtime_rules_comparison_digest_check CHECK (settings_digest ~ '^[0-9a-f]{64}$'),
-  CONSTRAINT overtime_rules_comparison_plan_check CHECK (jsonb_typeof(plan) = 'object' AND octet_length(plan::text) <= 1048576)
+  CONSTRAINT overtime_rules_comparison_plan_check CHECK (jsonb_typeof(plan) = 'object' AND coalesce(jsonb_typeof(plan->'groups') = 'array', false)
+   AND octet_length(plan::text) <= 1048576)
 );
 --> statement-breakpoint
 CREATE INDEX overtime_rules_comparison_company_idx ON public.overtime_rules_comparison (tenant_id, company_id, created_at DESC);
 --> statement-breakpoint
 -- One employee's month: the overtime minutes recorded and paid, and the minutes the pattern's rules give. `days` lists the
--- dates that differ or could not be recalculated. `differs` is what the switch waits for.
+-- dates that differ, or that were paid and could not be recalculated. `differs` is what the switch waits for.
+-- `not_compared` counts the month's other days by reason ({"noPattern": 2}); they are not in days_compared. `group_days`
+-- counts the compared days per Schedule Group. `quantities` holds overtime that Payroll prices from hours or days: its
+-- money is not known here, so it has no row in overtime_rules_comparison_amount.
 CREATE TABLE public.overtime_rules_comparison_line (
   comparison_id uuid NOT NULL,
   employment_id uuid NOT NULL,
@@ -86,6 +92,9 @@ CREATE TABLE public.overtime_rules_comparison_line (
   days_unavailable integer NOT NULL,
   amount_state text NOT NULL,
   days jsonb NOT NULL,
+  not_compared jsonb NOT NULL DEFAULT '{}'::jsonb,
+  group_days jsonb NOT NULL DEFAULT '{}'::jsonb,
+  quantities jsonb NOT NULL DEFAULT '[]'::jsonb,
   differs boolean NOT NULL GENERATED ALWAYS AS (paid_minutes <> proposed_minutes OR days_differing > 0 OR days_unavailable > 0 OR amount_state <> 'same') STORED,
   PRIMARY KEY (comparison_id, employment_id, month),
   CONSTRAINT overtime_rules_comparison_line_report_fk FOREIGN KEY (comparison_id, tenant_id, company_id)
@@ -93,7 +102,9 @@ CREATE TABLE public.overtime_rules_comparison_line (
   CONSTRAINT overtime_rules_comparison_line_counts_check CHECK (paid_minutes >= 0 AND proposed_minutes >= 0 AND days_compared >= 0
    AND days_differing >= 0 AND days_unavailable >= 0),
   CONSTRAINT overtime_rules_comparison_line_amount_check CHECK (amount_state IN ('same', 'different', 'unavailable')),
-  CONSTRAINT overtime_rules_comparison_line_days_check CHECK (jsonb_typeof(days) = 'array' AND jsonb_array_length(days) <= 31)
+  CONSTRAINT overtime_rules_comparison_line_days_check CHECK (jsonb_typeof(days) = 'array' AND jsonb_array_length(days) <= 31),
+  CONSTRAINT overtime_rules_comparison_line_detail_check CHECK (jsonb_typeof(not_compared) = 'object' AND jsonb_typeof(group_days) = 'object'
+   AND jsonb_typeof(quantities) = 'array' AND octet_length(not_compared::text) + octet_length(group_days::text) + octet_length(quantities::text) <= 32768)
 );
 --> statement-breakpoint
 -- The same month's money, kept apart so that only the company's payroll administrators read it.
@@ -129,6 +140,22 @@ CREATE TABLE public.overtime_rules_comparison_acceptance (
   CONSTRAINT overtime_rules_comparison_acceptance_reason_check CHECK (length(btrim(reason)) BETWEEN 1 AND 500)
 );
 --> statement-breakpoint
+-- A Schedule Group whose pattern has other rules than its own and that had no compared day to show what changes.
+CREATE TABLE public.overtime_rules_comparison_group_acceptance (
+  comparison_id uuid NOT NULL,
+  rule_id uuid NOT NULL,
+  tenant_id uuid NOT NULL,
+  company_id uuid NOT NULL,
+  reason text NOT NULL,
+  accepted_by_user_id uuid NOT NULL,
+  accepted_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (comparison_id, rule_id),
+  CONSTRAINT overtime_rules_comparison_group_acceptance_report_fk FOREIGN KEY (comparison_id, tenant_id, company_id)
+   REFERENCES public.overtime_rules_comparison (id, tenant_id, company_id) ON DELETE CASCADE,
+  CONSTRAINT overtime_rules_comparison_group_acceptance_user_fk FOREIGN KEY (accepted_by_user_id, tenant_id) REFERENCES public.app_user (id, tenant_id),
+  CONSTRAINT overtime_rules_comparison_group_acceptance_reason_check CHECK (length(btrim(reason)) BETWEEN 1 AND 500)
+);
+--> statement-breakpoint
 CREATE TABLE public.overtime_rules_switch (
   tenant_id uuid NOT NULL REFERENCES public.tenant(id) ON DELETE CASCADE,
   company_id uuid NOT NULL,
@@ -143,9 +170,9 @@ CREATE TABLE public.overtime_rules_switch (
   CONSTRAINT overtime_rules_switch_user_fk FOREIGN KEY (switched_by_user_id, tenant_id) REFERENCES public.app_user (id, tenant_id)
 );
 --> statement-breakpoint
-REVOKE ALL ON public.overtime_rules_comparison, public.overtime_rules_comparison_line, public.overtime_rules_comparison_amount, public.overtime_rules_comparison_acceptance, public.overtime_rules_switch FROM PUBLIC, ai_hr_app;
+REVOKE ALL ON public.overtime_rules_comparison, public.overtime_rules_comparison_line, public.overtime_rules_comparison_amount, public.overtime_rules_comparison_acceptance, public.overtime_rules_comparison_group_acceptance, public.overtime_rules_switch FROM PUBLIC, ai_hr_app;
 --> statement-breakpoint
-GRANT SELECT, INSERT ON public.overtime_rules_comparison, public.overtime_rules_comparison_line, public.overtime_rules_comparison_amount, public.overtime_rules_comparison_acceptance, public.overtime_rules_switch TO ai_hr_app;
+GRANT SELECT, INSERT ON public.overtime_rules_comparison, public.overtime_rules_comparison_line, public.overtime_rules_comparison_amount, public.overtime_rules_comparison_acceptance, public.overtime_rules_comparison_group_acceptance, public.overtime_rules_switch TO ai_hr_app;
 --> statement-breakpoint
 GRANT UPDATE (completed_at) ON public.overtime_rules_comparison TO ai_hr_app;
 --> statement-breakpoint
@@ -164,6 +191,10 @@ ALTER TABLE public.overtime_rules_comparison_amount FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.overtime_rules_comparison_acceptance ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE public.overtime_rules_comparison_acceptance FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.overtime_rules_comparison_group_acceptance ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.overtime_rules_comparison_group_acceptance FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE public.overtime_rules_switch ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
@@ -197,6 +228,12 @@ CREATE POLICY overtime_rules_comparison_acceptance_read ON public.overtime_rules
 CREATE POLICY overtime_rules_comparison_acceptance_insert ON public.overtime_rules_comparison_acceptance FOR INSERT
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND accepted_by_user_id = (SELECT app.current_user_id()));
 --> statement-breakpoint
+CREATE POLICY overtime_rules_comparison_group_acceptance_read ON public.overtime_rules_comparison_group_acceptance FOR SELECT
+ USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]));
+--> statement-breakpoint
+CREATE POLICY overtime_rules_comparison_group_acceptance_insert ON public.overtime_rules_comparison_group_acceptance FOR INSERT
+ WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND accepted_by_user_id = (SELECT app.current_user_id()));
+--> statement-breakpoint
 CREATE POLICY overtime_rules_switch_read ON public.overtime_rules_switch FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]));
 --> statement-breakpoint
@@ -206,8 +243,26 @@ CREATE POLICY overtime_rules_switch_insert ON public.overtime_rules_switch FOR I
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.overtime_rules_comparison_acceptance
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
 --> statement-breakpoint
+CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.overtime_rules_comparison_group_acceptance
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
+--> statement-breakpoint
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.overtime_rules_switch
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
+--> statement-breakpoint
+-- The Schedule Groups of a check that no compared day speaks for: a pattern of theirs has other rules than the group's own, and
+-- no day of the group was compared. HR accepts each with a reason before the switch. The one owner of this answer, for the
+-- report's page, the acceptance and the switch.
+CREATE FUNCTION app.overtime_rules_comparison_unproved_groups(arg_comparison uuid) RETURNS SETOF uuid
+ LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT (g.v->>'ruleId')::uuid FROM public.overtime_rules_comparison c CROSS JOIN LATERAL jsonb_array_elements(c.plan->'groups') g(v)
+ WHERE c.id=arg_comparison AND EXISTS(SELECT 1 FROM jsonb_array_elements(g.v->'patterns') p(v) WHERE p.v->>'state'='different')
+  AND(g.v->>'ruleId')<>ALL(ARRAY(SELECT DISTINCT d.k FROM public.overtime_rules_comparison_line l CROSS JOIN LATERAL jsonb_object_keys(l.group_days) d(k)
+   WHERE l.comparison_id=arg_comparison));
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.overtime_rules_comparison_unproved_groups(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.overtime_rules_comparison_unproved_groups(uuid) TO ai_hr_app;
 --> statement-breakpoint
 -- A finished report keeps its rows: nothing is added to it afterwards, and a difference is accepted only on a finished one.
 -- Asked once for all the rows a statement adds, never once per row: each read of a report or its lines works out every
@@ -220,6 +275,11 @@ BEGIN
   SELECT bool_or(r.id IS NULL),bool_or(r.completed_at IS NULL OR l.employment_id IS NULL) INTO outside,refused FROM added a
    LEFT JOIN public.overtime_rules_comparison r ON r.id=a.comparison_id AND r.tenant_id=a.tenant_id AND r.company_id=a.company_id
    LEFT JOIN public.overtime_rules_comparison_line l ON l.comparison_id=a.comparison_id AND l.employment_id=a.employment_id AND l.differs;
+ ELSIF TG_TABLE_NAME='overtime_rules_comparison_group_acceptance' THEN
+  SELECT bool_or(r.id IS NULL),bool_or(r.completed_at IS NULL OR u.rule_id IS NULL) INTO outside,refused FROM added a
+   LEFT JOIN public.overtime_rules_comparison r ON r.id=a.comparison_id AND r.tenant_id=a.tenant_id AND r.company_id=a.company_id
+   LEFT JOIN(SELECT c.id,app.overtime_rules_comparison_unproved_groups(c.id) AS rule_id FROM(SELECT DISTINCT comparison_id AS id FROM added) c) u
+    ON u.id=a.comparison_id AND u.rule_id=a.rule_id;
  ELSE
   SELECT bool_or(r.id IS NULL),bool_or(r.completed_at IS NOT NULL OR r.created_by_user_id IS DISTINCT FROM (SELECT app.current_user_id()))
    INTO outside,refused FROM added a
@@ -228,6 +288,8 @@ BEGIN
  IF outside THEN RAISE EXCEPTION 'The switch-over check is outside your administrator scope' USING ERRCODE='42501';END IF;
  IF refused AND TG_TABLE_NAME='overtime_rules_comparison_acceptance' THEN
   RAISE EXCEPTION 'Accept a difference of a finished check' USING ERRCODE='23514';END IF;
+ IF refused AND TG_TABLE_NAME='overtime_rules_comparison_group_acceptance' THEN
+  RAISE EXCEPTION 'Accept a Schedule Group of a finished check that no compared day speaks for' USING ERRCODE='23514';END IF;
  IF refused THEN RAISE EXCEPTION 'A finished check keeps its figures' USING ERRCODE='23514';END IF;
  RETURN NULL;
 END $$;
@@ -243,7 +305,11 @@ CREATE TRIGGER overtime_rules_comparison_amount_guard AFTER INSERT ON public.ove
 CREATE TRIGGER overtime_rules_comparison_acceptance_guard AFTER INSERT ON public.overtime_rules_comparison_acceptance
  REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION app.guard_overtime_rules_comparison_rows();
 --> statement-breakpoint
--- The switch itself: a finished check of this company, its own future start date, and no difference left without a reason.
+CREATE TRIGGER overtime_rules_comparison_group_acceptance_guard AFTER INSERT ON public.overtime_rules_comparison_group_acceptance
+ REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION app.guard_overtime_rules_comparison_rows();
+--> statement-breakpoint
+-- The switch itself: a finished check of this company, its own future start date, an active pattern with Calculation Rules for
+-- every automatic Schedule Group, and no difference, nor a group no compared day speaks for, left without a reason.
 -- Whether the settings still match the check is asked by the one writer (core/overtime-rules-switch.ts) under the same
 -- overtime configuration lock.
 CREATE FUNCTION app.guard_overtime_rules_switch() RETURNS trigger LANGUAGE plpgsql
@@ -262,6 +328,18 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.overtime_rules_comparison_line l WHERE l.comparison_id=NEW.comparison_id AND l.differs
   AND NOT EXISTS(SELECT 1 FROM public.overtime_rules_comparison_acceptance a WHERE a.comparison_id=l.comparison_id AND a.employment_id=l.employment_id)) THEN
   RAISE EXCEPTION 'Every difference must be zero or accepted with a reason' USING ERRCODE='23514';END IF;
+ -- The latest setting of each Schedule Group. An automatic one must be in the check as it is now, and every pattern it uses
+ -- must have been active with Calculation Rules. Manual groups need nothing.
+ IF EXISTS(SELECT 1 FROM(SELECT DISTINCT ON(r.rule_id) r.id,r.policy FROM public.attendance_group_policy_revision r
+   WHERE r.tenant_id=NEW.tenant_id AND r.company_id=NEW.company_id ORDER BY r.rule_id,r.ordinal DESC) latest
+  WHERE latest.policy->'version'='1'::jsonb AND latest.policy#>'{overtime,enabled}'='true'::jsonb
+   AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(report.plan->'groups') g(v) WHERE g.v->>'revisionId'=latest.id::text
+     AND jsonb_array_length(g.v->'patterns')>0
+     AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(g.v->'patterns') p(v) WHERE(p.v->>'state' IN('same','different')) IS NOT TRUE))) THEN
+  RAISE EXCEPTION 'Every automatic Schedule Group needs an active Overtime Pattern with Calculation Rules' USING ERRCODE='23514';END IF;
+ IF EXISTS(SELECT 1 FROM app.overtime_rules_comparison_unproved_groups(NEW.comparison_id) u(rule_id)
+  WHERE NOT EXISTS(SELECT 1 FROM public.overtime_rules_comparison_group_acceptance a WHERE a.comparison_id=NEW.comparison_id AND a.rule_id=u.rule_id)) THEN
+  RAISE EXCEPTION 'A Schedule Group with other rules and no compared day must be accepted with a reason' USING ERRCODE='23514';END IF;
  RETURN NEW;
 END $$;
 --> statement-breakpoint
@@ -361,13 +439,10 @@ BEGIN
    IF jsonb_typeof(day) IS DISTINCT FROM 'object' OR day ? 'patternVersionId' THEN
     RAISE EXCEPTION 'Keep the five day-specific limits and no pattern choice' USING ERRCODE='23514';END IF;
   END LOOP;
-  IF previous.policy->'version'='1'::jsonb AND NOT EXISTS(SELECT 1 FROM public.overtime_rules_switch s
-   WHERE s.tenant_id=NEW.tenant_id AND s.company_id=NEW.company_id AND s.effective_from<=NEW.effective_from) THEN
-   RAISE EXCEPTION 'Switch this company over before its overtime rules come from Overtime Patterns' USING ERRCODE='23514';END IF;
   RETURN NEW;
  END IF;
- IF previous.policy->'version'='2'::jsonb OR EXISTS(SELECT 1 FROM public.overtime_rules_switch s
-  WHERE s.tenant_id=NEW.tenant_id AND s.company_id=NEW.company_id) THEN
+ -- Whether the company is switched over is asked once for the whole statement (app.guard_attendance_policy_switch_rows()).
+ IF previous.policy->'version'='2'::jsonb THEN
   RAISE EXCEPTION 'This company takes its overtime rules from Overtime Patterns' USING ERRCODE='23514';END IF;
  FOREACH kind IN ARRAY ARRAY['normal','off','rest','publicHoliday','replacementHoliday'] LOOP
   day:=NEW.policy->'overtime'->'days'->kind;
@@ -392,6 +467,27 @@ BEGIN
  END LOOP;
  RETURN NEW;
 END $$;
+--> statement-breakpoint
+-- Which version a company's settings may have, asked once for all the rows a statement adds: a save covers every company of a
+-- group, and each read of overtime_rules_switch works out every company the signed-in person administers.
+CREATE FUNCTION app.guard_attendance_policy_switch_rows() RETURNS trigger LANGUAGE plpgsql
+ SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE early boolean;late boolean;
+BEGIN
+ SELECT bool_or(a.policy->'version'='2'::jsonb AND prior.policy->'version'='1'::jsonb AND(s.effective_from<=a.effective_from) IS NOT TRUE),
+  bool_or(a.policy->'version'<>'2'::jsonb AND s.company_id IS NOT NULL) INTO early,late FROM added a
+  LEFT JOIN public.overtime_rules_switch s ON s.tenant_id=a.tenant_id AND s.company_id=a.company_id
+  LEFT JOIN public.attendance_group_policy_revision prior ON prior.tenant_id=a.tenant_id AND prior.company_id=a.company_id
+   AND prior.rule_id=a.rule_id AND prior.ordinal=a.ordinal-1;
+ IF early THEN RAISE EXCEPTION 'Switch this company over before its overtime rules come from Overtime Patterns' USING ERRCODE='23514';END IF;
+ IF late THEN RAISE EXCEPTION 'This company takes its overtime rules from Overtime Patterns' USING ERRCODE='23514';END IF;
+ RETURN NULL;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.guard_attendance_policy_switch_rows() FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
+CREATE TRIGGER attendance_policy_switch_rows_guard AFTER INSERT ON public.attendance_group_policy_revision
+ REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION app.guard_attendance_policy_switch_rows();
 --> statement-breakpoint
 -- Restates 0590. The version-1 conditions are unchanged; a version-2 part is bound by its pattern's assignment.
 CREATE OR REPLACE FUNCTION app.guard_attendance_overtime_policy_part() RETURNS trigger

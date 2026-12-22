@@ -5,15 +5,21 @@
  * grow with the rows: the person's companies are worked out as often for 200 rows as for 1, for the group administrator, the
  * administrator granted all 71 companies one by one and a one-company administrator. That is a count, not a time, so it does
  * not depend on the machine; the first draft of the guard, put back for a moment, fails it. Times are printed as
- * `OVERTIME_RULES_GUARD {json}` lines for the record. All names are invented. */
+ * `OVERTIME_RULES_GUARD {json}` lines for the record.
+ *
+ * app.guard_attendance_policy_switch_rows() asks in the same way, for all the Overtime Settings a save adds, whether each company
+ * is switched over: it is tested the same way, for one company and for twelve. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
-import {overtimeRulesComparison as report,overtimeRulesComparisonAcceptance as acceptance,overtimeRulesComparisonAmount as amount,overtimeRulesComparisonLine as line} from '../db/schema';
+import {attendanceGroupPolicyRevision,overtimeRulesComparison as report,overtimeRulesComparisonAcceptance as acceptance,overtimeRulesComparisonAmount as amount,overtimeRulesComparisonLine as line} from '../db/schema';
+import {todayInKualaLumpur} from '../lib/hr-date';
+import {addCalendarDays} from '../lib/hr-date-calendar';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
-import {accessCalls,withPreviousRowGuard} from './helpers/overtime-rules-row-guard';
+import {insertSwitch,scheduleGroup,switchCheck,versionOne,versionTwo,type FixtureScope} from './helpers/overtime-rules-fixture';
+import {accessCalls,withPreviousRowGuard,withPreviousSettingGuard} from './helpers/overtime-rules-row-guard';
 import {asApp,must} from './helpers/payroll-read-access';
 
 type Persona='group'|'multi'|'single';
@@ -33,7 +39,7 @@ const insert:Record<Table,(tx:Tx,ctx:SessionContext,rows:readonly Row[])=>Promis
 async function check(persona:Persona,p:{companyId?:string;differ?:readonly string[];same?:readonly string[];finished?:boolean}={}){
  const ctx=session(persona),id=randomUUID(),companyId=p.companyId??company;
  await withTenant(ctx,async tx=>{
-  await tx.insert(report).values({id,tenantId:ctx.tenantId,companyId,bulkJobId:randomUUID(),effectiveFrom:'2099-01-01',months:[MONTH],settingsDigest:'a'.repeat(64),plan:{version:1,groups:[],daysOutside:0},createdByUserId:ctx.userId!});
+  await tx.insert(report).values({id,tenantId:ctx.tenantId,companyId,bulkJobId:randomUUID(),effectiveFrom:'2099-01-01',months:[MONTH],settingsDigest:'a'.repeat(64),plan:{version:1,groups:[]},createdByUserId:ctx.userId!});
   if(p.differ?.length)await insert.line(tx,ctx,p.differ.map(employmentId=>({comparisonId:id,employmentId,companyId})));
   if(p.same?.length)await tx.insert(line).values(p.same.map(employmentId=>({comparisonId:id,employmentId,companyId,tenantId:ctx.tenantId,month:MONTH,paidMinutes:60,proposedMinutes:60,daysCompared:1,daysDiffering:0,daysUnavailable:0,amountState:'same' as const,days:[]})));
   if(p.finished)await tx.update(report).set({completedAt:sql`now()`}).where(eq(report.id,id));
@@ -143,4 +149,58 @@ describe('10420: the guard costs the same for 200 rows as for 1',()=>{
    expect(draftedMany.companies-drafted.companies,at+': the previous guard').toBeGreaterThanOrEqual(MANY-1);
   }
  },300_000);
+});
+
+describe('10420: whether a company is switched over is asked once per save',()=>{
+ const day=(offset:number)=>addCalendarDays(todayInKualaLumpur(),offset),manual=versionOne(null,{enabled:false,approval:'manual'}),two=versionTwo({enabled:false,approval:'manual'});
+ type Setting={companyId:string;ruleId:string;ordinal:number;policy:unknown};
+ let ruleId:string,free:readonly string[],older:string,switched:string;
+ const save=(tx:Tx,ctx:SessionContext,settings:readonly Setting[])=>tx.insert(attendanceGroupPolicyRevision).values(settings.map(row=>({tenantId:ctx.tenantId,companyId:row.companyId,ruleId:row.ruleId,
+  ordinal:row.ordinal,effectiveFrom:day(6),policy:row.policy as never,reason:'Fictional setting',createdByUserId:ctx.userId!}))).returning({id:attendanceGroupPolicyRevision.id});
+ const rowsOf=()=>owner.db.$count(attendanceGroupPolicyRevision);
+ beforeAll(async()=>{
+  const f:FixtureScope={b,ctx:session('group'),day};
+  ruleId=await scheduleGroup(f,'Fictional saved group');
+  [older,switched,...free]=fixture.companyIds;
+  // `older` still has its rules in the group. `switched` had only a Manual setting and is switched over from day 5.
+  await withTenant(f.ctx,tx=>tx.insert(attendanceGroupPolicyRevision).values([older,switched].map(companyId=>({tenantId:b.tenantId,companyId,ruleId,ordinal:1,effectiveFrom:day(1),policy:manual,reason:'Fictional setting',createdByUserId:f.ctx.userId!}))));
+  await insertSwitch(f,{companyId:switched,effectiveFrom:day(5),comparisonId:await switchCheck(f,{companyId:switched,effectiveFrom:day(5),groups:[]})});
+ },120_000);
+ it('one company that may not have the setting refuses the save for all of them, wherever it stands',async()=>{
+  const ctx=session('group'),before=await rowsOf(),setting=(companyId:string,ordinal:number,policy:unknown):Setting=>({companyId,ruleId,ordinal,policy});
+  const cases:[string,Setting[],Setting,RegExp][]=[
+   ['a company that is not switched over',[setting(free[0],1,two),setting(switched,2,two)],setting(older,2,two),/^23514 Switch this company over before/],
+   ['an older setting for a company that is switched over',[setting(free[0],1,manual),setting(free[1],1,manual)],setting(switched,2,manual),/^23514 This company takes its overtime rules from Overtime Patterns$/],
+  ];
+  for(const [name,right,wrong,expected] of cases){
+   must(await asApp(ctx,'1',tx=>save(tx,ctx,right)));
+   for(let place=0;place<=right.length;place++)
+    expect(await refusal(withTenant(ctx,tx=>save(tx,ctx,[...right.slice(0,place),wrong,...right.slice(place)]))),`${name}, row ${place+1}`).toMatch(expected);
+  }
+  expect(await rowsOf()).toBe(before);
+ },120_000);
+ it('a group that is new in a switched company cannot start with the older rules either',async()=>{
+  const ctx=session('group'),other=await scheduleGroup({b,ctx,day},'Fictional later group');
+  expect(await refusal(withTenant(ctx,tx=>save(tx,ctx,[{companyId:switched,ruleId:other,ordinal:1,policy:manual}])))).toMatch(/^23514 This company takes its overtime rules/);
+  must(await asApp(ctx,'1',tx=>save(tx,ctx,[{companyId:switched,ruleId:other,ordinal:1,policy:two}])));
+ },60_000);
+ it("works out the person's companies as often for 12 companies as for 1",async()=>{
+  const cost=async(persona:'group'|'multi',companies:number,guard:'installed'|'previous')=>{
+   const ctx=session(persona),measured=must(await asApp(ctx,'1',async tx=>{
+    if(guard==='previous')await withPreviousSettingGuard(tx);
+    const before=await accessCalls(tx),started=performance.now();
+    await save(tx,ctx,free.slice(0,companies).map(companyId=>({companyId,ruleId,ordinal:1,policy:manual})));
+    const ms=Math.round(performance.now()-started),after=await accessCalls(tx);
+    return {companies:after.companies-before.companies,ms};
+   }));
+   console.log('OVERTIME_RULES_GUARD '+JSON.stringify({table:'setting',persona,rows:companies,guard,...measured}));
+   return measured.companies;
+  };
+  for(const persona of ['group','multi'] as const){
+   const one=await cost(persona,1,'installed');
+   expect(one,persona+': the measure sees the access rule').toBeGreaterThan(0);
+   expect(await cost(persona,12,'installed'),persona).toBe(one);
+   expect(await cost(persona,12,'previous')-await cost(persona,1,'previous'),persona+': the previous guard').toBeGreaterThanOrEqual(11);
+  }
+ },120_000);
 });

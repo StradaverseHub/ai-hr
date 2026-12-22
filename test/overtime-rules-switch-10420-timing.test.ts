@@ -2,7 +2,7 @@
  * fictional 71-company / 1,000-employment group fixture (buildScaleFixture): one finished switch-over check of three months
  * for every employment (3,000 lines with their money), beside the same again for a second company's check.
  *
- * 10420 creates five new tables with new rules and changes no existing rule text, so there is no old text to compare: the
+ * 10420 creates six new tables with new rules and changes no existing rule text, so there is no old text to compare: the
  * new text is timed alone with EXPLAIN ANALYZE (explainStatements) on the report's statements. Each rule asks its functions
  * (app.admin_company_ids(), app.payroll_admin_company_ids(), the current principal) once per statement, never once per
  * row. Timed for the group administrator, the administrator granted all 71 companies one by one and a one-company

@@ -1,7 +1,7 @@
 # Overtime calculation rules from Overtime Patterns: the switch-over (board 94b2edd0, stage 2 of 24f1f0c9), 22 December 2026
 
 Reserve `10420_overtime_rules_switch`, journal index `13820`, timestamp `1795495010420`, SQL SHA-256
-`808d9d23390a9802d7f65795b05b04670776b891ac1ea4c95fbe08c3653260b2`. PROVISIONAL: the number is to be confirmed by the
+`86d89536810f3a65d5ed910c7a7daa0c6e5cc5e6fefcc383ee8c274baee685fd`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Built on main `928d866aa8`, whose journal ends at `10360_person_statutory_admin_scope` (index
 `13760`); 10370, 10380, 10390 and 10400 are claimed by other branches and 10440 is reserved for board cd72cebb, so the gap
 is deliberate. Every lower five-digit migration that ships must reach an installation before this one, since a lower
@@ -17,12 +17,16 @@ reviewed 0581/0590 ones); (3) adds the deferred `app.guard_attendance_policy_pat
 version-1 and assigned-pattern results; (4) restates 0551's `app.check_overtime_assignment_final()` so that two Eligibility
 assignments at one priority overlap only when some day type is included by both patterns, as the service now decides (every
 assignment accepted before is still accepted; the new pure `app.overtime_pattern_day_types(jsonb)` reads the day types);
-(5) creates `overtime_rules_comparison`, `_line`, `_amount`, `_acceptance` and
+(5) creates `overtime_rules_comparison`, `_line`, `_amount`, `_acceptance`, `_group_acceptance` and
 `overtime_rules_switch` (row security on and forced, explicit grants, no DELETE; money is in its own table, for payroll
-administrators only; the guard of the added lines, money and reasons runs once per statement, over all its rows); (6) registers the `overtime_rules_comparison` background job kind. No existing row changes and no
+administrators only; the guards of the added lines, money and reasons, and of the settings' switch-over, run once per
+statement, over all its rows), and `app.overtime_rules_comparison_unproved_groups(uuid)`; a switch row is refused while an
+automatic Schedule Group has no active pattern with Calculation Rules, or a difference or an uncompared group has no
+reason; (6) registers the `overtime_rules_comparison` background job kind. No existing row changes and no
 backfill. Swapping the CHECK takes ACCESS EXCLUSIVE on the settings table for a scan of its rows (one per company, Schedule
 Group and start date); `lock_timeout` 5 s covers that step. Until a company's administrator switches it over, nothing
-calculates differently. This entry carries no deployment authority.
+calculates differently. Once a version-2 setting is stored the release is fix forward only: older code cannot read it. The
+import worker is upgraded in the same release. This entry carries no deployment authority.
 
 # Leave: a half day on the first or last day of a multi-day leave (board b19e17cd, stage 1), 21 December 2026
 
