@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ArrowUp, ChevronRight, Inbox, Maximize2, Minimize2, Sparkles, X } from 'lucide-react';
 import { resolvePageContext, type PageArea } from '@/lib/ai/page-context';
+import { pageMenuArea } from '@/lib/ai/page-menu-area';
 import {useShellApprovalFacts} from '@/components/shell-approval-facts';
 import {RECRUITMENT_TASK_KINDS} from '@/lib/assigned-work';
 import {AssistantChatBoundary} from './chat-reply-boundary';
@@ -109,7 +110,8 @@ export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxC
     try {
       // A closed-grammar clarification goes through the chat action as before.
       const tried = !clarificationId && streamable.current;
-      const streamed = tried ? await askStreamed({ question: text, ...(previous ? { previousConversationToken: previous.token } : {}) },
+      // AI-native P2-7 (D4): the page's menu area only, a closed key worked out from the path here; never the path.
+      const streamed = tried ? await askStreamed({ question: text, ...(previous ? { previousConversationToken: previous.token } : {}), page: { area: pageMenuArea(pathname) } },
         view => setTurns(list => list.map(turn => turn.id === id ? { ...turn, live: view } : turn)),
         { error: code => tc.has(`errors.${code}`) ? tc(`errors.${code}`) : tc('errors.provider_error'), dropped: tc('stream.interrupted') }) : null;
       // Only a refused stream turns streaming off: a clarification never tried it.

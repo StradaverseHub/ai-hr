@@ -78,7 +78,7 @@ describe('while a streamed turn arrives', () => {
 describe('the card a streamed turn ends with', () => {
   const card = (privacyNotice: TurnCard['privacyNotice'], reply = 'Tan Mei Ling and Fictional Colleague Raj are away this week.'): TurnCard => ({
     turnId: '00000000-0000-4000-8000-0000000000f1', reply, mode: 'answer', slot: null, suggestion: null, proposals: [], changes: [], reads: ['who_is_away'],
-    sensitive: false, refused: false, crisis: false, fallback: false, caseRoute: null, privacyNotice });
+    sensitive: false, refused: false, crisis: false, fallback: false, caseRoute: null, privacyNotice, askPage: null });
   async function shown(privacyNotice: TurnCard['privacyNotice'], locale: keyof typeof CATALOGUES = 'en') {
     current.locale = locale;
     // Through the sealed card exactly as the render action reads it: no trace on it.
