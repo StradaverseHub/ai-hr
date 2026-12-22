@@ -29,3 +29,22 @@ export async function actorDisplayNamesTx(tx: Tx, ids: readonly (string | null |
   }
   return names;
 }
+
+const embeddedUuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * Every login-id-shaped value inside already-loaded stored data (configuration documents, case documents), lower-cased
+ * and de-duplicated. Role strings such as `person:<id>` are included. Non-user ids are harmless: the name function and
+ * any directory read keep only login ids of the caller's tenant. Pass only rows the reader was already authorized to
+ * load: never a client payload, which would turn the name function into a lookup for any id the client chose.
+ */
+export function storedUuidsIn(values: readonly unknown[]): string[] {
+  const found = new Set<string>(), stack: unknown[] = [...values];
+  while (stack.length) {
+    const value = stack.pop();
+    if (typeof value === 'string') { for (const match of value.matchAll(embeddedUuid)) found.add(match[0].toLowerCase()); }
+    else if (Array.isArray(value)) { for (const item of value) stack.push(item); }
+    else if (value && typeof value === 'object') { for (const [key, item] of Object.entries(value)) { if (uuid.test(key)) found.add(key.toLowerCase()); stack.push(item); } }
+  }
+  return [...found];
+}

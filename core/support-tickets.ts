@@ -707,14 +707,15 @@ async function listTx(tx: Tx, where: SQL, sortKey: SupportTicketSort, page: List
     (select count(*)::int from (select 1 from support_ticket t where ${where} ${page.exactCount ? sql`` : sql`limit ${cap + 1}`}) x) as total
     ${extraCounts ?? sql``}`);
   const { total, ...extra } = counted ?? { total: 0 };
-  // 0bf0b3f9 D3 option A: on the desk the assignee is named through app.actor_display_names (one statement for the page), so a
-  // company-scoped administrator still sees an assignee whose person row lies outside their companies. My Tickets is unchanged.
-  const assignees = desk ? await actorDisplayNamesTx(tx, sliced.rows.map((r) => r.assignee_user_id)) : null;
+  // 0bf0b3f9 D3 option A: the assignee is named through app.actor_display_names (one statement for the page), so a
+  // company-scoped administrator on the desk, and a writer on My Tickets, still see an assignee whose person row lies outside
+  // their companies. Only assignees of the rows this page already returned are named.
+  const assignees = await actorDisplayNamesTx(tx, sliced.rows.map((r) => r.assignee_user_id));
   return { page: {
     rows: sliced.rows.map((r) => ({
       id: r.id, ticketNo: r.ticket_no, subject: r.subject, companyId: r.company_id, companyName: r.company_name, category: r.category,
       moduleCode: r.module_code, priority: r.priority, status: r.status,
-      assigneeName: (assignees && r.assignee_user_id ? assignees.get(r.assignee_user_id) : undefined) ?? r.assignee_name, submittedAt: r.submitted_at,
+      assigneeName: (r.assignee_user_id ? assignees.get(r.assignee_user_id.toLowerCase()) : undefined) ?? r.assignee_name, submittedAt: r.submitted_at,
       updatedAt: r.updated_at, createdAt: r.created_at,
     })),
     total: cappedTotal(Number(total ?? 0), cap, page.exactCount), hasPrev: sliced.hasPrev, hasNext: sliced.hasNext, anchorFound, sort: sortKey,
@@ -810,13 +811,12 @@ export async function readSupportTicket(ctx: SessionContext, ticketId: string, a
           .map((u) => ({ id: u.id, fileName: u.file_name, contentType: u.content_type, sizeBytes: Number(u.size_bytes) }))
       : [];
     const s = (k: string) => (t[k] == null ? null : String(t[k]));
-    // 0bf0b3f9 D3 option A: on the desk, reporter, assignee, message authors and event actors are named through
-    // app.actor_display_names (one statement for the ticket), so a company-scoped administrator still sees an actor whose
-    // person row lies outside their companies. The writer's view keeps its own reads.
-    const actors = as.view === 'desk'
-      ? await actorDisplayNamesTx(tx, [s('reporter_user_id'), s('assignee_user_id'), ...messages.map((m) => m.author_user_id), ...events.map((e) => e.actor_user_id)])
-      : null;
-    const named = (userId: string | null, fallback: string | null) => (actors && userId ? actors.get(userId) : undefined) ?? fallback;
+    // 0bf0b3f9 D3 option A: reporter, assignee, message authors and event actors are named through app.actor_display_names
+    // (one statement for the ticket), so a company-scoped administrator on the desk, and the writer answered by a desk outside
+    // their companies, still see who acted. Only ids of the rows this view already returned are named: the writer's view
+    // never loads desk-only messages or events, so their authors are never named to it.
+    const actors = await actorDisplayNamesTx(tx, [s('reporter_user_id'), s('assignee_user_id'), ...messages.map((m) => m.author_user_id), ...events.map((e) => e.actor_user_id)]);
+    const named = (userId: string | null, fallback: string | null) => (userId ? actors.get(userId.toLowerCase()) : undefined) ?? fallback;
     return {
       id: String(t.id), ticketNo: s('ticket_no'), status: t.status as SupportTicketStatus, companyId: String(t.company_id), companyName: String(t.company_name),
       category: t.category as SupportTicketCategory, priority: t.priority as SupportTicketPriority, moduleCode: String(t.module_code), page: s('page'),
