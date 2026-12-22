@@ -6601,6 +6601,7 @@
     "viewDocument": "View document",
     "stageManager": "Manager review",
     "stageHr": "HR review",
+    "stageSelectedEmployee": "Selected Employee",
     "stepOfN": "{n} of {total}",
     "viewHistory": "View leave history",
     "teamCalendar": "Team calendar",

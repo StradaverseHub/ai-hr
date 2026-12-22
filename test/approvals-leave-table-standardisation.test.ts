@@ -358,14 +358,19 @@ describe('33bf1a2d — approval behaviour is unchanged (presentation only)', () 
     expect(read('app/approvals/leave-date-breakdown.tsx')).toContain('decideLeaveDatesAction');
   });
 
-  it('who may act on a row is decided exactly as before', () => {
-    const section = approvalsLeaveSection();
-    expect(section, 'the viewer\'s own request stays non-actionable').toContain('mine(r.personId)');
-    expect(section, 'a non-manager step still gates a plain manager out').toContain(
-      "r.currentStepKind !== 'direct_manager' && !admin",
-    );
-    // The bulk-selection eligibility rule is untouched.
-    expect(approvals).toContain('const leaveBulkActionable');
+  it('who may act on a row is the owner\'s answer to whose turn it is, never the kind of its step', () => {
+    // Replaced on purpose (named leave approvers, 22 December 2026). The page used to hide the buttons for every step
+    // that was not a Direct Superior's, so a named person or a head who could see the request had no way to decide it
+    // on the web, while the phone let them. Behaviour: test/approvals-page-decide-controls.test.ts.
+    const leave = approvalsLeaveSection(), cancellation = approvalsCancellationSection();
+    expect(leave, 'the viewer\'s own request stays non-actionable').toContain('mine(r.personId)');
+    expect(leave).toContain('!decidesLeave(r.id) ? (');
+    expect(cancellation).toContain('!decidesCancellation(c.id) ? (');
+    for (const section of [leave, cancellation]) expect(section, 'no step kind decides who may act').not.toMatch(/StepKind\s*(!==|===)|STEP_KINDS/);
+    // Bulk selection offers exactly the rows that show the single control.
+    expect(approvals).toContain('!mine(r.personId) && decidesLeave(r.id) && (breakdowns.get(r.id)?.length ?? 0) === 0;');
+    expect(approvals).toContain('sortedCancellations.filter((c) => decidesCancellation(c.id)).map(');
+    expect(approvals).toContain('await assignedLeaveDecisionIds(s)');
   });
 
   it('pages Claims detail separately from queue-wide bulk selection and keeps Leave unpaged', () => {

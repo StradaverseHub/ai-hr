@@ -30,7 +30,7 @@ import {aiCentreActivity} from '../lib/ai/centre-activity';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {assertModuleGate} from './module-gate';
 import {callerOwnEmploymentIdsSql} from './approvals';
-import {pendingLeaveDecisionTasksBundleSql,pendingLeaveTasksFromBundle,
+import {pendingLeaveCancellationTaskMetadata,pendingLeaveDecisionTasksBundleSql,pendingLeaveTaskMetadata,pendingLeaveTasksFromBundle,
  pendingReplacementLeaveTaskBundleSql,pendingReplacementLeaveTasksFromBundle} from '../packs/leave/service';
 import {pendingClaimTaskPreviewBundleSql,pendingClaimTaskPreviewFromBundle} from '../packs/claims/service';
 import {pendingAttendanceTaskBundleSql,pendingAttendanceTasksFromBundle} from '../packs/attendance/service';
@@ -175,4 +175,18 @@ export async function readAccountTaskBundle(ctx:SessionContext,modules:AccountTa
   onehrFeedback:personal?module(modules.performance,performance,()=>pendingOnehrFeedbackTasksFromBundle(result.onehr_feedback),[]):null,
   onboarding,
  });
+}
+
+/** The leave requests and leave cancellations the caller decides now, for the decide controls of the web Approvals page:
+ * the ids of pendingLeaveTaskMetadata(ctx) and pendingLeaveCancellationTaskMetadata(ctx), read in one statement through the
+ * Home bundle's own leave section. A section the statement cannot answer exactly, or a principal it does not prove, is
+ * its owner's to read (or to refuse), as in readAccountTaskBundle. */
+export async function assignedLeaveDecisionIds(ctx:SessionContext):Promise<{leave:ReadonlySet<string>;cancellations:ReadonlySet<string>}>{
+ const decided=await withTenant(ctx,async tx=>{
+  const [row]=await tx.execute<Record<string,unknown>>(accountTaskStatement([['leave_decisions',pendingLeaveDecisionTasksBundleSql(tx,ctx,undefined,ACCOUNT_TASK_OWN)]],ctx));
+  return row?.principal===true?row.leave_decisions as {leave:unknown;cancellations:unknown}:null;
+ });
+ const leave=(decided&&pendingLeaveTasksFromBundle(decided.leave))??await pendingLeaveTaskMetadata(ctx);
+ const cancellations=(decided&&pendingLeaveTasksFromBundle(decided.cancellations))??await pendingLeaveCancellationTaskMetadata(ctx);
+ return {leave:new Set(leave.map(row=>row.id)),cancellations:new Set(cancellations.map(row=>row.id))};
 }

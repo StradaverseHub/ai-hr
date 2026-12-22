@@ -6601,6 +6601,7 @@
     "viewDocument": "ดูเอกสาร",
     "stageManager": "การพิจารณาของผู้จัดการ",
     "stageHr": "การพิจารณาของ HR",
+    "stageSelectedEmployee": "พนักงานที่เลือก",
     "stepOfN": "{n} จาก {total}",
     "viewHistory": "ดูประวัติการลา",
     "teamCalendar": "ปฏิทินทีม",
