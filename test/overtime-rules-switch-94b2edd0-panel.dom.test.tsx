@@ -153,6 +153,14 @@ describe('94b2edd0 · the report',()=>{
   show(view({report:report({differing:1,open:1,rows:[unknown]})}));
   expect(within(screen.getByRole('row',{name:/F006/})).getAllByRole('cell')[4].textContent).toBe(words.amountUnknown);
  });
+ it('overtime that was recorded without an amount shows the quantity with the pattern rules, and says that the paid one is not worked out',()=>{
+  const unpaid=row({employmentId:'employee-6',code:'F006',paidMinutes:120,proposedMinutes:90,differs:true,amount:'unavailable',paidMinorUnits:null,proposedMinorUnits:null,
+   quantities:[{name:'Fictional hourly overtime',unit:'hours',paid:null,proposed:1.5}]});
+  show(view({report:report({differing:1,open:1,rows:[unpaid]})}));
+  const amount=within(screen.getByRole('row',{name:/F006/})).getAllByRole('cell')[4];
+  expect([...amount.querySelectorAll('p')].map(line=>line.textContent)).toEqual(['Fictional hourly overtime: paid not worked out for every day, 1.5 hours with pattern rules',words.pricedInPayroll]);
+  expect(button('Switch from 01-Feb-2030')).toBeDisabled();
+ });
 });
 
 describe('94b2edd0 · nothing was compared',()=>{
@@ -214,9 +222,9 @@ describe('94b2edd0 · six languages',()=>{
  it.each(LOCALES)('%s renders the report, the plan and the confirmation',locale=>{
   const base=report().groups[0],local=catalogues[locale].overtimeRulesSwitch;
   const left={noSetting:1,manualThen:2,noPattern:1,patternConflict:1,rulesMissing:1,dayChanged:1,notPriced:1,notRecalculated:1};
-  const quantities=(['minutes','hours','days'] as const).map(unit=>({name:unit==='days'?null:'Fictional item',unit,paid:2,proposed:1.5}));
+  const quantities=(['minutes','hours','days'] as const).map(unit=>({name:unit==='days'?null:'Fictional item',unit,paid:2,proposed:1.5})),unpaid=quantities.map(item=>({...item,paid:null}));
   expect(show(view({job:{id:'j',state:'failed',active:false,stepsDone:0,stepsTotal:0,error:'x'},report:report({listed:4,employees:3,differing:2,open:2,notCompared:left,
-   rows:[different,unmatched,row({notCompared:{manualThen:2}}),row({employmentId:'employee-7',name:null,code:null,daysCompared:0,notCompared:left,quantities:[]}),row({employmentId:'employee-8',name:null,code:'F008',quantities})],
+   rows:[different,unmatched,row({notCompared:{manualThen:2}}),row({employmentId:'employee-7',name:null,code:null,daysCompared:0,notCompared:left,quantities:[]}),row({employmentId:'employee-8',name:null,code:'F008',quantities}),row({employmentId:'employee-9',name:null,code:'F009',differs:true,amount:'unavailable',quantities:unpaid})],
    groups:[{...base,patterns:[{...base.patterns[0],state:'different'},{...base.patterns[0],patternId:'p2',copy:true}]},unready('A'),unproved('B'),unproved('C','Fictional reason','g5'),{...unready('D','g6'),patterns:[]}]})} as Partial<OvertimeRulesSwitchView>),locale)).toEqual([]);
   for(const label of [local.title,local.minutesPaid,local.minutesProposed,local.switchHint,local.nothingChanges,local.groupsTitle,local.groupsHint,local.groupReasonLabel,local.groupUnproved,local.groupNoPattern,local.pricedInPayroll,local.notCompared,local.noDifferenceCompared])
    expect(screen.getAllByText(label).length).toBeGreaterThan(0);
@@ -227,7 +235,7 @@ describe('94b2edd0 · six languages',()=>{
   expect(screen.getByRole('group',{name:local.confirmTitle})).toBeVisible();
   if(locale!=='en'){
    for(const key of ['title','intro','run','stale','switchHint','confirmText','nothingChanges','nothingCompared','nothingOpen','notComparedTitle','groupsMissing','groupNoPattern','groupUnproved','groupsTitle','groupsHint','groupReasonLabel',
-    'acceptGroups','quantityHours','pricedInPayroll','notCompared','noDifferenceCompared'] as const)expect(local[key],key).not.toBe(words[key]);
+    'acceptGroups','quantityHours','quantityMinutesUnpaid','quantityHoursUnpaid','quantityDaysUnpaid','pricedInPayroll','notCompared','noDifferenceCompared'] as const)expect(local[key],key).not.toBe(words[key]);
    for(const key of Object.keys(words.refused) as (keyof typeof words.refused)[])expect(local.refused[key],key).not.toBe(words.refused[key]);
    for(const key of Object.keys(words.unavailable) as (keyof typeof words.unavailable)[])expect(local.unavailable[key],key).not.toBe(words.unavailable[key]);
   }
