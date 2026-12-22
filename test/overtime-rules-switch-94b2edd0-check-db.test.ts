@@ -13,7 +13,7 @@
  * 08:13 to 02:17 on 09:00–18:00 leaves 47 minutes before the shift, 360 to midnight and 137 after it; the fixture pays 30 sen
  * a minute. All names are invented. */
 import {randomUUID} from 'node:crypto';
-import {and,eq} from 'drizzle-orm';
+import {and,eq,sql} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 
 const state=vi.hoisted(()=>({session:undefined as unknown}));
@@ -165,7 +165,12 @@ describe('94b2edd0 · what a check authorises',()=>{
    expect(await refusal(switchOvertimeRules(ctx,{companyId:b.companyId,comparisonId:report.id}))).toBe('changed');
   };
   await stale(()=>assignPattern(f,versionId,[employmentId],{priority:200,from:day(CHECKED+1)}));
-  await stale(()=>owner.db.update(s.payrollBatch).set({closedAt:new Date()}).where(eq(s.payrollBatch.id,batchId)));
+  // Reopened and closed again, through the same unlock the payroll service uses.
+  await stale(()=>owner.db.transaction(async tx=>{
+   await tx.execute(sql`select set_config('app.unlock_batch',${batchId},true)`);
+   await tx.update(s.payrollBatch).set({status:'draft',closedAt:null}).where(eq(s.payrollBatch.id,batchId));
+   await tx.update(s.payrollBatch).set({status:'closed',closedAt:new Date()}).where(eq(s.payrollBatch.id,batchId));
+  }));
   await stale(()=>insertRevision(f,{ruleId,ordinal:2,effectiveFrom:day(CHECKED+2),policy:versionOne(versionId,{rounding:{mode:'up',step:15}})}));
   expect(await revisions(ruleId)).toHaveLength(2);
 

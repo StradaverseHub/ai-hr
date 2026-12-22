@@ -31,8 +31,9 @@ const refuse=(code:OvertimeRulesRefusal):never=>{throw new OvertimeRulesSwitchRe
 const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_PATTERN_ROWS=2_000,SHOWN_EMPLOYEES=200;
 
-/** A Schedule Group administrator of the company in the row: who may set its overtime (core/attendance-overtime-setting.ts). */
-export const scheduleGroupAdministratorSql=()=>sql<boolean>`(app.attendance_policy_principal_current() AND app.is_admin_for(${company.id}))`;
+/** A Schedule Group administrator of the company in the row: who may set its overtime (core/attendance-overtime-setting.ts).
+ * The companies a person administers are read once per statement. */
+export const scheduleGroupAdministratorSql=()=>sql<boolean>`((select app.attendance_policy_principal_current()) AND ${company.id} = any((select app.admin_company_ids())::uuid[]))`;
 /** THE permission of the switch-over: a Schedule Group administrator of that company (owner, 22 December 2026). The check, its
  * report, accepting a difference and the switch all come through here; the database asks the same rule again on every row. */
 export async function overtimeRulesAdministratorTx(tx:Tx,ctx:SessionContext,companyId:string):Promise<{id:string;name:string;currency:string}>{
@@ -100,7 +101,7 @@ const nextDay=(date:string)=>new Date(Date.parse(date+'T00:00:00Z')+86_400_000).
 const futureDate=(value:unknown)=>typeof value==='string'&&isCalendarDate(value)&&value>todayInKualaLumpur()?value:refuse('futureDate');
 /** Without the payroll administrator's reading of the company, its closed months and amounts would look empty, not equal. */
 export async function assertOvertimeRulesPayrollTx(tx:Tx,companyId:string):Promise<void>{
- const [row]=await tx.execute<{allowed:boolean}>(sql`select app.can_admin_payroll_for(${companyId}::uuid) as allowed`);
+ const [row]=await tx.execute<{allowed:boolean}>(sql`select ${companyId}::uuid = any((select app.payroll_admin_company_ids())::uuid[]) as allowed`);
  if(!row?.allowed)refuse('payroll');
 }
 

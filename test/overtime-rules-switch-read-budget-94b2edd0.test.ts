@@ -34,7 +34,7 @@ import {acceptOvertimeRulesDifferencesAction,startOvertimeRulesCheckAction,switc
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements} from './helpers/statement-observer';
-import {versionOne} from './helpers/overtime-rules-fixture';
+import {scheduleGroup,versionOne} from './helpers/overtime-rules-fixture';
 
 type Key='startOvertimeRulesCheckAction'|'acceptOvertimeRulesDifferencesAction'|'switchOvertimeRulesAction'|'saveScheduleGroupOvertimeSetting';
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
@@ -54,12 +54,14 @@ beforeAll(async()=>{
  const today=todayInKualaLumpur();day=offset=>addCalendarDays(today,offset);
  const [first,second]=fixture.operatingCompanyIds.filter(id=>id!==fixture.singleCompanyId);
  Object.assign(target,{group:first,multi:second,single:fixture.singleCompanyId});
- const rules=await owner.db.insert(s.attendanceRule).values(Array.from({length:GROUPS},(_,i)=>({tenantId:b.tenantId,name:`Fictional schedule ${String(i+1).padStart(2,'0')}`}))).returning({id:s.attendanceRule.id});
- for(const persona of PERSONAS)await withTenant(session(persona),tx=>tx.insert(s.attendanceGroupPolicyRevision).values(rules.map(rule=>({tenantId:b.tenantId,companyId:target[persona],ruleId:rule.id,
+ const rules:string[]=[];
+ for(let i=1;i<=GROUPS;i++)rules.push(await newGroup(`Fictional schedule ${String(i).padStart(2,'0')}`));
+ for(const persona of PERSONAS)await withTenant(session(persona),tx=>tx.insert(s.attendanceGroupPolicyRevision).values(rules.map(ruleId=>({tenantId:b.tenantId,companyId:target[persona],ruleId,
   ordinal:1,effectiveFrom:day(1),policy:versionOne(null,{enabled:false,approval:'manual'}),reason:'Fictional setting',createdByUserId:session(persona).userId!}))));
 },600_000);
 afterAll(async()=>{console.log('OVERTIME_SWITCH_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
 const session=(persona:Persona)=>({...fixture.personas[persona]}) as SessionContext;
+const newGroup=(name:string)=>scheduleGroup({b,ctx:session('group'),day},name);
 
 async function measure<T>(key:Key,persona:Persona,work:()=>Promise<T>){
  state.session=session(persona);
@@ -119,9 +121,8 @@ describe('94b2edd0: the switch-over at group scale',()=>{
  it('saves the Overtime Setting of a new group for 71 companies in as many statements as for one',async()=>{
   const rows=[];
   for(const persona of PERSONAS){
-   const [rule]=await owner.db.insert(s.attendanceRule).values({tenantId:b.tenantId,name:'Fictional new group '+persona}).returning({id:s.attendanceRule.id});
-   const ctx=session(persona),view=await scheduleGroupOvertimeSetting(ctx,{ruleId:rule.id});
-   const {result,row}=await measure('saveScheduleGroupOvertimeSetting',persona,()=>saveScheduleGroupOvertimeSetting(ctx,{ruleId:rule.id,setting:defaultScheduleOvertimeSetting('manual'),expectedToken:view.token,reason:'Fictional setting'}));
+   const ruleId=await newGroup('Fictional new group '+persona),ctx=session(persona),view=await scheduleGroupOvertimeSetting(ctx,{ruleId});
+   const {result,row}=await measure('saveScheduleGroupOvertimeSetting',persona,()=>saveScheduleGroupOvertimeSetting(ctx,{ruleId,setting:defaultScheduleOvertimeSetting('manual'),expectedToken:view.token,reason:'Fictional setting'}));
    expect(result.revisions).toHaveLength(persona==='single'?1:fixture.companyIds.length);rows.push(row);
   }
   sameForAll(rows);

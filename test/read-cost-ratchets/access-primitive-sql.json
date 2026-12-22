@@ -29,7 +29,6 @@
  "core/attendance-on-behalf-permission.ts | has_role_for": 1,
  "core/attendance-on-behalf.ts | can_see_employment": 1,
  "core/attendance-on-behalf.ts | is_admin_for": 2,
- "core/attendance-overtime-setting.ts | is_admin_for": 1,
  "core/attendance-recompute.ts | is_admin_for": 1,
  "core/attendance-workflow.ts | access_workforce_company": 1,
  "core/attendance-workflow.ts | can_see_employment": 1,
