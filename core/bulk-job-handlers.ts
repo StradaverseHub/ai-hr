@@ -8,7 +8,8 @@ import {employeeImportJobHandler} from './employee-import-worker';
 import {leaveImportJobHandler} from './leave-import-worker';
 import {earnedAccrualJobHandler,leaveGenerationJobHandler} from './leave-cohort-worker';
 import {rosterBulkJobHandler,scheduleGroupBulkJobHandler} from './roster-bulk-worker';
-import {clockingImportJobHandler} from '../packs/attendance/service';
+// cd72cebb — Auto Pre-Planned Overtime (migration 10430).
+import {autoPreplannedOvertimeJobHandler,clockingImportJobHandler} from '../packs/attendance/service';
 import {attendanceRecomputeJobHandler,attendanceRecomputePreviewJobHandler} from './attendance-recompute-job';
 import {taxBasisGroupJobHandler} from './payroll-tax-basis-group';
 import {draftTaxReadinessJobHandler} from './payroll-draft-tax-readiness';
@@ -48,7 +49,7 @@ import {agentRunHandler,plannerRouter} from './agent-run/handler';
 import {gatewayModelPlannerFor} from './agent-run/planner-gateway';
 
 export const BULK_JOB_HANDLERS:BulkJobWorkerOptions['handlers']= [lifecyclePersonnelCompletionPreviewHandler,lifecyclePersonnelCompletionRecoveryHandler,lifecycleManagerRecoveryHandler,rewardPlanReviewsJobHandler,employeeImportJobHandler,leaveImportJobHandler,leaveGenerationJobHandler,
- earnedAccrualJobHandler,rosterBulkJobHandler,scheduleGroupBulkJobHandler,clockingImportJobHandler,attendanceRecomputePreviewJobHandler,
+ earnedAccrualJobHandler,rosterBulkJobHandler,scheduleGroupBulkJobHandler,clockingImportJobHandler,autoPreplannedOvertimeJobHandler,attendanceRecomputePreviewJobHandler,
  attendanceRecomputeJobHandler,payrollProcessJobHandler,draftTaxReadinessJobHandler,taxBasisGroupJobHandler,systemLabelImportJobHandler,employeeImportRevertJobHandler,sectionImportJobHandler,fixedTransactionImportJobHandler,tp3ImportJobHandler,
  registerImportJobHandler,leaveRecalcJobHandler,leaveA2cJobHandler,toilExpiryJobHandler,toilYearCloseJobHandler,payrollHistoryJobHandler,
  payrollReprocessJobHandler,movementImportJobHandler,movementCheckJobHandler,movementImportRevertJobHandler,recruitmentCandidateImportJobHandler,rewardPersonHistoryJobHandler,rewardCycleRefreshJobHandler,rewardDataSyncJobHandler,rewardBranchRecalcJobHandler,rewardErCaseUploadJobHandler,contractPreviewJobHandler,contractAutomationJobHandler,contractSetupJobHandler,contractScheduleJobHandler,contractScheduledAutomationJobHandler,contractPostingApplyJobHandler,transactionExportJobHandler,payrollRunOutstandingRefreshJobHandler,accountInvitationBatchJobHandler,personnelDetailsExportJobHandler,attendanceBreakdownExportJobHandler,companyBusinessUnitRetagJobHandler,companyOrganisationPublicationJobHandler,payrollTxnSubmissionTransferJobHandler,payrollTxnSubmissionImportJobHandler,holidayPackLoadJobHandler,

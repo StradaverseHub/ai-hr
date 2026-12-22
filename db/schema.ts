@@ -5388,7 +5388,7 @@ export const shiftOtWindow = pgTable(
 /**
  * cd72cebb (migration 10430) — a shift's AUTO PRE-PLANNED OVERTIME setting, append-only. Each save adds a revision with the
  * date it applies from; the setting on a date is the highest revision that has started by then (core/attendance-auto-overtime
- * settingOn). A background job files one ordinary Self Overtime plan per employee and working day from it; the plan pays
+ * autoOvertimeOn). A background job files one ordinary Self Overtime plan per employee and working day from it; the plan pays
  * nothing by itself. `savedByUserId`: the administrator under whose current authority the job runs.
  */
 export const shiftAutoOvertime = pgTable(

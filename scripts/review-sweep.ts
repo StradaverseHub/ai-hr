@@ -48,6 +48,7 @@ import { describeSkips, loadSweepScope } from '../core/sweep-scope';
 import { sweepDueReviews, sweepReviewReminders } from '../core/employment-review';
 import { sweepLeaveApprovalEscalations } from '../core/leave-escalation';
 import { sweepAttendanceWorkflowEscalations } from '../core/attendance-workflow-escalation';
+import { startNightlyAutoPreplannedOvertime } from '../packs/attendance/service';
 import { sweepDueMovements } from '../core/movement-apply';
 import { sweepRewardAccessLeavers, sweepRewardAccessRequestLapses } from '../packs/rewards/access-leaver-sweep';
 import { sweepSupportTickets } from '../packs/support-tickets/sweep';
@@ -169,6 +170,7 @@ async function main() {
       // tenant is cheap and keeps every gated call this loop makes honest as more gates land.
       const entitlements = await owner.db.transaction((tx) => resolveEntitlementsTx(tx, t.id));
       const ctx: SessionContext = { tenantId: t.id, roles: ['hr_admin'], entitlements };
+      let autoOvertimeFailed = false;
       const { opened } = await sweepDueReviews(ctx, { today });
       // 6522d26a Fn 2 — chase still-open reviews at the configured cadence (default 30/14/7 days before
       // the end date). Idempotent per (review, offset); runs AFTER the opener so a just-opened review is
@@ -186,6 +188,18 @@ async function main() {
       // run twice on the same day: due-ness is read from the ledger, and applying appends the record that
       // removes the movement from the due set (migration 0329 makes that unique).
       const { applied: movementsApplied, failed: movementsFailed } = await sweepDueMovements(ctx, { today }, owner.withTenant);
+      // Board cd72cebb: Auto Pre-Planned Overtime. Queues the one background job that keeps the next 14 days of plans in line
+      // with each employee's shift; after the movements, so tonight's transfers are seen. It never stops the rest of the sweep.
+      if (isModuleEnabled(ctx, 'attendance')) {
+        try {
+          const autoOvertime = await startNightlyAutoPreplannedOvertime(ctx);
+          if (autoOvertime === 'queued' || autoOvertime === 'already_queued') console.log('  · Auto Pre-Planned Overtime: run queued');
+          if (autoOvertime === 'no_sponsor') console.error('  ⚠ Auto Pre-Planned Overtime is on, but no administrator who saved it still has group-wide HR access. No plans are made until the setting is saved again.');
+        } catch (e) {
+          autoOvertimeFailed = true;
+          console.error(`  ⚠ Auto Pre-Planned Overtime could not be queued: ${(e as Error).message}`);
+        }
+      }
       // Board b47378d2: Reward Desk access of leavers turns Inactive and open review cycles are re-projected (owner connection).
       const rewardAccess = isModuleEnabled(ctx, 'rewards') ? await sweepRewardAccessLeavers(ctx, owner.withTenant) : null;
       if (rewardAccess && (rewardAccess.deactivated || rewardAccess.projected)) console.log(`  · Reward Desk access: ${rewardAccess.deactivated} leaver grant(s) made Inactive, ${rewardAccess.projected} access row(s) re-projected`);
@@ -335,7 +349,7 @@ async function main() {
         console.error('  Notification queue reached its batch limit; more work may remain.');
       }
       if (orchestration?.failed || chasers?.failed || projection.cappedOut || projectionBlocked || releasesFailed || loops.some(loop => loop.status === 'failed') || audit === null || (audit?.status === 'ran' && audit.failed > 0)
-        || learning === null || learning.companies.some(c => c.status === 'failed') || attendanceEscalation.failed > 0 || attendanceEscalation.cappedOut) failures++;
+        || learning === null || learning.companies.some(c => c.status === 'failed') || attendanceEscalation.failed > 0 || attendanceEscalation.cappedOut || autoOvertimeFailed) failures++;
       totalOpened += opened;
       totalReminders += reminders;
       totalEscalated += escalated;

@@ -55,7 +55,9 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   // 6e7d2d2f — a Transaction Submission file of more than 2,000 rows into its draft (10210): one chunk of rows per step.
   'payroll_txn_submission_import',
   // 0c726f32 — the Malaysia public holiday load (10220): about ten holidays per step, then the Holiday Group ticks.
-  'holiday_pack_load']),
+  'holiday_pack_load',
+  // cd72cebb — Auto Pre-Planned Overtime (10430): one employee per step, about 30 looked at together; idle employees take no lock.
+  'auto_preplanned_overtime']),
 });
 
 export const WORKER_LANE_ENV='AIHR_WORKER_LANE';

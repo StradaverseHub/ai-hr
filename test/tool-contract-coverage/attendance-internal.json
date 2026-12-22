@@ -107,6 +107,7 @@
  "exceptionLookupTx",
  "explainAttendanceDay",
  "extendedHoursDayForTx",
+ "fileAutoPreplannedOvertimeTx",
  "finalizePolicyOvertimeDuration",
  "flagOf",
  "formulaOvertimeCashForRowsTx",
@@ -131,6 +132,7 @@
  "lockAttendanceDayScheduleReviewTx",
  "lockAttendanceLeaveDependenciesTx",
  "lockAttendancePolicyImportTx",
+ "lockAutoPreplannedSubjectTx",
  "lockOvertimeDayForAttendanceWriteTx",
  "lockOvertimePayrollBatchContextTx",
  "lockOvertimeSourceTx",
@@ -237,6 +239,7 @@
  "shiftSpan",
  "snapshotAttendanceWorkflowTx",
  "splitOtMinutes",
+ "startNightlyAutoPreplannedOvertime",
  "statusOf",
  "submissionRouteForSubjectTx",
  "upgradeAllowanceEmployeeRules",
@@ -245,6 +248,7 @@
  "weekLookupTx",
  "weekPatternFor",
  "weekPatternWorkingDayCount",
+ "withdrawUntouchedAutoPreplannedTx",
  "workedDayKindForTx",
  "workingShiftSchedule"
 ]

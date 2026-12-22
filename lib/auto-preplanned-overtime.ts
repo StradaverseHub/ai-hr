@@ -39,6 +39,9 @@ export function autoOvertimeOn<R extends AutoOvertimeRevision>(revisions: readon
 
 /** What one employee's day asks of the job. Pure: the same answer decides the unlocked look and the locked one. */
 export type AutoPlanDay = {
+  /** The employer of the date is known. When it is missing or ambiguous (and not simply before joining or after leaving)
+   *  the job leaves the day alone: it neither files nor withdraws on a guess. */
+  proven: boolean;
   /** A working day on `shiftId` in the employee's own schedule, employed on that date. */
   working: boolean;
   employed: boolean;
@@ -63,6 +66,7 @@ export type AutoPlanAction =
 
 /** The one decision, taken again after every write until it answers 'none'. */
 export function autoPlanAction(day: AutoPlanDay, rows: readonly AutoPlanRow[]): AutoPlanAction {
+  if (!day.proven) return { kind: 'none' };
   const live = rows.find((row) => row.autoShiftId !== null && row.status !== 'cancelled');
   if (live) {
     // Approved and rejected plans are decisions: they stay whatever the setting or the roster says afterwards.

@@ -6965,7 +6965,7 @@ export async function cancelPlannedOvertime(
 }
 
 /**
- * cd72cebb — AUTO PRE-PLANNED OVERTIME, the three writes the background job makes (packs/attendance/auto-overtime-worker.ts).
+ * cd72cebb — AUTO PRE-PLANNED OVERTIME, the three writes the background job makes (core/attendance-auto-overtime-worker.ts).
  * They live here so an auto plan meets the same preparation, locks, workflow snapshot, guards and events as a plan the
  * employee files; the job adds nothing of its own to them.
  *

@@ -41,6 +41,9 @@ export {resolveOwnClockEmployment,OwnClockEmploymentUnavailableError} from '../.
 export * from '../../core/attendance-clocking-import';
 // Import Clocking Data as a background job on the shared bulk-job kernel (draft 5045).
 export * from '../../core/attendance-clocking-import-job';
+// cd72cebb — Auto Pre-Planned Overtime: the job and its nightly start. The setting's own service is used by the shift page only.
+export {autoPreplannedOvertimeJobHandler} from '../../core/attendance-auto-overtime-worker';
+export {startNightlyAutoPreplannedOvertime} from '../../core/attendance-auto-overtime';
 
 export * from '../../core/attendance-clock-data';
 export { ClockDataChangedError, AttendancePayrollClosedError } from '../../core/attendance-punch-change';
