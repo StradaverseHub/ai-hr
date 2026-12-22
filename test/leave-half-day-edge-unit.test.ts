@@ -42,7 +42,7 @@ import ms from '../messages/ms.json';
 import zh from '../messages/zh.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
-import vi from '../messages/vi.json';
+import viMessages from '../messages/vi.json';
 
 const t = (key: string, values?: Record<string, string | number>) => `${key}${values ? JSON.stringify(values) : ''}`;
 
@@ -184,7 +184,7 @@ describe('mobile leave command (v1 contract, additive field)', () => {
 
 describe('messages', () => {
   it('every locale carries the two choices, the label, the preview warning and the refusal, with the date placeholder', () => {
-    for (const catalogue of [en, ms, zh, ta, th, vi]) {
+    for (const catalogue of [en, ms, zh, ta, th, viMessages]) {
       const leave = catalogue.leave as unknown as { halfDayEdge: Record<string, string>; errors: Record<string, string> };
       for (const key of ['startLabel', 'endLabel', 'fullDay', 'startPm', 'endAm', 'startPmHint', 'endAmHint', 'first', 'last'])
         expect(leave.halfDayEdge[key]?.length, key).toBeGreaterThan(0);
