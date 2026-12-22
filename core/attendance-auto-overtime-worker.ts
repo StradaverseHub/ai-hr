@@ -3,9 +3,9 @@
  * migration 10430, default lane). The setting and who it runs as: core/attendance-auto-overtime.ts.
  *
  * WHAT ONE RUN DOES. For today and the next 14 days it brings every nominated employee's auto plans in line with their own
- * schedule and the shift's setting: files the missing plans and withdraws the ones nobody acted on whose day no longer asks
- * for them. The whole window is worked out again every time, so a run that did not happen for days, a run repeated and two
- * runs that overlap all end in the same place.
+ * schedule and the shift's setting: files the missing plans, withdraws the ones nobody acted on whose day no longer asks for
+ * them, and files again the ones bound to an earlier Overtime Setting or employer. The whole window is worked out again every
+ * time, so a run that did not happen for days, a run repeated and two runs that overlap all end in the same place.
  *
  * WHERE THE FACTS COME FROM. Shift and day type: the attendance schedule owner (resolvedScheduleForTx: day adjustment,
  * roster, dated shift arrangement, rotation, default shift, and the holiday and replacement holiday calendar), never a
@@ -13,21 +13,28 @@
  *
  * HOW IT WRITES. Only through core/attendance.ts: fileAutoPreplannedOvertimeTx (the ordinary submission owner, so routing,
  * locks, guards and audit are those of a plan the employee files) and withdrawUntouchedAutoPreplannedTx. `prepare` nominates
- * a superset set-based. Each chunk looks at its employees together without a lock; an employee with nothing to do takes no
- * lock. The others are read again under their own writer locks and decided there, one employee per transaction. The partial
- * unique index on auto rows is the last word: a second plan for an employee and date cannot be stored.
+ * a superset set-based and looks at it a group of employees at a time, without a lock: an employee with nothing to do costs
+ * no lock. What is left is ONE STEP PER EMPLOYEE AND DATE, each its own transaction: the facts are read again under the
+ * employee's writer locks and decided there. A filing holds the company's policy epoch row (0590) until it commits, so no
+ * transaction makes more than one and a policy save never waits for an employee's whole window. The partial unique index on
+ * auto rows is the last word: a second plan for an employee and date cannot be stored.
+ *
+ * WHAT IT TELLS HR. The outcome of every run is kept (shift_auto_overtime_run) for every administrator who may save the
+ * setting. The bell notice of a run nobody asked for is sent only when it found a problem the run before it had not.
  */
+import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
-import { autoOvertimeOn, autoPlanAction, autoPreplannedReason, autoPreplannedWithdrawalReason, type AutoPlanDay, type AutoPlanRow, type AutoPreplannedRunResult } from '../lib/auto-preplanned-overtime';
+import { AUTO_PREPLANNED_TRIGGERS, autoOvertimeOn, autoPlanAction, autoPreplannedCause, autoPreplannedReason, autoPreplannedWithdrawalReason, isAutoPreplannedRunResult, outdatedPlanLeft,
+  type AutoPlanAction, type AutoPlanDay, type AutoPlanRow, type AutoPreplannedRunResult } from '../lib/auto-preplanned-overtime';
 import { pgErrorDetail } from '../lib/db-error';
 import { instantFromKualaLumpurLocal } from '../lib/hr-date';
 import { publicErrorMessage } from '../lib/public-error';
 import { datesBetween } from '../lib/roster-month';
-import { AttendanceCorrectionPendingError, OvertimeAlreadyCountedError, OvertimePlanAlreadyApprovedError, fileAutoPreplannedOvertimeTx,
+import { AttendanceCorrectionPendingError, OvertimeAlreadyCountedError, OvertimePlanAlreadyApprovedError, autoPreplannedPlanOutdatedTx, fileAutoPreplannedOvertimeTx,
   lockAutoPreplannedSubjectTx, newScheduleMemo, resolvedScheduleForTx, withdrawUntouchedAutoPreplannedTx, workedDayKindForTx } from './attendance';
-import { AUTO_PREPLANNED_JOB, autoOvertimeByShift, autoPreplannedWindow, liveAutoOvertimeRevisionsTx, shiftsPlannedIn, type AutoPreplannedJobInput } from './attendance-auto-overtime';
+import { AUTO_PREPLANNED_JOB, autoOvertimeByShift, autoPreplannedWindow, employeesOnShiftsSql, liveAutoOvertimeRevisionsTx, shiftsPlannedIn, uuids, type AutoPreplannedJobInput } from './attendance-auto-overtime';
 import type { BulkJobRow } from './bulk-job';
 import { isTransientBulkJobError, type BulkJobHandler, type BulkJobPrepared, type BulkJobRefused } from './bulk-job-worker';
 import { ClaimOverlapError } from './credit-ot-overlap';
@@ -36,45 +43,38 @@ import { isModuleEnabled } from './entitlements';
 import { LeaveDependencyUnavailable } from './leave-dependency-lock';
 import { approvedLeaveDates } from '../packs/leave/service';
 
-/** Employees looked at together. Each write commits before the next employee is taken. */
-export const AUTO_PREPLANNED_CHUNK_EMPLOYEES = 32;
-const REFUSALS_KEPT = 20;
+/** Employees looked at together in one read-only transaction of `prepare`. */
+export const AUTO_PREPLANNED_LOOK_EMPLOYEES = 32;
+/** Tries at an employee whose locks stay taken (a long import) before their dates are left to the next run. */
+const BUSY_TRIES = 30;
+const LISTED = 20;
 const NOT_ALLOWED = 'Only a group-wide HR administrator may run Auto Pre-Planned Overtime.';
 
 type Window = { from: string; to: string };
-type Step = { employmentId: string; code: string | null };
-type Refusal = AutoPreplannedRunResult['refusals'][number];
+type Person = { employmentId: string; code: string | null };
+type Step = Person & { date: string };
+type OutdatedPlan = AutoPreplannedRunResult['outdatedPlans'][number];
+/** The job's plan: the window, and what the unlocked look already found for HR. `causes` are hashes (causeKey). */
+type Plan = Window & { outdated: number; outdatedPlans: OutdatedPlan[]; causes: string[] };
 
-const uuids = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
 const inputOf = (job: { input: unknown }): AutoPreplannedJobInput => {
   const raw = job.input as { trigger?: unknown; shiftId?: unknown } | null;
-  return { trigger: raw?.trigger === 'setting' ? 'setting' : 'nightly', ...(typeof raw?.shiftId === 'string' ? { shiftId: raw.shiftId } : {}) };
+  return { trigger: AUTO_PREPLANNED_TRIGGERS.find((trigger) => trigger === raw?.trigger) ?? 'nightly', ...(typeof raw?.shiftId === 'string' ? { shiftId: raw.shiftId } : {}) };
 };
 const mayRun = (ctx: SessionContext) => !!ctx.userId && isGroupAdmin(withEffectiveGrants(ctx));
 const isTransient = (error: unknown) => isTransientBulkJobError(error) || error instanceof LeaveDependencyUnavailable;
 
 /**
- * Every employee whose schedule could put them on one of `shiftIds` in the window, and everyone whose auto plan is still
- * waiting. A superset on purpose, in one statement: which shift a date really has is answered by the schedule owner. A
- * rotation counts for its own Schedule Group and for employees who have no group of their own (their shift names it).
+ * Every employee whose schedule could put them on one of `shiftIds` in the window, and everyone with an auto plan in it that is
+ * waiting or approved. A superset on purpose, in one statement: which shift a date really has is answered by the schedule owner.
  */
-async function nominateTx(tx: Tx, ctx: SessionContext, shiftIds: readonly string[], window: Window): Promise<Step[]> {
+async function nominateTx(tx: Tx, ctx: SessionContext, shiftIds: readonly string[], window: Window): Promise<Person[]> {
   const rows = await tx.execute<{ id: string; employee_code: string | null }>(sql`
-    with rotating as (select distinct r.rule_id from public.attendance_rotation r where r.tenant_id=${ctx.tenantId}::uuid and r.allowed_shift_ids && ${uuids(shiftIds)}),
-    asked(id) as (
-      select e.id from public.employment e where e.tenant_id=${ctx.tenantId}::uuid and (e.default_shift_id=any(${uuids(shiftIds)})
-        or e.attendance_rule_id in (select rule_id from rotating) or (e.attendance_rule_id is null and exists(select 1 from rotating)))
-      union select a.employment_id from public.employment_shift_arrangement a where a.tenant_id=${ctx.tenantId}::uuid and a.superseded_at is null
-        and a.shift_id=any(${uuids(shiftIds)}) and a.valid_from<=${window.to}::date and (a.valid_to is null or a.valid_to>=${window.from}::date)
-      union select r.employment_id from public.roster_assignment r where r.tenant_id=${ctx.tenantId}::uuid and r.shift_id=any(${uuids(shiftIds)})
-        and r.shift_date between ${window.from}::date and ${window.to}::date
-      union select d.employment_id from public.attendance_day_adjustment d where d.tenant_id=${ctx.tenantId}::uuid and d.shift_id=any(${uuids(shiftIds)})
-        and d.attendance_date between ${window.from}::date and ${window.to}::date
-    )
+    with ${employeesOnShiftsSql(ctx, shiftIds, window)}
     select e.id, e.employee_code from public.employment e where e.tenant_id=${ctx.tenantId}::uuid and (
       e.id in (select c.employment_id from public.attendance_correction c where c.tenant_id=${ctx.tenantId}::uuid and c.auto_preplanned_shift_id is not null
-        and c.status='pending' and c.attendance_date between ${window.from}::date and ${window.to}::date)
-      or (e.id in (select id from asked) and e.hired_on<=${window.to}::date and (e.terminated_on is null or e.terminated_on>=${window.from}::date)))
+        and c.status in ('pending','approved') and c.attendance_date between ${window.from}::date and ${window.to}::date)
+      or (e.id in (select id from on_shifts) and e.hired_on<=${window.to}::date and (e.terminated_on is null or e.terminated_on>=${window.from}::date)))
     order by e.id`);
   return rows.map((row) => ({ employmentId: row.id, code: row.employee_code }));
 }
@@ -91,137 +91,230 @@ async function factsTx(tx: Tx, ctx: SessionContext, employmentIds: readonly stri
   const companies = await provenCompanyDatesTx(tx, ids.flatMap((employmentId) => dates.map((date) => ({ employmentId, date }))));
   const leave = await approvedLeaveDates(tx, ids, window.from, window.to);
   const applications = await tx.execute<{ id: string; employment_id: string; date: string; auto_shift_id: string | null; status: AutoPlanRow['status'];
-    overtime: boolean; overtime_only: boolean; start_time: string | null; end_time: string | null; cancellation_reason: string | null }>(sql`
+    overtime: boolean; overtime_only: boolean; start_time: string | null; end_time: string | null; cancellation_reason: string | null;
+    filed_company: string | null; filed_revision: string | null }>(sql`
     select c.id, c.employment_id, c.attendance_date::text as date, c.auto_preplanned_shift_id as auto_shift_id, c.status::text as status,
       c.requested_ot_minutes is not null as overtime, (c.requested_ot_minutes is not null and c.proposed_check_in is null and c.proposed_check_out is null and c.clock_changes is null) as overtime_only,
-      left(c.planned_start_time::text,5) as start_time, left(c.planned_end_time::text,5) as end_time, c.cancellation_reason
-    from public.attendance_correction c where c.tenant_id=${ctx.tenantId}::uuid and c.employment_id=any(${uuids(ids)})
+      left(c.planned_start_time::text,5) as start_time, left(c.planned_end_time::text,5) as end_time, c.cancellation_reason,
+      filed.company_id as filed_company, filed.policy_binding->>'revisionId' as filed_revision
+    from public.attendance_correction c left join public.attendance_policy_request_contract filed on filed.correction_id=c.id and filed.tenant_id=c.tenant_id
+      and c.auto_preplanned_shift_id is not null and c.status in ('pending','approved')
+    where c.tenant_id=${ctx.tenantId}::uuid and c.employment_id=any(${uuids(ids)})
       and c.attendance_date between ${window.from}::date and ${window.to}::date order by c.created_at, c.id`);
   const rows = new Map<string, AutoPlanRow[]>();
   for (const a of applications) {
     const at = key(a.employment_id, a.date);
     rows.set(at, [...(rows.get(at) ?? []), { id: a.id, autoShiftId: a.auto_shift_id, status: a.status, overtime: a.overtime, overtimeOnly: a.overtime_only,
-      startTime: a.start_time, endTime: a.end_time, cancellationReason: a.cancellation_reason }]);
+      startTime: a.start_time, endTime: a.end_time, cancellationReason: a.cancellation_reason,
+      filedUnder: a.filed_company ? { companyId: a.filed_company, revisionId: a.filed_revision } : null }]);
   }
-  const days = new Map<string, AutoPlanDay>();
+  const days = new Map<string, AutoPlanDay>(), bound: BoundPoint[] = [];
   for (const employmentId of ids) for (const date of dates) {
     const at = key(employmentId, date), company = companies.get(at);
     const outside = company?.reason === 'outside_tenure' || company?.reason === 'employment_unavailable';
     // Left alone: a date whose employer is not known, and every date once the customer has no Attendance (the question every
     // Attendance service asks, so an ordinary plan would be refused too).
     const proven = outside || (!!company?.companyId && !company.reason && isModuleEnabled(ctx, 'attendance'));
-    if (!proven || outside) { days.set(at, { proven, employed: false, working: false, onLeave: false, shiftId: null, setting: null }); continue; }
-    const shiftId = (await resolvedScheduleForTx(tx, employmentId, date, memo)).displayShiftId ?? null;
+    if (!proven || outside) { days.set(at, { proven, employed: false, working: false, onLeave: false, shiftId: null, setting: null, rules: null }); continue; }
+    const schedule = await resolvedScheduleForTx(tx, employmentId, date, memo), shiftId = schedule.displayShiftId ?? null;
+    // Asked only for a date that holds a plan which could be out of date.
+    if (rows.get(at)?.some((row) => row.filedUnder)) bound.push({ employmentId, date, companyId: company!.companyId!, ruleId: schedule.rule?.id ?? null, companySchedule: schedule.source === 'policy' });
     days.set(at, { proven, employed: true, working: (await workedDayKindForTx(tx, employmentId, date, memo)) === 'workday',
-      onLeave: leave.get(employmentId)?.has(date) ?? false, shiftId, setting: shiftId ? autoOvertimeOn(byShift.get(shiftId) ?? [], date) : null });
+      onLeave: leave.get(employmentId)?.has(date) ?? false, shiftId, setting: shiftId ? autoOvertimeOn(byShift.get(shiftId) ?? [], date) : null, rules: null });
   }
+  for (const [at, rules] of await rulesTx(tx, ctx, bound)) days.set(at, { ...days.get(at)!, rules });
   return { days, rows };
+}
+
+type BoundPoint = { employmentId: string; date: string; companyId: string; ruleId: string | null; companySchedule: boolean };
+/** The dated Overtime Setting an application filed now would be bound to, for every point in one statement: the choice
+ *  attendanceGroupPolicyOnTx makes for one date. It only selects candidates; the submission owner's own resolution
+ *  (autoPreplannedPlanOutdatedTx) confirms each one under its locks before anything is withdrawn. A date answered by the company
+ *  schedule of an employer the employee has since left cannot be told, exactly as the submission would refuse it. */
+async function rulesTx(tx: Tx, ctx: SessionContext, points: readonly BoundPoint[]): Promise<Map<string, AutoPlanDay['rules']>> {
+  if (!points.length) return new Map();
+  const rows = await tx.execute<{ employment_id: string; date: string; company_id: string; revision_id: string | null; known: boolean }>(sql`
+    select p."employmentId" as employment_id, p.date::text as date, p."companyId" as company_id, chosen.id as revision_id,
+      (not p."companySchedule" or e.company_id=p."companyId") as known
+    from jsonb_to_recordset(${JSON.stringify(points)}::jsonb) as p("employmentId" uuid, date date, "companyId" uuid, "ruleId" uuid, "companySchedule" boolean)
+    join public.employment e on e.id=p."employmentId" and e.tenant_id=${ctx.tenantId}::uuid
+    left join lateral (select r.id from public.attendance_group_policy_revision r where r.tenant_id=${ctx.tenantId}::uuid and r.company_id=p."companyId"
+      and r.rule_id=p."ruleId" and r.effective_from<=p.date order by r.effective_from desc, r.ordinal desc limit 1) chosen on true`);
+  return new Map(rows.map((row) => [key(row.employment_id, row.date), row.known ? { companyId: row.company_id, revisionId: row.revision_id } : null]));
 }
 
 /** A plan is only filed or withdrawn while its start is still ahead (Kuala Lumpur, on its start date: a 22:00 to 02:00 plan
  *  belongs to the day it starts). Once the time has come the plan is history. */
-const ahead = (date: string, startTime: string, now: number) => (instantFromKualaLumpurLocal(`${date}T${startTime}`) ?? 0) > now;
-const needsWork = (facts: Facts, employmentId: string, dates: readonly string[], now: number) => dates.some((date) => {
-  const day = facts.days.get(key(employmentId, date));
-  const action = day ? autoPlanAction(day, facts.rows.get(key(employmentId, date)) ?? []) : { kind: 'none' as const };
-  return action.kind !== 'none' && ahead(date, action.startTime, now);
-});
+const aheadOn = (date: string, now: number) => (startTime: string) => (instantFromKualaLumpurLocal(`${date}T${startTime}`) ?? 0) > now;
 
 /** The employee already has something for the date that stops an ordinary submission too: their own request, an approved plan,
  *  counted overtime or a Replacement Credit claim, or another run's plan. Nothing to report. */
 const isOccupied = (error: unknown) => error instanceof AttendanceCorrectionPendingError || error instanceof OvertimePlanAlreadyApprovedError
   || error instanceof OvertimeAlreadyCountedError || error instanceof ClaimOverlapError || pgErrorDetail(error).constraint === 'attendance_correction_auto_preplanned_uq';
 
-type Counters = { created: number; withdrawn: number; kept: number; skipped: number; refused: number };
+type Counters = Partial<Record<'created' | 'withdrawn' | 'kept' | 'skipped' | 'refused', number>>;
+type StepResult = { refusal?: string; left?: OutdatedPlan };
+type Filing = { startTime: string; endTime: string; shiftId: string };
+/** Undoes the withdrawal of a replacement that was refused, so the old plan stays. */
+class KeepOldPlan extends Error { constructor(readonly refusal: string) { super(refusal); this.name = 'KeepOldPlan'; } }
 
-/** One employee, decided under their own writer locks from facts read after the locks were granted. */
-async function reconcileTx(tx: Tx, ctx: SessionContext, step: Step, window: Window, reasons: Map<string, string>): Promise<{ counters: Counters; refusals: Refusal[] }> {
-  const counters: Counters = { created: 0, withdrawn: 0, kept: 0, skipped: 0, refused: 0 }, refusals: Refusal[] = [];
-  await lockAutoPreplannedSubjectTx(tx, ctx, step.employmentId);
-  const facts = await factsTx(tx, ctx, [step.employmentId], window), now = Date.now();
-  for (const date of datesBetween(window.from, window.to)) {
-    const day = facts.days.get(key(step.employmentId, date)), rows = [...(facts.rows.get(key(step.employmentId, date)) ?? [])];
-    // At most a withdrawal and the plan that replaces it.
-    for (let turn = 0; day && turn < 2; turn++) {
-      const action = autoPlanAction(day, rows);
-      if (action.kind === 'none' || !ahead(date, action.startTime, now)) break;
-      if (action.kind === 'withdraw') {
-        const outcome = await tx.transaction((savepoint) => withdrawUntouchedAutoPreplannedTx(savepoint, ctx, { correctionId: action.id, cause: action.cause }));
-        if (outcome === 'kept') { counters.kept++; break; }
-        counters.withdrawn++;
-        const at = rows.findIndex((row) => row.id === action.id);
-        rows[at] = { ...rows[at], status: 'cancelled', cancellationReason: autoPreplannedWithdrawalReason(action.cause) };
-        continue;
-      }
-      try {
-        const reason = reasons.get(action.shiftId) ?? await reasonTx(tx, ctx, action.shiftId);
-        reasons.set(action.shiftId, reason);
-        await tx.transaction((savepoint) => fileAutoPreplannedOvertimeTx(savepoint, ctx, { employmentId: step.employmentId, date, shiftId: action.shiftId,
-          startTime: action.startTime, endTime: action.endTime, reason }));
-        counters.created++;
-      } catch (error) {
-        if (isTransient(error)) throw error;
-        if (isOccupied(error)) counters.skipped++;
-        else { counters.refused++; refusals.push({ code: step.code, date, message: publicErrorMessage(error).slice(0, 300) }); }
-      }
-      break;
+/** One employee and date, decided under their own writer locks from facts read after the locks were granted. */
+async function reconcileTx(tx: Tx, ctx: SessionContext, step: Step, reasons: Map<string, string>): Promise<{ counters: Counters; result: StepResult }> {
+  const counters: Counters = {}, result: StepResult = {}, { employmentId, date } = step;
+  const add = (name: keyof Counters) => { counters[name] = (counters[name] ?? 0) + 1; };
+  await lockAutoPreplannedSubjectTx(tx, ctx, employmentId);
+  const facts = await factsTx(tx, ctx, [employmentId], { from: date, to: date }), ahead = aheadOn(date, Date.now());
+  const day = facts.days.get(key(employmentId, date)), rows = [...(facts.rows.get(key(employmentId, date)) ?? [])];
+  const file = async (parent: Tx, plan: Filing): Promise<'created' | 'skipped' | { refusal: string }> => {
+    const reason = reasons.get(plan.shiftId) ?? await reasonTx(parent, ctx, plan.shiftId);
+    reasons.set(plan.shiftId, reason);
+    try {
+      await parent.transaction((savepoint) => fileAutoPreplannedOvertimeTx(savepoint, ctx, { employmentId, date, shiftId: plan.shiftId,
+        startTime: plan.startTime, endTime: plan.endTime, reason }));
+      return 'created';
+    } catch (error) {
+      if (isTransient(error)) throw error;
+      return isOccupied(error) ? 'skipped' : { refusal: publicErrorMessage(error).slice(0, 300) };
     }
+  };
+  const filed = (outcome: Awaited<ReturnType<typeof file>>) => {
+    if (typeof outcome === 'string') return add(outcome);
+    add('refused'); result.refusal = outcome.refusal;
+  };
+  // At most a withdrawal and the plan the date then asks for.
+  for (let turn = 0; day && turn < 2; turn++) {
+    const action: AutoPlanAction = autoPlanAction(day, rows, ahead);
+    if (action.kind === 'none') break;
+    if (action.kind === 'create') { filed(await file(tx, action)); break; }
+    if (action.kind === 'withdraw') {
+      if (await tx.transaction((savepoint) => withdrawUntouchedAutoPreplannedTx(savepoint, ctx, { correctionId: action.id, cause: action.cause })) === 'kept') { add('kept'); break; }
+      add('withdrawn');
+      const at = rows.findIndex((row) => row.id === action.id);
+      rows[at] = { ...rows[at], status: 'cancelled', cancellationReason: autoPreplannedWithdrawalReason(action.cause) };
+      continue;
+    }
+    const outdated = action.cause === 'settingChanged' || action.cause === 'companyChanged' ? action.cause : null;
+    if (outdated && !await autoPreplannedPlanOutdatedTx(tx, ctx, { correctionId: action.id, employmentId, date })) break;
+    try {
+      const outcome = await tx.transaction(async (savepoint) => {
+        if (await withdrawUntouchedAutoPreplannedTx(savepoint, ctx, { correctionId: action.id, cause: action.cause }) === 'kept') return 'kept' as const;
+        const again = await file(savepoint, action);
+        if (typeof again !== 'string' && action.orKeep) throw new KeepOldPlan(again.refusal);
+        return again;
+      });
+      if (outcome === 'kept') {
+        add('kept');
+        // An approver has already acted, so the plan is HR's to withdraw although it no longer matches.
+        if (outdated) result.left = { id: action.id, code: step.code, date, cause: outdated, approved: false };
+      } else { add('withdrawn'); filed(outcome); }
+    } catch (error) {
+      if (!(error instanceof KeepOldPlan)) throw error;
+      filed({ refusal: error.refusal });
+      if (outdated) result.left = { id: action.id, code: step.code, date, cause: outdated, approved: false };
+    }
+    break;
   }
-  return { counters, refusals };
+  return { counters, result };
 }
 async function reasonTx(tx: Tx, ctx: SessionContext, shiftId: string): Promise<string> {
   const [row] = await tx.execute<{ code: string | null; name: string }>(sql`select code, name from public.shift where id=${shiftId}::uuid and tenant_id=${ctx.tenantId}::uuid`);
   return autoPreplannedReason(row?.code ?? null, row?.name ?? '');
 }
 
-const windowOf = (job: Pick<BulkJobRow, 'plan'>) => job.plan as Window;
+const planOf = (job: Pick<BulkJobRow, 'plan'>) => job.plan as Plan;
+const windowOf = (job: Pick<BulkJobRow, 'plan'>): Window => ({ from: planOf(job).from, to: planOf(job).to });
+/** A problem HR can recognise from night to night, stored as a short hash. */
+const causeKey = (subject: string, message: string) => createHash('md5').update(autoPreplannedCause(subject, message)).digest('hex').slice(0, 12);
+
+/** The causes HR already knows: those of the last run over every shift and of the shift saves since. */
+async function knownCausesTx(tx: Tx, ctx: SessionContext, jobId: string): Promise<Set<string>> {
+  const rows = await tx.execute<{ cause: string }>(sql`select distinct unnest(r.causes) as cause from public.shift_auto_overtime_run r
+    where r.tenant_id=${ctx.tenantId}::uuid and r.completed and r.job_id<>${jobId}::uuid
+      and r.finished_at>=coalesce((select max(f.finished_at) from public.shift_auto_overtime_run f
+        where f.tenant_id=${ctx.tenantId}::uuid and f.completed and f.shift_id is null and f.job_id<>${jobId}::uuid),'-infinity')`);
+  return new Set(rows.map((row) => row.cause));
+}
+/** The run as every administrator who may save the setting reads it. A finalize repeated after a crash writes nothing twice. */
+async function recordRunTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, result: AutoPreplannedRunResult | null, causes: readonly string[]): Promise<void> {
+  const input = inputOf(job);
+  await tx.execute(sql`insert into public.shift_auto_overtime_run(job_id,tenant_id,shift_id,trigger,completed,result,causes)
+    values (${job.id}::uuid,${ctx.tenantId}::uuid,${input.shiftId ?? null}::uuid,${input.trigger},${result !== null},${result ? JSON.stringify(result) : null}::jsonb,
+      ${`{${causes.join(',')}}`}::text[]) on conflict (job_id) do nothing`);
+}
 
 export const autoPreplannedOvertimeJobHandler: BulkJobHandler<Step> = {
   kind: AUTO_PREPLANNED_JOB,
   mode: 'per-step',
-  chunkBudgetMs: 200,
-  maxStepsPerChunk: AUTO_PREPLANNED_CHUNK_EMPLOYEES,
-  // An employee whose locks stay taken (a long import) is recorded and left for the next run.
-  transientStepLimit: 30,
+  // One employee and date for each transaction (see the header).
+  maxStepsPerChunk: 1,
+  transientStepLimit: BUSY_TRIES,
   isTransient,
-  phaseOf: () => 'employees',
+  phaseOf: () => 'plans',
   stepRef: (step) => step.payload.code ?? '',
-  /** The nightly run is silent when everything went through; a save by HR always reports back. */
-  quietNotice: (job) => inputOf(job).trigger === 'nightly' && job.state === 'completed' && !(job.counters?.refused ?? 0) && !(job.counters?.failed ?? 0),
+  /** A save of the shift's setting always reports back. Any other run is silent unless it found something new for HR. */
+  quietNotice: (job) => inputOf(job).trigger !== 'setting' && job.state === 'completed' && !(isAutoPreplannedRunResult(job.result) && job.result.news),
   async prepare(ctx, job): Promise<BulkJobPrepared | BulkJobRefused> {
     if (!mayRun(ctx)) return { refused: NOT_ALLOWED };
-    const window = autoPreplannedWindow(), input = inputOf(job);
-    const steps = await withTenant(ctx, async (tx) => {
+    const window = autoPreplannedWindow(), input = inputOf(job), dates = datesBetween(window.from, window.to);
+    const people = await withTenant(ctx, async (tx) => {
       const planned = shiftsPlannedIn(await liveAutoOvertimeRevisionsTx(tx, ctx, window.from), window);
       return nominateTx(tx, ctx, input.shiftId ? planned.filter((id) => id === input.shiftId) : planned, window);
     });
-    return { steps: steps.map((payload, index) => ({ kind: 'employee', rowNum: index + 1, payload })), plan: window, counters: { employees: steps.length } };
-  },
-  async applyStepTx(tx, ctx, job, step, cache, following) {
-    if (!mayRun(ctx)) throw new Error(NOT_ALLOWED);
-    const window = windowOf(job), id = step.payload.employmentId;
-    // Employees of this chunk (and of the chunks a write ended early) that were looked at together and still wait their turn.
-    let look = cache.get('look') as Map<string, boolean> | undefined;
-    if (!look?.has(id)) {
-      const ids = [...new Set([id, ...(following ?? []).map((next) => next.payload.employmentId)])], dates = datesBetween(window.from, window.to), now = Date.now();
-      const facts = await factsTx(tx, ctx, ids, window);
-      look = new Map(ids.map((employmentId) => [employmentId, needsWork(facts, employmentId, dates, now)]));
-      cache.set('look', look);
+    const steps: Step[] = [], outdatedPlans: OutdatedPlan[] = [], causes = new Set<string>();
+    let outdated = 0;
+    for (let at = 0; at < people.length; at += AUTO_PREPLANNED_LOOK_EMPLOYEES) {
+      const group = people.slice(at, at + AUTO_PREPLANNED_LOOK_EMPLOYEES), now = Date.now();
+      const facts = await withTenant(ctx, (tx) => factsTx(tx, ctx, group.map((person) => person.employmentId), window));
+      for (const person of group) for (const date of dates) {
+        const day = facts.days.get(key(person.employmentId, date)), rows = facts.rows.get(key(person.employmentId, date)) ?? [];
+        if (!day) continue;
+        if (autoPlanAction(day, rows, aheadOn(date, now)).kind !== 'none') { steps.push({ ...person, date }); continue; }
+        const left = outdatedPlanLeft(day, rows, aheadOn(date, now));
+        if (!left) continue;
+        outdated++;
+        causes.add(causeKey(person.employmentId, left.outdated));
+        if (outdatedPlans.length < LISTED) outdatedPlans.push({ id: left.id, code: person.code, date, cause: left.outdated, approved: left.status === 'approved' });
+      }
     }
-    const needed = look.get(id) === true;
-    look.delete(id);
-    if (!needed) return;
-    const reasons = (cache.get('reasons') as Map<string, string> | undefined) ?? new Map<string, string>();
-    cache.set('reasons', reasons);
-    const { counters, refusals } = await reconcileTx(tx, ctx, step.payload, window, reasons);
-    return { ...(refusals.length ? { result: { refusals: refusals.slice(0, REFUSALS_KEPT) } } : {}), counters, endChunk: true };
+    return { steps: steps.map((payload, index) => ({ kind: 'plan', rowNum: index + 1, payload })), counters: { employees: people.length },
+      plan: { ...window, outdated, outdatedPlans, causes: [...causes] } satisfies Plan };
+  },
+  async applyStepTx(tx, ctx, _job, step, cache) {
+    if (!mayRun(ctx)) throw new Error(NOT_ALLOWED);
+    const held = (name: string) => { const map = (cache.get(name) as Map<string, unknown> | undefined) ?? new Map<string, unknown>(); cache.set(name, map); return map; };
+    const reasons = held('reasons') as Map<string, string>, busy = held('busy') as Map<string, number>, id = step.payload.employmentId;
+    // The kernel waits this long for one step. An employee's other dates would each wait as long again for the same lock.
+    if ((busy.get(id) ?? 0) >= BUSY_TRIES) throw new Error('The records of this employee were in use by other work for too long.');
+    try {
+      const { counters, result } = await reconcileTx(tx, ctx, step.payload, reasons);
+      busy.delete(id);
+      return { ...(result.refusal || result.left ? { result } : {}), counters: counters as Record<string, number> };
+    } catch (error) {
+      if (isTransient(error)) busy.set(id, (busy.get(id) ?? 0) + 1);
+      throw error;
+    }
   },
   async finalize(ctx, job) {
-    const counters = job.counters ?? {}, n = (name: string) => counters[name] ?? 0;
-    const refusals = await withTenant(ctx, async (tx) => (await tx.execute<{ refusals: Refusal[] }>(sql`select result->'refusals' as refusals from public.bulk_job_step
-      where job_id=${job.id}::uuid and state='applied' and result ? 'refusals' order by seq limit ${REFUSALS_KEPT}`)).flatMap((row) => row.refusals).slice(0, REFUSALS_KEPT));
-    const result: AutoPreplannedRunResult = { ...windowOf(job), trigger: inputOf(job).trigger, employees: n('employees'), created: n('created'),
-      withdrawn: n('withdrawn'), kept: n('kept'), skipped: n('skipped'), refused: n('refused'), failed: n('failed'), refusals };
-    return { result };
+    const counters = job.counters ?? {}, n = (name: string) => counters[name] ?? 0, plan = planOf(job);
+    return withTenant(ctx, async (tx) => {
+      const rows = await tx.execute<{ payload: Step; error: string | null; result: StepResult | null }>(sql`select payload, error, result from public.bulk_job_step
+        where job_id=${job.id}::uuid and (state='failed' or (state='applied' and jsonb_typeof(result)='object')) order by seq`);
+      const refusals: AutoPreplannedRunResult['refusals'] = [], left: OutdatedPlan[] = [], causes = new Set(plan.causes);
+      for (const { payload, error, result } of rows) {
+        const message = error ?? result?.refusal;
+        if (message) { refusals.push({ code: payload.code, date: payload.date, message: message.slice(0, 300) }); causes.add(causeKey(payload.employmentId, message)); }
+        if (result?.left) { left.push(result.left); causes.add(causeKey(payload.employmentId, result.left.cause)); }
+      }
+      const known = causes.size ? await knownCausesTx(tx, ctx, job.id) : new Set<string>();
+      const result: AutoPreplannedRunResult = { ...windowOf(job), trigger: inputOf(job).trigger, employees: n('employees'), created: n('created'),
+        withdrawn: n('withdrawn'), kept: n('kept'), skipped: n('skipped'), refused: n('refused'), failed: n('failed'), refusals: refusals.slice(0, LISTED),
+        outdated: plan.outdated + left.length, outdatedPlans: [...plan.outdatedPlans, ...left].slice(0, LISTED), news: [...causes].some((cause) => !known.has(cause)) };
+      await recordRunTx(tx, ctx, job, result, [...causes]);
+      return { result };
+    });
+  },
+  /** A run that did not finish is shown too. */
+  async afterTerminal(ctx, job) {
+    if (ctx && mayRun(ctx) && job.state !== 'completed') await withTenant(ctx, (tx) => recordRunTx(tx, ctx, job, null, []));
   },
 };

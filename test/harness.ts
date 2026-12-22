@@ -163,6 +163,7 @@ const ALL_TABLES = [
   'benefit_period_snapshot',
   // cd72cebb (10430) — a shift's Auto Pre-Planned Overtime revisions, listed explicitly.
   'shift_auto_overtime',
+  'shift_auto_overtime_run',
   'tp1_relief', 'employee_tp3_draft',
   'employee_dependent',
   // 23ad620e — emergency-contact register: a leaked live 'primary' row would trip the partial unique

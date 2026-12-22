@@ -12,27 +12,20 @@
 import {randomUUID} from 'node:crypto';
 import {and,eq} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
-import {withTenant,type SessionContext} from '../db/client';
+import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {cancelPlannedOvertime,checkIn,checkOut,decideAttendanceCorrection,requestAttendanceCorrection,resolveApprovedOt,setAttendancePolicy,type OtApprovalMethod} from '../core/attendance';
 import {assignDefaultShift,createShift} from '../core/roster';
-import {ATTENDANCE_POLICY_DAY_CLASSES} from '../lib/attendance-group-policy';
-import {todayInKualaLumpur} from '../lib/hr-date';
-import {prepareOvertimeStarter} from '../lib/overtime-pattern-starters';
-import {addDaysIso} from '../lib/roster-month';
-import {defaultScheduleOvertimeSetting,type ScheduleOvertimeSetting} from '../lib/schedule-overtime-setting';
-import {requirePackFor} from '../localization/registry';
-import {activateOvertimePattern,checkInTx,checkOutTx,ensureStandardRule,readOvertimeCalculationTx,saveOvertimePatternDraft,saveScheduleGroupOvertimeSetting,
- scheduleGroupOvertimeSetting,validateOvertimePatternActivation} from '../packs/attendance/service';
-import {createPayComponent} from '../packs/payroll/service';
+import type {ScheduleOvertimeSetting} from '../lib/schedule-overtime-setting';
+import {ensureStandardRule} from '../packs/attendance/service';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
 import {autoPlansOf,drain,employeeCtx,groupAdmin,hireOn,participantApprover,seedAutoPreplannedBase,switchOn,type Approver} from './helpers/auto-preplanned-fixture';
+import {activePattern,clockOnSetting,countedOvertime,dayFromToday as day,saveOvertimeSetting,transferableMinutes} from './helpers/auto-preplanned-setting-fixture';
 
 let b:Base,ctx:SessionContext;
 beforeAll(migrateTestDb);
 afterAll(closeAll);
 beforeEach(async()=>{await resetDb();b=await seedAutoPreplannedBase();await setModule(b.tenantId,'typed_pay_components',null);ctx=groupAdmin(b);});
-const day=(offset:number)=>addDaysIso(todayInKualaLumpur(),offset);
 
 const STATES=['none','ownPending','ownApproved','autoPending','autoApproved','autoRejected','autoWithdrawn'] as const;
 type State=typeof STATES[number];
@@ -67,40 +60,11 @@ async function everyone(date:string,ruleId?:string,approver:Approver={ctx}){
 }
 
 describe('Schedule Groups with the Overtime Setting',()=>{
- /** An activated fictional pattern (RM 12 an hour × 1.5) for the one company. */
- async function pattern(){
-  const pack=requirePackFor('MY'),seed=pack.payComponents.defaults.find(row=>row.code===pack.payComponents.backfillCodes.overtime)!;
-  const earning=await createPayComponent(ctx,{...seed,code:'AUTO_OT',name:'Fictional overtime',label:'Fictional overtime'});
-  const definition=prepareOvertimeStarter('ot15','day','earliest');definition.currency={code:'MYR',minorScale:2};
-  definition.eligibility={id:'eligible',type:'constant',value:true};definition.rates[0].when={id:'rate_eligible',type:'constant',value:true};
-  const tier=definition.rates[0].tiers[0];tier.mapping={earningItemId:earning.id,currency:'MYR'};
-  if(tier.payment.method!=='hourly')throw Error('Retain the standard fixture formula');
-  tier.payment.rate={id:'fictional_hourly',unit:'moneyPerHour',type:'literal',value:'12',currency:'MYR'};
-  const draft=await saveOvertimePatternDraft(ctx,{draft:{code:'AUTO_'+randomUUID().slice(0,8),name:'Fictional pattern',creationCompanyId:b.companyId,companyIds:[b.companyId],definition}});
-  const validation=await validateOvertimePatternActivation(ctx,{versionId:draft.versionId,expectedRevision:draft.revision});
-  expect(validation.issues).toEqual([]);
-  await activateOvertimePattern(ctx,{versionId:draft.versionId,expectedRevision:draft.revision,validationDigest:validation.validationDigest!,effectiveFrom:day(1)});
-  return draft.versionId;
- }
  async function groupWith(over:Partial<ScheduleOvertimeSetting>){
-  const ruleId=(await ensureStandardRule(ctx)).id,manual=over.approval==='manual',versionId=manual?null:await pattern();
-  const setting:ScheduleOvertimeSetting={...defaultScheduleOvertimeSetting(versionId),approval:'auto',afterShift:true,roundingMode:'none',roundingStep:null,
-   patternVersionIds:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,versionId])) as ScheduleOvertimeSetting['patternVersionIds'],...over};
-  const view=await scheduleGroupOvertimeSetting(ctx,{ruleId});
-  await saveScheduleGroupOvertimeSetting(ctx,{ruleId,scope:{kind:'companies',companyIds:[b.companyId]},effectiveFrom:day(1),setting,expectedToken:view.token,reason:'Fictional setting'});
+  const ruleId=(await ensureStandardRule(ctx)).id,versionId=over.approval==='manual'?null:await activePattern(b,ctx);
+  await saveOvertimeSetting(b,ctx,{ruleId,versionId,effectiveFrom:day(1),over});
   return ruleId;
  }
- async function clock(employmentId:string,date:string,direction:'in'|'out',time:string){
-  const [capture]=await owner.db.insert(schema.attendanceClockCapture).values({tenantId:b.tenantId,employmentId,attendanceDate:date,direction,requestId:randomUUID(),
-   commandDigest:'a'.repeat(64),serverRecordedAt:new Date(Date.parse(`${date}T${time}+08:00`))}).returning();
-  return (direction==='in'?checkInTx:checkOutTx)(ctx,{employmentId,date,time,clockCaptureId:capture.id,preciseOrder:true});
- }
- const counted=async(employmentId:string,date:string)=>{
-  const read=await withTenant(ctx,tx=>readOvertimeCalculationTx(tx,ctx,{employmentId,date}));
-  const row=read?.calculation;
-  return row?{outcome:row.outcome,durationOutcome:row.durationOutcome,payable:row.payableNumerator,transferable:row.transferable}:null;
- };
- const transferableMinutes=(row:Awaited<ReturnType<typeof counted>>)=>row?.transferable?Number(row.payable):0;
 
  it.each([
   ['Intersect Actual and Pre-Approved',{autoMethod:'intersect'},{withPlan:90,without:0}],
@@ -109,9 +73,9 @@ describe('Schedule Groups with the Overtime Setting',()=>{
   ['Manual',{approval:'manual'},{withPlan:0,without:0}],
  ] as const)('%s',async(_,over,expected)=>{
   const ruleId=await groupWith(over),date=day(2),people=await everyone(date,ruleId,await participantApprover(b));
-  for(const state of STATES){await clock(people[state].employmentId,date,'in','09:00:00');await clock(people[state].employmentId,date,'out','19:30:00');}
-  const rows={} as Record<State,Awaited<ReturnType<typeof counted>>>;
-  for(const state of STATES)rows[state]=await counted(people[state].employmentId,date);
+  for(const state of STATES){await clockOnSetting(b,ctx,people[state].employmentId,date,'in','09:00:00');await clockOnSetting(b,ctx,people[state].employmentId,date,'out','19:30:00');}
+  const rows={} as Record<State,Awaited<ReturnType<typeof countedOvertime>>>;
+  for(const state of STATES)rows[state]=await countedOvertime(ctx,people[state].employmentId,date);
   console.log('AUTO_PREPLANNED_PAY '+JSON.stringify({over,rows}));
   expect(rows.autoApproved,'approved: exactly a filed plan').toEqual(rows.ownApproved);
   expect(transferableMinutes(rows.autoApproved)).toBe(expected.withPlan);

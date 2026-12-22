@@ -3661,6 +3661,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'benefit_period_snapshot':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10430 (cd72cebb Stage 2): a shift's Auto Pre-Planned Overtime setting; append-only, so inserted and read, never changed or deleted.
    'shift_auto_overtime':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10430 (cd72cebb Stage 2): what each run of its job did; append-only as well.
+   'shift_auto_overtime_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10280 (AI-native P1-7): a team's standard minutes per kind of work, set by a Workforce insights holder.
    'ai_team_standard_time':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
   };
@@ -4068,6 +4070,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10430 (cd72cebb Stage 2): read by an administrator, saved by a group-wide administrator (a shift is shared by every company).
    {table:"shift_auto_overtime",name:"shift_auto_overtime_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())",check:null},
    {table:"shift_auto_overtime",name:"shift_auto_overtime_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())"},
+   // A run covers employees of every company, so only a group-wide administrator reads it.
+   {table:"shift_auto_overtime_run",name:"shift_auto_overtime_run_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
+   {table:"shift_auto_overtime_run",name:"shift_auto_overtime_run_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())"},
    // 10280 (AI-native P1-7): a team's standard times. A Workforce insights holder reads and writes them, as themselves.
    {table:"ai_team_standard_time",name:"ai_team_standard_time_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE",check:null},
    {table:"ai_team_standard_time",name:"ai_team_standard_time_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE AND (SELECT app.principal_snapshot_current()) IS TRUE AND changed_by_user_id = (SELECT app.current_user_id())"},

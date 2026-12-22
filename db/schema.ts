@@ -5417,6 +5417,25 @@ export const shiftAutoOvertime = pgTable(
   },
   (t) => [uniqueIndex('shift_auto_overtime_revision_uq').on(t.tenantId, t.shiftId, t.revision)],
 );
+/**
+ * cd72cebb (migration 10430) — what each finished run of the Auto Pre-Planned Overtime job did, append-only, for every
+ * administrator who may save the setting (a bulk job itself is visible to the person it ran as only). `shiftId` is null for a
+ * run over every shift. `causes`: short hashes of the problems found (core/attendance-auto-overtime-worker.ts).
+ */
+export const shiftAutoOvertimeRun = pgTable(
+  'shift_auto_overtime_run',
+  {
+    jobId: uuid('job_id').primaryKey(),
+    tenantId: tenantId(),
+    shiftId: uuid('shift_id'),
+    trigger: text('trigger').notNull(),
+    completed: boolean('completed').notNull(),
+    result: jsonb('result'),
+    causes: text('causes').array().notNull().default(sql`'{}'::text[]`),
+    finishedAt: timestamp('finished_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('shift_auto_overtime_run_latest_idx').on(t.tenantId, t.finishedAt.desc())],
+);
 
 // The per-employee "expected" schedule the time engine consumes (C2). One concrete (employment, date) →
 // a shift OR an explicit rest day; no row = not rostered ⇒ company-policy fallback. A DB CHECK

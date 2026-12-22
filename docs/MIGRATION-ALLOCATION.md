@@ -1,7 +1,7 @@
 # Shift: Auto Pre-Planned Overtime (board cd72cebb, stage 2), 22 December 2026
 
 Reserve `10430_shift_auto_overtime`, journal index `13830`, timestamp `1795495010430`, SQL SHA-256
-`7e7f43013e008381d7c59eaee3a8f73b1163b01d258c7818e8f8e3a24b9d4d4e`. PROVISIONAL: the number is to be confirmed by the
+`dd3c25fd1b3c7b8a134e39aafc9c48795f025a8bdc95ebe245dafa4153be51f3`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Built on main `928d866aa8`, whose journal ends at `10360_person_statutory_admin_scope` (index `13760`);
 other branches claim 10370, 10380, 10390 and 10400, so 10430 leaves room. Every lower five-digit migration that ships must
 reach an installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
@@ -9,7 +9,8 @@ Admission must recheck both installations' watermarks, ordered applied hashes an
 restricted owner (the owner of `attendance_correction` and `shift`).
 
 One new table `shift_auto_overtime` (append-only setting per shift; row security on, not forced; `ai_hr_app` SELECT
-and INSERT only; read by an administrator, inserted by a group-wide administrator), one nullable column
+and INSERT only; read by an administrator, inserted by a group-wide administrator), one new table `shift_auto_overtime_run`
+(append-only outcome of each run; the same grants; read and inserted by a group-wide administrator), one nullable column
 `attendance_correction.auto_preplanned_shift_id` with a CHECK (added NOT VALID, then validated) and one partial unique index
 over auto rows only (one auto plan per employee and date that is not cancelled), and one `bulk_job_kind` row
 (`auto_preplanned_overtime`, one runs at a time per tenant, input `{trigger, shiftId?}`, 4 KB). One existing index changes:

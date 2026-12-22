@@ -7039,6 +7039,22 @@ export async function withdrawUntouchedAutoPreplannedTx(tx: Tx, ctx: SessionCont
   return 'withdrawn';
 }
 
+/** Whether an application filed now for the plan's date would be bound to another employer or another dated Overtime Setting
+ *  than the plan was: the submission owner's own resolution (prepareAttendanceCorrectionInsertSourceTx) against the plan's
+ *  immutable contract. False whenever either cannot be told, so a plan is never replaced by one that would be no better bound. */
+export async function autoPreplannedPlanOutdatedTx(tx: Tx, ctx: SessionContext, p: { correctionId: string; employmentId: string; date: string }): Promise<boolean> {
+  const [filed] = await tx.select({ companyId: attendancePolicyRequestContract.companyId, binding: attendancePolicyRequestContract.policyBinding })
+    .from(attendancePolicyRequestContract)
+    .where(and(eq(attendancePolicyRequestContract.correctionId, p.correctionId), eq(attendancePolicyRequestContract.tenantId, ctx.tenantId))).limit(1);
+  const company = (await provenCompanyDatesTx(tx, [p])).get(`${p.employmentId}|${p.date}`);
+  if (!filed?.companyId || !company?.companyId || company.reason) return false;
+  const context = await attendancePolicyExecutionContextTx(tx, ctx, { employmentId: p.employmentId, date: p.date });
+  if (context.state === 'unavailable') return false;
+  const binding = context.state === 'policy' ? attendancePolicyTraceBinding(context) : null;
+  if (context.state === 'policy' && !binding) return false;
+  return company.companyId !== filed.companyId || !isDeepStrictEqual(filed.binding ?? null, binding);
+}
+
 /** One row of "My requests" — every request this employee has filed, whatever it was for. */
 export type MyAttendanceRequestRow = {
   id: string;

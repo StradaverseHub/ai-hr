@@ -18063,6 +18063,7 @@
       "duration": "{start} 至 {end}：计划 {hours}",
       "durationNextDay": "{start} 至次日 {end}：计划 {hours}，计入开始日期",
       "approvedMethodWarning": "此班次被采用“已批准加班”方式的排班组使用：{groups}。在这些组中，即使员工实际工作较少，已批准的计划也按全部计划时长支付。",
+      "fullPlanCompanyWarning": "此班次的员工所属的以下[[legalEntity.otherLower]]按“采用员工申报的时数”或“采用较大的一方”计算已批准的加班：{companies}。在这些[[legalEntity.otherLower]]中，即使员工实际工作较少，已批准的计划也可能按全部计划时长支付。",
       "save": "保存自动预排加班",
       "savedQueued": "已保存。计划正在后台创建，完成后会通知您。",
       "savedOn": "已保存。计划将在今晚的运行中创建。",
@@ -18077,12 +18078,16 @@
       "noteSkips": "休息日、非工作日、公共假日或补假日、已批准的全天请假，以及员工已自行提交计划的日期不会创建。",
       "noteNormalTime": "班次工作时间内的计划时间仍为正常工时：只有工作时间之外的时间才可计为加班。",
       "noteChanges": "新的时间会替换尚无人处理的未来计划。已批准、已拒绝和过去的计划保留，过去的考勤和工资不会重新计算。",
+      "noteRules": "当排班组的加班设置或员工所属的[[legalEntity.oneLower]]更改时，尚无人处理的计划会被撤回，并按新的设置重新提交。已批准的计划保留，并在此列出。",
       "afterAdd": "添加班次后，可在班次页面开启自动预排加班。",
       "running": "计划正在后台更新。",
-      "lastRun": "您的上次更新（{date}，所有启用此设置的班次）：{from} 至 {to} 创建 {created} 个计划，撤回 {withdrawn} 个计划。",
+      "lastRun": "上次更新（{date}，{scope, select, shift {此班次} other {所有启用此设置的班次}}）：{from} 至 {to} 创建 {created} 个计划，撤回 {withdrawn} 个计划。",
       "lastRunFailed": "上次更新（{date}）未完成。请重新保存设置以重试；夜间运行也会再次尝试。",
       "lastRunRefused": "{count} 个计划无法创建。系统每晚会重试：",
       "refusalRow": "{employee}, {date}: {reason}",
+      "outdated": "{count} 个计划是按较早的加班设置或[[legalEntity.oneLower]]提交的，无法重新提交。在 HR 撤回这些计划之前，工资处理可能会在这些日期停止，或采用较早的计算方式。",
+      "outdatedRow": "{employee}，{date}：{state, select, approved {已批准} other {等待审批}}；{cause, select, companyChanged {[[legalEntity.oneLower]]已更改} other {加班设置已更改}}",
+      "outdatedHow": "如需撤回，请打开该计划，选择“撤回申请”并填写原因。系统不会再为该日期自动创建计划；员工可以自行提交。",
       "refused": {
         "notAllowed": "只有负责整个集团的 HR 管理员可以更改此设置。",
         "shiftNotFound": "未找到该班次。请从列表重新打开。",
@@ -32424,7 +32429,9 @@
       "shiftChanged": "已自动撤回：该日期的班次已更改。",
       "dayChanged": "已自动撤回：该日期不再是工作日。",
       "onLeave": "已自动撤回：该日期的全天请假已获批准。",
-      "notEmployed": "已自动撤回：该日期不在雇佣期内。"
+      "notEmployed": "已自动撤回：该日期不在雇佣期内。",
+      "settingChanged": "已自动撤回：排班组的加班设置已更改。如果该日期仍需要计划，系统已重新提交。",
+      "companyChanged": "已自动撤回：员工在该日期所属的[[legalEntity.oneLower]]已更改。如果该日期仍需要计划，系统已重新提交。"
     }
   },
   "scheduleDrafts": {

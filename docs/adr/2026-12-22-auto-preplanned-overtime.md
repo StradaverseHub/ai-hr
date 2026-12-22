@@ -27,9 +27,12 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
 4. **One background job on the bulk-job kernel** (`auto_preplanned_overtime`, default lane, one run at a time per customer). It
    works out the whole window (today and the next 14 days) every time and brings each employee's auto plans in line with their
    own schedule, so a missed night, a repeated run and two overlapping runs end in the same place. Shift and day type come from
-   the attendance schedule owner; there is no second roster resolver.
-5. **It acts as a named administrator.** Bulk jobs run under a person's freshly resolved access. A save runs as the
-   administrator who saved; the nightly run acts as the administrator with the most recent save who still manages the whole
+   the attendance schedule owner; there is no second roster resolver. It looks at employees 32 at a time without a lock, and
+   then works on one employee and date in each transaction: a filing holds the company's policy epoch row (0590) until it
+   commits, so an Overtime Setting save waits for one filing at most, never for an employee's whole window.
+5. **It acts as a named administrator.** Bulk jobs run under a person's freshly resolved access. A save of the shift's setting
+   runs as the administrator who saved; the nightly run, and the run after an Overtime Setting was saved (often by an
+   administrator of a few companies), act as the administrator with the most recent save who still manages the whole
    group. When nobody qualifies nothing is planned, the nightly log says so and the shift page asks for the setting to be
    saved again. The plan's stored reason and the Source label say it was made automatically.
 6. **"Nobody has acted on it" is decided under the row lock.** The job withdraws only its own pending plan with no recorded
@@ -46,13 +49,35 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
     undecided auto plan is refused with the date named, and so is approving an auto plan while the date has a waiting or approved
     claim or a banked credit. Rejecting either lets the other through. The approval cannot withdraw the plan by itself: the
     database lets only the applicant or a scoped HR administrator cancel an application (0592), and a claim's approver is often neither.
+11. **A waiting plan never outlives the rules it was filed under.** When it is filed, a plan is bound to the employer and the
+    dated Overtime Setting of its date (0590). Payroll refuses an approved plan bound to other rules, and a plan older than a
+    Schedule Group's first setting keeps its date on the older calculation. The job therefore compares every plan with the rules
+    of its date and files a waiting one again when they differ (`settingChanged`, `companyChanged`). A save of a Schedule Group's
+    Overtime Setting starts a run as soon as it has committed; if that start fails, the nightly run does the same work. A plan an
+    approver has acted on is left as it is and listed on the shift page, each with a link to its application, where HR withdraws
+    it. No automatic plan is made for that date again; the employee may file their own.
+12. **A replacement is one transaction.** The old plan is withdrawn and the new one filed together. When a new time cannot be filed
+    the old plan stays. On the day itself, a new start that has already passed leaves the old plan for that date. A plan that is
+    out of date is withdrawn even when the new one is refused, because payroll could not use it.
+13. **Every run leaves a record** (`shift_auto_overtime_run`), because a bulk job is visible only to the person it ran as. Every
+    administrator who may save the setting sees the last run that covered the shift.
+14. **HR is told about a problem once.** A run nobody asked for sends its notice only when it found a problem that the last full
+    run, and the shift saves since, had not: another employee, or another reason for the same one. Dates and references do not
+    count, since the window moves every night. A save of the shift's setting always reports back.
+15. **The warning names everything that pays the full approved plan.** Schedule Groups on the Approved Overtime method (those that
+    use the shift, and those of employees rostered onto it from another group), and employers whose older attendance policy
+    counts approved overtime as requested or as the greater figure, for employees no dated setting decides.
 
 ## Consequences
 
 - The employee files a clock correction or a Replacement Credit claim without withdrawing the auto plan first. To file their own
   overtime for the date they still withdraw it, or wait for its decision.
 - The job files no new plan for a date that already carries a live Replacement Credit claim.
-- A shift change, a new holiday or an approved leave is reflected at the next nightly run or setting save, not at once.
+- A shift change, a change of employer, a new holiday or an approved leave is reflected at the next nightly run or setting save, not
+  at once.
+- Only today and the next 14 days are brought in line. A waiting plan of a day that has passed is named, with the employee and the
+  date, when payroll is processed.
+- After an Overtime Setting change the approvers receive the plans of its dates again, as new requests.
 - Plans the ordinary submission would refuse (no Self Overtime approval workflow, closed payroll) are not made; the run lists
   them on the shift page and tries again every night.
 - Notifications are unchanged: one bell notice per plan to its approver, and an email per plan only where the customer switched

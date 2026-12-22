@@ -17,6 +17,9 @@ export * from '../../core/attendance-allowance';
 export * from '../../core/attendance-calc';
 export * from '../../core/attendance-group-policy';
 export * from '../../core/attendance-overtime-setting';
+// cd72cebb: the save also starts the run that files waiting auto pre-planned overtime plans again. Named here, so it stands before the
+// core writer of the same name.
+export {saveScheduleGroupOvertimeSetting} from './schedule-overtime-save';
 export {attendanceClockPolicyGroupHistory, attendanceClockPolicyHistory, lockAttendanceClockPolicyConfigurationTx, saveScheduleGroupClockPolicy} from '../../core/attendance-clock-policy';
 export * from '../../core/attendance-derive';
 export * from '../../core/attendance-device';

@@ -22,11 +22,17 @@
 --     for overtime on one date, whoever filed them. Every existing row satisfies both, because the old index covered all of
 --     them. The recreated index keeps its name: the service reads it from the refusal.
 --  4. One bulk_job_kind row for the job (tenant_queue: one runs at a time per customer, a later save is always admitted).
+--  5. shift_auto_overtime_run: what each finished run did, append-only. A bulk job is visible to the person it runs as only;
+--     the shift page shows the last run to every administrator who may save the setting. causes holds short hashes of the
+--     problems the run found, so the next run can tell whether it has anything new to tell HR. No employee data beyond the
+--     first few employee codes and dates in result. job_id names the bulk job and shift_id the shift of a run that covered one
+--     shift only; no foreign keys: the record outlives both.
 --
--- Access: row security enabled (not forced, as shift_ot_window's siblings). Read by an administrator; inserted by a group-wide
--- administrator, because a shift is shared by every company of the customer. No UPDATE and no DELETE grant.
+-- Access: row security enabled (not forced, as shift_ot_window's siblings). The setting is read by an administrator and
+-- inserted by a group-wide administrator, because a shift is shared by every company of the customer. A run covers employees
+-- of every company, so it is read and inserted by a group-wide administrator only. No UPDATE and no DELETE grant on either.
 --
--- One new table, one nullable column without a backfill, one CHECK, its indexes, policies and grants, one kind row, and one
+-- Two new tables, one nullable column without a backfill, one CHECK, its indexes, policies and grants, one kind row, and one
 -- existing index recreated with a narrower predicate. No existing policy, function, trigger or row changes. Applies as the restricted owner. Carries no deployment authority.
 -- Locks: attendance_correction is held ACCESS EXCLUSIVE from the ADD COLUMN until the batch commits, for the validation scan
 -- of a column that is NULL on every row and three partial indexes over the waiting rows; lock_timeout keeps a busy table from queueing.
@@ -61,6 +67,33 @@ CREATE POLICY shift_auto_overtime_read ON public.shift_auto_overtime FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()));
 --> statement-breakpoint
 CREATE POLICY shift_auto_overtime_insert ON public.shift_auto_overtime FOR INSERT
+ WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()));
+--> statement-breakpoint
+CREATE TABLE public.shift_auto_overtime_run (
+  job_id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES public.tenant(id) ON DELETE CASCADE,
+  shift_id uuid,
+  trigger text NOT NULL,
+  completed boolean NOT NULL,
+  result jsonb,
+  causes text[] NOT NULL DEFAULT '{}',
+  finished_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT shift_auto_overtime_run_trigger CHECK (trigger IN ('setting','nightly','rules')),
+  CONSTRAINT shift_auto_overtime_run_result CHECK (completed = (result IS NOT NULL))
+);
+--> statement-breakpoint
+CREATE INDEX shift_auto_overtime_run_latest_idx ON public.shift_auto_overtime_run (tenant_id, finished_at DESC);
+--> statement-breakpoint
+REVOKE ALL ON public.shift_auto_overtime_run FROM PUBLIC, ai_hr_app;
+--> statement-breakpoint
+GRANT SELECT, INSERT ON public.shift_auto_overtime_run TO ai_hr_app;
+--> statement-breakpoint
+ALTER TABLE public.shift_auto_overtime_run ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY shift_auto_overtime_run_read ON public.shift_auto_overtime_run FOR SELECT
+ USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()));
+--> statement-breakpoint
+CREATE POLICY shift_auto_overtime_run_insert ON public.shift_auto_overtime_run FOR INSERT
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()));
 --> statement-breakpoint
 ALTER TABLE public.attendance_correction ADD COLUMN auto_preplanned_shift_id uuid;
