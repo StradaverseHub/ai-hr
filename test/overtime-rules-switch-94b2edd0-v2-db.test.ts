@@ -8,8 +8,6 @@
  * 4. The database refuses what the application must never write: a version-2 setting before the switch-over, a version-1 one
  *    after it, moved rules in a version-2 setting, and recorded evidence whose rules are not the pattern's own.
  * 5. Two patterns at one priority conflict only when some day type is included by both, in the service and in the database. */
-import {sql} from 'drizzle-orm';
-import {randomUUID} from 'node:crypto';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import type {AttendancePolicyPatternBinding} from '../lib/attendance-group-policy';
 
@@ -31,7 +29,7 @@ import type {OvertimeAssignmentTarget} from '../lib/overtime-pattern-model';
 import {saveOvertimePatternAssignment} from '../packs/attendance/service';
 import {adminCtx,closeAll,migrateTestDb,resetDb,seedBase,setModule,type Base} from './harness';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
-import {assignPattern,clockDay,insertRevision,overtimeEarning,PLAIN_RULES,rulesPattern,rulesWorker,scheduleGroup,storedDay,versionOne,versionTwo,type FixtureScope} from './helpers/overtime-rules-fixture';
+import {assignPattern,clockDay,insertRevision,insertSwitch,overtimeEarning,PLAIN_RULES,planGroup,rulesPattern,rulesWorker,scheduleGroup,storedDay,switchCheck,versionOne,versionTwo,type FixtureScope} from './helpers/overtime-rules-fixture';
 
 let b:Base,ctx:SessionContext,f:FixtureScope;
 const hrDay=createPinnedHrDay(),day=hrDay.day;
@@ -162,25 +160,13 @@ describe('94b2edd0 · what the database refuses',()=>{
    }
   }
  },180_000);
- /** The rows a finished check and a switch leave, written as the administrator (the services come in the next step). */
- async function switchedFrom(effectiveFrom:string){
-  const comparisonId=randomUUID();
-  await withTenant(ctx,async tx=>{
-   await tx.execute(sql`insert into overtime_rules_comparison(id,tenant_id,company_id,bulk_job_id,effective_from,months,settings_digest,plan,created_by_user_id)
-    values(${comparisonId}::uuid,${ctx.tenantId}::uuid,${b.companyId}::uuid,gen_random_uuid(),${effectiveFrom}::date,'{}'::date[],${'a'.repeat(64)},'{"version":1,"groups":[]}'::jsonb,${ctx.userId}::uuid)`);
-   await tx.execute(sql`update overtime_rules_comparison set completed_at=now() where id=${comparisonId}::uuid`);
-  });
-  await withTenant(ctx,tx=>tx.execute(sql`insert into overtime_rules_switch(tenant_id,company_id,comparison_id,effective_from,switched_by_user_id)
-   values(${ctx.tenantId}::uuid,${b.companyId}::uuid,${comparisonId}::uuid,${effectiveFrom}::date,${ctx.userId}::uuid)`));
-  return comparisonId;
- }
  it('a version-2 setting over a version-1 one needs the company\'s switch, from its date; the days before it keep version 1',async()=>{
   const earningId=await overtimeEarning(f),ruleId=await scheduleGroup(f,'Fictional switching group');
   const versionId=await rulesPattern(f,{earningId,name:'Fictional switching pattern',rules:{...PLAIN_RULES,beforeShift:true,splitAtMidnight:true}});
-  await insertRevision(f,{ruleId,ordinal:1,effectiveFrom:day(1),policy:versionOne(versionId)});
+  const revisionId=await insertRevision(f,{ruleId,ordinal:1,effectiveFrom:day(1),policy:versionOne(versionId)});
   const next=(effectiveFrom:string,policy:unknown=versionTwo())=>insertRevision(f,{ruleId,ordinal:2,effectiveFrom,policy});
   await refusedWith(next(day(5)),/Switch this company over/);
-  await switchedFrom(day(5));
+  await insertSwitch(f,{comparisonId:await switchCheck(f,{effectiveFrom:day(5),groups:[planGroup(ruleId,revisionId)]}),effectiveFrom:day(5)});
   await refusedWith(next(day(4)),/Switch this company over/);
   await refusedWith(next(day(6),versionOne(versionId)),/takes its overtime rules from Overtime Patterns/);
   await next(day(5));

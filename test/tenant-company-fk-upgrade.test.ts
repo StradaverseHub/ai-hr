@@ -530,7 +530,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13740,version:'7',when:1795495010340,tag:'10340_attendance_sequential_sources',breakpoints:true},
  // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
- // 22 Dec 2026 (board 94b2edd0, 10420, PROVISIONAL) — overtime rules from Overtime Patterns: version-2 group settings, day-type aware equal priorities, the switch-over check and the switch. Five new tables, four restated guards, one evidence check.
+ // 22 Dec 2026 (board 94b2edd0, 10420, PROVISIONAL) — overtime rules from Overtime Patterns: version-2 group settings, day-type aware equal priorities, the switch-over check and the switch. Six new tables, four restated guards, one evidence check.
  {idx:13820,version:'7',when:1795495010420,tag:'10420_overtime_rules_switch',breakpoints:true},
 ];
 
@@ -2326,8 +2326,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.attendance_group_policy_pattern_source(jsonb)',app:false},
    {fn:'app.overtime_pattern_day_types(jsonb)',app:true},
    {fn:'app.guard_attendance_policy_pattern_evidence()',app:false},
+   {fn:'app.guard_attendance_policy_switch_rows()',app:false},
    {fn:'app.guard_overtime_rules_comparison_rows()',app:false},
    {fn:'app.guard_overtime_rules_switch()',app:false},
+   {fn:'app.overtime_rules_comparison_unproved_groups(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3673,6 +3675,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'overtime_rules_comparison_line':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'overtime_rules_comparison_amount':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'overtime_rules_comparison_acceptance':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'overtime_rules_comparison_group_acceptance':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'overtime_rules_switch':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
@@ -4089,6 +4092,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"overtime_rules_comparison_amount",name:"overtime_rules_comparison_amount_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])"},
    {table:"overtime_rules_comparison_acceptance",name:"overtime_rules_comparison_acceptance_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
    {table:"overtime_rules_comparison_acceptance",name:"overtime_rules_comparison_acceptance_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND accepted_by_user_id = (SELECT app.current_user_id())"},
+   {table:"overtime_rules_comparison_group_acceptance",name:"overtime_rules_comparison_group_acceptance_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {table:"overtime_rules_comparison_group_acceptance",name:"overtime_rules_comparison_group_acceptance_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND accepted_by_user_id = (SELECT app.current_user_id())"},
    {table:"overtime_rules_switch",name:"overtime_rules_switch_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
    {table:"overtime_rules_switch",name:"overtime_rules_switch_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND switched_by_user_id = (SELECT app.current_user_id())"},
    // 10280 (AI-native P1-7): a team's standard times. A Workforce insights holder reads and writes them, as themselves.

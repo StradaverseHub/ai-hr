@@ -593,11 +593,26 @@ writes version 2 yet, so no company's figures change with it.
   version-1 revision it needs the company's switch row (`overtime_rules_switch`) from the same or an earlier date; after it,
   version 1 is refused. The report tables of the switch-over check are added in the same migration and are unused until the
   Switch ships. All revisions stay future-dated and append-only, so past attendance and closed payroll are never recalculated.
+- **What the switch itself needs, in the database.** `app.guard_overtime_rules_switch()` refuses the row unless the finished check
+  holds every automatic Schedule Group of the company as it is now, every pattern such a group uses was active with Calculation
+  Rules, every difference is accepted, and so is every group whose pattern has other rules and that had no compared day
+  (`overtime_rules_comparison_group_acceptance`: who, when, why). A company with Manual groups only needs an empty check.
+- **Asked once per statement.** The guards of the check's rows and of the settings' switch-over ask for all the rows a statement
+  adds. Each read of these tables works out every company the signed-in person administers, so a question per row made 200
+  accepted differences take seconds. One wrong row refuses the whole statement.
+- **Which pay month a day's overtime belongs to.** `closedBatchesCoveringAttendanceDates` takes the attendance cut-off unless the
+  caller asks for the overtime one, which is what Payroll pays overtime by. It reads only the payslips of the employees asked about.
+- **Fix forward only.** Once any version-2 setting is stored, a release without this change cannot read it: its reader accepts
+  version 1 only and throws, so the attendance days and the settings of that group fail. After the first switch, or the first Schedule Group saved in version
+  2, a fault is repaired by a newer release, never by going back to older code. The import worker runs the same readers and the
+  switch-over check, so it is upgraded in the same release.
 - **Still held.** The plain Schedule Group Eligibility criterion remains refused, for the reason given in Stage 1.
 
 Evidence: `test/overtime-rules-switch-94b2edd0-pinned.test.ts` and `-pinned-db.test.ts` (version 1, before and after),
 `test/overtime-rules-switch-94b2edd0-v2.test.ts` and `-v2-db.test.ts` (each rule from the pattern, across midnight, every
-rounding mode and step, refusals, the database guards), `test/overtime-rules-switch-10420-timing.test.ts`.
+rounding mode and step, refusals, the database guards), `test/overtime-rules-switch-10420-timing.test.ts`,
+`test/overtime-rules-switch-10420-guard.test.ts` (one wrong row refuses the whole statement; the cost does not grow with the
+rows).
 
 ### The switch-over and Schedule > Overtime
 

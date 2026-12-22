@@ -2,7 +2,7 @@
  * Rules, a Schedule Group setting in either version, one hired worker on 09:00–18:00, and real clocks. The money is the
  * pinned one: RM 12 × 1.5 = 30 sen a minute (test/overtime-rules-switch-94b2edd0-pinned-db.test.ts). */
 import {randomUUID} from 'node:crypto';
-import {and,eq} from 'drizzle-orm';
+import {and,eq,sql} from 'drizzle-orm';
 import {expect,vi} from 'vitest';
 import {withTenant,type SessionContext} from '../../db/client';
 import * as s from '../../db/schema';
@@ -14,6 +14,7 @@ import {requirePackFor} from '../../localization/registry';
 import {prepareOvertimeStarter} from '../../lib/overtime-pattern-starters';
 import {withOvertimeDayTypes} from '../../lib/overtime-pattern-guided';
 import type {OvertimePatternCalculationRules} from '../../lib/overtime-pattern-calculation-rules';
+import type {OvertimeRulesPlanGroup,OvertimeRulesPlanPattern} from '../../lib/overtime-rules-comparison';
 import {ATTENDANCE_POLICY_DAY_CLASSES,attendanceGroupPolicyV2From,type AttendanceGroupPolicy,type AttendanceGroupPolicyV2} from '../../lib/attendance-group-policy';
 import {runBulkJobTick} from '../../core/bulk-job-worker';
 import {BULK_JOB_HANDLERS} from '../../core/bulk-job-handlers';
@@ -64,6 +65,29 @@ export function insertRevision(f:FixtureScope,p:{ruleId:string;ordinal:number;ef
  const ctx=p.ctx??f.ctx;
  return withTenant(ctx,async tx=>(await tx.insert(s.attendanceGroupPolicyRevision).values({tenantId:ctx.tenantId,companyId:p.companyId??f.b.companyId,ruleId:p.ruleId,ordinal:p.ordinal,
   effectiveFrom:p.effectiveFrom,policy:p.policy as AttendanceGroupPolicyV2,reason:'Fictional setting',createdByUserId:ctx.userId!}).returning({id:s.attendanceGroupPolicyRevision.id}))[0].id);
+}
+/** One automatic Schedule Group as a switch-over check records it, with one pattern per state given. */
+export function planGroup(ruleId:string,revisionId:string,states:readonly OvertimeRulesPlanPattern['state'][]=['same']):OvertimeRulesPlanGroup{
+ return {ruleId,name:'Fictional checked group',revisionId,rules:PLAIN_RULES,patterns:states.map((state,index)=>({patternId:randomUUID(),versionId:randomUUID(),name:'Fictional checked pattern '+(index+1),
+  dayClasses:[...ATTENDANCE_POLICY_DAY_CLASSES],state,copy:false}))};
+}
+/** A switch-over check as the job leaves it, written by the signed-in administrator through the database guards only.
+ * `compared` counts one employee's compared days per Schedule Group. */
+export async function switchCheck(f:FixtureScope,p:{effectiveFrom:string;groups:readonly OvertimeRulesPlanGroup[];compared?:Record<string,number>;finished?:boolean;companyId?:string;ctx?:SessionContext}){
+ const ctx=p.ctx??f.ctx,id=randomUUID(),companyId=p.companyId??f.b.companyId,month=f.day(-40).slice(0,7)+'-01';
+ await withTenant(ctx,async tx=>{
+  await tx.insert(s.overtimeRulesComparison).values({id,tenantId:ctx.tenantId,companyId,bulkJobId:randomUUID(),effectiveFrom:p.effectiveFrom,months:[month],settingsDigest:'a'.repeat(64),
+   plan:{version:1,groups:[...p.groups]},createdByUserId:ctx.userId!});
+  if(p.compared)await tx.insert(s.overtimeRulesComparisonLine).values({comparisonId:id,employmentId:randomUUID(),month,tenantId:ctx.tenantId,companyId,paidMinutes:0,proposedMinutes:0,
+   daysCompared:Object.values(p.compared).reduce((sum,days)=>sum+days,0),daysDiffering:0,daysUnavailable:0,amountState:'same',days:[],groupDays:p.compared});
+  if(p.finished??true)await tx.update(s.overtimeRulesComparison).set({completedAt:sql`now()`}).where(eq(s.overtimeRulesComparison.id,id));
+ });
+ return id;
+}
+/** The switch row alone, past the service: only the database decides. */
+export function insertSwitch(f:FixtureScope,p:{comparisonId:string;effectiveFrom:string;companyId?:string;ctx?:SessionContext}){
+ const ctx=p.ctx??f.ctx;
+ return withTenant(ctx,tx=>tx.insert(s.overtimeRulesSwitch).values({tenantId:ctx.tenantId,companyId:p.companyId??f.b.companyId,comparisonId:p.comparisonId,effectiveFrom:p.effectiveFrom,switchedByUserId:ctx.userId!}));
 }
 let shiftNumber=0;
 export async function rulesWorker(f:FixtureScope,ruleId:string,name:string,over:{companyId?:string;departmentId?:string}={}){

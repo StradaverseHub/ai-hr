@@ -71,3 +71,11 @@ export function overtimeRulesPlanGroups(p:{groups:readonly {ruleId:string;name:s
     copy:keeps.get(patternId)!==key};
   })}));
 }
+/** The Schedule Groups of the company whose overtime is calculated automatically, as the check found them. */
+export type OvertimeRulesPlan={version:1;groups:OvertimeRulesPlanGroup[]};
+/** The attendance days of a month that were not compared, counted by reason. */
+export type OvertimeRulesNotCompared=Record<string,number>;
+/** Overtime of one pay item that Payroll prices from hours or days: the quantity paid, and with the pattern's rules. */
+export type OvertimeRulesQuantity={componentId:string;unit:'minutes'|'hours'|'days';paid:number;proposed:number};
+/** One attendance day that would not come out the same. `reason` is set when the day could not be worked out again. */
+export type OvertimeRulesComparedDay={date:string;paidMinutes:number;proposedMinutes:number|null;amount:'same'|'different'|'unavailable';reason?:string};
