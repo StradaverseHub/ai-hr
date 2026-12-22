@@ -64,8 +64,8 @@ import { LeaveTeamMinimumCard } from './team-minimum-card';
  *
  * ⚠️ 3fb1a611 (r299) — F38, THE REPLACEMENT LEAVE (TOIL) POLICY, LEFT THIS SCREEN ENTIRELY. It is not
  * re-gated here and it is not hidden: the form, its company picker, its eight eligibility pickers, its banners
- * and its footnote now live on Leave Config › Leave Credit's Rules tab
- * (`app/admin/leave-config/leave-credit/page.tsx`), beside the credits those rules produce. The setting the
+ * and its footnote now live on Leave › Settings › Replacement Credit Configuration
+ * (`app/admin/leave-config/leave-credit/rules/page.tsx`; 75bdb706 — it was Leave Credit's Rules tab). The setting the
  * reporter asked to remove from Company rules (8a494721) STAYS removed from Company rules; what the Leave
  * Credit item built is the process that should take its place, on its own screen. What is left here is the
  * encashment policy, one row per company.
@@ -94,7 +94,7 @@ export default async function LeaveConfigCompanyRulesPage({
    *    The Leave Credit screen is gated the same way, and setToilPolicy checks the entitlement in the service
    *    again (it had been removed by 1cf5b37c).
    *  · 20e759a0 — `?company=` narrowed ONLY the replacement-leave section (180 controls across nine
-   *    companies). It moved with that section to the Rules tab; the encashment list below was always one row
+   *    companies). It moved with that section to Replacement Credit Configuration; the encashment list below was always one row
    *    per company and never used it.
    *
    * ⚠️ AND THE SETTLEMENT SWEEPS ARE STILL NOT BEHIND A CONFIGURATION GATE: they are on Leave Credit's Credits
@@ -203,8 +203,8 @@ export default async function LeaveConfigCompanyRulesPage({
           The three actions moved with it unchanged and their return address moved with them, so a save
           lands on the screen the change was made on rather than on this one. */}
 
-      {/* ── F38 · Replacement leave (TOIL) policy — 3fb1a611 (r299): MOVED to Leave Config › Leave Credit's
-          Rules tab, with its company picker, banners and footnote. Not re-gated here: the setting the
+      {/* ── F38 · Replacement leave (TOIL) policy — 3fb1a611 (r299): MOVED, and since 75bdb706 it is
+          Leave › Settings › Replacement Credit Configuration, with its company picker, banners and footnote. Not re-gated here: the setting the
           reporter asked to remove from Company rules (8a494721) stays removed from Company rules. */}
     </div>
   );

@@ -12,18 +12,20 @@ import { LeaveCreditRulesTab } from '../rules-tab';
 const PAGE = '/admin/leave-config/leave-credit/rules';
 
 /**
- * 3fb1a611 (r299) — LEAVE CONFIG › LEAVE CREDIT › RULES (`/admin/leave-config/leave-credit/rules`).
+ * 75bdb706 — LEAVE › SETTINGS › REPLACEMENT CREDIT CONFIGURATION (`/admin/leave-config/leave-credit/rules`).
  *
- * The second tab of the Leave Credit row: the replacement-leave (TOIL) policy — who can earn a credit, how
- * it is earned and how long it lasts — MOVED off Company rules entirely. The form is `../rules-tab.tsx`; this
+ * The replacement-leave (TOIL) policy — who can earn a credit, how it is earned and how long it lasts. 3fb1a611
+ * (r299) MOVED it off Company rules to the second tab of Leave › HR › Replacement Credit; 75bdb706 made it a card of
+ * Leave › Settings. Same address, same guard, same form and same save. The form is `../rules-tab.tsx`; this
  * page guards, gates and carries the three save banners `setToilPolicyAction` returns with (`?saved=`,
  * `?warning=` — the premium-equivalent banking-risk warning — and `?error=`), which moved with the form so a
  * save lands on the screen it was made on.
  *
- * GATED ON `toil`. Without the module the tab shows only the notice: no configuration for an add-on the tenant
+ * GATED ON `toil`. The Settings card is hidden without the module, and the page still refuses for itself, because a
+ * hidden card is not a gate. Without the module it shows only the notice: no configuration for an add-on the tenant
  * has not bought (8a494721's lesson — a caption above a live form is not a gate), and setToilPolicy refuses in
  * the service regardless. The eligibility entered in August stays stored and appears here once the module is
- * on. (The settlement sweeps are NOT on this tab and are not gated like this — see the Credits tab.)
+ * on. (The settlement sweeps are NOT on this screen and are not gated like this — see Leave › HR › Replacement Credit.)
  */
 export default async function LeaveConfigLeaveCreditRulesPage({
   searchParams,

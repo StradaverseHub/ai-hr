@@ -95,7 +95,8 @@ describe('formula bound never silently becomes a legacy promise',()=>{
    expect(messages.replacementRequest.table.help.trim()).not.toBe('');
    expect(messages.replacementRequest.table.attendanceReferenceOnly.trim()).not.toBe('');
    expect(messages.admin.leaveCredit.add.help.trim()).not.toBe('');
-   expect(messages.replacementRequest.table.companyRule).toContain('{half}');expect(messages.replacementRequest.table.companyRule).toContain('{full}');
+   // 29246f3d (revision 2) — the rule under the total also states what is taken off first.
+   for(const figure of ['{half}','{full}','{breakTime}','{graceTime}'])expect(messages.replacementRequest.table.companyRule).toContain(figure);
   }
   expect(en.replacementRequest.table.help).toContain('recorded formula limits apply');
   expect(en.replacementRequest.table.attendanceReferenceOnly).toContain('duration limits still apply');

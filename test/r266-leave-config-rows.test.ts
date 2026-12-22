@@ -152,7 +152,9 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // 73772a36 — TWELVE: Leave Management took a row (a Leave > HR row since revision 3) and a group in the same commit.
     // f03e1456 — THIRTEEN: Leave Reasons took a row (a Leave > Settings card) and a group in the same commit.
     // 623cd002 — FOURTEEN: Import Carry Forward took its row (a Leave > Settings card) and its group back together.
-    expect(ROWS).toHaveLength(14);
+    // 75bdb706 — FIFTEEN: Replacement Credit Configuration took its row (a Leave > Settings card) and its group in the
+    // same commit; it was the Rules tab of the Leave Credit row.
+    expect(ROWS).toHaveLength(15);
   });
 
   it('5ca446db — the Leave Inquiry door is the only child with no map group, and it is where r269 put it', () => {
@@ -177,11 +179,13 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import (now the last Settings card) is appended below it.
     // f03e1456 — UPDATED, NOT LOOSENED: Leave Reasons sits between Special Setting and Leave Management.
     // 623cd002 — UPDATED, NOT LOOSENED: Import Carry Forward is appended directly after Import Leave History.
-    expect(CHILDREN.map((c) => c.labelKey).slice(-7)).toEqual([
+    // 75bdb706 — UPDATED, NOT LOOSENED: Replacement Credit Configuration sits between Leave Reasons and Leave Management.
+    expect(CHILDREN.map((c) => c.labelKey).slice(-8)).toEqual([
       'leaveCompanyRules',
       'employeeLeaveInquiry',
       'leaveSpecialSetting',
       'leaveReasons',
+      'replacementCreditConfig',
       'leaveManagement',
       'leaveDataImport',
       'leaveBfImport',
@@ -228,7 +232,6 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       '/admin/leave-config/import',
       // r378's canonical importer stood here; 67ecc50f moved its row to the end (a Leave > Settings card).
       '/admin/leave-config/leave-credit',
-      '/admin/leave-config/leave-credit/rules',
       '/admin/leave-config/generate',
       // r281 — its row is directly after Generate Entitlement, so its screen is directly after it here.
       '/admin/leave-config/earned-accrual',
@@ -239,6 +242,9 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       '/admin/leave-config/special-setting',
       // f03e1456 — Leave Reasons, after Special Setting as its Settings card is.
       '/admin/leave-config/reasons',
+      // 75bdb706 — Replacement Credit Configuration, after Leave Reasons as its Settings card is. Same address as the
+      // Rules tab it was (it stood directly after the credits list above).
+      '/admin/leave-config/leave-credit/rules',
       // 73772a36 — Leave Management, after Leave Reasons as its row is (a Leave > HR row since revision 3).
       '/admin/leave-config/leave-management',
       // 67ecc50f — r378's canonical importer (91a2a986: Import Leave History), as its Settings card is; the guarded
@@ -345,7 +351,8 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
       // a32e894e Stage 1 — five, with Payroll Impact.
       ['entitlements', 5],
       ['adjustments', 2],
-      ['leaveCredit', 2],
+      // 75bdb706 — `['leaveCredit', 2]` stood here: Rules left the row for Leave > Settings, so Leave > HR >
+      // Replacement Credit draws no tab strip.
     ]);
   });
 });
@@ -453,6 +460,8 @@ describe('§C · every page\'s heading is its submenu row, and its description i
         leaveManagement: 'admin.leaveManagement.pageDescription',
         // f03e1456 — its own namespace: the list describes itself (the reasons employees choose from).
         leaveReasons: 'admin.leaveReasons.pageDescription',
+        // 75bdb706 — its own namespace: who can earn a credit, how it is earned and how long it lasts.
+        replacementCreditConfig: 'admin.leaveConfigReplacementCredit.pageDescription',
     };
     for (const [group, key] of Object.entries(descriptionKeys)) {
       const [ns, leaf] = [key.slice(0, key.lastIndexOf('.')), key.slice(key.lastIndexOf('.') + 1)];

@@ -236,7 +236,7 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
 // ── leave.apply ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 type ApplyInput={employmentId:string;leaveTypeId:string;startDate:string;endDate:string;durationType?:'full_day'|'half_day_am'|'half_day_pm';
- halfDayEdge?:'first'|'last';reason?:string;employeeRemark?:string};
+ halfDayEdge?:'first'|'last'|'both';reason?:string;employeeRemark?:string};
 type ApplyRow={companyId:string;self:boolean;typeFound:boolean;paid:boolean;requiresDocument:boolean;remarkRequired:boolean;leaveTypeName:string|null;archived:boolean;
  essViewConfig:Record<string,boolean>|null};
 /** Apply for leave on the caller's own employment (requestLeave in the checkpoint's transaction). */
@@ -260,7 +260,7 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
   if(!row.typeFound||row.archived)return refused('leave_type_unavailable',row.companyId,subject);
   if(row.requiresDocument)return refused('use_leave_page',row.companyId,subject);
   const durationType=input.durationType??'full_day',today=todayInKualaLumpur();
-  // b19e17cd: the half day on the first or last date, when the step proposes one. requestLeave decides at confirm; an
+  // b19e17cd: the half days on the first and last dates, when the step proposes any. requestLeave decides at confirm; an
   // absent one keeps the card, its review and its digest exactly as before.
   const edge=input.halfDayEdge?{halfDayEdge:input.halfDayEdge}:{};
   // requestLeave refuses an ordinary employee a later leave year than today's (LeaveYearNotOpenError, core/leave.ts), so
@@ -270,7 +270,7 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
    durationType,...edge,today,includeAvailableBalance:true,includeHolidayWarnings:true},tx);
   if(!Number.isFinite(preview.days)||preview.days<=0)return refused('no_days_in_range',row.companyId,subject);
   // A half day on a date this type does not count is refused at submission (D2); the Leave form explains it.
-  if(preview.halfDayEdgeNotWorkingDay)return refused('use_leave_page',row.companyId,subject);
+  if(preview.halfDayEdgeNotWorkingDay?.length)return refused('use_leave_page',row.companyId,subject);
   // Splits, unpaid portions and application rules are the Leave form's to explain; a card cannot show them faithfully.
   if(preview.isEmergencySplit||(preview.unpaidDays??0)>0||(preview.overrides?.length??0)>0)return refused('use_leave_page',row.companyId,subject);
   // Days the available balance does not cover are the Leave form's to explain, as the old candidate sent them there.

@@ -16,8 +16,8 @@ export const GOAL_INTENTS=Object.freeze(['apply','cancel'] as const);
 export type GoalIntent=(typeof GOAL_INTENTS)[number];
 export const DURATION_TYPES=Object.freeze(['full_day','half_day_am','half_day_pm'] as const);
 export type GoalDurationType=(typeof DURATION_TYPES)[number];
-/** b19e17cd: a full-day application's half day on its first date (the afternoon off) or its last (the morning off). */
-export const HALF_DAY_EDGES=Object.freeze(['first','last'] as const);
+/** b19e17cd: a full-day application's half day on its first date (the afternoon off), its last (the morning off) or both. */
+export const HALF_DAY_EDGES=Object.freeze(['first','last','both'] as const);
 export type GoalHalfDayEdge=(typeof HALF_DAY_EDGES)[number];
 export const PLANNER_KINDS=Object.freeze(['procedure','model'] as const);
 export type PlannerKind=(typeof PLANNER_KINDS)[number];

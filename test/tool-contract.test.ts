@@ -472,6 +472,28 @@ describe('the registry',()=>{
    expect(refused({pack:'zeta',contracts:[read],internal:[mark]}),JSON.stringify(mark)).toThrow(/a suffix or pattern is not accepted/);
   expect(packTools('zeta')).toBeUndefined();
  });
+
+ it('keeps a pack\'s staff menu row only as an in-app href with its rule as two functions (P3-4)',()=>{
+  const read=inPack('theta','read_thing');
+  const shown=()=>false,presence=()=>null;
+  const refused=(registration:unknown)=>()=>registerPackTools(registration as Parameters<typeof registerPackTools>[0]);
+  for(const staffRow of [null,'/theta',{href:'/theta'},{href:'/theta',shown},{href:'/theta',presence},{href:'/theta',shown:true,presence},
+   {href:'/theta',shown,presence:'select true'},{href:'theta',shown,presence},{href:'/Theta',shown,presence},{href:'//elsewhere.example/theta',shown,presence},
+   {href:'/theta?x=1',shown,presence},{href:'/theta/',shown,presence},{href:'/theta',shown,presence,module:'theta'}])
+   expect(refused({pack:'theta',contracts:[read],internal:[],staffRow}),JSON.stringify(staffRow)).toThrow(/staff row/);
+  expect(packTools('theta')).toBeUndefined();
+  // Absent, a pack has none; given, it is copied and frozen with the functions the pack handed over.
+  registerPackTools({pack:'theta',contracts:[read],internal:[]});
+  expect(packTools('theta')?.staffRow).toBeUndefined();
+  expect('staffRow' in (packTools('theta') as object)).toBe(false);
+  const row={href:'/theta/staff',shown,presence};
+  registerPackTools({pack:'theta',contracts:[read],internal:[],staffRow:row});
+  expect(packTools('theta')?.staffRow).toEqual(row);
+  expect(packTools('theta')?.staffRow).not.toBe(row);
+  expect(packTools('theta')?.staffRow?.shown).toBe(shown);
+  expect(packTools('theta')?.staffRow?.presence).toBe(presence);
+  expect(Object.isFrozen(packTools('theta')?.staffRow)).toBe(true);
+ });
 });
 
 describe('the coverage check',()=>{

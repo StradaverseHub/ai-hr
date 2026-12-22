@@ -88,6 +88,19 @@ describe('94b2edd0 · an employee\'s month',()=>{
   expect(overtimeRulesMonth([hours('2029-10-01',2,1.5),hours('2029-10-02',0.1,0.1),hours('2029-10-03',0.2,0.2),same])).toMatchObject({paidMinutes:198,proposedMinutes:168,daysCompared:4,daysDiffering:1,
    amountState:'different',paidMinorUnits:null,proposedMinorUnits:null,quantities:[{componentId:'item-hours',unit:'hours',paid:2.3,proposed:1.8}]});
  });
+ it('a day that was recorded without an amount leaves the paid quantity unknown for the month; without a proposed amount there is no quantity',()=>{
+  const day=(date:string,paid:number|null,proposed:number):OvertimeComparedDay=>({date,groupId:'rule-office',paidMinutes:120,proposedMinutes:proposed*60,paidMinorUnits:null,proposedMinorUnits:null,
+   amount:paid===null?'unavailable':'different',...(paid===null?{reason:'notPriced' as const}:{}),quantities:[{componentId:'item-hours',unit:'hours',paid,proposed}]});
+  // 1.5 and 1 hour with the pattern's rules; what was paid is known for the second day only.
+  const month=overtimeRulesMonth([day('2029-10-01',null,1.5),day('2029-10-02',2,1),same]);
+  expect(month).toMatchObject({daysCompared:3,daysDiffering:2,amountState:'unavailable',quantities:[{componentId:'item-hours',unit:'hours',paid:null,proposed:2.5}]});
+  // A day whose rules pay nothing has a known amount of 0, and no quantity of its own.
+  const none:OvertimeComparedDay={...same,date:'2029-10-03',proposedMinutes:0,proposedMinorUnits:0,paidMinorUnits:null,amount:'unavailable',reason:'notPriced'};
+  expect(overtimeRulesMonth([none,day('2029-10-02',2,1)]).quantities).toEqual([{componentId:'item-hours',unit:'hours',paid:null,proposed:1}]);
+  // One day that nobody can work out: a total without it would be too small.
+  const lost:OvertimeComparedDay={...same,date:'2029-10-04',proposedMinutes:null,proposedMinorUnits:null,amount:'unavailable',reason:'noPattern'};
+  expect(overtimeRulesMonth([day('2029-10-01',null,1.5),lost]).quantities).toEqual([]);
+ });
 });
 
 describe('94b2edd0 · one owner each',()=>{

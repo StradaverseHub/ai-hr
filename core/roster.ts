@@ -1,4 +1,5 @@
 import {isAiPrincipalCurrentTx} from './ai-principal';
+import { assertAdminDelete, SHIFT_PAY_ADMIN_MESSAGE } from './admin-delete-guard';
 import {filterMyTeamSearch,resolveMyTeamScopeTx} from './my-team-scope';
 import {parseMyTeamQuery} from '../lib/my-team-query';
 import {parseRosterSelection,ROSTER_SELECTION_MAX_BYTES} from '../lib/roster-selection';
@@ -1183,8 +1184,9 @@ export class ShiftInUseError extends Error {
  * never used. To keep attendance + payroll history intact we REFUSE to hard-delete a shift that is still
  * referenced — any roster_assignment (past or future), any employee's default_shift_id, or any dated period
  * on the shift-arrangement ladder — and steer HR to Archive instead (ShiftInUseError). Only a
- * genuinely-unreferenced row is removed. RLS (migration 0075: is_admin_for(company_id)) gates who may delete
- * which company's shifts; the GRANT includes DELETE.
+ * genuinely-unreferenced row is removed. Row security does NOT gate who may delete: 0197 replaced 0075's
+ * is_admin_for(company_id) policy with shift_rls, whose USING is the tenant only (is_admin() is on WITH CHECK, which a
+ * DELETE never applies). assertAdminDelete below is the check (audit 2026-12-20, A8).
  *
  * 18504ca6 — WHY THE THIRD CHECK EXISTS, AND WHY IT DOES NOT FILTER superseded_at. Migration 0421's
  * employment_shift_arrangement.shift_id REFERENCES shift(id) with no ON DELETE, i.e. a hard RESTRICT. Once HR
@@ -1198,6 +1200,7 @@ export class ShiftInUseError extends Error {
  * about the SET NULL on that column and still holds; this guard is what keeps the same promise for the ladder.
  */
 export async function deleteShift(ctx: SessionContext, p: { shiftId: string }): Promise<{ id: string }> {
+  assertAdminDelete(ctx);
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async (tx) => {
@@ -3753,8 +3756,9 @@ async function administrativeManagerNameTx(tx: Tx, employmentId: string): Promis
 
 /** The shift's premium, on its own (section "Shift premium (pay)" of the shift page): a basic shift save omits it, so it cannot
  *  clear it. Payroll fills the Shift differential pay item from it. The overtime windows it used to be saved with are no longer
- *  edited (cd72cebb): they end on a date, core/shift-ot-window-retirement.ts. */
+ *  edited (cd72cebb): they end on a date, core/shift-ot-window-retirement.ts. Only an HR administrator may save it. */
 export async function saveShiftPay(ctx: SessionContext, p: { shiftId: string; differential: ShiftDifferential | null; confirmClear: boolean }): Promise<{ id: string }> {
+  assertAdminDelete(ctx, SHIFT_PAY_ADMIN_MESSAGE);
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   const differential = validateDifferential(p.differential);

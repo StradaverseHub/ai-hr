@@ -134,8 +134,8 @@ export const seedModuleSettingDefaults = (moduleCode: string): ModuleActivator =
  * saved a full policy in August that could never run. On a FIRST install (no tenant_module row existed) such a
  * row is kept — every setting, eligibility and expiry — but its three LIVE switches (enabled, employee requests,
  * auto-accrual on attendance approval) are turned off, so buying the add-on never makes an unreviewed policy
- * start crediting days and suppressing overtime pay the same minute. HR reviews it on Leave Credit's Rules tab
- * and switches it on. A reactivation keeps D4 exactly: nothing is touched.
+ * start crediting days and suppressing overtime pay the same minute. HR reviews it on Replacement
+ * Credit Configuration (Leave › Settings) and switches it on. A reactivation keeps D4 exactly: nothing is touched.
  *
  * NOT DONE HERE, and named rather than skipped quietly: the plan also wants an admin setup notification.
  * `notification` has NO natural key, so it cannot be written ON CONFLICT DO NOTHING, and a

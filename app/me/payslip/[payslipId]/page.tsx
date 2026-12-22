@@ -7,7 +7,7 @@ import { recordPayslipOpened } from '@/core/payroll-audit/access-log';
 // 3c473773 — which box each earning belongs in (read from the payslip's own stamp), and the employer-borne
 // disclosure (read from the payslip's own snapshot). Neither is re-derived from today's settings.
 import { payslipDisplayEarnings } from '@/core/pay-display-category';
-import { absenceDaysLabel, payslipAbsenceLines } from '@/core/payslip-absence-lines';
+import { absenceDaysLabel, payslipAbsenceLines, unpaidLeaveRows } from '@/core/payslip-absence-lines';
 import { payslipEmployerBorne, type EmployerBorneKey } from '@/core/payslip-employer-borne';
 import { payslipSkbbkLineShown, payslipSkbbkSubject } from '@/core/payslip-skbbk-line';
 // 6b134681 — the pay items behind the Overtime and Bonus figures, named from the payslip's own stamp.
@@ -276,12 +276,15 @@ export default async function PayslipPage({ params }: { params: Promise<{ paysli
           )}
           {/* e2632276 — two named lines in place of the unnamed lump; the residual keeps the section
               summing to Total deductions, and is hidden when it nets to zero. */}
-          {absence.unpaidLeave && (
-            <Row
-              label={`${t('unpaidLeaveLine')} · ${absenceDaysLabel(absence.unpaidLeave.days, t('dayUnit'), t('daysUnit'))}`}
-              value={rm(absence.unpaidLeave.amount)}
-            />
-          )}
+          {/* a32e894e Stage 3 — one row per deduction pay item HR named for unpaid leave, then the unnamed rest. */}
+          {absence.unpaidLeave &&
+            unpaidLeaveRows(absence.unpaidLeave).map((r, i) => (
+              <Row
+                key={`upl-${i}`}
+                label={`${r.payItem ? `${r.payItem.code} ${r.payItem.name}` : t('unpaidLeaveLine')} · ${absenceDaysLabel(r.days, t('dayUnit'), t('daysUnit'))}`}
+                value={rm(r.amount)}
+              />
+            ))}
           {absence.absent && (
             <Row
               label={`${t('absentLine')} · ${absenceDaysLabel(absence.absent.days, t('dayUnit'), t('daysUnit'))}`}

@@ -10,8 +10,10 @@
  * revisions keep using the group's own rules. Stage 1 writes no version-2 revision: nothing changes for any company
  * until its switch-over (Stage 2).
  *
- * Order (unchanged): these rules select and round the day's eligible minutes first; the range rounding in Step 1
- * (Overtime Settings) then applies inside the chosen range. Pure and client-safe; never money. */
+ * Order (board 94b2edd0, owner 22 December 2026): these rules select the day's eligible minutes; the group's approved limit,
+ * minimum and maximum follow; the minutes left choose one range of Step 1 (Overtime Settings) when the pattern has ranges; and
+ * they are rounded once, by that range or, for a range with No Rounding, by `rounding` here (finalizePolicyOvertimeDuration in
+ * core/attendance-calc.ts). Pure and client-safe; never money. */
 import {OvertimePatternError} from './overtime-pattern-model';
 
 export const OVERTIME_CALCULATION_ROUNDING_MODES=['none','down','up','nearest'] as const;

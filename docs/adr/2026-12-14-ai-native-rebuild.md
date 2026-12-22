@@ -2856,3 +2856,212 @@ It grants nothing. No new contract, no new output field, no migration and no cha
   (New Joiners and Leavers) as a read, which would give HR every case and not only the work assigned to them; any
   change to tasks, item returns, documents or cases, and so a Clerk; reminders; requisitions and assets; and the
   resignation journey.
+
+### P4-1 The Performance pack and its first reads
+
+Owner, 20 December 2026: "build all the phases ... and release it to staging"; 22 December 2026: "Build the next slice".
+Phase 4 starts with Performance. Two reads, no change, no team, no screen and no migration.
+
+- **Which page.** My Performance (`/me/performance`) is the person's own page, reached from the Performance & Talent
+  row (`/performance/home`, which owns it). Its owners answer each person with their own records only, under row-level
+  security. The area is `own_record`, and the tools are offered only while the billable Performance module is active
+  (the row's own gate, so no extra module is declared).
+- `performance.own_goals` wraps `myGoals` (My goals). Audience `self`. Newest first, at most fifty:
+  - `goals` (list, full), each with `title` (label, `minimum`, sensitive-label screen), `status` (enum, full: active,
+    achieved, missed, dropped), `cycle` (label, `minimum`, sensitive-label screen; none for a goal outside any cycle),
+    `dueOn` (date, `minimum`) and `overdue` (boolean, full: still active after its due date, by the HR date);
+  - `moreGoals` (boolean, full).
+- `performance.own_check_ins` wraps `myCheckIns` (My 1:1 check-ins). Audience `self`. Latest day first, at most fifty:
+  - `checkIns` (list, full), each with `scheduledOn` (date, `minimum`) and `status` (enum, full: scheduled, completed,
+    cancelled);
+  - `moreCheckIns` (boolean, full).
+- **Held:** a goal's title and a cycle's name are typed wording. Both are `minimum` and pass the sensitive-label screen,
+  which releases only a name a non-sensitive type shows, so on any turn they leave as placeholders the person sees
+  restored. The dates are the caller's own.
+- **Never sent:** record ids; a goal's description, measure, target, weight and progress figure; a check-in's notes; the
+  manager's or anyone's name; and every rating, score, comment and class. The contracts map only the fields above.
+- **Reviews stay pending.** `myReviews` returns the newer Performance & Talent reviews beside the standard ones with
+  nothing to tell them apart, and those keep the status they opened with until their cycle closes; the page separates
+  them with a second owner (`onehrAssignments`), and a contract wraps one owner. `ownPerformanceWorkStatusesTx`, which
+  does tell them apart, runs only inside a caller's transaction and no screen renders it. A review read waits for an
+  owner that gives both kinds their real stage.
+- The pack's drift guard (`test/performance-pack-drift.test.ts`) needs no change: it guards the implementation file
+  (`core/performance`), and the whole pack directory, `tools.ts` included, is surface. The tools file's own imports are
+  pinned to the facade and the kernel by `test/tool-contract-pack-drift.test.ts`. The allowlist does not grow.
+- Still pending: every other Performance read and every change (goals, check-ins, reviews, feedback, calibration,
+  release, leader seats and the assessment workflow), the manager's and HR's pages, and the reviews above. Functions
+  that only run inside a caller's transaction, and the shared task bundles' query fragments, are marked as not tools.
+
+### P4-2 The Rewards pack and its first read
+
+Owner, 20 December 2026: "build all the phases ... and release it to staging"; phase 4 includes the Rewards tools. One
+read, no change, no team, no screen and no migration.
+
+- **Which screen.** Rewards has no page of the person's own: its reviews are run by the people who hold a step on them.
+  Its desk pages (Reward Desk, its approvals board, Off-Cycle, Analytics and the rest) are menu rows the Rewards access
+  policy places (`rewardMenuDestinations`), which no menu area for tools can express. The one Rewards list on a menu
+  row an area can express is the Rewards card of Approvals (`/approvals`), which renders `pendingRewardReviews`. So
+  `rewards.reviews_waiting` wraps that owner, and sits in the Approvals area (a manager or an administrator, like every
+  Approvals tool) only while the billable Rewards module is active.
+- **Who sees what.** The database decides: a review at the BG CEO, Group Rewards, CTRO or Executive Chairman step is
+  listed only for the person who holds that step on it (`app.reward_roles`), under the Rewards module gate and row
+  security. The contract adds no access rule. The companies are the caller's own company list as the Approvals page
+  passes it (`allowedCompanies`, the page's own scope when no company is picked), so the read lists what the card
+  lists. The model gives no input.
+- **What it sends**, per review (oldest first, at most fifty), with the total:
+
+  | Field | Class | Why |
+  | --- | --- | --- |
+  | `reviews[].kind` (annual, ad hoc, mid-year) | full | a closed list |
+  | `reviews[].stage` (bg, gr, ctro, ec) | full | a closed list: the step it waits at |
+  | `reviews[].businessUnit` | minimum, screened | company wording |
+  | `reviews[].cycle` | minimum, screened | company wording |
+  | `reviews[].company` | minimum, screened | company wording |
+  | `reviews[].dueOn` | minimum | the step's date on the company's reward calendar, or none |
+  | `reviews[].overdue` | full | counted from the HR date |
+  | `waiting` | full | how many reviews wait at the caller's step |
+
+  The audience is `assigned_approver`: the reviews wait for the caller to decide them.
+- **Never sent, and not read.** Rewards is pay. No salary, increase, percentage, bonus, budget, pool, band, salary
+  range, rating, talent mark, recommendation, typed justification, return reason, person or record id: the owner
+  selects none of them, and the contract declares none. `test/rewards-tool-contract-db.test.ts` proves it on a real
+  review whose employees have a salary and whose policy has ranges.
+- **Left out on purpose.** `pendingRewardTasks` (the bell and Home) also lists drafts returned to the caller, but it
+  first records a Rewards access observation, a write, so it is not a read. A whole-group step holder (Group Rewards,
+  CTRO or Executive Chairman) is also reached there for companies outside their own company list; this read follows
+  the Approvals card, which does not. A step holder who is neither a manager nor an administrator has no Approvals row
+  in the menu, so is not offered the read yet (fail closed, as for every Approvals tool).
+- **Still pending**: every other function of the facade (`test/tool-contract-coverage/rewards-pending.json`), among them
+  the review itself (`getRewardUnit`, which carries pay), the approvals board, decisions, Off-Cycle and every setting.
+  The task bundle's query fragments are marked as not tools. Deciding a review is a review outcome on the
+  always-a-person list.
+- The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
+  approval of these fields.
+
+### P2-8 Ask on mobile
+
+Owner, 22 December 2026, D5 of "Ask on every page": web first, then the mobile Ask screen in the next slice, "using the
+same server turn".
+
+- **One turn.** `POST /api/mobile/v2/ask` (`mobileRoute`: the bearer session, the mobile admission budgets and error
+  shapes) runs `askFromMobile` in `app/assistant/turn-stream.ts`, which is the floating chat's `runConversationTurn` with
+  `page: {area: null}`. It uses the same conversation switch and permit, the same Ask switch
+  (`AIHR_ASK_EVERY_PAGE_COMPANIES`) and contract `ask_page_turn_v1`, the same disclosure, card rule, spend and gateway
+  checks, and the same error codes. The phone has no menu, so `find` ranks with no area. The body names only the
+  question (up to 2,000 characters) and the turn's signed continuation. The company is the first of the person's
+  allowed companies by id, which is the web's default without its company cookie. Nothing new reaches the provider: for
+  the same question, the request is the web's (`test/mobile-ask-db.test.ts` compares them).
+- **Not available.** The setting off, a company it does not list, the contract not approved, the conversation closed to
+  the person, or a turn the Ask path does not cover: each answers `{outcome: 'refused', code: 'not_available'}` before
+  any provider call. The phone has no old chat to fall back on.
+- **What the phone gets** (`lib/mobile-api/v2/ask.ts`): one JSON answer per question, mapped after the turn has ended.
+  It holds the reply as plain text (a link keeps its words; bold, code and heading marks are dropped), the app screens
+  its links named, the privacy notice and the continuation, or else a refusal code. The screens come from a closed list:
+  leave, leave history, approvals, pay, profile and attendance requests. Any other page stays as words.
+- **Leave card (D3).** The app's leave flow cannot confirm a checkpoint record, so a card arrives as its summary: kind,
+  type, dates, days, dates to give back, the applicant for an approver, and the screen of a page-only card. Its record
+  id, digest, confirm key and expiry stay on the server. The screen says nothing has changed and to ask and confirm on
+  the web. A record prepared from the phone expires unconfirmed. There is no new confirm flow.
+- **Home's flag.** `/api/mobile/v2/home/summary` gains an additive `ask` part (`{status: 'ok', enabled}` or
+  `unavailable`). It is on when the Ask switch covers the person's company, the contract is approved and the
+  conversation is open to them. With the setting unset it reads nothing; otherwise it makes one allowed-companies read
+  and the conversation's presentation read. Today's branded home ends its quick actions with "Ask AI Centre" only while
+  the flag is on. The composed home is unchanged.
+- **The deadline.** The installation's proxy ends an `/api/mobile/` request with a 504 when no answer has started within
+  its read timeout: `proxy_read_timeout 45s` in `deploy/internal-auth/abuse-mobile-location.conf`. A test reads that file
+  and keeps it equal to `MOBILE_PROXY_READ_TIMEOUT_MS` (`lib/mobile-api/v2/ask.ts`).
+  - A question has **38 seconds** from the route's start (`ASK_DEADLINE_MS`: the proxy's 45 s less a 7-second margin for
+    admission, the checks before the turn and the answer's way back).
+  - The turn runs through the web's own streamed surface, with a writer that sends nothing. At the deadline, or when the
+    app lets go of the request, that writer counts as gone. The turn then stops as the web's does for a person who left:
+    no further model call and no tool, no chat stored and no gap learned. The phone is answered at the deadline with the
+    closed code `took_too_long` ("That question took too long to answer. Try a shorter or simpler question, or ask
+    again."), without waiting for the model call in flight.
+  - That call finishes on its own. **A cut turn's spend so far is still counted**, as on the web: the accounting row,
+    question budget and trace are recorded when the turn ends.
+  - The app waits 42 seconds (`ASK_CLIENT_TIMEOUT_MS`), after the deadline and before the proxy's limit, so it gets the
+    closed answer rather than a 504. No app command may wait 45 seconds or more (`mobile/lib/api.ts`).
+  - The screen shows `took_too_long` as plain words, not an error, and keeps the question in the box to shorten or
+    resend.
+- **The screen** (`mobile/app/ask.tsx`, a stack screen). A conversation lives in this screen only: nothing is stored on
+  the phone, and leaving or New chat ends it. One question is in flight at a time. A failed send keeps the question. The
+  strings are in all six languages; the refusal and privacy lines are the web chat's own.
+  - **Known limit:** leaving the app while a question runs loses its answer. Backgrounding locks the session and closes
+    the screen, so the answer is never shown. On the server the turn runs to its end or its deadline, or stops earlier
+    if the phone drops the connection. Either way its spend is counted.
+- **Where it differs from the web turn.** Phone turns are not stored as chats, so they cannot be reopened on the web and
+  need no deleted-chat check. The whole answer is sent at once, as JSON. The stop switch is still read while the turn
+  runs, through the same surface. A gap is learned in the phone's language.
+- **Statements per question:** the mobile admission budget, the allowed-companies read, the conversation route and the
+  turn. That is no more than the web's streamed turn (scope read, route, turn and stored chat) for the same question; the
+  test counts both.
+- **Pending:**
+  - the owner's approval of `ask_page_turn_v1` (as for P2-7) and the coordinator's manifest re-bind
+    (`lib/ai/agent-capability-inventory.ts` lists the route);
+  - sign-off of the new app strings and an app build that carries the screen.
+
+### P3-4 Tools for module staff, and the first HR register reads
+
+Owner, 22 December 2026: "Build the next slice". A menu area for a module's staff row, and one read on it. No change
+contract, no team, no screen, no migration and no change to the pack catalogue.
+
+- **The area, `module_staff`.** The other areas are the menu's role rules for whole menus. A module's staff pages instead
+  hang from one row with the module's own rule. A pack now hands that row and its rule to the kernel with its contracts
+  (`registerPackTools({…, staffRow})`, type `ToolStaffRow` in `core/tool-contract/types.ts`), because the kernel imports
+  no pack. The rule has two parts, each the owner the shell itself asks for that row, never a copy:
+  - `shown`, the session-only part, decided with no query;
+  - `presence`, the rest as one boolean SQL expression, run as the caller under tenant isolation and row security, or
+    null without a login.
+
+  `core/tool-catalogue/menu.ts` answers each contract with offered, hidden, or "offered if its pack's presence answers
+  true". A `module_staff` contract must sit on its pack's row and nowhere else: a pack with no row, or a contract
+  placed on another row, is hidden. Like every area it only hides. The owner's guard and row security decide every call.
+- **Recruitment's row.** `/recruitment` (the pack's own navLink, `RECRUITMENT_ROW`), declared as `RECRUITMENT_STAFF_ROW` in
+  `packs/recruitment/data.ts` and exported by the facade:
+  - `shown` is `canAdminRecruitment` (`lib/authz-model.ts`: an `hr_admin`, `super_admin` or `recruiting_partner` grant),
+    the call `app/layout.tsx` makes;
+  - `presence` is the job-team, interview, pending-offer-approval and pending-requisition-approval expression. It now has
+    one owner, `recruitmentTeamPresenceSql`, which the shell's `recruitmentTeamPresence` also runs.
+
+  The module itself is step 1, as for every pack.
+- **Statements per session: unchanged.** Opening a session is still one transaction with one statement after its
+  identity statement. When step 2 leaves a staff-row tool to its presence, that expression is one more column of the same
+  statement (`staff_<n>`, once per pack, never per tool or row). That happens only where Recruitment is active, for a
+  login that is not a Recruitment administrator. An administrator's statement does not carry it. For the people who
+  need it, it is the same four `exists` checks the menu already runs on every page. `callerToolCandidates`, which sends
+  no query (the agent runner's change grant uses it), never offers a presence-only tool: it fails closed.
+  `test/tool-catalogue-db.test.ts` counts the statements and shows each answer: an administrator by grant, an approver
+  by presence, a bystander and a manager not, and another tenant nothing.
+- **`recruitment.my_approvals`** wraps `myApprovals`, which Recruitment › Approvals (`/recruitment/approvals`) renders.
+  The owner reads only the offers and requisitions whose pending approver is the caller, under row security, in one
+  transaction, with no per-company or per-row access check. Audience `assigned_approver`. Least recently changed first,
+  at most fifty of each:
+  - `requisitions` (list, full), each with `title` (label, `minimum`, sensitive-label screen), `vacancies` (integer,
+    full), `step` (integer, full) and `steps` (integer, full);
+  - `moreRequisitions` (boolean, full);
+  - `offers` (list, full), each with `step` (integer, full) and `steps` (integer, full);
+  - `moreOffers` (boolean, full).
+- **Never sent:** record ids, requisition numbers, the company, the approval round, and anything about an offer beyond
+  its step. The page reads the candidate, the job and the offer's values one offer at a time through `offerForApprover`,
+  which no tool wraps. Decision comments are never read.
+- **Ask on every page.** `/recruitment` is now a menu row with tools, so `lib/ai/page-menu-area.ts` gains it with the key
+  `module_staff`. That makes five closed keys, kept equal to the menu by `test/ask-page.test.ts`. The file is a
+  provider-data transform source, so the transform digest moves. Regenerating the manifest and re-binding
+  `ask_page_turn_v1` are left to the release coordinator.
+- **The HR registers (New Joiners, Leavers) are blocked**, both the row and the owners:
+  - **The row.** It needs `onboardingV9Access`. `onboardingNavigation` works that out in TypeScript from the On/Off
+    Boarding configuration and the actor over several statements, together with
+    `app.onboarding_v9_page_reader()` and `app.lc_v9_off_access()`. No single expression gives it without copying that
+    rule.
+  - **The owners.** `v9Workspace` checks each company in turn (`companySignersTx`) and calls `app.is_admin_for` per
+    company and employment row. `onboardingList` loads the whole configuration and every case without a limit, calling
+    `app.onboarding_current_personnel` for each open case.
+
+  The way forward is a set-based register owner and the row's rule as one definer function, which needs a migration.
+  It is not built here.
+- **The other recruitment staff pages are blocked too.** The overview, job list, requisition list, interview schedule,
+  screening, updates and pipeline counts each check access one company or one row at a time, so they stay pending.
+- **Pending:** the HR registers; every other `/recruitment` read; the offer detail an approver sees; and every
+  recruitment change. Deciding an offer or a requisition is a hiring outcome, always a person's.
+- The new output fields and the moved transform digest change what the model may be given. The staging re-bind for this
+  slice needs the owner's own approval of these fields.

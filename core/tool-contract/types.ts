@@ -17,6 +17,7 @@
  *    `SemanticField`, so there is one vocabulary. A field with no class is removed (fail closed).
  *
  * Types and frozen constants only: no session, read or effect. Nothing at run time uses this module yet. */
+import type {SQL} from 'drizzle-orm';
 import type {z} from 'zod';
 import type {SessionContext,Tx} from '../../db/client';
 import type {Audience,OwnerAnchor} from '../semantic-model/types';
@@ -191,3 +192,15 @@ export type ToolReadResult=
  * no pattern form on purpose: a new export whose name merely looks like the others (another `...Tx`) is not covered
  * until someone lists it. */
 export type ToolInternalRule=Readonly<{reason:string;names:readonly string[]}>;
+
+/** AI-native rebuild P3-4 — a module's staff menu row: the one row a module's own staff pages hang from (Recruitment's
+ * /recruitment), with the menu's own rule for it, handed over by the pack that owns the rule (the kernel imports no pack).
+ * The menu shows the row when `shown` holds for the session, or else when `presence` answers true. Both are the owners
+ * the shell itself asks for that row; neither is a copy:
+ *  - `href`      the row, exactly as the shell inventory spells it;
+ *  - `shown`     the session-only part of the rule (grants, roles): no query;
+ *  - `presence`  the rest of the rule as ONE boolean SQL expression, run as the caller under tenant isolation and row
+ *                security, or null when the session cannot have it (no login). The tool catalogue joins it, as a column,
+ *                to its one session statement (core/tool-catalogue/caller.ts step 3): never a query of its own.
+ * Like every menu area it only hides. The owner's guard and row security still decide every call. */
+export type ToolStaffRow=Readonly<{href:string;shown:(ctx:SessionContext)=>boolean;presence:(ctx:SessionContext)=>SQL|null}>;

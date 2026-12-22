@@ -8,7 +8,10 @@
  *  - 'withdraw' an approved overtime plan of the day is bound to another employer or another dated Overtime Setting than the one
  *               in force for the day (policy-plan-input.ts refuses it as policyBindingUnavailable). A plan older than the first
  *               setting is not one of them: it keeps its day on the older calculation (policy-selection.ts);
- *  - 'correct'  a clock-in or clock-out is missing.
+ *  - 'correct'  a clock-in or clock-out is missing;
+ *  - 'range'    the day's minutes lie beyond the last range of its Overtime Pattern (94b2edd0), as the current calculation recorded.
+ *               Only a company that takes its rules from patterns has it. A changed pattern never starts in the past, so it counts
+ *               later days and leaves this one as it is.
  * A day none of them explains is left out, and the reader is told every remedy. Read-only, two statements whatever the number of
  * days (a refusal shows ten), under the caller's own row access. Requests matter only where the setting pays by them.
  */
@@ -37,11 +40,15 @@ export async function heldOvertimeRemediesTx(tx:Tx,ctx:SessionContext,days:reado
       and (attendance_policy_request_contract.company_id is distinct from chosen.company_id
        or attendance_policy_request_contract.policy_binding->>'revisionId' is distinct from chosen.id::text)
       and not ${legacyAttendancePolicyAdmissionSql(ctx,{companyId:sql`chosen.company_id`,ruleId:sql`chosen.rule_id`,date:sql`a.attendance_date`})}) as withdraw,
-   not recorded.elsewhere and a.attested_work_correction_id is null and (a.check_in_at is null or a.check_out_at is null) as correct
+   not recorded.elsewhere and a.attested_work_correction_id is null and (a.check_in_at is null or a.check_out_at is null) as correct,
+   not recorded.elsewhere and coalesce(recorded.reason='rangeNotCovered',false) as range
   from jsonb_to_recordset(${JSON.stringify(points)}::jsonb) as d("employmentId" uuid,date date,"companyId" uuid)
   join public.attendance a on a.tenant_id=${ctx.tenantId}::uuid and a.employment_id=d."employmentId" and a.attendance_date=d.date
   cross join lateral (select exists(select 1 from public.attendance_overtime_source o where o.tenant_id=a.tenant_id and o.employment_id=a.employment_id
-     and o.attendance_date=a.attendance_date and o.company_id<>d."companyId") as elsewhere) recorded
+     and o.attendance_date=a.attendance_date and o.company_id<>d."companyId") as elsewhere,
+    (select e.evidence#>>'{policyExecutionProposal,duration,reason}' from public.attendance_overtime_source o
+     join public.attendance_overtime_calculation_evidence e on e.calculation_id=o.current_calculation_id
+     where o.tenant_id=a.tenant_id and o.employment_id=a.employment_id and o.attendance_date=a.attendance_date) as reason) recorded
   left join lateral (select r.id,r.company_id,r.rule_id,
      r.policy#>>'{overtime,enabled}'='true' and (r.policy#>>'{overtime,approval}'='manual' or r.policy#>>'{overtime,autoMethod}'<>'actual') as by_request
     from public.attendance_group_policy_revision r where r.tenant_id=a.tenant_id and r.company_id=d."companyId"

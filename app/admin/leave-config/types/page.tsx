@@ -57,6 +57,9 @@ import { LeaveTypeSetup } from './setup/leave-type-setup';
 import { LeaveTypeApprovalRules, type ApprovalRulesEditorData, type LeaveRuleRowData } from './approval-rules-editor';
 import { LEAVE_APPROVAL_FALLBACK_CHAIN, leaveRuleCatalogue, leaveRuleEmployeeLabels, loadLeaveTypeRulesView } from '@/core/leave-approval-rules';
 import { listApprovalTemplates } from '@/core/leave-approval-template';
+import { listUnpaidPayItemChoices } from '@/core/leave-unpaid-pay-item';
+import { PayrollImpactItems } from './payroll-impact-items';
+import { tableCarryCardHref } from '../entitlement-tables/table-carry-card';
 import { leaveRuleGroups } from '@/lib/leave-approval-rules';
 import { approvalTemplateLabels } from '../approval-chains/labels';
 import { levelsSummary } from '../approval-chains/page-data';
@@ -206,6 +209,20 @@ export default async function LeaveConfigTypesPage({
     listLeaveTypeApplicationRules(s),
   ]);
   const applicationRulesById = new Map(applicationRules.map((r) => [r.id, r]));
+  // a32e894e Stage 3 — the deduction pay items Unpaid Leave may be shown under: one read, only on the Payroll Impact tab.
+  /**
+   * a32e894e Stage 3 — the Payroll Impact tab's pay items, RESOLVED HERE per type (the approval read-out's pattern,
+   * Stage 1): an async server component is never handed down through a non-children prop of the client tabs. The
+   * choices are read once for the page; `PayrollImpactItems` only awaits its translations. Payroll view only.
+   */
+  const unpaidPayItemChoices = view === 'payroll' ? await listUnpaidPayItemChoices(s) : [];
+  const payrollItemsNodes = new Map<string, ReactNode>(
+    view === 'payroll'
+      ? await Promise.all(
+          types.map(async (lt) => [lt.id, await PayrollImpactItems({ typeId: lt.id, current: lt.unpaidPayItemId ?? null, choices: unpaidPayItemChoices })] as const),
+        )
+      : [],
+  );
   // AI-native S6b: every type's "Keep this type's name from the AI" mark, in one read for the whole list.
   const aiMarks = await readTypeSensitivity(s, types.map((lt) => ({ kind: 'leave_type' as const, id: lt.id })));
 
@@ -355,15 +372,15 @@ export default async function LeaveConfigTypesPage({
       leaveRuleEmployeeLabels(s, namedEmployees),
       approvalTemplateLabels(),
     ]);
-    const orLabel = approvalLabels.preview.orLabel;
+    const words = approvalLabels.words;
     rulesData = {
       ...catalogue,
       active: true,
       adminCompanyIds: rulesView.adminCompanyIds,
       templates: templates.map((x) => ({ id: x.id, name: x.name, active: x.active, isTenantDefault: x.isTenantDefault,
-        summary: levelsSummary(x, approvalLabels.kindLabels, orLabel, () => null) })),
+        summary: levelsSummary(x, approvalLabels.kindLabels, words, () => null) })),
       employees,
-      fallbackSummary: levelsSummary({ levels: [...LEAVE_APPROVAL_FALLBACK_CHAIN] }, approvalLabels.kindLabels, orLabel, () => null),
+      fallbackSummary: levelsSummary({ levels: [...LEAVE_APPROVAL_FALLBACK_CHAIN] }, approvalLabels.kindLabels, words, () => null),
       previewLabels: approvalLabels.preview,
     };
   }
@@ -810,6 +827,8 @@ export default async function LeaveConfigTypesPage({
                   openTab={openStepFor(lt.id)}
                   accrualPointer={accrualPointer}
                   reviewSection={view === 'policy' ? reviewSectionFor(lt) : null}
+                  payrollItemsSection={payrollItemsNodes.get(lt.id) ?? null}
+                  carryTablesHref={tableCarryCardHref(lt.id)}
                   archiveCheckHref={view === 'type' ? typeHref(lt.id, `archiveCheck=${lt.id}`) : undefined}
                   duplicateHref={view === 'type' ? typeHref(lt.id, `duplicate=${lt.id}`) : undefined}
                   /* a6fe37fc Round 4 — tab 5's read-out, sliced per type from the ONE rule set read

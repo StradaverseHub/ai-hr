@@ -14,7 +14,7 @@ import {requirePackFor} from '../../localization/registry';
 import {prepareOvertimeStarter} from '../../lib/overtime-pattern-starters';
 import {withOvertimeDayTypes} from '../../lib/overtime-pattern-guided';
 import {blankOvertimePattern} from '../../lib/overtime-pattern-editor-scope';
-import {overtimeSettingsToDefinition} from '../../lib/overtime-pattern-settings';
+import {overtimeSettingsToDefinition,type OvertimeSettings} from '../../lib/overtime-pattern-settings';
 import type {OvertimePatternCalculationRules} from '../../lib/overtime-pattern-calculation-rules';
 import type {OvertimeRulesPlanGroup,OvertimeRulesPlanPattern} from '../../lib/overtime-rules-comparison';
 import {ATTENDANCE_POLICY_DAY_CLASSES,attendanceGroupPolicyV2From,type AttendanceGroupPolicy,type AttendanceGroupPolicyV2} from '../../lib/attendance-group-policy';
@@ -33,19 +33,21 @@ export async function overtimeEarning(f:FixtureScope){
  return (await createPayComponent(f.ctx,{...seed,code:'RULES_OT',name:'Fictional rules overtime',label:'Fictional rules overtime'})).id;
 }
 /** A Pay Item that Payroll prices by the hour: a pattern posts it a quantity, never an amount. */
-export async function hourlyEarning(f:FixtureScope,name='Fictional overtime by the hour'){
+export async function hourlyEarning(f:FixtureScope,name='Fictional overtime by the hour'){return pricedEarning(f,{code:'RULES_OTH',name,rule:{kind:'per_hour',rate:40}});}
+export async function pricedEarning(f:FixtureScope,p:{code:string;name:string;rule:s.PayRule}){
  const pack=requirePackFor('MY'),seed=pack.payComponents.defaults.find(row=>row.code===pack.payComponents.backfillCodes.overtime)!;
- return (await createPayComponent(f.ctx,{...seed,code:'RULES_OTH',name,label:name,prorates:false,rule:{kind:'per_hour',rate:40},displayCategory:'overtime'})).id;
+ return (await createPayComponent(f.ctx,{...seed,code:p.code,name:p.name,label:p.name,prorates:false,rule:p.rule,displayCategory:'overtime'})).id;
 }
 /** An active pattern from `from`. `rules` null leaves Step 3 unsaved; `dayTypes` omitted includes every day. */
 export async function rulesPattern(f:FixtureScope,p:{earningId:string;name:string;rules:OvertimePatternCalculationRules|null;hourly?:string;dayTypes?:string[];from?:string;companyIds?:string[];companyId?:string;
- /** Pays through a Pay Item priced by the hour (hourlyEarning). */hours?:boolean}){
+ /** Pays through a Pay Item priced by the hour (hourlyEarning). */hours?:boolean;/** The whole range table, with its own Pay Items. */ranges?:OvertimeSettings}){
  let definition=prepareOvertimeStarter('ot15','day','earliest');definition.currency={code:'MYR',minorScale:2};
  definition.eligibility={id:'eligible',type:'constant',value:true};definition.rates[0].when={id:'rate_eligible',type:'constant',value:true};
  const tier=definition.rates[0].tiers[0];tier.mapping={earningItemId:p.earningId,currency:'MYR'};
  if(tier.payment.method!=='hourly')throw Error('Retain the standard fixture formula');
  tier.payment.rate={id:'fictional_hourly',unit:'moneyPerHour',type:'literal',value:p.hourly??'12',currency:'MYR'};
- if(p.hours)definition=overtimeSettingsToDefinition(withOvertimeDayTypes(blankOvertimePattern({code:'MYR',minorScale:2}),['workday','off_day','rest_day','holiday']),{rows:[{from:'0',to:'',rounding:'none',roundTo:'',unit:'hours',earningItemId:p.earningId,remark:''}],dayHours:''});
+ const ranges=p.ranges??(p.hours?{rows:[{from:'0',to:'',rounding:'none' as const,roundTo:'',unit:'hours' as const,earningItemId:p.earningId,remark:''}],dayHours:''}:null);
+ if(ranges)definition=overtimeSettingsToDefinition(withOvertimeDayTypes(blankOvertimePattern({code:'MYR',minorScale:2}),['workday','off_day','rest_day','holiday']),ranges);
  if(p.dayTypes)definition=withOvertimeDayTypes(definition,p.dayTypes);
  if(p.rules)definition.calculationRules=p.rules;
  const creationCompanyId=p.companyId??f.b.companyId;

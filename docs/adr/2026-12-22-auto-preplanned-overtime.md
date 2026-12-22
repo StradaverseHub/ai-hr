@@ -84,6 +84,12 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
     entered keeps its record under the former employer (0551), and every one of those steps is refused for it or changes nothing.
     Only the transfer frees it, so the text names that alone: change its Effective Date to a later day, or roll it back. A day no
     record explains is told the first three, and that saving the day counts it again.
+    A day longer than the last range of its Overtime Pattern (94b2edd0, `rangeNotCovered`, only where the rules come from patterns)
+    is read from the calculation the Attendance owner already recorded. The text says to correct the clock times or the approved
+    overtime if they are wrong, and to leave the last "To" blank for later days. It also says that a changed pattern starts today at
+    the earliest and does not change an earlier day: activation, assignment and the database (0551) refuse a past start, and
+    counting the day again uses the version of that day. When the times are right and overtime is paid on them, no step frees such a
+    day; how it is paid is with the owner, and the text does not claim one.
 17. **An overtime request that ends counts its day again.** Until now only a plan filed under an Auto setting that pays by
     approval did. Withdrawing any other approved request left the day refused, or on the older calculation; and a request that still
     waited on a day already worked made the day refused, which stayed so after the request was rejected or withdrawn. Either way the

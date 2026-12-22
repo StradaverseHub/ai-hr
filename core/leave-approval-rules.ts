@@ -39,7 +39,7 @@ import {
   leaveType,
 } from '../db/schema';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { levelKey, sanitizeApprovalLevels, type ApprovalLevel } from '../lib/leave-approval-kinds';
+import { approvalChainKey, sanitizeApprovalLevels, type ApprovalLevel } from '../lib/leave-approval-kinds';
 import {
   LeaveRuleError,
   canonicalCriteria,
@@ -509,8 +509,8 @@ async function buildAndProveTx(tx: Tx, ctx: SessionContext, companyIds: string[]
   // (or the built-in chain's template).
   const templateFor = new Map<string, string>();
   const ensureLevelsTemplate = async (levels: ApprovalLevel[]): Promise<string> => {
-    const want = levels.map(levelKey).join('|');
-    for (const [id, lv] of templates.levels) if (lv.map(levelKey).join('|') === want && templates.ccKey.get(id) === '[]') return id;
+    const want = approvalChainKey(levels);
+    for (const [id, lv] of templates.levels) if (approvalChainKey(lv) === want && templates.ccKey.get(id) === '[]') return id;
     const taken = new Set((await tx.select({ name: leaveApprovalTemplate.name }).from(leaveApprovalTemplate).where(eq(leaveApprovalTemplate.active, true))).map((t) => t.name.toLowerCase()));
     const base = levels.map((l) => l.kind.replace(/_/g, ' ')).join(' → ');
     let name = base; for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (${n})`;
@@ -602,7 +602,7 @@ async function buildAndProveTx(tx: Tx, ctx: SessionContext, companyIds: string[]
     if (d.source === 'tenant-default' && templates.tenantDefaultId) return templates.ccKey.get(templates.tenantDefaultId) ?? '[]';
     return '[]';
   };
-  const chainKey = (levels: readonly ApprovalLevel[], cc: string) => `${levels.map(levelKey).join(' → ')} | cc ${cc}`;
+  const chainKey = (levels: readonly ApprovalLevel[], cc: string) => `${approvalChainKey(levels)} | cc ${cc}`;
   // Employments with the same old attributes and the same set of reached lines route identically: evaluate each such
   // signature once (the employment count only multiplies the cases counted).
   const signatures = new Map<string, { s: (typeof subjects)[number]; attrs: ApprovalMatchAttrs; count: number }>();

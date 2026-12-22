@@ -72,6 +72,8 @@ export type NotificationReadResult = z.infer<typeof NotificationReadResult>;
  * which the app must never present as "nothing needs you".
  *   tasks — the length of the v2 task list (the web inbox's own owner, listPendingTasks), the approvals screen's count
  *   inbox — the caller's unread notifications; `enabled: false` when the Notifications module is off
+ *   ask   — AI-native P2-8: whether Today offers Ask (lib/mobile-api/v2/ask.ts). `enabled: true` only when the Ask path
+ *           covers the person's company and the conversation is open to them; each question is still checked again
  */
 const unavailable = z.object({ status: z.literal('unavailable') });
 export const HomeSummaryV2 = z.object({
@@ -86,5 +88,7 @@ export const HomeSummaryV2 = z.object({
     unavailable,
   ]).optional(),
   inbox: z.discriminatedUnion('status', [z.object({ status: z.literal('ok'), enabled: z.boolean(), unreadCount: count }), unavailable]),
+  // Additive, as loopActions: an installed client ignores it.
+  ask: z.discriminatedUnion('status', [z.object({ status: z.literal('ok'), enabled: z.boolean() }), unavailable]).optional(),
 });
 export type HomeSummaryV2 = z.infer<typeof HomeSummaryV2>;

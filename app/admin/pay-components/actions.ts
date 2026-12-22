@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { getBrowserCommandSession,getSession } from '@/lib/session';
-import { isAdmin } from '@/lib/authz';
+import { isAdmin, requireAdmin } from '@/lib/authz';
 import {
   archivePayComponent,
   createPayComponent,
@@ -377,7 +377,7 @@ export async function archiveComponentAction(formData: FormData) {
 
 /** Hard delete (guarded). Friendly message when the component is still referenced (#21). */
 export async function deleteComponentAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   const t = await getTranslations('payComponents');
   try {
     await deletePayComponent(s, String(formData.get('id')));

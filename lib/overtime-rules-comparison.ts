@@ -9,8 +9,9 @@ export const OVERTIME_RULES_COMPARISON_JOB='overtime_rules_comparison';
  * from; `notPriced`: the minutes are known, the money is not. */
 export const OVERTIME_DAY_UNAVAILABLE=['noSetting','manualThen','noPattern','patternConflict','rulesMissing','dayChanged','notPriced','notRecalculated'] as const;
 export type OvertimeDayUnavailable=typeof OVERTIME_DAY_UNAVAILABLE[number];
-/** Overtime of one pay item that Payroll prices from minutes, hours or days: the quantity paid, and with the pattern's rules. */
-export type OvertimeRulesQuantity={componentId:string;unit:'minutes'|'hours'|'days';paid:number;proposed:number};
+/** Overtime of one pay item that Payroll prices from minutes, hours or days: the quantity paid, and with the pattern's rules. `paid`
+ * is null when a day's overtime was recorded without an amount, so what was paid is not known. */
+export type OvertimeRulesQuantity={componentId:string;unit:'minutes'|'hours'|'days';paid:number|null;proposed:number};
 /** One recorded day compared (packs/attendance/overtime-comparison.ts). Money is in minor units of the company's currency; null
  * when it is not known, as for a day with `quantities`, which only Payroll prices. A day with no proposed minutes was not
  * compared: `reason` says why. `groupId` is the Schedule Group the day belongs to. */
@@ -28,6 +29,9 @@ const notCompared=(day:OvertimeComparedDay)=>day.proposedMinutes===null;
 const wasPaid=(day:OvertimeComparedDay)=>day.paidMinutes>0||day.paidMinorUnits!==0;
 const dayDiffers=(day:OvertimeComparedDay)=>notCompared(day)?wasPaid(day):day.amount!=='same'||day.proposedMinutes!==day.paidMinutes;
 const rounded=(value:number)=>Math.round(value*10_000)/10_000;
+/** Whether a compared day's amount is known: as money, or as quantities that Payroll prices. */
+const paidKnown=(day:OvertimeComparedDay)=>day.paidMinorUnits!==null||!!day.quantities?.length&&day.quantities.every(row=>row.paid!==null);
+const proposedKnown=(day:OvertimeComparedDay)=>day.proposedMinorUnits!==null||!!day.quantities?.length;
 /** An employee's month from its days. Only a day with proposed minutes is a compared day. Every other day is counted with its
  * reason, never as "no difference"; when something was paid for it, it is listed as well and needs a reason to be accepted. */
 export function overtimeRulesMonth(all:readonly OvertimeComparedDay[]):OvertimeRulesMonth{
@@ -37,9 +41,12 @@ export function overtimeRulesMonth(all:readonly OvertimeComparedDay[]):OvertimeR
  const left:OvertimeRulesNotCompared={},groupDays:Record<string,number>={},quantities=new Map<string,OvertimeRulesQuantity>();
  for(const day of all)if(notCompared(day)&&day.reason)left[day.reason]=(left[day.reason]??0)+1;
  for(const day of compared)if(day.groupId)groupDays[day.groupId]=(groupDays[day.groupId]??0)+1;
- for(const row of days.flatMap(day=>day.quantities??[])){
-  const key=row.componentId+':'+row.unit,total=quantities.get(key)??{...row,paid:0,proposed:0};
-  quantities.set(key,{...total,paid:total.paid+row.paid,proposed:total.proposed+row.proposed});
+ // Quantities are the month's totals: one day without a proposed amount leaves none, and one day whose paid amount is not known
+ // leaves the paid total unknown, never smaller than it was.
+ const allPaid=days.every(paidKnown);
+ if(days.every(proposedKnown))for(const row of days.flatMap(day=>day.quantities??[])){
+  const key=row.componentId+':'+row.unit,total=quantities.get(key)??{...row,paid:allPaid?0:null,proposed:0};
+  quantities.set(key,{...total,paid:total.paid===null||row.paid===null?null:total.paid+row.paid,proposed:total.proposed+row.proposed});
  }
  return {paidMinutes:Math.round(sum(day=>day.paidMinutes)),proposedMinutes:Math.round(sum(day=>day.proposedMinutes)),daysCompared:compared.length,
   daysDiffering:differing.length,daysUnavailable:days.filter(day=>day.reason!==undefined).length,
@@ -47,7 +54,7 @@ export function overtimeRulesMonth(all:readonly OvertimeComparedDay[]):OvertimeR
   paidMinorUnits:days.some(day=>day.paidMinorUnits===null)?null:sum(day=>day.paidMinorUnits),
   proposedMinorUnits:days.some(day=>day.proposedMinorUnits===null)?null:sum(day=>day.proposedMinorUnits),
   days:differing.map(({date,paidMinutes,proposedMinutes,amount,reason})=>({date,paidMinutes,proposedMinutes,amount,...(reason?{reason}:{})})).slice(0,31),
-  notCompared:left,groupDays,quantities:[...quantities.values()].map(row=>({...row,paid:rounded(row.paid),proposed:rounded(row.proposed)}))
+  notCompared:left,groupDays,quantities:[...quantities.values()].map(row=>({...row,paid:row.paid===null?null:rounded(row.paid),proposed:rounded(row.proposed)}))
    .sort((a,b)=>a.componentId<b.componentId?-1:a.componentId>b.componentId?1:a.unit<b.unit?-1:1)};
 }
 

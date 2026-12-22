@@ -1050,7 +1050,7 @@ describe('administration-scope fast path (9660)',()=>{
   // The first-call bound at installation scale, in the same run: a fictional tenant of 5,000 companies (a root, 50
   // groups, 4,949 companies under them), 1,000 of them each asked once in one transaction (a screen whose rows spread
   // over many companies: every call is a pair's first, so the memo only costs), for a grant at the root (every walk
-  // climbs to it) and at one group; previous body against served, best of five rounds alternated.
+  // climbs to it) and at one group; previous body against served, best of the rounds alternated (below).
   const scaleTenant=randomUUID();
   // The company table and its indexes, as later files in this worker's database will find them: the cleanup below must
   // leave them no larger (a deeper index or dead pages would change their plans and buffer counts).
@@ -1072,6 +1072,9 @@ describe('administration-scope fast path (9660)',()=>{
      perform ${CLEAR_MEMO_SQL}; t0:=clock_timestamp();
      foreach r in array '${pgArray(scaleCalls)}'::uuid[] loop if ${through==='direct'?'app.is_admin_for(r)':'app.zz_admin_scope_cost_caller(r)'} then v:=v+1; end if; end loop;
      perform set_config('aihr.loop_ms',extract(epoch from clock_timestamp()-t0)::text,true),set_config('aihr.loop_visible',v::text,true); end $loop$`;
+   // Each transaction: one warm-up loop, then SCALE_LOOPS measured loops (each clears the memo first, so every one is
+   // 1,000 first calls), the fastest kept; over SCALE_ROUNDS rounds alternated below, the fastest of all of them per arm.
+   const SCALE_LOOPS=3,SCALE_ROUNDS=6;
    const scaleMeasure=(grant:string,variant:'previous'|'installed',through:'direct'|'replanned')=>rolledBack(async tx=>{
     if(scaleVariants[variant])await tx.unsafe(scaleVariants[variant]);
     await tx.unsafe(caller('is_admin_for'));
@@ -1083,9 +1086,14 @@ describe('administration-scope fast path (9660)',()=>{
     await claims(tx,{tenantId:scaleTenant,userId:b.adminUserId,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:grant}]} as SessionContext);
     await tx`set local role ai_hr_app`;
     await tx.unsafe(scaleLoop(through));
-    await tx.unsafe(scaleLoop(through));
-    const[x]=await tx<{ms:string;visible:string}[]>`select current_setting('aihr.loop_ms') as ms,current_setting('aihr.loop_visible') as visible`;
-    return{ms:Number(x.ms)*1000,visible:Number(x.visible),memo:memoUsed(await readMemo(tx))};
+    let ms=Infinity;const visible=new Set<number>();
+    for(let loop=0;loop<SCALE_LOOPS;loop++){
+     await tx.unsafe(scaleLoop(through));
+     const[x]=await tx<{ms:string;visible:string}[]>`select current_setting('aihr.loop_ms') as ms,current_setting('aihr.loop_visible') as visible`;
+     ms=Math.min(ms,Number(x.ms)*1000);visible.add(Number(x.visible));
+    }
+    // Every loop must give the same answers; a difference between them fails the visible comparison below.
+    return{ms,visible:visible.size===1?[...visible][0]:-1,memo:memoUsed(await readMemo(tx))};
    });
    // The first calls' path at this scale, counted for the root grant (deterministic): served, each call enters the
    // served path once where the previous body walks, and reads the serve decision and the epoch once each, and its walk scans no more company and
@@ -1119,23 +1127,25 @@ describe('administration-scope fast path (9660)',()=>{
    const walkScans=(x:{scans:Record<string,number>})=>(x.scans.company??0)+(x.scans.company_organisation_mapping??0);
    expect(walkScans(prevPath)).toBeGreaterThan(0);
    expect(walkScans(servedPath)).toBeLessThanOrEqual(walkScans(prevPath));
-   for(const[grantLabel,grant]of [['root',scaleRoot.id],['group',groups[0]]] as const)for(const through of ['direct','replanned'] as const){
-    const key=`${through}|${grantLabel}`;
-    let prevBest:{ms:number;visible:number}|undefined,servedBest:{ms:number;visible:number;memo:boolean}|undefined;
-    // The two alternate which runs first. 10010 diagnosis (17 December 2026): measured previous-then-served every round,
-    // the root grant's ratio ranged 0.97-1.16 on Actions on unchanged code (one run 1.157 against the 1.15 bound);
-    // rotated, 30 iterations of best-of-5 in one job measured 0.884-0.941 (run 49870000374), the same as 9660's served
-    // shape (0.891-0.945), with identical call paths.
-    for(let round=0;round<5;round++){
-     const order=round%2===0?(['previous','installed'] as const):(['installed','previous'] as const);
-     for(const variant of order){
-      const m=await scaleMeasure(grant,variant,through);
-      if(variant==='previous'){if(!prevBest||m.ms<prevBest.ms)prevBest=m;}
-      else if(!servedBest||m.ms<servedBest.ms)servedBest=m as {ms:number;visible:number;memo:boolean};
-     }
+   // The two alternate which runs first. 10010 diagnosis (17 December 2026): measured previous-then-served every round,
+   // the root grant's ratio ranged 0.97-1.16 on Actions on unchanged code (one run 1.157 against the 1.15 bound);
+   // rotated, 30 iterations of best-of-5 in one job measured 0.884-0.941 (run 49870000374), the same as 9660's served
+   // shape (0.891-0.945), with identical call paths. Batch27 (22 December 2026): the replanned root grant measured
+   // 0.978, 0.984 and 1.072 in full gates and once 1.211 (run 51077076823; 1.15 is the bound) on unchanged code, measured
+   // while another file of the job was replaying migrations; now best of SCALE_ROUNDS x SCALE_LOOPS loops per arm, an
+   // even number of rounds so each arm runs first equally often, and each round measures every case, so each case's
+   // rounds spread over the whole of this part instead of a few seconds of it.
+   const SCALE_CASES=([['root',scaleRoot.id],['group',groups[0]]] as const).flatMap(([grantLabel,grant])=>(['direct','replanned'] as const).map(through=>({key:`${through}|${grantLabel}`,grant,through})));
+   const prevBest:Record<string,{ms:number;visible:number}|undefined>={},servedBest:Record<string,{ms:number;visible:number;memo:boolean}|undefined>={};
+   for(let round=0;round<SCALE_ROUNDS;round++)for(const{key,grant,through}of SCALE_CASES){
+    const order=round%2===0?(['previous','installed'] as const):(['installed','previous'] as const);
+    for(const variant of order){
+     const m=await scaleMeasure(grant,variant,through);
+     if(variant==='previous'){const p=prevBest[key];if(!p||m.ms<p.ms)prevBest[key]=m;}
+     else{const s=servedBest[key];if(!s||m.ms<s.ms)servedBest[key]=m;}
     }
-    scaleResults[key]={previous:prevBest!,served:servedBest!};
    }
+   for(const{key}of SCALE_CASES)scaleResults[key]={previous:prevBest[key]!,served:servedBest[key]!};
   }finally{
    await owner.client`delete from payroll_read_access_tenant where tenant_id=${scaleTenant}::uuid`;
    await owner.client`delete from company where tenant_id=${scaleTenant}::uuid and parent_company_id is not null and id not in (select parent_company_id from company where tenant_id=${scaleTenant}::uuid and parent_company_id is not null)`;

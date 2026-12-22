@@ -1,0 +1,59 @@
+[
+ {
+  "name": "rewards.reviews_waiting",
+  "pack": "rewards",
+  "effect": "read",
+  "purpose": "The reward reviews waiting at the caller's own approval step, as the Rewards card of Approvals lists them: each review's kind, step, business unit, cycle, company and step due date, oldest first, at most fifty. No pay, budget, recommendation, person or typed reason.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "reviews",
+     "disclosure": "full"
+    },
+    {
+     "path": "reviews.kind",
+     "disclosure": "full"
+    },
+    {
+     "path": "reviews.stage",
+     "disclosure": "full"
+    },
+    {
+     "path": "reviews.businessUnit",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "reviews.cycle",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "reviews.company",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "reviews.dueOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "reviews.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "waiting",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ }
+]

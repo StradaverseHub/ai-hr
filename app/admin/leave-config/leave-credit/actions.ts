@@ -13,7 +13,7 @@
  * and the unused/unexpired rule for reversal. `requireAdmin` is this surface's own guard, not the authority:
  * a server action is one POST away from being called directly.
  *
- * The policy form on the Rules tab still posts `setToilPolicyAction` in app/admin/actions.ts, and the two
+ * The policy form (Leave › Settings › Replacement Credit Configuration) still posts `setToilPolicyAction` in app/admin/actions.ts, and the two
  * settlement sweeps still post `runToilExpiryAction` / `closeReplacementLeaveYearAction` there; their return
  * addresses were repointed at this page in the same commit.
  */
