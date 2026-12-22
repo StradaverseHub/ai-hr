@@ -309,8 +309,8 @@ describe('a company job that fails inside a wizard run group renders as its reas
       insert into person(tenant_id,full_name,primary_email)
       select ${base.tenantId}::uuid,'Held Employee '||lpad(n::text,3,'0'),'held-'||n||'@fixture.invalid' from generate_series(1,${EMPLOYEES}::int) n returning id,full_name
     ), hired as (
-      insert into employment(tenant_id,person_id,company_id,department_id,employee_code,hired_on)
-      select ${base.tenantId}::uuid,id,${companyB}::uuid,${deptB}::uuid,'HELD'||right(full_name,3),'2026-01-01'::date from people returning id
+      insert into employment(tenant_id,person_id,company_id,employee_code,hired_on)
+      select ${base.tenantId}::uuid,id,${companyB}::uuid,'HELD'||right(full_name,3),'2026-01-01'::date from people returning id
     ), salaried as (
       insert into compensation(tenant_id,employment_id,basic_salary,valid_from) select ${base.tenantId}::uuid,id,4000,'2026-01-01'::date from hired returning employment_id
     ) insert into attendance(tenant_id,employment_id,attendance_date,status,calc_trace)

@@ -116,7 +116,9 @@ describe('a Replacement Credit claim and a waiting auto plan',()=>{
   const {me,employmentId,claim,plan}=await claiming();
   await decideReplacementLeaveRequest(ctx,{requestId:claim.requestId,decision:'rejected'});
   await decide(plan.id,'approved');
-  expect(await dayOf(employmentId,MONDAY)).toMatchObject({otMinutes:180});
+  expect(planOn(await autoPlansOf(employmentId),MONDAY).status).toBe('approved');
+  // 16:00 to 20:00 as clocked: without an Overtime Setting or an attendance policy an approval counts the calculated minutes.
+  expect(await dayOf(employmentId,MONDAY)).toMatchObject({otMinutes:240});
   await expect(claimFor(me,employmentId,MONDAY)).rejects.toBeInstanceOf(ClaimOverlapError);
  },240_000);
 });
