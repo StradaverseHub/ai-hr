@@ -129,3 +129,23 @@ A hardening pass on the *already-gated* TOIL path (not a new feature). The §2 s
 - **(a) Where the policy is edited.** The per-company policy form is **Leave > Settings > Replacement Credit Configuration** (`/admin/leave-config/leave-credit/rules`, the address it already had). Leave > HR > Replacement Credit is the list of credits. The Settings card is hidden without the `toil` module by the same check the sidebar uses; the page and `setToilPolicy` refuse on their own.
 - **(b) Two expiry counts, one box.** The form shows the count of the chosen unit. The other count is posted from a hidden input exactly as stored, because the form is absolute-set. `resolveExpiry` remains the only reader of the unit and the two counts, and a credit's `expires_on` is still frozen when it is granted.
 - **(c) One source for the tiers.** `extendedHoursPolicyForCompanyTx` (`core/toil.ts`) is the only read of the half-day, full-day, break and grace figures. The request form's credit per row, its total, the rule sentence under the total, the submission and the approval all use what it returns, through `leaveCreditWindowCredit`. A future Replacement Leave configuration replaces that one function; the form, the approval and this sentence follow it.
+
+## 10. Addendum — an employee's request takes its times from attendance (board 29246f3d Point 2, 22 December 2026)
+
+**This narrows the r353 / cbfa8b0b decision** that the window an employee types is the claim. It holds now only where a person who decides the credit types it: HR's Add Replacement Credit. An employee's own request reads its window from attendance and has nothing to type. The reason r353 gave (an attendance row is routinely missing or wrong, and a silent "no credit" is worse than asking a human) is met another way: the date is refused in words, and the correction is made in Attendance, where it is approved and recorded.
+
+Owner decisions of 22 December 2026:
+
+- **D4, "Correct attendance first".** A date with no clock-in or no clock-out cannot be claimed until an attendance correction is approved. The refusal names every such date and applies to the whole request.
+- **D5.** HR's Add Replacement Credit keeps its typed times, with the attendance record shown beside them. The approver-only check described in `lib/extended-hours.ts` still applies there.
+- **D6.** On an ordinary working day the window starts at the scheduled shift end.
+
+What follows from them:
+
+- **(a) One window.** `attendanceClaimWindow` (`lib/extended-hours.ts`) is the only place a day's clocks become a claim: clock-in to clock-out on a rest day, off day or public holiday; shift end to clock-out on an ordinary working day, or clock-in to clock-out for someone who only clocked in after the shift had ended. Without an assigned shift the company's standard end of work is the shift end. A working day with no end at all (a full flexi shift) is refused, and HR can add the credit. Someone who left before the shift ended has an empty window: clocks are placed on the shift's own timeline first, so an end before the start is not read as the next day.
+- **(b) The server derives it; the read-only cells are not the control.** Submission, the approver's queue and the approval each read attendance through the same function (`attendanceLineTx`, `core/replacement-request.ts`). The web action does not read a posted start or end, and the service ignores times, days and hours handed to it by any other caller, the phone included.
+- **(c) Corrected before the approval, the credit follows; after it, nothing moves.** The approval reads attendance again, banks what it shows and stores that on the line. If a clock has since been cleared, the day's kind has changed or too little time is left, the approval is refused and the request stays pending. A banked credit is never recalculated from a later correction.
+- **(d) A request sent before the change keeps its typed times through its approval.** Every request sent after it appends `replacement-leave-request.times-from-attendance` in the transaction that writes the request; the approval looks for that event. The two are never told apart by a date. The marker is an event of its own because `replacement-leave-request.submitted` allows no extra key (migration 0622), and no migration was needed.
+- **(e) Overtime Patterns still set the ceiling.** On a day whose overtime is worked out by the new patterns, clocked hours over the proven overtime are credited at the proven overtime. A typed claim over it is refused, because its author can lower it; an attendance window has no author to ask.
+
+`scripts/report-replacement-credit-attendance-times-29246f3d.ts` is the read-only before/after for HR to sign off before release.

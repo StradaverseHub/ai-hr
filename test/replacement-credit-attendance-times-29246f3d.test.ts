@@ -38,8 +38,9 @@ import {
 } from '../core/replacement-request';
 import { submitReplacementLeaveV2 } from '../core/mobile-attendance';
 import { leaveCreditClaimReviewAction, leaveCreditDayFactsAction, submitLeaveCreditRequestAction } from '../app/leave/credit/actions';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { addCalendarMonths, todayInKualaLumpur } from '../lib/hr-date';
 import { formatDmy } from '../lib/date-display';
+import { formatAttendanceTimesReport, reportReplacementCreditAttendanceTimes } from '../scripts/report-replacement-credit-attendance-times-29246f3d';
 
 const TODAY = todayInKualaLumpur();
 const PERIOD = (() => {
@@ -432,5 +433,49 @@ describe('D5 · HR’s Add Replacement Credit', () => {
     });
     expect(granted).toBeTruthy();
     expect(await banked(p)).toMatchObject([{ workedDate: REST[0], days: 1, minutes: 480 }, { workedDate: REST[1], days: 0.5, minutes: 240 }]);
+  });
+});
+
+describe('the before/after report HR signs off before release', () => {
+  it('sets typed times beside attendance’s for the last 90 days, and writes nothing', async () => {
+    const p = await hire('Attendance Times Compared');
+    await onEarlyShift(p);
+    await clock(p, REST[0], '09:00', '13:00');
+    await clock(p, WORKDAY, '06:00', '22:00');
+    await clock(p, REST[2], '08:00', '16:00');
+    const typedDay = (workedDate: string, fromTime: string, toTime: string, days: number, minutes: number): TypedLine =>
+      ({ workedDate, sourceType: 'non_working_day', workedDayKind: 'rest_day', fromTime, toTime, days, minutes });
+    await sentBefore(p, typedDay(REST[0], '08:00', '20:00', 1, 720));
+    await sentBefore(p, typedDay(REST[1], '08:00', '16:00', 1, 480));
+    await sentBefore(p, { workedDate: WORKDAY, sourceType: 'extended_hours', workedDayKind: 'workday', fromTime: '14:00', toTime: '22:00', days: 1, minutes: 480, shiftEnd: '14:00', actualClockOut: '22:00' });
+    await sentBefore(p, typedDay(REST[3], '08:00', '16:00', 1, 480), addCalendarMonths(TODAY, -6));
+    await send(p, [row(REST[2])]);
+    const operator = await createAppUser(b.tenantId, null, 'hr_admin');
+    const stored = async () => ({ requests: await requestsOf(p), lines: await owner.db.select().from(T).where(eq(T.subjectEmploymentId, p.employmentId)).orderBy(T.id), banked: await banked(p) });
+    const before = await stored();
+
+    const report = await reportReplacementCreditAttendanceTimes(owner, { tenantId: b.tenantId, actorUserId: operator, today: TODAY });
+
+    // The request that already took its times from attendance is counted, not compared; the six-month-old one is outside.
+    expect(report.alreadyFromAttendance).toBe(1);
+    const byDate = new Map(report.rows.map((r) => [r.workedDate, r]));
+    expect([...byDate.keys()].sort()).toEqual([REST[0], REST[1], WORKDAY].sort());
+    expect(byDate.get(REST[0])).toMatchObject({ typed: { start: '08:00', end: '20:00' }, attendance: { start: '09:00', end: '13:00' }, before: 1, after: 0.5, refused: null, timesDiffer: true });
+    expect(byDate.get(REST[1])).toMatchObject({ typed: { start: '08:00', end: '16:00' }, attendance: null, before: 1, after: 0, refused: 'noClocking', timesDiffer: true });
+    expect(byDate.get(WORKDAY)).toMatchObject({ typed: { start: '14:00', end: '22:00' }, attendance: { start: '14:00', end: '22:00' }, before: 1, after: 1, refused: null, timesDiffer: false });
+    expect(report.companies).toEqual([{ companyId: b.companyId, dates: 3, timesDiffer: 2, less: 1, more: 0, refused: 1, before: 3, after: 1.5 }]);
+    expect(await stored()).toEqual(before);
+
+    const printed = formatAttendanceTimesReport(report).join('\n');
+    expect(printed).toContain('READ ONLY. Nothing was written.');
+    expect(printed).toContain('refused: no clock-in or clock-out');
+    expect(printed).not.toContain('Attendance Times Compared');
+  });
+
+  it('refuses an operator who would be shown only part of it', async () => {
+    const p = await hire('Attendance Times Narrow');
+    const employee = await createAppUser(b.tenantId, p.personId, 'employee');
+    await expect(reportReplacementCreditAttendanceTimes(owner, { tenantId: b.tenantId, actorUserId: employee, today: TODAY }))
+      .rejects.toThrow('must be an HR administrator of every company');
   });
 });
