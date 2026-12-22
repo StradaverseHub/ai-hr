@@ -52054,6 +52054,7 @@
     "itemComparison": "Pay Item changes",
     "withdrawalHelp": "The effective imported contribution will be withdrawn; audit history is retained.",
     "restoreHelp": "The retained native payroll baseline will be restored as the effective record. Its issued artifacts remain unchanged.",
+    "returnsToRunHelp": "The employee goes back to this month’s payroll run in AIHR, and that run’s figures count again. Issued documents stay unchanged.",
     "before": "Before",
     "after": "After",
     "removed": "Removed",

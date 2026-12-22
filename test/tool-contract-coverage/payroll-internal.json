@@ -257,6 +257,8 @@
  "runPayrollProcessingUnitTx",
  "saveImportedTp3Tx",
  "saveTaxBasisPreviewTx",
+ "settleImportHeldMonthsTx",
+ "settleImportHeldRecalcTx",
  "selectPayslipInformation",
  "simulatePayFormulaTx",
  "stageHistoryBatchTx",

@@ -1,3 +1,23 @@
+# Payroll history: a reverted import returns the employee to the AIHR run, 22 December 2026
+
+Reserve `10400_payroll_history_revert_returns_to_run`, journal index `13800`, timestamp `1795495010400`, SQL SHA-256
+`4d5836f60db6cd68ee5c45d45991c7223022009b553bc93d3c8858abd133a21f`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on main `1e306547ef`, whose journal ends at `10360_person_statutory_admin_scope` (index
+`13760`); another branch claims 10380, so 10400 follows it. Every lower five-digit migration that ships must reach an
+installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner (the owner of the history tables and functions).
+
+Additive: one owner-only table `app.payroll_history_native_return` (row security on, no policy, no application grant), its
+tenant index, three functions (`app.payroll_history_native_return_run`, `app.payroll_history_native_return_record`,
+`app.payroll_history_native_returns`; only the last may be executed by the application) and one AFTER INSERT trigger on
+`payroll_history_import_revision`. Two bodies are restated with one added condition each, guarded by the md5 of the text
+they replace: `app.payroll_history_effective_ids` (6695) and `app.payroll_history_ineffective_compute` (7490). It then
+records the reverts already on file (one record on production on 22 December 2026) and rebuilds the stored history filter
+and run summaries of those tenants. No policy, payslip, revision, snapshot or run row changes; no company/tenant key. The
+trigger and the foreign keys take SHARE ROW EXCLUSIVE on `payroll_history_import_revision` and `tenant` until the batch
+commits; `lock_timeout` 5 s. This entry carries no deployment authority.
+
 # Leave: a half day on the first or last day of a multi-day leave (board b19e17cd, stage 1), 21 December 2026
 
 Reserve `10300_leave_half_day_edge`, journal index `13700`, timestamp `1795495010300`, SQL SHA-256

@@ -52054,6 +52054,7 @@
     "itemComparison": "薪资项目更改",
     "withdrawalHelp": "将撤回当前有效的导入部分，并保留审计历史。",
     "restoreHelp": "将恢复保留的原始薪资基准作为有效记录，已发文件保持不变。",
+    "returnsToRunHelp": "该员工将回到 AIHR 中本月的薪资批次，并重新以该批次的数值为准。已发文件保持不变。",
     "before": "更改前",
     "after": "更改后",
     "removed": "已移除",
