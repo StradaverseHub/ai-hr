@@ -103,7 +103,8 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
         sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        openTab="identity"
+        // 69d66f90 — the Leave Cycle is edited on the Leave Policy page.
+        openTab="entitlement"
         updateTypeAction={noop}
         archiveTypeAction={noop}
         deleteTypeAction={noop}

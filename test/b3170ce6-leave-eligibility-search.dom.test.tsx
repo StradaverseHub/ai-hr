@@ -107,7 +107,10 @@ function mount(loc: Locale, data: LeaveTypeTabsData) {
 
 /** The picker whose caption is `caption`: its trigger is labelled by the caption. */
 const trigger = (form: HTMLFormElement, caption: string) => within(form).getByRole('button', { name: caption });
-const rowNames = () => screen.queryAllByRole('checkbox').map((r) => r.textContent ?? '');
+/** 69d66f90 — every section of the Leave Type page is on screen now (no step buttons), so the rows are read inside the
+ *  eligibility card, where the picker draws them. */
+const eligibilityForm = () => document.querySelector('input[name="eligibility"][value="1"]')!.closest('form') as HTMLFormElement;
+const rowNames = () => within(eligibilityForm()).queryAllByRole('checkbox').map((r) => r.textContent ?? '');
 
 describe('b3170ce6 · the organisation pickers can be searched, in every locale', () => {
   it.each(LOCALES)('%s — Branch has a search box; typing narrows; a non-match says so', async (loc) => {

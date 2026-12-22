@@ -10,7 +10,7 @@ import { ELIGIBILITY_GENDERS, MARITAL_STATUSES } from '@/lib/person-vocabulary';
 import { cn } from '@/lib/utils';
 import { isStatutoryDayCountLeaveType } from '@/lib/leave-statutory';
 import type { LeaveWorkspaceSection, LeaveWorkspaceStep, LeaveWorkspaceView } from '@/lib/leave-configuration-tabs';
-import { LEAVE_WORKSPACE_STEPS, leaveWorkspaceSectionId } from '@/lib/leave-configuration-tabs';
+import { LEAVE_WORKSPACE_STEPS, leaveWorkspaceSectionId, leaveWorkspaceViewOf } from '@/lib/leave-configuration-tabs';
 import { LEAVE_COLOR_TOKENS, LEAVE_ICON_KEYS, leaveVisual, type LeaveColorToken, type LeaveIconKey } from '@/lib/leave-visual';
 import { Button, Field, inputCls } from '@/components/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -479,9 +479,11 @@ export function LeaveTypeTabs({
   /** 808b50ea — the AI name card's form id: the box under Name posts with that card (HTML `form` attribute). */
   const aiFormId = `ai-sensitive-${id}`;
 
-  /** 9fc1a7ab / 69d66f90 — the sections this workspace tab draws, in page order. With no `view` (the component's own
-   *  tests) every tab's sections are drawn, each tab in its own save panel, Payroll Impact's included. */
-  const steps: readonly LeaveWorkspaceStep[] = view ? LEAVE_WORKSPACE_STEPS[view] : [...TAB_KEYS, 'payroll'];
+  /** 9fc1a7ab / 69d66f90 — the sections this workspace tab draws, in page order. The page always names its tab; with no
+   *  `view` (the component's own tests) the tab is the one that draws the section asked for, else Leave Type — one tab,
+   *  one page, one Save, as on the real pages. */
+  const shownView: LeaveWorkspaceView = view ?? leaveWorkspaceViewOf(openTab) ?? 'type';
+  const steps: readonly LeaveWorkspaceStep[] = LEAVE_WORKSPACE_STEPS[shownView];
   /** Drawn: a section of this tab. Every section of the tab is on the page (69d66f90: no step buttons, nothing hidden). */
   const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);
   const typeTabDrawn = drawn('identity') || drawn('eligibility') || drawn('approvers');

@@ -116,10 +116,14 @@ const specialSettingSrc = readFileSync(
 function tabSegment(key: (typeof TABS)[number]): string {
   const start = tabsSrc.indexOf(`{drawn('${key}') && (`);
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
-  const next = TABS.slice(TABS.indexOf(key) + 1)
-    .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
-    .find((i) => i > start);
-  return tabsSrc.slice(start, next ?? tabsSrc.length);
+  // 69d66f90 — the section that follows in the source, whichever it is (the Leave Type sections come first now).
+  const next = Math.min(
+    ...['identity', 'eligibility', 'approvers', 'entitlement', 'application', 'review', 'payroll']
+      .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
+      .filter((i) => i > start),
+    tabsSrc.length,
+  );
+  return tabsSrc.slice(start, next);
 }
 
 /** The two tabs that inherited the Condition step — the successor of the old `essSegment()`. */
@@ -149,25 +153,16 @@ describe('08bc6841 · the Condition step REUSES the SubStepBar (two sub-steps in
     for (const key of ['eligibility', 'application'] as const) {
       expect(tabsSrc.includes(`{drawn('${key}') && (`), `tab '${key}' gated`).toBe(true);
     }
-    // a32e894e Stage 1 — Who is eligible is a section of the stacked Basic Information tab (hidden only where a tab has
-    // step buttons); Leave Application Rules stays a Leave Policy step, shown only while active.
-    expect(tabsSrc.includes(`hidden={hiddenStep('eligibility')}`), `tab 'eligibility' hidden unless active or stacked`).toBe(true);
-    expect(tabsSrc.includes(`hidden={activeTab !== 'application'}`), `tab 'application' hidden unless active`).toBe(true);
+    // 69d66f90 Stage 1 — no step buttons on any tab: Who is eligible is a section of the Leave Type page, Leave Application
+    // Rules a section of the Leave Policy page; neither is hidden.
+    expect(tabsSrc).not.toContain('hiddenStep');
     expect(tabsSrc).not.toContain('<SubStepBar');
     expect(tabsSrc).not.toContain('ESS_SUB_STEP_KEYS');
   });
 
-  it("a browser holding the retired 'ess' step key is REMAPPED onto the tab that inherited it", () => {
-    // The compatible-migration promise, carried across. 'ess' was Condition's historical storage key and
-    // an administrator's browser may still hold it; the new screen sends `ess` → Criteria's tab and each
-    // retired sub-step to the tab that took it, rather than snapping back to tab 1.
-    expect(tabsSrc).toContain("typeof parsed.essSubStep === 'string'");
-    const table = tabsSrc.slice(
-      tabsSrc.indexOf('const RETIRED_ESS_SUB_STEP_TO_TAB'),
-      tabsSrc.indexOf('const RETIRED_ESS_SUB_STEP_TO_TAB') + 400,
-    );
-    expect(table).toMatch(/criteria: 'eligibility'/);
-    expect(table).toMatch(/rules: 'application'/);
+  it("the retired 'ess' step key is no longer read: no step is remembered in the browser (69d66f90)", () => {
+    expect(tabsSrc).not.toContain('RETIRED_ESS_SUB_STEP_TO_TAB');
+    expect(tabsSrc).not.toContain('essSubStep');
   });
 });
 
@@ -450,8 +445,8 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
     // message), where the approved plan and its mockup place it.
     //
     // 0a9934e0 stage 1 (owner-approved plan) takes FOUR away: Maximum Consecutive Leave, Backdated leave, Advance
-    // notice and Day Type Inclusion MOVED to Step 1 (one place to edit each), leaving a read-only line here, which
-    // is a <MovedToStepOne> whose class lives in its component, not in this slice. Twelve less four is eight.
+    // notice and Day Type Inclusion MOVED to Step 1 (one place to edit each). Twelve less four is eight. 69d66f90 moved
+    // them to folds of this same Leave Policy section (above the grid, outside it) and removed the read-only lines.
     const cards = rules.split('break-inside-avoid').length - 1;
     expect(cards, 'every rule card (plus the half-day slot wrapper) carries break-inside-avoid').toBe(8);
   });

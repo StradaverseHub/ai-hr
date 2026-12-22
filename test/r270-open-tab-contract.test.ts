@@ -47,32 +47,19 @@ describe('r270 · the tab a link asks for beats the tab a browser remembers', ()
     expect(src).toMatch(/\?\? null/);
   });
 
-  it('the component seeds its tab from the prop rather than always starting at tab 1', () => {
-    // 9fc1a7ab — the first step of THIS workspace tab (tab 1 on Leave Type; the entitlement step on Leave Policy).
-    expect(read(TABS)).toContain('useState<TabKey>(openTab && steps.includes(openTab) ? openTab : firstStep)');
-  });
-
-  it('and the stored-state effect STANDS DOWN when the URL asked — checked by ORDER, not by presence', () => {
+  // 69d66f90 Stage 1 — each tab is one page and no step is remembered in the browser, so there is nothing left for the
+  // link to beat: the component scrolls to the place the link asked for (the tables, where the editor opens).
+  it('the page asks for the tables place, and the component reveals what the link asked for', () => {
+    expect(read(PAGE)).toContain("('tables' as const)");
     const src = read(TABS);
-    const guard = src.indexOf('if (openTab && steps.includes(openTab)) return;');
-    const storage = src.indexOf('window.localStorage.getItem(`leaveTypeCards:${id}`)');
-    expect(guard, 'the early return must exist').toBeGreaterThan(-1);
-    expect(storage, 'the hydration read must exist').toBeGreaterThan(-1);
-    // The whole defect is an ordering one. A guard placed AFTER the read still overwrites the tab, and
-    // an assertion that only checked both strings were present would pass on the broken arrangement.
-    expect(guard, 'the guard must run BEFORE the stored tab is read').toBeLessThan(storage);
+    expect(src).toContain('if (openTab) revealSection(openTab);');
+    expect(src).toMatch(/\}, \[openTab, revealSection\]\);/);
+    expect(src).toContain('id={sectionId(\'tables\')}');
   });
 
-  it('the prop is in the effect dependency list, so it is not captured stale', () => {
-    expect(read(TABS)).toMatch(/\}, \[id, openTab\]\);/);
-  });
-
-  it('arriving by link does NOT rewrite the remembered tab — an errand is not a preference', () => {
+  it('nothing is remembered in the browser, so arriving by link cannot rewrite a preference', () => {
     const src = read(TABS);
-    // `selectTab` is the only writer, and it must stay keyed on a human click. If a future edit persists
-    // `openTab`, one "Open scheme" link would silently move an administrator's tab for every later visit.
-    const persist = src.slice(src.indexOf('const selectTab'));
-    expect(persist).toContain('activeTab: key');
-    expect(persist).not.toContain('openTab');
+    expect(src).not.toContain('localStorage');
+    expect(src).not.toContain('const selectTab');
   });
 });

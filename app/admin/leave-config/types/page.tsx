@@ -463,7 +463,8 @@ export default async function LeaveConfigTypesPage({
     sp.openType === id && sp.openStep && (leaveWorkspaceSectionsFor(view) as readonly string[]).includes(sp.openStep)
       ? (sp.openStep as LeaveWorkspaceSection)
       : view === 'policy' && id === editTargetLeaveTypeId
-        ? ('entitlement' as const)
+        ? // 69d66f90 — the tables are a place on the one Leave Policy page: scroll to them, where the editor opens.
+          ('tables' as const)
         : undefined;
   const tablesInForceList = (id: string) =>
     entitlementTablesData.templates.filter(

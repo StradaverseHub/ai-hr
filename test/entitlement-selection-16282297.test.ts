@@ -295,6 +295,21 @@ describe('E · the Entitlement tab Save', () => {
     if (!refused.ok) expect(refused.failures[0].error).toBeInstanceOf(OverlappingEntitlementSelectionError);
     const elsewhere = await saveLeaveTypeTab(ctx(), { leaveTypeId: type.id, commands });
     expect(elsewhere.ok).toBe(true);
+    // 69d66f90 — the tables now sit on the one Leave Policy page: its Save is refused the same way when it carries the
+    // default table (or an earning card), and not when it carries only the other rules, which the overlap does not affect.
+    const policy = await saveLeaveTypeTab(ctx(), { leaveTypeId: type.id, commands, tab: 'policy' });
+    expect(policy.ok).toBe(false);
+    if (!policy.ok) expect(policy.failures[0].error).toBeInstanceOf(OverlappingEntitlementSelectionError);
+    const before = await owner.db.select({ v: schema.leaveType.backdatingLimitDays }).from(schema.leaveType).where(eq(schema.leaveType.id, type.id));
+    const rulesOnly = await saveLeaveTypeTab(ctx(), {
+      leaveTypeId: type.id,
+      tab: 'policy',
+      commands: [{ kind: 'type', identity: false, params: { id: type.id, name: type.name, backdatingLimitDays: 4 } }],
+    });
+    expect(rulesOnly.ok, 'a Leave Policy save without the tables is not held up by them').toBe(true);
+    const after = await owner.db.select({ v: schema.leaveType.backdatingLimitDays }).from(schema.leaveType).where(eq(schema.leaveType.id, type.id));
+    expect(before[0].v).not.toBe(4);
+    expect(after[0].v).toBe(4);
   });
 });
 

@@ -103,48 +103,24 @@ describe('a6fe37fc R2 · storage-key tripwire — the guard c9e18c7e deleted, re
     ]);
   });
 
-  it('shows exactly one tab at a time, each on its own key (3ac01b97: a tab once left stays drawn, hidden)', () => {
-    // a32e894e Stage 1 — identity, eligibility and approvers are STACKED on the Basic Information tab (one save), and
-    // hidden only off it (`hiddenStep`); a sixth section, payroll (the Payroll Impact tab), is gated like the others.
-    const STACKED = ['identity', 'eligibility', 'approvers'];
-    expect(tabsSrc).toContain('const hiddenStep = (key: TabKey) => !stacked && activeTab !== key;');
-    for (const key of [...tabKeysFromSource(), 'payroll']) {
-      // Drawn when it is the active tab or one the administrator has left (its unsaved edits are kept), and hidden
-      // whenever another tab is the active one.
+  // 69d66f90 Stage 1 — no step buttons on any tab: every section of a tab is drawn at once, under its heading, gated
+  // only by whether the tab (view) draws that section. Nothing is hidden behind a button.
+  it('draws every section its tab owns, each on its own key, and hides none', () => {
+    expect(tabsSrc).toContain('const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);');
+    for (const key of [...tabKeysFromSource(), 'review', 'payroll']) {
       expect(tabsSrc.includes(`{drawn('${key}') && (`), `section for '${key}' drawn on its own key`).toBe(true);
-      const gate = STACKED.includes(key) ? `hidden={hiddenStep('${key}')}` : `hidden={activeTab !== '${key}'}`;
-      expect(tabsSrc.includes(gate), `section for '${key}' hidden unless active`).toBe(true);
     }
-    // a32e894e — on the stacked Basic Information tab every one of its steps is drawn at once.
-    expect(tabsSrc).toContain(
-      'const drawn = (key: TabKey) => (stacked ? (steps as readonly string[]).includes(key) : key === activeTab || leftTabs.has(key));',
-    );
+    expect(tabsSrc).not.toContain('hiddenStep');
+    expect(tabsSrc).not.toContain('const [activeTab');
+    expect(tabsSrc).not.toMatch(/hidden=\{(?!countingChoice)/);
   });
 });
 
-describe('a6fe37fc R2 · hydration — a stale browser is remapped, never snapped back to tab 1', () => {
-  it('remaps every retired step / sub-step key onto a tab that exists', () => {
-    const keys = new Set(tabKeysFromSource());
-    // The four step keys of the old panel, plus the two retired ones the old panel could not place.
-    for (const retired of ['general', 'ess', 'entitlement', 'custom', 'eligibility', 'workflow']) {
-      const m = tabsSrc.match(new RegExp(`\\n\\s+${retired}: '([a-z]+)',`));
-      expect(m, `no hydration remap for the retired key '${retired}'`).not.toBeNull();
-      expect(keys, `'${retired}' remaps to a tab that does not exist`).toContain(m![1]);
-    }
-  });
-
-  it('reads its own key first, then the old panel’s, from the SAME leaveTypeCards payload', () => {
-    expect(tabsSrc).toContain('window.localStorage.getItem(`leaveTypeCards:${id}`)');
-    expect(tabsSrc).toContain("typeof parsed.activeTab === 'string'");
-    expect(tabsSrc).toContain("typeof parsed.activeStep === 'string'");
-  });
-
-  it('MERGES on write, so using the new screen does not reset the old one to step 1', () => {
-    // Both screens are live until Round 5. Replacing the object here would drop activeStep /
-    // generalSubStep / essSubStep, and an administrator going back would land on step 1 every time.
-    const persist = tabsSrc.slice(tabsSrc.indexOf('const selectTab ='));
-    expect(persist).toContain('...base');
-    expect(persist).toContain('activeTab: key');
+describe('69d66f90 · no step is remembered in the browser any more', () => {
+  it('neither reads nor writes the old leaveTypeCards payload, and keeps no retired-key remap', () => {
+    expect(tabsSrc).not.toContain('localStorage');
+    expect(tabsSrc).not.toContain('RETIRED_');
+    expect(tabsSrc).not.toContain('selectTab');
   });
 });
 
@@ -549,7 +525,8 @@ describe('a6fe37fc R2 · the two settings that move onto the leave type', () => 
       tabsSrc.indexOf("{drawn('eligibility') && ("),
     );
     expect(tab1).not.toContain('name="payrollImpact"');
-    const payroll = tabsSrc.slice(tabsSrc.indexOf("{drawn('payroll') && ("), tabsSrc.indexOf("{drawn('review') && ("));
+    // 69d66f90 — Payroll Impact is the last section in the source (after Leave Policy's Review & Activate).
+    const payroll = tabsSrc.slice(tabsSrc.indexOf("{drawn('payroll') && ("));
     expect(payroll.length).toBeGreaterThan(500);
     expect(payroll).toContain('name="payrollImpact" value="1"');
     expect(payroll).toContain('name="sendToPayroll"');
@@ -769,7 +746,9 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     // Archive / Unarchive / Delete are SIBLING forms in the card header, never nested in the identity form.
     expect(identityForm).not.toContain('archiveTypeAction');
     expect(identityForm).not.toContain('deleteTypeAction');
-    const header = tabsSrc.slice(tabsSrc.indexOf("<CardTitle>{tTabs('tab.identity')}</CardTitle>"));
+    // 69d66f90 — the title carries the section's unsaved / failed dots.
+    const header = tabsSrc.slice(tabsSrc.indexOf("{tTabs('tab.identity')}\n                <SectionMarker section=\"identity\" />"));
+    expect(header.length).toBeGreaterThan(1000);
     const headerEnd = header.indexOf('</CardHeader>');
     expect(header.slice(0, headerEnd)).toContain('<form action={archiveTypeAction}>');
     expect(header.slice(0, headerEnd)).toContain('<form action={deleteTypeAction}>');
@@ -848,11 +827,12 @@ describe('5dce39eb → 808b50ea · tab 1 — no Reason, no Leave Unit, and no Mo
     for (const gone of ['name="placement"', 'name="placementValue"', 'name="visibility"', 'name="employeeCanApply"', 'ViewConfigSection', 'essView_', 'formula_']) {
       expect(newScreen, gone).not.toContain(gone);
     }
-    // a32e894e Stage 1 — payrollImpact left tab 1 for the Payroll Impact tab (pinned above).
-    for (const marker of ['yearCycle']) {
-      expect(outside, marker).toContain(`<input type="hidden" name="${marker}" value="1" />`);
-      expect(aiCard, marker).not.toContain(`name="${marker}"`);
-    }
+    // a32e894e Stage 1 — payrollImpact left tab 1 for the Payroll Impact tab (pinned above). 69d66f90 — the Leave Cycle
+    // (yearCycle) left it for Leave Policy, where it keeps its own form.
+    expect(outside).not.toContain('name="yearCycle"');
+    expect(aiCard).not.toContain('name="yearCycle"');
+    const policy = tabsSrc.slice(tabsSrc.indexOf("{drawn('entitlement') && ("), tabsSrc.indexOf("{drawn('application') && ("));
+    expect(policy).toContain('<input type="hidden" name="yearCycle" value="1" />');
     // The one line of help that replaces them (not a setting).
     expect(outside).toContain("tTabs('employeeAccessNote')");
   });
@@ -942,19 +922,16 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
  * this pins the shape: every tab ends in the one bar, and no card form keeps a submit button of its own.
  */
 describe('3ac01b97 · one Save per tab', () => {
-  // a32e894e Stage 1 — the three Basic Information steps are StepPanels: a save panel of their own off that tab, and on it
-  // sections of ONE StackedPanel (one panel, one bar). Payroll Impact is a save panel like the others.
-  it('each tab is a save panel that ends in the one save bar (Basic Information: one panel for its three sections)', () => {
-    for (const key of ['entitlement', 'application', 'payroll']) {
-      expect(rawTabsSrc).toContain(`<TabSavePanel key={\`${key}-\${discards.${key} ?? 0}\`} tab="${key}"`);
-    }
-    for (const key of ['identity', 'eligibility', 'approvers']) {
-      expect(rawTabsSrc).toContain(`<StepPanel key={\`${key}-\${discards.${key} ?? 0}\`} stacked={stacked} tab="${key}"`);
-    }
-    expect(rawTabsSrc.match(/\{stacked \? null : <TabSaveBar \/>\}/g)).toHaveLength(3);
-    // 3 per-step bars (off the stacked tab) + the StackedPanel's one + entitlement, application, payroll.
-    expect(rawTabsSrc.match(/<TabSaveBar \/>/g)).toHaveLength(7);
-    expect(rawTabsSrc).toContain('<TabSavePanel tab="identity">');
+  // 69d66f90 Stage 1 — one save panel per tab: Leave Type (its three sections), Leave Policy (its three sections and
+  // their places), Payroll Impact; each ends in the one bar.
+  it('each tab is ONE save panel that ends in the one save bar', () => {
+    expect(rawTabsSrc).toContain('<TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity">');
+    expect(rawTabsSrc).toContain('<TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy">');
+    expect(rawTabsSrc).toContain('<TabSavePanel key={`payroll-${discards.payroll ?? 0}`} tab="payroll">');
+    expect(rawTabsSrc.match(/<TabSavePanel /g)).toHaveLength(3);
+    expect(rawTabsSrc.match(/<TabSaveBar \/>/g)).toHaveLength(3);
+    expect(rawTabsSrc).not.toContain('StepPanel');
+    expect(rawTabsSrc).not.toContain('StackedPanel');
   });
 
   it('no card form on the screen has a submit button of its own', () => {
