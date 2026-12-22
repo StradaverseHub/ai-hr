@@ -7,6 +7,7 @@
  *  - nobody:  an ordinary employee;
  *  - standIn: the stand-in of a manager with 150 direct reports, about two thirds of them in the company the cover reaches;
  *  - claims:  the stand-in of the same manager for claims only, who is asked about the same 150 and gets none;
+ *  - unit:    the stand-in of the head of a group-wide business unit of 700 employees, each with a request at the head's level;
  *  - admin:   a group administrator, who sees every employee in the ordinary way.
  * Each figure is EXPLAIN (ANALYZE, BUFFERS) of the statement in the application role, warm, printed as one
  * `LEAVE_STAND_IN_TIMING {json}` line. */
@@ -14,12 +15,14 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
-import { closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { setLabelGlobal } from '../core/system-labels';
+import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 
 const TEAM = 150;
 let b: Base, fixture: ScaleFixture;
-let nobody: SessionContext, standIn: SessionContext, claims: SessionContext;
+let nobody: SessionContext, standIn: SessionContext, claims: SessionContext, unit: SessionContext;
+let unitWaiting = 0;
 beforeAll(async () => {
   await migrateTestDb(); await resetDb(); b = await seedBase();
   fixture = await buildScaleFixture(b, { employments: 1000, events: 200 });
@@ -56,6 +59,23 @@ beforeAll(async () => {
     insert into leave_cancellation_request(tenant_id,leave_request_id,employment_id,cancel_dates,requested_days,reason,status,created_at)
     select ${b.tenantId}::uuid,a.id,a.employment_id,jsonb_build_array(a.start_date::text),1,'Fictional change of plan',case when a.place=1 then 'pending' else 'rejected' end,a.created_at
      from approved a where a.place<=5`);
+  // The head of a business unit shared by the group, over one department of 700 employees, and their stand-in, whose cover
+  // names that unit. Each of those employees' waiting requests asks the head.
+  const [head, second2] = await owner.db.execute<{ id: string; person_id: string; company_id: string }>(sql`select e.id,e.person_id,e.company_id from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null
+    and e.voided_at is null and e.company_id<>${home!.company_id}::uuid and not exists(select 1 from reporting_line r where e.id in (r.manager_employment_id,r.subordinate_employment_id)) order by e.id limit 2`);
+  unit = await login(second2!);
+  const [bu] = await owner.db.insert(schema.businessUnit).values({ tenantId: b.tenantId, companyId: head!.company_id, code: 'TIMING', name: 'Fictional Unit', headEmploymentId: head!.id }).returning({ id: schema.businessUnit.id });
+  const [department] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: head!.company_id, name: 'Fictional Unit Department', businessUnitId: bu!.id }).returning({ id: schema.department.id });
+  for (const [kind, labelId] of [['business_unit', bu!.id], ['department', department!.id]] as const) await setLabelGlobal(adminCtx(b), { kind, labelId, isGlobal: true });
+  await owner.db.insert(schema.reportingLine).values({ tenantId: b.tenantId, subordinateEmploymentId: head!.id, managerEmploymentId: second2!.id, lineType: 'delegate', validFrom: '2024-01-01',
+    scopeBusinessUnitId: bu!.id, reason: 'Fictional cover' });
+  await owner.db.execute(sql`insert into assignment(tenant_id,employment_id,department_id,employment_type,valid_from)
+    select e.tenant_id,e.id,${department!.id}::uuid,'full_time',date '2024-01-01' from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null and e.voided_at is null
+     and e.id not in (${manager!.id}::uuid,${first!.id}::uuid,${second!.id}::uuid,${third!.id}::uuid,${head!.id}::uuid,${second2!.id}::uuid) and not exists(select 1 from assignment a where a.employment_id=e.id) order by e.id limit 700`);
+  const asked = await owner.db.execute(sql`insert into leave_approval_step(tenant_id,leave_request_id,subject_employment_id,step_index,approver_kind,status)
+    select q.tenant_id,q.id,q.employment_id,0,'business_unit_head','pending' from leave_request q join assignment a on a.employment_id=q.employment_id and a.department_id=${department!.id}::uuid
+     where q.status='pending' returning id`);
+  unitWaiting = asked.length;
   await owner.client.unsafe('analyze');
 }, 300_000);
 afterAll(closeAll);
@@ -73,6 +93,7 @@ const measure = async (label: string, ctx: SessionContext, statement: ReturnType
   return runs[1]!;
 };
 const waiting = sql`select * from app.leave_waiting_outside('leave.cancellation')`;
+const requests = sql`select * from app.leave_waiting_outside('leave.application')`;
 
 describe('what waits for a stand-in', () => {
   it('costs someone who stands in for nobody next to nothing, and a stand-in the teams they cover', async () => {
@@ -96,12 +117,34 @@ describe('what waits for a stand-in', () => {
     expect(page.rows).toBe(expected!.home);
     expect(page.executionMs).toBeLessThan(250);
 
+    // Their team's leave requests are in their ordinary list already, so this read returns none of them.
+    const ordinary = await measure('standIn, requests', standIn, requests);
+    expect(ordinary.rows).toBe(0);
+    expect(ordinary.executionMs).toBeLessThan(250);
+    const idleRequests = await measure('nobody, requests', nobody, requests);
+    expect(idleRequests.rows).toBe(0);
+    expect(idleRequests.executionMs).toBeLessThan(25);
+
     const other = await measure('claims', claims, waiting);
     expect(other.rows).toBe(0);
     expect(other.executionMs).toBeLessThan(250);
     const admin = await measure('admin', fixture.personas.group, waiting);
     expect(admin.rows).toBe(0);
     expect(admin.executionMs).toBeLessThan(100);
+  }, 120_000);
+
+  it('costs the stand-in of a unit head what the unit has waiting', async () => {
+    expect(unitWaiting).toBeGreaterThan(500);
+    const all = await measure('unit', unit, requests);
+    expect(all.rows).toBe(unitWaiting);
+    expect(all.executionMs).toBeLessThan(500);
+    const page = await measure('unit, page', unit, sql`select * from app.leave_requests_waiting_outside(null,200)`);
+    expect(page.rows).toBe(200);
+    expect(page.executionMs).toBeLessThan(500);
+    const [target] = await owner.db.execute<{ id: string }>(sql`select leave_request_id as id from leave_approval_step where status='pending' and approver_kind='business_unit_head' order by id limit 1`);
+    const one = await measure('unit, open', unit, sql`select app.open_leave_stand_in_decision('leave.application',${target!.id}::uuid)`);
+    expect(one.rows).toBe(1);
+    expect(one.executionMs).toBeLessThan(100);
   }, 120_000);
 
   it('opens one decision by reading one request, not the team\'s', async () => {

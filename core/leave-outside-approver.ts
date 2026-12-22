@@ -2,8 +2,8 @@
  * A leave request (or a cancellation of approved leave) that waits for an approver who cannot otherwise see the
  * employee: a Selected Employee, the head of the department or business unit, or a superior in another group company.
  * Migration 10480; docs/adr/2026-12-22-leave-approver-turn-access.md. Since 10500 also a stand-in: they decide a request
- * they already read, and see and decide the cancellations that wait for the person they stand in for
- * (docs/adr/2026-12-22-leave-stand-in-final-decision.md).
+ * they already read, and see and decide what waits for the person they stand in for: every cancellation, and the requests
+ * at a head's or a manager's manager's level (docs/adr/2026-12-22-leave-stand-in-final-decision.md).
  *
  * Two things live here and nowhere else:
  *  - the READS of what waits for that approver, with the approved fields only (name, Employee ID, company, dates, days,

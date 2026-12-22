@@ -108,6 +108,25 @@ describe('a leave approver outside the reporting line, on the phone', () => {
     expect(await tasks(f.daniel)).toEqual([]);
   });
 
+  it('the stand-in of a department head lists, shows and decides the request that waits for the head', async () => {
+    const hana = await f.hire('Hana Head', 'manager'), sara = await f.hire('Sara Standin');
+    await owner.db.update(schema.department).set({ headEmploymentId: hana.employmentId }).where(eq(schema.department.id, f.b.deptA));
+    await f.coverFor(hana, sara);
+    await f.levels(['direct_manager', 'department_head']);
+    const id = await f.apply(f.nurul), before = await ledgerBalance(f.nurul.employmentId, f.b.annualLeaveTypeId);
+    expect(await tasks(sara)).toEqual([]);
+    expect(await detail(sara, 'leave', id)).toEqual(NOT_ASSIGNED);
+    await decideLeave(f.manager.ctx, { leaveRequestId: id, decision: 'approved' });
+    expect(await tasks(sara)).toMatchObject([{ id, kind: 'leave', nativeDecision: true, subject: { name: 'Nurul Aina' }, summary: { label: 'Annual Leave', from: MON, to: addDays(MON, 2), days: 3 } }]);
+    const seen = await detail(sara, 'leave', id);
+    expect(seen.task).toMatchObject({ days: 3, employeeReason: 'My cousin\'s wedding', teamCover: null, expected: { stepIndex: 1 } });
+    expect(TaskDetailV2.safeParse(seen.task).success).toBe(true);
+    expect(await post(sara, 'leave', id, { requestId: randomUUID(), decision: 'approve', expected: { stepIndex: 1 } })).toMatchObject({ outcome: 'accepted', status: 'approved' });
+    expect(before - await ledgerBalance(f.nurul.employmentId, f.b.annualLeaveTypeId)).toBe(3);
+    expect(await tasks(sara)).toEqual([]);
+    expect(await detail(sara, 'leave', id)).toEqual(NOT_ASSIGNED);
+  });
+
   // Migration 10500: the same screens for the stand-in of the employee's Direct Superior.
   it('a stand-in gives the final approval, and lists, shows and decides a cancellation', async () => {
     const sara = await f.hire('Sara Standin');
