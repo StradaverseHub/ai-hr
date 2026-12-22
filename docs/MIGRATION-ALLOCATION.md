@@ -1,8 +1,10 @@
 # Leave: a stand-in gives the final decision and decides leave cancellations, 22 December 2026
 
 Reserve `10500_leave_stand_in_final_decision`, journal index `13900`, timestamp `1795495010500`, SQL SHA-256
-`01daf1ad9dd34d599d8f664e1d2e99a17998bba048402d0e10d8da39ef6ceb5e`. PROVISIONAL: the next free slot by the collision check, to be
-confirmed by the release coordinator at integration. Built on `claude/leave-named-approver-access`, whose journal ends at
+`01daf1ad9dd34d599d8f664e1d2e99a17998bba048402d0e10d8da39ef6ceb5e`. PROVISIONAL and temporary: it
+moves to 10430 with PR 656 (`10430_leave_stand_in_final_decision`, index `13830`, timestamp `1795495010430`, assigned by the
+release coordinator), in the change that merges PR 656's own move to 10420. 10500 belongs to the AI own-teams work, so a clash
+on it is expected until then. Built on `claude/leave-named-approver-access`, whose journal ends at
 `10480_leave_approver_turn_access` (index `13880`), and needs it. Every lower five-digit migration that ships must reach an
 installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
 Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
