@@ -1,0 +1,92 @@
+# An HR Admin role counts only in the companies it was given for
+
+Date: 22 December 2026. Status: built on branch `claude/hr-admin-company-scope` for review, on top of
+`claude/leave-stand-in-final-decision`. No migration. Not installed. The owner decided it on 22 December 2026 ("Yes, for
+everyone": stand-ins, and managers who are HR Admin of a different company). This record grants no deployment authority.
+
+## Context
+
+HR Admin can be given for one company, for a parent company with its subsidiaries, or for the whole group. A session's
+`roles` is the union over all of them (`lib/session.ts`), so it does not say which company a role was given for. Several
+gates asked only whether `hr_admin` is among the roles, and left the company to row-level security: an HR Admin cannot read
+another company's request, so they cannot decide it.
+
+That holds for most people. It does not hold for two, who can read a row of a company they do not administer:
+
+- **a stand-in** of a manager there, who reads the requests of the people they cover;
+- **a manager** there, who sees their own team, directly or through another manager.
+
+`test/hr-admin-other-company.test.ts` ran 27 actions for each of them, once without an HR role and once as HR Admin of
+another company only. 41 of 194 cases differed. The largest effects:
+
+- a stand-in could cancel approved leave, and the days were not given back, because the ledger is hidden from them;
+- a manager could clear the HR level, or the Payroll level, after their own level: one person for both;
+- a manager could cancel their team's leave and claims as HR, reject resignations, and give the HR decision on a probation
+  review;
+- a manager's manager could decide leave, Leave Credit, attendance corrections and claims that wait for the Direct Superior.
+
+## Decisions
+
+1. **The gate asks for the caller's standing for the employee** (`AdminStanding`, `core/approvals.ts`). The role counts for
+   employees of the company it was given for, of its subsidiaries, and of every company when it was given group-wide. This is
+   the database's own rule (`app.is_admin_for`), asked through `app.can_admin_employment`. Super Admin is always group-wide.
+
+2. **Elsewhere the person is what they are there.** A manager keeps everything a Direct Superior may do, a stand-in everything
+   a stand-in may do, a named approver their level. The HR role adds nothing and removes nothing.
+
+3. **An HR role for the manager's company says nothing about the employee.** At the level of the manager's manager, the rule
+   asks who may decide about the manager. That question is now asked without the HR role; HR of the employee's own company
+   still clears the level, as every other.
+
+4. **One rule, used by every gate that decides about one employee:** leave (whole, by date, from the AI Centre's card),
+   leave cancellation, HR's own cancellation of leave, Leave Credit, attendance corrections without a workflow, claims (decide
+   and cancel), the manager evaluation, HR decision and letters of an employment review, resignations, and the manager step of
+   a performance review. It replaces `chainStepDeciderTx`, which covered leave levels only and only for employees the caller
+   cannot see.
+
+5. **The lists give the same answer without a question per request.** Every waiting row already carries the employee's current
+   company. A list compares it with the role's companies, read once for the statement (`administersCompanySql`,
+   `app.employment_admin_maps`). A list read in TypeScript asks once for each 1,000 employees (`adminStandingsTx`). For a
+   group-wide role, and for people without an HR role, the statement's text is what it was.
+
+6. **Screens offer what the service accepts.** On the Approvals page a company's HR Admin gets the decide buttons on the
+   requests that are theirs to decide; before, on every row. Resignations and HR reviews of another company's employees are not
+   listed there. The team calendar offers HR's cancel button only for employees of the role's companies.
+
+7. **How a leave decision was made is recorded the same way.** A decision is labelled `administrator` only where the HR role
+   counts for the employee.
+
+## Checked and found safe
+
+Refused for a stand-in, a Direct Superior and a manager's manager alike, before this change, by the database or by a service
+that already asks for the company. The tests keep them:
+
+| Action | Why it was refused |
+| --- | --- |
+| Employment details, payment method, blacklist (`core/org.ts`) | the employee-record service asks for the company |
+| Gender, date of birth, marital status (`core/profile.ts`, employee record) | row-level security, and the profile write rule |
+| Profile change requests (`core/profile.ts`) | the request is not visible |
+| Movements and their documents (`core/movement.ts`) | the movement service asks for the company |
+| Accepting a resignation (`core/offboarding.ts`) | the termination function; rejecting one was open and is closed now |
+| Employee Leave Records and its cancel button | the page lists only companies the viewer administers |
+
+A stand-in could also not cancel claims or decide resignations and reviews: the rows are not visible to them.
+
+## Not covered
+
+These services also ask only whether the caller is an HR Admin. They were not in this task, and what each lets through for a
+manager's own team has not been tested: self-review and check-in rights in `core/performance.ts`, Replacement Credits added by
+HR (`core/toil.ts`), the notice, backdating and future-year exceptions when leave is submitted (`core/leave.ts`), and HR's
+employee documents (`core/employee-documents.ts`).
+
+## Consequences
+
+- **A manager who holds HR Admin only for a different company loses the HR actions on their own team.** Before an
+  installation, count these people and tell the customer; if one of them is meant to be HR for that team, give them the role
+  for that company.
+- A request that such a person used to clear at the HR level now waits for HR of the employee's company. Where a company has no
+  HR Admin of its own, group HR or a Super Admin clears it.
+- An HR Admin of named companies pays one short question per decision. Group-wide HR and everyone else pay nothing.
+- `test/hr-admin-company-scope-scale-db.test.ts` holds the lists to one read of the role's companies, on 70 companies and
+  1,050 employees.
+- Rollback: the previous release runs unchanged; there is no schema change.

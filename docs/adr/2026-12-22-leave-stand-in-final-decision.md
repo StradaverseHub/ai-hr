@@ -55,6 +55,8 @@ nothing at all unless they also covered the employee's Direct Superior, so HR ha
    clear this company's HR level; with decision 1 they could then give the last approval too, alone. While a level is being
    decided, whole or date by date, the role is now left out for an employee the caller cannot see (`chainStepDeciderTx`,
    core/leave.ts). They still decide as the stand-in, or as the approver named on the level. HR Admins of the employee's company are unaffected.
+   *Replaced the same day by* `2026-12-22-hr-role-counts-in-its-own-companies.md`: the role now counts only in its own
+   companies, on every gate and in the lists, for employees the caller can see too.
 
 9. **The approval event of an unseen employee carries no payroll note.** A login may read the events of its own decisions, so
    the leave type sent to Payroll is left out for a stand-in as it is for an outside approver (10480).
@@ -83,9 +85,8 @@ nothing at all unless they also covered the employee's Direct Superior, so HR ha
   approvers and their stand-ins, heads' included, and what that notice opens now exists.
 - **A decision confirmed from the AI Centre's reviewed decision card** (`decideReviewedLeaveTx`). It does not run inside the
   window, for outside approvers or stand-ins, and behaves as before.
-- **The lists.** The person of decision 8 is still offered a request that waits at this company's HR level, and is refused when
-  they decide it. The lists ask the same role question in SQL for every pending request; changing it belongs with the other
-  places that accept an HR Admin role without its company (`assertCanDecide`, `adminCancelLeave`), as separate work.
+- **The lists** still offered the person of decision 8 a request that waits at this company's HR level. Closed by
+  `2026-12-22-hr-role-counts-in-its-own-companies.md`.
 
 ## Consequences
 

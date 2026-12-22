@@ -72,7 +72,7 @@ could see the request could decide it only on the phone.
     which company it was given. An HR Admin of another company who stands in here reads the request at this company's HR level,
     so they could clear that level and then, as the last approver, approve the leave alone. For an employee they cannot see
     the role is left out (`chainStepDeciderTx`, core/leave.ts), at the cost of one short question per decision by an admin.
-    HR Admins of the employee's company are unaffected.
+    HR Admins of the employee's company are unaffected. Replaced by `2026-12-22-hr-role-counts-in-its-own-companies.md`.
 
 ## Consequences
 
