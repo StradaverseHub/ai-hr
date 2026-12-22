@@ -176,7 +176,8 @@ describe('who gets nothing', () => {
     expect(await waitingFor(sara)).toEqual({ requests: [], cancellations: [cancellation] });
   });
 
-  // test/agent-run-acting.test.ts lists app.leave_decision_window as no decision on this ground: an acting session never gets a row.
+  // app.leave_decision_window refuses an acting session itself (10420's a_ai_agent_no_decision). The stand-in's opener stops
+  // before it writes there, so an agent reads false and not an error.
   it('an AI agent under their login opens no window and leaves no row of one, for a request or a cancellation; the person does', async () => {
     await f.coverFor(f.manager, sara);
     await f.levels(['direct_manager']);
