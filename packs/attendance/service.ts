@@ -17,6 +17,9 @@ export * from '../../core/attendance-allowance';
 export * from '../../core/attendance-calc';
 export * from '../../core/attendance-group-policy';
 export * from '../../core/attendance-overtime-setting';
+// 94b2edd0 — the switch-over of a company's overtime rules to Overtime Patterns: check, report, accepted differences and groups, switch.
+export {OvertimeRulesSwitchRefused,overtimeRulesSwitchView,startOvertimeRulesComparison,acceptOvertimeRulesDifferences,acceptOvertimeRulesGroups,switchOvertimeRules,
+  type OvertimeRulesRefusal,type OvertimeRulesReportRow,type OvertimeRulesSwitchView} from '../../core/overtime-rules-switch';
 export {attendanceClockPolicyGroupHistory, attendanceClockPolicyHistory, lockAttendanceClockPolicyConfigurationTx, saveScheduleGroupClockPolicy} from '../../core/attendance-clock-policy';
 export * from '../../core/attendance-derive';
 export * from '../../core/attendance-device';
@@ -61,7 +64,9 @@ export * from '../../core/attendance-shortfall';
 export { captureCanonicalOvertimePersonnelContextTx } from './overtime-input';
 
 export { previewOvertimePatternEmployee, previewOvertimePatternSample, calculateOvertimePatternDay, reconcileOvertimePatternDayTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, overtimeSourceRevisionTx } from './overtime-calculation';
-export { canonicalOvertimeInputTx, canonicalOvertimePayrollInputTx, canonicalOvertimeToilInputTx } from './overtime-input';
+export { canonicalOvertimeInputTx, canonicalOvertimePayrollInputTx, canonicalOvertimeToilInputTx, proposedOvertimeInputTx } from './overtime-input';
+// 94b2edd0 — recorded overtime against the same days worked out another way; read-only, reusable by any setting under review.
+export { compareOvertimeDaysTx, type OvertimeDayReader } from './overtime-comparison';
 
 export { readOvertimePatternCalculation, readOvertimePatternCalculationTx, type OvertimePatternCalculationReview } from './overtime-calculation';
 export { lockOvertimeSubjectForAttendanceWriteTx, listOvertimePatterns, getOvertimePattern, legacyOvertimePatternIdForRule, overtimePatternSetup, overtimePatternWorkspaceCompanies, overtimePositionChoices, overtimeStarterIdentity, consolidatedOvertimeStarterIdentity, previewOvertimePatternEligibility, activateOvertimePatternWithEligibility, cancelOvertimePatternAssignment, overtimePreviewFacts, overtimePlannedCandidates, consolidateOvertimePatterns, type OvertimeConsolidationReport, saveOvertimePatternDraft, forkOvertimePatternDraft, validateOvertimePatternActivation, activateOvertimePattern, stopOvertimePatternVersion, archiveOvertimePattern, saveOvertimePatternAssignment, closeOvertimePatternAssignment, readOvertimeCalculationTx, lockOvertimeSourceTx, assertOvertimeSettlementAvailableTx, reserveOvertimeSettlementTx, releaseOvertimeSettlementTx, readOvertimeCashSettlementsTx, listCoveredOvertimeDaysTx, releaseOvertimeSettlementsForDraftTeardownTx, OvertimeOwnerError, type OvertimeRefusalDetail, type OvertimeEligibilityPreview, type OvertimeEligibilityPreviewRow, type OvertimeEligibilityConflict, type OvertimePopulationRow, type OvertimePatternListStatus, type OvertimePatternDraft, type OvertimePatternDetail, type OvertimePatternListItem, type OvertimePatternSetup, type OvertimeRecordOutcome, type OvertimeCashSettlementRead } from './overtime-patterns';

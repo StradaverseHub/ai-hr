@@ -105,7 +105,7 @@ import {
 } from './absence-days';
 import { holidayDatesByEmployment, holidayDatesFor, holidayCalendarProvenanceFor } from './holidays';
 import type {PolicyCalendarProof} from '../lib/attendance-policy-calendar';
-import {attendanceGroupPolicyOnTx,hasAttendanceBackdateLimitRevisionTx,withAttendancePolicyPattern,type ResolvedAttendanceGroupPolicy} from './attendance-group-policy';
+import {attendanceGroupPolicyOnTx,hasAttendanceBackdateLimitRevisionTx,attendancePolicyWithoutOwnRules,withAttendancePolicyPattern,type ResolvedAttendanceGroupPolicy} from './attendance-group-policy';
 import {OvertimeBackdateNotAllowedError,overtimeBackdateEarliestDate} from '../lib/overtime-backdate';
 export {OvertimeBackdateNotAllowedError} from '../lib/overtime-backdate';
 import {HR_LOCAL_TZ} from '../lib/hr-date';
@@ -5847,7 +5847,10 @@ export type AttendancePolicyExecutionContext=
 /** Selection seam for the canonical calculation writer. No form-supplied company/group/policy ID.
  * This is live input, not final-effect authority or an immutable receipt: the writer must freeze its
  * selected revision and complete facts before financial consumers can use the resulting calculation. */
-export async function attendancePolicyExecutionContextTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string;classification?:'stored'|'currentSchedule'}):Promise<AttendancePolicyExecutionContext>{
+export async function attendancePolicyExecutionContextTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string;classification?:'stored'|'currentSchedule';
+  /** The switch-over check only (packs/attendance/overtime-input.ts proposedOvertimeInputTx): work the day out as if the
+   * company's rules came from Overtime Patterns, as they are configured on this date. Nothing that records passes it. */
+  patternRulesConfiguredOn?:string}):Promise<AttendancePolicyExecutionContext>{
   overtimeUuid(p.employmentId,'employmentId');overtimeDate(p.date,'attendanceDate');
   const [principal]=await tx.execute(sql`select app.attendance_policy_principal_current() as allowed`) as unknown as {allowed:boolean}[];
   if(!principal?.allowed)return {state:'unavailable',reason:'principalUnavailable'};
@@ -5883,6 +5886,7 @@ export async function attendancePolicyExecutionContextTx(tx:Tx,ctx:SessionContex
   if(!schedule.rule)return {state:'legacy',reason:'noDatedPolicy'};
   let selected=await attendanceGroupPolicyOnTx(tx,ctx,{companyId:company.companyId,ruleId:schedule.rule.id,date:p.date});
   if(!selected)return {state:'legacy',reason:'noDatedPolicy'};
+  if(p.patternRulesConfiguredOn)selected=attendancePolicyWithoutOwnRules(selected);
   // An explicit shift grace remains authoritative. An absent override takes the new group value;
   // fixed-clock penalties still do not apply to duration/flexi schedules under their existing owner.
   const [overrides]=schedule.displayShiftId?await tx.select({late:shift.lateGraceMinutes,early:shift.earlyLeaveGraceMinutes})
@@ -5905,7 +5909,7 @@ export async function attendancePolicyExecutionContextTx(tx:Tx,ctx:SessionContex
   let calendar=await attendancePolicyCalendarTx(tx,{employmentId:p.employmentId,dates});
   if(fromPattern){
     selected=withAttendancePolicyPattern(selected,await attendancePolicyPatternBindingTx(tx,ctx,{employmentId:p.employmentId,date:p.date,
-      companyId:company.companyId,ruleId:schedule.rule.id,shiftId:schedule.displayShiftId??null,calendar}));
+      companyId:company.companyId,ruleId:schedule.rule.id,shiftId:schedule.displayShiftId??null,calendar,configurationDate:p.patternRulesConfiguredOn}));
     if(!selected.policy.overtime.splitAtMidnight)calendar=calendar.filter(row=>row.date===p.date);
   }
   return {state:'policy',employmentId:p.employmentId,date:p.date,companyId:company.companyId,timeZone:HR_LOCAL_TZ,selected,resolvedClock,...(clockRevision&&{clockRevision}),

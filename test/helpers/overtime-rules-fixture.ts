@@ -3,7 +3,7 @@
  * pinned one: RM 12 × 1.5 = 30 sen a minute (test/overtime-rules-switch-94b2edd0-pinned-db.test.ts). */
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
-import {expect} from 'vitest';
+import {expect,vi} from 'vitest';
 import {withTenant,type SessionContext} from '../../db/client';
 import * as s from '../../db/schema';
 import {hireEmployee} from '../../core/org';
@@ -13,9 +13,13 @@ import {createAttendanceRule} from '../../core/attendance-rule';
 import {requirePackFor} from '../../localization/registry';
 import {prepareOvertimeStarter} from '../../lib/overtime-pattern-starters';
 import {withOvertimeDayTypes} from '../../lib/overtime-pattern-guided';
+import {blankOvertimePattern} from '../../lib/overtime-pattern-editor-scope';
+import {overtimeSettingsToDefinition} from '../../lib/overtime-pattern-settings';
 import type {OvertimePatternCalculationRules} from '../../lib/overtime-pattern-calculation-rules';
 import type {OvertimeRulesPlanGroup,OvertimeRulesPlanPattern} from '../../lib/overtime-rules-comparison';
 import {ATTENDANCE_POLICY_DAY_CLASSES,attendanceGroupPolicyV2From,type AttendanceGroupPolicy,type AttendanceGroupPolicyV2} from '../../lib/attendance-group-policy';
+import {runBulkJobTick} from '../../core/bulk-job-worker';
+import {BULK_JOB_HANDLERS} from '../../core/bulk-job-handlers';
 import {createPayComponent} from '../../packs/payroll/service';
 import {activateOvertimePattern,checkInTx,checkOutTx,readOvertimeCalculationTx,saveOvertimePatternAssignment,saveOvertimePatternDraft,validateOvertimePatternActivation} from '../../packs/attendance/service';
 import {owner,type Base} from '../harness';
@@ -28,13 +32,20 @@ export async function overtimeEarning(f:FixtureScope){
  const pack=requirePackFor('MY'),seed=pack.payComponents.defaults.find(row=>row.code===pack.payComponents.backfillCodes.overtime)!;
  return (await createPayComponent(f.ctx,{...seed,code:'RULES_OT',name:'Fictional rules overtime',label:'Fictional rules overtime'})).id;
 }
+/** A Pay Item that Payroll prices by the hour: a pattern posts it a quantity, never an amount. */
+export async function hourlyEarning(f:FixtureScope,name='Fictional overtime by the hour'){
+ const pack=requirePackFor('MY'),seed=pack.payComponents.defaults.find(row=>row.code===pack.payComponents.backfillCodes.overtime)!;
+ return (await createPayComponent(f.ctx,{...seed,code:'RULES_OTH',name,label:name,prorates:false,rule:{kind:'per_hour',rate:40},displayCategory:'overtime'})).id;
+}
 /** An active pattern from `from`. `rules` null leaves Step 3 unsaved; `dayTypes` omitted includes every day. */
-export async function rulesPattern(f:FixtureScope,p:{earningId:string;name:string;rules:OvertimePatternCalculationRules|null;hourly?:string;dayTypes?:string[];from?:string;companyIds?:string[];companyId?:string}){
+export async function rulesPattern(f:FixtureScope,p:{earningId:string;name:string;rules:OvertimePatternCalculationRules|null;hourly?:string;dayTypes?:string[];from?:string;companyIds?:string[];companyId?:string;
+ /** Pays through a Pay Item priced by the hour (hourlyEarning). */hours?:boolean}){
  let definition=prepareOvertimeStarter('ot15','day','earliest');definition.currency={code:'MYR',minorScale:2};
  definition.eligibility={id:'eligible',type:'constant',value:true};definition.rates[0].when={id:'rate_eligible',type:'constant',value:true};
  const tier=definition.rates[0].tiers[0];tier.mapping={earningItemId:p.earningId,currency:'MYR'};
  if(tier.payment.method!=='hourly')throw Error('Retain the standard fixture formula');
  tier.payment.rate={id:'fictional_hourly',unit:'moneyPerHour',type:'literal',value:p.hourly??'12',currency:'MYR'};
+ if(p.hours)definition=overtimeSettingsToDefinition(withOvertimeDayTypes(blankOvertimePattern({code:'MYR',minorScale:2}),['workday','off_day','rest_day','holiday']),{rows:[{from:'0',to:'',rounding:'none',roundTo:'',unit:'hours',earningItemId:p.earningId,remark:''}],dayHours:''});
  if(p.dayTypes)definition=withOvertimeDayTypes(definition,p.dayTypes);
  if(p.rules)definition.calculationRules=p.rules;
  const creationCompanyId=p.companyId??f.b.companyId;
@@ -121,4 +132,34 @@ export async function storedDay(f:FixtureScope,employmentId:string,date:string,n
  return {calculationId:read.calculation.id,attendance:row,evidence:evidence.evidence as unknown as Record<string,unknown>,versions:parts.map(part=>[offset(part.calendarDate),part.dayClass,part.versionId]).sort((x,y)=>Number(x[0])-Number(y[0])),
   result:{outcome:read.calculation.outcome,minutes:read.calculation.payableNumerator,parts:parts.map(part=>[offset(part.calendarDate),part.rawMinutes]).sort((x,y)=>x[0]-y[0]),
    amounts:[...money].sort((x,y)=>x[0]-y[0]).map(([on,sum])=>[on,String(sum)])}};
+}
+/** The process clock at Kuala Lumpur noon, `offset` days after the pinned day. The database clock is untouched. */
+export const moveTo=(f:FixtureScope,offset:number)=>vi.setSystemTime(new Date(f.day(offset)+'T12:00:00+08:00'));
+/** A closed pay month whose run paid these employees (the run and its payslips only; overtime stays as Attendance recorded it). */
+export async function closeMonth(f:FixtureScope,period:string,employmentIds:string[],companyId=f.b.companyId,runType:'regular'|'bonus'|'off_cycle'='regular'){
+ const [open]=await owner.db.select({id:s.payPeriod.id}).from(s.payPeriod).where(and(eq(s.payPeriod.companyId,companyId),eq(s.payPeriod.period,period)));
+ const at=open??(await owner.db.insert(s.payPeriod).values({tenantId:f.b.tenantId,companyId,period,status:'closed'}).returning({id:s.payPeriod.id}))[0];
+ const [batch]=await owner.db.insert(s.payrollBatch).values({tenantId:f.b.tenantId,companyId,payPeriodId:at.id,payPeriod:period,runType,runSeq:open?2:1,batchDate:period+'-25',status:'closed',closedAt:new Date()}).returning({id:s.payrollBatch.id});
+ if(employmentIds.length)await owner.db.insert(s.payslip).values(employmentIds.map(employmentId=>({tenantId:f.b.tenantId,batchId:batch.id,employmentId,basicSalary:'5000.00',grossPay:'5000.00',
+  netPay:'5000.00',totalDeductions:'0.00',employerCost:'5000.00',statutory:{fixture:'fictional closed run'}})));
+ return batch.id;
+}
+/** Runs the real worker until the job ends. */
+export async function finishJob(id:string):Promise<{state:string;error:string|null;stepsTotal:number}>{
+ for(let i=0;i<2_000;i++){
+  const [row]=await owner.client<{state:string;error:string|null;steps_total:number}[]>`select state,error,steps_total from bulk_job where id=${id}::uuid`;
+  if(['completed','failed','cancelled'].includes(row.state))return {state:row.state,error:row.error,stepsTotal:Number(row.steps_total)};
+  if(!await runBulkJobTick(owner.client,{handlers:BULK_JOB_HANDLERS}))await new Promise(resolve=>setTimeout(resolve,20));
+ }
+ throw Error('The check did not finish');
+}
+/** Everything a check must leave alone, as one digest per table with its row count. */
+export async function attendanceAndPayDigest():Promise<Record<string,string>>{
+ const out:Record<string,string>={};
+ for(const table of ['attendance','attendance_punch','attendance_overtime_source','attendance_overtime_calculation','attendance_overtime_line','attendance_overtime_policy_part',
+  'attendance_overtime_calculation_evidence','attendance_group_policy_revision','payroll_batch','payslip','overtime_pattern_version','overtime_pattern_assignment']){
+  const [row]=await owner.client.unsafe<{n:string;digest:string|null}[]>(`select count(*)::text as n,md5(string_agg(md5(t::text),'' order by md5(t::text))) as digest from ${table} t`);
+  out[table]=row.n+':'+row.digest;
+ }
+ return out;
 }

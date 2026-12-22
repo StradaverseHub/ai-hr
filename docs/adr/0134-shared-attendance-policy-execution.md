@@ -613,3 +613,57 @@ Evidence: `test/overtime-rules-switch-94b2edd0-pinned.test.ts` and `-pinned-db.t
 rounding mode and step, refusals, the database guards), `test/overtime-rules-switch-10440-timing.test.ts`,
 `test/overtime-rules-switch-10440-guard.test.ts` (one wrong row refuses the whole statement; the cost does not grow with the
 rows).
+
+### The switch-over and Schedule > Overtime
+
+- **Who.** A Schedule Group administrator of the company (owner, 22 December 2026). One function decides it,
+  `overtimeRulesAdministratorTx` in `core/overtime-rules-switch.ts`; the check, its report, accepting a difference or a group
+  and the switch all call it, and the database asks the same rule again on each row. Amounts also need the payroll administrator's
+  reading of the company, without which closed months would look empty rather than equal. An AI agent cannot accept or switch.
+- **The check.** A background job (`overtime_rules_comparison`, default lane, one employee's month per step) over the last
+  three pay months whose regular run was made here and is closed. An advance, a bonus or an imported run is not a month. A
+  month holds the days Payroll pays overtime for in it, by the overtime cut-off, which can differ from the attendance
+  cut-off. `packs/attendance/overtime-comparison.ts` works each paid day out again through the existing
+  overtime owners with a proposed input and compares minutes and money with what was recorded; it knows nothing of the
+  switch-over, so another settings change can reuse it with its own proposal. It writes its own report and nothing else. A
+  day that cannot be worked out is a difference with its reason, never "no overtime". Differences that cancel out within a
+  month still count.
+- **Days that were not compared** are counted with their reason per employee and in the summary, and are never part of the
+  compared days: before the Overtime Setting began, while the group was still on Manual, or not possible to work out. They
+  need a reason only when something was paid for them, which includes overtime of the older calculation in those months.
+- **Overtime priced by quantity.** A pattern can post minutes, hours or days to a Pay Item that Payroll prices when it runs.
+  Payroll's own pricing takes one run's whole quantity per Pay Item at the rule of that moment, so a figure worked out here
+  could be one that nobody was paid. The money of such a day is stored as unknown and both quantities are kept and shown;
+  it is never zero and never "the same total". Today this has no effect under a Schedule Group: ADR 0123 (948d1662) refuses
+  the money of a pattern of ranges that is reached through an Overtime Setting, and an owner decision is needed before that
+  path is opened. Such a day has minutes and no amount, before and after the switch, so it always waits for a reason.
+- **The switch.** Refused unless a finished check of that company, for that future date, still matches the settings (a digest
+  over every group's latest revision, every pattern assignment and version state, and the closed months) and every
+  difference is zero or accepted with a reason. Nothing to compare is not proof: each group on Auto needs, on the start date,
+  an active pattern with Calculation Rules for every pattern it uses, and a group whose pattern has other rules and of which
+  no day was compared must be accepted with a reason, stored with who and when. The database refuses the switch row on the
+  same grounds. A company with Manual groups only switches with an empty check. It writes the switch row and one version-2 revision per group that still
+  holds version 1, all from the same date, in one transaction. It cannot be undone, and no scheduled setting is passed over.
+- **Schedule > Overtime.** The section writes version 2 only. It keeps the approval method, the Auto method, overtime
+  without clocking, backdate control and the minimum and maximum minutes per day type. A save starts tomorrow for every
+  company the person administers that uses the group. Revisions are append-only with strictly later dates, so a company with
+  a change already scheduled keeps it and the screen names it; the next change can be saved once that one has started. A
+  company uses a group through an employee's own group or shift, or through the roster alone from today on.
+- **Saving Auto** is refused while a company that uses the group has no active, assigned pattern with Calculation Rules on
+  the start date, because all its overtime would then be held; the refusal names the companies. For a group nobody uses yet,
+  the companies that have such a pattern are written, the others are named as not covered, and with none it is refused.
+- **Not switched yet.** Such a company's values are shown read-only, as saved, with a Switch over link. The writer refuses
+  the moved fields and never writes such a company. A group with no saved setting has nothing to compare and starts in
+  version 2.
+- **Limits.** One check reads at most 2,000 Eligibility entries of the company's patterns and says so in plain words above
+  that. A group with compared days is not asked separately about a day type that had none of them.
+- **Release and rollback: fix forward only.** Code from before version 2 cannot read a version-2 setting. Once one exists
+  (any save of Schedule > Overtime, or a switch), going back to such code would fail for the attendance of those companies.
+  A fault is therefore corrected with a new release, never by restoring the previous code. The import worker runs the check
+  and recalculates imported attendance, so it must be upgraded in the same release as the web application.
+
+Evidence: `test/overtime-rules-switch-94b2edd0-check.test.ts`, `-check-db.test.ts` (equal and differing rules on closed
+months, acceptance, stale checks, permissions and forged posts), `-proof-db.test.ts` (nothing compared, quantities, days not
+compared, which months count, the overtime cut-off, rows read), `-panel.dom.test.tsx`,
+`test/overtime-setting-save-94b2edd0-db.test.ts`, `test/schedule-overtime-setting.dom.test.tsx` and
+`test/overtime-rules-switch-read-budget-94b2edd0.test.ts` (71 companies, 200 employees, 12 groups).

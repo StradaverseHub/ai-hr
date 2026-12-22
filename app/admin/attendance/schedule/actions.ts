@@ -3,7 +3,7 @@ import { saveScheduleGroupControl } from '@/core/schedule-group-controls';
 import { withTenant } from '@/db/client';
 import { lockAccessConfigurationWriteTx } from '@/core/access-configuration-lock';
 import { lockAttendanceClockPolicyConfigurationTx, saveScheduleGroupClockPolicy, saveScheduleGroupOvertimeSetting } from '@/packs/attendance/service';
-import { readScheduleOvertimeSettingFields } from './overtime-setting-fields';
+import { overtimeCompanyNames, overtimeSettingSaveError, readScheduleOvertimeSettingFields } from './overtime-setting-fields';
 import { readScheduleClockPolicyFields } from './clock-policy-fields';
 import { parseOtRows } from './overtime-fields';
 
@@ -22,6 +22,8 @@ import {
   type AttendanceRuleView,
   type OtRowInput,
 } from '@/core/attendance-rule';
+import type { ScheduleOvertimeSettingSaveResult } from '@/packs/attendance/service';
+import { formatDmy } from '@/lib/date-display';
 import { SCHEDULE_GROUPS, failScheduleGroup, okScheduleGroup } from '../../_redirects';
 
 /**
@@ -293,24 +295,27 @@ export async function saveScheduleGroupOvertimeAction(fd: FormData) {
   okScheduleGroup(ruleId, t('savedToast'), 'overtime', String(fd.get('__attendanceSaveNonce') ?? ''));
 }
 
-/** 2f803985 — Schedule Group › Overtime › Overtime Setting. Writes one future-dated policy revision per
- * in-scope company in one transaction (core/attendance-overtime-setting.ts); refusals land on the Overtime
- * section of this page. */
+/** 2f803985 — Schedule Group › Overtime › Overtime Setting. Writes one policy revision, starting tomorrow, per company
+ * that uses the group in one transaction (core/attendance-overtime-setting.ts); refusals land on the Overtime
+ * section of this page, which also names the companies left with their scheduled change. 94b2edd0 — Auto is refused while a
+ * company that uses the group has no pattern that can work its overtime out; the refusal names those companies. */
 export async function saveScheduleGroupOvertimeSettingAction(fd: FormData) {
   const ruleId = String(fd.get('ruleId') ?? '');
   const { s } = await loadRule(ruleId);
+  const to = await getTranslations('scheduleOvertimeSetting');
+  let saved: ScheduleOvertimeSettingSaveResult;
   try {
     const fields = readScheduleOvertimeSettingFields(fd);
     if (!fields) throw new Error('Reopen this Schedule Group before saving the Overtime Setting.');
-    const reason = (await getTranslations('scheduleOvertimeSetting'))('systemReason');
-    await saveScheduleGroupOvertimeSetting(s, { ruleId, scope: fields.scope, effectiveFrom: fields.effectiveFrom,
-      setting: fields.setting, expectedToken: fields.token, reason });
+    saved = await saveScheduleGroupOvertimeSetting(s, { ruleId, setting: fields.setting, expectedToken: fields.token, reason: to('systemReason') });
   } catch (e) {
-    failScheduleGroup(e, ruleId, 'overtime');
+    failScheduleGroup(await overtimeSettingSaveError(e), ruleId, 'overtime');
   }
   revalidatePath(SCHEDULE_GROUPS);
   const t = await getTranslations('admin.scheduleConfig');
-  okScheduleGroup(ruleId, t('savedToast'), 'overtime', String(fd.get('__attendanceSaveNonce') ?? ''));
+  okScheduleGroup(ruleId, saved.scheduled.length ? to('savedExcept', { date: formatDmy(saved.effectiveFrom), n: saved.scheduled.length })
+    : saved.notCovered.length ? to('savedNotCovered', { date: formatDmy(saved.effectiveFrom), names: await overtimeCompanyNames(saved.notCovered) }) : t('savedToast'),
+    'overtime', String(fd.get('__attendanceSaveNonce') ?? ''));
 }
 
 /**

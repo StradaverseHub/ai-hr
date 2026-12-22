@@ -3,7 +3,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {and,desc,eq,inArray,isNull,lte,sql} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../../db/client';
 import {overtimePattern,overtimePatternVersion,overtimePatternVersionCompany,overtimePatternVersionState,payComponent} from '../../db/schema';
-import {attendanceGroupPolicyOnTx,type ResolvedAttendanceGroupPolicy} from '../../core/attendance-group-policy';
+import {attendanceGroupPolicyOnTx,attendancePolicyWithoutOwnRules,type ResolvedAttendanceGroupPolicy} from '../../core/attendance-group-policy';
 import {attendanceGroupPolicyV2From,attendancePolicyPatternVersionOn} from '../../lib/attendance-group-policy';
 import type {PolicyCalendarProof} from '../../lib/attendance-policy-calendar';
 import {payComponentReferenceStamp} from '../../lib/pay-component-contract';
@@ -16,7 +16,9 @@ export type {PolicyFormulaInput,PolicyDurationFormulaInput} from './policy-formu
 /** Policy/calendar inputs are supplied by the canonical snapshot reader. Re-prove the policy's
  * actual selected identity, then read every formula through its existing tenant/company RLS. The
  * formula/date references do not prove calendar provenance, approval or a complete payable partition. */
-type FormulaSourceParameters={sourceDate:string;policy:ResolvedAttendanceGroupPolicy;calendar:readonly PolicyCalendarProof[];currency:{code:string;minorScale:number}};
+type FormulaSourceParameters={sourceDate:string;policy:ResolvedAttendanceGroupPolicy;calendar:readonly PolicyCalendarProof[];currency:{code:string;minorScale:number};
+ /** The switch-over check only: read the patterns as configured on this date (they may start after the recorded day). */
+ patternRulesConfiguredOn?:string};
 export function attendancePolicyFormulaInputTx(tx:Tx,ctx:SessionContext,p:FormulaSourceParameters):Promise<PolicyFormulaInput>{
  return readAttendancePolicyFormulaInputTx(tx,ctx,p,'money');
 }
@@ -30,7 +32,8 @@ async function readAttendancePolicyFormulaInputTx(tx:Tx,ctx:SessionContext,p:For
   if(!row?.allowed)throw Error('Current Attendance principal required.');
  };
  await current();
- const revision=await attendanceGroupPolicyOnTx(tx,ctx,{companyId:p.policy.companyId,ruleId:p.policy.ruleId,date:p.sourceDate});
+ const stored=await attendanceGroupPolicyOnTx(tx,ctx,{companyId:p.policy.companyId,ruleId:p.policy.ruleId,date:p.sourceDate});
+ const revision=stored&&p.patternRulesConfiguredOn?attendancePolicyWithoutOwnRules(stored):stored;
  // 94b2edd0: a version-2 revision proves the group's own fields; its pattern is the one the execution context resolved.
  if(!revision||revision.id!==p.policy.id||!revision.pattern!==!p.policy.pattern
   ||revision.pattern&&!isDeepStrictEqual(attendanceGroupPolicyV2From(revision.policy),attendanceGroupPolicyV2From(p.policy.policy)))
@@ -54,7 +57,7 @@ async function readAttendancePolicyFormulaInputTx(tx:Tx,ctx:SessionContext,p:For
    .where(and(eq(overtimePatternVersion.id,versionId),eq(overtimePatternVersion.tenantId,ctx.tenantId))).limit(1);
   if(!version||version.kind!=='formula'||!version.activatedAt){unavailable('formulaUnavailable');continue;}
   const [state]=await tx.select().from(overtimePatternVersionState).where(and(eq(overtimePatternVersionState.versionId,version.id),
-   eq(overtimePatternVersionState.tenantId,ctx.tenantId),lte(overtimePatternVersionState.effectiveFrom,fact.date)))
+   eq(overtimePatternVersionState.tenantId,ctx.tenantId),lte(overtimePatternVersionState.effectiveFrom,p.patternRulesConfiguredOn??fact.date)))
    .orderBy(desc(overtimePatternVersionState.effectiveFrom),desc(overtimePatternVersionState.sequence)).limit(1);
   if(state?.state!=='active'){unavailable('formulaInactive');continue;}
   let definition:OvertimePattern;
