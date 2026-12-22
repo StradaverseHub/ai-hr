@@ -17,11 +17,11 @@ export * from '../../core/attendance-allowance';
 export * from '../../core/attendance-calc';
 export * from '../../core/attendance-group-policy';
 export * from '../../core/attendance-overtime-setting';
-// cd72cebb: the save also starts the run that files waiting auto pre-planned overtime plans again. Named here, so it stands before the
-// core writer of the same name.
-export {saveScheduleGroupOvertimeSetting} from './schedule-overtime-save';
+// cd72cebb: the save, and the switch-over below, also start the run that files waiting auto pre-planned overtime plans again. Named
+// here, so each stands before the core writer of the same name.
+export {saveScheduleGroupOvertimeSetting,switchOvertimeRules} from './schedule-overtime-save';
 // 94b2edd0 — the switch-over of a company's overtime rules to Overtime Patterns: check, report, accepted differences and groups, switch.
-export {OvertimeRulesSwitchRefused,overtimeRulesSwitchView,startOvertimeRulesComparison,acceptOvertimeRulesDifferences,acceptOvertimeRulesGroups,switchOvertimeRules,
+export {OvertimeRulesSwitchRefused,overtimeRulesSwitchView,startOvertimeRulesComparison,acceptOvertimeRulesDifferences,acceptOvertimeRulesGroups,
   type OvertimeRulesRefusal,type OvertimeRulesReportRow,type OvertimeRulesSwitchView} from '../../core/overtime-rules-switch';
 export {attendanceClockPolicyGroupHistory, attendanceClockPolicyHistory, lockAttendanceClockPolicyConfigurationTx, saveScheduleGroupClockPolicy} from '../../core/attendance-clock-policy';
 export * from '../../core/attendance-derive';

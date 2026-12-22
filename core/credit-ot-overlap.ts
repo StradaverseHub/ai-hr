@@ -151,7 +151,7 @@ export async function assertNoOvertimeClaimForDatesTx(tx: Tx, employmentId: stri
 
 /** cd72cebb — approving a credit whose date still holds an undecided auto pre-planned plan. */
 export const AUTO_PLAN_BLOCKS_CREDIT_APPROVAL_MESSAGE = (dates: string[]) =>
-  `An auto pre-planned overtime plan is still waiting for a decision for ${dates.map(formatDmy).join(', ')}. Reject the plan first, then approve this Replacement Credit. If the overtime should be paid instead, reject this request and approve the plan.`;
+  `Decide the auto pre-planned overtime plan for ${dates.map(formatDmy).join(', ')} first. It is still waiting for approval. To approve this Replacement Credit, reject that plan. To pay the overtime instead, reject this request and approve the plan.`;
 
 export async function assertNoUndecidedAutoPlanForDatesTx(tx: Tx, employmentId: string, dates: string[]): Promise<void> {
   if (dates.length === 0) return;

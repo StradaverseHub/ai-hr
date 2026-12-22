@@ -2,8 +2,8 @@
 
 Reserve `10430_shift_auto_overtime`, journal index `13830`, timestamp `1795495010430`, SQL SHA-256
 `dd3c25fd1b3c7b8a134e39aafc9c48795f025a8bdc95ebe245dafa4153be51f3`. PROVISIONAL: the number is to be confirmed by the
-release coordinator. Built on main `928d866aa8`, whose journal ends at `10360_person_statutory_admin_scope` (index `13760`);
-other branches claim 10370, 10380, 10390 and 10400, so 10430 leaves room. Every lower five-digit migration that ships must
+release coordinator. Stacked on `10420_overtime_rules_switch` (index `13820`, board 94b2edd0), which must ship before or with it;
+other branches claim 10370, 10380, 10390 and 10400. Every lower five-digit migration that ships must
 reach an installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
 Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
 restricted owner (the owner of `attendance_correction` and `shift`).

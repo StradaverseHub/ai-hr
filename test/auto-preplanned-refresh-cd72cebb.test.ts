@@ -2,33 +2,37 @@
  * Board cd72cebb Stage 2 — a waiting auto plan never outlives the rules it was filed under. A plan is bound to the employer and the
  * dated Overtime Setting of its date when it is filed; payroll refuses an approved plan bound to other rules, and a plan older
  * than a Schedule Group's first setting keeps its date on the older calculation. So the job files the waiting plans again as soon
- * as the setting or the employer of the date changes, a save of the setting starts that run at once, and a plan an approver has
- * already acted on is left and listed for HR, who withdraw it on its application.
+ * as the setting or the employer of the date changes, a save of the setting (or the switch-over of the company's overtime rules,
+ * board 94b2edd0) starts that run at once, and a plan an approver has already acted on is left and listed for HR, who withdraw it
+ * on its application.
  *
- * Real PostgreSQL, workflows, worker ticks and clockings. The Overtime Setting only accepts a future start by the database clock,
- * so dates are counted from today through the HR date owner. All names are invented.
+ * Real PostgreSQL, workflows, worker ticks and clockings. A setting starts the day after it is saved and only accepts a future
+ * start by the database clock, so dates are counted from the real today, and the process clock moves ahead for a later save
+ * (onDay). All names are invented.
  */
 import {randomUUID} from 'node:crypto';
 import {and,eq,inArray} from 'drizzle-orm';
-import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {cancelAttendanceApplication,decideAttendanceCorrection} from '../core/attendance';
 import {assignDefaultShift,createShift} from '../core/roster';
-import {ensureStandardRule} from '../packs/attendance/service';
+import {OvertimeRulesSwitchRefused,ensureStandardRule,overtimeRulesSwitchView,startOvertimeRulesComparison,switchOvertimeRules} from '../packs/attendance/service';
 import {recordedAttendanceGroupPolicyTx} from '../packs/attendance/policy-selection';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
 import {configureAttendanceSubmissionFixtures} from './helpers/attendance-submission-fixture';
 import {autoPlansOf,datesOf,drain,employeeCtx,groupAdmin,hireOn,participantApprover,planOn,reportsTo,runNightly,seedAutoPreplannedBase,switchOn,type Approver} from './helpers/auto-preplanned-fixture';
-import {activePattern,clockOnSetting,countedOvertime,dayFromToday as day,saveOvertimeSetting,transferableMinutes} from './helpers/auto-preplanned-setting-fixture';
+import {activePattern,clockOnSetting,countedOvertime,dayFromToday as day,onDay,ownRulesSetting,saveOvertimeSetting,transferableMinutes} from './helpers/auto-preplanned-setting-fixture';
+import {finishJob} from './helpers/overtime-rules-fixture';
 
 let b:Base,ctx:SessionContext;
 beforeAll(migrateTestDb);
 afterAll(closeAll);
 const start=async(levels:1|2=1)=>{await resetDb();b=await seedAutoPreplannedBase({levels});await setModule(b.tenantId,'typed_pay_components',null);ctx=groupAdmin(b);};
 beforeEach(()=>start());
+afterEach(()=>{vi.useRealTimers();});
 
-/** Tomorrow to the last day of the window: every one is a working day of the seven-day shift. */
+/** Tomorrow to the last day of the first window: every one is a working day of the seven-day shift. */
 const AHEAD=Array.from({length:14},(_,index)=>index+1);
 const from=(offset:number)=>AHEAD.filter(at=>at>=offset).map(day);
 /** A 09:00 to 18:00 shift every day of the week, in the standard Schedule Group. */
@@ -51,8 +55,9 @@ const jobs=()=>owner.client<{by:string;state:string;input:Record<string,unknown>
 
 describe('a changed Overtime Setting',()=>{
  it('starts a run at once: waiting plans from its start date are filed again under it, approved ones are listed for HR, and what is approved then is paid',async()=>{
-  const {ruleId,shiftId}=await weekShift(),approver=await participantApprover(b),worker=await workerOn(shiftId,'Fictional Refiled'),versionId=await activePattern(b,ctx);
-  const first=await saveOvertimeSetting(b,ctx,{ruleId,versionId,effectiveFrom:day(1),over:{autoMethod:'intersect'}});
+  const {ruleId,shiftId}=await weekShift(),approver=await participantApprover(b),worker=await workerOn(shiftId,'Fictional Refiled');
+  await activePattern(b,ctx);
+  const first=await saveOvertimeSetting(b,ctx,{ruleId,over:{autoMethod:'intersect'}});
   expect(await jobs(),'nothing is planned yet, so the save queues nothing').toHaveLength(0);
   await plan(shiftId);await drain(b);
   const before=await autoPlansOf(worker.employmentId);
@@ -61,13 +66,15 @@ describe('a changed Overtime Setting',()=>{
   const stale=planOn(before,day(5));
   await approve(approver,stale.id);
 
-  const second=await saveOvertimeSetting(b,ctx,{ruleId,versionId,effectiveFrom:day(3),over:{autoMethod:'intersect',roundingMode:'none'}});
+  // Two days on, the next setting starts on the third day, and the window reaches two days further.
+  onDay(2);
+  const second=await saveOvertimeSetting(b,ctx,{ruleId,over:{autoMethod:'intersect',backdateControl:true,backdateDays:30}});
   expect((await jobs()).at(-1)).toMatchObject({state:'queued',input:{trigger:'rules'},by:b.adminUserId});
   const run=await drain(b);
-  expect(run.result).toMatchObject({trigger:'rules',withdrawn:11,created:11,refused:0,failed:0,outdated:1,news:true});
+  expect(run.result).toMatchObject({trigger:'rules',withdrawn:11,created:13,refused:0,failed:0,outdated:1,news:true});
   expect(run.result.outdatedPlans).toEqual([expect.objectContaining({id:stale.id,date:day(5),cause:'settingChanged',approved:true})]);
   const after=await autoPlansOf(worker.employmentId),waiting=after.filter(row=>row.status==='pending');
-  expect(datesOf(waiting)).toEqual(from(1).filter(date=>date!==day(5)));
+  expect(datesOf(waiting)).toEqual([...from(1).filter(date=>date!==day(5)),day(15),day(16)]);
   expect(after.filter(row=>row.status==='cancelled').every(row=>row.cancellationReason==='auto-preplanned:settingChanged')).toBe(true);
   const bound=await boundTo(waiting.map(row=>row.id));
   for(const date of datesOf(waiting))expect(bound.get(date)?.revisionId,date).toBe(date<day(3)?first:second);
@@ -94,10 +101,11 @@ describe('a changed Overtime Setting',()=>{
   expect(new Set([...(await boundTo(early.map(row=>row.id))).values()].map(row=>row.revisionId)),'no setting yet').toEqual(new Set([null]));
   await approve(approver,planOn(early,day(3)).id);
 
-  const versionId=await activePattern(b,ctx),revision=await saveOvertimeSetting(b,ctx,{ruleId,versionId,effectiveFrom:day(2),over:{autoMethod:'intersect'}});
+  await activePattern(b,ctx);
+  const revision=await saveOvertimeSetting(b,ctx,{ruleId,over:{autoMethod:'intersect'}});
   const run=await drain(b);
-  // Days 2 to 14 for two people, less the approved one.
-  expect(run.result).toMatchObject({trigger:'rules',withdrawn:25,created:25,outdated:1});
+  // Days 1 to 14 for two people, less the approved one.
+  expect(run.result).toMatchObject({trigger:'rules',withdrawn:27,created:27,outdated:1});
   expect(run.result.outdatedPlans).toEqual([expect.objectContaining({id:planOn(early,day(3)).id,cause:'settingChanged',approved:true})]);
   const now=planOn(await autoPlansOf(waiting.employmentId),day(3),'pending');
   expect((await boundTo([now.id])).get(day(3))?.revisionId).toBe(revision);
@@ -117,9 +125,9 @@ describe('a changed Overtime Setting',()=>{
   await plan(shiftId);await drain(b);
   const half=planOn(await autoPlansOf(worker.employmentId),day(4));
   await decideAttendanceCorrection(managerCtx,{correctionId:half.id,decision:'approved',expectedStageIndex:0});
-  await saveOvertimeSetting(b,ctx,{ruleId,versionId:null,effectiveFrom:day(3),over:{approval:'manual'}});
+  await saveOvertimeSetting(b,ctx,{ruleId,over:{approval:'manual'}});
   const run=await drain(b);
-  expect(run.result).toMatchObject({kept:1,withdrawn:11,created:11,outdated:1});
+  expect(run.result).toMatchObject({kept:1,withdrawn:13,created:13,outdated:1});
   expect(run.result.outdatedPlans).toEqual([expect.objectContaining({id:half.id,cause:'settingChanged',approved:false})]);
   expect(planOn(await autoPlansOf(worker.employmentId),day(4))).toMatchObject({id:half.id,status:'pending'});
  },300_000);
@@ -130,14 +138,64 @@ describe('a changed Overtime Setting',()=>{
   const userId=await createAppUser(b.tenantId,null,'hr_admin');
   await owner.db.update(schema.roleAssignment).set({companyId:b.companyId}).where(eq(schema.roleAssignment.appUserId,userId));
   const scoped:SessionContext={...adminCtx(b),userId,grants:[{role:'hr_admin',companyId:b.companyId}]};
-  const revision=await saveOvertimeSetting(b,scoped,{ruleId,versionId:null,effectiveFrom:day(2),over:{approval:'manual'}});
+  const revision=await saveOvertimeSetting(b,scoped,{ruleId,over:{approval:'manual'}});
   expect((await jobs()).at(-1)).toMatchObject({state:'queued',input:{trigger:'rules'},by:b.adminUserId});
-  expect((await drain(b)).result).toMatchObject({withdrawn:13,created:13});
+  expect((await drain(b)).result).toMatchObject({withdrawn:14,created:14});
   expect((await boundTo([planOn(await autoPlansOf(worker.employmentId),day(6),'pending').id])).get(day(6))?.revisionId).toBe(revision);
   const count=(await jobs()).length;
   await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId,b.adminUserId));
-  expect(await saveOvertimeSetting(b,scoped,{ruleId,versionId:null,effectiveFrom:day(5),over:{approval:'manual'}})).toEqual(expect.any(String));
+  onDay(1);
+  expect(await saveOvertimeSetting(b,scoped,{ruleId,over:{approval:'manual'}})).toEqual(expect.any(String));
   expect(await jobs()).toHaveLength(count);
+ },300_000);
+});
+
+describe('a company switched over to the rules of its Overtime Patterns (94b2edd0)',()=>{
+ /** The real check, run by the real worker. The group's own rules and its pattern's say the same, so nothing waits to be accepted. */
+ async function checkedFor(effectiveFrom:string){
+  const {jobId}=await startOvertimeRulesComparison(ctx,{companyId:b.companyId,effectiveFrom}),job=await finishJob(jobId);
+  expect(job,job.error??'').toMatchObject({state:'completed',error:null});
+  const {report}=await overtimeRulesSwitchView(ctx,b.companyId);
+  if(!report)throw new Error('Expected a finished check');
+  expect(report).toMatchObject({current:true,open:0});
+  return report.id;
+ }
+ it('starts a run at once: the waiting plans from its start date are filed again under the new setting, and what is approved then is paid',async()=>{
+  const {ruleId,shiftId}=await weekShift(),approver=await participantApprover(b),worker=await workerOn(shiftId,'Fictional Switched'),versionId=await activePattern(b,ctx);
+  const own=await ownRulesSetting(b,ctx,{ruleId,versionId,effectiveFrom:day(1),over:{autoMethod:'intersect'}});
+  await plan(shiftId);await drain(b);
+  const before=await autoPlansOf(worker.employmentId);
+  expect(new Set([...(await boundTo(before.map(row=>row.id))).values()].map(row=>row.revisionId))).toEqual(new Set([own]));
+  await approve(approver,planOn(before,day(5)).id);
+  const comparisonId=await checkedFor(day(3)),planned=(await jobs()).length;
+
+  // A refused switch starts nothing.
+  await expect(switchOvertimeRules(ctx,{companyId:b.companyId,comparisonId:randomUUID()})).rejects.toBeInstanceOf(OvertimeRulesSwitchRefused);
+  expect(await jobs()).toHaveLength(planned);
+  expect(await switchOvertimeRules(ctx,{companyId:b.companyId,comparisonId})).toMatchObject({effectiveFrom:day(3)});
+  expect(await jobs()).toHaveLength(planned+1);
+  expect((await jobs()).at(-1)).toMatchObject({state:'queued',input:{trigger:'rules'},by:b.adminUserId});
+
+  const [switched]=await owner.db.select().from(schema.attendanceGroupPolicyRevision).where(and(eq(schema.attendanceGroupPolicyRevision.ruleId,ruleId),eq(schema.attendanceGroupPolicyRevision.ordinal,2)));
+  expect(switched).toMatchObject({companyId:b.companyId,effectiveFrom:day(3)});expect(switched.policy.version).toBe(2);
+  const run=await drain(b);
+  expect(run.result).toMatchObject({trigger:'rules',withdrawn:11,created:11,refused:0,failed:0,outdated:1});
+  expect(run.result.outdatedPlans).toEqual([expect.objectContaining({id:planOn(before,day(5)).id,date:day(5),cause:'settingChanged',approved:true})]);
+  const after=await autoPlansOf(worker.employmentId),waiting=after.filter(row=>row.status==='pending'),bound=await boundTo(waiting.map(row=>row.id));
+  expect(datesOf(waiting)).toEqual(from(1).filter(date=>date!==day(5)));
+  for(const date of datesOf(waiting))expect(bound.get(date)?.revisionId,date).toBe(date<day(3)?own:switched.id);
+
+  await approve(approver,planOn(after,day(4),'pending').id);
+  await clockOnSetting(b,ctx,worker.employmentId,day(4),'in','09:00:00');await clockOnSetting(b,ctx,worker.employmentId,day(4),'out','19:30:00');
+  expect(transferableMinutes(await countedOvertime(ctx,worker.employmentId,day(4))),'by the pattern: 18:00 to 19:30').toBe(90);
+ },300_000);
+
+ it('with no auto plan to file again, the switch queues nothing',async()=>{
+  const {ruleId,shiftId}=await weekShift(),versionId=await activePattern(b,ctx);
+  await workerOn(shiftId,'Fictional Unplanned');
+  await ownRulesSetting(b,ctx,{ruleId,versionId,effectiveFrom:day(1),over:{}});
+  expect(await switchOvertimeRules(ctx,{companyId:b.companyId,comparisonId:await checkedFor(day(3))})).toMatchObject({effectiveFrom:day(3)});
+  expect(await jobs()).toHaveLength(0);
  },300_000);
 });
 

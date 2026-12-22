@@ -276,16 +276,16 @@ async function startFullRun(base: SessionContext, trigger: 'nightly' | 'rules'):
 /** The nightly start (scripts/review-sweep.ts), one job per customer. `agent` is the sweep's own context. */
 export const startNightlyAutoPreplannedOvertime = (agent: SessionContext) => startFullRun(agent, 'nightly');
 /**
- * After a Schedule Group's Overtime Setting was saved (its transaction has committed): the waiting plans that are bound to the
- * setting before it are filed again without waiting for the night. The administrator who saved may look after a few companies
- * only, so the run is the sponsor's. Never throws: the setting is saved whatever happens here, and the nightly run does the
- * same work.
+ * After a Schedule Group's Overtime Setting was saved, or a company's overtime rules were switched over (the transaction has
+ * committed): the waiting plans that are bound to the setting before it are filed again without waiting for the night. The
+ * administrator who did it may look after a few companies only, so the run is the sponsor's. Never throws: the change is saved
+ * whatever happens here, and the nightly run does the same work.
  */
 export async function startAutoPreplannedAfterRuleChange(ctx: SessionContext): Promise<AutoPreplannedStart | 'failed'> {
   try {
     return isModuleEnabled(ctx, 'attendance') ? await startFullRun(ctx, 'rules') : 'off';
   } catch (error) {
-    if (!(error instanceof BulkJobError)) console.error('[auto pre-planned overtime] the run after an Overtime Setting change was not queued; the nightly run covers it', pgSqlState(error) ?? (error as Error).name);
+    if (!(error instanceof BulkJobError)) console.error('[auto pre-planned overtime] the run after an overtime rules change was not queued; the nightly run covers it', pgSqlState(error) ?? (error as Error).name);
     return 'failed';
   }
 }

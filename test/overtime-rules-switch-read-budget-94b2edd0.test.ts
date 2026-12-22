@@ -12,6 +12,8 @@
  *    writes one switch row and one version-2 revision per group.
  * The save of the section covers 71 companies in the same number of statements as one company, on Manual and on Auto (which also asks,
  * once, which companies have a pattern that can work the overtime out).
+ * cd72cebb: once the switch or a save has committed, a transaction of its own asks whether an auto pre-planned overtime plan waits to be
+ * filed again (one transaction and three statements when none does, as here), whatever the number of companies.
  * Measurements are printed as `OVERTIME_SWITCH_BUDGET {json}` lines. Budgets only go down. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
@@ -42,9 +44,9 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  startOvertimeRulesCheckAction:{transactions:1,statements:10},
  acceptOvertimeRulesDifferencesAction:{transactions:1,statements:7},
  acceptOvertimeRulesGroupsAction:{transactions:1,statements:7},
- switchOvertimeRulesAction:{transactions:1,statements:15},
- saveScheduleGroupOvertimeSetting:{transactions:1,statements:10},
- 'saveScheduleGroupOvertimeSetting (Auto)':{transactions:1,statements:11},
+ switchOvertimeRulesAction:{transactions:2,statements:18},
+ saveScheduleGroupOvertimeSetting:{transactions:2,statements:13},
+ 'saveScheduleGroupOvertimeSetting (Auto)':{transactions:2,statements:14},
 };
 type Persona='group'|'multi'|'single';
 const PERSONAS=['group','multi','single'] as const,GROUPS=12,DIFFERING=200;
