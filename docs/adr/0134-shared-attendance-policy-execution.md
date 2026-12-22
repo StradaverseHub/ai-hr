@@ -634,7 +634,9 @@ rows).
 - **Overtime priced by quantity.** A pattern can post minutes, hours or days to a Pay Item that Payroll prices when it runs.
   Payroll's own pricing takes one run's whole quantity per Pay Item at the rule of that moment, so a figure worked out here
   could be one that nobody was paid. The money of such a day is stored as unknown and both quantities are kept and shown;
-  it is never zero and never "the same total".
+  it is never zero and never "the same total". Today this has no effect under a Schedule Group: ADR 0123 (948d1662) refuses
+  the money of a pattern of ranges that is reached through an Overtime Setting, and an owner decision is needed before that
+  path is opened. Such a day has minutes and no amount, before and after the switch, so it always waits for a reason.
 - **The switch.** Refused unless a finished check of that company, for that future date, still matches the settings (a digest
   over every group's latest revision, every pattern assignment and version state, and the closed months) and every
   difference is zero or accepted with a reason. Nothing to compare is not proof: each group on Auto needs, on the start date,

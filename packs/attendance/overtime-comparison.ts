@@ -8,7 +8,9 @@
  *
  * "Paid" is the day's current recorded calculation: minutes from its header, money and converted quantities from its lines. An
  * Overtime Pattern can also pay a quantity (hours or days) through a Pay Item that Payroll prices when it runs, with that run's
- * rates; its amount is not on the line and is never taken for zero here: the quantities are compared and shown instead. */
+ * rates; its amount is not on the line and is never taken for zero here: the quantities are compared and shown instead. The money
+ * owner refuses such a pattern under a Schedule Group's Overtime Setting (ADR 0123, 948d1662): its minutes are known, its amount
+ * is not, on either side (`notPriced`). */
 import {randomUUID} from 'node:crypto';
 import {and,eq,inArray} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../../db/client';
@@ -47,10 +49,10 @@ function amountOf(lines:readonly AmountLine[]):Amount|null{
  return {minorUnits:quantity.size?null:Number(total),quantities:new Map([...quantity].map(([key,[n,d]])=>[key,Number(n)/Number(d)])),
   signature:[...[...money].filter(([,value])=>value!==ZERO).map(([key,value])=>key+'='+value),...[...quantity].filter(([,[n]])=>n!==ZERO).map(([key,[n,d]])=>key+'='+n+'/'+d)].sort().join('|')};
 }
-function quantitiesOf(paid:Amount|null,proposed:Amount|null):OvertimeRulesQuantity[]{
- return [...new Set([...paid?.quantities.keys()??[],...proposed?.quantities.keys()??[]])].map(key=>{
+function quantitiesOf(paid:Amount,proposed:Amount):OvertimeRulesQuantity[]{
+ return [...new Set([...paid.quantities.keys(),...proposed.quantities.keys()])].map(key=>{
   const at=key.lastIndexOf(':');
-  return {componentId:key.slice(0,at),unit:key.slice(at+1) as OvertimeRulesQuantity['unit'],paid:paid?.quantities.get(key)??0,proposed:proposed?.quantities.get(key)??0};
+  return {componentId:key.slice(0,at),unit:key.slice(at+1) as OvertimeRulesQuantity['unit'],paid:paid.quantities.get(key)??0,proposed:proposed.quantities.get(key)??0};
  });
 }
 const PATTERN_REASON:Record<AttendancePolicyPatternUnavailable,OvertimeDayUnavailable>={none:'noPattern',notResolved:'noPattern',limit:'patternConflict',assignment:'patternConflict',
@@ -73,18 +75,20 @@ export function overtimeDayFigures(snapshot:CanonicalOvertimeSnapshot,sourceId:s
   amountMinorUnits:line.amountMinorUnits,quantityUnit:line.quantity?.unit,quantityNumerator:line.quantity?.numerator,quantityDenominator:line.quantity?.denominator})))};
 }
 type Recorded={sourceId?:string;minutes:number;amount:Amount|null};
-/** What was recorded and paid for one employee's days, in two reads whatever the number of days. */
+/** What was recorded and paid for one employee's days, in two reads whatever the number of days. Minutes whose money was refused
+ * have no amount: they are not overtime of zero. */
 async function recordedOvertimeTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;dates:readonly string[]}):Promise<Map<string,Recorded>>{
  const s=attendanceOvertimeSource,c=attendanceOvertimeCalculation,l=attendanceOvertimeLine;
- const rows=await tx.select({date:s.attendanceDate,sourceId:s.id,calculationId:c.id,durationOutcome:c.durationOutcome,numerator:c.payableNumerator,denominator:c.payableDenominator})
+ const rows=await tx.select({date:s.attendanceDate,sourceId:s.id,calculationId:c.id,outcome:c.outcome,durationOutcome:c.durationOutcome,numerator:c.payableNumerator,denominator:c.payableDenominator})
   .from(s).leftJoin(c,and(eq(c.id,s.currentCalculationId),eq(c.tenantId,ctx.tenantId)))
   .where(and(eq(s.tenantId,ctx.tenantId),eq(s.employmentId,p.employmentId),inArray(s.attendanceDate,[...p.dates])));
  const ids=rows.flatMap(row=>row.calculationId?[row.calculationId]:[]);
  const lines=ids.length?await tx.select({calculationId:l.calculationId,componentId:l.componentId,amountMinorUnits:l.amountMinorUnits,quantityUnit:l.quantityUnit,
   quantityNumerator:l.quantityNumerator,quantityDenominator:l.quantityDenominator}).from(l).where(and(eq(l.tenantId,ctx.tenantId),inArray(l.calculationId,ids))):[];
- return new Map(rows.map(row=>[row.date,{sourceId:row.sourceId,
-  minutes:row.durationOutcome==='ready'&&row.numerator!==null&&row.denominator!==null?Number(row.numerator)/Number(row.denominator):0,
-  amount:amountOf(lines.filter(line=>line.calculationId===row.calculationId))}]));
+ return new Map(rows.map(row=>{
+  const minutes=row.durationOutcome==='ready'&&row.numerator!==null&&row.denominator!==null?Number(row.numerator)/Number(row.denominator):0;
+  return [row.date,{sourceId:row.sourceId,minutes,amount:minutes>0&&row.outcome==='refused'?null:amountOf(lines.filter(line=>line.calculationId===row.calculationId))}];
+ }));
 }
 async function figuresTx(tx:Tx,ctx:SessionContext,read:OvertimeDayReader,day:OvertimeDaySubject,sourceId?:string):Promise<OvertimeDayFigures>{
  try{return overtimeDayFigures(await read(tx,ctx,day),sourceId);}
@@ -117,10 +121,11 @@ export async function compareOvertimeDaysTx(tx:Tx,ctx:SessionContext,p:{employme
  const older=await olderMinutesTx(tx,ctx,{employmentId:p.employmentId,dates:dates.filter(noSetting)});
  return {days:dates.map((date):OvertimeComparedDay=>{
   const proposed=figures.get(date)!,minutes=older.get(date)??0,paid:Recorded=minutes>0?{minutes,amount:null}:paidOf(date);
-  const quantities=quantitiesOf(paid.amount,proposed.state==='known'?proposed.amount:null);
+  // Both sides or neither: a side that is not known is not a quantity of zero.
+  const quantities=proposed.state==='known'&&proposed.amount&&paid.amount?quantitiesOf(paid.amount,proposed.amount):[];
   const base={date,groupId:proposed.groupId,paidMinutes:paid.minutes,paidMinorUnits:paid.amount?.minorUnits??null,...(quantities.length?{quantities}:{})};
   if(proposed.state==='unavailable')return {...base,proposedMinutes:null,proposedMinorUnits:null,amount:'unavailable',reason:proposed.reason};
-  if(!proposed.amount||!paid.amount)return {...base,proposedMinutes:proposed.minutes,proposedMinorUnits:null,amount:'unavailable',reason:'notPriced'};
+  if(!proposed.amount||!paid.amount)return {...base,proposedMinutes:proposed.minutes,proposedMinorUnits:proposed.amount?.minorUnits??null,amount:'unavailable',reason:'notPriced'};
   return {...base,proposedMinutes:proposed.minutes,proposedMinorUnits:proposed.amount.minorUnits,amount:proposed.amount.signature===paid.amount.signature?'same':'different'};
  })};
 }
