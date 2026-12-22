@@ -30,7 +30,8 @@ rule: dropping it changes overtime on every shift that has one.
    the schedules as they are and with the same schedules minus the windows, and stores the differences by employee and month.
    It writes its own report and nothing else, and takes no exclusive lock.
 5. **What cannot be proved equal is a difference.** A day whose minutes today's settings no longer reproduce, a day that cannot
-   be worked out without the windows, and a day whose minutes move to another date or kind of day are all listed.
+   be worked out without the windows, and a day whose minutes move to another date or kind of day are all listed. The one
+   exception is a day that paid no overtime and cannot be worked out with the windows either, such as an unfinished clocking.
 6. **HR ends the windows on a future date** (tomorrow to 366 days ahead), and the server refuses unless the latest finished
    check has no difference without a reason and its digest still matches the shift, its windows, the Schedule Groups and their
    dated settings, the clocking rules, the company attendance policies and the closed months. The digest is compared under
@@ -56,7 +57,8 @@ If both ship, one owner for "work this day out again with one setting changed" i
 
 ## Verification
 
-`test/shift-ot-window-retirement-cd72cebb.test.ts` (engine before and from the date, the check and its report, refusals,
-read budgets), `test/shift-ot-window-comparison-cd72cebb.test.ts` (days worked out by both owners),
+`test/shift-ot-window-comparison-cd72cebb.test.ts` (the engine before and from the date, the check and what it lists, days
+worked out by both owners, that nothing else is written), `test/shift-ot-window-retirement-cd72cebb.test.ts` (the page and its
+actions, forged posts, refusals, the database's own rules, read budgets),
 `test/shift-ot-window-retirement-10440-timing.test.ts` (rules at group scale), `test/shift-premium-cd72cebb.test.ts` (the premium
 and payroll's Shift differential).
