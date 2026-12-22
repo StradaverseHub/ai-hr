@@ -246,7 +246,7 @@ async function finishedReportTx(tx:Tx,ctx:SessionContext,p:{companyId:string;com
 
 /** The switch. Refused unless a finished check of this company, for this future start date, still matches the company's settings,
  * every automatic Schedule Group has active patterns with Calculation Rules, and every difference, and every group the check could
- * not prove, is accepted. The database asks the last three again of the row itself (10420). It writes the switch row and one
+ * not prove, is accepted. The database asks the last three again of the row itself (10440). It writes the switch row and one
  * version-2 revision per Schedule Group that still holds its own rules, all from the same date, in one transaction. */
 export function switchOvertimeRules(ctx:SessionContext,p:{companyId:string;comparisonId:string}):Promise<{effectiveFrom:string;groups:number}>{
  return withAttendanceTenant(ctx,async tx=>{

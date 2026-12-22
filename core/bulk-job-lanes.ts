@@ -56,7 +56,7 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   'payroll_txn_submission_import',
   // 0c726f32 — the Malaysia public holiday load (10220): about ten holidays per step, then the Holiday Group ticks.
   'holiday_pack_load',
-  // 94b2edd0 — the overtime rules switch-over check (10420): read-only, one employee's month per step.
+  // 94b2edd0 — the overtime rules switch-over check (10440): read-only, one employee's month per step.
   'overtime_rules_comparison',
   // cd72cebb — Auto Pre-Planned Overtime (10460): one employee per step, about 30 looked at together; idle employees take no lock.
   'auto_preplanned_overtime',

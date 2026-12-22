@@ -26,8 +26,8 @@ application (a new job kind). This entry carries no deployment authority.
 
 Reserve `10460_shift_auto_overtime`, journal index `13860`, timestamp `1795495010460`, SQL SHA-256
 `22edca60bd015e94cc0b0bd0985476b27ca2f36eafe982e937c9826f9c7ee1a5`. PROVISIONAL: the number is to be confirmed by the
-release coordinator. Stacked on `10420_overtime_rules_switch` (index `13820`, board 94b2edd0), which must ship before or with it;
-other branches claim 10370, 10380, 10390 and 10400. Every lower five-digit migration that ships must
+release coordinator. Renumbered on 22 December 2026, before any installation had it. Stacked on `10440_overtime_rules_switch`
+(index `13840`, board 94b2edd0), which must ship before or with it; 10450 stays a gap. Every lower five-digit migration that ships must
 reach an installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
 Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
 restricted owner (the owner of `attendance_correction` and `shift`).
@@ -47,14 +47,15 @@ deployment authority.
 
 # Overtime calculation rules from Overtime Patterns: the switch-over (board 94b2edd0, stage 2 of 24f1f0c9), 22 December 2026
 
-Reserve `10420_overtime_rules_switch`, journal index `13820`, timestamp `1795495010420`, SQL SHA-256
-`bff7f23626cab51524c44649d2704bb065ed8495ae3f74679a062fae67f6d1e5`. PROVISIONAL: the number is to be confirmed by the
+Reserve `10440_overtime_rules_switch`, journal index `13840`, timestamp `1795495010440`, SQL SHA-256
+`ea9b4667d02f8297c8d969e856b277493be7b48392283ed69edb6426ad8f9ce2`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Built on main `928d866aa8`, whose journal ends at `10360_person_statutory_admin_scope` (index
-`13760`); 10370, 10380, 10390 and 10400 are claimed by other branches and 10440 is reserved for board cd72cebb, so the gap
-is deliberate. Every lower five-digit migration that ships must reach an installation before this one, since a lower
-number arriving after a higher one is applied would be silently skipped. Admission must recheck both installations'
-watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner (the owner of
-`attendance_group_policy_revision` and of the four functions it restates).
+`13760`). Renumbered from 10420 on 22 December 2026, before any installation had it: 10370 to 10430 belong to other
+branches (10410 to batch27, 10420 and 10430 to the leave change), so the gap is deliberate. Every lower five-digit
+migration that ships must reach an installation before this one, since a lower number arriving after a higher one is
+applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation. Applies as the restricted owner (the owner of `attendance_group_policy_revision` and of the
+four functions it restates).
 
 The database refused every version-2 Schedule Group setting (0581's CHECK and revision guard, 0590's policy-part guard and
 attested-work effect), so this migration is required for the switch-over, not optional. It (1) widens

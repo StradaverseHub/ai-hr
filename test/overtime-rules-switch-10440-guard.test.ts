@@ -1,4 +1,4 @@
-/** Board 94b2edd0 — app.guard_overtime_rules_comparison_rows() (migration 10420) on many rows at once.
+/** Board 94b2edd0 — app.guard_overtime_rules_comparison_rows() (migration 10440) on many rows at once.
  *
  * The guard is asked once per statement, for all the rows it adds. So every refusal is tested with a statement in which exactly
  * one row is wrong, first, in the middle and last: the whole statement is refused and nothing is written. And its cost must not
@@ -72,7 +72,7 @@ beforeAll(async()=>{
 },300_000);
 afterAll(closeAll);
 
-describe('10420: one wrong row refuses the whole statement',()=>{
+describe('10440: one wrong row refuses the whole statement',()=>{
  const NOT_A_DIFFERENCE=/^23514 Accept a difference of a finished check$/,KEEPS=/^23514 A finished check keeps its figures$/;
  // Another company's row never reaches the guard: the tables' own access rule refuses it, and the key refuses a row that names
  // this company beside the other one's check.
@@ -121,7 +121,7 @@ describe('10420: one wrong row refuses the whole statement',()=>{
  },60_000);
 });
 
-describe('10420: the guard costs the same for 200 rows as for 1',()=>{
+describe('10440: the guard costs the same for 200 rows as for 1',()=>{
  const target={} as Record<Persona,Record<Table,Check>>;
  beforeAll(async()=>{
   // The money waits for its lines, and only the person who started a check fills it: each persona has its own checks.
@@ -152,7 +152,7 @@ describe('10420: the guard costs the same for 200 rows as for 1',()=>{
  },300_000);
 });
 
-describe('10420: whether a company is switched over is asked once per save',()=>{
+describe('10440: whether a company is switched over is asked once per save',()=>{
  const day=(offset:number)=>addCalendarDays(todayInKualaLumpur(),offset),manual=versionOne(null,{enabled:false,approval:'manual'}),two=versionTwo({enabled:false,approval:'manual'});
  type Setting={companyId:string;ruleId:string;ordinal:number;policy:unknown};
  let ruleId:string,free:readonly string[],older:string,switched:string;

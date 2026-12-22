@@ -1,4 +1,4 @@
-/** Board 94b2edd0 — what the database itself asks before a company is switched over (migration 10420), with rows written straight into
+/** Board 94b2edd0 — what the database itself asks before a company is switched over (migration 10440), with rows written straight into
  * overtime_rules_switch, past the service that asks the same first.
  *
  * 1. Every automatic Schedule Group of the company must be in the finished check as it is now, and every pattern it uses must have
@@ -43,7 +43,7 @@ const reasons=(comparisonId:string,ruleIds:readonly string[],over:{ctx?:SessionC
   reason:'Fictional agreed rules',acceptedByUserId:as.userId!}))));
 };
 
-describe('10420: a company is not switched over on a check that compared nothing',()=>{
+describe('10440: a company is not switched over on a check that compared nothing',()=>{
  it('an automatic group that is not in the check, as it is now, refuses the switch',async()=>{
   const one=await group('Fictional first group'),two=await group('Fictional second group'),both=[planGroup(one.ruleId,one.revisionId),planGroup(two.ruleId,two.revisionId)];
   expect(await outcome(check().then(switchOver)),'no group at all').toMatch(NO_PATTERN);
@@ -79,7 +79,7 @@ describe('10420: a company is not switched over on a check that compared nothing
  },60_000);
 });
 
-describe('10420: other rules with no compared day need a reason',()=>{
+describe('10440: other rules with no compared day need a reason',()=>{
  it('the switch waits for the reason of every such group, and keeps who gave it, when and why',async()=>{
   const one=await group('Fictional unproved group'),two=await group('Fictional second unproved group'),proved=await group('Fictional compared group');
   const comparisonId=await check({groups:[planGroup(one.ruleId,one.revisionId,['different']),planGroup(two.ruleId,two.revisionId,['same','different']),planGroup(proved.ruleId,proved.revisionId,['different'])],
@@ -118,7 +118,7 @@ describe('10420: other rules with no compared day need a reason',()=>{
  },120_000);
 });
 
-describe('10420: only an administrator of the company switches it over',()=>{
+describe('10440: only an administrator of the company switches it over',()=>{
  const OUTSIDE=/^42501 The switch-over is outside company administrator scope$/,NO_ADMINISTRATOR=/^42501 Overtime configuration is outside administrator scope$/,ACCESS_RULE=/^42501 .*row-level security/;
  type Role=typeof s.roleAssignment.$inferInsert['role'];
  /** A signed-in person who really holds these roles. */
