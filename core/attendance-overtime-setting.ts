@@ -83,12 +83,13 @@ async function latestRevisionsTx(tx:Tx,ctx:SessionContext,ruleId:string,companyI
 /** Companies with a current employee in the group: their own Schedule Group, or none and a shift of this group, as their default,
  * their arrangement or on the roster from today (or, for the Standard group, no group at all). The day's group comes from the
  * rostered shift, so a company can use the group through the roster alone. One statement; the roster is read by employee and
- * date (roster_assignment_emp_date_uq). */
+ * date (roster_assignment_emp_date_uq). The companies are an array and not a join: as a join, the access rule of employment is
+ * asked of every employee of the tenant before the company is looked at. */
 async function employingCompaniesTx(tx:Tx,ctx:SessionContext,ruleId:string,companyIds:readonly string[]):Promise<Set<string>>{
  if(!companyIds.length)return new Set();
  const today=todayInKualaLumpur();
  const rows=await tx.execute<{id:string}>(sql`select distinct e.company_id::text as id from employment e
-  where e.tenant_id=${ctx.tenantId}::uuid and e.company_id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(companyIds)}::jsonb))
+  where e.tenant_id=${ctx.tenantId}::uuid and e.company_id=any(array(select value::uuid from jsonb_array_elements_text(${JSON.stringify(companyIds)}::jsonb)))
    and (e.terminated_on is null or e.terminated_on>=${today}::date)
    and (e.attendance_rule_id=${ruleId}::uuid or (e.attendance_rule_id is null and (
      exists(select 1 from attendance_rule d where d.id=${ruleId}::uuid and d.is_default)
@@ -98,15 +99,18 @@ async function employingCompaniesTx(tx:Tx,ctx:SessionContext,ruleId:string,compa
  return new Set(Array.from(rows,row=>row.id));
 }
 /** Of the listed companies, those with a pattern that could work out overtime on the date: active, assigned and with its
- * Calculation Rules saved. Whether it reaches an employee is decided by its Eligibility on the day. One statement. */
+ * Calculation Rules saved. Whether it reaches an employee is decided by its Eligibility on the day. One statement, in steps: the
+ * access rules of these tables look through every company of a pattern, so each pattern is asked once and not once per company. */
 async function companiesWithRulesTx(tx:Tx,ctx:SessionContext,companyIds:readonly string[],date:string):Promise<Set<string>>{
  if(!companyIds.length)return new Set();
- const rows=await tx.execute<{id:string}>(sql`select distinct co.company_id::text as id from overtime_pattern_version_company co
-  join overtime_pattern_version v on v.id=co.version_id and v.kind='formula' and v.activated_at is not null and v.definition ? 'calculationRules'
-  join overtime_pattern p on p.id=v.pattern_id and p.archived_at is null
-  where co.tenant_id=${ctx.tenantId}::uuid and co.company_id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(companyIds)}::jsonb))
-   and exists(select 1 from overtime_pattern_assignment a where a.version_id=v.id and a.superseded_at is null and a.valid_from<=${date}::date and (a.valid_to is null or a.valid_to>${date}::date))
-   and (select st.state from overtime_pattern_version_state st where st.version_id=v.id and st.effective_from<=${date}::date order by st.effective_from desc,st.sequence desc limit 1)='active'`);
+ const rows=await tx.execute<{id:string}>(sql`with co as materialized (select c.version_id,c.company_id from overtime_pattern_version_company c where c.tenant_id=${ctx.tenantId}::uuid
+    and c.company_id=any(array(select value::uuid from jsonb_array_elements_text(${JSON.stringify(companyIds)}::jsonb)))),
+  named as materialized (select v.id,v.pattern_id from overtime_pattern_version v where v.tenant_id=${ctx.tenantId}::uuid and v.id=any(array(select distinct version_id from co))
+    and v.kind='formula' and v.activated_at is not null and v.definition ? 'calculationRules'),
+  live as materialized (select n.id from named n where exists(select 1 from overtime_pattern p where p.id=n.pattern_id and p.archived_at is null)
+    and exists(select 1 from overtime_pattern_assignment a where a.version_id=n.id and a.superseded_at is null and a.valid_from<=${date}::date and (a.valid_to is null or a.valid_to>${date}::date))
+    and (select st.state from overtime_pattern_version_state st where st.version_id=n.id and st.effective_from<=${date}::date order by st.effective_from desc,st.sequence desc limit 1)='active')
+  select distinct co.company_id::text as id from co join live on live.id=co.version_id`);
  return new Set(Array.from(rows,row=>row.id));
 }
 /** The companies a save covers, and what each of the others is waiting for. */
