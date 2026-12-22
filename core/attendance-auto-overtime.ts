@@ -48,6 +48,14 @@ export const autoPreplannedWindow = (now = new Date()) => {
   return { from, to: addDaysIso(from, AUTO_PREPLANNED_HORIZON_DAYS) };
 };
 
+/** An auto plan `c` a run may still have to act on: waiting, approved, or withdrawn by a person (one that was approved and out of
+ *  date is filed again). A superset: how it was withdrawn is read from its event. */
+export const autoPlanInPlaySql = sql`(c.status in ('pending','approved') or (c.status='cancelled' and coalesce(c.cancellation_reason,'') not like 'auto-preplanned:%'))`;
+/** How far back an approved plan that is out of date is still listed for HR. Its payroll month closes long before that; a month
+ *  nobody closes in a year is not waiting for this overtime. */
+const OUTDATED_PLAN_DAYS = 366;
+export const outdatedPlansSince = (today: string) => addDaysIso(today, -OUTDATED_PLAN_DAYS);
+
 /** Every revision that can still decide a date from `from` onwards: one that a later save replaced from its own start, or
  *  replaced before `from`, is left in the table. One statement whatever the number of shifts. */
 export async function liveAutoOvertimeRevisionsTx(tx: Tx, ctx: SessionContext, from: string, shiftId?: string): Promise<ShiftAutoOvertimeRow[]> {
@@ -245,8 +253,9 @@ export async function saveShiftAutoOvertime(ctx: SessionContext, input: SaveShif
 
 export type AutoPreplannedStart = 'off' | 'no_sponsor' | 'queued' | 'already_queued';
 /**
- * Queues one run over every shift, when a setting is on for a date of the window or an auto plan in it is still waiting or
- * approved (its day, employer or Overtime Setting may since have changed). `base` only opens the read; the job is admitted as
+ * Queues one run over every shift, when a setting is on for a date of the window, an auto plan in it may still need work (its day,
+ * employer or Overtime Setting may since have changed), or an approved one of a date that has passed may still have to be listed
+ * for HR. `base` only opens the read; the job is admitted as
  * the sponsoring administrator, never as the caller. A run missed for days needs no catch-up: every run covers the whole window.
  */
 async function startFullRun(base: SessionContext, trigger: 'nightly' | 'rules'): Promise<AutoPreplannedStart> {
@@ -254,8 +263,9 @@ async function startFullRun(base: SessionContext, trigger: 'nightly' | 'rules'):
   const start = await withTenant(base, async (tx) => {
     const planned = shiftsPlannedIn(await liveAutoOvertimeRevisionsTx(tx, base, window.from), window).length > 0;
     if (!planned) {
-      const [live] = await tx.execute<{ any: boolean }>(sql`select exists(select 1 from public.attendance_correction
-        where tenant_id=${base.tenantId}::uuid and auto_preplanned_shift_id is not null and status in ('pending','approved') and attendance_date>=${window.from}::date) as any`);
+      const [live] = await tx.execute<{ any: boolean }>(sql`select exists(select 1 from public.attendance_correction c
+        where c.tenant_id=${base.tenantId}::uuid and c.auto_preplanned_shift_id is not null and ((${autoPlanInPlaySql} and c.attendance_date>=${window.from}::date)
+          or (c.status='approved' and c.applied_at is null and c.attendance_date>=${outdatedPlansSince(window.from)}::date))) as any`);
       if (!live?.any) return { needed: false as const };
     }
     return { needed: true as const, sponsor: await autoPreplannedSponsorTx(tx, base) };
@@ -276,9 +286,9 @@ async function startFullRun(base: SessionContext, trigger: 'nightly' | 'rules'):
 /** The nightly start (scripts/review-sweep.ts), one job per customer. `agent` is the sweep's own context. */
 export const startNightlyAutoPreplannedOvertime = (agent: SessionContext) => startFullRun(agent, 'nightly');
 /**
- * After a Schedule Group's Overtime Setting was saved, or a company's overtime rules were switched over (the transaction has
- * committed): the waiting plans that are bound to the setting before it are filed again without waiting for the night. The
- * administrator who did it may look after a few companies only, so the run is the sponsor's. Never throws: the change is saved
+ * After a Schedule Group's Overtime Setting was saved, a company's overtime rules were switched over, or HR withdrew an approved
+ * plan that was out of date (the transaction has committed): the waiting plans that are bound to the setting before it, and the
+ * date of the withdrawn plan, are filed again without waiting for the night. The administrator who did it may look after a few companies only, so the run is the sponsor's. Never throws: the change is saved
  * whatever happens here, and the nightly run does the same work.
  */
 export async function startAutoPreplannedAfterRuleChange(ctx: SessionContext): Promise<AutoPreplannedStart | 'failed'> {

@@ -6,8 +6,8 @@ import { plannedOvertimeMinutes } from './overtime-duration';
 export const AUTO_PREPLANNED_HORIZON_DAYS = 14;
 
 /** Why the job withdrew a plan nobody had acted on. Stored as the application's cancellation reason and translated where a
- *  reason is shown. A date is filed again only after one of these: a plan a person withdrew, cancelled or rejected stays that
- *  way. */
+ *  reason is shown. A date is filed again only after one of these, or after a person withdrew an approved plan that was already
+ *  out of date (AutoPlanRow.outdatedWhenWithdrawn): any other plan a person withdrew, cancelled or rejected stays that way. */
 export const AUTO_PREPLANNED_WITHDRAWALS = ['timeChanged', 'shiftChanged', 'dayChanged', 'onLeave', 'notEmployed', 'settingChanged', 'companyChanged'] as const;
 export type AutoPreplannedWithdrawal = (typeof AUTO_PREPLANNED_WITHDRAWALS)[number];
 const PREFIX = 'auto-preplanned:';
@@ -64,6 +64,9 @@ export type AutoPlanRow = {
   startTime: string | null;
   endTime: string | null;
   cancellationReason: string | null;
+  /** A person withdrew it when it was approved and already bound to an earlier Overtime Setting or employer. Recorded with the
+   *  withdrawal from the plan's own contract, never read from the reason they typed. */
+  outdatedWhenWithdrawn: boolean;
   /** What the application was bound to when it was filed (attendance_policy_request_contract, immutable). Null when the
    *  employer of the date could not be recorded; filing again would record nothing better. */
   filedUnder: AutoPlanRules | null;
@@ -92,8 +95,8 @@ type PlanTimes = { startTime: string; endTime: string; minutes: number };
 export type AutoPlanAction =
   | { kind: 'none' }
   | { kind: 'withdraw'; id: string; cause: AutoPreplannedWithdrawal }
-  /** Withdraw and file again in one transaction. `orKeep`: when the new plan is refused, the old one stays. */
-  | ({ kind: 'replace'; id: string; cause: AutoPreplannedWithdrawal; shiftId: string; orKeep: boolean } & PlanTimes)
+  /** Withdraw and file again in one transaction. When the new plan cannot be filed, the old one stays. */
+  | ({ kind: 'replace'; id: string; cause: AutoPreplannedWithdrawal; shiftId: string } & PlanTimes)
   | ({ kind: 'create'; shiftId: string } & PlanTimes);
 
 const NONE = { kind: 'none' } as const;
@@ -126,21 +129,26 @@ export function autoPlanAction(day: AutoPlanDay, rows: readonly AutoPlanRow[], a
     const times = on ? timesOf(day.setting!.startTime, day.setting!.endTime) : timesOf(live.startTime, live.endTime);
     // A change on the day itself never leaves the date without a plan: when the new start has passed, the old plan stays.
     if (!times || !ahead(times.startTime)) return NONE;
-    return { kind: 'replace', id: live.id, cause: outdated ?? 'timeChanged', shiftId: day.shiftId!, orKeep: !outdated || !on, ...times };
+    return { kind: 'replace', id: live.id, cause: outdated ?? 'timeChanged', shiftId: day.shiftId!, ...times };
   }
-  if (!day.employed || day.onLeave || !day.working || !day.shiftId || !day.setting?.enabled) return NONE;
-  const times = timesOf(day.setting.startTime, day.setting.endTime);
+  if (!day.employed || day.onLeave || !day.working || !day.shiftId) return NONE;
+  // An approved plan that was out of date when a person withdrew it had to go before Payroll could use the day; taking it back
+  // says nothing against the overtime. Switched off since, the date keeps the plan it had (D5): with that plan's own times.
+  const last = rows.findLast((row) => row.autoShiftId !== null);
+  const again = last?.status === 'cancelled' && last.outdatedWhenWithdrawn && last.autoShiftId === day.shiftId ? last : null;
+  const times = day.setting?.enabled ? timesOf(day.setting.startTime, day.setting.endTime) : timesOf(again?.startTime, again?.endTime);
   if (!times || !ahead(times.startTime)) return NONE;
   // The employee's own Self Overtime plan for the date wins, whatever became of it except a withdrawal. So does any request
   // of theirs still waiting that asks for overtime. A waiting clock correction does not: the two wait side by side.
   if (rows.some((row) => row.autoShiftId === null && (row.overtimeOnly ? row.status !== 'cancelled' : row.overtime && row.status === 'pending'))) return NONE;
-  // An auto plan a person withdrew or cancelled is never filed again for that date.
-  if (rows.some((row) => row.autoShiftId !== null && row.status === 'cancelled' && !autoPreplannedWithdrawalCause(row.cancellationReason))) return NONE;
+  // Any other auto plan a person withdrew or cancelled is never filed again for that date.
+  if (rows.some((row) => row.autoShiftId !== null && row.status === 'cancelled' && !row.outdatedWhenWithdrawn && !autoPreplannedWithdrawalCause(row.cancellationReason))) return NONE;
   return { kind: 'create', shiftId: day.shiftId, ...times };
 }
 
 /** An auto plan the job must leave although it no longer matches the employer or the Overtime Setting: approved, or waiting on
- *  a date where nothing can be filed again. HR decides; the shift page lists it. */
+ *  a date where nothing can be filed again. HR decides; the shift page lists it, for a date that has passed until the payroll
+ *  month that pays its overtime is closed. */
 export function outdatedPlanLeft(day: AutoPlanDay, rows: readonly AutoPlanRow[], ahead: (startTime: string) => boolean): (AutoPlanRow & { outdated: 'settingChanged' | 'companyChanged' }) | null {
   const live = liveAutoPlan(rows);
   if (!live || (live.status !== 'approved' && live.status !== 'pending')) return null;
@@ -165,7 +173,8 @@ export type AutoPreplannedRunResult = {
   /** Dates that could not be worked on (a long import held the employee): listed too; the next run tries again. */
   failed: number;
   refusals: { code: string | null; date: string; message: string }[];
-  /** Plans filed under an earlier Overtime Setting or employer that the job leaves to HR (approved, or their time has come). */
+  /** Plans filed under an earlier Overtime Setting or employer that the job leaves to HR (approved, or their time has come).
+   *  All of them; `outdatedPlans` names the first, those whose date has passed before the others. */
   outdated: number;
   outdatedPlans: { id: string; code: string | null; date: string; cause: 'settingChanged' | 'companyChanged'; approved: boolean }[];
   /** This run found something for HR that the run before it had not: the administrator is told once, not every night. */

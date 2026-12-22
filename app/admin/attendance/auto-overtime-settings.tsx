@@ -81,7 +81,10 @@ export async function AutoOvertimeSettings({ shiftId, view }: { shiftId: string;
                   </li>
                 ))}
               </ul>
+              {result.outdated > result.outdatedPlans.length && <p className="mt-1">{t('outdatedMore', { shown: result.outdatedPlans.length, count: result.outdated })}</p>}
               <p className="mt-1">{t('outdatedHow')}</p>
+              <p className="mt-1">{t('outdatedAhead')}</p>
+              <p className="mt-1">{t('outdatedPast')}</p>
             </div>
           )}
         </div>

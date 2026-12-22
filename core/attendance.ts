@@ -45,6 +45,7 @@ import { hasGrantFor, isGroupAdmin, withEffectiveGrants } from '../lib/authz-mod
 import { prepareAttendanceWorkflowSnapshotTx, snapshotAttendanceWorkflowTx, assertCanDecideAttendanceApplicationTx, actionableAttendanceApplicationIdsTx, decideAttendanceWorkflowStageTx, attendanceWorkflowsForTx, AttendanceWorkflowError } from './attendance-workflow';
 import { attendanceApplicationType } from '../lib/attendance-workflow';
 import { plannedOvertimeMinutes } from '../lib/overtime-duration';
+import { startAutoPreplannedAfterRuleChange } from './attendance-auto-overtime';
 import { autoPreplannedWithdrawalReason, mayWaitSideBySide, type AutoPreplannedWithdrawal, type WaitingRequest } from '../lib/auto-preplanned-overtime';
 import { and, asc, desc, eq, getTableColumns, gt, gte, ilike, inArray, isNotNull, isNull, lte, or, sql, type Column, type SQL, type Table } from 'drizzle-orm';
 import { decodeJsonRow, jsonRowSql, projectFields } from '../db/json-row';
@@ -169,7 +170,7 @@ import {
   attendanceExceptionRevision, companyPayrollConfig, payrollPolicy, employmentShiftArrangement,
 } from '../db/schema';
 
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { instantFromKualaLumpurLocal, todayInKualaLumpur } from '../lib/hr-date';
 
 // ADR-0070: two aliases of clocking_location so attendanceForDate can resolve BOTH the check-in and
 // check-out matched-site names in one query (mirrors core/read.ts myAttendance).
@@ -6966,6 +6967,7 @@ export async function cancelPlannedOvertime(
       }
     }
 
+    const outdatedPlan = await withdrawsOutdatedAutoPlanTx(tx, ctx, plan);
     await tx
       .update(attendanceCorrection)
       .set({ status: 'cancelled', cancelledAt: new Date(), cancelledByUserId: actorOf(ctx).id ?? 'system', cancellationKind: 'withdrawn' })
@@ -6981,6 +6983,7 @@ export async function cancelPlannedOvertime(
         date: plan.attendanceDate,
         previousStatus: plan.status,
         requestedOtMinutes: plan.requestedOtMinutes,
+        ...(outdatedPlan ? { outdatedPlan } : {}),
       },
     });
     return { status: 'cancelled' as const };
@@ -7066,6 +7069,37 @@ export async function autoPreplannedPlanOutdatedTx(tx: Tx, ctx: SessionContext, 
   const binding = context.state === 'policy' ? attendancePolicyTraceBinding(context) : null;
   if (context.state === 'policy' && !binding) return false;
   return company.companyId !== filed.companyId || !isDeepStrictEqual(filed.binding ?? null, binding);
+}
+
+/**
+ * cd72cebb — whether the plan a PERSON is withdrawing is an approved auto plan that is already out of date. Asked under the
+ * application's lock before the status changes and kept in the withdrawal's own event (`outdatedPlan`), because afterwards the
+ * setting may change again: the job files such a date once more (lib/auto-preplanned-overtime.ts), and no other plan a person
+ * withdrew. The reason they type is never looked at.
+ */
+async function withdrawsOutdatedAutoPlanTx(tx: Tx, ctx: SessionContext, plan: typeof attendanceCorrection.$inferSelect): Promise<boolean> {
+  return plan.status === 'approved' && plan.autoPreplannedShiftId !== null
+    && await autoPreplannedPlanOutdatedTx(tx, ctx, { correctionId: plan.id, employmentId: plan.employmentId, date: plan.attendanceDate });
+}
+
+/**
+ * cd72cebb — what withdrawing an approved overtime plan does to its day, for HR about to do it. `filedAgain`: the plan is an auto
+ * plan, out of date, and its start is still ahead, so the job files a new one for approval. `newRequest`: the setting of the day
+ * pays by request, so its overtime is paid only after a new overtime request is approved; `tooOld` when Overtime Backdate Control
+ * already refuses one for that date. Null when the day's overtime does not wait for a request.
+ */
+export type PlanWithdrawalEffect = { outcome: 'filedAgain' | 'newRequest'; tooOld: { limitDays: number; earliestDate: string } | null };
+export async function planWithdrawalEffectTx(tx: Tx, ctx: SessionContext, plan: typeof attendanceCorrection.$inferSelect): Promise<PlanWithdrawalEffect | null> {
+  if (plan.status !== 'approved' || !plan.plannedStartTime || plan.requestedOtMinutes === null || plan.proposedCheckIn || plan.proposedCheckOut || plan.clockChanges) return null;
+  const day = { employmentId: plan.employmentId, date: plan.attendanceDate };
+  if ((instantFromKualaLumpurLocal(`${day.date}T${plan.plannedStartTime.slice(0, 5)}`) ?? 0) > Date.now() && await withdrawsOutdatedAutoPlanTx(tx, ctx, plan))
+    return { outcome: 'filedAgain', tooOld: null };
+  const context = await attendancePolicyExecutionContextTx(tx, ctx, day);
+  if (context.state !== 'policy') return null;
+  const { enabled, approval, autoMethod } = context.selected.policy.overtime;
+  if (!enabled || (approval !== 'manual' && autoMethod === 'actual')) return null;
+  const limit = await overtimeBackdateLimitTx(tx, ctx, day, context);
+  return { outcome: 'newRequest', tooOld: limit && day.date < limit.earliestDate ? limit : null };
 }
 
 /** One row of "My requests" — every request this employee has filed, whatever it was for. */
@@ -8128,7 +8162,7 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
   p = structuredClone(p); ctx = captureAttendanceContext(ctx);
     if (!['cancelled', 'withdrawn'].includes(p.kind) || !p.reason?.trim() || p.reason.trim().length > 1000)
         throw new Error('A cancellation reason of 1–1000 characters is required.');
-    return withTenant(ctx, async (tx) => {
+    const done = await withTenant(ctx, async (tx) => {
         const cor = await lockAttendanceApplicationTx(tx, ctx, p.correctionId);
         if (!cor)
             throw new Error('Attendance application not found or not visible.');
@@ -8142,6 +8176,7 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
         let reversed = false;
         let attestedCancellation=false;
         let plannedCancellation=false;
+        const outdatedPlan=await withdrawsOutdatedAutoPlanTx(tx,ctx,cor);
         if(cor.status==='approved'&&!cor.originalClockSnapshot?.unclockedWork&&!cor.proposedCheckIn&&!cor.proposedCheckOut
           &&!cor.clockChanges&&cor.plannedStartTime!==null&&cor.plannedEndTime!==null&&cor.requestedOtMinutes!==null){
             // The application lock already holds the employee advisory. A positioned
@@ -8238,9 +8273,12 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
         // cancellation cannot release money or credit, or keep a ready duration on a cancelled source.
         if(attestedCancellation||plannedCancellation)await refreshOvertimePatternDayTx(tx,ctx,{employmentId:cor.employmentId,date:cor.attendanceDate,
             reason:attestedCancellation?'Cancelled unclocked-work approval':'Withdrawn approved-plan quantity'});
-        await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'attendance-correction', aggregateId: cor.id, eventType: 'attendance-correction.cancelled', actor: actorOf(ctx), subjectEmploymentId: cor.employmentId, payload: { previousStatus: cor.status, resultingStatus: 'cancelled', cancellationKind: p.kind, reason: p.reason.trim(), reversed, ...(attestedCancellation?{attestedApprovalWithdrawn:true}:{}), ...(plannedCancellation?{approvedPlanWithdrawn:true}:{}), date: cor.attendanceDate, actualPersonId: ctx.personId ?? null } });
-        return { status: 'cancelled' as const, reversed };
+        await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'attendance-correction', aggregateId: cor.id, eventType: 'attendance-correction.cancelled', actor: actorOf(ctx), subjectEmploymentId: cor.employmentId, payload: { previousStatus: cor.status, resultingStatus: 'cancelled', cancellationKind: p.kind, reason: p.reason.trim(), reversed, ...(attestedCancellation?{attestedApprovalWithdrawn:true}:{}), ...(plannedCancellation?{approvedPlanWithdrawn:true}:{}), ...(outdatedPlan?{outdatedPlan}:{}), date: cor.attendanceDate, actualPersonId: ctx.personId ?? null } });
+        return { outdatedPlan, result: { status: 'cancelled' as const, reversed } };
     });
+    // The date of an outdated auto plan is filed again, and HR's list is brought up to date, without waiting for the night.
+    if (done.outdatedPlan) await startAutoPreplannedAfterRuleChange(ctx);
+    return done.result;
 }
 
 

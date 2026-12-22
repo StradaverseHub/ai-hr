@@ -183,6 +183,7 @@
  "pendingAttendanceTasksFromBundle",
  "personalAttendanceStatus",
  "planOfflineClockTx",
+ "planWithdrawalEffectTx",
  "prepareAttendanceCorrectionRequestTx",
  "prepareAttendanceWorkflowSnapshotTx",
  "previewAttendanceDayScheduleTx",

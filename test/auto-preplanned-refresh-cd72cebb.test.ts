@@ -4,7 +4,7 @@
  * than a Schedule Group's first setting keeps its date on the older calculation. So the job files the waiting plans again as soon
  * as the setting or the employer of the date changes, a save of the setting (or the switch-over of the company's overtime rules,
  * board 94b2edd0) starts that run at once, and a plan an approver has already acted on is left and listed for HR, who withdraw it
- * on its application.
+ * on its application; the date is then filed again. A plan that was not out of date stays withdrawn.
  *
  * Real PostgreSQL, workflows, worker ticks and clockings. A setting starts the day after it is saved and only accepts a future
  * start by the database clock, so dates are counted from the real today, and the process clock moves ahead for a later save
@@ -86,11 +86,24 @@ describe('a changed Overtime Setting',()=>{
   await clockOnSetting(b,ctx,worker.employmentId,day(3),'in','09:00:00');await clockOnSetting(b,ctx,worker.employmentId,day(3),'out','19:30:00');
   expect(transferableMinutes(await countedOvertime(ctx,worker.employmentId,day(3)))).toBe(90);
 
-  // A run repeated changes nothing and still lists the approved plan; HR withdraws it on its application, and it stays withdrawn.
+  // A run repeated changes nothing and still lists the approved plan. HR withdraws it on its application, and the date is filed
+  // again at once under the present setting, whatever reason HR typed.
   expect((await runNightly(b,ctx)).result).toMatchObject({withdrawn:0,created:0,outdated:1,news:false});
-  await cancelAttendanceApplication(ctx,{correctionId:stale.id,kind:'withdrawn',reason:'Filed under the earlier Overtime Setting'});
+  await cancelAttendanceApplication(ctx,{correctionId:stale.id,kind:'withdrawn',reason:'auto-preplanned:timeChanged'});
+  expect((await jobs()).at(-1)).toMatchObject({state:'queued',input:{trigger:'rules'},by:b.adminUserId});
+  expect((await drain(b)).result).toMatchObject({trigger:'rules',withdrawn:0,created:1,refused:0,outdated:0,outdatedPlans:[]});
+  const again=planOn(await autoPlansOf(worker.employmentId),day(5),'pending');
+  expect((await boundTo([again.id])).get(day(5))?.revisionId).toBe(second);
+
+  // The new plan is not out of date. Withdrawn by a person, approved or still waiting, it is never filed again, even when the
+  // reason they type is the one the job writes itself.
+  await approve(approver,again.id);
+  const queued=(await jobs()).length;
+  await cancelAttendanceApplication(ctx,{correctionId:again.id,kind:'withdrawn',reason:'auto-preplanned:settingChanged'});
+  await cancelAttendanceApplication(ctx,{correctionId:planOn(await autoPlansOf(worker.employmentId),day(6),'pending').id,kind:'withdrawn',reason:'auto-preplanned:settingChanged'});
+  expect(await jobs(),'nothing to file, so no run is started').toHaveLength(queued);
   expect((await runNightly(b,ctx)).result).toMatchObject({withdrawn:0,created:0,outdated:0,outdatedPlans:[]});
-  expect(planOn(await autoPlansOf(worker.employmentId),day(5))).toMatchObject({id:stale.id,status:'cancelled',cancellationReason:'Filed under the earlier Overtime Setting'});
+  for(const offset of [5,6])expect((await autoPlansOf(worker.employmentId)).filter(row=>row.attendanceDate===day(offset)&&row.status!=='cancelled'),day(offset)).toEqual([]);
  },300_000);
 
  it('a waiting plan older than the first setting no longer keeps its date on the older calculation; an approved one does, and is listed',async()=>{
@@ -220,5 +233,11 @@ describe('a changed employer',()=>{
   for(const date of datesOf(waiting))expect(bound.get(date)?.companyId,date).toBe(date<day(7)?b.companyId:next.id);
   for(const row of after.filter(row=>row.status==='cancelled'))expect(row.cancellationReason).toBe('auto-preplanned:companyChanged');
   for(const offset of [1,6])expect(planOn(after,day(offset)).id).toBe(planOn(before,day(offset)).id);
+
+  // HR withdraws the approved plan of the former employer: a new one is filed with the employer of the date.
+  await cancelAttendanceApplication(ctx,{correctionId:approved.id,kind:'withdrawn',reason:'Moved to another company'});
+  expect((await drain(b)).result).toMatchObject({trigger:'rules',withdrawn:0,created:1,refused:0,outdated:0});
+  const filed=planOn(await autoPlansOf(worker.employmentId),day(9),'pending');
+  expect((await boundTo([filed.id])).get(day(9))).toEqual({companyId:next.id,revisionId:null});
  },300_000);
 });
