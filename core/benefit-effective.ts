@@ -31,7 +31,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { benefitPeriodSnapshot, jobGrade, leaveType } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { addCalendarDays } from '../lib/hr-date-calendar';
-import type { BenefitStartDateLock } from '../lib/benefit-start-date';
+import type { BenefitStartDateAlsoChange, BenefitStartDateLock } from '../lib/benefit-start-date';
 import { movementReportFactsTx } from './movement';
 import { employeeAssignmentOverviewTx } from './read';
 
@@ -59,6 +59,9 @@ export type BenefitEffectivePeriod = {
   /** r2 — why this start date cannot be corrected from the card; null = Employment History can correct it in place
    *  (the viewer's own right to correct this employee is the caller's to add, and the service checks it on save). */
   startDateLock: BenefitStartDateLock | null;
+  /** r2 — what else the event behind a start date the card can correct also changed, because that moves with it. Empty
+   *  for a grade-only event and for every row the card does not correct. */
+  alsoChanges: BenefitStartDateAlsoChange[];
 };
 
 /** A Job Grade period as Employment History dates it. */
@@ -98,6 +101,17 @@ export function buildBenefitEffectivePeriods(
 
 type OpeningRow = PeriodRow & { id: string; behaviourKind: string; events: readonly { eventType: string; payload: unknown }[]; inPlaceCorrection?: { editable: boolean; laterEvent: boolean } };
 
+/** The grade leg itself, and the two records that only say an event was scheduled or took effect (its own legs follow). */
+const NOT_ANOTHER_CHANGE = new Set(['employment.grade.changed', 'employment.movement.scheduled', 'employment.movement.applied']);
+
+/** Pure (r2): the kinds of change one event recorded besides the grade. The writer records a leg only for a value that
+ * really changed, so the legs are the answer. Anything not recognised counts as another detail, never as nothing. */
+export function alsoChangedBy(events: readonly { eventType: string }[]): BenefitStartDateAlsoChange[] {
+  const others = events.filter((event) => !NOT_ANOTHER_CHANGE.has(event.eventType));
+  const salary = others.filter((event) => event.eventType === 'compensation.set').length;
+  return [...(salary ? ['salary' as const] : []), ...(others.length > salary ? ['otherDetails' as const] : [])];
+}
+
 /**
  * Pure (r2): which event started each period, and whether its date may be corrected from the card. The event is the
  * applied row on the period's start date whose own grade change moved the employee to that period's grade. Only the
@@ -107,15 +121,15 @@ type OpeningRow = PeriodRow & { id: string; behaviourKind: string; events: reado
  * leave days, and a correction from this card never does.
  */
 export function withPeriodOpenings<T extends BenefitPeriodSpan>(periods: readonly T[], rows: readonly OpeningRow[], currentIndex: number):
-  (T & Pick<BenefitEffectivePeriod, 'movementId' | 'startDateLock'>)[] {
+  (T & Pick<BenefitEffectivePeriod, 'movementId' | 'startDateLock' | 'alsoChanges'>)[] {
   return periods.map((period, i) => {
-    if (i === 0) return { ...period, movementId: null, startDateLock: 'firstPeriod' as const };
+    if (i === 0) return { ...period, movementId: null, startDateLock: 'firstPeriod' as const, alsoChanges: [] };
     const opening = period.gradeKnown ? rows.findLast((row) => row.status === 'applied' && row.effectiveDate === period.startDate
       && row.events.some((event) => event.eventType === 'employment.grade.changed'
         && ((event.payload as { after?: string | null } | null)?.after ?? null) === period.gradeId)) : undefined;
     const lock: BenefitStartDateLock | null = i < currentIndex || opening?.inPlaceCorrection?.laterEvent ? 'laterEvent'
       : i === currentIndex && opening?.inPlaceCorrection?.editable && opening.behaviourKind !== 'confirmation' ? null : 'otherSource';
-    return { ...period, movementId: opening?.id ?? null, startDateLock: lock };
+    return { ...period, movementId: opening?.id ?? null, startDateLock: lock, alsoChanges: opening && !lock ? alsoChangedBy(opening.events) : [] };
   });
 }
 

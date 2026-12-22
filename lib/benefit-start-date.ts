@@ -12,6 +12,10 @@ import { addCalendarDays } from './hr-date-calendar';
  *  corrected in place opened it (a legacy change, an information correction, a contract posting). */
 export type BenefitStartDateLock = 'firstPeriod' | 'laterEvent' | 'otherSource';
 
+/** What else the event behind a start date changed besides the Job Grade: its salary record, or any other detail
+ *  (company, department, position, superior and so on). Kinds only, never a value. */
+export type BenefitStartDateAlsoChange = 'salary' | 'otherDetails';
+
 export type BenefitStartDateIssue = 'invalidDate' | 'notAfterPrevious' | 'afterToday' | 'sameDate';
 
 export type BenefitStartDateBounds = {

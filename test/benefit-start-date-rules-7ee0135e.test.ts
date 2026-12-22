@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { withPeriodOpenings } from '../core/benefit-effective';
+import { alsoChangedBy, withPeriodOpenings } from '../core/benefit-effective';
 import { benefitStartDateIssue, previousPeriodEnd } from '../lib/benefit-start-date';
 
 const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -64,6 +64,24 @@ describe('7ee0135e r2 · which event started a period, and whether the card may 
   });
   it('the last of two events on one date that both reach the grade is the one that started the period', () => {
     expect(locks(two, [row('m1', '2025-12-31', 'jg2'), row('m2', '2025-12-31', 'jg2')])[1]).toEqual(['m2', null]);
+  });
+  it('says what else the event changed by kind: salary, other details, both or nothing; what it cannot name is another detail', () => {
+    const kinds = (...types: string[]) => alsoChangedBy(['employment.grade.changed', ...types].map((eventType) => ({ eventType })));
+    expect(kinds()).toEqual([]);
+    expect(kinds('employment.movement.scheduled', 'employment.movement.applied')).toEqual([]);
+    expect(kinds('compensation.set')).toEqual(['salary']);
+    for (const type of ['employment.assignment.changed', 'employment.company.transferred', 'employment.info.updated', 'reporting-line.set',
+      'employment.payment-method.changed', 'an.event.type.added.later']) {
+      expect(kinds(type), type).toEqual(['otherDetails']);
+      expect(kinds(type, 'compensation.set'), type).toEqual(['salary', 'otherDetails']);
+    }
+  });
+  it('says it for the row the card can correct, and for no other', () => {
+    const events = [{ eventType: 'employment.grade.changed', payload: { before: 'jg1', after: 'jg2' } }, { eventType: 'compensation.set', payload: {} }];
+    const also = (over: Record<string, unknown>) => withPeriodOpenings(two, [row('m1', '2025-12-31', 'jg2', { events, ...over })], 1).map((p) => p.alsoChanges);
+    expect(also({})).toEqual([[], ['salary']]);
+    expect(also({ inPlaceCorrection: { editable: false, laterEvent: true } })).toEqual([[], []]);
+    expect(also({ behaviourKind: 'confirmation' })).toEqual([[], []]);
   });
 });
 
