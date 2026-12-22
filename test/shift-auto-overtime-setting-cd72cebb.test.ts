@@ -36,8 +36,8 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {clockAt,MONDAY} from './helpers/auto-preplanned-fixture';
 import {explainStatements,observeStatements} from './helpers/statement-observer';
 
-/** Set for the first CI measurement, to be lowered to the measured values. Budgets only go down. */
-const BUDGET={transactions:1,statements:14};
+/** The measured values. Budgets only go down. */
+const BUDGET={transactions:1,statements:8};
 let b:Base,fixture:ScaleFixture,shiftId:string,foreignShift:string;
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();clockAt(MONDAY);b=await seedBase();await setModule(b.tenantId,'attendance','active');
@@ -46,7 +46,7 @@ beforeAll(async()=>{
  foreignShift=(await createShift(adminCtx(other),{code:'THEIRS',name:'Fictional other customer',startTime:'08:00',endTime:'16:00',weeklyPattern:[1,2,3,4,5]})).id;
 },600_000);
 afterAll(async()=>{vi.useRealTimers();await closeAll();});
-beforeEach(async()=>{shiftId=(await createShift(adminCtx(b),{code:'AP_'+randomUUID().slice(0,6),name:'Fictional day shift',startTime:'08:00',endTime:'16:00',weeklyPattern:[1,2,3,4,5]})).id;});
+beforeEach(async()=>{const code='AP_'+randomUUID().slice(0,6);shiftId=(await createShift(adminCtx(b),{code,name:`Fictional day shift ${code}`,startTime:'08:00',endTime:'16:00',weeklyPattern:[1,2,3,4,5]})).id;});
 
 const post=(over:Record<string,string>={})=>{
  const form=new FormData();

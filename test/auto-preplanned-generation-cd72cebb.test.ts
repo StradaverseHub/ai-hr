@@ -18,7 +18,7 @@ import {createHoliday} from '../core/admin';
 import {decideLeave,requestLeave} from '../core/leave';
 import {assignDefaultShift,assignShift,setRestDay} from '../core/roster';
 import {closeAll,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
-import {MONDAY,WINDOW_END,WORKING_DAYS,applicationsOf,autoPlansOf,clockAt,datesOf,drain,employeeCtx,groupAdmin,hhmm,hireOn,planOn,runNightly,seedAutoPreplannedBase,shiftOf,switchOff,switchOn} from './helpers/auto-preplanned-fixture';
+import {MONDAY,WINDOW_END,WORKING_DAYS,applicationsOf,autoPlansOf,clockAt,datesOf,drain,employeeCtx,groupAdmin,hhmm,hireOn,participantApprover,planOn,runNightly,seedAutoPreplannedBase,shiftOf,switchOff,switchOn} from './helpers/auto-preplanned-fixture';
 
 let b:Base,ctx:SessionContext;
 beforeAll(migrateTestDb);
@@ -28,6 +28,7 @@ afterEach(()=>{vi.useRealTimers();});
 
 const without=(...dates:string[])=>WORKING_DAYS.filter(date=>!dates.includes(date));
 const leave=async(employmentId:string,date:string,durationType:'full_day'|'half_day_am')=>{
+ await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId,leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'10.00',effectiveOn:'2027-01-01'});
  const request=await requestLeave(ctx,{employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,durationType});
  await decideLeave(ctx,{leaveRequestId:request.leaveRequestId,decision:'approved'});
 };
@@ -60,7 +61,9 @@ describe('one plan per working day and employee',()=>{
  it('skips a public holiday, replacement holiday, rest day, full-day leave and the employee\'s own plan; a half-day leave is still planned',async()=>{
   const shiftId=await shiftOf(b),worker=await hireOn(b,shiftId),me=await employeeCtx(b,worker.personId);
   const [original]=await owner.db.insert(schema.holiday).values({tenantId:b.tenantId,country:'MY',state:null,holidayDate:'2027-01-24',name:'Fictional Sunday Holiday'}).returning();
-  await owner.db.insert(schema.replacementHoliday).values({tenantId:b.tenantId,employmentId:worker.employmentId,companyId:b.companyId,sourceHolidayId:original.id,
+  const [policy]=await owner.db.insert(schema.replacementHolidayPolicy).values({tenantId:b.tenantId,companyId:b.companyId,effectiveFrom:'2027-01-01',regime:'MY_EA_60D',
+   confirmed:true,restMode:'scheduled_rest',searchDays:30,reason:'Fictional replacement policy',createdBy:'fixture'}).returning();
+  await owner.db.insert(schema.replacementHoliday).values({tenantId:b.tenantId,employmentId:worker.employmentId,companyId:b.companyId,sourceHolidayId:original.id,policyId:policy.id,
    sourceDate:'2027-01-24',sourceName:original.name,replacementDate:'2027-02-10',status:'allocated',inputDigest:'0'.repeat(64),reason:'fixture'});
   await owner.db.insert(schema.holiday).values({tenantId:b.tenantId,country:'MY',state:null,holidayDate:'2027-02-03',name:'Fictional Public Holiday'});
   await setRestDay(ctx,{employmentId:worker.employmentId,shiftDate:'2027-02-09'});
@@ -218,10 +221,11 @@ describe('what the job leaves alone and what it reports',()=>{
   const [dark]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Dark Sdn Bhd'}).returning();
   const [department]=await owner.db.insert(schema.department).values({tenantId:b.tenantId,companyId:dark.id,name:'Dark'}).returning();
   const hidden=await hireOn(b,shiftId,{companyId:dark.id,departmentId:department.id});
-  await setModule(b.tenantId,'attendance',null);await setModule(b.tenantId,'attendance','active',b.companyId);
   const other=await seedAutoPreplannedBase(),theirs=await shiftOf(other),stranger=await hireOn(other,theirs);
-  ctx=groupAdmin(b);
-  await switchOn(ctx,shiftId);await drain(b);
+  await switchOn(ctx,shiftId);
+  // The customer keeps Attendance for the one company only, between the save and the run.
+  await setModule(b.tenantId,'attendance',null);await setModule(b.tenantId,'attendance','active',b.companyId);
+  expect((await drain(b)).result).toMatchObject({employees:2,created:11,refused:0});
   expect(datesOf(await autoPlansOf(worker.employmentId))).toEqual(WORKING_DAYS);
   expect(await applicationsOf(hidden.employmentId)).toEqual([]);
   expect(await applicationsOf(stranger.employmentId)).toEqual([]);
@@ -252,7 +256,14 @@ describe('what the job leaves alone and what it reports',()=>{
   await row({autoPreplannedShiftId:shiftId,status:'cancelled'});
   await row({});await row({});
   await expect(row({autoPreplannedShiftId:shiftId,attendanceDate:'2027-02-03',plannedStartTime:null}),'the marker is for overtime plans only').rejects.toMatchObject({cause:{code:'23514'}});
-  const [first]=await autoPlansOf(worker.employmentId);
-  await expect(owner.db.update(schema.attendanceCorrection).set({autoPreplannedShiftId:randomUUID()}).where(eq(schema.attendanceCorrection.id,first.id)),'the marker never changes').rejects.toThrow();
  });
+
+ it('an approver\'s application keeps the marker it was made with',async()=>{
+  await participantApprover(b);
+  const shiftId=await shiftOf(b),worker=await hireOn(b,shiftId);
+  await switchOn(ctx,shiftId);await drain(b);
+  const plan=planOn(await autoPlansOf(worker.employmentId),'2027-02-02');
+  for(const autoPreplannedShiftId of [randomUUID(),null])
+   await expect(owner.db.update(schema.attendanceCorrection).set({autoPreplannedShiftId}).where(eq(schema.attendanceCorrection.id,plan.id))).rejects.toMatchObject({cause:{message:expect.stringContaining('inputs are frozen')}});
+ },240_000);
 });

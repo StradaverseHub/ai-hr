@@ -5,7 +5,7 @@
  */
 import {and,asc,eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
-import {withTenant,type SessionContext} from '../db/client';
+import {withTenant,type SessionContext,type Tx} from '../db/client';
 import * as schema from '../db/schema';
 import {cancelPlannedOvertime,decideAttendanceCorrection,fileAutoPreplannedOvertimeTx,myOvertimePlans,requestAttendanceCorrection,withdrawUntouchedAutoPreplannedTx} from '../core/attendance';
 import {autoPreplannedSponsorTx,saveShiftAutoOvertime,startNightlyAutoPreplannedOvertime} from '../core/attendance-auto-overtime';
@@ -31,20 +31,20 @@ const eventsOf=(correctionId:string)=>owner.db.select().from(schema.domainEvent)
  eq(schema.domainEvent.aggregateId,correctionId))).orderBy(asc(schema.domainEvent.sequence));
 const waiters=async()=>Number((await owner.client<{n:string}[]>`select count(*) as n from pg_locks l join pg_stat_activity a on a.pid=l.pid
  where l.locktype='advisory' and not l.granted and a.datname=current_database()`)[0].n);
-const untilWaiting=async(n:number)=>{for(let i=0;i<500;i++){if(await waiters()>=n)return;await new Promise(resolve=>setTimeout(resolve,10));}throw new Error(`${n} waiting transactions never appeared`);};
-/** Holds the employee's writer key so that the order in which the others queue behind it is the order they get it. */
-async function holdSubject(employmentId:string){
+const untilWaiting=async()=>{for(let i=0;i<500;i++){if(await waiters())return;await new Promise(resolve=>setTimeout(resolve,10));}throw new Error('nobody ever waited');};
+/** Runs `act` in a transaction that has done its work and is not committed yet, until `commit` is called. */
+async function uncommitted<T>(act:(tx:Tx)=>Promise<T>){
  let release!:()=>void;const released=new Promise<void>(resolve=>{release=resolve;});
- let held!:()=>void;const holding=new Promise<void>(resolve=>{held=resolve;});
- const done=owner.client.begin(async tx=>{await tx`select pg_advisory_xact_lock(hashtextextended(${`${b.tenantId}:${employmentId}`},0))`;held();await released;});
- await holding;
- return async()=>{release();await done;};
+ let reached!:(value:T)=>void,failed!:(error:unknown)=>void;const acted=new Promise<T>((resolve,reject)=>{reached=resolve;failed=reject;});
+ const done=withTenant(ctx,async tx=>{reached(await act(tx));await released;});
+ done.catch(failed);
+ return {value:await acted,commit:async()=>{release();await done;}};
 }
 
 describe('routing, visibility and notices are those of a plan the employee files',()=>{
  it('freezes the same workflow, levels and approvers as the employee\'s own plan',async()=>{
   const shiftId=await shiftOf(b),manager=await hireOn(b,null,{name:'Fictional Manager'}),worker=await hireOn(b,shiftId),me=await employeeCtx(b,worker.personId);
-  await reportsTo(b,worker.employmentId,manager.employmentId);
+  await reportsTo(b,worker.employmentId,manager.employmentId);await employeeCtx(b,manager.personId,'manager');
   const own=await requestAttendanceCorrection(me,{employmentId:worker.employmentId,date:'2027-02-02',requestedOtMinutes:180,plannedStartTime:'16:00',plannedEndTime:'19:00',reason:'My own plan'});
   await switchOn(ctx,shiftId);await drain(b);
   const auto=planOn(await autoPlansOf(worker.employmentId),'2027-02-03');
@@ -109,49 +109,47 @@ describe('routing, visibility and notices are those of a plan the employee files
 });
 
 describe('"nobody has acted on it" is decided under the row lock',()=>{
- it('an approver who acts while a run is starting wins: the plan stays approved with its times',async()=>{
+ it('an approver who acts while a run is at work wins: the plan stays approved with its times',async()=>{
   const shiftId=await shiftOf(b),worker=await hireOn(b,shiftId);
   await switchOn(ctx,shiftId);await drain(b);
   const plan=planOn(await autoPlansOf(worker.employmentId),'2027-02-02');
   await switchOn(ctx,shiftId,'17:00','20:00');
-  const release=await holdSubject(worker.employmentId);
-  const decision=approve(ctx,plan.id);
-  await untilWaiting(1);
-  // The run has already looked and nominated this employee; now it waits behind the approver.
+  const decision=await uncommitted(tx=>decideAttendanceCorrection(ctx,{correctionId:plan.id,decision:'approved',expectedStageIndex:0},tx));
+  // The run still reads the plan as pending, wants to replace it, and has to wait for the approver.
   const run=drain(b);
-  await untilWaiting(2);
-  await release();
-  expect(await decision).toMatchObject({status:'approved'});
-  expect((await run).result).toMatchObject({withdrawn:10,created:10});
+  await untilWaiting();
+  expect(planOn(await autoPlansOf(worker.employmentId),'2027-02-02').status).toBe('pending');
+  await decision.commit();
+  expect((await run).result).toMatchObject({withdrawn:10,created:10,refused:0,failed:0});
   const after=planOn(await autoPlansOf(worker.employmentId),'2027-02-02');
   expect([after.id,after.status,hhmm(after.plannedStartTime),after.approvedOtMinutes]).toEqual([plan.id,'approved','16:00',180]);
  },240_000);
 
- it('a run that gets there first withdraws the plan, and the late decision is refused instead of reviving it',async()=>{
+ it('a withdrawal that gets there first stands, and the late decision is refused instead of reviving the plan',async()=>{
   const shiftId=await shiftOf(b),worker=await hireOn(b,shiftId);
   await switchOn(ctx,shiftId);await drain(b);
   const plan=planOn(await autoPlansOf(worker.employmentId),'2027-02-02');
-  await switchOn(ctx,shiftId,'17:00','20:00');
-  const release=await holdSubject(worker.employmentId);
-  const run=drain(b);
-  await untilWaiting(1);
+  const withdrawal=await uncommitted(tx=>withdrawUntouchedAutoPreplannedTx(tx,ctx,{correctionId:plan.id,cause:'timeChanged'}));
+  expect(withdrawal.value).toBe('withdrawn');
   const decision=approve(ctx,plan.id).then(()=>'decided',(error:Error)=>`refused: ${error.message}`);
-  await untilWaiting(2);
-  await release();
+  await untilWaiting();
+  await withdrawal.commit();
   expect(await decision).toMatch(/^refused: /);
-  expect((await run).result).toMatchObject({withdrawn:11,created:11});
-  const rows=await autoPlansOf(worker.employmentId);
-  expect(planOn(rows,'2027-02-02','cancelled')).toMatchObject({id:plan.id,approvedOtMinutes:null});
-  expect(hhmm(planOn(rows,'2027-02-02','pending').plannedStartTime)).toBe('17:00');
+  expect(planOn(await autoPlansOf(worker.employmentId),'2027-02-02')).toMatchObject({id:plan.id,status:'cancelled',approvedOtMinutes:null});
+  // The next run files the date again, because the withdrawal was the system's own.
+  await switchOn(ctx,shiftId,'17:00','20:00');
+  expect((await drain(b)).result).toMatchObject({withdrawn:10,created:11});
+  expect(hhmm(planOn(await autoPlansOf(worker.employmentId),'2027-02-02','pending').plannedStartTime)).toBe('17:00');
  },240_000);
 
  it('a plan whose first level has approved is kept although it is still pending',async()=>{
   await resetDb();b=await seedAutoPreplannedBase({levels:2});ctx=groupAdmin(b);
   const shiftId=await shiftOf(b),manager=await hireOn(b,null),worker=await hireOn(b,shiftId);
   await reportsTo(b,worker.employmentId,manager.employmentId);
+  const managerCtx=await employeeCtx(b,manager.personId,'manager');
   await switchOn(ctx,shiftId);await drain(b);
   const plan=planOn(await autoPlansOf(worker.employmentId),'2027-02-02');
-  await approve(await employeeCtx(b,manager.personId,'manager'),plan.id);
+  await approve(managerCtx,plan.id);
   expect(planOn(await autoPlansOf(worker.employmentId),'2027-02-02').status).toBe('pending');
   await switchOn(ctx,shiftId,'17:00','20:00');
   expect((await drain(b)).result).toMatchObject({kept:1,withdrawn:10,created:10});
@@ -190,7 +188,7 @@ describe('the nightly start',()=>{
   const [job]=await owner.client<{by:string}[]>`select created_by::text as by from bulk_job where id=${run.id}::uuid`;
   expect(job.by).toBe(b.adminUserId);
   // Switched off with plans still waiting: a run is still needed to follow shift and leave changes.
-  await switchOff(ctx,shiftId);
+  await switchOff(ctx,shiftId,'2027-02-02');
   expect(await startNightlyAutoPreplannedOvertime(agent())).toBe('queued');
  },240_000);
 

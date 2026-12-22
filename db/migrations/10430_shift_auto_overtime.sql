@@ -10,8 +10,8 @@
 --     An end earlier than the start is the next day; equal times are refused. saved_by_user_id is the administrator under
 --     whose current authority the job runs (no foreign key: the record must outlive the account).
 --  2. attendance_correction.auto_preplanned_shift_id: the shift whose setting made the plan; NULL = filed by a person (every
---     existing row). No foreign key: a decided plan outlives a deleted shift. Written at insert only (the 0592 guard refuses
---     any later change). A CHECK keeps it on overtime-only plans, and a partial unique index allows one auto plan per
+--     existing row). No foreign key: a decided plan outlives a deleted shift. Written at insert only: no writer
+--     changes it later, and the 0592 guard refuses a change on an application with participant routing. A CHECK keeps it on overtime-only plans, and a partial unique index allows one auto plan per
 --     employee and date that is not cancelled, so two overlapping runs can never file a second one. The index covers auto
 --     rows only: no plan or correction filed by a person is constrained by it. Its predicate names the three live statuses:
 --     'cancelled' was added to the type by 0424, and a value cannot be used in the transaction that adds it (a new
