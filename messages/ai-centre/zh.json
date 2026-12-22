@@ -2796,6 +2796,10 @@
         "removeConfirm": "从{team}中删除此已保存的提问？",
         "removeYes": "删除已保存的提问",
         "runNamed": "运行已保存的提问：{instruction}",
+        "chat": {
+          "title": "您所在团队的已保存提问",
+          "help": "AI Centre 只用您本来就能使用的工具回答每一个提问。"
+        },
         "run": {
           "label": "运行",
           "running": "AI Centre 正在回答…",

@@ -10,6 +10,7 @@ import { pageMenuArea } from '@/lib/ai/page-menu-area';
 import {useShellApprovalFacts} from '@/components/shell-approval-facts';
 import {RECRUITMENT_TASK_KINDS} from '@/lib/assigned-work';
 import {AssistantChatBoundary} from './chat-reply-boundary';
+import {ChatSavedAsks} from './chat-saved-asks';
 import {askStreamed,LiveReply} from './streamed-turn';
 import type {TurnStreamView} from './use-turn-stream';
 import { askFromLauncherAction } from '@/app/assistant/launcher-actions';
@@ -166,6 +167,8 @@ export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxC
         <div data-message-role="assistant" className="mr-8 w-fit max-w-full rounded-2xl rounded-tl-sm bg-muted/60 px-4 py-3 leading-relaxed">
           <p>{t('welcome')}</p>
         </div>
+        {/* AI-native P4-5: the saved asks of the person's own teams, read when the window opens; nothing when there are none. */}
+        <ChatSavedAsks/>
         {turns.map((turn, index) => <div key={turn.id} className="space-y-3" data-stale-turn={turn.stale || undefined}>
           {turn.stale && turn.area && turns[index - 1]?.area !== turn.area && <p className="text-center text-xs text-muted-foreground">{t('contextNote', { area: areas(turn.area) })}</p>}
           <p data-message-role="user" className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-sm bg-primary/10 px-4 py-3 leading-relaxed">{turn.question}</p>

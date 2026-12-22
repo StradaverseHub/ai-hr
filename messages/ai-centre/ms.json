@@ -2796,6 +2796,10 @@
         "removeConfirm": "Buang soalan tersimpan ini daripada {team}?",
         "removeYes": "Buang soalan tersimpan",
         "runNamed": "Jalankan soalan tersimpan: {instruction}",
+        "chat": {
+          "title": "Soalan tersimpan daripada pasukan anda",
+          "help": "AI Centre menjawab setiap satu dengan hanya alat yang sudah boleh anda gunakan."
+        },
         "run": {
           "label": "Jalankan",
           "running": "AI Centre sedang menjawab…",

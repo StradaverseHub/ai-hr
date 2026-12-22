@@ -6,9 +6,11 @@ vi.mock('next/navigation',()=>({usePathname:()=>'/admin/settings/system-labels',
 vi.mock('../app/assistant/actions',()=>({askAssistantAction:vi.fn()}));
 // Browser mode refuses a mocked module that lacks a named export the rendered tree imports (jsdom does not), so the mock
 // carries every action app/assistant/launcher-actions.ts exports: the launcher imports askFromLauncherAction and, through
-// components/assistant/streamed-turn.tsx, renderStreamedTurnAction.
+// components/assistant/streamed-turn.tsx, renderStreamedTurnAction, and (AI-native P4-5) through
+// components/assistant/chat-saved-asks.tsx the saved asks' list and Run; an empty list draws nothing.
 vi.mock('../app/assistant/launcher-actions',()=>({askFromLauncherAction:vi.fn(),renderStreamedTurnAction:vi.fn(),openStoredChatAction:vi.fn(),
- chatImportOfferedAction:vi.fn(),askFromWorkspaceAction:vi.fn(),loadEarlierChatAction:vi.fn(),loadMoreChatsAction:vi.fn()}));
+ chatImportOfferedAction:vi.fn(),askFromWorkspaceAction:vi.fn(),loadEarlierChatAction:vi.fn(),loadMoreChatsAction:vi.fn(),
+ savedAsksForChatAction:vi.fn(async()=>[]),runSavedAskFromChatAction:vi.fn()}));
 const {AssistantLauncher}=await import('../components/assistant/assistant-launcher');
 import {cleanup,render} from '@testing-library/react';
 import {EmployeeName,Field,inputCls} from '../components/ui';
