@@ -81,6 +81,8 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  payroll_txn_submission_import:{messages:'payrollTxnSubmissionImport',linkPath:'/payroll/transaction-submission'},
  // 0c726f32 (10220) — a Malaysia public holiday load finished: the Holidays page shows what it added, skipped and clashed.
  holiday_pack_load:{messages:'holidayPackLoad',linkPath:'/admin/holidays'},
+ // 94b2edd0 (10420) — the overtime rules switch-over check finished: Schedule › Overtime shows its report.
+ overtime_rules_comparison:{messages:'overtimeRulesComparison',linkPath:'/admin/attendance/schedule'},
 };
 export function bulkJobNoticeKeys(kind:string,outcome:string){
  const notice=BULK_JOB_NOTICES[kind];

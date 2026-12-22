@@ -17,6 +17,7 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {ATTENDANCE_POLICY_DAY_CLASSES,attendanceGroupPolicyActivationDate,validateAttendanceGroupPolicy,type AttendanceGroupPolicy} from '../lib/attendance-group-policy';
 import {scheduleOvertimeSettingFromPolicy,scheduleOvertimeSettingPolicy,type ScheduleOvertimeSetting} from '../lib/schedule-overtime-setting';
 import {overtimeUuid} from '../lib/overtime-pattern-schema';
+import {scheduleGroupAdministratorSql} from './overtime-rules-switch';
 
 const MAX_COMPANIES=500;
 export type ScheduleOvertimeSettingScope={kind:'all'}|{kind:'companies';companyIds:string[]};
@@ -40,7 +41,7 @@ function historyToken(rows:readonly {companyId:string;ordinal:number}[],companyI
 }
 async function adminCompaniesTx(tx:Tx,ctx:SessionContext){
  const rows=await tx.select({id:company.id,name:company.legalName}).from(company)
-  .where(and(eq(company.tenantId,ctx.tenantId),isNull(company.archivedAt),sql`app.attendance_policy_principal_current() AND app.is_admin_for(${company.id})`))
+  .where(and(eq(company.tenantId,ctx.tenantId),isNull(company.archivedAt),scheduleGroupAdministratorSql()))
   .orderBy(asc(company.legalName),asc(company.id)).limit(MAX_COMPANIES+1);
  if(rows.length>MAX_COMPANIES)throw new Error('Your administrator scope exceeds the supported company count for one save.');
  return rows;

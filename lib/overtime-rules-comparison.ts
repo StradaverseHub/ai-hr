@@ -1,14 +1,73 @@
-/** Board 94b2edd0 — the stored shapes of the check HR reads before a company takes its overtime rules from Overtime
- * Patterns (tables of migration 10420). Data only: no minutes or money are worked out here. */
-import type {AttendancePolicyDayClass} from './attendance-group-policy';
+/** Board 94b2edd0 — the check HR reads before a company takes its overtime rules from Overtime Patterns: its stored shapes
+ * (tables of migration 10420) and the list of what each Schedule Group needs. No minutes or money are worked out here. */
+import {ATTENDANCE_POLICY_DAY_CLASSES,attendanceGroupPolicyCalculationRules,type AttendanceGroupPolicy,type AttendancePolicyDayClass} from './attendance-group-policy';
 import type {OvertimePatternCalculationRules} from './overtime-pattern-calculation-rules';
 
+export const OVERTIME_RULES_COMPARISON_JOB='overtime_rules_comparison';
+/** Why a recorded day could not be worked out the proposed way. `dayChanged`: its schedule or records are not the ones it was
+ * calculated from; `notPriced`: the minutes are known, the money is not. */
+export const OVERTIME_DAY_UNAVAILABLE=['noPattern','patternConflict','rulesMissing','dayChanged','notPriced','notRecalculated'] as const;
+export type OvertimeDayUnavailable=typeof OVERTIME_DAY_UNAVAILABLE[number];
+/** One recorded day compared (packs/attendance/overtime-comparison.ts). Money is in minor units of the company's currency. */
+export type OvertimeComparedDay={date:string;paidMinutes:number;proposedMinutes:number|null;paidMinorUnits:number|null;proposedMinorUnits:number|null;
+ amount:'same'|'different'|'unavailable';reason?:OvertimeDayUnavailable};
+/** One attendance day of the stored report that would not come out the same. It holds no money: the month's amounts are kept
+ * apart for payroll administrators. `reason` is set when the day could not be worked out again. */
+export type OvertimeRulesComparedDay=Pick<OvertimeComparedDay,'date'|'paidMinutes'|'proposedMinutes'|'amount'|'reason'>;
+export type OvertimeRulesMonth={paidMinutes:number;proposedMinutes:number;daysCompared:number;daysDiffering:number;daysUnavailable:number;
+ amountState:'same'|'different'|'unavailable';paidMinorUnits:number|null;proposedMinorUnits:number|null;days:OvertimeRulesComparedDay[]};
+const dayDiffers=(day:OvertimeComparedDay)=>day.amount!=='same'||day.proposedMinutes!==day.paidMinutes;
+/** An employee's month from its compared days. A day that could not be worked out counts as no overtime with the pattern's
+ * rules and is listed with its reason, so it can never look like "no difference". */
+export function overtimeRulesMonth(days:readonly OvertimeComparedDay[]):OvertimeRulesMonth{
+ const sum=(pick:(day:OvertimeComparedDay)=>number|null)=>days.reduce((total,day)=>total+(pick(day)??0),0);
+ const unavailable=days.filter(day=>day.reason!==undefined),differing=days.filter(dayDiffers);
+ return {paidMinutes:Math.round(sum(day=>day.paidMinutes)),proposedMinutes:Math.round(sum(day=>day.proposedMinutes)),daysCompared:days.length,
+  daysDiffering:differing.length,daysUnavailable:unavailable.length,
+  amountState:days.some(day=>day.amount==='unavailable')?'unavailable':days.some(day=>day.amount==='different')?'different':'same',
+  paidMinorUnits:days.some(day=>day.paidMinorUnits===null)?null:sum(day=>day.paidMinorUnits),
+  proposedMinorUnits:days.some(day=>day.proposedMinorUnits===null)?null:sum(day=>day.proposedMinorUnits),
+  days:differing.map(({date,paidMinutes,proposedMinutes,amount,reason})=>({date,paidMinutes,proposedMinutes,amount,...(reason?{reason}:{})})).slice(0,31)};
+}
+
 /** One Overtime Pattern a Schedule Group uses today, and whether its own Calculation Rules already say what the group's do.
+ * `missing`: it has no Calculation Rules, or it does not apply on the start date.
  * `copy`: another Schedule Group uses the same pattern with different rules, so this group needs its own copy. */
 export type OvertimeRulesPlanPattern={patternId:string;versionId:string;name:string;dayClasses:AttendancePolicyDayClass[];
  state:'same'|'different'|'missing';copy:boolean};
 export type OvertimeRulesPlanGroup={ruleId:string;name:string;revisionId:string;rules:OvertimePatternCalculationRules;patterns:OvertimeRulesPlanPattern[]};
-/** The Schedule Groups of the company whose overtime is calculated automatically, as the check found them. */
-export type OvertimeRulesPlan={version:1;groups:OvertimeRulesPlanGroup[]};
-/** One attendance day that would not come out the same. `reason` is set when the day could not be worked out again. */
-export type OvertimeRulesComparedDay={date:string;paidMinutes:number;proposedMinutes:number|null;amount:'same'|'different'|'unavailable';reason?:string};
+/** The Schedule Groups of the company whose overtime is calculated automatically, as the check found them. `daysOutside`:
+ * attendance days of those months that no Overtime Setting works out (before its start date), which the check leaves out. */
+export type OvertimeRulesPlan={version:1;groups:OvertimeRulesPlanGroup[];daysOutside:number};
+const rulesKey=(rules:OvertimePatternCalculationRules)=>JSON.stringify([rules.beforeShift,rules.afterShift,rules.splitAtMidnight,rules.offsetLateness,
+ rules.offsetLateness&&rules.showLatenessExceptionAfterOffset===true,rules.rounding.mode,rules.rounding.step]);
+/** Lists, for each Schedule Group on Auto, the patterns it uses, the rules they would need and where one pattern would have to
+ * be two. `named` are the versions the groups' settings name; `live` the versions of the same patterns that apply on the
+ * start date, with their Calculation Rules (null when they have none). */
+export function overtimeRulesPlanGroups(p:{groups:readonly {ruleId:string;name:string;revisionId:string;policy:AttendanceGroupPolicy}[];
+ named:readonly {versionId:string;patternId:string;name:string}[];
+ live:readonly {versionId:string;patternId:string;name:string;rules:OvertimePatternCalculationRules|null}[]}):OvertimeRulesPlanGroup[]{
+ const named=new Map(p.named.map(row=>[row.versionId,row]));
+ const groups=p.groups.filter(group=>group.policy.overtime.enabled).map(group=>{
+  const rules=attendanceGroupPolicyCalculationRules(group.policy),uses=new Map<string,{versionId:string;dayClasses:AttendancePolicyDayClass[]}>();
+  for(const key of ATTENDANCE_POLICY_DAY_CLASSES){
+   const versionId=group.policy.overtime.days[key].patternVersionId;if(!versionId)continue;
+   const patternId=named.get(versionId)?.patternId??versionId,use=uses.get(patternId)??{versionId,dayClasses:[]};
+   use.dayClasses.push(key);uses.set(patternId,use);
+  }
+  return {group,rules,key:rulesKey(rules),uses};
+ });
+ // The rule set that keeps the pattern: the one its Calculation Rules already hold, else the first group's. Others need a copy.
+ const keeps=new Map<string,string>();
+ for(const {key,uses} of groups)for(const patternId of uses.keys()){
+  const held=p.live.filter(row=>row.patternId===patternId&&row.rules).map(row=>rulesKey(row.rules!));
+  if(!keeps.has(patternId)||held.includes(key)&&!held.includes(keeps.get(patternId)!))keeps.set(patternId,key);
+ }
+ return groups.map(({group,rules,key,uses})=>({ruleId:group.ruleId,name:group.name,revisionId:group.revisionId,rules,
+  patterns:[...uses].map(([patternId,use])=>{
+   const live=p.live.filter(row=>row.patternId===patternId);
+   return {patternId,versionId:live[0]?.versionId??use.versionId,name:live[0]?.name??named.get(use.versionId)?.name??'',dayClasses:use.dayClasses,
+    state:!live.length||live.some(row=>!row.rules)?'missing' as const:live.every(row=>rulesKey(row.rules!)===key)?'same' as const:'different' as const,
+    copy:keeps.get(patternId)!==key};
+  })}));
+}
