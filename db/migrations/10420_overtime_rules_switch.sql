@@ -283,7 +283,9 @@ BEGIN
   OR NEW.created_by_user_id IS DISTINCT FROM app.current_user_id() THEN
   RAISE EXCEPTION 'Attendance policy is outside company administrator scope' USING ERRCODE='42501';END IF;
  IF NOT EXISTS(SELECT 1 FROM public.company WHERE id=NEW.company_id AND tenant_id=NEW.tenant_id AND archived_at IS NULL)
-  OR NOT EXISTS(SELECT 1 FROM public.attendance_rule WHERE id=NEW.rule_id AND tenant_id=NEW.tenant_id AND status='active') THEN
+  OR NOT EXISTS(SELECT 1 FROM public.attendance_rule WHERE id=NEW.rule_id AND tenant_id=NEW.tenant_id
+   -- An inactive group keeps its employees, so its company's switch-over must reach it too.
+   AND (status='active' OR NEW.policy->'version'='2'::jsonb)) THEN
   RAISE EXCEPTION 'Choose an active company and Schedule Group in this tenant' USING ERRCODE='23514';END IF;
  IF NEW.effective_from<=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date THEN
   RAISE EXCEPTION 'Activate attendance policies on an explicit future date' USING ERRCODE='23514';END IF;

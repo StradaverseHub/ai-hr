@@ -1,7 +1,7 @@
 # Overtime calculation rules from Overtime Patterns: the switch-over (board 94b2edd0, stage 2 of 24f1f0c9), 22 December 2026
 
 Reserve `10420_overtime_rules_switch`, journal index `13820`, timestamp `1795495010420`, SQL SHA-256
-`9a7987798627ca906703dfc74a8188c245a279ac12074b503e4cacc80b4a1866`. PROVISIONAL: the number is to be confirmed by the
+`392735bcb2f316a844aea365c5e61db9e362e4a925ff1d91db6ec1e6deb3b135`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Built on main `928d866aa8`, whose journal ends at `10360_person_statutory_admin_scope` (index
 `13760`); 10370, 10380, 10390 and 10400 are claimed by other branches and 10440 is reserved for board cd72cebb, so the gap
 is deliberate. Every lower five-digit migration that ships must reach an installation before this one, since a lower
