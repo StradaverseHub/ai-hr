@@ -73,6 +73,8 @@ async function formula(companyIds: string[], rules?: OvertimePatternCalculationR
   await activateOvertimePattern(ctx, { versionId: draft.versionId, expectedRevision: draft.revision, validationDigest: validation.validationDigest!, effectiveFrom: day(1) });
   return draft.versionId;
 }
+/** Eligibility for every employee of the pattern's companies: Auto is saved only where an active pattern can work overtime out. */
+const everyone = (versionId: string) => saveOvertimePatternAssignment(ctx, { versionId, target: { type: 'group', condition: { id: 'everyone', type: 'constant', value: true } }, priority: 100, from: day(1), to: null });
 type Holder = 'the group' | 'the pattern';
 const HOLDERS: Holder[] = ['the group', 'the pattern'];
 /** Auto · Actual Hours for every listed company from tomorrow, with `rules` held by the group (version 1, as stored before the
@@ -84,12 +86,11 @@ async function autoSetting(holder: Holder, ruleId: string, companyIds: string[],
     const rows = await withTenant(ctx, tx => tx.insert(s.attendanceGroupPolicyRevision).values(companyIds.map(companyId => ({ tenantId: b.tenantId, companyId, ruleId, ordinal: 1,
       effectiveFrom: day(1), policy, reason: REASON, createdByUserId: ctx.userId! }))).returning({ id: s.attendanceGroupPolicyRevision.id }));
     expect(rows).toHaveLength(companyIds.length);
-  } else await saveSetting(ruleId, { ...defaultScheduleOvertimeSetting('auto'), autoMethod: 'actual' }, companyIds.length);
-  return { versionId, hire: async () => {
-    const hired = await worker(ruleId);
-    if (holder === 'the pattern') await saveOvertimePatternAssignment(ctx, { versionId, target: { type: 'individual', employmentIds: [hired.employmentId] }, priority: 100, from: day(1), to: null });
-    return hired;
-  } };
+  } else {
+    await everyone(versionId);
+    await saveSetting(ruleId, { ...defaultScheduleOvertimeSetting('auto'), autoMethod: 'actual' }, companyIds.length);
+  }
+  return { versionId, hire: () => worker(ruleId) };
 }
 async function saveSetting(ruleId: string, setting: ScheduleOvertimeSetting, companies: number) {
   const view = await scheduleGroupOvertimeSetting(ctx, { ruleId });
@@ -266,10 +267,9 @@ describe('Overtime Setting → Payroll and TOIL (fictional fixtures, 71 companie
     const ids = await group71();
     await financialModules();
     const ruleId = (await ensureStandardRule(ctx)).id;
-    const versionId = await formula(ids, PLAIN_RULES);
+    await everyone(await formula(ids, PLAIN_RULES));
     await saveSetting(ruleId, { ...defaultScheduleOvertimeSetting('auto'), autoMethod: 'intersect' }, ids.length);
     const w = await worker(ruleId), date = sourceDate();
-    await saveOvertimePatternAssignment(ctx, { versionId, target: { type: 'individual', employmentIds: [w.employmentId] }, priority: 100, from: day(1), to: null });
     await clock(w.employmentId, date, 'in', '09:00:00');
     await clock(w.employmentId, date, 'out', '20:00:00');
     const read = await withTenant(ctx, tx => readOvertimeCalculationTx(tx, ctx, { employmentId: w.employmentId, date }));

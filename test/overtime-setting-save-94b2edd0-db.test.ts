@@ -5,7 +5,10 @@
  *    change that is already scheduled, and it never touches a company of another administrator.
  *  - A company that still holds its own calculation rules is shown as saved and never written; the database refuses the same.
  *  - A group with no saved setting starts in the new form at once: there is nothing to compare.
- *  - The page names the companies that no Overtime Pattern with Calculation Rules could serve.
+ *  - The page names the companies that no Overtime Pattern with Calculation Rules could serve, and Auto is refused for a group
+ *    one of them uses: its overtime would be held from tomorrow. While nobody uses the group, Auto is saved for the companies
+ *    that have such a pattern and the others are named; with none, it is refused.
+ *  - A company whose employees reach the group only through the roster, from today, uses it too.
  *  - A page opened before this change, or a crafted post, that still sends a calculation rule writes nothing.
  * All names are invented. */
 import {randomUUID} from 'node:crypto';
@@ -17,15 +20,17 @@ vi.mock('next/headers',()=>({headers:async()=>new Headers({'x-pathname':'/admin/
 vi.mock('next/cache',async importOriginal=>({...await importOriginal<typeof import('next/cache')>(),revalidatePath:vi.fn()}));
 vi.mock('next/navigation',async importOriginal=>({...await importOriginal<typeof import('next/navigation')>(),
  redirect:vi.fn((url:string)=>{throw Object.assign(new Error(`NEXT_REDIRECT ${url}`),{digest:`NEXT_REDIRECT;replace;${url};303;`});})}));
-vi.mock('next-intl/server',async importOriginal=>({...await importOriginal<typeof import('next-intl/server')>(),getTranslations:async()=>(key:string)=>key}));
+vi.mock('next-intl/server',async importOriginal=>({...await importOriginal<typeof import('next-intl/server')>(),getTranslations:async()=>(key:string,values?:Record<string,unknown>)=>values?key+' '+JSON.stringify(values):key}));
 vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
  getSession:async()=>state.session,getBrowserCommandSession:async()=>state.session}));
 
 import type {SessionContext} from '../db/client';
 import * as s from '../db/schema';
+import {createAttendanceRuleAction} from '../app/admin/attendance-policy/rule-actions';
 import {saveScheduleGroupOvertimeSettingAction} from '../app/admin/attendance/schedule/actions';
+import {createShift} from '../core/roster';
 import {defaultScheduleOvertimeSetting,type ScheduleOvertimeSetting} from '../lib/schedule-overtime-setting';
-import {saveScheduleGroupOvertimeSetting,scheduleGroupOvertimeSetting} from '../packs/attendance/service';
+import {ScheduleOvertimePatternMissing,saveScheduleGroupOvertimeSetting,scheduleGroupOvertimeSetting} from '../packs/attendance/service';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {PLAIN_RULES,assignPattern,insertRevision,moveTo,overtimeEarning,rulesPattern,rulesWorker,scheduleGroup,versionOne,versionTwo,type FixtureScope} from './helpers/overtime-rules-fixture';
@@ -44,7 +49,7 @@ beforeEach(async()=>{
 });
 const base=defaultScheduleOvertimeSetting('manual');
 const SETTING:ScheduleOvertimeSetting={...base,allowBackdatedWithoutClock:true,backdateControl:true,backdateDays:7,days:{...base.days,rest:{minimumMinutes:30,maximumMinutes:240}}};
-const view=(ruleId:string,as=ctx)=>scheduleGroupOvertimeSetting(as,{ruleId});
+const view=(ruleId:string|null,as=ctx)=>scheduleGroupOvertimeSetting(as,{ruleId});
 async function save(ruleId:string,setting=SETTING,as=ctx){return saveScheduleGroupOvertimeSetting(as,{ruleId,setting,expectedToken:(await view(ruleId,as)).token,reason:'Fictional setting'});}
 const stored=async(ruleId:string)=>(await owner.db.select().from(s.attendanceGroupPolicyRevision).where(eq(s.attendanceGroupPolicyRevision.ruleId,ruleId)))
  .map(row=>[row.companyId,row.ordinal,row.effectiveFrom,row.policy.version] as const).sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:x[1]-y[1]);
@@ -112,6 +117,73 @@ describe('94b2edd0 · which companies a save reaches',()=>{
   expect(await without(),'nor does one that is not assigned').toEqual([b.companyId,beta,gamma].sort());
   await assignPattern(f,ready,[worker],{priority:200});
   expect(await without()).toEqual([beta,gamma].sort());
+ },180_000);
+});
+
+describe('94b2edd0 · Auto needs a pattern that can work the overtime out',()=>{
+ const AUTO:ScheduleOvertimeSetting=defaultScheduleOvertimeSetting('auto');
+ const missing=async(work:Promise<unknown>)=>{try{await work;}catch(error){return error instanceof ScheduleOvertimePatternMissing?ids(error.companies):'other: '+(error as Error).message;}return 'not refused';};
+ const post=(token:string,extra:Record<string,string>)=>{const fd=new FormData();for(const [key,value] of Object.entries({otSettingEditor:'1',otSettingToken:token,otApproval:'auto',otAutoMethod:'actual',...extra}))fd.set(key,value);return fd;};
+ const answer=async(work:Promise<unknown>)=>{try{await work;}catch(error){const url=/^NEXT_REDIRECT (\S+)$/.exec((error as Error).message)?.[1];if(url)return new URL(url,'http://fixture.invalid').searchParams;throw error;}throw Error('Expected a redirect');};
+ async function betaWorker(ruleId:string){
+  const [department]=await owner.db.insert(s.department).values({tenantId:b.tenantId,companyId:beta,name:'Fictional Beta department'}).returning({id:s.department.id});
+  return rulesWorker(f,ruleId,'Fictional Beta worker',{companyId:beta,departmentId:department.id});
+ }
+ it('is refused for a group in use, naming the company without one, and saved once every company has one',async()=>{
+  const ruleId=await scheduleGroup(f,'Fictional shared group'),earningId=await overtimeEarning(f);
+  const worker=await rulesWorker(f,ruleId,'Fictional Acme worker'),colleague=await betaWorker(ruleId);
+  await assignPattern(f,await rulesPattern(f,{earningId,name:'Fictional Acme pattern',rules:PLAIN_RULES}),[worker]);
+  // Beta has a pattern too, but without its Calculation Rules.
+  await assignPattern(f,await rulesPattern(f,{earningId,name:'Fictional Beta pattern without rules',rules:null,companyId:beta}),[colleague]);
+  const opened=await view(ruleId);
+  expect(opened.used).toBe(true);expect(ids(opened.companies)).toEqual([b.companyId,beta].sort());expect(ids(opened.withoutPattern)).toEqual([beta]);
+  expect(await missing(save(ruleId,AUTO))).toEqual([beta]);
+  state.session=ctx;
+  const refused=await answer(saveScheduleGroupOvertimeSettingAction(post(opened.token,{ruleId})));
+  expect(refused.get('error')).toBe('autoRefused '+JSON.stringify({names:'Fictional Beta Sdn Bhd'}));expect(refused.get('toast')).toBeNull();
+  expect(await stored(ruleId),'nothing is saved, for Acme either').toEqual([]);
+  // Manual needs no pattern.
+  expect((await save(ruleId,base)).revisions).toHaveLength(2);
+  await assignPattern(f,await rulesPattern(f,{earningId,name:'Fictional Beta pattern',rules:PLAIN_RULES,companyId:beta}),[colleague],{priority:200});
+  moveTo(f,1);
+  const saved=await save(ruleId,AUTO);
+  expect(saved.revisions.map(row=>row.companyId)).toEqual([b.companyId,beta].sort());expect(saved.notCovered).toEqual([]);
+ },240_000);
+ it('while nobody uses the group, covers the companies that have one and names the others; with none it is refused',async()=>{
+  const ruleId=await scheduleGroup(f,'Fictional prepared group'),earningId=await overtimeEarning(f);
+  const worker=await rulesWorker(f,await scheduleGroup(f,'Fictional other group'),'Fictional Acme worker');
+  state.session=ctx;
+  const none=await view(ruleId);
+  expect(none.used).toBe(false);expect(none.withoutPattern).toHaveLength(3);
+  expect(await missing(save(ruleId,AUTO))).toEqual([b.companyId,beta,gamma].sort());
+  const refused=await answer(createAttendanceRuleAction(post((await view(null)).token,{name:'Fictional group that is not created'})));
+  expect(refused.get('error')).toMatch(/^autoRefused /);expect(refused.get('section')).toBe('overtime');
+  expect(await owner.db.$count(s.attendanceRule,eq(s.attendanceRule.name,'Fictional group that is not created')),'the group and its setting are saved together or not at all').toBe(0);
+  expect(await stored(ruleId)).toEqual([]);
+
+  await assignPattern(f,await rulesPattern(f,{earningId,name:'Fictional Acme pattern',rules:PLAIN_RULES}),[worker]);
+  const others=JSON.stringify({names:'Fictional Beta Sdn Bhd, Fictional Gamma Sdn Bhd'}).slice(1,-1);
+  const done=await answer(saveScheduleGroupOvertimeSettingAction(post((await view(ruleId)).token,{ruleId})));
+  expect(done.get('error')).toBeNull();expect(done.get('toast')).toContain('savedNotCovered');expect(done.get('toast')).toContain(others);
+  expect(await stored(ruleId)).toEqual([[b.companyId,1,day(1),2]]);
+  const created=await answer(createAttendanceRuleAction(post((await view(null)).token,{name:'Fictional created group'})));
+  expect(created.get('error')).toBeNull();expect(created.get('toast')).toContain('createdNotCovered');expect(created.get('toast')).toContain(others);
+  const [group]=await owner.db.select({id:s.attendanceRule.id}).from(s.attendanceRule).where(eq(s.attendanceRule.name,'Fictional created group'));
+  expect(await stored(group.id)).toEqual([[b.companyId,1,day(1),2]]);
+ },240_000);
+ it('a company that reaches the group only through the roster, today or later, is covered and named too',async()=>{
+  const ruleId=await scheduleGroup(f,'Fictional rostered group'),earningId=await overtimeEarning(f);
+  const colleague=await betaWorker(await scheduleGroup(f,'Fictional usual group'));
+  const night=await createShift(ctx,{code:'ROSTERED',name:'Fictional rostered shift',startTime:'20:00',endTime:'23:00',breakMinutes:0,weeklyPattern:[1,2,3,4,5,6,7],ruleId});
+  const roster=(offset:number)=>owner.db.insert(s.rosterAssignment).values({tenantId:b.tenantId,employmentId:colleague,shiftDate:day(offset),shiftId:night.id});
+  await roster(-1);
+  expect(await view(ruleId),'a day that has passed is no use of it').toMatchObject({used:false});
+  await roster(20);
+  const opened=await view(ruleId);
+  expect(opened.used).toBe(true);expect(ids(opened.companies)).toEqual([beta]);expect(ids(opened.withoutPattern)).toEqual([beta]);
+  expect(await missing(save(ruleId,AUTO))).toEqual([beta]);
+  await assignPattern(f,await rulesPattern(f,{earningId,name:'Fictional Beta pattern',rules:PLAIN_RULES,companyId:beta}),[colleague]);
+  expect((await save(ruleId,AUTO)).revisions.map(row=>row.companyId)).toEqual([beta]);
  },180_000);
 });
 
