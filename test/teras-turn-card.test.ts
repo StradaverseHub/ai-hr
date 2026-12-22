@@ -36,7 +36,7 @@ afterEach(()=>{vi.unstubAllEnvs();});
 
 describe('the card a streamed turn ends with',()=>{
  it('carries only what the reply renderer shows, the privacy notice flag included',()=>{
-  expect(Object.keys(card()).sort()).toEqual(['caseRoute','changes','crisis','fallback','mode','privacyNotice','proposals','reads','refused','reply','sensitive','slot','suggestion','turnId']);
+  expect(Object.keys(card()).sort()).toEqual(['askPage','caseRoute','changes','crisis','fallback','mode','privacyNotice','proposals','reads','refused','reply','sensitive','slot','suggestion','turnId']);
   const token=issueTurnCard(employee,card(),NOW);
   expect(token).toMatch(/^tk2\.[\w-]{16}\.[\w-]+\.[\w-]{22}$/);
   // Sealed: nothing of the card is readable in the token, in any of its parts.
@@ -51,6 +51,11 @@ describe('the card a streamed turn ends with',()=>{
   expect(verifyTurnCard(employee,token,NOW+1)).toEqual(card());
   expect(verifyTurnCard(employee,token,NOW+1).privacyNotice).toBe('strict');
   for(const privacyNotice of [null,'unavailable'] as const)expect(verifyTurnCard(employee,issueTurnCard(employee,forged({privacyNotice}),NOW),NOW).privacyNotice).toBe(privacyNotice);
+  // AI-native P2-7: Ask on every page's note, null by default; a card sealed before it carries none and reads as null.
+  expect(card().askPage).toBeNull();
+  expect(verifyTurnCard(employee,issueTurnCard(employee,forged({askPage:'unavailable'}),NOW),NOW).askPage).toBe('unavailable');
+  const {askPage:_dropped,...older}=card();void _dropped;
+  expect(verifyTurnCard(employee,issueTurnCard(employee,older as TurnCard,NOW),NOW).askPage).toBeNull();
  });
  it('is refused for another tenant or login, after ten minutes, or once changed',()=>{
   const token=issueTurnCard(employee,card(),NOW);
@@ -81,6 +86,7 @@ describe('the card a streamed turn ends with',()=>{
    {turnId:'not-a-turn'},{turnId:42},{reply:42},{reply:'x'.repeat(70_001)},{mode:7},{slot:{}},{caseRoute:'x'.repeat(201)},
    {sensitive:'no'},{refused:null},{crisis:1},{fallback:undefined},
    {privacyNotice:'off'},{privacyNotice:true},{privacyNotice:undefined},
+   {askPage:'off'},{askPage:true},{askPage:'fixed'},
    {reads:'who_is_away'},{reads:Array.from({length:65},()=>'who_is_away')},{reads:[42]},
    {proposals:{}},{proposals:[{token:'no-body'}]},{proposals:[{body:{id:7}}]},{proposals:Array.from({length:17},(_,at)=>({body:{id:String(at)}}))},
    {suggestion:'leave.apply'},{suggestion:{action:'leave.apply',reviewRoute:'/leave/apply'}},{suggestion:{action:7,reviewRoute:'/leave/apply',inlineCard:true}},

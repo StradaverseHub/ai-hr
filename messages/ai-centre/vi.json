@@ -1015,6 +1015,9 @@
         "provider_error": "Trung tâm AI chưa thể trả lời lúc này. Vui lòng thử lại."
       },
       "letterRequestTitle": "Yêu cầu {letterType}",
+      "askPage": {
+        "unavailable": "Tính năng trả lời bằng chính công cụ của trang này chưa có, nên Trung tâm AI đã trả lời theo cách thông thường."
+      },
       "privacy": {
         "strict": "“Không gửi bất kỳ tên nào cho AI” đang bật, nên không có tên nào được gửi cho AI cho câu trả lời này: tên người và tên các loại nghỉ phép, khoản chi và khoản mục lương đã được thay bằng ký hiệu giữ chỗ. Các tên hiển thị ở đây chỉ được điền lại trên màn hình này.",
         "unavailable": "Không thể kiểm tra cài đặt quyền riêng tư, nên không có tên nào được gửi cho AI cho câu trả lời này: tên người và tên các loại nghỉ phép, khoản chi và khoản mục lương đã được thay bằng ký hiệu giữ chỗ. Các tên hiển thị ở đây chỉ được điền lại trên màn hình này."

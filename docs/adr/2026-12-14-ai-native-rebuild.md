@@ -2764,3 +2764,64 @@ Owner, 22 December 2026: "Build the next slice". Two reads, no change, no team, 
   Functions that only run inside a caller's transaction are marked as not tools.
 - The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
   approval of these fields.
+
+### P2-7 Ask on every page (web)
+
+Owner, 22 December 2026, on the plan "Ask on every page" (the floating chat moves from its old chat-only reads onto the
+five fixed tools, reaches only tools the person's own menu offers, and turns a change into a card they confirm; staging
+only, off by default): "Build as recommended (Recommended)".
+
+- **D1, the tools.** On a switched-on company the floating chat's turn offers the five fixed tools (`find`, `describe`,
+  `read`, `preview`, `run`; `core/tool-catalogue/fixed-tools.ts`) and `final_answer`, bound for the caller by
+  `core/teras-wiring/fixed-tools.ts`. Each turn opens one tool session as the caller for the chat's company, so every
+  name the model gives is looked up in the caller's own menu-scoped catalogue: a tool outside the menu answers as no
+  tool at all, and another company opens an empty session. The model never types a record id. A raw id in any input is
+  refused, a record is named only by a handle this turn's disclosure issued for that same input, and the server fills
+  `employmentId` (the caller's own, for a tool of their own pages), `companyId` and `companyIds` (the chat's company).
+  With the switch off, or on a turn it does not cover, the old chat answers exactly as before; the old stack stays as
+  the fallback.
+- **D2, the model.** This is the chat's own model choice. The agent runner, its planner and `agent_planner_step_v1` are
+  untouched; nothing was approved.
+- **D3, changes.** `run` answers with a card only where the chat already draws one (`CHAT_CHANGE_CONTRACTS`: the Leave
+  changes), through the checkpoint as a person's run at "Ask first"; the person confirms on the card. Any other change
+  answers with what it would do and its menu page, with no database read and no card. There are no new card kinds.
+- **D4, the page.** The browser sends only the open page's menu area (`own_record`, `team`, `approvals`, `admin` or
+  none; `lib/ai/page-menu-area.ts`, kept equal to the menu by test). It only puts `find`'s matches of that area first,
+  over the same matches. No path, record id or anything on the screen is sent, and the area is never given to the model.
+- **D5.** Web only. Mobile is the next slice.
+- **The switch.** `AIHR_ASK_EVERY_PAGE_COMPANIES`, a server setting listing company ids, unset (off) by default. Any
+  malformed entry turns it off for everyone. A database switch would need a migration, which this slice avoids. It
+  applies only on the conversation harness route (the conversation switch is on), to floating-chat turns (the workspace
+  Ask is unchanged), never with an attached file, and only while the contract is approved. On a listed company whose
+  contract is not approved, the chat answers the usual way and says so under the reply
+  (`aiCentre.conversation.askPage.unavailable`); never an error page.
+- **The provider-data contract `ask_page_turn_v1`** (`lib/ai/ask-page-policy.ts`) is declared for `hr_assistant` and
+  **not approved**: there is no record in `provider-data-approvals.ts`, so the gateway refuses every send as
+  unreviewed. It is the harness turn's conversion (`teras_harness_turn_v1`) with two rules added. It declares only the
+  six tools above. A request whose tool results or declarations hold a record id is refused whole, never cleaned. What a
+  request sends, by class:
+  - **closed references:** the spec's `fixedTools` instructions, the fixed tools' definitions, and from the caller's own
+    catalogue only what `find` and `describe` return (tool names, purposes, input schemas without patterns, output field
+    paths and classes, checkpoint facts, menu page paths), refusal codes, and a `run` answer's kind and page;
+  - **the person's own words**, screened, and the model-side history, as on every chat turn;
+  - **read and preview outputs**, disclosed by each contract's own fields with the turn's ledger and S6b policy
+    (`discloseFixedReply`): `full` sent and screened; `bands` as a placeholder and its band; `minimum` kept for the
+    person's own records and a placeholder about anyone else; a type name by its sensitive mark; a marked record id as a
+    handle.
+  - **Never sent:** record ids, employee or case numbers, typed notes and reasons, undeclared and `never` fields, and the
+    page the person has open.
+- **Spec v35** adds a `fixedTools` section (instructions and the link retry note) used only on these turns. Every other
+  section, and so every native turn, is v34's. The runner gains two hooks for a fixed-tools binding: it discloses its own
+  result with the turn's ledger and policy (a failure withholds the result), and a result names the read it counts as
+  (the catalogue tool), so that read's figures are restored for the person on a fixed-tools turn only.
+- **Statements per question**, besides the owners' own: the session (one transaction, one statement) and the policy
+  (one transaction, two statements), the same for every role; the caller's own employment (one read-only transaction,
+  at most once a turn, only when needed); a card is the checkpoint's one prepare transaction. `find`, `describe` and a
+  page-only `run` read nothing. No read takes a lock (`test/ask-page-db.test.ts` counts them).
+- **Not reachable yet:** team tools that take `employmentIds`, and Leave cancel and decide, whose request ids no read
+  marks for a handle; the AI Centre's per-read function switches (the turn-level stop and gateway checks apply); the
+  administrator name release of the native reads (names stay placeholders, the stricter way).
+- **Pending:** the owner's staging re-bind for `ask_page_turn_v1` and the provider-data manifest (the coordinator's);
+  sign-off of the spec v35 and runner hooks, the drift-pin updates (`fixed-tools.ts` importing the catalogue and the
+  checkpoint) and the note's wording and translations; mobile (D5); and removing the old chat once this path has proved
+  itself.

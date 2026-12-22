@@ -12,8 +12,9 @@
  * every registered pack. It is server-only for that reason: a tools file loads its pack's service facade. The
  * modules above import no pack themselves.
  *
- * Additive: the live chat does not call it yet (test/tool-contract-pack-drift.test.ts pins that). The runner of slice
- * S4 is its first caller. */
+ * The runner of slice S4 is its first caller. AI-native P2-7: the floating chat is its second, through one module of the
+ * Teras wiring loaded only for a company switched on for Ask on every page (test/tool-contract-pack-drift.test.ts pins
+ * both). */
 import '../../packs/register-tools';
 
 export {ToolCatalogueError,catalogueEntry,inputJsonSchema,toolCatalogue,type CatalogueCheckpoint,type CatalogueEntry,type CatalogueField,type CatalogueInputSchema} from './catalogue';

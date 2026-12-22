@@ -1015,6 +1015,9 @@
         "provider_error": "The AI Centre could not answer just now. Please try again."
       },
       "letterRequestTitle": "{letterType} request",
+      "askPage": {
+        "unavailable": "Answering with this page's own tools isn't available yet, so the AI Centre answered in the usual way."
+      },
       "privacy": {
         "strict": "“Send no names to the AI” is on, so no names were sent to the AI for this answer: people's names and the names of leave, claim and pay item types were replaced by placeholders. The names shown here were filled back in on this screen only.",
         "unavailable": "The privacy settings could not be checked, so no names were sent to the AI for this answer: people's names and the names of leave, claim and pay item types were replaced by placeholders. The names shown here were filled back in on this screen only."
