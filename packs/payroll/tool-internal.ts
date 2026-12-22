@@ -33,7 +33,7 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'reprocessEmployeeGroupTx','reprocessEmployeeTx','resetProcessedBatchTx','resetReviewedPayrollBatchTx','resolveAssignedPoliciesTx',
   'resolveEmploymentOvertimeWindowTx','resolvePayrollPermissionsTx','reviewedAdditionalPayrollCycleChoicesTx',
   'reviewedPayComponentReferenceChoicesTx','reviewedPayrollCloseChoiceMetadataTx','reviewedPayrollReopenChoiceMetadataTx',
-  'reviewedPayrollResetChoiceMetadataTx','runOutstandingTx','runPayrollProcessingUnitTx','saveImportedTp3Tx','saveTaxBasisPreviewTx',
+  'reviewedPayrollResetChoiceMetadataTx','runOutstandingTx','runPayrollProcessingUnitTx','saveImportedTp3Tx','saveTaxBasisPreviewTx','settleImportHeldMonthsTx','settleImportHeldRecalcTx',
   'simulatePayFormulaTx','stageHistoryBatchTx','stageHistoryRevertTx','stageHistoryRowTx','tryLockPayrollHistoryReadTx','unlockClosedBatchTx',
   'validateImportTx','withFixedItemMarksCollectedTx','withReviewedAdditionalRunIntervalTx','withReviewedPayrollCloseIntervalTx',
   'withReviewedPayrollReopenIntervalTx','withReviewedPayrollResetIntervalTx']},

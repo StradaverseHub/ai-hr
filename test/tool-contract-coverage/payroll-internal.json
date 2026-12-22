@@ -266,6 +266,8 @@
  "searchSubmissionPeople",
  "selectPayslipInformation",
  "setSubmissionConfigActive",
+ "settleImportHeldMonthsTx",
+ "settleImportHeldRecalcTx",
  "simulatePayFormulaTx",
  "stageHistoryBatchTx",
  "stageHistoryRevertTx",

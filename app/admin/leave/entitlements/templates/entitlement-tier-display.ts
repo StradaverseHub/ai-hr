@@ -22,6 +22,8 @@ import {
 /** Re-exported so the client tier editor (components/leave) asks the writer's own range rule without importing the
  *  leave pack's implementation module directly (test/leave-pack-drift.test.ts): this route directory is pack surface. */
 export { serviceBandRangeProblem, type ServiceBandRangeProblem } from '@/core/leave-compute';
+/** a32e894e Stage 2 — the table carry shape, for the client Carry Forward fields (components/leave), same reason. */
+export type { TableCarry, TableCarryMethod } from '@/core/leave-table-carry';
 
 type Range = { fromYears: number; toYears: number | null };
 
@@ -69,7 +71,13 @@ export type OwnCarry = { kind: 'off' } | { kind: 'days'; days: number } | { kind
 
 /** What applies to everyone instead of the tier values, or null when the type has no rule of its own (then the
  *  tier values ARE used and no notice is due). Plain data, so it can cross to the client editor. */
-export type LeaveTypeOwnTierRules = { carry: OwnCarry; maxBalanceDays: number | null };
+export type LeaveTypeOwnTierRules = {
+  carry: OwnCarry;
+  maxBalanceDays: number | null;
+  /** a32e894e Stage 2 — HR has confirmed this leave type for table carry forward: each table's own Carry Forward
+   *  (with its ranges' Carry Forward Days) applies from that leave year, so the tiers' carry is not "unused". */
+  carryFromTables?: boolean;
+};
 
 export function leaveTypeOwnTierRules(rules: LeaveTypeRules | null | undefined): LeaveTypeOwnTierRules | null {
   if (!hasAnyLeaveTypeRule(rules)) return null;
@@ -82,7 +90,11 @@ export function leaveTypeOwnTierRules(rules: LeaveTypeRules | null | undefined):
     : pct > 0
       ? { kind: 'percent', percent: pct, capDays: pol.carryMax > 0 ? pol.carryMax : null }
       : { kind: 'days', days: pol.carryMax };
-  return { carry, maxBalanceDays: pol.maxBalanceDays ?? null };
+  return {
+    carry,
+    maxBalanceDays: pol.maxBalanceDays ?? null,
+    ...(rules?.carryByTableFromYear != null ? { carryFromTables: true } : {}),
+  };
 }
 
 /**
@@ -96,7 +108,7 @@ export function tierSettingsNotUsed(
 ): { carry: OwnCarry | null; maxBalance: { days: number | null } | null } | null {
   if (!own) return null;
   const asBand = (b: (typeof bands)[number]) => ({ fromYears: 0, toYears: null, days: 0, ...b });
-  const carry = bands.some((b) => bandCarryMax(asBand(b)) != null) ? own.carry : null;
+  const carry = !own.carryFromTables && bands.some((b) => bandCarryMax(asBand(b)) != null) ? own.carry : null;
   const maxBalance = bands.some((b) => bandMaxBalance(asBand(b)) != null) ? { days: own.maxBalanceDays } : null;
   return carry || maxBalance ? { carry, maxBalance } : null;
 }

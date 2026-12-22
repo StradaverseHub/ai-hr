@@ -12,6 +12,8 @@ export {
   jobFormOptions, createJob, getJob, updateJob, changeJobStatus, addJobMember, removeJobMember, candidateBoard, addApplication, moveApplication,
   rejectApplication, applicationHistory, recruitmentSettings, updateStage, updateProcess, saveArchiveReason, deleteArchiveReason,
 } from './data';
+// AI-native rebuild P3-4 — the Recruitment menu row and the menu's own rule for it, for the pack's staff-row tools (./tools).
+export { RECRUITMENT_STAFF_ROW } from './data';
 export type {
   RecruitmentCompany, RecruitmentViewer, RecruitmentOverview, RecruitmentPipelineCountRow, JobListFilters, JobListRow, JobList, JobFormOptions, JobDetail,
   StageTab, ApplicationCard, CandidateBoard, ApplicationHistoryRow, RecruitmentSettings, UserLabel,

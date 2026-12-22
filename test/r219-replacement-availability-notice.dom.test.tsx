@@ -91,13 +91,13 @@ describe('r219: every reason says something, in every locale, to both audiences'
       // namespace is how r127 shipped a screen that rendered entirely through MISSING_MESSAGE.
       const p = policyCopy(locale);
       const nav = navCopy(locale);
+      // 75bdb706 — the settings are on Leave › Settings › Replacement Credit Configuration, named by the rail's and the
+      // Settings card's own labels (it was Leave config › Replacement Credit, then its Rules tab).
+      const path = `${nav.moduleLeave} › ${nav.leaveSettings} › ${nav.replacementCreditConfig}`;
       const notEnabled = renderNotice(locale, { allowed: false, reason: 'not_enabled' }, 'admin');
       const offText = screen.getByRole('status').textContent ?? '';
       expect(offText, `${locale} enable switch`).toContain(p.enabledLabel);
-      expect(offText, `${locale} menu path`).toContain(nav.leaveConfig);
-      // 3fb1a611 (r299) — the switches are on Leave Config › Leave Credit (Rules tab) now, and the sentence
-      // names that screen by the sidebar row's own label.
-      expect(offText, `${locale} screen name`).toContain(nav.leaveCredit);
+      expect(offText, `${locale} menu path and screen name`).toContain(path);
       // …and NOT the other switch. r219 split these two states apart precisely so each sentence points at
       // ONE control; naming both again would restore the "one of these is off" guess it replaced.
       expect(offText, `${locale} not_enabled names the wrong switch too`).not.toContain(p.employeeRequestLabel);
@@ -106,12 +106,13 @@ describe('r219: every reason says something, in every locale, to both audiences'
       const requestsOff = renderNotice(locale, { allowed: false, reason: 'employee_requests_off' }, 'admin');
       const requestsOffText = screen.getByRole('status').textContent ?? '';
       expect(requestsOffText, `${locale} employee-request switch`).toContain(p.employeeRequestLabel);
-      expect(requestsOffText, `${locale} menu path`).toContain(nav.leaveConfig);
+      expect(requestsOffText, `${locale} menu path`).toContain(path);
       requestsOff.unmount();
 
       const fs = renderNotice(locale, { allowed: false, reason: 'first_schedule_protected' }, 'admin');
       const fsText = screen.getByRole('status').textContent ?? '';
       expect(fsText, `${locale} First Schedule switch`).toContain(p.allowEligibleLabel);
+      expect(fsText, `${locale} First Schedule path`).toContain(path);
       fs.unmount();
 
       const elig = renderNotice(locale, { allowed: false, reason: 'not_eligible' }, 'admin');
