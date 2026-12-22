@@ -118,3 +118,33 @@ Owner-approved plan, screens only (no figure changes, no migration):
   posting today on create and the version's own date on edit.
 - Header: Delete and Copy on every type, no Archive button. Delete on a type with records opens the archive pre-check
   worded as a delete and posts the existing archive action (history kept); without records it deletes as before.
+
+## Amendment 2026-12-23 — no steps inside any tab; rules edited on Leave Policy (board 69d66f90, Stage 1)
+
+Owner-approved plan revision 2, with the owner's decisions D1–D4: screens only (no figure changes, no migration, no
+setting added, removed, duplicated or stored differently; none of the moved settings is dated).
+
+- No tab has step buttons. Leave Type and Leave Policy are each one scrolling page, their sections one below the other
+  under plain headings. Leave Type: Basic Information (Name, Code, and the "Keep this type's name from the AI" line under
+  Name, D1), Visual Appearance, Who is eligible, Who approves it (D2). Leave Policy: Leave Cycle, Earning Method with
+  Entitlement Rounding, Carry Forward, the entitlement tables, the balance rules, the application rules (Application
+  Limits, Duration Calculation, Application Timing, Application Fields, then the others), and Review & Activate last.
+  Payroll Impact keeps its own tab as a32e894e built it (D3); the "+ Add New Leave" set-up keeps its three steps (D4).
+- The Leave Cycle and the rule sections are edited on Leave Policy (they had moved to the Leave Type tab's first step in
+  0a9934e0 / 5bd47b9c). Every card kept its form, tri-state marker and writer; the read-only copies on Leave Policy and
+  their "Edit in Step 1" links are gone.
+- One Save per tab. The tab's bar sends every changed card on the tab to `saveLeaveTypeTabAction` in one call and
+  `saveLeaveTypeTab` applies them through the same services in ONE transaction: if any card is refused nothing on the tab
+  is saved and that card is outlined. Leave Policy's Save is `tab: 'policy'`; the entitlement table overlap check runs
+  when its batch holds an earning (rules) or default-table card (`'entitlement'` is still accepted from an old page). The
+  card bound `LEAVE_TYPE_TAB_MAX_CARDS` is 20, the number of card forms the Leave Policy page draws. Name and Code (and
+  Unpaid leave on Payroll Impact) still ask "Save changes?"; Discard asks "Discard your changes on this tab?".
+- The unsaved and failed dots moved from the step buttons to the section headings (the panel works out the section of
+  each changed or refused card from `data-step-section`).
+- Links: the step keys remain as section keys (`identity`, `eligibility`, `approvers`, `entitlement`, `application`,
+  `review`) plus the places inside Leave Policy a Fix link opens (`cycle`, `earning`, `carry`, `tables`, `balance`,
+  `applicationLimits`), each an anchor `section-<key>-<leaveTypeId>`. Review & Activate's Fix and Edit links open their
+  place on the same page without reloading and unfold it; tables and assignment findings keep their tab links. An old
+  `?openStep=` address on the tab that no longer draws that section is redirected to the tab that does (same leave type)
+  and scrolls there. The remembered step (`leaveTypeCards:<id>` activeTab / policyTab) is no longer read or written.
+- Permissions unchanged: both pages and the save action run `requireAdmin()` as before; no route was added.
