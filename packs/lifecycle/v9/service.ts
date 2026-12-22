@@ -18,6 +18,7 @@ import { resolveV9CaseFields, validateV9CaseValue, offCaseFormValues } from '../
 import 'server-only';
 import { randomUUID, createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { actorDisplayNamesTx, storedUuidsIn } from '../../../core/actor-display-names';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import type {SqlExecutor} from '../../../db/sql-executor';
@@ -167,9 +168,23 @@ async function store(tx: Tx, ctx: SessionContext, row: Row, next: M.Case, action
   await syncEmailHoldsTx(tx, ctx, { caseId: row.id, companyId: row.company_id, before: row.data, after: next, config,preserveUnchangedState:!!resignationDateCorrection });
   await record(tx, ctx, row.id, next.facts.employmentId, action);
 }
-async function environment(tx: Tx, ctx: SessionContext, c: M.Case, config: M.Config, lockCase = true, selectedTemplates:readonly string[]=[]): Promise<M.Environment> {
+/**
+ * Board 0bf0b3f9 follow-up: the accounts one case can reach, not the whole tenant. Ids come from the stored rows this
+ * command already loaded (configuration, case, onboarding draft, routing registries) plus the session's own and
+ * server-derived ids; one bounded app_user read decides which are active. Names come from app.actor_display_names
+ * (10360) in one call, so a company-scoped administrator sees the name of a configured assignee in another company
+ * without reading that person's row. `chosen` are ids the client just picked (a mention, an override recipient, an
+ * unsaved draft step): they are checked for an active account but never named here.
+ */
+async function caseDirectoryTx(tx: Tx, ctx: SessionContext, stored: readonly unknown[], chosen: readonly string[]): Promise<(DirectoryUser & { personId: string | null })[]> {
+  const storedIds = new Set(storedUuidsIn(stored)), ids = [...new Set([...storedIds, ...storedUuidsIn(chosen)])];
+  if (!ids.length) return [];
+  const rows = await tx.execute<{ id: string; personId: string | null }>(sql`select u.id,u.person_id as "personId" from app_user u where u.tenant_id=${ctx.tenantId}::uuid and u.id=any(${`{${ids.join(',')}}`}::uuid[]) and u.archived_at is null and not app.login_blocked(u.id)`);
+  const names = await actorDisplayNamesTx(tx, rows.map(row => row.id).filter(id => storedIds.has(id)));
+  return rows.map(row => ({ id: row.id, personId: row.personId, name: names.get(row.id) ?? 'User' }));
+}
+async function environment(tx: Tx, ctx: SessionContext, c: M.Case, config: M.Config, lockCase = true, selectedTemplates:readonly string[]=[], chosenUserIds:readonly string[]=[]): Promise<M.Environment> {
   const who = await actor(tx, ctx), today = todayInKualaLumpur();
-  const users = await tx.execute<DirectoryUser & {personId:string|null}>(sql`select u.id,u.person_id as "personId",coalesce(p.full_name,'User') as name from app_user u left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.tenant_id=${ctx.tenantId}::uuid and u.archived_at is null and not app.login_blocked(u.id)`);
   const dates = new Set([today, c.facts.lastDay, c.facts.joinDate, ...c.tasks.map(t => t.dueOn), ...c.items.map(i => i.dueOn)]);
   // d1e26f81 — Return and revoke items are due Day -1/0 from the effective last working day; leave is checked on those dates.
   const calculation = c.module === 'off' ? await readSettlementTx(tx, ctx, c, config) : null;
@@ -200,6 +215,13 @@ async function environment(tx: Tx, ctx: SessionContext, c: M.Case, config: M.Con
       `)
     : [];
 
+  const journey = c.module === 'off' ? await (await import('../resignation/service')).resignationOffboardingTemplateScopeTx(tx,ctx,c.id) : null;
+  const [nativeRoutingConfig]=await tx.execute<{routings:NativeDocumentRouting[]}>(sql`select data->'routings' as routings from lc_onboarding_config where tenant_id=${ctx.tenantId}::uuid`);
+  const routedTemplateIds=[...new Set([...selectedTemplates,...c.documents.map(document=>document.templateId),...config.workflows.filter(workflow=>workflow.status==='published'&&M.workflowMatches(c,workflow,today)).flatMap(workflow=>workflow.steps.filter(step=>step.type==='doc').map(step=>step.template)),...c.runs.flatMap(run=>(run.definition?.steps??[]).filter(step=>step.type==='doc').map(step=>step.template))])].filter(id=>config.templates.some(template=>template.id===id&&template.module==='off'&&!template.retired&&M.matches(template.rules,c.facts))).slice(0,200);
+  const [sharedRoutingConfig]=c.module==='off'&&routedTemplateIds.length?await tx.execute<{routings:(SharedDocumentRouting&{revision:number})[]}>(sql`select app.v9_offboarding_document_routings(${c.id}::uuid,${c.revision},array(select jsonb_array_elements_text(${JSON.stringify(routedTemplateIds)}::jsonb))) as routings`):[];
+  const holdAlertUserIds = ['pending', 'submitted'].includes(c.state) ? await holdAlertUsersTx(tx, ctx.tenantId, c.facts.company, c.module) : [];
+  const users = await caseDirectoryTx(tx, ctx, [config, c, native?.c ?? null, nativeRoutingConfig?.routings ?? null, sharedRoutingConfig?.routings ?? null, who.id, supervisorUserId, holdAlertUserIds], chosenUserIds);
+
   const fmt = (value: string) => M.validDate(value) ? value.slice(8) + '/' + value.slice(5, 7) + '/' + value.slice(0, 4) : '';
   const values: Record<string, string> = { ...source,
     'employee.name': c.facts.name, 'employee.empNo': c.facts.employeeNo, 'employee.position': personnel?.position ?? c.facts.title, 'employee.department': personnel?.department ?? c.facts.department,
@@ -221,15 +243,11 @@ async function environment(tx: Tx, ctx: SessionContext, c: M.Case, config: M.Con
   for(const field of caseFields) values['case.'+field.key]=field.key in caseLabels?caseLabels[field.key]:field.type==='date'?fmt(caseValues[field.key]??''):caseValues[field.key]??'';
 
   if (calculation?.ready) Object.assign(values, { 'leave.remaining': String(calculation.remainingLeave), 'leave.encashDays': String(calculation.encashDays), 'leave.encashAmount': `${calculation.currency} ${calculation.amount!.toFixed(2)}`, 'leave.dailyRate': `${calculation.currency} ${calculation.dailyRate!.toFixed(2)}`, 'pay.finalPayDate': fmt(calculation.payDate) });
-  const journey = c.module === 'off' ? await (await import('../resignation/service')).resignationOffboardingTemplateScopeTx(tx,ctx,c.id) : null;
-  const [nativeRoutingConfig]=await tx.execute<{routings:NativeDocumentRouting[]}>(sql`select data->'routings' as routings from lc_onboarding_config where tenant_id=${ctx.tenantId}::uuid`);
-  const routedTemplateIds=[...new Set([...selectedTemplates,...c.documents.map(document=>document.templateId),...config.workflows.filter(workflow=>workflow.status==='published'&&M.workflowMatches(c,workflow,today)).flatMap(workflow=>workflow.steps.filter(step=>step.type==='doc').map(step=>step.template)),...c.runs.flatMap(run=>(run.definition?.steps??[]).filter(step=>step.type==='doc').map(step=>step.template))])].filter(id=>config.templates.some(template=>template.id===id&&template.module==='off'&&!template.retired&&M.matches(template.rules,c.facts))).slice(0,200);
-  const [sharedRoutingConfig]=c.module==='off'&&routedTemplateIds.length?await tx.execute<{routings:(SharedDocumentRouting&{revision:number})[]}>(sql`select app.v9_offboarding_document_routings(${c.id}::uuid,${c.revision},array(select jsonb_array_elements_text(${JSON.stringify(routedTemplateIds)}::jsonb))) as routings`):[];
   const env:M.Environment={ managedResignation: journey?.managed ?? false,resignationOwnedTemplateIds:journey?.ownedTemplateIds??[], today, now: new Date().toISOString(), actor: who, supervisorUserId, supervisorRecipient, nextId: randomUUID,
     onLeave: (id, date) => unavailable.some(r => r.user_id === id && r.on_date === date),
     openLoad: id => Number(sharedLoads.find(load => load.user_id === id)?.task_load ?? 0),
     lastAssigned: id => { const last = sharedLoads.find(load => load.user_id === id)?.last_auto; return last ? Date.parse(last) || 0 : 0; },
-    eligibleUser: id => users.some(u => u.id === id), userName: id => users.find(u => u.id === id)?.name ?? 'Unlinked user', mergeValues: values, ...(calculation?.lastDay ? { effectiveLastDay: calculation.lastDay } : {}), holdAlertUserIds: ['pending', 'submitted'].includes(c.state) ? await holdAlertUsersTx(tx, ctx.tenantId, c.facts.company, c.module) : [], signatoryUserId: signatory?.signatoryUserId ?? null, actorSignatoryTitle:v9SignatoryTitle(config,who.id,c.facts.company), requireDeliveryAck: true, ...(native && !c.facts.employeeUserId && z.email().max(320).regex(/^[\x21-\x7e]+$/).safeParse((native.c.caseContactEmail ?? nf?.email)?.trim()).success ? { onboardingContact: { email: (native.c.caseContactEmail ?? nf!.email).trim(), sourceRevision: native.c.sourceVersion } } : {}) };
+    eligibleUser: id => users.some(u => u.id === id), userName: id => users.find(u => u.id === id)?.name ?? 'Unlinked user', mergeValues: values, ...(calculation?.lastDay ? { effectiveLastDay: calculation.lastDay } : {}), holdAlertUserIds, signatoryUserId: signatory?.signatoryUserId ?? null, actorSignatoryTitle:v9SignatoryTitle(config,who.id,c.facts.company), requireDeliveryAck: true, ...(native && !c.facts.employeeUserId && z.email().max(320).regex(/^[\x21-\x7e]+$/).safeParse((native.c.caseContactEmail ?? nf?.email)?.trim()).success ? { onboardingContact: { email: (native.c.caseContactEmail ?? nf!.email).trim(), sourceRevision: native.c.sourceVersion } } : {}) };
   const [routedPersonnel]=config.templates.some(template=>template.versions.some(version=>version.routing?.length||version.fields.some(field=>field.owner==='pmLocked')))?await tx.execute<{values:Record<string,string>|null}>(sql`select app.v9_document_personnel_values(${c.id}::uuid) as values`):[];
   env.personnelCompletion={available:!!routedPersonnel?.values,country:routedPersonnel?.values?._country??null,source:routedPersonnel?.values??{},fingerprint:(values,country)=>createHash('sha256').update(v9SigningCanonicalText({country,values})).digest('hex')};
   // Email recipients may be accounts without a Person. Only signing custody requires that binding.
@@ -335,7 +353,7 @@ export async function v9PlanWorkflow(ctx: SessionContext, caseId: string, input:
     const row = await load(tx, ctx, caseId, false), config = await configTx(tx, ctx);
     if (!config) throw new M.V9Error('V9 configuration is not available.');
     if (row.data.module !== workflow.module) throw new M.V9Error('Choose a case from this module.', 'not_found');
-    const c = structuredClone(row.data), env = await environment(tx, ctx, c, config, false);
+    const c = structuredClone(row.data), env = await environment(tx, ctx, c, config, false, [], storedUuidsIn([workflow]));
     const userIds = new Set<string>();
     for (const step of workflow.steps) if (step.type === 'email' || step.type === 'notify') {
       const template = step.type === 'email' ? config.emails.find(email => email.id === step.template) : null;
@@ -393,7 +411,7 @@ export async function v9Workspace(ctx: SessionContext): Promise<Workspace> {
     if((!config||!permission?.ok&&!permission?.onboardingModule&&!permission?.offboarding)&&(permission?.onboarding||permission?.records)){const [shell]=await tx.execute<{data:M.Config|null}>(sql`select app.lc_v9_onboarding_shell() as data`);config=shell?.data??null;if(config)delete (config as M.Config & {bpRules?:unknown}).bpRules;}
     const companies = await tx.execute<{ id: string; name: string; registrationNo: string; address: string }>(sql`select id,legal_name as name,coalesce(registration_no,'') as "registrationNo",concat_ws(', ',nullif(trim(address_line1),''),nullif(trim(address_line2),''),nullif(trim(address_line3),''),nullif(trim(postcode),''),nullif(trim(city),''),nullif(trim(state),''),nullif(trim(address_country),'')) as address from company where tenant_id=${ctx.tenantId}::uuid and app.is_admin_for(id) order by legal_name,id`);
     if (!permission?.ok && !permission?.offboarding && !permission?.onboarding && !permission?.records) throw new M.V9Error('Onboarding or Offboarding module access is required. Open your assigned lifecycle tasks instead.', 'forbidden');
-    const users = await tx.execute<DirectoryUser>(sql`select u.id,coalesce(p.full_name,'User') as name from app_user u left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.tenant_id=${ctx.tenantId}::uuid and u.archived_at is null and not app.login_blocked(u.id) order by name,u.id`);
+    const directory = await tx.execute<DirectoryUser>(sql`select u.id,coalesce(p.full_name,'User') as name from app_user u left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.tenant_id=${ctx.tenantId}::uuid and u.archived_at is null and not app.login_blocked(u.id) order by name,u.id`);
     const signatoryCandidates=Object.fromEntries(await Promise.all(companies.map(async company=>[company.id,await companySignersTx(tx,ctx.tenantId,company.id)] as const)));
     const signatoryCandidatesByModule={onb:Object.fromEntries(await Promise.all(companies.map(async company=>[company.id,await companySignersTx(tx,ctx.tenantId,company.id,'onb')] as const))),off:Object.fromEntries(await Promise.all(companies.map(async company=>[company.id,await companySignersTx(tx,ctx.tenantId,company.id,'off')] as const)))};
     const checklistOwners = permission?.ok ? await tx.execute<{id:string}>(sql`select distinct u.id from app_user u join role_assignment r on r.app_user_id=u.id and r.tenant_id=u.tenant_id where u.tenant_id=${ctx.tenantId}::uuid and u.archived_at is null and not app.login_blocked(u.id) and (r.role='super_admin' or r.role='hr_admin' and r.company_id is null)`) : [];
@@ -410,6 +428,12 @@ export async function v9Workspace(ctx: SessionContext): Promise<Workspace> {
     const usage = config && permission?.ok ? await tx.execute<M.TemplateUsage>(sql`select template_id as "templateId",version,documents from app.lc_v9_document_usage()`) : [];
     const definitionUsage = config && permission?.ok ? await tx.execute<M.DefinitionUsage>(sql`select kind,definition_id as "definitionId",messages,runs from app.lc_v9_definition_usage()`) : [];
     const [nativeRoutes]=await tx.execute<{routings:NativeDocumentRouting[]}>(sql`select data->'routings' as routings from lc_onboarding_config where tenant_id=${ctx.tenantId}::uuid`);
+    // Board 0bf0b3f9 follow-up: the picker stays this reader's directory, but every account the loaded configuration and
+    // cases already reference (assignees, signatories, group members, recipients) is named in one bounded call, so a
+    // company-scoped administrator never sees "User" for a configured person of another company.
+    const listed = new Set(directory.map(user => user.id));
+    const named = await actorDisplayNamesTx(tx, storedUuidsIn([config, rows.map(row => row.data), nativeRoutes?.routings ?? null]).filter(id => listed.has(id)));
+    const users = directory.map(user => ({ id: user.id, name: named.get(user.id) ?? user.name })).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     return { permissions:{onboarding:!!permission?.onboarding,offboarding:!!permission?.offboarding,administration:!!permission?.ok||!!permission?.administration&&(!!permission?.onboardingModule||!!permission?.offboarding),records:!!permission?.records}, definitionUsage: [...definitionUsage], templateUsage: [...usage], config, cases: rows.map(r => reveal ? r.data : maskCasePersonalEmail(r.data)), options: { ...(terminationReasonLabels?{terminationReasonLabels}:{}),nativeDocumentRoutingChoices:{routings:(nativeRoutes?.routings??[]).map(route=>({id:route.id,name:route.name})),groups:config?.groups.map(group=>({id:group.id,name:group.name}))??[],people:[...users]},checklistOwnerIds:checklistOwners.map(user=>user.id), signatoryCandidates:permission?.onboardingModule||permission?.offboarding?signatoryCandidates:{}, signatoryCandidatesByModule:permission?.onboardingModule||permission?.offboarding?signatoryCandidatesByModule:undefined, companies: [...companies], users: [...users], employees:permission?.onboardingModule||permission?.offboarding?[...employees]:[], labels, leaveTypes: [...leaveTypes] }, canConfigure: !!permission?.ok, actor: who, personnelWritableKeys: v9PersonnelWritableKeys };
   });
 }
@@ -797,8 +821,8 @@ export async function v9Command(ctx: SessionContext, id: string, revision: numbe
     await lockTx(tx, ctx);
     let row = await load(tx, ctx, id); if (row.revision !== revision) throw new M.V9Error('This case changed. Refresh before trying again.', 'conflict');
     const config = await configTx(tx, ctx); if (!config) throw new M.V9Error('V9 configuration is unavailable.');
-    let c = structuredClone(row.data); let env = await environment(tx, ctx, c, config,true,command.type==='generate'?[command.template]:command.type==='documentRegenerate'?c.documents.filter(document=>document.id===command.id).map(document=>document.templateId):[]);
-    if(command.type==='documentSign'&&c.documents.find(document=>document.id===command.id)?.personnelCompletion){const refreshed=await updatePersonnelCompletionTx(tx,{caseId:id,revision,documentId:command.id},'refresh');if(refreshed!==row.revision){row=await load(tx,ctx,id);c=structuredClone(row.data);env=await environment(tx,ctx,c,config);}}
+    let c = structuredClone(row.data); let env = await environment(tx, ctx, c, config,true,command.type==='generate'?[command.template]:command.type==='documentRegenerate'?c.documents.filter(document=>document.id===command.id).map(document=>document.templateId):[],storedUuidsIn([command]));
+    if(command.type==='documentSign'&&c.documents.find(document=>document.id===command.id)?.personnelCompletion){const refreshed=await updatePersonnelCompletionTx(tx,{caseId:id,revision,documentId:command.id},'refresh');if(refreshed!==row.revision){row=await load(tx,ctx,id);c=structuredClone(row.data);env=await environment(tx,ctx,c,config,true,[],storedUuidsIn([command]));}}
     if(command.type==='documentCompletionOverride'){await updatePersonnelCompletionTx(tx,{caseId:id,revision,documentId:command.id,override:{fieldId:command.fieldId,owner:command.owner,reason:command.reason}},'override');return;}
     if((command.type==='documentSave'||command.type==='documentRefresh')&&c.documents.find(document=>document.id===command.id)?.personnelCompletion){await updatePersonnelCompletionTx(tx,{caseId:id,revision,documentId:command.id,...(command.type==='documentSave'?{values:command.values}:{})},command.type==='documentSave'?'save':'refresh');return;}
     if (row.native && !['generate', 'emailSend', 'emailTest', 'emailEdit', 'emailRetry', 'emailReplace', 'documentTextEdit', 'documentFillPersonnel', 'documentCompletionOverride', 'documentSave', 'documentSignatory', 'documentSign', 'documentRefresh', 'documentRegenerate', 'runWorkflows', 'retryWorkflow', 'lateEmail', 'startWorkflow', 'testWorkflow', 'pmKeep', 'pmPush', 'pmPushSelected', 'recipientsOverride'].includes(command.type)) throw new M.V9Error('Use the onboarding case controls for this change.');
