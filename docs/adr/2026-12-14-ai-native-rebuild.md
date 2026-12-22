@@ -3201,7 +3201,7 @@ ships. Migration 10500. Saved asks (P4-4) are not in this slice.
   from 44 statements in 3 transactions to 47 in 5 with own teams on (the read-budget test has no frame, so it reads the
   company context itself). Create and edit send 12 statements and archive 11, each in 3 transactions (the session, the
   company context and the write). The new rules are timed at 71 companies with 20 teams of 20 people
-  (`test/own-teams-10500-timing.test.ts`): at most 14 ms.
+  (`test/own-teams-10500-timing.test.ts`): about 14 ms (14.24 ms at most, measured on run 51052135324).
 - **Nothing reaches a model.** No model is involved and nothing is sent to any provider. The migration's name puts it in
   the AI source digest; regenerating the manifests is left to the release coordinator.
 - Still pending: saved asks (P4-4); a team's loops running as that team, with its people and its autonomy choice; and
