@@ -41,8 +41,7 @@ another company only. 41 of 194 cases differed. The largest effects:
 4. **One rule, used by every gate that decides about one employee:** leave (whole, by date, from the AI Centre's card),
    leave cancellation, HR's own cancellation of leave, Leave Credit, attendance corrections without a workflow, claims (decide
    and cancel), the manager evaluation, HR decision and letters of an employment review, resignations, and the manager step of
-   a performance review. It replaces `chainStepDeciderTx`, which covered leave levels only and only for employees the caller
-   cannot see.
+   a performance review. It replaces `chainStepDeciderTx`, which asked the same question on leave levels only.
 
 5. **The lists give the same answer without a question per request.** Every waiting row already carries the employee's current
    company. A list compares it with the role's companies, read once for the statement (`administersCompanySql`,
