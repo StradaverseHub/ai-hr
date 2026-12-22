@@ -1,13 +1,12 @@
 # AI-native phase 4: a customer's own teams (P4-3), 22 December 2026
 
-Reserve `10490_ai_own_teams`, journal index `13890`, timestamp `1795495010490`, SQL SHA-256
-`d494c1c7371c81a7c39d9688287cb6572199d600fac6245a4a8559009e549cc3`. PROVISIONAL: the number is to be confirmed by the
-release coordinator. Five-digit numbering. Built on `16d0913662` (the AI-native stack over main `411b8dc50a`, whose journal
-ends at `10360_person_statutory_admin_scope`, index `13760`). `node .github/ci/check-migration-collisions.mjs --local --next`
-over main and 398 recent branch journals found the highest claim at `10480_leave_approver_turn_access`, so 10490 is the next
-free slot. Every lower five-digit migration that ships must reach an installation before this one, since a lower number
-arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
-ordered applied hashes and every competing reservation. Applies as the restricted owner.
+Reserve `10500_ai_own_teams`, journal index `13900`, timestamp `1795495010500`, SQL SHA-256
+`6cf845495b0d476f81d386b37aed16b5bd751eeb0563edb5e9e54cd985794805`. Number assigned by the release coordinator on
+22 December 2026 (10490 is taken by another branch). Five-digit numbering. Built on `16d0913662` (the AI-native stack over
+main `411b8dc50a`, whose journal ends at `10360_person_statutory_admin_scope`, index `13760`). Every lower five-digit
+migration that ships must reach an installation before this one, since a lower number arriving after a higher one is
+applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation. Applies as the restricted owner.
 
 Additive: one new table, `ai_own_team` (a team a group administrator built from AI Centre's loops: name, job, loop keys,
 members with their duty, autonomy choice; archived, never deleted), with forced row security, three policies (read: a

@@ -1,4 +1,4 @@
--- 10490 — AI Centre: a customer's own teams (ADR 2026-12-14 AI-native rebuild, phase 4, P4-3).
+-- 10500 — AI Centre: a customer's own teams (ADR 2026-12-14 AI-native rebuild, phase 4, P4-3).
 --
 --   ai_own_team   one row per team a group administrator built from the loops AI Centre already has: its name, its job,
 --                 the loops it is made of, its people and their duty, and its autonomy choice. Archived, never deleted.

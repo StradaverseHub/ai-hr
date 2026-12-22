@@ -1,4 +1,4 @@
-/** AI-native rebuild, phase 4 slice P4-3 — a customer's own teams (migration 10490; docs/adr/2026-12-14-ai-native-rebuild.md).
+/** AI-native rebuild, phase 4 slice P4-3 — a customer's own teams (migration 10500; docs/adr/2026-12-14-ai-native-rebuild.md).
  *
  * Owner, 22 December 2026 ("Build as recommended"): a group administrator builds a team only from the loops AI Centre
  * already has (./own-team-rules.ts). A team has no stage, tool, contract, agent or grant of its own, so it runs nothing:

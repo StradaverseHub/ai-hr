@@ -1,4 +1,4 @@
-/** AI-native rebuild P4-3 — a customer's own teams (core/teams/own-teams.ts, migration 10490), through the Teams page's
+/** AI-native rebuild P4-3 — a customer's own teams (core/teams/own-teams.ts, migration 10500), through the Teams page's
  * server actions as real fixture logins on fictional data.
  *
  *  1. A group administrator creates, edits and archives a team made of our loops; each change is recorded once, in the

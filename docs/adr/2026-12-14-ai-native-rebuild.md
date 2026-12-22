@@ -3167,7 +3167,7 @@ It grants nothing. No new contract, no new output field, no migration, no grant 
 ### P4-3 Customers' own teams
 
 Owner, 22 December 2026 ("Build as recommended"): a customer builds its own teams, only from the loops AI Centre already
-ships. Migration 10490. Saved asks (P4-4) are not in this slice.
+ships. Migration 10500. Saved asks (P4-4) are not in this slice.
 
 - **What a team is (D1).** A name (up to 80 characters), a job (up to 200), at least one of our loops, its people and
   its autonomy choice. The loops are the eight of the Payroll, Employee service, Compliance and Joiners and leavers teams
@@ -3200,7 +3200,7 @@ ships. Migration 10490. Saved asks (P4-4) are not in this slice.
   takes no lock; its company context is the frame's cached read. The page's ceiling with own teams on is
   `test/payroll-team-page-read-budget.test.ts`'s second budget. Create, edit and archive each have a ceiling in
   `test/own-teams-db.test.ts`. The new rules are timed at 71 companies with 20 teams of 20 people
-  (`test/own-teams-10490-timing.test.ts`).
+  (`test/own-teams-10500-timing.test.ts`).
 - **Nothing reaches a model.** No model is involved and nothing is sent to any provider. The migration's name puts it in
   the AI source digest; regenerating the manifests is left to the release coordinator.
 - Still pending: saved asks (P4-4); a team's loops running as that team, with its people and its autonomy choice; and

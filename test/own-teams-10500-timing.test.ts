@@ -1,13 +1,13 @@
-/** ADR 0181 access-rule timing for migration 10490 (db/migrations/10490_ai_own_teams.sql, AI-native rebuild P4-3), on the
+/** ADR 0181 access-rule timing for migration 10500 (db/migrations/10500_ai_own_teams.sql, AI-native rebuild P4-3), on the
  * fictional 71-company / 1,000-employment group fixture (buildScaleFixture) with a full house: twenty active teams of twenty
  * members each, and twenty archived teams beside them.
  *
- * 10490 creates one new table with new rules and changes no existing table or rule, so there is no old text to compare: the
+ * 10500 creates one new table with new rules and changes no existing table or rule, so there is no old text to compare: the
  * new text is timed alone with EXPLAIN ANALYZE (explainStatements) on the service's real statements. Each rule asks its
  * functions once per statement (the tenant, app.is_group_admin(), app.current_user_id()), never once per row. Timed for the
  * group administrator (every team, with its people's names under the login and person rules), the administrator granted all
  * 71 companies one by one (a member of every team, so it reads them through the membership arm) and a one-company
- * administrator (on no team: reads none). Every plan is printed as one `POLICY_TIMING_10490 {json}` line. All names are
+ * administrator (on no team: reads none). Every plan is printed as one `POLICY_TIMING_10500 {json}` line. All names are
  * invented. */
 import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
@@ -58,7 +58,7 @@ async function timed(label:string,statements:readonly Captured[]){
  const reads=(await explainStatements(statements)).filter(e=>/from public\.ai_own_team/.test(e.sql));
  expect(reads,label+': the statements timed').toHaveLength(1);
  for(const e of reads){
-  console.log('POLICY_TIMING_10490 '+JSON.stringify({label,sql:e.sql.slice(0,120),executionMs:e.executionMs,planningMs:e.planningMs,hotspots:e.hotspots.slice(0,4)}));
+  console.log('POLICY_TIMING_10500 '+JSON.stringify({label,sql:e.sql.slice(0,120),executionMs:e.executionMs,planningMs:e.planningMs,hotspots:e.hotspots.slice(0,4)}));
   expect(e.error,label).toBeUndefined();
   expect(e.executionMs,label+': execution ms').not.toBeNull();
   expect(e.executionMs!,label+': execution ms').toBeLessThanOrEqual(LIMITS.executionMs);
@@ -67,7 +67,7 @@ async function timed(label:string,statements:readonly Captured[]){
  }
 }
 
-describe('10490: the own-team rules at group scale',()=>{
+describe('10500: the own-team rules at group scale',()=>{
  it('reads twenty teams of twenty people in bounded time for every kind of administrator',async()=>{
   expect(fixture.companyIds.length).toBeGreaterThanOrEqual(71);
   const expected={group:MAX_OWN_TEAMS,multi:MAX_OWN_TEAMS,single:0};

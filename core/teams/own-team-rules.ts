@@ -1,4 +1,4 @@
-/** AI-native rebuild, phase 4 slice P4-3 — a customer's own team, as a group administrator writes it (migration 10490).
+/** AI-native rebuild, phase 4 slice P4-3 — a customer's own team, as a group administrator writes it (migration 10500).
  *
  * A team is built only from the loops AI Centre already has (owner, 22 December 2026, D1): a name, a job, at least one of
  * our loops, its people with their duty, and its autonomy choice. It adds no stage, tool, contract, agent or grant, and
