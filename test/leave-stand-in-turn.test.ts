@@ -175,6 +175,27 @@ describe('who gets nothing', () => {
     expect(await asAgent(sql`select app.open_leave_stand_in_decision('leave.cancellation',${cancellation}::uuid) as opened`)).toEqual([{ opened: false }]);
     expect(await waitingFor(sara)).toEqual({ requests: [], cancellations: [cancellation] });
   });
+
+  // test/agent-run-acting.test.ts lists app.leave_decision_window as no decision on this ground: an acting session never gets a row.
+  it('an AI agent under their login opens no window and leaves no row of one, for a request or a cancellation; the person does', async () => {
+    await f.coverFor(f.manager, sara);
+    await f.levels(['direct_manager']);
+    const windows = async () => (await owner.db.execute<{ n: number }>(sql`select count(*)::int as n from app.leave_decision_window`))[0]!.n;
+    const agentOpens = (task: 'leave.application' | 'leave.cancellation', target: string) => withTenant(sara.ctx, async (tx) => {
+      await tx.execute(sql`select set_config('app.ai_agent_acting','{"v":1}',true)`);
+      return (await tx.execute<{ opened: boolean }>(sql`select app.open_leave_stand_in_decision(${task},${target}::uuid) as opened`))[0]!.opened;
+    });
+    const request = await f.apply(f.nurul), none = await windows();
+    expect(await agentOpens('leave.application', request)).toBe(false);
+    expect(await windows()).toBe(none);
+    expect(await approve(sara, request)).toMatchObject({ status: 'approved' });
+    expect(await windows()).toBe(none + 1);
+    const cancellation = await f.cancel(f.nurul, request, CANCELLED);
+    expect(await agentOpens('leave.cancellation', cancellation)).toBe(false);
+    expect(await windows()).toBe(none + 1);
+    expect(await decideCancellation(sara, cancellation)).toMatchObject({ status: 'approved' });
+    expect(await windows()).toBe(none + 2);
+  });
 });
 
 describe('the stand-in of a head or of a manager\'s manager', () => {
