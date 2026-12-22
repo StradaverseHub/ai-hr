@@ -25,7 +25,7 @@ import { attendanceClockPolicyEvidence, type ClockCalculationPolicy } from '../l
 import { fullFlexiIntervals, fullFlexiBreakMinutes, type ClosedClockInterval } from '../lib/full-flexi-time';
 import { exceptionRevisionOn } from '../lib/schedule-exception';
 import { lockPayrollForOwnAttendanceRemoval } from '../packs/payroll/service';
-import { attendancePolicyPatternBindingTx, retainedAttendancePolicyPlanCancellationTx,attendancePolicyCompleteApprovedPlanSetTx,attendancePolicyPlanProtectionDatesTx, readOvertimeSettlementForDayTx, retainedAttestedPolicyCancellationTx, lockOvertimeDayForAttendanceWriteTx, attendancePolicyUnclockedWorkComparison, attendancePolicySystemEligibleMinutes, attendancePolicyTraceBinding, lockAttendancePolicyImportTx, attendancePolicyImportRoutesTx, clockPolicyTrace, recordedPolicyClockSourceTx, type AttendanceClockSourcePunch, attendancePolicyUncapturedRawDay, attendancePolicyRawInputTx, attendancePolicyRawDay, captureCanonicalOvertimePersonnelContextTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, endedRequestRecountsDayTx, formulaOvertimeForRowsTx, hasRecordedAttendanceGroupPolicyTx } from '../packs/attendance/service';
+import { OvertimeOwnerError, attendancePolicyPatternBindingTx, retainedAttendancePolicyPlanCancellationTx,attendancePolicyCompleteApprovedPlanSetTx,attendancePolicyPlanProtectionDatesTx, readOvertimeSettlementForDayTx, retainedAttestedPolicyCancellationTx, lockOvertimeDayForAttendanceWriteTx, attendancePolicyUnclockedWorkComparison, attendancePolicySystemEligibleMinutes, attendancePolicyTraceBinding, lockAttendancePolicyImportTx, attendancePolicyImportRoutesTx, clockPolicyTrace, recordedPolicyClockSourceTx, type AttendanceClockSourcePunch, attendancePolicyUncapturedRawDay, attendancePolicyRawInputTx, attendancePolicyRawDay, captureCanonicalOvertimePersonnelContextTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, endedRequestRecountsDayTx, formulaOvertimeForRowsTx, hasRecordedAttendanceGroupPolicyTx } from '../packs/attendance/service';
 import { clockCommandContext } from '../lib/clock-command-context';
 import {resolveOwnClockEmployment} from './attendance-clock-subject';
 import { removalPreservesSequence } from '../lib/attendance-removal';
@@ -4726,11 +4726,30 @@ type EndedRequestDay = { countedBy: 'datedSetting' | 'olderCalculation'; batches
  * the day keeps the refusal the request caused, and holds its payroll run with nothing left to decide.
  *
  * Withdrawing an APPROVED request is refused while Payroll or a Replacement Credit still holds its overtime. Ending one that only
- * WAITED never was, and is not now: null leaves such a day as it is. So does an employee's `own` withdrawal of a day a payroll run
- * has already used: marking that run for recalculation is not theirs to do.
+ * WAITED never was, and is not now: null leaves such a day as it is, and so does a calculation that refuses (endedRequestAttemptTx).
+ * So does an employee's `own` withdrawal of a day a payroll run has already used: marking that run is not theirs to do.
  */
 async function lockEndedRequestDayTx(tx: Tx, ctx: SessionContext, cor: typeof attendanceCorrection.$inferSelect, own = false): Promise<EndedRequestDay | null> {
   if (cor.requestedOtMinutes === null || cor.originalClockSnapshot?.unclockedWork || cor.proposedCheckIn || cor.proposedCheckOut || cor.clockChanges) return null;
+  return endedRequestAttemptTx(tx, cor, (attempt) => lockRecountableDayTx(attempt, ctx, cor, own));
+}
+/** A decision never fails because the day cannot be counted again: for a request that only waited, a refusal of the calculation, of
+ *  the row access or of a database guard rolls back the attempt alone. Anything else (a lost connection, a lock conflict that the
+ *  caller retries) still fails the whole transaction, as does every refusal for an approved request. */
+async function endedRequestAttemptTx<T>(tx: Tx, cor: typeof attendanceCorrection.$inferSelect, work: (attempt: Tx) => Promise<T>): Promise<T | null> {
+  if (cor.status === 'approved') return work(tx);
+  try {
+    return await tx.transaction((attempt) => work(attempt));
+  } catch (error) {
+    let cause: unknown = error;
+    for (let depth = 0; cause && depth < 6; depth++) {
+      if (cause instanceof OvertimeOwnerError || ['42501', '23514', 'P0001'].includes(String((cause as { code?: unknown }).code))) return null;
+      cause = (cause as { cause?: unknown }).cause;
+    }
+    throw error;
+  }
+}
+async function lockRecountableDayTx(tx: Tx, ctx: SessionContext, cor: typeof attendanceCorrection.$inferSelect, own: boolean): Promise<EndedRequestDay | null> {
   const day = { employmentId: cor.employmentId, date: cor.attendanceDate }, approved = cor.status === 'approved';
   await lockOvertimeDayForAttendanceWriteTx(tx, day);
   const countedBy = await endedRequestRecountsDayTx(tx, ctx, { ...day, approved });
@@ -4760,6 +4779,9 @@ async function lockEndedRequestDayTx(tx: Tx, ctx: SessionContext, cor: typeof at
   return { countedBy, batches };
 }
 async function recountEndedRequestDayTx(tx: Tx, ctx: SessionContext, cor: typeof attendanceCorrection.$inferSelect, ended: EndedRequestDay, reason: string) {
+  await endedRequestAttemptTx(tx, cor, (attempt) => recountDayTx(attempt, ctx, cor, ended, reason));
+}
+async function recountDayTx(tx: Tx, ctx: SessionContext, cor: typeof attendanceCorrection.$inferSelect, ended: EndedRequestDay, reason: string) {
   const day = { employmentId: cor.employmentId, date: cor.attendanceDate };
   if (ended.countedBy === 'olderCalculation') {
     // The request kept the day's figures on the older calculation. The setting of the day reads the captured clockings instead,

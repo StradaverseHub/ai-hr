@@ -7,8 +7,6 @@
  *  - for a date that has passed the overtime is not paid until a new overtime request is approved; the screens say so before HR
  *    withdraws, and that request really pays, once;
  *  - the day is counted again whatever setting the plan was filed under, so the withdrawal alone frees the run;
- *  - so does ending a request that only waited: a rejection, HR's withdrawal and the employee's own, for an auto plan and for a
- *    request the employee filed;
  *  - every such plan of a past date stays listed until the payroll month that pays its overtime is closed;
  *  - the refusal says, for each day, which of the three remedies fits it.
  *
@@ -21,54 +19,28 @@ import {and,eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
-import {OvertimeBackdateNotAllowedError,cancelAttendanceApplication,cancelPlannedOvertime} from '../core/attendance';
+import {OvertimeBackdateNotAllowedError,cancelPlannedOvertime} from '../core/attendance';
 import {attendanceApplicationDetail} from '../core/attendance-application-history';
-import {overtimeHeldOf} from '../lib/overtime-held';
-import type {ScheduleOvertimeSetting} from '../lib/schedule-overtime-setting';
-import {ensureStandardRule,saveAttendanceDayEdit,attendanceDayEditor} from '../packs/attendance/service';
-import {createBatch,generatePayslips} from '../packs/payroll/service';
-import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,setModule,setSetting,type Base} from './harness';
-import {autoPlansOf,clockAt,drain,employeeCtx,participantApprover,planOn,reportsTo,runNightly,seedAutoPreplannedBase,switchOff,switchOn,type Approver} from './helpers/auto-preplanned-fixture';
-import {approveBy,markOf,moveTo,overtimePaid,payEveryoneElse,payableWorker,rejectBy,requestOvertime,secondCompany,weekShiftIn} from './helpers/auto-preplanned-journey';
-import {activePattern,clockOnSetting,countedOvertime,dayFromToday as day,onDay,saveOvertimeSetting,transferableMinutes} from './helpers/auto-preplanned-setting-fixture';
+import {closeAll,migrateTestDb,owner,type Base} from './harness';
+import {autoPlansOf,clockAt,drain,employeeCtx,planOn,runNightly,switchOff,switchOn,type Approver} from './helpers/auto-preplanned-fixture';
+import {PAID,approveBy,closedRunOf,journeyBase,journeySteps,markOf,moveTo,payableWorker,requestOvertime,weekShiftIn} from './helpers/auto-preplanned-journey';
+import {countedOvertime,dayFromToday as day,onDay,saveOvertimeSetting,transferableMinutes} from './helpers/auto-preplanned-setting-fixture';
 
-let b:Base,ctx:SessionContext,approver:Approver,ruleId:string,shiftId:string,next:Awaited<ReturnType<typeof secondCompany>>;
+let at:Awaited<ReturnType<typeof journeyBase>>,b:Base,ctx:SessionContext,approver:Approver,ruleId:string,shiftId:string,next:(typeof at)['next'],steps:ReturnType<typeof journeySteps>;
 beforeAll(migrateTestDb);
 afterAll(closeAll);
-beforeEach(async()=>{
- await resetDb();b=await seedAutoPreplannedBase();
- await setModule(b.tenantId,'payroll','active');await setModule(b.tenantId,'typed_pay_components',null);await setSetting(b.tenantId,'payroll.individual_txn_pay_enabled',false);
- ctx={...await entitledCtx(b),grants:[{role:'hr_admin',companyId:null}]};
- ruleId=(await ensureStandardRule(ctx)).id;shiftId=await weekShiftIn(b,ruleId);approver=await participantApprover(b);
- next=await secondCompany(b);await payEveryoneElse(b,ctx);
- await activePattern(b,ctx,[b.companyId,next.companyId]);
-});
+beforeEach(async()=>{at=await journeyBase();({b,ctx,approver,ruleId,shiftId,next}=at);steps=journeySteps(at);});
 afterEach(()=>{vi.useRealTimers();});
 
-const PAID='27.00';
-/** Intersect with a wide backdate limit unless `over` says otherwise. Each save is a new revision that starts the next day. */
-const intersect=(over:Partial<ScheduleOvertimeSetting>={})=>saveOvertimeSetting(b,ctx,{ruleId,over:{autoMethod:'intersect',backdateControl:true,backdateDays:30,...over}});
-const clock=(employmentId:string,date:string,direction:'in'|'out')=>clockOnSetting(b,ctx,employmentId,date,direction,direction==='in'?'09:00:00':'19:30:00');
-const clocked=async(employmentId:string,date:string)=>{await clock(employmentId,date,'in');await clock(employmentId,date,'out');};
+const intersect:typeof steps.intersect=over=>steps.intersect(over),clock:typeof steps.clock=(...p)=>steps.clock(...p),clocked:typeof steps.clocked=(...p)=>steps.clocked(...p);
+const withdraw:typeof steps.withdraw=(...p)=>steps.withdraw(...p),runOf:typeof steps.runOf=(...p)=>steps.runOf(...p),heldBy:typeof steps.heldBy=(...p)=>steps.heldBy(...p),paid:typeof steps.paid=(...p)=>steps.paid(...p);
 const live=async(employmentId:string,date:string)=>(await autoPlansOf(employmentId)).filter(row=>row.attendanceDate===date&&row.status!=='cancelled');
-/** HR withdraws an application on its page. The reason they type decides nothing. */
-const withdraw=(correctionId:string,reason='Fictional reason')=>cancelAttendanceApplication(ctx,{correctionId,kind:'withdrawn',reason});
 /** What the application's page says before HR withdraws the plan. */
 async function effectOf(correctionId:string){
  const companies=await owner.db.select({id:schema.company.id}).from(schema.company).where(eq(schema.company.tenantId,b.tenantId)),detail=await attendanceApplicationDetail(ctx,companies.map(row=>row.id),correctionId);
  if(!detail)throw new Error('expected the application');
  return detail.planWithdrawal;
 }
-const runOf=async(date:string,companyId=b.companyId)=>(await createBatch(ctx,{companyId,payPeriod:date.slice(0,7)})).batchId;
-/** What the run is refused for, by date: the remedies of each held day; null when it is processed. */
-async function heldBy(batchId:string){
- const error=await generatePayslips(ctx,{batchId}).then(()=>null,(caught:unknown)=>caught);
- if(error===null)return null;
- const held=overtimeHeldOf(error);if(!held)throw error;
- expect(held.more).toBe(0);
- return held.days.map(entry=>[entry.employeeName,entry.date,entry.remedies]);
-}
-const paid=(who:{employmentId:string},date:string,batchId:string,companyId=b.companyId)=>overtimePaid(ctx,{companyId,employmentId:who.employmentId,date,batchId});
 /** An employee whose auto plan of `date` is approved, on the shift with the plan 18:00 to 20:00. */
 async function withApprovedPlan(name:string,date:string){
  const who=await payableWorker(b,ctx,shiftId,name);
@@ -191,80 +163,6 @@ describe('the withdrawal counts the day again, whatever setting the plan was fil
  },300_000);
 });
 
-describe('ending a request that waited on a day already worked counts the day too',()=>{
- /** A worker on the Auto Pre-Planned shift with a waiting auto plan, and one on a plain shift with a request of their own; both have worked the day. */
- async function twoWaiting(date:string,p:{departmentId?:string;beforeWork?:()=>Promise<unknown>}={}){
-  const {departmentId}=p;
-  const planned=await payableWorker(b,ctx,shiftId,'Fictional A Auto Plan',departmentId),asked=await payableWorker(b,ctx,await weekShiftIn(b,ruleId),'Fictional B Own Request',departmentId);
-  await switchOn(ctx,shiftId,'18:00','20:00',day(1));await drain(b);
-  const waiting=[{who:planned,id:planOn(await autoPlansOf(planned.employmentId),date,'pending').id},{who:asked,id:await requestOvertime(b,asked,date)}];
-  onDay(1);await p.beforeWork?.();for(const {who} of waiting)await clocked(who.employmentId,date);
-  onDay(3);return waiting;
- }
- const marks=(waiting:{who:{employmentId:string}}[],date:string)=>Promise.all(waiting.map(({who})=>markOf(who.employmentId,date)));
- const enders:[string,(id:string,who:{personId:string})=>Promise<unknown>][]=[
-  ['rejected by an HR administrator',id=>rejectBy(approver,id)],
-  ['withdrawn by HR',id=>withdraw(id)],
-  ['withdrawn by the employee',async(id,who)=>cancelPlannedOvertime(await employeeCtx(b,who.personId),{correctionId:id})],
- ];
- it.each(enders)('%s: the run is free and pays none of it, and a new request is paid',async(_,end)=>{
-  await intersect();
-  const date=day(2),waiting=await twoWaiting(date),batch=await runOf(date);
-  expect(await heldBy(batch)).toEqual([['Fictional A Auto Plan',date,['decide']],['Fictional B Own Request',date,['decide']]]);
-  for(const {who,id} of waiting)await end(id,who);
-  expect(await marks(waiting,date)).toEqual(['recorded','recorded']);
-  expect(await heldBy(batch)).toBeNull();
-  for(const {who} of waiting){
-   expect(await paid(who,date,batch)).toBe('0.00');
-   await approveBy(approver,await requestOvertime(b,who,date));
-   expect(await paid(who,date,batch)).toBe(PAID);
-  }
- },300_000);
-
- it('rejected by an approver without an HR role: counted when they manage the employee; otherwise the day waits, and HR counts it by saving the day',async()=>{
-  await intersect();
-  const department=(await owner.db.insert(schema.department).values({tenantId:b.tenantId,companyId:b.companyId,name:'Fictional Plainly Approved'}).returning())[0].id;
-  const plain=await participantApprover(b,{code:'PLAIN',departmentId:department}),[me]=await owner.db.select({id:schema.employment.id}).from(schema.employment).where(eq(schema.employment.personId,plain.ctx.personId!));
-  await payEveryoneElse(b,ctx);
-  const date=day(2),waiting=await twoWaiting(date,{departmentId:department}),[managed,other]=waiting;
-  await reportsTo(b,managed.who.employmentId,me.id);
-  await rejectBy(plain,managed.id);expect(await markOf(managed.who.employmentId,date)).toBe('recorded');
-  // The rejection itself never depends on it.
-  await rejectBy(plain,other.id);
-  expect((await owner.db.select({status:schema.attendanceCorrection.status}).from(schema.attendanceCorrection).where(eq(schema.attendanceCorrection.id,other.id)))[0].status).toBe('rejected');
-  expect(await markOf(other.who.employmentId,date)).toBe('refused');
-  const batch=await runOf(date);
-  expect(await heldBy(batch),'no remedy is known, so the run names them all and this one').toEqual([['Fictional B Own Request',date,undefined]]);
-  const view=(await attendanceDayEditor(ctx,other.who.employmentId,date))!;
-  await saveAttendanceDayEdit(ctx,{kind:'schedule',employmentId:other.who.employmentId,date,baseline:view.baseline,shiftId:view.shiftId,dayKind:view.dayKind,reason:'Count the day again',confirmPayrollRecalculation:true});
-  expect(await markOf(other.who.employmentId,date)).toBe('recorded');
-  expect(await heldBy(batch)).toBeNull();
-  expect(await paid(other.who,date,batch)).toBe('0.00');
- },300_000);
-
- it('a day whose payroll month is closed stays as it is, and the decision still succeeds',async()=>{
-  await intersect();
-  const date=day(2),waiting=await twoWaiting(date),month=date.slice(0,7);
-  const [period]=await owner.db.insert(schema.payPeriod).values({tenantId:b.tenantId,companyId:b.companyId,period:month,status:'closed'}).returning();
-  const [batch]=await owner.db.insert(schema.payrollBatch).values({tenantId:b.tenantId,companyId:b.companyId,payPeriodId:period.id,payPeriod:month,batchDate:`${month}-25`,status:'closed',closedAt:new Date()}).returning();
-  await owner.db.insert(schema.payslip).values(waiting.map(({who})=>({tenantId:b.tenantId,batchId:batch.id,employmentId:who.employmentId,basicSalary:'5000.00',grossPay:'5000.00',netPay:'5000.00',totalDeductions:'0.00',employerCost:'5000.00',statutory:{fixture:'fictional closed run'}})));
-  await rejectBy(approver,waiting[0].id);await cancelPlannedOvertime(await employeeCtx(b,waiting[1].who.personId),{correctionId:waiting[1].id});
-  expect(await marks(waiting,date)).toEqual(['refused','refused']);
-  expect((await owner.db.select({at:schema.payrollBatch.needsRecalcAt}).from(schema.payrollBatch).where(eq(schema.payrollBatch.id,batch.id)))[0].at).toBeNull();
- },300_000);
-
- it('a run already processed is marked for recalculation by a rejection',async()=>{
-  await intersect();
-  const date=day(2);let batch='';
-  const [planned]=await twoWaiting(date,{beforeWork:async()=>{batch=await runOf(date);await generatePayslips(ctx,{batchId:batch});}});
-  await owner.db.update(schema.payrollBatch).set({needsRecalcAt:null,recalcEmploymentIds:null}).where(eq(schema.payrollBatch.id,batch));
-  await rejectBy(approver,planned.id);
-  expect(await markOf(planned.who.employmentId,date)).toBe('recorded');
-  const [run]=await owner.db.select({at:schema.payrollBatch.needsRecalcAt,who:schema.payrollBatch.recalcEmploymentIds}).from(schema.payrollBatch).where(eq(schema.payrollBatch.id,batch));
-  expect(run.at).not.toBeNull();expect(run.who).toEqual([planned.who.employmentId]);
- },300_000);
-});
-
 describe('after a move to another company',()=>{
  it('backdated: the past date is held by the former company\'s plan, and is paid by the new company after a new request',async()=>{
   await intersect();
@@ -314,9 +212,7 @@ describe('what HR is shown',()=>{
   // One is withdrawn; then the month of the first date is closed for both.
   await withdraw(planOn((await mine()).filter(row=>row.employmentId===people[0].employmentId&&row.status==='approved'),dates[11]).id);
   expect((await listed()).outdated).toBe(23);
-  const month=dates[0].slice(0,7),[period]=await owner.db.insert(schema.payPeriod).values({tenantId:b.tenantId,companyId:b.companyId,period:month,status:'closed'}).returning();
-  const [batch]=await owner.db.insert(schema.payrollBatch).values({tenantId:b.tenantId,companyId:b.companyId,payPeriodId:period.id,payPeriod:month,batchDate:`${month}-25`,status:'closed',closedAt:new Date()}).returning();
-  await owner.db.insert(schema.payslip).values(people.map(who=>({tenantId:b.tenantId,batchId:batch.id,employmentId:who.employmentId,basicSalary:'5000.00',grossPay:'5000.00',netPay:'5000.00',totalDeductions:'0.00',employerCost:'5000.00',statutory:{fixture:'fictional closed run'}})));
+  const month=dates[0].slice(0,7);await closedRunOf(b,dates[0],people.map(who=>who.employmentId));
   const after=await listed(),open=(await mine()).filter(row=>row.status==='approved'&&row.attendanceDate.slice(0,7)!==month);
   expect(after.outdated).toBe(open.length);
   expect(after.outdatedPlans).toHaveLength(Math.min(20,open.length));

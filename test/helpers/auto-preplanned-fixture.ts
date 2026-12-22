@@ -68,8 +68,10 @@ export async function hireOn(b:Base,shiftId:string|null,over:{name?:string;compa
 }
 export const reportsTo=(b:Base,subordinateEmploymentId:string,managerEmploymentId:string)=>
  setReportingLine(adminCtx(b),{subordinateEmploymentId,managerEmploymentId,lineType:'administrative',validFrom:'2024-01-01'});
+/** The person's own sign-in: the one they have, else a new one. */
 export async function employeeCtx(b:Base,personId:string,role:'employee'|'manager'='employee'):Promise<SessionContext>{
- const userId=await createAppUser(b.tenantId,personId,role);
+ const [known]=await owner.db.select({id:schema.appUser.id}).from(schema.appUser).where(and(eq(schema.appUser.tenantId,b.tenantId),eq(schema.appUser.personId,personId))).limit(1);
+ const userId=known?.id??await createAppUser(b.tenantId,personId,role);
  const entitlements=await owner.db.transaction(tx=>resolveEntitlementsTx(tx,b.tenantId));
  return {tenantId:b.tenantId,userId,personId,roles:[role],entitlements};
 }
