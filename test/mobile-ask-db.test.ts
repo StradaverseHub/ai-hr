@@ -4,7 +4,7 @@
  * budget, conversation switch and permit, gateway admission, provider-data capture, tool session, disclosure, checkpoint
  * and owners. Only the bearer session resolution and the provider adapter's network call are injected, and every request
  * the adapter is handed is captured. The provider-data review lookup is isolated as in test/ask-page-db.test.ts: `askPage`
- * stands for a future owner approval of ask_page_turn_v1, which this branch does not record. No approval is claimed.
+ * holds the owner's staging approval of ask_page_turn_v1 (22 Dec 2026), and false stands for an installation without it.
  *
  *  1. Not available: the setting off, another company listed, the contract not approved, or the conversation closed to
  *     the person answer `not_available` with no provider call (the phone has no old chat), and Home does not offer Ask.
@@ -26,11 +26,17 @@ import {and,count,desc,eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 const review=vi.hoisted(()=>({askPage:true}));
 // As test/ask-page-db.test.ts: teras_harness_turn_v1 held approved so these tests do not depend on this branch's
-// provider-data manifest (the coordinator re-binds it); `askPage` false runs the real lookup, which refuses ask_page_turn_v1.
+// provider-data manifest (the coordinator re-binds it). ask_page_turn_v1 has the owner's staging approval since 22 Dec 2026
+// (01:11:34Z): `askPage` true holds it approved; false stands for an installation or a transform digest without that
+// approval, so the not-approved path stays tested: pending, and the gate refuses it as the real gate refuses a contract
+// with no record ('unreviewed').
 vi.mock('../lib/ai/provider-data-reviews',async original=>{const actual=await original<typeof import('../lib/ai/provider-data-reviews')>();
+ const {AiPrivacyGateError}=await import('../lib/ai/provider-privacy-error');
  const approved=(contractId:string)=>contractId==='teras_harness_turn_v1'||(contractId==='ask_page_turn_v1'&&review.askPage);
- return{...actual,providerDataReviewStatus:(contractId:string)=>approved(contractId)?'approved':actual.providerDataReviewStatus(contractId),
-  assertProviderDataContractReviewed:(contractId:string,digest:string)=>{if(approved(contractId))return;actual.assertProviderDataContractReviewed(contractId,digest);}};});
+ const withheld=(contractId:string)=>contractId==='ask_page_turn_v1'&&!review.askPage;
+ return{...actual,providerDataReviewStatus:(contractId:string)=>approved(contractId)?'approved':withheld(contractId)?'pending':actual.providerDataReviewStatus(contractId),
+  assertProviderDataContractReviewed:(contractId:string,digest:string)=>{if(approved(contractId))return;
+   if(withheld(contractId))throw new AiPrivacyGateError('unreviewed');actual.assertProviderDataContractReviewed(contractId,digest);}};});
 let caller:SessionContext|undefined;
 vi.mock('../lib/session',async original=>({...await original<typeof import('../lib/session')>(),getMobileSession:async()=>caller}));
 import * as schema from '../db/schema';

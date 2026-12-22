@@ -33,6 +33,7 @@ export const PAGE_MENU_AREAS:Readonly<Record<string,PageMenuArea>>=Object.freeze
  '/me/referrals':'own_record',
  '/payroll':'admin',
  '/payroll/transaction-view':'admin',
+ '/performance/home':'own_record',
  '/recruitment':'module_staff',
 });
 
