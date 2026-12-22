@@ -8246,9 +8246,10 @@ update, deployment or provider approval is authorised by this source reservation
 
 # person_rls read cost for company-scoped HR administrators (board 0bf0b3f9 follow-up), 22 December 2026
 
-Requested `10420_person_rls_scoped_admin_cost`, journal index `13820`, timestamp `1795495010420`, SQL SHA-256
-`c14765e9c0ab025fb10aac0cdc5d727d52ba358466af50830019acf908c4d989`. PROVISIONAL: the number and its release order are
-to be confirmed by the release coordinator; 10370–10400 are reserved for batch27 and 10410 is claimed by board b19e17cd (`10410_leave_half_day_both_edges`), so 10420 ships after them. Built on
+Reserve `10450_person_rls_scoped_admin_cost`, journal index `13850`, timestamp `1795495010450`, SQL SHA-256
+`3f00aa8d4b992e93de9b534c87516025769302337271a2e3c0f1f16e559f32ca`. Assigned by the ORCHESTRATOR (staging queue) on 22 December 2026: 10370–10400 are batch27's and 10410–10440 belong to
+boards b19e17cd, 94b2edd0 and cd72cebb, so 10450 ships after 10440, in or after the staging batch that carries 10410–10440,
+even if it is ready earlier. Built on
 main `a5ba4d33fb`, whose journal ends at `10360_person_statutory_admin_scope` (index `13760`). Every lower five-digit
 migration that ships must reach an installation before this one, since a lower number arriving after a higher one is
 applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and

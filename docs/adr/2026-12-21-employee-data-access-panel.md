@@ -85,15 +85,15 @@ employee could see nothing, and nothing in the product said what the role actual
   the leaked arm; rows outside their companies now take the 7910 person_admin_companies step, which in legacy mode is
   evaluated per employment row. Switching that step to precomputed is the existing remedy and needs its own operator
   decision. Recorded as a known cost, not hidden.
-- **Read cost, durable fix (10420, 22 December 2026, PROVISIONAL number):** the batch26 gate then timed out
+- **Read cost, durable fix (10450, 22 December 2026, number assigned by the staging orchestrator):** the batch26 gate then timed out
   (`test/workforce-employment-access-set.test.ts`): under stale statistics the employment/person join nested-looped
   person per employment, and every person row outside a one-company administrator's companies ran the linear
   `= ANY (visible persons)` and the correlated EXISTS (CI: 16,001 ms against 645.8 ms before 10360). PR 639 rewrote one
-  reader. `10420_person_rls_scoped_admin_cost` restates `person_rls` with the same rows for every reader: a company-scoped
+  reader. `10450_person_rls_scoped_admin_cost` restates `person_rls` with the same rows for every reader: a company-scoped
   HR administrator is decided by the employment-less set, the visible-person set and the administration term's
   employment set, each hashed once per statement, and never reaches the per-row arms; everybody else keeps 10360's arms.
   The employment set is a second piece of the 7910 `person_admin_companies` step, so both modes and the operator
-  comparison cover it. `test/person-rls-scoped-admin-cost-10420.test.ts` proves row equivalence per persona in both step
+  comparison cover it. `test/person-rls-scoped-admin-cost-10450.test.ts` proves row equivalence per persona in both step
   modes and times old and new text at 3,100 employments under stale and analyzed statistics.
 - **Not changed, follow-ups for the owner:** WITH CHECK of both rules still accepts any HR administrator
   (`app.is_admin()`), so a company-scoped administrator could insert a statutory row for a person of another company who

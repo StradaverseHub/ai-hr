@@ -30,7 +30,7 @@
 --     reader's employment_rls in both forms, so both are true exactly when such an employment exists. The IN form is
 --     uncorrelated, so PostgreSQL hashes it once per statement instead of probing employment per person row. It runs only
 --     for an HR administrator whose row the two cheaper sets did not admit; nobody else builds it.
--- test/person-rls-scoped-admin-cost-10420.test.ts compares old and new text row for row for every persona (group, one
+-- test/person-rls-scoped-admin-cost-10450.test.ts compares old and new text row for row for every persona (group, one
 -- company, several companies, a company administrator who is also a Payroll partner elsewhere, a manager, a Payroll
 -- partner, an employee, a login-only person, a person employed in two companies) with the 7910 step in both modes, and
 -- times both texts with EXPLAIN ANALYZE at 3,100 employments under stale (reltuples = -1) and analyzed statistics.

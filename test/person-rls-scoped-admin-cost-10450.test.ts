@@ -1,4 +1,4 @@
-/** Migration 10420 (board 0bf0b3f9 follow-up): person_rls restated so a company-scoped HR administrator is decided by
+/** Migration 10450 (board 0bf0b3f9 follow-up): person_rls restated so a company-scoped HR administrator is decided by
  * hashed, once-per-statement sets, with exactly the rows of the 10360 text for every reader (ADR 0181 rule 2; ratchet
  * test/read-cost-ratchets/policy-rewrite-evidence.json).
  *
@@ -22,7 +22,7 @@
  * as its five pieces; for the one-company administrator every policy sub-plan runs at most once per statement under the
  * new text and many times under the old one; and, with EXPLAIN ANALYZE under stale and analyzed statistics, the new text
  * costs no more than the old one for every reader (much less for the company-scoped administrators), within absolute
- * ceilings. Every measurement is printed as one POLICY_TIMING_10420 line. */
+ * ceilings. Every measurement is printed as one POLICY_TIMING_10450 line. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import * as schema from '../db/schema';
@@ -34,7 +34,7 @@ const EMPLOYMENTS=3100;
 /** The old reads of the company-scoped administrators take about 16 s each under stale statistics (the gate's
  * measurement); rule 15 headroom over the whole file. */
 const CASE_TIMEOUT=1_200_000;
-/** First ceilings (rule 15): generous until the CI runner's values are recorded from POLICY_TIMING_10420 lines. */
+/** First ceilings (rule 15): generous until the CI runner's values are recorded from POLICY_TIMING_10450 lines. */
 const LIMITS={executionMs:4000,planningMs:400};
 /** person_rls piece 1 as 10360 left it; the old text is this, the step piece in the given mode, and '))'. */
 const OLD_P1=`(voided_at IS NULL) AND ((tenant_id = app.current_tenant_id()) AND ((((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (NOT (id IN (SELECT unnest((SELECT app.employed_person_ids()))))))) OR (id = ANY ((SELECT app.visible_person_ids())::uuid[]))) OR `;
@@ -166,13 +166,13 @@ const round=(n:number)=>Math.round(n*100)/100;
 async function measure(phase:'stale'|'analyzed'){
  const stats=await owner.client<{relname:string;reltuples:number}[]>`select relname::text,reltuples::float8 as reltuples from pg_class
   where oid in ('public.person'::regclass,'public.employment'::regclass) order by relname`;
- console.log('POLICY_TIMING_10420_STATS '+JSON.stringify({phase,stats}));
+ console.log('POLICY_TIMING_10450_STATS '+JSON.stringify({phase,stats}));
  if(phase==='stale')for(const s of stats)expect(s.reltuples,`${s.relname} statistics are stale`).toBe(-1);
  else for(const s of stats)expect(s.reltuples,`${s.relname} statistics are analyzed`).toBeGreaterThanOrEqual(EMPLOYMENTS);
  for(const r of readers)for(const [label,statement] of Object.entries(COUNTS)){
   const before=await timed(r,rules.old.legacy,statement),after=await timed(r,rules.new.legacy,statement);
   for(const [rule,t] of [['old',before],['new',after]] as const)
-   console.log('POLICY_TIMING_10420 '+JSON.stringify({phase,reader:r.label,label,rule,executionMs:round(t.executionMs),planningMs:round(t.planningMs),
+   console.log('POLICY_TIMING_10450 '+JSON.stringify({phase,reader:r.label,label,rule,executionMs:round(t.executionMs),planningMs:round(t.planningMs),
     personLoops:t.personLoops,maxSubPlanLoops:Math.max(0,...t.subPlans.map(s=>s.loops))}));
   expect(after.executionMs,`${phase} ${r.label} ${label}: new execution ms`).toBeLessThanOrEqual(LIMITS.executionMs);
   expect(after.planningMs,`${phase} ${r.label} ${label}: new planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
@@ -186,7 +186,7 @@ async function measure(phase:'stale'|'analyzed'){
  }
 }
 
-describe('10420 person_rls: company-scoped HR administrators decided by once-per-statement sets, same rows for everyone',()=>{
+describe('10450 person_rls: company-scoped HR administrators decided by once-per-statement sets, same rows for everyone',()=>{
  it('installs person_rls as five pieces, two of them the person_admin_companies step',async()=>{
   const pieces=await owner.client<{ordinal:number;step:string|null}[]>`select ordinal,step from payroll_read_access_fragment
    where table_name='person' and policy_name='person_rls' order by ordinal`;
@@ -228,7 +228,7 @@ describe('10420 person_rls: company-scoped HR administrators decided by once-per
      if(expected[r.label])expect(after.person,`${mode} ${r.label}: independent owner set`).toEqual(expected[r.label]);
      expect(after.person.length,`${mode} ${r.label}: non-vacuous`).toBeGreaterThan(0);
      if(after.inserted!==null)expect(after.inserted,`${mode} ${r.label}: INSERT … RETURNING passes`).toBe(1);
-     console.info('PERSON_RLS_10420_EQUIVALENCE',JSON.stringify({mode,reader:r.label,person:after.person.length,join:after.join.length,point:after.point.length}));
+     console.info('PERSON_RLS_10450_EQUIVALENCE',JSON.stringify({mode,reader:r.label,person:after.person.length,join:after.join.length,point:after.point.length}));
     }
    }finally{await setStepMode(STEP,'legacy');}
   }
@@ -247,7 +247,7 @@ describe('10420 person_rls: company-scoped HR administrators decided by once-per
     result=row.r;throw ROLLBACK;
    });
   }catch(error){if(error!==ROLLBACK)throw error;}
-  console.info('PERSON_RLS_10420_COMPARE',JSON.stringify(result));
+  console.info('PERSON_RLS_10450_COMPARE',JSON.stringify(result));
   expect(result).toMatchObject({valuesDiffer:0,raisesDiffer:0});
   expect(result!.users).toBeGreaterThanOrEqual(readers.length);
   // Two pieces evaluated on every distinct person id, for every user and both reader settings.

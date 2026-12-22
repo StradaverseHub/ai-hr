@@ -131,7 +131,7 @@ async function plans(ctx:SessionContext,prelude:ReturnType<typeof sql>|null=null
  return out;
 }
 
-/** person_rls's EXISTS sub-plan (the employment scan under the person scan; since 10420 the one of the step's two
+/** person_rls's EXISTS sub-plan (the employment scan under the person scan; since 10450 the one of the step's two
  * employment sub-plans that ran for the most person rows, the other being a company-scoped HR administrator's
  * once-per-statement set, never run for a reader who is no administrator): its buffers without its InitPlans (the
  * piece's per-row work: the employment rows it reads and the term it asks), the InitPlans' (the maps, once a
@@ -204,7 +204,7 @@ describe('person administration once per statement (7910)',()=>{
  it('installs inert: the step legacy, person_rls as its legacy pieces, the arm executable by the roles person_rls applies to',async()=>{
   expect(await owner.client`select mode from payroll_read_access_control where step=${STEP}`).toEqual([{mode:'legacy'}]);
   const pieces=await owner.client<{t:string;p:string;n:number}[]>`select table_name as t,policy_name as p,count(*)::int as n from payroll_read_access_fragment where step=${STEP} group by 1,2`;
-  // 10420 added the step's second piece: a company-scoped HR administrator's employment set (person_rls piece 2).
+  // 10450 added the step's second piece: a company-scoped HR administrator's employment set (person_rls piece 2).
   expect(pieces).toEqual([{t:'person',p:'person_rls',n:2}]);
   const[q]=await owner.client<{q:string}[]>`select pg_get_expr(polqual,polrelid) as q from pg_policy where polrelid='public.person'::regclass and polname='person_rls'`;
   expect(q.q).toContain('app.can_admin_perfcomp_for(e.company_id)');expect(q.q).not.toContain('_arm(');
@@ -363,7 +363,7 @@ describe('person administration once per statement (7910)',()=>{
   const[{persons}]=await owner.client<{persons:number}[]>`select count(*)::int as persons from person where tenant_id=${b.tenantId}`;
   const[result]=await owner.client<{r:Record<string,unknown>}[]>`select app.payroll_read_access_compare(${STEP},${b.tenantId}::uuid) as r`;
   expect(result.r).toMatchObject({step:STEP,users,valuesDiffer:0,raisesDiffer:0,trusted:true});
-  // Per user and reader setting: the step's two pieces (10420) on every person of the tenant.
+  // Per user and reader setting: the step's two pieces (10450) on every person of the tenant.
   expect(Number(result.r.evaluations)).toBe(users*2*2*persons);
   const ctx=actors['company Payroll partner (A1)'],count=sql`select count(*) from person`;
   // 7760 on, so the per-row legacy calls counted are person_rls's arm alone.
