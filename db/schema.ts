@@ -8205,6 +8205,8 @@ export const payrollTxnSubmission = pgTable(
     purgedAt: timestamp('purged_at', { withTimezone: true }),
     // 10460: the payroll cycle the rows are meant for. Null is the regular payroll, as every earlier submission.
     payrollCycleId: uuid('payroll_cycle_id').references(() => payrollCycle.id),
+    // 10470: the rows left over after a partial transfer were closed (each line says why); nothing changes after it.
+    restClosedAt: timestamp('rest_closed_at', { withTimezone: true }),
   },
   (t) => [
     foreignKey({ name: 'payroll_txn_submission_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
@@ -8293,13 +8295,56 @@ export const payrollTxnSubmissionLine = pgTable(
     duplicateOfSubmissionId: uuid('duplicate_of_submission_id'),
     duplicateOfReference: text('duplicate_of_reference'),
     duplicateOfTxnId: uuid('duplicate_of_txn_id'),
+    // 10470: closed by a payroll administrator after a partial transfer, so never transferred.
+    closedReason: text('closed_reason'),
+    closedBy: uuid('closed_by').references(() => appUser.id),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
   },
   (t) => [
     submissionChild(t, 'payroll_txn_submission_line_submission_fk'),
     unique('payroll_txn_submission_line_no_uq').on(t.submissionId, t.lineNo),
     index('payroll_txn_submission_line_submission_idx').on(t.submissionId, t.lineNo),
     index('payroll_txn_submission_line_employment_idx').on(t.employmentId, t.componentId),
+    index('payroll_txn_submission_line_txn_idx').on(t.txnId).where(sql`txn_id is not null`),
   ],
+);
+
+/** 10470: the latest check before transfer of a submission. Read and written by the company's payroll administrators only;
+ *  the submitter never reads what a Pay Item prices. */
+export const payrollTxnSubmissionCheck = pgTable(
+  'payroll_txn_submission_check',
+  {
+    submissionId: uuid('submission_id').primaryKey(),
+    tenantId: uuid('tenant_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    /** The version of the submission it looked at: a later change makes it stale. */
+    submissionVersion: integer('submission_version').notNull(),
+    jobId: uuid('job_id').notNull(),
+    checkedBy: uuid('checked_by').notNull().references(() => appUser.id),
+    checkedByName: text('checked_by_name'),
+    startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** The transfer started from it. */
+    transferJobId: uuid('transfer_job_id'),
+  },
+  (t) => [submissionChild(t, 'payroll_txn_submission_check_submission_fk')],
+);
+
+/** 10470: what that check found for each row not yet transferred (problem null = valid). */
+export const payrollTxnSubmissionCheckLine = pgTable(
+  'payroll_txn_submission_check_line',
+  {
+    lineId: uuid('line_id').primaryKey().references(() => payrollTxnSubmissionLine.id, { onDelete: 'cascade' }),
+    submissionId: uuid('submission_id').notNull().references(() => payrollTxnSubmissionCheck.submissionId, { onDelete: 'cascade' }),
+    tenantId: uuid('tenant_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    jobId: uuid('job_id').notNull(),
+    problem: text('problem'),
+    amount: numeric('amount', { precision: 12, scale: 2 }),
+    sameTxnId: uuid('same_txn_id'),
+  },
+  (t) => [index('payroll_txn_submission_check_line_submission_idx').on(t.submissionId, t.jobId)],
 );
 
 export const payrollTxnSubmissionLineVersion = pgTable(

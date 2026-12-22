@@ -9045,6 +9045,13 @@
       "when": 1795495010460,
       "tag": "10460_payroll_txn_submission_config",
       "breakpoints": true
+    },
+    {
+      "idx": 13870,
+      "version": "7",
+      "when": 1795495010470,
+      "tag": "10470_payroll_txn_submission_transfer_check",
+      "breakpoints": true
     }
   ]
 }

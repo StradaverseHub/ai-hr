@@ -1,3 +1,23 @@
+# Payroll: Transaction Submission check before transfer (board 6e7d2d2f, plan revision 2, stage 2), 22 December 2026
+
+Reserve `10470_payroll_txn_submission_transfer_check`, journal index `13870`, timestamp `1795495010470`, SQL SHA-256
+`79511db2287b956b66e2e49c00ad771fa274591b4c3b3ee1414b2544099c6d23`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on the stage 1 branch, whose journal ends at `10460_payroll_txn_submission_config` (index
+`13860`), and never installed before it: a lower number arriving after a higher one is applied would be silently skipped.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner (the owner of the 10180 tables).
+
+New tables `payroll_txn_submission_check` and `payroll_txn_submission_check_line` (row security and grants; the company's
+payroll administrators only). `payroll_txn_submission` gains `rest_closed_at` and the status `transfer_failed`;
+`payroll_txn_submission_line` gains `closed_reason`, `closed_by` and `closed_at` and a partial index on `txn_id`; the
+history gains three actions. One `bulk_job_kind` row (`payroll_txn_submission_check`), so the worker must carry the new
+code before a check is started. One definer (`app.payroll_txn_submission_jobs`); the submission and row guards and the
+possible-duplicates definer are restated in place. Every new column is NULL on existing rows, no row is written, and no
+existing payroll table changes. The two CHECK lists only gain values, so the re-added constraints hold for every existing
+row; each scan reads this item's own tables. A transfer started by the previous web code has no check behind it: the
+new worker writes nothing to payroll for it, the submission reads Transfer Failed, and HR checks and transfers it from the
+new page. This entry carries no deployment authority.
+
 # Payroll: Transaction Submission configurations, Master Persons and payroll cycle (board 6e7d2d2f, plan revision 2, stage 1), 22 December 2026
 
 Reserve `10460_payroll_txn_submission_config`, journal index `13860`, timestamp `1795495010460`, SQL SHA-256
