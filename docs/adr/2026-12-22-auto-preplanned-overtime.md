@@ -68,6 +68,9 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
 15. **The warning names everything that pays the full approved plan.** Schedule Groups on the Approved Overtime method (those that
     use the shift, and those of employees rostered onto it from another group), and employers whose older attendance policy
     counts approved overtime as requested or as the greater figure, for employees no dated setting decides.
+16. **A held payroll run says who.** A run refused because of undecided or incomplete overtime days names the first ten employees
+    and dates and counts the rest. The run's result page reads them through `app.payroll_run_review` (7100), restated in 10460
+    with that one field added, so the names reach only a reader who administers that company's payroll.
 
 ## Consequences
 
