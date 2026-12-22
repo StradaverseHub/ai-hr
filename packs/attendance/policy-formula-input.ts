@@ -23,7 +23,7 @@ export function attendancePolicyFormulaInputTx(tx:Tx,ctx:SessionContext,p:Formul
  return readAttendancePolicyFormulaInputTx(tx,ctx,p,'money');
 }
 export async function attendancePolicyDurationFormulaInputTx(tx:Tx,ctx:SessionContext,p:FormulaSourceParameters):Promise<PolicyDurationFormulaInput>{
- return attendancePolicyDurationFormulaProjection(await readAttendancePolicyFormulaInputTx(tx,ctx,p,'duration'));
+ return attendancePolicyDurationFormulaProjection(await readAttendancePolicyFormulaInputTx(tx,ctx,p,'duration'),p.policy.pattern?.state==='known');
 }
 /** One canonical version/state reader; the duration branch never queries earning components. */
 async function readAttendancePolicyFormulaInputTx(tx:Tx,ctx:SessionContext,p:FormulaSourceParameters,stage:'money'|'duration'):Promise<PolicyFormulaInput>{

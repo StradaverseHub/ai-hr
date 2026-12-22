@@ -81,7 +81,7 @@ export function attendancePolicyIndependentDurationReplay(snapshot:IndependentPo
 export function attendancePolicyDurationReplay(snapshot:CanonicalOvertimeSnapshot):PolicyDurationReplay{
  try{
   const formulas=snapshot.policyDurationFormulaInput!==undefined?snapshot.policyDurationFormulaInput
-   :snapshot.policyFormulaInput?attendancePolicyDurationFormulaProjection(snapshot.policyFormulaInput):undefined;
+   :snapshot.policyFormulaInput?attendancePolicyDurationFormulaProjection(snapshot.policyFormulaInput,snapshot.attendanceGroupPolicy?.pattern?.state==='known'):undefined;
   if(!formulas)return {state:'unavailable',authority:'durationProposalReplayOnly',reason:'sourceUnavailable'};
   const source=snapshot.input.source;
   return attendancePolicyIndependentDurationReplay({source:{tenantId:source.tenantId,employmentId:source.employmentId,
@@ -130,7 +130,7 @@ export function attendancePolicyIndependentRecordedApprovalStatus(snapshot:Indep
 
 export function attendancePolicyIndependentSource(snapshot:CanonicalOvertimeSnapshot):IndependentPolicyDurationSource|null{
  const policyDurationFormulaInput=snapshot.policyDurationFormulaInput!==undefined?snapshot.policyDurationFormulaInput
-  :snapshot.policyFormulaInput?attendancePolicyDurationFormulaProjection(snapshot.policyFormulaInput):undefined;
+  :snapshot.policyFormulaInput?attendancePolicyDurationFormulaProjection(snapshot.policyFormulaInput,snapshot.attendanceGroupPolicy?.pattern?.state==='known'):undefined;
  if(!policyDurationFormulaInput)return null;
  const {tenantId,employmentId,attendanceId,date}=snapshot.input.source;
  return {source:{tenantId,employmentId,attendanceId,date},policyDurationFormulaInput,

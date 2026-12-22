@@ -3,7 +3,7 @@ import {attendancePolicyApprovedPlanQuantity} from './policy-approved-plan-quant
 import type {CanonicalOvertimeSnapshot} from './overtime-patterns';
 import {attendancePolicyDurationReplay} from './policy-duration-replay';
 import {attendancePolicyCountAttribution} from './policy-count-attribution';
-import {evaluateOvertimePolicyAllocatedPrice,evaluateOvertimePolicyAllocatedParentPrice,type OvertimePolicyAllocatedPrice,type OvertimePolicyRoundedCount,type OvertimePolicyApprovedPlanCount} from '../../lib/overtime-pattern-evaluate';
+import {evaluateOvertimePolicyAllocatedPrice,evaluateOvertimePolicyAllocatedParentPrice,type OvertimePolicyAllocatedPrice,type OvertimePolicyRoundedCount,type OvertimePolicyApprovedPlanCount,type OvertimePolicyRange} from '../../lib/overtime-pattern-evaluate';
 import type {OvertimeInput,OvertimeFact,OvertimePattern} from '../../lib/overtime-pattern-model';
 import type {OvertimePolicyBinding} from '../../lib/overtime-pattern-binding';
 export type PolicyPricingProposal=
@@ -22,7 +22,7 @@ export function attendancePolicyPricingProposal(snapshot:CanonicalOvertimeSnapsh
   const counts=attendancePolicyCountAttribution(proposal.duration);if(counts.state!=='known')return refuse('sourcePlacementUnavailable');
   if(snapshot.input.layer!=='raw'||snapshot.input.sessionGranularity!=='recorded')return refuse('sourcePlacementUnavailable');
   const base=Date.parse(snapshot.input.source.date+'T00:00:00+08:00')/1000,parts:Extract<PolicyPricingProposal,{state:'proposed'}>['parts']=[];
-  const dated:{sequence:number;date:string;definitionDigest:string;pattern:OvertimePattern;input:OvertimeInput<OvertimePolicyBinding>;roundedCounts:OvertimePolicyRoundedCount[];approvedPlan?:OvertimePolicyApprovedPlanCount}[]=[];
+  const dated:{sequence:number;date:string;definitionDigest:string;pattern:OvertimePattern;input:OvertimeInput<OvertimePolicyBinding>;roundedCounts:OvertimePolicyRoundedCount[];approvedPlan?:OvertimePolicyApprovedPlanCount;range?:OvertimePolicyRange}[]=[];
   let total=BigInt('0');
   for(const [sequence,part]of proposal.duration.parts.entries()){
    const countPart=counts.parts[sequence];
@@ -81,12 +81,16 @@ export function attendancePolicyPricingProposal(snapshot:CanonicalOvertimeSnapsh
     plans:plan.plan.references.flatMap(reference=>reference.intervals.map(row=>({correctionId:reference.correctionId,workflowRequestId:reference.workflowRequestId,
      fromEpochSeconds:String(base+row.from*60),toEpochSeconds:String(base+row.to*60)}))),
     workedDayIntervals:plan.workedDay.intervals.map(row=>({...row}))}:undefined;
-   dated.push({sequence,date:part.date,definitionDigest:formula.definitionDigest,pattern:formula.definition,input,roundedCounts,...(approvedPlan?{approvedPlan}:{})});
+   // 94b2edd0: the date's range was chosen by the duration owner, before its one rounding. A setting that holds its own rules has
+   // none, and the central engine then refuses a pattern with ranges, as before.
+   const chosen=proposal.duration.classes.find(row=>row.dayClass===part.dayClass&&row.calendarDate===part.date)?.range;
+   dated.push({sequence,date:part.date,definitionDigest:formula.definitionDigest,pattern:formula.definition,input,roundedCounts,...(approvedPlan?{approvedPlan}:{}),
+    ...(chosen?{range:{tierId:chosen.tierId,minutes:chosen.minutes}}:{})});
   }
   // An explicit multi-version scope cannot be attached to a single dated/version owner.
   if(snapshot.policyMoneyScope!==undefined&&(dated.length<2||new Set(dated.map(row=>row.input.patternVersionId)).size<2))return refuse('pricingScopeUnavailable');
   if(dated.length===1){
-   const row=dated[0],pricing=evaluateOvertimePolicyAllocatedPrice(row.pattern,row.input,row.roundedCounts,row.approvedPlan);
+   const row=dated[0],pricing=evaluateOvertimePolicyAllocatedPrice(row.pattern,row.input,row.roundedCounts,row.approvedPlan,row.range);
    if(pricing.state!=='proposed')return refuse('partPricingUnavailable');
    total=BigInt(pricing.amountMinorUnits);parts.push({sequence:row.sequence,date:row.date,definitionDigest:row.definitionDigest,pricing});
   }else if(dated.length>1){
@@ -104,7 +108,7 @@ export function attendancePolicyPricingProposal(snapshot:CanonicalOvertimeSnapsh
    const parent:OvertimeInput<OvertimePolicyBinding>={...first.input,layer:'raw',sessionGranularity:'recorded',facts:snapshot.input.facts,
     segments:dated.flatMap(row=>row.input.layer==='raw'?row.input.segments:[]),resources:snapshot.input.resources,
     approval:{...first.input.approval,minutes:{state:'known',value:String(count),provenance:{owner:'attendance',reference:proposal.policyRevisionId,asOf:snapshot.input.source.date,basis:'recorded'}}}};
-   const priced=evaluateOvertimePolicyAllocatedParentPrice(parent,dated.map(row=>({pattern:row.pattern,input:row.input,roundedCounts:row.roundedCounts,approvedPlan:row.approvedPlan})),snapshot.policyMoneyScope??'sameVersion');
+   const priced=evaluateOvertimePolicyAllocatedParentPrice(parent,dated.map(row=>({pattern:row.pattern,input:row.input,roundedCounts:row.roundedCounts,approvedPlan:row.approvedPlan,range:row.range})),snapshot.policyMoneyScope??'sameVersion');
    if(priced.state!=='proposed')return refuse('pricingScopeUnavailable');
    total=BigInt(priced.amountMinorUnits);
    for(const [index,row]of dated.entries())parts.push({sequence:row.sequence,date:row.date,definitionDigest:row.definitionDigest,pricing:priced.parts[index]});
