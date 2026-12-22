@@ -1,3 +1,26 @@
+# Overtime calculation rules from Overtime Patterns: the switch-over (board 94b2edd0, stage 2 of 24f1f0c9), 22 December 2026
+
+Reserve `10420_overtime_rules_switch`, journal index `13820`, timestamp `1795495010420`, SQL SHA-256
+`9a7987798627ca906703dfc74a8188c245a279ac12074b503e4cacc80b4a1866`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on main `928d866aa8`, whose journal ends at `10360_person_statutory_admin_scope` (index
+`13760`); 10370, 10380, 10390 and 10400 are claimed by other branches and 10440 is reserved for board cd72cebb, so the gap
+is deliberate. Every lower five-digit migration that ships must reach an installation before this one, since a lower
+number arriving after a higher one is applied would be silently skipped. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner (the owner of
+`attendance_group_policy_revision` and of the three functions it restates).
+
+The database refused every version-2 Schedule Group setting (0581's CHECK and revision guard, 0590's policy-part guard and
+attested-work effect), so this migration is required for the switch-over, not optional. It (1) widens
+`attendance_group_policy_revision_policy_check` to version 1 or 2; (2) restates those three functions with a version-2
+branch, every version-1 condition being the applied text (the migration stops unless the installed bodies hash to the
+reviewed 0581/0590 ones); (3) adds the deferred `app.guard_attendance_policy_pattern_evidence()`, which returns at once for
+version-1 and assigned-pattern results; (4) creates `overtime_rules_comparison`, `_line`, `_amount`, `_acceptance` and
+`overtime_rules_switch` (row security on and forced, explicit grants, no DELETE; money is in its own table, for payroll
+administrators only); (5) registers the `overtime_rules_comparison` background job kind. No existing row changes and no
+backfill. Swapping the CHECK takes ACCESS EXCLUSIVE on the settings table for a scan of its rows (one per company, Schedule
+Group and start date); `lock_timeout` 5 s covers that step. Until a company's administrator switches it over, nothing
+calculates differently. This entry carries no deployment authority.
+
 # Leave: a half day on the first or last day of a multi-day leave (board b19e17cd, stage 1), 21 December 2026
 
 Reserve `10300_leave_half_day_edge`, journal index `13700`, timestamp `1795495010300`, SQL SHA-256
