@@ -474,6 +474,12 @@ describe('6e7d2d2f stage 2: a transfer that ended before its outcome was recorde
     const own = await w.secondLogin(clerk, 'hr_admin');
     for (const press of [() => check(own, id), () => start(own, id), () => act(own, id, 'return', 'Fictional'), () => closeRest(own, id, 'Fictional')]) expect(await codeOf(press())).toBe('ownSubmission');
     expect([await statusOf(id), await said(id)]).toEqual(['confirmed', []]);
+    // Nor can their other login write a check record directly, which any other payroll administrator may.
+    const next = await w.send(clerk, { lines: [lineOf(worker.id, comm, '99.00', day(20))] });
+    await w.confirm(hr, next.id);
+    const write = (who: SubmissionLogin) => sqlStateOf(direct(who, sql`insert into payroll_txn_submission_check (submission_id, tenant_id, company_id, submitter_user_id, submission_version, job_id, checked_by)
+      values (${next.id}::uuid, ${w.base.tenantId}::uuid, ${w.companyA}::uuid, ${clerk.userId}::uuid, 1, gen_random_uuid(), ${who.userId}::uuid)`));
+    expect([await write(own), await write(hr)]).toEqual(['42501', 'ok']);
   });
 });
 

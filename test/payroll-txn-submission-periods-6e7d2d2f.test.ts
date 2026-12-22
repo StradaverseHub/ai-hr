@@ -307,6 +307,13 @@ describe('6e7d2d2f: a row is never transferred twice', () => {
     expect(await w.txns(worker.id)).toEqual([]);
     // Both pages say it was removed, instead of going on calling it transferred.
     for (const who of [hr, clerk]) expect(await shown(who)).toEqual([[true, true], [false, false]]);
+    // Nobody else learns it, even with the rows' ids: not a colleague, not another company's payroll administrator.
+    const [gone, open] = (await linesOf(id)).map((l) => l.id);
+    const removed = async (who: SessionContext) => (await direct(who, sql`select app.payroll_txn_submission_removed(${id}::uuid, array[${gone}::uuid, ${open}::uuid]) as id`)).map((r) => r.id);
+    const companyB = await w.company('Fictional Other Employer');
+    const others = [await w.login('Fictional Colleague'), await w.login('Fictional Other Administrator', 'hr_admin', { companyId: companyB, scope: companyB })];
+    for (const who of [hr, clerk]) expect(await removed(who)).toEqual([gone]);
+    for (const who of others) expect(await removed(who)).toEqual([]);
     // The stamp stays and cannot be taken off, so the row does not come back.
     expect(await sqlStateOf(direct(hr, sql`update payroll_txn_submission_line set txn_id = null, transferred_at = null where submission_id = ${id}::uuid and txn_id is not null`))).toBe('42501');
     await owner.db.update(schema.employment).set({ terminatedOn: null }).where(eq(schema.employment.id, leaver.id));
