@@ -260,7 +260,8 @@ describe('03cb9b74: the redesigned form saves an existing workflow exactly as it
     expect(within(index).getByRole('link', { name: /Who it applies to/ })).toHaveTextContent('2 groups');
     expect(within(index).getByRole('link', { name: /Approval levels/ })).toHaveTextContent('2 levels');
     expect(within(screen.getByRole('region', { name: /CC recipients/ })).getByText('CC 3')).toBeVisible();
-    expect(screen.getByText(`${en.attendanceWorkflow.v4.allRequired} – First-Level Direct Superior and 1 more source`)).toBeVisible();
+    // 3eb2a3f8: a level asking several sources together says so.
+    expect(screen.getByText(`${en.attendanceWorkflow.v4.allRequired} from the whole level – First-Level Direct Superior and 1 more source`)).toBeVisible();
     fireEvent.change(screen.getByLabelText('Workflow name'), { target: { value: 'Changed' } });
     expect(screen.getByText(en.attendanceWorkflow.form.unsaved)).toBeVisible();
   });

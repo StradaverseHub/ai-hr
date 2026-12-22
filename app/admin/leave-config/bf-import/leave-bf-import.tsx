@@ -91,7 +91,7 @@ export function LeaveBfImport({ runs, showRunLog = true, historyOnly = false, on
    */
   const runValidate = (text: string, m = mode) => {
     try { requireLeaveImportHeaders('bf', parseCsvRecords(text).headers); } catch {
-      setError(importT('wrongType')); setPreview(null); setResult(null); setPhase('idle'); return;
+      setError(importT('wrongTypeCarryForward')); setPreview(null); setResult(null); setPhase('idle'); return;
     }
     startTransition(async () => {
       setError(null);

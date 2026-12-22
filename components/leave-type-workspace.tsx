@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LEAVE_COLORS, LEAVE_ICONS, isLeaveColorToken, isLeaveIconKey } from '@/lib/leave-visual';
-import { LEAVE_CATEGORIES, LEAVE_CATEGORY_LABEL_KEYS, type LeaveCategory } from '@/lib/leave-category';
 import { matchesLeaveTypeSearch } from '@/lib/leave-type-search';
 import { LeaveTypeAddDialog } from './leave-type-add-dialog';
 import { LeaveTypeUnsavedContext, type LeaveTypeUnsavedReporter } from './leave-type-unsaved';
@@ -17,10 +16,8 @@ export type LeaveTypeWorkspaceItem = {
   id: string;
   name: string;
   code: string;
+  /** Archived — shown to HR as a REMOVED leave type (a32e894e): off the list and the apply screens, history kept. */
   archived: boolean;
-  /** 030d6d8d — the category the type was created in (lib/leave-category.ts): the rail group it is listed under
-   *  while active, and the group it returns to when it is unarchived. */
-  category: LeaveCategory;
   /** Visual config (639fdf77): colour token + icon key for the list entry's dot/icon. null = default. */
   color: string | null;
   icon: string | null;
@@ -41,16 +38,8 @@ export type LeaveTypeWorkspaceItem = {
   alert?: string | null;
 };
 
-/** A group of the type rail: one per category, in the panel's order, then the archived types (030d6d8d). */
-type RailGroup = LeaveCategory | 'archived';
-const groupOf = (item: LeaveTypeWorkspaceItem): RailGroup => (item.archived ? 'archived' : item.category);
-/** The folded set with `group` unfolded (the same set when it already was, so React skips the render). */
-const unfolded = (folded: ReadonlySet<RailGroup>, group: RailGroup): ReadonlySet<RailGroup> => {
-  if (!folded.has(group)) return folded;
-  const next = new Set(folded);
-  next.delete(group);
-  return next;
-};
+/** 808b50ea — where the rail's folded state is remembered (this browser only). */
+export const RAIL_FOLDED_KEY = 'leaveTypeRailFolded';
 
 /**
  * Leave Type configuration workspace (feedback c979aa8b): an internal LEFT PANEL listing every leave type
@@ -58,47 +47,48 @@ const unfolded = (folded: ReadonlySet<RailGroup>, group: RailGroup): ReadonlySet
  * components/sidebar.tsx) beside a RIGHT workspace showing the selected type's step-flow configuration
  * panel.
  *
- * Categories (board 030d6d8d): the rail is grouped by the four leave type categories in a fixed order
- * (lib/leave-category.ts), each group expanded when the screen opens, headed by its name and its count of active
- * types, and ending with its own "+ Add New Leave". A heading folds and unfolds its group (client state only).
- * Archived types sit in one trailing "Archived" group, folded by default, with its count; selecting one opens its
- * panel, whose Unarchive button returns it to the category it was created in. The category is never shown or
- * changed on the right-hand panel. This replaces a3411394's Active / Archived / All filter and the single Add
- * button; a3411394's findability holds: the archived group is on the screen whenever there is an archived type,
- * with its count, and each row still says "archived" in words.
+ * a32e894e Stage 1 (owner-approved plan) — NO GROUPING. 030d6d8d's four category groups are gone: the rail is one
+ * A–Z list of the active leave types under ONE "+ Add New Leave". The removed (archived) leave types are not on the
+ * list; a "Removed leave types (n)" link at its foot opens them, and selecting one opens its panel, whose Restore
+ * brings it back. a3411394's findability holds: the link is on the screen whenever a type has been removed, with its
+ * count, and each removed row says so in words.
  *
- * Add New Leave (8cc268c4, components/leave-type-add-dialog.tsx): each group's button opens the pop-up for that
- * category, titled "Add New Leave - <category>", OVER the current view. The dialog body is the SAME server-rendered
- * create form passed in via `addForm`; its hidden category field and its Cancel button read the dialog's context.
- * Save posts createLeaveTypeAction, whose redirect carries #type-<new id>: the hash effect below then selects the
- * new type in its group AND closes the dialog.
+ * Add New Leave (8cc268c4, components/leave-type-add-dialog.tsx): the button opens the pop-up OVER the current view.
+ * The dialog body is the SAME server-rendered create form passed in via `addForm`; its Cancel button reads the
+ * dialog. Save posts createLeaveTypeAction, whose redirect carries #type-<new id>: the hash effect below then selects
+ * the new type AND closes the dialog.
  *
  * `panels` is a server-rendered slot map (id → that type's <LeaveTypePanel>, actions bound server-side) —
  * only the SELECTED panel mounts, so switching types is pure client state: no page reload, no nested tabs.
  *
  * Selection state + URL: the hash `#type-<id>` stays the deep-link contract (feedback 097de541 — the Leave
  * Types tab's Edit links, and the stay-on-save redirect's anchor, app/admin/actions.ts) — the workspace
- * selects the targeted type on mount and on hashchange, unfolds the group that holds it (the Archived group for
- * an archived type), and writes the hash back via history.replaceState on selection so the current choice
+ * selects the targeted type on mount and on hashchange, opens the removed list when the type is a removed one, and
+ * writes the hash back via history.replaceState on selection so the current choice
  * survives the stay-on-save redirect. Default selection: first type.
  *
- * Mobile: the left panel collapses to a dropdown (a <select> with one <optgroup> per category, then Archived)
- * beside one Add button, whose dialog first asks which category to add the leave type to.
+ * Mobile: the left panel collapses to a dropdown (a <select>: the active types, then an <optgroup> of the removed
+ * ones) beside the one Add button.
  *
- * List display (feedback 1bd9a911): `items` arrives already ordered by the server page (active types first, by
- * category, then archived, each A–Z) — this component groups that order and never re-sorts it. On desktop the
+ * List display (feedback 1bd9a911): `items` arrives already ordered by the server page (active types first, then
+ * the removed ones, each A–Z) — this component keeps that order and never re-sorts it. On desktop the
  * rail stays in view beside the panel while it scrolls (sticky), with its own scrollbar when it is taller than
  * the window, and the selected row is scrolled into view within it (deep link / just-added type).
  *
  * 5bd47b9c stage 1 (owner-approved plan) — THE SCREEN FRAME, on large screens (lg+; narrower keeps the layout above):
  *   · the workspace fills the space the page leaves it; the rail and the panel each scroll on their own, so the
  *     page itself does not scroll (the rail's sticky/max-height trick is for md only);
- *   · a search box at the top of the rail filters the types by name or code (case- and accent-insensitive); a
- *     group with no match is hidden while searching, and clearing the box brings back the groups as they were
- *     folded; group headings stay visible while their types scroll past;
+ *   · a search box at the top of the rail filters the types by name or code (case- and accent-insensitive); while
+ *     searching, removed types that match are listed too, under their heading;
  *   · a dot marks the type with unsaved changes (reported by its tabs through LeaveTypeUnsavedContext);
  *   · choosing another type, or following a link off the page, while it holds unsaved changes asks "Leave without
  *     saving?" — Stay keeps the edits; closing or reloading the tab gets the browser's own warning.
+ *
+ * 808b50ea (owner-approved plan) — THE RAIL FOLDS AWAY, from tablet width up (phones already have the drop-down). The
+ * button beside the search folds the list to a narrow strip naming the selected leave type, and the panel beside it
+ * takes the width it gave up. Clicking the strip, or its button, opens the list again. The choice is remembered in
+ * this browser (RAIL_FOLDED_KEY). Folding only hides the list: selection, the hash, search and the unsaved-changes
+ * guard are unchanged, and the global menu is not touched.
  */
 export function LeaveTypeWorkspace({
   items,
@@ -118,13 +108,10 @@ export function LeaveTypeWorkspace({
   const t = useTranslations('admin.leave');
   const railId = useId();
   const [selected, setSelected] = useState<string>(items[0]?.id ?? '');
-  // 8cc268c4 — the Add New Leave dialog, and (030d6d8d) the category it adds to: a group's button sets it, the
-  // phone's single button leaves it null so the dialog asks first. One dialog for every trigger, so the hash
-  // effect can close it after a save.
+  // 8cc268c4 — the Add New Leave dialog. One dialog for every trigger, so the hash effect can close it after a save.
   const [addOpen, setAddOpen] = useState(false);
-  const [addCategory, setAddCategory] = useState<LeaveCategory | null>(null);
-  // 030d6d8d — the folded groups. Every category opens expanded; the Archived group opens folded.
-  const [folded, setFolded] = useState<ReadonlySet<RailGroup>>(() => new Set<RailGroup>(['archived']));
+  // a32e894e — the "Removed leave types" list at the rail's foot: closed until opened (or a removed type is linked to).
+  const [removedOpen, setRemovedOpen] = useState(false);
   // 1bd9a911 — the rail's scroll area. Kept so the highlighted row can be revealed inside it.
   const railRef = useRef<HTMLDivElement | null>(null);
   // 5bd47b9c — the rail search, the per-type unsaved counts its tabs report, and the switch/leave waiting on a
@@ -139,48 +126,59 @@ export function LeaveTypeWorkspace({
   const hasUnsaved = Object.values(unsaved).some((n) => n > 0);
   // Set once the administrator has answered "Leave without saving", so the browser does not ask a second time.
   const leaving = useRef(false);
-
-  const toggle = (group: RailGroup) =>
-    setFolded((prev) => {
-      const next = new Set(prev);
-      if (next.has(group)) next.delete(group);
-      else next.add(group);
-      return next;
-    });
+  // 808b50ea — the rail folded away to a narrow strip (tablet width and up), so the settings take the full width. A
+  // per-browser UI preference, remembered in localStorage: not a business fact, never sent to the server.
+  const navId = `${railId}-nav`;
+  const [railFolded, setRailFolded] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(RAIL_FOLDED_KEY) === '1') setRailFolded(true);
+    } catch {
+      /* storage unavailable ⇒ the list starts open */
+    }
+  }, []);
+  const foldRail = (folded: boolean) => {
+    setRailFolded(folded);
+    try {
+      window.localStorage.setItem(RAIL_FOLDED_KEY, folded ? '1' : '0');
+    } catch {
+      /* storage write blocked ⇒ the fold still works, it is simply not remembered */
+    }
+  };
 
   // Hash deep-link (#type-<id>): select the targeted type on mount and on later hashchange. After a create, the
   // action's redirect lands here with the NEW id — `items` gains the type, the key changes, the effect re-runs, and
   // the new type is selected while the Add dialog closes (8cc268c4's "save selects the new type" promise).
-  // 030d6d8d — the key pairs each id with its group, so the effect can unfold the group that holds the target: a
-  // deep link to an archived type (the Leave Types tab's Edit links, every stay-on-save redirect) opens Archived.
-  const groupsKey = items.map((i) => `${i.id}:${groupOf(i)}`).join(',');
+  // a32e894e — the key pairs each id with whether it is removed, so a deep link to a removed type (every stay-on-save
+  // redirect, the Delete confirmation's return) opens the removed list.
+  const itemsKey = items.map((i) => `${i.id}:${i.archived ? 'removed' : 'active'}`).join(',');
   useEffect(() => {
-    const groupById = new Map(
-      (groupsKey === '' ? [] : groupsKey.split(',')).map((entry) => {
+    const stateById = new Map(
+      (itemsKey === '' ? [] : itemsKey.split(',')).map((entry) => {
         const at = entry.lastIndexOf(':');
-        return [entry.slice(0, at), entry.slice(at + 1) as RailGroup] as const;
+        return [entry.slice(0, at), entry.slice(at + 1)] as const;
       }),
     );
     const applyHash = () => {
       const m = window.location.hash.match(/^#type-(.+)$/);
-      const group = m ? groupById.get(m[1]) : undefined;
-      if (m && group) {
+      const state = m ? stateById.get(m[1]) : undefined;
+      if (m && state) {
         setSelected(m[1]);
         setAddOpen(false);
-        setFolded((prev) => unfolded(prev, group));
+        if (state === 'removed') setRemovedOpen(true);
       }
     };
     applyHash();
     window.addEventListener('hashchange', applyHash);
     return () => window.removeEventListener('hashchange', applyHash);
-  }, [groupsKey]);
+  }, [itemsKey]);
 
   // 1bd9a911 — keep the selected type visible inside the rail: a type reached via the #type-<id> deep link or
   // created just now can sit below its fold. block:'nearest' scrolls the rail the minimum amount and is a no-op
   // when the row is already visible, so ordinary clicks never jump.
   useEffect(() => {
     railRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
-  }, [selected, folded]);
+  }, [selected, removedOpen]);
 
   const choose = (next: string) => {
     setSelected(next);
@@ -234,30 +232,16 @@ export function LeaveTypeWorkspace({
     };
   }, [hasUnsaved]);
 
-  const openAdd = (category: LeaveCategory | null) => {
-    setAddCategory(category);
-    setAddOpen(true);
-  };
+  const openAdd = () => setAddOpen(true);
 
-  // The groups, read off the one `items` array in the order the server put it in. Nothing is re-sorted here.
-  const groups: { key: RailGroup; label: string; rows: LeaveTypeWorkspaceItem[] }[] = [
-    ...LEAVE_CATEGORIES.map((category) => ({
-      key: category,
-      label: t(LEAVE_CATEGORY_LABEL_KEYS[category]),
-      rows: items.filter((i) => !i.archived && i.category === category),
-    })),
-    { key: 'archived' as const, label: t('workspaceArchivedGroup'), rows: items.filter((i) => i.archived) },
-  ];
-  // Every category is listed, even with no type yet (its Add button is how the first one is made). The Archived
-  // group is listed whenever there is an archived type.
-  const railGroups = groups.filter((g) => g.key !== 'archived' || g.rows.length > 0);
-  // 5bd47b9c — while searching, only the groups holding a match, each showing its matches (whatever its fold).
+  // a32e894e — one A–Z list (the server's order, never re-sorted here), then the removed types.
+  const active = items.filter((i) => !i.archived);
+  const removed = items.filter((i) => i.archived);
+  // 5bd47b9c — while searching, the matches only; removed types that match are listed too, under their heading.
   const searching = query.trim() !== '';
-  const shownGroups = searching
-    ? railGroups
-        .map((g) => ({ ...g, rows: g.rows.filter((item) => matchesLeaveTypeSearch(item, query)) }))
-        .filter((g) => g.rows.length > 0)
-    : railGroups;
+  const shownActive = searching ? active.filter((item) => matchesLeaveTypeSearch(item, query)) : active;
+  const shownRemoved = searching ? removed.filter((item) => matchesLeaveTypeSearch(item, query)) : removed;
+  const removedListId = `${railId}-removed`;
 
   const row = (item: LeaveTypeWorkspaceItem) => {
     const active = selected === item.id;
@@ -305,7 +289,7 @@ export function LeaveTypeWorkspace({
               so the rail and the open type say one word. */}
           {item.archived ? (
             <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-              {t('archivedBadge')}
+              {t('removedBadge')}
             </span>
           ) : null}
           {/* r224 — the flag, on the row. Amber rather than red: the leave type is misconfigured,
@@ -337,41 +321,75 @@ export function LeaveTypeWorkspace({
               aria-label={t('workspaceTypeListLabel')}
               className={`${inputCls} w-full`}
             >
-              {/* 030d6d8d — one <optgroup> per category with a type, then Archived: the rail's groups. */}
-              {groups
-                .filter((g) => g.rows.length > 0)
-                .map((g) => (
-                  <optgroup key={g.key} label={g.label}>
-                    {g.rows.map((item) => (
-                      /* The mobile control is a native <select>, which can hold no badge — the alert and the
-                         archived state (a3411394) ride in the option text so the dropdown says the same thing
-                         the desktop list does. `opacity-60` cannot cross into an <option> at all. */
-                      <option key={item.id} value={item.id}>
-                        {[item.name, item.archived ? t('archivedBadge') : null, item.alert]
-                          .filter(Boolean)
-                          .join(' — ')}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
+              {/* a32e894e — the active types A–Z, then the removed ones in their own <optgroup>. The mobile control is a
+                  native <select>, which can hold no badge — the alert and the removed state (a3411394) ride in the
+                  option text so the dropdown says the same thing the desktop list does. */}
+              {active.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {[item.name, item.alert].filter(Boolean).join(' — ')}
+                </option>
+              ))}
+              {removed.length > 0 ? (
+                <optgroup label={t('workspaceRemovedLink', { count: removed.length })}>
+                  {removed.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {[item.name, t('removedBadge'), item.alert].filter(Boolean).join(' — ')}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
             </select>
           </label>
-          {/* 030d6d8d — one button for the phone; its dialog asks which category first. */}
-          <Button type="button" size="sm" variant="outline" onClick={() => openAdd(null)}>
+          <Button type="button" size="sm" variant="outline" onClick={openAdd}>
             {t('addNewLeave')}
           </Button>
           {sharedGroups}
         </div>
       </div>
 
-      {/* Desktop: the internal left panel — the category groups, each with its Add New Leave, then Archived. It
-          stays in view (sticky) while the panel beside it scrolls through the steps. */}
+      {/* 808b50ea — the folded rail: a narrow strip naming the selected type. The strip and its button open the list. */}
+      {railFolded ? (
+        <nav
+          id={navId}
+          aria-label={t('workspaceTypeListLabel')}
+          data-testid="leave-type-rail-folded"
+          className="hidden w-11 shrink-0 flex-col items-center gap-2 md:sticky md:top-4 md:flex md:max-h-[calc(100vh-2rem)] md:self-start lg:static lg:max-h-none lg:min-h-0 lg:self-stretch"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => foldRail(false)}
+            aria-expanded={false}
+            aria-controls={navId}
+            aria-label={t('workspaceRailExpand')}
+            title={t('workspaceRailExpand')}
+            data-testid="leave-type-rail-toggle"
+            className="size-8 p-0"
+          >
+            <PanelLeftOpen aria-hidden className="size-4" />
+          </Button>
+          <button
+            type="button"
+            onClick={() => foldRail(false)}
+            title={t('workspaceRailExpand')}
+            data-testid="leave-type-rail-strip"
+            className="min-h-0 flex-1 rounded-md px-1 py-2 text-xs font-medium text-muted-foreground transition-colors [writing-mode:vertical-rl] hover:bg-accent/60 hover:text-foreground"
+          >
+            <span className="line-clamp-1">{items.find((i) => i.id === selected)?.name ?? t('workspaceTypeListLabel')}</span>
+          </button>
+        </nav>
+      ) : (
+      /* Desktop: the internal left panel — the one A–Z list under one Add New Leave, then the removed types. It
+         stays in view (sticky) while the panel beside it scrolls through the steps. */
       <nav
+        id={navId}
         aria-label={t('workspaceTypeListLabel')}
         className="hidden w-56 shrink-0 flex-col gap-3 md:sticky md:top-4 md:flex md:max-h-[calc(100vh-2rem)] md:self-start lg:static lg:max-h-none lg:min-h-0 lg:self-stretch"
       >
-        {/* 5bd47b9c — search by name or code. */}
-        <label className="relative block shrink-0">
+        {/* 5bd47b9c — search by name or code; 808b50ea — beside it, the button that folds the list away. */}
+        <div className="flex shrink-0 items-center gap-1">
+        <label className="relative block min-w-0 flex-1">
           <span className="sr-only">{t('workspaceSearchLabel')}</span>
           <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -384,53 +402,59 @@ export function LeaveTypeWorkspace({
             className={`${inputCls} w-full pl-8`}
           />
         </label>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => foldRail(true)}
+          aria-expanded
+          aria-controls={navId}
+          aria-label={t('workspaceRailCollapse')}
+          title={t('workspaceRailCollapse')}
+          data-testid="leave-type-rail-toggle"
+          className="size-8 shrink-0 p-0"
+        >
+          <PanelLeftClose aria-hidden className="size-4" />
+        </Button>
+        </div>
+        {/* a32e894e — the ONE "+ Add New Leave". */}
+        <Button type="button" size="sm" variant="outline" onClick={openAdd} data-testid="leave-type-add" className="shrink-0 justify-start">
+          {t('addNewLeave')}
+        </Button>
         <div ref={railRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-          {searching && shownGroups.length === 0 ? (
+          {searching && shownActive.length === 0 && shownRemoved.length === 0 ? (
             <p role="status" className="px-1 py-2 text-xs text-muted-foreground">{t('workspaceSearchNoMatch')}</p>
           ) : null}
-          {shownGroups.map((g) => {
-            const open = searching || !folded.has(g.key);
-            const listId = `${railId}-${g.key}`;
-            // The category a group's Add New Leave creates in; the Archived group has none (a type is added to a
-            // category, never to the archive).
-            const addTo = g.key === 'archived' ? null : g.key;
-            return (
-              <div key={g.key} role="group" aria-label={g.label}>
-                <h3 className="sticky top-0 z-10 bg-card">
-                  <button
-                    type="button"
-                    onClick={() => toggle(g.key)}
-                    disabled={searching}
-                    aria-expanded={open}
-                    aria-controls={listId}
-                    className="flex w-full items-center gap-1 rounded-md px-1 py-1 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    <ChevronDown className={cn('size-3.5 shrink-0 transition-transform', !open && '-rotate-90')} aria-hidden />
-                    <span className="min-w-0 flex-1">{t('workspaceGroupHeading', { group: g.label, count: g.rows.length })}</span>
-                  </button>
-                </h3>
-                {open ? (
-                  <div id={listId}>
-                    <ul className="mt-1 space-y-1">{g.rows.map(row)}</ul>
-                    {addTo ? (
-                      <button
-                        type="button"
-                        onClick={() => openAdd(addTo)}
-                        className="mt-1 w-full rounded-md px-3 py-1.5 text-left text-xs font-medium text-primary transition-colors hover:bg-accent/60 hover:underline"
-                      >
-                        {t('addNewLeave')}
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
+          <ul data-testid="leave-type-list" className="space-y-1">{shownActive.map(row)}</ul>
+          {/* a32e894e — "Removed leave types (n)": the deleted types whose history is kept. Opening one shows its panel,
+              whose Restore brings it back. Shown while searching only when a removed type matches. */}
+          {removed.length > 0 && (!searching || shownRemoved.length > 0) ? (
+            <div className="border-t border-border pt-2">
+              <button
+                type="button"
+                onClick={() => setRemovedOpen((open) => !open)}
+                disabled={searching}
+                aria-expanded={searching || removedOpen}
+                aria-controls={removedListId}
+                data-testid="leave-type-removed-toggle"
+                className="flex w-full items-center gap-1 rounded-md px-1 py-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
+              >
+                <ChevronDown className={cn('size-3.5 shrink-0 transition-transform', !(searching || removedOpen) && '-rotate-90')} aria-hidden />
+                <span className="min-w-0 flex-1">{t('workspaceRemovedLink', { count: removed.length })}</span>
+              </button>
+              {searching || removedOpen ? (
+                <ul id={removedListId} data-testid="leave-type-removed-list" className="mt-1 space-y-1">
+                  {shownRemoved.map(row)}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
         </div>
         {/* r88 1ef1cf95 — Shared Leave Groups sits at the foot of the type list: a leave-TYPE-level structural
             action, and a group is defined over these very types. */}
         {sharedGroups ? <div className="mt-auto flex flex-col gap-2">{sharedGroups}</div> : null}
       </nav>
+      )}
 
       {/* Right workspace: the selected type's step-flow panel — never swapped for the add form (8cc268c4). */}
       <div className="min-w-0 flex-1 md:border-l md:border-border md:pl-4 lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden">
@@ -439,15 +463,9 @@ export function LeaveTypeWorkspace({
         )}
       </div>
 
-      {/* 8cc268c4 / 030d6d8d — the Add New Leave pop-up, for the category whose button opened it. A successful save
-          is dismissed by the redirect's #type-<id> via the hash effect above. */}
-      <LeaveTypeAddDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        category={addCategory}
-        onChooseCategory={setAddCategory}
-        form={addForm}
-      />
+      {/* 8cc268c4 — the Add New Leave pop-up. A successful save is dismissed by the redirect's #type-<id> via the hash
+          effect above. */}
+      <LeaveTypeAddDialog open={addOpen} onOpenChange={setAddOpen} form={addForm} />
 
       {/* 5bd47b9c — "Leave without saving?": Stay keeps the edits where they are; Leave goes on without them. */}
       {pending ? (

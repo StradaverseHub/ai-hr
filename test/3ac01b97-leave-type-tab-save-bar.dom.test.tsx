@@ -245,10 +245,12 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { view } = mount('en', 'identity', saveTab);
-    await user.click(within(cardWith(view.container, 'payrollImpact')).getByRole('checkbox', { name: en.admin.leave.sendToPayrollLabel }));
-    // The AI mark sits in the closed More settings section (5dce39eb; since bcf3c0ce its only setting): open it.
-    await user.click(view.container.querySelector('details[data-testid="more-settings"] > summary') as HTMLElement);
-    await user.click(cardWith(view.container, 'aiSensitivity').querySelector('input[name="aiSensitive"]') as HTMLInputElement);
+    // a32e894e Stage 1 — the payroll card left tab 1 (Payroll Impact tab); the second card is the backdating rule.
+    fireEvent.change(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, {
+      target: { value: '4' },
+    });
+    // 808b50ea — the AI box is one line under Name (More settings is gone); it posts with its own card (HTML `form`).
+    await user.click(view.container.querySelector('input[type="checkbox"][name="aiSensitive"]') as HTMLInputElement);
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
@@ -256,9 +258,12 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     const { leaveTypeId, cards } = saveTab.mock.calls[0][0];
     expect(leaveTypeId).toBe(LEAVE_TYPE);
     expect(cards.map((c) => c.kind)).toEqual(['type', 'type']);
-    expect(fieldsOf(cards[0])).toMatchObject({ payrollImpact: '1', sendToPayroll: 'on', name: 'Compassionate Leave' });
-    expect(fieldsOf(cards[1])).toMatchObject({ aiSensitivity: '1' });
-    expect(fieldsOf(cards[1])).not.toHaveProperty('aiSensitive');
+    // Screen order: the AI card (under Name) comes before the backdating card.
+    expect(fieldsOf(cards[0])).toMatchObject({ aiSensitivity: '1' });
+    expect(fieldsOf(cards[0])).not.toHaveProperty('aiSensitive');
+    expect(fieldsOf(cards[1])).toMatchObject({ backdating: '1', backdatingLimitDays: '4', name: 'Compassionate Leave' });
+    // a32e894e — the backdating custom message input is gone, so the card posts none (the stored text is kept).
+    expect(fieldsOf(cards[1])).not.toHaveProperty('customMessageBackdating');
     // Stays on the same tab and says so.
     await waitFor(() => expect(within(visibleBar()).getByText(BAR.saved)).toBeTruthy());
     expect(panel(view.container, 'identity').hidden).toBe(false);
@@ -348,7 +353,8 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { view } = mount('en', 'identity', saveTab);
-    await user.click(cardWith(view.container, 'payrollImpact').querySelector('input[name="sendToPayroll"]') as HTMLInputElement);
+    // a32e894e — a second, valid change on tab 1 (the payroll card this used is on the Payroll Impact tab now).
+    await user.click(view.container.querySelector('input[type="checkbox"][name="aiSensitive"]') as HTMLInputElement);
     const backdating = cardWith(view.container, 'backdating');
     const days = backdating.querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.click(days);
@@ -360,7 +366,8 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     expect(saveTab).not.toHaveBeenCalled();
     expect(within(visibleBar()).getByRole('alert').textContent).toBe(BAR.failed);
     expect(backdating.getAttribute('data-card-problem')).toBe('true');
-    expect(cardWith(view.container, 'payrollImpact').getAttribute('data-card-problem')).toBeNull();
+    // The valid card (the AI box's) carries no problem.
+    expect(cardWith(view.container, 'aiSensitivity').getAttribute('data-card-problem')).toBeNull();
   });
 
   it('the server refuses one card: its message shows on that card, and the changes stay to fix and save again', async () => {

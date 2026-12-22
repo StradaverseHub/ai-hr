@@ -666,7 +666,7 @@ export default async function ApprovalsPage({
                   <td className="px-4 py-2.5 text-right tabular-nums">
                     <LeaveDaysCell
                       days={r.days}
-                      durationSuffix={durationLabel(tLeave, r.durationType, r.hours)}
+                      durationSuffix={durationLabel(tLeave, r.durationType, r.hours, r.halfDayEdge)}
                       durationType={r.durationType}
                       fromTime={r.fromTime}
                       toTime={r.toTime}

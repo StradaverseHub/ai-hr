@@ -24,6 +24,8 @@ export type AttendanceResolvedApprover = {
     /** Frozen at submission: the approver's account was pending activation. */
     pendingActivation?: boolean;
     hierarchyDepth?: number;
+    /** v4: the configured source (0-based, after skipped superiors) this approver was resolved from. */
+    sourceIndex?: number;
     name: string;
 };
 export type AttendanceResolvedStage = {
@@ -35,6 +37,8 @@ export type AttendanceResolvedStage = {
     hrAlternative?: boolean;
     /** v4: frozen Escalation Approval period in calendar days (never acted on for the final level). */
     escalateAfterDays?: number;
+    /** v4 (3eb2a3f8, 10340): frozen when the level processes its sources one by one. */
+    sequentialSources?: boolean;
 };
 /** One AND group: every chosen field must match; any value within a field matches. */
 export type AttendanceCriteriaGroup = {

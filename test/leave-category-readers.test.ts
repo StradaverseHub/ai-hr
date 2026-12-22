@@ -53,7 +53,8 @@ const SOURCES = new Map(FILES.map((f) => [f.split('\\').join('/'), read(f)]));
 const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
 
 describe('§A 030d6d8d · who may use the category rule', () => {
-  it('exactly the rule, its writers and the Leave types rail import lib/leave-category', () => {
+  // a32e894e Stage 1 — the rail is one A–Z list: its page and components no longer import the rule.
+  it('exactly the rule, its writers and the (now unused) reader import lib/leave-category', () => {
     expect(SOURCES.size, 'the scan has stopped finding source').toBeGreaterThan(1000);
     const importers = [...SOURCES]
       .filter(([, src]) => /from\s+['"](?:@\/|(?:\.\.?\/)+)lib\/leave-category['"]/.test(src))
@@ -69,11 +70,9 @@ describe('§A 030d6d8d · who may use the category rule', () => {
         // The product's own catalogue writers, which name the rule's answer.
         'core/toil.ts',
         'localization/my/provision.ts',
-        // The rail's reader, page and client components.
+        // The column's one reader (kept, uncalled, so the grouping could return: a32e894e). The rail's page and
+        // components (030d6d8d) no longer import the rule.
         'core/read.ts',
-        'app/admin/leave-config/types/page.tsx',
-        'components/leave-type-workspace.tsx',
-        'components/leave-type-add-dialog.tsx',
       ].sort(),
     );
   });
@@ -102,11 +101,12 @@ describe('§B 030d6d8d · one reader of the column, for the rail only', () => {
     expect([...code(readSrc).matchAll(/\bleaveType\.category\b/g)]).toHaveLength(1);
   });
 
-  it('listLeaveTypeCategories is called by the Leave types page and nothing else', () => {
+  // a32e894e Stage 1 — the Leave types page stopped calling it (no category groups), and nothing else does.
+  it('listLeaveTypeCategories is called by nothing (a32e894e removed the rail groups)', () => {
     const callers = [...SOURCES]
       .filter(([f, src]) => f !== 'core/read.ts' && /\blistLeaveTypeCategories\b/.test(code(src)))
       .map(([f]) => f);
-    expect(callers).toEqual(['app/admin/leave-config/types/page.tsx']);
+    expect(callers).toEqual([]);
   });
 });
 

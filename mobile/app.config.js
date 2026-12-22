@@ -3,7 +3,7 @@ const previewTrust = require('./connections/trust.json');
 
 function required(name) {
   const value = process.env[name]?.trim();
-  if (!value) throw new Error(`Set ${name} before building AI-HR for the stores.`);
+  if (!value) throw new Error(`Set ${name} before building AIHR for the stores.`);
   return value;
 }
 
@@ -83,7 +83,7 @@ module.exports = ({ config }) => {
 
   return {
     ...config,
-    name: 'AI-HR',
+    name: 'AIHR',
     ios: {
       ...config.ios,
       bundleIdentifier,

@@ -7,7 +7,7 @@ import { listHolidayGroups } from '@/core/admin';
 import { holidayCalendarCoverage } from '@/core/holidays';
 import { Card, ErrorBanner, PageHeader, SectionHeader, btnGhost, btnPrimary, inputCls, pageWideCls } from '@/components/ui';
 // 2f9fa1de — the holidays each group holds and the employees using it, for every group in one statement.
-import { holidayGroupUsage } from '@/core/holiday-group-usage';
+import { holidayGroupUsage, holidayGroupYearsNotSetUp } from '@/core/holiday-group-usage';
 import { HolidayTabs } from '@/components/holiday-tabs';
 import { paginateRows, parsePageQuery } from '@/lib/pagination';
 import { Pager } from '@/components/pager';
@@ -25,8 +25,12 @@ import { deleteHolidayGroupAction } from '../../actions';
  * 2f9fa1de (stage 1) — FULL WIDTH (pageWideCls, like the other System Configuration lists), a search over code and
  * name (`q`, kept across pages), and two counts per group: the holidays it holds itself (a multi-state holiday counts
  * once) and the employees whose calendar today is the group. Both counts come from ONE set-based statement for every
- * group (core/holiday-group-usage.ts), never a read per group. Kind, Parent Group and Member States stay on the group
- * form in this stage.
+ * group (core/holiday-group-usage.ts), never a read per group.
+ *
+ * 66b9acc6 (stage 2, owner decision D1) — a group is the holidays ticked for each year. For each loaded year from this
+ * year on, the list says how many groups have not set that year up and how many employees they cover (those employees
+ * follow the group's older automatic holidays meanwhile), and each such group names its years. One more set-based
+ * statement for every group and year (holidayGroupYearsNotSetUp).
  */
 export default async function HolidayGroupsPage({
   searchParams,
@@ -40,7 +44,13 @@ export default async function HolidayGroupsPage({
   const sp = await searchParams;
   const { error } = sp;
   const query = (sp.q ?? '').trim();
-  const [allGroups, coverage, usage] = await Promise.all([listHolidayGroups(s), holidayCalendarCoverage(s), holidayGroupUsage(s)]);
+  const [allGroups, coverage, usage, notSetUp] = await Promise.all([
+    listHolidayGroups(s),
+    holidayCalendarCoverage(s),
+    holidayGroupUsage(s),
+    holidayGroupYearsNotSetUp(s),
+  ]);
+  const notSetUpYearsOf = (groupId: string) => notSetUp.filter((y) => y.groupIds.includes(groupId)).map((y) => y.year);
   // The tenant's group catalogue is already read whole for the list; the search narrows it here.
   const needle = query.toLowerCase();
   const groups = needle
@@ -76,6 +86,22 @@ export default async function HolidayGroupsPage({
       />
       <HolidayTabs active="groups" />
       <ErrorBanner message={error} />
+      {notSetUp.length > 0 && (
+        <div
+          role="status"
+          data-testid="holiday-groups-not-set-up"
+          className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300"
+        >
+          <ul className="space-y-1">
+            {notSetUp.map((y) => (
+              <li key={y.year}>
+                {t('notSetUpSummary', { year: String(y.year), groups: y.groupIds.length, employees: y.employees })}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs">{t('notSetUpSummaryHint')}</p>
+        </div>
+      )}
 
       <Card className="overflow-hidden">
         <SectionHeader title={t('pageTitle')} count={groups.length} />
@@ -122,6 +148,14 @@ export default async function HolidayGroupsPage({
                       {g.parentName && (
                         <span className="ml-2 rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium text-indigo-700 dark:text-indigo-300">
                           {t('inheritsFrom', { name: g.parentName })}
+                        </span>
+                      )}
+                      {notSetUpYearsOf(g.id).length > 0 && (
+                        <span
+                          className="mt-0.5 block text-xs font-normal text-amber-700 dark:text-amber-400"
+                          data-testid="holiday-group-not-set-up-years"
+                        >
+                          {t('notSetUpYears', { years: notSetUpYearsOf(g.id).join(', ') })}
                         </span>
                       )}
                       {/* 0e276da0 — a stand-alone calendar's coverage, so a thin one is visible from the

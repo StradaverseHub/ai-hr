@@ -484,7 +484,14 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // LEAVE_SETTINGS_KEYS, so the rail drops the row and the Settings row's ownedSubpaths take over its href
     // and both sub-screens (history-import, bf-import) — Settings stays lit on all three. Same URLs, same
     // leaveConfig screen and requireAdmin guard, same page with both imports and their run history.
-    { href: '/admin/leave-config/data-import', labelKey: 'leaveDataImport', icon: FileUp, ownedSubpaths: ['/admin/leave-config/history-import', '/admin/leave-config/bf-import'] },
+    // 91a2a986 — the card's VALUE is now "Import Leave History" (key, route and permission unchanged: saved role
+    // configs, tests and bookmarks name them). It holds the leave history import only; carry forward left it
+    // (623cd002), so it owns only the retired history-import address.
+    { href: '/admin/leave-config/data-import', labelKey: 'leaveDataImport', icon: FileUp, ownedSubpaths: ['/admin/leave-config/history-import'] },
+    // 623cd002 — IMPORT CARRY FORWARD, its own Leave > Settings card directly after Import Leave History. The
+    // existing carry-forward importer (core/leave-bf-import.ts) on its existing route and `leaveConfig` key, with
+    // the same `requireAdmin` guard. This undoes the 8fcf22cd consolidation at the owner's request.
+    { href: '/admin/leave-config/bf-import', labelKey: 'leaveBfImport', icon: FileUp },
   ],
 };
 
@@ -505,7 +512,8 @@ const LEAVE_SETTINGS_KEYS = new Set([
   'leaveApprovalWorkflow', 'leaveCompanyRules', 'leaveSpecialSetting', 'leaveReasons',
   // 73772a36 (revision 3) — 'leaveManagement' left the Settings cards: it is a Leave > HR rail row.
   // 67ecc50f — Leave Data Import moves from the HR group to the last Settings card.
-  'leaveDataImport',
+  // 91a2a986 / 623cd002 — renamed Import Leave History, followed by Import Carry Forward.
+  'leaveDataImport', 'leaveBfImport',
 ]);
 export const LEAVE_SETTINGS_DESTINATIONS = LEAVE_ADMIN_DESTINATIONS.children.filter(row => LEAVE_SETTINGS_KEYS.has(row.labelKey));
 export const LEAVE_SETTINGS_HREF = '/admin/leave-config/settings';

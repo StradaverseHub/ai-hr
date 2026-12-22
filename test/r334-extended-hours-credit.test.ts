@@ -76,7 +76,7 @@ const uniqEmail = () => `r334eh_${Math.random().toString(36).slice(2)}@t.local`;
  */
 const WORKDAY_CASH_ONLY = 'Replacement leave can only be banked for work on a rest day or public holiday.';
 const ordinaryWorkingDayMessage = (date: string) =>
-  `Only a rest day, off day or public holiday can earn a Leave Credit. ${date} is an ordinary working day for this employee.`;
+  `Only a rest day, off day or public holiday can earn a Replacement Credit. ${date} is an ordinary working day for this employee.`;
 
 const policy = (over: Partial<ToilPolicyInput> = {}): ToilPolicyInput => ({
   companyId: b.companyId,
@@ -325,7 +325,7 @@ describe('r334 · (a)(b)(c) the tiers, and ⚠️ THE PAYSLIP', () => {
       ToilExtendedHoursBelowThresholdError,
     );
     await expect(accrueToil(ctx, { employmentId, workedDate: WORKDAY, ...CONSENT })).rejects.toThrow(
-      `${WORKDAY} is an ordinary working day. Extended hours after the scheduled shift end earn a Leave Credit only from 240 minutes; this day counted 239.`,
+      `${WORKDAY} is an ordinary working day. Extended hours after the scheduled shift end earn a Replacement Credit only from 240 minutes; this day counted 239.`,
     );
     expect(await replacementBalance(employmentId)).toBe(0);
     expect(await accrualRow(employmentId)).toBeUndefined();

@@ -18,6 +18,11 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 credentials.json
+# Firebase files and service-account keys live in EAS and the server's secret store, never in Git.
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*.keystore
 
 # Metro
 .metro-health-check*

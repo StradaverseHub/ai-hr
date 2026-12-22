@@ -27,7 +27,7 @@ export function procedureStep(input:PlannerInput):PlannerDecision{
  if(!done(input,'read','leave.balance'))
   return Object.freeze({tool:'read' as const,name:'leave.balance',input:Object.freeze({employmentId:goal.employment})});
  const application=Object.freeze({employmentId:goal.employment,leaveTypeId:goal.leaveType,startDate:goal.startDate,endDate:goal.endDate,
-  ...(goal.durationType?{durationType:goal.durationType}:{})});
+  ...(goal.durationType?{durationType:goal.durationType}:{}),...(goal.halfDayEdge?{halfDayEdge:goal.halfDayEdge}:{})});
  if(!done(input,'preview','leave.preview_application'))
   return Object.freeze({tool:'preview' as const,name:'leave.preview_application',input:application});
  return Object.freeze({tool:'run' as const,name:'leave.apply',input:application});

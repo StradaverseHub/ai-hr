@@ -3,7 +3,7 @@
   "name": "leave.apply",
   "pack": "leave",
   "effect": "change",
-  "purpose": "Apply for leave over a date range, as full days or a half day, for an employment the caller may apply for.",
+  "purpose": "Apply for leave over a date range, as full days (optionally with a half day on the first or last date) or a half day, for an employment the caller may apply for.",
   "input": {
    "type": "object",
    "properties": {
@@ -29,6 +29,13 @@
       "full_day",
       "half_day_am",
       "half_day_pm"
+     ]
+    },
+    "halfDayEdge": {
+     "type": "string",
+     "enum": [
+      "first",
+      "last"
      ]
     }
    },
@@ -121,7 +128,7 @@
    "alwaysAPerson": null,
    "changesControls": false,
    "decision": false,
-   "revision": 1,
+   "revision": 2,
    "humanInputs": [
     "reason",
     "employeeRemark"
@@ -529,6 +536,13 @@
       "half_day_am",
       "half_day_pm"
      ]
+    },
+    "halfDayEdge": {
+     "type": "string",
+     "enum": [
+      "first",
+      "last"
+     ]
     }
    },
    "required": [
@@ -604,6 +618,10 @@
     },
     {
      "path": "overrides",
+     "disclosure": "never"
+    },
+    {
+     "path": "halfDayEdgeNotWorkingDay",
      "disclosure": "never"
     }
    ]

@@ -490,9 +490,9 @@ export default async function EmployeeLeaveRecordPage({
                       <td className="whitespace-nowrap px-2 py-2 tabular-nums text-muted-foreground">{r.endDate}</td>
                       <td className="whitespace-nowrap px-2 py-2 tabular-nums">
                         {formatDays(r.days)}
-                        {durationLabel(t, r.durationType, r.hours) && (
+                        {durationLabel(t, r.durationType, r.hours, r.halfDayEdge) && (
                           <span className="ml-1 text-[10px] font-medium uppercase text-muted-foreground">
-                            {durationLabel(t, r.durationType, r.hours)}
+                            {durationLabel(t, r.durationType, r.hours, r.halfDayEdge)}
                           </span>
                         )}
                         {/* fef49b9a — HR's Employee Leave Record shows the same breakdown as the employee's
