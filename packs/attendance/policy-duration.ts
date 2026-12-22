@@ -31,7 +31,7 @@ export type PolicyDurationProposalInput={
  method:PolicyDurationMethod;approval:'approved'|'policyAuto'|'pending'|'rejected'|'unknown';
  allocationByClass:Partial<Record<AttendancePolicyDayClass,'earliest'|'latest'>>;
 };
-/** Board 24f1f0c9: a version-2 revision ("rules from pattern"). No Stage 1 owner loads or writes one; Stage 2 will. */
+/** A version-2 revision ("rules from pattern"): policy-execution-proposal.ts passes the group's own fields and the resolved pattern. */
 export type PolicyDurationProposalInputV2=Omit<PolicyDurationProposalInput,'policy'>&{policy:AttendanceGroupPolicyV2};
 export type PolicyDurationSelectionStep=
  |{kind:'disabled';before:number;after:0}

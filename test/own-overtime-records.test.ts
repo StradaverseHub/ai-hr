@@ -192,10 +192,9 @@ describe('G · backdate limit', () => {
     // A limit of 3 days, saved through the genuine writer, then its start declared-restored to 10 days ago
     // (the same fixture restoration as test/overtime-backdate-control-87bd9656.test.ts).
     const view = await scheduleGroupOvertimeSetting(admin, {ruleId});
-    const saved = await saveScheduleGroupOvertimeSetting(admin, {ruleId, scope: {kind: 'companies', companyIds: [b.companyId]}, effectiveFrom: shift(1),
-      setting: {...defaultScheduleOvertimeSetting(null), approval: 'manual', backdateControl: true, backdateDays: 3}, expectedToken: view.token,
-      reason: 'Fictional overtime records backdate fixture'});
-    const revisionId = saved.revisions[0].id;
+    const saved = await saveScheduleGroupOvertimeSetting(admin, {ruleId, setting: {...defaultScheduleOvertimeSetting('manual'), backdateControl: true, backdateDays: 3},
+      expectedToken: view.token, reason: 'Fictional overtime records backdate fixture'});
+    const revisionId = saved.revisions.find((row) => row.companyId === b.companyId)!.id;
     await owner.db.transaction(async (tx) => {
       await tx.execute(sql`ALTER TABLE attendance_group_policy_revision DISABLE TRIGGER attendance_group_policy_revision_guard`);
       const updated = await tx.update(s.attendanceGroupPolicyRevision).set({effectiveFrom: shift(-10)})

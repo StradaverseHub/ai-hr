@@ -8,14 +8,14 @@ export type FormulaReference=
    definition:OvertimePattern;definitionDigest:string;activeState:{id:string;sequence:number;effectiveFrom:string};
    earningReferences:Record<string,unknown>[]};
 export type PolicyFormulaInput=
- |{authority:'sourceOnly';state:'unavailable';reason:'policyChanged'|'calendarUnavailable'}
+ |{authority:'sourceOnly';state:'unavailable';reason:'policyChanged'|'calendarUnavailable'|'patternRulesUnavailable'}
  |{authority:'sourceOnly';state:'disabled';references:[]}
  |{authority:'sourceOnly';state:'known';references:FormulaReference[]};
 
 /** Price-independent formula references for the TOIL duration replay owner. An earning mapping
  * or salary fact is not needed to retain the frozen version and its count-allocation direction. */
 export type PolicyDurationFormulaInput=
- |{authority:'durationSourceOnly';state:'unavailable';reason:'policyChanged'|'calendarUnavailable'}
+ |{authority:'durationSourceOnly';state:'unavailable';reason:'policyChanged'|'calendarUnavailable'|'patternRulesUnavailable'}
  |{authority:'durationSourceOnly';state:'disabled';references:[]}
  |{authority:'durationSourceOnly';state:'known';references:(
    |Extract<FormulaReference,{state:'unavailable'}>

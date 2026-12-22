@@ -107,7 +107,7 @@ describe('a Replacement Credit claim and a waiting auto plan',()=>{
   await expect(planFirst).rejects.toThrow('01-Feb-2027');
   const creditFirst=decideReplacementLeaveRequest(ctx,{requestId:claim.requestId,decision:'approved'});
   await expect(creditFirst).rejects.toBeInstanceOf(ClaimOverlapError);
-  await expect(creditFirst).rejects.toThrow('01-Feb-2027');
+  await expect(creditFirst,'it says what to do').rejects.toThrow('Decide the auto pre-planned overtime plan for 01-Feb-2027 first.');
   expect([planOn(await autoPlansOf(employmentId),MONDAY).status,await statusOf(claim.requestId)],'both still wait').toEqual(['pending','pending']);
   await decide(plan.id,'rejected');
   expect(await decideReplacementLeaveRequest(ctx,{requestId:claim.requestId,decision:'approved'})).toMatchObject({status:'approved',daysCredited:0.5});

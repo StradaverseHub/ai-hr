@@ -7,12 +7,12 @@
  * Pure: no database. The Payroll and TOIL journeys are in overtime-setting-2f803985-payroll.test.ts.
  */
 import { describe, expect, it } from 'vitest';
-import { ATTENDANCE_POLICY_DAY_CLASSES, validateAttendanceGroupPolicy, type AttendanceGroupPolicy, type AttendancePolicyDayClass } from '../lib/attendance-group-policy';
+import { ATTENDANCE_POLICY_DAY_CLASSES, effectiveAttendanceGroupPolicy, validateAttendanceGroupPolicy, type AttendanceGroupPolicy, type AttendancePolicyDayClass } from '../lib/attendance-group-policy';
 import type { PolicyCalendarProof } from '../lib/attendance-policy-calendar';
 import { attendancePolicyLatenessAfterOffset, deriveAttendancePolicyDurationProposal, type PolicyDurationProposalInput } from '../packs/attendance/policy-duration';
 import { attendancePolicyPlanNotRequested } from '../packs/attendance/policy-plan-input';
 import { attendancePolicyFinancialDurationContract } from '../packs/attendance/policy-financial-contract';
-import { defaultScheduleOvertimeSetting, parseScheduleOvertimeSetting, scheduleOvertimeSettingFromPolicy, scheduleOvertimeSettingPolicy, type ScheduleOvertimeSetting } from '../lib/schedule-overtime-setting';
+import { defaultScheduleOvertimeSetting, parseScheduleOvertimeSetting, scheduleOvertimeOwnRules, scheduleOvertimeSettingFromPolicy, scheduleOvertimeSettingPolicy, type ScheduleOvertimeSetting } from '../lib/schedule-overtime-setting';
 import { applyOtRuleRows } from '../core/attendance-rule';
 
 const companyId = '00000000-0000-4000-8000-000000000002';
@@ -125,7 +125,8 @@ describe('known-zero outcomes that must not hold Payroll', () => {
   const selected = (p: AttendanceGroupPolicy) => ({ id: '00000000-0000-4000-8000-0000000000ee', companyId, ruleId: '00000000-0000-4000-8000-0000000000ff',
     ordinal: 1, effectiveFrom: '2026-11-01', policy: p, activation: { epoch: 3, actorUserId: identity.employmentId, recordedAt: '2026-10-31T00:00:00.000Z', reason: 'fictional' } });
   it('Manual creates no payable attendance overtime, without needing clocks, a plan or a formula', () => {
-    const manual = scheduleOvertimeSettingPolicy({ ...defaultScheduleOvertimeSetting(null), approval: 'manual' }, { previous: null, lateGraceMinutes: 5, earlyGraceMinutes: 0 });
+    // 94b2edd0 — as the writer stores it (version 2) and as the calculation reads it: Manual needs no pattern.
+    const manual = effectiveAttendanceGroupPolicy(scheduleOvertimeSettingPolicy(defaultScheduleOvertimeSetting('manual'), { previous: null, lateGraceMinutes: 5, earlyGraceMinutes: 0 }), 4320).policy;
     expect(manual.overtime).toMatchObject({ enabled: false, approval: 'manual' });
     const s = selected(manual);
     const contract = attendancePolicyFinancialDurationContract(identity, { source: { tenantId: identity.tenantId, employmentId: identity.employmentId,
@@ -152,51 +153,52 @@ describe('known-zero outcomes that must not hold Payroll', () => {
 describe('Overtime Setting — every field saves and reopens exactly as saved', () => {
   const base = { previous: null, lateGraceMinutes: 7, earlyGraceMinutes: 3 };
   const cases: ScheduleOvertimeSetting[] = [];
-  for (const approval of ['manual', 'auto'] as const) for (const autoMethod of ['intersect', 'actual', 'preApproved'] as const)
-    for (const roundingMode of ['up', 'down'] as const) for (const roundingStep of [15, 30, 45] as const)
-      cases.push({ ...defaultScheduleOvertimeSetting(pattern), approval, autoMethod, roundingMode, roundingStep, beforeShift: roundingStep === 30,
-        afterShift: roundingStep !== 45, allowBackdatedWithoutClock: autoMethod === 'actual', splitAtMidnight: roundingMode === 'up',
-        offsetLateness: approval === 'auto', showLatenessExceptionAfterOffset: approval === 'auto' && roundingStep === 15,
-        patternVersionIds: approval === 'auto' ? defaultScheduleOvertimeSetting(pattern).patternVersionIds : defaultScheduleOvertimeSetting(null).patternVersionIds });
+  for (const approval of ['manual', 'auto'] as const) for (const autoMethod of ['intersect', 'actual', 'preApproved'] as const) for (const maximum of [null, 240] as const) {
+    const setting = defaultScheduleOvertimeSetting(approval);
+    cases.push({ ...setting, autoMethod, allowBackdatedWithoutClock: autoMethod === 'actual', days: { ...setting.days, rest: { minimumMinutes: maximum === null ? 0 : 30, maximumMinutes: maximum } } });
+  }
   it.each(cases.map((setting, index) => ({ index, setting })))('round-trips case $index', ({ setting }) => {
     const stored = scheduleOvertimeSettingPolicy(setting, base);
+    expect(stored.version).toBe(2);
     expect(stored.overtime.enabled).toBe(setting.approval === 'auto');
     expect(stored.clock).toMatchObject({ lateGraceMinutes: 7, earlyGraceMinutes: 3 });
-    const reopened = scheduleOvertimeSettingFromPolicy(JSON.parse(JSON.stringify(stored)));
-    expect(reopened.unsupportedRounding).toBe(false);
-    expect(reopened.setting).toEqual(setting);
+    expect(scheduleOvertimeSettingFromPolicy(JSON.parse(JSON.stringify(stored)))).toEqual(setting);
   });
-  it('carries clock settings and day thresholds forward from the company\'s saved revision', () => {
-    const previous = policy(); previous.clock.lateGraceMinutes = 11; previous.overtime.days.rest.minimumMinutes = 30;
-    const stored = scheduleOvertimeSettingPolicy(defaultScheduleOvertimeSetting(pattern), { previous, lateGraceMinutes: 0, earlyGraceMinutes: 0 });
-    expect(stored.clock.lateGraceMinutes).toBe(11);
-    expect(stored.overtime.days.rest.minimumMinutes).toBe(30);
+  it('94b2edd0 · stores no calculation rule and no pattern choice, whatever the company held before', () => {
+    const previous = policy({ beforeShift: true, splitAtMidnight: true, offsetLateness: true, rounding: { mode: 'up', step: 45 } });
+    previous.clock.lateGraceMinutes = 11; previous.overtime.days.rest.minimumMinutes = 30;
+    const stored = scheduleOvertimeSettingPolicy(scheduleOvertimeSettingFromPolicy(previous), { previous, lateGraceMinutes: 0, earlyGraceMinutes: 0 });
+    expect(stored.clock.lateGraceMinutes, 'clock settings carry forward').toBe(11);
+    expect(stored.overtime.days.rest).toEqual({ minimumMinutes: 30, maximumMinutes: null });
+    expect(Object.keys(stored.overtime).sort()).toEqual(['allowBackdatedWithoutClock', 'approval', 'autoMethod', 'days', 'enabled']);
   });
-  it('reports a stored rounding the section does not offer instead of silently remapping it', () => {
-    const p = policy({ rounding: { mode: 'nearest', step: 10 } });
-    expect(scheduleOvertimeSettingFromPolicy(p).unsupportedRounding).toBe(true);
+  it('94b2edd0 · shows the rules a company that is not switched over still holds, exactly as stored', () => {
+    const p = policy({ beforeShift: true, afterShift: false, splitAtMidnight: true, offsetLateness: true, showLatenessExceptionAfterOffset: true, rounding: { mode: 'nearest', step: 10 } });
+    expect(scheduleOvertimeOwnRules(p)).toEqual({ rules: { beforeShift: true, afterShift: false, splitAtMidnight: true, offsetLateness: true, showLatenessExceptionAfterOffset: true,
+      rounding: { mode: 'nearest', step: 10 } }, patternVersionIds: Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key => [key, pattern])) });
   });
 });
 
-describe('Overtime Setting form — conditional fields', () => {
+describe('Overtime Setting form', () => {
   const form = (fields: Record<string, string>) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.set(k, v); return fd; };
-  const auto = Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key => [`otPattern_${key}`, pattern]));
-  const base = { otApproval: 'auto', otAutoMethod: 'intersect', otRoundingMode: 'down', otRoundingStep: '30', ...auto };
-  it('drops Show Lateness Exception After Offset when the offset is unticked', () => {
-    expect(parseScheduleOvertimeSetting(form({ ...base, otShowLatenessException: 'on' })).showLatenessExceptionAfterOffset).toBe(false);
-    expect(parseScheduleOvertimeSetting(form({ ...base, otOffsetLateness: 'on', otShowLatenessException: 'on' })).showLatenessExceptionAfterOffset).toBe(true);
+  const base = { otApproval: 'auto', otAutoMethod: 'intersect' };
+  it('94b2edd0 · refuses a page opened before the change, or a crafted post, that still sends a moved field', () => {
+    for (const [key, value] of [['otBeforeShift', 'on'], ['otAfterShift', 'on'], ['otSplitAtMidnight', 'on'], ['otOffsetLateness', 'on'], ['otShowLatenessException', 'on'], ['otRoundingMode', 'up'],
+      ['otRoundingStep', '15'], ['otPattern_rest', pattern], ['otScope', 'all'], ['otCompanyIds', companyId], ['otEffectiveFrom', '2030-01-02']])
+      expect(() => parseScheduleOvertimeSetting(form({ ...base, [key]: value })), key).toThrow('now set in Overtime Patterns');
+    expect(parseScheduleOvertimeSetting(form(base))).toEqual({ ...defaultScheduleOvertimeSetting('auto'), autoMethod: 'intersect' });
   });
-  it('requires an Overtime Pattern for each day type only for Auto', () => {
-    expect(() => parseScheduleOvertimeSetting(form({ ...base, otPattern_rest: '' }))).toThrow('Overtime Pattern');
-    expect(parseScheduleOvertimeSetting(form({ otApproval: 'manual', otAutoMethod: 'actual', otRoundingMode: 'up', otRoundingStep: '15' })).approval).toBe('manual');
+  it('94b2edd0 · reads the minimum and maximum minutes of each day type; blank is no limit', () => {
+    const parsed = parseScheduleOvertimeSetting(form({ ...base, otMinimum_normal: '30', otMaximum_normal: '240', otMinimum_rest: '', otMaximum_publicHoliday: '4320', otAllowBackdated: 'on' }));
+    expect(parsed.days).toMatchObject({ normal: { minimumMinutes: 30, maximumMinutes: 240 }, rest: { minimumMinutes: 0, maximumMinutes: null }, publicHoliday: { minimumMinutes: 0, maximumMinutes: 4320 } });
+    expect(parsed.allowBackdatedWithoutClock).toBe(true);
+    for (const value of ['-1', '1.5', '4321', 'abc', '1e2']) expect(() => parseScheduleOvertimeSetting(form({ ...base, otMaximum_off: value })), value).toThrow('whole minutes');
+    expect(() => parseScheduleOvertimeSetting(form({ ...base, otMinimum_off: '60', otMaximum_off: '30' }))).toThrow('cannot be more than the maximum');
   });
-  it('accepts only 15, 30 or 45 minutes and Round Up or Round Down', () => {
-    for (const step of ['5', '10', '60', '20']) expect(() => parseScheduleOvertimeSetting(form({ ...base, otRoundingStep: step }))).toThrow('15, 30 or 45');
-    expect(() => parseScheduleOvertimeSetting(form({ ...base, otRoundingMode: 'nearest' }))).toThrow('Rounding Method');
-  });
-  it('reads each checkbox independently', () => {
-    const parsed = parseScheduleOvertimeSetting(form({ ...base, otBeforeShift: 'on', otSplitAtMidnight: 'on' }));
-    expect(parsed).toMatchObject({ beforeShift: true, afterShift: false, allowBackdatedWithoutClock: false, splitAtMidnight: true, offsetLateness: false });
+  it('needs an approval method and a known Auto method', () => {
+    expect(() => parseScheduleOvertimeSetting(form({}))).toThrow('Overtime Approval Method');
+    expect(() => parseScheduleOvertimeSetting(form({ ...base, otAutoMethod: 'whichever' }))).toThrow('Auto Overtime Approval Method');
+    expect(parseScheduleOvertimeSetting(form({ otApproval: 'manual' })).approval).toBe('manual');
   });
 });
 
@@ -259,49 +261,26 @@ describe('87bd9656 · Overtime Rounding Method None through the shared duration 
   });
 });
 
-describe('87bd9656 · Overtime Setting save and reopen with None and the backdate control', () => {
+describe('87bd9656 · Overtime Setting save and reopen with the backdate control', () => {
   const base = { previous: null, lateGraceMinutes: 0, earlyGraceMinutes: 0 };
-  it('stores None as {mode: none, step: null} and reopens it as None, not as an unsupported rounding', () => {
-    const setting: ScheduleOvertimeSetting = { ...defaultScheduleOvertimeSetting(pattern), roundingMode: 'none', roundingStep: null };
-    const stored = scheduleOvertimeSettingPolicy(setting, base);
-    expect(stored.overtime.rounding).toEqual({ mode: 'none', step: null });
-    const reopened = scheduleOvertimeSettingFromPolicy(JSON.parse(JSON.stringify(stored)));
-    expect(reopened).toEqual({ unsupportedRounding: false, setting });
-  });
   it.each([1, 3, 365])('stores %i backdate days only when ticked, and reopens them exactly', days => {
-    const setting: ScheduleOvertimeSetting = { ...defaultScheduleOvertimeSetting(null), backdateControl: true, backdateDays: days };
+    const setting: ScheduleOvertimeSetting = { ...defaultScheduleOvertimeSetting('manual'), backdateControl: true, backdateDays: days };
     const stored = scheduleOvertimeSettingPolicy(setting, base);
     expect(stored.overtime.backdateLimitDays).toBe(days);
-    expect(scheduleOvertimeSettingFromPolicy(JSON.parse(JSON.stringify(stored))).setting).toEqual(setting);
+    expect(scheduleOvertimeSettingFromPolicy(JSON.parse(JSON.stringify(stored)))).toEqual(setting);
   });
   it('writes no backdate key at all when the control is off, and never carries a previous limit forward', () => {
     const previous = policy({ backdateLimitDays: 7 });
-    const stored = scheduleOvertimeSettingPolicy(defaultScheduleOvertimeSetting(pattern), { ...base, previous });
+    const stored = scheduleOvertimeSettingPolicy(defaultScheduleOvertimeSetting('auto'), { ...base, previous });
     expect(Object.hasOwn(stored.overtime, 'backdateLimitDays')).toBe(false);
     expect(JSON.stringify(stored)).not.toContain('backdateLimitDays');
-    expect(scheduleOvertimeSettingFromPolicy(stored).setting).toMatchObject({ backdateControl: false, backdateDays: null });
-  });
-  it('still reports nearest or an unoffered step as unsupported', () => {
-    expect(scheduleOvertimeSettingFromPolicy(policy({ rounding: { mode: 'up', step: 10 } })).unsupportedRounding).toBe(true);
-    expect(scheduleOvertimeSettingFromPolicy(policy({ rounding: { mode: 'none', step: null } })).unsupportedRounding).toBe(false);
-  });
-  it('round-trips every approval, method, rounding and backdate combination', () => {
-    for (const approval of ['manual', 'auto'] as const) for (const roundingMode of ['none', 'up', 'down'] as const) for (const backdateDays of [null, 1, 30]) {
-      const setting: ScheduleOvertimeSetting = { ...defaultScheduleOvertimeSetting(approval === 'auto' ? pattern : null), approval, roundingMode,
-        roundingStep: roundingMode === 'none' ? null : 30, backdateControl: backdateDays !== null, backdateDays };
-      expect(scheduleOvertimeSettingFromPolicy(JSON.parse(JSON.stringify(scheduleOvertimeSettingPolicy(setting, base)))).setting).toEqual(setting);
-    }
+    expect(scheduleOvertimeSettingFromPolicy(stored)).toMatchObject({ backdateControl: false, backdateDays: null });
   });
 });
 
-describe('87bd9656 · Overtime Setting form — None and Allow Backdate Application Within (Days)', () => {
+describe('87bd9656 · Overtime Setting form — Allow Backdate Application Within (Days)', () => {
   const form = (fields: Record<string, string>) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.set(k, v); return fd; };
-  const manual = { otApproval: 'manual', otAutoMethod: 'actual', otRoundingMode: 'down', otRoundingStep: '15' };
-  it('reads None and ignores any posted interval', () => {
-    expect(parseScheduleOvertimeSetting(form({ ...manual, otRoundingMode: 'none', otRoundingStep: '45' }))).toMatchObject({ roundingMode: 'none', roundingStep: null });
-    expect(parseScheduleOvertimeSetting(form({ ...manual, otRoundingMode: 'none' }))).toMatchObject({ roundingMode: 'none', roundingStep: null });
-    expect(() => parseScheduleOvertimeSetting(form({ ...manual, otRoundingMode: 'up', otRoundingStep: '' }))).toThrow('15, 30 or 45');
-  });
+  const manual = { otApproval: 'manual', otAutoMethod: 'actual' };
   it.each(['', ' ', '0', '1.5', '366', '-3', 'abc', '1e2'])('refuses %j days while the control is ticked', days => {
     expect(() => parseScheduleOvertimeSetting(form({ ...manual, otBackdateControl: 'on', otBackdateDays: days }))).toThrow('Allow Backdate Application Within (Days)');
   });
@@ -320,11 +299,9 @@ describe('87bd9656 · existing groups keep exactly the same results', () => {
       // As the Overtime Setting writer stored it before 87bd9656 (canonical key order, no backdate key).
       const stored = validateAttendanceGroupPolicy(policy({ rounding: { ...rounding }, showLatenessExceptionAfterOffset: false }), 4320), bytes = JSON.stringify(stored);
       expect(JSON.stringify(validateAttendanceGroupPolicy(JSON.parse(bytes), 4320))).toBe(bytes);
-      const reopened = scheduleOvertimeSettingFromPolicy(JSON.parse(bytes));
-      expect(reopened.unsupportedRounding).toBe(false);
-      expect(reopened.setting).toMatchObject({ roundingMode: rounding.mode, roundingStep: rounding.step, backdateControl: false, backdateDays: null });
-      // Resaving the same choices produces the same overtime object, with no new key.
-      expect(JSON.stringify(scheduleOvertimeSettingPolicy(reopened.setting, { previous: stored, lateGraceMinutes: 0, earlyGraceMinutes: 0 }).overtime)).toBe(JSON.stringify(stored.overtime));
+      // 94b2edd0 — such a revision is read as saved and never rewritten by this section.
+      expect(scheduleOvertimeSettingFromPolicy(JSON.parse(bytes))).toMatchObject({ approval: 'auto', backdateControl: false, backdateDays: null });
+      expect(scheduleOvertimeOwnRules(JSON.parse(bytes)).rules.rounding).toEqual(rounding);
       const r = payable(input({ policy: JSON.parse(bytes), workedIntervals: [{ from: 540, to: 1126 }], eligibleActualIntervals: [{ from: 1080, to: 1126 }] }));
       expect(r.payableMinutes).toBe(rounding.mode === 'up' ? 60 : 30);
     }

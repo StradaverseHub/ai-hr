@@ -17,9 +17,12 @@ export * from '../../core/attendance-allowance';
 export * from '../../core/attendance-calc';
 export * from '../../core/attendance-group-policy';
 export * from '../../core/attendance-overtime-setting';
-// cd72cebb: the save also starts the run that files waiting auto pre-planned overtime plans again. Named here, so it stands before the
-// core writer of the same name.
-export {saveScheduleGroupOvertimeSetting} from './schedule-overtime-save';
+// cd72cebb: the save, and the switch-over below, also start the run that files waiting auto pre-planned overtime plans again. Named
+// here, so each stands before the core writer of the same name.
+export {saveScheduleGroupOvertimeSetting,switchOvertimeRules} from './schedule-overtime-save';
+// 94b2edd0 — the switch-over of a company's overtime rules to Overtime Patterns: check, report, accepted differences and groups, switch.
+export {OvertimeRulesSwitchRefused,overtimeRulesSwitchView,startOvertimeRulesComparison,acceptOvertimeRulesDifferences,acceptOvertimeRulesGroups,
+  type OvertimeRulesRefusal,type OvertimeRulesReportRow,type OvertimeRulesSwitchView} from '../../core/overtime-rules-switch';
 export {attendanceClockPolicyGroupHistory, attendanceClockPolicyHistory, lockAttendanceClockPolicyConfigurationTx, saveScheduleGroupClockPolicy} from '../../core/attendance-clock-policy';
 export * from '../../core/attendance-derive';
 export * from '../../core/attendance-device';
@@ -67,7 +70,9 @@ export * from '../../core/attendance-shortfall';
 export { captureCanonicalOvertimePersonnelContextTx } from './overtime-input';
 
 export { previewOvertimePatternEmployee, previewOvertimePatternSample, calculateOvertimePatternDay, reconcileOvertimePatternDayTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, overtimeSourceRevisionTx } from './overtime-calculation';
-export { canonicalOvertimeInputTx, canonicalOvertimePayrollInputTx, canonicalOvertimeToilInputTx } from './overtime-input';
+export { canonicalOvertimeInputTx, canonicalOvertimePayrollInputTx, canonicalOvertimeToilInputTx, proposedOvertimeInputTx } from './overtime-input';
+// 94b2edd0 — recorded overtime against the same days worked out another way; read-only, reusable by any setting under review.
+export { compareOvertimeDaysTx, type OvertimeDayReader } from './overtime-comparison';
 
 // cd72cebb — recorded days worked out again without a shift's overtime windows, for the check before they end.
 export { compareShiftWindowDaysTx } from './shift-window-comparison';
@@ -90,6 +95,8 @@ export { setEmploymentCardId } from '../../core/attendance-card';
 // Shared dated-policy arithmetic; proposals do not authorize approval, pricing or settlement.
 export {deriveAttendancePolicyDurationProposal,deriveAttendancePolicyClockDurationProposal,type PolicyDurationProposalInput,type PolicyDurationProposal,type PolicyClockDurationProposalInput,type PolicyClockDurationProposal} from './policy-duration';
 
+// 94b2edd0 — the Overtime Pattern a version-2 Schedule Group setting takes its calculation rules from on one day.
+export {attendancePolicyPatternBindingTx} from './policy-pattern-source';
 // Internal raw-writer routing; this detector never establishes final-effect authority.
 export {hasRecordedAttendanceGroupPolicyTx} from './policy-selection';
 // Prospective source seam for the canonical raw writer; no figure, approval or settlement write.

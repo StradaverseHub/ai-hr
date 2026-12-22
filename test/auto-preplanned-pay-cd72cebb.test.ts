@@ -61,8 +61,9 @@ async function everyone(date:string,ruleId?:string,approver:Approver={ctx}){
 
 describe('Schedule Groups with the Overtime Setting',()=>{
  async function groupWith(over:Partial<ScheduleOvertimeSetting>){
-  const ruleId=(await ensureStandardRule(ctx)).id,versionId=over.approval==='manual'?null:await activePattern(b,ctx);
-  await saveOvertimeSetting(b,ctx,{ruleId,versionId,effectiveFrom:day(1),over});
+  const ruleId=(await ensureStandardRule(ctx)).id;
+  if(over.approval!=='manual')await activePattern(b,ctx);
+  await saveOvertimeSetting(b,ctx,{ruleId,over});
   return ruleId;
  }
 

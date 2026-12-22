@@ -30,7 +30,7 @@ import type {ResolvedAttendanceGroupPolicy} from '../../core/attendance-group-po
 import type {AttendancePolicyExecutionContext} from '../../core/attendance';
 import type {RecordedPolicyClockSource} from './policy-clock-input';
 import type {PolicyRawClockReplay} from './policy-clock-replay';
-import {validateAttendanceGroupPolicy} from '../../lib/attendance-group-policy';
+import {validateEffectiveAttendanceGroupPolicy} from '../../lib/attendance-group-policy';
 import {labelUsableByCompany,visibleLabelIdsCondition} from '../../core/system-labels';
 import {parsePlannedEligibility,plannedEligibilityTargets,plannedEligibilityFromAssignments,selectionOnlyCriteria,OVERTIME_ELIGIBILITY_FIELDS,type OvertimePlannedEligibility,type OvertimeEligibilityCriteria,type OvertimeEligibilityField} from '../../lib/overtime-pattern-eligibility';
 import {uuidArrayParam} from '../../db/sql-arrays';
@@ -42,6 +42,7 @@ import {currencyMinorScale} from '../../lib/currencies';
 import {PERSONNEL_EMPLOYMENT_TYPES} from '../../lib/personnel-choice-vocabulary';
 import {validateOvertimePattern,validateOvertimePatternDraft,analyzeOvertimePattern,validateOvertimeAssignmentTarget} from '../../lib/overtime-pattern-schema';
 import {resolveOvertimePattern,evaluateOvertimePattern,evaluateOvertimePatternDuration} from '../../lib/overtime-pattern-evaluate';
+import {overtimeDayTypes,overtimeDayTypesOverlap} from '../../lib/overtime-pattern-guided';
 import {overtimeDurationProofInput} from '../../lib/overtime-duration-input';
 import {overtimeFormulaAvailableSql,overtimePayItemFits,overtimePayItemPricing,overtimePayItemQuantityUnit,type PayRule} from '../payroll/service';
 import {OVERTIME_LIMITS,OvertimePatternError,overtimeQuantityPattern,type OvertimePattern,type OvertimeAssignmentTarget,type OvertimeCandidate,type OvertimeFacts,type OvertimeInput,type OvertimeEvaluation,type OvertimeDurationEvaluation,type OvertimeField,type OvertimeResolution,type OvertimeIssue,type OvertimeQuantity} from '../../lib/overtime-pattern-model';
@@ -345,17 +346,37 @@ export function activateOvertimePattern(ctx:SessionContext,p:{versionId:string;e
 export function stopOvertimePatternVersion(ctx:SessionContext,p:{versionId:string;expectedRevision:number;effectiveFrom:string;reason:string}){return withAttendanceTenant(ctx,async tx=>{await lockConfiguration(tx,ctx);date(p.effectiveFrom);reason(p.reason);const row=await versionRow(tx,ctx,p.versionId,true);await assertVersionAdmin(tx,ctx,row);const view=await versionView(tx,row);if(view.revision!==p.expectedRevision||!row.activatedAt)fail('stale','The activated version changed.');if(p.effectiveFrom<todayInKualaLumpur()||view.states.some(state=>state.effectiveFrom>p.effectiveFrom))fail('invalid','Stop overtime prospectively; retain recorded results.');await tx.insert(s.overtimePatternVersionState).values({tenantId:ctx.tenantId,versionId:row.id,sequence:view.states.length+1,state:'inactive',effectiveFrom:p.effectiveFrom,reason:p.reason,createdBy:ctx.userId??null});await event(tx,ctx,row.patternId,'version.stopped',{versionId:row.id,effectiveFrom:p.effectiveFrom,reason:p.reason});return {versionId:row.id};});}
 // archiveOvertimePattern (delete as archive) is defined with the board 4197534a eligibility owners below.
 
+/** Day Types Included of a stored definition; null when every day is included or they cannot be read. */
+const storedDayTypes=(definition:unknown):string[]|null=>{const eligibility=(definition as {eligibility?:OvertimePattern['eligibility']}|null)?.eligibility;return eligibility?overtimeDayTypes(eligibility):null;};
 async function activeVersionOn(tx:Tx,id:string,on:string){const [state]=await tx.select().from(s.overtimePatternVersionState).where(and(eq(s.overtimePatternVersionState.versionId,id),lte(s.overtimePatternVersionState.effectiveFrom,on))).orderBy(desc(s.overtimePatternVersionState.effectiveFrom),desc(s.overtimePatternVersionState.sequence)).limit(1);return state?.state==='active';}
 export function saveOvertimePatternAssignment(ctx:SessionContext,p:{assignmentId?:string;expectedRevision?:number;versionId:string;target:OvertimeAssignmentTarget;priority:number;from:string;to:string|null;reason?:string}){return withAttendanceTenant(ctx,async tx=>{
  await lockConfiguration(tx,ctx);date(p.from);if(p.to)date(p.to);if(p.from<todayInKualaLumpur()||p.to&&p.to<=p.from||!Number.isInteger(p.priority)||p.priority<0||p.priority>9999)fail('invalid','Use prospective dates and an explicit whole-number priority.');const target=validateOvertimeAssignmentTarget(p.target),version=await versionRow(tx,ctx,p.versionId,true),pattern=await assertVersionAdmin(tx,ctx,version),companyIds=await companiesForVersion(tx,version.id);if(!version.activatedAt||pattern.archivedAt||!(await activeVersionOn(tx,version.id,p.from)))fail('unavailable','Choose an active version for the assignment start.');await validateReferencesTx(tx,ctx,target,companyIds);
  if(target.type==='individual'){bounded(target.employmentIds,500);for(const id of target.employmentIds){const [emp]=await tx.select({companyId:s.employment.companyId,allowed:sql<boolean>`app.can_admin_employment(${s.employment.id})`}).from(s.employment).where(and(eq(s.employment.id,uuid(id)),eq(s.employment.tenantId,ctx.tenantId))).limit(1);if(!emp?.allowed||!companyIds.includes(emp.companyId))fail('permission','A selected employee is outside the assignment company scope.');}}
  if(p.assignmentId){const [old]=await tx.select().from(s.overtimePatternAssignment).where(and(eq(s.overtimePatternAssignment.id,uuid(p.assignmentId)),eq(s.overtimePatternAssignment.tenantId,ctx.tenantId))).limit(1).for('update');if(!old||old.revision!==p.expectedRevision||old.supersededAt)fail('stale','The assignment changed.');await assertVersionAdmin(tx,ctx,await versionRow(tx,ctx,old.versionId));const why=reason(p.reason??'');await tx.update(s.overtimePatternAssignment).set(old.validFrom<p.from?{validTo:p.from,closeReason:why,revision:old.revision+1}:{supersededAt:new Date(),closeReason:why,revision:old.revision+1}).where(eq(s.overtimePatternAssignment.id,old.id));await event(tx,ctx,version.patternId,'assignment.replaced',{previousAssignmentId:old.id,effectiveFrom:p.from,reason:why});}
  const peers=bounded(await tx.select().from(s.overtimePatternAssignment).where(and(eq(s.overtimePatternAssignment.tenantId,ctx.tenantId),eq(s.overtimePatternAssignment.priority,p.priority),isNull(s.overtimePatternAssignment.supersededAt),p.to?lt(s.overtimePatternAssignment.validFrom,p.to):undefined,or(isNull(s.overtimePatternAssignment.validTo),gt(s.overtimePatternAssignment.validTo,p.from)))).orderBy(asc(s.overtimePatternAssignment.id)).limit(501),500);
- for(const peer of peers){const peerTarget=peer.target as unknown as OvertimeAssignmentTarget;if(peerTarget.type!==target.type)continue;const otherCompanies=await companiesForVersion(tx,peer.versionId);if(!otherCompanies.some(id=>companyIds.includes(id)))continue;const obvious=target.type==='individual'&&peerTarget.type==='individual'?target.employmentIds.some(id=>peerTarget.employmentIds.includes(id)):target.type==='group'&&peerTarget.type==='group'&&(digest(target.condition)===digest(peerTarget.condition)||target.condition.type==='constant'&&target.condition.value&&peerTarget.condition.type==='constant'&&peerTarget.condition.value);if(obvious)fail('conflict','Equal-priority assignments have overlapping effective scope. Choose an explicit priority or disjoint scope.');}
+ for(const peer of peers){const peerTarget=peer.target as unknown as OvertimeAssignmentTarget;if(peerTarget.type!==target.type)continue;const otherCompanies=await companiesForVersion(tx,peer.versionId);if(!otherCompanies.some(id=>companyIds.includes(id)))continue;const obvious=target.type==='individual'&&peerTarget.type==='individual'?target.employmentIds.some(id=>peerTarget.employmentIds.includes(id)):target.type==='group'&&peerTarget.type==='group'&&(digest(target.condition)===digest(peerTarget.condition)||target.condition.type==='constant'&&target.condition.value&&peerTarget.condition.type==='constant'&&peerTarget.condition.value);if(obvious&&overtimeDayTypesOverlap(storedDayTypes(version.definition),storedDayTypes((await versionRow(tx,ctx,peer.versionId)).definition)))fail('conflict','Equal-priority assignments have overlapping effective scope. Choose an explicit priority or disjoint scope.');}
  const [row]=await tx.insert(s.overtimePatternAssignment).values({tenantId:ctx.tenantId,versionId:version.id,target:json(target),priority:p.priority,validFrom:p.from,validTo:p.to,createdBy:ctx.userId??null}).returning();if(target.type==='individual')await tx.insert(s.overtimePatternAssignmentEmployment).values(target.employmentIds.map(employmentId=>({tenantId:ctx.tenantId,assignmentId:row.id,employmentId})));await event(tx,ctx,pattern.id,'assignment.saved',{assignmentId:row.id,versionId:version.id,target,priority:p.priority,from:p.from,to:p.to});return {assignmentId:row.id,revision:row.revision};
  });}
 export function closeOvertimePatternAssignment(ctx:SessionContext,p:{assignmentId:string;expectedRevision:number;effectiveTo:string;reason:string}){return withAttendanceTenant(ctx,async tx=>{await lockConfiguration(tx,ctx);date(p.effectiveTo);reason(p.reason);const [row]=await tx.select().from(s.overtimePatternAssignment).where(and(eq(s.overtimePatternAssignment.tenantId,ctx.tenantId),eq(s.overtimePatternAssignment.id,uuid(p.assignmentId)))).limit(1).for('update');if(!row||row.revision!==p.expectedRevision||row.supersededAt)fail('stale','The assignment changed.');const version=await versionRow(tx,ctx,row.versionId);await assertVersionAdmin(tx,ctx,version);if(p.effectiveTo<todayInKualaLumpur()||p.effectiveTo<=row.validFrom||row.validTo&&p.effectiveTo>row.validTo)fail('invalid','Close the assignment prospectively within its saved interval.');await tx.update(s.overtimePatternAssignment).set({validTo:p.effectiveTo,closeReason:p.reason,revision:row.revision+1}).where(eq(s.overtimePatternAssignment.id,row.id));await event(tx,ctx,version.patternId,'assignment.closed',{assignmentId:row.id,effectiveTo:p.effectiveTo,reason:p.reason});return {assignmentId:row.id,revision:row.revision+1};});}
 export type StoredOvertimeResolution=OvertimeResolution|{status:'policy';policyRevisionId:string;trace:unknown[]}|{status:'legacy';versionId:string|null;ruleId:string|null;reason:'recorded_legacy'|'compatibility_unavailable';trace:unknown[]};
+/** 94b2edd0 — patterns whose Day Types Included never share a day may now sit at one priority (a Workday pattern beside a
+ * Rest Day pattern; eligibilityConflictsTx). On any one day at most one of them applies, so an equal-priority refusal is
+ * settled by the recorded day's type: tied patterns that leave the day out are set aside and the shared resolver decides
+ * again. When none of the tied patterns includes the day, one stays and evaluates to no eligible overtime, as a single
+ * pattern would. Nothing else is touched: any other refusal, an unknown day type or an unreadable eligibility still refuses. */
+async function settleDayTypeTieTx(tx:Tx,candidates:OvertimeCandidate[],facts:OvertimeFacts,on:string,resolved:OvertimeResolution):Promise<OvertimeResolution>{
+ const day=facts.dayType;if(resolved.status!=='refused'||resolved.issues[0]?.code!=='conflict'||day?.state!=='known'||typeof day.value!=='string')return resolved;
+ const matched=resolved.trace.filter(row=>row.kind==='assignment'&&row.data.match==='true').map(row=>({id:row.id,rank:Number(row.data.rank),priority:Number(row.data.priority)}));
+ const rank=Math.max(...matched.map(row=>row.rank)),priority=Math.max(...matched.filter(row=>row.rank===rank).map(row=>row.priority));
+ const tied=new Set(matched.filter(row=>row.rank===rank&&row.priority===priority).map(row=>row.id));
+ const versions=[...new Set(candidates.filter(row=>tied.has(row.assignmentId)).map(row=>row.patternVersionId))];
+ const definitions=await tx.select({id:s.overtimePatternVersion.id,definition:s.overtimePatternVersion.definition}).from(s.overtimePatternVersion).where(inArray(s.overtimePatternVersion.id,versions)).limit(OVERTIME_LIMITS.candidates);
+ const types=new Map(definitions.map(row=>[row.id,storedDayTypes(row.definition)]));
+ const leavesDayOut=(row:OvertimeCandidate)=>{const included=types.get(row.patternVersionId);return tied.has(row.assignmentId)&&Array.isArray(included)&&!included.includes(day.value as string);};
+ const out=candidates.filter(leavesDayOut);if(!out.length)return resolved;
+ const kept=out.length===tied.size?out[0].assignmentId:null;
+ return resolveOvertimePattern(candidates.filter(row=>!leavesDayOut(row)||row.assignmentId===kept),facts,on);
+}
 export async function resolveOvertimePatternTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string;recordedFacts:OvertimeFacts;resolvedLegacyRuleId:string|null}):Promise<StoredOvertimeResolution>{
  gate(ctx);uuid(p.employmentId);date(p.date);const [source]=await tx.select().from(s.attendanceOvertimeSource).where(and(eq(s.attendanceOvertimeSource.tenantId,ctx.tenantId),eq(s.attendanceOvertimeSource.employmentId,p.employmentId),eq(s.attendanceOvertimeSource.attendanceDate,p.date))).limit(1);
  if(source?.currentCalculationId){const [recorded]=await tx.select().from(s.attendanceOvertimeCalculation).where(eq(s.attendanceOvertimeCalculation.id,source.currentCalculationId)).limit(1);if(recorded?.versionId&&recorded.assignmentId)return {status:'selected',patternVersionId:recorded.versionId,assignmentId:recorded.assignmentId,trace:[{kind:'assignment',id:recorded.assignmentId,data:{source:'recordedCalculation',calculationId:recorded.id}}]};}
@@ -370,7 +391,7 @@ export async function resolveOvertimePatternTx(tx:Tx,ctx:SessionContext,p:{emplo
    and (select st.state from overtime_pattern_version_state st where st.version_id=v.id and st.effective_from<=${p.date}::date order by st.effective_from desc,st.sequence desc limit 1)='active'
   order by a.id limit ${OVERTIME_LIMITS.candidates+1}`) as unknown as {id:string;version_id:string;priority:number;valid_from:string;valid_to:string|null;target:OvertimeAssignmentTarget;companies:string[]}[],OVERTIME_LIMITS.candidates);
  const candidates:OvertimeCandidate[]=rows.map(row=>({assignmentId:row.id,patternVersionId:row.version_id,priority:Number(row.priority),from:row.valid_from,to:row.valid_to,companyIds:row.companies??[],target:row.target}));
- const resolved=resolveOvertimePattern(candidates,p.recordedFacts,p.date);if(resolved.status!=='none')return resolved;
+ const resolved=await settleDayTypeTieTx(tx,candidates,p.recordedFacts,p.date,resolveOvertimePattern(candidates,p.recordedFacts,p.date));if(resolved.status!=='none')return resolved;
  if(!p.resolvedLegacyRuleId)return {status:'legacy',versionId:null,ruleId:null,reason:'compatibility_unavailable',trace:resolved.trace};
  const [binding]=await tx.select({versionId:s.overtimePatternLegacyBinding.versionId}).from(s.overtimePatternLegacyBinding).innerJoin(s.overtimePatternVersion,eq(s.overtimePatternVersion.id,s.overtimePatternLegacyBinding.versionId)).innerJoin(s.attendanceRule,eq(s.attendanceRule.id,s.overtimePatternLegacyBinding.ruleId)).where(and(eq(s.overtimePatternLegacyBinding.tenantId,ctx.tenantId),eq(s.overtimePatternLegacyBinding.ruleId,uuid(p.resolvedLegacyRuleId)),lte(s.overtimePatternLegacyBinding.effectiveFrom,p.date))).orderBy(desc(s.overtimePatternLegacyBinding.effectiveFrom),desc(s.overtimePatternVersion.ordinal)).limit(1);
  return {status:'legacy',versionId:binding?.versionId??null,ruleId:p.resolvedLegacyRuleId,reason:binding?'recorded_legacy':'compatibility_unavailable',trace:resolved.trace};
@@ -390,7 +411,7 @@ function validateSnapshot(snapshot:CanonicalOvertimeSnapshot,ctx:SessionContext,
   uuid(policy.activation.actorUserId);
   if(!Number.isSafeInteger(policy.activation.epoch)||policy.activation.epoch<0||!Number.isFinite(Date.parse(policy.activation.recordedAt))||typeof policy.activation.reason!=='string'||!policy.activation.reason.trim())
    fail('unavailable','The dated policy activation evidence is unavailable.');
-  validateAttendanceGroupPolicy(policy.policy,4320);
+  validateEffectiveAttendanceGroupPolicy(policy,4320);
  }
  if(source){const company=input.facts.companyId;if(company?.state!=='known'||company.value!==source.companyId)fail('unavailable','Canonical dated company does not match the recorded overtime source.');}
 }
@@ -843,18 +864,21 @@ function plannedMatchSql(planned:OvertimePlannedEligibility,companyIds:readonly 
  const group=sql`(${inCompanies(companyIds)} and ${criteriaSql(planned.criteria)})`;
  return {group,all:planned.employmentIds.length?sql`(${group} or (${inCompanies(companyIds)} and pop.employment_id=any(${uuidArrayParam(planned.employmentIds)})))`:group};
 }
-type ConflictCandidate={id:string;target:OvertimeAssignmentTarget;code:string|null;name:string;companies:string[]};
+type ConflictCandidate={id:string;eligibility:OvertimePattern['eligibility']|null;target:OvertimeAssignmentTarget;code:string|null;name:string;companies:string[]};
 export type OvertimeEligibilityConflict={code:string|null;name:string;employees:number};
 /** Other patterns' live or future assignments at the same priority and rank whose companies overlap: one candidate
- * read, then one counting statement (plain criteria compiled; advanced targets reported as "may overlap"). */
-async function eligibilityConflictsTx(tx:Tx,ctx:SessionContext,p:{patternId:string|null;companyIds:readonly string[];planned:OvertimePlannedEligibility;from:string;on:string}):Promise<{conflicts:OvertimeEligibilityConflict[];mayOverlap:{code:string|null;name:string}[]}>{
+ * read, then one counting statement (plain criteria compiled; advanced targets reported as "may overlap").
+ * 94b2edd0: patterns that never include the same day type cannot both apply on a day, so they do not conflict
+ * (`dayTypes`: this pattern's; null means every day or unreadable, which overlaps with everything). */
+async function eligibilityConflictsTx(tx:Tx,ctx:SessionContext,p:{patternId:string|null;companyIds:readonly string[];planned:OvertimePlannedEligibility;dayTypes:readonly string[]|null;from:string;on:string}):Promise<{conflicts:OvertimeEligibilityConflict[];mayOverlap:{code:string|null;name:string}[]}>{
  if(!p.companyIds.length)return {conflicts:[],mayOverlap:[]};
- const rows=bounded(await tx.execute(sql`select a.id,a.target,pat.code,v.name,array_agg(co.company_id::text order by co.company_id) as companies
+ const candidates=bounded(await tx.execute(sql`select a.id,a.target,pat.code,v.name,v.definition->'eligibility' as eligibility,array_agg(co.company_id::text order by co.company_id) as companies
   from overtime_pattern_assignment a join overtime_pattern_version v on v.id=a.version_id join overtime_pattern pat on pat.id=v.pattern_id join overtime_pattern_version_company co on co.version_id=v.id
   where a.tenant_id=${ctx.tenantId}::uuid and a.superseded_at is null and (a.valid_to is null or a.valid_to>${p.from}::date) and a.priority=${p.planned.priority} and pat.archived_at is null and v.activated_at is not null
    ${p.patternId?sql`and pat.id<>${p.patternId}::uuid`:sql``}
    and exists(select 1 from overtime_pattern_version_company c2 where c2.version_id=v.id and c2.company_id=any(${uuidArrayParam(p.companyIds)}))
-  group by a.id,a.target,pat.code,v.name order by a.id limit 501`) as unknown as ConflictCandidate[],500);
+  group by a.id,a.target,pat.code,v.name,v.definition->'eligibility' order by a.id limit 501`) as unknown as ConflictCandidate[],500);
+ const rows=candidates.filter(row=>overtimeDayTypesOverlap(p.dayTypes,storedDayTypes(row)));
  const mine=plannedMatchSql(p.planned,p.companyIds),mayOverlap:{code:string|null;name:string}[]=[],compiled:{row:ConflictCandidate;where:SQL}[]=[];
  for(const row of rows){const target=row.target;
   if(target.type==='individual'){if(p.planned.employmentIds.length)compiled.push({row,where:sql`(${inCompanies(p.companyIds)} and pop.employment_id=any(${uuidArrayParam(p.planned.employmentIds)}) and ${targetSql(target,row.companies)!})`});continue;}
@@ -872,18 +896,22 @@ export type OvertimeEligibilityPreview={asOf:string;matched:ListTotal;unmatched:
 /** Preview of who a pattern's Eligibility covers today, its conflicts and Schedule Group overrides, and (for a saved
  * draft) the activation checks. The draft's companies and criteria are posted as typed, so Preview works before a
  * save; every company must be administered by the reader. Read-only: no lock, no write. */
-export function previewOvertimePatternEligibility(ctx:SessionContext,p:{patternId?:string;versionId?:string;expectedRevision?:number;companyIds:string[];plannedEligibility:unknown;search?:string;cursor?:string}):Promise<OvertimeEligibilityPreview>{return withAttendanceTenant(ctx,async tx=>{
+export function previewOvertimePatternEligibility(ctx:SessionContext,p:{patternId?:string;versionId?:string;expectedRevision?:number;companyIds:string[];plannedEligibility:unknown;dayTypes?:string[]|null;search?:string;cursor?:string}):Promise<OvertimeEligibilityPreview>{return withAttendanceTenant(ctx,async tx=>{
  await configurationReader(tx);const on=todayInKualaLumpur(),planned=parsedPlanned(p.plannedEligibility);
  if(!Array.isArray(p.companyIds))fail('invalid','Choose the companies for this pattern.');
  const companies=p.companyIds.length?await administerCompanies(tx,ctx,bounded(p.companyIds,500)):[],companyIds=companies.map(c=>c.id).sort();
  if(new Set(companies.map(c=>c.currency)).size>1)fail('invalid','Choose companies that pay in one currency.',{reason:'mixedCurrency'});
  if(p.cursor)uuid(p.cursor);const search=(p.search??'').trim().slice(0,160),patternId=p.patternId?uuid(p.patternId):null;
  let issues:OvertimeIssue[]|null=null;
- if(p.versionId&&p.expectedRevision!==undefined){const version=await versionRow(tx,ctx,p.versionId);if(version.activatedAt)issues=null;else{const check=await validateActivationTx(tx,ctx,{versionId:version.id,expectedRevision:p.expectedRevision});issues=check.issues.filter(issue=>issue.severity==='error');}}
+ // Day Types Included as typed (Preview works before a save), else the saved draft's; neither known: every day.
+ if(p.dayTypes!==undefined&&p.dayTypes!==null&&(!Array.isArray(p.dayTypes)||p.dayTypes.length>20||p.dayTypes.some(value=>typeof value!=='string'||value.length>40)))fail('invalid','Choose supported day types.');
+ let dayTypes:string[]|null=p.dayTypes??null;
+ if(p.versionId&&p.expectedRevision!==undefined){const version=await versionRow(tx,ctx,p.versionId);if(p.dayTypes===undefined)dayTypes=storedDayTypes(version.definition);if(version.activatedAt)issues=null;else{const check=await validateActivationTx(tx,ctx,{versionId:version.id,expectedRevision:p.expectedRevision});issues=check.issues.filter(issue=>issue.severity==='error');}}
  const empty:ListTotal={count:0,capped:false};
  if(!companyIds.length)return {asOf:on,matched:empty,unmatched:empty,scheduleGroup:{employees:empty,groups:[]},conflicts:[],mayOverlap:[],rows:[],nextCursor:null,issues,ready:false};
  const match=plannedMatchSql(planned,companyIds).all,cap=LIST_COUNT_CAP;
- const scheduled=sql`exists(select 1 from attendance_group_policy_revision r where r.tenant_id=${ctx.tenantId}::uuid and r.company_id=pop.company_id and r.rule_id=pop.attendance_rule_id and r.effective_from<=${on}::date)`;
+ // Only a version-1 setting in force overrides Eligibility; a version-2 one takes its rules from these patterns.
+ const scheduled=sql`(select r.policy->>'version' from attendance_group_policy_revision r where r.tenant_id=${ctx.tenantId}::uuid and r.company_id=pop.company_id and r.rule_id=pop.attendance_rule_id and r.effective_from<=${on}::date order by r.effective_from desc,r.ordinal desc limit 1)='1'`;
  const [counts]=await tx.execute(sql`with pop as materialized (${overtimePopulationSql(ctx,companyIds,on)})
   select (select count(*)::int from (select 1 from pop where ${match} limit ${cap+1}) x) as matched,
    (select count(*)::int from (select 1 from pop where not ${match} limit ${cap+1}) x) as unmatched,
@@ -897,7 +925,7 @@ export function previewOvertimePatternEligibility(ctx:SessionContext,p:{patternI
  const candidates=overtimePlannedCandidates(planned,companyIds,on);
  for(const row of page.slice(0,50)){const resolved=resolveOvertimePattern(candidates,overtimePreviewFacts(row,on),on);
   if(resolved.status!=='selected'){const reference=`OT-${randomUUID().slice(0,8).toUpperCase()}`;console.error('[overtime eligibility preview mismatch]',reference,{employmentId:row.employment_id,status:resolved.status});fail('unavailable','Preview matching disagreed with the overtime calculation.',{reason:'previewMismatch',values:{reference}});}}
- const conflicts=await eligibilityConflictsTx(tx,ctx,{patternId,companyIds,planned,from:planned.from??on,on});
+ const conflicts=await eligibilityConflictsTx(tx,ctx,{patternId,companyIds,planned,dayTypes,from:planned.from??on,on});
  const total=(n:number)=>cappedTotal(Number(n),cap);
  const ready=Boolean(issues&&!issues.length&&planned.from&&planned.from>=on&&!conflicts.conflicts.length);
  return {asOf:on,matched:total(counts.matched),unmatched:total(counts.unmatched),scheduleGroup:{employees:total(counts.scheduled),groups:counts.groups??[]},...conflicts,
@@ -928,7 +956,7 @@ export function activateOvertimePatternWithEligibility(ctx:SessionContext,p:{ver
  if(!from)fail('invalid','Choose the Applies from date.',{reason:'eligibilityFromMissing'});
  if(from<today)fail('invalid','Activation cannot backdate overtime into recorded attendance.',{reason:'eligibilityFromPast'});
  const companyIds=await companiesForVersion(tx,row.id);await plannedReferencesTx(tx,ctx,planned,companyIds);
- const {conflicts}=await eligibilityConflictsTx(tx,ctx,{patternId:row.patternId,companyIds,planned,from,on:today});
+ const {conflicts}=await eligibilityConflictsTx(tx,ctx,{patternId:row.patternId,companyIds,planned,dayTypes:storedDayTypes(row.definition),from,on:today});
  if(conflicts.length)fail('conflict','Another pattern covers the same employees at the same priority.',{reason:'eligibilityConflict',values:{patterns:conflicts.map(item=>item.code??item.name).join(', '),employees:conflicts.reduce((sum,item)=>sum+item.employees,0)}});
  // The previously live version(s) of this pattern: latest state 'active' (bounded; normally one).
  const previous=await tx.execute(sql`select v.id,(select max(st.effective_from)::text from overtime_pattern_version_state st where st.version_id=v.id) as last_from,(select count(*)::int from overtime_pattern_version_state st where st.version_id=v.id) as states

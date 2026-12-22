@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 import {HARNESS_SPEC,HARNESS_SPEC_DIGESTS,harnessSpecDigest} from '../core/harness/spec';
 import {OPENROUTER_STREAM_LIMITS} from '../lib/ai/providers/openrouter-stream';
-import {v33ShapedSpec} from './harness-spec-shapes';
+import {v33ShapedSpec,v34ShapedSpec} from './harness-spec-shapes';
 
 const STREAM={rule:1,firstTokenMs:15_000,idleMs:20_000,
  progress:{start:'reading',final:'writing',tools:{read:'looking_up',context:'checking',suggest:'preparing'}}};
@@ -17,10 +17,11 @@ describe('spec v34',()=>{
   const v33=v33ShapedSpec();
   expect(v33.version).toBe(33);expect('stream' in v33).toBe(false);
   expect(harnessSpecDigest(v33)).toBe(HARNESS_SPEC_DIGESTS[33]);
-  expect(HARNESS_SPEC).toEqual({...v33,version:34,stream:STREAM});
-  expect(HARNESS_SPEC.version).toBe(34);expect(harnessSpecDigest()).toBe(HARNESS_SPEC_DIGESTS[34]);
+  // v35 (AI-native P2-7, test/harness-spec-v35.test.ts) adds the fixedTools section; v34 is the spec without it.
+  const v34=v34ShapedSpec();
+  expect(v34).toEqual({...v33,version:34,stream:STREAM});
+  expect(v34.version).toBe(34);expect(harnessSpecDigest(v34)).toBe(HARNESS_SPEC_DIGESTS[34]);
   expect(HARNESS_SPEC_DIGESTS[34]).toBe('87fff822db692f71b18d91ba33146d94dd9778f1440e538ea7c72337e3d36fda');
-  expect(Object.keys(HARNESS_SPEC_DIGESTS).map(Number).at(-1)).toBe(34);
  });
  it('sends the model nothing new: the instructions, gate, budgets, offer, disclosure, typed names and disclosure policy are v33\'s',()=>{
   const v33=v33ShapedSpec();

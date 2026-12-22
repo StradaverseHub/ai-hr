@@ -46,14 +46,15 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
    rule of one waiting request per date, and two requests for overtime never wait together. `attendance_correction_one_pending_uq`
    therefore covers what people file, and `attendance_correction_one_pending_ot_uq` covers overtime requests, whoever filed them.
 10. **A claim and an auto plan may wait together but are never both approved.** Approving a claim whose date still has an
-    undecided auto plan is refused with the date named, and so is approving an auto plan while the date has a waiting or approved
+    undecided auto plan is refused, naming the date and saying to decide the auto plan first, and so is approving an auto plan while the date has a waiting or approved
     claim or a banked credit. Rejecting either lets the other through. The approval cannot withdraw the plan by itself: the
     database lets only the applicant or a scoped HR administrator cancel an application (0592), and a claim's approver is often neither.
 11. **A waiting plan never outlives the rules it was filed under.** When it is filed, a plan is bound to the employer and the
     dated Overtime Setting of its date (0590). Payroll refuses an approved plan bound to other rules, and a plan older than a
     Schedule Group's first setting keeps its date on the older calculation. The job therefore compares every plan with the rules
     of its date and files a waiting one again when they differ (`settingChanged`, `companyChanged`). A save of a Schedule Group's
-    Overtime Setting starts a run as soon as it has committed; if that start fails, the nightly run does the same work. A plan an
+    Overtime Setting, and the switch-over of a company's overtime rules to Overtime Patterns (94b2edd0), start a run as soon as
+    they have committed (`packs/attendance/schedule-overtime-save.ts`); if that start fails, the nightly run does the same work. A plan an
     approver has acted on is left as it is and listed on the shift page, each with a link to its application, where HR withdraws
     it. No automatic plan is made for that date again; the employee may file their own.
 12. **A replacement is one transaction.** The old plan is withdrawn and the new one filed together. When a new time cannot be filed
@@ -77,7 +78,7 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
   at once.
 - Only today and the next 14 days are brought in line. A waiting plan of a day that has passed is named, with the employee and the
   date, when payroll is processed.
-- After an Overtime Setting change the approvers receive the plans of its dates again, as new requests.
+- After an Overtime Setting change or a switch-over the approvers receive the plans of its dates again, as new requests.
 - Plans the ordinary submission would refuse (no Self Overtime approval workflow, closed payroll) are not made; the run lists
   them on the shift page and tries again every night.
 - Notifications are unchanged: one bell notice per plan to its approver, and an email per plan only where the customer switched
