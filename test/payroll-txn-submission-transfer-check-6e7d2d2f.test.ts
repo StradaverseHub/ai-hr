@@ -183,6 +183,20 @@ describe('6e7d2d2f stage 2: transferring', () => {
     expect(x.history.find((h) => h.action === 'checked')?.counts).toEqual({ rows: 2, invalid: 1, same: 0 });
   });
 
+  it('takes one of two buttons pressed at the same moment: one check, one transfer, and never a transfer beside a return', async () => {
+    const other = await w.login('Fictional Second Administrator', 'hr_admin');
+    const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00')] });
+    await w.confirm(hr, id);
+    const expectedVersion = await versionOf(id);
+    const checks = await Promise.all([hr, other].map((who) => startSubmissionCheck(who, { id, expectedVersion })));
+    expect(new Set(checks.map((c) => c.jobId)).size).toBe(1);
+    expect(await runTransfer(checks[0].jobId)).toMatchObject({ state: 'completed' });
+    const [sent, returned] = await Promise.allSettled([startSubmissionTransfer(hr, { id, expectedVersion }), decideSubmission(other, { id, expectedVersion, decision: 'return', reason: 'Fictional' })]);
+    expect([sent.status, returned.status].sort()).toEqual(['fulfilled', 'rejected']);
+    if (sent.status === 'fulfilled') await runTransfer(sent.value.jobId);
+    expect([await statusOf(id), await money()]).toEqual(sent.status === 'fulfilled' ? ['transferred', 1] : ['returned', 0]);
+  });
+
   it('needs a check of the submission as it stands: one from before it was returned does not count', async () => {
     const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00')] });
     await w.confirm(hr, id);
