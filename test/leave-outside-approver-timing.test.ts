@@ -5,7 +5,7 @@
  * person nothing waits for must cost next to nothing, and everybody else must pay for their own work, not the group's:
  *  - nobody:    an ordinary employee no step names;
  *  - named:     a Selected Employee on up to 60 waiting requests, also named on up to 400 decided ones;
- *  - unitHead:  the head of a business unit of 700 employees in another company (2,800 waiting requests);
+ *  - unitHead:  the head of a group-wide business unit of 700 employees (2,800 waiting requests);
  *  - admin:     a group administrator, who sees every employee in the ordinary way.
  * Each figure is EXPLAIN (ANALYZE, BUFFERS) of the statement in the application role, warm, printed as one
  * `LEAVE_OUTSIDE_TIMING {json}` line, with the number of rows checked against an independent count. */
@@ -13,7 +13,8 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
-import { closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { setLabelGlobal } from '../core/system-labels';
+import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 
 let b: Base, fixture: ScaleFixture;
@@ -34,12 +35,13 @@ beforeAll(async () => {
   const [first, second, third] = [...people];
   nobody = await login(first!); named = await login(second!); unitHead = await login(third!);
 
-  // A business unit over one department that holds 700 employees of another company than the unit head's.
+  // A business unit shared by the group, over one department that holds 700 employees of its companies.
   const [home] = await owner.db.execute<{ company_id: string }>(sql`select company_id from employment where id=${third!.id}::uuid`);
   const [away] = await owner.db.execute<{ id: string }>(sql`select id from company where tenant_id=${b.tenantId}::uuid and id<>${home!.company_id}::uuid order by id limit 1`);
   const [unit] = await owner.db.insert(schema.businessUnit).values({ tenantId: b.tenantId, companyId: away!.id, code: 'TIMING', name: 'Fictional Unit', headEmploymentId: third!.id }).returning({ id: schema.businessUnit.id });
   const [department] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: away!.id, name: 'Fictional Unit Department', businessUnitId: unit!.id }).returning({ id: schema.department.id });
-  // (The group fixture gives its employees no placement at all.)
+  for (const [kind, labelId] of [['business_unit', unit!.id], ['department', department!.id]] as const) await setLabelGlobal(adminCtx(b), { kind, labelId, isGlobal: true });
+  // The group fixture gives its employees no placement at all.
   await owner.db.execute(sql`insert into assignment(tenant_id,employment_id,department_id,employment_type,valid_from)
     select e.tenant_id,e.id,${department!.id}::uuid,'full_time',date '2024-01-01' from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null and e.voided_at is null
      and e.id not in (${first!.id}::uuid,${second!.id}::uuid,${third!.id}::uuid) and not exists(select 1 from assignment a where a.employment_id=e.id) order by e.id limit 700`);
