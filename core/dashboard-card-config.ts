@@ -17,6 +17,7 @@
  * Substrate: every write appends a dashboard-card-config.* DomainEvent before returning. No subject
  * employment (tenant-level config) → admin-only to read the event, which is correct.
  */
+import { assertAdminDelete } from './admin-delete-guard';
 import { and, count, eq, ne, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
@@ -287,6 +288,7 @@ export async function setStatus(ctx: SessionContext, p: { id: string; status: st
 }
 
 export async function deleteCard(ctx: SessionContext, p: { id: string }): Promise<{ id: string }> {
+  assertAdminDelete(ctx);
   return withTenant(ctx, async (tx) => {
     const [before]=await tx.select({cardKey:dashboardCardConfig.cardKey}).from(dashboardCardConfig).where(eq(dashboardCardConfig.id,p.id)).limit(1);
     if(before&&isHomeCardKey(before.cardKey))throw Error('Home card definitions are retained. Deactivate an optional card instead.');

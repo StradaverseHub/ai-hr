@@ -4,14 +4,15 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from 'reac
 import { useRouter } from 'next/navigation';
 import { Button, Card, inputCls } from '@/components/ui';
 import { typeHelpCls, typeLabelCls } from '@/components/ui/section-card';
-import type { EmployeeSearchOption } from '@/components/employee-search-field';
-import { isFixedLevelKind, type ApprovalLevel } from '@/lib/leave-approval-kinds';
+import type { EmployeeSearchFieldLabels, EmployeeSearchOption } from '@/components/employee-search-field';
+import type { ApprovalLevel } from '@/lib/leave-approval-kinds';
 import type { LeaveCcSource } from '@/lib/leave-approval-cc';
-import { StepListEditor, type StepListLabels } from '../../leave-approval/step-list-editor';
 import type { SaveTemplateResult } from '../../leave-approval/template-manager';
 import { TemplateCcEditor } from './cc-editor';
-import { TemplatePreviewPanel, type PreviewAction } from './template-preview';
-import type { ApprovalCcLabels, ApprovalPreviewLabels } from './labels';
+import { ApprovalLevelCards } from './level-cards';
+import { draftsFromLevels, levelIssue, levelsFromDrafts, tooManySteps, type LevelDraft } from './level-draft';
+import { TemplatePreviewPanel, previewChecks, type PreviewAction } from './template-preview';
+import type { ApprovalCcLabels, ApprovalLevelLabels, ApprovalPreviewLabels } from './labels';
 import { approvalTemplatesRoot } from './navigation';
 
 /**
@@ -46,7 +47,10 @@ export type TemplateFormLabels = {
   defaultNote: string | null;
 };
 
-type FormState = { name: string; description: string; levels: ApprovalLevel[]; cc: LeaveCcSource[] };
+/** What the page hands in: a stored template, or the starting point of a new one. */
+type InitialTemplate = { name: string; description: string; levels: ApprovalLevel[]; cc: LeaveCcSource[] };
+/** fda51b37 — the levels are edited as cards (level-draft.ts), which may be incomplete until they are saved. */
+type FormState = { name: string; description: string; drafts: LevelDraft[]; cc: LeaveCcSource[] };
 
 function FormSection({ id, number, title, help, children }: { id: string; number: number; title: string; help?: ReactNode; children: ReactNode }) {
   return (
@@ -99,31 +103,35 @@ export function ApprovalTemplateForm({
   employees,
   endedEmploymentIds,
   labels,
-  stepLabels,
+  levelLabels,
+  searchLabels,
   ccLabels,
   previewLabels,
   saveAction,
   previewAction,
 }: {
   templateId: string | null;
-  initial: FormState;
+  initial: InitialTemplate;
   employees: EmployeeSearchOption[];
   endedEmploymentIds: string[];
   labels: TemplateFormLabels;
-  stepLabels: StepListLabels;
+  levelLabels: ApprovalLevelLabels;
+  searchLabels: EmployeeSearchFieldLabels;
   ccLabels: ApprovalCcLabels;
   previewLabels: ApprovalPreviewLabels;
   saveAction: (fd: FormData) => Promise<SaveTemplateResult>;
   previewAction: PreviewAction;
 }) {
   const router = useRouter();
-  const [form, setForm] = useState<FormState>(initial);
+  const [opened] = useState<FormState>(() => ({ name: initial.name, description: initial.description, drafts: draftsFromLevels(initial.levels), cc: initial.cc }));
+  const [form, setForm] = useState<FormState>(opened);
   const [error, setError] = useState('');
   const [pending, start] = useTransition();
   const [savedTo, setSavedTo] = useState<string | null>(null);
   const inFlight = useRef(false);
-  const dirty = key(form) !== key(initial);
-  const canSave = form.name.trim() !== '' && form.levels.length > 0 && !form.levels.some((l) => isFixedLevelKind(l.kind) && !l.employmentId);
+  const dirty = key(form) !== key(opened);
+  const levels = levelsFromDrafts(form.drafts);
+  const canSave = form.name.trim() !== '' && form.drafts.length > 0 && !form.drafts.some(levelIssue) && tooManySteps(form.drafts) === null;
   useEffect(() => { if (savedTo) router.push(savedTo); }, [savedTo, router]);
 
   const save = () => {
@@ -136,7 +144,7 @@ export function ApprovalTemplateForm({
         if (templateId) fd.set('templateId', templateId);
         fd.set('name', form.name);
         fd.set('description', form.description);
-        fd.set('levels', JSON.stringify(form.levels));
+        fd.set('levels', JSON.stringify(levels));
         fd.set('cc', JSON.stringify(form.cc));
         const result = await saveAction(fd);
         if (result.ok) setSavedTo(`${approvalTemplatesRoot}/${result.id}?notice=saved`);
@@ -151,7 +159,7 @@ export function ApprovalTemplateForm({
 
   const sections = [
     { id: 'template-details', title: labels.details },
-    { id: 'template-levels', title: labels.levels, count: String(form.levels.length) },
+    { id: 'template-levels', title: labels.levels, count: String(form.drafts.length) },
     { id: 'template-cc', title: labels.cc, count: String(form.cc.length) },
     { id: 'template-preview', title: labels.preview },
     { id: 'template-save', title: labels.save },
@@ -178,16 +186,16 @@ export function ApprovalTemplateForm({
               </label>
             </FormSection>
             <FormSection id="template-levels" number={number('template-levels')} title={labels.levels} help={labels.levelsHelp}>
-              <StepListEditor levels={form.levels} setLevels={(levels) => setForm((f) => ({ ...f, levels }))} labels={stepLabels}
-                employees={employees} endedEmploymentIds={endedEmploymentIds} />
+              <ApprovalLevelCards drafts={form.drafts} onChange={(drafts) => setForm((f) => ({ ...f, drafts }))} labels={levelLabels}
+                searchLabels={searchLabels} employees={employees} endedEmploymentIds={endedEmploymentIds} />
             </FormSection>
             <FormSection id="template-cc" number={number('template-cc')} title={labels.cc} help={labels.ccHelp}>
               <TemplateCcEditor value={form.cc} onChange={(cc) => setForm((f) => ({ ...f, cc }))} employees={employees} labels={ccLabels}
-                searchLabels={stepLabels.employeeSearch} />
+                searchLabels={searchLabels} />
             </FormSection>
             <FormSection id="template-preview" number={number('template-preview')} title={labels.preview} help={previewLabels.help}>
-              <TemplatePreviewPanel levels={form.levels} cc={form.cc} employees={employees} labels={previewLabels}
-                searchLabels={stepLabels.employeeSearch} action={previewAction} />
+              <TemplatePreviewPanel levels={levels} checks={previewChecks(form.drafts)} cc={form.cc} employees={employees} labels={previewLabels}
+                searchLabels={searchLabels} action={previewAction} />
             </FormSection>
             <FormSection id="template-save" number={number('template-save')} title={labels.save} help={labels.saveHelp}>
               {labels.affected && <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">{labels.affected}</p>}

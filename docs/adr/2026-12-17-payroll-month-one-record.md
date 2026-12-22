@@ -61,3 +61,9 @@ a partial one was refused.
 - The status filter still counts an import-only month as closed (its run is closed); only the pill says "Imported".
 - The 02e2e6f6 grouped screen (`/payroll/history-import/group/[batchId]`) still works for old links but the list no
   longer links to it.
+
+## Amendment, 22 December 2026: a reverted employee is System Processed again
+
+An employee whose import over an open AIHR run is fully reverted returns to that run (ADR-0167, amendment of 22 December
+2026). The month's row and view count them under System Processed, not By Import, and the run lists them under Reprocess
+Required until HR reprocesses them.

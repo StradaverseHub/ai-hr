@@ -49,7 +49,7 @@ Versioned maintenance uses the existing immutable import record, snapshot, revis
 
 Payroll status and previously produced outputs are impact information for this maintenance confirmation, not status-based refusals. Current principal, granular import/removal permission, original employer, exact employment/month/cycle identity, code ownership, calendar evidence, amounts and stale-source checks remain mandatory. Previewing records no payroll changes; saving a preview retains its immutable review receipt. Applying it uses the existing checkpointed bulk-job and staged atomic release owner. No issued artifact, original statutory result, bank payment, approval or closed native run is rewritten, and no calculation is automatically approved, reopened, processed or paid.
 
-An open native payslip stays a mutable artifact of its original run. Maintenance captures a detached immutable copy under the existing history snapshot owner, with exact native source batch/payslip/version, SQL-owned source fingerprint and canonical value commitment. The mutable original is never adopted or referenced by the snapshot foreign key. Effective history suppresses only the proven original run/employment while a published historical source is effective; later independent runs remain visible. Narrow physical artifact portals retain the native run's original permissions, constraints and reset/regeneration/delete behavior. Withdrawal restores the retained copy, never a later regenerated live row. The copy keeps its original native cash, noncash and source-cadence evidence; its storage in a history batch does not classify it as an imported six-column source.
+An open native payslip stays a mutable artifact of its original run. Maintenance captures a detached immutable copy under the existing history snapshot owner, with exact native source batch/payslip/version, SQL-owned source fingerprint and canonical value commitment. The mutable original is never adopted or referenced by the snapshot foreign key. Effective history suppresses only the proven original run/employment while a published historical source is effective; later independent runs remain visible. Narrow physical artifact portals retain the native run's original permissions, constraints and reset/regeneration/delete behavior. Withdrawal restores the retained copy, never a later regenerated live row. (Superseded on 22 December 2026 for a run that can still hold the employee: see the amendment of that date at the end.) The copy keeps its original native cash, noncash and source-cadence evidence; its storage in a history batch does not classify it as an imported six-column source.
 
 Merged imported sources retain exact canonical effective item ownership in the same snapshot and reviewed plan. Historical tax review binds that item set and the full statutory source to the accepted revision, then uses the same imported-tax adapter and current flags. Noncash still requires its exact original source receipt, and imported recurring/one-off or regular-run cadence is never inferred. Missing cadence remains a named same-month calculation hold. Eligible open later calculations are marked for review through the existing payroll owner; closed sources, their artifacts and the statutory engine/rates remain unchanged.
 
@@ -266,3 +266,44 @@ or relief ownership, rules, openings); the import projection, the open-run repla
 month without lines; the LHDN formula, rounding, PCB already paid, issued payslips, EA/CP8D rules and the semantics of
 ADR-0009, ADR-0010 and ADR-0014. When the month's Pay Item detail is restored (reprocessing the payslip, or re-importing
 the month with lines), the next recalculation recalculates it fully; nothing is locked.
+
+## Amendment, 22 December 2026: a full revert returns the employee to the payroll run
+
+**What was found (production, 22 December 2026, read-only).** One employee's October and November 2026 results had been
+imported over open AIHR runs and reverted nine minutes later. The November run still said Reprocess Required, the
+Reprocess page listed nobody, and the list still said 1 employee "By Import". Both came from the rule above: after the
+withdrawal the retained copy stayed the month's figure and the run's own payslip stayed set aside. The mark therefore
+named an employee the page, which lists only results that count, could not show, and Close refused the run for a mark
+nobody could clear. Two October runs with live imports held 38 employees marked in the same way.
+
+**Decision (owner, "Build the fix", 22 December 2026).** When the last imported contribution of a month is withdrawn, the
+employee goes back to the AIHR run the copy was taken from: that run's payslip counts, as first processed or as
+reprocessed since, and the copy is evidence only. The copy still becomes the month's figure when that run cannot hold the
+employee at the moment of the withdrawal: the run was deleted, or it is closed without a payslip for them.
+
+1. **One owner, decided once.** The database decides when the `revert` revision is written and records it in the
+   owner-only `app.payroll_history_native_return` (migration 10400). Every withdrawal path writes that revision, so none
+   can answer differently, and no caller states the answer. Later changes to the run (reset, processing again, removal of
+   the employee, deletion of the draft) follow the run and never bring the copy back. A new import over the month
+   supersedes the withdrawal as before. `app.payroll_history_effective_ids` and the stored filter
+   (`app.payroll_history_ineffective_compute`, ADR 0181 P4) read the row; no other text of theirs changes.
+2. **The mark means someone HR can reprocess.** The withdrawal marks the run as before, and the employee is now listed and
+   can be reprocessed, including one whose payslip carries an income tax correction (it is recalculated in place). While
+   an import is active its employees owe the run nothing: `settleImportHeldRecalcTx` (core/payroll.ts) takes them off the
+   mark after a history change, when a run's outstanding answer refreshes, and before Close checks the mark. It removes
+   only marked employees who have a payslip on the run that an active import replaces, and records who and why
+   (`payroll-batch.recalc-cleared` when the mark empties, `payroll-batch.recalc-released` when others still wait, which
+   keeps the reasons recorded for them).
+3. **Reviews compare with the run as it is.** The withdrawal review shows the run's current figures and says when the run
+   has none. Importing the month again compares with, and warns about, the run's payslip; the immutable item lineage still
+   starts from the original copy. "Update listed totals" is refused when the run's figures changed since the copy, because
+   the unlisted items would come from the copy: Replace states the whole month. The same month under another Pay Cycle is
+   refused in words, because a run's payslip is captured once. The planned row names the run it returns to, so a run
+   deleted or reprocessed after the review needs a new review.
+4. **Existing withdrawals.** Migration 10400 records them for runs that still hold the employee and rebuilds those tenants'
+   stored filter. No payslip, revision, snapshot, run or issued document changes.
+
+**Not changed.** Issued artifacts; the tax-predecessor boundary: Reset of a whole run, and removing the employee from it,
+stay refused while a captured payslip carries an income tax correction, also after a withdrawal (7765, 7775);
+withdrawals of adopted closed runs (ADR-0186 addendum point 4). When the run was deleted before the withdrawal and a new
+run of the month is processed later, both the copy and the new payslip can count, as before this amendment.

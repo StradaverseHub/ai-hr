@@ -20,7 +20,6 @@ import { DescribedSelect } from '@/components/ui/described-select';
 import {
   ApplicationLimitsForm,
   BalanceSourceForm,
-  CarryPolicyForm,
   EarningMethodForm,
   LeaveColourPicker,
   LeaveIconPicker,
@@ -359,6 +358,8 @@ export function LeaveTypeTabs({
   openTab,
   view,
   reviewSection,
+  payrollItemsSection,
+  carryTablesHref,
   archiveCheckHref,
   duplicateHref,
   updateTypeAction,
@@ -403,6 +404,13 @@ export function LeaveTypeTabs({
   /** 9fc1a7ab — the Leave Policy tab's Review & Activate step, composed on the server (the whole policy on one page,
    *  its checks and the links that fix them). Read-only: activation is the leave type's own status control. */
   reviewSection?: ReactNode;
+  /** a32e894e Stage 3 — the Payroll Impact tab's pay items (Unpaid Leave's deduction pay item; Taken Leave and Negative
+   *  Leave "Not used by payroll today"), composed on the server with its own form (payroll-impact-items.tsx). */
+  payrollItemsSection?: ReactNode;
+  /** a32e894e Stage 2 — where carry forward lives now: this type's Entitlement tables, at the comparison. Resolved on
+   *  the server through leaveConfigScreenHref (components/leave-config-map is server-only), so the link and the menu
+   *  give one answer. Absent: the note shows no link. */
+  carryTablesHref?: string;
   /** 9fc1a7ab — where Archive goes first: the page's archive check for this type (employees still covered,
    *  future-dated table versions, pending applications, balances), which then posts the existing archive action. */
   archiveCheckHref?: string;
@@ -1243,9 +1251,19 @@ export function LeaveTypeTabs({
                 )}
               </Step1Fold>
 
-              <Step1Fold testId="step1-carry-forward" title={tTabs('step1Rules.carryTitle')} summary={carrySummary}>
-                <CarryPolicyForm t={t} rules={rules} action={setTypeRulesAction} leaveTypeId={id} />
-                <p className="text-xs text-muted-foreground">{t('subStep.carryStepHelp')}</p>
+              {/* a32e894e Stage 2 — CARRY FORWARD LEFT THE LEAVE TYPE (owner decision, 21 December 2026): each entitlement
+                  table has its own now. The section stays in its place with one line saying where it went; the form
+                  (CarryPolicyForm, leave-type-sub-forms.tsx) is no longer mounted. The type's stored carry forward is
+                  unchanged and keeps applying until HR confirms the type on the Entitlement tables tab. */}
+              <Step1Fold testId="step1-carry-forward" title={tTabs('step1Rules.carryTitle')} summary={tTabs('step1Rules.carryInTablesSummary')}>
+                <p data-testid="carry-in-tables-note" className="text-xs text-muted-foreground">
+                  {tTabs('step1Rules.carryInTables', { current: carrySummary })}{' '}
+                  {carryTablesHref ? (
+                    <Link href={carryTablesHref} className="font-medium text-primary hover:underline">
+                      {tTabs('step1Rules.carryInTablesLink')}
+                    </Link>
+                  ) : null}
+                </p>
               </Step1Fold>
 
               <Step1Fold testId="step1-application-timing" title={tTabs('step1Rules.timingTitle')} summary={timingSummary}>
@@ -1506,8 +1524,11 @@ export function LeaveTypeTabs({
                 />
                 <p className="text-xs text-muted-foreground">{t('subStep.earningHelp')}</p>
               </div>
-              {/* F10 — 0a9934e0 stage 1: carry forward MOVED to Step 1's Carry Forward section. */}
-              <MovedToStepOne testId="moved-carry-forward" label={t('subStep.carry')} value={carrySummary} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
+              {/* F10 — a32e894e Stage 2: carry forward is set on each entitlement table below (it had moved to Step 1 in
+                  0a9934e0 stage 1). One read-only line says so; nothing to edit here. */}
+              <p data-testid="carry-in-tables" className="text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{t('subStep.carry')}</span> · {tTabs('step1Rules.carryInTablesSummary')}
+              </p>
               {/* F11 — the tables themselves and the rules that say who receives them, filtered to this
                   type. The SAME shared block the all-types screen mounts (IA §2.3), which also renders
                   this type's health finding. Each server-composed slot is the SOLE child of its wrapper:
@@ -2043,6 +2064,8 @@ export function LeaveTypeTabs({
                 </TabCardForm>
                 <p className="text-xs text-muted-foreground">{t('sendToPayrollHelp')}</p>
               </div>
+              {/* a32e894e Stage 3 — the pay items: its own form and Save, server-composed (no closure crosses). */}
+              {payrollItemsSection ? <div>{payrollItemsSection}</div> : null}
             </CardContent>
             <TabSaveBar />
           </Card>
