@@ -597,3 +597,32 @@ writes version 2 yet, so no company's figures change with it.
 Evidence: `test/overtime-rules-switch-94b2edd0-pinned.test.ts` and `-pinned-db.test.ts` (version 1, before and after),
 `test/overtime-rules-switch-94b2edd0-v2.test.ts` and `-v2-db.test.ts` (each rule from the pattern, across midnight, every
 rounding mode and step, refusals, the database guards), `test/overtime-rules-switch-10420-timing.test.ts`.
+
+### The switch-over and Schedule > Overtime
+
+- **Who.** A Schedule Group administrator of the company (owner, 22 December 2026). One function decides it,
+  `overtimeRulesAdministratorTx` in `core/overtime-rules-switch.ts`; the check, its report, accepting a difference and the
+  switch all call it, and the database asks the same rule again on each row. Amounts also need the payroll administrator's
+  reading of the company, without which closed months would look empty rather than equal. An AI agent cannot accept or switch.
+- **The check.** A background job (`overtime_rules_comparison`, default lane, one employee's month per step) over the last
+  three closed pay months. `packs/attendance/overtime-comparison.ts` works each paid day out again through the existing
+  overtime owners with a proposed input and compares minutes and money with what was recorded; it knows nothing of the
+  switch-over, so another settings change can reuse it with its own proposal. It writes its own report and nothing else. A
+  day that cannot be worked out is a difference with its reason, never "no overtime". Differences that cancel out within a
+  month still count. Days before the Overtime Setting began are outside the check and are counted, not compared.
+- **The switch.** Refused unless a finished check of that company, for that future date, still matches the settings (a digest
+  over every group's latest revision, every pattern assignment and version state, and the closed months) and every
+  difference is zero or accepted with a reason. It writes the switch row and one version-2 revision per group that still
+  holds version 1, all from the same date, in one transaction. It cannot be undone, and no scheduled setting is passed over.
+- **Schedule > Overtime.** The section writes version 2 only. It keeps the approval method, the Auto method, overtime
+  without clocking, backdate control and the minimum and maximum minutes per day type. A save starts tomorrow for every
+  company the person administers that uses the group. Revisions are append-only with strictly later dates, so a company with
+  a change already scheduled keeps it and the screen names it; the next change can be saved once that one has started.
+- **Not switched yet.** Such a company's values are shown read-only, as saved, with a Switch over link. The writer refuses
+  the moved fields and never writes such a company. A group with no saved setting has nothing to compare and starts in
+  version 2.
+
+Evidence: `test/overtime-rules-switch-94b2edd0-check.test.ts`, `-check-db.test.ts` (equal and differing rules on closed
+months, acceptance, stale checks, permissions and forged posts), `-panel.dom.test.tsx`,
+`test/overtime-setting-save-94b2edd0-db.test.ts`, `test/schedule-overtime-setting.dom.test.tsx` and
+`test/overtime-rules-switch-read-budget-94b2edd0.test.ts` (71 companies, 200 employees, 12 groups).
