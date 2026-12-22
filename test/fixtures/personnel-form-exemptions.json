@@ -1108,6 +1108,16 @@
       "reason": "Selects the guarded reporting-line amendment or dated Movement command without storing a Personnel value."
     }
   ],
+  "app/admin/personnel/[employmentId]/benefit-start-date.tsx": [
+    {
+      "tag": "input",
+      "name": "acknowledgeClosedPayroll",
+      "context": "EditBenefitStartDate",
+      "hidden": false,
+      "occurrences": 1,
+      "reason": "Board 7ee0135e: confirmation that closed payroll stays as paid when a corrected Job Grade start date reaches a closed payroll month (the same acknowledgement as informationCorrectionClosedPayroll); the server refuses without it and it never submits an employee fact."
+    }
+  ],
   "app/admin/personnel/[employmentId]/direct-superior-periods.tsx": [
     {
       "tag": "input",
