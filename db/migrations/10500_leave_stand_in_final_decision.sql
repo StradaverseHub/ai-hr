@@ -103,44 +103,43 @@ BEGIN
      LEFT JOIN public.business_unit above ON above.id=place.business_unit_id
      WHERE other.employment_id=a.employment_id AND other.valid_to IS NULL AND other.superseded_at IS NULL
       AND above.head_employment_id IS DISTINCT FROM c.covered)
- ), pending AS MATERIALIZED (
-  SELECT q.id,q.employment_id FROM public.leave_request q
-   WHERE p_task='leave.application' AND q.tenant_id=v_tenant AND q.status='pending' AND (p_target IS NULL OR q.id=p_target)
-    AND q.employment_id IN (SELECT r.subject FROM answers r)
-  UNION ALL
-  SELECT q.id,q.employment_id FROM public.leave_cancellation_request q
-   WHERE p_task='leave.cancellation' AND q.tenant_id=v_tenant AND q.status='pending' AND (p_target IS NULL OR q.id=p_target)
-    AND q.employment_id IN (SELECT r.subject FROM answers r)
- ), people AS MATERIALIZED (
-  -- The employees something waits for and the superiors between. `units` is everything the cover rule reads of an employee
-  -- beside their company: the units of their current assignments. `asks` is false for a superior asked about only as such.
-  SELECT e.id,e.company_id,e.person_id,(e.voided_at IS NULL AND e.person_id<>v_person
-     AND (e.import_pending_attempt_id IS NULL OR e.import_pending_attempt_id=ANY(app.import_released_attempt_ids()))) AS asks,
-    coalesce((SELECT string_agg(DISTINCT row(a.department_id,coalesce(a.business_unit_id,place.business_unit_id))::text,';')
+ ), asked AS MATERIALIZED (
+  -- One row for each person a cover must reach where something waits: the employee, and the superior between. Everything is
+  -- read by key, so the cost follows the people concerned. `units` is everything the cover rule reads of a person beside
+  -- their company. Never the caller, never the person covered (a head is their own unit's head, and chose this stand-in),
+  -- not even through a second employment as the superior between (10480).
+  SELECT r.line_id,r.kind,r.subject,r.middle,w.id,e.company_id,
+    coalesce(e.person_id<>v_person AND e.person_id<>c.covered_person AND (w.id<>r.subject OR (e.voided_at IS NULL
+     AND (e.import_pending_attempt_id IS NULL OR e.import_pending_attempt_id=ANY(app.import_released_attempt_ids())))),false) AS fit,
+    (SELECT string_agg(DISTINCT row(a.department_id,coalesce(a.business_unit_id,place.business_unit_id))::text,';')
      FROM public.assignment a LEFT JOIN public.department place ON place.id=a.department_id AND place.tenant_id=a.tenant_id
-     WHERE a.employment_id=e.id AND a.tenant_id=e.tenant_id AND a.valid_to IS NULL AND a.superseded_at IS NULL),'') AS units
-   FROM public.employment e WHERE e.tenant_id=v_tenant AND e.id IN (SELECT q.employment_id FROM pending q
-     UNION SELECT r.middle FROM answers r JOIN pending q ON q.employment_id=r.subject WHERE r.middle IS NOT NULL)
- ), reached AS MATERIALIZED (
+     WHERE a.employment_id=w.id AND a.tenant_id=v_tenant AND a.valid_to IS NULL AND a.superseded_at IS NULL) AS units
+   FROM answers r JOIN cover c ON c.line_id=r.line_id
+   CROSS JOIN LATERAL (SELECT r.subject AS id UNION ALL SELECT r.middle WHERE r.middle IS NOT NULL) w
+   LEFT JOIN public.employment e ON e.id=w.id AND e.tenant_id=v_tenant
+   WHERE (p_task='leave.application' AND EXISTS(SELECT 1 FROM public.leave_request q
+      WHERE q.employment_id=r.subject AND q.tenant_id=v_tenant AND q.status='pending' AND (p_target IS NULL OR q.id=p_target)))
+    OR (p_task='leave.cancellation' AND EXISTS(SELECT 1 FROM public.leave_cancellation_request q
+      WHERE q.employment_id=r.subject AND q.tenant_id=v_tenant AND q.status='pending' AND (p_target IS NULL OR q.id=p_target)))
+ ), judged AS MATERIALIZED (
   -- The cover rule, asked for one person of each company and set of units: the others get the same answer. The rule refuses
-  -- the caller's own person, who therefore never stands for a group.
-  SELECT g.line_id,g.company_id,g.units,app.delegation_line_covers(g.line_id,g.sample,'leave',p_task) AS yes FROM (
-   SELECT m.line_id,p.company_id,p.units,(array_agg(p.id))[1] AS sample
-    FROM (SELECT r.line_id,r.subject AS id FROM answers r UNION SELECT r.line_id,r.middle FROM answers r WHERE r.middle IS NOT NULL) m
-    JOIN people p ON p.id=m.id AND p.person_id<>v_person GROUP BY m.line_id,p.company_id,p.units) g
+  -- the caller's own person, who therefore never stands for a group. No join, so a large unit costs a sort.
+  SELECT x.line_id,x.kind,x.subject,x.middle,x.fit AND coalesce(bool_or(x.answer) OVER (PARTITION BY x.line_id,x.company_id,x.units),false) AS yes FROM (
+   SELECT g.*,CASE WHEN g.fit AND row_number() OVER (PARTITION BY g.line_id,g.company_id,g.units ORDER BY g.fit DESC)=1
+     THEN app.delegation_line_covers(g.line_id,g.id,'leave',p_task) END AS answer FROM asked g) x
  ), reach AS MATERIALIZED (
-  SELECT s.id AS employment_id,s.company_id,array_agg(DISTINCT r.kind) AS kinds
-   FROM answers r JOIN people s ON s.id=r.subject AND s.asks
-   -- Never the leave of the person covered: a head is their own unit's head, and chose this stand-in.
-   JOIN cover c ON c.line_id=r.line_id AND c.covered_person<>s.person_id
-   JOIN reached k ON k.line_id=r.line_id AND k.company_id=s.company_id AND k.units=s.units AND k.yes
-   LEFT JOIN people mid ON mid.id=r.middle
-   LEFT JOIN reached via ON via.line_id=r.line_id AND via.company_id=mid.company_id AND via.units=mid.units
-   -- The superior between is neither the caller nor, through a second employment, the person covered (10480).
-   WHERE r.middle IS NULL OR (via.yes AND mid.person_id<>v_person AND mid.person_id<>c.covered_person)
-   GROUP BY s.id,s.company_id
+  -- One cover must give both the relationship and the reach, to the employee and to the superior between.
+  SELECT ok.subject,array_agg(DISTINCT ok.kind) AS kinds FROM (
+   SELECT j.line_id,j.kind,j.subject,j.middle FROM judged j GROUP BY j.line_id,j.kind,j.subject,j.middle HAVING bool_and(j.yes)) ok GROUP BY ok.subject
  ), waiting AS MATERIALIZED (
-  SELECT q.id,q.employment_id,reach.company_id,current_step.id AS step_id,'direct_manager'=ANY(reach.kinds) AS report FROM pending q JOIN reach ON reach.employment_id=q.employment_id
+  SELECT q.id,reach.subject AS employment_id,e.company_id,current_step.id AS step_id,'direct_manager'=ANY(reach.kinds) AS report
+   FROM reach JOIN public.employment e ON e.id=reach.subject
+   CROSS JOIN LATERAL (
+    SELECT r.id FROM public.leave_request r WHERE p_task='leave.application' AND r.employment_id=reach.subject
+     AND r.tenant_id=v_tenant AND r.status='pending' AND (p_target IS NULL OR r.id=p_target)
+    UNION ALL
+    SELECT r.id FROM public.leave_cancellation_request r WHERE p_task='leave.cancellation' AND r.employment_id=reach.subject
+     AND r.tenant_id=v_tenant AND r.status='pending' AND (p_target IS NULL OR r.id=p_target)) q
    LEFT JOIN LATERAL (
     (SELECT s.id,s.approver_kind,s.approver_alternates FROM public.leave_approval_step s
       WHERE p_task='leave.application' AND s.leave_request_id=q.id AND s.status='pending' ORDER BY s.step_index,s.id LIMIT 1)

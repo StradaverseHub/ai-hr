@@ -22,7 +22,7 @@ import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-
 
 const TEAM = 150;
 let b: Base, fixture: ScaleFixture;
-let nobody: SessionContext, standIn: SessionContext, claims: SessionContext, unit: SessionContext, above: SessionContext;
+let nobody: SessionContext, standIn: SessionContext, claims: SessionContext, unit: SessionContext, above: SessionContext, head: SessionContext;
 let unitWaiting = 0;
 beforeAll(async () => {
   await migrateTestDb(); await resetDb(); b = await seedBase();
@@ -62,17 +62,17 @@ beforeAll(async () => {
      from approved a where a.place<=5`);
   // The head of a business unit shared by the group, over one department of 700 employees, and their stand-in, whose cover
   // names that unit. Each of those employees' waiting requests asks the head.
-  const [head, second2] = await owner.db.execute<{ id: string; person_id: string; company_id: string }>(sql`select e.id,e.person_id,e.company_id from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null
+  const [unitHead, second2] = await owner.db.execute<{ id: string; person_id: string; company_id: string }>(sql`select e.id,e.person_id,e.company_id from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null
     and e.voided_at is null and e.company_id<>${home!.company_id}::uuid and not exists(select 1 from reporting_line r where e.id in (r.manager_employment_id,r.subordinate_employment_id)) order by e.id limit 2`);
-  unit = await login(second2!);
-  const [bu] = await owner.db.insert(schema.businessUnit).values({ tenantId: b.tenantId, companyId: head!.company_id, code: 'TIMING', name: 'Fictional Unit', headEmploymentId: head!.id }).returning({ id: schema.businessUnit.id });
-  const [department] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: head!.company_id, name: 'Fictional Unit Department', businessUnitId: bu!.id }).returning({ id: schema.department.id });
+  unit = await login(second2!); head = await login(unitHead!);
+  const [bu] = await owner.db.insert(schema.businessUnit).values({ tenantId: b.tenantId, companyId: unitHead!.company_id, code: 'TIMING', name: 'Fictional Unit', headEmploymentId: unitHead!.id }).returning({ id: schema.businessUnit.id });
+  const [department] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: unitHead!.company_id, name: 'Fictional Unit Department', businessUnitId: bu!.id }).returning({ id: schema.department.id });
   for (const [kind, labelId] of [['business_unit', bu!.id], ['department', department!.id]] as const) await setLabelGlobal(adminCtx(b), { kind, labelId, isGlobal: true });
-  await owner.db.insert(schema.reportingLine).values({ tenantId: b.tenantId, subordinateEmploymentId: head!.id, managerEmploymentId: second2!.id, lineType: 'delegate', validFrom: '2024-01-01',
+  await owner.db.insert(schema.reportingLine).values({ tenantId: b.tenantId, subordinateEmploymentId: unitHead!.id, managerEmploymentId: second2!.id, lineType: 'delegate', validFrom: '2024-01-01',
     scopeBusinessUnitId: bu!.id, reason: 'Fictional cover' });
   await owner.db.execute(sql`insert into assignment(tenant_id,employment_id,department_id,employment_type,valid_from)
     select e.tenant_id,e.id,${department!.id}::uuid,'full_time',date '2024-01-01' from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null and e.voided_at is null
-     and e.id not in (${manager!.id}::uuid,${first!.id}::uuid,${second!.id}::uuid,${third!.id}::uuid,${boss!.id}::uuid,${sixth!.id}::uuid,${head!.id}::uuid,${second2!.id}::uuid) and not exists(select 1 from assignment a where a.employment_id=e.id) order by e.id limit 700`);
+     and e.id not in (${manager!.id}::uuid,${first!.id}::uuid,${second!.id}::uuid,${third!.id}::uuid,${boss!.id}::uuid,${sixth!.id}::uuid,${unitHead!.id}::uuid,${second2!.id}::uuid) and not exists(select 1 from assignment a where a.employment_id=e.id) order by e.id limit 700`);
   const asked = await owner.db.execute(sql`insert into leave_approval_step(tenant_id,leave_request_id,subject_employment_id,step_index,approver_kind,status)
     select q.tenant_id,q.id,q.employment_id,0,'business_unit_head','pending' from leave_request q join assignment a on a.employment_id=q.employment_id and a.department_id=${department!.id}::uuid
      where q.status='pending' returning id`);
@@ -100,6 +100,15 @@ const measure = async (label: string, ctx: SessionContext, statement: ReturnType
   console.log('LEAVE_STAND_IN_TIMING ' + JSON.stringify({ label, ...runs[1] }));
   return runs[1]!;
 };
+/** The eighth run in one session: PL/pgSQL may keep one plan for everybody after the fifth, made without the real sizes. */
+const settled = (label: string, ctx: SessionContext, statement: ReturnType<typeof sql>) => withTenant(ctx, async (tx) => {
+  for (let i = 0; i < 7; i += 1) await tx.execute(statement);
+  const [row] = await tx.execute<Record<string, unknown>>(sql`explain (analyze,buffers,format json) ${statement}`);
+  const [{ Plan: plan, 'Execution Time': executionMs }] = row!['QUERY PLAN'] as [{ Plan: Plan; 'Execution Time': number }];
+  const out = { rows: plan['Actual Rows'] ?? 0, executionMs, buffers: (plan['Shared Hit Blocks'] ?? 0) + (plan['Shared Read Blocks'] ?? 0) };
+  console.log('LEAVE_STAND_IN_TIMING ' + JSON.stringify({ label, ...out }));
+  return out;
+});
 const waiting = sql`select * from app.leave_waiting_outside('leave.cancellation')`;
 const requests = sql`select * from app.leave_waiting_outside('leave.application')`;
 
@@ -146,6 +155,13 @@ describe('what waits for a stand-in', () => {
     const all = await measure('unit', unit, requests);
     expect(all.rows).toBe(unitWaiting);
     expect(all.executionMs).toBeLessThan(500);
+    const later = await settled('unit, eighth read', unit, requests);
+    expect(later.rows).toBe(unitWaiting);
+    expect(later.executionMs).toBeLessThan(500);
+    // The head themselves, by the lists of 10480 this migration builds on.
+    const own = await settled('unit head, eighth read', head, requests);
+    expect(own.rows).toBe(unitWaiting);
+    expect(own.executionMs).toBeLessThan(1_500);
     const page = await measure('unit, page', unit, sql`select * from app.leave_requests_waiting_outside(null,200)`);
     expect(page.rows).toBe(200);
     expect(page.executionMs).toBeLessThan(500);
