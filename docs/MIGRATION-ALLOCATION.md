@@ -1,3 +1,19 @@
+# Leave: a half day on both ends of a multi-day leave (board b19e17cd, revision 2), 22 December 2026
+
+Reserve `10410_leave_half_day_both_edges`, journal index `13810`, timestamp `1795495010410`, SQL SHA-256
+`09beabb71220d15aa1cd7766dc8b35ab9c0f7f24cf52a0a1e3d950211bae9be2`. PROVISIONAL: the number was given by the
+release coordinator and is to be confirmed at integration. Built on main `a5ba4d33fb`, whose journal ends at
+`10360_person_statutory_admin_scope` (index `13760`); 10370 to 10400 are claimed on other branches. Every lower
+five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher
+one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner (the owner of `leave_request`).
+
+Widens one CHECK of 10300: `leave_request_half_day_edge_check` admits 'both' beside 'first' and 'last'. The old CHECK is
+dropped and the wider one added NOT VALID in one statement, so the column is never unchecked, and then validated (one
+scan). The ACCESS EXCLUSIVE lock is held until the Drizzle batch commits, so the window is that scan; `lock_timeout` is
+5s. Every stored value stays valid and no row changes. 10300's bytes, its full-day CHECK, and all grants, policies,
+functions, triggers and indexes are unchanged. Source reservation only; it carries no deployment authority.
+
 # Leave: a half day on the first or last day of a multi-day leave (board b19e17cd, stage 1), 21 December 2026
 
 Reserve `10300_leave_half_day_edge`, journal index `13700`, timestamp `1795495010300`, SQL SHA-256

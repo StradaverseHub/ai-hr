@@ -4306,12 +4306,17 @@
       "hourly": "Hourly"
     },
     "halfDayEdge": {
-      "label": "Half day",
-      "none": "None",
-      "first": "First day: afternoon off",
-      "last": "Last day: morning off",
-      "firstNotWorkingDay": "The first day of this leave ({date}) is not a working day, so it cannot be a half day. Start the leave on a working day.",
-      "lastNotWorkingDay": "The last day of this leave ({date}) is not a working day, so it cannot be a half day. End the leave on a working day."
+      "startLabel": "Start date session",
+      "endLabel": "End date session",
+      "fullDay": "Full Day",
+      "startPm": "Second Half (PM)",
+      "endAm": "First Half (AM)",
+      "startPmHint": "On leave for the afternoon only; works the morning.",
+      "endAmHint": "On leave for the morning only; back for the afternoon.",
+      "first": "Start: Second Half (PM)",
+      "last": "End: First Half (AM)",
+      "firstNotWorkingDay": "The start date of this leave ({date}) is not a working day, so it cannot be a half day. Start the leave on a working day.",
+      "lastNotWorkingDay": "The end date of this leave ({date}) is not a working day, so it cannot be a half day. End the leave on a working day."
     },
     "fieldHours": "Hours",
     "fieldFromTime": "From time",
@@ -4416,8 +4421,8 @@
       "reasonUnavailable": "The selected reason is no longer available. Choose another reason.",
       "reasonNotListed": "Choose a reason from the list.",
       "leaveTypeApplicationTooShort": "{typeName} needs at least {minDays} day(s) per application; this one counts {days}. Please apply for more days.",
-      "halfDayEdgeFirstNotWorkingDay": "The first day of this leave ({date}) is not a working day, so it cannot be a half day. Start the leave on a working day.",
-      "halfDayEdgeLastNotWorkingDay": "The last day of this leave ({date}) is not a working day, so it cannot be a half day. End the leave on a working day."
+      "halfDayEdgeFirstNotWorkingDay": "The start date of this leave ({date}) is not a working day, so it cannot be a half day. Start the leave on a working day.",
+      "halfDayEdgeLastNotWorkingDay": "The end date of this leave ({date}) is not a working day, so it cannot be a half day. End the leave on a working day."
     },
     "documentLabel": "Supporting document",
     "documentHint": "Required for some leave types (e.g. a medical certificate). Allowed types and size limits depend on the selected leave type.",

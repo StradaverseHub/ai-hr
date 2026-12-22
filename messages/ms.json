@@ -4306,12 +4306,17 @@
       "hourly": "Mengikut jam"
     },
     "halfDayEdge": {
-      "label": "Separuh hari",
-      "none": "Tiada",
-      "first": "Hari pertama: cuti waktu petang",
-      "last": "Hari terakhir: cuti waktu pagi",
-      "firstNotWorkingDay": "Hari pertama cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Mulakan cuti pada hari bekerja.",
-      "lastNotWorkingDay": "Hari terakhir cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Tamatkan cuti pada hari bekerja."
+      "startLabel": "Sesi tarikh mula",
+      "endLabel": "Sesi tarikh tamat",
+      "fullDay": "Sehari penuh",
+      "startPm": "Separuh hari kedua (PM)",
+      "endAm": "Separuh hari pertama (AM)",
+      "startPmHint": "Bercuti pada waktu petang sahaja; bekerja pada waktu pagi.",
+      "endAmHint": "Bercuti pada waktu pagi sahaja; kembali bekerja pada waktu petang.",
+      "first": "Mula: Separuh hari kedua (PM)",
+      "last": "Tamat: Separuh hari pertama (AM)",
+      "firstNotWorkingDay": "Tarikh mula cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Mulakan cuti pada hari bekerja.",
+      "lastNotWorkingDay": "Tarikh tamat cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Tamatkan cuti pada hari bekerja."
     },
     "fieldHours": "Jam",
     "fieldFromTime": "Masa mula",
@@ -4416,8 +4421,8 @@
       "reasonUnavailable": "Sebab yang dipilih tidak lagi tersedia. Pilih sebab lain.",
       "reasonNotListed": "Pilih sebab daripada senarai.",
       "leaveTypeApplicationTooShort": "{typeName} memerlukan sekurang-kurangnya {minDays} hari bagi setiap permohonan; permohonan ini mengira {days}. Sila mohon lebih banyak hari.",
-      "halfDayEdgeFirstNotWorkingDay": "Hari pertama cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Mulakan cuti pada hari bekerja.",
-      "halfDayEdgeLastNotWorkingDay": "Hari terakhir cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Tamatkan cuti pada hari bekerja."
+      "halfDayEdgeFirstNotWorkingDay": "Tarikh mula cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Mulakan cuti pada hari bekerja.",
+      "halfDayEdgeLastNotWorkingDay": "Tarikh tamat cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Tamatkan cuti pada hari bekerja."
     },
     "documentLabel": "Dokumen sokongan",
     "documentHint": "Diperlukan untuk sesetengah jenis cuti (cth. sijil perubatan). Jenis dan had saiz fail bergantung pada jenis cuti yang dipilih.",
