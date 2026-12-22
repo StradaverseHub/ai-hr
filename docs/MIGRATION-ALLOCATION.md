@@ -1,7 +1,7 @@
 # Payroll: Transaction Submission check before transfer (board 6e7d2d2f, plan revision 2, stage 2), 22 December 2026
 
 Reserve `10490_payroll_txn_submission_transfer_check`, journal index `13890`, timestamp `1795495010490`, SQL SHA-256
-`4f265ec4b0365649e20ac338bd07ab7f46809e398727d1fa0460d4f1e2babaac`. PROVISIONAL: the number is to be confirmed by the
+`b79fd837253fa9c541a638d0676452717fa0715155e80bd1cffaff4af94f2d81`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Built on the stage 1 branch, whose journal ends at `10480_payroll_txn_submission_config` (index
 `13880`), and never installed before it: a lower number arriving after a higher one is applied would be silently skipped.
 Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
@@ -11,8 +11,9 @@ New tables `payroll_txn_submission_check` and `payroll_txn_submission_check_line
 payroll administrators only). `payroll_txn_submission` gains `rest_closed_at` and the status `transfer_failed`;
 `payroll_txn_submission_line` gains `closed_reason`, `closed_by` and `closed_at` and a partial index on `txn_id`; the
 history gains three actions. One `bulk_job_kind` row (`payroll_txn_submission_check`), so the worker must carry the new
-code before a check is started. One definer (`app.payroll_txn_submission_jobs`); the submission and row guards and the
-possible-duplicates definer are restated in place. Every new column is NULL on existing rows, no row is written, and no
+code before a check is started. Three definers (`app.payroll_txn_own_logins`, `app.payroll_txn_submission_jobs`,
+`app.payroll_txn_submission_removed`); the submission and row guards and the possible-duplicates definer are restated in
+place. Every new column is NULL on existing rows, no row is written, and no
 existing payroll table changes. The two CHECK lists only gain values, so the re-added constraints hold for every existing
 row; each scan reads this item's own tables. A transfer started by the previous web code has no check behind it: the
 new worker writes nothing to payroll for it, the submission reads Transfer Failed, and HR checks and transfers it from the

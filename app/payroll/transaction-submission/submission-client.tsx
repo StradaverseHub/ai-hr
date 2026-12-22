@@ -446,7 +446,7 @@ export function ReviewPanel({ id, version, status, periodOpen }: { id: string; v
 }
 
 /** What the check found, as the server read it (SubmissionCheck). */
-type CheckView = { finished: boolean; checkedBy: string | null; checkedAt: string | null; rows: number; employees: number; total: string; valid: { rows: number; employees: number; total: string };
+type CheckView = { id: string; finished: boolean; checkedBy: string | null; checkedAt: string | null; rows: number; employees: number; total: string; valid: { rows: number; employees: number; total: string };
   invalid: { rows: number; total: string }; problems: { problem: string; rows: number }[]; same: number };
 
 /** Send to Individual Transaction: every row is checked first and what was found is shown; then a payroll administrator
@@ -462,7 +462,7 @@ export function TransferPanel({ id, version, periodOpen, company, payMonth, cycl
   const [pending, start] = useTransition();
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState<string | null>(null);
-  const act = (input: { op: 'check' | 'return' | 'closeRest' } | { op: 'transfer'; validOnly: boolean }, ok: string | null) => start(async () => {
+  const act = (input: { op: 'check' | 'return' | 'closeRest' } | { op: 'transfer'; checkId: string; validOnly: boolean }, ok: string | null) => start(async () => {
     const r = await submissionReviewAction({ ...input, id, expectedVersion: version, reason: reason.trim() || undefined });
     const refused = refusal(r);
     setMessage(refused ?? ok);
@@ -470,6 +470,8 @@ export function TransferPanel({ id, version, periodOpen, company, payMonth, cycl
   });
   const money = (v: string) => Number(v).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const busy = checkRunning || transferRunning;
+  // Every row went through, but the transfer stopped before that was recorded: the next press records it.
+  const unrecorded = !busy && openRows === 0 && transferredRows > 0;
   const found = !busy && check?.finished ? check : null;
   const facts = found ? [['company', company], ['payMonth', payMonth], ['payCycle', cycle ?? t('regularPayroll')], ['employees', String(found.employees)], ['rows', String(found.rows)],
     ['total', money(found.total)]] as const : [];
@@ -479,7 +481,7 @@ export function TransferPanel({ id, version, periodOpen, company, payMonth, cycl
       {message && <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">{message}</p>}
       {checkRunning && <p role="status" className="text-sm" data-check-running>{t('checkProgress', { done: check?.rows ?? 0, total: openRows })}</p>}
       {transferRunning && <p role="status" className="text-sm" data-transfer-running>{t('transferProgress')}</p>}
-      {!busy && !found && <p className="text-sm text-muted-foreground">{t(check ? 'checkUnfinished' : 'checkIntro')}</p>}
+      {!busy && !found && <p className="text-sm text-muted-foreground">{t(unrecorded ? 'outcomeMissing' : check ? 'checkUnfinished' : 'checkIntro')}</p>}
       {found && (
         <div className="space-y-3" data-check-result>
           <dl className="grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6" data-check-facts>
@@ -500,20 +502,21 @@ export function TransferPanel({ id, version, periodOpen, company, payMonth, cycl
         <div className="flex flex-wrap gap-2">
           {found && found.valid.rows > 0 && (
             <Button type="button" disabled={pending || !periodOpen} data-transfer={found.invalid.rows ? 'valid' : 'all'} onClick={() => {
-              if (window.confirm(t(found.invalid.rows ? 'transferValidConfirm' : 'transferConfirm', { left: found.invalid.rows }))) act({ op: 'transfer', validOnly: found.invalid.rows > 0 }, null);
+              if (window.confirm(t(found.invalid.rows ? 'transferValidConfirm' : 'transferConfirm', { left: found.invalid.rows }))) act({ op: 'transfer', checkId: found.id, validOnly: found.invalid.rows > 0 }, null);
             }}>{t(found.invalid.rows ? 'transferValid' : 'transferAll', { count: found.valid.rows })}</Button>
           )}
-          <Button type="button" variant={found ? 'outline' : undefined} disabled={pending || !periodOpen} data-check onClick={() => act({ op: 'check' }, null)}>{t(found ? 'checkAgain' : 'checkBefore')}</Button>
+          <Button type="button" variant={found ? 'outline' : undefined} disabled={pending || !(periodOpen || unrecorded)} data-check={unrecorded ? 'record' : 'check'} onClick={() => act({ op: 'check' }, null)}>
+            {t(unrecorded ? 'recordOutcome' : found ? 'checkAgain' : 'checkBefore')}</Button>
         </div>
       )}
-      {!busy && (
+      {!busy && !unrecorded && (
         <div className="space-y-2 border-t border-border pt-3">
           <label className="block space-y-1 text-sm">
             <span>{t(transferredRows ? 'closeReason' : 'returnReason')}</span>
             <textarea className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={2} />
           </label>
           {transferredRows > 0
-            ? openRows > 0 && <Button type="button" variant="outline" disabled={pending || !reason.trim()} data-close-rest onClick={() => {
+            ? <Button type="button" variant="outline" disabled={pending || !reason.trim()} data-close-rest onClick={() => {
                 if (window.confirm(t('closeRestConfirm', { count: openRows }))) act({ op: 'closeRest' }, t('restClosedDone')); }}>{t('closeRest', { count: openRows })}</Button>
             : <Button type="button" variant="outline" disabled={pending || !reason.trim()} data-return onClick={() => act({ op: 'return' }, t('returned'))}>{t('return')}</Button>}
         </div>

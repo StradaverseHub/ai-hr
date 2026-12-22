@@ -105,10 +105,11 @@ export async function SubmissionRows({ x, basePath, editable = false, editing = 
                 <td className="px-2 py-1 tabular-nums">{formatDmy(l.txnDate)}</td>
                 <td className="px-2 py-1">{l.unit ? t(`unit.${l.unit}` as never) : l.amount != null ? t('unit.amount') : '—'}</td>
                 <td className="px-2 py-1 text-right tabular-nums">{l.quantity ?? '—'}</td>
-                <td className="px-2 py-1 text-right tabular-nums">{money(l.amount)}{l.amount == null && l.check?.amount != null && <div>{money(l.check.amount)}</div>}</td>
+                <td className="px-2 py-1 text-right tabular-nums">{money(l.amount)}{l.amount == null && l.check?.amount != null && <div>{money(l.check.amount)}</div>}
+                  {l.check?.problem === 'amountDiffers' && <div className="text-xs text-muted-foreground" data-line-calculated>{t('calculatedAmount', { amount: money(l.check.amount) })}</div>}</td>
                 <td className="px-2 py-1">{l.remarks ?? '—'}</td>
                 {!editable && <td className="px-2 py-1" data-line-check={l.check ? l.check.problem ?? 'valid' : undefined}>
-                  {l.txnId ? t('lineTransferred')
+                  {l.txnId ? (l.txnRemoved ? <span className="text-muted-foreground" data-line-removed>{t('lineRemoved')}</span> : t('lineTransferred'))
                     : l.closedReason ? <span data-line-closed>{t('lineClosed')}: {l.closedReason}</span>
                       : l.check && !l.check.problem ? <Badge variant="success">{t('valid')}</Badge>
                         : l.check?.problem ?? l.transferError ? <span className="text-destructive">{t(`transferError.${l.check?.problem ?? l.transferError}` as never)}</span> : '—'}

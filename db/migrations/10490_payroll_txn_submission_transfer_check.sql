@@ -16,6 +16,8 @@
 --    transferred and nothing on the submission changes again.
 -- D. app.payroll_txn_submission_jobs tells any payroll administrator of the company whether a transfer or check of a
 --    submission is running (a background job's own row is readable by the person who started it only).
+-- E. app.payroll_txn_submission_removed names the transferred rows whose payroll transaction was deleted since, so the page
+--    does not go on saying they are in payroll. A submitter cannot read payroll transactions, so it answers for them too.
 --
 -- Additive for rows: new nullable columns, two new tables, one bulk_job_kind row, two CHECK lists that gain values. No row
 -- is written. The two guards and the duplicates definer are replaced under the same names. Existing payroll tables are
@@ -147,6 +149,19 @@ $$;
 REVOKE ALL ON FUNCTION app.payroll_txn_submission_jobs(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.payroll_txn_submission_jobs(uuid) TO ai_hr_app;
+--> statement-breakpoint
+
+-- ── E. Rows whose transaction was deleted from Individual Transaction ──
+CREATE FUNCTION app.payroll_txn_submission_removed(p_submission uuid, p_lines uuid[]) RETURNS SETOF uuid
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+ SELECT l.id FROM public.payroll_txn_submission x JOIN public.payroll_txn_submission_line l ON l.submission_id = x.id
+ WHERE x.id = p_submission AND x.tenant_id = app.current_tenant_id() AND (x.submitted_by = app.current_user_id() OR x.company_id = ANY (app.payroll_admin_company_ids()))
+   AND l.id = ANY (p_lines) AND l.txn_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.payroll_individual_txn t WHERE t.id = l.txn_id)
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.payroll_txn_submission_removed(uuid, uuid[]) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.payroll_txn_submission_removed(uuid, uuid[]) TO ai_hr_app;
 --> statement-breakpoint
 
 -- ── The status machine and the row guard ──

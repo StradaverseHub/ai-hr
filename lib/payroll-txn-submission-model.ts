@@ -134,10 +134,12 @@ export type LineProblem =
  *  and shown translated (payroll.transactionSubmission.transferError). */
 export const TRANSFER_PROBLEMS = [
   'forbidden', 'invalid', 'afterLastDay', 'otherCompany', 'notInRun', 'notEmployed', 'excluded', 'payItem', 'amount', 'duplicate', 'date', 'quantity',
-  'dailyRate', 'noRun', 'month', 'cycle', 'runClosed', 'refused',
+  'dailyRate', 'noRun', 'month', 'cycle', 'runClosed', 'refused', 'amountDiffers', 'amountTooLarge', 'priceChanged',
 ] as const;
 export type TransferProblem = (typeof TRANSFER_PROBLEMS)[number];
 
+/** The same money, to the cent. */
+export const sameAmount = (a: string | number, b: string | number): boolean => Math.round(Number(a) * 100) === Math.round(Number(b) * 100);
 const twoDp = (n: number) => Number(n.toFixed(2)) === n;
 export function parseDecimal(raw: unknown): number | null | 'invalid' {
   if (raw == null) return null;

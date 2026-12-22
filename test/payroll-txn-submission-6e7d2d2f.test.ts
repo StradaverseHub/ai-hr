@@ -37,7 +37,7 @@ import {
   importSubmissionLines, payrollTxnSubmissionTransferJobHandler, removeSubmissionLines, searchSubmitterEmployees, setSubmissionConfigActive,
   payrollTxnSubmissionCheckJobHandler, startSubmissionCheck, startSubmissionTransfer, submissionAccess, submissionConfigChoices, submitSubmission, submitterPayItems, withdrawSubmission,
 } from '../packs/payroll/service';
-import { giveSubmissionAccess } from './helpers/payroll-submission-config';
+import { checkIdOf, giveSubmissionAccess } from './helpers/payroll-submission-config';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
 
 const PERIOD = '2026-11';
@@ -212,8 +212,8 @@ describe('6e7d2d2f: the submission states', () => {
     // Stage 2: a transfer starts from a finished check of the submission.
     expect(await codeOf(startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) }))).toBe('checkFirst');
     await runCheck(id);
-    const first = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
-    const second = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    const first = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) });
+    const second = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) });
     expect(second).toEqual({ jobId: first.jobId, existing: true });
     expect(await runJob(first.jobId)).toMatchObject({ state: 'completed' });
     expect(await statusOf(id)).toBe('transferred');
@@ -221,7 +221,7 @@ describe('6e7d2d2f: the submission states', () => {
     const [kept] = (await getSubmission(reviewer, id))!.lines;
     expect(written).toEqual([{ amount: '120.50', source: 'submission', sourceRef: kept.id, componentId: allowanceId, txnDate: `${PERIOD}-10` }]);
     expect(kept.txnId).toEqual(expect.any(String));
-    expect(await codeOf(startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) }))).toBe('notEditable');
+    expect(await codeOf(startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) }))).toBe('notEditable');
 
     // Events and history: counts only, never an amount.
     const events = await owner.db.select({ type: schema.domainEvent.eventType, payload: schema.domainEvent.payload }).from(schema.domainEvent)
@@ -269,8 +269,8 @@ describe('6e7d2d2f: the submission states', () => {
     // After confirmation the second employee leaves before the row's date: Individual Transaction refuses that row.
     await owner.db.update(schema.employment).set({ terminatedOn: `${PERIOD}-15` }).where(eq(schema.employment.id, leaves.id));
     await runCheck(id);
-    expect(await codeOf(startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) }))).toBe('checkInvalid');
-    const job1 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), validOnly: true });
+    expect(await codeOf(startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) }))).toBe('checkInvalid');
+    const job1 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id), validOnly: true });
     expect(await runJob(job1.jobId)).toMatchObject({ state: 'completed' });
     expect(await statusOf(id)).toBe('partly_transferred');
     const after1 = (await getSubmission(reviewer, id))!.lines;
@@ -280,7 +280,7 @@ describe('6e7d2d2f: the submission states', () => {
     // The leaving date is corrected; transferring again writes only the missing row.
     await owner.db.update(schema.employment).set({ terminatedOn: null }).where(eq(schema.employment.id, leaves.id));
     await runCheck(id);
-    const job2 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    const job2 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) });
     expect(job2.jobId).not.toBe(job1.jobId);
     expect(await runJob(job2.jobId)).toMatchObject({ state: 'completed' });
     expect(await statusOf(id)).toBe('transferred');
@@ -377,21 +377,21 @@ describe('6e7d2d2f: notices (plan point 7)', () => {
     // Partly transferred, then a retry that moves nothing new (silent), then the finishing transfer.
     await owner.db.update(schema.employment).set({ terminatedOn: `${PERIOD}-15` }).where(eq(schema.employment.id, leaves.id));
     await runCheck(id);
-    const job1 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), validOnly: true });
+    const job1 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id), validOnly: true });
     await runJob(job1.jobId);
     expect(await statusOf(id)).toBe('partly_transferred');
     // The row passes the check and stops being valid before the transfer reaches it: refused again, nothing moves.
     await owner.db.update(schema.employment).set({ terminatedOn: null }).where(eq(schema.employment.id, leaves.id));
     await runCheck(id);
     await owner.db.update(schema.employment).set({ terminatedOn: `${PERIOD}-15` }).where(eq(schema.employment.id, leaves.id));
-    const job2 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    const job2 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) });
     await runJob(job2.jobId);
     expect(await statusOf(id)).toBe('partly_transferred');
     await dispatch();
     expect(await sent('payroll.txn-submission.partly-transferred')).toEqual([submitter.employmentId]);
     await owner.db.update(schema.employment).set({ terminatedOn: null }).where(eq(schema.employment.id, leaves.id));
     await runCheck(id);
-    const job3 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    const job3 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) });
     await runJob(job3.jobId);
     expect(await statusOf(id)).toBe('transferred');
     await dispatch();

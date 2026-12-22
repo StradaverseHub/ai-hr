@@ -127,9 +127,12 @@ export async function check(by: SessionContext, id: string): Promise<{ jobId: st
   const { jobId } = await startSubmissionCheck(by, { id, expectedVersion: await versionOf(id) });
   return { jobId, ...await runTransfer(jobId) };
 }
+/** The check HR's page shows, which a transfer names. */
+export const checkIdOf = async (id: string): Promise<string | undefined> =>
+  (await owner.client<{ job_id: string }[]>`select job_id from payroll_txn_submission_check where submission_id = ${id}::uuid`)[0]?.job_id;
 /** Check, then transfer what the check found valid. */
 export async function transfer(by: SessionContext, id: string): Promise<{ jobId: string; state: string; error: string | null }> {
-  await check(by, id);
-  const { jobId } = await startSubmissionTransfer(by, { id, expectedVersion: await versionOf(id), validOnly: true });
+  const checked = await check(by, id);
+  const { jobId } = await startSubmissionTransfer(by, { id, expectedVersion: await versionOf(id), checkId: checked.jobId, validOnly: true });
   return { jobId, ...await runTransfer(jobId) };
 }

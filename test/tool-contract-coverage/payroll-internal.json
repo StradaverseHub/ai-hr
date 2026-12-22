@@ -317,5 +317,6 @@
  "withReviewedPayrollCloseIntervalTx",
  "withReviewedPayrollReopenIntervalTx",
  "withReviewedPayrollResetIntervalTx",
- "workingDayRoster"
+ "workingDayRoster",
+ "writeTransferOutcomeTx"
 ]

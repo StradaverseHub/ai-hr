@@ -312,7 +312,7 @@ describe('6e7d2d2f answers F: notices name the company', () => {
     await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'confirm' });
     const { jobId: checkJob } = await startSubmissionCheck(reviewer, { id, expectedVersion: await versionOf(id) });
     expect((await runJob(checkJob, [payrollTxnSubmissionCheckJobHandler])).state).toBe('completed');
-    const job = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    const job = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: checkJob });
     expect((await runJob(job.jobId, [payrollTxnSubmissionTransferJobHandler])).state).toBe('completed');
     const ctx = await entitledCtx(base);
     await dispatchNotifications(ctx, {});

@@ -142,16 +142,21 @@ export async function submissionAttachmentAction(formData: FormData): Promise<Su
 /** A payroll administrator's Start review, Return, Reject and Confirm, then Check before transfer, Transfer (every row, or
  *  knowingly only the valid ones) and Close the remaining rows. */
 export async function submissionReviewAction(input: { op: 'start' | 'return' | 'reject' | 'confirm' | 'check' | 'transfer' | 'closeRest'; id: string; expectedVersion: number; reason?: string;
-  validOnly?: boolean }):
+  checkId?: string; validOnly?: boolean }):
   Promise<SubmissionActionResult> {
   const s = await payrollSession();
   if (!s) return { ok: false, code: 'module' };
   try {
     if (input.op === 'check') return { ok: true, jobId: (await startSubmissionCheck(s, input)).jobId };
-    if (input.op === 'transfer') return { ok: true, jobId: (await startSubmissionTransfer(s, { id: input.id, expectedVersion: input.expectedVersion, validOnly: input.validOnly === true })).jobId };
-    if (input.op === 'closeRest') return { ok: true, version: (await closeRemainingLines(s, { id: input.id, expectedVersion: input.expectedVersion, reason: input.reason })).version };
+    if (input.op === 'transfer') return { ok: true, jobId: (await startSubmissionTransfer(s, { id: input.id, expectedVersion: input.expectedVersion, checkId: input.checkId, validOnly: input.validOnly === true })).jobId };
+    if (input.op === 'closeRest') {
+      const r = await closeRemainingLines(s, { id: input.id, expectedVersion: input.expectedVersion, reason: input.reason });
+      return r.closed ? { ok: true, version: r.version } : { ok: false, code: 'noLines' };
+    }
     if (!['start', 'return', 'reject', 'confirm'].includes(input.op)) return { ok: false, code: 'invalid' };
     const r = await decideSubmission(s, { id: input.id, expectedVersion: input.expectedVersion, decision: input.op as 'start' | 'return' | 'reject' | 'confirm', reason: input.reason });
+    // Every row was in Individual Transaction already: that was recorded instead of what was pressed.
+    if (r.status === 'transferred') return { ok: false, code: 'alreadyTransferred' };
     return { ok: true, version: r.version };
   } catch (e) {
     return refused(e);

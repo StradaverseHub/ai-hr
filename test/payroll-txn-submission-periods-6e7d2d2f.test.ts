@@ -156,8 +156,8 @@ describe('6e7d2d2f: a closed or processing payroll', () => {
   it('refuses the rows when the payroll closes between the start of the transfer and the write', async () => {
     const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00')] });
     await w.confirm(hr, id);
-    await check(hr, id);
-    const { jobId } = await startSubmissionTransfer(hr, { id, expectedVersion: await versionOf(id) });
+    const { jobId: checkId } = await check(hr, id);
+    const { jobId } = await startSubmissionTransfer(hr, { id, expectedVersion: await versionOf(id), checkId });
     await w.run({ status: 'closed' });
     expect(await runTransfer(jobId)).toMatchObject({ state: 'completed' });
     expect(await w.txns(worker.id)).toEqual([]);
@@ -263,9 +263,9 @@ describe('6e7d2d2f: a row is never transferred twice', () => {
     const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00', day(1)), lineOf(worker.id, comm, '20.00', day(2))] });
     await w.confirm(hr, id);
     expect(await codeOf(decideSubmission(hr, { id, expectedVersion: await versionOf(id), decision: 'confirm' }))).toBe('notEditable');
-    await check(hr, id);
+    const { jobId: checkId } = await check(hr, id);
     const version = await versionOf(id);
-    const pressed = await Promise.all([startSubmissionTransfer(hr, { id, expectedVersion: version }), startSubmissionTransfer(hr, { id, expectedVersion: version })]);
+    const pressed = await Promise.all([1, 2].map(() => startSubmissionTransfer(hr, { id, expectedVersion: version, checkId })));
     expect(new Set(pressed.map((p) => p.jobId)).size).toBe(1);
     expect(await runTransfer(pressed[0].jobId)).toMatchObject({ state: 'completed' });
     const before = await w.txns(worker.id);
@@ -301,8 +301,12 @@ describe('6e7d2d2f: a row is never transferred twice', () => {
     await transfer(hr, id);
     expect(await statusOf(id)).toBe('partly_transferred');
     const [first] = await w.txns(worker.id);
+    const shown = async (who: SessionContext) => (await getSubmission(who, id))!.lines.map((l) => [l.txnId != null, l.txnRemoved]);
+    expect(await shown(hr)).toEqual([[true, false], [false, false]]);
     await deleteIndividualTxn(hr, { id: first.id });
     expect(await w.txns(worker.id)).toEqual([]);
+    // Both pages say it was removed, instead of going on calling it transferred.
+    for (const who of [hr, clerk]) expect(await shown(who)).toEqual([[true, true], [false, false]]);
     // The stamp stays and cannot be taken off, so the row does not come back.
     expect(await sqlStateOf(direct(hr, sql`update payroll_txn_submission_line set txn_id = null, transferred_at = null where submission_id = ${id}::uuid and txn_id is not null`))).toBe('42501');
     await owner.db.update(schema.employment).set({ terminatedOn: null }).where(eq(schema.employment.id, leaver.id));

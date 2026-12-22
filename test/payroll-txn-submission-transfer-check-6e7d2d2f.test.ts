@@ -6,6 +6,8 @@
  *  - THE CHECK SAYS WHAT INDIVIDUAL TRANSACTION WOULD: every way a row can stop being valid after it was sent is refused by
  *    the writer itself and by the check with the same reason; the check writes no payroll row;
  *  - A TRANSFER NEEDS A CHECK of the submission as it stands, and leaves rows behind only when HR chose that;
+ *  - NEITHER AMOUNT WINS BY ITSELF: a typed amount that is not the calculated one, a price that changed since the check, or a
+ *    Pay Item linked to Pay Formula Builder is refused by the check and by the transfer (expected amounts written by hand);
  *  - NEVER TWICE, and nothing is lost: a transfer that stopped part-way, returning after confirming, closing the rest;
  *  - ONLY HR reads a check: the submitter never learns what a Pay Item prices. */
 import { randomUUID } from 'node:crypto';
@@ -21,7 +23,7 @@ import {
   payrollTxnSubmissionTransferJobHandler, saveSubmissionConfig, startSubmissionCheck, startSubmissionTransfer, submissionsOfTxns, submitSubmission, updateSubmissionLine,
 } from '../packs/payroll/service';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
-import { PERIOD, TODAY, check, codeOf, giveSubmissionAccess, lineOf, runTransfer, sqlStateOf, statusOf, submissionWorld, transfer, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
+import { PERIOD, TODAY, check, checkIdOf, codeOf, giveSubmissionAccess, lineOf, runTransfer, sqlStateOf, statusOf, submissionWorld, transfer, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
 
 let w: SubmissionWorld;
 let comm: string, configId: string;
@@ -32,7 +34,7 @@ const direct = (s: SessionContext, statement: ReturnType<typeof sql>) => withTen
 const day = (n: number) => ({ txnDate: `${PERIOD}-${String(n).padStart(2, '0')}` });
 const leaves = (id: string, on: string | null) => owner.db.update(schema.employment).set({ terminatedOn: on }).where(eq(schema.employment.id, id));
 const act = async (by: SessionContext, id: string, decision: 'start' | 'return' | 'reject' | 'confirm', reason?: string) => decideSubmission(by, { id, expectedVersion: await versionOf(id), decision, reason });
-const start = async (by: SessionContext, id: string, validOnly?: boolean) => startSubmissionTransfer(by, { id, expectedVersion: await versionOf(id), ...(validOnly === undefined ? {} : { validOnly }) });
+const start = async (by: SessionContext, id: string, validOnly?: boolean) => startSubmissionTransfer(by, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id), ...(validOnly === undefined ? {} : { validOnly }) });
 const closeRest = async (by: SessionContext, id: string, reason: string) => closeRemainingLines(by, { id, expectedVersion: await versionOf(id), reason });
 const detail = async (id: string, by: SessionContext = hr) => (await getSubmission(by, id))!;
 const page = { size: 25 as const, limit: 25, last: false, exactCount: false };
@@ -44,6 +46,14 @@ const asFixture = (write: (tx: postgres.TransactionSql) => Promise<unknown>) => 
 });
 /** A closed payroll opened again (what reopening leaves behind; the reopening itself is not what these tests exercise). */
 const reopen = (run: string) => asFixture((tx) => tx`update payroll_batch set status = 'processed', closed_at = null where id = ${run}::uuid`);
+/** Paid by the day, at this rate, all year. */
+const daily = (employmentId: string, rate: string) => owner.db.insert(schema.compensation).values({ tenantId: w.base.tenantId, employmentId, basicSalary: '3120.00', payMode: 'daily', rateAmount: rate, validFrom: '2024-01-01' });
+const perHour = (item: string, rate: number) => owner.db.update(schema.payComponent).set({ rule: { kind: 'per_hour', rate } }).where(eq(schema.payComponent.id, item));
+const typed = (amount: string | null, unit: 'days' | 'hours', quantity: string, n = 10) => lineOf(worker.id, comm, amount, { unit, quantity, ...day(n) });
+/** Each row as HR reads it: what the check says, or what the transfer stamped. */
+const checks = async (id: string) => (await detail(id)).lines.map((l) => l.check && [l.check.problem, l.check.amount]);
+const outcomes = async (id: string) => (await detail(id)).lines.map((l) => (l.txnId ? 'transferred' : l.transferError));
+const paid = async () => (await w.txns(worker.id)).map((t) => t.amount);
 /** Confirmed: 1,000.00 for someone employed all month and 500.00 dated after the leaver's last day. */
 async function oneGoodOneBad(): Promise<string> {
   const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '1000.00'), lineOf(leaver.id, comm, '500.00', day(25))] });
@@ -170,7 +180,7 @@ describe('6e7d2d2f stage 2: transferring', () => {
     expect(await codeOf(start(hr, id))).toBe('checkFirst');
     expect(await codeOf(start(hr, id, true))).toBe('checkFirst');
     await check(hr, id);
-    expect((await detail(id)).check).toEqual({ finished: true, checkedBy: hr.name, checkedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), rows: 2, employees: 2, total: '1500.00',
+    expect((await detail(id)).check).toEqual({ id: await checkIdOf(id), finished: true, checkedBy: hr.name, checkedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), rows: 2, employees: 2, total: '1500.00',
       valid: { rows: 1, employees: 1, total: '1000.00' }, invalid: { rows: 1, total: '500.00' }, problems: [{ problem: 'afterLastDay', rows: 1 }], same: 0 });
     for (const validOnly of [undefined, false]) expect(await codeOf(start(hr, id, validOnly))).toBe('checkInvalid');
     expect([await money(), await statusOf(id)]).toEqual([0, 'confirmed']);
@@ -193,7 +203,7 @@ describe('6e7d2d2f stage 2: transferring', () => {
     const checks = await Promise.all([hr, other].map((who) => startSubmissionCheck(who, { id, expectedVersion })));
     expect(new Set(checks.map((c) => c.jobId)).size).toBe(1);
     expect(await runTransfer(checks[0].jobId)).toMatchObject({ state: 'completed' });
-    const [sent, returned] = await Promise.allSettled([startSubmissionTransfer(hr, { id, expectedVersion }), decideSubmission(other, { id, expectedVersion, decision: 'return', reason: 'Fictional' })]);
+    const [sent, returned] = await Promise.allSettled([startSubmissionTransfer(hr, { id, expectedVersion, checkId: checks[0].jobId }), decideSubmission(other, { id, expectedVersion, decision: 'return', reason: 'Fictional' })]);
     expect([sent.status, returned.status].sort()).toEqual(['fulfilled', 'rejected']);
     if (sent.status === 'fulfilled') await runTransfer(sent.value.jobId);
     expect([await statusOf(id), await money()]).toEqual(sent.status === 'fulfilled' ? ['transferred', 1] : ['returned', 0]);
@@ -267,6 +277,203 @@ describe('6e7d2d2f stage 2: transferring', () => {
     const other = await w.company('Fictional Beta Sdn Bhd');
     expect(await submissionsOfTxns(await w.login('Fictional Beta Administrator', 'hr_admin', { companyId: other, scope: other }), [txnId])).toEqual({});
     expect(await submissionsOfTxns(await w.login('Fictional Colleague'), [txnId])).toEqual({});
+  });
+});
+
+describe('6e7d2d2f stage 2: the amount that is written', () => {
+  it('refuses a typed amount that is not the daily rate times the days, and takes one that is', async () => {
+    await daily(worker.id, '120.00');
+    // 3 days at RM120.00 are RM360.00.
+    const { id } = await w.send(clerk, { lines: [typed('300.00', 'days', '3', 3), typed('360.00', 'days', '3', 10)] });
+    await w.confirm(hr, id);
+    await check(hr, id);
+    expect(await checks(id)).toEqual([['amountDiffers', '360.00'], [null, '360.00']]);
+    expect((await detail(id)).check).toMatchObject({ total: '660.00', valid: { rows: 1, total: '360.00' }, invalid: { rows: 1, total: '300.00' }, problems: [{ problem: 'amountDiffers', rows: 1 }] });
+    expect(await codeOf(start(hr, id))).toBe('checkInvalid');
+    expect(await runTransfer((await start(hr, id, true)).jobId)).toMatchObject({ state: 'completed' });
+    expect(await outcomes(id)).toEqual(['amountDiffers', 'transferred']);
+    expect(await paid()).toEqual(['360.00']);
+  });
+
+  it('refuses it in the transfer as well, when the employee became daily paid after the check', async () => {
+    const { id } = await w.send(clerk, { lines: [typed('300.00', 'days', '3')] });
+    await w.confirm(hr, id);
+    await check(hr, id);
+    expect(await checks(id)).toEqual([[null, '300.00']]);
+    const { jobId } = await start(hr, id);
+    await daily(worker.id, '120.00');
+    expect(await runTransfer(jobId)).toMatchObject({ state: 'completed' });
+    expect([await statusOf(id), await outcomes(id), await paid()]).toEqual(['transfer_failed', ['amountDiffers'], []]);
+  });
+
+  it('refuses a typed amount its Pay Item prices differently since a rule was added, in the check and in the transfer', async () => {
+    // 3 hours at RM10.00 are RM30.00.
+    const { id } = await w.send(clerk, { lines: [typed('25.00', 'hours', '3', 3), typed('30.00', 'hours', '3', 10)] });
+    await w.confirm(hr, id);
+    await check(hr, id);
+    expect(await checks(id)).toEqual([[null, '25.00'], [null, '30.00']]);
+    const { jobId } = await start(hr, id);
+    await perHour(comm, 10);
+    expect(await runTransfer(jobId)).toMatchObject({ state: 'completed' });
+    expect([await outcomes(id), await paid()]).toEqual([['amountDiffers', 'transferred'], ['30.00']]);
+    await check(hr, id);
+    expect(await checks(id)).toEqual([['amountDiffers', '30.00'], null]);
+    expect(await codeOf(start(hr, id, true))).toBe('checkNoneValid');
+  });
+
+  it('never tells the submitter the calculated amount, only why the row was refused, even one who administers payroll', async () => {
+    await daily(worker.id, '120.00');
+    const { id } = await w.send(clerk, { lines: [typed('300.00', 'days', '3'), lineOf(leaver.id, comm, '10.00')] });
+    await w.confirm(hr, id);
+    await check(hr, id);
+    await runTransfer((await start(hr, id, true)).jobId);
+    await check(hr, id);
+    expect(JSON.stringify(await detail(id))).toContain('360.00');
+    const both = await w.secondLogin(clerk, 'hr_admin');
+    for (const who of [clerk, both]) {
+      const theirs = await detail(id, who);
+      expect(theirs.check).toBeNull();
+      expect(theirs.lines.map((l) => [l.amount, l.transferError, l.check])).toEqual([['300.00', 'amountDiffers', null], ['10.00', null, null]]);
+      expect(JSON.stringify(theirs)).not.toContain('360.00');
+    }
+  });
+
+  it('refuses a Pay Item linked to Pay Formula Builder after sending, in the transfer and in the check', async () => {
+    const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '50.00')] });
+    await w.confirm(hr, id);
+    await check(hr, id);
+    expect(await checks(id)).toEqual([[null, '50.00']]);
+    const { jobId } = await start(hr, id);
+    await asFixture((tx) => tx`update pay_component set rule = ${JSON.stringify({ kind: 'formula_builder', formulaId: 'FICTIONAL_LINK', dependencies: [] })}::text::jsonb where id = ${comm}::uuid`);
+    expect(await runTransfer(jobId)).toMatchObject({ state: 'completed' });
+    expect([await statusOf(id), await outcomes(id), await paid()]).toEqual(['transfer_failed', ['payItem'], []]);
+    await check(hr, id);
+    expect(await checks(id)).toEqual([['payItem', '50.00']]);
+    expect(await codeOf(start(hr, id, true))).toBe('checkNoneValid');
+  });
+
+  it('asks for a new check when a price changed after the check HR read', async () => {
+    await perHour(comm, 10);
+    const { id } = await w.send(clerk, { lines: [typed(null, 'hours', '3')] });
+    await w.confirm(hr, id);
+    await check(hr, id);
+    expect(await checks(id)).toEqual([[null, '30.00']]);
+    const { jobId } = await start(hr, id);
+    await perHour(comm, 12);
+    expect(await runTransfer(jobId)).toMatchObject({ state: 'completed' });
+    expect([await statusOf(id), await outcomes(id), await paid()]).toEqual(['transfer_failed', ['priceChanged'], []]);
+    // 3 hours at RM12.00 are RM36.00: once that was shown, it is what is written.
+    await check(hr, id);
+    expect(await checks(id)).toEqual([[null, '36.00']]);
+    await runTransfer((await start(hr, id)).jobId);
+    expect([await statusOf(id), await paid()]).toEqual(['transferred', ['36.00']]);
+  });
+
+  it('does not transfer from a page that shows an earlier check', async () => {
+    await perHour(comm, 10);
+    const { id } = await w.send(clerk, { lines: [typed(null, 'hours', '3')] });
+    await w.confirm(hr, id);
+    const { jobId: earlier } = await check(hr, id);
+    expect((await detail(id)).check).toMatchObject({ id: earlier, total: '30.00' });
+    await perHour(comm, 12);
+    const { jobId: current } = await check(await w.login('Fictional Second Administrator', 'hr_admin'), id);
+    const from = async (checkId: string | undefined) => startSubmissionTransfer(hr, { id, expectedVersion: await versionOf(id), checkId });
+    for (const checkId of [earlier, undefined, 'not-an-id']) expect(await codeOf(from(checkId)), String(checkId)).toBe('checkChanged');
+    expect([await statusOf(id), await money()]).toEqual(['confirmed', 0]);
+    await runTransfer((await from(current)).jobId);
+    expect(await paid()).toEqual(['36.00']);
+  });
+
+  it('refuses a row priced above what can be written, and still answers for the others', async () => {
+    const hourly = await w.payItem('TC_HOURLY');
+    await perHour(hourly, 10);
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [hourly] });
+    // 2,000,000,000 hours at RM10.00 are RM20,000,000,000.00, above 9,999,999,999.99.
+    const { id } = await w.send(clerk, { lines: [lineOf(worker.id, hourly, null, { unit: 'hours', quantity: '2000000000' }), lineOf(worker.id, comm, '10.00')] });
+    await w.confirm(hr, id);
+    expect(await check(hr, id)).toMatchObject({ state: 'completed' });
+    expect(await checks(id)).toEqual([['amountTooLarge', null], [null, '10.00']]);
+    await runTransfer((await start(hr, id, true)).jobId);
+    expect([await outcomes(id), await paid()]).toEqual([['amountTooLarge', 'transferred'], ['10.00']]);
+  });
+
+  it('looks for a transaction keyed meanwhile by the amount the row would be written with', async () => {
+    await perHour(comm, 10);
+    const { id } = await w.send(clerk, { lines: [typed(null, 'hours', '3')] });
+    await w.confirm(hr, id);
+    const key = async (n: number, quantity: number, amount: number) => (await createIndividualTxnsBulk(hr, { companyId: w.companyA, payPeriod: PERIOD, employmentIds: [worker.id],
+      rows: [{ kind: 'earning', txnDate: `${PERIOD}-0${n}`, amount, quantity, unit: 'hours', componentId: comm, notes: null }] } as never)).ids[0];
+    const same = async () => { await check(hr, id); return (await detail(id)).lines[0].check!.sameTxnId; };
+    // The row is RM30.00: the same 3 hours keyed at another price are not that, RM30.00 for other hours are.
+    await key(1, 3, 45);
+    expect(await same()).toBeNull();
+    const keyed = await key(2, 2, 30);
+    expect(await same()).toBe(keyed);
+  });
+
+  it('checks and transfers a deduction for the payroll cycle it was sent for', async () => {
+    const deduction = await w.payItem('TC_DEDUCT', 'deduction'), bonus = await w.cycle('Fictional Bonus', 'bonus');
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [deduction] });
+    const { id } = await w.send(clerk, { payrollCycleId: bonus, lines: [lineOf(worker.id, deduction, '40.00')] });
+    await w.confirm(hr, id);
+    await check(hr, id);
+    expect(await checks(id)).toEqual([[null, '40.00']]);
+    await runTransfer((await start(hr, id)).jobId);
+    expect(await statusOf(id)).toBe('transferred');
+    expect([...await owner.client`select kind::text as kind, amount::text as amount, component_id, intended_cycle_id, source from payroll_individual_txn where employment_id = ${worker.id}::uuid`])
+      .toEqual([{ kind: 'deduction', amount: '40.00', component_id: deduction, intended_cycle_id: bonus, source: 'submission' }]);
+  });
+});
+
+describe('6e7d2d2f stage 2: a transfer that ended before its outcome was recorded', () => {
+  /** Its only row is in Individual Transaction, and the administrator who started the transfer lost their access before the end. */
+  async function unrecorded(n: number): Promise<{ id: string; jobId: string; gone: SubmissionLogin }> {
+    const gone = await w.login(`Fictional Administrator Leaving ${n}`, 'hr_admin');
+    const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, `${10 + n}.00`, day(n))] });
+    await w.confirm(gone, id);
+    await check(gone, id);
+    const { jobId } = await start(gone, id);
+    const [job] = await owner.client`select * from bulk_job where id = ${jobId}::uuid`;
+    const [line] = (await detail(id)).lines;
+    await withTenant(gone, (tx) => payrollTxnSubmissionTransferJobHandler.applyStepTx!(tx, gone, job as never, { payload: { lineId: line.id } } as never, new Map()));
+    await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId, gone.userId));
+    expect(await runTransfer(jobId)).toMatchObject({ state: 'failed' });
+    expect(await detail(id)).toMatchObject({ status: 'confirmed', transferRunning: false, transferredRows: 1, openRows: 0 });
+    return { id, jobId, gone };
+  }
+  const said = async (id: string) => owner.client<{ payload: { counts: unknown; notify: boolean; jobId: string } }[]>`select payload from domain_event where aggregate_id = ${id}::uuid and event_type = 'payroll.txn-submission.transferred'`;
+
+  it('is recorded as Transferred, once, by whatever another payroll administrator presses next', async () => {
+    const presses: [string, (id: string, jobId: string) => Promise<unknown>][] = [
+      ['check', async (id, jobId) => expect(await startSubmissionCheck(hr, { id, expectedVersion: await versionOf(id) })).toEqual({ jobId, existing: true })],
+      ['transfer', async (id, jobId) => expect(await start(hr, id)).toEqual({ jobId, existing: true })],
+      ['return', async (id) => expect(await act(hr, id, 'return', 'Fictional')).toMatchObject({ status: 'transferred' })],
+      ['close the rest', async (id) => expect(await closeRest(hr, id, 'Fictional')).toMatchObject({ closed: 0 })],
+    ];
+    for (const [i, [name, press]] of presses.entries()) {
+      const { id, jobId, gone } = await unrecorded(i + 1);
+      // Not for someone who does not administer payroll, nor with an outdated page.
+      expect(await codeOf(act(clerk, id, 'return', 'Forged')), name).toBe('forbidden');
+      expect(await codeOf(startSubmissionCheck(hr, { id, expectedVersion: 1 })), name).toBe('stale');
+      expect(await statusOf(id), name).toBe('confirmed');
+      await press(id, jobId);
+      const x = await detail(id);
+      expect(x, name).toMatchObject({ status: 'transferred', transferredRows: 1, openRows: 0, transferredAt: expect.any(String), decisionReason: null });
+      expect(x.history.filter((h) => h.action === 'transferred'), name).toEqual([expect.objectContaining({ actor: hr.name, counts: { rows: 1, transferred: 1, failed: 0 } })]);
+      expect((await said(id)).map((e) => e.payload), name).toEqual([expect.objectContaining({ jobId, notify: true, counts: { rows: 1, transferred: 1, failed: 0 } })]);
+      expect((await owner.client`select transferred_by from payroll_txn_submission where id = ${id}::uuid`)[0].transferred_by, name).toBe(gone.userId);
+      // Once: the next press finds it finished, and nothing is paid twice.
+      expect(await codeOf(startSubmissionCheck(hr, { id, expectedVersion: x.version })), name).toBe('notEditable');
+      expect(await said(id), name).toHaveLength(1);
+      expect(await paid(), name).toHaveLength(i + 1);
+    }
+  }, 120_000);
+
+  it('stays refused to an administrator who sent it or whose own pay is in it', async () => {
+    const { id } = await unrecorded(1);
+    const own = await w.secondLogin(clerk, 'hr_admin');
+    for (const press of [() => check(own, id), () => start(own, id), () => act(own, id, 'return', 'Fictional'), () => closeRest(own, id, 'Fictional')]) expect(await codeOf(press())).toBe('ownSubmission');
+    expect([await statusOf(id), await said(id)]).toEqual(['confirmed', []]);
   });
 });
 

@@ -15,6 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { createElement, type ReactNode } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
+import { sql } from 'drizzle-orm';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fillOrganisationCatalog, ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
@@ -41,10 +42,11 @@ import OldSettingsPage from '../app/payroll/transaction-submission/settings/page
 import SettingsPage from '../app/payroll/setup/transaction-submission/page';
 import { createSubmissionAction, submissionAttachmentAction, submissionEditAction, submissionLookupAction, submissionReviewAction, submissionSettingsAction } from '../app/payroll/transaction-submission/actions';
 import { fetchEmployeeTxnPanelAction } from '../app/payroll/transactions/individual/actions';
-import { addSubmissionLine, getSubmission, setSubmissionConfigActive } from '../packs/payroll/service';
-import type { SessionContext } from '../db/client';
+import { addSubmissionLine, deleteIndividualTxn, getSubmission, payrollTxnSubmissionTransferJobHandler, setSubmissionConfigActive, startSubmissionTransfer } from '../packs/payroll/service';
+import { withTenant, type SessionContext } from '../db/client';
+import * as schema from '../db/schema';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
-import { PERIOD, giveSubmissionAccess, lineOf, runTransfer, statusOf, submissionWorld, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
+import { PERIOD, check, giveSubmissionAccess, lineOf, runTransfer, statusOf, submissionWorld, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
 
 const messages = fillOrganisationCatalog(JSON.parse(readFileSync('messages/en.json', 'utf8')), ORGANISATION_NAME_DEFAULTS.en);
 state.messages = messages;
@@ -187,7 +189,7 @@ describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
     expect(text(section(checked, 'data-check-summary', 'div'))).toContain('1 valid row (1,234.50).');
     expect(checked).toContain('data-transfer="all"');
     state.session = adminA;
-    const started = await submissionReviewAction({ op: 'transfer', id, expectedVersion: await versionOf(id) }) as { ok: true; jobId: string };
+    const started = await submissionReviewAction({ op: 'transfer', id, expectedVersion: await versionOf(id), checkId: checking.jobId }) as { ok: true; jobId: string };
     expect(started.ok).toBe(true);
     expect(await runTransfer(started.jobId)).toMatchObject({ state: 'completed' });
     const done = await open(adminA, `${REVIEW}/${id}`);
@@ -235,9 +237,23 @@ describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
     const theirs = await open(clerk, `${MINE}/${id}`);
     for (const hidden of ['data-check-summary', 'data-line-check="valid"', 'data-transfer-panel', 'data-sent-under']) expect(theirs, hidden).not.toContain(hidden);
 
+    // Nor does a Master Person's, and the check's own records hold nothing for them or for the submitter.
+    const raw = await open(master, `${MINE}/${id}`), followed = text(raw);
+    expect(followed).toContain(reference);
+    for (const hidden of ['1,000.00', '1000.00', '500.00', '1,500.00', worker.name, worker.code, leaver.name, leaver.code, 'TC_COMM', "After the employee's last day", 'Checked by', 'data-check', 'data-line-check', 'data-transfer-panel']) {
+      expect(raw, hidden).not.toContain(hidden);
+      expect(followed, hidden).not.toContain(hidden);
+    }
+    for (const table of ['payroll_txn_submission_check', 'payroll_txn_submission_check_line', 'payroll_txn_submission_line']) {
+      const read = (who: SessionContext) => withTenant(who, (tx) => tx.execute(sql`select 1 from ${sql.identifier(table)}`));
+      expect(await read(master), table).toHaveLength(0);
+      if (table !== 'payroll_txn_submission_line') expect(await read(clerk), table).toHaveLength(0);
+      expect((await read(adminA)).length, table).toBeGreaterThan(0);
+    }
+
     // 2. Every row was not chosen for them: the plain transfer is refused, the valid rows go when HR says so.
-    expect(await review({ op: 'transfer' })).toMatchObject({ ok: false, code: 'checkInvalid' });
-    const started = await review({ op: 'transfer', validOnly: true }) as { ok: true; jobId: string };
+    expect(await review({ op: 'transfer', checkId: checking.jobId })).toMatchObject({ ok: false, code: 'checkInvalid' });
+    const started = await review({ op: 'transfer', checkId: checking.jobId, validOnly: true }) as { ok: true; jobId: string };
     expect(text(await page())).toContain('The transfer is running.');
     expect(await runTransfer(started.jobId)).toMatchObject({ state: 'completed' });
     const partly = await page();
@@ -263,6 +279,57 @@ describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
     const panel = await fetchEmployeeTxnPanelAction({ employmentId: worker.id, companyId: w.companyA, payPeriod: PERIOD });
     expect(panel.rows.map((r) => [r.amount, r.source, r.submission])).toEqual([['1000.00', 'submission', { id, reference }]]);
   }, 120_000);
+
+  it('shows HR both amounts of a row typed differently from what Payroll calculates, and the submitter only the reason (stage 2)', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    // Paid RM120.00 a day: 3 days are RM360.00, and RM300.00 was typed.
+    await owner.db.insert(schema.compensation).values({ tenantId: w.base.tenantId, employmentId: worker.id, basicSalary: '3120.00', payMode: 'daily', rateAmount: '120.00', validFrom: '2024-01-01' });
+    const other = await w.employee('Fictional Worker Beta');
+    const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '300.00', { unit: 'days', quantity: '3' }), lineOf(other.id, comm, '10.00')] });
+    await w.confirm(adminA, id);
+    const why = 'The amount entered is not the amount calculated for this row';
+    const { jobId } = await check(adminA, id);
+    const [row] = bodyRows(await open(adminA, `${REVIEW}/${id}`));
+    expect(row.join(' | ')).toContain('300.00 Calculated: 360.00');
+    expect(row.join(' | ')).toContain(why);
+    state.session = adminA;
+    const started = await submissionReviewAction({ op: 'transfer', id, expectedVersion: await versionOf(id), checkId: jobId, validOnly: true }) as { ok: true; jobId: string };
+    await runTransfer(started.jobId);
+    const theirs = await open(clerk, `${MINE}/${id}`);
+    expect(text(theirs)).toContain(why);
+    expect(text(theirs)).toContain('300.00');
+    expect(theirs).not.toContain('360.00');
+
+    // A transaction HR deletes later is not called transferred any more, on either page.
+    const [{ id: txnId }] = await w.txns(other.id);
+    for (const html of [await open(adminA, `${REVIEW}/${id}`), theirs]) expect(html).not.toContain('data-line-removed');
+    await deleteIndividualTxn(adminA, { id: txnId });
+    for (const html of [await open(adminA, `${REVIEW}/${id}`), await open(clerk, `${MINE}/${id}`)]) expect(text(html)).toContain('Removed from Individual Transaction');
+  });
+
+  it('offers to record a transfer that wrote every row but stopped before saying so (stage 2)', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    const gone = await w.login('Fictional Administrator Leaving', 'hr_admin');
+    const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00')] });
+    await w.confirm(gone, id);
+    const { jobId: checkId } = await check(gone, id);
+    const { jobId } = await startSubmissionTransfer(gone, { id, expectedVersion: await versionOf(id), checkId });
+    const [job] = await owner.client`select * from bulk_job where id = ${jobId}::uuid`;
+    const [line] = (await getSubmission(gone, id))!.lines;
+    await withTenant(gone, (tx) => payrollTxnSubmissionTransferJobHandler.applyStepTx!(tx, gone, job as never, { payload: { lineId: line.id } } as never, new Map()));
+    await owner.client`delete from role_assignment where app_user_id = ${gone.userId}::uuid`;
+    await runTransfer(jobId);
+    // The payroll was closed meanwhile: recording what happened needs no open payroll.
+    await w.run({ status: 'closed' });
+    const page = await open(adminA, `${REVIEW}/${id}`);
+    expect(text(page)).toContain('Every row is in Individual Transaction, but the transfer stopped before its result was recorded.');
+    expect(/<button[^>]*data-check="record"[^>]*>/.exec(page)?.[0]).not.toContain('disabled=""');
+    for (const button of ['data-return', 'data-close-rest', 'data-transfer="']) expect(page, button).not.toContain(button);
+    state.session = adminA;
+    expect(await submissionReviewAction({ op: 'check', id, expectedVersion: await versionOf(id) })).toMatchObject({ ok: true });
+    expect(await statusOf(id)).toBe('transferred');
+    expect(await open(adminA, `${REVIEW}/${id}`)).not.toContain('data-transfer-panel');
+  });
 
   it('shows a Master Person the header and nothing else', async () => {
     await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], masterIds: [master.userId], name: 'Fictional sites' });

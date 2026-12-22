@@ -11,7 +11,9 @@
  *  1. reads the row and its submission again: the submission must still take a transfer, the caller still review the
  *     company, and the row be neither stamped with a transaction (a step run twice does nothing) nor closed;
  *  2. prices it exactly as the Individual Transaction screen does: a Pay Item whose rule prices the entry
- *     (core/pay-components.ts deriveIndividualTxnAmountTx) is written with that price, otherwise the keyed amount;
+ *     (core/pay-components.ts deriveIndividualTxnAmountTx) is written with that price, otherwise the keyed amount. A row
+ *     whose keyed amount is not that price is refused, never corrected; so is one whose amount is no longer what the check
+ *     recorded, or whose Pay Item could not be submitted any more (payItemEntry: archived, or paid by Pay Formula Builder);
  *  3. writes it through core/payroll-individual-txn.ts createIndividualTxnsBulkTx, the save Individual Transaction
  *     uses, so every existing check applies (Pay Item, company, payroll month and cycle, closed run, exclusion, last day),
  *     into the cycle chosen on the submission, with source 'submission' and the row's id as its source reference. payroll_individual_txn_source_ref_uq makes a
@@ -24,16 +26,15 @@
  */
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
-import { actorOf, appendEvent } from '../db/events';
 import type { BulkJobHandler, BulkJobStepOutcome } from './bulk-job-worker';
 import type { BulkJobRow } from './bulk-job';
 import { deriveIndividualTxnAmountTx } from './pay-components';
 import { checkIndividualTxnRowsTx, createIndividualTxnsBulkTx } from './payroll-individual-txn';
 import { pgSqlState } from '../lib/db-error';
-import { SUBMISSION_IMPORT_JOB_CHUNK, SUBMISSION_MAX_LINES, isTransferable, type SubmissionStatus, type TransferProblem } from '../lib/payroll-txn-submission-model';
+import { SUBMISSION_AMOUNT_MAX, SUBMISSION_IMPORT_JOB_CHUNK, SUBMISSION_MAX_LINES, isTransferable, sameAmount, type SubmissionStatus, type TransferProblem } from '../lib/payroll-txn-submission-model';
 import {
   PAYROLL_TXN_SUBMISSION_CHECK_JOB, PAYROLL_TXN_SUBMISSION_IMPORT_JOB, PAYROLL_TXN_SUBMISSION_TRANSFER_JOB, applySubmissionImportChunkTx, finalizeSubmissionImport,
-  finishSubmissionCheck, prepareSubmissionImport,
+  finishSubmissionCheck, payItemEntry, prepareSubmissionImport, writeTransferOutcomeTx,
   type SubmissionImportChunk,
 } from './payroll-txn-submission';
 
@@ -42,9 +43,22 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TRANSIENT = new Set(['40001', '40P01', '55P03', '53300', '57P03']);
 const KIND_TO_TXN: Record<string, 'earning' | 'deduction' | undefined> = { allowance: 'earning', non_payable: 'earning', deduction: 'deduction' };
 
+/** A refusal of this module's own, before the writer is asked. */
+class RowRefusedError extends Error {
+  constructor(readonly code: TransferProblem) { super(`Row refused: ${code}`); this.name = 'RowRefusedError'; }
+}
+/** What stops a row from being written with this amount, for the check and the transfer alike. `amount` is its Pay Item's
+ *  price, or what was typed where nothing prices it. A typed amount that is not the price is HR's to settle: neither wins. */
+function amountProblem(typed: string | null, amount: number): TransferProblem | null {
+  if (!(amount <= SUBMISSION_AMOUNT_MAX)) return 'amountTooLarge';
+  return typed != null && !sameAmount(typed, amount) ? 'amountDiffers' : null;
+}
+
 /** The reason code stamped on a refused row (shown translated; never an amount or a person). */
 export function transferErrorCode(e: unknown): TransferProblem {
+  if (e instanceof RowRefusedError) return e.code;
   const state = pgSqlState(e);
+  if (state === '22003') return 'amountTooLarge';
   if (state === '42501') return 'forbidden';
   if (state === '23514' || state === '22P02') return 'invalid';
   const name = e instanceof Error ? e.name : '';
@@ -64,11 +78,14 @@ export function transferErrorCode(e: unknown): TransferProblem {
 
 type LineRow = { id: string; submission_id: string; company_id: string; employment_id: string; component_id: string; txn_date: string; unit: string | null;
   quantity: string | null; amount: string | null; remarks: string | null; txn_id: string | null; closed_at: Date | string | null; status: SubmissionStatus; pay_period: string; payroll_cycle_id: string | null;
-  reference: string; is_reviewer: boolean; kind: string };
+  reference: string; is_reviewer: boolean; checked_amount: string | null } & PayItemFacts;
+type PayItemFacts = Parameters<typeof payItemEntry>[0];
 
 async function applyLineTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, lineId: string): Promise<BulkJobStepOutcome> {
   const [line] = await tx.execute<LineRow>(sql`select l.id, l.submission_id, l.company_id, l.employment_id, l.component_id, l.txn_date::text as txn_date, l.unit,
-      l.quantity::text as quantity, l.amount::text as amount, l.remarks, l.txn_id, l.closed_at, x.status, x.pay_period, x.payroll_cycle_id, x.reference, p.kind::text as kind,
+      l.quantity::text as quantity, l.amount::text as amount, l.remarks, l.txn_id, l.closed_at, x.status, x.pay_period, x.payroll_cycle_id, x.reference, p.kind::text as kind, p.rule, p.archived_at is not null as archived,
+      (select c.amount::text from payroll_txn_submission_check k join payroll_txn_submission_check_line c on c.submission_id = k.submission_id and c.job_id = k.job_id
+        where k.submission_id = l.submission_id and k.transfer_job_id = ${job.id}::uuid and c.line_id = l.id and c.problem is null) as checked_amount,
       x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) as is_reviewer
     from payroll_txn_submission_line l join payroll_txn_submission x on x.id = l.submission_id join pay_component p on p.id = l.component_id
     where l.id = ${lineId}::uuid and l.tenant_id = ${ctx.tenantId}::uuid for update of l`);
@@ -82,7 +99,7 @@ async function applyLineTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, lineId:
       transferred_at = ${fields.txnId ? sql`now()` : sql`null`}, transfer_error = ${fields.error ?? null}, updated_at = now() where id = ${line.id}::uuid`);
   };
   const kind = KIND_TO_TXN[line.kind];
-  if (!kind) { await stamp({ error: 'payItem' }); return { result: { o: 'failed', r: 'payItem' }, counters: { failed: 1 } }; }
+  if (!kind || !payItemEntry(line)) { await stamp({ error: 'payItem' }); return { result: { o: 'failed', r: 'payItem' }, counters: { failed: 1 } }; }
   const quantity = line.quantity == null ? null : Number(line.quantity);
   try {
     const ids = await tx.transaction(async (sp) => {
@@ -90,6 +107,8 @@ async function applyLineTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, lineId:
         payPeriod: line.pay_period, quantity, unit: line.unit, effectiveDate: line.txn_date, profileDailyRate: 'lump' });
       const amount = priced.derived ? priced.amount : line.amount == null ? null : Number(line.amount);
       if (amount == null || !(amount > 0)) throw Object.assign(new Error('The Pay Item did not price this row.'), { name: 'AmountNotPositiveError' });
+      const problem = amountProblem(line.amount, amount) ?? (line.checked_amount != null && sameAmount(line.checked_amount, amount) ? null : 'priceChanged');
+      if (problem) throw new RowRefusedError(problem);
       const written = await createIndividualTxnsBulkTx(sp, ctx, {
         companyId: line.company_id, payPeriod: line.pay_period, employmentIds: [line.employment_id], refuseAfterLeavingDate: true, entry: 'lump',
         // The cycle chosen on the submission: the writer puts the row in that cycle's run and refuses a cycle that is not the company's.
@@ -153,7 +172,8 @@ export const payrollTxnSubmissionTransferJobHandler: BulkJobHandler<Step> = {
     return { result: outcome, counters };
   },
   // The job stopped before it could finish (its budget ran out, or it was cancelled): the rows it did transfer are on
-  // record, so the submission says what happened. Without the person's access any more, the next check and transfer do.
+  // record, so the submission says what happened. Without the person's access any more, the next action of another payroll
+  // administrator does (core/payroll-txn-submission.ts recordMissedOutcomeTx).
   async settle(ctx, job, unit) {
     if (job.state === 'completed' || !ctx) return;
     await withTenant(ctx, async (tx) => { await unit.fenceTx(tx); await recordTransferOutcomeTx(tx, ctx, job); });
@@ -164,8 +184,7 @@ type TransferOutcome = { submissionId: string; status: SubmissionStatus | null; 
 /** What a transfer came to, recorded once per transfer on the submission, its rows, its history and one event. */
 async function recordTransferOutcomeTx(tx: Tx, ctx: SessionContext, job: BulkJobRow): Promise<TransferOutcome> {
   const submissionId = submissionIdOf(job);
-  const [x] = await tx.execute<{ id: string; tenant_id: string; company_id: string; submitted_by: string; pay_period: string; reference: string; status: SubmissionStatus;
-    version: number; round: number; company: string | null; last_action: string | null }>(sql`
+  const [x] = await tx.execute<Parameters<typeof writeTransferOutcomeTx>[2] & { last_action: string | null }>(sql`
     select x.id, x.tenant_id, x.company_id, x.submitted_by, x.pay_period, x.reference, x.status, x.version, x.round,
       (select c.legal_name from company c where c.id = x.company_id) as company,
       (select a.action from payroll_txn_submission_action a where a.submission_id = x.id order by a.created_at desc, a.id desc limit 1) as last_action
@@ -182,19 +201,8 @@ async function recordTransferOutcomeTx(tx: Tx, ctx: SessionContext, job: BulkJob
     from payroll_txn_submission_line where submission_id = ${x.id}::uuid`);
   const counts = { rows: Number(n?.total ?? 0), transferred: Number(n?.done ?? 0), failed: Number(n?.failed ?? 0) };
   if (!due) return { submissionId, status: x.status, ...counts };
-  const next: SubmissionStatus = counts.transferred === counts.rows ? 'transferred' : counts.transferred > 0 ? 'partly_transferred' : 'transfer_failed';
-  await tx.execute(sql`update payroll_txn_submission set status = ${next}, version = version + 1, updated_at = now(),
-      transferred_by = ${counts.transferred > 0 ? sql`${ctx.userId ?? null}::uuid` : sql`transferred_by`}, transferred_at = ${next === 'transferred' ? sql`now()` : sql`transferred_at`}
-    where id = ${x.id}::uuid and version = ${x.version}`);
-  await tx.execute(sql`insert into payroll_txn_submission_action (tenant_id, submission_id, company_id, submitter_user_id, action, actor_user_id, actor_name, round, counts)
-    values (${x.tenant_id}::uuid, ${x.id}::uuid, ${x.company_id}::uuid, ${x.submitted_by}::uuid, ${next},
-      ${ctx.userId}::uuid, (select left(pe.full_name, 300) from app_user u join person pe on pe.id = u.person_id where u.id = ${ctx.userId}::uuid),
-      ${x.round}, ${JSON.stringify(counts)}::jsonb)`);
-  await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'payroll-txn-submission', aggregateId: x.id, eventType: `payroll.txn-submission.${next.replace(/_/g, '-')}`,
-    actor: actorOf(ctx), payload: { companyId: x.company_id, ...(x.company ? { company: x.company } : {}), payPeriod: x.pay_period, reference: x.reference, round: x.round, counts, jobId: job.id,
-      // Plan point 7: the submitter is told only when this transfer changed the status (a retry that moves nothing new is silent).
-      notify: counts.transferred > 0 && next !== x.status } });
-  return { submissionId, status: next, ...counts };
+  const { status } = await writeTransferOutcomeTx(tx, ctx, x, counts, job.id);
+  return { submissionId, status, ...counts };
 }
 
 // ── Check before transfer (stage 2) ─────────────────────────────────────────────────────────────────────────────────
@@ -206,9 +214,10 @@ type CheckStep = { from: number; to: number };
  * Board 6e7d2d2f (plan revision 2, stage 2) — "Check before transfer" as the bulk-job kind 'payroll_txn_submission_check'
  * (migration 10490, default lane). Admission is core/payroll-txn-submission.ts startSubmissionCheck, which names the job on
  * the submission's check record. It WRITES NO PAYROLL ROW: each step asks core/payroll-individual-txn.ts
- * checkIndividualTxnRowsTx what the Individual Transaction writer would answer for a chunk of rows, looks for Individual
- * Transaction rows HR keyed meanwhile (same employee, Pay Item and amount, or quantity where the Pay Item prices it), and
- * records both on the check's own rows, which only the company's payroll administrators read. A check replaced by a newer
+ * checkIndividualTxnRowsTx what the Individual Transaction writer would answer for a chunk of rows, adds the transfer's own
+ * refusals (payItemEntry, amountProblem), looks for Individual Transaction rows HR keyed meanwhile (same employee, Pay Item
+ * and the amount the row would be written with, or its quantity where it has none), and records both on the check's own
+ * rows, which only the company's payroll administrators read. A check replaced by a newer
  * one, or whose submission changed since, records nothing more. The transfer decides every row again.
  */
 export const payrollTxnSubmissionCheckJobHandler: BulkJobHandler<CheckStep> = {
@@ -240,40 +249,46 @@ export const payrollTxnSubmissionCheckJobHandler: BulkJobHandler<CheckStep> = {
     const submissionId = submissionIdOf(job), { from, to } = step.payload ?? {};
     if (!Number.isInteger(from) || !Number.isInteger(to)) throw new Error('This check is not valid. Start it again.');
     const lines = await tx.execute<{ id: string; company_id: string; employment_id: string; component_id: string; txn_date: string; unit: string | null; quantity: string | null;
-      amount: string | null; pay_period: string; payroll_cycle_id: string | null; same_txn_id: string | null }>(sql`
-      with rows as materialized (
-        select l.id, l.line_no, l.tenant_id, l.company_id, l.employment_id, l.component_id, l.txn_date, l.unit, l.quantity, l.amount, x.pay_period, x.payroll_cycle_id
-        from payroll_txn_submission_check k join payroll_txn_submission x on x.id = k.submission_id and x.version = k.submission_version
-        join payroll_txn_submission_line l on l.submission_id = x.id
-        where k.submission_id = ${submissionId}::uuid and k.job_id = ${job.id}::uuid and k.tenant_id = ${ctx.tenantId}::uuid
-          and x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) and l.txn_id is null and l.closed_at is null
-          and l.line_no between ${from} and ${to}
-      ), keyed as materialized (
-        select t.id, t.employment_id, t.component_id, t.amount, t.quantity, t.created_at from payroll_individual_txn t
-        where t.tenant_id = ${ctx.tenantId}::uuid and t.employment_id in (select employment_id from rows) and t.component_id is not null
-          and (t.batch_id in (select b.id from payroll_batch b where b.tenant_id = ${ctx.tenantId}::uuid and (b.company_id, b.pay_period) in (select company_id, pay_period from rows))
-            or (t.batch_id is null and (t.company_id, t.pay_period) in (select company_id, pay_period from rows)))
-      )
-      select r.id, r.company_id, r.employment_id, r.component_id, r.txn_date::text as txn_date, r.unit, r.quantity::text as quantity, r.amount::text as amount, r.pay_period,
-        r.payroll_cycle_id, (select t.id from keyed t where t.employment_id = r.employment_id and t.component_id = r.component_id
-          and case when r.amount is not null then t.amount = r.amount else r.quantity is not null and t.quantity = r.quantity end
-          order by t.created_at, t.id limit 1) as same_txn_id
-      from rows r order by r.line_no`);
+      amount: string | null; pay_period: string; payroll_cycle_id: string | null } & PayItemFacts>(sql`
+      select l.id, l.company_id, l.employment_id, l.component_id, l.txn_date::text as txn_date, l.unit, l.quantity::text as quantity, l.amount::text as amount, x.pay_period,
+        x.payroll_cycle_id, p.kind::text as kind, p.rule, p.archived_at is not null as archived
+      from payroll_txn_submission_check k join payroll_txn_submission x on x.id = k.submission_id and x.version = k.submission_version
+      join payroll_txn_submission_line l on l.submission_id = x.id join pay_component p on p.id = l.component_id
+      where k.submission_id = ${submissionId}::uuid and k.job_id = ${job.id}::uuid and k.tenant_id = ${ctx.tenantId}::uuid
+        and x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) and l.txn_id is null and l.closed_at is null
+        and l.line_no between ${from} and ${to} order by l.line_no`);
     if (!lines.length) return { result: { o: 'skipped', r: 'superseded' }, counters: {} };
     const num = (v: string | null) => (v == null ? null : Number(v));
-    const found = await checkIndividualTxnRowsTx(tx, ctx, { companyId: lines[0].company_id, payPeriod: lines[0].pay_period, intendedCycleId: lines[0].payroll_cycle_id,
+    const { company_id: companyId, pay_period: payPeriod } = lines[0];
+    const found = await checkIndividualTxnRowsTx(tx, ctx, { companyId, payPeriod, intendedCycleId: lines[0].payroll_cycle_id,
       rows: lines.map((l) => ({ employmentId: l.employment_id, componentId: l.component_id, txnDate: l.txn_date, amount: num(l.amount), quantity: num(l.quantity), unit: l.unit })) });
     const answers = lines.map((l, i) => {
       const r = found[i];
       if (!r.ok) { const state = pgSqlState(r.error); if (state && TRANSIENT.has(state)) throw r.error; }
-      return { line_id: l.id, problem: r.ok ? null : transferErrorCode(r.error), amount: r.ok ? r.amount.toFixed(2) : l.amount, same_txn_id: l.same_txn_id };
+      const problem = !payItemEntry(l) ? 'payItem' : r.ok ? amountProblem(l.amount, r.amount) : transferErrorCode(r.error);
+      // The calculated amount is kept where the row can be written with it, and beside a typed one that differs from it.
+      return { line_id: l.id, employment_id: l.employment_id, component_id: l.component_id, quantity: l.quantity, problem,
+        amount: r.ok && (!problem || problem === 'amountDiffers') ? r.amount.toFixed(2) : l.amount };
     });
-    await tx.execute(sql`insert into payroll_txn_submission_check_line (line_id, submission_id, tenant_id, company_id, job_id, problem, amount, same_txn_id)
-      select a.line_id, ${submissionId}::uuid, ${ctx.tenantId}::uuid, ${lines[0].company_id}::uuid, ${job.id}::uuid, a.problem, a.amount, a.same_txn_id
-      from jsonb_to_recordset(${JSON.stringify(answers)}::jsonb) a(line_id uuid, problem text, amount numeric, same_txn_id uuid)
-      on conflict (line_id) do update set job_id = excluded.job_id, problem = excluded.problem, amount = excluded.amount, same_txn_id = excluded.same_txn_id`);
-    const invalid = answers.filter((a) => a.problem).length;
-    return { result: { o: 'checked' }, counters: { valid: answers.length - invalid, invalid, same: answers.filter((a) => a.same_txn_id).length } };
+    const [n] = await tx.execute<{ invalid: number; same: number }>(sql`with found as materialized (
+        select * from jsonb_to_recordset(${JSON.stringify(answers)}::jsonb) a(line_id uuid, employment_id uuid, component_id uuid, quantity numeric, problem text, amount numeric)
+      ), keyed as materialized (
+        select t.id, t.employment_id, t.component_id, t.amount, t.quantity, t.created_at from payroll_individual_txn t
+        where t.tenant_id = ${ctx.tenantId}::uuid and t.employment_id in (select employment_id from found) and t.component_id is not null
+          and (t.batch_id in (select b.id from payroll_batch b where b.tenant_id = ${ctx.tenantId}::uuid and b.company_id = ${companyId}::uuid and b.pay_period = ${payPeriod})
+            or (t.batch_id is null and t.company_id = ${companyId}::uuid and t.pay_period = ${payPeriod}))
+      ), put as (
+        insert into payroll_txn_submission_check_line (line_id, submission_id, tenant_id, company_id, job_id, problem, amount, same_txn_id)
+        select f.line_id, ${submissionId}::uuid, ${ctx.tenantId}::uuid, ${companyId}::uuid, ${job.id}::uuid, f.problem, f.amount,
+          (select t.id from keyed t where t.employment_id = f.employment_id and t.component_id = f.component_id
+            and case when f.amount is not null then t.amount = f.amount else f.quantity is not null and t.quantity = f.quantity end
+            order by t.created_at, t.id limit 1)
+        from found f
+        on conflict (line_id) do update set job_id = excluded.job_id, problem = excluded.problem, amount = excluded.amount, same_txn_id = excluded.same_txn_id
+        returning problem, same_txn_id
+      ) select count(problem)::int as invalid, count(same_txn_id)::int as same from put`);
+    const invalid = Number(n?.invalid ?? 0);
+    return { result: { o: 'checked' }, counters: { valid: answers.length - invalid, invalid, same: Number(n?.same ?? 0) } };
   },
   async finalize(ctx, job) {
     const result = await finishSubmissionCheck(ctx, { id: job.id, submissionId: submissionIdOf(job) });
