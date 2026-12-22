@@ -5,7 +5,7 @@
  *
  *  - a clock-out the employee still makes frees the day;
  *  - the employee's own complete clockings, put back as the Restore button does, free it and are paid;
- *  - without clock times, approved unclocked work frees it and is paid, where the setting allows it and overtime was worked;
+ *  - without clock times, approved unclocked work frees it and is paid, where the setting is on Auto and allows it and overtime was worked;
  *  - adding, correcting or importing a clock time, or saving the day again, does not free it.
  *
  * Everyone works 09:00 to 18:00 at RM 12 an hour × 1.5. Real PostgreSQL, settings, clockings, requests and payslips. All names are invented.
@@ -14,9 +14,10 @@ import {and,eq,sql} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
-import {canSubmitUnclockedAttendanceWork,checkIn,checkOut,requestAttendanceCorrection} from '../core/attendance';
+import {checkIn,checkOut,requestAttendanceCorrection} from '../core/attendance';
 import {attendanceClockData} from '../core/attendance-clock-data';
 import {commitClockingImport} from '../core/attendance-clocking-import';
+import {canSubmitUnclockedAttendanceWork} from '../packs/attendance/service';
 import {BUILTIN_MAPPING_ID} from '../lib/clocking-file';
 import {closeAll,migrateTestDb,owner,type Base} from './harness';
 import type {Approver} from './helpers/auto-preplanned-fixture';
@@ -113,8 +114,8 @@ describe('clock times the overtime calculation cannot use',()=>{
   expect(await steps.paid(who,YESTERDAY,batch)).toBe('13.50');
  },300_000);
 
- it('a setting that does not allow overtime without clocking refuses the unclocked work, as the text says',async()=>{
-  await steps.intersect({autoMethod:'actual'});await inForceSinceBefore();
+ it.each([['Auto without that box',{autoMethod:'actual'}],['Manual with that box',{approval:'manual',autoMethod:'actual',allowBackdatedWithoutClock:true}]] as const)('%s refuses the unclocked work, as the text says',async(_,over)=>{
+  await steps.intersect(over);await inForceSinceBefore();
   const who=await payableWorker(b,ctx,shiftId,'Fictional Not Allowed');
   await clockOnSetting(b,ctx,who.employmentId,YESTERDAY,'in','09:00:00');
   await changeClocks(who.employmentId,YESTERDAY,()=>[]);

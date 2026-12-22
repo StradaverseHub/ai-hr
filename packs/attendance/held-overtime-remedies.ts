@@ -11,7 +11,7 @@
  *  - 'clock'    a clock-in or clock-out is missing, or a clock time is not the employee's own: HR entered or corrected it, or a clocking
  *               file brought it. A dated Overtime Setting counts captured clockings only (policy-clock-input.ts, ADR-0134), so adding
  *               or correcting a time leaves the day held. The employee's own complete clockings, put back, free it; so does unclocked
- *               work, which needs a day without clockings and a setting that allows it. Not said while that work waits: 'decide' is;
+ *               work, which needs a day without clockings and an Auto setting that allows it. Not said while that work waits: 'decide' is;
  *  - 'range'    the day's minutes lie beyond the last range of its Overtime Pattern (94b2edd0), as the current calculation recorded;
  *               that is the one from before the clock times changed while 'clock' fits, so it is not said then.
  *               Only a company that takes its rules from patterns has it. A changed pattern never starts in the past, so it counts
