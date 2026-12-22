@@ -355,15 +355,15 @@ export default async function LeaveConfigTypesPage({
       leaveRuleEmployeeLabels(s, namedEmployees),
       approvalTemplateLabels(),
     ]);
-    const orLabel = approvalLabels.preview.orLabel;
+    const words = approvalLabels.words;
     rulesData = {
       ...catalogue,
       active: true,
       adminCompanyIds: rulesView.adminCompanyIds,
       templates: templates.map((x) => ({ id: x.id, name: x.name, active: x.active, isTenantDefault: x.isTenantDefault,
-        summary: levelsSummary(x, approvalLabels.kindLabels, orLabel, () => null) })),
+        summary: levelsSummary(x, approvalLabels.kindLabels, words, () => null) })),
       employees,
-      fallbackSummary: levelsSummary({ levels: [...LEAVE_APPROVAL_FALLBACK_CHAIN] }, approvalLabels.kindLabels, orLabel, () => null),
+      fallbackSummary: levelsSummary({ levels: [...LEAVE_APPROVAL_FALLBACK_CHAIN] }, approvalLabels.kindLabels, words, () => null),
       previewLabels: approvalLabels.preview,
     };
   }
