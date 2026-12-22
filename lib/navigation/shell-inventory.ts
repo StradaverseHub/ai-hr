@@ -516,8 +516,11 @@ export const ADDITIONAL_ROWS: ChildItem[] = [
     // Recruitment slice 7: Refer a candidate, for a person with an active employment in a company with Recruitment
     // (canSeeChild reads referralPortal from app/layout.tsx, answered by app.recruitment_referral_eligible).
     {href:'/me/referrals',labelKey:'myReferrals',icon:UserRoundPlus,ownedSubpaths:['/me/referrals']},
-    // 6e7d2d2f — Payroll › Transaction Submission, for payroll administrators and for the non-HR submitters and reviewers
-    // they name (canSeeChild reads payrollSubmissionAccess from app/layout.tsx).
+    // 6e7d2d2f — Payroll › My Payroll Transaction Submission, for the submitters and Master Persons a payroll administrator
+    // names (canSeeChild reads myPayrollSubmissionAccess from app/layout.tsx).
+    {href:'/payroll/my-transaction-submission',labelKey:'myPayrollTransactionSubmission',icon:Receipt,ownedSubpaths:['/payroll/my-transaction-submission']},
+    // 6e7d2d2f — Payroll › Transaction Submission, the HR review of what they send, for payroll administrators
+    // (canSeeChild reads payrollSubmissionAccess from app/layout.tsx).
     {href:'/payroll/transaction-submission',labelKey:'payrollTransactionSubmission',icon:Receipt,ownedSubpaths:['/payroll/transaction-submission']},
     {href:'/me/tax-relief',labelKey:'taxRelief',icon:Receipt},
     {href:'/me/tp3',labelKey:'myTp3',icon:Receipt},

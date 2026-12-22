@@ -250,8 +250,10 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // (app.recruitment_referral_eligible); no role or tenant-wide module says who that is.
  '/me/referrals',
  '/me/referrals/mine',
- // 6e7d2d2f — Payroll › Transaction Submission admits a login by its own submitter grant or reviewer row for a company
- // (app.payroll_txn_submit_company_ids / app.payroll_txn_review_company_ids, 10180); no role or tenant-wide module says who.
+ // 6e7d2d2f — Payroll › My Payroll Transaction Submission admits a login by the configurations it is named in
+ // (app.payroll_txn_my_page_available, 10460); no role or tenant-wide module says who. The other addresses open the
+ // caller's own view of the same submissions (HR review and settings for payroll administrators).
+ '/payroll/my-transaction-submission',
  '/payroll/transaction-submission',
  '/payroll/transaction-submission/review',
  '/payroll/transaction-submission/settings',

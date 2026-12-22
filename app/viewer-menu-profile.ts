@@ -1,7 +1,7 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '@/db/client';
-import { canManagePayroll, isAdmin } from '@/lib/authz';
+import { isAdmin } from '@/lib/authz';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import { readShellNavigationAccess } from '@/core/shell-navigation-access';
@@ -72,8 +72,9 @@ async function keyed<T>(
 export function viewerMenuProfile(session: SessionContext, version: Promise<string | null>): Promise<ViewerMenuProfile> {
   const lifecycleEnabled = isModuleEnabledOrFalse(session, 'lifecycle');
   const rewardsEnabled = isModuleEnabledOrFalse(session, 'rewards');
-  // 6e7d2d2f: a payroll administrator always sees Transaction Submission; anyone else is asked in the same statement.
-  const payrollSubmissionHint = isModuleEnabledOrFalse(session, 'payroll') && !canManagePayroll(session);
+  // 6e7d2d2f: whether My Payroll Transaction Submission has anything for the viewer, asked in the same statement. The HR
+  // review entry needs no read: it follows payroll administration (app/layout.tsx).
+  const payrollSubmissionHint = isModuleEnabledOrFalse(session, 'payroll');
   return keyed('menu', session, '', version, async () => {
     let degraded = false;
     const [shellAccess, rewardDestinations, lifecycleNavigation, offboardingPostingsAccess] = await Promise.all([

@@ -85,6 +85,7 @@ export const PAYROLL_NAV_PHASE: Readonly<Record<string, number>> = {
   '/payroll/exclusion': 1,
   '/payroll/transactions': 2,
   // 6e7d2d2f — Transaction Submission is keying of payroll inputs by non-HR submitters, reviewed into Individual Transaction.
+  '/payroll/my-transaction-submission': 2,
   '/payroll/transaction-submission': 2,
   // 6d72816e — staff loans are a payroll INPUT: a recurring deduction reserved onto a regular draft
   // run (ADR-0060, core/loans.ts). Same phase as the other transaction keying screens.
