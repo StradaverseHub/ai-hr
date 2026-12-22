@@ -17,7 +17,8 @@
  *  4. None of its tools open: one plain line, and no provider call, allowance or accounting row.
  *  5. Off (either setting, or the contract not approved): one plain line, no provider call.
  *  6. Statements: Run sends no more than the same question asked in the floating chat plus the saved-ask read, and takes
- *     no exclusive lock; a ceiling for each write. */
+ *     no lock of its own: the read none, Run only the Ask turn's own, never the Access configuration lock's write mode; a
+ *     ceiling for each write. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
@@ -104,7 +105,9 @@ type Step=(args:ConverseArgs,index:number)=>Partial<ConverseResult>;
 const sent:ConverseArgs[]=[];
 function script(steps:readonly Step[]){
  sent.length=0;
- return vi.spyOn(openrouterAdapter,'converse').mockImplementation(async(_cfg,args)=>{
+ // spyOn hands back the spy already in place: its earlier calls are cleared so each script counts its own.
+ const spy=vi.spyOn(openrouterAdapter,'converse');spy.mockClear();
+ return spy.mockImplementation(async(_cfg,args)=>{
   const index=sent.length;sent.push(JSON.parse(JSON.stringify(args)));
   const step=steps[index]??(()=>final('Script ended.'));
   return{text:'',toolCalls:[],stop:'tool_use',usage:{inputTokens:120,outputTokens:30,cachedInputTokens:0},usageReported:true,...step(args,index)};
@@ -128,6 +131,10 @@ const NO_TOOLS='None of this ask\'s tools are open to you.',NOT_AVAILABLE='Saved
 const counted=(statements:readonly {sql:string}[])=>statements.filter(statement=>!/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(statement.sql));
 /** A row or table lock, and the exclusive advisory lock (the Access configuration lock's write mode). */
 const LOCKING=/\bfor\s+(?:no\s+key\s+)?(?:update|share)\b|\block\s+table\b/i,EXCLUSIVE=/pg_(?:try_)?advisory_xact_lock\(/i;
+const ID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+/** Each lock a statement takes, as its text and its parameters with ids blanked: the same lock whoever takes it. */
+const locks=(statements:readonly {sql:string;params:readonly unknown[]}[])=>statements.filter(row=>EXCLUSIVE.test(row.sql)||LOCKING.test(row.sql))
+ .map(row=>(row.sql.replace(/\s+/g,' ').trim()+' '+JSON.stringify(row.params)).replace(ID,':id')).sort();
 
 function secrets(){
  vi.stubEnv('AI_CONFIG_SECRET','fictional-saved-ask-passphrase-0123456789');
@@ -351,7 +358,7 @@ describe('Run',()=>{
 });
 
 describe('statements',()=>{
- it('sends no more than the same question in the floating chat plus the saved-ask read, and takes no exclusive lock',async()=>{
+ it('sends no more than the same question in the floating chat plus the saved-ask read, and takes no lock of its own',async()=>{
   const teamId=await newTeam([worker]);
   const askId=await addAsk(teamId,['leave.balance','leave.team_away']);
   const steps=()=>script([()=>call('read',{name:'leave.balance'}),()=>final('Here is your leave balance.')]);
@@ -377,6 +384,13 @@ describe('statements',()=>{
   expect(read.transactions).toBe(1);
   expect(count(run.statements)).toBeLessThanOrEqual(count(typed.statements)+count(read.statements));
   expect(run.transactions).toBeLessThanOrEqual(typed.transactions+read.transactions);
-  for(const statement of [...run.statements,...read.statements]){expect(statement.sql).not.toMatch(EXCLUSIVE);expect(statement.sql).not.toMatch(LOCKING);}
+  // The saved-ask read takes no lock at all. Run takes only the locks the same typed question takes (the Ask turn's
+  // own), and never the Access configuration lock in its exclusive (write) mode.
+  console.log('SAVED_ASK_RUN_LOCKS '+JSON.stringify({typed:locks(typed.statements),run:locks(run.statements)}));
+  expect(locks(read.statements)).toEqual([]);
+  const typedLocks=locks(typed.statements);
+  for(const lock of locks(run.statements)){const at=typedLocks.indexOf(lock);expect(at,lock).toBeGreaterThanOrEqual(0);typedLocks.splice(at,1);}
+  const accessKey='access-configuration:'+b.tenantId;
+  for(const statement of run.statements)if(EXCLUSIVE.test(statement.sql))expect(statement.params,statement.sql).not.toContain(accessKey);
  },120_000);
 });

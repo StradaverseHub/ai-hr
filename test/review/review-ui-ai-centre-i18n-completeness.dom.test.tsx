@@ -174,7 +174,9 @@ describe('AI centre catalogue completeness', () => {
       // AI-native P1-4: the agent that runs a loop (aiCentre.teams.runBy).
       agent: 'Preparer',
       // AI-native P2-3: the team whose agents a list names (aiCentre.teams.agentsOf).
-      team: 'Employee service team' };
+      team: 'Employee service team',
+      // AI-native P4-4: a saved ask's instruction and its tools' titles (aiCentre.teams.asks.*Named and toolsList).
+      instruction: 'Which leave requests wait for a decision this week?', tools: 'Leave to approve, Who is away' };
     for (const key of Object.keys(flat(messages))) t(key as never, values as never);
     expect(errors).toEqual([]);
   });
