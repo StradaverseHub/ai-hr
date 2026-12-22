@@ -14,7 +14,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
 import { anyUuid } from '../db/sql-arrays';
-import { actorDisplayNamesTx } from './actor-display-names';
+import { actorDisplayNameSql } from './actor-display-names';
 import { assignment, company, department, employment, entitlementTemplate, jobGrade, leaveAdjustmentBatch, leaveApprovalStep, leaveBfImportRun, leaveCancellationRequest, leaveLedger, leaveRequest, leaveType, person, position } from '../db/schema';
 import { deriveEmploymentStatus, type EmploymentStatus } from './employment-status';
 import {
@@ -225,14 +225,15 @@ async function detailRecords(
 ): Promise<LeaveManagementDetailRecords> {
   const limit = LEAVE_MANAGEMENT_RECORD_LIMIT + 1;
   const owned = sql`exists (select 1 from ${employment} e where e.id = ${selection.employmentId}::uuid and ${anyUuid(sql`e.company_id`, selection.companyIds)})`;
-  // 0bf0b3f9 D3 option A: the maker and reverser are read as login ids and named below by one app.actor_display_names
-  // call, not by joining app_user to person under the administrator's row security.
-  const adjustmentRows = await tx.execute<{
-    effectiveOn: string; days: string; reason: string | null; enteredAt: string; madeById: string | null; madeAt: string | null;
-    reversedById: string | null; reversedAt: string | null; fromAdjustment: boolean; batchId: string | null;
+  // 0bf0b3f9 D3 option A: the maker and reverser are named through app.actor_display_names inside this statement
+  // (actorDisplayNameSql), not by joining app_user to person under the administrator's row security, so the read costs
+  // the same statements whether or not the type has adjustments.
+  const adjustments = await tx.execute<{
+    effectiveOn: string; days: string; reason: string | null; enteredAt: string; madeBy: string | null; madeAt: string | null;
+    reversedBy: string | null; reversedAt: string | null; fromAdjustment: boolean; batchId: string | null;
   }>(sql`
     select l.effective_on::text as "effectiveOn", l.days::text as days, l.reason, l.created_at::text as "enteredAt",
-      ab.actor_user_id as "madeById", ab.created_at::text as "madeAt", ab.reversed_by_user_id as "reversedById", ab.reversed_at::text as "reversedAt",
+      ${actorDisplayNameSql(sql`ab.actor_user_id`)} as "madeBy", ab.created_at::text as "madeAt", ${actorDisplayNameSql(sql`ab.reversed_by_user_id`)} as "reversedBy", ab.reversed_at::text as "reversedAt",
       (ab.id is not null) as "fromAdjustment", ab.id as "batchId"
     from ${leaveLedger} l
     left join ${leaveAdjustmentBatch} ab on ab.id = l.adjustment_batch_id
@@ -241,9 +242,6 @@ async function detailRecords(
     order by l.effective_on, l.created_at, l.id
     limit ${limit}
   `);
-  const adjustmentActors = await actorDisplayNamesTx(tx, adjustmentRows.flatMap((r) => [r.madeById, r.reversedById]));
-  const adjustmentActor = (id: string | null) => (id ? adjustmentActors.get(id.toLowerCase()) ?? null : null);
-  const adjustments = adjustmentRows.map(({ madeById, reversedById, ...r }) => ({ ...r, madeBy: adjustmentActor(madeById), reversedBy: adjustmentActor(reversedById) }));
   const applications = await tx.execute<{
     requestId: string; startDate: string; endDate: string; days: string; debited: string; status: string; externalReference: string | null;
   }>(sql`
@@ -528,8 +526,8 @@ type TakenRow = {
   startDate: string; endDate: string; days: string; unpaidDays: string | null; durationType: string; hours: string | null;
   fromTime: string | null; toTime: string | null; importedHistory: boolean; parentGroupId: string | null; externalReference: string | null;
   appliedOn: string; decidedAt: string | null; approver: string | null;
-  /** 0bf0b3f9 D3 option A: the deciding login, read only to name a decider whose person row is hidden from the reader. */
-  deciderUserId: string | null; deciderHidden: boolean;
+  /** 0bf0b3f9 D3 option A: the deciding login's name, read only for a decider whose person row is hidden from the reader. */
+  deciderName: string | null;
   ledger: { id: string; leaveTypeId: string; leaveType: string; days: string; effectiveOn: string }[] | null;
   perDates: { date: string; days: string }[] | null; hasPerDate: boolean;
 };
@@ -570,7 +568,9 @@ export async function leaveManagementTakenTx(
       r.decided_at::text as "decidedAt", dp.full_name as approver,
       -- 0bf0b3f9 D3 option A: the deciding login (written with the decision since 10140) names a decider whose
       -- employment/person row security hides; applications decided before 10140 carry no login and stay unnamed.
-      r.decided_by_user_id as "deciderUserId", (r.decided_by_employment_id is not null and dp.id is null) as "deciderHidden",
+      -- Named through app.actor_display_names inside this statement (actorDisplayNameSql), so the read costs the same
+      -- statements whether or not any decider is hidden.
+      case when r.decided_by_employment_id is not null and dp.id is null then ${actorDisplayNameSql(sql`r.decided_by_user_id`)} end as "deciderName",
       (select json_agg(json_build_object('id', l.id, 'leaveTypeId', l.leave_type_id, 'leaveType', blt.name, 'days', l.days::text,
           'effectiveOn', l.effective_on::text) order by l.created_at, l.id)
         from ${leaveLedger} l join ${leaveType} blt on blt.id = l.leave_type_id
@@ -590,9 +590,7 @@ export async function leaveManagementTakenTx(
   `);
   const more = rows.length > LEAVE_TAKEN_REQUEST_LIMIT;
   const kept = rows.slice(0, LEAVE_TAKEN_REQUEST_LIMIT);
-  // 0bf0b3f9 D3 option A: one app.actor_display_names call for the hidden deciders of this read (at most 1,000 rows).
-  const deciders = await actorDisplayNamesTx(tx, kept.filter((r) => r.deciderHidden).map((r) => r.deciderUserId));
-  const approverOf = (r: TakenRow) => r.approver ?? (r.deciderHidden && r.deciderUserId ? deciders.get(r.deciderUserId.toLowerCase()) ?? null : null);
+  const approverOf = (r: TakenRow) => r.approver ?? r.deciderName;
   const spans = kept
     .filter((r) => !r.hasPerDate && r.startDate !== r.endDate)
     .map((r) => ({ key: r.requestId, start: r.startDate, end: r.endDate, counting: r.counting, dayTypeInclusion: r.dayTypeInclusion }));
@@ -839,18 +837,15 @@ export async function leaveManagementHistoryDetailsTx(
   if (parts.length === 0) return null;
   const ids = parts.map((r) => r.id);
   // 0bf0b3f9 D3 option A: a step decider whose employment/person row security hides is named from the step's deciding
-  // login (decided_by_user_id, written since 10140) by one app.actor_display_names call; older steps stay unnamed.
-  const stepRows = await tx.execute<LeaveHistoryDetails['steps'][number] & { deciderUserId: string | null; deciderHidden: boolean }>(sql`
+  // login (decided_by_user_id, written since 10140) through app.actor_display_names inside this statement
+  // (actorDisplayNameSql); older steps stay unnamed.
+  const steps = await tx.execute<LeaveHistoryDetails['steps'][number]>(sql`
     select s.leave_request_id as "requestId", s.step_index as "stepIndex", s.approver_kind as "approverKind", s.status::text as status,
-      p.full_name as "decidedBy", s.decided_at::text as "decidedAt",
-      s.decided_by_user_id as "deciderUserId", (s.decided_by_employment_id is not null and p.id is null) as "deciderHidden"
+      coalesce(p.full_name, case when s.decided_by_employment_id is not null and p.id is null then ${actorDisplayNameSql(sql`s.decided_by_user_id`)} end) as "decidedBy",
+      s.decided_at::text as "decidedAt"
     from ${leaveApprovalStep} s left join ${employment} de on de.id = s.decided_by_employment_id left join ${person} p on p.id = de.person_id
     where ${anyUuid(sql`s.leave_request_id`, ids)} order by s.leave_request_id, s.step_index limit 200
   `);
-  const stepDeciders = await actorDisplayNamesTx(tx, stepRows.filter((s) => s.deciderHidden).map((s) => s.deciderUserId));
-  const steps = stepRows.map(({ deciderUserId, deciderHidden, ...s }) => ({
-    ...s, decidedBy: s.decidedBy ?? (deciderHidden && deciderUserId ? stepDeciders.get(deciderUserId.toLowerCase()) ?? null : null),
-  }));
   const events = await tx.execute<LeaveHistoryDetails['events'][number]>(sql`
     select ev.aggregate_id as "requestId", ev.event_type as "eventType", ev.occurred_at::text as "occurredAt",
       ev.payload ->> 'rejectReason' as "rejectReason", coalesce(ev.payload ->> 'comment', ev.payload ->> 'remark') as comment
@@ -936,18 +931,20 @@ export async function leaveManagementAdjustmentsTx(
   const selection = await verifiedInquirySelectionTx(tx, ctx, scope, query);
   const rows = await tx.execute<{
     ledgerId: string; leaveTypeId: string; leaveType: string; leaveCode: string; effectiveOn: string; createdOn: string; days: string;
-    reason: string | null; batchId: string | null; bfRunId: string | null; madeById: string | null; bfCreatedBy: string | null; reversedAt: string | null;
-    reversedById: string | null; bfReversedById: string | null;
+    reason: string | null; batchId: string | null; bfRunId: string | null; madeBy: string | null; bfCreatedBy: string | null; reversedAt: string | null;
+    reversedBy: string | null; bfReversedBy: string | null;
     targetMode: string | null; targetedCount: number | null; writtenCount: number | null; criteria: unknown;
   }>(sql`
     select l.id as "ledgerId", l.leave_type_id as "leaveTypeId", lt.name as "leaveType", lt.code as "leaveCode",
       l.effective_on::text as "effectiveOn",
       (coalesce(ab.created_at, bf.created_at, l.created_at) at time zone 'Asia/Kuala_Lumpur')::date::text as "createdOn",
       l.days::text as days, l.reason, l.adjustment_batch_id as "batchId", l.bf_import_run_id as "bfRunId",
-      -- 0bf0b3f9 D3 option A: logins are read as ids and named in one app.actor_display_names call after the statement;
-      -- the B/F run records a PERSON id (not a login), so its creator is still read through person (unchanged).
-      ab.actor_user_id as "madeById", bfp.full_name as "bfCreatedBy",
-      coalesce(ab.reversed_at, bf.reversed_at)::text as "reversedAt", ab.reversed_by_user_id as "reversedById", bf.reversed_by_user_id as "bfReversedById",
+      -- 0bf0b3f9 D3 option A: logins are named through app.actor_display_names inside this statement (actorDisplayNameSql),
+      -- so the page costs the same statements with or without adjustments; the B/F run records a PERSON id (not a login),
+      -- so its creator is still read through person (unchanged).
+      ${actorDisplayNameSql(sql`ab.actor_user_id`)} as "madeBy", bfp.full_name as "bfCreatedBy",
+      coalesce(ab.reversed_at, bf.reversed_at)::text as "reversedAt", ${actorDisplayNameSql(sql`ab.reversed_by_user_id`)} as "reversedBy",
+      ${actorDisplayNameSql(sql`bf.reversed_by_user_id`)} as "bfReversedBy",
       ab.target_mode as "targetMode", ab.targeted_count as "targetedCount", ab.written_count as "writtenCount", ab.criteria
     from ${leaveLedger} l
     inner join ${leaveType} lt on lt.id = l.leave_type_id
@@ -963,9 +960,6 @@ export async function leaveManagementAdjustmentsTx(
   `);
   const more = rows.length > LEAVE_ADJUSTMENT_HISTORY_LIMIT;
   const kept = rows.slice(0, LEAVE_ADJUSTMENT_HISTORY_LIMIT).filter((r) => classifyLedgerAdjustment(r.reason) === 'config');
-  // 0bf0b3f9 D3 option A: one app.actor_display_names call for the page (coalesce order as before: batch, then B/F run).
-  const actors = await actorDisplayNamesTx(tx, kept.flatMap((r) => [r.madeById, r.reversedById, r.bfReversedById]));
-  const actor = (id: string | null) => (id ? actors.get(id.toLowerCase()) ?? null : null);
   return {
     more,
     rows: kept
@@ -973,7 +967,7 @@ export async function leaveManagementAdjustmentsTx(
         ledgerId: r.ledgerId, reference: `#${r.ledgerId.slice(0, 8)}`, leaveTypeId: r.leaveTypeId, leaveType: r.leaveType, leaveCode: r.leaveCode,
         effectiveOn: r.effectiveOn, createdOn: r.createdOn, days: Number(r.days), reason: r.reason,
         source: r.batchId ? 'adjustment' : r.bfRunId ? 'bfImport' : 'other',
-        createdBy: actor(r.madeById) ?? r.bfCreatedBy, reversedAt: r.reversedAt, reversedBy: actor(r.reversedById) ?? actor(r.bfReversedById),
+        createdBy: r.madeBy ?? r.bfCreatedBy, reversedAt: r.reversedAt, reversedBy: r.reversedBy ?? r.bfReversedBy,
         batch: r.batchId ? { targetMode: r.targetMode ?? '', targetedCount: r.targetedCount ?? 0, writtenCount: r.writtenCount ?? 0, criteria: r.criteria } : null,
       })),
   };
