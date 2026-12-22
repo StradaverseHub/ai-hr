@@ -25,7 +25,7 @@ import { attendanceClockPolicyEvidence, type ClockCalculationPolicy } from '../l
 import { fullFlexiIntervals, fullFlexiBreakMinutes, type ClosedClockInterval } from '../lib/full-flexi-time';
 import { exceptionRevisionOn } from '../lib/schedule-exception';
 import { lockPayrollForOwnAttendanceRemoval } from '../packs/payroll/service';
-import { attendancePolicyPatternBindingTx, retainedAttendancePolicyPlanCancellationTx,attendancePolicyCompleteApprovedPlanSetTx,attendancePolicyPlanProtectionDatesTx, readOvertimeSettlementForDayTx, retainedAttestedPolicyCancellationTx, lockOvertimeDayForAttendanceWriteTx, attendancePolicyUnclockedWorkComparison, attendancePolicySystemEligibleMinutes, attendancePolicyTraceBinding, lockAttendancePolicyImportTx, attendancePolicyImportRoutesTx, clockPolicyTrace, recordedPolicyClockSourceTx, type AttendanceClockSourcePunch, attendancePolicyUncapturedRawDay, attendancePolicyRawInputTx, attendancePolicyRawDay, captureCanonicalOvertimePersonnelContextTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, formulaOvertimeForRowsTx, hasRecordedAttendanceGroupPolicyTx } from '../packs/attendance/service';
+import { attendancePolicyPatternBindingTx, retainedAttendancePolicyPlanCancellationTx,attendancePolicyCompleteApprovedPlanSetTx,attendancePolicyPlanProtectionDatesTx, readOvertimeSettlementForDayTx, retainedAttestedPolicyCancellationTx, lockOvertimeDayForAttendanceWriteTx, attendancePolicyUnclockedWorkComparison, attendancePolicySystemEligibleMinutes, attendancePolicyTraceBinding, lockAttendancePolicyImportTx, attendancePolicyImportRoutesTx, clockPolicyTrace, recordedPolicyClockSourceTx, type AttendanceClockSourcePunch, attendancePolicyUncapturedRawDay, attendancePolicyRawInputTx, attendancePolicyRawDay, captureCanonicalOvertimePersonnelContextTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, withdrawnRequestRecountsDayTx, formulaOvertimeForRowsTx, hasRecordedAttendanceGroupPolicyTx } from '../packs/attendance/service';
 import { clockCommandContext } from '../lib/clock-command-context';
 import {resolveOwnClockEmployment} from './attendance-clock-subject';
 import { removalPreservesSequence } from '../lib/attendance-removal';
@@ -4710,6 +4710,14 @@ export const AMENDED_FIGURE_KEYS = Object.keys(AMENDED_FIGURE_COLUMNS) as readon
 
 export type AmendedFigures = { [K in keyof typeof AMENDED_FIGURE_COLUMNS]: unknown };
 
+/** A day's recorded figures without the mark of its overtime result (packs/attendance refreshOvertimePatternDayTx). */
+function withoutOvertimeResultMark(figures: unknown): unknown {
+  const day = figures as { calcTrace?: unknown } | null | undefined;
+  if (!day?.calcTrace || typeof day.calcTrace !== 'object') return figures;
+  const { overtimePattern: _mark, ...trace } = day.calcTrace as Record<string, unknown>;
+  return { ...day, calcTrace: Object.keys(trace).length ? trace : null };
+}
+
 /** Re-read the final figures by row ID after all effect writers have finished. */
 async function attendanceFiguresByIdTx(tx: Tx, attendanceId: string): Promise<AmendedFigures | null> {
   const [row] = await tx
@@ -6968,10 +6976,19 @@ export async function cancelPlannedOvertime(
     }
 
     const outdatedPlan = await withdrawsOutdatedAutoPlanTx(tx, ctx, plan);
+    // An approved plan of today, whose clocking has begun: the day no longer counts on it.
+    const day = { employmentId: plan.employmentId, date: plan.attendanceDate };
+    let recounts = false;
+    if (plan.status === 'approved') {
+      await lockOvertimeDayForAttendanceWriteTx(tx, day);
+      recounts = await withdrawnRequestRecountsDayTx(tx, ctx, day);
+      if (recounts) await lockAttendancePolicyImportTx(tx, ctx, [day]);
+    }
     await tx
       .update(attendanceCorrection)
       .set({ status: 'cancelled', cancelledAt: new Date(), cancelledByUserId: actorOf(ctx).id ?? 'system', cancellationKind: 'withdrawn' })
       .where(eq(attendanceCorrection.id, plan.id));
+    if (recounts) await refreshOvertimePatternDayTx(tx, ctx, { ...day, reason: 'Withdrawn overtime plan' });
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'attendance-correction',
@@ -8176,6 +8193,7 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
         let reversed = false;
         let attestedCancellation=false;
         let plannedCancellation=false;
+        let recountedCancellation=false;
         const outdatedPlan=await withdrawsOutdatedAutoPlanTx(tx,ctx,cor);
         if(cor.status==='approved'&&!cor.originalClockSnapshot?.unclockedWork&&!cor.proposedCheckIn&&!cor.proposedCheckOut
           &&!cor.clockChanges&&cor.plannedStartTime!==null&&cor.plannedEndTime!==null&&cor.requestedOtMinutes!==null){
@@ -8194,6 +8212,25 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
                 if(credit)throw Error('Review and reverse the dependent Replacement Credit before cancelling this application.');
                 await markAttendancePayrollTx(tx,ctx,batches,cor.employmentId);
                 plannedCancellation=true;
+            }
+        }
+        // cd72cebb: any other approved overtime request of a day whose overtime follows a dated setting now: filed under Manual or
+        // Actual Hours, before the first setting, or for an employer without one. The day is protected and counted again without
+        // it, as above. A day that is wholly on the older calculation keeps the reversal below alone.
+        if(!plannedCancellation&&cor.status==='approved'&&cor.requestedOtMinutes!==null&&!cor.originalClockSnapshot?.unclockedWork
+          &&!cor.proposedCheckIn&&!cor.proposedCheckOut&&!cor.clockChanges){
+            const day={employmentId:cor.employmentId,date:cor.attendanceDate};
+            await lockOvertimeDayForAttendanceWriteTx(tx,day);
+            if(await withdrawnRequestRecountsDayTx(tx,ctx,day)){
+                await lockAttendancePolicyImportTx(tx,ctx,[day]);
+                const reserved=await readOvertimeSettlementForDayTx(tx,ctx,day);
+                if(reserved?.settlement)throw Error('Release the existing Payroll contribution or reverse its Replacement Credit before withdrawing this approved plan.');
+                const batches=await lockAttendancePayrollTx(tx,cor.employmentId,cor.attendanceDate);
+                const [credit]=await tx.select({id:toilAccrual.id}).from(toilAccrual).where(and(eq(toilAccrual.employmentId,cor.employmentId),
+                    eq(toilAccrual.workedDate,cor.attendanceDate),sql`${toilAccrual.status}<>'reversed'`)).limit(1);
+                if(credit)throw Error('Review and reverse the dependent Replacement Credit before cancelling this application.');
+                await markAttendancePayrollTx(tx,ctx,batches,cor.employmentId);
+                recountedCancellation=true;
             }
         }
         if(cor.status==='approved'&&cor.originalClockSnapshot?.unclockedWork){
@@ -8253,7 +8290,10 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
             if (!day || !data || day.id !== data.attendanceId)
                 throw new Error('This historical application has no reversible effect record. Submit a new attendance correction.');
             const current = await attendanceFiguresByIdTx(tx, day.id);
-            if (!isDeepStrictEqual(current, data.after))
+            // cd72cebb: the overtime result is counted again below, so the mark it left on the day after the approval landed is
+            // not a later change of the day.
+            const seen = (figures: unknown) => (recountedCancellation ? withoutOvertimeResultMark(figures) : figures);
+            if (!isDeepStrictEqual(seen(current), seen(data.after)))
                 throw new Error('Attendance has changed since this approval. Submit a new correction instead of reversing later changes.');
             const raw = await punchesForCorrectionTx(tx, cor.employmentId, cor.attendanceDate);
             if (data.clockChanged && clockFingerprint(raw) !== data.afterPunchFingerprint)
@@ -8271,7 +8311,7 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
         await tx.update(attendanceCorrection).set({ status: 'cancelled', cancelledAt: new Date(), cancelledByUserId: actorOf(ctx).id ?? 'system', cancellationKind: p.kind, cancellationReason: p.reason.trim() }).where(eq(attendanceCorrection.id, cor.id));
         // The existing calculation owner refuses active cash/TOIL claims atomically. A
         // cancellation cannot release money or credit, or keep a ready duration on a cancelled source.
-        if(attestedCancellation||plannedCancellation)await refreshOvertimePatternDayTx(tx,ctx,{employmentId:cor.employmentId,date:cor.attendanceDate,
+        if(attestedCancellation||plannedCancellation||recountedCancellation)await refreshOvertimePatternDayTx(tx,ctx,{employmentId:cor.employmentId,date:cor.attendanceDate,
             reason:attestedCancellation?'Cancelled unclocked-work approval':'Withdrawn approved-plan quantity'});
         await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'attendance-correction', aggregateId: cor.id, eventType: 'attendance-correction.cancelled', actor: actorOf(ctx), subjectEmploymentId: cor.employmentId, payload: { previousStatus: cor.status, resultingStatus: 'cancelled', cancellationKind: p.kind, reason: p.reason.trim(), reversed, ...(attestedCancellation?{attestedApprovalWithdrawn:true}:{}), ...(plannedCancellation?{approvedPlanWithdrawn:true}:{}), ...(outdatedPlan?{outdatedPlan}:{}), date: cor.attendanceDate, actualPersonId: ctx.personId ?? null } });
         return { outdatedPlan, result: { status: 'cancelled' as const, reversed } };

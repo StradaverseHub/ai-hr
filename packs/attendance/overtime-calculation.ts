@@ -10,6 +10,7 @@ import {overtimeDate,overtimeUuid} from '../../lib/overtime-pattern-schema';
 import {OVERTIME_LIMITS, type OvertimeInput, type OvertimeEvaluation, type OvertimeDurationEvaluation} from '../../lib/overtime-pattern-model';
 import {parseRecordedOvertimeEvaluation, parseRecordedOvertimeDurationEvaluation} from '../../lib/overtime-pattern-result';
 import {canonicalOvertimeInputTx} from './overtime-input';
+import {recordedAttendanceGroupPolicyTx} from './policy-selection';
 import {createOvertimeCalculationOwner, readOvertimeCalculationTx, readOvertimeRefreshDayTx, OvertimeOwnerError, type OvertimeRecordOutcome} from './overtime-patterns';
 
 const calculationOwner = createOvertimeCalculationOwner(canonicalOvertimeInputTx);
@@ -81,6 +82,13 @@ export async function refreshOvertimePatternDayTx(tx: Tx, ctx: SessionContext, p
   }
   await storeResultMarkerTx(tx,day.id,result);
   return result;
+}
+/** cd72cebb — whether withdrawing an approved overtime request changes what Payroll reads for a day that has attendance: its
+ * overtime follows a dated setting or a formula, whatever setting the request itself was filed under, or the request is what kept
+ * the day on the older calculation. */
+export async function withdrawnRequestRecountsDayTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string}):Promise<boolean>{
+ const day=await readOvertimeRefreshDayTx(tx,ctx,p);
+ return !!day&&(day.hasPattern||(await recordedAttendanceGroupPolicyTx(tx,ctx,p)).state==='legacyApplication');
 }
 /** A batch may omit only a proven legacy no-op. No decision/calculation is memoized: any
  * recorded marker/source, attested work, policy revision or formula candidate uses the exact

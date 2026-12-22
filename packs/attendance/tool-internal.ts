@@ -33,7 +33,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'requireRegisteredDeviceTx','reserveOvertimeSettlementTx','resolveOvertimePolicyDatedToilQualificationTx','resolveOvertimeToilDurationTx',
   'resolveRuleTx','resolvedScheduleForTx','retainedAttendancePolicyPlanCancellationTx','retainedAttestedPolicyCancellationTx','rotationLookupTx',
   'scheduleGroupLookupTx','scheduleGroupOvertimeSettingTx','selectedAttendanceApproverLabelsTx','setEmploymentScheduleGroupTx',
-  'snapshotAttendanceWorkflowTx','submissionRouteForSubjectTx','weekLookupTx','withdrawUntouchedAutoPreplannedTx','workedDayKindForTx']},
+  'snapshotAttendanceWorkflowTx','submissionRouteForSubjectTx','weekLookupTx','withdrawUntouchedAutoPreplannedTx','withdrawnRequestRecountsDayTx','workedDayKindForTx']},
  {reason:'Starts the nightly Auto Pre-Planned Overtime job for a customer (cd72cebb); the nightly sweep calls it, never a person.',names:[
   'startNightlyAutoPreplannedOvertime']},
  {reason:'Builds or decodes part of a combined page read; it reads nothing by itself.',names:[
