@@ -1,4 +1,4 @@
-/** Read cost of migration 10500 (what waits for a stand-in) on the fictional 71-company / 1,000-employment group fixture:
+/** Read cost of migration 10430 (what waits for a stand-in) on the fictional 71-company / 1,000-employment group fixture:
  * every employee has fifteen decided requests, one pending request, one waiting cancellation and four decided ones.
  *
  * Home, the bell, the phone and the Approvals page ask `app.leave_waiting_outside('leave.cancellation')` for every
@@ -158,7 +158,7 @@ describe('what waits for a stand-in', () => {
     const later = await settled('unit, eighth read', unit, requests);
     expect(later.rows).toBe(unitWaiting);
     expect(later.executionMs).toBeLessThan(500);
-    // The head themselves, by the lists of 10480 this migration builds on.
+    // The head themselves, by the lists of 10420 this migration builds on.
     const own = await settled('unit head, eighth read', head, requests);
     expect(own.rows).toBe(unitWaiting);
     expect(own.executionMs).toBeLessThan(1_500);

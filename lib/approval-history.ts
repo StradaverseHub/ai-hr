@@ -76,7 +76,7 @@ export function actionKeyOf(eventType: string, payload: unknown): ApprovalHistor
   if(eventType==='attendance-workflow.stage.escalated')return 'escalated';
   if(eventType==='attendance-workflow.stage.decided'||eventType==='attendance-workflow.participant.decided')return (payload as {decision?:string}|null)?.decision==='rejected'?'rejected':'stepApproved';
   if (eventType === 'leave-request.step.approved' || eventType === 'leave-cancellation.step.approved') return 'stepApproved';
-  // 10480: a reduced row says its own date, so it can say what was decided on it.
+  // 10420: a reduced row says its own date, so it can say what was decided on it.
   if (eventType === 'leave-request.date.decided') return leaveDatesOf(payload) ? ((payload as { decision?: string }).decision === 'rejected' ? 'rejected' : 'approved') : 'perDayDecision';
   if (eventType === 'employment-review.decided') {
     const d = (payload as { decision?: string } | null)?.decision;
@@ -100,7 +100,7 @@ export type ApprovalHistoryItem = {
   /** 60c7dca0 — how a leave decision was taken, when the decision recorded it (absent on older rows). With
    *  `onBehalfOfName` it reads "{name} (Approve on Behalf)", "HR, for {name}" or "Stand-in for {name}". */
   actingMode?: LeaveDecisionActingMode;
-  /** 10480 — the leave dates, on the viewer's own decision for an employee outside their reporting line. The database
+  /** 10420 — the leave dates, on the viewer's own decision for an employee outside their reporting line. The database
    *  sends that row with the name, these dates and the decision only. Absent on every other row. */
   leaveDates?: LeaveDates;
   /** ISO timestamp (serializable across the RSC boundary). */
@@ -119,7 +119,7 @@ export function actingModeOf(payload: unknown): LeaveDecisionActingMode | null {
 
 export type LeaveDates = { startDate: string; endDate: string };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-/** 10480 — the leave dates a reduced decision row carries, or null. */
+/** 10420 — the leave dates a reduced decision row carries, or null. */
 export function leaveDatesOf(payload: unknown): LeaveDates | null {
   const dates = payload && typeof payload === 'object' ? (payload as { leaveDates?: unknown }).leaveDates : undefined;
   if (!dates || typeof dates !== 'object') return null;

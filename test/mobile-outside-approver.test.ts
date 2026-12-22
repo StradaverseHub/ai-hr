@@ -1,4 +1,4 @@
-/** The phone for a leave approver outside the reporting line (migration 10480): the task list with its summary, the
+/** The phone for a leave approver outside the reporting line (migration 10420): the task list with its summary, the
  * detail with the approved fields, the decision, and what a repeat or somebody else gets, through the REAL v2 route
  * handlers. Only the bearer session is injected, as in test/mobile-v2-approvals.test.ts. */
 import { randomUUID } from 'node:crypto';
@@ -127,7 +127,7 @@ describe('a leave approver outside the reporting line, on the phone', () => {
     expect(await detail(sara, 'leave', id)).toEqual(NOT_ASSIGNED);
   });
 
-  // Migration 10500: the same screens for the stand-in of the employee's Direct Superior.
+  // Migration 10430: the same screens for the stand-in of the employee's Direct Superior.
   it('a stand-in gives the final approval, and lists, shows and decides a cancellation', async () => {
     const sara = await f.hire('Sara Standin');
     await f.coverFor(f.manager, sara);

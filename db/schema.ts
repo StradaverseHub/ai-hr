@@ -946,7 +946,7 @@ export const businessUnit = pgTable(
   },
   (t) => [
     index('business_unit_company_idx').on(t.companyId),
-    // Migration 10480: the units an employment heads (who a Business Unit Head level waits for).
+    // Migration 10420: the units an employment heads (who a Business Unit Head level waits for).
     index('business_unit_head_idx').on(t.headEmploymentId).where(sql`${t.headEmploymentId} IS NOT NULL`),
   ],
 );
@@ -978,7 +978,7 @@ export const department = pgTable(
   },
   (t) => [
     index('department_company_idx').on(t.companyId),
-    // Migration 10480: the departments an employment heads, and a business unit's departments.
+    // Migration 10420: the departments an employment heads, and a business unit's departments.
     index('department_head_idx').on(t.headEmploymentId).where(sql`${t.headEmploymentId} IS NOT NULL`),
     index('department_business_unit_idx').on(t.businessUnitId).where(sql`${t.businessUnitId} IS NOT NULL`),
   ],
@@ -1543,6 +1543,22 @@ export const leaveType = pgTable('leave_type', {
   // read-only from !paid (no second stored column). Default false; the migration/seed backfill it true for
   // existing unpaid (paid=false) types so they emit the signal by default.
   sendToPayroll: boolean('send_to_payroll').notNull().default(false),
+  // a32e894e Stage 3 (migration 10370) — the deduction pay item the Payroll Impact tab names for UNPAID LEAVE of this
+  // type. A LABEL, never a rule: the payslip shows the unpaid-leave deduction of this type's days under the item's code
+  // and name, and the history export reports it under that item. The amount and its EPF, SOCSO, EIS and PCB treatment
+  // are worked out exactly as before (core/payroll.ts `unpaidDeduction`, which stays pre-statutory). NULL (every row
+  // today) ⇒ the payslip is unchanged. The service accepts only a non-archived `kind = 'deduction'` item of the same
+  // tenant; ON DELETE SET NULL returns the type to the unnamed line rather than refusing the pay item's delete.
+  unpaidPayItemId: uuid('unpaid_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  // a32e894e Stage 2 (migration 10370) — THE CARRY FORWARD SWITCH. NULL (every row today) ⇒ the engines read this
+  // leave type's own carry forward, exactly as before. A year ⇒ carry forward posted at leave-year openings in that
+  // calendar year and later is read from each employee's entitlement table (core/leave-table-carry.ts
+  // `carryPolicyForOpening`). Written only by `confirmTableCarry` (core/table-carry.ts) after HR has seen the
+  // read-only comparison, always for a leave year that has not opened yet, with who and when beside it and an audit
+  // event. Copying a leave type does not copy it: the copy is confirmed on its own.
+  carryByTableFromYear: integer('carry_by_table_from_year'),
+  carryByTableConfirmedAt: timestamp('carry_by_table_confirmed_at', { withTimezone: true }),
+  carryByTableConfirmedBy: uuid('carry_by_table_confirmed_by'),
   // Wave 2 (ADR-0038 2F-2 / R37): per-locale display names, { ms: { name }, zh: { name }, ... }.
   // Mirrors kb_document.i18n. Reads resolve to the viewer's locale, falling back to `name`.
   i18n: jsonb('i18n').$type<Record<string, { name: string }>>(),
@@ -2219,6 +2235,20 @@ export const entitlementTemplate = pgTable(
      *  stops reading per-band carry (see applyLeaveTypeRules) — so there is exactly one carry rule per
      *  leave type and this table adds none. */
     serviceBands: jsonb('service_bands').notNull(),
+    /** a32e894e Stage 2 (migration 10370) — THIS TABLE'S OWN CARRY FORWARD, dated with the version like its bands.
+     *  The note above ("no second carry definition") is superseded for carry by the owner's 21 December 2026
+     *  decision: 'none' | 'fixed' | 'percent'; `carry_days` is the table's figure for a service range without its own
+     *  Carry Forward Days (Fixed Days) or the limit on such a range (Percentage); `carry_percent` 1..100; the expiry
+     *  in the leave type's own four columns' shape. 10370 seeds every version with its leave type's carry, and NOTHING
+     *  READS IT until HR confirms the leave type (`leave_type.carry_by_table_from_year`, core/leave-table-carry.ts).
+     *  NULL method ⇒ this version has no carry of its own and the leave type's applies. */
+    carryMethod: text('carry_method').$type<'none' | 'fixed' | 'percent'>(),
+    carryDays: numeric('carry_days', { precision: 6, scale: 2 }),
+    carryPercent: numeric('carry_percent', { precision: 5, scale: 2 }),
+    carryExpiryMode: text('carry_expiry_mode').$type<'date' | 'months'>(),
+    carryExpiryMonths: integer('carry_expiry_months'),
+    carryExpiryMonth: integer('carry_expiry_month'),
+    carryExpiryDay: integer('carry_expiry_day'),
     validFrom: date('valid_from').notNull(),
     /** Exclusive, nullable. NULL = the running version. */
     validTo: date('valid_to'),
@@ -2778,7 +2808,7 @@ export const leaveRequest = pgTable(
   },
   (t) => [
     index('leave_request_employment_idx').on(t.employmentId),
-    // Migration 10480: an employee's pending requests, for an approver who answers for them through a relationship.
+    // Migration 10420: an employee's pending requests, for an approver who answers for them through a relationship.
     index('leave_request_pending_employment_idx').on(t.employmentId).where(sql`${t.status}='pending'`),
     foreignKey({
       name: 'leave_request_leave_reason_fk',
@@ -2994,7 +3024,7 @@ export const leaveApprovalStep = pgTable(
   },
   (t) => [
     index('leave_approval_step_request_idx').on(t.leaveRequestId, t.stepIndex),
-    // Migration 10480: the pending steps that name an employment, as the step's approver or as one of its alternates.
+    // Migration 10420: the pending steps that name an employment, as the step's approver or as one of its alternates.
     index('leave_approval_step_pending_approver_idx').on(t.approverEmploymentId).where(sql`${t.status}='pending' AND ${t.approverEmploymentId} IS NOT NULL`),
     index('leave_approval_step_pending_alternates_idx').using('gin', t.approverAlternates.op('jsonb_path_ops')).where(sql`${t.status}='pending' AND ${t.approverAlternates} IS NOT NULL`),
   ],
@@ -3032,7 +3062,7 @@ export const leaveCancellationRequest = pgTable(
   },
   (t) => [
     index('leave_cancellation_request_request_idx').on(t.leaveRequestId),
-    // Migration 10480: as on leave_request.
+    // Migration 10420: as on leave_request.
     index('leave_cancellation_request_pending_employment_idx').on(t.employmentId).where(sql`${t.status}='pending'`),
   ],
 );
@@ -3064,7 +3094,7 @@ export const leaveCancellationStep = pgTable(
   },
   (t) => [
     uniqueIndex('leave_cancellation_step_request_idx').on(t.cancellationRequestId, t.stepIndex),
-    // Migration 10480: as on leave_approval_step.
+    // Migration 10420: as on leave_approval_step.
     index('leave_cancellation_step_pending_approver_idx').on(t.approverEmploymentId).where(sql`${t.status}='pending' AND ${t.approverEmploymentId} IS NOT NULL`),
     index('leave_cancellation_step_pending_alternates_idx').using('gin', t.approverAlternates.op('jsonb_path_ops')).where(sql`${t.status}='pending' AND ${t.approverAlternates} IS NOT NULL`),
   ],

@@ -63,9 +63,10 @@ export function ReplacementAvailabilityNotice({
   const tPolicy = useTranslations('admin.replacementLeave');
   const tNav = useTranslations('nav');
   const controls = {
-    config: tNav('leaveConfig'),
-    // 3fb1a611 (r299) — the replacement-leave switches live on Leave Config › Leave Credit (Rules tab) now.
-    screen: tNav('leaveCredit'),
+    // 75bdb706 — the switches live on Leave › Settings › Replacement Credit Configuration (they were on the Rules tab
+    // of Leave Credit). Both halves are the rail's and the card's own labels, so the sentence reads the path to click.
+    config: `${tNav('moduleLeave')} › ${tNav('leaveSettings')}`,
+    screen: tNav('replacementCreditConfig'),
     enableSwitch: tPolicy('enabledLabel'),
     requestSwitch: tPolicy('employeeRequestLabel'),
     allowSwitch: tPolicy('allowEligibleLabel'),

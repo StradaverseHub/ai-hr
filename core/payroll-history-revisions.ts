@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {importedTaxRulesStatesTx} from './payroll-import-tax-source';
-import {captureNativeHistoryBaselineTx,finalizeNativeHistoryBaselinesTx,nativePayrollPayslip} from './payroll-history-native-baseline';
+import {captureNativeHistoryBaselineTx,finalizeNativeHistoryBaselinesTx,nativePayrollPayslip,nativeReturnsTx,type NativeReturn} from './payroll-history-native-baseline';
 import {payrollHistoryMaintenanceRequestSchema,PAYROLL_HISTORY_SCOPE_REVERTED,PAYROLL_HISTORY_RECORDS_REVERTED} from './payroll-history-maintenance';
 import {historyAnalyzeBatchTx,historyAnalyzeBatchFact} from './payroll-history-import';
 import {preprocessHistoryMaintenanceTx,maintenanceIdentity,type MaintenanceOptions} from './payroll-history-maintenance-plan';
@@ -17,7 +17,7 @@ import {actorOf,appendEvent,appendEvents} from '../db/events';
 import {assertModuleGate} from './module-gate';
 import {lockAccessConfigurationWriteTx} from './access-configuration-lock';
 import {lockPayrollHistoryWriteTx} from './payroll-history-lock';
-import {resolvePayrollPermission,batchDownstreamWarnings,markHistoryAffectedPayrollTx,type HistoryClosedRunHit} from './payroll';
+import {resolvePayrollPermission,batchDownstreamWarnings,markHistoryAffectedPayrollTx,settleImportHeldMonthsTx,type HistoryClosedRunHit} from './payroll';
 import {historyAnalyzeFactsTx,preparePayrollHistoryRevisionTx,toIsoPeriod} from './payroll-history-import';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {parseCsvRecords} from '../lib/csv';
@@ -137,7 +137,7 @@ async function downstreamFactsTx(tx:Tx,batches:{id:string;companyId:string;payPe
  * again at release (`historyPlanFactsDigestTx`), so an unchanged digest proves an unchanged plan. */
 async function planRecordFactsTx(tx:Tx,keys:PlanKey[]){
  const empIds=[...new Set(keys.map(k=>k.employmentId))].sort(byText),companyIds=[...new Set(keys.map(k=>k.companyId))].sort(byText),periods=[...new Set(keys.map(k=>k.period))].sort(byText);
- if(!keys.length)return{names:[],records:[],latest:[],first:[],snapshots:[],collisions:[],collisionRuns:[] as {id:string;closedAt:string|null;runType:string;runSeq:number}[],closedAdopted:[] as {payslipId:string;batchId:string;closedAt:string|null}[],runs:[],periods:[] as [string,{later:boolean;reports:boolean;reportTypes:string[]}][],targets:[],downstream:[] as [string,Awaited<ReturnType<typeof batchDownstreamWarnings>>][]};
+ if(!keys.length)return{names:[],records:[],latest:[],first:[],snapshots:[],collisions:[],collisionRuns:[] as {id:string;closedAt:string|null;runType:string;runSeq:number}[],closedAdopted:[] as {payslipId:string;batchId:string;closedAt:string|null}[],runs:[],returns:[] as NativeReturn[],periods:[] as [string,{later:boolean;reports:boolean;reportTypes:string[]}][],targets:[],downstream:[] as [string,Awaited<ReturnType<typeof batchDownstreamWarnings>>][]};
  const names=sortBy(await tx.select({id:employment.id,name:person.fullName}).from(employment).innerJoin(person,eq(person.id,employment.personId)).where(inArray(employment.id,empIds)),r=>r.id);
  const wanted=new Set(keys.map(planKey));
  const records=sortBy((await tx.select().from(record).where(and(inArray(record.employmentId,empIds),inArray(record.companyId,companyIds),inArray(record.period,periods))))
@@ -145,6 +145,10 @@ async function planRecordFactsTx(tx:Tx,keys:PlanKey[]){
  const recordIds=records.map(r=>r.id);
  const latest=recordIds.length?sortBy(await tx.selectDistinctOn([revision.recordId]).from(revision).where(inArray(revision.recordId,recordIds)).orderBy(revision.recordId,desc(revision.ordinal)),r=>r.recordId):[];
  const first=recordIds.length?sortBy(await tx.select({recordId:revision.recordId,kind:revision.kind,snapshotId:revision.snapshotId}).from(revision).where(and(inArray(revision.recordId,recordIds),eq(revision.ordinal,1))),r=>r.recordId):[];
+ // 22 Dec 2026 — the AIHR run behind each record that kept a copy of an open run's payslip, and what it holds for the
+ // employee now. Part of the facts, so a run reprocessed after the review is a changed plan.
+ const revisionIdOf=new Map(latest.map(r=>[r.recordId,r.id]));
+ const returns=sortBy(await nativeReturnsTx(tx,records.flatMap(r=>revisionIdOf.has(r.id)?[{recordId:r.id,employmentId:r.employmentId,revisionId:revisionIdOf.get(r.id)!}]:[])),r=>r.recordId);
  // Board 6a93d02e — records whose first revision adopted a payslip of a run now CLOSED in Payroll: a later import of
  // the same month is still an import over a closed month. Read through the native artifact view (7870 admits the
  // issued payslip of a closed run to its payroll administrators), once for the plan.
@@ -173,7 +177,7 @@ async function planRecordFactsTx(tx:Tx,keys:PlanKey[]){
  const targets=targetIds.length?sortBy(await tx.select({payslipId:payslip.id,id:payrollBatch.id,companyId:payrollBatch.companyId,payPeriod:payrollBatch.payPeriod,
    releasedAt:payrollBatch.releasedAt,history:payrollBatch.historyImportAttemptId}).from(payslip).innerJoin(payrollBatch,eq(payrollBatch.id,payslip.batchId)).where(inArray(payslip.id,targetIds)),r=>r.payslipId):[];
  const downstream=[...await downstreamFactsTx(tx,targets)].sort(([a],[b])=>byText(a,b));
- return{names,records,latest,first,snapshots,collisions,collisionRuns,closedAdopted,runs,periods:periodRows,targets,downstream};
+ return{names,records,latest,first,snapshots,collisions,collisionRuns,closedAdopted,runs,returns,periods:periodRows,targets,downstream};
 }
 type PlanRecordFacts=Awaited<ReturnType<typeof planRecordFactsTx>>;
 /** The plan's master and authority facts around the per-record ones (companies and cycles in payroll scope, each
@@ -269,7 +273,7 @@ async function planRowsWithFacts(tx:Tx,ctx:SessionContext,records:PayrollHistory
  };
  const f=facts.records;
  const nameOf=new Map(f.names.map(r=>[r.id,r.name])),recordOf=new Map(f.records.map(r=>[planKey(r),r])),latestOf=new Map(f.latest.map(r=>[r.recordId,r])),firstOf=new Map(f.first.map(r=>[r.recordId,r]));
- const snapshotOf=new Map(f.snapshots.map(r=>[r.id,r])),periodOf=new Map(f.periods),targetOf=new Map(f.targets.map(r=>[r.payslipId,r])),downstreamOf=new Map(f.downstream);
+ const snapshotOf=new Map(f.snapshots.map(r=>[r.id,r])),periodOf=new Map(f.periods),targetOf=new Map(f.targets.map(r=>[r.payslipId,r])),downstreamOf=new Map(f.downstream),returnOf=new Map(f.returns.map(r=>[r.recordId,r]));
  const runOf=new Map(f.collisionRuns.map(r=>[r.id,r])),closedAdoptedOf=new Map(f.closedAdopted.map(r=>[r.payslipId,r])),cycleNameOf=new Map((facts.cycleRows as {id:string;name:string}[]).map(c=>[c.id,c.name]));
  const cycleMatch=(cycleId:string|null,wanted:string)=>cycleId===null||cycleId===wanted;
  // Board 6a93d02e — only an UPLOAD (either treatment) over a closed month asks for the closed-month confirmation; a
@@ -319,11 +323,15 @@ async function planRowsWithFacts(tx:Tx,ctx:SessionContext,records:PayrollHistory
      row.beforeValues=(current?.values as ImportedPayrollValues|undefined)??null;
      row.operation=current?.valueHash===row.valueHash?'unchanged':'replace';
     }
+    // 22 Dec 2026 — after a full revert the AIHR run holds the month (migration 10400): its payslip, as first processed or
+    // as reprocessed since, is what this file replaces. It is this record's own source, not another result on file.
+    const back=existing?returnOf.get(existing.id):undefined,own=back?.returned?back:undefined;
+    if(own){row.beforeValues=own.values;row.operation=own.values&&hash(canonical(own.values))===row.valueHash?'unchanged':'replace';}
     // d28501b8 r2 — payroll on file for this identity. Read under the effective-only policy, so a processed
     // payslip that an earlier import already set aside is not seen again.
     const sameMonth=f.collisions.filter(p=>p.employmentId===row.employmentId&&p.companyId===row.companyId&&p.payPeriod===row.period);
     const collisions=maintenance?cycleCollisions(sameMonth,row.cycleId):sameMonth.filter(p=>cycleMatch(p.cycleId,row.cycleId));
-    const others=collisions.filter(p=>p.id!==row.expectedSnapshotId);
+    const others=collisions.filter(p=>p.id!==row.expectedSnapshotId&&!(own?.runId&&p.batchId===own.runId));
     const open=f.runs.some(b=>b.companyId===row.companyId&&b.payPeriod===row.period&&b.status!=='closed'&&cycleMatch(b.cycleId,row.cycleId));
     if(open&&!maintenance)row.reasons.push('Payroll for this period and Pay Cycle is still open in Payroll. Finish or discard it there before importing.');
     else if(others.length>1){
@@ -349,9 +357,10 @@ async function planRowsWithFacts(tx:Tx,ctx:SessionContext,records:PayrollHistory
      row.overwriteSource=first?.kind==='adopted'?'processed':'imported';
      const closed=closedUpload&&first?.kind==='adopted'&&first.snapshotId?closedAdoptedOf.get(first.snapshotId):undefined;
      if(closed)row.closedTarget={batchId:closed.batchId,closedOn:closed.closedAt??null,statutoryFiles:[...new Set((periodOf.get(row.companyId+':'+row.period)?.reportTypes??[]).map(statutoryFileLabel))]};
+     else if(closedUpload&&own?.runId&&own.status==='closed')row.closedTarget={batchId:own.runId,closedOn:own.closedAt?todayInKualaLumpur(own.closedAt):null,statutoryFiles:[...new Set((periodOf.get(row.companyId+':'+row.period)?.reportTypes??[]).map(statutoryFileLabel))]};
     }
     if(!row.reasons.length&&row.operation!=='unchanged'){
-     row.warnings=overwriteWarnings(row,row.expectedOrdinaryPayslipId??row.expectedSnapshotId);
+     row.warnings=overwriteWarnings(row,row.expectedOrdinaryPayslipId??(own?own.payslipId:row.expectedSnapshotId));
      if(row.closedTarget){
       row.warnings.unshift(`Closed in Payroll${row.closedTarget.closedOn?' on '+row.closedTarget.closedOn:''}. The payslip as issued is kept. Your file becomes this month's figures for year-to-date, tax and EA.`);
       if(row.closedTarget.statutoryFiles.length)row.warnings.push(`Already produced for ${row.period}: ${row.closedTarget.statutoryFiles.join(', ')}. They are not resent. If these corrections change them, arrange the amendment with the authority.`);
@@ -363,10 +372,11 @@ async function planRowsWithFacts(tx:Tx,ctx:SessionContext,records:PayrollHistory
     }
    }
    if(maintenance&&resolved){const prepared=maintenancePrepared?.metadata.get(maintenanceIdentity(row));if(!prepared)fail('The maintenance source identity is unavailable.');row.rowNums=prepared.sourceRows;row.contributions=prepared.after;row.detachedNativeBaseline=prepared.detachedNativeBaseline;row.maintenanceMode=maintenance.mode;row.maintenanceReason=maintenance.reason;row.itemChanges=prepared.itemChanges;row.withdrawal=prepared.withdrawal;row.restoreSnapshotId=prepared.restoreSnapshotId;
-    if(prepared.withdrawal){row.values=prepared.restoreValues;row.valueHash=row.values?hash(canonical(row.values)):null;}
+    if(prepared.withdrawal){row.values=prepared.restoreValues;row.valueHash=row.values?hash(canonical(row.values)):null;if(prepared.returnsToRun)row.returnsToRun={batchId:prepared.returnsToRun};}
     else if(row.values){row.values.statutory.historyMaintenance={version:1,items:effectiveHistoryItems(prepared.after)};row.valueHash=hash(canonical(row.values));}
     if(canonical(prepared.before)===canonical(prepared.after)&&(prepared.beforeValues===null?row.values===null:hash(canonical(prepared.beforeValues))===row.valueHash))row.operation='unchanged';else if(row.recordId||row.expectedOrdinaryPayslipId)row.operation='replace';
     row.impact=(row.warnings??[]).map(message=>({kind:'review' as const,message}));
+    if(row.returnsToRun&&!row.values&&row.operation!=='unchanged')row.impact.push({kind:'review' as const,message:`After this revert the employee is back on the AIHR payroll run for ${row.period}, which has no result for them now. Process that run, or reprocess the employee there.`});
    }
    if(row.reasons.length||(!row.values&&!row.withdrawal))row.operation='invalid';
    plan.rows.push(row);
@@ -646,6 +656,7 @@ export async function confirmPayrollHistoryUploadTx(tx:Tx,ctx:SessionContext,inp
    for(const item of pending)changes.push(await writeSnapshotRevisionTx(tx,ctx,source.id,item));
   }
   await finalizeNativeHistoryBaselinesTx(tx,ctx,source.id);
+  if(fresh.maintenance)await settleImportHeldMonthsTx(tx,ctx,fresh.rows.filter(applies));
   const skippedReplacements=fresh.rows.filter(row=>row.operation==='replace'&&!applies(row)).length;
   const closedMonths=closedMonthsOf(fresh.rows.filter(applies),closedReason);
   await tx.insert(historyEvent).values({tenantId:ctx.tenantId,attemptId:source.id,kind:'confirmed',actorId:ctx.userId!,changes,detail:{counts:fresh.counts,skippedReplacements,...(closedMonths?{closedMonths}:{})}});
@@ -863,6 +874,8 @@ export async function releaseStagedPayrollHistoryConfirmTx(tx:Tx,ctx:SessionCont
  await recordMaintenanceRemovalTx(tx,ctx,source,p.changes);
  await finalizeNativeHistoryBaselinesTx(tx,ctx,source.id);
  await tx.execute(sql`select app.payroll_history_stage_release(${p.stageId}::uuid)`);
+ // Once the stage is released its results are the month's figures, as the single transaction's already are above.
+ if(source.plan.maintenance)await settleImportHeldMonthsTx(tx,ctx,source.plan.rows.filter(applies));
  return'released';
 }
 /** After a changed digest: the file is re-planned (no lock, read-only snapshot) and must still produce the plan the

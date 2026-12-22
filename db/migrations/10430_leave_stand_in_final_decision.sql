@@ -2,7 +2,7 @@
 -- person they stand in for, and does both for a department head, a business unit head or a manager's manager too.
 -- Owner decisions 22 December 2026 ("Yes, both"; heads' stand-ins: "Yes, add it");
 -- docs/adr/2026-12-22-leave-stand-in-final-decision.md.
--- PROVISIONAL reservation 10500 @ idx 13900 / when 1795495010500. Needs 10480 (the decision window and its readers).
+-- Reservation 10430 @ idx 13830 / when 1795495010430, given by the release coordinator. Needs 10420 (the decision window and its readers).
 --
 -- THE FAULT. An active stand-in of an employee's Direct Superior may decide their leave (0109, 0818) and reads the
 -- request (7280), but not the employee, their balance or their ledger. A middle level needs none of that. The last level
@@ -14,27 +14,27 @@
 --   1. app.leave_stand_in_targets (owner only): the requests, or cancellations, whose LOWEST pending step waits for somebody
 --      the caller stands in for, and whose employee the caller cannot see. Whom a cover reaches is asked of the existing
 --      rule (app.delegation_line_covers, 0818): period, module, task, company and unit, both employments and the login.
---   2. app.leave_request_turn_targets and app.leave_cancellation_turn_targets (owner only): the caller's own turns (10480)
+--   2. app.leave_request_turn_targets and app.leave_cancellation_turn_targets (owner only): the caller's own turns (10420)
 --      and those they decide as a stand-in, each once. A request the caller reads already (7280) is not repeated.
---   3. The three readers of 10480 read those, with the same reduced fields.
---   4. app.open_leave_stand_in_decision opens the one-time window of 10480 for one such request.
+--   3. The three readers of 10420 read those, with the same reduced fields.
+--   4. app.open_leave_stand_in_decision opens the one-time window of 10420 for one such request.
 --
 -- READ COST (ADR 0181, docs/SCALE-AND-RELEASE-RULES.md). Somebody who stands in for nobody costs one short lookup of their
 -- own delegation lines. Otherwise the cover is asked once for each company and unit of the people concerned, never once per
 -- person or request. test/leave-stand-in-timing.test.ts holds the figures.
 --
--- Applies as the restricted owner. Additive except for three guarded function bodies (10480), so the previous release keeps
+-- Applies as the restricted owner. Additive except for three guarded function bodies (10420), so the previous release keeps
 -- working on this schema. Rollback: restore those three bodies, then drop the four new functions.
 SET LOCAL lock_timeout='5s';
 --> statement-breakpoint
 DO $source_guard$
 BEGIN
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid='app.leave_waiting_outside(text)'::regprocedure) IS DISTINCT FROM 'a9cee78986cf3f98c50774247fad32f9' THEN
-  RAISE EXCEPTION 'app.leave_waiting_outside is not the 10480 body' USING ERRCODE='55000'; END IF;
+  RAISE EXCEPTION 'app.leave_waiting_outside is not the 10420 body' USING ERRCODE='55000'; END IF;
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid='app.leave_requests_waiting_outside(uuid,integer)'::regprocedure) IS DISTINCT FROM '711c46787baa547435bd8895e6d385e9' THEN
-  RAISE EXCEPTION 'app.leave_requests_waiting_outside is not the 10480 body' USING ERRCODE='55000'; END IF;
+  RAISE EXCEPTION 'app.leave_requests_waiting_outside is not the 10420 body' USING ERRCODE='55000'; END IF;
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid='app.leave_cancellations_waiting_outside(uuid,integer)'::regprocedure) IS DISTINCT FROM 'f0d72d09706fa39de65503876245c32c' THEN
-  RAISE EXCEPTION 'app.leave_cancellations_waiting_outside is not the 10480 body' USING ERRCODE='55000'; END IF;
+  RAISE EXCEPTION 'app.leave_cancellations_waiting_outside is not the 10420 body' USING ERRCODE='55000'; END IF;
 END;
 $source_guard$;
 --> statement-breakpoint
@@ -44,7 +44,7 @@ $source_guard$;
 --   direct_manager: they are the employee's Direct Superior; also for a request without steps;
 --   manager_manager: they are that superior's own Direct Superior (another person), and the cover reaches the superior AND
 --     the employee;
---   department_head / business_unit_head: they head the unit of EVERY current assignment of the employee (as in 10480).
+--   department_head / business_unit_head: they head the unit of EVERY current assignment of the employee (as in 10420).
 -- A Selected Employee, Payroll and HR have no stand-in, and a cover never reaches the leave of the person it covers.
 -- is_report: the caller covers the employee's Direct Superior here, so they read the employee's leave requests already
 -- (7280) and find them in their ordinary list, whichever level waits. Owner only.
@@ -54,7 +54,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_te
 DECLARE v_tenant uuid:=app.current_tenant_id();v_person uuid;v_lines uuid[];v_subject uuid;
 BEGIN
  IF p_task IS NULL OR p_task NOT IN ('leave.application','leave.cancellation') THEN RAISE EXCEPTION 'Unknown leave decision' USING ERRCODE='22023'; END IF;
- -- An AI agent working under a person's login is not that person's turn (10480).
+ -- An AI agent working under a person's login is not that person's turn (10420).
  IF v_tenant IS NULL OR app.current_user_id() IS NULL OR app.ai_agent_acting_present() THEN RETURN; END IF;
  SELECT u.person_id INTO v_person FROM public.app_user u WHERE u.id=app.current_user_id() AND u.tenant_id=v_tenant AND u.archived_at IS NULL;
  IF v_person IS NULL THEN RETURN; END IF;
@@ -107,7 +107,7 @@ BEGIN
   -- One row for each person a cover must reach where something waits: the employee, and the superior between. Everything is
   -- read by key, so the cost follows the people concerned. `units` is everything the cover rule reads of a person beside
   -- their company. Never the caller, never the person covered (a head is their own unit's head, and chose this stand-in),
-  -- not even through a second employment as the superior between (10480).
+  -- not even through a second employment as the superior between (10420).
   SELECT r.line_id,r.kind,r.subject,r.middle,w.id,e.company_id,
     coalesce(e.person_id<>v_person AND e.person_id<>c.covered_person AND (w.id<>r.subject OR (e.voided_at IS NULL
      AND (e.import_pending_attempt_id IS NULL OR e.import_pending_attempt_id=ANY(app.import_released_attempt_ids())))),false) AS fit,
@@ -192,7 +192,7 @@ $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.leave_cancellation_turn_targets(uuid) FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
--- Replaces 10480: both arms read the turn targets above. CREATE OR REPLACE keeps the grants.
+-- Replaces 10420: both arms read the turn targets above. CREATE OR REPLACE keeps the grants.
 CREATE OR REPLACE FUNCTION app.leave_waiting_outside(p_task text)
 RETURNS TABLE(id uuid,employment_id uuid,person_id uuid,employee text,company_id uuid,created_at timestamptz)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -212,7 +212,7 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
--- Replaces 10480 in the same way; its fields, order and limit are unchanged.
+-- Replaces 10420 in the same way; its fields, order and limit are unchanged.
 CREATE OR REPLACE FUNCTION app.leave_requests_waiting_outside(p_request uuid,p_limit integer)
 RETURNS TABLE(id uuid,employment_id uuid,person_id uuid,employee text,employee_code text,company_id uuid,company text,created_at timestamptz,
  leave_type text,leave_type_i18n jsonb,type_code text,start_date date,end_date date,days numeric,duration_type text,half_day_edge text,hours numeric,
@@ -235,7 +235,7 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
--- Replaces 10480 in the same way; its fields, order and limit are unchanged.
+-- Replaces 10420 in the same way; its fields, order and limit are unchanged.
 CREATE OR REPLACE FUNCTION app.leave_cancellations_waiting_outside(p_request uuid,p_limit integer)
 RETURNS TABLE(id uuid,leave_request_id uuid,employment_id uuid,person_id uuid,employee text,employee_code text,company_id uuid,company text,
  created_at timestamptz,leave_type text,leave_type_i18n jsonb,type_code text,original_start date,original_end date,cancel_dates jsonb,
@@ -255,7 +255,7 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
--- Opens the window of 10480 for a request the caller decides as a stand-in. false (nothing opened) otherwise, whatever the
+-- Opens the window of 10420 for a request the caller decides as a stand-in. false (nothing opened) otherwise, whatever the
 -- reason. One window per transaction: asked after app.open_leave_decision, it opens nothing when that one did.
 -- app.close_leave_decision ends either.
 CREATE FUNCTION app.open_leave_stand_in_decision(p_task text,p_target uuid) RETURNS boolean
@@ -268,7 +268,7 @@ BEGIN
  INSERT INTO app.leave_decision_window(xact,tenant_id,user_id,task,target_id,subject_employment_id)
   VALUES(pg_current_xact_id(),app.current_tenant_id(),app.current_user_id(),p_task,p_target,v_subject) ON CONFLICT (xact) DO NOTHING;
  IF NOT FOUND THEN RETURN false; END IF;
- -- Old rows go a few at a time, as in 10480.
+ -- Old rows go a few at a time, as in 10420.
  DELETE FROM app.leave_decision_window w WHERE w.xact IN (SELECT d.xact FROM app.leave_decision_window d
   WHERE d.opened_at<now()-interval '1 day' ORDER BY d.opened_at LIMIT 50 FOR UPDATE SKIP LOCKED);
  PERFORM set_config('app.attendance_final_window','leave',true);

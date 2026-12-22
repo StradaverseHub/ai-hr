@@ -33,7 +33,7 @@ const nextDay = (d: string) =>
 
 /**
  * Full approval-activity history (feedback 44a89810) — the view-only decision log behind the bell's
- * History tab. For an admin or manager, and (10480) for an employee without either role who decided a leave request as
+ * History tab. For an admin or manager, and (10420) for an employee without either role who decided a leave request as
  * an approver outside the reporting line: they get their own decisions and nothing else. Visibility, name resolution and the
  * "on behalf of" derivation all live in app.approval_history (migration 0288) via listApprovalHistory —
  * this page only assembles filters, searchParams-driven like /approvals and /admin/audit.

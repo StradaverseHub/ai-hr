@@ -283,7 +283,9 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     // 0a9934e0 stage 1 — Carry Forward moved to Step 1 (tab 1), still posting setTypeRulesAction; Earning stays on tab 3.
     const seg = tabSegment('entitlement');
     expect((seg.match(/action=\{setTypeRulesAction\}/g) ?? []).length).toBeGreaterThanOrEqual(1);
-    expect(tabSegment('identity')).toContain('<CarryPolicyForm t={t} rules={rules} action={setTypeRulesAction} leaveTypeId={id} />');
+    // a32e894e Stage 2 — carry forward left the leave type for the entitlement tables: the form is mounted nowhere.
+    expect(tabSegment('identity')).not.toContain('<CarryPolicyForm');
+    expect(seg).not.toContain('<CarryPolicyForm');
     expect(tabSegment('identity')).not.toContain('action={updatePolicyAction}');
     // The regression that matters: if either sub-step goes back to writing a policy row, it becomes a
     // control that saves and does nothing, which is worse than an absent one.

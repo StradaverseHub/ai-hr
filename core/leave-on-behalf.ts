@@ -236,7 +236,7 @@ const isAdminRole = (ctx: SessionContext) => (ctx.roles ?? []).some((role) => ro
  *   - assigned: the caller is a named approver of the step, or the step is a role step the caller holds;
  *   - administrator: otherwise, an HR Admin / Super Admin deciding for the named approver (today's HR-from-Approvals);
  *   - delegate: otherwise (the only remaining authority is an approval delegation), and always in a stand-in's turn
- *     (10500), where a role held for another company or a Payroll alternate on the level is not why they may decide.
+ *     (10430), where a role held for another company or a Payroll alternate on the level is not why they may decide.
  * Approvers and kinds are read in one statement each.
  */
 export async function ordinaryLeaveActingTx(tx: Tx, ctx: SessionContext, leaveRequestId: string): Promise<LeaveActing> {

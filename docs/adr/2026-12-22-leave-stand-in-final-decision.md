@@ -1,7 +1,7 @@
 # Leave: a stand-in gives the final decision, and decides leave cancellations
 
 Date: 22 December 2026. Status: built on branch `claude/leave-stand-in-final-decision` for review, on top of
-`claude/leave-named-approver-access`. Migration: `10500_leave_stand_in_final_decision` (journal index 13900, provisional).
+`claude/leave-named-approver-access`. Migration: `10430_leave_stand_in_final_decision` (journal index 13830, given by the release coordinator).
 Not installed. The owner approved both changes on 22 December 2026 ("Yes, both"), and the stand-ins of heads the same day
 ("Yes, add it", decision 10). This record grants no deployment authority.
 
@@ -29,9 +29,9 @@ nothing at all unless they also covered the employee's Direct Superior, so HR ha
    every approver, as before.)
 
 2. **A stand-in sees and decides waiting leave cancellations** of the people they cover: the employee's name and ID, company,
-   leave type, leave dates, the dates to cancel, days and reason. The fields are those of the reader in 10480.
+   leave type, leave dates, the dates to cancel, days and reason. The fields are those of the reader in 10420.
 
-3. **The one-time window of 10480, with its own question.** `app.open_leave_stand_in_decision` opens the same window, for the
+3. **The one-time window of 10420, with its own question.** `app.open_leave_stand_in_decision` opens the same window, for the
    same single employee and only inside the deciding transaction. It opens only when the lowest pending step is one the
    caller decides as somebody's stand-in and they cannot see the employee. Whom a cover reaches is asked of the existing rule
    (`app.delegation_line_covers`), so the period, module, task and company of the cover count exactly as before. No
@@ -39,16 +39,16 @@ nothing at all unless they also covered the employee's Direct Superior, so HR ha
    balance, ledger, employment or profile.
 
 4. **One statement asks both questions.** `inLeaveDecisionTurnTx` (core/leave-outside-approver.ts) asks first whether the
-   request waits for the caller themselves (10480) and only then whether it waits for them as a stand-in. A person who is both
+   request waits for the caller themselves (10420) and only then whether it waits for them as a stand-in. A person who is both
    gets their own turn, listed once.
 
-5. **Refusals do not explain.** A stand-in who cannot see the employee reads the neutral sentence of 10480 when the leave
+5. **Refusals do not explain.** A stand-in who cannot see the employee reads the neutral sentence of 10420 when the leave
    cannot be approved because of a balance, a limit or a payroll period. The request keeps waiting for HR.
 
 6. **Approval History is unchanged for stand-ins.** The marker that keeps an outside approver's own decision in Approval
    History is not written for a stand-in. It was not part of the decision.
 
-7. **People only.** An AI agent working under the stand-in's login gets none of this, as in 10480.
+7. **People only.** An AI agent working under the stand-in's login gets none of this, as in 10420.
 
 8. **An HR Admin role clears a level only in the companies it was given for.** The level gate accepts the HR Admin role
    without asking for which company it was given. An HR Admin of another company who stands in here reads the request, so they could already
@@ -60,13 +60,13 @@ nothing at all unless they also covered the employee's Direct Superior, so HR ha
    a manager who is HR elsewhere clear both levels of their own team, and adds a call that the read-cost list only lets shrink.
 
 9. **The approval event of an unseen employee carries no payroll note.** A login may read the events of its own decisions, so
-   the leave type sent to Payroll is left out for a stand-in as it is for an outside approver (10480).
+   the leave type sent to Payroll is left out for a stand-in as it is for an outside approver (10420).
 
 10. **The stand-in of a department head, a business unit head or a manager's manager** sees and decides a leave request or a
     cancellation while it waits at that person's level: not before, not after, and with the same reduced fields. It appears
-    in the same lists as an outside approver's (10480). Where their cover for leave reaches the employee's Direct Superior
+    in the same lists as an outside approver's (10420). Where their cover for leave reaches the employee's Direct Superior
     too, the request is in their ordinary list already and is not repeated. Three limits, each on the safe side:
-    - a manager's manager is somebody else than the manager: not the same person through a second employment, as in 10480;
+    - a manager's manager is somebody else than the manager: not the same person through a second employment, as in 10420;
     - for a manager's manager, the cover must reach the employee as well as the manager between them. The decision rule asks
       about the manager only, so where the cover stops at the manager's company, HR clears the level as before;
     - a cover never reaches the leave of the person it covers. (Somebody who also covers that person's own superior decides it
@@ -104,5 +104,5 @@ nothing at all unless they also covered the employee's Direct Superior, so HR ha
 - An HR Admin's decision on a level asks the database one more short question.
 - Cancellations, and requests at a head's level, that were already waiting on the day of the installation appear to current
   stand-ins.
-- Rollback: restore the 10480 bodies of the three replaced readers, then drop the four new functions. The previous release
+- Rollback: restore the 10420 bodies of the three replaced readers, then drop the four new functions. The previous release
   runs on this schema unchanged.

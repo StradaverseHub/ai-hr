@@ -62,10 +62,14 @@ export function hasManualFigure(statutory:unknown):boolean{
 
 /** Whether a payslip is for part of a month: the kernel stamped unpaid-leave or absence days or amount on it, or a
  * proration factor under 1. The run's own stamps are read, not the payslip display (which lumps a line that exceeds its
- * column); the deduction column is not needed. PURE. */
+ * column); the deduction column is not needed. PURE.
+ * a32e894e Stage 3 — an unpaid-leave stamp marked `labelOnly` exists only because HR named a pay item for it (the
+ * absence switch is off); without the item the slip carries no stamp. It is skipped, so naming an item never changes
+ * how a payslip is classified here. */
 export function isPartMonth(statutory:unknown,_otherDeductions?:unknown):boolean{
  const st=(statutory??{}) as {unpaidLeave?:unknown;absent?:unknown;reportContext?:{proration?:{factor?:unknown}}};
- const stamped=(raw:unknown)=>!!raw&&typeof raw==='object'&&(Number((raw as {days?:unknown}).days)>0||Number((raw as {amount?:unknown}).amount)>0);
+ const stamped=(raw:unknown)=>!!raw&&typeof raw==='object'&&(raw as {labelOnly?:unknown}).labelOnly!==true
+  &&(Number((raw as {days?:unknown}).days)>0||Number((raw as {amount?:unknown}).amount)>0);
  if(stamped(st.unpaidLeave)||stamped(st.absent))return true;
  const factor=st.reportContext?.proration?.factor;
  return typeof factor==='number'&&Number.isFinite(factor)&&factor<1;

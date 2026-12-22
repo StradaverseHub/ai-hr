@@ -156,7 +156,7 @@ import {
   sumPayslipYtd,
   sumPayslipEmployerPeriodTotals,
 } from '@/core/payroll-view';
-import { absenceDaysLabel } from '@/core/payslip-absence-lines';
+import { absenceDaysLabel, unpaidLeaveRows } from '@/core/payslip-absence-lines';
 import { payslipEmployerBorne, type EmployerBorneKey } from '@/core/payslip-employer-borne';
 import { payslipSkbbkLineShown, payslipSkbbkSubject } from '@/core/payslip-skbbk-line';
 // 3c88d593 — the part of the month THIS employer employed the person for, when a mid-month entity
@@ -878,12 +878,15 @@ export default async function IndividualPayslipPage({
                 day count. `residual` is what is left of Other deductions once they come out of it, so
                 the section still sums to Total deductions; a payslip with no stamp takes the `any:false`
                 path and prints the single lumped row exactly as before. */}
-            {b.absence.unpaidLeave && (
-              <Row
-                label={`${tSlip('unpaidLeaveLine')} · ${absenceDaysLabel(b.absence.unpaidLeave.days, tSlip('dayUnit'), tSlip('daysUnit'))}`}
-                value={rm(b.absence.unpaidLeave.amount)}
-              />
-            )}
+            {/* a32e894e Stage 3 — one row per deduction pay item HR named for unpaid leave, then the unnamed rest. */}
+            {b.absence.unpaidLeave &&
+              unpaidLeaveRows(b.absence.unpaidLeave).map((r, i) => (
+                <Row
+                  key={`upl-${i}`}
+                  label={`${r.payItem ? `${r.payItem.code} ${r.payItem.name}` : tSlip('unpaidLeaveLine')} · ${absenceDaysLabel(r.days, tSlip('dayUnit'), tSlip('daysUnit'))}`}
+                  value={rm(r.amount)}
+                />
+              ))}
             {b.absence.absent && (
               <Row
                 label={`${tSlip('absentLine')} · ${absenceDaysLabel(b.absence.absent.days, tSlip('dayUnit'), tSlip('daysUnit'))}`}

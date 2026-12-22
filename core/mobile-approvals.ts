@@ -12,7 +12,7 @@
  *              dayTypesForPairs (overtime) · decideAttendanceCorrection, expectedStageIndex/ParticipantSlot, same tx.
  *              OVERTIME IS AN ATTENDANCE APPLICATION: a self-overtime / Plan OT request is an attendance_correction
  *              with requested_ot_minutes (lib/approvals-bulk.ts isOvertimeCorrection), decided by that one decider.
- *   outside    a leave request or cancellation whose employee is outside the approver's reporting line (migration 10480):
+ *   outside    a leave request or cancellation whose employee is outside the approver's reporting line (migration 10420):
  *              packs/leave outsideLeaveRequest / outsideLeaveCancellation, the approved fields only (no team cover, and a
  *              document is only said to be attached), decided by the same two deciders in the same transaction
  *   cover      resolveMyTeamScope + myTeamLeaveProjection, as the v1 team route reads them (names, dates, status)
@@ -123,7 +123,7 @@ async function summariesFor(ctx: SessionContext, rows: readonly Pending[], local
     attendanceIds.size && modules.attendance ? orNone(() => listAttendanceCorrections(ctx, { status: 'pending', requestIds:[...attendanceIds] })) : Promise.resolve([]),
     claimIds.size && modules.claims ? orNone(() => claims.listPendingClaims(ctx,{requestIds:[...claimIds]})) : Promise.resolve([]),
   ]);
-  // A leave row its reader did not return waits for this approver outside their reporting line (10480).
+  // A leave row its reader did not return waits for this approver outside their reporting line (10420).
   const readable = new Set([...leaves, ...cancels].map((r) => r.id));
   const outside = [...leaveIds, ...cancelIds].every((id) => readable.has(id)) ? null
     : await leave.listOutsideLeaveWaiting(ctx, locale).catch(() => null);
@@ -242,7 +242,7 @@ function originalOf(snapshot: Correction['originalClockSnapshot']): { state: 're
   return { state: 'recorded', checkIn: hhmm(snapshot.originalCheckIn), checkOut: hhmm(snapshot.originalCheckOut) };
 }
 
-/** The detail of a leave request that waits for the caller outside their reporting line (10480), or null. */
+/** The detail of a leave request that waits for the caller outside their reporting line (10420), or null. */
 async function outsideLeaveDetail(ctx: SessionContext, id: string, locale: string): Promise<TaskDetailResult | null> {
   const r = await leave.outsideLeaveRequest(ctx, id, locale);
   return r && { outcome: 'found', task: {
@@ -445,7 +445,7 @@ export async function decideTaskV2(ctx: SessionContext, kind: NativeTaskKind, id
     }, async (tx) => {
       if (refusal) throw new TaskRefused(refusal);
       const visible = await rawRowTx(tx, kind, id);
-      // Not readable to the caller, yet admitted: it waits for them outside their reporting line (10480), or it no longer
+      // Not readable to the caller, yet admitted: it waits for them outside their reporting line (10420), or it no longer
       // does. The decider opens the turn itself and checks again; the read here gives the per-date list.
       const outsideLeave = !visible && kind === 'leave' ? await leave.outsideLeaveRequestTx(tx, id) : null;
       const outsideCancellation = !visible && kind === 'leaveCancellation' ? await leave.outsideLeaveCancellationTx(tx, id) : null;

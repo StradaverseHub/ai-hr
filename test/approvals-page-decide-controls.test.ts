@@ -3,7 +3,7 @@
  *  - the decide controls follow whose turn it is, for every kind of step, and nobody else gets them;
  *  - an approver outside the reporting line gets one row with the approved fields, no profile or document link and no
  *    unpaid split, whole or date by date, for a request and for a cancellation;
- *  - a stand-in gets what waits for the person they stand in for in the same row (migration 10500): a cancellation, and a
+ *  - a stand-in gets what waits for the person they stand in for in the same row (migration 10430): a cancellation, and a
  *    request at a head's level;
  *  - afterwards they land on Approval History, which shows their own decision with the leave dates and nothing more;
  *  - what the page costs an approver with one assigned request (budget). */

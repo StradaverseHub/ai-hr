@@ -43,7 +43,7 @@ import {
 import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps } from '../lib/leave-approval-kinds';
 import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
-// 10480 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
+// 10420 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
 import { decidesUnseenEmployee, inLeaveDecisionTurnTx, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
 import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, LEAVE_ON_BEHALF_NOTE_MAX, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
@@ -168,6 +168,7 @@ import {
   type EventQuotaStatus,
   type EventQuotaUse,
 } from './leave-compute';
+import { carryPolicyForOpening } from './leave-table-carry';
 // Override Leave Application (56910869) — the rule vocabulary. Pure (no db), so the engine, the write
 // validator and the admin panel all read ONE definition of what a rule is and when it engages.
 import {
@@ -6151,7 +6152,7 @@ async function assertCanDecideAsApprover(
   // HR admins hold full leave visibility + authority, so they can clear ANY step — this guarantees every
   // chain completes even when the designated role-holder/head lacks RLS visibility to the request. The designated
   // decider still clears their own step when they DO have access (checked below): a named person, a department or
-  // business-unit head, or a superior in another company gets it for their turn (10480, ./leave-outside-approver).
+  // business-unit head, or a superior in another company gets it for their turn (10420, ./leave-outside-approver).
   // A payroll partner who does not see the employee still does not: HR clears that step.
   const isAdminRole = isSuper || roles.includes('hr_admin');
   // Shared self-approval ban (skipped for super_admin, like assertCanDecide / assertIsHrAdmin).
@@ -6598,7 +6599,7 @@ async function finalizeLeaveApproval(
       // Optional advisory telemetry stays separate from Payroll's transactional stale/closed-run follow-up.
       // Deductions still read the approved leave facts; this payload never supplies an amount. It names the leave type,
       // and a login may read the events of its own decisions, so an approver who cannot see the employee leaves none
-      // (10480), a stand-in included.
+      // (10420), a stand-in included.
       ...(lt?.sendToPayroll && !decidesUnseenEmployee(tx)
         ? {
             payrollImpact: {
@@ -6900,8 +6901,8 @@ async function readLeaveRequestWithDependenciesTx<T extends { employmentId: stri
   return current;
 }
 
-/** 10480 — the refusals of a decision that say why the leave cannot be approved: a balance, a quota or limit, a
- * payroll period, a credit. An approver outside the reporting line, or a stand-in who cannot see the employee (10500), may
+/** 10420 — the refusals of a decision that say why the leave cannot be approved: a balance, a quota or limit, a
+ * payroll period, a credit. An approver outside the reporting line, or a stand-in who cannot see the employee (10430), may
  * not see that, so they get one neutral sentence instead (LeaveOutsideApproverReviewError). A missing reject reason, a
  * step that moved on, a busy record and every authority refusal keep their own answer: they say nothing about the
  * employee. */
@@ -9820,6 +9821,10 @@ export const leaveTypeRuleColumns = {
   entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
   entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold,
   entitlementRoundingBands: leaveType.entitlementRoundingBands,
+  // a32e894e Stage 2 (migration 10370): the carry forward switch. In this map so every carry reader (openLeaveYear,
+  // the earned cycle boundary, the expiry sweep, the breakdown and the Carry Forward report) reads it off the type row
+  // it already selects; `carryPolicyForOpening` is the one place it is acted on. Not a rule: see LeaveTypeRules.
+  carryByTableFromYear: leaveType.carryByTableFromYear,
   maxBalanceDays: leaveType.maxBalanceDays,
 } as const;
 
@@ -10423,11 +10428,15 @@ export async function openLeaveYear(
         // fa3f4ccb: the statutory floor is passed for the below-minimum SIGNAL only — it no longer clamps.
         const templates = await templatesAt(effectiveOn, [...(empIdsByDate.get(effectiveOn) ?? [])]);
         const templateBand = templates.bandFor(e.employmentId, t.id, years);
-        const { days: fullYearDays, belowStatutoryFloor, policy: pol } = composeEntitlement({
+        const { days: fullYearDays, belowStatutoryFloor, policy: composedPol } = composeEntitlement({
           floorDays: pack.leave.entitlement(t.code, years),
           templateBand,
           rules: t,
         });
+        // a32e894e Stage 2 — the carry into THIS leave year comes from the employee's table once HR has confirmed
+        // the leave type for it (`carry_by_table_from_year` <= this year); otherwise `pol` IS `composedPol`, the
+        // same object, and everything below is byte-identical. Only the carry fields can differ.
+        const pol = carryPolicyForOpening(composedPol, templateBand, t, yearStart);
         // r193 FAULT 2 — an employment hired DURING this leave year gets the SAME first-year shape the
         // hire grant gives (ANNUAL pro-rated by whole months remaining, a2c ANNUAL its full part-year up
         // front, s.60F types in full). One function, shared — see `hireYearGrantDays`. Anyone hired before
@@ -12124,9 +12133,10 @@ export async function accrueEarnedLeave(
         // 9816a5ad step 2: the template band decides the DAYS, the leave type decides every RULE — so the
         // earning METHOD is untouched by the entitlement layer and the `isEarnedMethod` gate below decides
         // on exactly what it decided on before.
+        const earnedBand = templates.bandFor(e.employmentId, typeId, years);
         const composed = composeEntitlement({
           floorDays: pack.leave.entitlement(type.code, years),
-          templateBand: templates.bandFor(e.employmentId, typeId, years),
+          templateBand: earnedBand,
           rules: type,
         });
         const pol = composed.policy;
@@ -12167,7 +12177,9 @@ export async function accrueEarnedLeave(
         // copies of `min(balance, cap)` are exactly how they would come to.
         const carryKey = `${cycleStart}|${e.employmentId}|${typeId}`;
         const priorBalance = priorBalanceBy.get(carryKey) ?? 0;
-        const baseCarry = resolveCarryAllowance(pol, priorBalance);
+        // a32e894e Stage 2 — the carry into the cycle opening on `cycleStart`, from the employee's table once the type
+        // is confirmed for that year (otherwise `pol` unchanged, byte-identical).
+        const baseCarry = resolveCarryAllowance(carryPolicyForOpening(pol, earnedBand, type, cycleStart), priorBalance);
         // Feedback 9d8cf621 — Maximum Balance Days also bounds the earned carry: nothing more than the cap
         // can be retained into the new cycle. null ⇒ pass-through.
         const retainedCarry =
@@ -13619,8 +13631,10 @@ export async function expireCarriedLeave(ctx: SessionContext, p: { today: string
     // loop, so this only widens the window the loop is allowed to look at, never what it forfeits. A
     // template adds no second carry definition (see db/schema.ts's entitlement_template note), so the type
     // is the only thing to ask.
+    // a32e894e Stage 2 — a confirmed type may carry an expiry on its TABLES while its own carry has none, so the
+    // switch widens the window too. Whether anything is due is still decided per swept year below.
     const typeCarriesExpiry = (t: (typeof annualTypes)[number]): boolean =>
-      applyLeaveTypeRules({ days: 0, carryMax: 0 }, t)?.carryExpiry != null;
+      applyLeaveTypeRules({ days: 0, carryMax: 0 }, t)?.carryExpiry != null || t.carryByTableFromYear != null;
     if (!annualTypes.some(typeCarriesExpiry)) return { swept: 0, forfeited: 0 };
     const earliestYear = earliestTemplate;
 
@@ -13664,12 +13678,9 @@ export async function expireCarriedLeave(ctx: SessionContext, p: { today: string
           // year's eligibility (department / position / employment type as at then, not today's) —
           // `templatesAt` above is memoised per swept year for exactly that reason. It is laid under the
           // type's rules through the same one composition every engine uses.
-          const pol = applyLeaveTypeRules(
-            policyFromTemplateBand(
-              (await templatesAt(yearStart)).bandFor(e.employmentId, t.id, serviceYearsAt(e.hiredOn, yearStart)),
-            ),
-            t,
-          );
+          // a32e894e Stage 2 — the carry that year's opening posted: the table's once HR confirmed the type for it.
+          const sweptBand = (await templatesAt(yearStart)).bandFor(e.employmentId, t.id, serviceYearsAt(e.hiredOn, yearStart));
+          const pol = carryPolicyForOpening(applyLeaveTypeRules(policyFromTemplateBand(sweptBand), t), sweptBand, t, yearStart);
           // Carry-forward enhancement: a policy whose carry rule is explicitly disabled never carries
           // anything (openLeaveYear forfeits the whole prior balance at open), so there is nothing for
           // the later expiry sweep to forfeit — skip even if a stale expiry offset is still populated.
@@ -13954,7 +13965,7 @@ export async function pendingLeaveDecisionChoiceMetadataTx(tx:Tx,ctx:SessionCont
 
 /** pendingLeaveTaskMetadata's candidate source, shared with the one-statement Home task read. Resolve each native
  * subject once per bounded batch, rather than once for every pending request. These are candidates only, except the
- * `outside` ones: requests that wait for the caller and whose employee they cannot see (10480). The database has decided
+ * `outside` ones: requests that wait for the caller and whose employee they cannot see (10420). The database has decided
  * whose turn those are, and row security may hide their steps from this statement, so nothing is decided about them again.
  * A stand-in reads some requests without seeing the employee: one that waits for them in their own right is listed once,
  * as `outside` (removed from the others as one array: an anti-join would change the planner's row estimate for this

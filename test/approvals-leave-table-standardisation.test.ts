@@ -196,7 +196,7 @@ describe('33bf1a2d — the Attachment column costs no extra query', () => {
     // added for the attachment column.
     const perRowAwaits = [...approvals.matchAll(/pendingLeave\.map\(async/g)];
     expect(perRowAwaits, 'no per-row async map may be added for the attachment column').toHaveLength(0);
-    // UPDATED BY 10480: a request that waits for an outside approver arrives with its dates, so only the listed rows ask.
+    // UPDATED BY 10420: a request that waits for an outside approver arrives with its dates, so only the listed rows ask.
     expect(approvals).toContain('leaveRequestDateBreakdowns(s, listedLeave.map((r) => r.id))');
   });
 
@@ -258,7 +258,7 @@ describe('33bf1a2d r80 — the Days column shows JUST the days', () => {
     // what the flat and paginated reads return), and the approver reaches it from the same row: the
     // employee name links to the personnel record, whose leave summary carries the balance.
     expect(read('core/read.ts')).toContain('applicantBalance: sql<string>');
-    // 10480: no profile link for an approver outside the reporting line.
+    // 10420: no profile link for an approver outside the reporting line.
     expect(approvalsLeaveSection()).toContain('href={r.outsideCompany ? undefined : `/personnel/${r.employmentId}`}');
     expect(read('app/personnel/[employmentId]/page.tsx')).toContain('leaveSummary.days');
   });
@@ -318,7 +318,7 @@ describe('33bf1a2d r80 — the leave CANCELLATION queue uses the SAME cells', ()
     expect(section).toContain('action={decideLeaveCancellationAction}');
     expect(section).toContain('<BulkRowCheckbox id={c.id} type="leaveCancellation" />');
     // The self-approval ban is upstream of the table and stays there.
-    // UPDATED BY 10480: the rows of an outside approver are added after it; the database never returns the caller's own.
+    // UPDATED BY 10420: the rows of an outside approver are added after it; the database never returns the caller's own.
     expect(approvals).toContain('...leaveCancellations.filter((c) => !mine(c.personId) && ');
   });
 });

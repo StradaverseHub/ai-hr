@@ -1,5 +1,5 @@
 /**
- * Migration 10480 — an approver outside the reporting line sees and decides the ONE leave request that waits for them.
+ * Migration 10420 — an approver outside the reporting line sees and decides the ONE leave request that waits for them.
  *
  * What the owner approved (22 December 2026; docs/adr/2026-12-22-leave-approver-turn-access.md) and what this pins:
  *  1. before their turn they have nothing, during it one request with the approved fields, after it nothing;
@@ -191,7 +191,7 @@ describe('who gets it', () => {
   // A stand-in reads the leave requests of the people they cover for (7280) without seeing the employee, their balance or
   // their department. That is enough to pass a middle level and not enough for a last one, so an approver who is also a
   // stand-in needs their own turn like any other approver outside the reporting line. (What a stand-in decides as a
-  // stand-in is 10500's: test/leave-stand-in-turn.test.ts.)
+  // stand-in is 10430's: test/leave-stand-in-turn.test.ts.)
   it.each([['every approval', undefined], ['claims only', 'claims']] as const)('a Selected Employee who also stands in for the manager (%s) is listed once and gives the final approval', async (_name, module) => {
     const sara = await f.hire('Sara Standin');
     await f.coverFor(f.manager, sara, module);
@@ -211,7 +211,7 @@ describe('who gets it', () => {
     expect(await waitingFor(sara)).toEqual(NOTHING);
 
     const cancellation = await f.cancel(f.nurul, id, [MON]);
-    // UPDATED BY 10500: the manager's level of a cancellation also waits for a stand-in who covers leave.
+    // UPDATED BY 10430: the manager's level of a cancellation also waits for a stand-in who covers leave.
     expect(await waitingFor(sara)).toEqual(module ? NOTHING : { requests: [], cancellations: [cancellation] });
     await decideLeaveCancellation(f.manager.ctx, { cancellationRequestId: cancellation, decision: 'approved' });
     expect(await waitingFor(sara)).toEqual({ requests: [], cancellations: [cancellation] });
@@ -229,6 +229,44 @@ describe('who gets it', () => {
     expect((await pendingLeaveTaskMetadata(f.daniel.ctx)).map((t) => t.id)).toEqual([id]);
     expect(await approve(f.daniel, id)).toMatchObject({ status: 'approved' });
     expect(before - await balance(f.nurul)).toBe(3);
+  });
+
+  // One person, three roles: HR Admin of the second company only, the stand-in of Nurul's manager, and the last approver. As
+  // the stand-in they read the request while it waits at the first company's HR level.
+  it.each(['hr_admin', 'payroll'] as const)('an HR Admin of another company does not clear a %s level here, so they cannot approve the leave alone', async (first) => {
+    const omar = await f.hire('Omar Otherhr', 'employee', 'second');
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: f.b.tenantId, appUserId: omar.ctx.userId!, companyId: f.secondCompanyId, role: 'hr_admin' });
+    // The grants carry the company, as a login's do; roles alone would make an HR Admin of the whole group.
+    omar.ctx = { ...omar.ctx, roles: ['employee', 'hr_admin'], grants: [{ role: 'employee', companyId: null }, { role: 'hr_admin', companyId: f.secondCompanyId }] };
+    await f.coverFor(f.manager, omar);
+    await f.levels([first, f.named(omar)]);
+    const id = await f.apply(f.nurul), before = await balance(f.nurul);
+    const refusal = first === 'payroll' ? 'Only Payroll or HR can decide this leave request' : 'Only HR can decide this leave request';
+    expect(await directReads(omar, f.nurul), 'reads the request as a stand-in, and not the employee').toEqual({ ...SEES_NOTHING, requests: 1, steps: 2, dates: expect.any(Number) });
+    await expect(approve(omar, id)).rejects.toThrow(refusal);
+    await expect(decideLeave(omar.ctx, { leaveRequestId: id, decision: 'rejected', rejectReason: 'Stock count' })).rejects.toThrow(refusal);
+    expect(await waitingFor(omar)).toEqual(NOTHING);
+
+    expect(await decideLeave(f.hr, { leaveRequestId: id, decision: 'approved' })).toMatchObject({ status: 'pending', advancedTo: 'specific_employee' });
+    expect(await approve(omar, id)).toMatchObject({ status: 'approved' });
+    expect(before - await balance(f.nurul)).toBe(3);
+    expect(await owner.db.select({ kind: schema.leaveApprovalStep.approverKind, status: schema.leaveApprovalStep.status, by: schema.leaveApprovalStep.decidedByUserId, mode: schema.leaveApprovalStep.actingMode })
+      .from(schema.leaveApprovalStep).where(eq(schema.leaveApprovalStep.leaveRequestId, id)).orderBy(schema.leaveApprovalStep.stepIndex))
+      .toMatchObject([{ kind: first, status: 'approved', by: f.hr.userId }, { kind: 'specific_employee', status: 'approved', by: omar.ctx.userId, mode: 'assigned' }]);
+  });
+
+  // A manager sees their own team, so the question cannot be whether they see the employee (owner: "Yes, for everyone").
+  it('a manager who is an HR Admin of another company approves as the Direct Superior only', async () => {
+    const mira = await f.hire('Mira Managerhr'), aina = await f.hire('Aina Reports');
+    await f.line(aina, mira);
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: f.b.tenantId, appUserId: mira.ctx.userId!, companyId: f.secondCompanyId, role: 'hr_admin' });
+    mira.ctx = { ...mira.ctx, roles: ['employee', 'hr_admin'], grants: [{ role: 'employee', companyId: null }, { role: 'hr_admin', companyId: f.secondCompanyId }] };
+    await f.levels(['direct_manager', 'hr_admin']);
+    const id = await f.apply(aina), before = await balance(aina);
+    expect(await approve(mira, id), 'their own level').toMatchObject({ status: 'pending', advancedTo: 'hr_admin' });
+    await expect(approve(mira, id)).rejects.toThrow('Only HR can decide this leave request');
+    expect(await decideLeave(f.hr, { leaveRequestId: id, decision: 'approved' })).toMatchObject({ status: 'approved' });
+    expect(before - await balance(aina)).toBe(3);
   });
 
   it('a Payroll step stays with HR', async () => {

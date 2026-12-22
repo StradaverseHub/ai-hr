@@ -855,13 +855,14 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/admin/leave-config/earned-accrual',
       '/admin/leave-config/adjustments',
       // 3fb1a611 (r299) — LEAVE CREDIT's own address: every Replacement Leave credit movement, + Add Leave
-      // Credit, Reverse, the settlement sweeps and the Rules tab. Same admin surface behind the same
+      // Credit, Reverse and the settlement sweeps. Same admin surface behind the same
       // `requireAdmin` guard as every other `/admin/leave-config/` screen, so it is a ROUTE on this screen key
       // (test/leave-config-map.test.ts requires every map href to be declared here). It REPLACES the
       // `toilPolicy` column below, whose only route (/admin/toil) is a redirect stub to this page now — no
       // role loses access: both were requireAdmin, and screen keys are not persisted anywhere.
       '/admin/leave-config/leave-credit',
-      // …and its Rules tab, the replacement-leave policy form that left Company rules (same guard, same key).
+      // …and Replacement Credit Configuration, the replacement-leave policy form that left Company rules (same
+      // guard, same key). 75bdb706 — a Leave › Settings card; it was the row above's Rules tab, at this address.
       '/admin/leave-config/leave-credit/rules',
       '/admin/leave-config/import',
       // 3f15ffdb (r362) — LEAVE HISTORY DATA IMPORT, the RECORD half of a migration (the line above is
