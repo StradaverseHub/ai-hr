@@ -77,10 +77,12 @@ async function signIn(p: Person, role: 'employee' | 'manager', base: Base = b): 
   const userId = await createAppUser(base.tenantId, p.personId, role);
   return { ...(await entitledCtx(base, [role])), userId, personId: p.personId, grants: [{ role, companyId: null }] };
 }
-/** Monday to Friday 06:00–14:00, and the four Sundays as rest days. */
-async function onEarlyShift(p: Person, base: Base = b) {
+type Hours = { start: string; end: string };
+const EARLY: Hours = { start: '06:00', end: '14:00' }, EVENING: Hours = { start: '14:00', end: '23:30' }, NIGHT: Hours = { start: '22:00', end: '06:00' };
+/** Monday to Friday 06:00–14:00 unless told otherwise, and the four Sundays as rest days. */
+async function onEarlyShift(p: Person, base: Base = b, hours: Hours = EARLY) {
   const shift = await createShift(adminCtx(base), {
-    companyId: base.companyId, name: `Early ${randomUUID().slice(0, 6)}`, code: `E_${randomUUID().slice(0, 6)}`, startTime: '06:00:00', endTime: '14:00:00',
+    companyId: base.companyId, name: `Early ${randomUUID().slice(0, 6)}`, code: `E_${randomUUID().slice(0, 6)}`, startTime: `${hours.start}:00`, endTime: `${hours.end}:00`,
     breakMinutes: 60, weeklyPattern: [1, 2, 3, 4, 5],
   });
   await assignDefaultShift(adminCtx(base), { employmentId: p.employmentId, shiftId: shift.id });
@@ -126,9 +128,9 @@ const policyFor = (base: Base) => ({
   extendedHoursEnabled: true, extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0,
 });
 /** The subject, their line manager, and the person the manager has delegated decisions to. */
-async function withApprovers() {
+async function withApprovers(hours: Hours = EARLY) {
   const worker = await hire('Attendance Times Worker'), manager = await hire('Attendance Times Manager'), stand = await hire('Attendance Times Stand-in');
-  await onEarlyShift(worker);
+  await onEarlyShift(worker, b, hours);
   await setReportingLine(adminCtx(b), { subordinateEmploymentId: worker.employmentId, managerEmploymentId: manager.employmentId, lineType: 'administrative', validFrom: '2024-01-01' });
   // A stand-in must hold the delegator's own approval level, so they manage somebody too.
   const other = await hire('Attendance Times Other Team');
@@ -360,6 +362,56 @@ describe('attendance corrected while the request waits', () => {
     expect(await banked(p)).toEqual([]);
     // The approver can still clear it from the list.
     expect(await decideReplacementLeaveRequest(hr, { requestId: cleared.requestId, decision: 'rejected' })).toMatchObject({ status: 'rejected' });
+  });
+});
+
+/**
+ * On a working day the window starts at the shift end, or at the clock-in for someone who clocked in after it, so a
+ * corrected CLOCK-IN can move the credit while the clock-out stays as it was. The request below is sent on the first pair
+ * of clocks; only the clock-in is corrected.
+ */
+describe('only the clock-in of a working day is corrected while the request waits', () => {
+  async function sentThenClockInCorrected(shift: Hours, clocks: { in: string; out: string }, corrected: string | null) {
+    const { worker, me, approvers } = await withApprovers(shift);
+    await clock(worker, WORKDAY, shift.start, '23:50');
+    await correctClocks(worker.employmentId, WORKDAY, { in: `${clocks.in}:00`, out: `${clocks.out}:00` });
+    const { requestId, totalDays } = await send(worker, [row(WORKDAY, 'workday')], me);
+    await correctClocks(worker.employmentId, WORKDAY, { in: corrected && `${corrected}:00` });
+    const readers = [['the manager', approvers.manager], ['the delegate', approvers.delegate], ['HR', hr]] as const;
+    return { worker, requestId, sentDays: totalDays, manager: approvers.manager, readers };
+  }
+
+  it.each([
+    ['from after the shift end to its start', EARLY, { in: '15:00', out: '22:15' }, '06:00', 0.5, { days: 1, minutes: 495, fromTime: '14:00', toTime: '22:15' }],
+    ['from the shift start to after its end', EARLY, { in: '06:00', out: '22:00' }, '15:00', 1, { days: 0.5, minutes: 420, fromTime: '15:00', toTime: '22:00' }],
+    ['on a night shift, from after its end to its start', NIGHT, { in: '07:00', out: '14:05' }, '22:00', 0.5, { days: 1, minutes: 485, fromTime: '06:00', toTime: '14:05' }],
+    ['on a night shift, from its start to after its end', NIGHT, { in: '21:55', out: '14:05' }, '07:00', 1, { days: 0.5, minutes: 425, fromTime: '07:00', toTime: '14:05' }],
+  ])('%s: every approver is shown the credit the approval grants', async (_name, shift, clocks, corrected, sentAs, now) => {
+    const { worker, requestId, sentDays, manager, readers } = await sentThenClockInCorrected(shift, clocks, corrected);
+    expect(sentDays).toBe(sentAs);
+    const shown: number[] = [];
+    for (const [who, ctx] of readers) {
+      const listed = await queued(requestId, ctx);
+      expect(listed, `the list ${who} sees`).toMatchObject({ totalDays: now.days, dates: [{ days: now.days, eligibleMinutes: now.minutes, fromTime: now.fromTime, toTime: now.toTime }] });
+      shown.push(listed!.totalDays);
+    }
+    const granted = await approve(requestId, manager);
+    expect(shown).toEqual(readers.map(() => granted.daysCredited));
+    expect(await banked(worker)).toMatchObject([{ workedDate: WORKDAY, days: now.days, minutes: now.minutes }]);
+  });
+
+  it.each([
+    ['is cleared and the clock-out kept', EARLY, { in: '06:00', out: '22:00' }, null, ReplacementRequestInvalidError],
+    ['moves past midnight on an evening shift', EVENING, { in: '14:00', out: '07:45' }, '00:15', ToilExtendedHoursBelowThresholdError],
+    ['shows that the clock-out was on the same day, before the shift ended', EVENING, { in: '14:00', out: '13:00' }, '12:00', ToilExtendedHoursBelowThresholdError],
+  ])('when it %s, every approver is told it cannot be approved, and it is not', async (_name, shift, clocks, corrected, refusal) => {
+    const { worker, requestId, sentDays, manager, readers } = await sentThenClockInCorrected(shift, clocks, corrected);
+    expect(sentDays).toBe(1);
+    for (const [who, ctx] of readers)
+      expect((await queued(requestId, ctx))?.dates[0].claimReview, `the list ${who} sees`).toEqual({ basis: 'unavailable', reason: 'stale' });
+    await expect(approve(requestId, manager)).rejects.toBeInstanceOf(refusal);
+    expect(await banked(worker)).toEqual([]);
+    expect((await header(requestId)).status).toBe('pending');
   });
 });
 
