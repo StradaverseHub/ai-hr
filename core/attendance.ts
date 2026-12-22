@@ -979,7 +979,7 @@ export type OwnClockScheduleJson = {
   roster: { shiftDate: string; isRestDay: boolean; shiftId: string | null }[];
   arrangements: { employmentId: string; shiftType: string; shiftId: string; validFrom: string }[];
   defaultShiftId: string | null; shiftIds: string[]; shifts: Record<string, unknown>[];
-  otWindows: (ShiftOtWindowSpec & { shiftId: string })[]; rotations: Record<string, unknown>[];
+  otWindows: (ShiftOtWindowSpec & { shiftId: string; retiredFrom?: string | null })[]; rotations: Record<string, unknown>[];
   defaultRuleId: string | null; ruleIds: string[]; rules: Record<string, unknown>[]; otRows: Record<string, unknown>[];
   exceptions: { ruleId: string; id: string; effectiveFrom: string; enabled: boolean }[];
 };
