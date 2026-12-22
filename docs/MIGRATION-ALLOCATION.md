@@ -1,7 +1,7 @@
 # Payroll: Transaction Submission configurations, Master Persons and payroll cycle (board 6e7d2d2f, plan revision 2, stage 1), 22 December 2026
 
 Reserve `10480_payroll_txn_submission_config`, journal index `13880`, timestamp `1795495010480`, SQL SHA-256
-`a49fcb2fc0caf5bab4bfd1cf383fdd4c9511d98fbd0ae26fb3c34088a0605cb7`. PROVISIONAL: the number is to be confirmed by the
+`5bf58b84228a686fa7ee41f206dddfbe3080458c15b14e9488e4bb9b52c996f5`. PROVISIONAL: the number is to be confirmed by the
 release coordinator (10370 to 10470 belong to other builders). Built on main `411b8dc50a`, whose journal ends at
 `10360_person_statutory_admin_scope` (index `13760`). Every lower five-digit migration that ships must reach an
 installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.

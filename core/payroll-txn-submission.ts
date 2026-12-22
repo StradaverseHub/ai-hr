@@ -380,7 +380,7 @@ export async function getSubmission(s: SessionContext, id: string, opts: { lineF
     // row (bulk_job row security: its creator) in one statement.
     const [h] = await tx.execute<Record<string, unknown>>(sql`select x.*, x.cutoff_on::text as cutoff_on_text, c.legal_name as company,
         x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) as is_reviewer,
-        x.submitted_by = any (app.payroll_txn_own_logins()) as own_submission, app.payroll_txn_submission_own_pay(x.id) as own_pay, ${periodSql(sql`x.company_id`, sql`x.pay_period`)} as period,
+        app.payroll_txn_same_person(x.submitted_by) as own_submission, app.payroll_txn_submission_own_pay(x.id) as own_pay, ${periodSql(sql`x.company_id`, sql`x.pay_period`)} as period,
         (select y.name from app.payroll_txn_submission_cycle_names(array[x.payroll_cycle_id]) y) as cycle_name,
         case when x.submitted_by = ${me}::uuid then x.company_id = any ((select app.payroll_txn_submit_company_ids())::uuid[]) else exists (select 1
           from payroll_txn_submitter_grant g join payroll_txn_submission_config f on f.id = g.config_id and f.active
@@ -509,7 +509,7 @@ async function lockTx(tx: Tx, s: SessionContext, id: unknown, expectedVersion: u
       ${submissionFactsSql(opts.tally === true, opts.period === true)}
       x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) as is_reviewer,
       x.company_id = any ((select app.payroll_txn_submit_company_ids())::uuid[]) as granted,
-      ${role === 'reviewer' ? sql`x.submitted_by = any (app.payroll_txn_own_logins()) as own_submission, app.payroll_txn_submission_own_pay(x.id)` : sql`false as own_submission, false`} as own_pay
+      ${role === 'reviewer' ? sql`app.payroll_txn_same_person(x.submitted_by) as own_submission, app.payroll_txn_submission_own_pay(x.id)` : sql`false as own_submission, false`} as own_pay
     from payroll_txn_submission x where x.id = ${id}::uuid and x.tenant_id = ${s.tenantId}::uuid for update`);
   if (!row) throw new SubmissionError('notFound');
   if (role === 'submitter' && (row.submitted_by !== me || !row.granted)) throw new SubmissionError('forbidden');
