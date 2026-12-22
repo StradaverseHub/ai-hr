@@ -28,7 +28,7 @@ import type { BulkJobRow } from './bulk-job';
 import { deriveIndividualTxnAmountTx } from './pay-components';
 import { createIndividualTxnsBulkTx } from './payroll-individual-txn';
 import { pgSqlState } from '../lib/db-error';
-import { SUBMISSION_IMPORT_JOB_CHUNK, SUBMISSION_MAX_LINES, isTransferable, type SubmissionStatus } from '../lib/payroll-txn-submission-model';
+import { SUBMISSION_IMPORT_JOB_CHUNK, SUBMISSION_MAX_LINES, isTransferable, type SubmissionStatus, type TransferProblem } from '../lib/payroll-txn-submission-model';
 import {
   PAYROLL_TXN_SUBMISSION_IMPORT_JOB, PAYROLL_TXN_SUBMISSION_TRANSFER_JOB, applySubmissionImportChunkTx, finalizeSubmissionImport, prepareSubmissionImport,
   type SubmissionImportChunk,
@@ -40,19 +40,20 @@ const TRANSIENT = new Set(['40001', '40P01', '55P03', '53300', '57P03']);
 const KIND_TO_TXN: Record<string, 'earning' | 'deduction' | undefined> = { allowance: 'earning', non_payable: 'earning', deduction: 'deduction' };
 
 /** The reason code stamped on a refused row (shown translated; never an amount or a person). */
-export function transferErrorCode(e: unknown): string {
+export function transferErrorCode(e: unknown): TransferProblem {
   const state = pgSqlState(e);
   if (state === '42501') return 'forbidden';
   if (state === '23514' || state === '22P02') return 'invalid';
   const name = e instanceof Error ? e.name : '';
-  const known: Record<string, string> = {
+  const known: Record<string, TransferProblem | undefined> = {
     TxnAfterLeavingDateError: 'afterLastDay', CompanyMismatchError: 'otherCompany', EmploymentNotInBatchScopeError: 'notInRun',
     EmploymentNotActiveInPeriodError: 'notEmployed', PayrollExclusionCoversPeriodError: 'excluded', ComponentRequiredError: 'payItem',
     InvalidTxnComponentError: 'payItem', AmountNotPositiveError: 'amount', DuplicateTxnRowError: 'duplicate', InvalidTxnDateError: 'date',
     TxnEffectiveDateInvalidError: 'date', TxnQuantityRequiredError: 'quantity', EmployeeDailyRateUnavailableError: 'dailyRate',
     MissingTxnTargetError: 'noRun', InvalidPayPeriodError: 'month', InvalidTxnCycleError: 'cycle', BatchNotDraftError: 'runClosed',
   };
-  if (known[name]) return known[name];
+  const code = known[name];
+  if (code) return code;
   if (/closed|not writable|locked/i.test(e instanceof Error ? e.message : '')) return 'runClosed';
   return 'refused';
 }

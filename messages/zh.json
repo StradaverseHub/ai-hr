@@ -12627,6 +12627,7 @@
         "dailyRate": "No daily rate",
         "noRun": "No payroll month",
         "month": "Month not valid",
+        "cycle": "Payroll cycle no longer in use",
         "runClosed": "Payroll closed for the month",
         "refused": "Refused by Individual Transaction"
       },

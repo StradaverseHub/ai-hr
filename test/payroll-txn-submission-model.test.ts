@@ -1,6 +1,7 @@
 /** Board 6e7d2d2f — the Transaction Submission rules that need no database (lib/payroll-txn-submission-model.ts):
  * the state machine (mirrored by migration 10180's guard), the row checks, the template reader and attachment
  * sniffing. Expected values are literals. */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   SUBMISSION_STATUSES, SUBMISSION_TEMPLATE_HEADERS, attachmentType, canTransition, importedDate, importedMonth, importedRows, importedUnit,
@@ -141,5 +142,15 @@ describe('6e7d2d2f: a time read from the database', () => {
     // A calendar date is not a time, and nothing is nothing.
     expect(isoInstant('2026-12-22')).toBe('2026-12-22');
     expect(isoInstant(null)).toBeNull();
+  });
+});
+
+describe('6e7d2d2f: a row Individual Transaction refused', () => {
+  it('says why in words, in every language, for every reason a row can carry', async () => {
+    const { TRANSFER_PROBLEMS } = await import('../lib/payroll-txn-submission-model');
+    for (const locale of ['en', 'ms', 'zh', 'ta', 'th', 'vi']) {
+      const words = JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8')).payroll.transactionSubmission.transferError as Record<string, string>;
+      expect(Object.keys(words).sort(), locale).toEqual([...TRANSFER_PROBLEMS].sort());
+    }
   });
 });

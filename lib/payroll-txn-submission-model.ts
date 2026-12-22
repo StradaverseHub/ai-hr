@@ -123,6 +123,14 @@ export type LineProblem =
   | 'employee' | 'employeeNotEmployed' | 'payItem' | 'date' | 'unit' | 'quantity' | 'amount' | 'amountNotAllowed'
   | 'remarks' | 'duplicate' | 'self';
 
+/** Why Individual Transaction refused a row, as stored on it (core/payroll-txn-submission-transfer.ts transferErrorCode)
+ *  and shown translated (payroll.transactionSubmission.transferError). */
+export const TRANSFER_PROBLEMS = [
+  'forbidden', 'invalid', 'afterLastDay', 'otherCompany', 'notInRun', 'notEmployed', 'excluded', 'payItem', 'amount', 'duplicate', 'date', 'quantity',
+  'dailyRate', 'noRun', 'month', 'cycle', 'runClosed', 'refused',
+] as const;
+export type TransferProblem = (typeof TRANSFER_PROBLEMS)[number];
+
 const twoDp = (n: number) => Number(n.toFixed(2)) === n;
 export function parseDecimal(raw: unknown): number | null | 'invalid' {
   if (raw == null) return null;
