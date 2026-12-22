@@ -105,6 +105,7 @@
  "emptyAllowanceRulesV3",
  "emptyAllowanceRulesV4",
  "emptyOtSplit",
+ "endedRequestRecountsDayTx",
  "enforceDeviceGateTx",
  "evaluateAllowancePeriods",
  "exceptionDecisionsFrom",
@@ -263,7 +264,6 @@
  "weekPatternWorkingDayCount",
  "withAttendancePolicyPattern",
  "withdrawUntouchedAutoPreplannedTx",
- "withdrawnRequestRecountsDayTx",
  "workedDayKindForTx",
  "workingShiftSchedule"
 ]

@@ -12240,7 +12240,7 @@
       "decide": "Quyết định yêu cầu làm thêm giờ còn đang chờ: {names}.",
       "withdraw": "Rút kế hoạch làm thêm giờ đã duyệt theo Cài đặt làm thêm giờ hoặc [[legalEntity.oneLower]] trước đây: {names}. Sau đó, giờ làm thêm này chỉ được trả khi có yêu cầu mới được duyệt.",
       "correct": "Sửa giờ vào hoặc giờ ra còn thiếu: {names}.",
-      "any": "Với {names}: quyết định yêu cầu làm thêm giờ đang chờ, rút kế hoạch đã duyệt theo Cài đặt làm thêm giờ hoặc [[legalEntity.oneLower]] trước đây, hoặc sửa chấm công.",
+      "any": "Với {names}: quyết định yêu cầu làm thêm giờ đang chờ, rút kế hoạch đã duyệt theo Cài đặt làm thêm giờ hoặc [[legalEntity.oneLower]] trước đây, hoặc sửa chấm công. Nếu không có trường hợp nào phù hợp, hãy mở ngày đó trong Hồ sơ chấm công và lưu kèm lý do: ngày đó sẽ được tính lại.",
       "andMore": " và {n} ngày khác",
       "moreDays": "{n} ngày khác"
     },

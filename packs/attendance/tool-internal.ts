@@ -16,7 +16,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'canonicalOvertimeToilInputTx','captureCanonicalOvertimePersonnelContextTx','captureNativeClockInTx','captureOfflineClockTx','checkInTx',
   'checkOutTx','clockAttendanceDateTx','clockCaptureEffectiveAtTx','clockCaptureInstantTx','clockScheduleForTx','compareOvertimeDaysTx','countOfflineClaimsAwaitingReviewTx',
   'countOpenOfflineContextsTx','currentShiftIdsForEmploymentTx','decideAttendanceWorkflowStageTx','decideClockingDaysTx',
-  'employeeClockingLocationLabelsTx','enforceDeviceGateTx','exceptionDecisionsTx','exceptionLookupTx','extendedHoursDayForTx',
+  'employeeClockingLocationLabelsTx','endedRequestRecountsDayTx','enforceDeviceGateTx','exceptionDecisionsTx','exceptionLookupTx','extendedHoursDayForTx',
   'fileAutoPreplannedOvertimeTx','formulaOvertimeCashForRowsTx','formulaOvertimeForRowsTx','hasAttendanceBackdateLimitRevisionTx','hasOvertimePatternForDayTx',
   'hasRecordedAttendanceGroupPolicyTx','heldOvertimeRemediesTx','insertClockingImportLinesTx','listCoveredOvertimeDaysTx','liveClockStateTx',
   'lockAttendanceClockDependenciesTx','lockAttendanceClockPolicyConfigurationTx','lockAttendanceDayScheduleIntervalTx',
@@ -33,7 +33,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'requireRegisteredDeviceTx','reserveOvertimeSettlementTx','resolveOvertimePolicyDatedToilQualificationTx','resolveOvertimeToilDurationTx',
   'resolveRuleTx','resolvedScheduleForTx','retainedAttendancePolicyPlanCancellationTx','retainedAttestedPolicyCancellationTx','rotationLookupTx',
   'scheduleGroupLookupTx','scheduleGroupOvertimeSettingTx','selectedAttendanceApproverLabelsTx','setEmploymentScheduleGroupTx',
-  'snapshotAttendanceWorkflowTx','submissionRouteForSubjectTx','weekLookupTx','withdrawUntouchedAutoPreplannedTx','withdrawnRequestRecountsDayTx','workedDayKindForTx']},
+  'snapshotAttendanceWorkflowTx','submissionRouteForSubjectTx','weekLookupTx','withdrawUntouchedAutoPreplannedTx','workedDayKindForTx']},
  {reason:'Starts the nightly Auto Pre-Planned Overtime job for a customer (cd72cebb); the nightly sweep calls it, never a person.',names:[
   'startNightlyAutoPreplannedOvertime']},
  {reason:'Builds or decodes part of a combined page read; it reads nothing by itself.',names:[

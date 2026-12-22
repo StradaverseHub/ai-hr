@@ -67,7 +67,7 @@ const ENGLISH: Record<OvertimeHeldKey, (v: Record<string, string | number>) => s
   decide: (v) => `Decide the waiting overtime request: ${v.names}.`,
   withdraw: (v) => `Withdraw the approved overtime plan made under an earlier Overtime Setting or company: ${v.names}. Its overtime is then paid only after a new overtime request is approved.`,
   correct: (v) => `Correct the missing clock-in or clock-out: ${v.names}.`,
-  any: (v) => `For ${v.names}: decide any waiting overtime request, withdraw any approved overtime plan made under an earlier Overtime Setting or company, or correct the attendance.`,
+  any: (v) => `For ${v.names}: decide any waiting overtime request, withdraw any approved overtime plan made under an earlier Overtime Setting or company, or correct the attendance. If none of these applies, open the day in Attendance Records and save it with a reason: that counts it again.`,
   andMore: (v) => ` and ${v.n} more`,
   moreDays: (v) => `${v.n} more ${v.n === 1 ? 'day' : 'days'}`,
 };
