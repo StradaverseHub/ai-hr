@@ -40,12 +40,12 @@ export async function seedAutoPreplannedBase(p:{levels?:1|2}={}){
  return b;
 }
 export type Approver={ctx:SessionContext;expectedParticipantSlot?:string};
-/** Puts a one-level participant workflow (routing version 3, one named HR approver) in front of the seeded one, as the approval
- *  screens save it today. Only its final decisions carry the receipt the Overtime Setting's plan methods ask for. */
+/** Puts a one-level participant workflow (routing version 3, one named HR approver from another department) in front of the
+ *  seeded one, for department A, as the approval screens save it today. Only its final decisions carry the receipt the Overtime Setting's plan methods ask for. */
 export async function participantApprover(b:Base):Promise<Approver>{
  const reviewer=await hireOn(b,null,{name:'Fictional Approver',departmentId:b.deptB}),userId=await createAppUser(b.tenantId,reviewer.personId,'hr_admin');
  await saveAttendanceWorkflow(adminCtx(b),{companyId:b.companyId,routingVersion:3,code:'PARTICIPANT',name:'Fictional participant review',applicationType:'self_overtime',
-  priority:1,criteria:{},active:true,stages:[{name:'Review',mode:'sequential',source:{kind:'specific_employee',employmentIds:[reviewer.employmentId]},hrAlternative:false}]});
+  priority:1,criteria:{departmentIds:[b.deptA]},active:true,stages:[{name:'Review',mode:'sequential',source:{kind:'specific_employee',employmentIds:[reviewer.employmentId]},hrAlternative:false}]});
  return {ctx:{...groupAdmin(b),userId,personId:reviewer.personId},expectedParticipantSlot:'0:0'};
 }
 /** A group-wide HR administrator, as getSession carries one. */

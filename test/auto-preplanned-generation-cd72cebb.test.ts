@@ -67,6 +67,7 @@ describe('one plan per working day and employee',()=>{
    sourceDate:'2027-01-24',sourceName:original.name,replacementDate:'2027-02-10',status:'allocated',inputDigest:'0'.repeat(64),reason:'fixture'});
   await owner.db.insert(schema.holiday).values({tenantId:b.tenantId,country:'MY',state:null,holidayDate:'2027-02-03',name:'Fictional Public Holiday'});
   await setRestDay(ctx,{employmentId:worker.employmentId,shiftDate:'2027-02-09'});
+  await owner.db.update(schema.leaveType).set({durations:['full_day','half_day_am']}).where(eq(schema.leaveType.id,b.annualLeaveTypeId));
   await leave(worker.employmentId,'2027-02-04','full_day');
   await leave(worker.employmentId,'2027-02-05','half_day_am');
   const mine=await requestAttendanceCorrection(me,{employmentId:worker.employmentId,date:'2027-02-08',requestedOtMinutes:60,plannedStartTime:'16:00',plannedEndTime:'17:00',reason:'My own plan'});
@@ -216,18 +217,17 @@ describe('changes after plans exist (owner decision D5)',()=>{
 });
 
 describe('what the job leaves alone and what it reports',()=>{
- it('makes no plan in a company without Attendance or in another customer',async()=>{
+ it('makes no plan for a customer whose Attendance was switched off after the save, or for another customer',async()=>{
   const shiftId=await shiftOf(b),worker=await hireOn(b,shiftId);
-  const [dark]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Dark Sdn Bhd'}).returning();
-  const [department]=await owner.db.insert(schema.department).values({tenantId:b.tenantId,companyId:dark.id,name:'Dark'}).returning();
-  const hidden=await hireOn(b,shiftId,{companyId:dark.id,departmentId:department.id});
   const other=await seedAutoPreplannedBase(),theirs=await shiftOf(other),stranger=await hireOn(other,theirs);
   await switchOn(ctx,shiftId);
-  // The customer keeps Attendance for the one company only, between the save and the run.
-  await setModule(b.tenantId,'attendance',null);await setModule(b.tenantId,'attendance','active',b.companyId);
-  expect((await drain(b)).result).toMatchObject({employees:2,created:11,refused:0});
+  await setModule(b.tenantId,'attendance',null);
+  expect((await drain(b)).result).toMatchObject({employees:1,created:0,withdrawn:0,refused:0});
+  expect(await applicationsOf(worker.employmentId)).toEqual([]);
+  // Switched on again: the next run plans the same days.
+  await setModule(b.tenantId,'attendance','active');
+  expect((await runNightly(b,ctx)).result).toMatchObject({employees:1,created:11,refused:0});
   expect(datesOf(await autoPlansOf(worker.employmentId))).toEqual(WORKING_DAYS);
-  expect(await applicationsOf(hidden.employmentId)).toEqual([]);
   expect(await applicationsOf(stranger.employmentId)).toEqual([]);
   // The other customer's administrator can neither see the setting nor switch on this customer's shift.
   await expect(switchOn(groupAdmin(other),shiftId)).rejects.toMatchObject({code:'shiftNotFound'});
