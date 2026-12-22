@@ -153,12 +153,15 @@ describe('7ee0135e r2 · the periods and what each start date offers', () => {
 
 describe('7ee0135e r2 · saving a corrected start date', () => {
   it('moves the Employment History event with its reason; the grade, leave and recalculation history stay as they are', async () => {
-    const id = await promoted('BSD-SAVE');
-    // The screens open the leave year and recompute on the promotion, so nothing is due when the date is corrected.
+    const id = await hire('BSD-SAVE');
+    // The leave year is opened on JG1 (14 days) and the promotion's own recompute posts the difference to JG2 (18 days),
+    // as the screens do, so nothing is due when the date is corrected.
     await openLeaveYear(ctx, { year: Number(todayInKualaLumpur().slice(0, 4)), employmentIds: [id] });
+    await createMovementEvent(ctx, { employmentId: id, kind: 'promotion', effectiveDate: PROMOTED, gradeId: jg2, basicSalary: 4500, remarks: 'Fictional promotion' });
     await reprojectEntitlementForEmployment(ctx, { employmentId: id, trigger: 'movement_recorded', gradeBefore: { gradeId: jg1 }, changeEffectiveOn: PROMOTED });
     const before = { ledger: await ledger(id), recalcs: await recalcs(id), balances: await leaveBalances(ctx, id), original: await liveMovement(id) };
     expect(before.ledger.length).toBeGreaterThan(0);
+    expect(before.recalcs.length).toBeGreaterThan(0);
 
     expect(await post(id)).toEqual({ status: 'saved', message: 'Start date saved: 01-Jan-2026. Employment History shows the same date.' });
 
@@ -371,7 +374,7 @@ describe('7ee0135e r2 · closed payroll', () => {
 describe('7ee0135e r2 · read budget (ADR 0181)', () => {
   // correctBenefitStartDateAction: the grade before, the correction (one transaction: event, writers, period tables) and
   // the entitlement recompute. Budgets only go down; raising one needs an ADR note.
-  const BUDGET = { transactions: 3, statements: 400 };
+  const BUDGET = { transactions: 3, statements: 152 };
   it('correctBenefitStartDateAction stays inside its budget, whatever the number of employees', async () => {
     const measure = async (code: string) => {
       const id = await promoted(code);
