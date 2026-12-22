@@ -138,6 +138,8 @@ export type TxnPanelRow = Omit<TxnPanelInputRow, 'source'> & {
   /** True when changing this row makes an already-processed run's payslips, statutory figures and totals
    *  stale, and marks that run for recalculation. */
   recalcOnEdit: boolean;
+  /** 6e7d2d2f — the Transaction Submission this row was transferred from (source 'submission'), for its link. */
+  submission?: { id: string; reference: string } | null;
 };
 
 /**

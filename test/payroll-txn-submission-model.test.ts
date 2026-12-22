@@ -11,7 +11,7 @@ import {
 describe('6e7d2d2f: submission states', () => {
   it('lets the submitter edit only drafts and returned work, and moves forward only by the allowed steps', () => {
     expect(SUBMISSION_STATUSES.filter(isEditableBySubmitter)).toEqual(['draft', 'returned']);
-    expect(SUBMISSION_STATUSES.filter(isTransferable)).toEqual(['confirmed', 'partly_transferred']);
+    expect(SUBMISSION_STATUSES.filter(isTransferable)).toEqual(['confirmed', 'transfer_failed', 'partly_transferred']);
     expect(canTransition('submitter', 'draft', 'submitted')).toBe(true);
     expect(canTransition('submitter', 'returned', 'resubmitted')).toBe(true);
     expect(canTransition('submitter', 'in_review', 'withdrawn')).toBe(false);
@@ -20,6 +20,14 @@ describe('6e7d2d2f: submission states', () => {
     expect(canTransition('reviewer', 'in_review', 'confirmed')).toBe(true);
     expect(canTransition('reviewer', 'transferred', 'partly_transferred')).toBe(false);
     expect(canTransition('reviewer', 'rejected', 'in_review')).toBe(false);
+  });
+  it('lets HR return a confirmed or failed one, and never one with rows already transferred (stage 2)', () => {
+    expect(SUBMISSION_STATUSES.filter((from) => canTransition('reviewer', from, 'returned'))).toEqual(['in_review', 'confirmed', 'transfer_failed']);
+    expect(SUBMISSION_STATUSES.filter((to) => canTransition('reviewer', 'transfer_failed', to))).toEqual(['returned', 'transfer_failed', 'partly_transferred', 'transferred']);
+    expect(SUBMISSION_STATUSES.filter((to) => canTransition('submitter', 'transfer_failed', to) || canTransition('submitter', 'confirmed', to))).toEqual([]);
+  });
+  it('lets HR reject one that is back with its submitter, and nothing else', () => {
+    expect(SUBMISSION_STATUSES.filter((to) => canTransition('reviewer', 'returned', to))).toEqual(['rejected']);
   });
   it('numbers references TS-year-five digits', () => {
     expect(submissionReference(2026, 7)).toBe('TS-2026-00007');

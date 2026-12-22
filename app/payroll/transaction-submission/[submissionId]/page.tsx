@@ -3,14 +3,16 @@ import { getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
 import { requireModule } from '@/lib/authz';
 import { getSubmission, masterSubmission } from '@/packs/payroll/service';
-import { isOpenSubmission } from '@/lib/payroll-txn-submission-model';
+import { isTransferable } from '@/lib/payroll-txn-submission-model';
+import { BulkJobWatch } from '@/components/bulk-job-watch';
 import { Card, PageHeader, pageWideCls } from '@/components/ui';
-import { ReviewPanel } from '../submission-client';
-import { SubmissionBadges, SubmissionNotices, SubmissionRecord, SubmissionRows } from '../submission-view';
+import { ReviewPanel, TransferPanel } from '../submission-client';
+import { SubmissionBadges, SubmissionNotices, SubmissionRecord, SubmissionRows, stillOpen } from '../submission-view';
 
 /**
  * Board 6e7d2d2f (plan revision 2) — one submission as HR reviews it: every row, the files and the history, and the review
- * buttons for a payroll administrator of the company. The buttons are not there on a submission the reader sent or that
+ * buttons for a payroll administrator of the company; once confirmed, Check before transfer, what it found, and the transfer
+ * itself. The buttons are not there on a submission the reader sent or that
  * holds their own pay; the page says another payroll administrator must review it.
  *
  * Its submitter, and a Master Person of the configuration it was sent under, are taken to their own page: links and
@@ -32,7 +34,8 @@ export default async function TransactionSubmissionDetailPage({ params, searchPa
   const x = await getSubmission(s, submissionId, { lineFrom: Number.isInteger(from) && from > 0 ? from : 1 });
   if (!x && !(await masterSubmission(s, submissionId))) notFound();
   if (!x || x.mine) redirect(`/payroll/my-transaction-submission/${submissionId}`);
-  const open = isOpenSubmission(x.status) && x.status !== 'returned' && !x.purged;
+  // With HR; one returned for correction is with its submitter, and can only be rejected here.
+  const open = stillOpen(x) && x.status !== 'returned', returned = stillOpen(x) && x.status === 'returned';
   const accepts = x.periodState === 'open' || x.periodState === 'processed';
 
   return (
@@ -44,8 +47,15 @@ export default async function TransactionSubmissionDetailPage({ params, searchPa
       {open && x.submitterHasAccess && x.blockedPayItems.length > 0 && <Card className="border-amber-300 p-4 text-sm" data-blocked-pay-items>{t('submitterBlockedPayItems', { items: x.blockedPayItems.join(', ') })}</Card>}
       <SubmissionRows x={x} basePath={BASE} />
       {open && (x.canReview
-        ? <Card className="p-4"><ReviewPanel id={x.id} version={x.version} status={x.status} periodOpen={accepts} /></Card>
+        ? <Card className="p-4">
+            <BulkJobWatch running={x.checkRunning || x.transferRunning} />
+            {isTransferable(x.status)
+              ? <TransferPanel id={x.id} version={x.version} periodOpen={accepts} company={x.company} payMonth={x.payPeriod} cycle={x.cycle} check={x.check}
+                  checkRunning={x.checkRunning} transferRunning={x.transferRunning} openRows={x.openRows} transferredRows={x.transferredRows} />
+              : <ReviewPanel id={x.id} version={x.version} status={x.status} periodOpen={accepts} />}
+          </Card>
         : <Card className="p-4 text-sm" data-review-refused>{t(x.ownSubmission ? 'ownSubmissionHint' : 'ownPayHint')}</Card>)}
+      {returned && x.canReview && <Card className="p-4"><ReviewPanel id={x.id} version={x.version} status={x.status} periodOpen={accepts} /></Card>}
       <SubmissionRecord x={x} />
     </div>
   );

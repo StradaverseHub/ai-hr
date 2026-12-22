@@ -11,8 +11,8 @@ import { SubmissionTable } from './submission-list';
 
 /**
  * Board 6e7d2d2f (plan revision 2) — Payroll > Transaction Submission: HR's review list, for every payroll administrator of
- * the companies (owner, 22 Dec 2026). It opens on what waits for HR (Submitted, Resubmitted, In review, Confirmed, Partly
- * transferred); any other status on request. Drafts and withdrawn submissions are never listed. Someone who administers no
+ * the companies (owner, 22 Dec 2026). It opens on what waits for HR (Submitted, Resubmitted, In review, Confirmed, Transfer
+ * Failed, Partly transferred with rows left over); any other status on request. Drafts and withdrawn submissions are never listed. Someone who administers no
  * payroll and has a page of their own is taken there, so an address or notice from before still opens their own view.
  *
  * READS (ADR 0181): the filters (one statement) and one keyset page with its capped count. Row security limits every read.
@@ -43,7 +43,7 @@ export default async function TransactionSubmissionPage({ searchParams }: {
   const month = sp.month && PAY_PERIOD_RE.test(sp.month) ? sp.month : null;
   const q = (sp.q ?? '').trim().slice(0, 60), by = (sp.by ?? '').trim().slice(0, 100);
   const statuses = status === 'all' ? null : status ? [status] : [...REVIEW_QUEUE_STATUSES];
-  const { rows, ...read } = await listSubmissions(s, { scope: 'review', companyIds: company ? [company] : undefined, payPeriod: month, cycleName: cycle, q, submittedBy: by, statuses, page: pq });
+  const { rows, ...read } = await listSubmissions(s, { scope: 'review', companyIds: company ? [company] : undefined, payPeriod: month, cycleName: cycle, q, submittedBy: by, statuses, openOnly: !status, page: pq });
   const state = keysetPageState(pq, read, rows.map((r) => r.id));
   const params: Record<string, string> = { ...(company ? { company } : {}), ...(month ? { month } : {}), ...(cycle ? { cycle } : {}), ...(q ? { q } : {}), ...(by ? { by } : {}), ...(status ? { status } : {}) };
 

@@ -71,10 +71,10 @@ async function transferred(code: Code): Promise<{ id: string; txnId: string }> {
   expect(line.transferError).toBeNull();
   return { id, txnId: line.txnId! };
 }
-/** The submission still says what happened: transferred, to the same transaction. */
+/** The submission still says what happened: transferred, to the same transaction, which nobody removed. */
 async function stillTransferred(sent: { id: string; txnId: string }): Promise<void> {
   expect(await statusOf(sent.id)).toBe('transferred');
-  expect((await getSubmission(clerk, sent.id))!.lines.map((l) => l.txnId)).toEqual([sent.txnId]);
+  expect((await getSubmission(clerk, sent.id))!.lines.map((l) => [l.txnId, l.txnRemoved])).toEqual([[sent.txnId, false]]);
 }
 
 beforeAll(migrateTestDb);

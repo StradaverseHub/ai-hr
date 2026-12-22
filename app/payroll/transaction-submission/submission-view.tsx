@@ -7,6 +7,9 @@ import { Badge, Card, tableWrapCls, tbodyCls, theadCls } from '@/components/ui';
 import type { SubmissionDetail } from '@/packs/payroll/service';
 import { RemoveRowButton } from './submission-client';
 
+/** Whether anything can still happen to it: a partly transferred submission whose remaining rows were closed is finished. */
+export const stillOpen = (x: Pick<SubmissionDetail, 'status' | 'restClosedAt' | 'purged'>) => isOpenSubmission(x.status) && !x.restClosedAt && !x.purged;
+
 /**
  * Board 6e7d2d2f — what the submitter's page (/payroll/my-transaction-submission/[submissionId]) and HR's review page
  * (/payroll/transaction-submission/[submissionId]) both show of one submission: its state, its rows a page at a time, its
@@ -20,9 +23,10 @@ export async function SubmissionBadges({ x }: { x: SubmissionDetail }) {
   const state = x.periodState === 'processed' && !x.reviewer ? 'open' : x.periodState;
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <Badge>{t(`status.${x.status}` as never)}</Badge>
+      <Badge variant={x.status === 'transfer_failed' ? 'danger' : undefined}>{t(`status.${x.status}` as never)}</Badge>
+      {x.restClosedAt && <Badge data-rest-closed>{t('restClosed')}</Badge>}
       {x.late && <Badge variant="warning" data-submission-late>{t('late')}</Badge>}
-      {state && isOpenSubmission(x.status) && (
+      {state && stillOpen(x) && (
         <Badge variant={state === 'open' || state === 'processed' ? 'success' : 'danger'} data-period-state={state}>{t(`period.${state}` as never)}</Badge>
       )}
     </span>
@@ -33,7 +37,7 @@ export async function SubmissionNotices({ x }: { x: SubmissionDetail }) {
   const t = await getTranslations('payroll.transactionSubmission');
   const job = x.importJob;
   const importing = job?.running === true;
-  const open = isOpenSubmission(x.status) && !x.purged;
+  const open = stillOpen(x);
   return (
     <>
       {open && (x.periodState === 'closed' || x.periodState === 'processing') && (
@@ -85,7 +89,7 @@ export async function SubmissionRows({ x, basePath, editable = false, editing = 
               <th className="px-2 py-2 text-right">{t('quantity')}</th>
               <th className="px-2 py-2 text-right">{t('amount')}</th>
               <th className="px-2 py-2">{t('remarks')}</th>
-              {!editable && <th className="px-2 py-2">{t('transfer')}</th>}
+              {!editable && <th className="px-2 py-2">{t(x.check ? 'checkColumn' : 'transfer')}</th>}
               <th className="px-2 py-2">{t('duplicatesColumn')}</th>
               {editable && <th className="px-2 py-2">{t('actionColumn')}</th>}
             </tr>
@@ -101,9 +105,16 @@ export async function SubmissionRows({ x, basePath, editable = false, editing = 
                 <td className="px-2 py-1 tabular-nums">{formatDmy(l.txnDate)}</td>
                 <td className="px-2 py-1">{l.unit ? t(`unit.${l.unit}` as never) : l.amount != null ? t('unit.amount') : '—'}</td>
                 <td className="px-2 py-1 text-right tabular-nums">{l.quantity ?? '—'}</td>
-                <td className="px-2 py-1 text-right tabular-nums">{money(l.amount)}</td>
+                <td className="px-2 py-1 text-right tabular-nums">{money(l.amount)}{l.amount == null && l.check?.amount != null && <div>{money(l.check.amount)}</div>}
+                  {l.check?.problem === 'amountDiffers' && <div className="text-xs text-muted-foreground" data-line-calculated>{t('calculatedAmount', { amount: money(l.check.amount) })}</div>}</td>
                 <td className="px-2 py-1">{l.remarks ?? '—'}</td>
-                {!editable && <td className="px-2 py-1">{l.txnId ? t('lineTransferred') : l.transferError ? <span className="text-destructive">{t(`transferError.${l.transferError}` as never)}</span> : '—'}</td>}
+                {!editable && <td className="px-2 py-1" data-line-check={l.check ? l.check.problem ?? 'valid' : undefined}>
+                  {l.txnId ? (l.txnRemoved ? <span className="text-muted-foreground" data-line-removed>{t('lineRemoved')}</span> : t('lineTransferred'))
+                    : l.closedReason ? <span data-line-closed>{t('lineClosed')}: {l.closedReason}</span>
+                      : l.check && !l.check.problem ? <Badge variant="success">{t('valid')}</Badge>
+                        : l.check?.problem ?? l.transferError ? <span className="text-destructive">{t(`transferError.${l.check?.problem ?? l.transferError}` as never)}</span> : '—'}
+                  {l.check?.sameTxnId && <div data-line-same><Badge variant="warning">{t('sameTxn')}</Badge></div>}
+                </td>}
                 <td className="px-2 py-1" data-line-duplicate={l.duplicateOf ? 'yes' : undefined}>
                   {!l.duplicateOf ? '—' : 'reference' in l.duplicateOf
                     ? <span title={t('duplicateOfSubmission', { reference: l.duplicateOf.reference })}><Badge variant="warning">{t('possibleDuplicate')}</Badge>{' '}
@@ -146,10 +157,26 @@ export async function SubmissionRecord({ x }: { x: SubmissionDetail }) {
           </ul>
         ) : <p className="text-sm text-muted-foreground">{t('noAttachments')}</p>}
       </section>
+      {x.sentUnder.length > 0 && (
+        <section className="space-y-2" data-sent-under>
+          <h2 className="text-base font-semibold">{t('sentUnder')}</h2>
+          <p className="text-xs text-muted-foreground">{t('sentUnderHelp')}</p>
+          <ul className="space-y-1 text-sm">
+            {x.sentUnder.map((u, i) => (
+              <li key={i}>
+                <strong className="font-medium">{u.name}</strong> <span className="text-xs text-muted-foreground">{t('sentUnderRound', { round: u.round })}</span>
+                <div className="text-xs text-muted-foreground">{t('settings.masters')}: {u.masters.join(', ') || '—'}</div>
+                <div className="text-xs text-muted-foreground">{t('settings.payItemsTitle')}: {u.payItems.join(', ') || '—'}</div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="space-y-2">
         <h2 className="text-base font-semibold">{t('history')}</h2>
         <ul className="space-y-1 text-sm" data-submission-history>
-          {x.history.map((h, i) => <li key={i}>{formatDmyTime(h.at)} · {t(`action.${h.action}` as never)} · {h.actor}{h.reason ? ` — ${h.reason}` : ''}</li>)}
+          {x.history.map((h, i) => <li key={i}>{formatDmyTime(h.at)} · {t(`action.${h.action}` as never)} · {h.actor}{h.reason ? ` — ${h.reason}` : ''}
+            {h.action === 'checked' && h.counts ? ` (${t('checkedCounts', { rows: Number(h.counts.rows ?? 0), invalid: Number(h.counts.invalid ?? 0) })})` : ''}</li>)}
         </ul>
         {x.versions.length > 0 && <p className="text-xs text-muted-foreground">{t('versions', { list: x.versions.map((v) => t('versionItem', { round: v.round, rows: v.rows })).join(', ') })}</p>}
       </section>
