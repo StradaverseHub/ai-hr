@@ -54,6 +54,16 @@ export function isIsoDate(v: unknown): v is string {
   const d = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
+/** A time read from the database as ISO text. A raw statement answers it as Postgres writes it ("2026-12-22 17:36:18.72+08"),
+ *  which the date formatter does not read. */
+export function isoInstant(v: unknown): string | null {
+  if (v == null) return null;
+  if (v instanceof Date) return v.toISOString();
+  const s = String(v);
+  const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}(?:\.\d+)?)([+-]\d{2})(?::?(\d{2}))?$/.exec(s);
+  const at = m ? new Date(`${m[1]}T${m[2].slice(0, 12)}${m[3]}:${m[4] ?? '00'}`) : null;
+  return at && !Number.isNaN(at.getTime()) ? at.toISOString() : s;
+}
 export function payPeriodEnd(payPeriod: string): string {
   const [y, m] = payPeriod.split('-').map(Number);
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);

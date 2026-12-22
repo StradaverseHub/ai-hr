@@ -179,7 +179,10 @@ describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
     expect(await runTransfer(started.jobId)).toMatchObject({ state: 'completed' });
     const done = await open(adminA, `${REVIEW}/${id}`);
     expect(text(done)).toContain('Transferred');
-    expect(text(section(done, 'data-submission-history', 'ul'))).toMatch(/Fictional Clerk Two Companies[\s\S]*Fictional Administrator Alpha/);
+    // Newest first, each with its date and time as DD-MMM-YYYY HH:MM.
+    const history = text(section(done, 'data-submission-history', 'ul'));
+    expect(history).toMatch(/\d{2}-[A-Z][a-z]{2}-\d{4} \d{2}:\d{2} · Transferred · Fictional Administrator Alpha[\s\S]*Submitted · Fictional Clerk Two Companies/);
+    expect(history).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect((await w.txns(worker.id)).map((x) => [x.amount, x.component_id])).toEqual([['1234.50', comm]]);
     // It left the open list and is found under every status.
     expect(text(await open(adminA, REVIEW))).not.toContain('1,234.50');

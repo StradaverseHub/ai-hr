@@ -128,3 +128,18 @@ describe('6e7d2d2f owner answers (19 Dec 2026): cut-off day and import limits', 
     expect(importedRows(rows(20_001), SUBMISSION_IMPORT_JOB_MAX_ROWS)).toEqual({ problem: 'tooManyRows' });
   });
 });
+
+describe('6e7d2d2f: a time read from the database', () => {
+  it('becomes ISO text the date formatter reads, whichever way the driver answered it', async () => {
+    const { isoInstant } = await import('../lib/payroll-txn-submission-model');
+    const { formatDmyTime } = await import('../lib/date-display');
+    expect(isoInstant('2026-12-22 17:36:18.726386+08')).toBe('2026-12-22T09:36:18.726Z');
+    expect(isoInstant('2026-12-22 09:36:18+00')).toBe('2026-12-22T09:36:18.000Z');
+    expect(isoInstant('2026-12-22 15:06:18.5+05:30')).toBe('2026-12-22T09:36:18.500Z');
+    expect(isoInstant(new Date('2026-12-22T09:36:18.726Z'))).toBe('2026-12-22T09:36:18.726Z');
+    expect(formatDmyTime(isoInstant('2026-12-22 17:36:18.726386+08'))).toBe('22-Dec-2026 17:36');
+    // A calendar date is not a time, and nothing is nothing.
+    expect(isoInstant('2026-12-22')).toBe('2026-12-22');
+    expect(isoInstant(null)).toBeNull();
+  });
+});

@@ -21,13 +21,12 @@ import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { pgSqlState } from '../lib/db-error';
-import type { PayItemEntry } from '../lib/payroll-txn-submission-model';
+import { isoInstant, type PayItemEntry } from '../lib/payroll-txn-submission-model';
 import type { PayRule } from './pay-rule';
 import { SubmissionError, payItemEntry, type OfferedPayItem } from './payroll-txn-submission';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
-const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : String(v));
 const userOf = (s: SessionContext): string => {
   if (!s.userId) throw new SubmissionError('forbidden');
   return s.userId;
@@ -79,7 +78,7 @@ export async function submissionConfigs(s: SessionContext): Promise<{ configs: S
 const summaryOf = (r: Record<string, unknown>): SubmissionConfigSummary => ({
   id: String(r.id), name: String(r.name), description: (r.description as string | null) ?? null, active: r.active === true, version: Number(r.version),
   masters: Number(r.masters ?? 0), submitters: Number(r.submitters ?? 0), companies: Number(r.companies ?? 0), payItems: Number(r.pay_items ?? 0),
-  createdBy: (r.created_by_name as string | null) ?? null, createdAt: iso(r.created_at), outsideCompanies: Number(r.outside_companies ?? 0),
+  createdBy: (r.created_by_name as string | null) ?? null, createdAt: isoInstant(r.created_at)!, outsideCompanies: Number(r.outside_companies ?? 0),
   manageable: r.manageable === true, used: r.used === true,
 });
 
@@ -116,7 +115,7 @@ export async function submissionConfig(s: SessionContext, id: string): Promise<S
     const personOf = (p: (typeof people)[number]): ConfigPerson => ({ appUserId: p.app_user_id, name: p.name ?? '—', employeeCode: p.code, employedBy: p.employer });
     return {
       id: String(c.id), name: String(c.name), description: (c.description as string | null) ?? null, active: c.active === true, version: Number(c.version),
-      createdBy: (c.created_by_name as string | null) ?? null, createdAt: iso(c.created_at), outsideCompanies: Number(c.outside_companies ?? 0),
+      createdBy: (c.created_by_name as string | null) ?? null, createdAt: isoInstant(c.created_at)!, outsideCompanies: Number(c.outside_companies ?? 0),
       manageable: c.manageable === true, used: c.used === true, payItems: c.items as { id: string; code: string; name: string }[],
       masters: people.filter((p) => p.master).map(personOf),
       submitters: people.filter((p) => p.companies || p.inactive).map((p) => ({ ...personOf(p), companyIds: p.companies ?? [], inactiveCompanyIds: p.inactive ?? [] })),
