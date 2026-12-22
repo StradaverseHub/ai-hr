@@ -1,6 +1,6 @@
 /**
  * Board cd72cebb, Stage 1 — a shift's overtime time windows (shift_ot_window) stop applying from a date HR chooses, after a
- * check of the last closed payroll months (docs/adr/2026-12-22-shift-overtime-windows-end.md, migration 10440). The stored
+ * check of the last closed payroll months (docs/adr/2026-12-22-shift-overtime-windows-end.md, migration 10470). The stored
  * shapes and the totals of the check; no overtime is worked out here.
  */
 export const SHIFT_WINDOW_COMPARISON_JOB = 'shift_ot_window_comparison';

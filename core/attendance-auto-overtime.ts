@@ -1,6 +1,6 @@
 /**
  * Board cd72cebb — Auto Pre-Planned Overtime: the shift's setting and who the background job runs as
- * (docs/adr/2026-12-22-auto-preplanned-overtime.md, migration 10430).
+ * (docs/adr/2026-12-22-auto-preplanned-overtime.md, migration 10460).
  *
  * THE SETTING is per shift and append-only (shift_auto_overtime): every save adds a revision with the date it applies from,
  * and the setting on a date is the highest revision that has started by then (lib/auto-preplanned-overtime.ts). A shift is

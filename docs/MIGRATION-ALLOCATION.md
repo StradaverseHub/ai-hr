@@ -1,8 +1,8 @@
 # Shift: overtime time windows end on a chosen date (board cd72cebb, stage 1), 22 December 2026
 
-Reserve `10440_shift_ot_window_retirement`, journal index `13840`, timestamp `1795495010440`, SQL SHA-256
-`f0b5836e16368a8b847732075a4ab7820fbb68aa9a5f8f1e07c63b1ede043db7`. PROVISIONAL: the number is to be confirmed by the
-release coordinator. Built on `10430_shift_auto_overtime` (board cd72cebb, stage 2), which must reach every installation
+Reserve `10470_shift_ot_window_retirement`, journal index `13870`, timestamp `1795495010470`, SQL SHA-256
+`a3bc4e174cd13c91677e3bed3051d0b8cfc070763f3947e8f154d5a4a2df8bc1`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on `10460_shift_auto_overtime` (board cd72cebb, stage 2), which must reach every installation
 first. Every lower five-digit migration that ships must reach an installation before this one, since a lower number arriving
 after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered
 applied hashes and every competing reservation. Applies as the restricted owner (the owner of `shift_ot_window`, `shift` and
@@ -24,8 +24,8 @@ application (a new job kind). This entry carries no deployment authority.
 
 # Shift: Auto Pre-Planned Overtime (board cd72cebb, stage 2), 22 December 2026
 
-Reserve `10430_shift_auto_overtime`, journal index `13830`, timestamp `1795495010430`, SQL SHA-256
-`dd3c25fd1b3c7b8a134e39aafc9c48795f025a8bdc95ebe245dafa4153be51f3`. PROVISIONAL: the number is to be confirmed by the
+Reserve `10460_shift_auto_overtime`, journal index `13860`, timestamp `1795495010460`, SQL SHA-256
+`22edca60bd015e94cc0b0bd0985476b27ca2f36eafe982e937c9826f9c7ee1a5`. PROVISIONAL: the number is to be confirmed by the
 release coordinator. Stacked on `10420_overtime_rules_switch` (index `13820`, board 94b2edd0), which must ship before or with it;
 other branches claim 10370, 10380, 10390 and 10400. Every lower five-digit migration that ships must
 reach an installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.

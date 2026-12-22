@@ -1,4 +1,4 @@
--- 10430 — Shift: Auto Pre-Planned Overtime (board cd72cebb, Stage 2; owner decisions D3–D5 of 22 December 2026).
+-- 10460 — Shift: Auto Pre-Planned Overtime (board cd72cebb, Stage 2; owner decisions D3–D5 of 22 December 2026).
 --
 -- A shift may say "everyone on this shift is planned for overtime from this time to that time". A background job then files
 -- one ordinary Self Overtime plan per employee and working day for the next 14 days. The plan goes through the employee's

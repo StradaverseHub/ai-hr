@@ -1,6 +1,6 @@
 /**
  * Board cd72cebb, Stage 1 — the check HR reads before a shift's overtime time windows stop applying, on the shared bulk-job
- * kernel (kind 'shift_ot_window_comparison', migration 10440, default lane). Read-only for attendance and pay: it writes only
+ * kernel (kind 'shift_ot_window_comparison', migration 10470, default lane). Read-only for attendance and pay: it writes only
  * its own report (core/shift-ot-window-retirement.ts).
  *
  * Preparation counts each company's employees on the shift, also where no payroll month is closed yet, and names every employee

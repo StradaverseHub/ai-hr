@@ -1,6 +1,6 @@
 /**
  * Board cd72cebb, Stage 1 — a shift's overtime time windows stop applying from a date HR chooses (owner decision D2 of
- * 22 December 2026, docs/adr/2026-12-22-shift-overtime-windows-end.md, migration 10440).
+ * 22 December 2026, docs/adr/2026-12-22-shift-overtime-windows-end.md, migration 10470).
  *
  * The one owner of the end date: who may set it, what the settings are, the stored check, what HR accepts with a reason and the
  * date itself. The check is worked out by core/shift-ot-window-comparison-job.ts. Windows without an end date are edited by

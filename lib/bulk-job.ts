@@ -83,9 +83,9 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  holiday_pack_load:{messages:'holidayPackLoad',linkPath:'/admin/holidays'},
  // 94b2edd0 (10420) — the overtime rules switch-over check finished: Schedule › Overtime shows its report.
  overtime_rules_comparison:{messages:'overtimeRulesComparison',linkPath:'/admin/attendance/schedule'},
- // cd72cebb (10430) — Auto Pre-Planned Overtime. A nightly run without a refusal is quiet (quietNotice).
+ // cd72cebb (10460) — Auto Pre-Planned Overtime. A nightly run without a refusal is quiet (quietNotice).
  auto_preplanned_overtime:{messages:'autoPreplannedOvertime',linkPath:'/admin/attendance'},
- // cd72cebb (10440) — the check before a shift's overtime time windows end.
+ // cd72cebb (10470) — the check before a shift's overtime time windows end.
  shift_ot_window_comparison:{messages:'shiftWindowComparison',linkPath:'/admin/attendance'},
 };
 export function bulkJobNoticeKeys(kind:string,outcome:string){

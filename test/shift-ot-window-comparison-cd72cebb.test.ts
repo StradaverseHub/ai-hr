@@ -1,6 +1,6 @@
 /** Board cd72cebb, Stage 1 — a shift's overtime windows stop applying from a date, and the check before it, on real clockings,
  * closed pay months and the real background worker (core/attendance.ts, core/shift-ot-window-comparison-job.ts,
- * packs/attendance/shift-window-comparison.ts, core/shift-ot-window-retirement.ts, migration 10440).
+ * packs/attendance/shift-window-comparison.ts, core/shift-ot-window-retirement.ts, migration 10470).
  *
  *  - The engine: before the end date a day counts the minutes inside the windows exactly as it always did; from it, the time past
  *    the shift end, as on any shift without windows.

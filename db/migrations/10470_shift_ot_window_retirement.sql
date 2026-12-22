@@ -1,5 +1,5 @@
--- 10440 — Shift: the overtime time windows stop applying from a date HR chooses (board cd72cebb, Stage 1; owner decision D2 of
--- 22 December 2026). Runs after 10430.
+-- 10470 — Shift: the overtime time windows stop applying from a date HR chooses (board cd72cebb, Stage 1; owner decision D2 of
+-- 22 December 2026). Runs after 10460.
 --
 -- A shift's Overtime Schedule (shift_ot_window, 0418) decides which clocked minutes of a working day count as overtime. It is
 -- retired shift by shift, from a future date, and only through a check of what that would have changed.

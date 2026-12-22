@@ -1,12 +1,12 @@
-/** ADR 0181 access-rule timing for migration 10440 (db/migrations/10440_shift_ot_window_retirement.sql, board cd72cebb Stage 1), on
+/** ADR 0181 access-rule timing for migration 10470 (db/migrations/10470_shift_ot_window_retirement.sql, board cd72cebb Stage 1), on
  * the fictional 71-company / 1,000-employment group fixture (buildScaleFixture): one finished check of three months for every
  * employment (3,000 lines, a third of them with a difference) on a shift with two windows, beside the same again for a second
  * shift and for another customer.
  *
- * 10440 creates five new tables with new rules and changes no existing rule, so there is no old text to compare: the new text
+ * 10470 creates five new tables with new rules and changes no existing rule, so there is no old text to compare: the new text
  * is timed alone with EXPLAIN ANALYZE on the statements the page really sends (shiftWindowRetirementView). The rules ask the
  * tenant and the group-wide administrator once per statement, never once per row. Everyone else reads no report. Every plan is
- * printed as one `POLICY_TIMING_10440 {json}` line. All names are invented. */
+ * printed as one `POLICY_TIMING_10470 {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -53,7 +53,7 @@ async function timed(label:string,statements:readonly Captured[],expected:number
  const reads=(await explainStatements(statements)).filter(row=>/shift_ot_window_comparison/.test(row.sql));
  expect(reads,label+': the statements timed').toHaveLength(expected);
  for(const row of reads){
-  console.log('POLICY_TIMING_10440 '+JSON.stringify({label,sql:row.sql.replace(/\s+/g,' ').slice(0,100),executionMs:row.executionMs,planningMs:row.planningMs,hotspots:row.hotspots.slice(0,4)}));
+  console.log('POLICY_TIMING_10470 '+JSON.stringify({label,sql:row.sql.replace(/\s+/g,' ').slice(0,100),executionMs:row.executionMs,planningMs:row.planningMs,hotspots:row.hotspots.slice(0,4)}));
   expect(row.error,label).toBeUndefined();
   expect(row.executionMs!,label+': execution ms').toBeLessThanOrEqual(LIMITS.executionMs);
   expect(row.planningMs!,label+': planning ms').toBeLessThanOrEqual(LIMITS.planningMs);
@@ -61,7 +61,7 @@ async function timed(label:string,statements:readonly Captured[],expected:number
  }
 }
 
-describe('10440: the overtime window check at group scale',()=>{
+describe('10470: the overtime window check at group scale',()=>{
  it('reads a whole report in bounded time for the group-wide administrator',async()=>{
   const ctx:SessionContext={...fixture.personas.group},run=await observeStatements(()=>shiftWindowRetirementView(ctx,shiftId));
   const report=run.result!.check!.report!,employees=await owner.db.$count(schema.employment,eq(schema.employment.tenantId,b.tenantId));

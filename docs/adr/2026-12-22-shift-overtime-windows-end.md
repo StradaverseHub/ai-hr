@@ -2,7 +2,7 @@
 
 Date: 22 December 2026. Status: built on branch `claude/shift-step04-retire-cd72cebb` for review, on top of stage 2
 ([Auto Pre-Planned Overtime](2026-12-22-auto-preplanned-overtime.md)). Not merged, installed or accepted. One migration,
-`10440_shift_ot_window_retirement` (PROVISIONAL number). Owner decisions of 22 December 2026: D1 (the shift premium stays,
+`10470_shift_ot_window_retirement` (PROVISIONAL number). Owner decisions of 22 December 2026: D1 (the shift premium stays,
 unchanged, in a section of its own) and D2 (the windows are retired only through a comparison). This record grants no
 deployment authority.
 
@@ -81,5 +81,5 @@ worked out by both owners, days not compared, companies with too few closed mont
 `test/shift-ot-window-retirement-cd72cebb.test.ts` (the page and its actions, the save of the windows, forged posts, refusals,
 another administrator's running check, the database's own rules once per statement, read budgets), `test/shift-ot-window.test.ts`
 (the save and what it refuses),
-`test/shift-ot-window-retirement-10440-timing.test.ts` (rules at group scale), `test/shift-premium-cd72cebb.test.ts` (the premium
+`test/shift-ot-window-retirement-10470-timing.test.ts` (rules at group scale), `test/shift-premium-cd72cebb.test.ts` (the premium
 and payroll's Shift differential).

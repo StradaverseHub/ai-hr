@@ -4944,14 +4944,14 @@ export const attendanceCorrection = pgTable(
     submittedByUserId: uuid('submitted_by_user_id'),
     submittedByPersonId: uuid('submitted_by_person_id'),
     submittedByName: text('submitted_by_name'),
-    /** cd72cebb (10430): the shift whose Auto Pre-Planned Overtime setting made this plan. NULL = filed by a person (every
-     *  application before 10430). Written at insert by core/attendance.ts fileAutoPreplannedOvertimeTx only, never from a
+    /** cd72cebb (10460): the shift whose Auto Pre-Planned Overtime setting made this plan. NULL = filed by a person (every
+     *  application before 10460). Written at insert by core/attendance.ts fileAutoPreplannedOvertimeTx only, never from a
      *  request's input. No writer changes it later (0592's guard refuses it on participant routing). Screens read it as the plan's Source. */
     autoPreplannedShiftId: uuid('auto_preplanned_shift_id'),
   },
   (t) => [
     index('attendance_correction_employment_idx').on(t.employmentId, t.attendanceDate),
-    // cd72cebb (10430): one auto pre-planned plan per employee and date unless it was cancelled. Auto rows only: a plan or
+    // cd72cebb (10460): one auto pre-planned plan per employee and date unless it was cancelled. Auto rows only: a plan or
     // correction filed by a person is never constrained by it.
     uniqueIndex('attendance_correction_auto_preplanned_uq')
       .on(t.tenantId, t.employmentId, t.attendanceDate)
@@ -4959,13 +4959,13 @@ export const attendanceCorrection = pgTable(
     // ADR-0069 data-integrity: at most ONE pending request per (employment, date) — stops a clock-fix and a
     // separate OT-only request for the same date both approving and clobbering each other on the attendance
     // upsert. Partial unique so decided rows don't collide with a fresh request for the same date.
-    // cd72cebb (10430): of the requests a PERSON files. An undecided auto plan may wait beside a clock correction
+    // cd72cebb (10460): of the requests a PERSON files. An undecided auto plan may wait beside a clock correction
     // (lib/auto-preplanned-overtime.ts mayWaitSideBySide); the clobbering above cannot happen between those two, because
     // approving the correction re-asserts an approved plan and approving the plan writes overtime only.
     uniqueIndex('attendance_correction_one_pending_uq')
       .on(t.employmentId, t.attendanceDate)
       .where(sql`status = 'pending' and auto_preplanned_shift_id is null`),
-    // cd72cebb (10430): and never two waiting requests for overtime on one date, whoever filed them.
+    // cd72cebb (10460): and never two waiting requests for overtime on one date, whoever filed them.
     uniqueIndex('attendance_correction_one_pending_ot_uq')
       .on(t.employmentId, t.attendanceDate)
       .where(sql`status = 'pending' and requested_ot_minutes is not null`),
@@ -5383,7 +5383,7 @@ export const shiftOtWindow = pgTable(
      *  the reporter's deduction. Both columns or neither (DB CHECK). */
     adjustAfterMinutes: integer('adjust_after_minutes'),
     adjustDeltaMinutes: integer('adjust_delta_minutes'),
-    /** cd72cebb (migration 10440) — the first date the window no longer applies to; NULL = it applies to every date. Set once,
+    /** cd72cebb (migration 10470) — the first date the window no longer applies to; NULL = it applies to every date. Set once,
      *  for the whole shift, by core/shift-ot-window-retirement.ts; the row stays as history. */
     retiredFrom: date('retired_from'),
     createdAt: createdAt(),
@@ -5398,7 +5398,7 @@ export const shiftOtWindow = pgTable(
 );
 
 /**
- * cd72cebb (migration 10440) — the check behind ending a shift's overtime windows: one stored report of one shift, a line per
+ * cd72cebb (migration 10470) — the check behind ending a shift's overtime windows: one stored report of one shift, a line per
  * employee and closed payroll month, and the differences HR accepted with a reason. Written by the background job
  * (core/shift-ot-window-comparison-job.ts) and read and answered by core/shift-ot-window-retirement.ts; a finished report
  * keeps its figures. No foreign key to shift or employment: a stored report must not block a delete elsewhere.
@@ -5484,7 +5484,7 @@ export const shiftOtWindowComparisonCompanyAcceptance = pgTable(
 );
 
 /**
- * cd72cebb (migration 10430) — a shift's AUTO PRE-PLANNED OVERTIME setting, append-only. Each save adds a revision with the
+ * cd72cebb (migration 10460) — a shift's AUTO PRE-PLANNED OVERTIME setting, append-only. Each save adds a revision with the
  * date it applies from; the setting on a date is the highest revision that has started by then (core/attendance-auto-overtime
  * autoOvertimeOn). A background job files one ordinary Self Overtime plan per employee and working day from it; the plan pays
  * nothing by itself. `savedByUserId`: the administrator under whose current authority the job runs.
@@ -5509,7 +5509,7 @@ export const shiftAutoOvertime = pgTable(
   (t) => [uniqueIndex('shift_auto_overtime_revision_uq').on(t.tenantId, t.shiftId, t.revision)],
 );
 /**
- * cd72cebb (migration 10430) — what each finished run of the Auto Pre-Planned Overtime job did, append-only, for every
+ * cd72cebb (migration 10460) — what each finished run of the Auto Pre-Planned Overtime job did, append-only, for every
  * administrator who may save the setting (a bulk job itself is visible to the person it ran as only). `shiftId` is null for a
  * run over every shift. `causes`: short hashes of the problems found (core/attendance-auto-overtime-worker.ts).
  */

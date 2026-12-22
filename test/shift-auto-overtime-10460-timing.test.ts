@@ -1,11 +1,11 @@
-/** ADR 0181 access-rule timing for migration 10430 (db/migrations/10430_shift_auto_overtime.sql, board cd72cebb Stage 2), on the
+/** ADR 0181 access-rule timing for migration 10460 (db/migrations/10460_shift_auto_overtime.sql, board cd72cebb Stage 2), on the
  * fictional 71-company / 1,000-employment group fixture (buildScaleFixture) with 300 shifts of 20 saved settings each
  * (6,000 rows), and ten years of nightly runs (3,650 rows).
  *
- * 10430 creates two new tables with new rules and changes no existing rule, so there is no old text to compare: the new text is
+ * 10460 creates two new tables with new rules and changes no existing rule, so there is no old text to compare: the new text is
  * timed alone with EXPLAIN ANALYZE on the job's real statement (liveAutoOvertimeRevisionsTx) for every shift and on the shift
  * page's for one, and on the page's read of the last run (shiftAutoOvertimeView). The rules ask the tenant and the administrator role once per statement, never once per row. Another customer's
- * administrator and an employee read nothing. Every plan is printed as one `POLICY_TIMING_10430 {json}` line. All names are
+ * administrator and an employee read nothing. Every plan is printed as one `POLICY_TIMING_10460 {json}` line. All names are
  * invented. */
 import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -40,14 +40,14 @@ async function timed(label:string,statements:readonly Captured[],read=/from publ
  const reads=(await explainStatements(statements)).filter(row=>read.test(row.sql));
  expect(reads,label+': the statement timed').toHaveLength(1);
  for(const row of reads){
-  console.log('POLICY_TIMING_10430 '+JSON.stringify({label,executionMs:row.executionMs,planningMs:row.planningMs,hotspots:row.hotspots.slice(0,4)}));
+  console.log('POLICY_TIMING_10460 '+JSON.stringify({label,executionMs:row.executionMs,planningMs:row.planningMs,hotspots:row.hotspots.slice(0,4)}));
   expect(row.error,label).toBeUndefined();
   expect(row.executionMs!,label+': execution ms').toBeLessThanOrEqual(LIMITS.executionMs);
   expect(row.planningMs!,label+': planning ms').toBeLessThanOrEqual(LIMITS.planningMs);
  }
 }
 
-describe('10430: the Auto Pre-Planned Overtime rules at group scale',()=>{
+describe('10460: the Auto Pre-Planned Overtime rules at group scale',()=>{
  it('reads the settings that still count for every shift, and for one, in bounded time for every kind of administrator',async()=>{
   for(const persona of ['group','multi','single'] as const){
    const ctx:SessionContext={...fixture.personas[persona]};

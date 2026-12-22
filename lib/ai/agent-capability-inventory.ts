@@ -118,7 +118,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  // Board cd72cebb: the shift's Auto Pre-Planned Overtime setting. It makes plans for everyone on the shift, so a person saves it.
  "app/admin/attendance/auto-overtime-actions.ts":{"saveShiftAutoOvertimeAction":"backlog:confirm"},
  // Board cd72cebb: a shift's overtime windows. The check only reads; accepting a pay difference or a company with too little closed
- // payroll, and ending the windows, is a person's decision, and the database refuses an AI agent (migration 10440). Changing the
+ // payroll, and ending the windows, is a person's decision, and the database refuses an AI agent (migration 10470). Changing the
  // windows changes pay, as every other shift save.
  "app/admin/attendance/[shiftId]/overtime-windows/actions.ts":{"acceptShiftWindowCompaniesAction":"backlog:approve","acceptShiftWindowDifferencesAction":"backlog:approve","endShiftWindowsAction":"backlog:approve","saveShiftWindowsAction":"backlog:confirm","startShiftWindowCheckAction":"backlog:confirm"},
  "app/admin/attendance/schedule/actions.ts":{"saveScheduleGroupAllowedShiftsAction":"backlog:confirm","saveScheduleGroupAttendanceAction":"backlog:confirm","saveScheduleGroupControlAction":"backlog:confirm","saveScheduleGroupOvertimeAction":"backlog:confirm","saveScheduleGroupOvertimeSettingAction":"backlog:confirm","saveScheduleGroupWeekAction":"backlog:confirm"},

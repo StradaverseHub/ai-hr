@@ -164,10 +164,10 @@ const ALL_TABLES = [
   // 94b2edd0 (10420) — the overtime rules check, its rows and reasons, and the switch.
   'overtime_rules_switch', 'overtime_rules_comparison_group_acceptance', 'overtime_rules_comparison_acceptance', 'overtime_rules_comparison_amount', 'overtime_rules_comparison_line',
   'overtime_rules_comparison',
-  // cd72cebb (10430) — a shift's Auto Pre-Planned Overtime revisions, listed explicitly.
+  // cd72cebb (10460) — a shift's Auto Pre-Planned Overtime revisions, listed explicitly.
   'shift_auto_overtime',
   'shift_auto_overtime_run',
-  // cd72cebb (10440) — the check before a shift's overtime windows end, listed explicitly.
+  // cd72cebb (10470) — the check before a shift's overtime windows end, listed explicitly.
   'shift_ot_window_comparison', 'shift_ot_window_comparison_company', 'shift_ot_window_comparison_line',
   'shift_ot_window_comparison_acceptance', 'shift_ot_window_comparison_company_acceptance',
   'tp1_relief', 'employee_tp3_draft',

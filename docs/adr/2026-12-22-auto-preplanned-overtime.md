@@ -1,7 +1,7 @@
 # Auto Pre-Planned Overtime: a shift files ordinary Self Overtime plans in the background (board cd72cebb, stage 2)
 
 Date: 22 December 2026. Status: built on branch `claude/preplanned-overtime-cd72cebb` for review. Not merged, installed or
-accepted. One migration, `10430_shift_auto_overtime` (PROVISIONAL number). The approved plan on board item cd72cebb is the
+accepted. One migration, `10460_shift_auto_overtime` (PROVISIONAL number). The approved plan on board item cd72cebb is the
 requirement, with owner decisions D3 (auto plans go through approval like any filed plan), D4 (plans are created 14 days
 ahead) and D5 (a changed time replaces upcoming plans nobody has acted on; switching the setting off keeps plans that exist).
 This record grants no deployment authority.
