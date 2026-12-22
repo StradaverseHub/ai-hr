@@ -44,7 +44,7 @@ import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps } from '../l
 import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
 // 10480 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
-import { inLeaveDecisionTurnTx, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
+import { inLeaveDecisionTurnTx, inOutsideTurn, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
 import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, LEAVE_ON_BEHALF_NOTE_MAX, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
 // r293 phase 3 — "no longer an active employment" is the SAME predicate every screen's status badge
@@ -6594,8 +6594,9 @@ async function finalizeLeaveApproval(
       // rejection reason — the reporter's ask #5. Only spread when present ⇒ byte-identical for every other caller.
       ...(mixed && perDateOutcome ? { perDateOutcome } : {}),
       // Optional advisory telemetry stays separate from Payroll's transactional stale/closed-run follow-up.
-      // Deductions still read the approved leave facts; this payload never supplies an amount.
-      ...(lt?.sendToPayroll
+      // Deductions still read the approved leave facts; this payload never supplies an amount. It names the leave type,
+      // and a login may read the events of its own decisions, so an approver outside the reporting line leaves none (10480).
+      ...(lt?.sendToPayroll && !inOutsideTurn(tx)
         ? {
             payrollImpact: {
               employmentId: req.employmentId,
@@ -13936,18 +13937,22 @@ export async function pendingLeaveDecisionChoiceMetadataTx(tx:Tx,ctx:SessionCont
 /** pendingLeaveTaskMetadata's candidate source, shared with the one-statement Home task read. Resolve each native
  * subject once per bounded batch, rather than once for every pending request. These are candidates only, except the
  * `outside` ones: requests that wait for the caller and whose employee they cannot see (10480). The database has decided
- * whose turn those are, and row security hides their steps from this statement, so nothing is decided about them again.
- * They are addressed to the person, so a list's company filter does not apply to them. */
+ * whose turn those are, and row security may hide their steps from this statement, so nothing is decided about them again.
+ * A stand-in reads some requests without seeing the employee: one that waits for them in their own right is listed once,
+ * as `outside` (removed from the others as one array: an anti-join would change the planner's row estimate for this
+ * source, see 7280). They are addressed to the person, so a list's company filter does not apply to them. */
 function pendingLeaveCandidateSource(ctx:SessionContext){
   return sql`(
-   with headers as materialized(select q.id,q.employment_id,q.created_at from public.leave_request q where q.tenant_id=${ctx.tenantId}::uuid and q.status='pending'),
+   with outside_turn as materialized(select w.id,w.employment_id,w.created_at,w.person_id,w.employee,w.company_id from ${outsideLeaveWaitingSql('leave.application')} w),
+   headers as materialized(select q.id,q.employment_id,q.created_at from public.leave_request q where q.tenant_id=${ctx.tenantId}::uuid and q.status='pending'
+    and not(q.id=any((select coalesce(array_agg(own.id),'{}') from outside_turn own)::uuid[]))),
    distinct_subjects as(select distinct employment_id from headers),
    numbered_subjects as(select employment_id,(row_number()over(order by employment_id)-1)/1000 as bucket from distinct_subjects),
    subject_batches as(select array_agg(employment_id order by employment_id)as ids from numbered_subjects group by bucket),
    subject_rows as materialized(select r.* from subject_batches b cross join lateral app.delegated_approval_subjects(b.ids,'leave','leave.application')r)
    select h.id,h.employment_id,h.created_at,r.person_id,r.employee,r.company_id,false as outside from headers h join subject_rows r on r.employment_id=h.employment_id
    union all
-   select w.id,w.employment_id,w.created_at,w.person_id,w.employee,w.company_id,true from ${outsideLeaveWaitingSql('leave.application')} w
+   select w.id,w.employment_id,w.created_at,w.person_id,w.employee,w.company_id,true from outside_turn w
   ) as pending_leave`;
 }
 

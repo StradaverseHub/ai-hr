@@ -8,8 +8,8 @@
  *    leave type, reason, whether a document is attached, which step this is). The database decides whose turn it is and
  *    what leaves it; an ordinary read of the same request still returns nothing.
  *  - the DECISION TURN: core/leave.ts runs its one decision path inside `inLeaveDecisionTurnTx`, which opens the database's
- *    one-time window only after the ordinary read of the request came back empty. Every other approver's decision runs
- *    the same statements as before.
+ *    one-time window only when the database says the request waits for this caller and they cannot see the employee.
+ *    Every other approver's decision runs the same statements as before, plus that one question.
  *
  * A leaf of the leave pack: it imports nothing from core/leave.ts.
  */
@@ -136,35 +136,42 @@ export function outsideDateRange(dates: readonly string[]): { startDate: string;
   return { startDate: sorted[0]!, endDate: sorted[sorted.length - 1]! };
 }
 
+/** Whether this transaction is deciding for an approver outside the reporting line. */
+export const inOutsideTurn = (tx: Tx): boolean => outsideTurns.has(tx);
+
 /**
  * Run one leave decision. `lock` is the owner's own dependency lock, which reads the request as the caller; `decide` is
- * its unchanged decision. Only when that read finds nothing is the database asked whether the request waits for this
- * caller outside ordinary access. If so, the window opens, the lock runs again and the same decision follows: the same
- * row locks, the same check of whose turn it is, the same balance and payroll work. If not, the first answer stands, so
- * a wrong id, somebody else's turn and a request that was just decided cannot be told apart.
+ * its unchanged decision. Between them the database is asked whether the request waits for this caller although they
+ * cannot see the employee. If so, the window opens, the lock runs again and the same decision follows: the same row
+ * locks, the same check of whose turn it is, the same balance and payroll work. If not, nothing changes: an approver who
+ * sees the employee decides as before, and where the read found nothing its answer stands, so a wrong id, somebody
+ * else's turn and a request that was just decided cannot be told apart.
+ *
+ * The question is asked even when the read found the request: a stand-in reads leave requests of people they cannot see,
+ * and one who is also the approver named on the step could not finish the decision without the window.
  */
 export async function inLeaveDecisionTurnTx<T>(tx: Tx, p: {
   task: OutsideLeaveTask; targetId: string; lock: () => Promise<void>; decide: () => Promise<T>;
   /** The owner's refusals whose reason this approver may not see. */
   concealed: (error: unknown) => boolean;
 }): Promise<T> {
-  try { await p.lock(); }
-  catch (error) {
-    if (!notVisible(error) || !(await openTurnTx(tx, p.task, p.targetId))) throw error;
-    outsideTurns.add(tx);
-    try {
-      await p.lock();
-      const decided = await p.decide();
-      await closeTurnTx(tx);
-      return decided;
-    } catch (failure) {
-      // The caller may go on using this transaction (a phone command records its own receipt), so the window never
-      // outlives the attempt. After a database error the transaction is over, and the window with it.
-      await closeTurnTx(tx).catch(() => undefined);
-      throw p.concealed(failure) ? new LeaveOutsideApproverReviewError({ cause: failure }) : failure;
-    } finally { outsideTurns.delete(tx); }
+  const missing = await p.lock().then(() => null, (error: unknown) => { if (notVisible(error)) return error; throw error; });
+  if (!(await openTurnTx(tx, p.task, p.targetId))) {
+    if (missing) throw missing;
+    return p.decide();
   }
-  return p.decide();
+  outsideTurns.add(tx);
+  try {
+    await p.lock();
+    const decided = await p.decide();
+    await closeTurnTx(tx);
+    return decided;
+  } catch (failure) {
+    // The caller may go on using this transaction (a phone command records its own receipt), so the window never
+    // outlives the attempt. After a database error the transaction is over, and the window with it.
+    await closeTurnTx(tx).catch(() => undefined);
+    throw p.concealed(failure) ? new LeaveOutsideApproverReviewError({ cause: failure }) : failure;
+  } finally { outsideTurns.delete(tx); }
 }
 async function openTurnTx(tx: Tx, task: OutsideLeaveTask, targetId: string): Promise<boolean> {
   const [row] = await tx.execute<{ opened: boolean }>(sql`select app.open_leave_decision(${task},${targetId}::uuid) as opened`);

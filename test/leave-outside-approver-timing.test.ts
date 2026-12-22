@@ -1,11 +1,11 @@
 /** Read cost of migration 10480 (what waits for a leave approver outside the reporting line) on the fictional
- * 71-company / 1,000-employment group fixture with 4,000 pending requests, 12,000 decided ones and their approval steps.
+ * 71-company / 1,000-employment group fixture with about 4,000 pending requests, 12,000 decided ones and their approval steps.
  *
  * Home, the bell, the phone and the Approvals page ask `app.leave_waiting_outside` for every signed-in employee, so the
  * person nothing waits for must cost next to nothing, and everybody else must pay for their own work, not the group's:
  *  - nobody:    an ordinary employee no step names;
  *  - named:     a Selected Employee on up to 60 waiting requests, also named on up to 400 decided ones;
- *  - unitHead:  the head of a business unit of 250 employees in another company (1,000 waiting requests);
+ *  - unitHead:  the head of a business unit of 700 employees in another company (2,800 waiting requests);
  *  - admin:     a group administrator, who sees every employee in the ordinary way.
  * Each figure is EXPLAIN (ANALYZE, BUFFERS) of the statement in the application role, warm, printed as one
  * `LEAVE_OUTSIDE_TIMING {json}` line, with the number of rows checked against an independent count. */
@@ -34,13 +34,13 @@ beforeAll(async () => {
   const [first, second, third] = [...people];
   nobody = await login(first!); named = await login(second!); unitHead = await login(third!);
 
-  // A business unit over one department that holds 250 employees of another company than the unit head's.
+  // A business unit over one department that holds 700 employees of another company than the unit head's.
   const [home] = await owner.db.execute<{ company_id: string }>(sql`select company_id from employment where id=${third!.id}::uuid`);
   const [away] = await owner.db.execute<{ id: string }>(sql`select id from company where tenant_id=${b.tenantId}::uuid and id<>${home!.company_id}::uuid order by id limit 1`);
   const [unit] = await owner.db.insert(schema.businessUnit).values({ tenantId: b.tenantId, companyId: away!.id, code: 'TIMING', name: 'Fictional Unit', headEmploymentId: third!.id }).returning({ id: schema.businessUnit.id });
   const [department] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: away!.id, name: 'Fictional Unit Department', businessUnitId: unit!.id }).returning({ id: schema.department.id });
   await owner.db.execute(sql`update assignment set department_id=${department!.id}::uuid where valid_to is null and superseded_at is null and employment_id in (
-    select e.id from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null and e.id not in (${first!.id}::uuid,${second!.id}::uuid,${third!.id}::uuid) order by e.id limit 250)`);
+    select e.id from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null and e.id not in (${first!.id}::uuid,${second!.id}::uuid,${third!.id}::uuid) order by e.id limit 700)`);
 
   // Four waiting and twelve decided requests per employment, each with one step. Every
   // request of the unit's employees asks its head; the named person has up to 60 waiting and 400 decided steps; the rest wait for HR.
@@ -48,9 +48,9 @@ beforeAll(async () => {
     select ${b.tenantId}::uuid,e.id,${b.annualLeaveTypeId}::uuid,date '2027-01-04'+(n*7),date '2027-01-04'+(n*7),1,(case when n<4 then 'pending' else 'approved' end)::leave_request_status,now()-(n||' days')::interval
     from employment e cross join generate_series(0,15) n where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null and e.voided_at is null`);
   await owner.db.execute(sql`with numbered as (
-     select q.id,q.employment_id,q.status,row_number() over(partition by q.status order by q.id) as place,
-      exists(select 1 from assignment a where a.employment_id=q.employment_id and a.department_id=${department!.id}::uuid and a.valid_to is null and a.superseded_at is null) as in_unit
-     from leave_request q where q.tenant_id=${b.tenantId}::uuid)
+     select q.id,q.employment_id,q.status,q.in_unit,row_number() over(partition by q.status,q.in_unit order by q.id) as place
+     from (select r.*,exists(select 1 from assignment a where a.employment_id=r.employment_id and a.department_id=${department!.id}::uuid and a.valid_to is null and a.superseded_at is null) as in_unit
+      from leave_request r where r.tenant_id=${b.tenantId}::uuid) q)
     insert into leave_approval_step(tenant_id,leave_request_id,step_index,approver_kind,approver_employment_id,status)
     select ${b.tenantId}::uuid,n.id,0,
      case when n.in_unit then 'business_unit_head' when n.place<=case when n.status='pending' then 60 else 400 end then 'specific_employee' else 'hr_admin' end,
@@ -95,7 +95,7 @@ describe('what waits for an approver outside the reporting line', () => {
 
     const head = await measure('unitHead', unitHead, waiting);
     expect(head.rows).toBe(unitWaiting);
-    expect(head.rows).toBeGreaterThan(800);
+    expect(head.rows).toBeGreaterThan(2_500);
     expect(head.executionMs).toBeLessThan(1_500);
 
     const admin = await measure('admin', fixture.personas.group, waiting);

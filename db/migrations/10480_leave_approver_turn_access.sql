@@ -12,7 +12,10 @@
 --   1. app.leave_request_outside_targets / app.leave_cancellation_outside_targets (owner only): the requests whose
 --      LOWEST pending step waits for the caller AND whose employee the caller cannot see in the ordinary way. Driven
 --      from the caller (the steps that name them, the units they head, their reports in another company), never by
---      testing each pending request. Payroll and HR steps and stand-ins are deliberately not here.
+--      testing each pending request. Payroll and HR steps are deliberately not here, and being somebody's stand-in is
+--      neither a way in nor a bar: "the ordinary way" is app.visible_employment_ids() (an administrator of the company,
+--      or the caller's own relationships). A stand-in reads some leave rows without seeing the employee, which is not
+--      enough to give a final decision, so an approver who is also a stand-in still gets their own turn here.
 --   2. Three readers for the application role return them, with the approved fields and nothing else: name, Employee ID,
 --      company, dates, days, leave type, reason, whether a document is attached, and which step this is. No document,
 --      balance, unpaid split, maternity detail, other leave or reject reason.
@@ -30,8 +33,10 @@
 --
 -- READ COST (ADR 0181, docs/SCALE-AND-RELEASE-RULES.md). The Home task read asks 1. twice per page for every employee.
 -- Someone no step names, who heads nothing and has no report in another company costs a few index probes and no scan.
--- Otherwise the work is bounded by the caller's own steps and units. None of the shared per-row access functions is
--- called: ordinary access is read once per batch through app.delegated_approval_subjects.
+-- Otherwise the work is bounded by the caller's own steps and units. Ordinary access is two sets read once, and only
+-- when something waits: the companies the caller administers (app.employment_admin_maps, 7760, the set form of
+-- app.is_admin_for) and the employments they are related to (app.access_visible_employment_ids, 7240). No access
+-- function runs per employee.
 -- test/leave-outside-approver-timing.test.ts holds the figures.
 --
 -- Applies as the restricted owner. Additive except for two guarded function bodies (5144, 7290), so the previous
@@ -167,7 +172,7 @@ BEGIN
  WITH reach AS MATERIALIZED (
   SELECT r.employment_id,array_agg(r.kind) AS kinds FROM unnest(caller.reach_employment,caller.reach_kind) AS r(employment_id,kind) GROUP BY r.employment_id
  ), waiting AS MATERIALIZED (
-  SELECT q.id,q.employment_id,current_step.id AS step_id FROM public.leave_request q
+  SELECT q.id,q.employment_id,subject.company_id,current_step.id AS step_id FROM public.leave_request q
    JOIN public.employment subject ON subject.id=q.employment_id AND subject.tenant_id=v_tenant AND subject.voided_at IS NULL
     AND subject.person_id<>caller.caller_person
     AND (subject.import_pending_attempt_id IS NULL OR subject.import_pending_attempt_id=ANY(app.import_released_attempt_ids()))
@@ -180,13 +185,14 @@ BEGIN
        caller.caller_own,caller.caller_named,coalesce(reach.kinds,'{}'))
       -- A plain Direct Superior level writes no step: the request waits for the administrative manager.
       ELSE coalesce('direct_manager'=ANY(reach.kinds),false) AND NOT EXISTS(SELECT 1 FROM public.leave_approval_step s WHERE s.leave_request_id=q.id) END
- ), subjects AS (
-  SELECT array_agg(n.employment_id) AS ids FROM (SELECT d.employment_id,(row_number() OVER(ORDER BY d.employment_id)-1)/1000 AS bucket
-   FROM (SELECT DISTINCT w.employment_id FROM waiting w) d) n GROUP BY n.bucket
- ), ordinary AS MATERIALIZED (
-  SELECT o.employment_id FROM subjects b CROSS JOIN LATERAL app.delegated_approval_subjects(b.ids,'leave','leave.application') o
+ ), administered AS MATERIALIZED (
+  SELECT app.employment_admin_maps(true)->'a' AS part WHERE EXISTS(SELECT 1 FROM waiting)
+ ), related AS MATERIALIZED (
+  SELECT unnest(app.access_visible_employment_ids()) AS id WHERE EXISTS(SELECT 1 FROM waiting)
  )
- SELECT w.id,w.employment_id,w.step_id FROM waiting w WHERE NOT EXISTS(SELECT 1 FROM ordinary o WHERE o.employment_id=w.employment_id);
+ SELECT w.id,w.employment_id,w.step_id FROM waiting w CROSS JOIN administered a
+  WHERE NOT coalesce((a.part ? 'all') OR (a.part->'ids') ? w.company_id::text,false)
+   AND NOT EXISTS(SELECT 1 FROM related r WHERE r.id=w.employment_id);
 END;
 $$;
 --> statement-breakpoint
@@ -216,7 +222,7 @@ BEGIN
  WITH reach AS MATERIALIZED (
   SELECT r.employment_id,array_agg(r.kind) AS kinds FROM unnest(caller.reach_employment,caller.reach_kind) AS r(employment_id,kind) GROUP BY r.employment_id
  ), waiting AS MATERIALIZED (
-  SELECT q.id,q.employment_id,current_step.id AS step_id FROM public.leave_cancellation_request q
+  SELECT q.id,q.employment_id,subject.company_id,current_step.id AS step_id FROM public.leave_cancellation_request q
    JOIN public.employment subject ON subject.id=q.employment_id AND subject.tenant_id=v_tenant AND subject.voided_at IS NULL
     AND subject.person_id<>caller.caller_person
     AND (subject.import_pending_attempt_id IS NULL OR subject.import_pending_attempt_id=ANY(app.import_released_attempt_ids()))
@@ -229,13 +235,14 @@ BEGIN
        caller.caller_own,caller.caller_named,coalesce(reach.kinds,'{}'))
       -- A plain Direct Superior level writes no step: the request waits for the administrative manager.
       ELSE coalesce('direct_manager'=ANY(reach.kinds),false) AND NOT EXISTS(SELECT 1 FROM public.leave_cancellation_step s WHERE s.cancellation_request_id=q.id) END
- ), subjects AS (
-  SELECT array_agg(n.employment_id) AS ids FROM (SELECT d.employment_id,(row_number() OVER(ORDER BY d.employment_id)-1)/1000 AS bucket
-   FROM (SELECT DISTINCT w.employment_id FROM waiting w) d) n GROUP BY n.bucket
- ), ordinary AS MATERIALIZED (
-  SELECT o.employment_id FROM subjects b CROSS JOIN LATERAL app.delegated_approval_subjects(b.ids,'leave','leave.cancellation') o
+ ), administered AS MATERIALIZED (
+  SELECT app.employment_admin_maps(true)->'a' AS part WHERE EXISTS(SELECT 1 FROM waiting)
+ ), related AS MATERIALIZED (
+  SELECT unnest(app.access_visible_employment_ids()) AS id WHERE EXISTS(SELECT 1 FROM waiting)
  )
- SELECT w.id,w.employment_id,w.step_id FROM waiting w WHERE NOT EXISTS(SELECT 1 FROM ordinary o WHERE o.employment_id=w.employment_id);
+ SELECT w.id,w.employment_id,w.step_id FROM waiting w CROSS JOIN administered a
+  WHERE NOT coalesce((a.part ? 'all') OR (a.part->'ids') ? w.company_id::text,false)
+   AND NOT EXISTS(SELECT 1 FROM related r WHERE r.id=w.employment_id);
 END;
 $$;
 --> statement-breakpoint
@@ -491,6 +498,8 @@ CREATE OR REPLACE FUNCTION app.approval_history_events(
         'leave-request.date.decided', 'leave-cancellation.approved', 'leave-cancellation.rejected',
         'leave-cancellation.step.approved')
       AND jsonb_typeof(de.payload->'outsideReportingLine') = 'object'
+      -- Some dates approved and some rejected: the date rows say which. The closing event would claim them all.
+      AND NOT de.payload ? 'mixed'
       AND de.subject_employment_id IS NOT NULL
       AND de.subject_employment_id NOT IN (SELECT ce.id FROM caller_emp ce)
       AND NOT (EXISTS(SELECT 1 FROM public.employment scoped_subject WHERE scoped_subject.id=de.subject_employment_id AND scoped_subject.tenant_id=de.tenant_id AND app.is_admin_for(scoped_subject.company_id)) OR de.subject_employment_id IN (SELECT d.emp FROM down d))

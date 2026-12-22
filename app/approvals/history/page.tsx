@@ -84,7 +84,8 @@ export default async function ApprovalHistoryPage({
   const fromDate = period ? period.validFrom : isDate(sp.from) ? sp.from : undefined;
   const toDate = period ? (period.validTo ?? undefined) : isDate(sp.to) ? sp.to : undefined;
   const decider = ownOnly ? myEmps[0]!.employmentId : period ? period.delegateEmploymentId : isUuid(sp.decider) ? sp.decider : undefined;
-  const moduleKey = sp.module && isApprovalHistoryModule(sp.module) ? sp.module : undefined;
+  // An employee without either role is here for the leave decisions they took as an approver, and for nothing else.
+  const moduleKey = ownOnly ? 'leave' as const : sp.module && isApprovalHistoryModule(sp.module) ? sp.module : undefined;
   const action = sp.action && isApprovalHistoryAction(sp.action) ? sp.action : undefined;
 
   // fc776376 — the same filters drive the page and its COUNT; since 7290 both come from one keyset read
@@ -127,7 +128,7 @@ export default async function ApprovalHistoryPage({
           <Field label={t('to')}>
             <input name="to" type="date" defaultValue={toDate ?? ''} className={inputCls} />
           </Field>
-          <Field label={t('area')}>
+          {!ownOnly && <Field label={t('area')}>
             <select name="module" defaultValue={sp.module ?? ''} className={inputCls}>
               <option value="">{t('allAreas')}</option>
               {APPROVAL_HISTORY_MODULES.map((m) => (
@@ -136,7 +137,7 @@ export default async function ApprovalHistoryPage({
                 </option>
               ))}
             </select>
-          </Field>
+          </Field>}
           <Field label={t('action')}>
             <select name="action" defaultValue={sp.action ?? ''} className={inputCls}>
               <option value="">{t('allActions')}</option>

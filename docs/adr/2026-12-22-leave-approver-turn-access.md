@@ -20,7 +20,10 @@ could see the request could decide it only on the phone.
 
 2. **Who gets the request.** Selected Employees, Department Heads, Business Unit Heads, and a Direct Superior or Manager's
    Manager in another group company, as the first approver of a step or as one of its alternates. A Payroll step is left
-   out: HR keeps clearing it. HR steps and stand-ins are unchanged.
+   out: HR keeps clearing it. HR steps are unchanged. Being a stand-in for the employee's manager is neither a way in nor a
+   bar. A stand-in reads some leave requests without seeing the employee (7280), which is not enough to give a final
+   decision, so an approver who is also a stand-in still gets their own turn, listed once. What a stand-in may decide as
+   a stand-in is not changed here.
 
 3. **One request, for one turn.** The approver gets a request while its lowest pending step waits for them. Before that
    they do not know it exists. When they decide, or the employee withdraws or changes it, or HR decides the step, it is
@@ -36,16 +39,16 @@ could see the request could decide it only on the phone.
    and would cost every leave read a test per row. Instead three functions return the approved fields for the requests that
    wait for the caller (`app.leave_waiting_outside`, `app.leave_requests_waiting_outside`,
    `app.leave_cancellations_waiting_outside`). They start from the caller (steps that name them, units they head, their
-   reports in another company) and call none of the per-row access functions, so someone nothing waits for costs a few
-   index probes.
+   reports in another company), so someone nothing waits for costs a few index probes. Whether the caller already sees
+   the employees is read as two sets, once, and only when something waits; no access function runs per employee.
 
 6. **The decision runs the same code.** Approving deducts days, checks the calendar and writes payroll follow-ups, all
    under the caller's row security. `app.open_leave_decision` opens a window for the employee of one waiting request,
    inside the deciding transaction only, and `app.close_leave_decision` ends it. It reuses the hook that Attendance's final
    decision added (5143, 5144). The window is a row in an owner-only table, bound to the transaction, the user and the
-   tenant; a session setting on its own opens nothing. Every other approver's decision sends the same statements as before,
-   because the window is asked for only after the ordinary read of the request found nothing. A wrong id, somebody else's
-   turn and a request that was just decided all give the same answer.
+   tenant; a session setting on its own opens nothing. Every other approver's decision runs as before, plus one
+   short question to the database. A wrong id, somebody else's turn and a request that was just decided all give the same
+   answer.
 
 7. **Refusals do not explain.** When the approval is refused for a reason this approver may not see (balance, a limit, a
    closed payroll), they read "This request was not approved. HR needs to check it before it can be approved. Please
@@ -54,11 +57,16 @@ could see the request could decide it only on the phone.
 8. **What stays afterwards.** Approval History keeps the approver's own decision: the employee's name, the leave dates and
    the outcome. The decision event records that it was taken from outside the reporting line, and
    `app.approval_history_events` reduces such a row before it leaves the database. An approver who is neither a manager nor
-   an administrator can open the page for their own decisions only. The bell's History tab is unchanged: it reads the older
-   function and does not list these decisions.
+   an administrator can open the page for their own leave decisions only. A date-by-date request is told by its dates
+   when some were approved and some rejected. The decision event itself, which a login may read for its own decisions
+   (0821), leaves out the advisory payroll note, because that names the leave type; the event policies are not changed,
+   since the Audit Trail's fast filter pins them (8040). The bell's History tab is unchanged: it reads the older function
+   and does not list these decisions.
 
 9. **People only.** An AI agent working under the approver's login gets none of these requests
-   (`app.ai_agent_acting_present`), and the AI Centre does not list them. No AI tool changed.
+   (`app.ai_agent_acting_present`), and the leave decision card in the Assistant does not offer them. The Assistant's and
+   the daily digest's counts of waiting approvals include them, as a number only, so a person is never told that nothing
+   waits for them when something does. No AI tool changed.
 
 ## Consequences
 

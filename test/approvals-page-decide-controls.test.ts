@@ -121,6 +121,17 @@ describe('an approver outside the reporting line', () => {
     expect(text(hrRow)).not.toContain('approvals.documentAskHr');
   });
 
+  it('one who also stands in for the manager gets one row, with the approved fields', async () => {
+    const sara = await f.hire('Sara Standin');
+    await f.coverFor(f.manager, sara);
+    await f.levels([f.named(sara), 'hr_admin']);
+    const id = await f.apply(f.nurul), { tree } = await page(sara.ctx);
+    expect(all(tree, 'tr').filter((row) => String(row.props?.id ?? '').includes(id))).toHaveLength(1);
+    expect(text(rowOf(tree, id))).toContain('Contoh Retail Sdn Bhd');
+    expect(links(rowOf(tree, id)).filter((href) => /personnel|attachment/.test(href))).toEqual([]);
+    expect(idsWithControls(tree)).toEqual([id]);
+  });
+
   it('a manager of another team gets it beside their own team\'s requests', async () => {
     const lead = await f.hire('Lina Lead', 'manager', 'second'), report = await f.hire('Omar Report', 'employee', 'second');
     await f.line(report, lead);
@@ -166,7 +177,7 @@ describe('an approver outside the reporting line', () => {
     expect(shown).toContain('approvalHistory.actionLabel.approved');
     expect(shown).toContain('approvalHistory.ownDescription');
     expect(shown).not.toMatch(/Annual|wedding|Ruby Report/);
-    expect(all(tree, 'select').map((select) => select.props!.name).sort(), 'no list of other people to choose from').toEqual(['action', 'module']);
+    expect(all(tree, 'select').map((select) => select.props!.name).sort(), 'no other people and no other areas to choose from').toEqual(['action']);
     // Asking for somebody else's decisions still returns their own.
     expect(text((await history(f.daniel.ctx, { decider: f.manager.employmentId })).tree)).toContain('Nurul Aina');
     expect(text((await history(f.daniel.ctx, { action: 'rejected' })).tree)).toContain('approvalHistory.empty');

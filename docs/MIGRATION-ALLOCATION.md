@@ -1,7 +1,7 @@
 # Leave: an approver outside the reporting line gets the one request that waits for them, 22 December 2026
 
 Reserve `10480_leave_approver_turn_access`, journal index `13880`, timestamp `1795495010480`, SQL SHA-256
-`f82203154cfe395659a2e94f7a83a072a1d2ed572ca81826c1fcada721e2b50a`. PROVISIONAL: the number was given by the release
+`b2be57d8dcec6cf9d57b87045f19df57eb6b614f2b5460284739a007ec5ea12f`. PROVISIONAL: the number was given by the release
 coordinator and is to be confirmed at integration. Built on `claude/leave-halves-and-levels-b27-20261222`, whose journal
 ends at `10410_leave_half_day_both_edges` (index `13810`); 10370 to 10400 are claimed on other branches and 10460 and 10470
 are reserved for board 6e7d2d2f. Every lower five-digit migration that ships must reach an installation before this one,

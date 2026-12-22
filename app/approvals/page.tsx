@@ -333,8 +333,10 @@ export default async function ApprovalsPage({
     admin&&include('hrReview')?listReviews(s,{status:'pending_hr',requestId:focusedId('hrReview')}):Promise.resolve([]),
   ]);
 
-  const listedLeave = leave.filter((r) => r.status === 'pending');
-  const outsideLeave = (leaveTurnRead?.outside.requests ?? []).filter((r) => !listedLeave.some((listed) => listed.id === r.id));
+  // A request that waits for the viewer as an outside approver is shown once, with the fields approved for that. (A
+  // stand-in's own list can already hold it.)
+  const outsideLeave = leaveTurnRead?.outside.requests ?? [];
+  const listedLeave = leave.filter((r) => r.status === 'pending' && !outsideLeave.some((own) => own.id === r.id));
   const pendingLeave: LeaveApprovalRow[] = [...listedLeave, ...outsideLeave.map(outsideLeaveRow)];
   // ADR-0068 §6: eagerly fetch the per-date breakdown for each visible PENDING leave row. A non-empty result
   // means this is a per-date-approval request → render the per-date decision modal trigger instead of the
@@ -365,9 +367,9 @@ export default async function ApprovalsPage({
   };
   const mine = (personId: string | null) => s.personId != null && personId === s.personId;
   // Partial Leave Cancellation (ADR-0065): exclude the viewer's OWN cancellation requests (self-approval ban).
-  const listedCancellations = leaveCancellations.filter((c) => !mine(c.personId));
-  const pendingCancellations: LeaveCancellationApprovalRow[] = [...listedCancellations,
-    ...(leaveTurnRead?.outside.cancellations ?? []).filter((c) => !listedCancellations.some((listed) => listed.id === c.id)).map(outsideCancellationRow)];
+  const outsideCancellations = leaveTurnRead?.outside.cancellations ?? [];
+  const pendingCancellations: LeaveCancellationApprovalRow[] = [
+    ...leaveCancellations.filter((c) => !mine(c.personId) && !outsideCancellations.some((own) => own.id === c.id)), ...outsideCancellations.map(outsideCancellationRow)];
   if(focus){
     const focusedRows={leave:pendingLeave,leaveCancellation:pendingCancellations,attendance:corrections,claim:claims,
       resignation:resignations,managerReview:managerReviews,hrReview:hrReviews,replacementLeave:replacementRequests}[focus.kind];

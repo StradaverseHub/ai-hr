@@ -4,7 +4,8 @@
  * What the owner approved (22 December 2026; docs/adr/2026-12-22-leave-approver-turn-access.md) and what this pins:
  *  1. before their turn they have nothing, during it one request with the approved fields, after it nothing;
  *  2. who: a Selected Employee, a department or business unit head, and a superior in another company, first or alternate;
- *     never a Payroll step, a stranger, an archived login, a leaver, or an AI agent under their login;
+ *     also when that person stands in for the employee's manager; never a Payroll step, a stranger, an archived login,
+ *     a leaver, or an AI agent under their login;
  *  3. the decision is the ordinary one: the days come off, dates decide one by one, a cancellation gives days back;
  *  4. a refusal they may not understand says only that HR must check;
  *  5. the ordinary row security of every table is as it was, before, after and beside the decision window.
@@ -186,6 +187,47 @@ describe('who gets it', () => {
     expect(await latestEventPayload(f.b.tenantId, id, 'leave-request.step.approved')).not.toHaveProperty('outsideReportingLine');
   });
 
+  // A stand-in reads the leave requests of the people they cover for (7280) without seeing the employee, their balance or
+  // their department. That is enough to pass a middle level and not enough for a last one, so an approver who is also a
+  // stand-in needs their own turn like any other approver outside the reporting line.
+  it.each([['every approval', undefined], ['claims only', 'claims']] as const)('a Selected Employee who also stands in for the manager (%s) is listed once and gives the final approval', async (_name, module) => {
+    const sara = await f.hire('Sara Standin');
+    await f.coverFor(f.manager, sara, module);
+    await f.levels(['direct_manager', f.named(sara)]);
+    const id = await f.apply(f.nurul), before = await balance(f.nurul);
+    // The first level is the manager's. It is hers only as far as she covers leave, and never in her own right.
+    expect(await waitingFor(sara)).toEqual(NOTHING);
+    expect((await pendingLeaveTaskMetadata(sara.ctx)).map((t) => t.id)).toEqual(module ? [] : [id]);
+    await approve(f.manager, id);
+    expect(await directReads(sara, f.nurul)).toMatchObject({ requests: 1, ledger: 0, employment: 0, assignment: 0 });
+    expect((await waitingFor(sara)).requests).toEqual([id]);
+    expect((await pendingLeaveTaskMetadata(sara.ctx)).map((t) => t.id)).toEqual([id]);
+    const turn = await approvalsLeaveTurn(sara.ctx, { decisions: true });
+    expect([[...turn.decides!.leave], turn.outside.requests.map((r) => r.id)]).toEqual([[id], [id]]);
+    expect(await approve(sara, id)).toMatchObject({ status: 'approved' });
+    expect(before - await balance(f.nurul)).toBe(3);
+    expect(await waitingFor(sara)).toEqual(NOTHING);
+
+    const cancellation = await f.cancel(f.nurul, id, [MON]);
+    expect(await waitingFor(sara)).toEqual(NOTHING);
+    await decideLeaveCancellation(f.manager.ctx, { cancellationRequestId: cancellation, decision: 'approved' });
+    expect(await waitingFor(sara)).toEqual({ requests: [], cancellations: [cancellation] });
+    expect((await pendingLeaveCancellationTaskMetadata(sara.ctx)).map((t) => t.id)).toEqual([cancellation]);
+    expect(await decideLeaveCancellation(sara.ctx, { cancellationRequestId: cancellation, decision: 'approved' })).toMatchObject({ status: 'approved' });
+    expect(before - await balance(f.nurul)).toBe(2);
+  });
+
+  it('a department head in another company who also stands in for the manager gives the final approval', async () => {
+    await owner.db.update(schema.department).set({ headEmploymentId: f.daniel.employmentId }).where(eq(schema.department.id, f.b.deptA));
+    await f.coverFor(f.manager, f.daniel);
+    await f.levels(['direct_manager', 'department_head']);
+    const id = await f.apply(f.nurul), before = await balance(f.nurul);
+    await approve(f.manager, id);
+    expect((await pendingLeaveTaskMetadata(f.daniel.ctx)).map((t) => t.id)).toEqual([id]);
+    expect(await approve(f.daniel, id)).toMatchObject({ status: 'approved' });
+    expect(before - await balance(f.nurul)).toBe(3);
+  });
+
   it('a Payroll step stays with HR', async () => {
     const paula = await f.hire('Paula Payroll', 'employee', 'second');
     await owner.db.insert(schema.roleAssignment).values({ tenantId: f.b.tenantId, appUserId: paula.ctx.userId!, companyId: null, role: 'payroll_partner' });
@@ -245,6 +287,10 @@ describe('the decision is the ordinary one', () => {
     expect(await f.status(id)).toBe('approved');
     expect(before - await balance(aina)).toBe(2);
     expect(await waitingFor(f.daniel)).toEqual(NOTHING);
+    // Their history says it date by date. The closing event would claim all three dates as approved.
+    const rows = shapeApprovalHistoryItems((await approvalHistoryPage(f.daniel.ctx, { module: 'leave' }, parseKeysetPageQuery({}))).rows);
+    expect(rows.map((r) => `${r.leaveDates?.startDate} ${r.leaveDates?.endDate} ${r.actionKey}`).sort()).toEqual([
+      `${dates[0]} ${dates[0]} approved`, `${dates[1]} ${dates[1]} approved`, `${dates[2]} ${dates[2]} rejected`]);
   });
 
   it('a cancellation of approved leave: it waits for the same person, shows the approved fields, and gives the days back', async () => {
@@ -342,6 +388,20 @@ describe('what stays in Approval History', () => {
     // Somebody else's decision never appears, and the filters read the reduced rows like any other.
     expect((await history((await f.hire('Stranger', 'employee', 'second')).ctx)).rows).toEqual([]);
     expect((await approvalHistoryPage(f.daniel.ctx, { action: 'rejected' }, parseKeysetPageQuery({}))).rows.map((r) => r.aggregateId)).toEqual([rejected]);
+  });
+
+  it('the record of the decision itself, which a login may read, names no leave type and no reason', async () => {
+    // The advisory payroll note of an ordinary approval names the leave type.
+    await owner.db.update(schema.leaveType).set({ sendToPayroll: true }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
+    await f.levels([f.named(f.daniel)]);
+    const id = await f.apply(f.nurul), ordinary = await f.apply(f.nurul, 1);
+    await approve(f.daniel, id);
+    await decideLeave(f.hr, { leaveRequestId: ordinary, decision: 'approved' });
+    const own = await withTenant(f.daniel.ctx, async (tx) => [...await tx.execute<{ payload: Record<string, unknown> }>(sql`select payload from domain_event where aggregate_id in (${id}::uuid,${ordinary}::uuid)`)]);
+    expect(own).toHaveLength(1);
+    expect(own[0]!.payload).toMatchObject({ decision: 'approved', outsideReportingLine: { startDate: MON, endDate: addDays(MON, 2) } });
+    expect(JSON.stringify(own)).not.toMatch(/leaveType|ANNUAL|Annual|wedding/);
+    expect(await latestEventPayload(f.b.tenantId, ordinary, 'leave-request.approved')).toMatchObject({ payrollImpact: { leaveTypeCode: 'ANNUAL' } });
   });
 
   it('an approver who later manages the employee reads the ordinary record, once', async () => {

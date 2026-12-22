@@ -33,6 +33,12 @@ export async function outsideApproverFixture() {
   };
   const line = (subordinate: Person, manager: Person) => setReportingLine(adminCtx(b), { subordinateEmploymentId: subordinate.employmentId,
     managerEmploymentId: manager.employmentId, lineType: 'administrative', validFrom: '2024-01-01' });
+  /** `standIn` covers for `manager` while they are away: every approval, or the ones of one module. */
+  const coverFor = async (manager: Person, standIn: Person, module?: 'leave' | 'claims') => {
+    const [cover] = await owner.db.insert(schema.reportingLine).values({ tenantId: b.tenantId, subordinateEmploymentId: manager.employmentId, managerEmploymentId: standIn.employmentId,
+      lineType: 'delegate', validFrom: '2024-01-01', reason: 'Fictional cover' }).returning({ id: schema.reportingLine.id });
+    if (module) await owner.db.insert(schema.reportingLineScope).values({ tenantId: b.tenantId, reportingLineId: cover!.id, module });
+  };
   /** Every Annual Leave request of the first company from now on goes through these levels. */
   const levels = async (chain: unknown[]) => {
     const { id } = await createApprovalTemplate(adminCtx(b), { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels: chain });
@@ -47,6 +53,6 @@ export async function outsideApproverFixture() {
   const status = async (leaveRequestId: string) => (await owner.db.select({ s: schema.leaveRequest.status }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, leaveRequestId)))[0]?.s;
   const nurul = await hire('Nurul Aina'), manager = await hire('Marcus Manager', 'manager'), daniel = await hire('Daniel Lim', 'employee', 'second');
   await line(nurul, manager);
-  return { b, secondCompanyId: second!.id, secondDepartmentId: secondDepartment!.id, hire, line, levels, named, apply, cancel, status, nurul, manager, daniel, hr: adminCtx(b) };
+  return { b, secondCompanyId: second!.id, secondDepartmentId: secondDepartment!.id, hire, line, coverFor, levels, named, apply, cancel, status, nurul, manager, daniel, hr: adminCtx(b) };
 }
 export type OutsideApproverFixture = Awaited<ReturnType<typeof outsideApproverFixture>>;
