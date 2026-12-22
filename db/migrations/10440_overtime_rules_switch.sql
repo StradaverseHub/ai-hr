@@ -1,5 +1,5 @@
--- 10420 — Overtime calculation rules from Overtime Patterns: the switch-over (board 94b2edd0, stage 2 of 24f1f0c9;
--- ADR-0134). PROVISIONAL reservation 10420 @ idx 13820 / when 1795495010420, to be confirmed by the release coordinator.
+-- 10440 — Overtime calculation rules from Overtime Patterns: the switch-over (board 94b2edd0, stage 2 of 24f1f0c9;
+-- ADR-0134). PROVISIONAL reservation 10440 @ idx 13840 / when 1795495010440, to be confirmed by the release coordinator.
 --
 -- 1. attendance_group_policy_revision accepts version 2: the Schedule Group's own fields, with no calculation rules and
 --    no per-day-type pattern. A company with version-1 settings gets one only from its switch-over date

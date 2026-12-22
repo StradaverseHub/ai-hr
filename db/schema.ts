@@ -11804,7 +11804,7 @@ export const attendanceGroupPolicyRevision=pgTable('attendance_group_policy_revi
 },t=>[uniqueIndex('attendance_group_policy_revision_ordinal_uq').on(t.tenantId,t.companyId,t.ruleId,t.ordinal),
  uniqueIndex('attendance_group_policy_revision_date_uq').on(t.tenantId,t.companyId,t.ruleId,t.effectiveFrom)]);
 
-/** 10420 (94b2edd0) — the check before a company takes its overtime rules from Overtime Patterns: one stored report. */
+/** 10440 (94b2edd0) — the check before a company takes its overtime rules from Overtime Patterns: one stored report. */
 export const overtimeRulesComparison=pgTable('overtime_rules_comparison',{
  id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull(),bulkJobId:uuid('bulk_job_id').notNull(),
  effectiveFrom:date('effective_from').notNull(),months:date('months').array().notNull(),settingsDigest:text('settings_digest').notNull(),

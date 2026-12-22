@@ -1,13 +1,13 @@
-/** ADR 0181 access-rule timing for migration 10420 (db/migrations/10420_overtime_rules_switch.sql, board 94b2edd0), on the
+/** ADR 0181 access-rule timing for migration 10440 (db/migrations/10440_overtime_rules_switch.sql, board 94b2edd0), on the
  * fictional 71-company / 1,000-employment group fixture (buildScaleFixture): one finished switch-over check of three months
  * for every employment (3,000 lines with their money), beside the same again for a second company's check.
  *
- * 10420 creates six new tables with new rules and changes no existing rule text, so there is no old text to compare: the
+ * 10440 creates six new tables with new rules and changes no existing rule text, so there is no old text to compare: the
  * new text is timed alone with EXPLAIN ANALYZE (explainStatements) on the report's statements. Each rule asks its functions
  * (app.admin_company_ids(), app.payroll_admin_company_ids(), the current principal) once per statement, never once per
  * row. Timed for the group administrator, the administrator granted all 71 companies one by one and a one-company
  * administrator reading their own company's report; that administrator reading another company's gets nothing. Every plan
- * is printed as one `POLICY_TIMING_10420 {json}` line. All names are invented. */
+ * is printed as one `POLICY_TIMING_10440 {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {and,asc,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -61,7 +61,7 @@ async function timed(label:string,statements:readonly Captured[]){
  const reads=(await explainStatements(statements)).filter(e=>/from "overtime_rules_/.test(e.sql));
  expect(reads,label+': the statements timed').toHaveLength(3);
  for(const e of reads){
-  console.log('POLICY_TIMING_10420 '+JSON.stringify({label,sql:e.sql.slice(0,120),executionMs:e.executionMs,planningMs:e.planningMs,hotspots:e.hotspots.slice(0,4)}));
+  console.log('POLICY_TIMING_10440 '+JSON.stringify({label,sql:e.sql.slice(0,120),executionMs:e.executionMs,planningMs:e.planningMs,hotspots:e.hotspots.slice(0,4)}));
   expect(e.error,label).toBeUndefined();
   expect(e.executionMs,label+': execution ms').not.toBeNull();
   expect(e.executionMs!,label+': execution ms').toBeLessThanOrEqual(LIMITS.executionMs);
@@ -70,7 +70,7 @@ async function timed(label:string,statements:readonly Captured[]){
  }
 }
 
-describe('10420: the switch-over check rules at group scale',()=>{
+describe('10440: the switch-over check rules at group scale',()=>{
  it('reads a whole report in bounded time for every kind of administrator',async()=>{
   expect(fixture.companyIds.length).toBeGreaterThanOrEqual(71);
   for(const persona of ['group','multi','single'] as const){

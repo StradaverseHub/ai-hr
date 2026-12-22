@@ -1,5 +1,5 @@
 /** Board 94b2edd0 — the stored shapes of the check HR reads before a company takes its overtime rules from Overtime
- * Patterns (tables of migration 10420). Data only: no minutes or money are worked out here. */
+ * Patterns (tables of migration 10440). Data only: no minutes or money are worked out here. */
 import type {AttendancePolicyDayClass} from './attendance-group-policy';
 import type {OvertimePatternCalculationRules} from './overtime-pattern-calculation-rules';
 
