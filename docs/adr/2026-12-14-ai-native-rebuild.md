@@ -2785,3 +2785,49 @@ only, off by default): "Build as recommended (Recommended)".
   sign-off of the spec v35 and runner hooks, the drift-pin updates (`fixed-tools.ts` importing the catalogue and the
   checkpoint) and the note's wording and translations; mobile (D5); and removing the old chat once this path has proved
   itself.
+
+### P2-8 Ask on mobile
+
+Owner, 22 December 2026, D5 of "Ask on every page": web first, then the mobile Ask screen in the next slice, "using the
+same server turn".
+
+- **One turn.** `POST /api/mobile/v2/ask` (`mobileRoute`: the bearer session, the mobile admission budgets and error
+  shapes) runs `askFromMobile` in `app/assistant/turn-stream.ts`, which is the floating chat's `runConversationTurn` with
+  `page: {area: null}`. It uses the same conversation switch and permit, the same Ask switch
+  (`AIHR_ASK_EVERY_PAGE_COMPANIES`) and contract `ask_page_turn_v1`, the same disclosure, card rule, spend and gateway
+  checks, and the same error codes. The phone has no menu, so `find` ranks with no area. The body names only the
+  question (up to 2,000 characters) and the turn's signed continuation. The company is the first of the person's
+  allowed companies by id, which is the web's default without its company cookie. Nothing new reaches the provider: for
+  the same question, the request is the web's (`test/mobile-ask-db.test.ts` compares them).
+- **Not available.** The setting off, a company it does not list, the contract not approved, the conversation closed to
+  the person, or a turn the Ask path does not cover: each answers `{outcome: 'refused', code: 'not_available'}` before
+  any provider call. The phone has no old chat to fall back on.
+- **What the phone gets** (`lib/mobile-api/v2/ask.ts`): one JSON answer per question, mapped after the turn has ended.
+  It holds the reply as plain text (a link keeps its words; bold, code and heading marks are dropped), the app screens
+  its links named, the privacy notice and the continuation, or else a refusal code. The screens come from a closed list:
+  leave, leave history, approvals, pay, profile and attendance requests. Any other page stays as words.
+- **Leave card (D3).** The app's leave flow cannot confirm a checkpoint record, so a card arrives as its summary: kind,
+  type, dates, days, dates to give back, the applicant for an approver, and the screen of a page-only card. Its record
+  id, digest, confirm key and expiry stay on the server. The screen says nothing has changed and to ask and confirm on
+  the web. A record prepared from the phone expires unconfirmed. There is no new confirm flow.
+- **Home's flag.** `/api/mobile/v2/home/summary` gains an additive `ask` part (`{status: 'ok', enabled}` or
+  `unavailable`). It is on when the Ask switch covers the person's company, the contract is approved and the
+  conversation is open to them. With the setting unset it reads nothing; otherwise it makes one allowed-companies read
+  and the conversation's presentation read. Today's branded home ends its quick actions with "Ask AI Centre" only while
+  the flag is on. The composed home is unchanged.
+- **The screen** (`mobile/app/ask.tsx`, a stack screen). A conversation lives in this screen only: nothing is stored on
+  the phone, and leaving or New chat ends it. One question is in flight at a time, with a 190-second command timeout (the
+  turn stops at 180 s). A failed send keeps the question. The strings are in all six languages; the refusal and privacy
+  lines are the web chat's own.
+- **Where it differs from the web turn.** Phone turns are not stored as chats, so they cannot be reopened on the web and
+  need no deleted-chat check. There is no stop re-check before showing (one JSON answer). A gap is learned in the phone's
+  language.
+- **Statements per question:** the mobile admission budget, the allowed-companies read, the conversation route and the
+  turn. That is no more than the web's streamed turn (scope read, route, turn and stored chat) for the same question; the
+  test counts both.
+- **Pending:**
+  - the owner's approval of `ask_page_turn_v1` (as for P2-7) and the coordinator's manifest re-bind
+    (`lib/ai/agent-capability-inventory.ts` lists the route);
+  - sign-off of the new app strings and an app build that carries the screen;
+  - the proxy's 45-second read timeout on `/api/mobile/` (`deploy/internal-auth/abuse-mobile-location.conf`), which cuts
+    a longer turn before its answer arrives. This path needs a longer timeout, or the answer polled or streamed.
