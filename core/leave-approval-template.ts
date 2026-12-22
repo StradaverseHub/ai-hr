@@ -1,4 +1,5 @@
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
+import { assertAdminDelete } from './admin-delete-guard';
 import { refuseOldAssignmentWriteTx } from './leave-approval-cutover';
 /**
  * 6fadb036 (R17) — Approval Workflow Enhancement under Leave Config.
@@ -537,6 +538,7 @@ async function refuseTenantDefaultTx(tx: Tx, id: string, message: string) {
 }
 
 export async function deleteApprovalTemplate(ctx: SessionContext, id: string) {
+  assertAdminDelete(ctx);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);

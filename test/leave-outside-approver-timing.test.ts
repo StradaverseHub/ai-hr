@@ -1,4 +1,4 @@
-/** Read cost of migration 10480 (what waits for a leave approver outside the reporting line) on the fictional
+/** Read cost of migration 10420 (what waits for a leave approver outside the reporting line) on the fictional
  * 71-company / 1,000-employment group fixture with about 4,000 pending requests, 12,000 decided ones and their approval steps.
  *
  * Home, the bell, the phone and the Approvals page ask `app.leave_waiting_outside` for every signed-in employee, so the

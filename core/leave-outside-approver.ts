@@ -1,7 +1,7 @@
 /**
  * A leave request (or a cancellation of approved leave) that waits for an approver who cannot otherwise see the
  * employee: a Selected Employee, the head of the department or business unit, or a superior in another group company.
- * Migration 10480; docs/adr/2026-12-22-leave-approver-turn-access.md.
+ * Migration 10420; docs/adr/2026-12-22-leave-approver-turn-access.md.
  *
  * Two things live here and nowhere else:
  *  - the READS of what waits for that approver, with the approved fields only (name, Employee ID, company, dates, days,
@@ -124,7 +124,7 @@ const notVisible = (error: unknown) => error instanceof Error && error.construct
 /** The transactions deciding for an approver outside the reporting line, for the event marker below. */
 const outsideTurns = new WeakSet<Tx>();
 /** The marker each decision event of such a turn carries: the leave dates Approval History may keep showing this
- * approver (10480). Nothing for every other decision. */
+ * approver (10420). Nothing for every other decision. */
 export function outsideTurnPayload(tx: Tx, dates: () => { startDate: string; endDate: string }): { outsideReportingLine?: { startDate: string; endDate: string } } {
   if (!outsideTurns.has(tx)) return {};
   const { startDate, endDate } = dates();

@@ -31,6 +31,7 @@ import {beta,leaf,teardownFixture} from './access-effective-company-fixture';
 import {actors,b,setMode as setVisibilityMode} from './access-visible-employment-fixture';
 import {asApp,must,setStepMode} from './helpers/payroll-read-access';
 import {COMPANY_TYPES,GROUP_ONLY,MIGRATION,STEP,SUBJECT_TYPES,buildAuditFilterFixture,look,lookAll,previousActors,previousTypes,probes,traced} from './helpers/audit-filter-anchors-fixture';
+import {DIGEST_10390,DIGEST_8040} from './helpers/domain-event-scope-10390';
 
 beforeAll(buildAuditFilterFixture,1_800_000);
 afterAll(async()=>{try{await setStepMode(STEP,'legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
@@ -83,7 +84,10 @@ describe('Audit Trail filter reads from the scope anchors (8040)',()=>{
    const[row]=await owner.client<{md5:string}[]>`select md5(prosrc) as md5 from pg_proc where oid=to_regprocedure(${p.fn})`;
    expect(row?.md5,p.fn).toBe(p.md5);
   }
-  const digest=migration.match(/app\.audit_filter_policy_digest\(\)='([0-9a-f]{32})'/)![1];
+  // 8040 pinned this digest; 10390 (board 0bf0b3f9, "Narrow them (b)") restated domain_event_read and moved the pin to the
+  // digest of the restated policies (test/domain-event-admin-scope-10390.test.ts).
+  expect(migration.match(/app\.audit_filter_policy_digest\(\)='([0-9a-f]{32})'/)![1]).toBe(DIGEST_8040);
+  const digest=DIGEST_10390;
   expect(await owner.client`select app.audit_filter_policy_digest() as d,app.audit_filter_pins_hold() as held`).toEqual([{d:digest,held:true}]);
   // A new permissive policy would let a non-administrator read events outside the anchors: the pins no longer hold, and
   // the anchor set serves legacy for everyone.

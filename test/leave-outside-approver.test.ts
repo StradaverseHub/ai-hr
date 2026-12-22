@@ -1,5 +1,5 @@
 /**
- * Migration 10480 — an approver outside the reporting line sees and decides the ONE leave request that waits for them.
+ * Migration 10420 — an approver outside the reporting line sees and decides the ONE leave request that waits for them.
  *
  * What the owner approved (22 December 2026; docs/adr/2026-12-22-leave-approver-turn-access.md) and what this pins:
  *  1. before their turn they have nothing, during it one request with the approved fields, after it nothing;

@@ -216,7 +216,7 @@ export default async function ApprovalsPage({
     !focus&&probationOn?resignationInbox(s,{kind:'approvals',companyIds:scopeIds,limit:resignationQuery.limit,offset:resignationQuery.offset}):Promise.resolve({items:[],total:0,cases:[],actionableTotal:0,fyiTotal:0}),
     !focus&&probationOn?contractSharedWorkPage(s,{category:'approvals',companyIds:scopeIds,limit:contractQuery.limit,offset:contractQuery.offset}):Promise.resolve({items:[],total:0}),
   ]);
-  if(!focus&&!admin&&!manager&&!resignationWork.total&&!contractWork.total&&!rewardReviews.length&&!probationApprovals.items.length&&!assignedAttendance&&!assignedTasks.length)redirect('/approvals/history'); // 10480: their own past decisions; that page goes Home when there are none
+  if(!focus&&!admin&&!manager&&!resignationWork.total&&!contractWork.total&&!rewardReviews.length&&!probationApprovals.items.length&&!assignedAttendance&&!assignedTasks.length)redirect('/approvals/history'); // 10420: their own past decisions; that page goes Home when there are none
   const attendanceOnly=!admin&&!manager&&!resignationWork.total&&!contractWork.total&&!rewardReviews.length&&!probationApprovals.items.length&&assignedAttendance&&assignedTasks.every(task=>task.kind==='attendance');
   if(admin&&categoryParam==='profileChanges')redirect('/admin/personnel/profile-changes');
   // Approvals sort (09cda965): display-only ordering, read from ?sort= so it survives reload + bulk
@@ -269,7 +269,7 @@ export default async function ApprovalsPage({
   // b833a077 (r362) — `travel` stood between `corrections` and `profileChanges` in this destructuring and
   // `listTravelRequests` in the Promise.all below. My Travel was removed completely: no form can create a
   // travel request any more, so there is no queue to decide. The travel_request rows are kept for audit.
-  // 10480 — beside the two leave lists: the leave requests and cancellations that wait for this viewer while the employee
+  // 10420 — beside the two leave lists: the leave requests and cancellations that wait for this viewer while the employee
   // is outside their reporting line, and (for a manager, whose list also shows their team's requests that wait for
   // somebody else) which requests are theirs to decide now. One statement. An employee without either role is read only
   // when their own task list has leave work in it.
@@ -720,7 +720,7 @@ export default async function ApprovalsPage({
                       projection in core/read.ts, so this column adds NO query and no per-row fetch. */}
                   <td className="px-4 py-2.5">
                     {r.outsideCompany && r.hasDocument ? (
-                      // 10480: this approver is told that a document is attached; HR opens it.
+                      // 10420: this approver is told that a document is attached; HR opens it.
                       <div className="text-xs" data-document-with-hr="">
                         <div>{t('documentAttached')}</div>
                         <div className="text-muted-foreground">{t('documentAskHr')}</div>

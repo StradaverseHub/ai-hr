@@ -3,7 +3,7 @@ import type { OutsideLeaveCancellation, OutsideLeaveRequest } from '@/packs/leav
 
 /**
  * The rows of the two leave tables on /approvals. A table lists what the viewer's own access returns and, beside it, the
- * requests that wait for them while the employee is outside their reporting line (migration 10480). Those carry the
+ * requests that wait for them while the employee is outside their reporting line (migration 10420). Those carry the
  * approved fields only and `outsideCompany`, the employee's company, which the table prints under the name; it also tells
  * the table to leave out the profile link, the document link and everything else that approver does not get.
  */

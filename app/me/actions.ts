@@ -350,7 +350,7 @@ export async function localizeLeaveError(
     return payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed');
   }
   const t = await getTranslations('leave.errors');
-  // 10480: an approver outside the reporting line is not told why; HR, who may see the reason, checks the request.
+  // 10420: an approver outside the reporting line is not told why; HR, who may see the reason, checks the request.
   if (e instanceof LeaveOutsideApproverReviewError) return t('outsideApproverReview');
   const name = typeName ?? '';
   if (e instanceof LeaveDocumentRequiredError) {

@@ -9,7 +9,7 @@ import {setStatutoryProfileMY} from '../localization/my/statutory';
 import {seedPayrollCycleCatalog} from '../core/payroll-cycle';
 import {createBatch,generatePayslips,resetProcessedBatch} from '../core/payroll';
 import {previewPayrollHistoryUpload,confirmPayrollHistoryUpload,previewPayrollHistoryRevert,revertPayrollHistoryUpload} from '../core/payroll-history-revisions';
-import {previewTaxBasisRecalculation,confirmTaxBasisRecalculation,getTaxBasisBatch} from '../core/payroll-tax-basis';
+import {previewTaxBasisRecalculation,confirmTaxBasisRecalculation} from '../core/payroll-tax-basis';
 import {readEffectiveTaxBasesTx,taxBasisSourceRowsTx} from '../core/payroll-tax-basis-read';
 import {nativePayrollPayslip} from '../core/payroll-history-native-baseline';
 import {PAYROLL_HISTORY_HEADERS} from '../lib/payroll-history-import-schema';
@@ -26,7 +26,7 @@ beforeEach(async()=>{
  await setCompensation(ctx,{employmentId,basicSalary:5000,effectiveFrom:'2025-01-01'});await setStatutoryProfileMY(ctx,{personId:hire.personId,icNumber:'850202025555',taxCategory:1,numChildren:0});batchId=(await createBatch(ctx,{companyId:b.companyId,payPeriod:'2026-01'})).batchId;await generatePayslips(ctx,{batchId});
 });
 afterAll(closeAll);
-it('supersedes only proven old native inputs, preserves the preexisting reset hold, and freshly reviews restored native history without relabelling an old hash',async()=>{
+it('supersedes only proven old native inputs, preserves the preexisting reset hold, and returns a reverted month to the run with its own receipt still valid',async()=>{
  const [original]=await effective();expect(original).toBeTruthy();const initial=await previewTaxBasisRecalculation(ctx,selection());expect(initial.employees[0].reason).toBeNull();expect(initial.eligibleCount).toBe(1);await confirmTaxBasisRecalculation(ctx,{previewId:initial.previewId,previewHash:initial.previewHash});
  const [receipt]=await owner.db.select().from(s.payrollTaxBasisRevision).where(eq(s.payrollTaxBasisRevision.payslipId,original.id));expect(receipt.basis.pcb).toBe(5000);const oldHash=receipt.sourceHash;
  // Before any history maintenance a reset no longer holds: since 1 December 2026 (owner, ADR-0167 amendment, migration
@@ -40,9 +40,10 @@ it('supersedes only proven old native inputs, preserves the preexisting reset ho
  // predecessor. Reset keeps it (7765 excludes captured sources), so the immutable-source refusal still holds here.
  await receiptResetHeld(resetProcessedBatch(ctx,{batchId,reason:'Attempt to reset an already reviewed native source'}));
  expect(await withTenant(ctx,tx=>tx.select().from(nativePayrollPayslip).where(eq(nativePayrollPayslip.id,original.id)))).toEqual([original]);expect((await owner.db.select().from(s.payrollTaxBasisRevision).where(eq(s.payrollTaxBasisRevision.id,receipt.id)))[0]).toEqual(receipt);
- const removal=await previewPayrollHistoryRevert(ctx,review.attemptId);await revertPayrollHistoryUpload(ctx,review.attemptId,removal.previewHash,{acknowledgeWarnings:true});const restored=(await effective()).find(row=>row.batchId!==future)!;expect(restored.id).not.toBe(original.id);expect(restored.statutory).toEqual(original.statutory);
- const [restoredSource]=await withTenant(ctx,tx=>taxBasisSourceRowsTx(tx,[restored.id]));expect(restoredSource.historyAttemptId).toBeNull();await expect(withTenant(ctx,tx=>readEffectiveTaxBasesTx(tx,ctx,[restored.id],{includeImported:true}))).rejects.toThrow(/Saved payroll changed/);
- const fresh=await previewTaxBasisRecalculation(ctx,selection());expect(fresh.employees[0].reason).toBeNull();expect(fresh.employees[0].months[0].taxable).toBe(5000);expect(fresh.employees[0].months[0].basis.supersedes).toContain(receipt.id);const confirmed=await confirmTaxBasisRecalculation(ctx,{previewId:fresh.previewId,previewHash:fresh.previewHash});const outcome=await getTaxBasisBatch(ctx,confirmed.id);expect(outcome).toMatchObject({status:'completed',completedCount:1,failedCount:0,employees:[{id:employmentId,status:'completed',reason:null}]});
- const [replacement]=await owner.db.select().from(s.payrollTaxBasisRevision).where(eq(s.payrollTaxBasisRevision.payslipId,restored.id));expect(replacement.sourceHash).not.toBe(oldHash);expect(replacement.basis.supersedes).toContain(receipt.id);expect((await withTenant(ctx,tx=>readEffectiveTaxBasesTx(tx,ctx,[restored.id],{includeImported:true}))).get(restored.id)?.basis.pcb).toBe(5000);
+ const removal=await previewPayrollHistoryRevert(ctx,review.attemptId);await revertPayrollHistoryUpload(ctx,review.attemptId,removal.previewHash,{acknowledgeWarnings:true});const restored=(await effective()).find(row=>row.batchId!==future)!;expect(restored).toEqual(original);
+ // 10400: the run's own payslip counts again, so the receipt taken on it is valid as it stands and nothing is superseded.
+ const [restoredSource]=await withTenant(ctx,tx=>taxBasisSourceRowsTx(tx,[restored.id]));expect(restoredSource.historyAttemptId).toBeNull();
+ const read=(await withTenant(ctx,tx=>readEffectiveTaxBasesTx(tx,ctx,[restored.id],{includeImported:true}))).get(restored.id);expect(read?.basis.pcb).toBe(5000);expect(receipt.sourceHash).toBe(oldHash);
+ expect(await owner.db.select().from(s.payrollTaxBasisRevision).where(eq(s.payrollTaxBasisRevision.employmentId,employmentId))).toEqual([receipt]);
  await resetProcessedBatch(ctx,{batchId:future,reason:'Review the changed historical prefix'});await generatePayslips(ctx,{batchId:future});const [nextFuture]=await owner.db.select().from(s.payslip).where(eq(s.payslip.batchId,future));expect((nextFuture.statutory as {pcbMeta:{ytdGross:number}}).pcbMeta.ytdGross).toBe(5000);expect((await owner.db.select().from(s.payrollTaxBasisRevision).where(eq(s.payrollTaxBasisRevision.id,receipt.id)))[0]).toEqual(receipt);expect((await owner.db.select().from(s.payslip).where(eq(s.payslip.id,original.id)))[0]).toEqual(original);
 },180000);

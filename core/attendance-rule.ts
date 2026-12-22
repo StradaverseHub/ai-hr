@@ -14,6 +14,7 @@
  * Substrate: every write appends a DomainEvent (attendance-rule.created / .updated / .deleted). Reads are
  * documented skips.
  */
+import { assertAdminDelete } from './admin-delete-guard';
 import { OT_RATE_MAX, otRateStorageText, otRateText } from '../lib/ot-rate';
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 // 07ebd04d (r331) — the group's WORKING WEEK. `weekPatternWorkingDayCount` is the ONE definition of
@@ -1144,7 +1145,8 @@ export function setAttendanceRuleStatus(
 
 /** Delete a rule. Refuses the Standard (is_default) rule and any rule still assigned to a shift. Appends
  *  attendance-rule.deleted. OT rows cascade via the FK. */
-export function deleteAttendanceRule(ctx: SessionContext, p: { ruleId: string }): Promise<{ id: string }> {
+export async function deleteAttendanceRule(ctx: SessionContext, p: { ruleId: string }): Promise<{ id: string }> {
+  assertAdminDelete(ctx);
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async (tx) => {

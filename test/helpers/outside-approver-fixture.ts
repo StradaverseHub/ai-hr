@@ -1,4 +1,4 @@
-/** The fictional group for the leave approver outside the reporting line (migration 10480). Two companies of one tenant:
+/** The fictional group for the leave approver outside the reporting line (migration 10420). Two companies of one tenant:
  * Nurul works in the first, under a manager; Daniel works in the second and has no reporting relationship to anybody in
  * the first. Used by test/leave-outside-approver.test.ts, test/approvals-page-decide-controls.test.ts and
  * test/mobile-outside-approver.test.ts. */

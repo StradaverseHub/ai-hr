@@ -352,7 +352,7 @@ describe('approval wording (real catalogue)', () => {
     expect(screen.getByText(`2026-11-03 · ${copy.fmtDays(0.5)}`)).toBeTruthy();
   });
 
-  it('an approver outside the reporting line reads the company and that HR checks the document (10480); others keep the web hint', async () => {
+  it('an approver outside the reporting line reads the company and that HR checks the document (10420); others keep the web hint', async () => {
     const copy = realCopy('en');
     const f = fixture(copy);
     f.apiGetV2.mockResolvedValue(leaveTask({ teamCover: null, hasDocument: true, documentWithHr: true, company: 'Contoh Retail Sdn Bhd' }));

@@ -1,7 +1,7 @@
 # Leave: an approver outside the reporting line sees and decides the one request that waits for them
 
 Date: 22 December 2026. Status: built on branch `claude/leave-named-approver-access` for review. Migration:
-`10480_leave_approver_turn_access` (journal index 13880). Not installed. The owner approved the plan and its seven answers
+`10420_leave_approver_turn_access` (journal index 13820). Not installed. The owner approved the plan and its seven answers
 on 22 December 2026. This record grants no deployment authority.
 
 ## Context
