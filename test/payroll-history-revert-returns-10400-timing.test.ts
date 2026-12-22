@@ -42,10 +42,13 @@ beforeAll(async()=>{
    where n.tenant_id=${f.b.tenantId}::uuid order by n.id limit ${CAPTURED}`;
   await tx`insert into payroll_history_import_record(id,tenant_id,company_id,employment_id,period,cycle_id) select record_id,${f.b.tenantId}::uuid,company_id,employment_id,'2026-11',gen_random_uuid() from picked`;
   await tx`insert into payroll_history_import_snapshot(id,tenant_id,record_id,value_hash,"values") select copy_slip,${f.b.tenantId}::uuid,record_id,repeat('0',64),'{}'::jsonb from picked`;
-  await tx`insert into payroll_history_import_revision(id,tenant_id,record_id,ordinal,attempt_id,snapshot_id,kind,cycle_name) select first_id,${f.b.tenantId}::uuid,record_id,1,attempt_id,copy_slip,'adopted','Fictional monthly' from picked`;
-  await tx`insert into payroll_history_import_revision(id,tenant_id,record_id,ordinal,attempt_id,snapshot_id,previous_revision_id,kind,cycle_name) select last_id,${f.b.tenantId}::uuid,record_id,2,attempt_id,copy_slip,first_id,'revert','Fictional monthly' from picked`;
   await tx`insert into app.payroll_history_native_capture(snapshot_id,tenant_id,record_id,attempt_id,baseline_batch_id,source_batch_id,source_employment_id,source_payslip_id,source_version,source_hash,created_by)
    select copy_slip,${f.b.tenantId}::uuid,record_id,attempt_id,copy_batch,source_batch,employment_id,source_slip,1,repeat('0',64),${f.b.adminUserId}::uuid from picked`;
+  // The adopted revision carries the source proof the rule compares; without it a run's payslip is never set aside.
+  await tx`insert into payroll_history_import_revision(id,tenant_id,record_id,ordinal,attempt_id,snapshot_id,kind,cycle_name,native_source)
+   select p.first_id,${f.b.tenantId}::uuid,p.record_id,1,p.attempt_id,p.copy_slip,'adopted','Fictional monthly',app.payroll_history_native_proof(c)
+   from picked p join app.payroll_history_native_capture c on c.record_id=p.record_id`;
+  await tx`insert into payroll_history_import_revision(id,tenant_id,record_id,ordinal,attempt_id,snapshot_id,previous_revision_id,kind,cycle_name) select last_id,${f.b.tenantId}::uuid,record_id,2,attempt_id,copy_slip,first_id,'revert','Fictional monthly' from picked`;
   await tx`insert into app.payroll_history_native_return(revision_id,tenant_id,run_id) select last_id,${f.b.tenantId}::uuid,source_batch from picked where n<=${RETURNED}`;
  });
  await owner.client.unsafe('analyze public.payslip, public.payroll_history_import_record, public.payroll_history_import_snapshot, public.payroll_history_import_revision, app.payroll_history_native_capture, app.payroll_history_native_return');
