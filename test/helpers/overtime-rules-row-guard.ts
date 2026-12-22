@@ -4,7 +4,8 @@
  * seconds for an administrator of one company, or of 71 granted one by one. The measure is therefore how many times the
  * database worked them out (track_functions), which is the same on any machine. PREVIOUS_ROW_GUARD puts the first draft of the
  * guard back, inside a transaction that is rolled back, so a test shows that its measure sees that cost. The first draft of
- * the Overtime Setting's guard asked for the company's switch on every row in the same way: PREVIOUS_SETTING_GUARD. */
+ * the Overtime Setting's guard asked for the company's switch on every row in the same way, which cost the same in a company
+ * that has one, so in the switch-over itself: PREVIOUS_SETTING_GUARD. */
 import {sql} from 'drizzle-orm';
 import type {Tx} from '../../db/client';
 import {calls} from './payroll-read-access';
@@ -40,8 +41,14 @@ export async function withPreviousRowGuard(tx:Tx){
 }
 const PREVIOUS_SETTING_GUARD=[`create function app.fixture_previous_switch_row_guard() returns trigger language plpgsql
  set search_path=pg_catalog,public,pg_temp as $$
+declare prior jsonb;
 begin
- if new.policy->'version'<>'2'::jsonb and exists(select 1 from public.overtime_rules_switch s where s.tenant_id=new.tenant_id and s.company_id=new.company_id) then
+ if new.policy->'version'='2'::jsonb then
+  select r.policy into prior from public.attendance_group_policy_revision r where r.tenant_id=new.tenant_id and r.company_id=new.company_id and r.rule_id=new.rule_id order by r.ordinal desc limit 1;
+  if prior->'version'='1'::jsonb and not exists(select 1 from public.overtime_rules_switch s
+   where s.tenant_id=new.tenant_id and s.company_id=new.company_id and s.effective_from<=new.effective_from) then
+   raise exception 'Switch this company over before its overtime rules come from Overtime Patterns' using errcode='23514';end if;
+ elsif exists(select 1 from public.overtime_rules_switch s where s.tenant_id=new.tenant_id and s.company_id=new.company_id) then
   raise exception 'This company takes its overtime rules from Overtime Patterns' using errcode='23514';end if;
  return new;
 end $$`,'drop trigger attendance_policy_switch_rows_guard on public.attendance_group_policy_revision',

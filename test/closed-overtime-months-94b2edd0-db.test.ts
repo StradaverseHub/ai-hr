@@ -4,7 +4,8 @@
  *    about; asked for overtime, the answer is the window Payroll pays overtime by (resolveEmploymentOvertimeWindowTx), for a
  *    company cut-off and for an employee whose payroll policy has its own. Without a choice it stays the attendance cut-off.
  * 2. Only the payslips of the employees asked about are read, and no statement is sent per employee: one person of a
- *    company costs one person's payslips, however many others the same runs paid. Counted, not timed. All names are invented. */
+ *    company costs one person's payslips, however many others the same runs paid. The number of statements is compared from
+ *    two people on, because the second one's own payroll policy is read once, for one such employee or for many. Counted, not timed. All names are invented. */
 import {eq} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {client,withTenant,type SessionContext} from '../db/client';
@@ -14,6 +15,8 @@ import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Ba
 import {isIdentityStatement,observeStatements,type Captured} from './helpers/statement-observer';
 
 const PERIODS=['2026-02','2026-03','2026-04'],PEOPLE=12;
+/** The driver's own type lookup, once per new connection of the pool. */
+const DRIVER_SET_UP=/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i;
 let b:Base,ctx:SessionContext,people:string[],batches:Map<string,string>;
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();await setModule(b.tenantId,'payroll','active');ctx=adminCtx(b);
@@ -83,15 +86,16 @@ describe('94b2edd0: only the employees asked about are read',()=>{
   const entries=people.slice(0,count).map(employmentId=>({employmentId,date:'2026-03-10'}));
   const run=await observeStatements(()=>withTenant(ctx,tx=>closedBatchesCoveringAttendanceDates(tx,{companyId:b.companyId,entries,cutOff:'overtime'})));
   expect(run.result.flatMap(batch=>batch.employmentIds).sort()).toEqual(people.slice(0,count).sort());
-  return {statements:run.statements.length,...await payslipRows(run.statements)};
+  return {statements:run.statements.filter(statement=>!DRIVER_SET_UP.test(statement.sql)).length,...await payslipRows(run.statements)};
  }
- it('one employee costs that employee\'s payslips; twelve cost twelve, in the same number of statements',async()=>{
+ it('one employee costs that employee\'s payslips; twelve cost twelve, in as many statements as two',async()=>{
   expect(await owner.db.$count(s.payslip,eq(s.payslip.tenantId,b.tenantId))).toBe(PEOPLE*PERIODS.length);
   await ask(1); // the driver's one-time type lookups
-  const one=await ask(1),all=await ask(PEOPLE);
+  const one=await ask(1),two=await ask(2),all=await ask(PEOPLE);
   // The day lies in the calendar reach of two closed runs, March and April.
   expect(one).toMatchObject({reads:1,rows:2});
+  expect(two).toMatchObject({reads:1,rows:4});
   expect(all).toMatchObject({reads:1,rows:2*PEOPLE});
-  expect(all.statements).toBe(one.statements);
+  expect(all.statements).toBe(two.statements);
  });
 });
