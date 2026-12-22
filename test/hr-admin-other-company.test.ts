@@ -256,7 +256,7 @@ const offered = async (who: Person, id: string) => {
   return { owners: owners.some((task) => task.id === id), statement: rows === null ? 'not read' : rows.some((section) => section?.some((task) => task.id === id) ?? false) };
 };
 const run = async (scene: Scene, name: Case) => {
-  const prepared = await CASES[name](scene), who = await signIn(scene.who), before = await prepared.facts();
+  const prepared: Prepared = await CASES[name](scene), who = await signIn(scene.who), before = await prepared.facts();
   const list = prepared.task ? await offered(who, prepared.task) : undefined;
   const result = await attempt(() => prepared.act(who)), after = await prepared.facts();
   return { list, result, before, after };

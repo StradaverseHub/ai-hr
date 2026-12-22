@@ -4189,12 +4189,13 @@ async function pendingClaimSubjectsTx(tx:Tx,ctx:SessionContext,companyIds:string
   if(companyIds?.length===0)return [];
   // Preserve the native visibility/delegation candidate owners and actual Claim RLS.
   // Probe pending existence before projecting labels, then keep each native call bounded.
-  const subjects=await tx.execute<{employmentId:string;personId:string;employee:string}>(pendingClaimSubjectsSql(ctx,companyIds));
+  const subjects=await tx.execute<{employmentId:string;personId:string;employee:string;companyId:string}>(pendingClaimSubjectsSql(ctx,companyIds));
 
   // Same delegate org-scope trim as the scalar owner (pendingClaimTaskMetadata), so the counted
   // preview and the full task list are one set by construction, not by reasoning about the labels.
   // The independent decisionEmploymentAuthorityTx below then applies the decision rules.
-  return filterDelegationOrgScopeTx(tx,ctx,Array.from(subjects),row=>row.employmentId);
+  // The company is the one-statement read's fact for its decision test, not a field of a task.
+  return filterDelegationOrgScopeTx(tx,ctx,Array.from(subjects,({companyId:_,...subject})=>subject),row=>row.employmentId);
 }
 
 /** pendingClaimSubjectsTx's statement, shared with the one-statement Home task read. */
