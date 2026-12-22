@@ -246,8 +246,10 @@ const CASES = {
 } satisfies Record<string, (scene: Scene) => Promise<Prepared>>;
 type Case = keyof typeof CASES;
 
+/** The driver's own reason for a statement the database refused; its wrapper quotes only the statement. */
+const reasonOf = (error: Error): string => error.message.startsWith('Failed query:') && error.cause instanceof Error ? reasonOf(error.cause) : error.message;
 const attempt = async (act: () => Promise<unknown>) => {
-  try { await act(); return 'accepted'; } catch (error) { return `refused: ${(error as Error).message}`; }
+  try { await act(); return 'accepted'; } catch (error) { return `refused: ${reasonOf(error as Error)}`; }
 };
 /** Whether the person's to-do lists offer the row: each owner's own reading, and Home's one statement (its SQL copies). */
 const offered = async (who: Person, id: string) => {
@@ -262,8 +264,9 @@ const run = async (scene: Scene, name: Case) => {
   const result = await attempt(() => prepared.act(who)), after = await prepared.facts();
   return { list, result, before, after };
 };
-/** How the services refuse a PERSON. Any other error (a balance, a failed statement) means the gate let them through. */
-const REFUSAL = /^refused: (?:Only |.* not found|Leave date\(s\) cannot be cancelled: only an HR administrator|Employee record or permission is unavailable|The profile change could not be applied|Profile value write unavailable)/;
+/** How the services refuse a PERSON. Any other error (a balance, a failed statement) means the gate let them through. The one
+ * row rule named here is person_rls (10380): it refuses the inner gender writer, which the employee record's gate precedes. */
+const REFUSAL = /^refused: (?:Only |.* not found|Leave date\(s\) cannot be cancelled: only an HR administrator|Employee record or permission is unavailable|The profile change could not be applied|Profile value write unavailable|new row violates row-level security policy for table "person"$)/;
 const LABELS = [['without an HR role', false], ['who is HR Admin of another company', true]] as const;
 
 const refuses = (position: string, scene: () => Promise<Scene>, names: readonly Case[]) => describe(position, () => {
