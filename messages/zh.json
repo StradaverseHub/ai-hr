@@ -34004,7 +34004,8 @@
         "approval": "审批模式",
         "autoMethod": "自动审批方式",
         "rounding": "时长舍入",
-        "backdate": "加班补报期限"
+        "backdate": "加班补报期限",
+        "calculationRules": "计算规则"
       },
       "days": {
         "normal": "正常工作日",
@@ -34013,7 +34014,8 @@
         "publicHoliday": "公共假日",
         "replacementHoliday": "补假日"
       },
-      "backdateDays": "{count, plural, other {# 天}}"
+      "backdateDays": "{count, plural, other {# 天}}",
+      "fromPatterns": "来自匹配的加班方案"
     },
     "positionSearch": "搜索职位",
     "loadMorePositions": "加载更多职位",

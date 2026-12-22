@@ -82,6 +82,8 @@ export { setEmploymentCardId } from '../../core/attendance-card';
 // Shared dated-policy arithmetic; proposals do not authorize approval, pricing or settlement.
 export {deriveAttendancePolicyDurationProposal,deriveAttendancePolicyClockDurationProposal,type PolicyDurationProposalInput,type PolicyDurationProposal,type PolicyClockDurationProposalInput,type PolicyClockDurationProposal} from './policy-duration';
 
+// 94b2edd0 — the Overtime Pattern a version-2 Schedule Group setting takes its calculation rules from on one day.
+export {attendancePolicyPatternBindingTx} from './policy-pattern-source';
 // Internal raw-writer routing; this detector never establishes final-effect authority.
 export {hasRecordedAttendanceGroupPolicyTx} from './policy-selection';
 // Prospective source seam for the canonical raw writer; no figure, approval or settlement write.

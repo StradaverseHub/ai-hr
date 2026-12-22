@@ -152,7 +152,7 @@ async function readCanonicalInputsTx(tx: Tx, ctx: SessionContext, p: {employment
   if (!day || !entity || !isCurrencyCode(entity.currency)) unavailable();
   const policySelection=await recordedAttendanceGroupPolicyTx(tx,ctx,p);
   if(policySelection.state==='unavailable')unavailable();
-  const selectedPolicy=policySelection.state==='policy'?policySelection.selected:undefined;
+  let selectedPolicy=policySelection.state==='policy'?policySelection.selected:undefined;
   const attestedSelection=policySelection.state==='policy'?policySelection.attested:undefined;
   const [assignments, salaries, punches, decisions, context] = await Promise.all([
     tx.select().from(assignment).where(and(eq(assignment.tenantId, ctx.tenantId), eq(assignment.employmentId, p.employmentId), isNull(assignment.supersededAt), lte(assignment.validFrom, p.date), or(isNull(assignment.validTo), gt(assignment.validTo, p.date)))).orderBy(asc(assignment.validFrom), asc(assignment.id)).limit(2),
@@ -186,6 +186,9 @@ async function readCanonicalInputsTx(tx: Tx, ctx: SessionContext, p: {employment
       &&(resolved.schedule.end===null?null:clockMinute(resolved.schedule.end)!+(resolved.schedule.crossesMidnight?1440:0))===trace.schedule.endAbs)
       policyExecutionContext=resolved;
     else policyExecutionContext={state:'unavailable',reason:'scheduleUnavailable'};
+    // 94b2edd0: the recorded selection of a version-2 setting has no employee, so its rules are held; the accepted context
+    // carries the day's resolved pattern (or its refusal). Version 1 keeps the recorded selection unchanged.
+    if(selectedPolicy.pattern&&policyExecutionContext.state==='policy')selectedPolicy=policyExecutionContext.selected;
   }
 
   const attendanceProvenance = (field: string): OvertimeProvenance => ({owner: 'attendance', reference: day.id + ':' + field, asOf: p.date, basis: 'recorded'});

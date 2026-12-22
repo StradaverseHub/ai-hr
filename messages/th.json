@@ -34004,7 +34004,8 @@
         "approval": "โหมดอนุมัติ",
         "autoMethod": "วิธีอนุมัติอัตโนมัติ",
         "rounding": "การปัดเศษระยะเวลา",
-        "backdate": "ขีดจำกัดการขอล่วงเวลาย้อนหลัง"
+        "backdate": "ขีดจำกัดการขอล่วงเวลาย้อนหลัง",
+        "calculationRules": "กฎการคำนวณ"
       },
       "days": {
         "normal": "วันทำงานปกติ",
@@ -34013,7 +34014,8 @@
         "publicHoliday": "วันหยุดนักขัตฤกษ์",
         "replacementHoliday": "วันหยุดนักขัตฤกษ์ชดเชย"
       },
-      "backdateDays": "{count, plural, other {# วัน}}"
+      "backdateDays": "{count, plural, other {# วัน}}",
+      "fromPatterns": "จากรูปแบบล่วงเวลาที่ตรงกัน"
     },
     "positionSearch": "ค้นหาตำแหน่ง",
     "loadMorePositions": "โหลดตำแหน่งเพิ่มเติม",

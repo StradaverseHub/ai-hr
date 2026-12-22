@@ -1,8 +1,10 @@
 /** Exact central-formula source references. This reader neither evaluates nor authorizes a payment. */
+import {isDeepStrictEqual} from 'node:util';
 import {and,desc,eq,inArray,isNull,lte,sql} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../../db/client';
 import {overtimePattern,overtimePatternVersion,overtimePatternVersionCompany,overtimePatternVersionState,payComponent} from '../../db/schema';
 import {attendanceGroupPolicyOnTx,type ResolvedAttendanceGroupPolicy} from '../../core/attendance-group-policy';
+import {attendanceGroupPolicyV2From,attendancePolicyPatternVersionOn} from '../../lib/attendance-group-policy';
 import type {PolicyCalendarProof} from '../../lib/attendance-policy-calendar';
 import {payComponentReferenceStamp} from '../../lib/pay-component-contract';
 import {validateOvertimePattern} from '../../lib/overtime-pattern-schema';
@@ -28,16 +30,21 @@ async function readAttendancePolicyFormulaInputTx(tx:Tx,ctx:SessionContext,p:For
   if(!row?.allowed)throw Error('Current Attendance principal required.');
  };
  await current();
- const selected=await attendanceGroupPolicyOnTx(tx,ctx,{companyId:p.policy.companyId,ruleId:p.policy.ruleId,date:p.sourceDate});
- if(!selected||selected.id!==p.policy.id)return {authority:'sourceOnly',state:'unavailable',reason:'policyChanged'};
+ const revision=await attendanceGroupPolicyOnTx(tx,ctx,{companyId:p.policy.companyId,ruleId:p.policy.ruleId,date:p.sourceDate});
+ // 94b2edd0: a version-2 revision proves the group's own fields; its pattern is the one the execution context resolved.
+ if(!revision||revision.id!==p.policy.id||!revision.pattern!==!p.policy.pattern
+  ||revision.pattern&&!isDeepStrictEqual(attendanceGroupPolicyV2From(revision.policy),attendanceGroupPolicyV2From(p.policy.policy)))
+  return {authority:'sourceOnly',state:'unavailable',reason:'policyChanged'};
+ const selected=revision.pattern?p.policy:revision;
  if(!selected.policy.overtime.enabled){await current();return {authority:'sourceOnly',state:'disabled',references:[]};}
+ if(selected.pattern?.state==='unavailable'){await current();return {authority:'sourceOnly',state:'unavailable',reason:'patternRulesUnavailable'};}
  if(p.calendar.length>3)throw Error('The policy formula source exceeds its calendar bound.');
  if(!p.calendar.length){await current();return {authority:'sourceOnly',state:'unavailable',reason:'calendarUnavailable'};}
  const references:FormulaReference[]=[];
  for(const fact of p.calendar){
   const unavailable=(reason:Extract<FormulaReference,{state:'unavailable'}>['reason'])=>references.push({date:fact.date,state:'unavailable',reason});
   if(fact.state!=='known'||fact.companyId!==selected.companyId){unavailable('calendarUnavailable');continue;}
-  const versionId=selected.policy.overtime.days[fact.dayClass].patternVersionId;
+  const versionId=attendancePolicyPatternVersionOn(selected,fact.date,fact.dayClass);
   if(!versionId){unavailable('bindingMissing');continue;}
   const [version]=await tx.select({id:overtimePatternVersion.id,definition:overtimePatternVersion.definition,digest:overtimePatternVersion.digest,
    kind:overtimePatternVersion.kind,activatedAt:overtimePatternVersion.activatedAt})

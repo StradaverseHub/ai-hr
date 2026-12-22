@@ -32,19 +32,21 @@ export type PolicyPatternResolution=
 export function resolveAttendancePolicyPattern(p:{candidates:readonly PolicyPatternCandidate[];facts:OvertimeFacts;date:string;dayClass:AttendancePolicyDayClass}):PolicyPatternResolution{
  const dayType=ATTENDANCE_POLICY_PATTERN_DAY_TYPE[p.dayClass];
  if(!dayType)return {status:'refused',reason:'dayTypesUnknown',issues:[{code:'invalid',path:'dayClass',severity:'error',detail:'Unsupported day classification.'}]};
- const included:OvertimeCandidate[]=[];
+ const included:OvertimeCandidate[]=[],unreadable=new Set<string>();
  for(const {definition,...candidate} of p.candidates){
   const e=definition.eligibility,types=overtimeDayTypes(e);
   if(e.type==='constant'&&!e.value)continue;
   const everyDay=e.type==='constant'&&e.value||e.type==='group'&&e.logic==='and'&&e.children.length===0;
-  // An advanced eligibility whose day types cannot be read could include this day: refuse rather than guess.
-  if(types===null&&!everyDay)
-   return {status:'refused',reason:'dayTypesUnknown',issues:[{code:'unknown',path:'eligibility',severity:'error',detail:'A candidate pattern\'s day types cannot be read.'}]};
+  // An advanced eligibility whose day types cannot be read could include this day: it stays a candidate, so it still
+  // refuses below when it wins or ties, but one for other employees (or a lower priority) does not stop this employee.
+  if(types===null&&!everyDay)unreadable.add(candidate.assignmentId);
   if(types===null||types.includes(dayType))included.push(candidate);
  }
  const resolved=resolveOvertimePattern(included,p.facts,p.date);
  if(resolved.status==='none')return {status:'none'};
  if(resolved.status==='refused')return {status:'refused',reason:'assignment',issues:resolved.issues};
+ if(unreadable.has(resolved.assignmentId))
+  return {status:'refused',reason:'dayTypesUnknown',issues:[{code:'unknown',path:'eligibility',severity:'error',detail:'The selected pattern\'s day types cannot be read.'}]};
  const chosen=p.candidates.find(row=>row.assignmentId===resolved.assignmentId&&row.patternVersionId===resolved.patternVersionId);
  if(!chosen?.definition.calculationRules)return {status:'refused',reason:'calculationRulesMissing',issues:[{code:'invalid',path:'calculationRules',severity:'error',detail:'The selected Overtime Pattern has no Calculation Rules.'}]};
  const rules=parseOvertimePatternCalculationRules(chosen.definition.calculationRules);

@@ -34004,7 +34004,8 @@
         "approval": "Chế độ phê duyệt",
         "autoMethod": "Phương thức phê duyệt tự động",
         "rounding": "Làm tròn thời lượng",
-        "backdate": "Giới hạn đăng ký làm thêm hồi tố"
+        "backdate": "Giới hạn đăng ký làm thêm hồi tố",
+        "calculationRules": "Quy tắc tính"
       },
       "days": {
         "normal": "Ngày thường",
@@ -34013,7 +34014,8 @@
         "publicHoliday": "Ngày lễ",
         "replacementHoliday": "Ngày nghỉ lễ bù"
       },
-      "backdateDays": "{count, plural, other {# ngày}}"
+      "backdateDays": "{count, plural, other {# ngày}}",
+      "fromPatterns": "Từ mẫu làm thêm giờ phù hợp"
     },
     "positionSearch": "Tìm chức danh",
     "loadMorePositions": "Tải thêm chức danh",

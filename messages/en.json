@@ -34004,7 +34004,8 @@
         "approval": "Approval mode",
         "autoMethod": "Auto approval method",
         "rounding": "Duration rounding",
-        "backdate": "Overtime backdate limit"
+        "backdate": "Overtime backdate limit",
+        "calculationRules": "Calculation Rules"
       },
       "days": {
         "normal": "Normal Day",
@@ -34013,7 +34014,8 @@
         "publicHoliday": "Public Holiday",
         "replacementHoliday": "Replacement Public Holiday"
       },
-      "backdateDays": "{count, plural, one {# day} other {# days}}"
+      "backdateDays": "{count, plural, one {# day} other {# days}}",
+      "fromPatterns": "From the matching Overtime Pattern"
     },
     "positionSearch": "Search positions",
     "loadMorePositions": "Load more positions",

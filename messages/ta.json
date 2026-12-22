@@ -34004,7 +34004,8 @@
         "approval": "ஒப்புதல் முறை",
         "autoMethod": "தானியங்கி ஒப்புதல் முறை",
         "rounding": "நேரத்தை முழுமைப்படுத்துதல்",
-        "backdate": "மிகைநேர முன்தேதி வரம்பு"
+        "backdate": "மிகைநேர முன்தேதி வரம்பு",
+        "calculationRules": "கணக்கீட்டு விதிகள்"
       },
       "days": {
         "normal": "சாதாரண நாள்",
@@ -34013,7 +34014,8 @@
         "publicHoliday": "பொது விடுமுறை",
         "replacementHoliday": "மாற்றுப் பொது விடுமுறை"
       },
-      "backdateDays": "{count, plural, one {# நாள்} other {# நாட்கள்}}"
+      "backdateDays": "{count, plural, one {# நாள்} other {# நாட்கள்}}",
+      "fromPatterns": "பொருந்தும் கூடுதல் நேர வடிவத்திலிருந்து"
     },
     "positionSearch": "பதவிகளைத் தேடு",
     "loadMorePositions": "மேலும் பதவிகளை ஏற்று",

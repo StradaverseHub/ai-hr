@@ -34004,7 +34004,8 @@
         "approval": "Mod kelulusan",
         "autoMethod": "Kaedah kelulusan Auto",
         "rounding": "Pembundaran tempoh",
-        "backdate": "Had tarikh terdahulu kerja lebih masa"
+        "backdate": "Had tarikh terdahulu kerja lebih masa",
+        "calculationRules": "Peraturan Pengiraan"
       },
       "days": {
         "normal": "Hari biasa",
@@ -34013,7 +34014,8 @@
         "publicHoliday": "Cuti umum",
         "replacementHoliday": "Cuti umum gantian"
       },
-      "backdateDays": "{count, plural, other {# hari}}"
+      "backdateDays": "{count, plural, other {# hari}}",
+      "fromPatterns": "Daripada Corak Kerja Lebih Masa yang sepadan"
     },
     "positionSearch": "Cari jawatan",
     "loadMorePositions": "Muatkan lebih banyak jawatan",

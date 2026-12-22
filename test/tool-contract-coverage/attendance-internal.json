@@ -35,6 +35,7 @@
  "attendancePolicyExecutionContextTx",
  "attendancePolicyFinancialContract",
  "attendancePolicyImportRoutesTx",
+ "attendancePolicyPatternBindingTx",
  "attendancePolicyPlanProtectionDatesTx",
  "attendancePolicyRawDay",
  "attendancePolicyRawFigures",
