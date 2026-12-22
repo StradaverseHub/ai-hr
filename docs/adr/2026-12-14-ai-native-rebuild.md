@@ -2724,3 +2724,40 @@ Phase 3 starts with On/Off Boarding. One read, no change, no team, no screen and
   not tools.
 - The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
   approval of these fields.
+
+### P4-1 The Performance pack and its first reads
+
+Owner, 20 December 2026: "build all the phases ... and release it to staging"; 22 December 2026: "Build the next slice".
+Phase 4 starts with Performance. Two reads, no change, no team, no screen and no migration.
+
+- **Which page.** My Performance (`/me/performance`) is the person's own page, reached from the Performance & Talent
+  row (`/performance/home`, which owns it). Its owners answer each person with their own records only, under row-level
+  security. The area is `own_record`, and the tools are offered only while the billable Performance module is active
+  (the row's own gate, so no extra module is declared).
+- `performance.own_goals` wraps `myGoals` (My goals). Audience `self`. Newest first, at most fifty:
+  - `goals` (list, full), each with `title` (label, `minimum`, sensitive-label screen), `status` (enum, full: active,
+    achieved, missed, dropped), `cycle` (label, `minimum`, sensitive-label screen; none for a goal outside any cycle),
+    `dueOn` (date, `minimum`) and `overdue` (boolean, full: still active after its due date, by the HR date);
+  - `moreGoals` (boolean, full).
+- `performance.own_check_ins` wraps `myCheckIns` (My 1:1 check-ins). Audience `self`. Latest day first, at most fifty:
+  - `checkIns` (list, full), each with `scheduledOn` (date, `minimum`) and `status` (enum, full: scheduled, completed,
+    cancelled);
+  - `moreCheckIns` (boolean, full).
+- **Held:** a goal's title and a cycle's name are typed wording. Both are `minimum` and pass the sensitive-label screen,
+  which releases only a name a non-sensitive type shows, so on any turn they leave as placeholders the person sees
+  restored. The dates are the caller's own.
+- **Never sent:** record ids; a goal's description, measure, target, weight and progress figure; a check-in's notes; the
+  manager's or anyone's name; and every rating, score, comment and class. The contracts map only the fields above.
+- **Reviews stay pending.** `myReviews` returns the newer Performance & Talent reviews beside the standard ones with
+  nothing to tell them apart, and those keep the status they opened with until their cycle closes; the page separates
+  them with a second owner (`onehrAssignments`), and a contract wraps one owner. `ownPerformanceWorkStatusesTx`, which
+  does tell them apart, runs only inside a caller's transaction and no screen renders it. A review read waits for an
+  owner that gives both kinds their real stage.
+- The pack's drift guard (`test/performance-pack-drift.test.ts`) needs no change: it guards the implementation file
+  (`core/performance`), and the whole pack directory, `tools.ts` included, is surface. The tools file's own imports are
+  pinned to the facade and the kernel by `test/tool-contract-pack-drift.test.ts`. The allowlist does not grow.
+- Still pending: every other Performance read and every change (goals, check-ins, reviews, feedback, calibration,
+  release, leader seats and the assessment workflow), the manager's and HR's pages, and the reviews above. Functions
+  that only run inside a caller's transaction, and the shared task bundles' query fragments, are marked as not tools.
+- The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
+  approval of these fields.

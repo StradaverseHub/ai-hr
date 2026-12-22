@@ -101,6 +101,9 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  'leave.team_minimums':'admin',
  // Lifecycle: My onboarding & offboarding, which shows the person's own case and the work assigned to them (P3-1).
  'lifecycle.my_work':'own_record',
+ // Performance: My Performance, the person's own goals and check-ins, reached from Performance & Talent (P4-1).
+ 'performance.own_check_ins':'own_record',
+ 'performance.own_goals':'own_record',
 });
 
 /** The menu row each registered contract is reached from: its href, exactly as the shell inventory spells it. */
@@ -168,6 +171,9 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  'leave.team_minimums':'/admin/leave-config/settings',
  // My onboarding & offboarding: the person's own case, and the tasks for other people's cases assigned to them.
  'lifecycle.my_work':'/me/lifecycle',
+ // Performance & Talent: its row owns My Performance (/me/performance), which shows the person's own goals and check-ins.
+ 'performance.own_check_ins':'/performance/home',
+ 'performance.own_goals':'/performance/home',
 });
 
 /** The module a contract's menu row needs beyond the contract's own pack, by name. Absent: none. */
