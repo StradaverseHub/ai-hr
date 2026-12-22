@@ -7,7 +7,8 @@ import type { PendingPayInputKind } from '../lib/pay-component-contract';
 import type { EmployeeMasterSpec } from '../lib/employee-master-report';
 import type { LeaveCategory } from '../lib/leave-category';
 import type { AttendanceAdminAmendment, AttendanceDayKindOverride, ManualOtRows } from '../lib/attendance-day-adjustment';
-import type {AttendanceGroupPolicy,AttendancePolicyDayClass} from '../lib/attendance-group-policy';
+import type {AttendancePolicyDayClass,StoredAttendanceGroupPolicy} from '../lib/attendance-group-policy';
+import type {OvertimeRulesComparedDay,OvertimeRulesNotCompared,OvertimeRulesPlan,OvertimeRulesQuantity} from '../lib/overtime-rules-comparison';
 import type {AttendanceClockPolicy} from '../lib/attendance-clock-policy';
 import type {AttendancePolicyInterval} from '../lib/attendance-policy-intervals';
 import type {PolicyMoneyDay} from '../lib/attendance-policy-calendar';
@@ -11858,11 +11859,77 @@ export const attendanceExceptionRevision = pgTable('attendance_exception_revisio
 export const attendanceGroupPolicyRevision=pgTable('attendance_group_policy_revision',{
  id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull().references(()=>company.id),
  ruleId:uuid('rule_id').notNull().references(()=>attendanceRule.id),ordinal:integer('ordinal').notNull(),
- effectiveFrom:date('effective_from').notNull(),policy:jsonb('policy').$type<AttendanceGroupPolicy>().notNull(),
+ effectiveFrom:date('effective_from').notNull(),policy:jsonb('policy').$type<StoredAttendanceGroupPolicy>().notNull(),
  activationEpoch:bigint('activation_epoch',{mode:'number'}).notNull().default(0),
  reason:text('reason').notNull(),createdByUserId:uuid('created_by_user_id').notNull().references(()=>appUser.id),createdAt:createdAt(),
 },t=>[uniqueIndex('attendance_group_policy_revision_ordinal_uq').on(t.tenantId,t.companyId,t.ruleId,t.ordinal),
  uniqueIndex('attendance_group_policy_revision_date_uq').on(t.tenantId,t.companyId,t.ruleId,t.effectiveFrom)]);
+
+/** 10420 (94b2edd0) — the check before a company takes its overtime rules from Overtime Patterns: one stored report. */
+export const overtimeRulesComparison=pgTable('overtime_rules_comparison',{
+ id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull(),bulkJobId:uuid('bulk_job_id').notNull(),
+ effectiveFrom:date('effective_from').notNull(),months:date('months').array().notNull(),settingsDigest:text('settings_digest').notNull(),
+ plan:jsonb('plan').$type<OvertimeRulesPlan>().notNull(),createdByUserId:uuid('created_by_user_id').notNull(),createdAt:createdAt(),
+ completedAt:timestamp('completed_at',{withTimezone:true}),
+},t=>[
+ foreignKey({name:'overtime_rules_comparison_company_tenant_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ foreignKey({name:'overtime_rules_comparison_user_fk',columns:[t.createdByUserId,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+ uniqueIndex('overtime_rules_comparison_identity_uq').on(t.id,t.tenantId,t.companyId),
+ uniqueIndex('overtime_rules_comparison_job_uq').on(t.bulkJobId),
+ index('overtime_rules_comparison_company_idx').on(t.tenantId,t.companyId,t.createdAt.desc()),
+]);
+/** One employee's month: overtime minutes paid and with the pattern's rules. Money is in overtimeRulesComparisonAmount. */
+export const overtimeRulesComparisonLine=pgTable('overtime_rules_comparison_line',{
+ comparisonId:uuid('comparison_id').notNull(),employmentId:uuid('employment_id').notNull(),month:date('month').notNull(),
+ tenantId:tenantId(),companyId:uuid('company_id').notNull(),paidMinutes:integer('paid_minutes').notNull(),proposedMinutes:integer('proposed_minutes').notNull(),
+ daysCompared:integer('days_compared').notNull(),daysDiffering:integer('days_differing').notNull(),daysUnavailable:integer('days_unavailable').notNull(),
+ amountState:text('amount_state').$type<'same'|'different'|'unavailable'>().notNull(),days:jsonb('days').$type<OvertimeRulesComparedDay[]>().notNull(),
+ /** The month's other days, counted by reason; the compared days per Schedule Group; overtime that Payroll prices from a quantity. */
+ notCompared:jsonb('not_compared').$type<OvertimeRulesNotCompared>().notNull().default({}),groupDays:jsonb('group_days').$type<Record<string,number>>().notNull().default({}),
+ quantities:jsonb('quantities').$type<OvertimeRulesQuantity[]>().notNull().default([]),
+ differs:boolean('differs').notNull().generatedAlwaysAs(sql`paid_minutes <> proposed_minutes OR days_differing > 0 OR days_unavailable > 0 OR amount_state <> 'same'`),
+},t=>[
+ primaryKey({columns:[t.comparisonId,t.employmentId,t.month]}),
+ foreignKey({name:'overtime_rules_comparison_line_report_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}).onDelete('cascade'),
+]);
+/** The month's money: read and written only by the company's payroll administrators. */
+export const overtimeRulesComparisonAmount=pgTable('overtime_rules_comparison_amount',{
+ comparisonId:uuid('comparison_id').notNull(),employmentId:uuid('employment_id').notNull(),month:date('month').notNull(),
+ tenantId:tenantId(),companyId:uuid('company_id').notNull(),currency:text('currency').notNull(),
+ paidMinorUnits:bigint('paid_minor_units',{mode:'number'}).notNull(),proposedMinorUnits:bigint('proposed_minor_units',{mode:'number'}).notNull(),
+},t=>[
+ primaryKey({columns:[t.comparisonId,t.employmentId,t.month]}),
+ foreignKey({name:'overtime_rules_comparison_amount_line_fk',columns:[t.comparisonId,t.employmentId,t.month],foreignColumns:[overtimeRulesComparisonLine.comparisonId,overtimeRulesComparisonLine.employmentId,overtimeRulesComparisonLine.month]}).onDelete('cascade'),
+ foreignKey({name:'overtime_rules_comparison_amount_report_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}).onDelete('cascade'),
+]);
+/** An employee's difference accepted with a reason. */
+export const overtimeRulesComparisonAcceptance=pgTable('overtime_rules_comparison_acceptance',{
+ comparisonId:uuid('comparison_id').notNull(),employmentId:uuid('employment_id').notNull(),tenantId:tenantId(),companyId:uuid('company_id').notNull(),
+ reason:text('reason').notNull(),acceptedByUserId:uuid('accepted_by_user_id').notNull(),acceptedAt:timestamp('accepted_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[
+ primaryKey({columns:[t.comparisonId,t.employmentId]}),
+ foreignKey({name:'overtime_rules_comparison_acceptance_report_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}).onDelete('cascade'),
+ foreignKey({name:'overtime_rules_comparison_acceptance_user_fk',columns:[t.acceptedByUserId,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+]);
+/** A Schedule Group whose pattern has other rules than its own, with no compared day to show what changes, accepted with a reason. */
+export const overtimeRulesComparisonGroupAcceptance=pgTable('overtime_rules_comparison_group_acceptance',{
+ comparisonId:uuid('comparison_id').notNull(),ruleId:uuid('rule_id').notNull(),tenantId:tenantId(),companyId:uuid('company_id').notNull(),
+ reason:text('reason').notNull(),acceptedByUserId:uuid('accepted_by_user_id').notNull(),acceptedAt:timestamp('accepted_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[
+ primaryKey({columns:[t.comparisonId,t.ruleId]}),
+ foreignKey({name:'overtime_rules_comparison_group_acceptance_report_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}).onDelete('cascade'),
+ foreignKey({name:'overtime_rules_comparison_group_acceptance_user_fk',columns:[t.acceptedByUserId,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+]);
+/** The company's overtime rules come from Overtime Patterns from this date. Never undone. */
+export const overtimeRulesSwitch=pgTable('overtime_rules_switch',{
+ tenantId:tenantId(),companyId:uuid('company_id').notNull(),comparisonId:uuid('comparison_id').notNull(),effectiveFrom:date('effective_from').notNull(),
+ switchedByUserId:uuid('switched_by_user_id').notNull(),switchedAt:timestamp('switched_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[
+ primaryKey({columns:[t.tenantId,t.companyId]}),
+ foreignKey({name:'overtime_rules_switch_company_tenant_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ foreignKey({name:'overtime_rules_switch_comparison_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}),
+ foreignKey({name:'overtime_rules_switch_user_fk',columns:[t.switchedByUserId,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+]);
 
 /** Independent append-only clock configuration. Existing overtime policy revisions stay intact.
  * c03670cc (4600) — company_id NULL is a group-wide revision for every company without its own. */

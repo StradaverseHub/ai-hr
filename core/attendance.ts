@@ -25,7 +25,7 @@ import { attendanceClockPolicyEvidence, type ClockCalculationPolicy } from '../l
 import { fullFlexiIntervals, fullFlexiBreakMinutes, type ClosedClockInterval } from '../lib/full-flexi-time';
 import { exceptionRevisionOn } from '../lib/schedule-exception';
 import { lockPayrollForOwnAttendanceRemoval } from '../packs/payroll/service';
-import { retainedAttendancePolicyPlanCancellationTx,attendancePolicyCompleteApprovedPlanSetTx,attendancePolicyPlanProtectionDatesTx, readOvertimeSettlementForDayTx, retainedAttestedPolicyCancellationTx, lockOvertimeDayForAttendanceWriteTx, attendancePolicyUnclockedWorkComparison, attendancePolicySystemEligibleMinutes, attendancePolicyTraceBinding, lockAttendancePolicyImportTx, attendancePolicyImportRoutesTx, clockPolicyTrace, recordedPolicyClockSourceTx, type AttendanceClockSourcePunch, attendancePolicyUncapturedRawDay, attendancePolicyRawInputTx, attendancePolicyRawDay, captureCanonicalOvertimePersonnelContextTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, formulaOvertimeForRowsTx, hasRecordedAttendanceGroupPolicyTx } from '../packs/attendance/service';
+import { attendancePolicyPatternBindingTx, retainedAttendancePolicyPlanCancellationTx,attendancePolicyCompleteApprovedPlanSetTx,attendancePolicyPlanProtectionDatesTx, readOvertimeSettlementForDayTx, retainedAttestedPolicyCancellationTx, lockOvertimeDayForAttendanceWriteTx, attendancePolicyUnclockedWorkComparison, attendancePolicySystemEligibleMinutes, attendancePolicyTraceBinding, lockAttendancePolicyImportTx, attendancePolicyImportRoutesTx, clockPolicyTrace, recordedPolicyClockSourceTx, type AttendanceClockSourcePunch, attendancePolicyUncapturedRawDay, attendancePolicyRawInputTx, attendancePolicyRawDay, captureCanonicalOvertimePersonnelContextTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, formulaOvertimeForRowsTx, hasRecordedAttendanceGroupPolicyTx } from '../packs/attendance/service';
 import { clockCommandContext } from '../lib/clock-command-context';
 import {resolveOwnClockEmployment} from './attendance-clock-subject';
 import { removalPreservesSequence } from '../lib/attendance-removal';
@@ -106,7 +106,7 @@ import {
 } from './absence-days';
 import { holidayDatesByEmployment, holidayDatesFor, holidayCalendarProvenanceFor } from './holidays';
 import type {PolicyCalendarProof} from '../lib/attendance-policy-calendar';
-import {attendanceGroupPolicyOnTx,hasAttendanceBackdateLimitRevisionTx,type ResolvedAttendanceGroupPolicy} from './attendance-group-policy';
+import {attendanceGroupPolicyOnTx,hasAttendanceBackdateLimitRevisionTx,attendancePolicyWithoutOwnRules,withAttendancePolicyPattern,type ResolvedAttendanceGroupPolicy} from './attendance-group-policy';
 import {OvertimeBackdateNotAllowedError,overtimeBackdateEarliestDate} from '../lib/overtime-backdate';
 export {OvertimeBackdateNotAllowedError} from '../lib/overtime-backdate';
 import {HR_LOCAL_TZ} from '../lib/hr-date';
@@ -5864,7 +5864,10 @@ export type AttendancePolicyExecutionContext=
 /** Selection seam for the canonical calculation writer. No form-supplied company/group/policy ID.
  * This is live input, not final-effect authority or an immutable receipt: the writer must freeze its
  * selected revision and complete facts before financial consumers can use the resulting calculation. */
-export async function attendancePolicyExecutionContextTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string;classification?:'stored'|'currentSchedule'}):Promise<AttendancePolicyExecutionContext>{
+export async function attendancePolicyExecutionContextTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string;classification?:'stored'|'currentSchedule';
+  /** The switch-over check only (packs/attendance/overtime-input.ts proposedOvertimeInputTx): work the day out as if the
+   * company's rules came from Overtime Patterns, as they are configured on this date. Nothing that records passes it. */
+  patternRulesConfiguredOn?:string}):Promise<AttendancePolicyExecutionContext>{
   overtimeUuid(p.employmentId,'employmentId');overtimeDate(p.date,'attendanceDate');
   const [principal]=await tx.execute(sql`select app.attendance_policy_principal_current() as allowed`) as unknown as {allowed:boolean}[];
   if(!principal?.allowed)return {state:'unavailable',reason:'principalUnavailable'};
@@ -5898,8 +5901,9 @@ export async function attendancePolicyExecutionContextTx(tx:Tx,ctx:SessionContex
     return {state:'unavailable',reason:'scheduleUnavailable'};
   }
   if(!schedule.rule)return {state:'legacy',reason:'noDatedPolicy'};
-  const selected=await attendanceGroupPolicyOnTx(tx,ctx,{companyId:company.companyId,ruleId:schedule.rule.id,date:p.date});
+  let selected=await attendanceGroupPolicyOnTx(tx,ctx,{companyId:company.companyId,ruleId:schedule.rule.id,date:p.date});
   if(!selected)return {state:'legacy',reason:'noDatedPolicy'};
+  if(p.patternRulesConfiguredOn)selected=attendancePolicyWithoutOwnRules(selected);
   // An explicit shift grace remains authoritative. An absent override takes the new group value;
   // fixed-clock penalties still do not apply to duration/flexi schedules under their existing owner.
   const [overrides]=schedule.displayShiftId?await tx.select({late:shift.lateGraceMinutes,early:shift.earlyLeaveGraceMinutes})
@@ -5915,8 +5919,16 @@ export async function attendancePolicyExecutionContextTx(tx:Tx,ctx:SessionContex
     ...(clockRevision&&{pairing:clockRevision.pairing,minimumIntervalMinutes:clockRevision.minimumIntervalMinutes}),
     lateGraceMinutes:fixed?overrides?.late??selected.policy.clock.lateGraceMinutes:0,
     earlyGraceMinutes:fixed?overrides?.early??selected.policy.clock.earlyGraceMinutes:0};
-  const dates=selected.policy.overtime.splitAtMidnight?[p.date,addDays(p.date,1),addDays(p.date,2)]:[p.date];
-  const calendar=await attendancePolicyCalendarTx(tx,{employmentId:p.employmentId,dates});
+  // 94b2edd0: a version-2 setting takes its rules from the Overtime Pattern resolved for this day. The calendar is read
+  // for the longest block first, because whether it splits at midnight is itself one of those rules.
+  const fromPattern=selected.pattern?.state==='unavailable';
+  const dates=fromPattern||selected.policy.overtime.splitAtMidnight?[p.date,addDays(p.date,1),addDays(p.date,2)]:[p.date];
+  let calendar=await attendancePolicyCalendarTx(tx,{employmentId:p.employmentId,dates});
+  if(fromPattern){
+    selected=withAttendancePolicyPattern(selected,await attendancePolicyPatternBindingTx(tx,ctx,{employmentId:p.employmentId,date:p.date,
+      companyId:company.companyId,ruleId:schedule.rule.id,shiftId:schedule.displayShiftId??null,calendar,configurationDate:p.patternRulesConfiguredOn}));
+    if(!selected.policy.overtime.splitAtMidnight)calendar=calendar.filter(row=>row.date===p.date);
+  }
   return {state:'policy',employmentId:p.employmentId,date:p.date,companyId:company.companyId,timeZone:HR_LOCAL_TZ,selected,resolvedClock,...(clockRevision&&{clockRevision}),
     schedule:{source:schedule.source,shiftId:schedule.displayShiftId??null,ruleId:schedule.rule.id,start:schedule.scheduledStart,end:schedule.scheduledEnd,
       crossesMidnight:schedule.crossesMidnight,dailyCutoffMinutes:schedule.dailyCutoffMinutes,durationOnly:schedule.durationOnly===true,flexiDuration:schedule.flexiDuration,
@@ -5929,7 +5941,8 @@ export async function attendancePolicyExecutionContextTx(tx:Tx,ctx:SessionContex
       dailyCutoffMinutes:schedule.dailyCutoffMinutes,durationOnly:schedule.durationOnly===true,flexiDuration:schedule.flexiDuration,dayType:schedule.dayType,
       breakMinutes:schedule.breakMinutes,breakPeriods:schedule.breakPeriods,flexibleBreakMinutes:schedule.flexibleBreakMinutes,otWindows:schedule.otWindows,
       includeGraceInLateness:schedule.rule?.includeGraceInLateness??false,includeGraceInEarlyOut:schedule.rule?.includeGraceInEarlyOut??false}),
-    placement:attendancePolicySchedulePlacement({start:schedule.scheduledStart,end:schedule.scheduledEnd,crossesMidnight:schedule.crossesMidnight,
+    // No resolved rules: the clocks above still count, but no minute can be before-shift or after-shift overtime.
+    placement:selected.pattern?.state==='unavailable'?{state:'unavailable',authority:'sourceOnly',reason:'patternRulesUnavailable'}:attendancePolicySchedulePlacement({start:schedule.scheduledStart,end:schedule.scheduledEnd,crossesMidnight:schedule.crossesMidnight,
       dailyCutoffMinutes:schedule.dailyCutoffMinutes,durationOnly:schedule.durationOnly===true,flexiDuration:schedule.flexiDuration,dayType:schedule.dayType,
       breakMinutes:schedule.breakMinutes,breakPeriods:schedule.breakPeriods,flexibleBreakMinutes:schedule.flexibleBreakMinutes,otWindows:schedule.otWindows,
       includeGraceInLateness:schedule.rule?.includeGraceInLateness??false,includeGraceInEarlyOut:schedule.rule?.includeGraceInEarlyOut??false},selected.policy)};

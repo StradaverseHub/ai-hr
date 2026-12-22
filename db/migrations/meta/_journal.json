@@ -9040,6 +9040,13 @@
       "breakpoints": true
     },
     {
+      "idx": 13820,
+      "version": "7",
+      "when": 1795495010420,
+      "tag": "10420_overtime_rules_switch",
+      "breakpoints": true
+    },
+    {
       "idx": 13830,
       "version": "7",
       "when": 1795495010430,

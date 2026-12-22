@@ -7,7 +7,9 @@ import {shiftOvertimeWindowBounds,type ShiftOtWindowSpec} from './shift-ot-windo
 
 type Break={breakType?:ShiftBreakType;start:string;end:string;paid?:boolean;flexible?:boolean;flexibleMinutes?:number};
 export type PolicySchedulePlacement=
- |{state:'unavailable';authority:'sourceOnly';reason:'durationOwner'|'scheduleBoundaryUnavailable'|'unpositionedBreak'|'windowCountAttributionRequired'}
+ |{state:'unavailable';authority:'sourceOnly';reason:'durationOwner'|'scheduleBoundaryUnavailable'|'unpositionedBreak'|'windowCountAttributionRequired'
+   /** 94b2edd0 — a version-2 setting whose Overtime Pattern could not be resolved for the day: no overtime window is known. */
+   |'patternRulesUnavailable'}
  |{state:'known';authority:'sourceOnly';periodMinutes:4320;scheduled:AttendancePolicyInterval;
    unpaidWindows:AttendancePolicyInterval[];eligibilityWindows:AttendancePolicyInterval[];
    fixedClock:boolean;includeGraceInLateness:boolean;includeGraceInEarlyOut:boolean};

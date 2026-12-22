@@ -26,6 +26,7 @@ import {
 import { RuleForm } from '../../attendance-policy/rules/rule-form';
 import { WageDeductionsCard } from '@/components/schedule-wage-deductions';
 import {
+  scheduleGroupSectionHref,
   type ScheduleSectionKey,
 } from './sections';
 import { scheduleGroupEditPath } from '../../attendance-policy/schedule-panel';
@@ -35,8 +36,10 @@ import {
   saveScheduleGroupWeekAction,
   saveScheduleGroupOvertimeSettingAction,
 } from './actions';
-import { ScheduleOvertimeSettingFields } from '@/components/schedule-overtime-setting';
-import { scheduleOvertimeSettingProps } from './overtime-setting-props';
+import { ScheduleOvertimeOwnSettings, ScheduleOvertimeSettingFields } from '@/components/schedule-overtime-setting';
+import { scheduleOvertimeCanSave } from '@/lib/schedule-overtime-setting';
+import { OvertimeRulesSwitch } from './overtime-rules-switch';
+import { overtimeSwitchView, scheduleOvertimeSettingProps } from './overtime-setting-props';
 import { AttendanceSettingsNavigation } from '@/components/attendance-settings-navigation';
 import { ScheduleRotationEditor, StepMark } from '@/components/schedule-rotation-editor';
 import { getScheduleRotation, legacyOvertimePatternIdForRule, workingShiftSchedule } from '@/packs/attendance/service';
@@ -138,6 +141,7 @@ export async function ScheduleGroupSections({
   savedReceipt,
   clockCompanies = {canUseAll:false,group:[],companies:[]},
   canEditShared = true,
+  switchCompanyId,
 }: {
   s: SessionContext;
   rule: AttendanceRuleView;
@@ -152,6 +156,8 @@ export async function ScheduleGroupSections({
   savedReceipt?: string;
   clockCompanies?: ScheduleClockSettings;
   canEditShared?: boolean;
+  /** 94b2edd0 — `?switch=`: the company whose overtime rules are being switched over. Untrusted; checked by its owner. */
+  switchCompanyId?: string;
 }) {
   const t = await getTranslations('admin.scheduleConfig');
   const otWorkspace = await getTranslations('overtimePatterns');
@@ -475,19 +481,30 @@ export async function ScheduleGroupSections({
   // 2f803985 (round 2) — the Overtime Setting section itself, on Edit and View: written as dated policy
   // revisions per company, applied by Attendance from the start date and received by Payroll through the
   // existing policy execution and financial replay owners (ADR-0134).
-  const settingProps = await scheduleOvertimeSettingProps(s, rule.id, editing);
-  const settingBody = <Card className="space-y-3 p-4" data-schedule-overtime-setting-card="">
+  // 94b2edd0 — companies that still hold their own calculation rules are shown as saved, below the fields a save covers.
+  const setting = await scheduleOvertimeSettingProps(s, rule.id, editing);
+  const saving = editing && setting.fields !== null && scheduleOvertimeCanSave(setting.fields);
+  const settingBody = setting.fields && <Card className="space-y-3 p-4" data-schedule-overtime-setting-card="">
     <h3 className="font-semibold">{tos('title')}</h3>
-    <ScheduleOvertimeSettingFields {...settingProps}/>
-    {editing && <AttendanceSettingsSaveButton className={btnPrimary}>{tos('save')}</AttendanceSettingsSaveButton>}
+    <ScheduleOvertimeSettingFields {...setting.fields}/>
+    {saving && <AttendanceSettingsSaveButton className={btnPrimary}>{tos('save')}</AttendanceSettingsSaveButton>}
   </Card>;
+  const tsw = await getTranslations('overtimeRulesSwitch');
+  const switchView = switchCompanyId ? await overtimeSwitchView(s, switchCompanyId) : null;
   const overtime = <>
     <ErrorBanner message={bannerFor('overtime')}/>
-    {editing ? <AttendanceSettingsActionForm submitAction={saveScheduleGroupOvertimeSettingAction} data-attendance-save-scope=""
+    {switchView && (switchView.state === 'ready'
+      ? <OvertimeRulesSwitch view={switchView.view} closeHref={scheduleGroupSectionHref(rule.id, 'overtime')}/>
+      : <ErrorBanner message={switchView.code === 'tooManyPatterns' ? tsw('refused.tooManyPatterns') : tsw('refused.outside')}/>)}
+    {editing && settingBody ? <AttendanceSettingsActionForm submitAction={saveScheduleGroupOvertimeSettingAction} data-attendance-save-scope=""
       data-attendance-saved-receipt={savedSection === 'overtime' ? savedReceipt : undefined} className="space-y-6">
       <input type="hidden" name="ruleId" value={rule.id}/>
       {settingBody}
     </AttendanceSettingsActionForm> : settingBody}
+    {setting.own.length > 0 && <Card className="space-y-3 p-4" data-schedule-overtime-own-card="">
+      {!setting.fields && <h3 className="font-semibold">{tos('title')}</h3>}
+      <ScheduleOvertimeOwnSettings own={setting.own}/>
+    </Card>}
     <Card className="space-y-3 p-4" data-schedule-overtime-moved="">
       <h3 className="font-semibold">{t('sectionOvertime')}</h3>
       <p className="text-sm">{t('otMovedNote')}{' '}
