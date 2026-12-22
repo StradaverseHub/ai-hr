@@ -6,6 +6,8 @@
  * day type from the roster, and submitLeaveCreditRequest re-runs every check when the person submits. The date must be a
  * real calendar day not after today (the HR date owner's), the times well formed and different. No reason, no First
  * Schedule agreement and no other free text is ever read from the URL: the person types and ticks those on the form.
+ * 29246f3d Point 2 — the two times still have to be well formed for the link to count, and the form no longer uses them: it
+ * reads the times of the date from attendance.
  * Prefixed `credit*` because the retired register owned bare `from`/`to` on this path. Pure. */
 export type LeaveCreditPrefill=Readonly<{workedDate:string;claimStart:string;claimEnd:string}>;
 

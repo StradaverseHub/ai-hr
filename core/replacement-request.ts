@@ -291,10 +291,9 @@ export function workedDayKindForEmployment(ctx: SessionContext, employmentId: st
  * employee picks — is added HERE rather than inside the shared kernel read, where it would have cost a
  * query per row on every submission to answer a question no kernel path asks.
  *
- * Nothing this returns is an input to any figure. `shiftStart`, `actualClockIn` and `approvedOtPlan` are
- * what the row's Attendance panel prints; the credit is still derived from `shiftEnd` and
- * `actualClockOut` through `assessExtendedClaim`, with NULL passed for both on the three non-working day
- * types. Read-only and RLS-scoped, and NOT the control: submission and approval re-resolve all of it.
+ * Nothing this returns is an input to any figure the server keeps. `shiftStart`, `actualClockIn` and `approvedOtPlan`
+ * are what the row's Attendance panel prints, and `claim` is what an employee's two time cells print. Read-only and
+ * RLS-scoped, and NOT the control: submission and approval re-resolve all of it.
  */
 export type LeaveCreditExtendedDayView = {
   kind: ToilWorkedDayKind;
@@ -309,6 +308,9 @@ export type LeaveCreditExtendedDayView = {
   actualClockIn: string | null;
   actualClockOut: string | null;
   measuredExtendedMinutes: number;
+  /** 29246f3d Point 2 · the window an employee's claim on this date covers, read from attendance (or why it has none).
+   *  The form's two time cells print it. Submission and approval read it again for themselves. */
+  claim: AttendanceClaim;
   /**
    * The APPROVED overtime already on this date, or null. It pre-explains the refusal
    * `assertNoOvertimeClaimForDatesTx` hands this employee at submit; see core/credit-ot-overlap.ts for
@@ -324,7 +326,7 @@ export function extendedHoursDayForEmployment(
 ): Promise<LeaveCreditExtendedDayView> {
   return withTenant(ctx, async (tx) => {
     const day = await extendedHoursDayForEmploymentTx(tx, employmentId, date,ctx);
-    return { ...day, approvedOtPlan: await approvedOvertimeForDateTx(tx, employmentId, date) };
+    return { ...day, claim: attendanceClaimWindow(day), approvedOtPlan: await approvedOvertimeForDateTx(tx, employmentId, date) };
   });
 }
 
@@ -1363,9 +1365,9 @@ export async function listPendingReplacementLeaveRequests(
       .where(inArray(replacementLeaveRequestDate.requestId, heads.map((h) => h.id)))
       .orderBy(replacementLeaveRequestDate.workedDate).limit(5001);
     if(lines.length>5000)throw new ReplacementRequestInvalidError('Narrow the pending Replacement Credit review.');
-    // 29246f3d Point 2 — the lines whose stored window is no longer what attendance shows to this reader, in one
-    // statement. Only an attendance-timed line stores the clock-out it was read from as its own end, so what is left out
-    // here needs no second reading; the loop below asks each candidate's request which rule it was sent under.
+    // 29246f3d Point 2 — the lines whose stored window is not what attendance shows to this reader now, in one statement.
+    // A line left out needs no second reading. A line typed before the change can be a candidate too; the loop below asks
+    // each candidate's request which rule it was sent under, and a typed one keeps its times.
     const clock = (column: AnyPgColumn) => sql`left(${column}::text,5)`;
     const moved = await tx
       .select({ id: replacementLeaveRequestDate.id })
@@ -1402,7 +1404,8 @@ export async function listPendingReplacementLeaveRequests(
   const exactReviews=new Map<string,LeaveCreditClaimReview>(),legacyDays=new Set<string>();
   // Explicit concurrency bound = 1. No Promise.all or queued per-line pool transactions.
   // Cache only owner-proven results; the adapter's legacy early exit never evaluates a formula.
-  for(const request of pending){for(const line of request.dates){
+  for(const request of pending){
+    for(const line of request.dates){
     const dayKey=JSON.stringify([request.employmentId,line.workedDate]);
     const key=JSON.stringify([request.id,line.workedDate,line.fromTime,line.toTime]);
     const moved=movedLines.has(line);
@@ -1413,7 +1416,7 @@ export async function listPendingReplacementLeaveRequests(
     }
     const routeMismatch=review.basis==='formula'&&((line.sourceType==='extended_hours')!==(review.workedDayKind==='workday'));
     line.claimReview=review.basis==='formula'&&(routeMismatch||line.workedDayKind!==null&&review.workedDayKind!==line.workedDayKind)?{basis:'unavailable',reason:'stale'}:review;
-  }
+    }
     if(request.dates.some(line=>movedLines.has(line))){
       request.totalDays=round2(request.dates.reduce((sum,line)=>sum+(line.days??0),0));
       request.totalHours=round2(request.dates.reduce((sum,line)=>sum+(line.hours??0),0));

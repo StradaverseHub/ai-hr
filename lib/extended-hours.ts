@@ -113,8 +113,7 @@ function timeToMinutes(t: string | null | undefined): number {
  * not 300. That is the DEFINITION of the thing being claimed, not a check on the person claiming it.
  * THE CROSS-MIDNIGHT ROLL STAYS. An end BEFORE the start is read as the next day (+1440), which is what
  * extended hours after an evening shift look like. It is NOT read as a typo, because for THIS field a
- * reversed pair is the ordinary case rather than the mistake — unlike `minutesBetween` in
- * core/replacement-request.ts, which is a same-day hours claim and refuses one.
+ * reversed pair is the ordinary case rather than the mistake.
  *
  * ⚠️ r362 58424c7f — THE ROLL'S CONDITION IS NOW A NAMED, EXPORTED PREDICATE (`claimCrossesMidnight`), AND
  * THE ROLL ASKS IT RATHER THAN RE-SPELLING IT. The reporter asked for an end-before-start REFUSAL and did
