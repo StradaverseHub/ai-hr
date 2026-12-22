@@ -35,7 +35,7 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
  * summary and the team's settings (P1-6: one transaction, its dial and its members). Only goes down. */
 const BUDGET={transactions:3,statements:44};
 /** With own teams on (P4-3): the administrator's company context (the frame's cached read on a real page) and the teams. */
-const OWN_TEAMS_BUDGET={transactions:5,statements:50};
+const OWN_TEAMS_BUDGET={transactions:5,statements:47};
 /** No statement is sent once per company: the overview repeats one at most once per loop or month it shows. */
 const MAX_REPEATS=8;
 let b:Base,fixture:ScaleFixture;

@@ -116,8 +116,11 @@ describe('the New team form',()=>{
   expect(f.getByRole('alert')).toHaveTextContent('Give the team a name of up to 80 characters.');
   fireEvent.change(f.getByLabelText('Name'),{target:{value:'Month-end checks'}});
   fireEvent.change(f.getByLabelText('Job'),{target:{value:'Catch missing claims before payroll closes'}});
+  // What was written after a refusal is kept and checked again on the next press.
+  expect(f.getByLabelText('Name')).toHaveValue('Month-end checks');
+  expect(f.getByLabelText('Job')).toHaveValue('Catch missing claims before payroll closes');
   fireEvent.click(f.getByRole('button',{name:'Save team'}));
-  expect(f.getByRole('alert')).toHaveTextContent('Choose at least one loop.');
+  expect(await f.findByText('Choose at least one loop.')).toHaveAttribute('role','alert');
   expect(posts.create).not.toHaveBeenCalled();
   fireEvent.click(f.getByRole('checkbox',{name:'Offboarding'}));
   fireEvent.click(f.getByRole('checkbox',{name:'Pre-salary'}));

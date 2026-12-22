@@ -29,7 +29,7 @@ import {ownTeamsCompanyIds} from '../app/control-tower/teams/own-teams-scope';
 import {observeStatements} from './helpers/statement-observer';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 
-const MAX={create:24,edit:24,archive:22,read:2};
+const MAX={create:12,edit:12,archive:11,read:2};
 const SETTING=process.env.AIHR_OWN_TEAMS_COMPANIES;
 let b:Base,hr:string,one:string,worker:string;
 const group=()=>({...adminCtx(b),grants:[{role:'hr_admin' as const,companyId:null}]});
