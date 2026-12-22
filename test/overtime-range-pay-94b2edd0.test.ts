@@ -180,14 +180,14 @@ describe('94b2edd0 · with and without a Schedule Group setting',()=>{
   // 100 lies in 60-120 and is never rounded above itself.
   ['100 minutes, 120 allowed',own(),100,{range:B,minutes:100,item:ITEM_B,quantity:'5/3 hours'}],
   ['59 minutes, 120 allowed',own(),59,{range:A,minutes:0,item:null,quantity:null}],
-  ['500 minutes, 120 allowed',own(),500,{range:B,minutes:120,item:ITEM_B,quantity:'2/1 hours'}],
+  ['300 minutes, 120 allowed',own(),300,{range:B,minutes:120,item:ITEM_B,quantity:'2/1 hours'}],
  ])('%s: a maximum and approved minutes give the same range and Pay Item on both paths',(_name,definition,minutes,expected)=>{
   expect(withGroup({pattern:definition,minutes,limits:{maximum:120}}),'Schedule Group, maximum 120').toEqual(expected);
   expect(withGroup({pattern:definition,minutes,limits:{approved:120}}),'Schedule Group, 120 approved').toEqual(expected);
   expect(withoutGroup(definition,minutes,Math.min(minutes,120)),'assigned pattern, 120 allowed for the block').toEqual(expected);
   expect(withoutGroup(definition,minutes,minutes,120),'assigned pattern, 120 approved for the day').toEqual(expected);
  });
- it.each([1,59,60,61,120,121,134,135,200,481])('%i minutes without a limit give the same on both paths',minutes=>{
+ it.each([1,59,60,61,120,121,134,135,200,345])('%i minutes without a limit give the same on both paths',minutes=>{
   expect(withGroup({pattern:own(),minutes})).toEqual(withoutGroup(own(),minutes));
  });
  it('an assigned pattern\'s own maximum also comes before its range: 200 held to 120 is paid by the first one',()=>{

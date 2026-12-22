@@ -12,6 +12,7 @@ import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {setRestDay} from '../core/roster';
+import {resetProcessedBatch} from '../core/payroll';
 import {saveScheduleGroupControl} from '../core/schedule-group-controls';
 import {accrueToil,setToilPolicy} from '../core/toil';
 import {setStatutoryProfileMY} from '../localization/my/statutory';
@@ -59,7 +60,8 @@ async function recorded(employmentId:string,date:string){
    parts:parts.sort((x,y)=>x.sequence-y.sequence).map(part=>[part.calendarDate,part.dayClass,part.versionId,part.rawMinutes]),
    lines:lines.sort((x,y)=>x.sequence-y.sequence).map(line=>[line.componentId,line.quantityUnit,line.quantityNumerator+'/'+line.quantityDenominator,line.amountMinorUnits])}};
 }
-/** Sends the day to a new run and pays it. A refusal is part of the result, not a failure of the test. */
+/** Sends the day to a new run and pays it, then takes the run back to draft and works it out again. A refused transfer is part of the
+ * result, not a failure of the test. */
 async function pay(employmentId:string,date:string){
  const at=await recorded(employmentId,date),batch=await createBatch(ctx,{companyId:b.companyId,payPeriod:date.slice(0,7)});
  const transfer=await transferOvertimePatternToPayroll(ctx,{employmentId,date,expectedCalculationId:at.id,expectedSourceRevision:at.revision,batchId:batch.batchId,reason:REASON})
@@ -67,6 +69,7 @@ async function pay(employmentId:string,date:string){
  const cash=await withTenant(ctx,tx=>readPayrollOvertimePatternCashTx(tx,ctx,{batchId:batch.batchId}));
  const slip=async()=>{await generatePayslips(ctx,{batchId:batch.batchId});const [row]=await owner.db.select().from(s.payslip).where(and(eq(s.payslip.batchId,batch.batchId),eq(s.payslip.employmentId,employmentId)));return row.overtimePay;};
  const paid=await slip();
+ await resetProcessedBatch(ctx,{batchId:batch.batchId,reason:REASON});
  expect(await slip(),'the open run, worked out again').toBe(paid);
  return {transfer,cash:cash.lines.map(line=>[line.date,line.earningItemId,line.amountMinorUnits]),paid};
 }
@@ -110,11 +113,13 @@ describe('94b2edd0 · ranges from the clock to the payslip',()=>{
   expect((await recorded(employmentId,date)).result).toMatchObject({outcome:'ready',minutes:'120/1',lines:[[first,'hours','2/1','0']]});
   expect(await pay(employmentId,date)).toEqual({transfer:'transferred',cash:[[date,first,'8000']],paid:'80.00'});
  },240_000);
- it('minutes that no range covers keep the clocks and give neither minutes nor money',async()=>{
+ it('minutes that no range covers keep the clocks, and Payroll stops for them instead of paying nothing',async()=>{
   const item=await perHour('RANGE_H',40),date=day(source()),{employmentId}=await company({version:2,rows:[hours('0','60',item)]});
   await work(employmentId,date,'19:45:00');
   expect((await recorded(employmentId,date)).result).toMatchObject({outcome:'refused',transferable:false,lines:[]});
-  expect(await pay(employmentId,date)).toEqual({transfer:'refused: approval',cash:[],paid:'0.00'});
+  // As for a day that no pattern matches: the run waits until the day is put right.
+  const batch=await createBatch(ctx,{companyId:b.companyId,payPeriod:date.slice(0,7)});
+  await expect(generatePayslips(ctx,{batchId:batch.batchId})).rejects.toMatchObject({name:'OvertimePayrollError',code:'unavailable'});
   const [row]=await owner.db.select().from(s.attendance).where(and(eq(s.attendance.employmentId,employmentId),eq(s.attendance.attendanceDate,date)));
   expect([row.checkInAt,row.checkOutAt]).toEqual(['09:00:00','19:45:00']);
  },240_000);
