@@ -95,15 +95,22 @@ export async function refreshOvertimePatternDayTx(tx: Tx, ctx: SessionContext, p
 export async function endedRequestRecountsDayTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string;approved:boolean}):Promise<'datedSetting'|'olderCalculation'|null>{
  const day=await readOvertimeRefreshDayTx(tx,ctx,p);
  if(!day)return null;
- const [recorded]=await tx.select({refused:sql<boolean>`coalesce(${attendance.calcTrace}->'overtimePattern'->>'status'='refused',false)`,companyId:attendanceOvertimeSource.companyId})
-  .from(attendance).leftJoin(attendanceOvertimeSource,and(eq(attendanceOvertimeSource.tenantId,attendance.tenantId),eq(attendanceOvertimeSource.employmentId,attendance.employmentId),
-   eq(attendanceOvertimeSource.attendanceDate,attendance.attendanceDate))).where(eq(attendance.id,day.id)).limit(1);
- if(recorded?.companyId){
-  const company=(await provenCompanyDatesTx(tx,[{employmentId:p.employmentId,date:p.date}])).get(`${p.employmentId}|${p.date}`);
-  if(company?.companyId!==recorded.companyId)return null;
- }
+ const employers=await overtimeDayEmployersTx(tx,ctx,p);
+ if(employers.recorded!==employers.proven)return null;
  if((await recordedAttendanceGroupPolicyTx(tx,ctx,p)).state==='legacyApplication')return 'olderCalculation';
- return day.hasPattern&&(p.approved||recorded?.refused===true)?'datedSetting':null;
+ if(!day.hasPattern)return null;
+ if(p.approved)return 'datedSetting';
+ const [recorded]=await tx.select({refused:sql<boolean>`coalesce(${attendance.calcTrace}->'overtimePattern'->>'status'='refused',false)`}).from(attendance).where(eq(attendance.id,day.id)).limit(1);
+ return recorded?.refused===true?'datedSetting':null;
+}
+/** cd72cebb — the employer a day's overtime was recorded under, and the one proven for the date now; null where there is none. They
+ * differ after a transfer entered later with an earlier date. The record keeps its employer for good (0551), so nothing counts
+ * such a day again while they differ. */
+export async function overtimeDayEmployersTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string}):Promise<{recorded:string|null;proven:string|null}>{
+ const [source]=await tx.select({companyId:attendanceOvertimeSource.companyId}).from(attendanceOvertimeSource)
+  .where(and(eq(attendanceOvertimeSource.tenantId,ctx.tenantId),eq(attendanceOvertimeSource.employmentId,p.employmentId),eq(attendanceOvertimeSource.attendanceDate,p.date))).limit(1);
+ if(!source)return {recorded:null,proven:null};
+ return {recorded:source.companyId,proven:(await provenCompanyDatesTx(tx,[{employmentId:p.employmentId,date:p.date}])).get(`${p.employmentId}|${p.date}`)?.companyId??null};
 }
 /** A batch may omit only a proven legacy no-op. No decision/calculation is memoized: any
  * recorded marker/source, attested work, policy revision or formula candidate uses the exact

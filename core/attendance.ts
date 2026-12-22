@@ -25,7 +25,7 @@ import { attendanceClockPolicyEvidence, type ClockCalculationPolicy } from '../l
 import { fullFlexiIntervals, fullFlexiBreakMinutes, type ClosedClockInterval } from '../lib/full-flexi-time';
 import { exceptionRevisionOn } from '../lib/schedule-exception';
 import { lockPayrollForOwnAttendanceRemoval } from '../packs/payroll/service';
-import { OvertimeOwnerError, attendancePolicyPatternBindingTx, retainedAttendancePolicyPlanCancellationTx,attendancePolicyCompleteApprovedPlanSetTx,attendancePolicyPlanProtectionDatesTx, readOvertimeSettlementForDayTx, retainedAttestedPolicyCancellationTx, lockOvertimeDayForAttendanceWriteTx, attendancePolicyUnclockedWorkComparison, attendancePolicySystemEligibleMinutes, attendancePolicyTraceBinding, lockAttendancePolicyImportTx, attendancePolicyImportRoutesTx, clockPolicyTrace, recordedPolicyClockSourceTx, type AttendanceClockSourcePunch, attendancePolicyUncapturedRawDay, attendancePolicyRawInputTx, attendancePolicyRawDay, captureCanonicalOvertimePersonnelContextTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, endedRequestRecountsDayTx, formulaOvertimeForRowsTx, hasRecordedAttendanceGroupPolicyTx } from '../packs/attendance/service';
+import { OvertimeOwnerError, overtimeDayEmployersTx, attendancePolicyPatternBindingTx, retainedAttendancePolicyPlanCancellationTx,attendancePolicyCompleteApprovedPlanSetTx,attendancePolicyPlanProtectionDatesTx, readOvertimeSettlementForDayTx, retainedAttestedPolicyCancellationTx, lockOvertimeDayForAttendanceWriteTx, attendancePolicyUnclockedWorkComparison, attendancePolicySystemEligibleMinutes, attendancePolicyTraceBinding, lockAttendancePolicyImportTx, attendancePolicyImportRoutesTx, clockPolicyTrace, recordedPolicyClockSourceTx, type AttendanceClockSourcePunch, attendancePolicyUncapturedRawDay, attendancePolicyRawInputTx, attendancePolicyRawDay, captureCanonicalOvertimePersonnelContextTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, endedRequestRecountsDayTx, formulaOvertimeForRowsTx, hasRecordedAttendanceGroupPolicyTx } from '../packs/attendance/service';
 import { clockCommandContext } from '../lib/clock-command-context';
 import {resolveOwnClockEmployment} from './attendance-clock-subject';
 import { removalPreservesSequence } from '../lib/attendance-removal';
@@ -7185,12 +7185,16 @@ async function withdrawsOutdatedAutoPlanTx(tx: Tx, ctx: SessionContext, plan: ty
  * cd72cebb — what withdrawing an approved overtime plan does to its day, for HR about to do it. `filedAgain`: the plan is an auto
  * plan, out of date, and its start is still ahead, so the job files a new one for approval. `newRequest`: the setting of the day
  * pays by request, so its overtime is paid only after a new overtime request is approved; `tooOld` when Overtime Backdate Control
- * already refuses one for that date. Null when the day's overtime does not wait for a request.
+ * already refuses one for that date. `movedAway`: the day was recorded under the employer before a transfer entered later with an
+ * earlier date, so neither the withdrawal nor a new request makes its overtime payable. Null when the day's overtime does not
+ * wait for a request.
  */
-export type PlanWithdrawalEffect = { outcome: 'filedAgain' | 'newRequest'; tooOld: { limitDays: number; earliestDate: string } | null };
+export type PlanWithdrawalEffect = { outcome: 'filedAgain' | 'newRequest' | 'movedAway'; tooOld: { limitDays: number; earliestDate: string } | null };
 export async function planWithdrawalEffectTx(tx: Tx, ctx: SessionContext, plan: typeof attendanceCorrection.$inferSelect): Promise<PlanWithdrawalEffect | null> {
   if (plan.status !== 'approved' || !plan.plannedStartTime || plan.requestedOtMinutes === null || plan.proposedCheckIn || plan.proposedCheckOut || plan.clockChanges) return null;
   const day = { employmentId: plan.employmentId, date: plan.attendanceDate };
+  const employers = await overtimeDayEmployersTx(tx, ctx, day);
+  if (employers.proven && employers.recorded !== employers.proven) return { outcome: 'movedAway', tooOld: null };
   if ((instantFromKualaLumpurLocal(`${day.date}T${plan.plannedStartTime.slice(0, 5)}`) ?? 0) > Date.now() && await withdrawsOutdatedAutoPlanTx(tx, ctx, plan))
     return { outcome: 'filedAgain', tooOld: null };
   const context = await attendancePolicyExecutionContextTx(tx, ctx, day);

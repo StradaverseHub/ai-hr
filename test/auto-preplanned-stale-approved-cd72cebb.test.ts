@@ -21,6 +21,7 @@ import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {OvertimeBackdateNotAllowedError,cancelPlannedOvertime} from '../core/attendance';
 import {attendanceApplicationDetail} from '../core/attendance-application-history';
+import {createMovementEvent,editMovementEvent,movementHistory} from '../core/movement';
 import {closeAll,migrateTestDb,owner,type Base} from './harness';
 import {autoPlansOf,clockAt,drain,employeeCtx,planOn,runNightly,switchOff,switchOn,type Approver} from './helpers/auto-preplanned-fixture';
 import {PAID,approveBy,closedRunOf,journeyBase,journeySteps,markOf,moveTo,payableWorker,requestOvertime,weekShiftIn} from './helpers/auto-preplanned-journey';
@@ -61,7 +62,8 @@ describe('after a change of the Overtime Setting',()=>{
   expect(await heldBy(batch)).toEqual([['Fictional Ahead',date,['withdraw','correct']]]);
   expect(await effectOf(plan.id)).toEqual({outcome:'filedAgain',tooOld:null});
   await withdraw(plan.id);
-  expect((await drain(b)).result).toMatchObject({trigger:'rules',created:1,refused:0,outdated:0});
+  // This date, and the two days the next fourteen have gained since the job last ran.
+  expect((await drain(b)).result).toMatchObject({trigger:'rules',created:3,refused:0,outdated:0});
   const again=planOn(await live(who.employmentId,date),date,'pending');
   expect(again.id).not.toBe(plan.id);
   // It is a plan like any other: it waits for its approver, and only its approval is paid.
@@ -177,6 +179,31 @@ describe('after a move to another company',()=>{
   expect(await paid(who,date,batch,next.companyId)).toBe('0.00');
   await approveBy(next.approver,await requestOvertime(b,who,date));
   expect(await paid(who,date,batch,next.companyId)).toBe(PAID);
+ },300_000);
+
+ it('clocked before the backdated transfer was entered: both runs say to change the transfer, no step that is refused, and that step frees the day',async()=>{
+  await intersect();
+  const date=day(4),{who,plan}=await withApprovedPlan('Fictional Clocked Before',date);
+  onDay(2);await intersect();await drain(b);await clocked(who.employmentId,date);
+  onDay(5);
+  const transfer={employmentId:who.employmentId,kind:'entityTransfer',companyId:next.companyId,departmentId:next.departmentId};
+  await createMovementEvent(ctx,{...transfer,effectiveDate:day(3)});
+  const runs=[await runOf(date),await runOf(date,next.companyId)];
+  for(const run of runs)expect(await heldBy(run)).toEqual([['Fictional Clocked Before',date,['moved']]]);
+  expect(await effectOf(plan.id)).toEqual({outcome:'movedAway',tooOld:null});
+  // The steps named for other days are refused for this one (0551), which is why none of them is named.
+  await expect(withdraw(plan.id)).rejects.toMatchObject({code:'stale'});
+  await expect(steps.saveDay(who.employmentId,date)).rejects.toMatchObject({code:'stale'});
+  // HR changes the date of the transfer to the day after. The day belongs to the former company again, and is freed like any other.
+  const moved=(await movementHistory(ctx,who.employmentId)).find(row=>row.kind==='entityTransfer')!;
+  await editMovementEvent(ctx,{...transfer,movementId:moved.id,effectiveDate:day(5),reason:'Fictional later date'});
+  expect(await heldBy(runs[0])).toEqual([['Fictional Clocked Before',date,['withdraw']]]);
+  expect(await effectOf(plan.id)).toEqual({outcome:'newRequest',tooOld:null});
+  await withdraw(plan.id);await approveBy(next.approver,await requestOvertime(b,who,date));
+  expect(await paid(who,date,runs[0])).toBe(PAID);
+  expect(await heldBy(runs[1])).toBeNull();
+  const [slip]=await owner.db.select({overtime:schema.payslip.overtimePay}).from(schema.payslip).where(and(eq(schema.payslip.batchId,runs[1]),eq(schema.payslip.employmentId,who.employmentId)));
+  expect(slip.overtime,'the new company pays its own days and none of this overtime').toBe('0.00');
  },300_000);
 });
 

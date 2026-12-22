@@ -26,7 +26,7 @@ import type React from 'react';
 import Page from '../app/attendance/application-history/[id]/page';
 
 const id='00000000-0000-4000-8000-0000000000a1';
-type Effect={outcome:'filedAgain'|'newRequest';tooOld:{limitDays:number;earliestDate:string}|null}|null;
+type Effect={outcome:'filedAgain'|'newRequest'|'movedAway';tooOld:{limitDays:number;earliestDate:string}|null}|null;
 async function note(planWithdrawal:Effect,canCancel=true){
  service.attendanceApplicationDetail.mockResolvedValue({application:{id,status:'approved',attendanceDate:'2027-02-04',createdAt:new Date('2027-02-01T01:00:00Z'),reason:'Auto Pre-Planned Overtime',proposedCheckIn:null,proposedCheckOut:null},
   employee:'Siti Fictional',employeeCode:'FIC-001',company:'Fictional A Sdn Bhd',applicationType:'self_overtime',workflow:null,hasAttachment:false,canDecide:false,canReassign:false,canCancel,events:[],planWithdrawal});
@@ -46,15 +46,19 @@ describe('next to Withdraw on an approved overtime plan',()=>{
   expect(await note({outcome:'newRequest',tooOld:{limitDays:3,earliestDate:'2027-02-05'}})).toEqual({outcome:'newRequest',
    text:`${waits} The group’s Overtime Backdate Control allows requests for the last 3 days only, from 05-Feb-2027, so a request for this date is refused.`});
  });
+ it('says that withdrawing changes nothing for a day clocked under the earlier company, and what does',async()=>{
+  expect(await note({outcome:'movedAway',tooOld:null})).toEqual({outcome:'movedAway',text:'This day was clocked under the earlier company, before a transfer with an earlier date was entered. Payroll cannot use its overtime, and withdrawing this plan does not change that. '
+   +'First change the transfer’s Effective Date to a later day, or roll the transfer back, in Employment History.'});
+ });
  it('says nothing for another application, nor to someone who may not withdraw it',async()=>{
   expect(await note(null)).toBeNull();cleanup();
   expect(await note({outcome:'newRequest',tooOld:null},false)).toBeNull();
  });
  it.each(Object.keys(catalogues))('has every sentence in %s',async locale=>{
   language.current=locale;
-  const [filed,waits,late]=[await note({outcome:'filedAgain',tooOld:null}),(cleanup(),await note({outcome:'newRequest',tooOld:null})),(cleanup(),await note({outcome:'newRequest',tooOld:{limitDays:3,earliestDate:'2027-02-05'}}))];
+  const [moved,filed,waits,late]=[await note({outcome:'movedAway',tooOld:null}),(cleanup(),await note({outcome:'filedAgain',tooOld:null})),(cleanup(),await note({outcome:'newRequest',tooOld:null})),(cleanup(),await note({outcome:'newRequest',tooOld:{limitDays:3,earliestDate:'2027-02-05'}}))];
   expect(late?.text.startsWith(waits?.text??'missing')).toBe(true);
   expect(late?.text).toContain('05-Feb-2027');expect(late?.text).toContain('3');
-  if(locale!=='en')for(const [shown,key] of [[filed,'filedAgain'],[waits,'newRequest']] as const)expect(shown?.text).not.toBe(en.attendanceHistory.planWithdrawal[key]);
+  if(locale!=='en')for(const [shown,key] of [[filed,'filedAgain'],[waits,'newRequest'],[moved,'movedAway']] as const)expect(shown?.text).not.toBe(en.attendanceHistory.planWithdrawal[key]);
  });
 });

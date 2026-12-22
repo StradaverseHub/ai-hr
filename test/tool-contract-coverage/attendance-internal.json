@@ -162,6 +162,7 @@
  "otSplitTotal",
  "otherRateFromTrace",
  "overtimeCalculationRows",
+ "overtimeDayEmployersTx",
  "overtimePlanChecklistBundleSql",
  "overtimePlanChecklistFromBundle",
  "overtimeRulesSwitchView",

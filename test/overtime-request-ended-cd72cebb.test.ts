@@ -13,6 +13,7 @@ import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vit
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {cancelPlannedOvertime} from '../core/attendance';
+import {createMovementEvent,movementHistory,reverseMovementEvent} from '../core/movement';
 import {OvertimeOwnerError} from '../packs/attendance/overtime-patterns';
 import {generatePayslips} from '../packs/payroll/service';
 import {closeAll,migrateTestDb,owner,type Base} from './harness';
@@ -29,10 +30,10 @@ vi.mock('../packs/attendance/overtime-calculation',async original=>{
  }};
 });
 
-let b:Base,ctx:SessionContext,approver:Approver,ruleId:string,shiftId:string,steps:ReturnType<typeof journeySteps>;
+let b:Base,ctx:SessionContext,approver:Approver,ruleId:string,shiftId:string,next:Awaited<ReturnType<typeof journeyBase>>['next'],steps:ReturnType<typeof journeySteps>;
 beforeAll(migrateTestDb);
 afterAll(closeAll);
-beforeEach(async()=>{const at=await journeyBase();({b,ctx,approver,ruleId,shiftId}=at);steps=journeySteps(at);});
+beforeEach(async()=>{const at=await journeyBase();({b,ctx,approver,ruleId,shiftId,next}=at);steps=journeySteps(at);});
 afterEach(()=>{vi.useRealTimers();count.refuse=null;count.calls=0;});
 
 const intersect:typeof steps.intersect=over=>steps.intersect(over),clocked:typeof steps.clocked=(...p)=>steps.clocked(...p),saveDay:typeof steps.saveDay=(...p)=>steps.saveDay(...p);
@@ -96,6 +97,24 @@ describe('ending a request that waited on a day already worked',()=>{
   expect(await Promise.all(waiting.map(({id})=>statusOf(id)))).toEqual(['rejected','cancelled']);
   expect(await marks(waiting,date)).toEqual(['refused','refused']);
   expect((await owner.db.select({at:schema.payrollBatch.needsRecalcAt}).from(schema.payrollBatch).where(eq(schema.payrollBatch.id,batch)))[0].at).toBeNull();
+ },300_000);
+
+ it('a day clocked under the earlier company, before a backdated transfer was entered, stays as it is until the transfer is rolled back',async()=>{
+  await intersect();
+  const date=day(2),waiting=await twoWaiting(date);
+  for(const {who} of waiting)await createMovementEvent(ctx,{employmentId:who.employmentId,kind:'entityTransfer',effectiveDate:date,companyId:next.companyId,departmentId:next.departmentId});
+  await rejectBy(approver,waiting[0].id);await withdraw(waiting[1].id);
+  expect(await Promise.all(waiting.map(({id})=>statusOf(id)))).toEqual(['rejected','cancelled']);
+  expect(await marks(waiting,date)).toEqual(['refused','refused']);
+  const batch=await runOf(date);
+  expect(await heldBy(batch)).toEqual([['Fictional A Auto Plan',date,['moved']],['Fictional B Own Request',date,['moved']]]);
+  for(const {who} of waiting){
+   const moved=(await movementHistory(ctx,who.employmentId)).find(row=>row.kind==='entityTransfer')!;
+   await reverseMovementEvent(ctx,{employmentId:who.employmentId,movementId:moved.id,reason:'Fictional wrong transfer'});
+   await saveDay(who.employmentId,date);
+  }
+  expect(await marks(waiting,date)).toEqual(['recorded','recorded']);
+  expect(await heldBy(batch)).toBeNull();
  },300_000);
 
  it.each([

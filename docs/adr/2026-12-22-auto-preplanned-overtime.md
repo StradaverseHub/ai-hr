@@ -80,13 +80,17 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
     and dates and counts the rest. The run's result page reads them through `app.payroll_run_review` (7100), restated in 10460
     with that one field added, so the names reach only a reader who administers that company's payroll. Each day shown carries what
     frees it: decide the waiting request, withdraw the approved plan made under an earlier Overtime Setting or employer, or correct
-    the missing clock time (`packs/attendance/held-overtime-remedies.ts`). A day no record explains is told all three, and that saving the day counts it again.
+    the missing clock time (`packs/attendance/held-overtime-remedies.ts`). A day clocked before a transfer with an earlier date was
+    entered keeps its record under the former employer (0551), and every one of those steps is refused for it or changes nothing.
+    Only the transfer frees it, so the text names that alone: change its Effective Date to a later day, or roll it back. A day no
+    record explains is told the first three, and that saving the day counts it again.
 17. **An overtime request that ends counts its day again.** Until now only a plan filed under an Auto setting that pays by
     approval did. Withdrawing any other approved request left the day refused, or on the older calculation; and a request that still
     waited on a day already worked made the day refused, which stayed so after the request was rejected or withdrawn. Either way the
     payroll run was held with nothing left to decide. The day is now counted again in the transaction that ends the request:
     withdrawing an approved request keeps the locks and refusals the Auto case already had (a closed payroll month, a settlement, a
-    Replacement Credit), while ending a request that only waited never fails because of them and then leaves the day as it is.
+    Replacement Credit), while ending a request that only waited never fails because of them, nor because the calculation itself is refused: the count
+    runs in a savepoint of its own, and the day is then left as it is.
     This changes every overtime request, not only auto plans. Two days are not counted: one first counted for another employer, whose
     source never changes (0551), and one whose request is rejected by an approver who may not correct the employee's attendance,
     because a rejection opens no write authority (0592). HR counts the second by saving the day in Attendance Records; the held text

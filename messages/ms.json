@@ -12240,6 +12240,7 @@
       "decide": "Buat keputusan bagi permohonan kerja lebih masa yang masih menunggu: {names}.",
       "withdraw": "Tarik balik rancangan kerja lebih masa yang diluluskan di bawah Tetapan Kerja Lebih Masa atau [[legalEntity.oneLower]] terdahulu: {names}. Selepas itu, kerja lebih masanya dibayar hanya apabila permohonan baharu diluluskan.",
       "correct": "Betulkan masa masuk atau masa keluar yang tiada: {names}.",
+      "moved": "Dalam Sejarah Pekerjaan, ubah Tarikh Berkuat Kuasa pemindahan itu ke hari yang lebih lewat, atau batalkan pemindahan itu: {names}. Kehadiran ini direkodkan di bawah [[legalEntity.oneLower]] terdahulu, dan Gaji tidak dapat menggunakan kerja lebih masanya selagi pemindahan itu bermula pada atau sebelum tarikh tersebut.",
       "any": "Bagi {names}: buat keputusan bagi permohonan kerja lebih masa yang menunggu, tarik balik rancangan yang diluluskan di bawah Tetapan Kerja Lebih Masa atau [[legalEntity.oneLower]] terdahulu, atau betulkan kehadirannya. Jika tiada satu pun berkenaan, buka hari itu di Rekod Kehadiran dan simpan dengan sebab: hari itu akan dikira semula.",
       "andMore": " dan {n} lagi",
       "moreDays": "{n} hari lagi"
@@ -32241,6 +32242,7 @@
     "planWithdrawal": {
       "filedAgain": "Rancangan ini dibuat di bawah Tetapan Kerja Lebih Masa atau [[legalEntity.oneLower]] terdahulu. Selepas anda menariknya balik, rancangan baharu bagi tarikh ini difailkan secara automatik untuk kelulusan.",
       "newRequest": "Selepas anda menarik balik rancangan ini, kerja lebih masa tarikh ini tidak dibayar sehingga permohonan kerja lebih masa baharu baginya dihantar dan diluluskan.",
+      "movedAway": "Kehadiran hari ini direkodkan di bawah [[legalEntity.oneLower]] terdahulu, sebelum pemindahan dengan tarikh lebih awal dimasukkan. Gaji tidak dapat menggunakan kerja lebih masanya, dan menarik balik rancangan ini tidak mengubahnya. Ubah dahulu Tarikh Berkuat Kuasa pemindahan itu ke hari yang lebih lewat, atau batalkan pemindahan itu, dalam Sejarah Pekerjaan.",
       "tooOld": "Kawalan Tarikh Terdahulu Kerja Lebih Masa kumpulan hanya membenarkan permohonan bagi {days} hari yang lepas, dari {date}, jadi permohonan bagi tarikh ini ditolak."
     },
     "cancelApplication": "Batalkan permohonan",

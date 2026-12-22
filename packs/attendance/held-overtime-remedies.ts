@@ -1,6 +1,9 @@
 /**
  * Board cd72cebb (second review, item 1) — what frees an overtime day that holds a payroll run. The day's recorded result is
- * refused; this says which of the three things HR can do fits it, from the same records the refusal came from:
+ * refused; this says which of the things HR can do fits it, from the same records the refusal came from:
+ *  - 'moved'    the day was recorded under another employer than the one proven for it now: a transfer entered later with an
+ *               earlier date. Its overtime source keeps the employer it was recorded under (0551), so every step below is refused
+ *               or changes nothing, and none of them is named;
  *  - 'decide'   an overtime request of the day still waits for a decision;
  *  - 'withdraw' an approved overtime plan of the day is bound to another employer or another dated Overtime Setting than the one
  *               in force for the day (policy-plan-input.ts refuses it as policyBindingUnavailable). A plan older than the first
@@ -23,10 +26,10 @@ export async function heldOvertimeRemediesTx(tx:Tx,ctx:SessionContext,days:reado
   return {employmentId,date,companyId:company?.companyId&&!company.reason?company.companyId:null};
  });
  const rows=await tx.execute<{employment_id:string;date:string}&Record<OvertimeHeldRemedy,boolean|null>>(sql`
-  select d."employmentId" as employment_id,d.date::text as date,
-   coalesce(chosen.by_request,false) and exists(select 1 from public.attendance_correction c where c.tenant_id=a.tenant_id and c.employment_id=a.employment_id
+  select d."employmentId" as employment_id,d.date::text as date,recorded.elsewhere as moved,
+   not recorded.elsewhere and coalesce(chosen.by_request,false) and exists(select 1 from public.attendance_correction c where c.tenant_id=a.tenant_id and c.employment_id=a.employment_id
      and c.attendance_date=a.attendance_date and c.requested_ot_minutes is not null and c.status='pending') as decide,
-   coalesce(chosen.by_request,false) and exists(select 1 from public.attendance_correction
+   not recorded.elsewhere and coalesce(chosen.by_request,false) and exists(select 1 from public.attendance_correction
      left join public.attendance_policy_request_contract on attendance_policy_request_contract.correction_id=attendance_correction.id
       and attendance_policy_request_contract.tenant_id=attendance_correction.tenant_id
      where attendance_correction.tenant_id=a.tenant_id and attendance_correction.employment_id=a.employment_id and attendance_correction.attendance_date=a.attendance_date
@@ -34,9 +37,11 @@ export async function heldOvertimeRemediesTx(tx:Tx,ctx:SessionContext,days:reado
       and (attendance_policy_request_contract.company_id is distinct from chosen.company_id
        or attendance_policy_request_contract.policy_binding->>'revisionId' is distinct from chosen.id::text)
       and not ${legacyAttendancePolicyAdmissionSql(ctx,{companyId:sql`chosen.company_id`,ruleId:sql`chosen.rule_id`,date:sql`a.attendance_date`})}) as withdraw,
-   a.attested_work_correction_id is null and (a.check_in_at is null or a.check_out_at is null) as correct
+   not recorded.elsewhere and a.attested_work_correction_id is null and (a.check_in_at is null or a.check_out_at is null) as correct
   from jsonb_to_recordset(${JSON.stringify(points)}::jsonb) as d("employmentId" uuid,date date,"companyId" uuid)
   join public.attendance a on a.tenant_id=${ctx.tenantId}::uuid and a.employment_id=d."employmentId" and a.attendance_date=d.date
+  cross join lateral (select exists(select 1 from public.attendance_overtime_source o where o.tenant_id=a.tenant_id and o.employment_id=a.employment_id
+     and o.attendance_date=a.attendance_date and o.company_id<>d."companyId") as elsewhere) recorded
   left join lateral (select r.id,r.company_id,r.rule_id,
      r.policy#>>'{overtime,enabled}'='true' and (r.policy#>>'{overtime,approval}'='manual' or r.policy#>>'{overtime,autoMethod}'<>'actual') as by_request
     from public.attendance_group_policy_revision r where r.tenant_id=a.tenant_id and r.company_id=d."companyId"

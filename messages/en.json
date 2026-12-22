@@ -12240,6 +12240,7 @@
       "decide": "Decide the waiting overtime request: {names}.",
       "withdraw": "Withdraw the approved overtime plan made under an earlier Overtime Setting or [[legalEntity.oneLower]]: {names}. Its overtime is then paid only after a new overtime request is approved.",
       "correct": "Correct the missing clock-in or clock-out: {names}.",
+      "moved": "In Employment History, change the transfer’s Effective Date to a later day, or roll the transfer back: {names}. This attendance was recorded under the earlier [[legalEntity.oneLower]], and Payroll cannot use its overtime while the transfer starts on or before that date.",
       "any": "For {names}: decide any waiting overtime request, withdraw any approved overtime plan made under an earlier Overtime Setting or [[legalEntity.oneLower]], or correct the attendance. If none of these applies, open the day in Attendance Records and save it with a reason: that counts it again.",
       "andMore": " and {n} more",
       "moreDays": "{n, plural, one {# more day} other {# more days}}"
@@ -32241,6 +32242,7 @@
     "planWithdrawal": {
       "filedAgain": "This plan was made under an earlier Overtime Setting or [[legalEntity.oneLower]]. After you withdraw it, a new plan for this date is filed for approval automatically.",
       "newRequest": "After you withdraw this plan, the overtime of this date is not paid until a new overtime request for it is submitted and approved.",
+      "movedAway": "This day was clocked under the earlier [[legalEntity.oneLower]], before a transfer with an earlier date was entered. Payroll cannot use its overtime, and withdrawing this plan does not change that. First change the transfer’s Effective Date to a later day, or roll the transfer back, in Employment History.",
       "tooOld": "The group’s Overtime Backdate Control allows requests for the last {days, plural, one {# day} other {# days}} only, from {date}, so a request for this date is refused."
     },
     "cancelApplication": "Cancel application",

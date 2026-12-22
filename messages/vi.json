@@ -12240,6 +12240,7 @@
       "decide": "Quyết định yêu cầu làm thêm giờ còn đang chờ: {names}.",
       "withdraw": "Rút kế hoạch làm thêm giờ đã duyệt theo Cài đặt làm thêm giờ hoặc [[legalEntity.oneLower]] trước đây: {names}. Sau đó, giờ làm thêm này chỉ được trả khi có yêu cầu mới được duyệt.",
       "correct": "Sửa giờ vào hoặc giờ ra còn thiếu: {names}.",
+      "moved": "Trong Lịch sử làm việc, đổi Ngày hiệu lực của lần điều chuyển sang ngày muộn hơn, hoặc hoàn tác lần điều chuyển: {names}. Chấm công này được ghi theo [[legalEntity.oneLower]] trước đây, và Bảng lương không dùng được giờ làm thêm của ngày đó khi lần điều chuyển có hiệu lực vào hoặc trước ngày đó.",
       "any": "Với {names}: quyết định yêu cầu làm thêm giờ đang chờ, rút kế hoạch đã duyệt theo Cài đặt làm thêm giờ hoặc [[legalEntity.oneLower]] trước đây, hoặc sửa chấm công. Nếu không có trường hợp nào phù hợp, hãy mở ngày đó trong Hồ sơ chấm công và lưu kèm lý do: ngày đó sẽ được tính lại.",
       "andMore": " và {n} ngày khác",
       "moreDays": "{n} ngày khác"
@@ -32241,6 +32242,7 @@
     "planWithdrawal": {
       "filedAgain": "Kế hoạch này được lập theo Cài đặt làm thêm giờ hoặc [[legalEntity.oneLower]] trước đây. Sau khi bạn rút, hệ thống tự động nộp kế hoạch mới cho ngày này để duyệt.",
       "newRequest": "Sau khi bạn rút kế hoạch này, giờ làm thêm của ngày này không được trả cho đến khi có yêu cầu làm thêm giờ mới được nộp và được duyệt.",
+      "movedAway": "Chấm công của ngày này được ghi theo [[legalEntity.oneLower]] trước đây, trước khi nhập lần điều chuyển có ngày sớm hơn. Bảng lương không dùng được giờ làm thêm của ngày này, và việc rút kế hoạch không thay đổi điều đó. Trước hết, trong Lịch sử làm việc, hãy đổi Ngày hiệu lực của lần điều chuyển sang ngày muộn hơn, hoặc hoàn tác lần điều chuyển.",
       "tooOld": "Kiểm soát đăng ký làm thêm hồi tố của nhóm chỉ cho phép yêu cầu trong {days} ngày gần đây, từ {date}, nên yêu cầu cho ngày này sẽ bị từ chối."
     },
     "cancelApplication": "Hủy đơn",
