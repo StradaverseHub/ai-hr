@@ -525,8 +525,9 @@ describe('r389 · every credit status, read as the system stored it', () => {
     // A withdrawal is dated by its cancellation event's occurred_at (PostgreSQL's now()), read back from PostgreSQL.
     expect(by(w.rCan)).toMatchObject({ approvalStatus: 'cancelled', credit: null, decidedOn: await eventHrDay(w.rCan, 'replacement-leave-request.cancelled') });
 
-    // The attendance snapshot is the stored one: a rest-day claim has no shift end or clock-out to store.
-    expect(by(w.rPend)).toMatchObject({ shiftEnd: null, actualClockOut: null });
+    // The attendance snapshot is the stored one: a rest-day claim has no shift end to store. 29246f3d Point 2 — it does
+    // store the clock-out its window was read from (null here before, when the window was typed).
+    expect(by(w.rPend)).toMatchObject({ shiftEnd: null, actualClockOut: '16:00:00' });
   });
 
   it('filters, Clear, newest first, tab counts over the filtered set, Credit Status → Approved', async () => {

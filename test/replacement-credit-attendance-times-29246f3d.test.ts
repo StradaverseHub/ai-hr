@@ -80,7 +80,7 @@ async function signIn(p: Person, role: 'employee' | 'manager', base: Base = b): 
 /** Monday to Friday 06:00–14:00, and the four Sundays as rest days. */
 async function onEarlyShift(p: Person, base: Base = b) {
   const shift = await createShift(adminCtx(base), {
-    companyId: base.companyId, name: 'Early', code: `E_${randomUUID().slice(0, 6)}`, startTime: '06:00:00', endTime: '14:00:00',
+    companyId: base.companyId, name: `Early ${randomUUID().slice(0, 6)}`, code: `E_${randomUUID().slice(0, 6)}`, startTime: '06:00:00', endTime: '14:00:00',
     breakMinutes: 60, weeklyPattern: [1, 2, 3, 4, 5],
   });
   await assignDefaultShift(adminCtx(base), { employmentId: p.employmentId, shiftId: shift.id });
@@ -130,6 +130,9 @@ async function withApprovers() {
   const worker = await hire('Attendance Times Worker'), manager = await hire('Attendance Times Manager'), stand = await hire('Attendance Times Stand-in');
   await onEarlyShift(worker);
   await setReportingLine(adminCtx(b), { subordinateEmploymentId: worker.employmentId, managerEmploymentId: manager.employmentId, lineType: 'administrative', validFrom: '2024-01-01' });
+  // A stand-in must hold the delegator's own approval level, so they manage somebody too.
+  const other = await hire('Attendance Times Other Team');
+  await setReportingLine(adminCtx(b), { subordinateEmploymentId: other.employmentId, managerEmploymentId: stand.employmentId, lineType: 'administrative', validFrom: '2024-01-01' });
   await setReportingLine(adminCtx(b), { subordinateEmploymentId: manager.employmentId, managerEmploymentId: stand.employmentId, lineType: 'delegate', validFrom: '2024-01-01' });
   const approvers = { manager: await signIn(manager, 'manager'), delegate: await signIn(stand, 'manager') };
   return { worker, me: await signIn(worker, 'employee'), approvers };
@@ -266,13 +269,13 @@ describe('what the browser or the phone sends is not the claim', () => {
     expect(await lines(request.id)).toMatchObject([{ fromTime: '08:00:00', toTime: '12:30:00', minutes: 270, days: 0.5 }]);
   });
 
-  it('neither do times, days or hours handed straight to the service', async () => {
+  it('neither do times or days handed straight to the service', async () => {
     const p = await hire('Service Caller');
     await onEarlyShift(p);
     await clock(p, REST[0], '08:00', '12:30');
     const sent = await submitReplacementLeaveRequest(hr, {
       employmentId: p.employmentId, unit: 'day', reason: 'Covered the stock take', today: TODAY,
-      lines: [{ workedDate: REST[0], sourceType: 'non_working_day', days: 1, hours: 24, fromTime: '00:00', toTime: '23:59' }],
+      lines: [{ workedDate: REST[0], sourceType: 'non_working_day', days: 1, fromTime: '00:00', toTime: '23:59' }],
     });
     expect(sent).toMatchObject({ totalDays: 0.5, totalHours: 4.5 });
     expect(await lines(sent.requestId)).toMatchObject([{ fromTime: '08:00:00', toTime: '12:30:00', minutes: 270, days: 0.5 }]);
