@@ -2,13 +2,13 @@
  * date, and the one decision the background job takes for one employee and one day. No database. */
 import {describe,expect,it} from 'vitest';
 import {AUTO_PREPLANNED_HORIZON_DAYS,AUTO_PREPLANNED_WITHDRAWALS,autoOvertimeOn,autoPlanAction,autoPreplannedReason,autoPreplannedWithdrawalCause,autoPreplannedWithdrawalReason,
- isAutoPreplannedRunResult,type AutoOvertimeRevision,type AutoPlanDay,type AutoPlanRow} from '../lib/auto-preplanned-overtime';
+ isAutoPreplannedRunResult,mayWaitSideBySide,type AutoOvertimeRevision,type AutoPlanDay,type AutoPlanRow} from '../lib/auto-preplanned-overtime';
 
 const DAY='00000000-0000-4000-8000-00000000000a',NIGHT='00000000-0000-4000-8000-00000000000b';
 const on=(revision:number,effectiveFrom:string,startTime='16:00',endTime='19:00'):AutoOvertimeRevision=>({revision,effectiveFrom,enabled:true,startTime,endTime});
 const off=(revision:number,effectiveFrom:string):AutoOvertimeRevision=>({revision,effectiveFrom,enabled:false,startTime:null,endTime:null});
 const day=(over:Partial<AutoPlanDay>={}):AutoPlanDay=>({proven:true,working:true,employed:true,onLeave:false,shiftId:DAY,setting:on(1,'2027-02-01'),...over});
-const auto=(over:Partial<AutoPlanRow>={}):AutoPlanRow=>({id:'auto',autoShiftId:DAY,status:'pending',overtimeOnly:true,startTime:'16:00',endTime:'19:00',cancellationReason:null,...over});
+const auto=(over:Partial<AutoPlanRow>={}):AutoPlanRow=>({id:'auto',autoShiftId:DAY,status:'pending',overtimeOnly:true,overtime:true,startTime:'16:00',endTime:'19:00',cancellationReason:null,...over});
 const own=(over:Partial<AutoPlanRow>={}):AutoPlanRow=>auto({id:'own',autoShiftId:null,...over});
 const NONE={kind:'none'};
 
@@ -44,9 +44,16 @@ describe('creating',()=>{
   for(const status of ['pending','approved','rejected'] as const)expect(autoPlanAction(day(),[own({status})]),status).toEqual(NONE);
   expect(autoPlanAction(day(),[own({status:'cancelled',cancellationReason:'Changed my mind'})])).toMatchObject({kind:'create'});
  });
- it('waits while a clock correction is pending, and is not stopped by a decided one',()=>{
-  expect(autoPlanAction(day(),[own({overtimeOnly:false,startTime:null,endTime:null})])).toEqual(NONE);
-  expect(autoPlanAction(day(),[own({overtimeOnly:false,status:'approved',startTime:null,endTime:null})])).toMatchObject({kind:'create'});
+ it('plans beside a clock correction, waiting or decided, and waits for a correction that asks for overtime itself',()=>{
+  const correction=(over:Partial<AutoPlanRow>={})=>own({overtimeOnly:false,overtime:false,startTime:null,endTime:null,...over});
+  for(const status of ['pending','approved','rejected'] as const)expect(autoPlanAction(day(),[correction({status})]),status).toMatchObject({kind:'create'});
+  expect(autoPlanAction(day(),[correction({overtime:true})])).toEqual(NONE);
+  expect(autoPlanAction(day(),[correction({overtime:true,status:'approved'})])).toMatchObject({kind:'create'});
+ });
+ it('two requests wait side by side only when one is an auto plan and the other asks for no overtime',()=>{
+  const plan={auto:true,overtime:true},ownPlan={auto:false,overtime:true},clock={auto:false,overtime:false};
+  expect([mayWaitSideBySide(plan,clock),mayWaitSideBySide(clock,plan)]).toEqual([true,true]);
+  for(const [a,z] of [[plan,plan],[plan,ownPlan],[ownPlan,plan],[ownPlan,clock],[clock,ownPlan],[clock,clock],[ownPlan,ownPlan]] as const)expect(mayWaitSideBySide(a,z)).toBe(false);
  });
  it('never files again a date a person withdrew or rejected, and does after its own withdrawal',()=>{
   expect(autoPlanAction(day(),[auto({status:'cancelled',cancellationReason:null})])).toEqual(NONE);

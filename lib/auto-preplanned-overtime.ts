@@ -55,10 +55,21 @@ export type AutoPlanRow = {
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   /** An overtime-only application (no proposed clock times). */
   overtimeOnly: boolean;
+  /** Any application that asks for overtime hours, with or without clock times. */
+  overtime: boolean;
   startTime: string | null;
   endTime: string | null;
   cancellationReason: string | null;
 };
+/**
+ * Two requests of one employee for one date may wait side by side only when one is an auto plan and the other asks for no
+ * overtime (a clock correction, a clocking removal). The auto plan is not the employee's request, so it must not stop them
+ * correcting their clocking; everything a person files keeps the rule of one waiting request per date, and so do two
+ * requests for overtime. The two partial unique indexes of migration 10430 are the same rule in the database.
+ */
+export type WaitingRequest = { auto: boolean; overtime: boolean };
+export const mayWaitSideBySide = (a: WaitingRequest, b: WaitingRequest) => (a.auto && !b.overtime) || (b.auto && !a.overtime);
+
 export type AutoPlanAction =
   | { kind: 'none' }
   | { kind: 'withdraw'; id: string; cause: AutoPreplannedWithdrawal; startTime: string }
@@ -85,9 +96,9 @@ export function autoPlanAction(day: AutoPlanDay, rows: readonly AutoPlanRow[]): 
   const { startTime, endTime } = day.setting;
   const minutes = startTime && endTime ? plannedOvertimeMinutes(startTime, endTime) : null;
   if (!minutes) return { kind: 'none' };
-  // The employee's own Self Overtime plan for the date wins, whatever became of it except a withdrawal. A pending request of
-  // any kind also holds the date (one waiting request per employee and date).
-  if (rows.some((row) => row.status === 'pending' || (row.autoShiftId === null && row.overtimeOnly && row.status !== 'cancelled'))) return { kind: 'none' };
+  // The employee's own Self Overtime plan for the date wins, whatever became of it except a withdrawal. So does any request
+  // of theirs still waiting that asks for overtime. A waiting clock correction does not: the two wait side by side.
+  if (rows.some((row) => row.autoShiftId === null && (row.overtimeOnly ? row.status !== 'cancelled' : row.overtime && row.status === 'pending'))) return { kind: 'none' };
   // An auto plan a person withdrew or cancelled is never filed again for that date.
   if (rows.some((row) => row.autoShiftId !== null && row.status === 'cancelled' && !autoPreplannedWithdrawalCause(row.cancellationReason))) return { kind: 'none' };
   return { kind: 'create', shiftId: day.shiftId, startTime: startTime!, endTime: endTime!, minutes };

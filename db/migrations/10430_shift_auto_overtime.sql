@@ -16,15 +16,20 @@
 --     rows only: no plan or correction filed by a person is constrained by it. Its predicate names the three live statuses:
 --     'cancelled' was added to the type by 0424, and a value cannot be used in the transaction that adds it (a new
 --     installation applies every migration in one).
---  3. One bulk_job_kind row for the job (tenant_queue: one runs at a time per customer, a later save is always admitted).
+--  3. attendance_correction_one_pending_uq (0146: one waiting request per employee and date) now covers what a person files. An
+--     auto plan nobody has decided is not the employee's request, so it may wait beside their clock correction for the same
+--     date. attendance_correction_one_pending_ot_uq keeps the part that must hold for every row: never two waiting requests
+--     for overtime on one date, whoever filed them. Every existing row satisfies both, because the old index covered all of
+--     them. The recreated index keeps its name: the service reads it from the refusal.
+--  4. One bulk_job_kind row for the job (tenant_queue: one runs at a time per customer, a later save is always admitted).
 --
 -- Access: row security enabled (not forced, as shift_ot_window's siblings). Read by an administrator; inserted by a group-wide
 -- administrator, because a shift is shared by every company of the customer. No UPDATE and no DELETE grant.
 --
--- Additive: one new table, one nullable column without a backfill, one CHECK, two indexes, its policies and grants, one kind
--- row. No existing policy, function, trigger or row changes. Applies as the restricted owner. Carries no deployment authority.
+-- One new table, one nullable column without a backfill, one CHECK, its indexes, policies and grants, one kind row, and one
+-- existing index recreated with a narrower predicate. No existing policy, function, trigger or row changes. Applies as the restricted owner. Carries no deployment authority.
 -- Locks: attendance_correction is held ACCESS EXCLUSIVE from the ADD COLUMN until the batch commits, for the validation scan
--- of a column that is NULL on every row and a partial index that starts empty; lock_timeout keeps a busy table from queueing.
+-- of a column that is NULL on every row and three partial indexes over the waiting rows; lock_timeout keeps a busy table from queueing.
 SET LOCAL lock_timeout = '5s';
 --> statement-breakpoint
 CREATE TABLE public.shift_auto_overtime (
@@ -69,6 +74,14 @@ ALTER TABLE public.attendance_correction VALIDATE CONSTRAINT attendance_correcti
 --> statement-breakpoint
 CREATE UNIQUE INDEX attendance_correction_auto_preplanned_uq ON public.attendance_correction (tenant_id, employment_id, attendance_date)
  WHERE auto_preplanned_shift_id IS NOT NULL AND status IN ('pending','approved','rejected');
+--> statement-breakpoint
+DROP INDEX public.attendance_correction_one_pending_uq;
+--> statement-breakpoint
+CREATE UNIQUE INDEX attendance_correction_one_pending_uq ON public.attendance_correction (employment_id, attendance_date)
+ WHERE status = 'pending' AND auto_preplanned_shift_id IS NULL;
+--> statement-breakpoint
+CREATE UNIQUE INDEX attendance_correction_one_pending_ot_uq ON public.attendance_correction (employment_id, attendance_date)
+ WHERE status = 'pending' AND requested_ot_minutes IS NOT NULL;
 --> statement-breakpoint
 INSERT INTO public.bulk_job_kind(kind,scope_kind,exclusive,input_shape,input_max_bytes,finalize_owner)
 VALUES ('auto_preplanned_overtime',null,'tenant_queue','{"trigger":"string","shiftId":"string?"}',4096,false);

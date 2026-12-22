@@ -90,6 +90,7 @@ import {
 import {
   approvedOvertimeForDateTx,
   assertNoOvertimeClaimForDatesTx,
+  assertNoUndecidedAutoPlanForDatesTx,
   type ApprovedOvertimeOnDate,
 } from './credit-ot-overlap';
 // r219 — the reason union lives in lib/ so the service and the screens that EXPLAIN it share one list. A
@@ -1053,6 +1054,8 @@ export async function decideReplacementLeaveRequestTx(
         .orderBy(replacementLeaveRequestDate.workedDate)
         .for('update', { of: replacementLeaveRequestDate, noWait: true });
     } catch { throw new LeaveDependencyUnavailable(); }
+    // cd72cebb: the claim may have waited beside an auto pre-planned overtime plan; the plan is decided first.
+    await assertNoUndecidedAutoPlanForDatesTx(tx, req.employmentId, lines.map((line) => line.workedDate));
 
     let granted = 0;
     let daysCredited = 0;

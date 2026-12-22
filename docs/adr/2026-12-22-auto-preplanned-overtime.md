@@ -38,11 +38,20 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
 7. **A date is planned again only after the job's own withdrawal.** A plan a person withdrew, cancelled or rejected is never
    filed again for that date, and an employee's own plan (rejected included) keeps the date.
 8. **The database has the last word.** A partial unique index over auto rows allows one live auto plan per employee and date.
+9. **An undecided auto plan never blocks the employee.** It is not their request, so it may wait beside their clock correction,
+   clocking removal or Replacement Credit claim for the same date (`mayWaitSideBySide`). Everything a person files keeps the
+   rule of one waiting request per date, and two requests for overtime never wait together. `attendance_correction_one_pending_uq`
+   therefore covers what people file, and `attendance_correction_one_pending_ot_uq` covers overtime requests, whoever filed them.
+10. **A claim and an auto plan may wait together but are never both approved.** Approving a claim whose date still has an
+    undecided auto plan is refused with the date named, and so is approving an auto plan while the date has a waiting or approved
+    claim or a banked credit. Rejecting either lets the other through. The approval cannot withdraw the plan by itself: the
+    database lets only the applicant or a scoped HR administrator cancel an application (0592), and a claim's approver is often neither.
 
 ## Consequences
 
-- A pending auto plan holds its date like any pending application: the employee withdraws it before filing their own plan or a
-  clock correction for that date (`attendance_correction_one_pending_uq`).
+- The employee files a clock correction or a Replacement Credit claim without withdrawing the auto plan first. To file their own
+  overtime for the date they still withdraw it, or wait for its decision.
+- The job files no new plan for a date that already carries a live Replacement Credit claim.
 - A shift change, a new holiday or an approved leave is reflected at the next nightly run or setting save, not at once.
 - Plans the ordinary submission would refuse (no Self Overtime approval workflow, closed payroll) are not made; the run lists
   them on the shift page and tries again every night.

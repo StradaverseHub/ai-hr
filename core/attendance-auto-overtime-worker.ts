@@ -91,16 +91,16 @@ async function factsTx(tx: Tx, ctx: SessionContext, employmentIds: readonly stri
   const companies = await provenCompanyDatesTx(tx, ids.flatMap((employmentId) => dates.map((date) => ({ employmentId, date }))));
   const leave = await approvedLeaveDates(tx, ids, window.from, window.to);
   const applications = await tx.execute<{ id: string; employment_id: string; date: string; auto_shift_id: string | null; status: AutoPlanRow['status'];
-    overtime_only: boolean; start_time: string | null; end_time: string | null; cancellation_reason: string | null }>(sql`
+    overtime: boolean; overtime_only: boolean; start_time: string | null; end_time: string | null; cancellation_reason: string | null }>(sql`
     select c.id, c.employment_id, c.attendance_date::text as date, c.auto_preplanned_shift_id as auto_shift_id, c.status::text as status,
-      (c.requested_ot_minutes is not null and c.proposed_check_in is null and c.proposed_check_out is null and c.clock_changes is null) as overtime_only,
+      c.requested_ot_minutes is not null as overtime, (c.requested_ot_minutes is not null and c.proposed_check_in is null and c.proposed_check_out is null and c.clock_changes is null) as overtime_only,
       left(c.planned_start_time::text,5) as start_time, left(c.planned_end_time::text,5) as end_time, c.cancellation_reason
     from public.attendance_correction c where c.tenant_id=${ctx.tenantId}::uuid and c.employment_id=any(${uuids(ids)})
       and c.attendance_date between ${window.from}::date and ${window.to}::date order by c.created_at, c.id`);
   const rows = new Map<string, AutoPlanRow[]>();
   for (const a of applications) {
     const at = key(a.employment_id, a.date);
-    rows.set(at, [...(rows.get(at) ?? []), { id: a.id, autoShiftId: a.auto_shift_id, status: a.status, overtimeOnly: a.overtime_only,
+    rows.set(at, [...(rows.get(at) ?? []), { id: a.id, autoShiftId: a.auto_shift_id, status: a.status, overtime: a.overtime, overtimeOnly: a.overtime_only,
       startTime: a.start_time, endTime: a.end_time, cancellationReason: a.cancellation_reason }]);
   }
   const days = new Map<string, AutoPlanDay>();
