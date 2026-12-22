@@ -394,18 +394,18 @@ GRANT EXECUTE ON FUNCTION app.payroll_txn_master_submissions(uuid, uuid, text, t
 --> statement-breakpoint
 
 -- ── G. Who is told ──
--- Whether a login is the caller's own, or belongs to the same person: someone with two logins is one person. Answers only
--- about the caller. A login without a person is compared by login alone.
-CREATE FUNCTION app.payroll_txn_same_person(p_user uuid) RETURNS boolean
+-- The caller's own logins: this one, and any other of the same person. Someone with two logins is one person, so what
+-- they may not do under one they may not do under the other. A login without a person has only itself.
+CREATE FUNCTION app.payroll_txn_own_logins() RETURNS uuid[]
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
- SELECT coalesce(p_user = app.current_user_id(), false) OR EXISTS (SELECT 1 FROM public.app_user mine JOIN public.app_user other
-   ON other.person_id = mine.person_id AND other.tenant_id = mine.tenant_id
-   WHERE mine.id = app.current_user_id() AND mine.tenant_id = app.current_tenant_id() AND other.id = p_user)
+ SELECT coalesce(array_agg(u.id), '{}'::uuid[]) FROM public.app_user u
+ WHERE u.tenant_id = app.current_tenant_id() AND (u.id = app.current_user_id() OR u.person_id = (SELECT mine.person_id FROM public.app_user mine
+   WHERE mine.id = app.current_user_id() AND mine.tenant_id = app.current_tenant_id()))
 $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION app.payroll_txn_same_person(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.payroll_txn_own_logins() FROM PUBLIC;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION app.payroll_txn_same_person(uuid) TO ai_hr_app;
+GRANT EXECUTE ON FUNCTION app.payroll_txn_own_logins() TO ai_hr_app;
 --> statement-breakpoint
 -- The logins that administer payroll for a company, from the stored role grants a session's own grants are read from
 -- (app.principal): HR administrator, system administrator or payroll partner of the company, of a company above it, or of
@@ -529,7 +529,7 @@ BEGIN
      ('in_review','rejected'),('in_review','confirmed'),('confirmed','confirmed'),('confirmed','transferred'),
      ('confirmed','partly_transferred'),('partly_transferred','partly_transferred'),('partly_transferred','transferred'))
      AND NEW.late IS NOT DISTINCT FROM OLD.late AND NEW.cutoff_on IS NOT DISTINCT FROM OLD.cutoff_on;
-   IF v_ok AND app.payroll_txn_same_person(OLD.submitted_by) THEN
+   IF v_ok AND OLD.submitted_by = ANY (app.payroll_txn_own_logins()) THEN
      RAISE EXCEPTION 'You sent this submission yourself.' USING ERRCODE = '42501';
    END IF;
    IF v_ok AND app.payroll_txn_submission_own_pay(OLD.id) THEN
@@ -559,7 +559,7 @@ BEGIN
  END IF;
  SELECT s.status INTO v_status FROM public.payroll_txn_submission s WHERE s.id = v_row.submission_id FOR SHARE;
  IF TG_OP = 'UPDATE' AND v_status IN ('confirmed','partly_transferred') AND v_row.company_id = ANY (app.payroll_txn_review_company_ids())
-    AND NOT app.payroll_txn_same_person(v_row.submitter_user_id)
+    AND v_row.submitter_user_id <> ALL (app.payroll_txn_own_logins())
     AND (NEW.id, NEW.tenant_id, NEW.submission_id, NEW.company_id, NEW.submitter_user_id, NEW.line_no, NEW.employment_id, NEW.employee_code, NEW.employee_name, NEW.component_id,
          NEW.txn_date, NEW.unit, NEW.quantity, NEW.amount, NEW.remarks, NEW.source, NEW.import_row, NEW.created_at,
          NEW.duplicate_of_submission_id, NEW.duplicate_of_reference, NEW.duplicate_of_txn_id)
