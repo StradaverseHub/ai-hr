@@ -12292,6 +12292,7 @@
       "decide": "Quyết định yêu cầu làm thêm giờ còn đang chờ: {names}.",
       "withdraw": "Rút kế hoạch làm thêm giờ đã duyệt theo Cài đặt làm thêm giờ hoặc [[legalEntity.oneLower]] trước đây: {names}. Sau đó, giờ làm thêm này chỉ được trả khi có yêu cầu mới được duyệt.",
       "correct": "Sửa giờ vào hoặc giờ ra còn thiếu: {names}.",
+      "range": "Giờ làm thêm vượt quá khoảng cuối của Mẫu làm thêm giờ: {names}. Sửa giờ vào, giờ ra hoặc giờ làm thêm đã duyệt nếu bị sai. Trong Mẫu làm thêm giờ, để trống “Đến” cuối cùng để các ngày sau được tính; mẫu đã sửa bắt đầu sớm nhất từ hôm nay và không thay đổi ngày trước đó.",
       "moved": "Trong Lịch sử làm việc, đổi Ngày hiệu lực của lần điều chuyển sang ngày muộn hơn, hoặc hoàn tác lần điều chuyển: {names}. Chấm công này được ghi theo [[legalEntity.oneLower]] trước đây, và Bảng lương không dùng được giờ làm thêm của ngày đó khi lần điều chuyển có hiệu lực vào hoặc trước ngày đó.",
       "any": "Với {names}: quyết định yêu cầu làm thêm giờ đang chờ, rút kế hoạch đã duyệt theo Cài đặt làm thêm giờ hoặc [[legalEntity.oneLower]] trước đây, hoặc sửa chấm công. Nếu không có trường hợp nào phù hợp, hãy mở ngày đó trong Hồ sơ chấm công và lưu kèm lý do: ngày đó sẽ được tính lại.",
       "andMore": " và {n} ngày khác",

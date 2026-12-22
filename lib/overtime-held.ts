@@ -1,8 +1,9 @@
 /**
  * Board cd72cebb (review, item 1; second review, item 1) — the overtime days a payroll run cannot use yet, named, each with
  * what frees it. A day is held when its recorded overtime result is refused: a request still waiting for a decision, an approved
- * plan made under an earlier Overtime Setting or employer, a day whose clock times are incomplete, a day recorded under the
- * employer the person has since been moved away from, or any other cause the Attendance owner records. Processing and closing
+ * plan made under an earlier Overtime Setting or employer, a day whose clock times are incomplete, a day longer than the last
+ * range of its Overtime Pattern, a day recorded under the employer the person has since been moved away from, or any other cause
+ * the Attendance owner records. Processing and closing
  * stop on such days, so the refusal says who, when and what to do, with a limit.
  * What counts as held is unchanged (core/payroll-overtime-pattern.ts); the cause is worked out for the days shown only
  * (packs/attendance/held-overtime-remedies.ts).
@@ -17,7 +18,7 @@ export const OVERTIME_HELD_SHOWN = 10;
 const NAME_CHARS = 120;
 
 /** What frees a held day, in the order it is said. A day can need more than one; 'moved' always stands alone. */
-export const OVERTIME_HELD_REMEDIES = ['decide', 'withdraw', 'correct', 'moved'] as const;
+export const OVERTIME_HELD_REMEDIES = ['decide', 'withdraw', 'correct', 'range', 'moved'] as const;
 export type OvertimeHeldRemedy = (typeof OVERTIME_HELD_REMEDIES)[number];
 /** `remedies` is left out when the cause of the day is not known: the text then names every remedy for it. */
 export type OvertimeHeldDay = {employeeName: string; employeeCode: string | null; date: string; remedies?: OvertimeHeldRemedy[]};
@@ -68,6 +69,7 @@ const ENGLISH: Record<OvertimeHeldKey, (v: Record<string, string | number>) => s
   decide: (v) => `Decide the waiting overtime request: ${v.names}.`,
   withdraw: (v) => `Withdraw the approved overtime plan made under an earlier Overtime Setting or company: ${v.names}. Its overtime is then paid only after a new overtime request is approved.`,
   correct: (v) => `Correct the missing clock-in or clock-out: ${v.names}.`,
+  range: (v) => `The overtime is longer than the last range of the Overtime Pattern: ${v.names}. Correct the clock times or the approved overtime if they are wrong. In Overtime Patterns, leave the last “To” blank so that later days are counted; a changed pattern starts today at the earliest and does not change an earlier day.`,
   moved: (v) => `In Employment History, change the transfer’s Effective Date to a later day, or roll the transfer back: ${v.names}. This attendance was recorded under the earlier company, and Payroll cannot use its overtime while the transfer starts on or before that date.`,
   any: (v) => `For ${v.names}: decide any waiting overtime request, withdraw any approved overtime plan made under an earlier Overtime Setting or company, or correct the attendance. If none of these applies, open the day in Attendance Records and save it with a reason: that counts it again.`,
   andMore: (v) => ` and ${v.n} more`,
