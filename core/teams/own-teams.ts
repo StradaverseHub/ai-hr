@@ -16,8 +16,17 @@
  * a model.
  *
  * READ BUDGET. readOwnTeams: nothing while off; else one read-only transaction, one statement (the teams, at most 20, with
- * their people's names). createOwnTeam and editOwnTeam: one transaction, the lock, the authority, one facts statement, the
- * write and its event. archiveOwnTeam: the lock, the authority, the write and its event. */
+ * their people's names and their saved asks). createOwnTeam and editOwnTeam: one transaction, the lock, the authority, one
+ * facts statement, the write and its event. archiveOwnTeam: the lock, the authority, the write and its event.
+ *
+ * P4-4, saved asks (migration 10510; owner D2, 22 December 2026). A team keeps at most ten: each a short instruction and
+ * the catalogue's read tools it may use (./saved-ask-rules.ts). Written as a team is, by a current group administrator
+ * under the same lock, recheck and audit events (`ai-own-team.ask-added`, `.ask-changed`, `.ask-removed`): the lock, the
+ * authority, one statement that reads the team's asks, the write and its event (an unchanged edit writes and records
+ * nothing). readSavedAsk is what Run reads: nothing while off; else one read-only transaction, one statement, under the
+ * table's row security (a group administrator, or a member of the team). Nothing here reaches a model: Run itself is an
+ * Ask turn (app/assistant/turn-stream.ts askFromSavedAsk). */
+import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../../db/client';
 import {actorOf,appendEvent} from '../../db/events';
@@ -26,6 +35,7 @@ import {isGroupAdmin} from '../../lib/authz-model';
 import {lockAccessConfigurationWriteTx} from '../access-configuration-lock';
 import {TEAM_DIALS,TEAM_DUTIES,type TeamDial,type TeamDuty} from './definitions';
 import {MAX_OWN_TEAMS,ownTeamLoop,parseOwnTeamInput,type OwnTeamInput,type OwnTeamProblem} from './own-team-rules';
+import {MAX_SAVED_ASKS,isSavedAskTool,parseSavedAskInput,type SavedAskInput,type SavedAskProblem,type SavedAskTool} from './saved-ask-rules';
 
 export const OWN_TEAMS_COMPANIES_VAR='AIHR_OWN_TEAMS_COMPANIES';
 const COMPANY_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -48,9 +58,11 @@ export function ownTeamsOn(companyIds:readonly string[]):boolean{
 }
 
 export type OwnTeamMember=Readonly<{appUserId:string;duty:TeamDuty;name:string|null;active:boolean}>;
-export type OwnTeam=Readonly<{id:string;name:string;job:string;loops:readonly string[];dial:TeamDial;members:readonly OwnTeamMember[]}>;
+/** P4-4: one saved ask of a team, as stored. */
+export type SavedAsk=Readonly<{id:string;instruction:string;tools:readonly SavedAskTool[]}>;
+export type OwnTeam=Readonly<{id:string;name:string;job:string;loops:readonly string[];dial:TeamDial;members:readonly OwnTeamMember[];asks:readonly SavedAsk[]}>;
 export type OwnTeamsView=Readonly<{enabled:false}>|Readonly<{enabled:true;teams:readonly OwnTeam[]}>;
-export type OwnTeamErrorCode='off'|'not_administrator'|'full'|'duplicate'|'not_found'|OwnTeamProblem;
+export type OwnTeamErrorCode='off'|'not_administrator'|'full'|'duplicate'|'not_found'|OwnTeamProblem|SavedAskProblem;
 export class OwnTeamError extends Error{
  constructor(readonly code:OwnTeamErrorCode){super('own team refused: '+code);this.name='OwnTeamError';}
 }
@@ -63,12 +75,22 @@ function memberOf(row:MemberRow):OwnTeamMember|null{
  // A login the viewer may not read is not called turned off.
  return Object.freeze({appUserId:row.appUserId,duty,name:row.name??null,active:row.name===null||row.name===undefined||row.active===true});
 }
+/** The stored asks as the rules admit them now: a tool no longer a read tool in code is left out, and an ask left with
+ * none is not drawn (as a loop no longer in code is left out of a team). */
+function savedAsksOf(value:unknown):readonly SavedAsk[]{
+ return Object.freeze((Array.isArray(value)?value:[]).flatMap((entry:unknown):SavedAsk[]=>{
+  const row=(entry!==null&&typeof entry==='object'?entry:{}) as Record<string,unknown>;
+  const tools=(Array.isArray(row.tools)?row.tools:[]).filter(isSavedAskTool);
+  if(typeof row.id!=='string'||!UUID.test(row.id)||typeof row.instruction!=='string'||!tools.length)return [];
+  return [Object.freeze({id:row.id,instruction:row.instruction,tools:Object.freeze(tools)})];
+ }));
+}
 
 /** The tenant's own teams the caller may see: all of them for a group administrator, else those they are on. */
 export async function readOwnTeams(ctx:SessionContext,companyIds:readonly string[]):Promise<OwnTeamsView>{
  if(!ownTeamsOn(companyIds))return OFF;
- const rows=await withTenant(ctx,tx=>tx.execute<{id:string;name:string;job:string;loops:string[];dial:string;members:MemberRow[]|null}>(sql`with team as (
-    select id,name,job,loops,dial,members from public.ai_own_team
+ const rows=await withTenant(ctx,tx=>tx.execute<{id:string;name:string;job:string;loops:string[];dial:string;members:MemberRow[]|null;asks:unknown}>(sql`with team as (
+    select id,name,job,loops,dial,members,asks from public.ai_own_team
     where tenant_id=${ctx.tenantId}::uuid and archived_at is null order by lower(name),id limit ${MAX_OWN_TEAMS}),
    member as (
     select team.id as team_id,entry."appUserId"::uuid as app_user_id,entry.duty
@@ -80,14 +102,15 @@ export async function readOwnTeams(ctx:SessionContext,companyIds:readonly string
     left join public.app_user login on login.id=member.app_user_id and login.tenant_id=${ctx.tenantId}::uuid
     left join public.person person on person.id=login.person_id and person.tenant_id=login.tenant_id
     group by member.team_id)
-   select team.id::text as id,team.name,team.job,team.loops,team.dial,named.members
+   select team.id::text as id,team.name,team.job,team.loops,team.dial,named.members,team.asks
    from team left join named on named.team_id=team.id
    order by lower(team.name),team.id`),{readOnlySnapshot:true});
  return Object.freeze({enabled:true,teams:Object.freeze(rows.map(row=>Object.freeze({id:row.id,name:row.name,job:row.job,
   // A loop no longer in code is left out rather than drawn without its stages.
   loops:Object.freeze((row.loops??[]).filter(key=>ownTeamLoop(key)!==undefined)),
   dial:TEAM_DIALS.find(value=>value===row.dial)??'ask_first',
-  members:Object.freeze((row.members??[]).map(memberOf).filter((member):member is OwnTeamMember=>member!==null))})))});
+  members:Object.freeze((row.members??[]).map(memberOf).filter((member):member is OwnTeamMember=>member!==null)),
+  asks:savedAsksOf(row.asks)})))});
 }
 
 /** A group administrator's write: the switch, the lock, the authority as the database holds it now, then the change. */
@@ -182,4 +205,82 @@ export function archiveOwnTeam(ctx:SessionContext,companyIds:readonly string[],i
   if(!row)throw new OwnTeamError('not_found');
   await record(tx,ctx,id,'ai-own-team.archived',{name:row.name});
  });
+}
+
+// ── P4-4, saved asks ─────────────────────────────────────────────────────────────────────────────────────────
+
+function parsedAsk(raw:unknown):SavedAskInput{
+ const result=parseSavedAskInput(raw);
+ if(!result.ok)throw new OwnTeamError(result.problem);
+ return result.value;
+}
+const askId=(raw:unknown):string=>{
+ const id=(raw!==null&&typeof raw==='object'?(raw as Record<string,unknown>).askId:undefined);
+ if(typeof id!=='string'||!UUID.test(id))throw new OwnTeamError('not_found');
+ return id.toLowerCase();
+};
+type StoredAsk=Readonly<{id:string;instruction:string;tools:readonly string[]}>;
+const storedAsk=(id:string,ask:SavedAskInput):StoredAsk=>({id,instruction:ask.instruction,tools:[...ask.tools]});
+const askEntries=(value:unknown)=>(Array.isArray(value)?value:[]) as Record<string,unknown>[];
+
+/** The team's asks as they stand, under the lock the caller holds; not_found when the team is not active. */
+async function asksTx(tx:Tx,ctx:SessionContext,team:string):Promise<Record<string,unknown>[]>{
+ const [row]=await tx.execute<{asks:unknown}>(sql`select asks from public.ai_own_team where tenant_id=${ctx.tenantId}::uuid and id=${team}::uuid and archived_at is null`);
+ if(!row)throw new OwnTeamError('not_found');
+ return askEntries(row.asks);
+}
+async function writeAsksTx(tx:Tx,ctx:SessionContext,team:string,asks:readonly Record<string,unknown>[]):Promise<void>{
+ const changed=await tx.execute(sql`update public.ai_own_team set asks=${JSON.stringify(asks)}::jsonb,changed_by_user_id=${ctx.userId}::uuid,changed_at=now()
+  where tenant_id=${ctx.tenantId}::uuid and id=${team}::uuid and archived_at is null returning id`);
+ if(!changed.length)throw new OwnTeamError('not_found');
+}
+
+/** Adds a saved ask to a team; its id. The eleventh is refused until one is removed. */
+export function createSavedAsk(ctx:SessionContext,companyIds:readonly string[],input:unknown):Promise<string>{
+ return administer(ctx,companyIds,async tx=>{
+  const team=teamId(input),ask=storedAsk(randomUUID(),parsedAsk(input));
+  const asks=await asksTx(tx,ctx,team);
+  if(asks.length>=MAX_SAVED_ASKS)throw new OwnTeamError('full');
+  await writeAsksTx(tx,ctx,team,[...asks,ask]);
+  await record(tx,ctx,team,'ai-own-team.ask-added',{ask});
+  return ask.id;
+ });
+}
+
+/** Changes a saved ask's instruction and tools. Nothing changed records nothing. */
+export function editSavedAsk(ctx:SessionContext,companyIds:readonly string[],input:unknown):Promise<void>{
+ return administer(ctx,companyIds,async tx=>{
+  const team=teamId(input),id=askId(input),to=storedAsk(id,parsedAsk(input));
+  const asks=await asksTx(tx,ctx,team);
+  const from=asks.find(entry=>entry.id===id);
+  if(!from)throw new OwnTeamError('not_found');
+  if(from.instruction===to.instruction&&(Array.isArray(from.tools)?from.tools.join(','):'')===to.tools.join(','))return;
+  await writeAsksTx(tx,ctx,team,asks.map(entry=>entry.id===id?to:entry));
+  await record(tx,ctx,team,'ai-own-team.ask-changed',{askId:id,from,to});
+ });
+}
+
+/** Removes a saved ask from its team. */
+export function removeSavedAsk(ctx:SessionContext,companyIds:readonly string[],input:unknown):Promise<void>{
+ return administer(ctx,companyIds,async tx=>{
+  const team=teamId(input),id=askId(input);
+  const asks=await asksTx(tx,ctx,team);
+  const gone=asks.find(entry=>entry.id===id);
+  if(!gone)throw new OwnTeamError('not_found');
+  await writeAsksTx(tx,ctx,team,asks.filter(entry=>entry.id!==id));
+  await record(tx,ctx,team,'ai-own-team.ask-removed',{ask:gone});
+ });
+}
+
+/** The saved ask Run runs, as the caller may read it: null while off, or when the team is archived, the caller is neither
+ * a group administrator nor on the team (row security), or the ask is gone. Its tools as the rules admit them now. */
+export async function readSavedAsk(ctx:SessionContext,companyIds:readonly string[],input:unknown):Promise<SavedAsk|null>{
+ if(!ownTeamsOn(companyIds))return null;
+ let team:string,id:string;
+ try{team=teamId(input);id=askId(input);}catch{return null;}
+ const [row]=await withTenant(ctx,tx=>tx.execute<{ask:unknown}>(sql`select entry as ask from public.ai_own_team team
+    cross join lateral jsonb_array_elements(team.asks) as entry
+   where team.tenant_id=${ctx.tenantId}::uuid and team.id=${team}::uuid and team.archived_at is null and entry->>'id'=${id}
+   limit 1`),{readOnlySnapshot:true});
+ return row?savedAsksOf([row.ask])[0]??null:null;
 }

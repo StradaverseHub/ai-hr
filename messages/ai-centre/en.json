@@ -2771,6 +2771,114 @@
           "decide": "The page suggests; a person decides. It never says a named person is not needed.",
           "access": "Being on a team gives no new access."
         }
+      },
+      "asks": {
+        "title": "Saved asks",
+        "help": "An instruction AI Centre answers with only the tools chosen for it. Run answers as the person who presses it, with only the tools they can already use. A saved ask changes nothing.",
+        "none": "No saved asks yet.",
+        "listOf": "Saved asks of {name}",
+        "add": "Add saved ask",
+        "added": "Saved ask added.",
+        "full": "This team has 10 saved asks, the most it can keep.",
+        "newTitle": "New saved ask",
+        "editTitle": "Edit saved ask",
+        "instruction": "Instruction",
+        "instructionHelp": "What AI Centre should answer, in up to 500 characters.",
+        "tools": "Tools",
+        "toolsHelp": "Choose up to 10. Only tools that read are offered.",
+        "toolsList": "Tools: {tools}",
+        "save": "Save ask",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "editNamed": "Edit saved ask: {instruction}",
+        "remove": "Remove",
+        "removeNamed": "Remove saved ask: {instruction}",
+        "removeConfirm": "Remove this saved ask from {team}?",
+        "removeYes": "Remove saved ask",
+        "runNamed": "Run saved ask: {instruction}",
+        "run": {
+          "label": "Run",
+          "running": "AI Centre is answering…",
+          "failed": "AI Centre could not answer. Try again.",
+          "access": "Sign in again to run this saved ask.",
+          "notAvailable": "Saved asks cannot be run here yet.",
+          "notFound": "This saved ask was removed, or you are not on its team.",
+          "noTools": "None of this ask's tools are open to you."
+        },
+        "refused": {
+          "access": "Only a group administrator can change saved asks.",
+          "off": "Your own teams are not switched on here.",
+          "full": "This team already has 10 saved asks. Remove one first.",
+          "notFound": "This saved ask or its team was removed or changed. Reload the page.",
+          "instruction": "Write an instruction of up to 500 characters.",
+          "tools": "Choose from 1 to 10 tools.",
+          "unavailable": "This could not be saved. Try again."
+        },
+        "pack": {
+          "attendance": "Attendance",
+          "claims": "Claims",
+          "employees": "Employees",
+          "leave": "Leave",
+          "lifecycle": "Joiners and leavers",
+          "payroll": "Payroll",
+          "performance": "Performance",
+          "recruitment": "Recruitment",
+          "rewards": "Rewards"
+        },
+        "tool": {
+          "attendance": {
+            "applications": "Attendance and overtime requests",
+            "month_summary": "Attendance month summary",
+            "own_requests": "My attendance requests",
+            "team_today": "My team today"
+          },
+          "claims": {
+            "own_limits": "My claim limits",
+            "own_statuses": "My claims",
+            "requests_to_decide": "Claims to approve"
+          },
+          "employees": {
+            "compliance_deadlines": "Probation and passport deadlines",
+            "documents": "Employee documents",
+            "own_profile_gaps": "My profile gaps",
+            "own_profile_requests": "My profile change requests",
+            "profile_requests_to_decide": "Profile changes to approve"
+          },
+          "leave": {
+            "balance": "Leave balance",
+            "own_credit_history": "My Leave Credit requests",
+            "requests_to_decide": "Leave to approve",
+            "team_away": "Who is away",
+            "team_minimums": "Minimum people present",
+            "team_presence_for_request": "Team presence for a leave request"
+          },
+          "lifecycle": {
+            "my_work": "My onboarding and offboarding work",
+            "open_cases": "Open joiner and leaver cases"
+          },
+          "payroll": {
+            "draft_checks": "Draft run checks",
+            "own_next_payday": "My next payday",
+            "readiness": "Payroll readiness",
+            "run_gaps": "Runs waiting to be recalculated",
+            "runs": "Payroll runs",
+            "skipped_employees": "Employees a run left out",
+            "tax_holds": "Income tax holds",
+            "unpaid_transactions": "Pay transactions not yet paid"
+          },
+          "performance": {
+            "own_check_ins": "My check-ins",
+            "own_goals": "My goals"
+          },
+          "recruitment": {
+            "my_approvals": "Recruitment approvals",
+            "own_referrals": "My referrals",
+            "referral_jobs": "Jobs open for referral"
+          },
+          "rewards": {
+            "reviews_waiting": "Reward reviews to approve"
+          }
+        }
       }
     }
   },

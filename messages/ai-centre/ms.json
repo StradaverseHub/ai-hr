@@ -2771,6 +2771,114 @@
           "decide": "Halaman ini mencadangkan; seseorang yang memutuskan. Ia tidak pernah mengatakan seseorang yang dinamakan tidak diperlukan.",
           "access": "Menjadi ahli pasukan tidak memberi akses baharu."
         }
+      },
+      "asks": {
+        "title": "Soalan tersimpan",
+        "help": "Arahan yang dijawab oleh AI Centre dengan hanya alat yang dipilih untuknya. Jalankan menjawab sebagai orang yang menekannya, dengan hanya alat yang sudah boleh digunakannya. Soalan tersimpan tidak mengubah apa-apa.",
+        "none": "Belum ada soalan tersimpan.",
+        "listOf": "Soalan tersimpan {name}",
+        "add": "Tambah soalan tersimpan",
+        "added": "Soalan tersimpan ditambah.",
+        "full": "Pasukan ini mempunyai 10 soalan tersimpan, had maksimumnya.",
+        "newTitle": "Soalan tersimpan baharu",
+        "editTitle": "Ubah soalan tersimpan",
+        "instruction": "Arahan",
+        "instructionHelp": "Perkara yang patut dijawab oleh AI Centre, dalam 500 aksara atau kurang.",
+        "tools": "Alat",
+        "toolsHelp": "Pilih sehingga 10. Hanya alat yang membaca ditawarkan.",
+        "toolsList": "Alat: {tools}",
+        "save": "Simpan soalan",
+        "cancel": "Batal",
+        "edit": "Ubah",
+        "editNamed": "Ubah soalan tersimpan: {instruction}",
+        "remove": "Buang",
+        "removeNamed": "Buang soalan tersimpan: {instruction}",
+        "removeConfirm": "Buang soalan tersimpan ini daripada {team}?",
+        "removeYes": "Buang soalan tersimpan",
+        "runNamed": "Jalankan soalan tersimpan: {instruction}",
+        "run": {
+          "label": "Jalankan",
+          "running": "AI Centre sedang menjawab…",
+          "failed": "AI Centre tidak dapat menjawab. Cuba lagi.",
+          "access": "Log masuk semula untuk menjalankan soalan tersimpan ini.",
+          "notAvailable": "Soalan tersimpan belum boleh dijalankan di sini.",
+          "notFound": "Soalan tersimpan ini telah dibuang, atau anda bukan ahli pasukannya.",
+          "noTools": "Tiada alat soalan ini yang terbuka kepada anda."
+        },
+        "refused": {
+          "access": "Hanya pentadbir kumpulan boleh mengubah soalan tersimpan.",
+          "off": "Pasukan anda sendiri belum dihidupkan di sini.",
+          "full": "Pasukan ini sudah mempunyai 10 soalan tersimpan. Buang satu dahulu.",
+          "notFound": "Soalan tersimpan ini atau pasukannya telah dibuang atau diubah. Muat semula halaman.",
+          "instruction": "Tulis arahan sehingga 500 aksara.",
+          "tools": "Pilih antara 1 hingga 10 alat.",
+          "unavailable": "Ini tidak dapat disimpan. Cuba lagi."
+        },
+        "pack": {
+          "attendance": "Kehadiran",
+          "claims": "Tuntutan",
+          "employees": "Pekerja",
+          "leave": "Cuti",
+          "lifecycle": "Pekerja baharu dan yang berhenti",
+          "payroll": "Penggajian",
+          "performance": "Prestasi",
+          "recruitment": "Pengambilan",
+          "rewards": "Ganjaran"
+        },
+        "tool": {
+          "attendance": {
+            "applications": "Permohonan kehadiran dan kerja lebih masa",
+            "month_summary": "Ringkasan kehadiran bulanan",
+            "own_requests": "Permohonan kehadiran saya",
+            "team_today": "Pasukan saya hari ini"
+          },
+          "claims": {
+            "own_limits": "Had tuntutan saya",
+            "own_statuses": "Tuntutan saya",
+            "requests_to_decide": "Tuntutan untuk diluluskan"
+          },
+          "employees": {
+            "compliance_deadlines": "Tarikh akhir percubaan dan pasport",
+            "documents": "Dokumen pekerja",
+            "own_profile_gaps": "Butiran profil saya yang belum diisi",
+            "own_profile_requests": "Permintaan perubahan profil saya",
+            "profile_requests_to_decide": "Perubahan profil untuk diluluskan"
+          },
+          "leave": {
+            "balance": "Baki cuti",
+            "own_credit_history": "Permohonan Kredit Cuti saya",
+            "requests_to_decide": "Cuti untuk diluluskan",
+            "team_away": "Siapa yang bercuti",
+            "team_minimums": "Bilangan minimum orang hadir",
+            "team_presence_for_request": "Kehadiran pasukan bagi satu permohonan cuti"
+          },
+          "lifecycle": {
+            "my_work": "Tugas kemasukan dan keluar saya",
+            "open_cases": "Kes pekerja baharu dan berhenti yang masih terbuka"
+          },
+          "payroll": {
+            "draft_checks": "Semakan larian draf",
+            "own_next_payday": "Hari gaji saya yang seterusnya",
+            "readiness": "Kesediaan penggajian",
+            "run_gaps": "Larian yang menunggu dikira semula",
+            "runs": "Larian penggajian",
+            "skipped_employees": "Pekerja yang tertinggal daripada larian",
+            "tax_holds": "Tahanan cukai pendapatan",
+            "unpaid_transactions": "Transaksi gaji yang belum dibayar"
+          },
+          "performance": {
+            "own_check_ins": "Sesi semakan saya",
+            "own_goals": "Matlamat saya"
+          },
+          "recruitment": {
+            "my_approvals": "Kelulusan pengambilan",
+            "own_referrals": "Rujukan saya",
+            "referral_jobs": "Jawatan yang dibuka untuk rujukan"
+          },
+          "rewards": {
+            "reviews_waiting": "Semakan ganjaran untuk diluluskan"
+          }
+        }
       }
     }
   },

@@ -20,7 +20,10 @@
  * gap is learned from after it.
  *
  * AI-native P2-8: the app's Ask screen runs the same turn here (askFromMobile, below), answered as one JSON body by its
- * mobile route (app/api/mobile/v2/ask), so the wiring keeps its importers (test/teras-wiring-boundary.test.ts). */
+ * mobile route (app/api/mobile/v2/ask), so the wiring keeps its importers (test/teras-wiring-boundary.test.ts).
+ *
+ * AI-native P4-4: Run on a saved ask of an own team (app/control-tower/teams/actions.ts) runs the same turn here too
+ * (askFromSavedAsk, below), for the same reason. */
 import {randomUUID} from 'node:crypto';
 import {getLocale} from 'next-intl/server';
 import {getBrowserCommandSession} from '@/lib/session';
@@ -157,6 +160,52 @@ export async function askFromMobile(session:SessionContext,input:Readonly<{quest
  if(turn.askPage!==null)return NOT_AVAILABLE;
  await learnFromTurn(session,{question:input.question,companyId,turn,locale:input.locale});
  return Object.freeze({outcome:'answered',reply:turn.reply,changes:turn.changes,privacyNotice:turn.privacyNotice,continuation:turn.continuation});
+}
+
+/** AI-native P4-4, saved asks (owner D2, 22 December 2026: "Build as recommended"). Run on a saved ask of an own team is
+ * exactly one Ask turn, as the person who pressed it: the same conversation switch and permit, the same Ask path (`page`
+ * with no menu area), the same contract (ask_page_turn_v1), instructions, disclosure, trace, accounting and error codes.
+ * The ask's instruction is the question, sent as a typed question is (screened the same way); its chosen tools are never
+ * sent as such: they only narrow the turn's tool session to those the person's own catalogue also offers
+ * (core/teras-wiring/turn.ts). It differs from the floating chat's turn only where Run does:
+ *  - no old path: as on the phone, a company the setting does not list, an unapproved contract or a closed switch answers
+ *    `not_available` before any model call (the Teams action has already refused a chat company AIHR_OWN_TEAMS_COMPANIES
+ *    does not list);
+ *  - none of the ask's tools open to this person answers `no_tools`, with no allowance used and no model call;
+ *  - one answer, not a stream, and no continuation: a Run is not a chat, so nothing is stored as a chat and no gap is
+ *    learned (the words are the administrator's instruction, not this person's question).
+ * `companyId` is the floating chat's company (savedAskChatCompany in app/control-tower/teams/own-teams-scope.ts). */
+export type SavedAskTurn=Readonly<{outcome:'answered';turn:ConversationTurn}>
+ |Readonly<{outcome:'refused';code:'not_available'|'no_tools'|ConversationErrorCode}>;
+const NOT_AVAILABLE_ASK:SavedAskTurn=Object.freeze({outcome:'refused',code:'not_available'});
+
+/** The company Run asks in, or null: the chat's company `chatCompany` gives, when the Ask path covers it (its setting lists
+ * it and ask_page_turn_v1 is approved). `chatCompany` is asked only while that setting lists some company, so a page with
+ * the Ask path off reads nothing for it. The own-teams setting is the caller's to check. */
+export async function savedAskCompany(chatCompany:()=>Promise<string|null>):Promise<string|null>{
+ const {askPageCompanies,askPageRoute}=await import('@/core/teras-wiring/ask-page');
+ if(askPageCompanies().size===0)return null;
+ const companyId=await chatCompany();
+ return companyId&&askPageRoute(companyId,true)==='fixed'?companyId:null;
+}
+
+export async function askFromSavedAsk(session:SessionContext,input:Readonly<{instruction:string;tools:readonly string[];companyId:string;locale:string}>):Promise<SavedAskTurn>{
+ if(!(await savedAskCompany(async()=>input.companyId)))return NOT_AVAILABLE_ASK;
+ const route=await import('@/core/teras-wiring/switch').then(owner=>owner.conversationRoute(session)).catch(():ConversationRoute=>({route:'closed'}));
+ if(route.route!=='harness')return NOT_AVAILABLE_ASK;
+ const {ConversationTurnError,SavedAskRefused,runConversationTurn}=await import('@/core/teras-wiring/turn');
+ try{
+  const turn=await runConversationTurn(session,route,{question:input.instruction,companyId:input.companyId,locale:input.locale,page:{area:null},tools:[...input.tools]});
+  // Decided above from the same setting and record: a turn that did not take the fixed tools is never shown.
+  if(turn.askPage!==null)return NOT_AVAILABLE_ASK;
+  return Object.freeze({outcome:'answered',turn});
+ }catch(error){
+  if(error instanceof SavedAskRefused)return Object.freeze({outcome:'refused',code:error.code});
+  const {AiAllowanceError}=await import('@/lib/ai/types');
+  const code=error instanceof ConversationTurnError?error.code:error instanceof AiAllowanceError?'ai_control':'provider_error';
+  if(code==='provider_error'&&!(error instanceof ConversationTurnError))console.error('[noveri conversation turn] unclassified failure',unclassifiedFailure(error));
+  return Object.freeze({outcome:'refused',code});
+ }
 }
 
 /** The posted body, read up to MAX_BODY_BYTES and no further. */

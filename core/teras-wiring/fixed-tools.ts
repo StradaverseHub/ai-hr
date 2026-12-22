@@ -31,7 +31,14 @@
  * It only puts find's matches of that area first; the set of matches, everything else and what is sent are unchanged.
  *
  * Statements per turn, besides the owners' own: the session (one), S6b's policy (one transaction), the caller's own
- * employment (one, only when needed), a card (prepare's one transaction). find, describe and a page-only run read nothing. */
+ * employment (one, only when needed), a card (prepare's one transaction). find, describe and a page-only run read nothing.
+ *
+ * AI-native P4-4, saved asks (owner D2, 22 December 2026): Run on a saved ask is one Ask turn on these same tools, whose
+ * session is opened by openSavedAskSession before the turn is admitted (core/teras-wiring/turn.ts) and handed to the
+ * provider (`session`), so the turn still opens one session. It holds only the saved ask's chosen tools that are read
+ * contracts and that the caller's own catalogue offers (core/tool-catalogue openToolSession `only`): find and describe see
+ * nothing else, read answers any other name as an unknown tool, and preview and run refuse as they refuse any read tool
+ * (wrong_effect) or unknown name. The five tools' definitions, what they send and the contract are unchanged. */
 import {randomUUID} from 'node:crypto';
 import {withTenant,type SessionContext} from '../../db/client';
 import {myDecidingEmploymentIdTx} from '../read';
@@ -39,7 +46,7 @@ import {linkablePathsFor} from '../../lib/product-context/destinations';
 import {visibleModuleCodes} from '../../lib/nav-entitlements';
 import type {AiToolSpec} from '../../lib/ai/types';
 import type {PageMenuArea} from '../../lib/ai/page-menu-area';
-import {FIND_LIMIT,FIXED_TOOLS,TOOL_MENU_AREAS,TOOL_MENU_ENTRIES,describeTool,discloseFixedReply,openToolSession,previewTool,readTool,searchCatalogue,sessionTool,
+import {FIND_LIMIT,FIXED_TOOLS,TOOL_MENU_AREAS,TOOL_MENU_ENTRIES,describeTool,discloseFixedReply,openToolSession,previewTool,readTool,searchCatalogue,sessionTool,toolCatalogue,
  type CatalogueEntry,type FixedToolName,type FixedToolReply,type ToolSession} from '../tool-catalogue';
 import {CHANGE_CARD_HUMAN_INPUTS,CHAT_CHANGE_CONTRACTS,type ChatChangeAction,type ChatChangeContract} from '../change-cards/card';
 import {prepareChatChange,type ChatChangePrepared} from '../change-cards/prepare';
@@ -90,15 +97,29 @@ function typed(schema:unknown,value:string):unknown{
  return value;
 }
 
-export type FixedToolsOptions=Readonly<{area:PageMenuArea|null}>;
+export type FixedToolsOptions=Readonly<{area:PageMenuArea|null;
+ /** P4-4: a saved ask's session, opened by openSavedAskSession for this turn's caller and company. Used instead of opening
+  * one; for any other company (or a turn carrying a file) the turn gets an empty session, never the caller's whole catalogue. */
+ session?:ToolSession}>;
+
+/** P4-4, saved asks: the session of a saved ask's turn, as the caller: their own catalogue for the chat's company, kept to
+ * the read contracts `tools` names (one statement; none when nothing is left). Null when it holds no tool. */
+export async function openSavedAskSession(ctx:SessionContext,companyId:string,tools:readonly string[]):Promise<ToolSession|null>{
+ const named=new Set(Array.isArray(tools)?tools:[]);
+ const only=toolCatalogue().filter(entry=>entry.effect==='read'&&named.has(entry.name)).map(entry=>entry.name);
+ const session=await openToolSession(ctx,{companyId,run:{runId:randomUUID(),firstStep:0,outsideText:false},only});
+ return session.companyId&&session.tools.length?session:null;
+}
 
 /** The fixed tools as the runner's provider for one turn. */
 export function fixedToolProvider(options:FixedToolsOptions):ToolProvider{
  return async(ctx,scope,actions)=>{
   // One session (one statement) and S6b's policy (one transaction), together.
   const outsideText=scope.importFile!==undefined;
+  const given=options.session,companyId=typeof scope.companyId==='string'?scope.companyId.toLowerCase():null;
   const [session,disclosure]=await Promise.all([
-   openToolSession(ctx,{companyId:scope.companyId,run:{runId:randomUUID(),firstStep:0,outsideText}}),
+   given===undefined?openToolSession(ctx,{companyId:scope.companyId,run:{runId:randomUUID(),firstStep:0,outsideText}})
+    :given.companyId===companyId&&!outsideText?given:openToolSession(ctx,{companyId:scope.companyId,only:[]}),
    readTurnDisclosure(ctx,scope)]);
   const destinations=linkablePathsFor(ctx,visibleModuleCodes(ctx)??undefined);
   return Object.freeze({bindings:Object.freeze(fixedBindings(ctx,session,destinations,{actions,area:options.area,outsideText})),reviewRoutes:Object.freeze([]),

@@ -2771,6 +2771,114 @@
           "decide": "Trang này gợi ý; một người quyết định. Trang không bao giờ nói một người cụ thể là không cần thiết.",
           "access": "Là thành viên nhóm không cấp thêm quyền truy cập."
         }
+      },
+      "asks": {
+        "title": "Câu hỏi đã lưu",
+        "help": "Một chỉ dẫn mà AI Centre trả lời chỉ bằng các công cụ được chọn cho nó. Khi nhấn Chạy, câu trả lời được tạo với tư cách người nhấn, chỉ bằng các công cụ người đó vốn đã được dùng. Câu hỏi đã lưu không thay đổi gì.",
+        "none": "Chưa có câu hỏi đã lưu.",
+        "listOf": "Câu hỏi đã lưu của {name}",
+        "add": "Thêm câu hỏi đã lưu",
+        "added": "Đã thêm câu hỏi đã lưu.",
+        "full": "Nhóm này đã có 10 câu hỏi đã lưu, mức tối đa.",
+        "newTitle": "Câu hỏi đã lưu mới",
+        "editTitle": "Sửa câu hỏi đã lưu",
+        "instruction": "Chỉ dẫn",
+        "instructionHelp": "Điều AI Centre cần trả lời, tối đa 500 ký tự.",
+        "tools": "Công cụ",
+        "toolsHelp": "Chọn tối đa 10. Chỉ có các công cụ đọc dữ liệu.",
+        "toolsList": "Công cụ: {tools}",
+        "save": "Lưu câu hỏi",
+        "cancel": "Hủy",
+        "edit": "Sửa",
+        "editNamed": "Sửa câu hỏi đã lưu: {instruction}",
+        "remove": "Xóa",
+        "removeNamed": "Xóa câu hỏi đã lưu: {instruction}",
+        "removeConfirm": "Xóa câu hỏi đã lưu này khỏi {team}?",
+        "removeYes": "Xóa câu hỏi đã lưu",
+        "runNamed": "Chạy câu hỏi đã lưu: {instruction}",
+        "run": {
+          "label": "Chạy",
+          "running": "AI Centre đang trả lời…",
+          "failed": "AI Centre không thể trả lời. Hãy thử lại.",
+          "access": "Hãy đăng nhập lại để chạy câu hỏi đã lưu này.",
+          "notAvailable": "Chưa thể chạy câu hỏi đã lưu ở đây.",
+          "notFound": "Câu hỏi đã lưu này đã bị xóa, hoặc bạn không thuộc nhóm của nó.",
+          "noTools": "Không công cụ nào của câu hỏi này mở cho bạn."
+        },
+        "refused": {
+          "access": "Chỉ quản trị viên tập đoàn mới thay đổi được câu hỏi đã lưu.",
+          "off": "Nhóm riêng chưa được bật ở đây.",
+          "full": "Nhóm này đã có 10 câu hỏi đã lưu. Hãy xóa một câu trước.",
+          "notFound": "Câu hỏi đã lưu này hoặc nhóm của nó đã bị xóa hoặc thay đổi. Hãy tải lại trang.",
+          "instruction": "Hãy viết chỉ dẫn tối đa 500 ký tự.",
+          "tools": "Hãy chọn từ 1 đến 10 công cụ.",
+          "unavailable": "Không thể lưu. Hãy thử lại."
+        },
+        "pack": {
+          "attendance": "Chấm công",
+          "claims": "Hoàn tiền",
+          "employees": "Nhân viên",
+          "leave": "Nghỉ phép",
+          "lifecycle": "Nhân viên mới và nghỉ việc",
+          "payroll": "Bảng lương",
+          "performance": "Hiệu suất",
+          "recruitment": "Tuyển dụng",
+          "rewards": "Khen thưởng"
+        },
+        "tool": {
+          "attendance": {
+            "applications": "Yêu cầu chấm công và làm thêm giờ",
+            "month_summary": "Tổng hợp chấm công theo tháng",
+            "own_requests": "Yêu cầu chấm công của tôi",
+            "team_today": "Nhóm của tôi hôm nay"
+          },
+          "claims": {
+            "own_limits": "Hạn mức hoàn tiền của tôi",
+            "own_statuses": "Yêu cầu hoàn tiền của tôi",
+            "requests_to_decide": "Yêu cầu hoàn tiền chờ duyệt"
+          },
+          "employees": {
+            "compliance_deadlines": "Hạn thử việc và hộ chiếu",
+            "documents": "Tài liệu nhân viên",
+            "own_profile_gaps": "Thông tin hồ sơ còn thiếu của tôi",
+            "own_profile_requests": "Yêu cầu thay đổi hồ sơ của tôi",
+            "profile_requests_to_decide": "Thay đổi hồ sơ chờ duyệt"
+          },
+          "leave": {
+            "balance": "Số ngày phép còn lại",
+            "own_credit_history": "Yêu cầu nghỉ bù của tôi",
+            "requests_to_decide": "Đơn nghỉ phép chờ duyệt",
+            "team_away": "Ai đang nghỉ",
+            "team_minimums": "Số người có mặt tối thiểu",
+            "team_presence_for_request": "Số người có mặt cho một đơn nghỉ phép"
+          },
+          "lifecycle": {
+            "my_work": "Việc tiếp nhận và nghỉ việc của tôi",
+            "open_cases": "Hồ sơ nhân viên mới và nghỉ việc đang mở"
+          },
+          "payroll": {
+            "draft_checks": "Kiểm tra kỳ lương nháp",
+            "own_next_payday": "Ngày trả lương tiếp theo của tôi",
+            "readiness": "Mức sẵn sàng chạy lương",
+            "run_gaps": "Kỳ lương chờ tính lại",
+            "runs": "Các kỳ lương",
+            "skipped_employees": "Nhân viên bị bỏ qua trong kỳ lương",
+            "tax_holds": "Tạm giữ thuế thu nhập",
+            "unpaid_transactions": "Giao dịch lương chưa trả"
+          },
+          "performance": {
+            "own_check_ins": "Các buổi trao đổi của tôi",
+            "own_goals": "Mục tiêu của tôi"
+          },
+          "recruitment": {
+            "my_approvals": "Phê duyệt tuyển dụng",
+            "own_referrals": "Người tôi giới thiệu",
+            "referral_jobs": "Vị trí mở để giới thiệu"
+          },
+          "rewards": {
+            "reviews_waiting": "Đánh giá khen thưởng chờ duyệt"
+          }
+        }
       }
     }
   },

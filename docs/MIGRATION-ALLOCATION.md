@@ -1,3 +1,18 @@
+# AI-native phase 4: saved asks on a customer's own team (P4-4), 22 December 2026
+
+Reserve `10510_ai_own_team_saved_asks`, journal index `13910`, timestamp `1795495010510`, SQL SHA-256
+`a224a8f2c63c418321a23c39cd05bcbbb18bf1b65e2124fc356b8615d237596a`. Number assigned by the release coordinator on 22 December 2026, as a
+migration of its own after `10500_ai_own_teams` (P4-3, the base of this branch). Five-digit numbering. Every lower
+five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher
+one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner (the owner of `ai_own_team`).
+
+Additive: one column, `ai_own_team.asks` (jsonb, NOT NULL, constant default `'[]'`: catalogue only, no rewrite), the team's
+saved asks, at most ten, each an id, an instruction of 1 to 500 characters and 1 to 10 tool names; and its CHECK
+`ai_own_team_asks_check`, added NOT VALID and then validated in the same migration, under `SET LOCAL lock_timeout = '5s'`.
+The service writes the column whole and is its only writer (createOwnTeam and editOwnTeam never write it). No table, grant,
+policy, trigger, index or function changes; no data script. This entry carries no deployment authority.
+
 # AI-native phase 4: a customer's own teams (P4-3), 22 December 2026
 
 Reserve `10500_ai_own_teams`, journal index `13900`, timestamp `1795495010500`, SQL SHA-256

@@ -15,7 +15,8 @@ import { TEAM_WORDS, ownTeamLoop, type OwnTeamLoop } from '@/core/teams/own-team
 import { StartRunCard } from './start-run-card';
 import { TeamSettings } from './team-settings';
 import { NewOwnTeam, OwnTeamControls } from './own-teams';
-import { ownTeamsCompanyIds } from './own-teams-scope';
+import { SavedAsks } from './saved-asks';
+import { ownTeamsCompanyIds, savedAskRunCompany } from './own-teams-scope';
 
 /** AI-native rebuild, phase 1 slice P1-4 — AI Centre › Operations › Teams.
  *
@@ -35,15 +36,18 @@ import { ownTeamsCompanyIds } from './own-teams-scope';
  * P4-3: a customer's own teams (core/teams/own-teams.ts), built by a group administrator from these loops only, while the
  * server setting lists the caller's current company. Each is drawn like the teams above, with its loops' stages as
  * descriptions and no state; a group administrator also gets Edit, Archive and New team. Off, the page reads nothing more;
- * on, one read-only transaction (the company context is the frame's cached read). */
+ * on, one read-only transaction (the company context is the frame's cached read).
+ * P4-4: each own team's saved asks (./saved-asks.tsx), read with the teams. A group administrator adds, edits and removes
+ * them; Run, for anyone the team is shown to, is offered while both settings list the floating chat's company and
+ * ask_page_turn_v1 is approved (savedAskRunCompany: no read beyond the frame's cached company context). */
 const TONE: Readonly<Record<StageState, string | undefined>> = { done: DONE, working: undefined, needs_person: ATTENTION, not_yet: 'text-muted-foreground', off: 'text-muted-foreground' };
 const LINK = 'inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11';
 
 export default async function TeamsPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const s = await requireAdmin();
   const query = await searchParams;
-  const [t, f, view, team, own] = await Promise.all([getTranslations('aiCentre.teams'), getFormatter(), payrollCycleOverview(s, { period: query.period }), readTeam(s, PAYROLL_TEAM.id),
-    ownTeamsCompanyIds(s).then(companyIds => readOwnTeams(s, companyIds))]);
+  const [t, f, view, team, own, runCompany] = await Promise.all([getTranslations('aiCentre.teams'), getFormatter(), payrollCycleOverview(s, { period: query.period }), readTeam(s, PAYROLL_TEAM.id),
+    ownTeamsCompanyIds(s).then(companyIds => readOwnTeams(s, companyIds)), savedAskRunCompany(s)]);
   const groupAdmin = isGroupAdmin(s);
   const stages = payrollStages(view);
   const ready = view.companies.filter(company => company.salary.state === 'ready_to_start').map(company => ({ id: company.companyId, name: company.companyName }));
@@ -102,7 +106,7 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
       <PlannedTeam team={EMPLOYEE_SERVICE_TEAM} slug="employee-service" words="employeeService" t={t} />
       <PlannedTeam team={COMPLIANCE_TEAM} slug="compliance" words="compliance" t={t} />
       <PlannedTeam team={JOINERS_LEAVERS_TEAM} slug="joiners-leavers" words="joinersLeavers" t={t} />
-      {own.enabled && own.teams.map(ownTeam => <OwnTeamSection key={ownTeam.id} team={ownTeam} editable={groupAdmin} t={t} />)}
+      {own.enabled && own.teams.map(ownTeam => <OwnTeamSection key={ownTeam.id} team={ownTeam} editable={groupAdmin} runnable={runCompany !== null} t={t} />)}
       {own.enabled && groupAdmin && <NewOwnTeam />}
     </div>
   );
@@ -149,7 +153,7 @@ function PlannedTeam({ team, slug, words, t }: { team: PlannedTeamDefinition; sl
 
 /** A customer's own team (P4-3): its job, autonomy choice and people, then each of its loops with that loop's stages as
  * descriptions, as a team whose loops do not run yet is drawn. It reads nothing more. */
-function OwnTeamSection({ team, editable, t }: { team: OwnTeam; editable: boolean; t: Words }) {
+function OwnTeamSection({ team, editable, runnable, t }: { team: OwnTeam; editable: boolean; runnable: boolean; t: Words }) {
   const loops = team.loops.map(ownTeamLoop).filter((loop): loop is OwnTeamLoop => loop !== undefined);
   const nameOf = (member: OwnTeam['members'][number]) => member.name ?? t('settings.hiddenPerson');
   return (
@@ -180,6 +184,8 @@ function OwnTeamSection({ team, editable, t }: { team: OwnTeam; editable: boolea
         {editable && <OwnTeamControls team={{ id: team.id, name: team.name, job: team.job, loops: team.loops, dial: team.dial,
           members: team.members.map(member => ({ appUserId: member.appUserId, duty: member.duty, name: member.name })) }} />}
       </Card>
+      <SavedAsks team={{ id: team.id, name: team.name }} asks={team.asks.map(ask => ({ id: ask.id, instruction: ask.instruction, tools: [...ask.tools] }))}
+        editable={editable} runnable={runnable} />
       {loops.map(loop => (
         <Card key={loop.key} data-own-team-loop={loop.key} className="p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
