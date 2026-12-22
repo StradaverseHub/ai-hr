@@ -19,16 +19,16 @@ import { SessionChangedError, SignInRequiredError, UnavailableError } from './er
 import { t, type MessageKey } from './i18n';
 import { useSession } from './session';
 import { Button, Card, Muted, Screen, SectionLabel, Title, fmtDays } from './ui';
-import { ASK_QUESTION_MAX, AskResultV2, type AskAnswerV2, type AskDestination, type AskLeaveCard, type AskRefusalCode, type AskScreen } from '../../lib/mobile-api/v2/ask';
+import { ASK_QUESTION_MAX, AskResultV2, type AskAnswerV2, type AskDestination, type AskLeaveCard, type AskRefusalCode, type AskScreen as AskScreenName } from '../../lib/mobile-api/v2/ask';
 
 const ASK = 'v2/ask' as const;
 /** The server's turn stops at 180 s (core/harness/spec.ts maxWallMs); the app waits a little longer, never less. */
 export const ASK_TIMEOUT_MS = 190_000;
 
-const SCREEN_HREF: Record<AskScreen, Href> = {
+const SCREEN_HREF: Record<AskScreenName, Href> = {
   leave: '/leave', leaveHistory: '/leave/history', approvals: '/approvals', pay: '/pay', profile: '/profile', attendanceRequests: '/attendance/requests',
 };
-const OPEN_LABEL: Record<AskScreen, MessageKey> = {
+const OPEN_LABEL: Record<AskScreenName, MessageKey> = {
   leave: 'inboxOpenLeave', leaveHistory: 'inboxOpenLeaveHistory', approvals: 'inboxOpenApprovals', pay: 'inboxOpenPay',
   profile: 'askOpenProfile', attendanceRequests: 'askOpenAttendanceRequests',
 };
