@@ -955,7 +955,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10340_attendance_sequential_sources':'00e26d201a83032e2f748b2e0296095cf58e2219c816ce533b2c76910a034306',
  '10360_person_statutory_admin_scope':'690ca93dbcf201f6071425bfeedf3322080376ab8a67440bb7e0232223867a31',
  '10380_admin_scope_followup':'4215181b39d0e8c44f426c80bcad4cb1daa6664e360c6970bbb6f04c804def49',
- '10390_domain_event_admin_scope':'26c861af6ba5c80307725a616ee52d8e5ca6c930b3afb92e12eedfcf78a0ea07',
+ '10390_domain_event_admin_scope':'374e1691fb7e796b1706302582310316e3d40cd88291e996c2b3f93516b7a9ac',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

@@ -165,6 +165,9 @@ BEGIN
   RAISE WARNING 'domain_event policies differed from the reviewed 8040 ones before 10390: the Audit Trail anchors keep serving legacy';
   RETURN;
  END IF;
+ IF found IS DISTINCT FROM 'a9a31099c0ebaa4927fac31764687c22' THEN
+  RAISE EXCEPTION 'domain_event policies after 10390 (digest %) differ from the reviewed ones; review before pinning them',found USING ERRCODE='55000';
+ END IF;
  SELECT prosrc INTO src FROM pg_catalog.pg_proc WHERE oid='app.audit_filter_pins_hold()'::regprocedure;
  EXECUTE format('CREATE OR REPLACE FUNCTION app.audit_filter_pins_hold() RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS %L',
   replace(src,'b71bd17d67c97fa0bd69623a4ecb01c2',found));
