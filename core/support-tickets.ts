@@ -692,7 +692,12 @@ async function listTx(tx: Tx, where: SQL, sortKey: SupportTicketSort, page: List
       category: SupportTicketCategory; module_code: string; priority: SupportTicketPriority; status: SupportTicketStatus;
       assignee_user_id: string | null; assignee_name: string | null; submitted_at: string | null; updated_at: string; created_at: string }>(sql`
       select t.id, t.ticket_no, t.subject, t.company_id, c.legal_name as company_name, t.category, t.module_code, t.priority, t.status, t.assignee_user_id,
-        (select ap.full_name from app_user au join person ap on ap.id = au.person_id where au.id = t.assignee_user_id) as assignee_name,
+        -- 0bf0b3f9 D3 option A: the assignee named through app.actor_display_names inside this page statement (an output
+        -- expression, evaluated for the returned rows only, one id per call), so a company-scoped administrator on the desk
+        -- and a writer on My Tickets still see an assignee whose person row lies outside their companies, and the page
+        -- costs the same statements whether or not its rows have assignees. The person join stays the fallback.
+        coalesce(case when t.assignee_user_id is not null then (select actor_names.full_name from app.actor_display_names(array[t.assignee_user_id]) actor_names) end,
+          (select ap.full_name from app_user au join person ap on ap.id = au.person_id where au.id = t.assignee_user_id)) as assignee_name,
         ${iso(sql`t.submitted_at`)} as submitted_at, ${iso(sql`t.updated_at`)} as updated_at, ${iso(sql`t.created_at`)} as created_at
       from support_ticket t join company c on c.id = t.company_id
       where ${where} ${seek}
@@ -707,15 +712,11 @@ async function listTx(tx: Tx, where: SQL, sortKey: SupportTicketSort, page: List
     (select count(*)::int from (select 1 from support_ticket t where ${where} ${page.exactCount ? sql`` : sql`limit ${cap + 1}`}) x) as total
     ${extraCounts ?? sql``}`);
   const { total, ...extra } = counted ?? { total: 0 };
-  // 0bf0b3f9 D3 option A: the assignee is named through app.actor_display_names (one statement for the page), so a
-  // company-scoped administrator on the desk, and a writer on My Tickets, still see an assignee whose person row lies outside
-  // their companies. Only assignees of the rows this page already returned are named.
-  const assignees = await actorDisplayNamesTx(tx, sliced.rows.map((r) => r.assignee_user_id));
   return { page: {
     rows: sliced.rows.map((r) => ({
       id: r.id, ticketNo: r.ticket_no, subject: r.subject, companyId: r.company_id, companyName: r.company_name, category: r.category,
       moduleCode: r.module_code, priority: r.priority, status: r.status,
-      assigneeName: (r.assignee_user_id ? assignees.get(r.assignee_user_id.toLowerCase()) : undefined) ?? r.assignee_name, submittedAt: r.submitted_at,
+      assigneeName: r.assignee_name, submittedAt: r.submitted_at,
       updatedAt: r.updated_at, createdAt: r.created_at,
     })),
     total: cappedTotal(Number(total ?? 0), cap, page.exactCount), hasPrev: sliced.hasPrev, hasNext: sliced.hasNext, anchorFound, sort: sortKey,

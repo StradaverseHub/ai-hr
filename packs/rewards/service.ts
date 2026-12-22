@@ -31,6 +31,7 @@ import {mobileRewardPersonBlock} from './mobile-review-projection';
 import {rewardRefreshCategories,rewardRefreshedFacts,rewardSourceChangeCounts,rewardSourceChanges,type RewardRefreshCategory,type RewardSourceChange,type RewardSourceLeaver} from './source-changes';
 import type { Tx as AiReadTx } from '../../db/client';
 import { withCanonicalAiReadTx } from '../../core/ai-read-transaction';
+import { actorDisplayNameSql } from '../../core/actor-display-names';
 import {withModulePresentationRead} from '../../core/module-presentation-read';
 import { lockAccessConfigurationWriteTx } from '../../core/access-configuration-lock';
 import { isAdmin } from '../../lib/authz-model';
@@ -483,7 +484,7 @@ async function touch(tx: Tx, unitId: string) {
 // names-only app.actor_display_names inside the same statement (as the Audit Trail page does), so naming adds no
 // statement to any page or action: an output expression, evaluated once per returned row with that row's one id.
 function actorNameOf(actorId: AnyColumn) {
-  return sql<string | null>`(select actor_names.full_name from app.actor_display_names(array[${actorId}]::uuid[]) actor_names)`;
+  return actorDisplayNameSql(actorId);
 }
 const decisionColumns = { id: rewardDecision.id, action: rewardDecision.action, fromStage: rewardDecision.fromStage, toStage: rewardDecision.toStage, actorId: rewardDecision.actorId, actorName: actorNameOf(rewardDecision.actorId), reason: rewardDecision.reason, createdAt: rewardDecision.createdAt, revision: rewardDecision.revision, roleSummaryConfirmed: rewardDecision.roleSummaryConfirmed };
 type DecisionRead = { actorId: string | null; fromStage: string };
