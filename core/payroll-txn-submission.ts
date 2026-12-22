@@ -661,15 +661,14 @@ export async function writeTransferOutcomeTx(tx: Tx, s: SessionContext, x: Outco
   return { status, version };
 }
 /** Every row is in Individual Transaction, but the transfer stopped before that was recorded: the person who started it lost
- *  their access, or its job ran out of retries. Whatever a payroll administrator who may review it presses next records it,
- *  once, instead of what they pressed. Null when there is nothing of the kind. */
-async function recordMissedOutcomeTx(tx: Tx, s: SessionContext, row: Locked): Promise<{ status: SubmissionStatus; version: number; jobId: string } | null> {
-  if (!isTransferable(row.status) || row.rest_closed_at || !row.transfer_job_id) return null;
-  const [n] = await tx.execute<{ rows: number; done: number; jobs: ReviewJobs }>(sql`select count(*)::int as rows, count(txn_id)::int as done, ${jobsSql(row.id)} as jobs
-    from payroll_txn_submission_line where submission_id = ${row.id}::uuid`);
-  const rows = Number(n?.rows ?? 0);
-  if (!rows || Number(n.done) !== rows || n.jobs?.transfer_running !== false) return null;
-  return { ...await writeTransferOutcomeTx(tx, s, row, { rows, transferred: rows, failed: 0 }, row.transfer_job_id), jobId: row.transfer_job_id };
+ *  their access, or its job ran out of retries. Whatever a payroll administrator who may review it presses next (check,
+ *  transfer, return, close the rest) records it, once, instead of what they pressed. `n` is what that step read of the rows
+ *  under the submission's lock. Null when there is nothing of the kind. */
+async function recordMissedOutcomeTx(tx: Tx, s: SessionContext, row: Locked, n: { open: number; done: number; jobs: ReviewJobs } | undefined):
+  Promise<{ status: SubmissionStatus; version: number; jobId: string } | null> {
+  const done = Number(n?.done ?? 0);
+  if (!row.transfer_job_id || row.rest_closed_at || !done || Number(n?.open ?? 0) || n?.jobs?.transfer_running !== false) return null;
+  return { ...await writeTransferOutcomeTx(tx, s, row, { rows: done, transferred: done, failed: 0 }, row.transfer_job_id), jobId: row.transfer_job_id };
 }
 
 /** The caller's own name, for the snapshots reviewers who are not HR can read. */
@@ -1053,21 +1052,21 @@ export async function decideSubmission(s: SessionContext, p: { id: unknown; expe
   if ((p.decision === 'return' || p.decision === 'reject') && !reason) throw new SubmissionError('reasonRequired');
   return withTenant(s, async (tx) => {
     const row = await lockTx(tx, s, p.id, p.expectedVersion, 'reviewer', { period: p.decision === 'confirm' });
-    const missed = await recordMissedOutcomeTx(tx, s, row);
-    if (missed) return missed;
-    if (p.decision === 'return' && row.status === 'partly_transferred') throw new SubmissionError('alreadyTransferred');
+    if (p.decision === 'return' && isTransferable(row.status)) {
+      if (row.rest_closed_at) throw new SubmissionError('alreadyTransferred');
+      // The submitter gets the rows back clean. Marked while the submission is still HR's: the row guard asks that.
+      const [n] = await tx.execute<{ open: number; done: number; jobs: ReviewJobs }>(sql`with cleared as (update payroll_txn_submission_line set transfer_error = null, updated_at = now()
+          where submission_id = ${row.id}::uuid and txn_id is null and transfer_error is not null returning 1)
+        select count(*) filter (where txn_id is null)::int as open, count(txn_id)::int as done, (select count(*) from cleared) as cleared, ${jobsSql(row.id)} as jobs
+        from payroll_txn_submission_line where submission_id = ${row.id}::uuid`);
+      if (n?.jobs?.transfer_running) throw new SubmissionError('transferRunning');
+      const missed = await recordMissedOutcomeTx(tx, s, row, n);
+      if (missed) return missed;
+      if (Number(n?.done ?? 0) > 0) throw new SubmissionError('alreadyTransferred');
+    }
     // Confirmed → confirmed is the start of a transfer (startSubmissionTransfer), never a second confirmation.
     if (!canTransition('reviewer', row.status, next) || row.status === next) throw new SubmissionError('notEditable');
     if (p.decision === 'confirm') assertPeriodOpen(row.period, row.payroll_cycle_id);
-    if (p.decision === 'return' && isTransferable(row.status)) {
-      // The submitter gets the rows back clean. Marked while the submission is still HR's: the row guard asks that.
-      const [n] = await tx.execute<{ done: number; jobs: ReviewJobs }>(sql`with cleared as (update payroll_txn_submission_line set transfer_error = null, updated_at = now()
-          where submission_id = ${row.id}::uuid and txn_id is null and transfer_error is not null returning 1)
-        select count(*)::int as done, (select count(*) from cleared) as cleared, ${jobsSql(row.id)} as jobs
-        from payroll_txn_submission_line where submission_id = ${row.id}::uuid and txn_id is not null`);
-      if (n?.jobs?.transfer_running) throw new SubmissionError('transferRunning');
-      if (Number(n?.done ?? 0) > 0) throw new SubmissionError('alreadyTransferred');
-    }
     const set = p.decision === 'start' ? sql`status = 'in_review', review_started_by = ${userOf(s)}::uuid, review_started_at = now()`
       : p.decision === 'confirm' ? sql`status = 'confirmed', confirmed_by = ${userOf(s)}::uuid, confirmed_at = now(), decided_by = ${userOf(s)}::uuid, decided_at = now(), decision_reason = null`
       : sql`status = ${next}, confirmed_by = null, confirmed_at = null, decided_by = ${userOf(s)}::uuid, decided_at = now(), decision_reason = ${reason}`;
@@ -1101,12 +1100,13 @@ export async function startSubmissionCheck(s: SessionContext, p: { id: unknown; 
   return withTenant(s, async (tx) => {
     const row = await lockTx(tx, s, p.id, p.expectedVersion, 'reviewer', { period: true });
     if (!isTransferable(row.status) || row.rest_closed_at) throw new SubmissionError('notEditable');
-    const missed = await recordMissedOutcomeTx(tx, s, row);
-    if (missed) return { jobId: missed.jobId, existing: true };
-    const [now] = await tx.execute<{ open: number; last_job: string | null; jobs: ReviewJobs }>(sql`select ${jobsSql(row.id)} as jobs,
-        (select count(*)::int from payroll_txn_submission_line where submission_id = ${row.id}::uuid and txn_id is null and closed_at is null) as open,
-        (select job_id from payroll_txn_submission_check where submission_id = ${row.id}::uuid) as last_job`);
+    const [now] = await tx.execute<{ open: number; done: number; last_job: string | null; jobs: ReviewJobs }>(sql`select ${jobsSql(row.id)} as jobs,
+        count(*) filter (where txn_id is null and closed_at is null)::int as open, count(txn_id)::int as done,
+        (select job_id from payroll_txn_submission_check where submission_id = ${row.id}::uuid) as last_job
+      from payroll_txn_submission_line where submission_id = ${row.id}::uuid`);
     if (now?.jobs?.transfer_running) throw new SubmissionError('transferRunning');
+    const missed = await recordMissedOutcomeTx(tx, s, row, now);
+    if (missed) return { jobId: missed.jobId, existing: true };
     assertPeriodOpen(row.period, row.payroll_cycle_id);
     if (now?.jobs?.check_running && now.last_job) return { jobId: now.last_job, existing: true };
     if (!Number(now?.open ?? 0)) throw new SubmissionError('noLines');
@@ -1148,15 +1148,16 @@ export async function startSubmissionTransfer(s: SessionContext, p: { id: unknow
     // The rows are written by Individual Transaction's own writer under this session: a payroll administrator of the company.
     const row = await lockTx(tx, s, p.id, undefined, 'reviewer', { period: true });
     if (!isTransferable(row.status) || row.rest_closed_at) throw new SubmissionError('notEditable');
-    const missed = await recordMissedOutcomeTx(tx, s, row);
-    if (missed) return { jobId: missed.jobId, existing: true };
-    const [found] = await tx.execute<{ open: number; valid: number; check_id: string | null; jobs: ReviewJobs }>(sql`select ${jobsSql(row.id)} as jobs, count(*)::int as open, count(*) filter (where c.line_id is not null and c.problem is null)::int as valid,
+    const [found] = await tx.execute<{ open: number; done: number; valid: number; check_id: string | null; jobs: ReviewJobs }>(sql`select ${jobsSql(row.id)} as jobs, count(*)::int as open,
+        (select count(txn_id)::int from payroll_txn_submission_line where submission_id = ${row.id}::uuid) as done, count(*) filter (where c.line_id is not null and c.problem is null)::int as valid,
         (select k.job_id from payroll_txn_submission_check k where k.submission_id = ${row.id}::uuid and k.submission_version = ${row.version} and k.finished_at is not null) as check_id
       from payroll_txn_submission_line l left join payroll_txn_submission_check_line c on c.line_id = l.id
         and c.job_id = (select k.job_id from payroll_txn_submission_check k where k.submission_id = ${row.id}::uuid and k.submission_version = ${row.version} and k.finished_at is not null)
       where l.submission_id = ${row.id}::uuid and l.txn_id is null and l.closed_at is null`);
     if (row.transfer_job_id && found?.jobs?.transfer_running) return { jobId: row.transfer_job_id, existing: true };
     if (p.expectedVersion !== undefined && Number(p.expectedVersion) !== row.version) throw new SubmissionError('stale');
+    const missed = await recordMissedOutcomeTx(tx, s, row, found);
+    if (missed) return { jobId: missed.jobId, existing: true };
     assertPeriodOpen(row.period, row.payroll_cycle_id);
     if (found?.jobs?.check_running) throw new SubmissionError('checkRunning');
     const open = Number(found?.open ?? 0), valid = Number(found?.valid ?? 0);
@@ -1181,11 +1182,11 @@ export async function closeRemainingLines(s: SessionContext, p: { id: unknown; e
   return withTenant(s, async (tx) => {
     let row = await lockTx(tx, s, p.id, p.expectedVersion, 'reviewer');
     if (!isTransferable(row.status) || row.rest_closed_at) throw new SubmissionError('notEditable');
-    const missed = await recordMissedOutcomeTx(tx, s, row);
-    if (missed) return { version: missed.version, closed: 0 };
     const [n] = await tx.execute<{ done: number; open: number; jobs: ReviewJobs }>(sql`select count(*) filter (where txn_id is not null)::int as done, count(*) filter (where txn_id is null and closed_at is null)::int as open,
         ${jobsSql(row.id)} as jobs from payroll_txn_submission_line where submission_id = ${row.id}::uuid`);
     if (n?.jobs?.transfer_running) throw new SubmissionError('transferRunning');
+    const missed = await recordMissedOutcomeTx(tx, s, row, n);
+    if (missed) return { version: missed.version, closed: 0 };
     // Nothing transferred: the submission is returned or transferred again, not closed.
     if (!Number(n?.done ?? 0)) throw new SubmissionError('notEditable');
     if (!Number(n?.open ?? 0)) throw new SubmissionError('noLines');

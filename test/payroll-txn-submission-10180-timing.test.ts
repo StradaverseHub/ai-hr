@@ -355,7 +355,8 @@ describe('6e7d2d2f: the Transaction Submission actions at group scale',()=>{
   // 10490 (stage 2): a check and a transfer are admitted as background jobs, and the rows left over are closed at once.
   for(const [key,op,id] of [['reviewCheck','check',toCheckId],['reviewTransfer','transfer',checkedId],['reviewCloseRest','closeRest',toCloseId]] as const){
    const [{version:expectedVersion}]=await owner.client<{version:number}[]>`select version from payroll_txn_submission where id = ${id}::uuid`;
-   const r=await measure(key,op,'group',()=>submissionReviewAction({op,id,expectedVersion,reason:'Fictional reason'}));
+   const [found]=await owner.client<{job_id:string}[]>`select job_id from payroll_txn_submission_check where submission_id = ${id}::uuid`;
+   const r=await measure(key,op,'group',()=>submissionReviewAction({op,id,expectedVersion,checkId:found?.job_id,reason:'Fictional reason'}));
    expect(r.result,op).toMatchObject({ok:true});
   }
   for(const persona of ['group','single'] as const){
