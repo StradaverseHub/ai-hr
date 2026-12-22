@@ -5018,7 +5018,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         if (coverage.keys.size) prefillOvertime = true;
         heldOvertime.push(...coverage.held);
       }
-      await assertNoHeldOvertimeDaysTx(tx, heldOvertime);
+      await assertNoHeldOvertimeDaysTx(tx, ctx, heldOvertime);
       await assertNoPendingPayComponentsTx(tx, { batchId: p.batchId, employmentIds, periodStart, periodEnd });
       const plan: PayrollProcessingPlan = { employmentIds, prefillOvertime };
       return { processingPlan: plan };

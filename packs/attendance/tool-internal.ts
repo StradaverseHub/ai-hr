@@ -18,7 +18,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'countOpenOfflineContextsTx','currentShiftIdsForEmploymentTx','decideAttendanceWorkflowStageTx','decideClockingDaysTx',
   'employeeClockingLocationLabelsTx','enforceDeviceGateTx','exceptionDecisionsTx','exceptionLookupTx','extendedHoursDayForTx',
   'fileAutoPreplannedOvertimeTx','formulaOvertimeCashForRowsTx','formulaOvertimeForRowsTx','hasAttendanceBackdateLimitRevisionTx','hasOvertimePatternForDayTx',
-  'hasRecordedAttendanceGroupPolicyTx','insertClockingImportLinesTx','listCoveredOvertimeDaysTx','liveClockStateTx',
+  'hasRecordedAttendanceGroupPolicyTx','heldOvertimeRemediesTx','insertClockingImportLinesTx','listCoveredOvertimeDaysTx','liveClockStateTx',
   'lockAttendanceClockDependenciesTx','lockAttendanceClockPolicyConfigurationTx','lockAttendanceDayScheduleIntervalTx',
   'lockAttendanceDayScheduleReviewTx','lockAttendanceLeaveDependenciesTx','lockAttendancePolicyImportTx','lockAutoPreplannedSubjectTx',
   'lockOvertimeDayForAttendanceWriteTx','lockOvertimePayrollBatchContextTx','lockOvertimeSourceTx','lockOvertimeSubjectForAttendanceWriteTx','markClockingImportRecalcTx',

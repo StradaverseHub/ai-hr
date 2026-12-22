@@ -8260,8 +8260,6 @@
       "closeBlockedReprocessRunning": "Không thể đóng kỳ lương này khi việc xử lý lại vẫn đang chạy. Hãy chờ xử lý lại hoàn tất, sau đó đóng lại.",
       "closeBlockedReprocessFailed": "Không thể đóng kỳ lương này: lần xử lý lại gần nhất đã thất bại cho {n} nhân viên: {names}. Hãy khắc phục vấn đề được báo cáo và xử lý lại cho họ, sau đó đóng lại.",
       "closeBlockedAndMore": " và {n} người khác",
-      "closeBlockedOvertimeHeld": "Không thể đóng kỳ lương này: Bảng lương chưa thể dùng giờ làm thêm của {n} ngày: {names}. Hãy quyết định các yêu cầu làm thêm giờ còn đang chờ cho những ngày này, hoặc sửa chấm công, sau đó đóng lại.",
-      "closeBlockedAndMoreDays": " và {n} ngày khác",
       "reprocessStopped_LATER_CYCLE_FINALIZED": "Kỳ lương sau đã được chốt. Kết quả đã lưu vẫn có hiệu lực. Hãy xem xét và mở lại kỳ đó trước khi thay đổi khoản thanh toán trước.",
       "reprocessCheckTax": "Kiểm tra điều kiện về thuế ({n} người)",
       "reprocessCheckPending": "Kiểm tra {n} nhân viên đang chờ",
@@ -9541,8 +9539,6 @@
         "failed": "Thất bại"
       },
       "transactionAfterLeaving": "{employeeName} ({employeeCode}) — {itemName} ({itemCode}): ngày giao dịch {dates} sau ngày làm việc cuối cùng của nhân viên, {lastDay}. Hãy kiểm tra ngày hiệu lực của giao dịch trước khi xử lý lại.",
-      "overtimeHeld": "Bảng lương chưa thể dùng giờ làm thêm của {n} ngày: {names}. Hãy quyết định các yêu cầu làm thêm giờ còn đang chờ cho những ngày này, hoặc sửa chấm công, sau đó xử lý lại bản nháp này.",
-      "overtimeHeldAndMore": " và {n} ngày khác",
       "historicalTaxForPeriod": "Cần rà soát tiền lương đã nhập cho kỳ {period} trước khi tính thuế thu nhập. Mở Tính lại thuế thu nhập và xem trước lịch sử của [[legalEntity.oneLower]]. Xử lý các vấn đề được liệt kê và áp dụng các điều chỉnh đã xác minh trước khi xử lý lại bản nháp.",
       "openIncomeTaxRecalculation": "Mở Tính lại thuế thu nhập",
       "runSupportReference": "Mã tham chiếu đợt chạy {ref}",
@@ -12235,6 +12231,18 @@
       "applyStatuses": "Áp dụng trạng thái",
       "statusHint": "B, H và M lấy từ hồ sơ. Nhập S hoặc T cho một người để đưa vào biểu mẫu; trạng thái này được áp dụng cho bản xem trước và mọi lần tải xuống.",
       "openRecord": "Mở hồ sơ"
+    },
+    "overtimeHeld": {
+      "close": "Không thể đóng kỳ lương này: Bảng lương chưa thể dùng giờ làm thêm của {n} ngày.",
+      "closeAgain": "Sau đó đóng lại.",
+      "process": "Bảng lương chưa thể dùng giờ làm thêm của {n} ngày.",
+      "processAgain": "Sau đó xử lý lại bản nháp này.",
+      "decide": "Quyết định yêu cầu làm thêm giờ còn đang chờ: {names}.",
+      "withdraw": "Rút kế hoạch làm thêm giờ đã duyệt theo Cài đặt làm thêm giờ hoặc [[legalEntity.oneLower]] trước đây: {names}. Sau đó, giờ làm thêm này chỉ được trả khi có yêu cầu mới được duyệt.",
+      "correct": "Sửa giờ vào hoặc giờ ra còn thiếu: {names}.",
+      "any": "Với {names}: quyết định yêu cầu làm thêm giờ đang chờ, rút kế hoạch đã duyệt theo Cài đặt làm thêm giờ hoặc [[legalEntity.oneLower]] trước đây, hoặc sửa chấm công.",
+      "andMore": " và {n} ngày khác",
+      "moreDays": "{n} ngày khác"
     },
     "exclusion": {
       "subtitle": "Nhân viên vẫn có trong Nhân sự nhưng không được trả lương qua bảng lương trong một khoảng thời gian. Tháng bị loại trừ toàn bộ sẽ không có phiếu lương; ngày bắt đầu hoặc kết thúc giữa tháng sẽ trả phần còn lại của tháng theo tỷ lệ.",

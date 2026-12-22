@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { payrollNonCashErrorMessage } from '@/lib/payroll-noncash-error';
 import { payrollTaxSchemeErrorMessage } from '@/lib/payroll-tax-scheme-error';
 import { draftDeleteMessageKey } from '@/lib/payroll-draft-delete-error';
-import { overtimeHeldNames, overtimeHeldOf, overtimeHeldTotal } from '@/lib/overtime-held';
+import { overtimeHeldAddressText, overtimeHeldOf } from '@/lib/overtime-held';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
@@ -731,10 +731,10 @@ export async function closeAction(formData: FormData) {
   try {
     await closeBatch(s, { batchId });
   } catch (e) {
-    // cd72cebb — overtime days Payroll cannot use yet, named by employee and date like the refusals below.
+    // cd72cebb — overtime days Payroll cannot use yet, named by employee and date like the refusals below, with what frees each.
     const held = overtimeHeldOf(e);
     const msg = held
-      ? t('closeBlockedOvertimeHeld', { n: overtimeHeldTotal(held), names: overtimeHeldNames(held) + (held.more > 0 ? t('closeBlockedAndMoreDays', { n: held.more }) : '') })
+      ? overtimeHeldAddressText(held, 'close', await getTranslations('payroll.overtimeHeld'))
       : e instanceof BatchNotCloseableError
         ? t('closeNotProcessed')
         : // 1b0943d5 — a mid-period entity transfer whose two halves do not cover the month exactly. Close

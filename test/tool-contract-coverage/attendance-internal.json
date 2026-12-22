@@ -123,6 +123,7 @@
  "hasPendingAttendanceParticipantAssignment",
  "hasRecordedAttendanceGroupPolicyTx",
  "haversineMetres",
+ "heldOvertimeRemediesTx",
  "inScope",
  "insertClockingImportLinesTx",
  "isWorkingDayKind",

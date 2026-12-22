@@ -9,7 +9,7 @@ import { appendEvent, actorOf } from '../db/events';
 import {
   assertOvertimeSettlementAvailableTx, reserveOvertimeSettlementTx, readOvertimeCalculationTx,
   readOvertimeSettlementForDayTx, readOvertimeCashSettlementsTx, listCoveredOvertimeDaysTx,
-  readOvertimeCashDefinitionTx, canonicalOvertimePayrollInputTx, attendancePolicyFinancialContract, attendancePolicyStoredPartCount, lockOvertimePayrollBatchContextTx,
+  readOvertimeCashDefinitionTx, canonicalOvertimePayrollInputTx, attendancePolicyFinancialContract, attendancePolicyStoredPartCount, heldOvertimeRemediesTx, lockOvertimePayrollBatchContextTx,
 } from '../packs/attendance/service';
 import { parseRecordedOvertimeEvaluation } from '../lib/overtime-pattern-result';
 import { evaluateOvertimePattern, validateOvertimeInput } from '../lib/overtime-pattern-evaluate';
@@ -87,18 +87,20 @@ export async function assertOvertimeCashInsideTenureTx(tx:Tx,p:{lines:readonly {
 
 type HeldOvertimeDay={employmentId:string;date:string};
 /** Board cd72cebb (review, item 1) — refuse a run because of held overtime days, naming the employees and dates. Whatever
- * holds a day (a request waiting for a decision, incomplete facts, any other recorded refusal), the reader is told whose
- * day it is. The code stays 'unavailable'. One statement, whatever the number of days. */
-export async function assertNoHeldOvertimeDaysTx(tx:Tx,days:readonly HeldOvertimeDay[]){
+ * holds a day (a request waiting for a decision, a plan made under an earlier setting, incomplete facts, any other recorded
+ * refusal), the reader is told whose day it is and, for the days shown, what frees it. The code stays 'unavailable'. Three
+ * statements, whatever the number of days. */
+export async function assertNoHeldOvertimeDaysTx(tx:Tx,ctx:SessionContext,days:readonly HeldOvertimeDay[]){
  if(!days.length)return;
  // An employee who has since left this employer can be outside the reader's directory: their code stands in for the name,
  // and a day with neither is counted in "more".
- const rows=await tx.execute<{name:string;code:string|null;date:string}>(sql`
-  select coalesce(p.full_name,e.employee_code) as name,e.employee_code as code,d.day::text as date
+ const rows=await tx.execute<{id:string;name:string;code:string|null;date:string}>(sql`
+  select e.id,coalesce(p.full_name,e.employee_code) as name,e.employee_code as code,d.day::text as date
   from unnest(${`{${days.map(d=>uuid(d.employmentId)).join(',')}}`}::uuid[],${`{${days.map(d=>date(d.date)).join(',')}}`}::date[]) as d(employment_id,day)
   join employment e on e.id=d.employment_id left join person p on p.id=e.person_id
-  where coalesce(p.full_name,e.employee_code) is not null order by d.day,1,2 limit ${OVERTIME_HELD_SHOWN}`);
- const shown=Array.from(rows,row=>({employeeName:clipHeldName(row.name),employeeCode:row.code,date:row.date}));
+  where coalesce(p.full_name,e.employee_code) is not null order by d.day,2,3 limit ${OVERTIME_HELD_SHOWN}`);
+ const remedies=await heldOvertimeRemediesTx(tx,ctx,Array.from(rows,row=>({employmentId:row.id,date:row.date})));
+ const shown=Array.from(rows,row=>{const known=remedies.get(`${row.id}|${row.date}`);return {employeeName:clipHeldName(row.name),employeeCode:row.code,date:row.date,...(known?{remedies:known}:{})};});
  const held:OvertimeHeld={days:shown,more:days.length-shown.length};
  throw new OvertimePayrollError('unavailable',overtimeHeldMessage(held),held);
 }
@@ -119,7 +121,7 @@ export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{
  if(p.refuseUnresolved&&unresolved.length){
   const windows=await resolveEmploymentOvertimeWindowsTx(tx,{companyId:p.companyId,employmentIds:unresolved.map(day=>day.employmentId),payPeriod:p.payPeriod??p.to.slice(0,7)});
   for(const day of unresolved){const window=windows.get(day.employmentId)!;if(day.date>=window.start&&day.date<=window.end)held.push({employmentId:day.employmentId,date:day.date});}
-  if(p.refuseUnresolved!=='collect')await assertNoHeldOvertimeDaysTx(tx,held);
+  if(p.refuseUnresolved!=='collect')await assertNoHeldOvertimeDaysTx(tx,ctx,held);
  }
  return {keys,days,employmentIds:[...new Set([...covered.filter(r=>r.companyId===p.companyId).map(r=>r.employmentId),...unresolved.map(r=>r.employmentId)])],unresolved,held};
 }

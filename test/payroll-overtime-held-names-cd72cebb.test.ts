@@ -1,6 +1,6 @@
 /**
  * Board cd72cebb (review, item 1) — when overtime days hold a payroll run, processing and closing name the employees and
- * dates, for every cause of the hold, with a limit and "and N more". What holds a run is unchanged: the same days, inside
+ * dates, for every cause of the hold, with a limit and "and N more", and say which remedy fits which day. What holds a run is unchanged: the same days, inside
  * each employee's own overtime cut-off, with the same refusal code. Real PostgreSQL; all names are invented.
  */
 import {randomUUID} from 'node:crypto';
@@ -11,7 +11,8 @@ import * as schema from '../db/schema';
 import {setCompensation} from '../core/comp';
 import {hireEmployee} from '../core/org';
 import {assignPolicy,closeBatch,createBatch,createPolicy,generatePayslips,readPayrollOvertimeCoverageTx} from '../packs/payroll/service';
-import {OVERTIME_HELD_SHOWN,overtimeHeldMessage,overtimeHeldNames,overtimeHeldOf} from '../lib/overtime-held';
+import {createTranslator} from 'next-intl';
+import {OVERTIME_HELD_ADDRESS_CHARS,OVERTIME_HELD_SHOWN,isOvertimeHeld,overtimeHeldAddressText,overtimeHeldMessage,overtimeHeldNames,overtimeHeldOf,overtimeHeldText,type OvertimeHeldDay,type OvertimeHeldRemedy,type OvertimeHeldSay} from '../lib/overtime-held';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
 let b:Base,ctx:SessionContext;
@@ -50,10 +51,11 @@ describe('a held payroll run says who and when',()=>{
   const error=await refusal(generatePayslips(ctx,{batchId:batch.batchId}));
   expect(error).toMatchObject({name:'OvertimePayrollError',code:'unavailable'});
   expect(overtimeHeldOf(error)).toEqual({more:0,days:[
-   {employeeName:'Fictional Held One',employeeCode:'HELD01',date:`${PERIOD}-04`},
-   {employeeName:'Fictional Held One',employeeCode:'HELD01',date:`${PERIOD}-12`},
-   {employeeName:'Fictional Held Two',employeeCode:'HELD02',date:`${PERIOD}-12`}]});
-  expect(error.message).toContain('the overtime of 3 days yet: Fictional Held One (HELD01) 04-May-2026, Fictional Held One (HELD01) 12-May-2026, Fictional Held Two (HELD02) 12-May-2026.');
+   {employeeName:'Fictional Held One',employeeCode:'HELD01',date:`${PERIOD}-04`,remedies:['correct']},
+   {employeeName:'Fictional Held One',employeeCode:'HELD01',date:`${PERIOD}-12`,remedies:['correct']},
+   {employeeName:'Fictional Held Two',employeeCode:'HELD02',date:`${PERIOD}-12`,remedies:['correct']}]});
+  // These days have no clock times at all, so the one remedy that fits is said, and no other.
+  expect(error.message).toBe('Payroll cannot use the overtime of 3 days yet. Correct the missing clock-in or clock-out: Fictional Held One (HELD01) 04-May-2026, Fictional Held One (HELD01) 12-May-2026, Fictional Held Two (HELD02) 12-May-2026. Then try again.');
   expect((await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,batch.batchId)))).toHaveLength(0);
  });
 
@@ -67,7 +69,8 @@ describe('a held payroll run says who and when',()=>{
   expect(error).toMatchObject({name:'OvertimePayrollError',code:'unavailable'});
   expect(overtimeHeldOf(error)).toMatchObject({more:3});
   expect(overtimeHeldOf(error)!.days.map(d=>d.date)).toEqual(dates.slice(0,OVERTIME_HELD_SHOWN));
-  expect(error.message).toContain('Fictional Late Hold (HELD09) 10-May-2026 and 3 more.');
+  expect(error.message).toContain('Fictional Late Hold (HELD09) 10-May-2026.');
+  expect(error.message).toContain('For 3 more days: decide any waiting overtime request, withdraw any approved overtime plan made under an earlier Overtime Setting or company, or correct the attendance.');
   expect(error.message).not.toContain('11-May-2026');
   expect((await owner.db.select({status:schema.payrollBatch.status}).from(schema.payrollBatch).where(eq(schema.payrollBatch.id,batch.batchId)))[0].status).toBe('processed');
  });
@@ -87,9 +90,42 @@ describe('a held payroll run says who and when',()=>{
 });
 
 describe('the sentence',()=>{
- it('counts one day, falls back to the code alone, and still reads when nobody can be named',()=>{
-  expect(overtimeHeldMessage({days:[{employeeName:'HELD30',employeeCode:'HELD30',date:'2026-05-01'}],more:0})).toContain('the overtime of 1 day yet: HELD30 01-May-2026. Decide');
-  expect(overtimeHeldNames({days:[{employeeName:'Fictional Codeless',employeeCode:null,date:'2026-05-01'}],more:4})).toBe('Fictional Codeless 01-May-2026');
-  expect(overtimeHeldMessage({days:[],more:2})).toContain('the overtime of 2 days yet. Decide');
+ const held=(name:string,date:string,remedies?:OvertimeHeldRemedy[]):OvertimeHeldDay=>({employeeName:name,employeeCode:null,date,...(remedies?{remedies}:{})});
+ it('counts one day, falls back to the code alone, names every remedy when the cause is not known, and still reads when nobody can be named',()=>{
+  expect(overtimeHeldMessage({days:[{employeeName:'HELD30',employeeCode:'HELD30',date:'2026-05-01'}],more:0}))
+   .toBe('Payroll cannot use the overtime of 1 day yet. For HELD30 01-May-2026: decide any waiting overtime request, withdraw any approved overtime plan made under an earlier Overtime Setting or company, or correct the attendance. Then try again.');
+  expect(overtimeHeldNames({days:[{employeeName:'Fictional Codeless',employeeCode:null,date:'2026-05-01'}]})).toBe('Fictional Codeless 01-May-2026');
+  expect(overtimeHeldMessage({days:[],more:2})).toContain('the overtime of 2 days yet. For 2 more days: decide');
+ });
+ it('says each remedy with the days it fits, a day with two causes under both',()=>{
+  const text=overtimeHeldMessage({more:0,days:[held('Fictional Waiting','2026-05-01',['decide']),held('Fictional Outdated','2026-05-02',['withdraw']),held('Fictional Both','2026-05-03',['withdraw','correct']),held('Fictional Unknown','2026-05-04')]});
+  expect(text).toBe('Payroll cannot use the overtime of 4 days yet. Decide the waiting overtime request: Fictional Waiting 01-May-2026. '
+   +'Withdraw the approved overtime plan made under an earlier Overtime Setting or company: Fictional Outdated 02-May-2026, Fictional Both 03-May-2026. Its overtime is then paid only after a new overtime request is approved. '
+   +'Correct the missing clock-in or clock-out: Fictional Both 03-May-2026. For Fictional Unknown 04-May-2026: decide any waiting overtime request, withdraw any approved overtime plan made under an earlier Overtime Setting or company, or correct the attendance. Then try again.');
+ });
+ it('refuses a stored day whose remedy is not one of ours',()=>{
+  expect(isOvertimeHeld({days:[held('Fictional','2026-05-01',['withdraw'])],more:0})).toBe(true);
+  expect(isOvertimeHeld({days:[{...held('Fictional','2026-05-01'),remedies:['pay']}],more:0})).toBe(false);
+ });
+
+ const LOCALES=['en','ms','zh','ta','th','vi'] as const;
+ it.each(LOCALES)('%s: the close and the process text say each remedy with its days, and leave no placeholder',async locale=>{
+  const t=createTranslator({locale,messages:(await import(`../messages/${locale}.json`)).default,namespace:'payroll.overtimeHeld'}),say:OvertimeHeldSay=(key,values)=>t(key,values);
+  const days=[held('Fictional Waiting','2026-05-01',['decide']),held('Fictional Outdated','2026-05-02',['withdraw']),held('Fictional Missing','2026-05-03',['correct']),held('Fictional Unknown','2026-05-04')];
+  for(const doing of ['close','process'] as const){
+   const text=overtimeHeldText({days,more:7},doing,say);
+   for(const key of ['decide','withdraw','correct'] as const)expect(text,key).toContain(t(key,{names:overtimeHeldNames({days:days.filter(d=>d.remedies?.[0]===key)})}));
+   expect(text).toContain(t(doing,{n:11}));expect(text).toContain('Fictional Unknown 04-May-2026'+t('andMore',{n:7}));
+   expect(text).not.toMatch(/[{}]|payroll\.overtimeHeld/);
+  }
+ });
+ it.each(LOCALES)('%s: the close refusal fits a web address however long the names are, and counts the days it leaves out',async locale=>{
+  const t=createTranslator({locale,messages:(await import(`../messages/${locale}.json`)).default,namespace:'payroll.overtimeHeld'}),say:OvertimeHeldSay=(key,values)=>t(key,values);
+  const days=Array.from({length:OVERTIME_HELD_SHOWN},(_,i)=>held('名'.repeat(110)+i,`2026-05-${String(i+1).padStart(2,'0')}`,(['decide','withdraw','correct'] as const).slice(i%3,i%3+1) as OvertimeHeldRemedy[]));
+  const text=overtimeHeldAddressText({days,more:5},'close',say);
+  expect(encodeURIComponent(text).length).toBeLessThanOrEqual(OVERTIME_HELD_ADDRESS_CHARS);
+  expect(text).toContain(t('close',{n:OVERTIME_HELD_SHOWN+5}));
+  const short=[held('Fictional Short','2026-05-01',['withdraw'])];
+  expect(overtimeHeldAddressText({days:short,more:0},'close',say)).toBe(overtimeHeldText({days:short,more:0},'close',say));
  });
 });

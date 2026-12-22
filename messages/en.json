@@ -7510,8 +7510,6 @@
       "closeBlockedReprocessRunning": "This run cannot be closed while a reprocess is still running on it. Wait for the reprocess to finish, then close again.",
       "closeBlockedReprocessFailed": "This run cannot be closed: the latest reprocess failed for {n} employee(s): {names}. Fix the reported problem and reprocess them, then close again.",
       "closeBlockedAndMore": " and {n} more",
-      "closeBlockedOvertimeHeld": "This run cannot be closed: the overtime of {n, plural, one {# day} other {# days}} cannot be used by Payroll yet: {names}. Decide any overtime request still waiting for these days, or correct their attendance, then close again.",
-      "closeBlockedAndMoreDays": " and {n} more",
       "reprocessStopped_LATER_CYCLE_FINALIZED": "A later payroll cycle is finalized. Saved outcomes remain valid. Review and reopen that cycle before changing the earlier payment.",
       "reprocessCheckTax": "Check tax readiness ({n})",
       "reprocessCheckPending": "Review {n} pending employees",
@@ -9541,8 +9539,6 @@
         "failed": "Failed"
       },
       "transactionAfterLeaving": "{employeeName} ({employeeCode}) — {itemName} ({itemCode}): transaction date(s) {dates} are after the employee’s last day, {lastDay}. Review the transaction’s effective date before processing again.",
-      "overtimeHeld": "Payroll cannot use the overtime of {n, plural, one {# day} other {# days}} yet: {names}. Decide any overtime request still waiting for these days, or correct their attendance, then process this draft again.",
-      "overtimeHeldAndMore": " and {n} more",
       "historicalTaxForPeriod": "Imported wages for {period} need review before payroll can calculate income tax. Open Income Tax Recalculation and preview the [[legalEntity.oneLower]]’s history. Resolve the issues listed and apply the verified corrections before reprocessing the draft.",
       "openIncomeTaxRecalculation": "Open Income Tax Recalculation",
       "runSupportReference": "Run reference {ref}",
@@ -12235,6 +12231,18 @@
       "applyStatuses": "Apply statuses",
       "statusHint": "B, H and M come from the records. Type S or T against a person to put it on the form; it carries to the preview and every download.",
       "openRecord": "Open record"
+    },
+    "overtimeHeld": {
+      "close": "This run cannot be closed: Payroll cannot use the overtime of {n, plural, one {# day} other {# days}} yet.",
+      "closeAgain": "Then close again.",
+      "process": "Payroll cannot use the overtime of {n, plural, one {# day} other {# days}} yet.",
+      "processAgain": "Then process this draft again.",
+      "decide": "Decide the waiting overtime request: {names}.",
+      "withdraw": "Withdraw the approved overtime plan made under an earlier Overtime Setting or [[legalEntity.oneLower]]: {names}. Its overtime is then paid only after a new overtime request is approved.",
+      "correct": "Correct the missing clock-in or clock-out: {names}.",
+      "any": "For {names}: decide any waiting overtime request, withdraw any approved overtime plan made under an earlier Overtime Setting or [[legalEntity.oneLower]], or correct the attendance.",
+      "andMore": " and {n} more",
+      "moreDays": "{n, plural, one {# more day} other {# more days}}"
     },
     "exclusion": {
       "subtitle": "Employees kept in Personnel but not paid through payroll for a period. A whole excluded month gets no payslip; a start or end date inside a month pays the rest of that month, prorated.",
