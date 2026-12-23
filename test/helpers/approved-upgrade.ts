@@ -857,6 +857,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13980,when:1795495010580,tag:'10580_leave_resubmission'},
  // 23 Dec 2026 (board cc6006e7 stage 3, 10590, PROVISIONAL) — toil_expiry_unit gains 'fixed_date'; toil_policy gains expiry_fixed_month and expiry_fixed_day and toil_accrual gains expiry_rule (all NULL on every existing row, one CHECK each); one owner-only insert trigger function. No company/tenant key, no policy, no backfill.
  {idx:13990,when:1795495010590,tag:'10590_replacement_credit_fixed_expiry'},
+ // 23 Dec 2026 (board 9f7e15ef stage 2, 10620, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months. 10610 belongs to another branch.
+ {idx:14020,when:1795495010620,tag:'10620_overtime_application'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1016,6 +1018,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10570_replacement_request_selection':'315693d2908022419dd198233eb68803072ca541ec9381b86109373563456c62',
  '10580_leave_resubmission':'e5d575511d27cb0380b6fbb29e77ddd090cbed0e79ec150bdefd27cee2b95cf7',
  '10590_replacement_credit_fixed_expiry':'198b44a76476ce1983c38359669c5237e08ed8dbf2b6267229eaf94b01b32aa0',
+ '10620_overtime_application':'086f20b7eae85cda3397219595fdc9f4836837edf69c1c88e073d5ae00b4239c',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1589,6 +1592,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  // which rule gave its date.
  {tag:'10590_replacement_credit_fixed_expiry',table:'toil_policy',columns:['expiry_fixed_month','expiry_fixed_day']},
  {tag:'10590_replacement_credit_fixed_expiry',table:'toil_accrual',columns:['expiry_rule']},
+ // 9f7e15ef stage 2 (10620): every request and file that predates it belongs to no application of several dates.
+ {tag:'10620_overtime_application',table:'attendance_correction',columns:['overtime_application_id']},
+ {tag:'10620_overtime_application',table:'attendance_correction_attachment',columns:['overtime_application_id']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

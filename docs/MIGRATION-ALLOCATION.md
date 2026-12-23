@@ -1,3 +1,21 @@
+# Self Overtime: several dates in one application (board 9f7e15ef, stage 2), 23 December 2026
+
+Reserve `10620_overtime_application`, journal index `14020`, timestamp `1795495010620`, SQL SHA-256
+`086f20b7eae85cda3397219595fdc9f4836837edf69c1c88e073d5ae00b4239c`. PROVISIONAL: the number was given by the release
+coordinator. This branch's journal ended at `10590_replacement_credit_fixed_expiry` (index `13990`). The gap is deliberate:
+10610 (index `14010`) is reserved for `10610_replacement_credit_conversion` on another branch that is not merged yet. 10610 MUST
+BE INSTALLED FIRST if it ships at all, since a lower number arriving after a higher one is applied would be silently skipped;
+otherwise it must be renumbered. Neither migration needs the other. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
+
+New table `overtime_application` (one row per application, SELECT and INSERT only, row security enabled) and a nullable
+`overtime_application_id` on `attendance_correction` and `attendance_correction_attachment`, NULL on every existing row and never
+filled in, each with a composite foreign key that carries the tenant and the employment. One new SELECT policy on
+`attendance_correction_attachment`: the one file of an application is readable by whoever can read one of its dates. One
+read-only function, `app.overtime_closed_pay_months(uuid, date, date)`. No existing policy, trigger, grant, function, index or
+row is changed. The previous web version ignores all of it. Decisions and rollback:
+docs/adr/2026-12-23-overtime-application-several-dates.md. Source reservation only; it carries no deployment authority.
+
 # Replacement Credit Configuration: a fixed calendar expiry date (board cc6006e7, plan revision 3, stage 3), 23 December 2026
 
 Reserve `10590_replacement_credit_fixed_expiry`, journal index `13990`, timestamp `1795495010590`, SQL SHA-256
