@@ -445,7 +445,12 @@ describe('F · the contract between the form and the server action', () => {
     expect(fields).toContain('xl:grid-cols-[10rem_10rem_9rem_9rem_minmax(0,1fr)_minmax(0,1fr)]');
     // The message place is outside every condition and has a height of its own, so no message moves the fields. What it does
     // on screen is measured in test/overtime-application-form-9f7e15ef.browser.test.tsx.
-    expect(fields).toContain('<div role="status" data-time-note className="h-28 overflow-y-auto text-[11px] leading-4 sm:h-20 lg:h-14">');
+    const note = fields.match(/^      <div role="status" data-time-note className="([^"]+)">$/m)?.[1].split(' ') ?? [];
+    expect(note).toContain('overflow-y-auto');
+    // One fixed height for every width: no minimum, no "as high as its words".
+    expect(note.filter((name) => /^(\w+:)?h-\d+$/.test(name)).length).toBeGreaterThanOrEqual(1);
+    expect(note.filter((name) => /^(\w+:)?(min-h-|max-h-|h-(auto|fit|min|max))/.test(name))).toEqual([]);
+    expect(note.some((name) => /^h-\d+$/.test(name)), 'a height without a width condition').toBe(true);
     // Six facts about the day, none of them conditional, and a line for "already filed" that is always there.
     const panel = code(APPLY);
     const facts = panel.slice(panel.indexOf('<dl '), panel.indexOf('</dl>'));

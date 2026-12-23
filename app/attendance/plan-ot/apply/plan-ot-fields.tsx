@@ -114,7 +114,7 @@ export function PlanOtFields({ dateField, dateToField }: {
           came from; the fields below never move when it changes.
           WARNS, DOES NOT BLOCK. A genuine month-end can legitimately cross the ceiling, and the approver is the
           right person to weigh that, not a form. */}
-      <div role="status" data-time-note className="h-28 overflow-y-auto text-[11px] leading-4 sm:h-24 xl:h-14">
+      <div role="status" data-time-note className="h-34 overflow-y-auto text-[11px] leading-4 sm:h-24 xl:h-14">
         {problem ? (
           <p className="font-medium text-destructive">{problem}</p>
         ) : over.length > 0 ? (
