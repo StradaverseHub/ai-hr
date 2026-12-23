@@ -3150,3 +3150,20 @@ no team, no screen, no migration, no definer function and no new database privil
   resignations and probation; adding the read to a team; and `v9Workspace` and `onboardingList` themselves.
 - The new output fields and the moved transform digest change what the model may be given. The staging re-bind for this
   slice needs the owner's own approval of these fields.
+
+### P3-6 The Joiners and leavers team, second part
+
+Owner, 22 December 2026: "Build the next slice". The team (P3-3) gains HR's view of the open cases, the read P3-5 added.
+It grants nothing. No new contract, no new output field, no migration, no grant and no change to the pack catalogue.
+
+- Each loop now starts with a Coordinator stage that reads HR's registers (`lifecycle.open_cases`): onboarding with
+  "Review the open joiners" (`reviewOpenJoiners`), offboarding with "Review the open leavers" (`reviewOpenLeavers`). The
+  first part's stages follow in their order, so the loops have twelve stages.
+- The Coordinator still only reads. Its description now says it lists the open cases for On/Off Boarding staff. The
+  catalogue offers `lifecycle.open_cases` only to On/Off Boarding's own staff on the registers' row (P3-5); the Teams page
+  shows the stage to any administrator as a description and reads nothing more for it.
+- `TEAM_KEYS` stays Payroll only. The output fields are P3-5's, unchanged, so this slice needs no re-bind of fields
+  beyond P3-5's.
+- The two stage names and the Coordinator's description are in all six languages.
+- Still pending: a Clerk and any On/Off Boarding change contracts; the asset, IT and requisition registers; resignations
+  and probation; and running the loops.

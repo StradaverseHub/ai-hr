@@ -120,20 +120,32 @@ describe('the Teams page',()=>{
   const loop=(key:string)=>within(section.querySelector(`[data-team-loop="${key}"]`) as HTMLElement).getAllByRole('listitem');
   const names=(items:HTMLElement[])=>items.map(item=>item.querySelector('p')?.textContent);
   const people=(items:HTMLElement[])=>names(items.filter(item=>within(item).queryByText('A person')));
-  expect(names(loop('onboarding'))).toEqual(['Gather the joiners\' work','Check the joiner\'s documents','Do the tasks','Approve the case']);
+  expect(names(loop('onboarding'))).toEqual(['Review the open joiners','Gather the joiners\' work','Check the joiner\'s documents','Do the tasks','Approve the case']);
   expect(people(loop('onboarding'))).toEqual(['Do the tasks','Approve the case']);
-  expect(names(loop('offboarding'))).toEqual(['Gather the leavers\' work','Confirm the last day','Track item returns','Remove access','Settle final pay','Approve the case']);
+  expect(names(loop('offboarding'))).toEqual(['Review the open leavers','Gather the leavers\' work','Confirm the last day','Track item returns','Remove access','Settle final pay','Approve the case']);
   expect(people(loop('offboarding'))).toEqual(['Confirm the last day','Remove access','Settle final pay','Approve the case']);
   expect(within(section.querySelector('[data-team-loop="offboarding"]') as HTMLElement).getByText('Run by Coordinator')).toBeInTheDocument();
   expect(section.querySelectorAll('[data-stage-state]')).toHaveLength(0);
   expect(document.querySelectorAll('[data-team-settings]')).toHaveLength(1);
+ });
+ it('starts each Joiners and leavers loop with HR\'s open cases, shown as a description to an administrator who is not On/Off Boarding staff, with no extra read (P3-6)',async()=>{
+  await show();
+  const section=document.querySelector('[data-team="joiners_leavers"]') as HTMLElement;
+  const first=(key:string)=>section.querySelector(`[data-team-loop="${key}"] [data-team-stage]`) as HTMLElement;
+  expect(first('onboarding').getAttribute('data-team-stage')).toBe('reviewOpenJoiners');
+  expect(first('onboarding').textContent).toBe('Review the open joinersAI agent');
+  expect(first('offboarding').getAttribute('data-team-stage')).toBe('reviewOpenLeavers');
+  expect(first('offboarding').textContent).toBe('Review the open leaversAI agent');
+  expect(within(section).getByText(/^For On\/Off Boarding staff, lists the open joiners and leavers on HR's registers\./)).toBeInTheDocument();
+  expect(section.querySelectorAll('[data-stage-state]')).toHaveLength(0);
+  expect(state.reads).toEqual(['2026-11']);
  });
  it.each(['en','ms','zh','vi','ta','th'] as const)('renders in %s with every message, never naming Noveri',async locale=>{
   await show(locale);
   expect(document.querySelectorAll('[data-team="payroll"] [data-team-stage]')).toHaveLength(14);
   expect(document.querySelectorAll('[data-team="employee_service"] [data-team-stage]')).toHaveLength(6);
   expect(document.querySelectorAll('[data-team="compliance"] [data-team-stage]')).toHaveLength(4);
-  expect(document.querySelectorAll('[data-team="joiners_leavers"] [data-team-stage]')).toHaveLength(10);
+  expect(document.querySelectorAll('[data-team="joiners_leavers"] [data-team-stage]')).toHaveLength(12);
   expect(document.body.textContent).not.toMatch(/Noveri|aiCentre\./);
  });
 });

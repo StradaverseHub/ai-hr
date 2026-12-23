@@ -2506,7 +2506,7 @@
         },
         "coordinator": {
           "name": "Điều phối viên",
-          "role": "Tập hợp các nhiệm vụ và việc trả lại vật dụng còn mở trong hồ sơ nhân viên mới và nhân viên nghỉ việc đang chờ người mà tác nhân hỗ trợ, việc đến hạn sớm nhất trước, và kiểm tra tài liệu của nhân viên mới. Không thay đổi gì."
+          "role": "Với nhân viên On/Off Boarding, liệt kê các nhân viên mới và nhân viên nghỉ việc còn mở trong sổ đăng ký của HR. Tập hợp các nhiệm vụ và việc trả lại vật dụng còn mở trong hồ sơ nhân viên mới và nhân viên nghỉ việc đang chờ người mà tác nhân hỗ trợ, việc đến hạn sớm nhất trước, và kiểm tra tài liệu của nhân viên mới. Không thay đổi gì."
         }
       },
       "loop": {
@@ -2549,10 +2549,12 @@
         "checkDocuments": "Kiểm tra tài liệu",
         "followUp": "Theo dõi",
         "recordOutcome": "Ghi nhận kết quả",
+        "reviewOpenJoiners": "Xem xét nhân viên mới còn mở",
         "gatherJoinerWork": "Tập hợp công việc của nhân viên mới",
         "checkJoinerDocuments": "Kiểm tra tài liệu của nhân viên mới",
         "doJoinerTasks": "Thực hiện nhiệm vụ",
         "approveJoinerCase": "Phê duyệt hồ sơ",
+        "reviewOpenLeavers": "Xem xét nhân viên nghỉ việc còn mở",
         "gatherLeaverWork": "Tập hợp công việc của nhân viên nghỉ việc",
         "confirmLastDay": "Xác nhận ngày làm việc cuối cùng",
         "trackReturns": "Theo dõi việc trả lại vật dụng",
