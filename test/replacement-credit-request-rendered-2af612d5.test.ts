@@ -25,7 +25,7 @@ import { requestRefOf } from '../lib/leave-credit-history';
 import { UI_THEME_COOKIE } from '../lib/ui-theme';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, setModule } from './harness';
 import { addDays, outsideApproverFixture, TODAY } from './helpers/outside-approver-fixture';
-import { moved, placesSeen, watchPlaces } from './helpers/holds-still';
+import { bothInView, moved, placesSeen, watchPlaces } from './helpers/holds-still';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 import { recordWorkedHours } from './helpers/replacement-credit-claims';
 
@@ -140,9 +140,7 @@ it('lists, filters and explains every record at four widths and in both themes, 
       await page.getByTestId('lch-filter-form').waitFor();
       await shot(page, 'phone-2-filters');
     } else expect(await page.getByTestId('lch-filters-toggle').isVisible()).toBe(false);
-    // Every field is brought into view first: a browser scrolls to a field it cannot see, which is not the page moving.
-    await page.locator('[data-testid="lch-filter-form"] button[type="submit"]').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(300);
+    expect(await bothInView(page, '[data-testid="lch-tabs"]', '[data-testid="lch-filter-form"] button[type="submit"]'), label('tabs and filters fit on one screen')).toBe(true);
     await watchPlaces(page, FRAME);
     await page.getByTestId('lch-tab-approved').focus();
     await page.keyboard.press('Enter');
