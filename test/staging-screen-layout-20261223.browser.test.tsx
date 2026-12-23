@@ -16,10 +16,13 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/leave-config/shared-groups',
   useSearchParams: () => new URLSearchParams(),
 }));
-const anchor = async () => {
-  const React = await import('react');
-  return { default: ({ prefetch: _prefetch, ...props }: { prefetch?: unknown; children?: ReactNode }) => React.createElement('a', props, props.children) };
-};
+// Hoisted with the mocks below: a plain constant is not there yet when they run.
+const { anchor } = vi.hoisted(() => ({
+  anchor: async () => {
+    const React = await import('react');
+    return { default: ({ prefetch: _prefetch, ...props }: { prefetch?: unknown; children?: ReactNode }) => React.createElement('a', props, props.children) };
+  },
+}));
 vi.mock('next/link', anchor);
 vi.mock('../components/intent-link', anchor);
 // The delete dialog stays closed here and has its own tests.
