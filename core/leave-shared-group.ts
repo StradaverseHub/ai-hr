@@ -43,6 +43,7 @@ import { appendEvent, actorOf } from '../db/events';
 import { leaveRequest, leaveSharedGroup, leaveSharedGroupMember, leaveType } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import {
+  SHARED_GROUPS_PAGE_SIZE,
   sharedGroupIssues,
   type SharedGroupField,
   type SharedGroupIssueReason,
@@ -410,8 +411,6 @@ export async function listLeaveSharedGroups(ctx: SessionContext): Promise<LeaveS
 /** The list's columns that can be sorted by. */
 export const SHARED_GROUP_SORTS = ['name', 'allowance', 'types', 'maximum', 'display'] as const;
 export type SharedGroupSort = (typeof SHARED_GROUP_SORTS)[number];
-/** Groups on one page of the list. */
-export const SHARED_GROUPS_PAGE_SIZE = 20;
 
 /** One group as the list shows it. */
 export type LeaveSharedGroupListRow = {

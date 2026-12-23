@@ -13,6 +13,8 @@ export const SHARED_GROUP_DESCRIPTION_MAX = 500;
 export const SHARED_GROUP_DAYS_MAX = 999;
 /** A group of one shares nothing. */
 export const SHARED_GROUP_MIN_TYPES = 2;
+/** Groups on one page of the list. */
+export const SHARED_GROUPS_PAGE_SIZE = 20;
 
 /** The form's fields a refusal can point at. */
 export type SharedGroupField = 'name' | 'description' | 'totalLimitDays' | 'maxDaysPerApplication' | 'leaveTypeIds';
@@ -30,6 +32,14 @@ export type SharedGroupIssueReason =
   | 'tooFewTypes';
 
 export type SharedGroupIssue = { field: SharedGroupField; reason: SharedGroupIssueReason };
+
+/** The number a reason's message names, as its {max}. */
+export const SHARED_GROUP_ISSUE_MAX: Partial<Record<SharedGroupIssueReason, number>> = {
+  nameTooLong: SHARED_GROUP_NAME_MAX,
+  descriptionTooLong: SHARED_GROUP_DESCRIPTION_MAX,
+  limitTooLarge: SHARED_GROUP_DAYS_MAX,
+  maxTooLarge: SHARED_GROUP_DAYS_MAX,
+};
 
 export type SharedGroupInput = {
   name: string;
