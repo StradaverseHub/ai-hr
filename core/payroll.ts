@@ -4734,8 +4734,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const rules = resolved.ruleset;
     // #6 (ADR-0037): per-body provenance to stamp on each payslip — but ONLY when a component override
     // is actually in effect, so a tenant with no overrides keeps a byte-identical statutory snapshot.
-    const anyComponentOverride = Object.values(resolved.components).some((c) => c.source === 'component');
-    const componentVersions = anyComponentOverride
+    // 07fa93d7: and when PCB follows the tax year while the other bodies stay with an older source, because the
+    // payslip then carries two tables and `version` alone cannot say which body came from which.
+    const perBodyVersions = Object.values(resolved.components).some((c) => c.source === 'component' || c.version !== resolved.version);
+    const componentVersions = perBodyVersions
       ? (Object.fromEntries(Object.entries(resolved.components).map(([b, c]) => [b, c.version])) as Record<string, string>)
       : null;
     const statutoryProvenance =
@@ -5757,7 +5759,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // payslips per employment, in period order, applying the cumulative EPF relief cap — the
     // payslip history is the ledger; no mutable accumulator state. TP3 / opening balances on the
     // statutory profile seed the replay for mid-year joiners or mid-year system adoption.
-    const EPF_RELIEF_CAP = pack.payroll.epfReliefCap; // pack-owned: cap math always matches the calculator
+    const yearFigures = pack.payroll.taxYearFigures(payPeriod); // the PAY MONTH's tax year, whenever the run is made
+    const EPF_RELIEF_CAP = yearFigures.epfReliefCap; // pack-owned: cap math always matches the calculator
     type Acc = {
       netRemuneration: number;
       epfClaimed: number;
@@ -6589,7 +6592,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // pack/override predating 2026.5 omits them and falls back to the verified built-ins, mirroring hrdf).
     // Rung 5a (ADR-0080 D6 — the corrected R55 shape): the built-in fallback tables come from the batch's
     // resolved country pack, not a direct MY import.
-    const exemptionTables = rules.pcbExemptions ?? pack.payroll.pcbExemptionTables;
+    const exemptionTables = rules.pcbExemptions ?? yearFigures.pcbExemptionTables;
 
     /** Per-employee earnings, from the typed components (flag on) or the legacy comp+input (flag off).
      *  Returns the exact variables the loop already used so the rest of the kernel is unchanged.
@@ -8655,7 +8658,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         ...(otConvertAmount > 0 && otConvertComp
           ? { otConvert: { code: otConvertComp.code, name: otConvertComp.name, amount: otConvertAmount } }
           : {}),
-        // #6 (ADR-0037): per-body version map, present only when a component override is in effect.
+        // #6 (ADR-0037): per-body version map, present only when the bodies do not all share one version.
         ...(componentVersions ? { componentVersions } : {}),
         // ADR-0025 §5 (Option A): non-payable, non-taxable components recorded for the payslip only — they
         // do NOT affect gross/net (key present only when there is at least one, to preserve byte-identical

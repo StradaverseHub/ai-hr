@@ -41,9 +41,9 @@ import {
   MY_HRDF,
   MY_LP_OPTIONAL_DEDUCTION_CODES,
   MY_PCB_EXEMPTION_CODES,
-  MY_RELIEFS,
   MY_TP1_2026,
   MY_TP3_2026,
+  myTaxYearFigures,
   PCB_REMUNERATION_TYPES,
   pcbExemptionCodesFor,
 } from './statutory-tables';
@@ -62,6 +62,8 @@ import {
   listStatutoryPacksMY,
   listStatutoryRulesetsMY,
   MY_STATUTORY_SOURCES,
+  MY_STATUTORY_TAX_YEARS,
+  pcbTaxYearOfRow,
   readActiveStatutoryMY,
   saveStatutoryRulesetMY,
   setComponentOverrideMY,
@@ -220,7 +222,6 @@ export const myPack: CountryPack = {
     childReliefFor,
     childReliefTableHeadCount:table=>childReliefTableHeadCount(table as Parameters<typeof childReliefTableHeadCount>[0]),
     childReliefPrices,
-    epfReliefCap: MY_RELIEFS.epfReliefCap,
     // Rung 5c (D6) — the built-in HRDF levy rates; the OT/HRDF config + Attendance-policy screens'
     // fallback when a resolved ruleset predates the `hrdf` slice (they never name MY_HRDF directly).
     hrdfDefault: MY_HRDF,
@@ -232,11 +233,11 @@ export const myPack: CountryPack = {
     // remuneration-type vocabulary. The kernel's ruleset fallback and the pay-component classification
     // validator consume THESE, never the MY table names.
     pcbExemptionTables: { pcb: MY_PCB_EXEMPTION_CODES, lp: MY_LP_OPTIONAL_DEDUCTION_CODES },
+    // 07fa93d7 — every built-in figure LHDN re-issues by tax year, for the year of a date. No static copy of them
+    // is offered: a reader has to say which pay month or assessment year it means.
+    taxYearFigures: myTaxYearFigures,
     pcbRemunerationTypes: PCB_REMUNERATION_TYPES,
     pcbExemptionCodesFor,
-    // Rung 5a (D6) — the TP1 categories with a VERIFIED LHDN cap (statutory-tables MY_RELIEFS).
-    // `children` / EPF are per-unit caps and deliberately absent (see core/tax-relief.ts rationale).
-    taxReliefCategoryCaps: { individual: MY_RELIEFS.individual, spouse: MY_RELIEFS.spouse },
     // 7ad37961 (ADR-0081) — the full LHDN TP1 (1/2026) catalogue: C1–C17 with their lettered sub-lines
     // and the annual limit the form itself prints against each, plus the Section D rebate lines. Every
     // figure is transcribed from the agency's own form (STATUTORY-SOURCES.md §9); an item the form
@@ -268,6 +269,9 @@ export const myPack: CountryPack = {
     validate: validateStatutoryRuleset,
     default: DEFAULT_MY_STATUTORY,
     sources: MY_STATUTORY_SOURCES,
+    // 07fa93d7 — the tax years with their own PCB set, for the Tax Year choice and the year-scoped history.
+    taxYears: MY_STATUTORY_TAX_YEARS,
+    pcbTaxYearOfRow,
     // Vendor pack distribution (ADR-0020): the pack panel + staleness signal.
     listPacks: listStatutoryPacksMY,
     syncStatus: statutorySyncStatusMY,

@@ -82,7 +82,7 @@ import {
   paymentDueDateFor,
   type Borang8ARow,
 } from '../../lib/borang-8a';
-import { MY_STATUTORY_VERSION } from './statutory-tables';
+import { myStatutoryVersionAt } from './statutory-tables';
 // r418 (item e74af58c) — which identity number column (3) prints, by EPF citizenship status. One rule, shared
 // with the Borang A read, so the two forms can never ask one person for two different documents.
 import { statutoryIdentityFor, type StatutoryIdentity } from './statutory-identity';
@@ -248,7 +248,7 @@ export async function borang8AReportIn(
     .where(and(eq(payrollBatch.companyId, params.companyId), eq(payrollBatch.payPeriod, periodKey)));
 
   const baseMeta = {
-    statutoryVersion: MY_STATUTORY_VERSION,
+    statutoryVersion: myStatutoryVersionAt(params.periodKey),
     formHeader: header,
     notes: [NOTE_NOT_ARTWORK, NOTE_NO_OFFSET, NOTE_STATUS],
   };
@@ -522,7 +522,7 @@ export async function borang8AReportIn(
     meta: {
       hasBatch: true,
       batchStatus,
-      statutoryVersion: versions.size ? [...versions].sort().join(',') : MY_STATUTORY_VERSION,
+      statutoryVersion: versions.size ? [...versions].sort().join(',') : myStatutoryVersionAt(params.periodKey),
       formHeader: header,
       notes: [NOTE_NOT_ARTWORK, NOTE_NO_OFFSET, NOTE_STATUS],
       // THE RECONCILIATION STRIP the build notes asked for: the run's own figures beside the form's, so

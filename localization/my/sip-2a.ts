@@ -23,7 +23,7 @@ import {
   sipSearchWhere,
   type SipEmployeeFacts,
 } from './sip-registration-read';
-import { MY_STATUTORY_VERSION } from './statutory-tables';
+import { myStatutoryVersionAt } from './statutory-tables';
 import type {
   ReportColumn,
   ReportListing,
@@ -79,7 +79,7 @@ export function sip2aReport(ctx: SessionContext, params: ReportParams): Promise<
     async (tx): Promise<ReportResult> => {
       // Not an administrator of this company ⇒ no form (`hasBatch: false`); the screen sends them to the criteria step.
       if (!(await sipAdminFor(tx, params.companyId))) {
-        return { columns: SIP_2A_COLUMNS, rows: [], totals: {}, readiness: [], meta: { hasBatch: false, statutoryVersion: MY_STATUTORY_VERSION } };
+        return { columns: SIP_2A_COLUMNS, rows: [], totals: {}, readiness: [], meta: { hasBatch: false, statutoryVersion: myStatutoryVersionAt(params.periodKey) } };
       }
       const header = await sipEmployerHeader(tx, params);
       const facts = await sipEmployeeFacts(tx, { companyId: params.companyId, periodKey: params.periodKey, population: 'employed' });
@@ -92,7 +92,7 @@ export function sip2aReport(ctx: SessionContext, params: ReportParams): Promise<
         rows: lines.map((l) => l.row),
         totals: {},
         readiness,
-        meta: { hasBatch: true, statutoryVersion: MY_STATUTORY_VERSION, formHeader: header, notes: [NOTE_WHO, NOTE_LIMIT] },
+        meta: { hasBatch: true, statutoryVersion: myStatutoryVersionAt(params.periodKey), formHeader: header, notes: [NOTE_WHO, NOTE_LIMIT] },
       };
     },
     { readOnlySnapshot: true },

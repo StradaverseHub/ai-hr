@@ -20,11 +20,15 @@ import {
   statutorySigningKey,
 } from '../../db/schema';
 import {
+  builtInPcbFor,
   CHILD_RELIEF_CATEGORY_KEYS,
   DEFAULT_MY_STATUTORY,
   MY_STATUTORY_VERSION,
+  MY_TAX_YEAR_SETS,
+  myTaxYearSetAt,
   STATUTORY_BODIES,
   type ContribBand,
+  type MyTaxYearSet,
   type PcbBand,
   type StatutoryBody,
   type StatutoryRuleset,
@@ -60,17 +64,14 @@ export type ActiveResolution = {
 /** The bundled baseline resolution, before the per-body overlay is applied. */
 type BaselineResolution = Omit<ActiveResolution, 'components'>;
 
-/**
- * Resolve the active ruleset for `asOf` across THREE sources, in ONE tx snapshot (ADR-0020 §6):
- *   tenant override (statutory_ruleset) ∪ vendor pack (statutory_pack) → else code DEFAULT_MY_STATUTORY.
- *
- * Total order (head wins): effective_from DESC, then issuanceTs DESC (pack.issued_at | override.created_at),
- * then source rank (an override outranks a pack ONLY at equal issuanceTs — a tenant must RE-ISSUE after a
- * pack to keep winning, so a same-date vendor correction is never silently shadowed), then packVersion DESC,
- * then id. Packs signed by a REVOKED key are excluded. The pack read FAILS SAFE: any error → packs ignored,
- * so the kernel can never break because of the pack channel. Empty override + empty pack ⇒ DEFAULT.
- */
-async function resolveActiveRulesetMY(tx: Tx, asOf: string): Promise<ActiveResolution> {
+type StatutorySourceRows = {
+  overrides: (typeof statutoryRuleset.$inferSelect)[];
+  packs: (typeof statutoryPack.$inferSelect)[];
+  components: (typeof statutoryComponentOverride.$inferSelect)[];
+};
+
+/** Every stored row that could apply on or before `upTo`: one set of reads however many dates are resolved from it. */
+async function loadStatutorySources(tx: Tx, upTo: string): Promise<StatutorySourceRows> {
   const overrides = await tx
     .select()
     .from(statutoryRuleset)
@@ -78,7 +79,7 @@ async function resolveActiveRulesetMY(tx: Tx, asOf: string): Promise<ActiveResol
       and(
         eq(statutoryRuleset.country, 'MY'),
         isNull(statutoryRuleset.archivedAt),
-        lte(statutoryRuleset.effectiveFrom, asOf),
+        lte(statutoryRuleset.effectiveFrom, upTo),
       ),
     );
 
@@ -93,15 +94,64 @@ async function resolveActiveRulesetMY(tx: Tx, asOf: string): Promise<ActiveResol
     const rows = await tx
       .select()
       .from(statutoryPack)
-      .where(and(eq(statutoryPack.country, 'MY'), lte(statutoryPack.effectiveFrom, asOf)));
+      .where(and(eq(statutoryPack.country, 'MY'), lte(statutoryPack.effectiveFrom, upTo)));
     packs = rows.filter((pk) => active.has(pk.signedKeyId)); // exclude revoked-key packs
   } catch {
     packs = []; // fail safe: the pack channel must never break payroll
   }
 
+  const components = await tx
+    .select()
+    .from(statutoryComponentOverride)
+    .where(
+      and(
+        eq(statutoryComponentOverride.country, 'MY'),
+        isNull(statutoryComponentOverride.archivedAt),
+        lte(statutoryComponentOverride.effectiveFrom, upTo),
+      ),
+    );
+  return { overrides, packs, components };
+}
+
+/**
+ * MAY THIS STORED SOURCE SUPPLY THE PCB BODY FOR `asOf`? (07fa93d7; ADR 2026-12-23 PCB tax-year sets)
+ *
+ * PCB is the one body the law re-issues every January, so a source dated in an earlier tax year stops supplying it when
+ * the next set starts. Every other body of that same source keeps applying: EPF, SOCSO, EIS, overtime and HRD Corp have
+ * no tax year. The oldest set has no start date, so up to 31 December 2026 every source supplies PCB as it always did.
+ *
+ * `taxYear` is the year the stored figures say they belong to. Without one (every body stored before 2027 existed) the
+ * date alone decides. With one, figures for another year never supply this one, whatever their date.
+ */
+function suppliesPcb(effectiveFrom: string, pcb: StatutoryRuleset['pcb'] | null | undefined, set: MyTaxYearSet, asOf: string): boolean {
+  if (set.effectiveFrom != null && (!pcb || effectiveFrom < set.effectiveFrom)) return false;
+  const stated = pcb?.taxYear;
+  return stated == null || (stated >= set.taxYear && stated <= Math.max(set.taxYear, Number(asOf.slice(0, 4))));
+}
+
+/**
+ * Resolve the active ruleset for `asOf` across THREE sources, from ONE tx snapshot (ADR-0020 §6):
+ *   tenant override (statutory_ruleset) ∪ vendor pack (statutory_pack) → else the built-in set of the date's tax year.
+ *
+ * Total order (head wins): effective_from DESC, then issuanceTs DESC (pack.issued_at | override.created_at),
+ * then source rank (an override outranks a pack ONLY at equal issuanceTs — a tenant must RE-ISSUE after a
+ * pack to keep winning, so a same-date vendor correction is never silently shadowed), then packVersion DESC,
+ * then id. Packs signed by a REVOKED key are excluded. The pack read FAILS SAFE: any error → packs ignored,
+ * so the kernel can never break because of the pack channel. Empty override + empty pack ⇒ the built-in set.
+ *
+ * PCB FOLLOWS THE TAX YEAR (07fa93d7): when the head may not supply PCB for this date (`suppliesPcb`), the PCB body and
+ * its yearly pay-code limits come from the next source in the same order that may, else from the built-in set of the
+ * year; everything else stays the head's. The version then names both, `2027.1+<head version>`, because two different
+ * tables must never share a version string and the payslip has to say which PCB table it was paid under.
+ *
+ * Pure: the caller loads the rows once and may resolve any number of dates from them.
+ */
+function resolveStatutoryAt(sources: StatutorySourceRows, asOf: string): ActiveResolution {
+  const set = myTaxYearSetAt(asOf);
   type Cand = { effFrom: string; issuanceMs: number; rank: number; packVersion: string; id: string; res: BaselineResolution };
   const cands: Cand[] = [];
-  for (const o of overrides) {
+  for (const o of sources.overrides) {
+    if (o.effectiveFrom > asOf) continue;
     cands.push({
       effFrom: o.effectiveFrom,
       issuanceMs: o.createdAt.getTime(),
@@ -120,7 +170,8 @@ async function resolveActiveRulesetMY(tx: Tx, asOf: string): Promise<ActiveResol
       },
     });
   }
-  for (const pk of packs) {
+  for (const pk of sources.packs) {
+    if (pk.effectiveFrom > asOf) continue;
     cands.push({
       effFrom: pk.effectiveFrom,
       issuanceMs: pk.issuedAt.getTime(),
@@ -140,52 +191,61 @@ async function resolveActiveRulesetMY(tx: Tx, asOf: string): Promise<ActiveResol
     });
   }
 
-  let base: BaselineResolution;
-  if (cands.length === 0) {
-    base = {
-      ruleset: DEFAULT_MY_STATUTORY,
-      source: 'default',
-      effectiveFrom: null,
-      version: DEFAULT_MY_STATUTORY.version,
-      packVersion: null,
-      issuedAt: null,
-      signedKeyId: null,
-      overrideRow: null,
-    };
-  } else {
-    cands.sort(
-      (a, b) =>
-        b.effFrom.localeCompare(a.effFrom) ||
-        b.issuanceMs - a.issuanceMs ||
-        b.rank - a.rank ||
-        b.packVersion.localeCompare(a.packVersion) ||
-        b.id.localeCompare(a.id),
-    );
-    base = cands[0].res;
-  }
-  return overlayComponents(tx, asOf, base);
+  const builtIn: BaselineResolution = {
+    ruleset: set.ruleset,
+    source: 'default',
+    effectiveFrom: set.effectiveFrom,
+    version: set.ruleset.version,
+    packVersion: null,
+    issuedAt: null,
+    signedKeyId: null,
+    overrideRow: null,
+  };
+  if (cands.length === 0) return overlayComponents(sources, asOf, set, builtIn, provenanceOf(builtIn));
+
+  cands.sort(
+    (a, b) =>
+      b.effFrom.localeCompare(a.effFrom) ||
+      b.issuanceMs - a.issuanceMs ||
+      b.rank - a.rank ||
+      b.packVersion.localeCompare(a.packVersion) ||
+      b.id.localeCompare(a.id),
+  );
+  const head = cands[0].res;
+  const pcbFrom = cands.find((c) => suppliesPcb(c.effFrom, c.res.ruleset.pcb, set, asOf))?.res ?? builtIn;
+  if (pcbFrom === head) return overlayComponents(sources, asOf, set, head, provenanceOf(head));
+  const version = `${pcbFrom.version}+${head.version}`;
+  const base: BaselineResolution = {
+    ...head,
+    version,
+    ruleset: { ...head.ruleset, version, pcb: pcbFrom.ruleset.pcb, pcbExemptions: pcbFrom.ruleset.pcbExemptions },
+  };
+  return overlayComponents(sources, asOf, set, base, provenanceOf(pcbFrom), provenanceOf(head));
 }
+
+const provenanceOf = (r: BaselineResolution): ComponentProvenance => ({ version: r.version, source: r.source, effectiveFrom: r.effectiveFrom });
 
 /**
  * Per-body overlay (ADR-0037): on top of the bundled `base`, replace each body's slice with the
  * newest-effective component override for that body (if any). Returns the merged ruleset + a per-body
  * provenance map. With NO component rows the baseline ruleset is returned untouched (the same object
  * reference when nothing overrides), so the kernel + every golden test stay byte-identical.
+ *
+ * A PCB component dated in an earlier tax year is passed over exactly as a whole ruleset is (`suppliesPcb`).
  */
-async function overlayComponents(tx: Tx, asOf: string, base: BaselineResolution): Promise<ActiveResolution> {
-  const rows = await tx
-    .select()
-    .from(statutoryComponentOverride)
-    .where(
-      and(
-        eq(statutoryComponentOverride.country, 'MY'),
-        isNull(statutoryComponentOverride.archivedAt),
-        lte(statutoryComponentOverride.effectiveFrom, asOf),
-      ),
-    );
+function overlayComponents(
+  sources: StatutorySourceRows,
+  asOf: string,
+  set: MyTaxYearSet,
+  base: BaselineResolution,
+  pcbProvenance: ComponentProvenance,
+  otherProvenance: ComponentProvenance = pcbProvenance,
+): ActiveResolution {
   // Newest per body: latest effective_from, then latest created_at.
-  const newest = new Map<string, (typeof rows)[number]>();
-  for (const r of rows) {
+  const newest = new Map<string, StatutorySourceRows['components'][number]>();
+  for (const r of sources.components) {
+    if (r.effectiveFrom > asOf) continue;
+    if (r.body === 'pcb' && !suppliesPcb(r.effectiveFrom, r.data as StatutoryRuleset['pcb'], set, asOf)) continue;
     const cur = newest.get(r.body);
     if (
       !cur ||
@@ -203,16 +263,30 @@ async function overlayComponents(tx: Tx, asOf: string, base: BaselineResolution)
     const ov = newest.get(body);
     if (ov) {
       if (!cloned) {
-        merged = { ...base.ruleset }; // never mutate the shared DEFAULT_MY_STATUTORY singleton
+        merged = { ...base.ruleset }; // never mutate the shared built-in singletons
         cloned = true;
       }
       (merged as Record<string, unknown>)[body] = ov.data;
       components[body] = { version: ov.version, source: 'component', effectiveFrom: ov.effectiveFrom };
     } else {
-      components[body] = { version: base.version, source: base.source, effectiveFrom: base.effectiveFrom };
+      components[body] = { ...(body === 'pcb' ? pcbProvenance : otherProvenance) };
     }
   }
   return { ...base, ruleset: merged, components };
+}
+
+async function resolveActiveRulesetMY(tx: Tx, asOf: string): Promise<ActiveResolution> {
+  return resolveStatutoryAt(await loadStatutorySources(tx, asOf), asOf);
+}
+
+/** The resolution on each of several dates, from ONE set of reads. For a reader that spans pay months or tax years. */
+export async function getActiveStatutoryManyMY(tx: Tx, asOfs: readonly string[]): Promise<Map<string, ActiveResolution>> {
+  const dates = [...new Set(asOfs)].sort();
+  const out = new Map<string, ActiveResolution>();
+  if (!dates.length) return out;
+  const sources = await loadStatutorySources(tx, dates[dates.length - 1]);
+  for (const asOf of dates) out.set(asOf, resolveStatutoryAt(sources, asOf));
+  return out;
 }
 
 /**
@@ -279,7 +353,47 @@ export const MY_STATUTORY_SOURCES: StatutorySource[] = [
   },
 ];
 
+/** 07fa93d7 — LHDN re-issues the PCB specification every year, so its source line follows the tax year on screen. The
+ *  2027 entry was compared with the publication itself (Table 1, the compulsory reliefs, Exhibit 5) on 23-Dec-2026;
+ *  `verified` stays false until a person has signed the figures off, as for every relief marked "Pending sign-off". */
+const MY_PCB_SOURCE_2027: StatutorySource = {
+  key: 'pcb',
+  authority: 'LHDN — Specification for MTD Calculations Using Computerised Calculation Method for 2027, updated 1 January 2027 (Table 1: P, M, R, B)',
+  url: 'https://www.hasil.gov.my/wp-content/uploads/Spesifikasi-Kaedah-Pengiraan-Berkomputer-PCB-2027.pdf',
+  verified: false,
+  effectiveNote: 'Budget 2027: individual relief RM12,000 and new rates above RM70,000. The MTD formula is not amended.',
+};
+
+/** One tax year as the settings screens list it: its built-in set, first day and last day (null = open), and source. */
+export type StatutoryTaxYear = MyTaxYearSet & { until: string | null; source: StatutorySource };
+
+/** Every tax year with a built-in set, oldest first, for the Tax Year choice. */
+export const MY_STATUTORY_TAX_YEARS: readonly StatutoryTaxYear[] = MY_TAX_YEAR_SETS.map((set, i) => ({
+  ...set,
+  until: MY_TAX_YEAR_SETS[i + 1] ? `${MY_TAX_YEAR_SETS[i + 1].taxYear - 1}-12-31` : null,
+  source: set.taxYear === 2027 ? MY_PCB_SOURCE_2027 : MY_STATUTORY_SOURCES.find((x) => x.key === 'pcb')!,
+}));
+
+/** The tax year a stored source supplies PCB for on its own effective date, or null when it supplies none: what scopes
+ *  the PCB history to one year. The resolver's own rule, asked on that date. */
+export function pcbTaxYearOfRow(row: { effectiveFrom: string; pcb: StatutoryRuleset['pcb'] | null | undefined }): number | null {
+  const set = myTaxYearSetAt(row.effectiveFrom);
+  return suppliesPcb(row.effectiveFrom, row.pcb, set, row.effectiveFrom) ? set.taxYear : null;
+}
+
 // ─────────────────────────────────── Validation ───────────────────────────────────
+
+/** The refusal of a PCB body dated outside its own tax year. A code, so the screen words it in the reader's language. */
+export const PCB_TAX_YEAR_MISMATCH = 'pcb_tax_year_mismatch';
+
+/**
+ * 07fa93d7 — PCB figures may only be saved from a date in their own tax year: a 2027 table dated in 2026 would tax 2026
+ * pay months on 2027 rates, and a 2026 table dated in 2027 would put January back on last year's. A body that states no
+ * year is the oldest set's (2026).
+ */
+function pcbYearFits(pcb: StatutoryRuleset['pcb'] | null | undefined, effectiveFrom: string): boolean {
+  return myTaxYearSetAt(effectiveFrom).taxYear === (pcb?.taxYear ?? MY_TAX_YEAR_SETS[0].taxYear);
+}
 
 const inUnit = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1;
 const nonNeg = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
@@ -390,8 +504,9 @@ export function validateStatutoryRuleset(data: StatutoryRuleset): string[] {
     // overtime excess multipliers below: absence is fine, a bad value is not.
     else if (r.disabledIndividual != null && !nonNeg(r.disabledIndividual))
       errs.push('PCB disabled-individual relief must be ≥ 0.');
+    if (pcb.taxYear != null && !MY_TAX_YEAR_SETS.some((set) => set.taxYear === pcb.taxYear)) errs.push(PCB_TAX_YEAR_MISMATCH);
     if (r) {
-      try { assertChildQualificationReliefs(r, DEFAULT_MY_STATUTORY.pcb.reliefs.childByCategory); }
+      try { assertChildQualificationReliefs(r, builtInPcbFor(pcb).reliefs.childByCategory); }
       catch { errs.push('pcb_child_relief_configuration_invalid'); }
       if (r.childQualificationWeights && Object.keys(r.childQualificationWeights).some(key => !(CHILD_RELIEF_CATEGORY_KEYS as readonly string[]).includes(key)))
         errs.push('pcb_child_relief_configuration_invalid');
@@ -613,6 +728,7 @@ function changedFields(before: StatutoryRuleset, after: StatutoryRuleset): strin
   if (JSON.stringify(before.epf?.partE) !== JSON.stringify(after.epf?.partE)) changed.push('epf.partE');
   if (JSON.stringify(before.pcb?.incentive) !== JSON.stringify(after.pcb?.incentive)) changed.push('pcb.incentive');
   if (JSON.stringify(before.pcb?.bands) !== JSON.stringify(after.pcb?.bands)) changed.push('pcb.bands');
+  if (before.pcb?.taxYear !== after.pcb?.taxYear) changed.push('pcb.taxYear');
   if (JSON.stringify(before.socso?.category1) !== JSON.stringify(after.socso?.category1))
     changed.push('socso.category1');
   if (JSON.stringify(before.socso?.category2) !== JSON.stringify(after.socso?.category2))
@@ -626,23 +742,33 @@ function changedFields(before: StatutoryRuleset, after: StatutoryRuleset): strin
  * bad input), inserts a NEW row (never mutates an existing version — provenance stays intact), and
  * appends a `statutory.config.updated` event with the before/after + changed-field list. Admin-only
  * (RLS `statutory_ruleset_insert` requires app.is_admin()).
+ *
+ * `sections` names the bodies the editor SHOWED; absent means all of them. A row always stores every body, so an EPF
+ * edit opened in December and dated in January carries the December PCB table without anybody having looked at it. When
+ * PCB was not on the form and its tax year does not fit the date, the PCB in force on that date is stored instead; when
+ * it was on the form, the save is refused. Saying nothing gets the strict answer.
  */
 export async function saveStatutoryRulesetMY(
   ctx: SessionContext,
-  input: { effectiveFrom: string; version: string; data: StatutoryRuleset; notes?: string | null },
+  input: { effectiveFrom: string; version: string; data: StatutoryRuleset; notes?: string | null; sections?: readonly StatutoryBody[] },
 ): Promise<{ id: string }> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom))
     throw new StatutoryRulesetInvalidError(['Effective-from must be a YYYY-MM-DD date.']);
   return withTenant(ctx, async (tx) => {
     // Normalize only the new appended record; the resolved before value and stored rows remain untouched.
     const before = await getActiveStatutoryMY(tx, { asOf: input.effectiveFrom });
+    let submitted = input.data;
+    if (!pcbYearFits(submitted?.pcb, input.effectiveFrom)) {
+      if (!input.sections || input.sections.includes('pcb')) throw new StatutoryRulesetInvalidError([PCB_TAX_YEAR_MISMATCH]);
+      submitted = { ...submitted, pcb: before.pcb, pcbExemptions: before.pcbExemptions };
+    }
     let data: StatutoryRuleset;
     try {
-      data = { ...input.data, version: input.version, pcb: { ...input.data.pcb, reliefs:
-        prepareChildQualificationReliefs(input.data.pcb.reliefs, before.pcb.reliefs, DEFAULT_MY_STATUTORY.pcb.reliefs.childByCategory) } };
+      data = { ...submitted, version: input.version, pcb: { ...submitted.pcb, reliefs:
+        prepareChildQualificationReliefs(submitted.pcb.reliefs, before.pcb.reliefs, builtInPcbFor(submitted.pcb).reliefs.childByCategory) } };
     } catch (e) {
       if (e instanceof ChildReliefConfigurationError) throw new StatutoryRulesetInvalidError([e.code]);
-      throw new StatutoryRulesetInvalidError(validateStatutoryRuleset(input.data));
+      throw new StatutoryRulesetInvalidError(validateStatutoryRuleset(submitted));
     }
     const problems = validateStatutoryRuleset(data);
     if (problems.length) throw new StatutoryRulesetInvalidError(problems);
@@ -778,7 +904,8 @@ export async function setComponentOverrideMY(
     if (input.body === 'pcb') {
       const before = await getActiveStatutoryMY(tx, { asOf: input.effectiveFrom });
       const pcb = data as StatutoryRuleset['pcb'];
-      try { data = { ...pcb, reliefs: prepareChildQualificationReliefs(pcb.reliefs, before.pcb.reliefs, DEFAULT_MY_STATUTORY.pcb.reliefs.childByCategory) }; }
+      if (!pcbYearFits(pcb, input.effectiveFrom)) throw new StatutoryRulesetInvalidError([PCB_TAX_YEAR_MISMATCH]);
+      try { data = { ...pcb, reliefs: prepareChildQualificationReliefs(pcb.reliefs, before.pcb.reliefs, builtInPcbFor(pcb).reliefs.childByCategory) }; }
       catch (e) { if (e instanceof ChildReliefConfigurationError) throw new StatutoryRulesetInvalidError([e.code]); throw new StatutoryRulesetInvalidError(validateStatutoryComponent(input.body, data)); }
     }
     const problems = validateStatutoryComponent(input.body, data);
