@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { scopedAdmin } from '@/lib/scope';
 import { listCompanies } from '@/core/read';
 import { listHiringDefaults } from '@/core/hiring-defaults';
+import { hiringTemplatesOn } from '@/core/hiring-templates';
+import { isGroupAdmin } from '@/lib/authz-model';
 import { paginateRows, parsePageQuery } from '@/lib/pagination';
 import { Pager } from '@/components/pager';
 import {
@@ -30,6 +32,9 @@ import {
   type SettingsStatus,
   type SortDir,
 } from '@/components/settings-list';
+import { setHiringTemplatesEnabledAction } from './templates/actions';
+import { HiringTemplateSwitch } from './templates/template-switch';
+import { HiringTemplatesCard, type HiringTemplateListParams } from './templates/templates-card';
 
 // Not exported: Next refuses unknown exports from a page module. The three files of this route each
 // declare it; the guard test pins that they agree.
@@ -55,6 +60,10 @@ const PAGE = '/admin/settings/hiring-defaults';
  * them would be a schema change plus a hire-path change — its own request, not this one. The two real
  * settings are shown; nothing is invented to fill the sketch.
  *
+ * HIRING DEFAULT TEMPLATES (board 85115f2d) sit above the company list: one switch for the whole system and, while it is On,
+ * the template list. They are their own files under ./templates and their own parameters (`tq`, `tstatus` ...), so paging or
+ * searching one list never resets the other. The two values per company below work whether the switch is On or Off.
+ *
  * ONE TRANSLATION NAMESPACE, so test/i18n-coverage.test.ts Check C statically resolves every key here.
  *
  * scopedAdmin (not the old requireAdmin + scopedSession pair) matches its four System Settings siblings
@@ -73,7 +82,7 @@ export default async function HiringDefaultsListPage({
     dir?: string;
     page?: string;
     size?: string;
-  }>;
+  } & HiringTemplateListParams>;
 }) {
   const { s, scopeIds } = await scopedAdmin();
   const t = await getTranslations('hiringDefaults');
@@ -118,6 +127,12 @@ export default async function HiringDefaultsListPage({
   const pq = parsePageQuery(sp);
   const { rows: pageRows, state: pgState } = paginateRows(rows, pq);
 
+  const templatesOn = hiringTemplatesOn(s);
+  /** What the template list above is showing, kept by every control of the company list. */
+  const templateView = templatesOn
+    ? { tq: sp.tq, tstatus: sp.tstatus, tpage: sp.tpage, tsize: sp.tsize, tafter: sp.tafter, tbefore: sp.tbefore, tlast: sp.tlast, tcount: sp.tcount }
+    : {};
+
   /** Keep the whole view in the address when one control changes. `page` is NOT carried: a new filter or
    *  a new sort is a new list, and page 4 of the old one means nothing in it. `size` IS carried — it is
    *  not a position in a list but the reader's own choice of how many rows to see, and a filter change is
@@ -130,6 +145,7 @@ export default async function HiringDefaultsListPage({
     if (next.sort !== 'company') usp.set('sort', next.sort);
     if (next.dir !== 'asc') usp.set('dir', next.dir);
     if (sp.size) usp.set('size', String(pq.size));
+    for (const [key, value] of Object.entries(templateView)) if (value) usp.set(key, value);
     const qs = usp.toString();
     return qs ? `${PAGE}?${qs}` : PAGE;
   };
@@ -142,15 +158,30 @@ export default async function HiringDefaultsListPage({
       <PeopleSettingsNavigation />
       <ErrorBanner message={sp.error} />
 
+      <Card>
+        <HiringTemplateSwitch on={templatesOn} canChange={isGroupAdmin(s)} setEnabled={setHiringTemplatesEnabledAction} />
+      </Card>
+      {templatesOn && (
+        <HiringTemplatesCard s={s} scopeIds={scopeIds} params={sp}
+          others={{
+            q: q || undefined,
+            status: status === 'active' ? undefined : status,
+            sort: sort === 'company' ? undefined : sort,
+            dir: dir === 'asc' ? undefined : dir,
+            page: pq.page ? String(pq.page) : undefined,
+            size: sp.size ? String(pq.size) : undefined,
+          }} />
+      )}
+
       <Card className="overflow-hidden">
-        <SectionHeader title={t('catalogTitle')} count={rows.length} />
+        <SectionHeader title={t('catalogTitle')} count={rows.length} subtitle={t('companiesNote')} />
 
         <SettingsToolbar>
           <SettingsSearch
             action={PAGE}
             value={q}
             placeholder={t('searchPlaceholder')}
-            hidden={{ status: status === 'active' ? undefined : status, sort: sort === 'company' ? undefined : sort, dir: dir === 'asc' ? undefined : dir }}
+            hidden={{ status: status === 'active' ? undefined : status, sort: sort === 'company' ? undefined : sort, dir: dir === 'asc' ? undefined : dir, ...templateView }}
           />
           <SettingsStatusFilter
             current={status}
@@ -169,6 +200,7 @@ export default async function HiringDefaultsListPage({
             status: status === 'active' ? undefined : status,
             sort: sort === 'company' ? undefined : sort,
             dir: dir === 'asc' ? undefined : dir,
+            ...templateView,
           }}
           state={pgState}
         />
