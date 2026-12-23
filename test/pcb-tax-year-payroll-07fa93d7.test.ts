@@ -14,7 +14,7 @@ import * as schema from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
-import { closeBatch, createAdditionalRun, createBatch, generatePayslips, setPayrollInput, unlockClosedBatch } from '../core/payroll';
+import { closeBatch, createAdditionalRun, createBatch, generatePayslips, reprocessSelectedEmployees, setPayrollInput, unlockClosedBatch } from '../core/payroll';
 import { seedPayrollCycleCatalog } from '../core/payroll-cycle';
 import { commitPayrollHistoryImport } from '../core/payroll-history-import';
 import { saveTp3 } from '../core/tp3';
@@ -266,14 +266,15 @@ describe('payroll runs on both sides of New Year', () => {
     // A changed salary, so the recalculation cannot pass by leaving the old payslip in place:
     // P = 130,000 − 4,000 − 9,000 = 117,000 → 17,000 × 25% + 9,400 = 13,650.00 (2027 table: 12,460.00).
     await setCompensation(a, { employmentId: e.employmentId, basicSalary: 130_000, monthlyAllowance: 0, effectiveFrom: '2026-12-01' });
-    await generatePayslips(a, { batchId });
+    await reprocessSelectedEmployees(unlocker, { batchId, employmentIds: [e.employmentId], reason: 'Fictional correction after New Year' });
     const after = await slipOf(batchId, e.employmentId);
     expect(before.pcb).toBe(DECEMBER);
     expect([after.pcb, after.version]).toEqual([13_650, '2026.11']);
   });
 
   it('a company on its own 2026 ruleset: the January payslip names both tables', async () => {
-    await insertOverride('2026-01-01', stored(DEFAULT_MY_STATUTORY));
+    // Saved the way an administrator saves it: every body, under the company's own version name.
+    await saveStatutoryRulesetMY(a, { effectiveFrom: '2026-01-01', version: 'own-2026', data: stored(DEFAULT_MY_STATUTORY) });
     const e = await hire('Own Ruleset', { basic: 120_000, from: '2026-12-01' });
     const december = await slipOf(await run('2026-12'), e.employmentId);
     const january = await slipOf(await run('2027-01'), e.employmentId);
