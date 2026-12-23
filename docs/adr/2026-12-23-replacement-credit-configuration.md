@@ -114,7 +114,9 @@ division or a grade without saying so.
 
 21. **Each credit keeps where its days came from.** `toil_accrual` gains the version, the step and the minutes it was read at, and
     `conversion_basis`: `table`, `dated` (each date's version and step are in the dated evidence) or `declared` (a person gave the
-    days, or the request was in hours). Credits granted before have none of the four and are not touched. `ot_minutes` keeps the
+    days, or the request was in hours). Credits granted before have none of the four and are not touched. The version is checked by
+    a trigger and not by a foreign key: the trigger also requires that it belongs to the credit's own company, had started on the
+    worked date and was not taken back, and a version is deleted only with its company's settings. `ot_minutes` keeps the
     meaning it has on each route. On a roster or automatic credit for one rest day or holiday it is the day's whole overtime,
     because a protected employee's unused credit is paid from it. On a request, on HR's Add and on a dated credit it is the counted
     minutes, and on a declared one the minutes behind the figure. The limit of 1.00 is per worked date: a dated credit can add up

@@ -132,7 +132,7 @@ describe('source row lock serializes actual TOIL against direct raw Attendance w
  });
  it('recorded rest remains rest after current roster becomes workday',async()=>{
   const f=await fixture();await owner.db.delete(s.rosterAssignment).where(eq(s.rosterAssignment.employmentId,f.employmentId));
-  expect((await accrueToil(f.ctx,{employmentId:f.employmentId,workedDate:f.date})).daysCredited).toBe(0.25);
+  expect((await accrueToil(f.ctx,{employmentId:f.employmentId,workedDate:f.date})).daysCredited).toBe(1);
   expect((await owner.db.select().from(s.toilAccrual).where(eq(s.toilAccrual.employmentId,f.employmentId)))[0].workedDayKind).toBe('rest_day');
  });
 });

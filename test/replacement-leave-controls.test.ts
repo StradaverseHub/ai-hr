@@ -41,6 +41,7 @@ import {
   accrueToil,
   addMonths,
   closeReplacementLeaveYear,
+  grantLeaveCredit,
   listToilPolicies,
   runToilExpiry,
   setToilPolicy,

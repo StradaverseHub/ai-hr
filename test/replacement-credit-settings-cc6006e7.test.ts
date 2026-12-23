@@ -9,13 +9,15 @@
  *  - HR OF ONE COMPANY reads and changes that company only.
  *  - CHANGE HISTORY names the person, the old and the new values; entries written before old values were recorded show the
  *    new ones only.
+ *  - THE CONVERSION TABLES (stage 2) change with a start date that is not past; what already started, and what another page
+ *    saved meanwhile, stays.
  *  - THE DETAILS PANEL reads what was frozen on the credit and what its event recorded, never today's settings.
  */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { SessionContext } from '../db/client';
+import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { checkIn, checkOut } from '../core/attendance';
 import { setCompensation } from '../core/comp';
@@ -29,7 +31,8 @@ import {
   saveReplacementRequestSelection,
   setReplacementCreditInUse,
 } from '../core/replacement-credit-settings';
-import { firstConversionTables } from '../lib/replacement-credit-conversion';
+import { todayInKualaLumpur } from '../lib/hr-date';
+import { firstConversionTables, type ConversionTables } from '../lib/replacement-credit-conversion';
 import { ReplacementRequestDisabledError, decideReplacementLeaveRequest, submitReplacementLeaveRequest } from '../core/replacement-request';
 import { setRestDay } from '../core/roster';
 import { ToilDisabledError, ToilPolicyStaleError, accrueToil, grantLeaveCreditRows, listToilPolicies, setToilPolicy, type ToilPolicyInput } from '../core/toil';
@@ -261,6 +264,124 @@ describe('who may change it', () => {
     // The register works while the module winds down, and so does a credit's details panel.
     expect(await replacementCreditDetails(without, { accrualId: credit.accrualId })).toMatchObject({ daysCredited: 1 });
     expect(await stored()).toEqual(before);
+  });
+});
+
+describe('stage 2: the conversion tables are saved with a start date', () => {
+  const NOW = todayInKualaLumpur();
+  const plusDays = (days: number) => new Date(Date.parse(`${NOW}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  const FIRST = firstConversionTables();
+  const THREE: ConversionTables = { ...FIRST, rest_day: [{ from: 120, days: 0.25 }, { from: 240, days: 0.5 }, { from: 480, days: 1 }] };
+  const versions = async (companyId = b.companyId) =>
+    (await owner.db.select().from(schema.toilConversionVersion).where(eq(schema.toilConversionVersion.policyId, (await policyRow(companyId)).id)).orderBy(schema.toilConversionVersion.createdAt));
+  const summary = async (companyId = b.companyId) => (await versions(companyId)).map((v) => [v.validFrom, v.withdrawnAt === null, v.restDay.length]);
+  const saveTables = async (conversion: unknown, who = ctx, companyId = b.companyId) =>
+    saveReplacementCreditSettings(who, { companyId, settings: await settingsOf(companyId), conversion: conversion as { startsOn: string | null; tables: ConversionTables }, expectedVersion: await versionOf(companyId) });
+
+  it('adds a version from its date, moves or takes back one that has not started, and never touches the first or the settings', async () => {
+    await setToilPolicy(ctx, input(b.companyId));
+    const before = await stored();
+    const [first] = await versions();
+    await saveTables({ startsOn: null, tables: FIRST });
+    expect(await summary(), 'the tables of today, sent back, are no change').toEqual([[null, true, 2]]);
+
+    await saveTables({ startsOn: plusDays(10), tables: THREE });
+    expect(await summary()).toEqual([[null, true, 2], [plusDays(10), true, 3]]);
+    const waiting = (await versions())[1];
+    await saveTables({ startsOn: plusDays(10), tables: THREE });
+    expect((await versions())[1], 'the change the page was drawn with, sent back, is not a new one').toEqual(waiting);
+
+    await saveTables({ startsOn: plusDays(3), tables: THREE });
+    expect(await summary(), 'a new date replaces the change that was waiting').toEqual([[null, true, 2], [plusDays(10), false, 3], [plusDays(3), true, 3]]);
+    await saveTables({ startsOn: null, tables: FIRST });
+    expect(await summary(), 'today’s tables without a date take it back').toEqual([[null, true, 2], [plusDays(10), false, 3], [plusDays(3), false, 3]]);
+    expect((await versions())[0]).toEqual(first);
+    expect(await stored(), 'and no setting moved with it').toEqual(before);
+  });
+
+  it('starts today or later, never on a past date, and leaves rules that already started as they are', async () => {
+    await setToilPolicy(ctx, input(b.companyId));
+    const refused = async (conversion: unknown, message: string) => {
+      const before = [await stored(), await versions()];
+      await expect(saveTables(conversion), message).rejects.toThrow(message);
+      expect([await stored(), await versions()]).toEqual(before);
+    };
+    await refused({ startsOn: plusDays(-1), tables: THREE }, 'cannot start on a past date');
+    await refused({ startsOn: null, tables: THREE }, 'Enter the date the new conversion rules start on.');
+    await refused({ startsOn: plusDays(5), tables: FIRST }, 'the same as today');
+    await refused({ startsOn: '2027-02-30', tables: THREE }, 'Enter a valid date');
+    await refused({ startsOn: 20270101, tables: THREE }, 'Enter a valid date');
+    await saveTables({ startsOn: NOW, tables: THREE });
+    expect(await summary()).toEqual([[null, true, 2], [NOW, true, 3]]);
+    await refused({ startsOn: NOW, tables: FIRST }, 'already in use');
+    // The next change starts from tomorrow, and both earlier versions stay.
+    await saveTables({ startsOn: plusDays(1), tables: FIRST });
+    expect(await summary()).toEqual([[null, true, 2], [NOW, true, 3], [plusDays(1), true, 2]]);
+  });
+
+  it('refuses tables that break a rule, whatever a direct call sends, and saves nothing with them', async () => {
+    await setToilPolicy(ctx, input(b.companyId));
+    const before = [await stored(), await versions()];
+    for (const [name, rest_day] of Object.entries({
+      'out of order': [{ from: 480, days: 1 }, { from: 240, days: 0.5 }],
+      'the same start twice': [{ from: 240, days: 0.5 }, { from: 240, days: 1 }],
+      'a start of 0': [{ from: 0, days: 0.5 }],
+      'more than a day of credit': [{ from: 240, days: 1.5 }],
+      'less than none': [{ from: 240, days: -0.5 }],
+      'three decimals': [{ from: 240, days: 0.125 }],
+      'text': 'x',
+      'nothing': undefined,
+      '25 rows': Array.from({ length: 25 }, (_, i) => ({ from: i + 1, days: 0.5 })),
+    })) {
+      const forged = { startsOn: plusDays(5), tables: { ...FIRST, rest_day } };
+      await expect(saveReplacementCreditSettings(ctx, { companyId: b.companyId, settings: { ...(await settingsOf()), expiryDays: 33 }, conversion: forged as never, expectedVersion: await versionOf() }), name).rejects.toThrow('Rest Day: ');
+      expect([await stored(), await versions()], name).toEqual(before);
+    }
+  });
+
+  it('is refused when the tables changed after the page was opened, and an older page that sends none leaves them alone', async () => {
+    await setToilPolicy(ctx, input(b.companyId));
+    const opened = { settings: await settingsOf(), expectedVersion: await versionOf() };
+    await saveTables({ startsOn: plusDays(5), tables: THREE });
+    const newer = await versions();
+    await expect(saveReplacementCreditSettings(ctx, { companyId: b.companyId, ...opened, conversion: { startsOn: null, tables: FIRST } })).rejects.toBeInstanceOf(ToilPolicyStaleError);
+    await expect(saveReplacementCreditSettings(ctx, { companyId: b.companyId, ...opened }), 'a settings change drawn before it is refused too').rejects.toBeInstanceOf(ToilPolicyStaleError);
+    expect(await versions()).toEqual(newer);
+    await save({ expiryDays: 60 });
+    expect(await versions()).toEqual(newer);
+    expect((await stored()).expiryDays).toBe(60);
+  });
+
+  it('HR of one company changes that company’s tables only', async () => {
+    await setToilPolicy(ctx, input(b.companyId));
+    await setToilPolicy(ctx, input(other.companyId));
+    const hr = await administrator('Second Company Administrator', other.companyId);
+    const mine = await versions();
+    await expect(saveTables({ startsOn: plusDays(5), tables: THREE }, hr)).rejects.toThrow('Choose a company you manage.');
+    // Past the service: the table itself refuses a version for a policy of another company, and a change of one.
+    const { id } = await policyRow();
+    const forge = () => withTenant(hr, (tx) => tx.insert(schema.toilConversionVersion).values({ tenantId: b.tenantId, policyId: id, validFrom: plusDays(5), workday: [], offDay: [], restDay: [], holiday: [] }));
+    await expect(forge()).rejects.toThrow();
+    expect(await withTenant(hr, (tx) => tx.update(schema.toilConversionVersion).set({ withdrawnAt: new Date() }).where(eq(schema.toilConversionVersion.policyId, id)).returning({ id: schema.toilConversionVersion.id }))).toEqual([]);
+    expect(await versions()).toEqual(mine);
+    await saveTables({ startsOn: plusDays(5), tables: THREE }, hr, other.companyId);
+    expect(await summary(other.companyId)).toEqual([[null, true, 2], [plusDays(5), true, 3]]);
+    expect(await versions()).toEqual(mine);
+  });
+
+  it('Change history says which change waits before and after a save, and is silent when it is the same', async () => {
+    const hr = await administrator('Aina Fictional');
+    await setToilPolicy(ctx, input(b.companyId));
+    await saveTables({ startsOn: plusDays(5), tables: THREE }, hr);
+    await save({ expiryDays: 60 }, hr);
+    await saveTables({ startsOn: null, tables: FIRST }, hr);
+    const { entries } = await listReplacementCreditHistory(ctx, { companyId: b.companyId });
+    const waiting = { startsOn: plusDays(5), tables: THREE };
+    expect(entries.slice(0, 3).map((e) => [e.by, e.changes, e.conversion])).toEqual([
+      ['Aina Fictional', [], { from: waiting, to: null }],
+      ['Aina Fictional', [{ field: 'expiryDays', from: 90, to: 60 }], null],
+      ['Aina Fictional', [], { from: null, to: waiting }],
+    ]);
   });
 });
 
