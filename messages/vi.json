@@ -17037,10 +17037,11 @@
       "pageDescription": "Cho phép nhiều loại nghỉ phép dùng chung một hạn mức — ví dụ Nghỉ đặc biệt: 10 ngày mỗi năm dùng chung cho nghỉ tang và nghỉ kết hôn."
     },
     "leaveConfigApprovalChains": {
-      "pageDescription": "Xây dựng một luồng phê duyệt một lần, quyết định luồng đó áp dụng cho ai, và xem mọi quy tắc quyết định người phê duyệt.",
+      "pageDescription": "Ai duyệt đơn nghỉ phép, theo thứ tự, và ai được đồng gửi.",
       "scopesTitle": "Quy tắc có phạm vi hoặc chuỗi phê duyệt riêng",
-      "scopesHint": "Các quy tắc đang hoạt động này hoặc thu hẹp theo [[businessGroup.oneLower]], phòng ban hay chức danh — điều mà danh sách gán ở trên không hiển thị — hoặc mang các bước của riêng chúng thay vì dùng mẫu. Cả hai đều quyết định ai phê duyệt một đơn, nên mỗi quy tắc được liệt kê ở đây kèm chuỗi phê duyệt thực sự áp dụng.",
+      "scopesHint": "Các quy tắc đang hoạt động này hoặc thu hẹp theo [[businessGroup.oneLower]], phòng ban hay chức danh, hoặc mang các bước của riêng chúng thay vì dùng mẫu. Cả hai đều quyết định ai phê duyệt một đơn, nên mỗi quy tắc được liệt kê ở đây kèm chuỗi phê duyệt thực sự áp dụng.",
       "scopesReadOnly": "Chỉ đọc. Để thay đổi người phê duyệt, hãy gán một mẫu cho các [[legalEntity.otherLower]], loại nghỉ phép và nhân viên tương ứng ở phần trên.",
+      "scopesReadOnlyConvert": "Chỉ đọc. Để thay đổi người phê duyệt, hãy mở loại nghỉ phép và dùng phần Ai phê duyệt.",
       "scopesEmpty": "Không có quy tắc phê duyệt đang hoạt động nào thu hẹp theo [[businessGroup.oneLower]], phòng ban hay chức danh, và không quy tắc nào mang các bước riêng.",
       "colScope": "Áp dụng cho",
       "scopeAllEmployees": "Tất cả nhân viên trong [[legalEntity.oneLower]]",
@@ -17048,15 +17049,15 @@
       "chainEmptyFallback": "Không có bước riêng — các đơn này quay về luồng mặc định của toàn tổ chức.",
       "readoutTitle": "Ai phê duyệt loại nghỉ phép này",
       "readoutHint": "Luồng mà một đơn thuộc loại nghỉ phép này sẽ đi qua khi không có quy tắc hẹp hơn áp dụng cho nhân viên đó. Chỉ đọc — thay đổi tại Chuỗi phê duyệt.",
+      "readoutHintConvert": "Luồng mà một đơn thuộc loại nghỉ phép này sẽ đi qua khi không có quy tắc hẹp hơn áp dụng cho nhân viên đó. Chỉ đọc — để thay đổi, hãy chuyển sang quy tắc ưu tiên bên dưới.",
       "sourceRule": "Do một quy tắc phê duyệt đặt",
       "sourceTemplate": "Luồng: {name}",
       "sourceTenantDefault": "Luồng mặc định toàn tổ chức",
       "sourceFallback": "Chuỗi mặc định của hệ thống — không có quy tắc và không có mặc định tổ chức",
-      "escalationOn": "Chuyển cấp sau {days, plural, other {# ngày làm việc}} tới {target}.",
-      "escalationOff": "Chuyển cấp đang tắt.",
       "otherRules": "{n, plural, other {# quy tắc khác}} trong [[legalEntity.oneLower]] này có thể định tuyến loại nghỉ phép này khác đi, tùy theo nhân viên.",
       "candidateRules": "{n, plural, other {# quy tắc}} trong [[legalEntity.oneLower]] này được giới hạn cho loại nghỉ phép này; chuỗi phê duyệt ở trên là chuỗi áp dụng khi không quy tắc nào khớp.",
-      "readoutManageLink": "Thay đổi tại Chuỗi phê duyệt"
+      "readoutManageLink": "Thay đổi tại Chuỗi phê duyệt",
+      "readoutTemplatesLink": "Mở các mẫu phê duyệt"
     },
     "scheduleConfig": {
       "pageTitle": "Lịch làm việc",
@@ -19548,7 +19549,6 @@
     "moveUp": "Di chuyển lên",
     "moveDown": "Di chuyển xuống",
     "remove": "Xóa",
-    "save": "Lưu chuỗi",
     "rulesTitle": "Quy tắc phê duyệt",
     "addRule": "Thêm quy tắc",
     "editRule": "Sửa",
@@ -19619,8 +19619,6 @@
     "unassign": "Gỡ",
     "unassignConfirm": "Gỡ phân công này? Loại nghỉ phép sẽ quay lại chuỗi mặc định.",
     "rolesGatedNote": "Các bước được chuyển như sau: Quản lý trực tiếp chuyển đến người quản lý trực tiếp đã ghi nhận của nhân viên; Quản lý của quản lý chuyển lên trên cấp trên trực tiếp đó một bậc; Trưởng phòng / [[role.businessGroupHead]] chuyển đến người đứng đầu được đặt cho đơn vị đó tại cột Người đứng đầu (người duyệt nghỉ) trong Cài đặt → Nhãn hệ thống; HR và Quản lý HR chuyển đến quản trị viên HR; Payroll chuyển đến đối tác payroll; Vai trò tùy chỉnh chuyển đến quản trị viên HR. Một bước sẽ bị bỏ qua khi không có ai đảm nhận vai trò đó — chưa ghi nhận quản lý trực tiếp, hoặc chưa đặt người đứng đầu cho đơn vị đó. Quản trị viên HR cũng có thể duyệt bất kỳ bước nào, vì vậy chuỗi luôn hoàn tất.",
-    "reason": "Lý do thay đổi (tùy chọn)",
-    "reasonPlaceholder": "Vì sao thực hiện thay đổi này?",
     "workflowsTitle": "Quy trình phê duyệt",
     "workflowsHint": "Tất cả quy trình phê duyệt đã cấu hình. Mở một mục để xem hoặc thay đổi các bước và điều kiện.",
     "addWorkflow": "Thêm quy trình",
@@ -19657,16 +19655,6 @@
     "saveConfirm": "Lưu thay đổi",
     "workflowTypeDefaultBadge": "Mặc định",
     "workflowTypeCustomBadge": "Tùy chỉnh",
-    "escalationTitle": "Cài đặt leo thang phê duyệt",
-    "escalationHint": "Nhắc lại yêu cầu nghỉ phép đã chờ người phê duyệt quá lâu.",
-    "escalationEnable": "Bật leo thang phê duyệt",
-    "escalateAfter": "Leo thang sau",
-    "workingDaysUnit": "ngày làm việc",
-    "escalationLevel": "Leo thang tới",
-    "escalationNextLevel": "Cấp phê duyệt tiếp theo (mặc định)",
-    "escalationSpecificRole": "Một vai trò phê duyệt cụ thể",
-    "escalationRole": "Vai trò phê duyệt",
-    "escalationNotifyNote": "Cảnh báo leo thang được gửi tới chuông thông báo.",
     "multiStepNote": "Mẫu có từ hai bước trở lên là phê duyệt nhiều bước; mẫu một bước là một người phê duyệt. Mẫu bạn gán sẽ quyết định — không có công tắc riêng theo [[legalEntity.oneLower]].",
     "assignmentTemplateTitle": "Mẫu gán",
     "assignmentTemplateHint": "Quyết định mỗi luồng phê duyệt áp dụng cho [[legalEntity.otherLower]], loại nghỉ phép và nhân viên nào.",
@@ -19680,7 +19668,6 @@
     "deselectAll": "Bỏ chọn tất cả",
     "panelNoneMeansAll": "Không chọn = áp dụng cho tất cả",
     "panelPickAtLeastOne": "Chọn ít nhất một mục",
-    "escalationSectionHint": "Nhắc lại phê duyệt đang bị đình trệ. Thiết lập theo từng [[legalEntity.oneLower]] — mở [[legalEntity.oneLower]] bạn cần.",
     "levelN": "Cấp {n}",
     "badgeDynamic": "Động",
     "badgeFixed": "Cố định",
@@ -19739,7 +19726,7 @@
   "leaveApprovalTemplates": {
     "list": {
       "title": "Mẫu phê duyệt",
-      "help": "Mỗi mẫu xác định ai duyệt đơn nghỉ phép, theo thứ tự, và ai được đồng gửi. Gán mẫu cho các loại nghỉ phép ở phần bên dưới.",
+      "help": "Chọn loại nghỉ phép nào dùng mẫu ngay trên loại nghỉ phép đó, trong phần <link>Ai phê duyệt</link>.",
       "add": "Thêm mẫu",
       "name": "Tên",
       "levels": "Các cấp phê duyệt",
@@ -19848,8 +19835,6 @@
     "view": {
       "unavailableEmployee": "Nhân viên ngoài các [[legalEntity.otherLower]] của bạn"
     },
-    "movedToLeaveType": "Mẫu được gán trên tab Ai phê duyệt của từng loại nghỉ phép. Chuyển cấp vẫn ở đây.",
-    "openLeaveTypes": "Mở Loại nghỉ phép",
     "level": {
       "noLevels": "Chưa có cấp phê duyệt nào. Hãy thêm ít nhất một cấp.",
       "modeLegend": "Chế độ phê duyệt",

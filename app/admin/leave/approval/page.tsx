@@ -6,9 +6,9 @@ import { redirect } from 'next/navigation';
  *
  * The page that stood here (0d147b78 → 9b0d99f3) was the two-section editor: APPROVAL TEMPLATE CREATION
  * and ASSIGNMENT TEMPLATE, with the per-company escalation disclosure list. None of it was re-typed at
- * the new address — the new page mounts `ApprovalTemplateManager`, `ApprovalAssignmentManager` and
- * `LeaveEscalationEditor` from `app/admin/leave-approval/`, exactly the files this page imported, and
- * posts the same eight actions from `app/admin/leave-approval/actions.ts`.
+ * the new address — the new page mounted `ApprovalTemplateManager`, `ApprovalAssignmentManager` and the
+ * escalation editor from `app/admin/leave-approval/`, exactly the files this page imported. Since then the
+ * template drawer became full pages (d2736b4c) and the escalation editor was removed (d8f83691).
  *
  * ⚠️ 706d34e8 (r155) STILL STANDS AT THE NEW ADDRESS: the per-rule `WorkflowMatrix` list is GONE and does
  * not come back. It was a SECOND editor over the same `leave_approval_policy` rows the assignment section
@@ -30,7 +30,7 @@ import { redirect } from 'next/navigation';
  * No guard here — the destination page enforces its own access; this stub only redirects, so it is
  * deliberately NOT a function-access column and `/admin/leave/approval` left lib/permissions.ts's
  * leaveApproval `routes` in the SAME commit that emptied this page. The query string is forwarded, so an
- * in-flight `?toast=` / `?error=` from one of the eight actions still surfaces at the destination.
+ * in-flight `?toast=` / `?error=` from one of those actions still surfaces at the destination.
  */
 export default async function LeaveApprovalChainRedirect({
   searchParams,

@@ -17037,10 +17037,11 @@
       "pageDescription": "Let several leave types draw on one pooled allowance — for example Special Leave: 10 days a year shared by Compassionate and Marriage leave."
     },
     "leaveConfigApprovalChains": {
-      "pageDescription": "Build an approval flow once, decide who it applies to, and see every rule that decides who signs off.",
+      "pageDescription": "Who approves a leave request, in order, and who is copied.",
       "scopesTitle": "Rules with their own scope or chain",
-      "scopesHint": "These active rules either narrow to a [[businessGroup.oneLower]], department or position — which the assignment list above does not show — or carry their own steps instead of a template. Both decide who approves a request, so each is listed here with the chain that actually applies.",
+      "scopesHint": "These active rules either narrow to a [[businessGroup.oneLower]], department or position, or carry their own steps instead of a template. Both decide who approves a request, so each is listed here with the chain that actually applies.",
       "scopesReadOnly": "Read-only. To change who approves, assign a template to the [[legalEntity.otherLower]], leave types and employees it should cover in the section above.",
+      "scopesReadOnlyConvert": "Read-only. To change who approves, open the leave type and use Who approves it.",
       "scopesEmpty": "No active approval rule narrows by [[businessGroup.oneLower]], department or position, and none carries steps of its own.",
       "colScope": "Applies to",
       "scopeAllEmployees": "Everyone in the [[legalEntity.oneLower]]",
@@ -17048,15 +17049,15 @@
       "chainEmptyFallback": "No steps of its own — these requests fall back to the org-wide default flow.",
       "readoutTitle": "Who approves this leave type",
       "readoutHint": "The flow a request for this leave type reaches when no narrower rule applies to the employee. Read-only — change it on Approval chain.",
+      "readoutHintConvert": "The flow a request for this leave type reaches when no narrower rule applies to the employee. Read-only — to change it, move to priority rules below.",
       "sourceRule": "Set by an approval rule",
       "sourceTemplate": "Flow: {name}",
       "sourceTenantDefault": "Org-wide default flow",
       "sourceFallback": "Built-in chain — no rule and no org-wide default",
-      "escalationOn": "Escalates after {days, plural, one {# working day} other {# working days}} to {target}.",
-      "escalationOff": "Escalation off.",
       "otherRules": "{n, plural, one {# other rule} other {# other rules}} in this [[legalEntity.oneLower]] can route this leave type differently, depending on the employee.",
       "candidateRules": "{n, plural, one {# rule in this [[legalEntity.oneLower]] is} other {# rules in this [[legalEntity.oneLower]] are}} scoped to this leave type; the chain above is what applies when none of them matches.",
-      "readoutManageLink": "Change this on Approval chain"
+      "readoutManageLink": "Change this on Approval chain",
+      "readoutTemplatesLink": "Open the approval templates"
     },
     "scheduleConfig": {
       "pageTitle": "Schedule",
@@ -19548,7 +19549,6 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "remove": "Remove",
-    "save": "Save chain",
     "rulesTitle": "Approval rules",
     "addRule": "Add rule",
     "editRule": "Edit",
@@ -19619,8 +19619,6 @@
     "unassign": "Remove",
     "unassignConfirm": "Remove this assignment? The leave type falls back to the default chain.",
     "rolesGatedNote": "Steps route as follows: Direct manager goes to the employee's recorded direct superior; Manager's Manager goes one level above that; Department Head / [[role.businessGroupHead]] go to the head set for that unit in the Head (leave approver) column under Settings → System Labels; HR and HR Manager go to HR admins; Payroll goes to payroll partners; Custom Role goes to an HR admin. A step is skipped when nobody fills its role — no direct superior recorded, or no head set for that unit. An HR admin can also clear any step, so a chain always completes.",
-    "reason": "Reason for change (optional)",
-    "reasonPlaceholder": "Why is this being changed?",
     "workflowsTitle": "Approval workflows",
     "workflowsHint": "Every configured approval workflow. Open one to see or change its steps and conditions.",
     "addWorkflow": "Add workflow",
@@ -19657,16 +19655,6 @@
     "saveConfirm": "Save changes",
     "workflowTypeDefaultBadge": "Default",
     "workflowTypeCustomBadge": "Custom",
-    "escalationTitle": "Approval Escalation Settings",
-    "escalationHint": "Chase a leave request that has sat with an approver for too long.",
-    "escalationEnable": "Enable approval escalation",
-    "escalateAfter": "Escalate after",
-    "workingDaysUnit": "working days",
-    "escalationLevel": "Escalate to",
-    "escalationNextLevel": "Next approval level (default)",
-    "escalationSpecificRole": "A specific approval role",
-    "escalationRole": "Approval role",
-    "escalationNotifyNote": "Escalation alerts are delivered to the notification bell.",
     "multiStepNote": "A template with two or more steps is a multi-step approval; a one-step template is a single approver. The template you assign decides — there is no separate [[legalEntity.oneLower]] switch.",
     "assignmentTemplateTitle": "Assignment Template",
     "assignmentTemplateHint": "Decide which [[legalEntity.otherLower]], leave types and employees each approval flow applies to.",
@@ -19680,7 +19668,6 @@
     "deselectAll": "Deselect all",
     "panelNoneMeansAll": "None selected = applies to all",
     "panelPickAtLeastOne": "Pick at least one",
-    "escalationSectionHint": "Chase an approval that has stalled. Set per [[legalEntity.oneLower]] — open the one you need.",
     "levelN": "Level {n}",
     "badgeDynamic": "Dynamic",
     "badgeFixed": "Fixed",
@@ -19739,7 +19726,7 @@
   "leaveApprovalTemplates": {
     "list": {
       "title": "Approval templates",
-      "help": "Each template sets who approves a leave request, in order, and who is copied. Assign a template to leave types in the section below.",
+      "help": "Choose which leave types use a template on the leave type, under <link>Who approves it</link>.",
       "add": "Add template",
       "name": "Name",
       "levels": "Approval levels",
@@ -19848,8 +19835,6 @@
     "view": {
       "unavailableEmployee": "Employee outside your [[legalEntity.otherLower]]"
     },
-    "movedToLeaveType": "Templates are assigned on each leave type's Who approves it tab. Escalation stays here.",
-    "openLeaveTypes": "Open Leave types",
     "level": {
       "noLevels": "No approval levels yet. Add at least one.",
       "modeLegend": "Approval mode",

@@ -17037,10 +17037,11 @@
       "pageDescription": "让多个休假类型共用同一份额度——例如特别假：丧假和婚假每年共享 10 天。"
     },
     "leaveConfigApprovalChains": {
-      "pageDescription": "一次建立审批流程，决定它适用于谁，并查看每一条决定由谁审批的规则。",
+      "pageDescription": "由谁按顺序审批休假申请，以及抄送给谁。",
       "scopesTitle": "带有自身适用范围或审批流程的规则",
-      "scopesHint": "这些生效规则要么限定到某个[[businessGroup.oneLower]]、部门或职位（上方的指派清单并不显示这些），要么自带审批步骤而非引用模板。两者都决定谁来审批申请，因此这里逐条列出并附上实际生效的审批流程。",
+      "scopesHint": "这些生效规则要么限定到某个[[businessGroup.oneLower]]、部门或职位，要么自带审批步骤而非引用模板。两者都决定谁来审批申请，因此这里逐条列出并附上实际生效的审批流程。",
       "scopesReadOnly": "只读。若要更改审批人，请在上方区块中把模板指派给相应的[[legalEntity.otherLower]]、假期类型与员工。",
+      "scopesReadOnlyConvert": "只读。若要更改审批人，请打开假期类型，在“由谁审批”中设置。",
       "scopesEmpty": "没有生效的审批规则按[[businessGroup.oneLower]]、部门或职位限定范围，也没有任何规则自带审批步骤。",
       "colScope": "适用范围",
       "scopeAllEmployees": "[[legalEntity.oneLower]]全体员工",
@@ -17048,15 +17049,15 @@
       "chainEmptyFallback": "没有自己的步骤 — 这些申请回退到全组织默认流程。",
       "readoutTitle": "谁审批此假期类型",
       "readoutHint": "当没有更具体的规则适用于该员工时，此假期类型的申请所走的流程。只读 — 请在「审批链」中修改。",
+      "readoutHintConvert": "当没有更具体的规则适用于该员工时，此假期类型的申请所走的流程。只读 — 若要更改，请在下方转为优先级规则。",
       "sourceRule": "由审批规则设定",
       "sourceTemplate": "流程：{name}",
       "sourceTenantDefault": "全组织默认流程",
       "sourceFallback": "内置审批链 — 既无规则也无全组织默认流程",
-      "escalationOn": "{days, plural, other {# 个工作日}}后升级至{target}。",
-      "escalationOff": "未启用升级。",
       "otherRules": "本[[legalEntity.oneLower]]另有 {n, plural, other {# 条规则}}，可能因员工不同而把此假期类型导向其他流程。",
       "candidateRules": "本[[legalEntity.oneLower]]有 {n, plural, other {# 条规则}} 限定于此假期类型；当它们都不匹配时，适用上方显示的审批流程。",
-      "readoutManageLink": "前往「审批链」修改"
+      "readoutManageLink": "前往「审批链」修改",
+      "readoutTemplatesLink": "打开审批模板"
     },
     "scheduleConfig": {
       "pageTitle": "排班",
@@ -19548,7 +19549,6 @@
     "moveUp": "上移",
     "moveDown": "下移",
     "remove": "移除",
-    "save": "保存审批链",
     "rulesTitle": "审批规则",
     "addRule": "添加规则",
     "editRule": "编辑",
@@ -19619,8 +19619,6 @@
     "unassign": "移除",
     "unassignConfirm": "移除此分配？该假期类型将回退到默认审批链。",
     "rolesGatedNote": "步骤的审批人如下：直属经理由该员工记录的直属上司审批；上级经理的经理由该直属上司的上级审批；部门主管／[[role.businessGroupHead]]由该单元在 设置 → 系统标签 的“负责人（请假审批人）”列中设置的负责人审批；HR 和人力资源经理由 HR 管理员审批；薪资由薪资合作方审批；自定义角色由 HR 管理员审批。当某个步骤没有对应人选时，该步骤会被跳过——未记录直属上司，或该单元未设置负责人。HR 管理员也可审批任何步骤，因此审批链始终能完成。",
-    "reason": "变更原因（可选）",
-    "reasonPlaceholder": "为何要进行此变更？",
     "workflowsTitle": "审批工作流",
     "workflowsHint": "所有已配置的审批工作流。打开某项可查看或更改其步骤和条件。",
     "addWorkflow": "添加工作流",
@@ -19657,16 +19655,6 @@
     "saveConfirm": "保存更改",
     "workflowTypeDefaultBadge": "默认",
     "workflowTypeCustomBadge": "自定义",
-    "escalationTitle": "审批升级设置",
-    "escalationHint": "跟进在审批人处停留过久的请假申请。",
-    "escalationEnable": "启用审批升级",
-    "escalateAfter": "升级前等待",
-    "workingDaysUnit": "个工作日",
-    "escalationLevel": "升级至",
-    "escalationNextLevel": "下一审批级别（默认）",
-    "escalationSpecificRole": "指定审批角色",
-    "escalationRole": "审批角色",
-    "escalationNotifyNote": "升级提醒将发送到通知铃铛。",
     "multiStepNote": "包含两个或以上步骤的模板即为多级审批；只有一个步骤的模板即为单人审批。由您分配的模板决定，没有单独的[[legalEntity.oneLower]]开关。",
     "assignmentTemplateTitle": "分配模板",
     "assignmentTemplateHint": "决定每条审批流程适用于哪些[[legalEntity.otherLower]]、假期类型与员工。",
@@ -19680,7 +19668,6 @@
     "deselectAll": "取消全选",
     "panelNoneMeansAll": "未选择 = 适用于全部",
     "panelPickAtLeastOne": "至少选择一项",
-    "escalationSectionHint": "跟进停滞的审批。按[[legalEntity.oneLower]]分别设置，展开所需的[[legalEntity.one]]即可。",
     "levelN": "第 {n} 级",
     "badgeDynamic": "动态",
     "badgeFixed": "固定",
@@ -19739,7 +19726,7 @@
   "leaveApprovalTemplates": {
     "list": {
       "title": "审批模板",
-      "help": "每个模板按顺序设定由谁审批休假申请，以及抄送给谁。请在下方区域将模板分配给假别。",
+      "help": "要选择哪些假期类型使用某个模板，请在该假期类型的<link>由谁审批</link>中设置。",
       "add": "新增模板",
       "name": "名称",
       "levels": "审批层级",
@@ -19848,8 +19835,6 @@
     "view": {
       "unavailableEmployee": "不在您[[legalEntity.otherLower]]范围内的员工"
     },
-    "movedToLeaveType": "模板在每个假期类型的“谁来审批”标签页中分配。升级设置仍在此处。",
-    "openLeaveTypes": "打开假期类型",
     "level": {
       "noLevels": "还没有审批级别。请至少添加一个。",
       "modeLegend": "审批模式",
