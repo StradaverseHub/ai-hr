@@ -49,7 +49,10 @@ const leaveHr = new Set(['/admin/leave-config/adjustments',
   '/admin/leave-config/generate','/admin/leave-config/earned-accrual','/admin/leave-config/balance-health',
   '/admin/leave-config/leave-credit','/leave/employee-balances',
   // 73772a36 (revision 3): Leave Management is a Leave > HR entry beside Employee Leave Inquiry, not Configuration.
-  '/admin/leave-config/leave-management']);
+  '/admin/leave-config/leave-management',
+  // f733bb69: Request on Behalf and Approve on Behalf act for other people, so they sit under Leave > HR, not Mine
+  // (60c7dca0 always meant HR). Placement only: same rows, addresses and permission checks.
+  '/leave/on-behalf/request','/leave/on-behalf/approve']);
 const PERFORMANCE_CYCLE_PATH = /^\/performance\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/|$)/i;
 const attendanceMine = new Set(['/attendance/clock','/attendance/my-records','/attendance/my-roster',
   '/attendance/requests','/attendance/plan-ot','/attendance/request-status']);
