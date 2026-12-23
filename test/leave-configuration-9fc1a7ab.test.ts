@@ -375,7 +375,7 @@ describe('9fc1a7ab review fixes: the copy never holds what the writers refuse',(
   await expect(duplicateLeaveType(ctx,{sourceId:borrower.id,code:'FICT_BORR_COPY_9FC',name:'Fictional Borrower Copy 9fc'}))
    .rejects.toThrow(/Fictional Lender Leave 9fc is archived/);
   const fd=new FormData();fd.set('sourceId',borrower.id);fd.set('code','FICT_BORR_COPY_9FC');fd.set('name','Fictional Borrower Copy 9fc');
-  expect(await redirectOf(()=>duplicateLeaveTypeAction(fd))).toContain('error=');
+  expect(await duplicateLeaveTypeAction(fd)).toEqual({ok:false,error:expect.stringMatching(/Fictional Lender Leave 9fc is archived/)});
   expect(await owner.db.select({id:schema.leaveType.id}).from(schema.leaveType)
    .where(and(eq(schema.leaveType.tenantId,b.tenantId),eq(schema.leaveType.code,'FICT_BORR_COPY_9FC')))).toHaveLength(0);
  },300_000);

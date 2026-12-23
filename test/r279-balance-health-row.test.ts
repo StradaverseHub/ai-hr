@@ -455,9 +455,10 @@ describe('r279 §C — and it is GONE from the Leave types tab, which still rend
     // because the notice was deleted too — the next assertion proves the notice is still there.
     for (const key of CARD_ONLY)
       expect(html, `${key} is still on the Leave types tab`).not.toContain(et(key));
-    // …and the page really rendered its CONTENT, not just a header: the leave type's own form is here, so
-    // "the card is absent" is a statement about a page that drew everything else.
-    expect(html, "the leave type's sections must still render").toContain('name="code"');
+    // …and the page really rendered its CONTENT, not just a header: the leave type's own sections and its one
+    // Save are here, so "the card is absent" is a statement about a page that drew everything else.
+    for (const kept of [`id="section-eligibility-${b.annualLeaveTypeId}"`, `id="section-approvers-${b.annualLeaveTypeId}"`, 'data-testid="tab-save-bar"'])
+      expect(html, "the leave type's sections must still render").toContain(kept);
     //
     // ⚠️ THE PER-TYPE NOTICE IS PINNED IN §A, NOT HERE, AND THAT IS A LIMIT OF THIS HARNESS RATHER THAN A
     // gap in the claim. The notice is drawn by the shared tables block inside each leave type's tab 3,
