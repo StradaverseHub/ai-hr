@@ -152,7 +152,7 @@ describe('a Leave Credit request from chat, outside the First Schedule',()=>{
  it('Edit opens the Leave Credit form on My Leave with the date and window, and no reason or agreement',async()=>{
   const proposal=await card();
   const edit=await editToilRequestProposalAction({proposal});
-  expect(edit).toEqual({ok:true,href:`/leave?credit=1&creditDate=${restDay}&creditStart=08%3A00&creditEnd=16%3A00`});
+  expect(edit).toEqual({ok:true,href:`/leave/credit?credit=1&creditDate=${restDay}&creditStart=08%3A00&creditEnd=16%3A00`});
   expect(JSON.stringify(edit)).not.toMatch(/stock|consent|agree/i);
   expect(await requests()).toHaveLength(0);
  });
@@ -236,7 +236,7 @@ describe('a Leave Credit request from chat, within the First Schedule',()=>{
  it('Edit opens the form with the agreement box for the person to tick, never ticked from the link',async()=>{
   const proposal=await card();
   const edit=await editToilRequestProposalAction({proposal});
-  expect(edit).toEqual({ok:true,href:`/leave?credit=1&creditDate=${restDay}&creditStart=08%3A00&creditEnd=16%3A00`});
+  expect(edit).toEqual({ok:true,href:`/leave/credit?credit=1&creditDate=${restDay}&creditStart=08%3A00&creditEnd=16%3A00`});
   expect(JSON.stringify(edit)).not.toMatch(/consent|agree/i);
  });
 });
