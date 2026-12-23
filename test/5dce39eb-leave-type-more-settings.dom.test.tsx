@@ -193,8 +193,10 @@ describe('808b50ea (was 5dce39eb + bcf3c0ce) · no More settings; the AI box is 
     expect(m.leaveConfigTypes.employeeAccessNote.trim()).not.toBe('');
     // a32e894e Stage 1 — the payroll card left tab 1 for the Payroll Impact tab, which is not drawn until opened.
     expect(formWithMarker(view.container, 'payrollImpact'), 'payroll card is on Payroll Impact').toBeFalsy();
-    // The other tab-1 settings keep their own forms; none of them carries the AI box.
-    for (const marker of ['identity', 'yearCycle']) {
+    // The other tab-1 settings keep their own forms; none of them carries the AI box. 69d66f90 — the Leave Cycle is on
+    // Leave Policy now, so the identity card is the one left here.
+    expect(formWithMarker(view.container, 'yearCycle'), 'the Leave Cycle is on Leave Policy').toBeFalsy();
+    for (const marker of ['identity']) {
       const form = formWithMarker(view.container, marker);
       expect(form, `${marker} form rendered`).toBeTruthy();
       expect(new FormData(form).has('aiSensitive'), `${marker} never posts the AI box`).toBe(false);

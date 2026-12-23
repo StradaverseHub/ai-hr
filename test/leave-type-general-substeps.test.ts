@@ -99,10 +99,14 @@ const TABS = ['identity', 'eligibility', 'entitlement', 'application', 'approver
 function tabSegment(key: (typeof TABS)[number]): string {
   const start = tabsSrc.indexOf(`{drawn('${key}') && (`);
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
-  const next = TABS.slice(TABS.indexOf(key) + 1)
-    .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
-    .find((i) => i > start);
-  return tabsSrc.slice(start, next ?? tabsSrc.length);
+  // 69d66f90 — the section that follows in the source, whichever it is (the Leave Type sections come first now).
+  const next = Math.min(
+    ...['identity', 'eligibility', 'approvers', 'entitlement', 'application', 'review', 'payroll']
+      .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
+      .filter((i) => i > start),
+    tabsSrc.length,
+  );
+  return tabsSrc.slice(start, next);
 }
 
 describe('e1a51aea · reusable sub-step control', () => {
@@ -130,44 +134,27 @@ describe('e1a51aea · reusable sub-step control', () => {
     expect(subStepBarSrc).toContain('steps: SubStep[]');
   });
 
-  it('the leave type screen renders ONE bar, of five tabs, and gates exactly one at a time', () => {
-    // The successor of "the SubStepBar inside the General card with the sub-steps in walk order". What is
-    // asserted is unchanged in substance — one navigation control, every destination gated on its own key,
-    // no second bar nested inside a destination — and the destinations are the five tabs now.
+  it('the leave type screen has no step bar at all: every section is on its tab\'s one page (69d66f90)', () => {
+    // The successor of "the SubStepBar inside the General card". a6fe37fc replaced the sub-step walk with five tabs;
+    // 69d66f90 Stage 1 removed the step buttons inside the Leave Type and Leave Policy tabs too. Every destination is
+    // still gated on its own key, and no bar is nested anywhere.
     expect(tabsSrc).toContain(
       "export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const",
     );
-    // a32e894e Stage 1 — the three Basic Information steps (identity, eligibility, approvers) are STACKED on their
-    // own tab (one save) and hidden only off it: `hiddenStep(key)` is `!stacked && activeTab !== key`.
-    const STACKED = ['identity', 'eligibility', 'approvers'];
-    expect(tabsSrc).toContain("const hiddenStep = (key: TabKey) => !stacked && activeTab !== key;");
     for (const key of TABS) {
-      expect(tabsSrc.includes(`{drawn('${key}') && (`), `tab '${key}' gated`).toBe(true);
-      const gate = STACKED.includes(key) ? `hidden={hiddenStep('${key}')}` : `hidden={activeTab !== '${key}'}`;
-      expect(tabsSrc.includes(gate), `tab '${key}' hidden unless active`).toBe(true);
+      expect(tabsSrc.includes(`{drawn('${key}') && (`), `section '${key}' gated`).toBe(true);
     }
-    // NO nested bar: the sub-step walk is the thing being replaced, so re-creating one inside a tab would
-    // reintroduce exactly the arrangement IA §1.2 names as the defect.
+    expect(tabsSrc).not.toContain('hiddenStep');
     expect(tabsSrc).not.toContain('<SubStepBar');
     expect(tabsSrc).not.toContain('GENERAL_SUB_STEP_KEYS');
   });
 
-  it('a browser holding an OLD sub-step payload is remapped, never snapped back to tab 1', () => {
-    // The compatible-migration promise, carried across verbatim in intent. The old writer persisted
-    // `{ activeStep, generalSubStep, essSubStep }` under `leaveTypeCards:<id>`; the new screen reads its
-    // own key first and then those, so an administrator who was standing on Earning Method reopens on the
-    // tab that now holds it rather than being thrown back to the first tab.
-    expect(tabsSrc).toContain('activeTab');
-    expect(tabsSrc).toContain("typeof parsed.generalSubStep === 'string'");
-    // …and every retired STEP key has a destination in the remap table, or a stored payload naming it
-    // would fall through to tab 1 — the "snapped back" behaviour this case exists to forbid.
-    const table = tabsSrc.slice(
-      tabsSrc.indexOf('const RETIRED_STEP_TO_TAB'),
-      tabsSrc.indexOf('const RETIRED_GENERAL_SUB_STEP_TO_TAB'),
-    );
-    for (const retired of ['general', 'ess', 'entitlement', 'custom', 'eligibility']) {
-      expect(new RegExp(`\\b${retired}:`).test(table), `retired step key '${retired}' has no remap`).toBe(true);
-    }
+  it('an OLD remembered step in the browser is no longer read: there is nothing left to choose between', () => {
+    // 69d66f90 — with no step buttons there is no step to restore: the remembered `leaveTypeCards:<id>` payload and its
+    // remap tables are gone, and a stale payload is harmless (test/69d66f90-leave-policy-one-page.dom.test.tsx).
+    expect(tabsSrc).not.toContain('localStorage');
+    expect(tabsSrc).not.toContain('RETIRED_STEP_TO_TAB');
+    expect(tabsSrc).not.toContain('RETIRED_GENERAL_SUB_STEP_TO_TAB');
   });
 });
 
@@ -214,9 +201,11 @@ describe('e1a51aea · Details keeps the existing General content — as tab 1', 
  * type, they carry an applies-company-wide badge, and putting them inside a per-type walk would say
  * something untrue about their scope.
  */
-describe('4d6eae7b · Leave Year Type (per-type cycle override) — on tab 1, with Details', () => {
+// 69d66f90 Stage 1 — the Leave Cycle is edited on the Leave Policy page now (its first section), so its home is the
+// `entitlement` section; the one-home invariant is unchanged.
+describe('4d6eae7b · Leave Year Type (per-type cycle override) — on Leave Policy, first', () => {
   it('posts the yearCycle tri-state marker + the yearCycleValue select through updateTypeAction', () => {
-    const seg = tabSegment('identity');
+    const seg = tabSegment('entitlement');
     expect(seg).toContain('<input type="hidden" name="yearCycle" value="1" />');
     expect(seg).toContain('name="yearCycleValue"');
     // 2e1666ba rev 4 — the four cycles, listed by the shared DescribedSelect, and no "Company default" fallback any
@@ -233,7 +222,7 @@ describe('4d6eae7b · Leave Year Type (per-type cycle override) — on tab 1, wi
   // f3a64d90 switched Anniversary-to-Calendar ON (its engine semantics shipped with that item), so the
   // option is now SELECTABLE and its pending-engine note is gone — the inverse of the e1a51aea assertion.
   it('renders Anniversary-to-Calendar SELECTABLE with no pending-engine note (f3a64d90)', () => {
-    const seg = tabSegment('identity');
+    const seg = tabSegment('entitlement');
     // 2e1666ba rev 4 — the option is a DescribedSelect entry with no `disabled` key at all.
     expect(seg).toContain("{ value: 'a2c', label: t('subStep.yearTypeA2c'), description: t('subStep.yearTypeA2cHelp') },");
     expect(seg).not.toContain("t('subStep.pendingEngineNote')");
@@ -244,12 +233,12 @@ describe('4d6eae7b · Leave Year Type (per-type cycle override) — on tab 1, wi
   });
 
   // ONE HOME — the invariant 1e4eb8af introduced, kept verbatim and simply pointed the other way.
-  it('lives ONLY on tab 1 — no other tab hosts a second copy', () => {
+  it('lives ONLY on Leave Policy — no other section hosts a second copy', () => {
     // THE INVARIANT IS THE POINT AND IT IS UNCHANGED: this sub-form has exactly ONE home. Two copies
     // would be two tri-state markers writing one column from different places, which is how a saved
     // override silently gets reset. 1e4eb8af moved it, 4d6eae7b moved it back, a6fe37fc moved it onto a
     // tab — three relocations, one invariant, and this is the assertion that survived all three.
-    for (const other of TABS.filter((k) => k !== 'identity')) {
+    for (const other of TABS.filter((k) => k !== 'entitlement')) {
       expect(tabSegment(other).includes('name="yearCycleValue"'), `${other} has a second copy`).toBe(false);
     }
     // The whole screen contains exactly ONE of each control, wherever it lives.
