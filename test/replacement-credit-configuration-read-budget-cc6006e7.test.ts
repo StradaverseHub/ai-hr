@@ -46,7 +46,7 @@ vi.mock('../lib/session', async (importOriginal) => ({
   getBrowserCommandSession: async () => state.session,
 }));
 
-import type { SessionContext } from '../db/client';
+import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import {
   listReplacementCreditHistoryAction,
@@ -59,6 +59,7 @@ import {
 import { readReplacementCreditDetailsAction } from '../app/admin/leave-config/leave-credit/actions';
 import ReplacementCreditConfigurationPage from '../app/admin/leave-config/leave-credit/rules/page';
 import type { ReplacementCreditConfigurationProps } from '../app/admin/leave-config/leave-credit/rules/configuration';
+import { ensureReplacementLeaveTypeForSweepTx } from '../core/toil';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { replacementCreditDraft } from '../lib/replacement-credit-settings';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
@@ -70,14 +71,14 @@ type Key = 'page' | 'save' | 'inUse' | 'search' | 'saveSelection' | 'viewList' |
  *  lists (departments, grades, positions, business units, labels, locations), one transaction each, beside the company
  *  list, the settings and the counts. */
 const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
-  page: { transactions: 12, statements: 40 },
-  save: { transactions: 2, statements: 20 },
+  page: { transactions: 9, statements: 21 },
+  save: { transactions: 2, statements: 10 },
   inUse: { transactions: 1, statements: 20 },
-  search: { transactions: 1, statements: 8 },
-  saveSelection: { transactions: 1, statements: 20 },
-  viewList: { transactions: 1, statements: 8 },
-  history: { transactions: 1, statements: 10 },
-  details: { transactions: 1, statements: 10 },
+  search: { transactions: 1, statements: 5 },
+  saveSelection: { transactions: 1, statements: 11 },
+  viewList: { transactions: 1, statements: 4 },
+  history: { transactions: 1, statements: 6 },
+  details: { transactions: 1, statements: 6 },
 };
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: Persona[] = ['group', 'multi', 'single'];
@@ -103,6 +104,9 @@ beforeAll(async () => {
     .insert(schema.toilPolicy)
     .values(fixture.companyIds.map((companyId) => ({ tenantId: b.tenantId, companyId, enabled: true, employeeRequestEnabled: true, requestEligibility: { companyIds: [companyId] } })))
     .returning({ id: schema.toilPolicy.id, companyId: schema.toilPolicy.companyId });
+  // A company that uses Replacement Credit has the leave type already; creating it is Start's work, once per customer.
+  const group = personaCtx('group');
+  await withTenant(group, (tx) => ensureReplacementLeaveTypeForSweepTx(tx, group));
   // Sixty recorded saves per company measured, each naming an administrator, so a page of history is full.
   const actor = fixture.personas.group.userId;
   for (const p of policies.filter((x) => x.companyId === small || x.companyId === largest))

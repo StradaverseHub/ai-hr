@@ -21,6 +21,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import type { ReplacementRequestEligibility } from '../db/schema';
+import { checkIn, checkOut } from '../core/attendance';
 import { setCompensation } from '../core/comp';
 import type { SelectionOp } from '../core/employee-selection';
 import { hireEmployee } from '../core/org';
@@ -32,13 +33,14 @@ import {
 } from '../core/replacement-credit-settings';
 import { mayAskForReplacementCreditTx, matchesReplacementEligibility, resolveEligibilityFactsTx } from '../core/replacement-eligibility';
 import { ReplacementRequestNotEligibleError, replacementRequestAvailability, submitReplacementLeaveRequest } from '../core/replacement-request';
+import { setRestDay } from '../core/roster';
 import { setToilPolicy } from '../core/toil';
 import { REQUEST_SELECTION_AXES, legacyRequestChoiceView, type RequestSelectionCriteria } from '../lib/replacement-request-selection';
 import { closeAll, createAppUser, entitledCtx, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 
 /** Injected everywhere: the day the question is asked. */
 const TODAY = '2026-07-20';
-/** A Saturday, a rest day of the seeded company. */
+/** The rest day the request is for. */
 const WORKED = '2026-07-04';
 
 let b: Base;
@@ -91,7 +93,7 @@ async function hire(name: string, w: Worker, company: { companyId: string; deptA
   await setCompensation(ctx, { employmentId: e.employmentId, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: hiredOn });
   await owner.db
     .update(schema.employment)
-    .set({ gradeId: w.grade ? ids[w.grade] : null, orgDivision: w.division ?? null, orgSection: w.section ?? null, orgRegion: w.region ?? null, employmentCategory: w.category ?? null, confirmationDate: w.probation ? null : hiredOn })
+    .set({ gradeId: w.grade ? ids[w.grade] : null, orgDivision: w.division ?? null, orgSection: w.section ?? null, orgRegion: w.region ?? null, employmentCategory: w.category ?? null, confirmationDate: w.probation ? '2026-12-31' : hiredOn })
     .where(eq(schema.employment.id, e.employmentId));
   await owner.db
     .update(schema.assignment)
@@ -376,6 +378,12 @@ describe('the number, the button and the submission agree', () => {
     const send = (who: SessionContext, name: string) =>
       submitReplacementLeaveRequest(who, { employmentId: id[name], unit: 'day', lines: [{ workedDate: WORKED, days: 1 }], today: TODAY });
     const [insider, outsider] = [await own(inside), await own(outside)];
+    // Both worked the whole rest day, so the choice of who may ask is the only difference.
+    for (const n of [inside, outside]) {
+      await setRestDay(ctx, { employmentId: id[n], shiftDate: WORKED });
+      await checkIn(ctx, { employmentId: id[n], date: WORKED, time: '08:00:00' });
+      await checkOut(ctx, { employmentId: id[n], date: WORKED, time: '17:00:00' });
+    }
     expect((await replacementRequestAvailability(outsider, id[outside], TODAY))).toEqual({ allowed: false, reason: 'not_eligible' });
     await expect(send(outsider, outside)).rejects.toThrow(ReplacementRequestNotEligibleError);
     expect(await owner.db.select().from(schema.replacementLeaveRequest).where(eq(schema.replacementLeaveRequest.employmentId, id[outside]))).toEqual([]);

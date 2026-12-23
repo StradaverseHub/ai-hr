@@ -133,6 +133,7 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   const stored = async () => (await owner.db.select().from(s.toilPolicy).where(eq(s.toilPolicy.companyId, b.companyId)))[0];
   const checks: Record<string, unknown> = {};
   const movements: Record<string, string[]> = {};
+  const browserErrors: string[] = [];
 
   const origin = 'http://127.0.0.1:3191';
   preview = new OwnedVisualPreview(origin, join(evidence, 'cc6006e7-preview.log'), signal, evidence);
@@ -143,12 +144,14 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
     await context.addInitScript(installRects);
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
+    page.on('console', (m) => { if (m.type() === 'error') browserErrors.push(m.text().slice(0, 400)); });
+    page.on('pageerror', (e) => browserErrors.push(String(e).slice(0, 400)));
     return { context, page };
   };
   await preview.start();
   const { context, page } = await session(b.adminUserId);
   const url = `${origin}/admin/leave-config/leave-credit/rules?company=${b.companyId}`;
-  const shot = (name: string, target: Page = page) => target.screenshot({ path: join(evidence, `cc6006e7-${name}.png`), fullPage: true });
+  const shot = (name: string, target: Page = page) => target.screenshot({ path: join(evidence, `cc6006e7-${name}.png`), fullPage: true, caret: 'initial' });
   const open = async (target: Page, address: string) => {
     expect((await target.goto(address, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
     await target.waitForLoadState('load');
@@ -325,9 +328,10 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   await narrow.context.close();
   await preview.stop();
 
-  writeFileSync(join(evidence, 'cc6006e7-rendered-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks, movements }, null, 2));
+  writeFileSync(join(evidence, 'cc6006e7-rendered-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks, movements, browserErrors }, null, 2));
   console.log('CC6006E7_MOVEMENT ' + JSON.stringify(movements));
   expect(Object.fromEntries(Object.entries(movements).filter(([, m]) => m.length)), 'nothing moved').toEqual({});
   expect(Object.keys(movements).length).toBeGreaterThan(20);
   expect(checks.overflow).toBeLessThanOrEqual(0);
+  expect(browserErrors.filter((m) => !m.startsWith('Failed to load resource')), 'no error in the browser').toEqual([]);
 }, 900_000);

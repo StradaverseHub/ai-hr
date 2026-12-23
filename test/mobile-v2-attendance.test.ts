@@ -432,6 +432,8 @@ describe('replacement leave (Leave Credit)', () => {
     for (const worker of [inside, outside]) {
       await setCompensation(adminCtx(base), { employmentId: worker.employmentId, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
       await setRestDay(adminCtx(base), { employmentId: worker.employmentId, shiftDate: MULTI });
+      await checkIn(adminCtx(base), { employmentId: worker.employmentId, date: MULTI, time: '09:00:00' });
+      await checkOut(adminCtx(base), { employmentId: worker.employmentId, date: MULTI, time: '17:00:00' });
     }
     await setModule(base.tenantId, 'toil', 'active');
     const admin = refreshed(adminCtx(base));

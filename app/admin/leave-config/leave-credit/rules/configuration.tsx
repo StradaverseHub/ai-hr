@@ -11,7 +11,8 @@
  *
  * THE PAGE HOLDS STILL. A summary and the bar's status change their words inside a space of fixed size; a box's limits are
  * always written under it and only change colour when they are broken; a refusal is written on a note over the bar, which
- * takes no room. After a save the page below the frame is drawn again and this component keeps its state. Measured in a real browser:
+ * takes no room; the bar stands at the foot of the window however short the sections are, so opening one never moves Save.
+ * After a save the page below the frame is drawn again and this component keeps its state. Measured in a real browser:
  * test/cc6006e7-replacement-credit-rendered.test.ts.
  *
  * The page passes plain data and gives this a `key` per company, so nothing typed for one company can reach another.
@@ -76,7 +77,9 @@ export function ReplacementCreditConfiguration(props: ReplacementCreditConfigura
   const [unsaved, setUnsaved] = useState(0);
   useUnsavedChangesGuard(unsaved > 0, t('leaveUnsaved'));
   return (
-    <div className="space-y-6" data-testid="replacement-credit-configuration">
+    // At least as tall as the page area, so the bar below stands at its foot. The 8px under it is what `bottom-3` leaves
+    // beyond the area's own 4px: the bar is at the same place whether the sections fit the window or not.
+    <div className="flex min-h-full flex-col space-y-6 pb-2" data-testid="replacement-credit-configuration">
       <PageHeader
         title={title}
         description={description}
@@ -90,7 +93,7 @@ export function ReplacementCreditConfiguration(props: ReplacementCreditConfigura
           />
         }
       />
-      {map}
+      <div>{map}</div>
       {inUse ? <Sections {...props} onUnsaved={setUnsaved} /> : <NotInUse {...props} />}
     </div>
   );
@@ -444,7 +447,7 @@ function Sections({
     <form
       ref={form}
       noValidate
-      className="space-y-4"
+      className="flex flex-1 flex-col space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
@@ -460,17 +463,20 @@ function Sections({
               onClick={() => setOpen((o) => ({ ...o, [section]: !o[section] }))}
               className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left monolith:px-0"
             >
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-foreground">{t('sectionTitle', { number: i + 1, title: titles[section][0] })}</span>
-                <span className="block text-xs font-normal text-muted-foreground">{titles[section][1]}</span>
-              </span>
-              {/* One line in a fixed space whatever it says: a longer summary is cut here and read in full on hover. */}
-              <span
-                className="w-1/2 shrink-0 truncate text-right text-xs font-normal text-muted-foreground"
-                title={summaries[section]}
-                data-testid={`replacement-credit-summary-${section}`}
-              >
-                {summaries[section]}
+              <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
+                <span className="block min-w-0 sm:flex-1">
+                  <span className="block text-sm font-semibold text-foreground">{t('sectionTitle', { number: i + 1, title: titles[section][0] })}</span>
+                  <span className="block text-xs font-normal text-muted-foreground">{titles[section][1]}</span>
+                </span>
+                {/* One line in a fixed space whatever it says (under the title on a phone): a longer summary is cut here and
+                    read in full on hover. */}
+                <span
+                  className="block truncate text-xs font-normal text-muted-foreground max-sm:mt-1 sm:w-1/2 sm:shrink-0 sm:text-right"
+                  title={summaries[section]}
+                  data-testid={`replacement-credit-summary-${section}`}
+                >
+                  {summaries[section]}
+                </span>
               </span>
               <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open[section] && 'rotate-180')} />
             </button>
@@ -484,7 +490,7 @@ function Sections({
 
       <div
         {...{ [FLOATING_BAR_ATTR]: '' }}
-        className="sticky bottom-3 z-30 rounded-[1.25rem] border border-border bg-card/95 px-4 py-3 shadow-[var(--shadow-card)] backdrop-blur"
+        className="sticky bottom-3 z-30 mt-auto rounded-[1.25rem] border border-border bg-card/95 px-4 py-3 shadow-[var(--shadow-card)] backdrop-blur"
         data-testid="replacement-credit-bar"
       >
         {note ? (

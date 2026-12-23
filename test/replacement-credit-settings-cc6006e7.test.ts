@@ -315,7 +315,7 @@ describe('the details of one credit', () => {
     expect(await replacementCreditDetails(ctx, { accrualId: roster.accrualId })).toMatchObject({
       countedMinutes: Number(lot.otMinutes), daysCredited: Number(lot.daysCredited), expiresOn: lot.expiresOn, source: 'roster', rule: { kind: 'measured', accrualBasis: 'hours_worked' }, grantedBy: 'Bala Fictional', request: null, hrReason: null,
     });
-    await setRestDay(ctx, { employmentId: e.employmentId, shiftDate: THIRD });
+    await workedRestDay(e.employmentId, THIRD);
     const { requestId } = await ask(e.employmentId, THIRD, 'Covered the stock take');
     await decideReplacementLeaveRequest(hr, { requestId, decision: 'approved', note: 'Agreed with the team lead', decidedAt: APPROVED_ON });
     const [asked] = await owner.db.select().from(schema.toilAccrual).where(and(eq(schema.toilAccrual.employmentId, e.employmentId), eq(schema.toilAccrual.workedDate, THIRD)));

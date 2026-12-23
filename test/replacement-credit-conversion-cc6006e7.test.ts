@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withTenant, type Tx } from '../db/client';
 import * as schema from '../db/schema';
 import type { ReplacementRequestEligibility } from '../db/schema';
+import { checkIn, checkOut } from '../core/attendance';
 import { setCompensation } from '../core/comp';
 import { hireEmployee } from '../core/org';
 import { setRestDay } from '../core/roster';
@@ -91,6 +92,8 @@ beforeAll(async () => {
   }
   const asker = of(companies.using, 'inside');
   await setRestDay(ctx, { employmentId: asker, shiftDate: WAITING });
+  await checkIn(ctx, { employmentId: asker, date: WAITING, time: '08:00:00' });
+  await checkOut(ctx, { employmentId: asker, date: WAITING, time: '17:00:00' });
   await submitReplacementLeaveRequest(ctx, { employmentId: asker, unit: 'day', lines: [{ workedDate: WAITING, days: 1 }], today: TODAY });
   await setToilPolicy(ctx, { companyId: companies.stopped, enabled: false, ...everySetting });
   await setToilPolicy(ctx, { companyId: companies.never, enabled: false, accrualBasis: 'hours_worked', expiryDays: 90, onExpiry: 'convert_to_pay', allowFirstScheduleEligible: false, carryForwardAtYearEnd: false });

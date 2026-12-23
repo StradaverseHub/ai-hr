@@ -81,6 +81,7 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
   const [more, setMore] = useState(false);
   const [counts, setCounts] = useState<{ matching: number; capped: boolean; selected: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [details, setDetails] = useState<ReactNode>(null);
   const request = useRef(0);
@@ -133,10 +134,12 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
 
   const save = async () => {
     setBusy(true);
+    setSaving(true);
     setError(null);
     setDetails(null);
     const res = await saveOwner(mode === 'criteria' ? { mode, criteria: filters } : { mode, ops });
     setBusy(false);
+    setSaving(false);
     if (!res.ok) {
       setError(res.error);
       setDetails(res.details ?? null);
@@ -172,7 +175,7 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
                 {t('cancel')}
               </button>
               <button type="button" className={primaryBtn} onClick={save} disabled={busy}>
-                {busy ? t('saving') : t('saveSelection')}
+                {organisation ? <SaveLabel saving={saving} /> : busy ? t('saving') : t('saveSelection')}
               </button>
             </div>
           </div>
@@ -304,6 +307,22 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
         ) : null}
       </div>
     </Drawer>
+  );
+}
+
+/** Both labels lie on one place, so the button is as wide as the longer one and Cancel beside it never moves; "Saving…" is
+ *  said while the selection is saved, not while the list is searched. */
+function SaveLabel({ saving }: { saving: boolean }) {
+  const t = useTranslations('admin.entitlementSelection');
+  return (
+    <span className="grid place-items-center">
+      <span aria-hidden={saving || undefined} className={cn('col-start-1 row-start-1', saving && 'invisible')}>
+        {t('saveSelection')}
+      </span>
+      <span aria-hidden={!saving || undefined} className={cn('col-start-1 row-start-1', !saving && 'invisible')}>
+        {t('saving')}
+      </span>
+    </span>
   );
 }
 
