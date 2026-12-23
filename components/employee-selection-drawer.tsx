@@ -251,7 +251,8 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
         {organisation ? null : problem}
         {details}
 
-        <table className="w-full text-sm">
+        {/* 'organisation': columns of a fixed width, so another set of rows does not shift them. */}
+        <table className={cn('w-full text-sm', organisation && 'table-fixed [overflow-wrap:anywhere]')}>
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
               <th className="w-8 p-2" />
@@ -377,7 +378,7 @@ export function EmployeeListDrawer({
           </p>
         ) : null}
         {columns === 'organisation' ? (
-          <table className="w-full text-sm">
+          <table className="w-full table-fixed text-sm [overflow-wrap:anywhere]">
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="p-2">{t('colEmployee')}</th>

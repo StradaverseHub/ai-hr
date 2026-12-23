@@ -124,7 +124,7 @@ async function filterFieldsFor(s: SessionContext, companyId: string, saved: Requ
     listPositions(s, { companyIds }),
     listBusinessUnits(s, { companyIds }),
     listAllProfileOptions(s, { activeOnly: true, companyId }),
-    listLocationChoices(s),
+    listLocationChoices(s, undefined, companyId),
   ]);
   const sections = buildOrgCriteriaSections(
     { companies: [], departments, grades, positions, costCenters: [], businessUnits, locations, profileOptions },

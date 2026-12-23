@@ -464,9 +464,9 @@ function Sections({
                 <span className="block text-sm font-semibold text-foreground">{t('sectionTitle', { number: i + 1, title: titles[section][0] })}</span>
                 <span className="block text-xs font-normal text-muted-foreground">{titles[section][1]}</span>
               </span>
-              {/* One line whatever it says: a longer summary is cut here and read in full on hover. */}
+              {/* One line in a fixed space whatever it says: a longer summary is cut here and read in full on hover. */}
               <span
-                className="min-w-0 max-w-[50%] truncate text-xs font-normal text-muted-foreground"
+                className="w-1/2 shrink-0 truncate text-right text-xs font-normal text-muted-foreground"
                 title={summaries[section]}
                 data-testid={`replacement-credit-summary-${section}`}
               >

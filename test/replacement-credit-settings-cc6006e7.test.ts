@@ -12,6 +12,7 @@
  *  - THE DETAILS PANEL reads what was frozen on the credit and what its event recorded, never today's settings.
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { SessionContext } from '../db/client';
@@ -335,5 +336,40 @@ describe('the details of one credit', () => {
     expect(await replacementCreditDetails(ctx, { accrualId })).toEqual({ ...before, rule: null });
     expect(await replacementCreditDetails(ctx, { accrualId: randomUUID() })).toBeNull();
     expect(await replacementCreditDetails(ctx, { accrualId: 'not-an-id' })).toBeNull();
+  });
+});
+
+describe('The count before the release (scripts/count-companies-automatic-replacement-credit-cc6006e7.sql)', () => {
+  const file = readFileSync(new URL('../scripts/count-companies-automatic-replacement-credit-cc6006e7.sql', import.meta.url), 'utf8');
+  const report = async () => {
+    const block = file.split('-- BEGIN report')[1].split('-- END report')[0].replace(/^[^\n]*\n/, '');
+    return (await owner.client.unsafe<Record<string, unknown>[]>(block)).map((row) => ({ ...row, on_in_use: Number(row.on_in_use), on_not_in_use: Number(row.on_not_in_use), module_off: Number(row.module_off), credits_90_days: Number(row.credits_90_days) }));
+  };
+  const none = { on_in_use: 0, on_not_in_use: 0, module_off: 0, credits_90_days: 0, last_credit_on: null };
+
+  it('counts companies with automatic credits on, in use and not, with what was given; a company with it off is not counted', async () => {
+    expect(await report()).toEqual([{ customer: 'TOTAL', ...none }]);
+    const e = await hire('Credit Holder');
+    await setToilPolicy(ctx, input(b.companyId));
+    await hrAdds(e.employmentId, HELD);
+    expect(await report(), 'credits HR added do not count').toEqual([{ customer: 'TOTAL', ...none }]);
+    await setToilPolicy(ctx, input(b.companyId, { autoAccrueOnApproval: true }));
+    await setToilPolicy(ctx, input(other.companyId, { enabled: false, autoAccrueOnApproval: true }));
+    const counted = { on_in_use: 1, on_not_in_use: 1, module_off: 0, credits_90_days: 0, last_credit_on: null };
+    expect(await report()).toEqual([{ customer: b.tenantId, ...counted }, { customer: 'TOTAL', ...counted }]);
+    await owner.db.update(schema.toilAccrual).set({ source: 'auto_approval', createdAt: new Date() });
+    const [mine, total] = await report();
+    expect(mine).toMatchObject({ customer: b.tenantId, credits_90_days: 1, last_credit_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(total).toEqual({ ...mine, customer: 'TOTAL' });
+    await setModule(b.tenantId, 'toil', 'disabled');
+    expect((await report())[0]).toMatchObject({ on_in_use: 1, on_not_in_use: 1, module_off: 2 });
+    expect(JSON.stringify(await report()), 'no name of a company or a person').not.toMatch(/Fictional|Holder/);
+  });
+
+  it('only reads', () => {
+    const code = file.replace(/^\s*--.*$/gm, '');
+    expect(code).toContain('BEGIN READ ONLY;');
+    expect(code).toMatch(/ROLLBACK;\s*$/);
+    expect(code).not.toMatch(/\b(INSERT|UPDATE|DELETE|MERGE|ALTER|DROP|CREATE|GRANT|TRUNCATE|COMMIT)\b/i);
   });
 });
