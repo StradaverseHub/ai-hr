@@ -21,6 +21,7 @@ import {
 import { Pager } from '@/components/pager';
 import { AttendanceWorkflowProgress } from '@/components/attendance-workflow-progress';
 import { attendanceStageLevelNumber } from '@/lib/attendance-workflow';
+import { formatDmy as dmy } from '@/lib/date-display';
 import { pageHref, pageState, parsePageQuery } from '@/lib/pagination';
 import {
   SELF_OVERTIME_PATH as LIST_PATH,
@@ -302,9 +303,9 @@ export default async function SelfOvertimePage({
   };
   const emptyMessage = statusFilter ? EMPTY[statusFilter] : t('otEmptyAll');
   const windowCaption = dateWindow.to
-    ? t('otWindowRange', { from: dateWindow.from ?? '—', to: dateWindow.to })
+    ? t('otWindowRange', { from: dateWindow.from ? dmy(dateWindow.from) : '—', to: dmy(dateWindow.to) })
     : dateWindow.from
-      ? t('otWindowFrom', { from: dateWindow.from })
+      ? t('otWindowFrom', { from: dmy(dateWindow.from) })
       : '';
 
   // One dot per date, the most live plan on it — the same precedence the Apply screen uses.

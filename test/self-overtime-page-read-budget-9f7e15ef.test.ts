@@ -149,6 +149,7 @@ describe('the main page',()=>{
  it('Applications and Calendar stay, within budget; a calendar date opens the form for that date',async()=>{
   const applications=await measure('applications','applications',me,()=>main({view:'applications'}));
   expect(applications.text).toContain('me.otSummaryRequests{\\"count\\":2}');
+  expect(applications.text).toContain('me.otWindowRange{\\"from\\":\\"01-Sep-2026\\",\\"to\\":\\"31-Dec-2026\\"}');
   expect(applications.text).toContain('me.otLaterApplications{\\"count\\":5');
   expect(hrefs(applications.tree)).toContain('/attendance/plan-ot?view=applications&from=2026-09-01&to=2027-01-08');
   const calendar=await measure('calendar','calendar',me,()=>main({view:'calendar',month:'2027-01'}));
