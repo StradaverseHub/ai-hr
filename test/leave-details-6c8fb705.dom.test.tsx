@@ -2,7 +2,7 @@
  *  Year and date can never disagree, and only the date is sent. The panel closes at once, keeps what it held while it slides
  *  out, returns the focus to the View Details button it came from, and opens again on the same leave type afterwards.
  *  Invented names; where the figures come from is proved in test/leave-details-6c8fb705.test.ts. */
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -21,7 +21,7 @@ import { LeaveDetailsDrawer, LeaveYearAndDate, ShowMoreLink, ViewDetailsLink } f
 import { leaveDetailsButtonId } from '../lib/leave-details';
 
 const intl = ({ children }: { children: ReactNode }) => <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">{children}</NextIntlClientProvider>;
-const render = (ui: ReactNode) => rtlRender(<>{ui}</>, { wrapper: intl });
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: intl });
 beforeEach(() => { push.mockClear(); link.pending = false; });
 afterEach(cleanup);
 

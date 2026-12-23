@@ -45,7 +45,8 @@ const FRAME = 'main h1, [data-testid="leave-details-identity"], [data-testid="le
 const WITH_ROWS = `main h1, [data-testid="leave-details-form"], [data-testid="leave-details-scroll"], [data-testid="leave-details-table"] th, [data-testid="leave-details-available"], [data-testid="leave-details-view"], [data-testid="leave-details-footnote"]`;
 
 /** The scroll box: its bars, what is held in place, and how much room is left between them. */
-const box = (page: Page) => page.getByTestId('leave-details-scroll').evaluate((el) => {
+const box = (page: Page) => page.getByTestId('leave-details-scroll').evaluate((node) => {
+  const el = node as HTMLElement;
   const r = el.getBoundingClientRect(), css = getComputedStyle(el), border = parseFloat(css.borderLeftWidth) + parseFloat(css.borderRightWidth);
   const head = el.querySelector('thead th')!, headBox = head.getBoundingClientRect();
   const solid = (x: Element) => { const c = getComputedStyle(x).backgroundColor; return c !== 'transparent' && !/rgba\([^)]*, ?0?\.?\d*\)$|\/ ?0?\.\d+\)$|\/ ?0\)$/.test(c); };
@@ -82,7 +83,7 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
     (await owner.db.insert(s.leaveType).values({ tenantId, code, name, paid: true, counting: 'calendar_days', allowNegativeBalance: true, ...over }).returning({ id: s.leaveType.id }))[0].id;
   const EL = await type('FXEL', 'Fictional Emergency Leave', { balanceSourceTypeId: AL }), ML = await type('FXML', 'Fictional Marriage Leave', { yearCycleOverride: 'event', eventDaysPerEvent: '3.00', eventMaxEvents: 1 });
   const RL = await type('REPLACEMENT', 'Replacement Leave', { counting: 'working_days' }), SL = await type('FXSL', 'Fictional Sick Leave'), LONG = await type('FXHOSP', 'Fictional Hospitalisation Leave with a long name');
-  const others = [];
+  const others: string[] = [];
   for (let i = 0; i < 24; i++) others.push(await type(`FX${String(i).padStart(2, '0')}`, `Fictional Leave ${i}`));
   const entry = (who: Person, leaveTypeId: string, days: number, effectiveOn: string, over: Partial<typeof s.leaveLedger.$inferInsert> = {}) => ({ tenantId, employmentId: who.employmentId, leaveTypeId, entryType: 'accrual' as const, days: days.toFixed(2), effectiveOn, ...over });
   const leave = async (who: Person, leaveTypeId: string, startDate: string, days: number, status: 'approved' | 'pending' = 'approved', from = leaveTypeId) => {

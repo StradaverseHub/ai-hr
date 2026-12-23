@@ -38,7 +38,7 @@ describe('the leave cycle period', () => {
   });
 });
 
-const figures = (over: Partial<LeaveBalanceFigures> & { exact?: Partial<LeaveBalanceFigures['exact']> } = {}): LeaveBalanceFigures => ({
+const figures = (over: Partial<Omit<LeaveBalanceFigures, 'exact'>> & { exact?: Partial<LeaveBalanceFigures['exact']> } = {}): LeaveBalanceFigures => ({
   ytdEntitled: 14, broughtForward: 5, adjustment: 1, taken: 9, share: 0, pending: 1, pendingShare: 0, available: 10, unpaidDays: 0, ...over,
   exact: { broughtForward: 5, currentYearEntitlement: 14, takenThisCycle: 9, forfeitedThisCycle: 0, ...over.exact },
 });

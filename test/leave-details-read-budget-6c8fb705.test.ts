@@ -2,8 +2,8 @@
  * 6c8fb705 — the read budget of Mine > Leave Details (/leave/details) on the fictional group of 71 companies and 1,000
  * employments, through the page itself:
  *  - the page costs the same reads for one application as for 500;
- *  - beside the shared balance rows, which read each leave type's breakdown (as before, on HR's screens too), the page adds a
- *    fixed few reads whether there are two leave types or thirty-one, in far fewer transactions than those rows took alone;
+ *  - beside the shared balance rows, which read the breakdown of every leave type the company has (as before, on HR's screens
+ *    too), the page adds a fixed few reads whether a person has one leave type or thirty-one, in 3 transactions, not 34;
  *  - opening View Details is a fixed number of reads more, whatever stands behind the balance: 500 applications, 200 credits;
  *  - a manager of forty people and an HR administrator pay no more than an employee, and see their own row only;
  *  - it writes nothing and never takes the exclusive access lock.
@@ -42,9 +42,9 @@ import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, se
 
 /** Ceilings for one whole page with 31 leave types. They only go down. */
 const BUDGETS = {
-  page: { transactions: 4, statements: 260 },
-  panel: { transactions: 4, statements: 262 },
-  replacement: { transactions: 4, statements: 268 },
+  page: { transactions: 3, statements: 240 },
+  panel: { transactions: 3, statements: 241 },
+  replacement: { transactions: 3, statements: 245 },
 };
 
 const TODAY = todayInKualaLumpur();
@@ -123,13 +123,13 @@ it('the page costs the same for 500 applications as for one, and no more for a m
   for (const name of ['manager', 'hr'] as const) {
     const own = await measure(`page, ${name}, 1 leave type`, who[name]);
     expect(own.rows, `${name} sees their own row only`).toBe(1);
-    expect(own.cost.transactions).toBeLessThanOrEqual(few.cost.transactions);
-    expect(own.cost.statements, 'one leave type').toBeLessThan(few.cost.statements);
+    // The shared rows read every leave type the company has, also those a person has nothing of.
+    within(own.cost, few.cost, name);
   }
   expect(await owner.db.select({ id: schema.leaveRequest.id }).from(schema.leaveRequest).where(inArray(schema.leaveRequest.employmentId, reports))).toHaveLength(200);
 });
 
-it('beside the shared balance rows the page adds a fixed few reads, whatever the number of leave types', async () => {
+it('beside the shared balance rows the page adds a fixed few reads, however many leave types a person has', async () => {
   const added: number[] = [];
   for (const [name, count] of [['manager', 1], ['many', 31]] as const) {
     await loadLeaveDetails(who[name], {}, 'en');

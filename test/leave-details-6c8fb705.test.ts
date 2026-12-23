@@ -46,6 +46,8 @@ import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, r
 const TODAY = todayInKualaLumpur();
 const Y = Number(TODAY.slice(0, 4));
 const d = (n: number) => addDays(TODAY, n);
+/** The n-th Sunday before today: a rest day, so work on it can earn a replacement credit. */
+const sunday = (n: number) => addDays(TODAY, -(new Date(`${TODAY}T00:00:00Z`).getUTCDay() || 7) - 7 * (n - 1));
 const noonKL = (iso: string) => new Date(`${iso}T04:00:00Z`);
 
 let b: Base, admin: SessionContext;
@@ -233,7 +235,7 @@ describe('3 · Replacement Leave', () => {
     await setReportingLine(admin, { subordinateEmploymentId: who.employmentId, managerEmploymentId: boss.employmentId, lineType: 'administrative', validFrom: '2020-01-01' });
     await setLeaveApprovalPolicy(admin, { companyId: b.companyId, levels: ['direct_manager'] });
     await setToilPolicy(admin, POLICY());
-    const first = await credit(who, d(-40), 2, d(200));
+    const first = await credit(who, sunday(6), 2, d(200));
     const RL = await replacementType();
     const steps: Record<string, unknown> = {};
     const step = async (name: string, asOf = addDays(monday, 7)) => {
@@ -242,7 +244,7 @@ describe('3 · Replacement Leave', () => {
       return { panel, terms, by: Object.fromEntries(panel.replacement!.credits.map((c) => [c.workedDate, [c.approvedDays, c.used, c.left, c.status]])) };
     };
 
-    expect((await step('approved')).by).toEqual({ [d(-40)]: [2, 0, 2, 'available'] });
+    expect((await step('approved')).by).toEqual({ [sunday(6)]: [2, 0, 2, 'available'] });
 
     // Used by one day of leave, given back when HR cancelled it, and used again.
     const book = async (startDate: string) => {
@@ -251,25 +253,25 @@ describe('3 · Replacement Leave', () => {
       return leaveRequestId;
     };
     const gone = await book(monday);
-    expect((await step('part used')).by[d(-40)]).toEqual([2, 1, 1, 'partially_used']);
+    expect((await step('part used')).by[sunday(6)]).toEqual([2, 1, 1, 'partially_used']);
     expect((await sumOf(who, RL)).terms, 'today the booked leave is not deducted yet').toEqual({ approved: 2 });
     await adminCancelLeave(admin, { leaveRequestId: gone, reason: 'Fictional change of plan' });
     const back = await step('cancelled leave');
-    expect([back.terms, back.by[d(-40)], back.panel.records.taken.count]).toEqual([{ approved: 2 }, [2, 0, 2, 'available'], 0]);
+    expect([back.terms, back.by[sunday(6)], back.panel.records.taken.count]).toEqual([{ approved: 2 }, [2, 0, 2, 'available'], 0]);
     await book(addDays(monday, 1));
     await book(addDays(monday, 2));
-    expect((await step('used up')).by[d(-40)]).toEqual([2, 2, 0, 'fully_used']);
+    expect((await step('used up')).by[sunday(6)]).toEqual([2, 2, 0, 'fully_used']);
 
     // Expired, paid out when it expired, and taken back by HR. Then one that is past its date but not processed yet.
-    await credit(who, d(-130), 0.37, d(-30), d(-120));
+    await credit(who, sunday(20), 0.37, d(-30), d(-120));
     await setToilPolicy(admin, POLICY({ onExpiry: 'convert_to_pay' }));
-    await credit(who, d(-131), 1.25, d(-31), d(-120));
+    await credit(who, sunday(21), 1.25, d(-31), d(-120));
     await setToilPolicy(admin, POLICY());
     await runToilExpiry(admin, { today: TODAY });
-    const reversed = await credit(who, d(-5), 0.5, d(100));
+    const reversed = await credit(who, sunday(2), 0.5, d(100));
     await reverseLeaveCredit(admin, { accrualId: reversed.accrualId, reason: 'Fictional wrong date', today: TODAY });
-    await credit(who, d(-129), 0.75, d(-2), d(-120));
-    await credit(who, d(-4), 1.25, d(90));
+    await credit(who, sunday(19), 0.75, d(-2), d(-120));
+    await credit(who, sunday(1), 1.25, d(90));
     await entry(who.employmentId, RL, 1, d(-3), { entryType: 'adjustment', reason: 'Fictional opening credit' });
     // Never counted: a request that is waiting, and one that was refused.
     await owner.db.insert(schema.replacementLeaveRequest).values((['pending', 'pending', 'rejected'] as const).map((status) => ({ tenantId: b.tenantId, employmentId: who.employmentId, unit: 'day' as const, totalDays: '3.00', submittedOn: TODAY, status })));
@@ -277,14 +279,14 @@ describe('3 · Replacement Leave', () => {
     const all = await step('everything');
     expect(all.terms).toEqual({ approved: 6.12, used: -2, expired: -0.37, paidOut: -1.25, reversed: -0.5, adjustment: 1 });
     expect(all.by).toEqual({
-      [d(-4)]: [1.25, 0, 1.25, 'available'], [d(-5)]: [0.5, 0, 0, 'reversed'], [d(-40)]: [2, 2, 0, 'fully_used'],
-      [d(-129)]: [0.75, 0, 0, 'expired'], [d(-130)]: [0.37, 0, 0, 'expired'], [d(-131)]: [1.25, 0, 0, 'paid_out'],
+      [sunday(1)]: [1.25, 0, 1.25, 'available'], [sunday(2)]: [0.5, 0, 0, 'reversed'], [sunday(6)]: [2, 2, 0, 'fully_used'],
+      [sunday(19)]: [0.75, 0, 0, 'expired'], [sunday(20)]: [0.37, 0, 0, 'expired'], [sunday(21)]: [1.25, 0, 0, 'paid_out'],
     });
     expect(all.panel.replacement).toMatchObject({ expiredNotRemoved: 0.75, waitingRequests: 2, adjustments: [{ effectiveOn: d(-3), days: 1, reason: 'Fictional opening credit' }] });
-    expect(all.panel.replacement!.credits[0].workedDate, 'the one that can be used is on top').toBe(d(-4));
+    expect(all.panel.replacement!.credits[0].workedDate, 'the one that can be used is on top').toBe(sunday(1));
     expect(new Set(all.panel.replacement!.credits.map((c) => c.accrualId)).size).toBe(6);
-    expect(first.accrualId).toBe(all.panel.replacement!.credits.find((c) => c.workedDate === d(-40))!.accrualId);
-    expect((await step('before the last credits', d(-41))).by, 'an earlier date has only the credits earned by then').not.toHaveProperty(d(-40));
+    expect(first.accrualId).toBe(all.panel.replacement!.credits.find((c) => c.workedDate === sunday(6))!.accrualId);
+    expect((await step('before the last credits', addDays(sunday(6), -1))).by, 'an earlier date has only the credits earned by then').not.toHaveProperty(sunday(6));
 
     const page = await render(who, { asOf: addDays(monday, 7), type: RL });
     expect(page.one('leave-details-sum')).toBe('6.12 approved− 2.00 used− 0.37 expired− 1.25 paid out− 0.50 reversed by HR+ 1.00 adjustment= 3.00');
@@ -296,7 +298,8 @@ describe('3 · Replacement Leave', () => {
   it('a rehired person sees the credits of the employment the balance is for, never the earlier one’s', async () => {
     await setToilPolicy(admin, POLICY());
     const who = await hire('Rehired Rina', 'employee', '2024-01-01');
-    await credit(who, d(-10), 1, d(80));
+    await setCompensation(admin, { employmentId: who.employmentId, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
+    await credit(who, sunday(1), 1, d(80));
     const RL = await replacementType();
     const [old] = await owner.db.insert(schema.employment).values({ tenantId: b.tenantId, personId: who.personId, companyId: b.companyId, hiredOn: '2018-01-01', terminatedOn: '2022-06-30', employeeCode: `OLD-${randomUUID().slice(0, 4)}` }).returning({ id: schema.employment.id });
     await owner.db.insert(schema.toilAccrual).values({ tenantId: b.tenantId, employmentId: old.id, workedDate: '2022-01-02', otMinutes: 480, daysCredited: '9.00', accrualBasis: 'hours_worked', dayType: 'rest_day', source: 'hr_manual_grant', approvedOn: noonKL('2022-01-03'), expiresOn: d(300) });
@@ -407,7 +410,7 @@ describe('6 · the leave year', () => {
     });
     expect(await page(`${Y - 1}-12-31`), 'the year they joined starts on the day they joined').toEqual({
       [CAL]: `15 Mar ${Y - 1} – 31 Dec ${Y - 1}Entitlement year ${Y - 1}`, [A2C]: `15 Mar ${Y - 1} – 31 Dec ${Y - 1}Entitlement year ${Y - 1}`,
-      [ANN]: `15 Mar ${Y - 1} – ${feb(Y)}Entitlement year ${Y - 1}`,
+      [ANN]: `15 Mar ${Y - 1} – ${feb(Y)}Entitlement year ${Y - 1}`, [BOR]: `15 Mar ${Y - 1} – ${feb(Y)}Entitlement year ${Y - 1}`,
     });
   });
 
