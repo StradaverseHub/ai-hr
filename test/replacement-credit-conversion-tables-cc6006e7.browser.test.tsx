@@ -120,6 +120,9 @@ describe('the conversion tables on a phone', () => {
     type(box('holiday', 'hours', 1), '99');
     type(box('off_day', 'days', 0), '0.125');
     expect(outsideItsCell(main)).toEqual([]);
+    // What is wider than the page, by name, and not only that something is.
+    const edge = main.getBoundingClientRect().right - 16;
+    expect([...main.querySelectorAll<HTMLElement>('p, h3, input, button, select, label')].filter((el) => el.getBoundingClientRect().right > edge + 0.5).map((el) => `${el.tagName} ${el.getAttribute('aria-label') ?? el.textContent}`)).toEqual([]);
     expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
     for (const row of screen.getAllByTestId('conversion-row')) expect(round(row.getBoundingClientRect().height), 'every row is as tall as the others').toBe(ROW);
   });

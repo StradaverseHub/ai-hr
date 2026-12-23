@@ -109,7 +109,7 @@ division or a grade without saying so.
 20. **A version that has started is never changed.** A change needs a start date from today on, later than any version that has
     started. At most one change waits. Saving another replaces it, and saving today's tables withdraws it; the row stays, marked,
     because history points at it. The database refuses any other update, and a withdrawal once a credit was granted under the
-    version. Two consequences. A company that has just started using credits cannot give different tables to days already worked.
+    version, and the application may not delete one at all. Two consequences. A company that has just started using credits cannot give different tables to days already worked.
     A mistake in rules that started today can be corrected from tomorrow.
 
 21. **Each credit keeps where its days came from.** `toil_accrual` gains the version, the step and the minutes it was read at, and

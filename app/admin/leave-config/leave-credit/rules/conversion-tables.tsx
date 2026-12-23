@@ -118,6 +118,8 @@ const ROW = 'h-13';
 const ROWS_KEPT = 3;
 const TH = 'px-1! py-2! align-bottom text-xs font-medium leading-4 text-muted-foreground [overflow-wrap:anywhere] first:pl-2!';
 const TD = 'px-1! py-0! align-middle [overflow-wrap:anywhere] first:pl-2!';
+/** On two lines it breaks before the time, not inside it. */
+const UP_TO = 'text-xs leading-4 text-balance text-muted-foreground';
 /** Remove: as wide as a finger needs on a phone, with the word beside a wider table. */
 const TD_REMOVE = 'px-0! py-0! text-right align-middle @sm:pr-2!';
 const bareInput = 'min-w-0 bg-transparent text-right tabular-nums outline-none focus-visible:shadow-none!';
@@ -190,7 +192,7 @@ function OneTable({
           <tbody>
             <tr className={cn(ROW, 'border-t border-border/60')}>
               <td className={cn(TD, 'tabular-nums')}>{text.time(0)}</td>
-              <td className={cn(TD, 'text-xs leading-4 text-muted-foreground')}>{upTo(read.firstStart)}</td>
+              <td className={cn(TD, UP_TO)}>{upTo(read.firstStart)}</td>
               <td className={cn(TD, 'text-xs leading-4')}>{t('tableNoCredit')}</td>
               <td />
             </tr>
@@ -234,7 +236,7 @@ function OneTable({
                       <span aria-hidden className="text-xs text-muted-foreground">{t('tableUnitMinutes')}</span>
                     </span>
                   </td>
-                  <td className={cn(TD, 'text-xs leading-4 text-muted-foreground')} data-testid="conversion-up-to">
+                  <td className={cn(TD, UP_TO)} data-testid="conversion-up-to">
                     {upTo(end)}
                   </td>
                   <td className={TD}>
@@ -297,7 +299,8 @@ function OneTable({
         >
           <span className="truncate">{t('tableAdd')}</span>
         </button>
-        {/* A list that acts at once and goes back to its own name. Cancel undoes it like any other edit. */}
+        {/* A list that acts at once and goes back to its own name. Cancel undoes it like any other edit. It may be narrower than its
+            longest choice, or that choice would push the page wider than a phone. */}
         <select
           value=""
           aria-label={t('tableCopyLabel', { table })}
@@ -305,7 +308,7 @@ function OneTable({
             const from = CONVERSION_DAY_TYPES.find((d) => d === e.target.value);
             if (from) onChange(copiedRows(rowsOf(from)));
           }}
-          className={cn(inputCls, 'max-w-72 flex-1')}
+          className={cn(inputCls, 'min-w-0 max-w-72 flex-1')}
         >
           <option value="">{t('tableCopy')}</option>
           {CONVERSION_DAY_TYPES.filter((d) => d !== day).map((d) => (

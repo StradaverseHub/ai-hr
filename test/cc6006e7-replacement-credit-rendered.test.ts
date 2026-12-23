@@ -141,12 +141,23 @@ async function tablesHoldStill(page: Page, still: Still, bar: Locator, note: (la
   const itsOwnRow = (n: number, moved: string[]) => moved.filter((m) => !new RegExp(`^conversion-table-rest_day/(conversion-row|conversion-up-to|input:conversion-rest_day-(hours|minutes|days))#${n} (came|went)$|^conversion-table-rest_day/button:Rest Day: remove row ${n}#1 (came|went)$`).test(m));
   const add = table.getByRole('button', { name: words.tableAdd, exact: true });
   const remove = (n: number) => table.getByRole('button', { name: `Rest Day: remove row ${n}`, exact: true });
-  const first = await movement(page, () => add.click());
+  /** A button behind the Save bar cannot be pressed, and the test driver would scroll the page to reach it: brought clear of the bar
+   *  first, as a person does, so what is counted is what the page does. */
+  const clear = async (button: Locator) => {
+    await button.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    return button;
+  };
+  const press = async (button: Locator) => {
+    await clear(button);
+    return movement(page, () => button.click());
+  };
+  const first = await press(add);
   expect(await row(3, 'hours').inputValue()).toBe('9');
   expect(first.length, 'the new row is seen').toBeGreaterThan(0);
   note(`${at}tables: the first new row`, itsOwnRow(3, first));
 
   // A fourth row: the table is longer now. What is above, beside the row and the Save bar stay; what is below goes down one whole row.
+  await clear(add);
   const before = await positions(page);
   const second = itsOwnRow(4, await movement(page, () => add.click()));
   const after = await positions(page);
@@ -155,8 +166,8 @@ async function tablesHoldStill(page: Page, still: Still, bar: Locator, note: (la
   note(`${at}tables: a longer table, by whole rows`, down.filter((k) => Math.abs(after[k][1] - before[k][1] - ROW) > 0.5));
   const rows = /^conversion-table-rest_day\/(conversion-(row|up-to|badge)|th:|h2|input:|button:Rest Day)/;
   note(`${at}tables: what stays when a table gets longer`, second.filter((m) => rows.test(m) || /^(replacement-credit-(bar|status|history-open|stop|summary-conversion)|input:conversionStartsOn|conversion-table-(workday|off_day)\/)/.test(m)));
-  note(`${at}tables: and shorter again`, itsOwnRow(4, await movement(page, () => remove(4).click())).filter((m) => rows.test(m)));
-  note(`${at}tables: a row removed`, itsOwnRow(3, await movement(page, () => remove(3).click())));
+  note(`${at}tables: and shorter again`, itsOwnRow(4, await press(remove(4))).filter((m) => rows.test(m)));
+  note(`${at}tables: a row removed`, itsOwnRow(3, await press(remove(3))));
   expect(await page.evaluate(() => document.activeElement?.textContent), 'the keyboard stays in the table').toBe(words.tableAdd);
   // Copy: the other table takes the rows, and neither moves.
   const other = page.getByTestId('conversion-table-off_day');
