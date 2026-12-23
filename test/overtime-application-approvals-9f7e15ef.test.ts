@@ -10,7 +10,8 @@ import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {agentContext,agentSwitchStatesTx,attributedEnablements,ensureAgentPrincipal} from '../core/agent-principal';
-import {cancelPlannedOvertime,decideAttendanceCorrection,getAttendanceCorrectionAttachment,listAttendanceCorrections,requestAttendanceCorrection} from '../core/attendance';
+import {cancelPlannedOvertime,decideAttendanceCorrection,getAttendanceCorrectionAttachment,listAttendanceCorrections,myAttendanceCorrections,requestAttendanceCorrection} from '../core/attendance';
+import {attendanceApplicationDetail} from '../core/attendance-application-history';
 import {saveAttendanceWorkflow} from '../core/attendance-workflow';
 import {sweepAttendanceWorkflowEscalations} from '../core/attendance-workflow-escalation';
 import {engineWorkingDayCalendar,runApprovalChasers} from '../core/automatic-chasers';
@@ -42,7 +43,7 @@ async function secondApproverOf(correctionId:string,to:Actor){
  await owner.client.begin(async tx=>{
   await tx`set local session_replication_role = replica`;
   await tx`insert into attendance_workflow_participant_reassignment(tenant_id,request_id,stage_index,participant_slot,previous_assigned,assigned,reason,actual_user_id,actual_person_id,actual_actor_name)
-   values(${b.tenantId}::uuid,${request.id}::uuid,1,'1:0',${tx.json(previous as never)},${tx.json({...previous,employmentId:to.employmentId,personId:to.personId,userId:to.userId,name:to.name} as never)},'Fictional change of approver',${b.adminUserId}::uuid,${to.personId}::uuid,'Fictional administrator')`;
+   values(${b.tenantId}::uuid,${request.id}::uuid,1,'1:0',${JSON.stringify(previous)}::text::jsonb,${JSON.stringify({...previous,employmentId:to.employmentId,personId:to.personId,userId:to.userId,name:to.name})}::text::jsonb,'Fictional change of approver',${b.adminUserId}::uuid,${to.personId}::uuid,'Fictional administrator')`;
  });
 }
 const decide=(who:Actor,correctionId:string,stage:number,decision:'approved'|'rejected'='approved')=>decideAttendanceCorrection(who.ctx,{correctionId,decision,expectedStageIndex:stage,expectedParticipantSlot:`${stage}:0`,...(decision==='rejected'?{rejectReason:'Fictional rejection'}:{})});
@@ -160,11 +161,15 @@ describe('who learns what',()=>{
  },90_000);
 
  it('the file opens from every date for the employee and their superior, and is stored once',async()=>{
-  const {me,boss}=await twoLevels(),dates=[day(10),day(11),day(12)];
-  const {correctionIds}=await applied(me,dates[0],dates[2],dates,{attachment:PDF});
+  const {me,boss,hr}=await twoLevels(),dates=[day(10),day(11),day(12)];
+  const {correctionIds}=await applied(me,dates[0],dates[2],dates,{attachment:PDF});await applied(me,day(20),day(20),[day(20)]);
   expect(await owner.db.select({id:s.attendanceCorrectionAttachment.id}).from(s.attendanceCorrectionAttachment)).toHaveLength(1);
   for(const who of [me,boss])for(const id of correctionIds)expect((await getAttendanceCorrectionAttachment(who.ctx,id))?.content).toEqual(PDF.content);
-  expect((await listAttendanceCorrections(boss.ctx,{status:'pending'})).map(row=>row.hasAttachment)).toEqual([true,true,true]);
+  // Every list says so for each of the dates, and for no other request.
+  const shown=(rows:readonly {attendanceDate:string;hasAttachment:boolean}[])=>rows.map(row=>[row.attendanceDate,row.hasAttachment]).sort(),expected=[...dates.map(date=>[date,true]),[day(20),false]];
+  expect(shown(await listAttendanceCorrections(boss.ctx,{status:'pending'}))).toEqual(expected);
+  expect(shown(await myAttendanceCorrections(me.ctx,me.employmentId))).toEqual(expected);
+  for(const id of correctionIds)expect((await attendanceApplicationDetail(hr.ctx,[b.companyId],id))?.hasAttachment).toBe(true);
  },60_000);
 });
 

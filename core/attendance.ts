@@ -5762,9 +5762,9 @@ export function listAttendanceCorrections(
         otApprovalMethod: attendanceCorrection.otApprovalMethod,
         // The file stays behind the same RLS boundary; this list reads presence, never bytes.
         // 9f7e15ef: an application for several dates keeps its one file on one of them. LIMIT 1 rather than EXISTS: it is
-        // looked up for each row shown, never answered by reading every file first.
-        hasAttachment: sql<boolean>`(exists (select 1 from ${attendanceCorrectionAttachment} where ${attendanceCorrectionAttachment.attendanceCorrectionId} = ${attendanceCorrection.id})
-          or coalesce((select true from ${attendanceCorrectionAttachment} where ${attendanceCorrectionAttachment.overtimeApplicationId} = ${attendanceCorrection.overtimeApplicationId} limit 1), false))`,
+        // looked up for each row shown, never answered by reading every file first (5.4 s on the group fixture).
+        hasAttachment: sql<boolean>`coalesce((select true from ${attendanceCorrectionAttachment} where ${attendanceCorrectionAttachment.attendanceCorrectionId} = ${attendanceCorrection.id} limit 1),
+          (select true from ${attendanceCorrectionAttachment} where ${attendanceCorrectionAttachment.overtimeApplicationId} = ${attendanceCorrection.overtimeApplicationId} limit 1), false)`,
         /** 9f7e15ef: the application this date was filed in with others; null for an application of its own. */
         overtimeApplicationId: attendanceCorrection.overtimeApplicationId,
         reason: attendanceCorrection.reason,
@@ -7662,6 +7662,7 @@ async function ownAttendanceRequestRowsTx(
         appliedAt: attendanceCorrection.appliedAt,
         decidedAt: attendanceCorrection.decidedAt,
         createdAt: attendanceCorrection.createdAt,
+        overtimeApplicationId: attendanceCorrection.overtimeApplicationId,
         cursorAt: sql<string>`to_char(${attendanceCorrection.createdAt} at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       })
       .from(attendanceCorrection)
@@ -7684,8 +7685,12 @@ async function ownAttendanceRequestRowsTx(
           )
       ).map((r) => r.id),
     );
+    // 9f7e15ef: an application for several dates keeps its one file on one of them, and it opens from every date of it.
+    const applications = [...new Set(rows.flatMap((r) => (r.overtimeApplicationId && !withFiles.has(r.id) ? [r.overtimeApplicationId] : [])))];
+    const applicationsWithFile = new Set(applications.length === 0 ? [] : (await tx.select({ id: attendanceCorrectionAttachment.overtimeApplicationId })
+      .from(attendanceCorrectionAttachment).where(inArray(attendanceCorrectionAttachment.overtimeApplicationId, applications))).map((r) => r.id));
     const workflows = await attendanceWorkflowsForTx(tx, rows.map(r => r.id));
-    return rows.map((r) => ({ ...r, hasAttachment: withFiles.has(r.id), workflow: workflows.get(r.id) ?? null }));
+    return rows.map(({ overtimeApplicationId, ...r }) => ({ ...r, hasAttachment: withFiles.has(r.id) || applicationsWithFile.has(overtimeApplicationId), workflow: workflows.get(r.id) ?? null }));
   }
 }
 

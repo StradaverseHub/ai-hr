@@ -53,10 +53,10 @@ beforeAll(async()=>{
 },300_000);
 afterAll(closeAll);
 
-async function timed(label:string,statements:readonly Captured[],read:RegExp){
+async function timed(label:string,statements:readonly Captured[],read:RegExp,count=1){
  // The whole statement is matched; the explained row carries only its first characters.
  const reads=(await explainStatements(statements)).filter(row=>read.test(statements[row.ordinal-1].sql));
- expect(reads.length,label+': the statement timed').toBeGreaterThan(0);
+ expect(reads.length,label+': the statements timed').toBe(count);
  for(const row of reads){
   console.log('POLICY_TIMING_10620 '+JSON.stringify({label,executionMs:row.executionMs,planningMs:row.planningMs,hotspots:row.hotspots.slice(0,4)}));
   expect(row.error,label).toBeUndefined();
@@ -109,7 +109,8 @@ describe('10620: the overtime application rules at group scale',()=>{
   for(const persona of ['group','multi','single'] as const){
    const ctx:SessionContext={...fixture.personas[persona]},run=await observeStatements(()=>getAttendanceCorrectionAttachment(ctx,sample.correction));
    expect(run.result?.fileName,persona).toBe('fictional.pdf');
-   await timed('file '+persona,run.statements,/from "attendance_correction_attachment"/);
+   // The date's own file is asked for first, and then the application's.
+   await timed('file '+persona,run.statements,/attendance_correction_attachment/,2);
   }
  },300_000);
  it('an ordinary file opens as fast as without the new rule, for every kind of reader',async()=>{
@@ -122,7 +123,7 @@ describe('10620: the overtime application rules at group scale',()=>{
    console.log('POLICY_TIMING_10620_ORDINARY '+JSON.stringify({persona,...ms}));
    // Both are a few milliseconds; the allowance is for the clock, not for another way of reading.
    expect(ms.with,persona+': with the new rule').toBeLessThanOrEqual(ms.without*1.5+2);
-   await timed('ordinary file '+persona,run.statements,/attendance_correction_attachment/);
+   await timed('ordinary file '+persona,run.statements,/attendance_correction_attachment/,1);
   }
  },300_000);
  it('whether each request of the approvals list has a file: asked for the rows shown, by application',async()=>{
@@ -142,6 +143,6 @@ describe('10620: the overtime application rules at group scale',()=>{
  it('another customer\'s administrator reads no application and no file',async()=>{
   const run=await observeStatements(()=>withTenant(adminCtx(other),async tx=>[...await tx.select({id:s.overtimeApplication.id}).from(s.overtimeApplication),...await tx.select({id:s.attendanceCorrectionAttachment.id}).from(s.attendanceCorrectionAttachment)]));
   expect(run.result).toEqual([]);
-  await timed('stranger',run.statements,/from "overtime_application"|from "attendance_correction_attachment"/);
+  await timed('stranger',run.statements,/from "overtime_application"|from "attendance_correction_attachment"/,2);
  },300_000);
 });
