@@ -130,6 +130,7 @@ export function AdjustmentForm({
   const inFlight = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const introRef = useRef<HTMLParagraphElement>(null);
+  const refusedRef = useRef<HTMLParagraphElement>(null);
 
   // ── What is missing ─────────────────────────────────────────────────────────────────────────────────────────────────
   const amount = Number(days);
@@ -257,6 +258,11 @@ export function AdjustmentForm({
       /* storage unavailable: nothing was remembered */
     }
   }, []);
+
+  // jsdom has no scrollIntoView.
+  useEffect(() => {
+    if (refused !== null) refusedRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [refused]);
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     // Never the form's own `action`: React empties the fields after one, and a refusal must keep them.
@@ -488,11 +494,6 @@ export function AdjustmentForm({
         </section>
       ) : null}
 
-      {refused !== null ? (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" data-testid="adjustment-refused">
-          {errorText(refused)}
-        </p>
-      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -519,6 +520,13 @@ export function AdjustmentForm({
           )}
         </div>
       </div>
+
+      {/* Below the buttons, so a refusal moves none of them; brought into view when the window ends above it. */}
+      {refused !== null ? (
+        <p ref={refusedRef} role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" data-testid="adjustment-refused">
+          {errorText(refused)}
+        </p>
+      ) : null}
 
       <Drawer
         open={viewing}

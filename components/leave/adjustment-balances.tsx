@@ -4,8 +4,8 @@
  * PREVIOUS BALANCE, ADJUSTMENT, NEW BALANCE, employee by employee (board 864b2f2d): the table the details of an adjustment
  * and Review & Process both show, with its search box and its pages.
  *
- * IT HOLDS STILL. Every row has one height and the table keeps the height of a full page from the start, so a search, a
- * shorter last page or a slow answer never moves the buttons below it.
+ * IT HOLDS STILL. Every row has one height, every column one width, and the table keeps the height of a full page from the
+ * start, so a search, a shorter last page or a slow answer never moves the headings or the buttons below it.
  */
 import type { ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -53,7 +53,14 @@ export function AdjustmentBalances({
         <PagedSearchBox list={list} label={t('search')} placeholder={t('search')} className="w-full sm:w-72" />
       </div>
       <div className={tableWrapCls}>
-        <table className="w-full text-sm" aria-busy={list.busy}>
+        <table className={cn('w-full table-fixed text-sm', severalTypes ? 'min-w-[48rem]' : 'min-w-[38rem]')} aria-busy={list.busy}>
+          <colgroup>
+            <col />
+            {severalTypes ? <col className="w-44" /> : null}
+            <col className="w-36" />
+            <col className="w-36" />
+            <col className="w-36" />
+          </colgroup>
           <thead className={theadCls}>
             <tr>
               <th scope="col" className={thCls}>{t('employee')}</th>
@@ -67,16 +74,16 @@ export function AdjustmentBalances({
             {lines.map((line) => (
               <tr key={line.id} style={{ height: ROW_HEIGHT }}>
                 <td className="px-3 py-1">
-                  <span className="block w-40 truncate sm:w-64" title={line.name}>{line.name}</span>
-                  <span className="block w-40 truncate text-xs text-muted-foreground sm:w-64">{line.employeeCode}</span>
+                  <span className="block truncate" title={line.name}>{line.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{line.employeeCode}</span>
                 </td>
                 {severalTypes ? (
                   <td className="px-3 py-1">
-                    <span className="line-clamp-2 min-w-28" title={line.leaveType}>{line.leaveType}</span>
+                    <span className="line-clamp-2" title={line.leaveType}>{line.leaveType}</span>
                   </td>
                 ) : null}
                 <td className={cn('px-3 py-1', tableAmountCls)}>{formatDays(line.previous)}</td>
-                <td className={cn('px-3 py-1', tableAmountCls, line.adjustment === null && 'text-muted-foreground')}>
+                <td className={cn('px-3 py-1', tableAmountCls, line.adjustment === null && 'whitespace-normal text-muted-foreground')}>
                   {line.adjustment === null ? t('skipped') : signedDays(line.adjustment)}
                 </td>
                 <td className={cn('px-3 py-1 font-semibold', tableAmountCls)}>{formatDays(line.next)}</td>
