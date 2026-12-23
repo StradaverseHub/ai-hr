@@ -279,7 +279,8 @@ describe('§5 · tablesReadOnly — GATED, never forked, and never at the cost o
     // tab 3 list every leave type's tables, which is neither what the reporter asked for nor something any
     // other guard would catch — test/entitlement-tables-embed.test.ts §1 asserts the string below, so the
     // two facts are pinned together here.
-    expect(typesCode).toContain('leaveTypeId={leaveTypeId}');
+    // a32e894e revision 4 — the page draws one leave type, so the filter is that row's own id.
+    expect(typesCode).toContain('leaveTypeId={lt.id}');
     expect(typesCode).toContain('tablesReadOnly');
     // The Entitlement tables tab must NOT pass it: it is the one screen that edits tables.
     expect(stripComments(read(STANDALONE))).not.toContain('tablesReadOnly');

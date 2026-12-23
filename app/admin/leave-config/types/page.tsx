@@ -550,11 +550,12 @@ export default async function LeaveConfigTypesPage({
   // the browser's Back button all ask before unsaved changes are lost.
   return (
     <LeaveTypeUnsavedGuard key={`${view}-${lt.id}`}>
-      <div className="space-y-6 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0 lg:overflow-hidden lg:py-3">
+      <div className="space-y-6 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0 lg:overflow-hidden lg:pb-3">
         <LeaveTypeScreenHeader
           type={type}
           current={view === 'policy' ? 'leavePolicy' : view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'}
           duplicateNow={sp.duplicate === lt.id}
+          fill
         />
         <ErrorBanner message={error} />
         <LeaveFollowUpJobs session={s} compact />

@@ -19,17 +19,26 @@ export async function LeaveTypeScreenHeader({
   type,
   current,
   duplicateNow,
+  fill = false,
 }: {
   type: LeaveTypeScreenIdentity;
   current: MappedLeaveConfigScreenId;
   /** An older `?duplicate=` link: the Duplicate prompt is open on arrival. */
   duplicateNow?: boolean;
+  /** The page is a column the height of the window on large screens (it spaces its own parts); the other tabs scroll. */
+  fill?: boolean;
 }) {
   const [tNav, tabs] = await Promise.all([getTranslations('nav'), LeaveConfigMap({ current, leaveTypeId: type.id })]);
   return (
-    // One block with its own spacing, so the header and its tabs stand at the same place on all five pages.
-    <div className="space-y-6 lg:shrink-0 lg:space-y-3">
-      <div data-page-header data-testid="leave-type-header" className="space-y-2">
+    // `contents`: the header is pinned while its page scrolls (`data-page-header`, app/globals.css), and a pinned element
+    // stops at the end of the box it is in. So the page itself holds it, and the spacing is set here, for both kinds of
+    // page, so that the header and its tabs stand at the same place on all five.
+    <div className="contents">
+      <div
+        data-page-header
+        data-testid="leave-type-header"
+        className={`space-y-2 mb-6 ${fill ? 'lg:mt-3 lg:mb-0 lg:shrink-0' : 'lg:mb-3'}`}
+      >
         <Link
           href={LEAVE_TYPE_HREF}
           data-testid="leave-type-back"
@@ -58,7 +67,7 @@ export async function LeaveTypeScreenHeader({
           />
         </div>
       </div>
-      {tabs}
+      <div className={`mb-6 ${fill ? 'lg:mb-0 lg:shrink-0' : ''}`}>{tabs}</div>
     </div>
   );
 }

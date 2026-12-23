@@ -312,6 +312,24 @@ it('one list, one screen per leave type, and controls that stay where they are',
   for (const box of drawnHeaders) expect(box, 'nothing in the header moves from tab to tab').toEqual(drawnHeaders[0]);
   checks.header = headerBoxes;
 
+  // The three filled tabs scroll below the header; the other two scroll as a page, with the header pinned above it.
+  await page.setViewportSize({ width: 1440, height: 520 });
+  for (const href of tabHrefs.filter((h): h is string => /entitlement-tables|assignment/.test(h ?? ''))) {
+    await open(href);
+    const header = page.getByTestId('leave-type-header');
+    await header.waitFor();
+    const before = await header.boundingBox();
+    await expect.poll(() => page.evaluate(() => {
+      const main = document.querySelector('main')!;
+      main.scrollTop = 200;
+      return main.scrollTop;
+    }), { ...soon, message: `${href} is long enough to scroll` }).toBe(200);
+    const after = await header.boundingBox();
+    expect(before!.y - after!.y, `${href}: the header stays in sight`).toBeLessThanOrEqual(40);
+    expect(after!.y, href).toBeLessThanOrEqual(before!.y);
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
   // An older address, with the leave type after `#`, opens the same screen.
   await open(`${LIST}#type-${annual}`);
   await page.getByTestId('leave-type-header').waitFor();

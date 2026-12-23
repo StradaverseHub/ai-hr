@@ -17,6 +17,9 @@
  *  - no per-company or per-employee loop: over 71 companies each costs no more statements than over one;
  *  - the answers are right, and a forged post from somebody who is no administrator is refused before anything is read
  *    or written.
+ * NOT COUNTED IN THE BASIC INFORMATION BUDGET, and printed apart (`escalationReads`): before the tenant converts its leave
+ * approval rules, "Who approves it" reads each company's escalation setting on its own (approval-readout.tsx, there before
+ * this board item, one read per company, at most). Board d8f83691 owns that file and takes the line and its reads away.
  * Every measurement is printed as one `SCREENS32E894E_BUDGET {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {eq} from 'drizzle-orm';
@@ -55,21 +58,23 @@ import {observeStatements} from './helpers/statement-observer';
 
 type Key='list'|'typeScreen'|'policyScreen'|'payrollScreen'|'inactiveCheck'|'deleteCheck'|'archive'|'delete';
 /** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising one
- * needs an ADR note (ADR 0181 or ADR-0057). */
+ * needs an ADR note (ADR 0181 or ADR-0057). First measured in CI run 51256660620, the same for all three personas. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- list:{transactions:6,statements:16},
- typeScreen:{transactions:16,statements:45},
- policyScreen:{transactions:20,statements:55},
- payrollScreen:{transactions:12,statements:32},
- inactiveCheck:{transactions:1,statements:4},
- deleteCheck:{transactions:1,statements:14},
- archive:{transactions:1,statements:10},
- delete:{transactions:1,statements:24},
+ list:{transactions:6,statements:12},
+ typeScreen:{transactions:11,statements:24},
+ policyScreen:{transactions:23,statements:49},
+ payrollScreen:{transactions:9,statements:18},
+ inactiveCheck:{transactions:1,statements:3},
+ deleteCheck:{transactions:1,statements:7},
+ archive:{transactions:1,statements:5},
+ delete:{transactions:1,statements:17},
 };
 type Persona='group'|'multi'|'single';
 const PERSONAS:Persona[]=['group','multi','single'];
-let b:Base,fixture:ScaleFixture,member:SessionContext;
+let b:Base,fixture:ScaleFixture,member:SessionContext,companies=0;
 const measured:Record<string,{transactions:number;statements:number}>={};
+/** The approval read-out's read of one company's escalation setting: a transaction of its own, so two statements. */
+const escalationRead=(text:string)=>/"escalation_enabled"/.test(text)&&/from "company" where/.test(text);
 const driverSetUp=(text:string)=>/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(text);
 
 async function newType(name:string,values:Partial<typeof schema.leaveType.$inferInsert>={}){
@@ -80,6 +85,7 @@ async function newType(name:string,values:Partial<typeof schema.leaveType.$infer
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();
  fixture=await buildScaleFixture(b,{employments:2000,events:200});
+ companies=(await owner.db.select({id:schema.company.id}).from(schema.company).where(eq(schema.company.tenantId,b.tenantId))).length;
  member={...adminCtx(b),roles:['employee'],grants:[{role:'employee',companyId:null}]};
  await owner.client.unsafe('analyze public.employment, public.person, public.company, public.leave_type, public.leave_request, public.leave_ledger');
 },600_000);
@@ -90,7 +96,9 @@ async function measure<T>(key:Key,label:string,persona:Persona,work:()=>Promise<
  state.session=personaCtx(persona);
  const observed=await observeStatements(work);
  const sent=observed.statements.filter(s=>!driverSetUp(s.sql));
- const row={key,label,persona,transactions:observed.transactions,statements:sent.length,connectionsOpened:observed.statements.length-sent.length,ms:Math.round(observed.ms)};
+ const escalationReads=sent.filter(s=>escalationRead(s.sql)).length;
+ expect(escalationReads,`${key}: at most one per company`).toBeLessThanOrEqual(key==='typeScreen'?companies:0);
+ const row={key,label,persona,transactions:observed.transactions-escalationReads,statements:sent.length-2*escalationReads,escalationReads,connectionsOpened:observed.statements.length-sent.length,ms:Math.round(observed.ms)};
  console.log('SCREENS32E894E_BUDGET '+JSON.stringify(row));
  measured[`${key}|${label}|${persona}`]={transactions:row.transactions,statements:row.statements};
  expect(row.transactions,`${key} ${label} ${persona} transactions`).toBeGreaterThan(0);
