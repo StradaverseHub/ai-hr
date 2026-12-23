@@ -23,6 +23,8 @@ Employees apply from [My Leave](/leave). Review the deduction preview, duration 
 
 Use [Adjustments](/admin/leave-config/adjustments) for an authorized balance correction with a reason. Do not invent a leave request to correct an opening balance. [Replacement credit](/admin/leave-config/leave-credit) and employees' replacement-leave requests follow their own eligibility and approval rules; working extra hours is not automatically a credited balance.
 
+[Replacement Credit Configuration](/admin/leave-config/leave-credit/rules) decides how long a credit lasts. Under Credit Expiry, choose a number of days, a number of months, or a fixed calendar date such as 31 December. Days and months are counted from the Expiry Date Basis. A fixed date is the next such date on or after that basis, so a credit granted just before it may last only a day, and one whose basis date is the date itself expires that same day. For 29 February, a year without that date uses 28 February. With Overtime Date or Submitted Date, an approval that comes after the date gives no credit, because the credit would already have expired. The expiry date is set when a credit is granted. A later change of these settings applies to new credits only. To see why a credit expires on its date, open Details beside it on [Replacement credit](/admin/leave-config/leave-credit).
+
 ## Attendance and payroll
 
 Check schedules and attendance records when leave deductions look surprising. Approved unpaid leave can affect payroll, but a processed run is not evidence that a later leave change has been incorporated. Review and use the payroll correction/reprocess workflow for the affected run.
