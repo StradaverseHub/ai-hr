@@ -9,7 +9,7 @@ import { getTranslations } from 'next-intl/server';
  * employee's My Leave, nothing prefetched on any hop). With a boundary, the click commits at once to this
  * shell (the sidebar highlight moves, the old page goes) and Next prefetches the shell on hover/viewport.
  *
- * A boundary only covers its own segment: a sibling navigation (/leave → /leave/history) shows a skeleton
+ * A boundary only covers its own segment: a sibling navigation (/leave → /leave/credit) shows a skeleton
  * only if the DESTINATION folder has one, which is why every page folder carries its own one-line file
  * (test/r394-route-loading.test.ts keeps that true). Deliberately generic: a page-shaped placeholder, not a
  * guess at each page's layout, so it can never promise content the page does not have.

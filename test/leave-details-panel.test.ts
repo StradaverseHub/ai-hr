@@ -360,31 +360,23 @@ describe('Leave Details panel: the employee and HR inquiry owners feed summary +
     const page = read('/app/leave/page.tsx');
     expect(page).toContain('<UpcomingLeave rows={upcoming} locale={locale} />');
     // r378 shares the owned History/upcoming projection; Overview retains the upcoming renderer.
-    // UPDATED BY r397: the page takes `upcoming` from loadOwnUpcomingLeave (via its loader,
-    // app/leave/my-leave-data.ts) — the same Upcoming projection loadOwnLeaveHistory builds, without the history
-    // card's reads. Both loaders share the employment-id helper and the Upcoming read, so both are pinned.
+    // UPDATED BY r397 and c507f512: the page takes `upcoming` from loadOwnUpcomingLeave (via its loader,
+    // app/leave/my-leave-data.ts); the application list has a loader of its own and does not carry it.
     expect(page).toContain('upcoming,');
-    expect(read('/app/leave/my-leave-data.ts')).toContain('const upcomingP = loadOwnUpcomingLeave({ session, me, sp });');
+    expect(read('/app/leave/my-leave-data.ts')).toContain('const upcomingP = loadOwnUpcomingLeave({ session, me });');
     const history = read('/components/leave/own-leave-history.tsx');
     const idsStart = history.indexOf('async function ownHistoryEmploymentIds(');
     const idsEnd = history.indexOf('return historyEmploymentIds;', idsStart);
     expect(idsStart).toBeGreaterThan(-1);
     expect(idsEnd).toBeGreaterThan(idsStart);
     expect(history.slice(idsStart, idsEnd)).toContain('const historyEmploymentIds = myEmploymentIds.length > 0 ? myEmploymentIds : [me.employmentId];');
-    for (const [start, end] of [
-      ['export async function loadOwnLeaveHistory(', 'return { history, upcoming, historyFilterParams };'],
-      ['export async function loadOwnUpcomingLeave(', 'return { upcoming, historyFilterParams };'],
-    ]) {
-      const loaderStart = history.indexOf(start);
-      const loaderEnd = history.indexOf(end, loaderStart);
-      expect(loaderStart, start).toBeGreaterThan(-1);
-      expect(loaderEnd, end).toBeGreaterThan(loaderStart);
-      const projection = history.slice(loaderStart, loaderEnd);
-      expect(projection.length, start).toBeGreaterThan(200);
-      expect(projection).toContain('const historyEmploymentIds = await ownHistoryEmploymentIds(session, me);');
-      expect(projection).toContain('myUpcomingLeave(session, historyEmploymentIds, today)');
-      expect(projection).toContain('ownUpcomingView(upcomingRows, approvalTrails)');
-    }
+    const loaderStart = history.indexOf('export async function loadOwnUpcomingLeave(');
+    const loaderEnd = history.indexOf('return ownUpcomingView(upcomingRows, approvalTrails);', loaderStart);
+    expect(loaderStart).toBeGreaterThan(-1);
+    expect(loaderEnd).toBeGreaterThan(loaderStart);
+    const projection = history.slice(loaderStart, loaderEnd);
+    expect(projection).toContain('const historyEmploymentIds = await ownHistoryEmploymentIds(session, me);');
+    expect(projection).toContain('myUpcomingLeave(session, historyEmploymentIds, today)');
     const service = read('/core/my-leave.ts');
     const serviceStart = service.indexOf('export async function myUpcomingLeave(');
     const serviceEnd = service.indexOf('return rows;', serviceStart);

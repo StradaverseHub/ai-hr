@@ -4,7 +4,7 @@
  * WHOSE ROWS. The session PERSON's own employments, resolved here from `ctx.personId`, never from an id the
  * caller hands in — so the page and its export cannot be pointed at somebody else's requests by a query
  * string. EVERY employment of that person, not only `myEmployment`'s first active one: a rehired person keeps
- * seeing the earlier employment's requests, the same rule /leave/history applies (components/leave/
+ * seeing the earlier employment's requests, the same rule the Leave Application History applies (components/leave/
  * own-leave-history.tsx, `myEmploymentIdsAll`). RLS still fences every read underneath, but it is not what
  * scopes this list: a line manager or an HR administrator can SEE other people's requests through RLS, and
  * this read must still return only their own. That is why the person filter is explicit rather than left to

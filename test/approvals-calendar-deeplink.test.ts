@@ -189,19 +189,18 @@ describe('drift guards (source assertions)', () => {
     // which call that is — /leave moved off the flat scope-wide read onto the paginated one narrowed by
     // employmentIds, so it can carry the My Leave History date/leave-type filter. Asserting the old literal
     // would have pinned a read the same round deliberately replaced.
+    // UPDATED BY c507f512: the reads are core/own-leave-screens.ts now — the page, the counts and the application a
+    // link opens — and each carries the viewer's own employments.
     const src = read('components/leave/own-leave-history.tsx');
-    // UPDATED BY r394: the per-tab counts are ONE grouped read (countLeaveRequestsByStatus, same filter
-    // as the list), so the three reads are: unfiltered rows, the tab counts, the active tab's rows. The
-    // narrowing asserted below now covers the count read too.
-    const calls = src.match(/(?:listLeaveRequestsPage|countLeaveRequestsByStatus)\(session, \{[\s\S]*?\n\s*\}\)/g) ?? [];
-    expect(calls).toHaveLength(3);
-    for (const call of calls) {
-      expect(call).toContain('employmentIds: historyEmploymentIds');
-      expect(call).not.toContain('companyIds:');
-    }
-    const route = read('app/leave/history/page.tsx');
-    const guard = route.indexOf('if (!me || isAdmin(session))');
-    const load = route.indexOf('await loadOwnLeaveHistory(');
+    const ownRead = read('core/own-leave-screens.ts');
+    const listRead = ownRead.slice(ownRead.indexOf('export function ownLeaveRequestList('));
+    expect(listRead).toContain('const employmentIds = (await myEmploymentIdsAll(ctx, tx)).map((e) => e.employmentId);');
+    expect(listRead).toMatch(/listLeaveRequestsKeysetPageTx\(\s*tx, ctx,\s*\{ \.\.\.filter,/);
+    expect(listRead).toContain('countLeaveRequestsByStatusTx(tx, { ...filter,');
+    expect(listRead).not.toContain('companyIds');
+    const page = read('app/leave/page.tsx');
+    const guard = page.indexOf('if (me == null || admin) {');
+    const load = page.indexOf('loadOwnLeaveHistory({');
     expect(guard).toBeGreaterThan(-1);
     expect(load).toBeGreaterThan(guard);
     expect(src).not.toContain('listLeaveRequests(session, scopeIds)');

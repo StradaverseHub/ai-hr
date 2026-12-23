@@ -486,9 +486,7 @@
     "leaveDataImport": "Nhập lịch sử nghỉ phép",
     "myLeave": "Nghỉ phép của tôi",
     "leaveOverview": "Đơn xin nghỉ phép",
-    "leaveHistory": "Trạng thái đơn xin nghỉ phép",
-    "leaveCreditHistory": "Trạng thái tín dụng nghỉ bù",
-    "leaveCreditDetails": "Chi tiết tín dụng nghỉ bù",
+    "leaveCreditHistory": "Yêu cầu tín dụng nghỉ bù",
     "leaveDetails": "Chi tiết nghỉ phép",
     "myTeam": "Nhóm của tôi",
     "lifecycle": "Tiếp nhận & IT",
@@ -4277,10 +4275,10 @@
     }
   },
   "leave": {
-    "myAbsenceTitle": "Nghỉ phép của tôi",
+    "myAbsenceTitle": "Đơn xin nghỉ phép",
     "inquiryMovedToTracker": "Thông tin nhân viên, Số dư phép của nhân viên và Hồ sơ nghỉ phép của nhân viên nay mở từ Theo dõi nghỉ phép của nhóm; trang này chỉ hiển thị phép của bạn.",
     "title": "Nghỉ phép",
-    "description": "Kiểm tra số dư phép, xin nghỉ và theo dõi các yêu cầu của bạn.",
+    "description": "Các đơn xin nghỉ phép của bạn, trạng thái và tiến trình phê duyệt.",
     "chipRequested": "Đã yêu cầu",
     "chipApproved": "Đã duyệt",
     "chipPending": "Chờ duyệt",
@@ -4325,7 +4323,6 @@
     "reasonNone": "Không có lý do",
     "reasonKept": "{reason} (giữ nguyên)",
     "submitRequest": "Gửi yêu cầu",
-    "historyCount": "Lịch sử nghỉ phép của tôi ({count})",
     "viewDetails": "Xem chi tiết",
     "durationLine": "Thời gian: {cat, select, other {{v} ngày}}",
     "details": {
@@ -4875,14 +4872,8 @@
       "upcomingTitle": "Nghỉ phép sắp tới",
       "upcomingEmpty": "Bạn không có kỳ nghỉ phép sắp tới.",
       "daysValue": "{cat, select, other {{v} ngày}}",
-      "historyTabsLabel": "Đơn nghỉ phép theo trạng thái",
       "colLeaveType": "Loại nghỉ phép",
-      "colDates": "Ngày nghỉ",
-      "colDays": "Số ngày",
-      "colApplied": "Ngày nộp",
       "colStatus": "Trạng thái",
-      "colApprover": "Người duyệt",
-      "view": "Xem",
       "reason": "Lý do",
       "submitted": "Đã nộp",
       "rejectionReason": "Lý do từ chối",
@@ -4924,10 +4915,37 @@
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
     },
-    "historyHeading": "Trạng thái đơn xin nghỉ phép",
+    "historyHeading": "Lịch sử đơn xin nghỉ phép",
     "submittingRequest": "Đang gửi…",
     "submitUnconfirmed": "Chưa thể xác nhận kết quả. Hãy kiểm tra trạng thái yêu cầu trước khi thử lại.",
-    "zeroDaysHint": "Lựa chọn này không trừ ngày nghỉ. Hãy chọn ngày làm việc trước khi gửi."
+    "zeroDaysHint": "Lựa chọn này không trừ ngày nghỉ. Hãy chọn ngày làm việc trước khi gửi.",
+    "applications": {
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "leaveType": "Loại nghỉ phép",
+      "status": "Trạng thái",
+      "all": "Tất cả",
+      "apply": "Áp dụng bộ lọc",
+      "clear": "Xóa lọc",
+      "sort": "Sắp xếp",
+      "latestFirst": "Mới nhất trước",
+      "oldestFirst": "Cũ nhất trước",
+      "startDate": "Ngày bắt đầu",
+      "endDate": "Ngày kết thúc",
+      "duration": "Thời lượng",
+      "submitted": "Ngày nộp",
+      "applicationId": "Mã đơn",
+      "viewDetails": "Xem chi tiết",
+      "onlyStatus": "Chỉ hiển thị {status}.",
+      "alsoHave": "Bạn còn có {list}.",
+      "countPending": "{count} chờ duyệt",
+      "countApproved": "{count} đã duyệt",
+      "countRejected": "{count} bị từ chối",
+      "countCancelled": "{count} đã hủy",
+      "showAll": "Hiển thị tất cả",
+      "datesReversed": "“Đến ngày” phải bằng hoặc sau “Từ ngày”.",
+      "separatedOn": "Được tách vào {date}, khi một số ngày được trả lại"
+    }
   },
   "leaveTracker": {
     "title": "Theo dõi nghỉ phép của nhóm",
@@ -22453,7 +22471,7 @@
         "ordinaryDisabled": "[[legalEntity.one]] nguồn chưa bật tín dụng nghỉ bù cho ngày làm việc thông thường."
       }
     },
-    "trigger": "Yêu cầu tín dụng nghỉ bù",
+    "trigger": "Yêu cầu tín dụng",
     "title": "Yêu cầu tín dụng nghỉ bù",
     "description": "Yêu cầu tín dụng cho ngày nghỉ hằng tuần, ngày nghỉ hoặc ngày lễ mà bạn đã làm việc, hoặc cho số giờ làm thêm sau khi kết thúc ca trong ngày làm việc. Chưa có tín dụng nào được ghi cho đến khi quản lý của bạn phê duyệt.",
     "leaveType": "Loại nghỉ phép",
@@ -22577,36 +22595,29 @@
     }
   },
   "leaveCreditHistory": {
-    "title": "Trạng thái tín dụng nghỉ bù",
-    "description": "Mọi tín dụng nghỉ bù bạn đã yêu cầu, và những gì đã xảy ra với từng khoản tín dụng kể từ đó.",
+    "title": "Yêu cầu tín dụng nghỉ bù",
+    "description": "Các yêu cầu tín dụng nghỉ bù của bạn và những gì đã được duyệt.",
     "export": "Xuất",
-    "approvalStatus": "Trạng thái phê duyệt",
-    "tabAll": "Tất cả",
     "filters": {
-      "toggle": "Bộ lọc",
-      "summary": "Trạng thái tín dụng · Loại ngày · Năm · Ngày",
-      "creditStatus": "Trạng thái tín dụng",
-      "dayType": "Loại ngày",
-      "year": "Năm",
       "from": "Ngày làm việc từ",
-      "to": "Đến",
+      "to": "Ngày làm việc đến",
       "all": "Tất cả",
       "apply": "Áp dụng",
-      "clear": "Xóa lọc"
+      "clear": "Xóa lọc",
+      "status": "Trạng thái",
+      "datesReversed": "“Ngày làm việc đến” phải bằng hoặc sau “Ngày làm việc từ”."
     },
     "col": {
       "dateWorked": "Ngày làm việc",
       "dayType": "Loại ngày",
       "extendedHours": "Giờ làm thêm",
-      "creditDays": "Số ngày tín dụng",
       "expiryDate": "Ngày hết hạn",
-      "appliedOn": "Ngày nộp",
-      "approvalStatus": "Trạng thái phê duyệt",
-      "creditStatus": "Trạng thái tín dụng",
-      "action": "Hành động"
+      "submittedDate": "Ngày nộp",
+      "approvedDate": "Ngày phê duyệt",
+      "approvedCredit": "Tín dụng được duyệt",
+      "status": "Trạng thái"
     },
     "hoursValue": "{from} – {to} · {hours} giờ",
-    "daysLeft": "{count, plural, =0 {Hết hạn hôm nay} other {Còn # ngày}}",
     "view": "Xem",
     "viewAria": "Xem yêu cầu tín dụng nghỉ bù cho ngày {date}",
     "cancel": "Hủy",
@@ -22615,9 +22626,8 @@
     "cancelConfirm": "Hủy yêu cầu",
     "cancelledToast": "Yêu cầu tín dụng nghỉ bù của bạn đã được hủy.",
     "cancelNotPending": "Chỉ có thể hủy yêu cầu tín dụng nghỉ bù đang chờ duyệt. Yêu cầu này đã được quyết định hoặc đã bị hủy.",
-    "empty": "Bạn chưa gửi yêu cầu tín dụng nghỉ bù nào.",
+    "empty": "Bạn chưa có bản ghi tín dụng nghỉ bù nào.",
     "emptyFiltered": "Không có yêu cầu tín dụng nghỉ bù nào khớp với các bộ lọc này.",
-    "emptyTab": "Không có yêu cầu tín dụng nghỉ bù nào trong thẻ này.",
     "drawer": {
       "kicker": "Yêu cầu tín dụng nghỉ bù · Yêu cầu {ref}",
       "request": "Yêu cầu",
@@ -22636,17 +22646,14 @@
       "cancelled": "Bạn đã hủy · {date} {time}",
       "cancelledUndated": "Bạn đã hủy",
       "remarks": "Ghi chú",
-      "creditUsage": "Sử dụng tín dụng",
-      "used": "Đã dùng",
-      "remaining": "Còn lại",
-      "usedBy": "Các đơn nghỉ phép đã dùng",
-      "notUsed": "Chưa có đơn nghỉ phép nào dùng khoản tín dụng này.",
-      "usageLine": "{days} · {dates} · {leaveType}",
-      "forfeited": "Bị mất: {days}. Khoản tín dụng đã hết hạn và được tất toán vào ngày {date}.",
-      "paidOut": "Được trả tiền thay vì nghỉ: {days}. Khoản tín dụng đã hết hạn và được tất toán vào ngày {date}.",
-      "reversed": "HR đã hủy bỏ vào ngày {date}. Khoản tín dụng này không thể dùng được nữa.",
-      "noCredit": "Khoản tín dụng chỉ được tạo khi yêu cầu được phê duyệt.",
-      "close": "Đóng"
+      "close": "Đóng",
+      "credit": "Tín dụng nghỉ bù"
+    },
+    "reversed": "HR đã hủy bỏ vào ngày {date}. Khoản tín dụng này không thể dùng được nữa.",
+    "source": {
+      "hr": "Do HR thêm",
+      "roster": "Lịch làm việc",
+      "attendance": "Chấm công"
     }
   },
   "leaveDetails": {
@@ -33603,15 +33610,6 @@
     "restoring": "Đang khôi phục trang…",
     "failed": "Không thể tải đầy đủ trang. Hãy kiểm tra kết nối và thử lại.",
     "reload": "Tải lại trang"
-  },
-  "leaveCreditDetails": {
-    "title": "Chi tiết tín dụng nghỉ bù",
-    "subtitle": "Lịch sử tín dụng nghỉ bù của bạn — số đã tích lũy, đã dùng cho nghỉ bù và số còn lại.",
-    "empty": "Bạn chưa có bản ghi tín dụng nghỉ bù nào.",
-    "invalid": "Bộ lọc không hợp lệ. Trang này chỉ hiển thị tín dụng của bạn.",
-    "truncatedHint": "Chọn số dòng mỗi trang để xem các khoản phép còn lại.",
-    "emptyFiltered": "Không có tín dụng nghỉ bù đã tích lũy phù hợp với bộ lọc.",
-    "emptyPage": "Không có bản ghi tín dụng nghỉ bù trên trang này. Chọn Trước hoặc Đầu."
   },
   "labelExcelRoundTrip": {
     "blank": "Tải mẫu trống",

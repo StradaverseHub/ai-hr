@@ -273,14 +273,14 @@ export const SCREENS: readonly ScreenEntry[] = [
     // sub-route with the same audience, the same scope and the same guard rides the parent's column rather
     // than minting a second one, because a second column would carry the SAME label — two rows reading
     // "My Absence" in the access grid describe one function as if it were two (570fd56e).
-    // r343 (cbfa8b0b) — '/leave/credit' rides THIS column on exactly that argument. r389 (bc3e203d): the
-    // address is now My Leave › Leave Credit History — the employee's own Leave Credit requests and what
-    // became of each credit — reached from the My Leave menu rather than a link on this screen; the form
-    // copy it used to carry is gone (ba039150). Same audience, same scope, same guard, so still this column.
+    // r343 (cbfa8b0b) — '/leave/credit' rides THIS column on exactly that argument. c507f512: the
+    // address is now Leave › Mine › Replacement Credit Request — the employee's own requests, the request form and
+    // what became of each credit. Same audience, same scope, same guard, so still this column. /leave/history and
+    // /leave/credit-details only redirect, here and to it, so they are no screens of their own.
     // r404 (42e55e2b) — '/leave/details' (My Leave › Leave Details) rides this column on the same argument:
     // the employee's own leave balances, same audience, same guard (`scopedSession`), self-scoped in the page
     // by `myEmployment(session)`. A second column would repeat the "My Absence" label.
-    routes: ['/leave', '/leave/history', '/leave/credit', '/leave/credit-details', '/leave/details'],
+    routes: ['/leave', '/leave/credit', '/leave/details'],
     hasScopeNote: true,
   },
   {

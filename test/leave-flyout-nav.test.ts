@@ -712,8 +712,9 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // r389 (bc3e203d) — UPDATED, NOT LOOSENED: My Leave › Leave Credit History joined the self-service node
     // at /leave/credit. It is still a self-service row (no adminOnly / managerUp, asserted above); the paid
     // `toil` module gates it in the sidebar, which test/r299-leave-credit-screens.test.ts pins.
-    // r404 adds core Leave Details; approved 2634fa7a inserts Credit Details immediately before it.
-    expect(main[0].children.map((l) => l.href)).toEqual(['/leave', '/leave/history', '/leave/credit', '/leave/credit-details', '/leave/details']);
+    // r404 adds core Leave Details. c507f512 takes out Leave Request Status and Replacement Credit Details, whose
+    // screens are part of the first two rows now.
+    expect(main[0].children.map((l) => l.href)).toEqual(['/leave', '/leave/credit', '/leave/details']);
     expect(main[0].children.every((l) => l.exactHref)).toBe(true);
     expect(leavePack.navLinks!.some((l) => l.group === 'admin'), 'the flat admin row is replaced by the node').toBe(false);
   });
