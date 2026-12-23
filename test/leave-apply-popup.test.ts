@@ -327,7 +327,7 @@ describe('LeaveDurationFields: summary + day-by-day disclosure', () => {
     expect(fields.includes('px-3 py-2 text-xs sm:col-span-2')).toBe(true);
     expect(fields.includes('<details className="sm:col-span-2">')).toBe(true);
     expect(
-      fields.includes('<div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-end sm:gap-3">'),
+      fields.includes('<div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-start sm:gap-3">'),
     ).toBe(true);
     expect((fields.match(/sm:col-span-2/g) ?? []).length).toBeGreaterThanOrEqual(3);
   });
@@ -343,21 +343,23 @@ describe('LeaveDurationFields: compact Total badge beside the dates', () => {
   it('wraps the date grid so the badge sits beside it on sm+ and stacks under it on mobile', () => {
     // The date grid keeps grid-cols-2 with NO sm prefix (two-up even on a phone) and becomes a flex-1 child.
     expect(fields.includes('<div className="grid flex-1 grid-cols-2 gap-2">')).toBe(true);
-    expect(fields.includes('sm:flex-row sm:items-end')).toBe(true);
+    // b19e17cd (revision 3): the badge lines up with the date boxes (a row that grows below them must not move it) and
+    // has a fixed width, so the date boxes beside it never change width.
+    expect(fields.includes('sm:flex-row sm:items-start')).toBe(true);
+    expect(fields).toMatch(/data-testid="leave-total"[\s\S]{0,200}shrink-0[^`]*sm:w-36/);
   });
 
   it('renders the badge from preview.days, reusing applyDetails.total — footer + badge, exactly twice', () => {
     const uses = fields.split("t('applyDetails.total', { days: preview.days })").length - 1;
     expect(uses).toBe(2); // the day-by-day panel footer AND the new badge — never the footer alone
     // The badge lives INSIDE the date wrapper, not in a block of its own further down the form.
-    const wrapAt = fields.indexOf('sm:flex-row sm:items-end');
+    const wrapAt = fields.indexOf('sm:flex-row sm:items-start');
     const summaryAt = fields.indexOf('{!isEmergency && (summary || isSummarizing) && (');
     const badgeAt = fields.lastIndexOf("t('applyDetails.total', { days: preview.days })", summaryAt);
     expect(badgeAt).toBeGreaterThan(wrapAt);
     // Still day-based only: hourly keeps its own live hours line and never shows a day Total.
-    expect(fields.includes("previewAction && effectiveDuration !== 'hourly' && (preview || isPreviewing)")).toBe(
-      true,
-    );
+    // Its place is kept while there is no figure yet (test/leave-half-day-edge-fields.dom.test.tsx renders that).
+    expect(fields.includes("{previewAction && effectiveDuration !== 'hourly' && (")).toBe(true);
     // preview.loading is retained and reused while the debounced preview is in flight.
     expect(fields.includes("t('preview.loading')")).toBe(true);
   });

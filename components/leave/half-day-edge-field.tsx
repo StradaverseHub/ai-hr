@@ -78,9 +78,10 @@ export function HalfDayEndField({
         ]}
         onChange={(next) => onChange({ ...chosen, [side]: next === 'half' })}
       />
-      {half && (
-        <p className="text-xs text-muted-foreground">{t(start ? 'halfDayEdge.startPmHint' : 'halfDayEdge.endAmHint')}</p>
-      )}
+      {/* The line keeps its place while a full day is chosen, in every language, so choosing a half moves nothing. */}
+      <p className={`text-xs text-muted-foreground ${half ? '' : 'invisible'}`} aria-hidden={!half}>
+        {t(start ? 'halfDayEdge.startPmHint' : 'halfDayEdge.endAmHint')}
+      </p>
     </div>
   );
 }

@@ -8,7 +8,7 @@
  *  - What is posted is `startHalf` / `endHalf`, always present, so an edit that hides a choice clears it.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 
@@ -160,6 +160,102 @@ describe('the apply form', () => {
     await user.click(within(screen.getByRole('radiogroup', { name: words.endLabel })).getByRole('radio', { name: words.endAm }));
     expect(halfDayEdgeFromForm(posted())).toBe('both');
     expect(errors).toEqual([]);
+  });
+});
+
+/**
+ * b19e17cd (revision 3) — "remove the bouncy effect when clicking the date input / start session". jsdom has no layout, so
+ * these hold the causes: nothing that was on screen leaves it while a date or a half is being recounted, and every part
+ * that comes and goes keeps its place.
+ */
+describe('the form keeps still while a choice is recounted', () => {
+  const total = () => screen.getByTestId('leave-total');
+  /** Answers only when told to, so the time between a click and its answer can be looked at. */
+  function mountHeld(types: LeaveTypeOption[] = [ANNUAL], over: { start?: string; end?: string; onZero?: (z: boolean) => void } = {}) {
+    const waiting: { input: PreviewInput; answer: (r?: LeavePreview | null) => void }[] = [];
+    const action = vi.fn((input: PreviewInput) => new Promise<LeavePreview | null>((resolve) => {
+      waiting.push({ input, answer: (r = previewOf(input)) => resolve(r) });
+    }));
+    const view = render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <form>
+          <LeaveDurationFields types={types} ownEmploymentId="emp-1" startDefault={over.start ?? START} endDefault={over.end ?? END}
+            action={action} summaryAction={async () => null} onZeroDaysChange={over.onZero} />
+        </form>
+      </NextIntlClientProvider>,
+    );
+    const answerNext = async (n: number, r?: LeavePreview | null) => {
+      await waitFor(() => expect(waiting).toHaveLength(n));
+      await act(async () => waiting[n - 1].answer(r));
+    };
+    return { view, action, answerNext };
+  }
+
+  it('keeps the total and the day-by-day line while a half day is recounted, then shows the new figure', async () => {
+    const user = userEvent.setup();
+    const { view, answerNext } = mountHeld();
+    await answerNext(1);
+    expect(total()).toHaveTextContent('Total: 6 day(s)');
+    expect(total()).toHaveAttribute('aria-busy', 'false');
+    const details = view.container.querySelector('details')!;
+
+    await user.click(within(startChoice()!).getByRole('radio', { name: 'Second Half (PM)' }));
+    expect(total()).toHaveTextContent('Total: 6 day(s)');
+    expect(total()).toHaveAttribute('aria-busy', 'true');
+    // The same element, not one that was removed and drawn again.
+    expect(view.container.querySelector('details')).toBe(details);
+
+    await answerNext(2);
+    expect(total()).toHaveTextContent('Total: 5.5 day(s)');
+    expect(total()).toHaveAttribute('aria-busy', 'false');
+    expect(view.container.querySelector('details')).toBe(details);
+  });
+
+  it('keeps them while a date is recounted', async () => {
+    const { view, answerNext } = mountHeld();
+    await answerNext(1);
+    const details = view.container.querySelector('details')!;
+    fireEvent.change(view.container.querySelector('input[name="endDate"]')!, { target: { value: '2027-01-21' } });
+    expect(total()).toHaveTextContent('Total: 6 day(s)');
+    expect(view.container.querySelector('details')).toBe(details);
+    await answerNext(2, { ...previewOf({ startDate: START, endDate: '2027-01-21' }), days: 7 });
+    expect(total()).toHaveTextContent('Total: 7 day(s)');
+  });
+
+  it('never shows the old figure for another leave type, or for dates that make no leave', async () => {
+    const { view, answerNext } = mountHeld([ANNUAL, WHOLE_DAYS]);
+    await answerNext(1);
+    fireEvent.change(view.container.querySelector('select[name="leaveTypeId"]')!, { target: { value: WHOLE_DAYS.id } });
+    expect(total()).not.toHaveTextContent('6 day(s)');
+    await answerNext(2);
+    expect(total()).toHaveTextContent('Total: 6 day(s)');
+    fireEvent.change(view.container.querySelector('input[name="endDate"]')!, { target: { value: '2027-01-01' } });
+    expect(total()).not.toHaveTextContent('6 day(s)');
+    expect(total()).toHaveClass('invisible');
+    expect(view.container.querySelector('details')).toBeNull();
+  });
+
+  it('blocks on zero days only by a current answer: a changed date lifts the block at once', async () => {
+    const onZero = vi.fn();
+    const { view, answerNext } = mountHeld([ANNUAL], { onZero });
+    await answerNext(1, { ...previewOf({ startDate: START, endDate: END }), days: 0 });
+    expect(onZero).toHaveBeenLastCalledWith(true);
+    fireEvent.change(view.container.querySelector('input[name="endDate"]')!, { target: { value: '2027-01-21' } });
+    expect(onZero).toHaveBeenLastCalledWith(false);
+  });
+
+  it('keeps the place of the total before any date, and of each hint while a full day is chosen', async () => {
+    const user = userEvent.setup();
+    const { view } = mountHeld([ANNUAL], { start: '', end: '' });
+    expect(total()).toHaveClass('invisible');
+    view.unmount();
+    mountHeld();
+    const hint = screen.getByText('On leave for the afternoon only; works the morning.');
+    expect(hint).toHaveClass('invisible');
+    expect(hint).toHaveAttribute('aria-hidden', 'true');
+    await user.click(within(startChoice()!).getByRole('radio', { name: 'Second Half (PM)' }));
+    expect(hint).not.toHaveClass('invisible');
+    expect(hint).toHaveAttribute('aria-hidden', 'false');
   });
 });
 

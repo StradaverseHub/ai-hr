@@ -255,9 +255,14 @@ export function LeaveDurationFields({
   const [summary, setSummary] = useState<LeaveApplySummary | null>(null);
   // 2e1666ba Part 3 — the event an Event / Lifetime Quota application is for.
   const [eventDate, setEventDate] = useState('');
+  // b19e17cd (revision 3) — `preview` can be the answer to the choice before the current one while the new one is being
+  // counted. It keeps the form still (nothing disappears and comes back); it never decides anything: the zero-day block
+  // below reads a current answer only, and the submission is measured by the server.
+  const [previewStale, setPreviewStale] = useState(false);
+  const previewSubject = useRef('');
   useEffect(()=>{
-    onZeroDaysChange?.(preview?.days===0);
-  },[preview,onZeroDaysChange]);
+    onZeroDaysChange?.(!previewStale&&preview?.days===0);
+  },[preview,previewStale,onZeroDaysChange]);
   const [isSummarizing, startSummaryTransition] = useTransition();
   // Stale-response guards: switching type A → B → A must not let a slower earlier response overwrite the
   // newer one. Each effect stamps a monotonically increasing id and drops any reply that isn't the latest.
@@ -332,17 +337,19 @@ export function LeaveDurationFields({
     // /me has no employeeOptions and resolves the caller's own employment server-side (see
     // app/me/actions.ts myPreviewLeaveDeduction), so an empty employmentId is fine there.
     ++previewReq.current;
-    setPreview(null);
+    // Another employee, leave type or duration is another question: its old answer is never shown. A changed date or
+    // half day keeps the last answer on screen, marked as being recounted, until the new one arrives.
+    const subject = `${employmentId}|${typeId}|${effectiveDuration}`;
+    if (previewSubject.current !== subject) setPreview(null);
+    previewSubject.current = subject;
     const employmentReady = !employeeOptions || !!employmentId;
-    if (!previewAction || effectiveDuration === 'hourly' || !employmentReady || !typeId || !start) {
-      setPreview(null);
-      return;
-    }
     const endDate = effectiveDuration === 'full_day' ? end || start : start;
-    if (effectiveDuration === 'full_day' && endDate < start) {
+    if (!previewAction || effectiveDuration === 'hourly' || !employmentReady || !typeId || !start || endDate < start) {
       setPreview(null);
+      setPreviewStale(false);
       return;
     }
+    setPreviewStale(true);
     const handle = setTimeout(() => {
       const req = ++previewReq.current;
       startPreviewTransition(async () => {
@@ -357,6 +364,7 @@ export function LeaveDurationFields({
         });
         if (req !== previewReq.current) return; // a newer request has since been issued — drop this reply
         setPreview(r);
+        setPreviewStale(false);
       });
     }, 300);
     return () => clearTimeout(handle);
@@ -541,8 +549,10 @@ export function LeaveDurationFields({
           Layout: the date grid is grid-cols-2 with NO sm prefix (two-up even on a phone) while the dialog form
           is grid-cols-1 sm:grid-cols-2, so this wrapper stacks the badge UNDER the dates on mobile and places
           it to their right from sm up — a plain flex at all breakpoints would squeeze the 2-col date row on a
-          narrow screen. sm:col-span-2 because these are direct items of the dialog's 2-column form grid. */}
-      <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-end sm:gap-3">
+          narrow screen. sm:col-span-2 because these are direct items of the dialog's 2-column form grid.
+          b19e17cd (revision 3): the badge has a fixed width and keeps its place while empty or recounting, so the
+          date boxes never change width; it lines up with the date boxes, not with the bottom of a row that grows. */}
+      <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-start sm:gap-3">
         <div className="grid flex-1 grid-cols-2 gap-2">
           <Field label={t('fieldStartDate')}>
             <input
@@ -578,10 +588,14 @@ export function LeaveDurationFields({
             preview.days, the SAME fully-ruled deductible count (half-days, rest/off days, public holidays,
             work schedule, eligibility) the day-by-day panel footer totals; reusing applyDetails.total means
             the badge and that footer can never read differently, in any locale. Never recomputed here. */}
-        {previewAction && effectiveDuration !== 'hourly' && (preview || isPreviewing) && (
-          <div className="shrink-0 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+        {previewAction && effectiveDuration !== 'hourly' && (
+          <div
+            data-testid="leave-total"
+            aria-busy={previewStale || isPreviewing}
+            className={`shrink-0 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs sm:mt-[1.375rem] sm:w-36 ${preview || previewStale ? '' : 'invisible'}`}
+          >
             {preview ? (
-              <span className="font-medium tabular-nums text-foreground">
+              <span className={`font-medium tabular-nums text-foreground transition-opacity ${previewStale ? 'opacity-60' : ''}`}>
                 {t('applyDetails.total', { days: preview.days })}
               </span>
             ) : (
