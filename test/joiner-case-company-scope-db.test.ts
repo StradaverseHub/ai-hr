@@ -193,10 +193,6 @@ describe('work on another company\'s joiner',()=>{
 
 describe('shared set-up',()=>{
  it('refuses to delete a group that another company\'s open joiner work still uses, and changes nothing',async()=>{
-  // Only the Master Admin changes module access, and a stored viewing group reads as a change of it, so none is kept here.
-  const clear=await onboardingContext(admin);
-  clear.config.access={onboarding:clear.config.access.onboarding,offboarding:clear.config.access.offboarding};
-  await onboardingSaveConfig(admin,clear.revision,clear.config);
   const context=await onboardingContext(elsewhere),without=(id:string)=>({...structuredClone(context.config),groups:context.config.groups.filter(group=>group.id!==id)});
   await expect(onboardingSaveConfig(elsewhere,context.revision,without('scope-crew'))).rejects.toMatchObject({code:'forbidden',message:expect.stringContaining('companies your role does not cover')});
   expect((await onboardingContext(admin)).revision).toBe(context.revision);
@@ -206,5 +202,51 @@ describe('shared set-up',()=>{
   const fresh=await onboardingContext(admin);
   await onboardingSaveConfig(admin,fresh.revision,{...structuredClone(fresh.config),groups:fresh.config.groups.filter(group=>group.id!=='scope-crew')});
   expect((await onboardingDetail(admin,submittedA)).case.tasks[0]).toMatchObject({group:'',failure:'Choose an assignment group and owner.'});
+ });
+
+ /** Viewing groups with sections, stored: PostgreSQL returns their keys in its own order, not the order of the settings schema. */
+ async function storeCustomSections(){
+  const context=await onboardingContext(admin);
+  context.config.access.joinerSections={'scope-viewers':{preset:'custom',s:{case:'view',hr:'hidden',notes:'view',checklist:'team',equip:'view',history:'equip',actions:'none'}}};
+  await onboardingSaveConfig(admin,context.revision,context.config);
+ }
+
+ it('saves another setting for a member who is not a group administrator while a joiner viewing group is stored',async()=>{
+  await storeCustomSections();
+  const before=(await onboardingContext(admin)).config.access;
+  expect(before.joinerViewGroups).toEqual(['scope-viewers']);
+  for(const [ctx,name] of [[elsewhere,'Fictional crew renamed by an administrator elsewhere'],[member,'Fictional crew renamed by a member']] as const){
+   const context=await onboardingContext(ctx),next=structuredClone(context.config);
+   next.groups.find(group=>group.id==='scope-spare')!.name=name;
+   await onboardingSaveConfig(ctx,context.revision,next);
+   const after=await onboardingContext(admin);
+   expect(after.revision).toBe(context.revision+1);
+   expect(after.config.groups.find(group=>group.id==='scope-spare')!.name).toBe(name);
+   expect(after.config.access).toEqual(before);
+  }
+ });
+
+ it('refuses a real change of module access by a member who is not a group administrator, and changes nothing',async()=>{
+  await storeCustomSections();
+  const stored=await onboardingContext(admin);
+  type Access=typeof stored.config.access;
+  const changes:Record<string,(access:Access)=>void>={
+   'an added member':access=>{access.onboarding.push(viewer.userId!);},
+   'an added viewing group':access=>{access.joinerViewGroups!.push('scope-spare');},
+   'no viewing groups':access=>{delete access.joinerViewGroups;delete access.joinerSections;},
+   'record access':access=>{access.recordHR=false;},
+   'another preset':access=>{access.joinerSections!['scope-viewers']!.preset='full';},
+   'one section inside joinerSections':access=>{access.joinerSections!['scope-viewers']!.s!.hr='view';},
+  };
+  for(const ctx of [elsewhere,member])for(const [label,change] of Object.entries(changes)){
+   const next=structuredClone((await onboardingContext(ctx)).config);change(next.access);
+   await expect(onboardingSaveConfig(ctx,stored.revision,next),label).rejects.toMatchObject({code:'forbidden',message:'Only the Master Admin changes module access.'});
+  }
+  const after=await onboardingContext(admin);
+  expect(after.revision).toBe(stored.revision);expect(after.config).toEqual(stored.config);
+  // The same section change is a group administrator's to make.
+  const next=structuredClone(after.config);changes['one section inside joinerSections']!(next.access);
+  await onboardingSaveConfig(admin,after.revision,next);
+  expect((await onboardingContext(admin)).config.access.joinerSections!['scope-viewers']!.s!.hr).toBe('view');
  });
 });
