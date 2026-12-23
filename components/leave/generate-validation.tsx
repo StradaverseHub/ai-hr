@@ -103,7 +103,7 @@ export function GenerateValidation({
               data-filter={key}
               onClick={() => onFilter(key)}
               className={cn(
-                'min-w-0 rounded-lg border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/50',
+                'min-w-0 rounded-lg border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/50 [overflow-wrap:anywhere]',
                 pressed ? 'border-foreground ring-1 ring-foreground' : 'border-border',
               )}
             >

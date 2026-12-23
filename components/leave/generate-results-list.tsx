@@ -38,6 +38,9 @@ export type { GenerationResultRow };
 
 const ROW_HEIGHT = 64;
 
+/** Tamil and Thai words are long: they take a second row inside their cell instead of running over the next one. */
+const wrapCls = 'whitespace-normal! [overflow-wrap:anywhere]';
+
 const STATUS_LOOK: Record<LeaveGenerationEmployee['status'], 'success' | 'default' | 'danger' | 'warning'> = {
   granted: 'success',
   already_granted: 'default',
@@ -134,7 +137,7 @@ export function GenerateResultsList({
       </div>
       <div className={cn(tableWrapCls, '@container')}>
         {/* The padding of an employee's line holds in every theme, so two rows of words are never taller than ROW_HEIGHT. */}
-        <table aria-labelledby={`${id}-title`} className="w-full min-w-[50rem] table-fixed text-sm sm:min-w-[56rem] [&_tr[data-employee]>td]:py-1!">
+        <table aria-labelledby={`${id}-title`} className="w-full min-w-[56rem] table-fixed text-sm [&_tr[data-employee]>td]:py-1!">
           <colgroup>
             {/* Narrower on a phone, so the status is in view beside the name. */}
             <col className="w-40 sm:w-64" />
@@ -147,7 +150,7 @@ export function GenerateResultsList({
             <tr>
               <th scope="col" className={thCls}>{t('generateIssuesEmployee')}</th>
               <th scope="col" className={thCls}>{tResults('status')}</th>
-              {newDays ? <th scope="col" className={cn(thCls, 'text-right')}>{tResults('newDays')}</th> : null}
+              {newDays ? <th scope="col" className={cn(thCls, 'text-right', wrapCls)}>{tResults('newDays')}</th> : null}
               <th scope="col" className={thCls}>{t('generateIssuesReason')}</th>
               <th scope="col" className={thCls}><span className="sr-only">{tResults('showDetails')}</span></th>
             </tr>
@@ -176,13 +179,13 @@ export function GenerateResultsList({
                       <span className="block truncate" title={r.name}>{r.name}</span>
                       <span className="block truncate text-xs text-muted-foreground" title={codeAndPosition(r)}>{codeAndPosition(r)}</span>
                     </td>
-                    <td className="px-3 py-1"><Badge variant={STATUS_LOOK[r.status]}>{statusLabel(r.status)}</Badge></td>
+                    <td className="px-3 py-1"><Badge variant={STATUS_LOOK[r.status]} className={wrapCls}>{statusLabel(r.status)}</Badge></td>
                     {newDays ? <td className={cn('px-3 py-1', tableAmountCls)}>{formatDays(r.days)}</td> : null}
                     <td className="px-3 py-1">
                       <div className="flex min-w-0 items-center gap-2">
-                        {warnings.length ? <Badge variant="warning" className="shrink-0">{tResults('warnings', { count: warnings.length })}</Badge> : null}
+                        {warnings.length ? <Badge variant="warning" className={cn('max-w-[36%] shrink-0', wrapCls)}>{tResults('warnings', { count: warnings.length })}</Badge> : null}
                         {said ? <span className="line-clamp-2 min-w-0" title={said}>{said}</span> : null}
-                        {!r.notIncluded && first?.reason.fix ? <FixLink to={first.reason.fix} /> : null}
+                        {!r.notIncluded && first?.reason.fix ? <FixLink to={first.reason.fix} className={cn('max-w-[36%]', wrapCls)} /> : null}
                         {others.length ? <span className="shrink-0 text-xs text-muted-foreground">{t('generateReviewMore', { count: others.length })}</span> : null}
                       </div>
                     </td>
@@ -258,10 +261,10 @@ function OtherReasons({ row }: { row: GenerationResultRow }) {
   );
 }
 
-function FixLink({ to }: { to: keyof typeof GENERATION_FIX_LINKS }) {
+function FixLink({ to, className }: { to: keyof typeof GENERATION_FIX_LINKS; className?: string }) {
   const t = useTranslations('admin.leave');
   return (
-    <Link href={GENERATION_FIX_LINKS[to]} className="shrink-0 font-medium text-primary underline underline-offset-4 hover:no-underline">
+    <Link href={GENERATION_FIX_LINKS[to]} className={cn('shrink-0 font-medium text-primary underline underline-offset-4 hover:no-underline', className)}>
       {t('generateResultFix')}
     </Link>
   );

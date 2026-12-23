@@ -440,10 +440,11 @@ export function GenerateForm({
         </section>
       </Card>
 
-      {/* Back on the left and Next on the right of every step, in one place of one height. */}
-      <Card className="flex min-h-16 items-center justify-between gap-4 p-4 monolith:px-0" data-testid="generate-footer">
+      {/* Back on the left and Next on the right of every step, in one place of one height. On a phone the reason beside Next takes
+          several rows, so their room is kept and the buttons do not give way to it. */}
+      <Card className="flex min-h-24 items-center justify-between gap-4 p-4 sm:min-h-16 monolith:px-0" data-testid="generate-footer">
         {at > 0 ? (
-          <Button type="button" variant="outline" onClick={() => show(STEP_KEYS[at - 1])}>
+          <Button type="button" variant="outline" className="shrink-0" onClick={() => show(STEP_KEYS[at - 1])}>
             {t('adjustmentsBack')}
           </Button>
         ) : (
@@ -451,14 +452,14 @@ export function GenerateForm({
         )}
         <div className="flex min-w-0 items-center gap-3">
           {/* Why Next is off, beside it. No filter is a real choice and has its own warning. */}
-          {step === 'employees' && nobodyPicked ? <span className="text-right text-sm text-muted-foreground">{t('generateEmployeeNonePicked')}</span> : null}
+          {step === 'employees' && nobodyPicked ? <span className="text-right text-xs text-muted-foreground sm:text-sm">{t('generateEmployeeNonePicked')}</span> : null}
           {step === 'process' ? (
             // It takes the place of Next, so the second click of a double click on Next must not start the run.
             <Button key="generate" type="submit" disabled={!canGenerate} onClick={(e) => e.detail > 1 && e.preventDefault()}>
               {t('generateButton')}
             </Button>
           ) : (
-            <Button key="next" type="button" onClick={() => show(STEP_KEYS[at + 1])} disabled={step === 'employees' && nobodyPicked}>
+            <Button key="next" type="button" className="shrink-0" onClick={() => show(STEP_KEYS[at + 1])} disabled={step === 'employees' && nobodyPicked}>
               {t('adjustmentsNext')}
             </Button>
           )}

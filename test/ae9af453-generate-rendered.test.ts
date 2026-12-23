@@ -447,6 +447,8 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     const panelRows = drawerOf(page).locator('tr[data-employee]');
     await still('search its employees', async () => { await drawerOf(page).getByRole('searchbox').fill('Person 07'); await expect.poll(() => panelRows.count()).toBe(1); }, DRAWER);
     await still('and clear it', async () => { await drawerOf(page).getByRole('searchbox').fill(''); await expect.poll(() => panelRows.count()).toBe(20); }, DRAWER);
+    // Under the list, so the panel is scrolled to it first: a click there would scroll it, and that is not a jump.
+    await centre(drawerOf(page).getByRole('button', { name: PAGED.next, exact: true }));
     await still('the next page of them', async () => { await drawerOf(page).getByRole('button', { name: PAGED.next, exact: true }).click(); await expect.poll(() => panelRows.count()).toBe(6); }, DRAWER);
     await still('close it with Escape', async () => { await page.keyboard.press('Escape'); await drawerOf(page).waitFor({ state: 'detached' }); });
     expect(await focused(page), `${device}: the focus`).toBe(`${L.generateRunsViewResults}: ${targetTitle}`);
@@ -543,5 +545,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     const differences = m.split('\n').filter((line) => /^[-+]\s{4,}\S/.test(line));
     return /hydrat/.test(m) && m.includes('action-navigation-feedback') && differences.length > 0 && differences.every((line) => /aria-hidden=/.test(line));
   };
-  expect(browserErrors.filter((m) => !m.startsWith('Failed to load resource') && !ofTheFrame(m)), 'no error in the browser').toEqual([]);
+  const refused = browserErrors.filter((m) => m.startsWith('Failed to load resource'));
+  expect(refused, 'the one wrong Employee ID, at desktop and at phone width').toHaveLength(2);
+  expect(browserErrors.filter((m) => !refused.includes(m) && !ofTheFrame(m)), 'no error in the browser').toEqual([]);
 }, 1_100_000);

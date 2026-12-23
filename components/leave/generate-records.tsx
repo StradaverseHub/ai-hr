@@ -256,13 +256,14 @@ function RunResults({
       width="wide"
       title={run ? words.title(run) : t('generateRunsViewResults')}
       description={run ? [tRecords('runByName', { name: run.runBy ?? '—' }), words.types(run), words.method(run)].join(' · ') : undefined}
-      headerExtra={run ? <span className="mr-2 text-sm"><DownloadLog run={run} /></span> : null}
+      // On a phone a long translation takes a second row here, so the heading beside it keeps its room.
+      headerExtra={run ? <span className="mr-2 max-w-28 text-right text-sm [overflow-wrap:anywhere] sm:max-w-none"><DownloadLog run={run} /></span> : null}
     >
       <div className="space-y-5" data-testid="generate-run-results">
         {figures ? (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {figures.map((f) => (
-              <div key={f.key} className="flex flex-col-reverse rounded-lg border border-border px-4 py-3">
+              <div key={f.key} className="flex min-w-0 flex-col-reverse justify-end rounded-lg border border-border px-4 py-3 [overflow-wrap:anywhere]">
                 <dt className="text-xs text-muted-foreground">{f.label}</dt>
                 <dd data-figure={f.key} className="text-2xl font-semibold tabular-nums">{f.value}</dd>
               </div>
