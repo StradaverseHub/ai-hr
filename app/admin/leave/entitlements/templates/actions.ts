@@ -23,6 +23,7 @@ import {
 import type { SessionContext } from '@/db/client';
 import { createLeaveRecalcJob } from '@/core/leave-cohort-job';
 import { tableCarryFromForm } from '@/core/leave-table-carry';
+import { LEAVE_ASSIGNMENT_HREF, leaveConfigTabHref, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 
 /**
@@ -78,8 +79,8 @@ function carryFrom(fd: FormData) {
  * `embeddedLeaveTypeId`; the standalone one does not. Without this the item's central promise breaks on
  * the very first save — HR types a table inside Annual Leave, presses Save, and is redirected onto the
  * separate screen the whole item exists to stop them needing. The anchor is what puts them back on the
- * SAME leave type: `LeaveTypeWorkspace` seeds its selection from items[0] and only then reads #type-<id>,
- * so a return without it lands on the first type alphabetically.
+ * SAME leave type: a32e894e revision 4 — the address names it (`?leaveType=<id>`); without it the page is the
+ * list of every leave type.
  *
  * The value is a leave type id interpolated into a fixed internal path fragment — never a caller-supplied
  * URL, so there is no redirect a hand-crafted post could open.
@@ -101,6 +102,8 @@ function setupReturnFor(fd: FormData): string {
  *  · `assignmentLeaveTypeId` — Employee Assignment (who gets which table, the default table);
  *  · `embeddedReturnView=policy` beside `embeddedLeaveTypeId` — the leave type's "What they are entitled to" step,
  *    which is a step of the Leave Policy tab now.
+ *  · `tablesLeaveTypeId` — the leave type's Entitlement Table tab (a32e894e revision 4): the save returns to that
+ *    tab of the same leave type, not to the list of every leave type's tables.
  * Same rule as the set-up's: only a well-formed id, interpolated into a fixed internal path.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -112,19 +115,28 @@ function policyReturnFor(fd: FormData): string {
   const id = returnFor(fd);
   return fd.get('embeddedReturnView') === 'policy' && UUID.test(id) ? id : '';
 }
-function backTo(path: string, id: string, query: string): never {
-  // No revalidatePath (the frame-redraw ratchet): both pages are dynamic, so the redirect draws them fresh.
-  redirect(`${path}${path.includes('?') ? '&' : '?'}${query}#type-${id}`);
+function tablesReturnFor(fd: FormData): string {
+  const id = String(fd.get('tablesLeaveTypeId') ?? '').trim();
+  return UUID.test(id) ? id : '';
+}
+/** The Leave Configuration tab this form was typed on, for one leave type, or null for the other returns. */
+function leaveTabReturnFor(fd: FormData, message: { toast?: string; error?: string }): string | null {
+  const assignment = assignmentReturnFor(fd);
+  if (assignment) return leaveConfigTabHref(LEAVE_ASSIGNMENT_HREF, assignment, message);
+  const policy = policyReturnFor(fd);
+  if (policy) return leaveTypeScreenHref(policy, 'policy', message);
+  // `embeddedLeaveTypeId` ("+ New table" pressed on the leave type, `?returnTo=`) wins over the tab it is typed on.
+  const tables = returnFor(fd) ? '' : tablesReturnFor(fd);
+  return tables ? leaveConfigTabHref(ENTITLEMENT_TEMPLATES, tables, message) : null;
 }
 
 /** Success: back to the set-up or the embedded step if that is where the form was, otherwise the standalone screen. */
 function saved(fd: FormData, msg: string): never {
   const setup = setupReturnFor(fd);
   if (setup) okSetup(msg, setup);
-  const assignment = assignmentReturnFor(fd);
-  if (assignment) backTo(`/admin/leave-config/assignment?leaveType=${assignment}`, assignment, `toast=${encodeURIComponent(msg)}`);
-  const policy = policyReturnFor(fd);
-  if (policy) backTo('/admin/leave-config/policy', policy, `toast=${encodeURIComponent(msg)}`);
+  // No revalidatePath (the frame-redraw ratchet): these tabs are dynamic, so the redirect draws them fresh.
+  const tab = leaveTabReturnFor(fd, { toast: msg });
+  if (tab) redirect(tab);
   const embedded = returnFor(fd);
   if (embedded) okEntitlements(msg, embedded);
   okToast(ENTITLEMENT_TEMPLATES, msg);
@@ -134,10 +146,8 @@ function saved(fd: FormData, msg: string): never {
 function refused(fd: FormData, e: unknown): never {
   const setup = setupReturnFor(fd);
   if (setup) failSetup(e, setup);
-  const assignment = assignmentReturnFor(fd);
-  if (assignment) backTo(`/admin/leave-config/assignment?leaveType=${assignment}`, assignment, `error=${encodeURIComponent(publicErrorMessage(e))}`);
-  const policy = policyReturnFor(fd);
-  if (policy) backTo('/admin/leave-config/policy', policy, `error=${encodeURIComponent(publicErrorMessage(e))}`);
+  const tab = leaveTabReturnFor(fd, { error: publicErrorMessage(e) });
+  if (tab) redirect(tab);
   const embedded = returnFor(fd);
   if (embedded) failEntitlements(e, embedded);
   fail(ENTITLEMENT_TEMPLATES, e);

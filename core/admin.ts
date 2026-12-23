@@ -5313,10 +5313,12 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
       const [row] = await tx.select({ name: leaveType.name }).from(leaveType).where(eq(leaveType.id, p.id)).limit(1);
       throw new LeaveTypeReplacementInUseError(row?.name ?? '');
     }
-    await tx.update(leaveType).set({ archivedAt: p.archived ? sql`now()` : null }).where(eq(leaveType.id, p.id)).catch((e) => {
+    const changed = await tx.update(leaveType).set({ archivedAt: p.archived ? sql`now()` : null }).where(eq(leaveType.id, p.id)).returning({ id: leaveType.id }).catch((e) => {
       if (isUniqueViolation(e)) throw new DuplicateError('An active leave type with this code already exists — it cannot be unarchived.');
       throw e;
     });
+    // Deleted meanwhile, or never this organisation's: nothing changed, so nothing is recorded as changed.
+    if (changed.length === 0) throw new LeaveTypeGoneError();
     await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'leave-type', aggregateId: p.id, eventType: p.archived ? 'leave-type.archived' : 'leave-type.unarchived', actor: actorOf(ctx), payload: {} });
   });
 }

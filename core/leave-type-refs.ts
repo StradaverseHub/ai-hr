@@ -181,24 +181,3 @@ export const historyReferrers = (): LeaveTypeRef[] =>
 /** The referrers deleted with the type, in declaration order (children before parents). */
 export const configReferrers = (): LeaveTypeRef[] =>
   LEAVE_TYPE_REFERRERS.filter((r) => r.disposition === 'config' || r.disposition === 'configVersions');
-
-/**
- * The `inUse` predicate, as raw SQL, for a leave type identified by `idExpr`.
- *
- * ## What `inUse` MEANS changed with 4fdb69b2, deliberately
- *
- * It used to mean "anything at all points at this type". It now means "this type has HISTORY" — because
- * configuration no longer blocks a delete, it is cascaded. So the panel offers Delete exactly when the
- * delete will succeed, which is the whole point of both items. A type carrying only approval rules and
- * policies is now deletable and shows Delete; a type somebody has taken leave under shows Archive.
- *
- * `historyReferrers()` is the ONLY source of tables here. Both this and `deleteLeaveType`'s guard read it,
- * so they cannot disagree — which is the invariant `test/leave-type-referrers.test.ts` pins.
- *
- * `idExpr` is interpolated as a raw column reference (e.g. `leave_type.id`), never as user input.
- */
-export function leaveTypeInUseSqlText(idExpr: string): string {
-  return historyReferrers()
-    .map((r, i) => `exists (select 1 from ${r.table} r${i} where r${i}.${r.column} = ${idExpr})`)
-    .join('\n          or ');
-}

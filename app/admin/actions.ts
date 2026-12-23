@@ -194,7 +194,11 @@ import {
   okStatutorySetup,
   okToast,
   okEntitlements,
+  failEntitlements,
 } from './_redirects';
+import { LEAVE_POLICY_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
+import { LeaveTypeGoneError } from '@/core/leave-type-delete';
+import { leaveTypeRefusalText } from './leave-config/types/leave-type-refusals';
 
 // One path, one owner. `ORGANIZATION` is the constant okCompany/failCompany build on; the short local
 // alias is what the ~40 org-catalog actions below have always read, so nothing else in this file moves.
@@ -289,7 +293,7 @@ type Session = Awaited<ReturnType<typeof getSession>>;
 // TYPE screen, so a leave-type archive/delete used to land after two hops; the type screen moved to
 // `/admin/leave-config/types` in this commit and both stubs now point there, so the constant names the
 // screen directly. It is deliberately NOT folded into ENTITLEMENTS: the two differ, and the difference is
-// the `#type-<id>` anchor — okEntitlements returns to a SELECTED type, this returns to the list, which is
+// the leave type in the address — okEntitlements returns to ONE type's screen, this returns to the list, which is
 // the right destination for an action that just archived or deleted the type that was selected.
 const LEAVE = '/admin/leave-config/types';
 // 4b0e76ae — the managed Leave-Year table and its five create/edit/open/close/delete/opening-rule actions
@@ -796,7 +800,7 @@ export async function createLeaveTypeAction(formData: FormData) {
   }
   // 16282297 phase B — success continues into the new type's three-step set-up (Basic Leave Info → Entitlement
   // Tables → Review, app/admin/leave-config/types/setup). The step lives in the URL; leaving part-way keeps what was
-  // saved, and the type is on the list from this moment. Complete opens it on its tabs (#type-<id>).
+  // saved, and the type is on the list from this moment. Complete opens it on its own screen.
   revalidatePath(ENTITLEMENTS);
   redirect(leaveTypeSetupHref(created.id, 'basic'));
 }
@@ -993,7 +997,7 @@ export async function setLeaveTypeRulesAction(formData: FormData) {
     // r303 (05db6aa7) — the ERROR, not its message. `fail()` reads `.message` off what it is given, so passing
     // the string put `?error=undefined` in the URL and every refusal of this form (the rounding table's
     // row-by-row sentences included) reached the operator as the word "undefined".
-    if (e instanceof LeaveTypeRuleError) return fail(ENTITLEMENTS, e);
+    if (e instanceof LeaveTypeRuleError) return failEntitlements(e, id);
     throw e;
   }
   // bc36c768 — THE CATCH-UP, AFTER THE CONFIG WRITE HAS COMMITTED, never inside it.
@@ -2396,14 +2400,8 @@ export async function updateLeaveTypeAction(fd: FormData) {
   try {
     await updateLeaveType(s, params);
   } catch (e) {
-    // Edit Leave Type Code (a7194511): the identity/rename form lives on the Entitlements tab (the per-type
-    // config panel), so a failed save — e.g. the duplicate-code / statutory-lock validation — returns there so
-    // HR sees the error banner + toast without being bounced off the page. (No #type anchor here: fail() appends
-    // ?error=, and a fragment before the query string would swallow it.) Other sub-forms keep the LEAVE target.
-    // Stay-on-page keystone (b9dac2d1): the per-type config panel lives on the Entitlements tab, so EVERY
-    // sub-form save — not just identity/rename — must return there on failure with the error banner + toast,
-    // rather than bouncing HR to /admin/leave. (No #type anchor here: fail() appends ?error=, and a fragment
-    // before the query string would swallow it.)
+    // Stay-on-page keystone (a7194511, b9dac2d1): a refused save returns to the leave type's own screen with the
+    // error, so HR reads it where the form is. a32e894e revision 4 — the leave type is named in the address.
     //
     // 464b58e6 — A DRIVER ERROR IS NOT A MESSAGE FOR HR. fail() puts (e as Error).message straight into
     // ?error=, and drizzle wraps a failed statement as `Failed query: <the entire SQL>\nparams: …`
@@ -2415,25 +2413,23 @@ export async function updateLeaveTypeAction(fd: FormData) {
     // failure itself, which still stops the save and still says so.
     if (e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError) {
       const payroll = await getTranslations('payrollLeaveFollowup');
-      fail(ENTITLEMENTS, new Error(payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed')));
+      failEntitlements(new Error(payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed')), leaveTypeId);
     }
     const raw = e instanceof Error ? e.message : String(e);
     if (raw.startsWith('Failed query:')) {
       console.error('updateLeaveTypeAction — database error while saving a leave type:', e);
       const tErr = await getTranslations('admin.leave');
-      fail(ENTITLEMENTS, new Error(tErr('saveDatabaseError')));
+      failEntitlements(new Error(tErr('saveDatabaseError')), leaveTypeId);
     }
-    fail(ENTITLEMENTS, e);
+    failEntitlements(e, leaveTypeId);
   }
   // Stay-on-page keystone (b9dac2d1): on ANY successful sub-form save, stay on the Entitlements config panel,
-  // surface a success toast, and preserve the #type-<id> anchor so the edited row re-expands and stays in view
+  // surface a success toast, and name the leave type in the address so its own screen is drawn again
   // (requirement: "display a success message and remain on the current page without redirecting"). The
   // identity/rename save keeps its own leave-type-specific toast; all other sub-forms get the generic "saved".
   const t = await getTranslations('admin.leave');
   revalidatePath(ENTITLEMENTS);
-  redirect(
-    `${ENTITLEMENTS}?toast=${encodeURIComponent(t(touchIdentity ? 'codeSavedToast' : 'savedToast'))}#type-${leaveTypeId}`,
-  );
+  redirect(leaveTypeScreenHref(leaveTypeId, 'type', { toast: t(touchIdentity ? 'codeSavedToast' : 'savedToast') }));
 }
 /**
  * 3ac01b97 (owner-approved plan) — THE ONE SAVE OF A LEAVE TYPE TAB.
@@ -2567,49 +2563,62 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
   return { ok: true, saved: commands.length };
 }
 
-export async function archiveLeaveTypeAction(fd: FormData) {
-  const s = await getSession();
-  // 9fc1a7ab — "Make active" on the Leave Policy tab's Review & Activate posts here too, and returns there (on the same
-  // leave type) so a refusal is read beside the checks that explain it. Every other caller keeps today's return.
-  const id = String(fd.get('id'));
-  if (fd.get('returnTo') === 'policy') {
-    const anchor = /^[0-9a-f-]{36}$/i.test(id) ? `#type-${id}` : '';
-    try { await archiveLeaveType(s, { id, archived: archived(fd) }); } catch (e) {
-      redirect(`/admin/leave-config/policy?error=${encodeURIComponent(publicErrorMessage(e))}${anchor}`);
-    }
-    redirect(`/admin/leave-config/policy${anchor}`);
+/** What the leave type's switch, Duplicate and Delete get back: they stay where they are and say what happened. */
+export type LeaveTypeActionResult = { ok: true; navigate?: string } | { ok: false; error: string };
+
+/**
+ * The Active / Inactive switch of a leave type (a32e894e revision 4), on the list and in the leave type's header.
+ *
+ * It answers with a value and never redirects: the switch moves when the save is accepted and stays, with the reason, when
+ * it is refused. The one caller that navigates is "Make active" on Leave Policy › Review & Activate (`returnTo=policy`,
+ * 9fc1a7ab), a plain form: it returns to the same leave type there, so a refusal is read beside the checks that explain it.
+ */
+export async function archiveLeaveTypeAction(fd: FormData): Promise<LeaveTypeActionResult> {
+  const s = await requireAdmin();
+  const id = leaveTypeIdFrom(fd.get('id'));
+  let error: string | null = null;
+  try {
+    if (!id) throw new LeaveTypeGoneError();
+    await archiveLeaveType(s, { id, archived: archived(fd) });
+  } catch (e) {
+    error = await leaveTypeRefusalText(e);
   }
-  try { await archiveLeaveType(s, { id, archived: archived(fd) }); } catch (e) { fail(LEAVE, e); }
-  ok(LEAVE);
+  if (fd.get('returnTo') === 'policy') redirect(leaveConfigTabHref(LEAVE_POLICY_HREF, id, error ? { error } : undefined));
+  return error ? { ok: false, error } : { ok: true };
 }
 /**
- * 9fc1a7ab (Stage 1) — "Duplicate as new leave type". Copies the source type's settings and entitlement tables (never
- * balances or history) into a new, INACTIVE type and opens it on the Leave Policy tab, where Review & Activate says
- * what is left to do before it is made active. requireAdmin, like every other leave type command here; the service
- * runs under the session's tenant and row-level security. Redirects without revalidating (FUTURE-BUILD-CONTRACT rule
- * 4): the target page is rendered fresh by the navigation itself.
+ * 9fc1a7ab (Stage 1) — DUPLICATE. Copies the source type's settings and entitlement tables (never balances or history)
+ * into a new, INACTIVE type and opens it on its Leave Policy tab, where Review & Activate says what is left to do before
+ * it is made active. requireAdmin, like every other leave type command here; the service runs under the session's tenant
+ * and row-level security. a32e894e revision 4: it answers with where to go, so a refused code or name is read in the
+ * dialog that asked for it.
  */
-export async function duplicateLeaveTypeAction(fd: FormData) {
+export async function duplicateLeaveTypeAction(fd: FormData): Promise<LeaveTypeActionResult> {
   const s = await requireAdmin();
-  const sourceId = String(fd.get('sourceId') ?? '');
-  const sourceRef = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sourceId) ? sourceId : '';
   let created: { id: string; tablesCopied: number };
   try {
     created = await duplicateLeaveType(s, {
-      sourceId,
+      sourceId: String(fd.get('sourceId') ?? ''),
       code: String(fd.get('code') ?? ''),
       name: String(fd.get('name') ?? ''),
     });
   } catch (e) {
-    redirect(`${LEAVE}?duplicate=${sourceRef}&error=${encodeURIComponent(publicErrorMessage(e))}${sourceRef ? `#type-${sourceRef}` : ''}`);
+    return { ok: false, error: await leaveTypeRefusalText(e) };
   }
   const t = await getTranslations('admin.leaveConfigTypes.duplicate');
-  redirect(`/admin/leave-config/policy?toast=${encodeURIComponent(t('done', { tables: created!.tablesCopied }))}#type-${created!.id}`);
+  return { ok: true, navigate: leaveTypeScreenHref(created.id, 'policy', { toast: t('done', { tables: created.tablesCopied }) }) };
 }
-export async function deleteLeaveTypeAction(fd: FormData) {
+/** Delete, after its prompt (a32e894e revision 4). The service asks the delete rule again under the configuration lock. */
+export async function deleteLeaveTypeAction(fd: FormData): Promise<LeaveTypeActionResult> {
   const s = await requireAdmin();
-  try { await deleteLeaveType(s, { id: String(fd.get('id')) }); } catch (e) { fail(LEAVE, e); }
-  ok(LEAVE);
+  const id = leaveTypeIdFrom(fd.get('id'));
+  try {
+    if (!id) throw new LeaveTypeGoneError();
+    await deleteLeaveType(s, { id });
+  } catch (e) {
+    return { ok: false, error: await leaveTypeRefusalText(e) };
+  }
+  return { ok: true, navigate: LEAVE };
 }
 
 // ADR-0033 33-4 — run the TOIL expiry sweep for today (manual; a scheduled job will do this later).

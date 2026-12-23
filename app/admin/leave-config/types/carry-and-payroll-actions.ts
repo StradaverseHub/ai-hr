@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/authz';
 import { publicErrorMessage } from '@/lib/public-error';
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
-import { LEAVE_PAYROLL_IMPACT_HREF } from '@/lib/leave-configuration-tabs';
+import { LEAVE_PAYROLL_IMPACT_HREF, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { setLeaveTypeUnpaidPayItem } from '@/core/leave-unpaid-pay-item';
 import { cancelTableCarry, confirmTableCarry } from '@/core/table-carry';
 
@@ -24,7 +24,7 @@ const idOf = (fd: FormData) => {
   const id = String(fd.get('leaveTypeId') ?? '').trim();
   return UUID.test(id) ? id : '';
 };
-const payrollBack = (id: string, q: string): never => redirect(`${LEAVE_PAYROLL_IMPACT_HREF}&${q}#type-${id}`);
+const payrollBack = (id: string, message: { toast?: string; error?: string }): never => redirect(leaveTypeScreenHref(id, 'payroll', message));
 const tablesBack = (id: string, q: string): never =>
   redirect(`${ENTITLEMENT_TEMPLATES}?leaveType=${id}&carryCompare=1&${q}#table-carry-compare`);
 
@@ -36,9 +36,9 @@ export async function setLeaveTypeUnpaidPayItemAction(formData: FormData) {
   try {
     await setLeaveTypeUnpaidPayItem(s, { leaveTypeId: id, payItemId });
   } catch (e) {
-    payrollBack(id, `error=${encodeURIComponent(publicErrorMessage(e))}`);
+    payrollBack(id, { error: publicErrorMessage(e) });
   }
-  payrollBack(id, `toast=${encodeURIComponent(payItemId ? 'Saved the unpaid leave pay item' : 'Cleared the unpaid leave pay item')}`);
+  payrollBack(id, { toast: payItemId ? 'Saved the unpaid leave pay item' : 'Cleared the unpaid leave pay item' });
 }
 
 export async function confirmTableCarryAction(formData: FormData) {
