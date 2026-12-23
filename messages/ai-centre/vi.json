@@ -2796,6 +2796,10 @@
         "removeConfirm": "Xóa câu hỏi đã lưu này khỏi {team}?",
         "removeYes": "Xóa câu hỏi đã lưu",
         "runNamed": "Chạy câu hỏi đã lưu: {instruction}",
+        "chat": {
+          "title": "Câu hỏi đã lưu của nhóm bạn",
+          "help": "AI Centre trả lời từng câu chỉ bằng các công cụ bạn vốn đã được dùng."
+        },
         "run": {
           "label": "Chạy",
           "running": "AI Centre đang trả lời…",

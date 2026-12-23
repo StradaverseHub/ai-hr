@@ -25,7 +25,12 @@
  * authority, one statement that reads the team's asks, the write and its event (an unchanged edit writes and records
  * nothing). readSavedAsk is what Run reads: nothing while off; else one read-only transaction, one statement, under the
  * table's row security (a group administrator, or a member of the team). Nothing here reaches a model: Run itself is an
- * Ask turn (app/assistant/turn-stream.ts askFromSavedAsk). */
+ * Ask turn (app/assistant/turn-stream.ts askFromSavedAsk).
+ *
+ * P4-5, saved asks for the team's people (owner, 22 December 2026: group administrators build them, the team's people run
+ * them). readMemberSavedAsks is what the floating chat lists: nothing while off; else one read-only transaction, one
+ * statement, under the same row security, keeping only the teams whose people include the caller as the database names
+ * them. It takes no lock and writes nothing. */
 import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../../db/client';
@@ -283,4 +288,30 @@ export async function readSavedAsk(ctx:SessionContext,companyIds:readonly string
    where team.tenant_id=${ctx.tenantId}::uuid and team.id=${team}::uuid and team.archived_at is null and entry->>'id'=${id}
    limit 1`),{readOnlySnapshot:true});
  return row?savedAsksOf([row.ask])[0]??null:null;
+}
+
+// ── P4-5, saved asks for the team's people ───────────────────────────────────────────────────────────────────
+
+/** P4-5: one own team's saved asks, as one of its people sees them in the floating chat. */
+export type MemberTeamAsks=Readonly<{teamId:string;teamName:string;asks:readonly SavedAsk[]}>;
+const NO_MEMBER_ASKS:readonly MemberTeamAsks[]=Object.freeze([]);
+
+/** The saved asks of the active teams the caller is on, teams in name order, for the floating chat (app/assistant/
+ * launcher-actions.ts savedAsksForChatAction). Nothing while off, and nothing for a call with no login or an agent's.
+ * One read-only transaction and one statement, with no lock: the table's row security shows a team only within the
+ * caller's tenant, to its people or a group administrator, and the statement keeps only the teams whose people include
+ * the caller as the database names them (app.current_user_id()), so a group administrator, too, lists here only the teams
+ * they are on. A team with no ask left is not listed. At most MAX_OWN_TEAMS teams of MAX_SAVED_ASKS asks each; their
+ * tools as the rules admit them now. Run reads the ask again as the person who presses it (readSavedAsk). */
+export async function readMemberSavedAsks(ctx:SessionContext,companyIds:readonly string[]):Promise<readonly MemberTeamAsks[]>{
+ if(!ownTeamsOn(companyIds)||!ctx.userId||ctx.agent)return NO_MEMBER_ASKS;
+ const rows=await withTenant(ctx,tx=>tx.execute<{id:string;name:string;asks:unknown}>(sql`select team.id::text as id,team.name,team.asks
+   from public.ai_own_team team
+   where team.tenant_id=${ctx.tenantId}::uuid and team.archived_at is null and jsonb_array_length(team.asks)>0
+    and team.members @> (select jsonb_build_array(jsonb_build_object('appUserId',app.current_user_id()::text)))
+   order by lower(team.name),team.id limit ${MAX_OWN_TEAMS}`),{readOnlySnapshot:true});
+ return Object.freeze(rows.flatMap(row=>{
+  const asks=savedAsksOf(row.asks);
+  return asks.length?[Object.freeze({teamId:row.id,teamName:row.name,asks})]:[];
+ }));
 }

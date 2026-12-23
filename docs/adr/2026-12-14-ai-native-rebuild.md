@@ -3259,3 +3259,40 @@ an Ask turn. Migration 10510. No schedule, agent, planner or new card kind.
   statements each, in 3 transactions (the session, the company context and the write).
 - Still pending: scheduled or agent-run customer skills, which need the model planner and the owner's separate approval;
   a team's loops running as that team.
+
+### P4-5 Saved asks for team members
+
+Owner, 22 December 2026: group administrators build saved asks (P4-4) and the team's people run them; "ship, members
+next". A person on an own team now sees their teams' saved asks in the floating chat on every page and presses Run
+there. The Teams page stays the group administrators' surface, unchanged. No migration, contract, field, purpose,
+transform or provider data.
+
+- **Who sees what.** The list holds the saved asks of the active teams whose people include the signed-in person,
+  within their own tenant, teams in name order, at most 20 teams of 10 asks (`core/teams/own-teams.ts`
+  `readMemberSavedAsks`). The database keeps everyone else out: the statement runs under the table's row security
+  (10500 `ai_own_team_read`: the caller's tenant, and a group administrator or a person on the team), and it adds its own
+  condition that the caller is on the team, so a group administrator also lists only the teams they are on. A team with
+  no ask, an archived team and a team the person is not on are not listed. A login of the tenant on no team, and a
+  member of another tenant's team, list nothing of the tenant's, and row security alone returns them no row of it
+  (`test/saved-asks-members-db.test.ts`). No agent session lists anything.
+- **Run.** Run in the chat calls the Teams page's Run (`runSavedAskAction`) as it is: the same company, the same
+  re-read of the ask under row security, the same narrowed tool session and the same Ask turn. Someone not on the team
+  is told "This saved ask was removed, or you are not on its team." with no provider call. The first provider request
+  of a Run from the chat is byte-for-byte the first request of the same question typed in the floating chat (the same
+  system text, the same five fixed tools). The answer is drawn below the ask, as on the Teams page, and is not a chat
+  turn: it is not stored in the chat and is gone when the window closes.
+- **Switches.** Nothing is listed while `AIHR_OWN_TEAMS_COMPANIES` or `AIHR_ASK_EVERY_PAGE_COMPANIES` lists no company
+  or holds a malformed entry, and then nothing is read. Nothing is listed while the two settings do not both list the
+  chat's company or `ask_page_turn_v1` is not approved (the company Run takes, `savedAskRunCompany`). Any failure of the
+  list draws nothing: the chat works as before, with no error, Busy or timeout page.
+- **Read budget.** Opening a page reads nothing more: the list is read when the floating chat opens, once per opening
+  (`components/assistant/chat-saved-asks.tsx`). Measured on run 51082610952: the list sends 8 statements in 3
+  transactions (the session 4 in 1, the chat's company 2 in 1, the member read 2 in 1: the identity statement and one
+  select), with no lock; 0 statements while either setting is off. The member read's plan on the fixture took 0.16 ms to
+  execute. It is bounded by the tenant and the 20-team limit, as the Teams page's own read is. Run from the chat sends
+  what the Teams page's Run sends: the typed question 171 statements in 27 transactions, Run 173 in 28, the saved-ask
+  read 2 in 1. Run takes exactly the locks the typed question takes and no other.
+- **Text.** Two new strings under `aiCentre.teams.asks.chat` in the six AI Centre catalogues: the list's title and its
+  one help line. The tools line, Run, the running state and the refusals are P4-4's.
+- **AI digest.** No file in the AI provider-data source closure changed (`core/teams`, `app/` and `components/` are
+  outside it); the manifests need no regeneration for this slice.

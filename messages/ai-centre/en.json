@@ -2796,6 +2796,10 @@
         "removeConfirm": "Remove this saved ask from {team}?",
         "removeYes": "Remove saved ask",
         "runNamed": "Run saved ask: {instruction}",
+        "chat": {
+          "title": "Saved asks from your teams",
+          "help": "AI Centre answers each one with only the tools you can already use."
+        },
         "run": {
           "label": "Run",
           "running": "AI Centre is answering…",
