@@ -17538,7 +17538,8 @@
       },
       "who": {
         "title": "Chọn những ai thuộc lần chạy này",
-        "introPick": "Tìm nhân viên rồi thêm vào, hoặc dán Mã nhân viên của họ."
+        "introPick": "Tìm nhân viên rồi thêm vào, hoặc dán Mã nhân viên của họ.",
+        "notRecognised": "Không nhận ra {count, number} Mã nhân viên đã dán. Hãy sửa hoặc xóa ở bước 2 để tiếp tục."
       },
       "count": {
         "title": "Số lượng nhân viên",

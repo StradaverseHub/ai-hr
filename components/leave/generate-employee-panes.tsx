@@ -11,7 +11,7 @@
  * THEY HOLD STILL. While a new answer is worked out the last one stays, dimmed; the words that say so, the figures and the
  * list each keep one height, whatever they hold.
  */
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePagedRows } from '@/components/leave/generate-rows';
 import { PagedSearchBox, PagedSearchPager } from '@/components/paged-search';
@@ -29,10 +29,15 @@ export const codeAndPosition = (e: { employeeCode: string | null; position: stri
 /** What the screen knows about the rehearsal of what HR has chosen now. */
 export type RehearsalState = 'ready' | 'pending' | 'failed';
 
-/** Said wherever a rehearsal failed, with the way to ask again. */
-export function RehearsalFailed({ onRetry }: { onRetry: () => void }) {
+/**
+ * Said wherever a rehearsal failed: what to correct, or the way to ask again. The engine refuses a whole run that names somebody
+ * who is not an employee (test/r289-paste-employee-code.test.ts), so with such a reference asking again cannot help.
+ */
+export function RehearsalFailed({ notRecognised, onRetry }: { notRecognised: number; onRetry: () => void }) {
   const t = useTranslations('admin.leave');
+  const tGenerate = useTranslations('admin.leaveGenerate');
   const tPage = useTranslations('components.pagedSearch');
+  if (notRecognised > 0) return <span className="text-destructive">{tGenerate('who.notRecognised', { count: notRecognised })}</span>;
   return (
     <span className="text-destructive">
       {t('generateMatchedUnknown')}{' '}
@@ -48,7 +53,7 @@ export function EmployeeCount({
   year,
   figures,
   state,
-  onRetry,
+  failed,
   className,
 }: {
   mode: 'criteria' | 'individual';
@@ -56,7 +61,8 @@ export function EmployeeCount({
   /** The last answer for this selection method; null when there is none yet. */
   figures: GenerationFigures | null;
   state: RehearsalState;
-  onRetry: () => void;
+  /** What is said when it failed. */
+  failed: ReactNode;
   className?: string;
 }) {
   const tCount = useTranslations('admin.leaveGenerate.count');
@@ -90,7 +96,7 @@ export function EmployeeCount({
         </dl>
       </div>
       <p role="status" className="min-h-10 text-sm text-muted-foreground">
-        {state === 'failed' ? <RehearsalFailed onRetry={onRetry} /> : state === 'pending' ? t('adjustmentsMatchedPending') : null}
+        {state === 'failed' ? failed : state === 'pending' ? t('adjustmentsMatchedPending') : null}
       </p>
     </section>
   );

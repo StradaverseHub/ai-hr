@@ -33,10 +33,6 @@ describe.each([...locales])('the words of the screen in %s', (locale) => {
       .toEqual(Object.fromEntries(Object.entries(english).map(([key, message]) => [key, places(message)])));
   });
 
-  it.runIf(locale !== 'en')('are translated, not left in English', () => {
-    expect(Object.keys(words).filter((key) => words[key] === english[key])).toEqual([]);
-  });
-
   it('read as words for none, one and many', () => {
     const problems: string[] = [];
     const t = createTranslator({ locale, messages: { screen: admin.leaveGenerate }, namespace: 'screen', onError: (e) => problems.push(e.message) });
@@ -53,4 +49,9 @@ describe.each([...locales])('the words of the screen in %s', (locale) => {
   it('name the button of step 4 as the button does', () => {
     expect(words['confirm.intro']).toContain((admin.leave as Record<string, string>).generateButton);
   });
+});
+
+it.each(locales.filter((locale) => locale !== 'en'))('the words of the screen in %s are translated, not left in English', (locale) => {
+  const words = flat(read(locale).leaveGenerate);
+  expect(Object.keys(words).filter((key) => words[key] === english[key])).toEqual([]);
 });

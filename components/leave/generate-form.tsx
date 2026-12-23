@@ -225,10 +225,11 @@ export function GenerateForm({
     process: { title: tGenerate('confirm.title'), intro: tGenerate('confirm.intro') },
   };
 
+  const failed = <RehearsalFailed notRecognised={mode === 'individual' ? pick.unmatched.length : 0} onRetry={again} />;
   /** Steps 3 and 4 while there is no answer to what the form holds now. */
   const waiting = (
     <p role="status" className="min-h-10 text-sm text-muted-foreground">
-      {state === 'failed' ? <RehearsalFailed onRetry={again} /> : t('adjustmentsMatchedPending')}
+      {state === 'failed' ? failed : t('adjustmentsMatchedPending')}
     </p>
   );
   const reviewNotice = (testId: string) =>
@@ -368,7 +369,7 @@ export function GenerateForm({
                 year={Number(year)}
                 figures={last?.figures ?? null}
                 state={state}
-                onRetry={again}
+                failed={failed}
                 className={cn(mode === 'individual' && 'max-w-md')}
               />
               {mode === 'criteria' ? <MatchedEmployees employees={last?.result.employees ?? null} state={state} onRetry={again} /> : null}

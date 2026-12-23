@@ -198,9 +198,22 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     page.on('pageerror', (e) => browserErrors.push(String(e).slice(0, 400)));
     return { context, cookie, page };
   };
-  const shot = async (page: Page, name: string, fullPage = false) => {
+  /** `whole`: the app scrolls inside its frame, so the window is made as tall as the page for the picture, and put back. */
+  const shot = async (page: Page, name: string, whole = false) => {
     await atRest(page);
-    await page.screenshot({ path: join(evidence, `ae9af453-${name}.png`), fullPage, caret: 'initial' });
+    const size = page.viewportSize()!;
+    const more = whole ? await page.evaluate(() => {
+      for (let el = document.querySelector('main') as HTMLElement | null; el; el = el.parentElement) {
+        if (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight) return el.scrollHeight - el.clientHeight;
+      }
+      return 0;
+    }) : 0;
+    if (more) {
+      await page.setViewportSize({ width: size.width, height: size.height + more });
+      await atRest(page);
+    }
+    await page.screenshot({ path: join(evidence, `ae9af453-${name}.png`), fullPage: whole, caret: 'initial' });
+    if (more) await page.setViewportSize(size);
   };
   const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const drawerOf = (page: Page) => page.getByRole('dialog');
@@ -294,12 +307,15 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
       await expect.poll(() => choices.getByRole('checkbox').count(), { timeout: 30_000 }).toBe(1);
     }, LISTS);
     await still('and tick them', async () => { await choices.getByRole('checkbox').first().click(); await matched(page, 2); }, LISTS);
+    // The engine refuses a run that names somebody who is not an employee; the screen says which, and what to do.
     await still('paste three, one wrong', async () => {
       await picker.locator('textarea').fill(`${codes.join(', ')}, NOBODY-1`);
       await picker.getByText(PICKER.pasteUnmatched.replace('{list}', 'NOBODY-1')).waitFor();
-      await matched(page, 4);
+      await page.getByTestId('generate-employee-count').getByText('1 pasted Employee ID is not recognised.').waitFor();
     }, LISTS);
-    await shot(page, `06-step2-picked-${device}`, true);
+    await shot(page, `06-step2-pasted-wrong-${device}`, true);
+    await still('correct the pasted list', async () => { await picker.locator('textarea').fill(codes.join(', ')); await matched(page, 4); }, LISTS);
+    await shot(page, `07-step2-picked-${device}`, true);
     await still('back to the filters', async () => { await method(L.adjustmentsByCriteria).click(); await matched(page, 27); }, METHOD);
     await tick(page, company(page).locator('button').first(), company(page), 'Acme Sdn Bhd');
     await matched(page, 30);

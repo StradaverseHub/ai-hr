@@ -30,7 +30,7 @@ The Earning Method is Monthly Accrual, Daily Accrual or Yearly Accrual. Monthly 
 [Generate Entitlement](/admin/leave-config/generate) gives employees their leave for a leave year in four steps. You can go to any step at any time, and nothing is written until you press Generate Entitlement on the last one.
 
 1. Leave Selection. Choose the leave year, then the leave types. With no leave type chosen, the run covers every leave type that has entitlement set up.
-2. Employee Selection. By Criteria covers everyone who matches the filters on 1 January or on the later date shown, and with no filter it covers every employee. Pick Individually takes the people you search for or paste by Employee ID. Employee count shows how many will get new entitlement, already have it, or need a review.
+2. Employee Selection. By Criteria covers everyone who matches the filters on 1 January or on the later date shown, and with no filter it covers every employee. Pick Individually takes the people you search for or paste by Employee ID; correct or remove any Employee ID that is not recognised before you go on. Employee count shows how many will get new entitlement, already have it, or need a review.
 3. Validation & Preview. This is a rehearsal of the same calculation. Click a card to see only those employees, and Show details for the full calculation of one employee. Each reason says what to fix and links to it.
 4. Process. Read the summary, then press Generate Entitlement. The run continues in the background. An employee already granted for the year is skipped, so running it again is safe.
 

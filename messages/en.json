@@ -17538,7 +17538,8 @@
       },
       "who": {
         "title": "Choose who this run covers",
-        "introPick": "Search for employees and add them, or paste their Employee IDs."
+        "introPick": "Search for employees and add them, or paste their Employee IDs.",
+        "notRecognised": "{count, plural, one {# pasted Employee ID is not recognised. Correct or remove it in step 2 to go on.} other {# pasted Employee IDs are not recognised. Correct or remove them in step 2 to go on.}}"
       },
       "count": {
         "title": "Employee count",

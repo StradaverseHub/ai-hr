@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { LeaveGenerationResult } from '../core/leave-generation';
 import {
-  DANIEL, IRWIN, L, NADIA, PICKER, answerOf, figures, hidden, line, mountGenerate, openStep, pasteBox, person, pickMethod, section,
+  DANIEL, IRWIN, L, NADIA, PICKER, answerOf, figures, generateButton, hidden, line, mountGenerate, openStep, pasteBox, person, pickMethod, section,
   settled, stubServer, type StubServer,
 } from './helpers/generate-form';
 
@@ -89,6 +89,31 @@ describe('9e2b2778 r2 · step 2, Pick individually', () => {
     expect(screen.getByText(PICKER.pasteUnmatched.replace('{list}', 'ghost-ref'))).toBeTruthy();
     await settled();
     expect(server.last().employmentIds).toEqual([NADIA, IRWIN, 'ghost-ref']);
+  });
+
+  it('ae9af453: a reference nobody has stops the run, as the engine does, and the screen says what to correct, not to try again', async () => {
+    const { user } = await openPick();
+    await settled();
+    server.preview.mockRejectedValueOnce(new Error('invalid input syntax for type uuid: "ghost-ref"'));
+    await user.click(pasteBox());
+    await user.paste('EMP-0008, ghost-ref');
+    const said = '1 pasted Employee ID is not recognised. Correct or remove it in step 2 to go on.';
+    const count = () => within(screen.getByTestId('generate-employee-count'));
+    expect(await count().findByText(said)).toBeTruthy();
+    expect(count().queryByRole('button', { name: 'Try again' })).toBeNull();
+    for (const key of ['validate', 'process'] as const) {
+      await openStep(user, key);
+      expect(within(section(key)).getByText(said), key).toBeTruthy();
+    }
+    expect(generateButton()!.disabled).toBe(true);
+
+    await openStep(user, 'employees');
+    await user.clear(pasteBox());
+    await user.click(pasteBox());
+    await user.paste('EMP-0008');
+    await waitFor(() => expect(server.last().employmentIds).toEqual([IRWIN]));
+    await settled();
+    expect(screen.queryByText(said)).toBeNull();
   });
 
   it('while a pasted list is being read nothing is rehearsed and nothing can be started', async () => {

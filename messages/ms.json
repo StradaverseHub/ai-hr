@@ -17538,7 +17538,8 @@
       },
       "who": {
         "title": "Pilih siapa yang diliputi larian ini",
-        "introPick": "Cari pekerja dan tambahkan mereka, atau tampal ID Pekerja mereka."
+        "introPick": "Cari pekerja dan tambahkan mereka, atau tampal ID Pekerja mereka.",
+        "notRecognised": "{count, number} ID Pekerja yang ditampal tidak dikenali. Betulkan atau buang dalam langkah 2 untuk meneruskan."
       },
       "count": {
         "title": "Bilangan pekerja",
