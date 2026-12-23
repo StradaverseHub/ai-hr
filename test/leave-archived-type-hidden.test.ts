@@ -272,9 +272,14 @@ describe('ec991c2a — which surface asks for which answer, pinned across both f
     // The item is explicit that an inherited default is how this defect comes back. Both self-service
     // balance reads state the answer they want rather than relying on `leaveBalances`' default.
     // The old dashboard's own leave card was the second such caller; it was retired with the dashboard (12 Nov 2026).
-    expect(read('../app/leave/page.tsx')).toContain('includeArchived: false');
-    // …and it does not opt out of the archived gate.
-    expect(read('../app/leave/page.tsx')).not.toContain('includeArchived: true');
+    // Leave Request asks in its loader (r397), its dashboard's balances in core/my-leave.ts, and Replacement Credit
+    // Request, which took the credit form over (c507f512), on its own page.
+    expect(read('../app/leave/my-leave-data.ts')).toContain('listLeaveTypes(session, { locale, includeArchived: false })');
+    expect(read('../core/my-leave.ts')).toContain('leaveBalances(ctx, employmentId, locale, { includeArchived: false }');
+    expect(read('../app/leave/credit/page.tsx')).toContain('listLeaveTypes(session, { locale, includeArchived: false })');
+    // …and none of them opts out of the archived gate.
+    for (const file of ['../app/leave/page.tsx', '../app/leave/my-leave-data.ts', '../app/leave/credit/page.tsx'])
+      expect(read(file), file).not.toContain('includeArchived: true');
   });
 
   it('the shared-pool summer is the ONE self-service caller that opts out, and says why', () => {
