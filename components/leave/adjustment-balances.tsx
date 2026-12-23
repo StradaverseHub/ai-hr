@@ -11,8 +11,8 @@ import type { ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { PagedSearchBox, PagedSearchPager, type PagedSearch } from '@/components/paged-search';
 import { tableAmountCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
-import { dayPluralCategory, formatDays } from '@/lib/day-format';
-import { signedDays } from '@/lib/leave-adjustment-list';
+import { dayPluralCategory } from '@/lib/day-format';
+import { balanceDays, signedDays } from '@/lib/leave-adjustment-list';
 import { cn } from '@/lib/utils';
 
 export type BalanceLine = {
@@ -27,6 +27,8 @@ export type BalanceLine = {
 };
 
 const ROW_HEIGHT = 56;
+/** The padding is ours in every theme: one that pads the tables of a page more would make a row taller than the place kept. */
+const cellCls = 'px-3 py-1!';
 
 export function AdjustmentBalances({
   list,
@@ -73,25 +75,25 @@ export function AdjustmentBalances({
           <tbody className={tbodyCls}>
             {lines.map((line) => (
               <tr key={line.id} style={{ height: ROW_HEIGHT }}>
-                <td className="px-3 py-1">
+                <td className={cellCls}>
                   <span className="block truncate" title={line.name}>{line.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">{line.employeeCode}</span>
                 </td>
                 {severalTypes ? (
-                  <td className="px-3 py-1">
+                  <td className={cellCls}>
                     <span className="line-clamp-2" title={line.leaveType}>{line.leaveType}</span>
                   </td>
                 ) : null}
-                <td className={cn('px-3 py-1', tableAmountCls)}>{formatDays(line.previous)}</td>
-                <td className={cn('px-3 py-1', tableAmountCls, line.adjustment === null && 'whitespace-normal text-muted-foreground')}>
+                <td className={cn(cellCls, tableAmountCls)}>{balanceDays(line.previous)}</td>
+                <td className={cn(cellCls, line.adjustment === null ? 'text-right text-muted-foreground' : tableAmountCls)}>
                   {line.adjustment === null ? tBalances('skipped') : signedDays(line.adjustment)}
                 </td>
-                <td className={cn('px-3 py-1 font-semibold', tableAmountCls)}>{formatDays(line.next)}</td>
+                <td className={cn(cellCls, 'font-semibold', tableAmountCls)}>{balanceDays(line.next)}</td>
               </tr>
             ))}
             {empty ? (
               <tr style={{ height: ROW_HEIGHT }}>
-                <td colSpan={columns} className="px-3 py-1 text-muted-foreground">
+                <td colSpan={columns} className={cn(cellCls, 'text-muted-foreground')}>
                   {query ? tBalances('noMatch', { query }) : tBalances('none')}
                 </td>
               </tr>

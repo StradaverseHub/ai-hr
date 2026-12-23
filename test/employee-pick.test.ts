@@ -110,18 +110,35 @@ describe('searching for employees to pick', () => {
     });
   });
 
-  it('… and, where that administrator also manages somebody elsewhere, that person too: what row security shows, no more', async () => {
+  it('… and, where that administrator also manages somebody they are not the administrator of, that person too: what row security shows, no more', async () => {
+    const third = await addCompany('Fictional Third Sdn Bhd');
+    const under = await addCompany('Fictional Under Second Sdn Bhd');
+    await owner.db.update(schema.company).set({ parentCompanyId: second.companyId }).where(eq(schema.company.id, under.companyId));
+    await hire('hafiz', 'Fictional Hafiz', 'THI-0001', third);
+    await hire('jaya', 'Fictional Jaya', 'UND-0001', under);
+    // Devi works in the second company, and is the administrator of the third one only.
     const [{ personId }] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, id.devi));
-    const ctx = await hrWho(personId, second.companyId);
-    expect((await everyPick(ctx)).map((e) => e.id)).not.toContain(id.badrul);
-    await owner.db.insert(schema.reportingLine).values({
-      tenantId: b.tenantId, managerEmploymentId: id.devi, subordinateEmploymentId: id.badrul, lineType: 'administrative', validFrom: '2020-01-01',
+    const ctx = await hrWho(personId, third.companyId);
+    const manages = (subordinateEmploymentId: string) => owner.db.insert(schema.reportingLine).values({
+      tenantId: b.tenantId, managerEmploymentId: id.devi, subordinateEmploymentId, lineType: 'administrative', validFrom: '2020-01-01',
     });
-    const found = (await everyPick(ctx)).map((e) => e.id);
-    expect(found).toEqual(expect.arrayContaining([id.devi, id.elena, id.twinB, id.badrul]));
-    expect(found.sort()).toEqual((await listEmployeePickOptions(ctx)).map((e) => e.id).sort());
-    expect(found).not.toContain(id.aina);
-    expect((await resolvePastedEmployees(ctx, 'EMP-0011 EMP-0008')).employees.map((e) => e.id)).toEqual([id.badrul]);
+    /** The picker's answer, by name, which has to be the answer of the list a save is checked against, itself under row security
+     *  alone. */
+    const answer = async () => {
+      const found = (await everyPick(ctx)).map((e) => e.id).sort();
+      expect(found).toEqual((await listEmployeePickOptions(ctx)).map((e) => e.id).sort());
+      return found.map((one) => Object.keys(id).find((key) => id[key] === one) ?? one).sort();
+    };
+    // The employees of the company they administer, and themselves.
+    expect(await answer()).toEqual(['devi', 'hafiz']);
+    // Somebody who manages anybody also sees their own department: Elena and Twin B. A reporting line reaches no further than the
+    // manager's own company and the companies under it, so a line into a company beside it does not show Badrul, in either list …
+    await manages(id.badrul);
+    expect(await answer()).toEqual(['devi', 'elena', 'hafiz', 'twinB']);
+    // … and a line into a company under it shows Jaya.
+    await manages(id.jaya);
+    expect(await answer()).toEqual(['devi', 'elena', 'hafiz', 'jaya', 'twinB']);
+    expect((await resolvePastedEmployees(ctx, 'UND-0001 EMP-0011 EMP-0008')).employees.map((e) => e.id)).toEqual([id.jaya]);
   });
 
   it('another customer finds nobody', async () => {

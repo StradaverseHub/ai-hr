@@ -157,14 +157,20 @@ export function AdjustmentForm({
   const shownProblem = (key: StepKey, field: ProblemField) => (checked.includes(key) ? problems[field] : undefined);
 
   // ── Who it covers: the count, asked for on every change ─────────────────────────────────────────────────────────────
+  // A pasted reference nobody has stops Next (above). Until it is corrected, the count is of everybody else.
+  const notRecognised = pick.unmatched.join('\n');
+  const people = useMemo(() => {
+    const unknown = new Set(notRecognised.split('\n'));
+    return pick.ids.filter((id) => !unknown.has(id));
+  }, [pick.ids, notRecognised]);
   const audience = useMemo<Audience>(
     () => ({
       effectiveOn,
       targetMode: mode,
       criteria: mode === 'criteria' ? criteria : {},
-      employmentIds: mode === 'individual' ? pick.ids : [],
+      employmentIds: mode === 'individual' ? people : [],
     }),
-    [effectiveOn, mode, criteria, pick.ids],
+    [effectiveOn, mode, criteria, people],
   );
   const { preview: askPreview, audience: askAudience, review: askReview } = actions;
   const question = useMemo(() => ({ ...audience, leaveTypeIds }), [audience, leaveTypeIds]);
@@ -400,7 +406,7 @@ export function AdjustmentForm({
                   ? t('adjustmentsMatchedPending')
                   : mode === 'criteria'
                     ? tForm.rich('matched', { count: preview.employees, date: formatDmy(effectiveOn), strong })
-                    : tForm.rich('picked', { count: pick.ids.length, strong })}
+                    : tForm.rich('picked', { count: people.length, strong })}
           </p>
           <Button type="button" variant="outline" size="sm" disabled={!askable} onClick={() => setViewing(true)}>
             {tForm('viewEmployees')}
@@ -458,7 +464,7 @@ export function AdjustmentForm({
           </Field>
           <Problem text={shownProblem('details', 'date')} help={tForm('dateHelp')} />
           {/* Its place is kept, so changing the date moves nothing below. */}
-          <p role="status" className="mt-1 min-h-20 text-sm sm:min-h-10" data-testid="adjustment-date-matters">
+          <p role="status" className="mt-1 min-h-20 text-sm sm:min-h-15" data-testid="adjustment-date-matters">
             {!dateChanged || !confirmed ? null : countFailed || confirmed.failed ? (
               <CountFailed onRetry={countAgain} />
             ) : preview && confirmed.employees !== null ? (
@@ -532,12 +538,23 @@ export function AdjustmentForm({
               {t('adjustmentsBack')}
             </Button>
           ) : null}
+          {/* Next and Apply adjustment stand in the same place, and must be two buttons. One that turned from Next into
+              Apply adjustment while it was being pressed would send the form with that press, before anything was reviewed:
+              hence the keys. The second press of a double click on Next lands on Apply adjustment too, and does nothing. */}
           {step === 'review' ? (
-            <Button type="submit" aria-busy={applying} disabled={!canApply || leavingTo !== null}>
+            <Button
+              key="apply"
+              type="submit"
+              aria-busy={applying}
+              disabled={!canApply || leavingTo !== null}
+              onClick={(e) => {
+                if (e.detail > 1) e.preventDefault();
+              }}
+            >
               {t('adjustmentsSubmit')}
             </Button>
           ) : (
-            <Button type="button" onClick={() => void goTo(STEPS[at + 1])}>
+            <Button key="next" type="button" onClick={() => void goTo(STEPS[at + 1])}>
               {t('adjustmentsNext')}
             </Button>
           )}

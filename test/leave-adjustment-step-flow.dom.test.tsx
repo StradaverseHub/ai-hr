@@ -435,10 +435,13 @@ describe('Pick Individually', () => {
     await next(user);
     expect(states()[1]).toBe('current');
     expect(screen.getByRole('alert')).toHaveTextContent(F.problem.nobody);
-    await user.type(form().querySelector('textarea[name="employmentIdsRaw"]')!, 'EMP-1 EMP-999');
+    await user.type(form().querySelector('textarea[name="employmentIdsRaw"]')!, 'EMP-1 EMP-999 EMP-999');
     expect(screen.getByRole('alert')).toHaveTextContent(F.problem.pasteReading);
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(F.problem.pasteUnmatched));
     expect(form()).toHaveTextContent('EMP-999');
+    // Counted without it: the count of everybody else is not lost to one mistake.
+    await within(matched()).findByText('1 employee chosen.');
+    await waitFor(() => expect(lastAsked().employmentIds).toEqual(['id-1']));
     await next(user);
     expect(states()[1]).toBe('current');
     await user.clear(form().querySelector('textarea[name="employmentIdsRaw"]')!);
@@ -474,6 +477,9 @@ describe('Review & Process', () => {
   });
 
   it('a deduction is asked about, and shown, below zero', async () => {
+    actions.review.mockResolvedValue(page([
+      { id: 'id-1|lt-annual', name: 'Fictional Person One', employeeCode: 'EMP-1', leaveType: 'Annual Leave', previous: 0.5, next: -1, frozen: false },
+    ]));
     const user = mount();
     await toDetails(user);
     await user.click(screen.getByRole('radio', { name: L.adjustmentsTypeDeduct }));
@@ -482,6 +488,9 @@ describe('Review & Process', () => {
     await next(user);
     await waitFor(() => expect(actions.review.mock.lastCall?.[0].days).toBe(-1.5));
     expect(screen.getByTestId('adjustment-summary')).toHaveTextContent('−1.50 days');
+    // A balance below zero has the same minus as the adjustment beside it.
+    await waitFor(() => expect([...within(screen.getByTestId('adjustment-balances')).getAllByRole('row')[1].children].map((c) => c.textContent))
+      .toEqual(['Fictional Person OneEMP-1', '0.50', '−1.50', '−1.00']));
     // The sign is the action's to put back, as it always was.
     expect(posted()).toEqual(expect.arrayContaining([['adjustmentType', 'deduct'], ['days', '1.5']]));
   });
@@ -545,6 +554,24 @@ describe('Apply adjustment', () => {
     expect(toast.success).toHaveBeenCalledWith('Adjusted 7 of 7');
     expect(router.push).not.toHaveBeenCalled();
     expect(window.confirm).not.toHaveBeenCalled();
+  });
+
+  it('is not the Next button turned into another: pressing Next never applies, however fast', async () => {
+    // A browser decides what a press does after React has drawn the next step. While the two were one button, Next on step 3
+    // became a submit button under the press and applied the adjustment before the review was seen.
+    const user = mount();
+    await toDetails(user);
+    await user.type(field('days'), '2');
+    await user.type(field('reason'), 'Festive goodwill');
+    const pressed = actionRow().getByRole('button', { name: L.adjustmentsNext });
+    await user.click(pressed);
+    await waitFor(() => expect(apply()).toBeEnabled());
+    expect(pressed.isConnected).toBe(false);
+    // The second press of a double click on Next lands here.
+    fireEvent.click(apply(), { detail: 2 });
+    expect(actions.apply).not.toHaveBeenCalled();
+    await user.click(apply());
+    expect(actions.apply).toHaveBeenCalledTimes(1);
   });
 
   it('pressed twice, applies once', async () => {

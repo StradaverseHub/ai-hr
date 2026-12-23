@@ -77,7 +77,8 @@ export function AdjustmentFilters({
       className="space-y-4 rounded-lg border border-border bg-card p-4"
       data-testid="adjustment-filters"
     >
-      <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.7fr)_minmax(0,1.1fr)]">
+      {/* A date is 9rem wide at least, so two of them and their gap want 18.5rem. Where a column has less, To stands under From. */}
+      <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(18.5rem,1.7fr)_minmax(0,1.1fr)]">
         <Field label={tFilters('company')} className="min-w-0">
           <ChoiceSelect
             options={companies}
@@ -110,16 +111,16 @@ export function AdjustmentFilters({
             <option value="deduct">{tDirection('deduct')}</option>
           </select>
         </Field>
-        <fieldset className="min-w-0">
+        <fieldset className="min-w-0 lg:col-span-2 xl:col-span-1">
           <legend className="mb-1.5 text-xs font-medium text-muted-foreground">{tFilters('date')}</legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
             <DateField
               value={draft.from ?? ''}
               max={draft.to}
               onChange={(e) => set({ from: e.target.value || undefined })}
               label={tFilters('dateFrom')}
               emptyText={tFilters('from')}
-              className={cn(inputCls, 'min-w-0')}
+              className={inputCls}
             />
             <DateField
               value={draft.to ?? ''}
@@ -127,7 +128,7 @@ export function AdjustmentFilters({
               onChange={(e) => set({ to: e.target.value || undefined })}
               label={tFilters('dateTo')}
               emptyText={tFilters('to')}
-              className={cn(inputCls, 'min-w-0')}
+              className={inputCls}
             />
           </div>
         </fieldset>
