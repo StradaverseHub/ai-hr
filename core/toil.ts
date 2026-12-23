@@ -76,6 +76,7 @@ import type { ExtendedHoursTiers } from '../lib/extended-hours';
 import {
   checkedConversionTables,
   conversionVersionOn,
+  creditFigures,
   creditShortfall,
   firstConversionTables,
   replacementCreditFor,
@@ -598,13 +599,6 @@ const conversionVersionOf = (v: typeof toilConversionVersion.$inferSelect): Conv
   id: v.id,
   startsOn: v.validFrom,
   tables: { workday: v.workday, off_day: v.offDay, rest_day: v.restDay, holiday: v.holiday },
-});
-
-/** Only what a form or a client needs to show the figure the server will grant. */
-export const creditFigures = (p: ReplacementCreditRules): ReplacementCreditRules => ({
-  extendedBreakMinutes: p.extendedBreakMinutes,
-  extendedGraceMinutes: p.extendedGraceMinutes,
-  versions: p.versions,
 });
 
 /**

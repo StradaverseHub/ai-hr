@@ -77,7 +77,6 @@ import {
   leaveCreditClaimReview,
   accrueExtendedWorkdayToilTx,
   accrueSelfDeclaredToilTx,
-  creditFigures,
   extendedHoursDayForEmploymentTx,
   grantEachOrRefuseExpired,
   LeaveCreditSectionMismatchError,
@@ -102,7 +101,7 @@ import {
 import type {LeaveCreditClaimReview} from '../lib/leave-credit-claim-review';
 import type { ReplacementUnavailableReason } from '../lib/replacement-availability';
 import { attendanceClaimWindow, eligibleExtendedMinutes, leaveCreditWindowCredit, type AttendanceClaim, type ExtendedHoursTiers } from '../lib/extended-hours';
-import { conversionVersionOn, creditShortfall, type ReplacementCreditResult, type ReplacementCreditRules } from '../lib/replacement-credit-conversion';
+import { conversionVersionOn, creditFigures, creditShortfall, type ReplacementCreditResult, type ReplacementCreditRules } from '../lib/replacement-credit-conversion';
 import { datedCreditShortfall } from '../lib/toil-dated-credit';
 import { formatDmy } from '../lib/date-display';
 

@@ -4,7 +4,10 @@ Date: 23 December 2026. Status: built on branch `claude/replacement-credit-scree
 protection fix (`docs/adr/2026-12-23-replacement-credit-protection-check.md`). Board cc6006e7, plan revision 3, stage 1 (plan
 points 3 to 7). Migration: `10570_replacement_request_selection` (journal index 13970). Stage 3 (plan point 10, decisions 10 to
 15 below) is built on branch `claude/replacement-credit-fixed-expiry-cc6006e7` on top of it, before stage 2. Migration:
-`10590_replacement_credit_fixed_expiry` (journal index 13990). Neither is installed. This record grants no deployment authority.
+`10590_replacement_credit_fixed_expiry` (journal index 13990). Stage 2 (plan points 8 and 9, decisions 16 to 26) is built last, on
+branch `claude/replacement-credit-conversion-cc6006e7`. Migration: `10610_replacement_credit_conversion` (journal index 14010).
+None of the three is installed. This record grants no deployment authority. The approved plan asks for a review by an
+employment-law specialist before stage 2 goes live.
 
 ## Context
 
@@ -81,6 +84,67 @@ division or a grade without saying so.
 15. **The details panel says why a credit expires on its day**, from the credit's own event: the rule and the date it was counted
     from. A credit granted before this says "Not recorded".
 
+16. **Hours become days in one function (stage 2).** `replacementCreditFor` in `lib/replacement-credit-conversion.ts` takes the
+    minutes of a day, its date and its kind, takes off the company's break and grace, and reads the credit from the table. It is
+    pure and is handed the tables, so the browser, the approver's list and the grant run the same code on the same rows. There were
+    two calculations: half and whole days for requests and HR's Add, and minutes over eight hours, times a premium where chosen,
+    for roster and automatic credits on rest days and holidays. The second one is gone.
+
+17. **Four tables, one version.** Normal working day, off day, rest day, public holiday; a replacement holiday reads the public
+    holiday table. The build note said "per day type and start date"; the screen has one start date for the four, so one row of
+    `toil_conversion_version` holds all four and a change of one table is a new version of the set. The steps are checked by the
+    service and again by a trigger: ascending unique starts above zero and within a day, a credit from 0 to 1.00 with two
+    decimals, the last step open-ended.
+
+18. **The first version comes from the database.** The migration writes one for every settings row, from its half-day and
+    full-day minutes, with no start date: it covers every day worked before a later version starts. A trigger does the same for
+    every settings row created afterwards, whoever creates it: module activation, Start, a script, or the web version before this
+    one. A company without a settings row has no version. Its forms read 4 and 8 hours from code, as before, and nothing can be
+    granted, because a grant has always needed the row.
+
+19. **The worked date chooses the version**, never the day of the request, the approval or the grant: the latest version that
+    started on or before it. A request sent before a version starts and approved after it gives the figure the employee saw. Work
+    over midnight reads each date's own table and version. One query brings every version of every company a page needs.
+
+20. **A version that has started is never changed.** A change needs a start date from today on, later than any version that has
+    started. At most one change waits. Saving another replaces it, and saving today's tables withdraws it; the row stays, marked,
+    because history points at it. The database refuses any other update, and a withdrawal once a credit was granted under the
+    version. Two consequences. A company that has just started using credits cannot give different tables to days already worked.
+    A mistake in rules that started today can be corrected from tomorrow.
+
+21. **Each credit keeps where its days came from.** `toil_accrual` gains the version, the step and the minutes it was read at, and
+    `conversion_basis`: `table`, `dated` (each date's version and step are in the dated evidence) or `declared` (a person gave the
+    days, or the request was in hours). Credits granted before have none of the four and are not touched. `ot_minutes` keeps its
+    meaning: on a roster or automatic credit it is the day's whole overtime, because a protected employee's unused credit is paid
+    from it.
+
+22. **`accrual_basis` is evidence only.** It stays on the policy and is still copied to each credit; nothing computes from it, so
+    its choice left the page. The two minute columns are frozen: they made the first version. A save that sends other figures is
+    refused, by the service and by a trigger, because the only way to say another rule is a table with a start date.
+
+23. **A credit below the first step is refused, not banked as zero.** The refusal names the day, what it counted and where its own
+    table starts to earn, or that no hours on such a day earn a credit. On the automatic route the attendance approval goes on and
+    the overtime stays payable.
+
+24. **The event says which table.** `toil.accrued` records `conversionRule` with `v: 2`: the version, its start date, the kind of day,
+    the step, break and grace. The details panel reads version 1 as it did and names nothing for an event it does not know. In the
+    dated evidence the new rule names are `tableRestDay` and `tableHoliday`; the old names keep meaning the old calculation.
+
+25. **Two web versions at once, and a rollback.** During a release, and after a rollback, the version before this one runs on the new
+    database. It knows two minute columns and no tables, so it must not bank where the two differ. A trigger on `toil_accrual`
+    acts only on a credit that does not name its basis, which is every credit of that version and none of this one, and refuses it
+    in three cases: a rest day or holiday from the roster or an automatic credit (its proportional calculation), the same inside a
+    dated credit, and a worked date on or after the start of a later version. What is left is a request or an Add on a date of the
+    first version, where the two columns and the first version are the same figures, because the columns are frozen. That credit is
+    right and is accepted. A refused credit is the acceptable outcome; a wrong one is not.
+    A request which that version stored for a date under a later version carries its own figure. This version works the line out
+    again from the stored window, in the approver's list and at approval, so both show and bank the table's figure.
+
+26. **What an installed phone shows.** The phone's answer keeps `tiers`, the half-day and the full-day figure, and gains `tables`. `tiers` is
+    sent while it is the whole truth: every version that can apply says the same two steps, half a day and a day, for every kind of
+    day. Otherwise it is null, which the installed app already accepts, and its line about the rule is not shown. The credit it shows
+    for a date, and the one a request stores, have always come from the server.
+
 ## Consequences
 
 - The page that showed all companies at once is gone. An old link to it opens the first company.
@@ -91,5 +155,14 @@ division or a grade without saying so.
   attendance change that would earn a credit is refused too. That version's own page and Add form can still show a wrong period
   for such a company ("days"); nothing wrong is stored. Companies on days or months notice nothing. Held credits can be used,
   reversed and expired on either version.
-- Stage 2 replaces the threshold boxes in Credit Conversion Rules with tables. Board 9f7e15ef, stage 3, adds one switch to
-  Employee Request Permission. Both are a change inside one section.
+- New credits from the roster and from an approved attendance change, on a rest day or a holiday, change with stage 2. With the
+  first version of a company on 4 and 8 hours: 3 hours was 0.38 day and is no credit, so the overtime is paid; 5 hours was 0.63
+  and is 0.50; 10 hours was 1.25 and is 1.00. A company on the premium basis loses the multiplier. The company's break and grace
+  now come off these hours too, as they always did on a request. Employee requests and HR's Add give what they gave.
+- Until this version is on every server, or after a rollback, the version before it cannot bank a rest day or a holiday from the
+  roster, and an attendance approval that would bank one automatically is refused. It cannot grant anything on a date under a
+  later version, and its save of changed threshold boxes is refused. Its expiry run stops at a dated credit with the new rule names
+  and leaves that batch for this version. Its page and forms can still show the old two steps; nothing wrong is stored.
+- A request in hours, which only an older form and the assistant's own-time request can send, keeps its proportional figure (hours
+  over eight) and is recorded as declared. The plan does not name it. It is reported to the owner, not decided here.
+- Board 9f7e15ef, stage 3, adds one switch to Employee Request Permission.

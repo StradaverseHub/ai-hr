@@ -31,6 +31,13 @@ export type ReplacementCreditRules = {
   versions: ConversionVersion[];
 };
 
+/** Only what a form or a client needs to show the figure the server will grant. */
+export const creditFigures = (p: ReplacementCreditRules): ReplacementCreditRules => ({
+  extendedBreakMinutes: p.extendedBreakMinutes,
+  extendedGraceMinutes: p.extendedGraceMinutes,
+  versions: p.versions,
+});
+
 /** The minutes after break and grace, the credit, and the version and step it was read from (null when nothing is earned). */
 export type ReplacementCreditResult = { countedMinutes: number; days: number; versionId: string | null; fromMinutes: number | null };
 
