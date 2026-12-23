@@ -9136,6 +9136,13 @@
       "when": 1795495010510,
       "tag": "10510_ai_own_team_saved_asks",
       "breakpoints": true
+    },
+    {
+      "idx": 13980,
+      "version": "7",
+      "when": 1795495010580,
+      "tag": "10580_leave_resubmission",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,22 @@
+# Leave: Edit & Resubmit of a rejected or cancelled application (board c507f512, plan revision 4, stage 2), 23 December 2026
+
+Reserve `10580_leave_resubmission`, journal index `13980`, timestamp `1795495010580`, SQL SHA-256
+`e5d575511d27cb0380b6fbb29e77ddd090cbed0e79ec150bdefd27cee2b95cf7`. PROVISIONAL: 10580 was given by the release
+coordinator. `10520_joiner_case_company_scope`, `10530_leave_shared_group_description`, `10540_leave_type_delete_rule`,
+`10550_replacement_credit_protection_check` and the reservations 10560 and 10570 belong to other branches and are not in
+this journal yet; every one that ships must reach an installation before this one, since a lower number arriving after a
+higher one is applied would be silently skipped. This branch's journal ended at `10510_ai_own_team_saved_asks` (index
+`13910`). Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+Applies as the restricted owner.
+
+`leave_request` gains `resubmitted_from_id` (nullable; no backfill, no row written), a unique index on its own
+(`tenant_id`, `employment_id`, `id`), a composite foreign key to itself on it, a partial unique index (one resubmission per
+application) and one trigger that refuses a later change of the link. `app.leave_requests_waiting_outside` (10420, last body
+10430, checked by digest) is dropped and created again with one more returned field, the short Application ID of the old
+application; its rule, order, limit and grants are unchanged and the previous release keeps working on it. Each index or key
+build scans `leave_request` once and holds off writes to it while it runs; none is deferred, because both rules have to hold
+from the first use. This entry carries no deployment authority.
+
 # Payroll: Transaction Submission check before transfer (board 6e7d2d2f, plan revision 2, stage 2), 22 December 2026
 
 Reserve `10490_payroll_txn_submission_transfer_check`, journal index `13890`, timestamp `1795495010490`, SQL SHA-256
