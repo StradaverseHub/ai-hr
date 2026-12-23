@@ -17,6 +17,7 @@ import { useEffect } from 'react';
  *
  * WHEN IT STAYS OUT OF THE WAY (today's behaviour is kept):
  *  - KEYBOARD: no focus or keydown handler, so Tab into a box does not pop the calendar and typing digits works.
+ *    After a CLICK the open calendar takes the keys: Esc closes it, and then the digits reach the box (14e8981d r2).
  *  - disabled (including inside `<fieldset disabled>`, via `:disabled`) and readOnly boxes stay closed;
  *  - a DateField (`[data-date-field]`) already opens its own picker, so it is not asked twice;
  *  - any box inside `[data-native-picker="off"]` (an opt-out for a special case);
