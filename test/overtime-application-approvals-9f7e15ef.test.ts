@@ -216,7 +216,8 @@ describe('one notice for the application and level',()=>{
  /** Ten days pass, and the reminders of overdue approvals are written. */
  async function remind(){
   await owner.client.begin(async tx=>{await tx`set local session_replication_role = replica`;
-   await tx`update attendance_correction set created_at=created_at-interval '10 days'`;await tx`update attendance_workflow_request set stage_reached_at=stage_reached_at-interval '10 days'`;});
+   await tx`update attendance_correction set created_at=created_at-interval '10 days'`;await tx`update attendance_workflow_request set stage_reached_at=stage_reached_at-interval '10 days'`;
+   await tx`update attendance_workflow_participant_decision set decided_at=decided_at-interval '10 days'`;});
   const key='notifications.approval_chasers_enabled';
   await owner.db.insert(s.domainEvent).values({tenantId:b.tenantId,aggregateType:'tenant-setting',aggregateId:b.tenantId,eventType:'tenant-setting.changed',actorType:'user',actorId:b.adminUserId,payload:{key,value:true}});
   await setSetting(b.tenantId,key,true);

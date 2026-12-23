@@ -44,10 +44,11 @@ and date. Nothing about that may change.
    closed, and the monthly total above the overtime limit are shown and may still be sent, as a single application may today.
    The monthly figure adds up the ticked dates of each month.
 7. **The supporting file is stored once**, in the existing file table, on the application's first date and with the
-   application's id. A new SELECT policy lets whoever can read one date of the application open it. It looks up the one
-   application through its index (a scalar lookup with LIMIT 1): written as an EXISTS, PostgreSQL answered it by reading
-   every request under the reader's rules, 4.3 s on the group fixture. The previous web version shows the file on the first
-   date, where it always looked.
+   application's id. A new SELECT policy lets whoever can read one date of the application open it. It opens from each date
+   the reader may see and from no other, also not from the date it was sent with, and every list says so for each date. It
+   looks up the one application through its index (a scalar lookup with LIMIT 1): written as an EXISTS, PostgreSQL answered
+   it by reading every request under the reader's rules, 4.3 s on the group fixture. The previous web version shows the file
+   on the first date, where it always looked.
 8. **Approvals: one card, decisions per date.** The approvals page groups the rows it already read by application. Dates,
    number of dates and period come from those rows only, never from the header, so an approver who may not see one of the
    dates is not told that it exists. Who may read a request is not changed: a person whom the approval route names on a later

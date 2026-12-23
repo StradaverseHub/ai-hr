@@ -4702,13 +4702,14 @@ export function getAttendanceCorrectionAttachment(ctx: SessionContext, correctio
     const [own] = await tx
       .select(file)
       .from(attendanceCorrectionAttachment)
-      .where(eq(attendanceCorrectionAttachment.attendanceCorrectionId, correctionId))
+      .where(and(eq(attendanceCorrectionAttachment.attendanceCorrectionId, correctionId), isNull(attendanceCorrectionAttachment.overtimeApplicationId)))
       .orderBy(desc(attendanceCorrectionAttachment.createdAt))
       .limit(1);
     if (own) return own;
-    // 9f7e15ef: the one file of an application for several dates opens from each date the reader may see. The request is
-    // read under its own RLS, so an application is found only through a visible date. Asked by itself: with one OR over both
-    // questions the database reads every file and runs the access rule on each.
+    // 9f7e15ef: the one file of an application for several dates opens from each date the reader may see, and from no other,
+    // also not from the date it was sent with. The request is read under its own RLS, so an application is found only through
+    // a visible date. Asked by itself: with one OR over both questions the database reads every file and runs the access rule
+    // on each.
     const [shared] = await tx
       .select(file)
       .from(attendanceCorrection)
