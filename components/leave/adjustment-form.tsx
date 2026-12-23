@@ -668,13 +668,16 @@ export function AdjustmentForm({
             {t('adjustmentsBack')}
           </Button>
         )}
+        {/* Two buttons, hence the keys: one that turned from Next into Apply adjustment while it was being pressed would
+            send the form with that press, before anything was reviewed. The second press of a double click on Next lands
+            on Apply adjustment too, and does nothing. */}
         {step !== 'review' ? (
-          <Button type="button" size="sm" onClick={() => goto(stepIndex + 1)} disabled={nextBlocked}>
+          <Button key="next" type="button" size="sm" onClick={() => goto(stepIndex + 1)} disabled={nextBlocked}>
             {t('adjustmentsNext')}
           </Button>
         ) : (
           canProcess && (
-            <Button type="submit" size="sm">
+            <Button key="apply" type="submit" size="sm" onClick={(e) => { if (e.detail > 1) e.preventDefault(); }}>
               {t('adjustmentsSubmit')}
             </Button>
           )
