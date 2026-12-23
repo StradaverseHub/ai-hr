@@ -184,7 +184,7 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 font-medium sm:max-w-[70%] sm:text-right [overflow-wrap:anywhere]">{children}</dd>
+      <dd className="min-w-0 font-medium sm:ml-auto sm:max-w-[70%] sm:text-right [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
