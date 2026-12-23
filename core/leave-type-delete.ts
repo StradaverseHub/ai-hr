@@ -13,7 +13,8 @@
  *                      versions go with the type, and only an administrator of all their companies may remove them.
  *   replacementInUse   it is the type Replacement Credit adds to, and a company of the tenant has that switched on.
  *   balanceSource      another leave type, active or inactive, takes its balance from it.
- *   entitledToday      it is active and an entitlement table reaches somebody today, the default table included. The
+ *   entitledToday      it is active and an entitlement table reaches somebody today: by its selection, as the default
+ *                      table, or as the only table of a type without selections, which the engine gives to everyone. The
  *                      administrator's own companies are counted employee by employee; for the others,
  *                      app.leave_type_reaches_unseen answers yes when a table may reach a working employee there.
  *
@@ -26,6 +27,7 @@ import { leaveType, toilPolicy } from '../db/schema';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { assertAdminDelete } from './admin-delete-guard';
 import { checkEntitlementTableOverlapTx } from './entitlement-selection';
+import { leaveTypeTablesReachUnselectedTx } from './entitlement-template';
 import { findReplacementLeaveTypeIdTx } from './toil';
 
 /** In the order the reasons are shown: what can never be cleared first, then what somebody else must clear. */
@@ -76,18 +78,13 @@ export class LeaveTypeReplacementInUseError extends Error {
 }
 
 /**
- * Employees the type's tables reach on `asOf`, in the companies the caller may view: every table's selection, plus, when
- * the type has a default table, everyone no table selects. The number the Make inactive check has always shown.
+ * Whether the type's tables reach somebody working on `asOf` in the companies the caller may view: an employee a table
+ * selects, or, when the engine gives everyone else a table too (the default, or the only one), any employee at all.
  */
-export async function leaveTypeEmployeesReachedTx(
-  tx: Tx,
-  p: { leaveTypeId: string; hasDefaultTable: boolean; asOf: string },
-): Promise<number> {
+async function reachesSomebodySeenTx(tx: Tx, p: { leaveTypeId: string; defaultLineageId: string | null; asOf: string }): Promise<boolean> {
   const overlap = await checkEntitlementTableOverlapTx(tx, { leaveTypeIds: [p.leaveTypeId], asOf: p.asOf });
-  return (
-    [...overlap.membersByTable.values()].reduce((a, b) => a + b, 0) +
-    (p.hasDefaultTable ? (overlap.uncoveredByType.get(p.leaveTypeId) ?? 0) : 0)
-  );
+  if ([...overlap.membersByTable.values()].some((n) => n > 0)) return true;
+  return (overlap.uncoveredByType.get(p.leaveTypeId) ?? 0) > 0 && (await leaveTypeTablesReachUnselectedTx(tx, p));
 }
 
 /** The type is the one approved Replacement Credit is added to, and at least one company has Replacement Credit on. */
@@ -138,13 +135,11 @@ export async function evaluateLeaveTypeDeleteTx(
   }
   if (takers.length > 0) found.set('balanceSource', `another leave type takes its balance from it (${takers.map((t) => t.name).join(', ')})`);
   if (type.archivedAt == null) {
-    const reached = await leaveTypeEmployeesReachedTx(tx, {
-      leaveTypeId: p.leaveTypeId, hasDefaultTable: type.defaultLineage != null, asOf: p.asOf,
-    });
-    const [unseen] = reached > 0 ? [{ reaches: false }] : await tx.execute<{ reaches: boolean }>(
+    const seen = await reachesSomebodySeenTx(tx, { leaveTypeId: p.leaveTypeId, defaultLineageId: type.defaultLineage, asOf: p.asOf });
+    const [unseen] = seen ? [{ reaches: false }] : await tx.execute<{ reaches: boolean }>(
       sql`select app.leave_type_reaches_unseen(${p.leaveTypeId}::uuid, ${p.asOf}::date) as reaches`,
     );
-    if (reached > 0 || unseen.reaches) found.set('entitledToday', 'employees are entitled to it today');
+    if (seen || unseen.reaches) found.set('entitledToday', 'employees are entitled to it today');
   }
 
   const blockers = LEAVE_TYPE_DELETE_BLOCKERS.filter((b) => found.has(b));

@@ -994,7 +994,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10490_payroll_txn_submission_transfer_check':'b79fd837253fa9c541a638d0676452717fa0715155e80bd1cffaff4af94f2d81',
  '10500_ai_own_teams':'6cf845495b0d476f81d386b37aed16b5bd751eeb0563edb5e9e54cd985794805',
  '10510_ai_own_team_saved_asks':'a224a8f2c63c418321a23c39cd05bcbbb18bf1b65e2124fc356b8615d237596a',
- '10540_leave_type_delete_rule':'f13069e3e1e68b7374b18f417f6e14018cf050ec678b9dd4b2cabfd36a208ebc',
+ '10540_leave_type_delete_rule':'3bc313a8f7b2c0ee7ef1b7734b7ad493d6fc8e4ab6740082d3fa9fedcb578ffd',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

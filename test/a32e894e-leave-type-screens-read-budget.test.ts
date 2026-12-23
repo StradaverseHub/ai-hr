@@ -65,9 +65,9 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  policyScreen:{transactions:23,statements:49},
  payrollScreen:{transactions:9,statements:18},
  inactiveCheck:{transactions:1,statements:3},
- deleteCheck:{transactions:1,statements:7},
+ deleteCheck:{transactions:1,statements:10},
  archive:{transactions:1,statements:5},
- delete:{transactions:1,statements:17},
+ delete:{transactions:1,statements:22},
 };
 type Persona='group'|'multi'|'single';
 const PERSONAS:Persona[]=['group','multi','single'];
@@ -245,6 +245,15 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
    // Pressed again on a stale page: said plainly, nothing recorded.
    expect(await deleteLeaveTypeAction(fd({id}))).toEqual({ok:false,error:'admin.leaveTypeList.reason.gone'});
    expect(await archiveLeaveTypeAction(fd({id,archived:'true'}))).toEqual({ok:false,error:'admin.leaveTypeList.reason.gone'});
+   // The longest way to a yes: active, with one table whose selection nobody matches, so every question is asked.
+   const active=await newType(`Fictional Unmatched Leave ${persona}`),lineageId=randomUUID(),scheme=randomUUID();
+   await owner.db.insert(schema.entitlementTemplate).values({id:lineageId,tenantId:b.tenantId,lineageId,leaveTypeId:active,name:'Fictional unmatched table',serviceBands:[{fromYears:0,toYears:null,days:10}],validFrom:'2026-01-01'});
+   await owner.db.insert(schema.entitlementEligibilityRule).values({id:scheme,tenantId:b.tenantId,lineageId:scheme,name:'Fictional unmatched',templateLineageId:lineageId,criteria:{companyIds:[randomUUID()]},validFrom:'2026-01-01'});
+   const asked=await measure('deleteCheck','active, a table nobody matches',persona,()=>checkLeaveTypeDeleteAction(active));
+   expect(asked.result,persona).toMatchObject({allowed:true});
+   const went=await measure('delete','active, a table nobody matches',persona,()=>deleteLeaveTypeAction(fd({id:active})));
+   expect(went.result,persona).toEqual({ok:true,navigate:'/admin/leave-config/types'});
+   expect(await stored(active)).toBeUndefined();
   }
  },300_000);
 

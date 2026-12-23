@@ -18,6 +18,8 @@ other leave type. An application posted from a form that was open before a type 
    deleted only when nobody uses it and it has no history in any company. The list asks nothing per row.
 2. **Reasons, in this order:** records; approval rules of a company the administrator does not administer; Replacement Credit
    switched on and adding to it; another leave type's balance taken from it; employees entitled today. One is shown.
+   Entitled today means what the entitlement engine gives: by a table's selection, by the default table, and by the only
+   table of a type without selections, which reaches everybody.
 3. **Records are asked over every company** by `app.leave_type_record_kinds`, for an administrator only. It returns the kinds,
    never a count, a company or a person. The screen says only that records exist.
 4. **Employees of companies the administrator may not view** are answered by `app.leave_type_reaches_unseen`. The conditions

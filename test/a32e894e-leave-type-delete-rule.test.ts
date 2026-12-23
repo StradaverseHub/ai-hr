@@ -27,7 +27,7 @@ import { lockLeaveDependenciesWaitTx, lockLeaveDependencyConfigurationTx } from 
 import {
   LeaveTypeDeleteBlockedError, LeaveTypeGoneError, LeaveTypeJustUsedError, leaveTypeDeleteCheck, type LeaveTypeDeleteBlocker,
 } from '../core/leave-type-delete';
-import { createEligibilityRule, createEntitlementTemplate } from '../core/entitlement-template';
+import { buildTemplateEntitlementResolver, createEligibilityRule, createEntitlementTemplate } from '../core/entitlement-template';
 import { hireEmployee } from '../core/org';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { pgSqlState } from '../lib/db-error';
@@ -199,7 +199,8 @@ describe('§2 refused, with the reason', () => {
 
     const fallback = await leaveType();
     const d = await table(fallback);
-    expect((await leaveTypeDeleteCheck(adminCtx(b), { leaveTypeId: fallback }))?.blockers, 'a table nobody was given').toEqual([]);
+    await table(fallback);
+    expect((await leaveTypeDeleteCheck(adminCtx(b), { leaveTypeId: fallback }))?.blockers, 'two tables, and nobody was given either').toEqual([]);
     await owner.db.update(schema.leaveType).set({ defaultEntitlementTemplateLineageId: d.lineageId }).where(eq(schema.leaveType.id, fallback));
     await expectBlocked(adminCtx(b), fallback, ['entitledToday']);
 
@@ -207,6 +208,23 @@ describe('§2 refused, with the reason', () => {
       await archiveLeaveType(adminCtx(b), { id, archived: true });
       await expectDeleted(adminCtx(b), id);
     }
+  });
+
+  it('the only table of a type without selections is everyone’s, as the engine gives it, until a selection is made', async () => {
+    const { employmentId } = await hire();
+    const id = await leaveType();
+    const only = await table(id);
+    const answers = () => withTenant(adminCtx(b), async (tx) => {
+      const given = await buildTemplateEntitlementResolver(tx, { employmentIds: [employmentId], leaveTypeIds: [id], asOf: todayInKualaLumpur() });
+      return given.winnerFor(employmentId, id)?.templateLineageId ?? null;
+    });
+    expect(await answers(), 'the engine gives it to an employee nobody selected').toBe(only.lineageId);
+    await expectBlocked(adminCtx(b), id, ['entitledToday']);
+
+    // A selection for a company without employees: the engine gives the table to nobody else any more.
+    await createEligibilityRule(adminCtx(b), { name: 'Fictional elsewhere', templateLineageId: only.lineageId, criteria: { companyIds: [otherCompanyId] }, validFrom: '2026-01-01' });
+    expect(await answers()).toBeNull();
+    await expectDeleted(adminCtx(b), id);
   });
 
   it('every reason that applies is known, the records first', async () => {
@@ -238,6 +256,12 @@ describe('§3 another company of the tenant', () => {
     const d = await table(fallback);
     await owner.db.update(schema.leaveType).set({ defaultEntitlementTemplateLineageId: d.lineageId }).where(eq(schema.leaveType.id, fallback));
     await expectBlocked(scopedAdmin, fallback, ['entitledToday']);
+
+    const only = await leaveType();
+    await table(only);
+    await expectBlocked(scopedAdmin, only, ['entitledToday']);
+    await table(only);
+    await expectDeleted(scopedAdmin, only);
 
     const own = await leaveType();
     const t = await table(own);

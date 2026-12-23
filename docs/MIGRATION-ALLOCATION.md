@@ -1,7 +1,7 @@
 # Leave Configuration: the delete rule of a leave type, 23 December 2026
 
 Reserve `10540_leave_type_delete_rule`, journal index `13940`, timestamp `1795495010540`, SQL SHA-256
-`f13069e3e1e68b7374b18f417f6e14018cf050ec678b9dd4b2cabfd36a208ebc`. The number was confirmed by the release coordinator on 23 December 2026
+`3bc313a8f7b2c0ee7ef1b7734b7ad493d6fc8e4ab6740082d3fa9fedcb578ffd`. The number was confirmed by the release coordinator on 23 December 2026
 (first given as 10530, which belongs to board 0fad018e). Built on main `d4ec2d88ae`, whose journal ends at
 `10510_ai_own_team_saved_asks` (index `13910`); 10520 and 10530 are reserved by other builds and leave a gap in this
 branch's journal. Every lower five-digit migration that ships must reach an installation before this one, since a lower number

@@ -10,8 +10,10 @@
 --    test/leave-type-referrers.test.ts holds the two together. benefit_period_snapshot (10330) has no foreign key, so
 --    nothing but this function knows that it names a type.
 -- 2. app.leave_type_reaches_unseen(leave type, day): whether an entitlement table in force on the day may reach a working
---    employee of a company whose staff the administrator may not view. One boolean. A selection by criteria is answered
---    from its companies alone, so it can answer yes for a table nobody there matches; the type is then made inactive first.
+--    employee of a company whose staff the administrator may not view. One boolean. Everybody is reached by the type's
+--    default table, and by its one table when no selection of the type is in force (the entitlement engine's two fallbacks,
+--    core/entitlement-template.ts). A selection by criteria is answered from its companies alone, so it can answer yes for a
+--    table nobody there matches; the type is then made inactive first.
 -- 3. leave_type: every session of the tenant could delete a row nothing referred to (0002's one policy tests the
 --    administrator in WITH CHECK, which a DELETE never reads). A restrictive DELETE rule asks for an administrator.
 -- 4. leave_approval_rule: its versions go with their leave type. The DELETE grant 8990 withheld comes with a rule that is
@@ -60,7 +62,7 @@ GRANT EXECUTE ON FUNCTION app.leave_type_record_kinds(uuid) TO ai_hr_app;
 --> statement-breakpoint
 CREATE FUNCTION app.leave_type_reaches_unseen(p_leave_type uuid,p_as_of date) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE v_tenant uuid:=app.current_tenant_id();v_seen uuid[];v_unseen uuid[];
+DECLARE v_tenant uuid:=app.current_tenant_id();v_seen uuid[];v_unseen uuid[];v_tables uuid[];
 BEGIN
  IF v_tenant IS NULL OR p_as_of IS NULL OR app.is_admin() IS NOT TRUE
   OR NOT EXISTS(SELECT 1 FROM public.leave_type t WHERE t.id=p_leave_type AND t.tenant_id=v_tenant) THEN
@@ -72,15 +74,19 @@ BEGIN
   WHERE c.tenant_id=v_tenant AND c.id<>ALL(v_seen)
    AND EXISTS(SELECT 1 FROM public.employment e WHERE e.company_id=c.id AND e.tenant_id=v_tenant
     AND e.hired_on<=p_as_of AND (e.terminated_on IS NULL OR e.terminated_on>=p_as_of));
- IF v_unseen IS NULL THEN RETURN false; END IF;
- RETURN EXISTS(SELECT 1 FROM public.leave_type t WHERE t.id=p_leave_type AND t.tenant_id=v_tenant
-   AND t.archived_at IS NULL AND t.default_entitlement_template_lineage_id IS NOT NULL)
-  OR EXISTS(SELECT 1 FROM public.leave_type t
-   JOIN public.entitlement_template m ON m.leave_type_id=t.id AND m.tenant_id=v_tenant
-    AND m.valid_from<=p_as_of AND (m.valid_to IS NULL OR m.valid_to>p_as_of)
-   JOIN public.entitlement_eligibility_rule r ON r.template_lineage_id=m.lineage_id AND r.tenant_id=v_tenant
+ SELECT array_agg(DISTINCT m.lineage_id) INTO v_tables FROM public.entitlement_template m
+  WHERE m.leave_type_id=p_leave_type AND m.tenant_id=v_tenant
+   AND m.valid_from<=p_as_of AND (m.valid_to IS NULL OR m.valid_to>p_as_of);
+ IF v_unseen IS NULL OR v_tables IS NULL
+  OR EXISTS(SELECT 1 FROM public.leave_type t WHERE t.id=p_leave_type AND t.archived_at IS NOT NULL) THEN RETURN false; END IF;
+ -- The default table; or the one table, when no selection in force names any table this type ever had.
+ RETURN EXISTS(SELECT 1 FROM public.leave_type t WHERE t.id=p_leave_type AND t.default_entitlement_template_lineage_id=ANY(v_tables))
+  OR (cardinality(v_tables)=1 AND NOT EXISTS(SELECT 1 FROM public.entitlement_eligibility_rule r
+   JOIN public.entitlement_template m ON m.lineage_id=r.template_lineage_id AND m.tenant_id=v_tenant AND m.leave_type_id=p_leave_type
+   WHERE r.tenant_id=v_tenant AND r.valid_from<=p_as_of AND (r.valid_to IS NULL OR r.valid_to>p_as_of)))
+  OR EXISTS(SELECT 1 FROM public.entitlement_eligibility_rule r
+   WHERE r.template_lineage_id=ANY(v_tables) AND r.tenant_id=v_tenant
     AND r.valid_from<=p_as_of AND (r.valid_to IS NULL OR r.valid_to>p_as_of)
-   WHERE t.id=p_leave_type AND t.tenant_id=v_tenant AND t.archived_at IS NULL
     AND CASE WHEN r.selection_mode='named' THEN EXISTS(SELECT 1 FROM public.entitlement_eligibility_member g
        JOIN public.employment e ON e.id=g.employment_id AND e.tenant_id=v_tenant
        WHERE g.rule_id=r.id AND e.company_id=ANY(v_unseen)
