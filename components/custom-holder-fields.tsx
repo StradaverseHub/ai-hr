@@ -140,7 +140,7 @@ export function CustomHolderFields(props: Props) {
             </PersonnelField>
           )}
         </div>
-      </div>
+      </div>}
     </fieldset>
   );
 }

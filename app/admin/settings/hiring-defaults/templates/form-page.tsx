@@ -2,7 +2,8 @@ import 'server-only';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/ui';
-import { getHiringTemplate, hiringTemplateOwners, hiringTemplatesOn } from '@/core/hiring-templates';
+import { settingEnabledOrDefault } from '@/core/entitlements';
+import { getHiringTemplate, hiringTemplateOwners } from '@/core/hiring-templates';
 import { listCompanies } from '@/core/read';
 import type { SessionContext } from '@/db/client';
 import { todayInKualaLumpur } from '@/lib/hr-date';
@@ -18,7 +19,7 @@ import { HiringTemplateForm } from './template-form';
  * not read is a page that does not exist, and so is the Edit page of one they may only use.
  */
 export async function HiringTemplatePage({ s, scopeIds, mode, id }: { s: SessionContext; scopeIds: string[]; mode: 'new' | 'view' | 'edit'; id: string | null }) {
-  if (!hiringTemplatesOn(s)) redirect(hiringDefaultsHref);
+  if (!settingEnabledOrDefault(s, 'people.hiring_templates_enabled')) redirect(hiringDefaultsHref);
   const t = await getTranslations('hiringDefaults');
   const header = (
     <PageHeader

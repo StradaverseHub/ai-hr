@@ -12,10 +12,10 @@ import { listPositions, listCostCenters, listBusinessUnits } from '@/core/admin'
 import { resolveProbationMonths } from '@/core/org';
 import { getHiringDefaults } from '@/core/hiring-defaults';
 import { getEmployeeDraft } from '@/core/employee-draft';
-import { hiringTemplatesOn, listHiringTemplateChoices } from '@/core/hiring-templates';
+import { listHiringTemplateChoices } from '@/core/hiring-templates';
 // r393 (685d2380 step 2) — the Payroll Policy picker offers what the Personnel record's offers: the DRAFT
 // COMPANY'S active policies, read through the Payroll pack's facade, and only where Payroll is switched on.
-import { isModuleEnabledOrFalse } from '@/core/entitlements';
+import { isModuleEnabledOrFalse, settingEnabledOrDefault } from '@/core/entitlements';
 import { listAssignablePolicies } from '@/packs/payroll/service';
 // Recruitment slice 3 — "Start new hire": the short create form pre-filled ON THE SERVER from an application.
 import { hireHandoffPrefill, RecruitmentError, type HirePrefill } from '@/packs/recruitment/service';
@@ -102,7 +102,7 @@ export default async function CreateEmployeePage({
       }
     }
     // Board 85115f2d — the optional template dropdown, only while Hiring Default Templates are On.
-    const templates = hiringTemplatesOn(session) ? { today, rows: await listHiringTemplateChoices(session) } : null;
+    const templates = settingEnabledOrDefault(session, 'people.hiring_templates_enabled') ? { today, rows: await listHiringTemplateChoices(session) } : null;
     const rt = hire || hireRefused ? await getTranslations('recruitment.hire') : null;
     return (
       <div className="mx-auto max-w-3xl space-y-6">

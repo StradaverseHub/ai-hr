@@ -68,9 +68,9 @@ export async function HiringTemplatesCard({ s, scopeIds, params, others }: {
 
   return (
     <Card className="overflow-hidden" data-hiring-templates>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pr-4">
+      <div data-ui-card-header className="flex flex-wrap items-center justify-between gap-x-3 border-b border-border">
         <SectionHeader className="border-b-0" title={t('listTitle')} count={read.total.count} countCapped={read.total.capped} />
-        <Link href={newHiringTemplateHref} data-hiring-template-create className={btnPrimary}>{t('create')}</Link>
+        <Link href={newHiringTemplateHref} data-hiring-template-create className={`${btnPrimary} mx-4 my-2`}>{t('create')}</Link>
       </div>
       {(filtered || read.total.count > SEARCH_FROM) && (
         <SettingsToolbar>
@@ -104,7 +104,7 @@ export async function HiringTemplatesCard({ s, scopeIds, params, others }: {
                     {row.name}
                     {row.attention.length > 0 && <span className="block text-xs font-normal text-muted-foreground">{t('attentionReason', { fields: row.attention.map(fieldName).join(', ') })}</span>}
                   </td>
-                  <td className="px-3 py-2">{row.companyId === null ? t('allCompanies') : row.company}</td>
+                  <td className="min-w-32 px-3 py-2">{row.companyId === null ? t('allCompanies') : row.company}</td>
                   <td className="px-3 py-2">
                     <SameSpace show={shown} options={statusWords} />
                   </td>

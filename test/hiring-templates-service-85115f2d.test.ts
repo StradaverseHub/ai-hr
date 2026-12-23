@@ -22,9 +22,10 @@ import { accessConfigurationStore } from '../core/access-configuration-store';
 import { createEmployeeDraftWithReservedCode, discardEmployeeDraft, getEmployeeDraft, saveAndCompleteEmployeeDraft, saveEmployeeDraft } from '../core/employee-draft';
 import { createConfig } from '../core/employee-id-config';
 import {
-  createHiringTemplate, deleteHiringTemplate, getHiringTemplate, HiringTemplateError, HIRING_TEMPLATES_SETTING, hiringTemplateOwners, hiringTemplatesOn,
+  createHiringTemplate, deleteHiringTemplate, getHiringTemplate, HiringTemplateError, HIRING_TEMPLATES_SETTING, hiringTemplateOwners,
   listHiringTemplateChoices, listHiringTemplates, setHiringTemplateActive, updateHiringTemplate, type HiringTemplateProblem,
 } from '../core/hiring-templates';
+import { settingEnabledOrDefault } from '../core/entitlements';
 import { hireEmployee } from '../core/org';
 import { createProfileOption } from '../core/profile-options';
 import { pgSqlState } from '../lib/db-error';
@@ -115,12 +116,12 @@ const PERSONAL = /Copied|copied@|private@|6012999|6039999|90010101|X9999999|9988
 describe('the switch', () => {
   it('is Off by default, and while Off the dropdown is empty and every service refuses', async () => {
     const other = await seedBase();
-    expect(hiringTemplatesOn(adminCtx(other))).toBe(false);
+    expect(settingEnabledOrDefault(adminCtx(other), HIRING_TEMPLATES_SETTING)).toBe(false);
     const id = await template(full());
     await setSetting(b.tenantId, HIRING_TEMPLATES_SETTING, false);
     const off = adminCtx(b);
     try {
-      expect(hiringTemplatesOn(off)).toBe(false);
+      expect(settingEnabledOrDefault(off, HIRING_TEMPLATES_SETTING)).toBe(false);
       expect(await listHiringTemplateChoices(off)).toEqual([]);
       const before = [await counter(), await draftsOf()];
       for (const work of [() => listHiringTemplates(off, { page }), () => getHiringTemplate(off, id), () => hiringTemplateOwners(off), () => createHiringTemplate(off, { name: 'x', companyId: A, data: {} }),
@@ -193,7 +194,9 @@ describe('creating an employee with a template', () => {
     expect(draft.data.costAllocations).toEqual([{ ...full().costAllocations![0], key: expect.any(String) }]);
     expect(draft.data.emergencyContacts?.[0]).toMatchObject({ fullName: 'Fictional Hostel Warden' });
 
-    const { employmentId } = await saveAndCompleteEmployeeDraft(adminA, { id: made.id, data: draft.data, currentStep: 4 });
+    // Activated by the group administrator: Activate locks the draft's grade, and the grade table lets only a group
+    // administrator lock a grade shared by all companies. That is so for every draft with one, template or not.
+    const { employmentId } = await saveAndCompleteEmployeeDraft(group, { id: made.id, data: draft.data, currentStep: 4 });
     const [emp] = await owner.db.select().from(schema.employment).where(eq(schema.employment.id, employmentId));
     expect(emp).toMatchObject({ employeeCode: made.employeeCode, companyId: A, hiredOn: '2027-01-04', orgBranch: BRANCH, paymentMethod: 'cash' });
     const [who] = await owner.db.select().from(schema.person).where(eq(schema.person.id, emp.personId));
@@ -233,7 +236,7 @@ describe('creating an employee with a template', () => {
     expect((await listHiringTemplates(group, { page })).rows[0].attention).toEqual([]);
 
     await owner.db.update(schema.department).set({ archivedAt: new Date() }).where(eq(schema.department.id, gone));
-    await owner.db.execute(sql`delete from label_company_assignment where tenant_id = ${b.tenantId}::uuid and label_kind = 'position' and label_id = ${moved}::uuid`);
+    await owner.db.execute(sql`update label_company_assignment set company_id = ${B}::uuid where tenant_id = ${b.tenantId}::uuid and label_kind = 'position' and label_id = ${moved}::uuid`);
     await owner.db.update(schema.employment).set({ terminatedOn: '2024-01-31' }).where(eq(schema.employment.id, leaver.employmentId));
     await owner.db.update(schema.profileOption).set({ isActive: false }).where(eq(schema.profileOption.id, option.id));
     const fields = ['employment.departmentId', 'employment.positionId', 'employment.reportingManagerEmploymentId', 'employment.orgBranch'];
@@ -308,7 +311,8 @@ describe('who may do what', () => {
     const foreign = await seedBase();
     expect(await seen(adminCtx(foreign)), 'another tenant reads nothing').toEqual([]);
     const insert = (ctx: SessionContext, companyId: string | null, tenantId = b.tenantId) => withTenant(ctx, (tx) => tx.insert(schema.hiringDefaultTemplate).values({ tenantId, companyId, name: randomUUID(), data: {} }));
-    for (const work of [insert(adminA, B), insert(adminA, null), insert(employee, A), insert(adminCtx(foreign), A), insert(adminCtx(foreign), null)]) expect(await problemOf(work)).toBe('42501');
+    for (const work of [() => insert(adminA, B), () => insert(adminA, null), () => insert(employee, A), () => insert(adminCtx(foreign), A), () => insert(adminCtx(foreign), null)])
+      expect(await problemOf(work())).toBe('42501');
     for (const id of [other, all]) {
       const [changed, removed] = await withTenant(adminA, async (tx) => [
         await tx.update(schema.hiringDefaultTemplate).set({ name: 'Taken over' }).where(eq(schema.hiringDefaultTemplate.id, id)).returning({ id: schema.hiringDefaultTemplate.id }),
@@ -448,18 +452,18 @@ describe('saving a template', () => {
 
   it('the list filters, pages by name and counts every employee created, discarded drafts included', async () => {
     const ids: string[] = [];
-    for (let i = 0; i < 12; i += 1) ids.push(await template({}, i % 2 ? B : A, `Fictional row ${String(i).padStart(2, '0')}`));
+    for (let i = 0; i < 27; i += 1) ids.push(await template({}, i % 2 ? B : A, `Fictional row ${String(i).padStart(2, '0')}`));
     const made = [await create(group, ids[0]), await create(group, ids[0])];
     await discardEmployeeDraft(group, made[1].id);
     await setHiringTemplateActive(group, { id: ids[2], active: false });
-    const small = parseKeysetPageQuery({ size: '10' });
+    const small = parseKeysetPageQuery({ size: '25' });
     const first = await listHiringTemplates(group, { page: small });
-    expect([first.rows.length, first.hasPrev, first.hasNext, first.total]).toEqual([10, false, true, 12]);
+    expect([first.rows.length, first.hasPrev, first.hasNext, first.total]).toEqual([25, false, true, { count: 27, capped: false }]);
     expect(first.rows[0]).toMatchObject({ id: ids[0], used: 2, active: true, company: 'Acme Sdn Bhd' });
-    const next = await listHiringTemplates(group, { page: parseKeysetPageQuery({ size: '10', page: '1', after: first.rows[9].id }) });
-    expect(next.rows.map((r) => r.id)).toEqual([ids[10], ids[11]]);
+    const next = await listHiringTemplates(group, { page: parseKeysetPageQuery({ size: '25', page: '1', after: first.rows[24].id }) });
+    expect(next.rows.map((r) => r.id)).toEqual([ids[25], ids[26]]);
     expect((await listHiringTemplates(group, { page, status: 'inactive' })).rows.map((r) => r.id)).toEqual([ids[2]]);
-    expect((await listHiringTemplates(group, { page, companyIds: [B] })).rows).toHaveLength(6);
+    expect((await listHiringTemplates(group, { page, companyIds: [B] })).rows).toHaveLength(13);
     expect((await listHiringTemplates(group, { page, q: 'ROW 07' })).rows.map((r) => r.id)).toEqual([ids[7]]);
     expect((await listHiringTemplates(group, { page, q: '%' })).rows, 'a percent sign is a letter, not a wildcard').toEqual([]);
   });

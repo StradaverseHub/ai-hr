@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { scopedAdmin } from '@/lib/scope';
 import { listCompanies } from '@/core/read';
 import { listHiringDefaults } from '@/core/hiring-defaults';
-import { hiringTemplatesOn } from '@/core/hiring-templates';
+import { settingEnabledOrDefault } from '@/core/entitlements';
 import { isGroupAdmin } from '@/lib/authz-model';
 import { paginateRows, parsePageQuery } from '@/lib/pagination';
 import { Pager } from '@/components/pager';
@@ -127,7 +127,7 @@ export default async function HiringDefaultsListPage({
   const pq = parsePageQuery(sp);
   const { rows: pageRows, state: pgState } = paginateRows(rows, pq);
 
-  const templatesOn = hiringTemplatesOn(s);
+  const templatesOn = settingEnabledOrDefault(s, 'people.hiring_templates_enabled');
   /** What the template list above is showing, kept by every control of the company list. */
   const templateView = templatesOn
     ? { tq: sp.tq, tstatus: sp.tstatus, tpage: sp.tpage, tsize: sp.tsize, tafter: sp.tafter, tbefore: sp.tbefore, tlast: sp.tlast, tcount: sp.tcount }

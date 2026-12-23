@@ -43,7 +43,7 @@ import {
 import { cappedTotal, keysetReadLimit, keysetSlice, listCountCap, type KeysetPageQuery, type KeysetRead } from '../lib/pagination';
 import { clientPackFor } from '../localization/registry.client';
 import { lockAccessConfigurationTx } from './access-configuration-lock';
-import { isModuleEnabledOrFalse, settingEnabled, settingEnabledOrDefault } from './entitlements';
+import { isModuleEnabled, settingEnabled } from './entitlements';
 import { assertWorkforceCompanyTx, workforceCompanies } from './workforce-access';
 
 export const HIRING_TEMPLATES_SETTING = 'people.hiring_templates_enabled';
@@ -81,12 +81,12 @@ export class HiringTemplateError extends Error {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const scopeOf = (companyId: string | null): HiringTemplateScope => (companyId ? 'company' : 'all');
 
-/** The one switch, for a page: Off when the entitlement read itself failed, so a page never fails because of it. */
-export const hiringTemplatesOn = (ctx: SessionContext): boolean => settingEnabledOrDefault(ctx, HIRING_TEMPLATES_SETTING);
+/** The one switch. The key is written out because the catalogue guard reads it here; a page asks settingEnabledOrDefault. */
+const switchedOn = (ctx: SessionContext): boolean => settingEnabled(ctx, 'people.hiring_templates_enabled');
 
 function assertOn(ctx: SessionContext): void {
   if (!isAdmin(ctx)) throw new HiringTemplateError('admin_required');
-  if (!settingEnabled(ctx, HIRING_TEMPLATES_SETTING)) throw new HiringTemplateError('off');
+  if (!switchedOn(ctx)) throw new HiringTemplateError('off');
 }
 
 /** The rules of the form's own country boxes (EPF, tax residency), the ones the draft form judges with. */
@@ -136,7 +136,7 @@ async function unusableChoicesTx(tx: Tx, ctx: SessionContext, choices: readonly 
   const wanted = new Map<string, Choice>();
   for (const c of choices) {
     const kind = kindOf(c.id);
-    if (kind && PAYROLL_KINDS.has(kind) && c.companyId && !isModuleEnabledOrFalse(ctx, 'payroll', c.companyId)) continue;
+    if (kind && PAYROLL_KINDS.has(kind) && c.companyId && !isModuleEnabled(ctx, 'payroll', c.companyId)) continue;
     if (kind && (!UUID.test(c.value) || !c.companyId)) { unusable.add(keyOf(c)); continue; }
     wanted.set(keyOf(c), c);
   }
@@ -266,7 +266,7 @@ export const HIRING_TEMPLATE_CHOICE_LIMIT = 2000;
 /** What the create form's dropdown offers: active templates in the caller's companies and the all-companies ones, in one
  *  read. Empty when the switch is off. The join date is the only value sent, for the "already passed" warning. */
 export async function listHiringTemplateChoices(ctx: SessionContext, outerTx?: Tx): Promise<HiringTemplateChoice[]> {
-  if (!isAdmin(ctx) || !hiringTemplatesOn(ctx)) return [];
+  if (!isAdmin(ctx) || !switchedOn(ctx)) return [];
   const run = async (tx: Tx) => Array.from(await tx.execute<HiringTemplateChoice>(sql`
     select x.id, x.name, x.company_id as "companyId", nullif(x.data -> 'employment' ->> 'hiredOn', '') as "hiredOn"
     from hiring_default_template x where x.tenant_id = ${ctx.tenantId}::uuid and x.active
@@ -432,7 +432,7 @@ export async function applyHiringTemplateTx(tx: Tx, ctx: SessionContext, p: { te
   if (!row.active) throw new HiringTemplateError('inactive');
   const data = sanitizeHiringTemplate(row.data, scopeOf(row.companyId));
   // Where Payroll is off the draft shows neither field and Activate ignores both, so neither is copied nor reported.
-  if (!isModuleEnabledOrFalse(ctx, 'payroll', p.companyId)) {
+  if (!isModuleEnabled(ctx, 'payroll', p.companyId)) {
     delete data.payItems;
     if (data.payroll) delete data.payroll.payrollPolicyId;
   }

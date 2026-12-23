@@ -102,7 +102,13 @@ it('the switch, the templates, Create New Employee and the draft: the journey wo
   await preview.start();
   const page = await context.newPage();
   page.setDefaultTimeout(90000);
-  const shot = (name: string, fullPage = true) => page.screenshot({ path: join(evidence, `85115f2d-${name}.png`), fullPage });
+  /** The app scrolls inside its frame, so a whole page is pictured in a window tall enough to hold it. */
+  const shot = async (name: string, whole = true) => {
+    const size = page.viewportSize()!;
+    if (whole) { await page.setViewportSize({ width: size.width, height: 2400 }); await page.waitForTimeout(300); }
+    await page.screenshot({ path: join(evidence, `85115f2d-${name}.png`) });
+    if (whole) await page.setViewportSize(size);
+  };
   const open = async (path: string) => {
     expect((await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 180000 }))?.status(), path).toBe(200);
     await page.waitForLoadState('load');
@@ -127,9 +133,12 @@ it('the switch, the templates, Create New Employee and the draft: the journey wo
   expect(await control.getAttribute('aria-checked')).toBe('false');
   expect(await page.locator('[data-hiring-templates]').count(), 'no template list while it is Off').toBe(0);
   await shot('switch-off');
+  /** On a phone the button is as big as a finger; the switch in it keeps its shape. */
+  const track = () => page.locator('[data-switch-track]').evaluate((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
   for (const viewport of [PHONE, DESKTOP]) {
     await page.setViewportSize(viewport);
     const off = await switchBoxes();
+    expect(await track(), `${viewport.width}: the switch is a switch`).toEqual([44, 24]);
     await until(() => control.click(), async () => (await control.getAttribute('aria-checked')) === 'true', 'the switch answers');
     expect(await switchBoxes(), `${viewport.width}: while it is saved`).toEqual(off);
     await page.locator('[data-hiring-templates]').waitFor();
@@ -171,7 +180,7 @@ it('the switch, the templates, Create New Employee and the draft: the journey wo
     await open(LIST);
     const card = () => places(page, '[data-hiring-templates]');
     const before = await card();
-    const press = (word: string) => page.getByRole('button', { name: `${word}: Fictional past intake` });
+    const press = (word: string) => page.getByRole('button', { name: `${word}: Fictional past intake`, exact: true });
     await until(() => press(T.deactivate).click(), async () => (await press(T.activate).count()) === 1, 'deactivated');
     expectStill(before, await card(), `${viewport.width}: one deactivated`);
     expect(await row('Fictional past intake').innerText()).toContain(en.hiringDefaults.statusInactive);
@@ -181,6 +190,10 @@ it('the switch, the templates, Create New Employee and the draft: the journey wo
   }
   await page.setViewportSize(DESKTOP);
   await open(LIST);
+  const actions = await row('Fictional past intake').locator('a, button').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().bottom)));
+  expect([actions.length, new Set(actions).size], 'the four actions are on one line').toEqual([4, 1]);
+  const [title, pager] = await page.locator('[data-hiring-templates]').evaluate((card) => [card.querySelector('[data-ui-section-header]')!, card.querySelector('[data-ui-pager]')!].map((el) => el.getBoundingClientRect().top));
+  expect(title, 'the title is above the page numbers').toBeLessThan(pager);
   // Keyboard: the actions of one row, in order; Delete asks, Escape goes back to the button.
   await page.getByRole('link', { name: `${T.view}: Fictional past intake` }).focus();
   const visited: string[] = [];

@@ -51,7 +51,7 @@ export function HiringTemplateSwitch({ on, canChange, setEnabled }: {
     <div className="flex items-start justify-between gap-5 p-4">
       <div className="min-w-0 space-y-1">
         <h2 id="hiring-template-switch" className="text-sm font-semibold">{t('switchTitle')}</h2>
-        <p id="hiring-template-switch-hint" className="min-h-10 text-sm leading-5 text-muted-foreground">
+        <p id="hiring-template-switch-hint" className="text-sm leading-5 text-muted-foreground">
           <SameSpace show={shown ? 'on' : 'off'} options={[{ key: 'on', text: t('switchOnHint') }, { key: 'off', text: t('switchOffHint') }]} />
           {!canChange && <span className="block">{t('switchGroupOnly')}</span>}
         </p>
@@ -60,8 +60,11 @@ export function HiringTemplateSwitch({ on, canChange, setEnabled }: {
         <span aria-hidden="true" className="text-sm font-medium"><SameSpace show={shown ? 'on' : 'off'} options={[{ key: 'on', text: t('switchOn') }, { key: 'off', text: t('switchOff') }]} /></span>
         <button type="button" role="switch" aria-checked={shown} aria-labelledby="hiring-template-switch" aria-describedby="hiring-template-switch-hint"
           aria-busy={pending} disabled={!canChange} onClick={press}
-          className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-muted-foreground/50 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 aria-checked:bg-primary">
-          <span aria-hidden="true" className={`pointer-events-none absolute left-1 top-1 size-4 rounded-full bg-white transition-transform ${shown ? 'translate-x-5' : ''}`} />
+          className="inline-flex shrink-0 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60">
+          {/* The track is a part of its own: on a phone the button grows to a finger's size, the track does not. */}
+          <span aria-hidden="true" data-switch-track className={`relative h-6 w-11 rounded-full transition-colors ${shown ? 'bg-primary' : 'bg-muted-foreground/50'}`}>
+            <span className={`absolute left-1 top-1 size-4 rounded-full bg-white transition-transform ${shown ? 'translate-x-5' : ''}`} />
+          </span>
         </button>
       </div>
     </div>

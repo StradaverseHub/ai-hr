@@ -64,7 +64,7 @@ export function HiringTemplateRowActions({ template, setActive, remove }: {
   const close = () => { if (!inFlight.current) { setAsking(false); setError(null); } };
 
   return (
-    <div className={rowActionsCls}>
+    <div className={`${rowActionsCls} whitespace-nowrap sm:flex-nowrap`}>
       <Link href={viewHiringTemplateHref(template.id)} aria-label={`${t('view')}: ${template.name}`} className={rowActionCls}>{t('view')}</Link>
       {template.editable && (
         <>
