@@ -59,6 +59,8 @@ const CHIP_CALLERS = [
   'components/leave/eligibility-rule-form.tsx',
   'components/leave/generate-form.tsx',
   'components/leave/adjustment-form.tsx',
+  // 864b2f2d — the criteria controls of Leave Adjustments, one of them at a time from its group.
+  'components/criteria-filter.tsx',
 ] as const;
 
 describe('74d00fd2 · eligibility pickers get Select all / Deselect all / search / a count on the control', () => {

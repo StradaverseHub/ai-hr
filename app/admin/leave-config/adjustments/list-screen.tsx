@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { AdjustmentFilters, AdjustmentTable } from '@/components/leave/adjustment-list';
-import { LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_RECORDS_HREF, leaveConfigPageHeader } from '@/components/leave-config-map';
+import { LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_RECORDS_HREF, LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
 import { Pager } from '@/components/pager';
 import { Card, PageHeader, SectionHeader, btnGhost, btnPrimary } from '@/components/ui';
 import { listCompanies, listLeaveTypes } from '@/core/read';
@@ -80,6 +80,8 @@ export async function AdjustmentListScreen({
           )
         }
       />
+      {/* Draws nothing today: the row has one screen. Mounted like every other row page, so a second one would show here. */}
+      {history ? null : <LeaveConfigMap current="adjustments" />}
       <AdjustmentFilters
         base={base}
         size={query.size === DEFAULT_PAGE_SIZE ? '' : String(query.size)}

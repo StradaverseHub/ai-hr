@@ -1,20 +1,20 @@
 /** r378: consolidated Import row and guarded bookmark aliases supersede the historical importer layout below. */
 /**
  * 7f69bd71 (r268) — both reset records leave the everyday tabs for ONE "Reset records" sub-screen,
- * reached from the foot of Leave Adjustments. No data change: the two archive tables and every row in
+ * reached from the foot of Leave Adjustments (864b2f2d: of its View History page). No data change: the two archive tables and every row in
  * them are untouched, and every old address and every saved CSV link keeps working.
  *
  * TWO HALVES. The SOURCE-SHAPE half pins the promises a later round could quietly undo without any
  * behaviour test noticing (the house style of test/clocking-location-page.test.ts): one guarded page on
  * the existing leaveConfig column, no tab row and no row heading on it (a sub-screen with a back link),
  * the two records as server components with a hidden `record` on their picker forms, the CSV route
- * handlers untouched, the map down to two tabs per row with the two record ids excluded by type, the
+ * handlers untouched, the map with the two record ids excluded by type, the
  * Leave Adjustments row owning the sub-screen, ONE foot link and nowhere else, four stubs that name their
  * sub-tab FIRST and never chain, the reset script's four address strings, and the strings in six locales.
  * The RENDER half renders the real page with a real database and a seeded capture in EACH archive (a 200
  * is not a render check, and neither is a source scan): both sub-tabs with rows, picker, Show, CSV; the
- * picker choosing an older capture and ignoring an unknown one; Leave Adjustments for real with two tabs
- * and the foot link; the row tab strip for both Entitlements ids with two tabs; the four stubs redirecting
+ * picker choosing an older capture and ignoring an unknown one; Leave Adjustments for real without the foot
+ * link, and its View History with it; the row tab strip for both Entitlements ids with two tabs; the four stubs redirecting
  * with `?capture=` kept; and the sidebar predicate lighting Leave Adjustments — not Entitlements — on the
  * sub-screen and on both stubs on the way through.
  *
@@ -48,6 +48,9 @@ vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/navigation', () => ({
   // 9fc1a7ab — the Leave Configuration tabs are client links that read the selected leave type on click.
   useRouter: () => ({ push: () => {}, replace: () => {}, prefetch: () => {}, refresh: () => {} }),
+  // 864b2f2d — the adjustments table keeps the open details in the address.
+  usePathname: () => '/admin/leave-config/adjustments',
+  useSearchParams: () => new URLSearchParams(),
   redirect: (url: string) => {
     LAST_REDIRECT = url;
     throw new Error('NEXT_REDIRECT');
@@ -88,6 +91,7 @@ import BalanceRecordStub from '../app/admin/leave-config/records/balances/page';
 import OlderArchiveStub from '../app/admin/leave/entitlements/archive/page';
 import OlderLedgerArchiveStub from '../app/admin/leave/entitlements/ledger-archive/page';
 import AdjustmentsPage from '../app/admin/leave-config/adjustments/page';
+import AdjustmentHistoryPage from '../app/admin/leave-config/adjustments/history/page';
 import {
   LEAVE_CONFIG_MAP,
   LEAVE_CONFIG_RECORD_IDS,
@@ -120,7 +124,8 @@ const STUB_ENTITLEMENT = 'app/admin/leave-config/records/entitlement/page.tsx';
 const STUB_BALANCES = 'app/admin/leave-config/records/balances/page.tsx';
 const STUB_OLDER_ARCHIVE = 'app/admin/leave/entitlements/archive/page.tsx';
 const STUB_OLDER_LEDGER = 'app/admin/leave/entitlements/ledger-archive/page.tsx';
-const ADJUSTMENTS = 'app/admin/leave-config/adjustments/page.tsx';
+/** 864b2f2d — draws the landing page and View History. */
+const ADJUSTMENTS = 'app/admin/leave-config/adjustments/list-screen.tsx';
 const ROUTE = '/admin/leave-config/records';
 const CSV_CONFIGURATION = '/admin/leave/entitlements/archive/export';
 const CSV_BALANCES = '/admin/leave/entitlements/ledger-archive/export';
@@ -235,12 +240,13 @@ describe('7f69bd71 — one guarded sub-screen on the existing leaveConfig column
 });
 
 describe('7f69bd71 — the map: two tabs per row, the record ids excluded by type, the sub-screen addressed from one place', () => {
-  it('Entitlements and Leave Adjustments have two tabs each and neither names a record', () => {
+  it('neither the Entitlements tabs nor Leave Adjustments, which has one screen, names a record', () => {
     const byGroup = Object.fromEntries(LEAVE_CONFIG_MAP.map((g) => [g.id, g.items.map((i) => i.id)]));
     // 9fc1a7ab — the Entitlements row became Leave Configuration with four tabs; still no record tab.
     // a32e894e Stage 1 — five, with Payroll Impact.
     expect(byGroup.entitlements).toEqual(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment', 'leavePayrollImpact']);
-    expect(byGroup.adjustments).toEqual(['adjustments', 'importLeaveData']);
+    // 864b2f2d — Leave Balance Import is a button at the top of Leave Adjustments, not its second tab.
+    expect(byGroup.adjustments).toEqual(['adjustments']);
     const hrefs = LEAVE_CONFIG_MAP.flatMap((g) => g.items.map((i) => i.href));
     expect(hrefs).not.toContain('/admin/leave-config/records/entitlement');
     expect(hrefs).not.toContain('/admin/leave-config/records/balances');
@@ -330,13 +336,13 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
   });
 });
 
-describe('7f69bd71 — one foot link on Adjust balances, below the recent adjustments, and nowhere else', () => {
-  it('the link sits after the recent adjustments card, resolves through the map constant, and reads footLink', () => {
+describe('7f69bd71 — one foot link on Leave Adjustments, below the list (864b2f2d: on View History), and nowhere else', () => {
+  it('the link sits after the list, resolves through the map constant, and reads footLink', () => {
     const code = withoutComments(read(ADJUSTMENTS));
     expect(code).toContain("getTranslations('admin.leaveConfigRecords')");
     expect(code).toContain('<Link href={LEAVE_CONFIG_RECORDS_HREF}');
     expect(code).toContain("{tRecords('footLink')}");
-    expect(at(code, "t('adjustmentsRecentTitle')")).toBeLessThan(at(code, '<Link href={LEAVE_CONFIG_RECORDS_HREF}'));
+    expect(at(code, '<AdjustmentTable')).toBeLessThan(at(code, '<Link href={LEAVE_CONFIG_RECORDS_HREF}'));
     expect(count(code, 'LEAVE_CONFIG_RECORDS_HREF'), 'one link (one import, one use)').toBe(2);
   });
 
@@ -481,8 +487,8 @@ function toMarkup(tree: ReactNode): string {
 }
 const renderRecords = async (sp: Record<string, string> = {}) =>
   visible(toMarkup(await settle(await ResetRecordsPage({ searchParams: Promise.resolve(sp) }))));
-const renderAdjustments = async () => visible(toMarkup(await settle(await AdjustmentsPage({ searchParams: Promise.resolve({}) }))));
-const renderTabs = async (current: 'leaveTypes' | 'entitlementTables' | 'adjustments' | 'importLeaveData') =>
+const renderAdjustments = async (screen = AdjustmentsPage) => visible(toMarkup(await settle(await screen({ searchParams: Promise.resolve({}) }))));
+const renderTabs = async (current: 'leaveTypes' | 'entitlementTables' | 'adjustments') =>
   visible(toMarkup(await settle(await LeaveConfigMap({ current }))));
 /** Run a stub to its redirect and return where it sent the browser. */
 async function runStub(
@@ -610,25 +616,30 @@ describe('7f69bd71 — the Reset records page renders, for real, both sub-tabs w
   });
 });
 
-describe('7f69bd71 — Leave Adjustments and Entitlements render two tabs; the foot link is on Adjust balances', () => {
-  it('Leave Adjustments, for real: two tabs, no Balance record tab, the foot link below the recent adjustments', async () => {
+describe('7f69bd71 — Leave Adjustments draws no record tab, and the foot link is on its View History', () => {
+  it('Leave Adjustments, for real: Import and the other two buttons, no tab strip, and no link to the records', async () => {
+    // 864b2f2d — UPDATED ON PURPOSE: the row had two tabs (Adjust balances · Leave Balance Import) and the foot link.
     const html = await renderAdjustments();
     expect(html).toContain('<h1 class="text-xl font-semibold tracking-tight">Leave Adjustments</h1>');
-    const strip = html.slice(at(html, 'data-testid="leave-config-tabs"'), html.indexOf('</nav>'));
-    expect(count(strip, '<li ')).toBe(2);
-    expect(strip).toMatch(/<span aria-current="page"[^>]*>Adjust balances<\/span>/);
-    // 3f15ffdb (r362) — UPDATED, NOT LOOSENED, and the old claim is quoted so the change is legible:
-    // this expected `>Import leave data</a>`. The TAB'S LABEL was renamed to "Leave Balance Import" in
-    // r362, because a second importer joined the menu and "leave data" is what BOTH of them load — this
-    // one loads the BALANCES, the new Leave History Data Import row loads the RECORDS. The href in this
-    // very assertion is what makes the rename safe to read: the route did not move, so this is a label
-    // change and nothing else, and a tab that had actually MOVED would still fail here.
-    expect(strip).toMatch(/<a[^>]*href="\/admin\/leave-config\/import"[^>]*>Leave Balance Import<\/a>/);
+    expect(html).not.toContain('data-testid="leave-config-tabs"');
+    expect(html).toMatch(/<a[^>]*href="\/admin\/leave-config\/import"[^>]*>Import<\/a>/);
+    expect(html).toMatch(/<a[^>]*href="\/admin\/leave-config\/adjustments\/history"[^>]*>View History<\/a>/);
+    expect(html).toMatch(/<a[^>]*href="\/admin\/leave-config\/adjustments\/new"[^>]*>Add Adjustment<\/a>/);
     expect(count(html, 'Balance record')).toBe(0);
     expect(count(html, 'Configuration record')).toBe(0);
+    expect(html).toContain(en.admin.leave.adjustmentsRecentTitle);
+    expect(html).not.toContain('Records of past resets');
+  });
+
+  it('View History, for real: a back link to Leave Adjustments, and the one link to the records below the list', async () => {
+    const html = await renderAdjustments(AdjustmentHistoryPage);
+    expect(html).toContain('<h1 class="text-xl font-semibold tracking-tight">Leave Adjustment History</h1>');
+    expect(html).toMatch(/<a[^>]*href="\/admin\/leave-config\/adjustments"[^>]*>← Leave Adjustments<\/a>/);
     expect(html).toMatch(/<a[^>]*href="\/admin\/leave-config\/records"[^>]*>Records of past resets<\/a>/);
     expect(count(html, 'Records of past resets'), 'one link').toBe(1);
-    expect(at(html, en.admin.leave.adjustmentsRecentTitle)).toBeLessThan(at(html, 'Records of past resets'));
+    expect(at(html, 'All adjustments')).toBeLessThan(at(html, 'Records of past resets'));
+    expect(count(html, 'Balance record')).toBe(0);
+    expect(count(html, 'Configuration record')).toBe(0);
   });
 
   it('the Entitlements tab strip, as both of its pages mount it: two tabs, no Configuration record', async () => {
@@ -648,9 +659,8 @@ describe('7f69bd71 — Leave Adjustments and Entitlements render two tabs; the f
     expect(withoutComments(read('app/admin/leave-config/types/page.tsx'))).toContain("current={view === 'policy' ? 'leavePolicy' : view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'}");
     expect(withoutComments(read('app/admin/leave-config/types/leave-type-screen-header.tsx'))).toContain('LeaveConfigMap({ current, leaveTypeId: type.id })');
     expect(withoutComments(read('app/admin/leave-config/entitlement-tables/page.tsx'))).toContain('<LeaveConfigMap current="entitlementTables" />');
-    const imp = await renderTabs('importLeaveData');
-    expect(count(imp, '<li ')).toBe(2);
-    expect(imp).not.toContain('Balance record');
+    // 864b2f2d — a row of one screen draws no strip.
+    expect(await renderTabs('adjustments')).toBe('');
   });
 });
 
