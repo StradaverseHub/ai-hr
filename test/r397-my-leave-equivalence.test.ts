@@ -288,8 +288,9 @@ async function inputs(c: Case) {
   const me = await myEmployment(e.ctx);
   expect(me, `${c.name}: the employee resolves`).not.toBeNull();
   // `hType` is filled in after the catalogue exists.
-  const sp = { ...c.sp, ...(c.sp.hType ? { hType: [types.annual] } : {}) };
-  return { session: e.ctx, scopeIds: [b.companyId], me: me!, sp, locale: c.locale, today: TODAY };
+  const sp: Case['sp'] = { ...c.sp, ...(c.sp.hType ? { hType: [types.annual] } : {}) };
+  // The page hands over its whole address; the loader reads the leave year from it.
+  return { session: e.ctx, scopeIds: [b.companyId], me: me!, sp: sp as { leaveYear?: string }, locale: c.locale, today: TODAY };
 }
 
 describe('r397 · the My Leave loader returns exactly what the sequential reads returned', () => {
