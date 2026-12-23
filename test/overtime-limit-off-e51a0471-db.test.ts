@@ -48,6 +48,23 @@ async function rowsOf(table:string,names:ReadonlyMap<string,string>,where=''){
  return rows.map(row=>plain(row.row,names)).sort();
 }
 
+/** What the code before the change paid and stored: its own output for this file, not worked out from the new code. */
+const CASH=["allocation","allocations","hourBasis","order","sourceLines"];
+const LINE=["amountMinorUnits","calculationId","date","dayType","earningItemCode","earningItemId","earningItemName","employmentId","evidence","floorEvidence","lineId","payableMinutes","settlementId","sourceId","sourceRevision","treatment"];
+const FIRST={"date":"day1","lineId":"id:id:id:0:policy:0:1080:1180/ot_ranges/ot_ranges_0/0/0","dayType":"workday","evidence":{"id":"id:id:id:0:policy:0:1080:1180/ot_ranges/ot_ranges_0/0/0","gross":{"unit":"money","numerator":"0","denominator":"1"},"rateId":"ot_ranges","source":{"date":"day1","tenantId":"tenant","inputDigest":"hash","attendanceId":"id","employmentId":"hourly","approvalDigest":"hash"},"tierId":"ot_ranges_0","mapping":{"currency":"MYR","earningItemId":"item hourly"},"adjusted":{"unit":"money","numerator":"0","denominator":"1"},"quantity":{"unit":"hours","numerator":"5","denominator":"3"},"segmentId":"id:id:id:0:policy:0:1080:1180","sessionId":"id:id","rawMinutes":{"state":"known","value":{"unit":"minutes","numerator":"100","denominator":"1"}},"payableMinutes":{"unit":"minutes","numerator":"100","denominator":"1"},"approvedMinutes":{"state":"known","value":{"unit":"minutes","numerator":"100","denominator":"1"}},"eligibleMinutes":{"state":"known","value":{"unit":"minutes","numerator":"100","denominator":"1"}},"amountMinorUnits":"0"},"sourceId":"id","treatment":{"epf":false,"pcb":true,"hrdf":false,"socso":true},"employmentId":"hourly","settlementId":"id","calculationId":"id","earningItemId":"item hourly","floorEvidence":{"minimumMinorUnits":"0","countryMinimumApplicable":false},"payableMinutes":{"unit":"minutes","numerator":"100","denominator":"1"},"sourceRevision":2,"earningItemCode":"OTN","earningItemName":"Fictional Normal Overtime","amountMinorUnits":"6667"};
+const BEFORE={
+ pay:{
+  A:["1316.67",{"OTN":{"qty":null,"unit":null,"amount":"1316.67","lines":5}}],
+  B:["109.50",{"RULES_OT":{"qty":null,"unit":null,"amount":"109.50","lines":2}}],
+  C:["182.50",{"OTF":{"qty":6.08,"unit":"hours","amount":"182.50","lines":2}}],
+  D:["120.00",{"OTN":{"qty":null,"unit":null,"amount":"120.00","lines":2}}],
+ },
+ cash:{A:CASH,B:CASH,C:CASH,D:CASH},
+ line:{A:[LINE],B:[LINE],C:[[...LINE,'posted'].sort()],D:[LINE]},
+ first:FIRST,
+ file:{columns:["Fictional Formula Overtime","Fictional Normal Overtime","Fictional rules overtime"],rows:{"Fictional capped worker":["","120.00",""],"Fictional formula worker":["182.50","",""],"Fictional hourly worker":["","1316.67",""],"Fictional money worker":["","","109.50"]}},
+};
+
 describe('e51a0471 · without a monthly limit nothing changes',()=>{
  it('payslips, payroll entries, history and the export are those of the code before it',async()=>{
   const names=new Map<string,string>(),named=(id:string,name:string)=>{names.set(id.toLowerCase(),name);return id;};
@@ -73,14 +90,17 @@ describe('e51a0471 · without a monthly limit nothing changes',()=>{
   const file=buildHistoryExport({rows:paid,hrdfRegisteredCompanyIds:[],title:'Payroll Transaction History',filename:'history'});
 
   // Worked by hand. Hourly: 12.25 h + 1 h 40 m on working days = 13.9167 h, 9 h on the rest day and 10 h on the holiday.
-  // Money: 6 h 5 m at 12.00. Formula: 6.0833 h x 30. Capped: 243.33 for 6.0833 h, cut to 3 of them.
+  // Money: 6 h 5 m at 12.00 x 1.5. Formula: 6.0833 h x 30. Capped: 243.33 for 6.0833 h, cut to 3 of them.
   const slips=Object.fromEntries(await Promise.all(Object.entries({A,B,C,D}).map(async([key,id])=>[key,await payslipOf(run,id)] as const)));
   const shape=(value:unknown):unknown=>Array.isArray(value)?value.map(shape):value&&typeof value==='object'?Object.keys(value).sort():typeof value;
   const cashOf=(key:string)=>(slips[key].statutory as {overtimePatternCash:{sourceLines:Record<string,unknown>[]}&Record<string,unknown>}).overtimePatternCash;
   const overtime=file.columns.map((column,index)=>({column,index})).filter(({column})=>/overtime|\bOT\b/i.test(column));
+  // How long the pay month still runs depends on the day the test runs, so it is checked apart from the literal.
+  const {floorEvidence:{periodEnd,...floorEvidence},...recorded}=JSON.parse(plain(cashOf('A').sourceLines.find(line=>line.date===period.on(1)),names)) as {floorEvidence:{periodEnd:string}&Record<string,unknown>}&Record<string,unknown>;
+  expect(periodEnd).toMatch(/^day\d+$/);
   const summary={pay:Object.fromEntries(Object.entries(slips).map(([key,slip])=>[key,[slip.overtimePay,overtimeItems(slip.statutory)]])),
-   cash:Object.fromEntries(Object.keys(slips).map(key=>[key,Object.keys(cashOf(key)).sort()])),line:Object.fromEntries(Object.keys(slips).map(key=>[key,[...new Set(cashOf(key).sourceLines.map(line=>JSON.stringify(shape(line))))]])),
-   first:JSON.parse(plain(cashOf('A').sourceLines.find(line=>line.date===period.on(1)),names)) as unknown,
+   cash:Object.fromEntries(Object.keys(slips).map(key=>[key,Object.keys(cashOf(key)).sort()])),line:Object.fromEntries(Object.keys(slips).map(key=>[key,[...new Set(cashOf(key).sourceLines.map(line=>JSON.stringify(shape(line))))].map(text=>JSON.parse(text) as unknown)])),
+   first:{...recorded,floorEvidence},
    file:{columns:overtime.map(({column})=>column),rows:Object.fromEntries(file.rows.map((row,index)=>[paid[index].employeeName,overtime.map(({index:at})=>row[at])]))}};
   const tables=['payslip','payroll_batch','payroll_batch_component','payroll_status_history','payroll_employee_result_history','payroll_input','payroll_individual_txn','overtime_source_settlement','pay_formula_evaluation','payroll_run_outstanding','payroll_recalc_pending'];
   const everything:{draft:string;file:string}&Record<string,string|string[]>={draft:plain(draft,names),file:plain([file.columns,file.rows],names),events:await rowsOf('domain_event',names,`where t.aggregate_type like 'payroll%' or t.aggregate_type like 'payslip%' or t.aggregate_type like 'overtime%'`),
@@ -89,6 +109,6 @@ describe('e51a0471 · without a monthly limit nothing changes',()=>{
   console.log('E51_LIMIT_OFF '+JSON.stringify({day:day(0),digest:createHash('sha256').update(JSON.stringify(everything)).digest('hex'),digests}));
   console.log('E51_LIMIT_OFF_SUMMARY '+JSON.stringify(summary));
   expect(everything.payslip).toHaveLength(4);expect(everything.overtime_source_settlement).toHaveLength(10);expect(everything.events.length).toBeGreaterThan(0);
-  expect(summary).toEqual({});
+  expect(summary).toEqual(BEFORE);
  },300_000);
 });

@@ -46,6 +46,9 @@ hour cap, which cuts the money in proportion and names no hour. The 104-hour war
 - A company that still holds its own calculation rules (version 1, board 94b2edd0) cannot save a limit until it is switched over.
 - Overtime paid by an Attendance Formula, and overtime typed in Payroll, is neither counted nor split.
 - A transfer starts a new count: each company counts from the employee's first day there, under its own setting.
+- After a transfer, the former company's open run cannot price overtime by the hour or day for that employee: that pricing accepts only
+  the employment's current company, with or without a limit. Hours above a limit are priced that way, so they are refused there too,
+  never paid wrongly.
 - The previous release refuses a group policy that has the new key. After the first limit is saved, fix forward; a code rollback
   would leave that Schedule Group's overtime unreadable until the release returns. The import worker is upgraded with the
   application, because it processes payroll.
