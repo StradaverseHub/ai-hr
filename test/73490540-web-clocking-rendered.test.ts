@@ -51,7 +51,8 @@ function geolocationSwitch() {
 }
 const setGeo = (page: Page, mode: 'real' | 'wait' | 1 | 2 | 3) => page.evaluate((m) => { (window as unknown as { geoMode: unknown }).geoMode = m; }, mode);
 
-/** Top and height, in the document, of what must not move while the location or the camera changes. */
+/** Place, from the page's own heading, and size of what must not move while the location or the camera changes. The page
+ *  scrolls inside the shell, so a distance from the window would also change when a click scrolls. */
 const places = (page: Page) =>
   page.evaluate((words) => {
     const find = {
@@ -62,10 +63,11 @@ const places = (page: Page) =>
       clockOut: [...document.querySelectorAll('button')].find((b) => b.textContent === words.clockOut),
       log: [...document.querySelectorAll('h2')].find((h) => h.textContent === words.todayLog),
     };
+    const heading = document.querySelector('main h1')!.getBoundingClientRect();
     return Object.fromEntries(Object.entries(find).map(([name, el]) => {
       if (!el) return [name, 'missing'];
       const r = el.getBoundingClientRect();
-      return [name, [r.left + scrollX, r.top + scrollY, r.width, r.height].map((n) => Math.round(n)).join(',')];
+      return [name, [r.left - heading.left, r.top - heading.top, r.width, r.height].map((n) => Math.round(n)).join(',')];
     }));
   }, { clockIn: clock.clockIn, clockOut: clock.clockOut, todayLog: clock.todayLog });
 const sidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -118,7 +120,18 @@ it('draws the location box, the camera choice and the log, and holds still while
   const camera = (page: Page, state: string) => page.locator(`[data-camera-state="${state}"]`).waitFor();
   const clockIn = (page: Page) => page.getByRole('button', { name: clock.clockIn, exact: true });
   const ready = (page: Page) => page.waitForFunction((word) => [...document.querySelectorAll('button')].some((el) => el.textContent === word && !el.disabled), clock.clockIn);
-  const shot = (page: Page, name: string) => page.screenshot({ path: join(evidence, `73490540-${name}.png`), fullPage: true });
+  async function shot(page: Page, name: string) {
+    // The page scrolls inside the shell: a picture of all of it needs a window as tall as the page.
+    const size = page.viewportSize()!;
+    const hidden = await page.evaluate(() => {
+      let more = 0;
+      for (let el: Element | null = document.querySelector('main'); el; el = el.parentElement) more = Math.max(more, el.scrollHeight - el.clientHeight);
+      return more;
+    });
+    if (hidden > 0) await page.setViewportSize({ ...size, height: size.height + hidden });
+    await page.screenshot({ path: join(evidence, `73490540-${name}.png`) });
+    if (hidden > 0) await page.setViewportSize(size);
+  }
   async function clean(page: Page, label: string) {
     expect(await page.locator('main').innerText(), label).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|\[\[|attendance\.clock\./);
     expect(await sidewaysScroll(page), `${label}: sideways scroll`).toBeLessThanOrEqual(0);
@@ -182,6 +195,10 @@ it('draws the location box, the camera choice and the log, and holds still while
     expect(await log.getByRole('row').count(), 'heading and six clockings').toBe(7);
     for (const text of ['Fictional Office, Klang', 'About 420 m from Fictional Office, Klang', clock.log.noPosition.denied, clock.locationBox.nameUnavailable])
       expect(await log.getByText(text, { exact: true }).count(), text).toBe(1);
+    if (viewport === DESKTOP) {
+      const left = (cell: ReturnType<Page['locator']>) => cell.evaluate((el) => { const range = document.createRange(); range.selectNodeContents(el); return Math.round(range.getBoundingClientRect().left); });
+      expect(await left(log.getByRole('row').nth(1).getByRole('cell').nth(3)), 'the latitude starts under its heading').toBe(await left(log.getByRole('columnheader').nth(3)));
+    }
     await clean(page, name + ' saved'); await shot(page, `${name}-saved`);
     expect(await places(page), `${name}: saved`).toEqual(still);
 
