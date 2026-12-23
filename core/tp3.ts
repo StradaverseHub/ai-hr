@@ -312,17 +312,17 @@ export function tp3OtherForm(payload: Tp3Payload | null | undefined, assessmentY
 }
 
 /** Does the record claim any relief in Section D? */
-const sectionDHasMoney = (payload: Tp3Payload | null | undefined): boolean =>
+export const tp3SectionDHasMoney = (payload: Tp3Payload | null | undefined): boolean =>
   Object.values(payload?.sectionD ?? {}).some((item) => Number(item?.amount ?? 0) > 0);
 
 /** Saving on this year's form replaces a record keyed on another year's form. Its reliefs have other item numbers there,
  *  so they are not carried over; whoever saves has to say they have entered them again (07fa93d7). */
-function assertOtherFormReplaced(stored: Tp3Payload | null | undefined, assessmentYear: number, confirmed: boolean | undefined): void {
+export function assertOtherFormReplaced(stored: Tp3Payload | null | undefined, assessmentYear: number, confirmed: boolean | undefined): void {
   const other = tp3OtherForm(stored, assessmentYear);
-  if (!other || confirmed === true || !sectionDHasMoney(stored)) return;
+  if (!other || confirmed === true || !tp3SectionDHasMoney(stored)) return;
   throw new Tp3Error(
     `This ${assessmentYear} record was entered on the ${other.form.slice(4)} form, and its Section D items have other numbers there. Enter Section D again on this form, then confirm that it replaces the earlier entries.`,
-    'replacesOtherForm', undefined, { year: String(assessmentYear), form: other.form.slice(4) },
+    'replacesOtherForm', undefined, { year: String(assessmentYear), form: other.form.slice(4), current: tp3CatalogueFor(assessmentYear).form.slice(4) },
   );
 }
 
@@ -1198,7 +1198,7 @@ export function prepareTp3(p:Tp3WriteInput) {
   const catalogue = tp3CatalogueFor(assessmentYear);
   // 07fa93d7 — a page left open over a year change, or a posted marker that does not belong to the posted year.
   if (p.form != null && p.form !== catalogue.form) {
-    throw new Tp3Error(`These figures were entered on the Form TP3 of another assessment year. Reload the page and enter them on the ${assessmentYear} form.`, 'otherForm', undefined, { year: String(assessmentYear) });
+    throw new Tp3Error(`These figures were entered on the Form TP3 of another assessment year. Reload the page and enter them on the ${assessmentYear} form.`, 'otherForm', 'assessmentYear', { year: String(assessmentYear), current: catalogue.form.slice(4) });
   }
   const previousEmployers = validateEmployers(p.previousEmployers, catalogue.maxEmployers);
   const sectionC = readGroup(

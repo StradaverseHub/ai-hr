@@ -4,9 +4,13 @@
  * import worker runs (core/tp3-import-job.ts), and the tests that pin the columns to the form.
  *
  * GENERATED FROM THE CATALOGUE, NEVER A HAND LIST. The caller passes the form's own definition (the payroll pack's
- * `TP3_SECTION_C`, `TP3_SECTION_D` and `TP3_MAX_EMPLOYERS`, which are `MY_TP3_2026_SECTION_C` and
- * `MY_TP1_2026_ITEMS` for Malaysia), and every Section C and D box becomes exactly one column. A box added to the
+ * `tp3CatalogueFor(assessment year)`), and every Section C and D box becomes exactly one column. A box added to the
  * form adds a column to the template and to the reader together.
+ *
+ * ONE TEMPLATE PER FORM (07fa93d7). The same heading can be another relief on another year's form (`D8` is childcare on
+ * the 2026 form and SSPN savings on the 2027 one), so a file says which form it was made for: from the 2027 form on, the
+ * year column's heading carries the form's year (`Assessment Year 2027 *`). The first template had no year there, so the
+ * plain `Assessment Year` heading IS the 2026 form. A row for a year with another form is refused, never read.
  *
  * PURE AND IMPORT-FREE, so the browser can build the template from the plain data the server page hands it and the
  * worker can read the file with the same rules. It decides no business outcome: every figure still goes through
@@ -22,14 +26,23 @@
 export const TP3_IMPORT_MAX_ROWS = 2000;
 /** The CSV text of the first sheet; the same bound the other payroll imports use for a server action body. */
 export const TP3_IMPORT_MAX_CSV_BYTES = 900_000;
-export const TP3_IMPORT_TEMPLATE_FILENAME = 'form-tp3-import-template.xlsx';
-export const TP3_IMPORT_SAMPLE_FILENAME = 'form-tp3-import-sample.xlsx';
+/** The downloaded file's name: the 2026 template keeps the name it always had, a later form's carries its year. */
+export const tp3ImportFileName = (kind: 'template' | 'sample', form: string) =>
+  `form-tp3-${form === TP3_FIRST_TEMPLATE_FORM ? '' : `${tp3FormYear(form)}-`}import-${kind}.xlsx`;
 export const TP3_IMPORT_LOG = '/payroll/transactions/tp3/imports';
+/** The form of the first template, whose year column has no year in its heading. */
+export const TP3_FIRST_TEMPLATE_FORM = 'tp3-2026';
+/** `tp3-2027` → '2027'. */
+export const tp3FormYear = (form: string) => form.slice(4);
+const YEAR_TOKEN = 'Assessment Year';
 /** Separates a heading's token from its wording. */
 export const TP3_HEADING_SEPARATOR = ' · ';
 
 /** The form's definition as the payroll pack exposes it (structurally; plain data, safe to send to the browser). */
 export type Tp3ImportCatalogue = {
+  /** The form the columns belong to (`tp3-2027`) and the message group with the wording of its Section D items. */
+  readonly form: string;
+  readonly labels: string;
   readonly sectionC: readonly { readonly code: string; readonly subItems: readonly { readonly code: string; readonly exemptionLimit?: number | null }[] }[];
   readonly sectionD: readonly {
     readonly code: string;
@@ -74,7 +87,7 @@ export const tp3BoxToken = (section: 'C' | 'D', code: string, sub: string | null
 export function tp3ImportColumns(catalogue: Tp3ImportCatalogue): Tp3ImportColumn[] {
   const out: Tp3ImportColumn[] = [
     { kind: 'employeeId', key: 'employeeId', token: 'Employee ID', required: true },
-    { kind: 'assessmentYear', key: 'assessmentYear', token: 'Assessment Year', required: true },
+    { kind: 'assessmentYear', key: 'assessmentYear', token: catalogue.form === TP3_FIRST_TEMPLATE_FORM ? YEAR_TOKEN : `${YEAR_TOKEN} ${tp3FormYear(catalogue.form)}`, required: true },
     { kind: 'deductionMonth', key: 'deductionMonth', token: 'Deduction Month', required: false },
   ];
   for (let n = 1; n <= catalogue.maxEmployers; n++) {
@@ -119,6 +132,16 @@ export function tp3HeadingToken(cell: string) {
   return (at === -1 ? cell : cell.slice(0, at)).replace(/\*/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
+/** The year of the form a file was made for, from its header row alone. A file without a year column reads as the first
+ *  template, and is then refused for the missing column. */
+export function tp3ImportHeaderYear(header: readonly string[]): number {
+  for (const cell of header) {
+    const year = /^assessment year(?: (\d{4}))?$/.exec(tp3HeadingToken(String(cell ?? '')));
+    if (year) return Number(year[1] ?? tp3FormYear(TP3_FIRST_TEMPLATE_FORM));
+  }
+  return Number(tp3FormYear(TP3_FIRST_TEMPLATE_FORM));
+}
+
 export type Tp3ImportFileError = { fileError: string; detail?: Record<string, string | number> };
 
 /**
@@ -147,6 +170,8 @@ export function resolveTp3ImportHeader(header: readonly string[], columns: reado
 type RawGroup = Record<string, { amount?: number; subItems?: Record<string, number> }>;
 /** One row as `prepareTp3` takes it (without the person, which the worker resolves). */
 export type Tp3ImportRowInput = {
+  /** The form of the file's columns; `prepareTp3` refuses the row when its year has another form. */
+  form: string;
   assessmentYear: number;
   deductionMonth: number | null;
   previousEmployers: { name: string; tin: string }[];
@@ -177,7 +202,7 @@ export function parseTp3Amount(raw: string): number | undefined | 'invalid' {
  * is a whole number, an amount that is a number); every rule of the form (limits, employers, totals, lengths) is
  * `prepareTp3`'s, run by the caller on the returned input.
  */
-export function readTp3ImportRow(cells: readonly string[], byIndex: readonly (Tp3ImportColumn | null)[], maxEmployers: number): Tp3ImportRead {
+export function readTp3ImportRow(cells: readonly string[], byIndex: readonly (Tp3ImportColumn | null)[], catalogue: Pick<Tp3ImportCatalogue, 'form' | 'maxEmployers'>): Tp3ImportRead {
   const value = new Map<string, string>();
   byIndex.forEach((column, index) => { if (column) value.set(column.key, String(cells[index] ?? '').trim()); });
   const employeeId = value.get('employeeId') ?? '';
@@ -199,13 +224,13 @@ export function readTp3ImportRow(cells: readonly string[], byIndex: readonly (Tp
     if (column.sub) (entry.subItems ??= {})[column.sub] = parsed;
     else entry.amount = parsed;
   }
-  const previousEmployers = Array.from({ length: maxEmployers }, (_, i) => ({
+  const previousEmployers = Array.from({ length: catalogue.maxEmployers }, (_, i) => ({
     name: value.get(`employer${i + 1}Name`) ?? '',
     tin: value.get(`employer${i + 1}Tin`) ?? '',
   }));
   const remarks = value.get('remarks') ?? '';
   return {
     employeeId, year, problem: null,
-    input: { assessmentYear: year, deductionMonth: monthText ? Number(monthText) : null, previousEmployers, sectionC, sectionD, remarks: remarks || null },
+    input: { form: catalogue.form, assessmentYear: year, deductionMonth: monthText ? Number(monthText) : null, previousEmployers, sectionC, sectionD, remarks: remarks || null },
   };
 }

@@ -13928,7 +13928,7 @@ async function preProcessChecksTx(
         ),
       );
     for (const t of tp3Rows) {
-      const seed = deriveAccumulatorSeed(t.payload);
+      const seed = deriveAccumulatorSeed(t.payload, y);
       // An all-blank Section C AND Section D declares nothing, so nothing can be dropped by not reading
       // it. ⚠️ `lpDeclared` JOINED THIS TEST IN ITEM 20837372: a form whose only money is in Section D
       // now moves the monthly deduction, so a year mismatch on it drops a real figure. Leaving it out

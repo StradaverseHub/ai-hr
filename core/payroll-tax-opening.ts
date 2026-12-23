@@ -39,10 +39,10 @@ export async function readTaxOpeningRowsTx(tx:Tx,ctx:SessionContext,year:number,
 }
 
 /** The canonical per-code mapping live payroll's TP3 projection is derived from (core/tp3.ts deriveAccumulatorSeed). */
-export function formExemptionUsed(payload:unknown):Record<string,number>|null{
- return deriveAccumulatorSeed(payload as Tp3Payload)?.exemptionUsed??null;
+export function formExemptionUsed(payload:unknown,assessmentYear:number):Record<string,number>|null{
+ return deriveAccumulatorSeed(payload as Tp3Payload,assessmentYear)?.exemptionUsed??null;
 }
 
-export function resolveTaxOpeningRow(row:TaxOpeningRow|undefined):Tp3OpeningResolution{
- return resolveTp3Opening(row,formExemptionUsed);
+export function resolveTaxOpeningRow(row:TaxOpeningRow|undefined,assessmentYear:number):Tp3OpeningResolution{
+ return resolveTp3Opening(row,payload=>formExemptionUsed(payload,assessmentYear));
 }
