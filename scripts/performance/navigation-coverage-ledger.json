@@ -103,28 +103,10 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.leaveHistory",
-      "sourceOwner": "packs/leave/index.ts",
-      "sourceKey": "shell-slot:leaveHistory",
-      "declaredHref": "/leave/history",
-      "status": "uncovered",
-      "owner": "packs/leave/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
       "id": "shell.leaveCreditHistory",
       "sourceOwner": "packs/leave/index.ts",
       "sourceKey": "shell-slot:leaveCreditHistory",
       "declaredHref": "/leave/credit",
-      "status": "uncovered",
-      "owner": "packs/leave/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
-      "id": "shell.leaveCreditDetails",
-      "sourceOwner": "packs/leave/index.ts",
-      "sourceKey": "shell-slot:leaveCreditDetails",
-      "declaredHref": "/leave/credit-details",
       "status": "uncovered",
       "owner": "packs/leave/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."

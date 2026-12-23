@@ -486,9 +486,7 @@
     "leaveDataImport": "导入休假历史",
     "myLeave": "我的休假",
     "leaveOverview": "休假申请",
-    "leaveHistory": "休假申请状态",
-    "leaveCreditHistory": "替假额度状态",
-    "leaveCreditDetails": "替假额度详情",
+    "leaveCreditHistory": "替假额度申请",
     "leaveDetails": "假期明细",
     "myTeam": "我的团队",
     "lifecycle": "入职与IT",
@@ -4276,10 +4274,10 @@
     }
   },
   "leave": {
-    "myAbsenceTitle": "我的休假",
+    "myAbsenceTitle": "休假申请",
     "inquiryMovedToTracker": "员工资料、员工假期余额和员工假期记录现在从团队休假追踪进入；本页只显示你自己的假期。",
     "title": "休假",
-    "description": "查看您的假期余额、申请休假并跟踪您的请求。",
+    "description": "您的休假申请、其状态及审批进度。",
     "chipRequested": "已申请",
     "chipApproved": "已批准",
     "chipPending": "待审",
@@ -4324,7 +4322,6 @@
     "reasonNone": "无原因",
     "reasonKept": "{reason}（保留）",
     "submitRequest": "提交申请",
-    "historyCount": "我的请假记录（{count}）",
     "viewDetails": "查看详情",
     "durationLine": "时长：{cat, select, other {{v} 天}}",
     "details": {
@@ -4872,14 +4869,8 @@
       "upcomingTitle": "即将到来的假期",
       "upcomingEmpty": "您没有即将到来的假期。",
       "daysValue": "{cat, select, other {{v} 天}}",
-      "historyTabsLabel": "按状态分类的请假申请",
       "colLeaveType": "假期类型",
-      "colDates": "请假日期",
-      "colDays": "天数",
-      "colApplied": "申请日期",
       "colStatus": "状态",
-      "colApprover": "审批人",
-      "view": "查看",
       "reason": "原因",
       "submitted": "提交日期",
       "rejectionReason": "驳回原因",
@@ -4921,10 +4912,37 @@
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
     },
-    "historyHeading": "休假申请状态",
+    "historyHeading": "休假申请记录",
     "submittingRequest": "正在提交…",
     "submitUnconfirmed": "无法确认结果。请先检查申请状态，再尝试提交。",
-    "zeroDaysHint": "此选择不会扣除假期。请先选择工作日期再提交。"
+    "zeroDaysHint": "此选择不会扣除假期。请先选择工作日期再提交。",
+    "applications": {
+      "from": "日期从",
+      "to": "日期至",
+      "leaveType": "假期类型",
+      "status": "状态",
+      "all": "全部",
+      "apply": "应用筛选",
+      "clear": "清除",
+      "sort": "排序",
+      "latestFirst": "最新在前",
+      "oldestFirst": "最早在前",
+      "startDate": "开始日期",
+      "endDate": "结束日期",
+      "duration": "时长",
+      "submitted": "提交日期",
+      "applicationId": "申请编号",
+      "viewDetails": "查看详情",
+      "onlyStatus": "仅显示{status}。",
+      "alsoHave": "您还有{list}。",
+      "countPending": "{count} 项待审",
+      "countApproved": "{count} 项已批准",
+      "countRejected": "{count} 项已驳回",
+      "countCancelled": "{count} 项已取消",
+      "showAll": "显示全部",
+      "datesReversed": "“日期至”不得早于“日期从”。",
+      "separatedOn": "于 {date} 因退回部分天数而拆分"
+    }
   },
   "leaveTracker": {
     "title": "团队休假追踪",
@@ -22052,7 +22070,7 @@
         "ordinaryDisabled": "来源[[legalEntity.oneLower]]未启用普通工作日替假额度。"
       }
     },
-    "trigger": "替假额度申请",
+    "trigger": "额度申请",
     "title": "替假额度申请",
     "description": "为您在休息日、休假日或公共假期工作的日子申请额度，或为工作日下班时间之后的延长工时申请额度。在经理批准之前不会记入任何额度。",
     "leaveType": "假期类型",
@@ -22176,36 +22194,29 @@
     }
   },
   "leaveCreditHistory": {
-    "title": "替假额度状态",
-    "description": "您申请过的每一笔替假额度，以及此后每笔额度的去向。",
+    "title": "替假额度申请",
+    "description": "您的替假额度申请及获批结果。",
     "export": "导出",
-    "approvalStatus": "审批状态",
-    "tabAll": "全部",
     "filters": {
-      "toggle": "筛选",
-      "summary": "额度状态 · 日期类型 · 年份 · 日期",
-      "creditStatus": "额度状态",
-      "dayType": "日期类型",
-      "year": "年份",
       "from": "工作日期从",
-      "to": "至",
+      "to": "工作日期至",
       "all": "全部",
       "apply": "应用",
-      "clear": "清除"
+      "clear": "清除",
+      "status": "状态",
+      "datesReversed": "“工作日期至”不得早于“工作日期从”。"
     },
     "col": {
       "dateWorked": "工作日期",
       "dayType": "日期类型",
       "extendedHours": "延长工时",
-      "creditDays": "额度天数",
       "expiryDate": "到期日期",
-      "appliedOn": "申请日期",
-      "approvalStatus": "审批状态",
-      "creditStatus": "额度状态",
-      "action": "操作"
+      "submittedDate": "提交日期",
+      "approvedDate": "批准日期",
+      "approvedCredit": "批准额度",
+      "status": "状态"
     },
     "hoursValue": "{from} – {to} · {hours} 小时",
-    "daysLeft": "{count, plural, =0 {今天到期} other {剩余 # 天}}",
     "view": "查看",
     "viewAria": "查看 {date} 的替假额度申请",
     "cancel": "取消",
@@ -22214,9 +22225,8 @@
     "cancelConfirm": "取消申请",
     "cancelledToast": "您的替假额度申请已取消。",
     "cancelNotPending": "只能取消待审批的替假额度申请。此申请已被处理或已取消。",
-    "empty": "您还没有提交过替假额度申请。",
+    "empty": "您还没有替假额度记录。",
     "emptyFiltered": "没有符合这些筛选条件的替假额度申请。",
-    "emptyTab": "此标签下没有替假额度申请。",
     "drawer": {
       "kicker": "替假额度申请 · 申请 {ref}",
       "request": "申请",
@@ -22235,17 +22245,14 @@
       "cancelled": "已由您取消 · {date} {time}",
       "cancelledUndated": "已由您取消",
       "remarks": "备注",
-      "creditUsage": "额度使用情况",
-      "used": "已使用",
-      "remaining": "剩余",
-      "usedBy": "使用此额度的休假申请",
-      "notUsed": "尚无休假申请使用此额度。",
-      "usageLine": "{days} · {dates} · {leaveType}",
-      "forfeited": "已作废：{days}。额度已到期，于 {date} 结算。",
-      "paidOut": "以现金代替休假：{days}。额度已到期，于 {date} 结算。",
-      "reversed": "HR 已于 {date} 冲销。此额度不能再使用。",
-      "noCredit": "只有在申请获批后才会生成额度。",
-      "close": "关闭"
+      "close": "关闭",
+      "credit": "替假额度"
+    },
+    "reversed": "HR 已于 {date} 冲销。此额度不能再使用。",
+    "source": {
+      "hr": "由 HR 添加",
+      "roster": "排班",
+      "attendance": "考勤"
     }
   },
   "leaveDetails": {
@@ -33187,15 +33194,6 @@
     "restoring": "正在恢复页面…",
     "failed": "页面未能完整加载。请检查网络连接后重试。",
     "reload": "重新加载页面"
-  },
-  "leaveCreditDetails": {
-    "title": "替假额度详情",
-    "subtitle": "您的替假额度记录：已获得的额度、替假已使用的额度及可用余额。",
-    "empty": "您还没有替假额度记录。",
-    "invalid": "筛选条件无效。此页面仅显示您本人的积分。",
-    "truncatedHint": "选择每页行数以查看其余假期额度。",
-    "emptyFiltered": "没有符合筛选条件的已获得替假额度。",
-    "emptyPage": "此页没有替假额度记录。请选择上一页或首页。"
   },
   "labelExcelRoundTrip": {
     "blank": "下载空白模板",

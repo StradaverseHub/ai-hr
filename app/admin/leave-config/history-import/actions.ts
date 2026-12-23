@@ -68,7 +68,6 @@ export async function commitLeaveHistoryImportAction(
   revalidatePath('/admin/leave-config/data-import');
   // …and the records themselves land in leave history, on both the admin register and the self-view.
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   revalidatePath('/leave/employee-records');
   // r367 — …and, when the run deducted, the BALANCE surfaces move too. Employee Balances is the tab the
   // reporter was looking at when Taken read 0.00 beside six records, and it is server-rendered.

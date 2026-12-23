@@ -140,14 +140,14 @@ export async function prepareMixedWorkflows({context,withContext,closeContext,no
    await page.waitForLoadState('networkidle');
    const [row]=await db`select id,status from leave_request where employment_id=${employee.employmentId}::uuid and reason='PERF_LEAVE_BROWSER'`;
    assert(row&&row.status==='pending','browser Leave submission did not persist pending state');
-   await page.goto(base+'/leave/history',{waitUntil:'networkidle'});
+   await page.goto(base+'/leave',{waitUntil:'networkidle'});
    await page.getByTestId('leave-history-row').first().getByRole('button').click();
    await page.getByRole('button',{name:'Edit',exact:true}).click();
    const edit=page.getByRole('dialog').filter({has:page.locator('[name="leaveRequestId"]')});
    await edit.locator('[name="reason"]').fill('PERF_LEAVE_BROWSER_EDITED');
    await capture(page,()=>edit.locator('button[type="submit"]').click(),'leaveEdit');await page.waitForLoadState('networkidle');
    const [edited]=await db`select reason from leave_request where id=${row.id}::uuid`;assert.equal(edited.reason,'PERF_LEAVE_BROWSER_EDITED');
-   await page.goto(base+'/leave/history',{waitUntil:'networkidle'});await page.getByTestId('leave-history-row').first().getByRole('button').click();
+   await page.goto(base+'/leave',{waitUntil:'networkidle'});await page.getByTestId('leave-history-row').first().getByRole('button').click();
    await page.getByRole('button',{name:'Cancel leave',exact:true}).click();
    const cancel=page.getByRole('dialog').filter({has:page.locator('[name="leaveRequestId"]')});
    await capture(page,()=>cancel.locator('button[type="submit"]').click(),'leaveCancel');await page.waitForLoadState('networkidle');
