@@ -186,6 +186,40 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     expect(await page.locator('main').innerText(), path).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|\[\[/);
   };
   const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  /** No control lies over another or sticks out of `root`, at the window's own width and at the others. */
+  const apart = async (page: Page, root: string, label: string, widths: readonly number[] = []) => {
+    const own = page.viewportSize()!;
+    for (const width of [own.width, ...widths]) {
+      await page.setViewportSize({ ...own, width });
+      await atRest(page);
+      expect(await page.evaluate((selector) => {
+        const box = document.querySelector(selector)!;
+        const whole = box.getBoundingClientRect();
+        // Not the lists that scroll, nor what is drawn inside another control on purpose.
+        const controls = [...box.querySelectorAll<HTMLElement>('button, select, input, textarea, a, [data-date-field]')].filter((el) => {
+          const r = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return !el.closest('ul, table') && !el.parentElement!.closest('[data-date-field]') && r.width > 1 && r.height > 1 && el.checkVisibility()
+            && style.opacity !== '0' && style.position !== 'absolute';
+        });
+        const name = (el: HTMLElement) => `${el.tagName.toLowerCase()} ${el.getAttribute('aria-label') ?? el.getAttribute('name') ?? (el.textContent ?? '').trim().slice(0, 30)}`;
+        const wrong = controls.length ? [] : ['nothing to look at'];
+        controls.forEach((a, i) => {
+          const r = a.getBoundingClientRect();
+          if (r.left < whole.left - 0.5 || r.right > whole.right + 0.5) wrong.push(`${name(a)} sticks out`);
+          for (const c of controls.slice(i + 1)) {
+            const q = c.getBoundingClientRect();
+            if (!a.contains(c) && !c.contains(a) && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 0.5 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 0.5) {
+              wrong.push(`${name(a)} lies over ${name(c)}`);
+            }
+          }
+        });
+        return wrong;
+      }, root), `${label} at ${width} px`).toEqual([]);
+    }
+    await page.setViewportSize(own);
+    await atRest(page);
+  };
   const viewButton = (page: Page, id: string) => page.locator(`tr[data-adjustment="${id}"] button`).first();
   const drawerOf = (page: Page) => page.getByRole('dialog');
   const centre = (el: Locator) => el.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'center' }));
@@ -199,6 +233,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     expect(await page.locator('tr[data-adjustment]').count(), 'a full page').toBe(25);
     await shot(page, `01-list-${device}`, true);
     expect(await sideways(page), `${device}: nothing wider than the window`).toBeLessThanOrEqual(0);
+    await apart(page, FILTERS.root, 'the filters', device === 'desktop' ? [1280, 1100, 1024, 700, 360] : []);
     const button = viewButton(page, target.id);
     await centre(button);
     const list = await positions(page, BEHIND);
@@ -326,6 +361,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
       await next.click();
       await form.locator(`[data-step="${step}"][data-state="current"]`).waitFor();
     }, STEPS);
+    const roomy = (step: string) => apart(page, FORM.root, `${device} form: ${step}`, device === 'desktop' ? [1024, 820] : [360]);
     /** Opens one list of choices, ticks, and closes it again. */
     const tick = async (field: Locator, ...names: string[]) => {
       await field.locator('button').first().click();
@@ -336,6 +372,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     await still('next with no leave type', async () => { await next.click(); await form.getByText(M.form.problem.leaveTypes).waitFor(); });
     await still('choose two leave types', () => tick(form.locator('[data-problem-field="leaveTypes"]'), 'Fictional Annual Leave', 'Fictional Study Leave'));
     await shot(page, `10-types-${device}`, true);
+    await roomy('leave types');
     await onwards('employees');
 
     // Everyone, until a filter says otherwise.
@@ -346,6 +383,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
       await matched.getByText('5 employees match').waitFor();
     });
     await shot(page, `12-criteria-${device}`, true);
+    await roomy('filters');
     await still('remove the filter by its tag', async () => {
       await form.getByRole('list', { name: en.components.criteriaFilter.tagsLabel }).getByRole('button').first().click();
       await matched.getByText('26 employees match').waitFor();
@@ -377,6 +415,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     });
     await still('next with a reference nobody has', async () => { await next.click(); await form.getByText(M.form.problem.pasteUnmatched).waitFor(); });
     await shot(page, `14-pick-${device}`, true);
+    await roomy('one by one');
     await still('correct the pasted list', async () => {
       await picker.locator('textarea').fill(codes.join(', '));
       await matched.getByText('3 employees chosen.').waitFor();
@@ -399,6 +438,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     await still('today again', () => form.locator('input[name="effectiveOn"]').fill(today));
     await still('a reason', () => form.locator('input[name="reason"]').fill(reason));
     await shot(page, `16-details-${device}`, true);
+    await roomy('details');
     // A double click: the second press lands where Apply adjustment now stands, and must not apply anything (asserted below).
     await still('next, pressed twice, to review', async () => {
       await next.dblclick();
@@ -413,6 +453,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     }, BALANCES);
     await still('and clear it', async () => { await balances.getByRole('searchbox').fill(''); await balances.getByText(/1 to 10 of 10/).waitFor(); }, BALANCES);
     await shot(page, `17-review-${device}`, true);
+    await roomy('review');
     checks[`sideways ${device}`] = await sideways(page);
     expect(await batchOf(reason), 'nothing before Apply').toBeUndefined();
     expect(new URL(page.url()).pathname, 'still on the form').toBe(ADJUSTMENTS_NEW_HREF);
