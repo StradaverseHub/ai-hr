@@ -992,6 +992,11 @@ export type Tp1CatalogueSubItem = {
   readonly limit: number | null;
   /** A frequency restriction stated in words on the form. Captured and printed, never enforced. */
   readonly frequency?: string;
+  /** What is different from the form before this one, shown to the person filling in the first year of a new form. It is a
+   *  signpost only: nothing is computed, moved or read from it. */
+  readonly change?: 'new' | 'changed' | 'moved';
+  /** The item this line was on the form before ('c7'). A signpost, as above. */
+  readonly was?: string;
 };
 
 /** One numbered TP1 deduction item or Section D rebate line. */
@@ -1007,6 +1012,11 @@ export type Tp1CatalogueItem = {
   readonly perSubLimit?: boolean;
   /** A frequency restriction stated in words on the form. Captured and printed, never enforced. */
   readonly frequency?: string;
+  /** The item's number on the form before this one ('c8'), when it moved. A signpost for the reader only: a stored row is
+   *  never moved between numbers. */
+  readonly was?: string;
+  /** The annual limit on the form before this one, when it changed. */
+  readonly limitWas?: number;
 };
 
 /** One year's Form TP1. */
@@ -1015,6 +1025,8 @@ export type Tp1Catalogue = {
   readonly form: `tp1-${number}`;
   /** The agency's edition, as printed after "TP1" on the form. */
   readonly edition: string;
+  /** The year of the form before this one, which every `was` and `change` below compares with. */
+  readonly previousYear?: number;
   /** The message group (under `taxRelief`) with the wording of this form's items. */
   readonly labels: string;
   /** The form revision this catalogue transcribes — printed on the generated form. */
@@ -1200,8 +1212,8 @@ export const MY_TP1_2027_ITEMS: readonly Tp1CatalogueItem[] = [
     limit: 7000,
     subItems: [
       { code: 'a', limit: null }, // certificate up to PhD, any field — self
-      { code: 'b', limit: 3000 }, // technical or vocational skills — self / spouse
-      { code: 'c', limit: 2000 }, // courses not related to work — self / spouse; classes in the listed fields — child
+      { code: 'b', limit: 3000, change: 'new' }, // technical or vocational skills — self / spouse
+      { code: 'c', limit: 2000, change: 'changed' }, // courses not related to work — self / spouse; classes in the listed fields — child
     ],
   },
   // C4 — health. (e) was the separate item C7 in 2026; (f) is new.
@@ -1213,8 +1225,8 @@ export const MY_TP1_2027_ITEMS: readonly Tp1CatalogueItem[] = [
       { code: 'b', limit: null }, // fertility treatment
       { code: 'c', limit: 1000 }, // vaccination
       { code: 'd', limit: 1000 }, // dental check-up or treatment
-      { code: 'e', limit: 1000, frequency: 'onceEveryTwoYears' }, // breastfeeding equipment, child aged 2 and below
-      { code: 'f', limit: 3000 }, // postnatal care services
+      { code: 'e', limit: 1000, frequency: 'onceEveryTwoYears', change: 'moved', was: 'c7' }, // breastfeeding equipment, child aged 2 and below
+      { code: 'f', limit: 3000, change: 'new' }, // postnatal care services
       { code: 'g', limit: 1000 }, // full check-up, mental health, screening, self-check equipment
       { code: 'h', limit: 10000 }, // learning disabilities, child aged 18 and below
     ],
@@ -1227,8 +1239,8 @@ export const MY_TP1_2027_ITEMS: readonly Tp1CatalogueItem[] = [
     subItems: [
       { code: 'a', limit: null }, // books and other publications
       { code: 'b', limit: null }, // computer / smartphone / tablet
-      { code: 'c', limit: null }, // internet, software and AI application subscriptions
-      { code: 'd', limit: null }, // adopting a pet; vaccination and neutering by a registered vet
+      { code: 'c', limit: null, change: 'changed' }, // internet, software and AI application subscriptions
+      { code: 'd', limit: null, change: 'new' }, // adopting a pet; vaccination and neutering by a registered vet
     ],
   },
   // C6 — lifestyle, sport-related. (e) is new.
@@ -1240,57 +1252,62 @@ export const MY_TP1_2027_ITEMS: readonly Tp1CatalogueItem[] = [
       { code: 'b', limit: null }, // rental or entry fees
       { code: 'c', limit: null }, // competition registration fees
       { code: 'd', limit: null }, // gym membership or training fees
-      { code: 'e', limit: 300 }, // sports footwear
+      { code: 'e', limit: 300, change: 'new' }, // sports footwear
     ],
   },
   // C7 — childcare centre / kindergarten to age 6, day-care / transit centre to age 12. 2026: C8.
-  { code: 'c7', limit: 3000, subItems: [] },
+  { code: 'c7', limit: 3000, subItems: [], was: 'c8' },
   // C8 — net savings in the National Education Savings Scheme (SSPN). 2026: C9.
-  { code: 'c8', limit: 8000, subItems: [] },
+  { code: 'c8', limit: 8000, subItems: [], was: 'c9' },
   // C9 — alimony to a former wife. 2026: C10.
-  { code: 'c9', limit: 4000, subItems: [] },
+  { code: 'c9', limit: 4000, subItems: [], was: 'c10' },
   // C10 — voluntary EPF / life insurance, with the group limit beside the brace. 2026: C11.
   {
     code: 'c10',
     limit: 7000,
+    was: 'c11',
     subItems: [
       { code: 'a', limit: 4000 }, // voluntary EPF, including mandatory EPF contributions
       { code: 'b', limit: 3000 }, // life insurance / voluntary EPF
     ],
   },
   // C11 — private retirement schemes and deferred annuities. 2026: C12.
-  { code: 'c11', limit: 3000, subItems: [] },
+  { code: 'c11', limit: 3000, subItems: [], was: 'c12' },
   // C12 — education and medical insurance. 2026: C13. (The English TP3 prints "4.000"; every other source 4,000.)
-  { code: 'c12', limit: 4000, subItems: [] },
+  { code: 'c12', limit: 4000, subItems: [], was: 'c13' },
   // C13 — SOCSO. 2026: C14, one line of RM350. (b) is the cover outside working hours, new for 2027.
   {
     code: 'c13',
     limit: 500,
+    was: 'c14',
+    limitWas: 350,
     subItems: [
       { code: 'a', limit: 350 }, // Act 4, Employment Insurance System, compulsory self-employment sectors
-      { code: 'b', limit: 150 }, // injury outside work under Act 4, other self-employment sectors
+      { code: 'b', limit: 150, change: 'new' }, // injury outside work under Act 4, other self-employment sectors
     ],
   },
   // C14 — EV charging / composting machine / food-waste grinder or CCTV. One box, two frequency rules. 2026: C15.
-  { code: 'c14', limit: 2500, subItems: [], frequency: 'compostingThreeYearsShredderCctvTwoYears' },
+  { code: 'c14', limit: 2500, subItems: [], frequency: 'compostingThreeYearsShredderCctvTwoYears', was: 'c15' },
   // C15 — first home loan interest, two independent claims. 2026: C16.
   {
     code: 'c15',
     limit: null,
     perSubLimit: true,
+    was: 'c16',
     subItems: [
       { code: 'a', limit: 7000 }, // house price up to RM500,000
       { code: 'b', limit: 5000 }, // house price above RM500,000 up to RM750,000
     ],
   },
   // C16 — domestic tourism. 2026: C17.
-  { code: 'c16', limit: 1000, subItems: [] },
+  { code: 'c16', limit: 1000, subItems: [], was: 'c17' },
 ];
 
 /** The whole TP1 (1/2027) catalogue. Section D has the two lines it had in 2026, with the same rule on each. */
 export const MY_TP1_2027: Tp1Catalogue = {
   form: 'tp1-2027',
   edition: '1/2027',
+  previousYear: 2026,
   labels: 'items2027',
   formCode: 'MTD/TP1 FORM (1/2027)',
   items: MY_TP1_2027_ITEMS,
