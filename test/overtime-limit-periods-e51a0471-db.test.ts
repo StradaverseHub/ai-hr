@@ -13,7 +13,7 @@ import {reprocessSelectedEmployees} from '../core/payroll';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {insertRevision,pricedEarning,type FixtureScope} from './helpers/overtime-rules-fixture';
-import {REASON,cutOffWindow,hourPattern,limitGroup,limitOf,limitWorker,openCutOffPeriod,openRun,overtimeDay,overtimeItems,payslipOf,sendDays,settingPolicy,workAndSend} from './helpers/overtime-limit-fixture';
+import {REASON,cutOffWindow,daysWithoutSetting,evening,hourPattern,limitGroup,limitOf,limitWorker,openCutOffPeriod,openRun,overtimeDay,overtimeItems,payslipOf,recordedAs,sendDays,settingPolicy,workAndSend} from './helpers/overtime-limit-fixture';
 
 let b:Base,ctx:SessionContext,f:FixtureScope,normal:string,first:string,second:string;
 const hrDay=createPinnedHrDay(),day=hrDay.day;
@@ -119,6 +119,24 @@ describe('e51a0471 · what an earlier run has used counts first',()=>{
   expect(limit.days.map(row=>[row.date,...[row.worked,row.total,row.within,row.above].map(overtimeLimitHoursText)])).toEqual([[next.on(4),'6.00','12.00','2.00','4.00']]);
   expect(overtimeItems(slip.statutory)).toEqual({OTN:{qty:2,unit:'hours',amount:'80.00',lines:2},OTX:{qty:4,unit:'hours',amount:'100.00',lines:1}});
   expect(await payslipOf(one,worker),'the closed payslip').toEqual(closed);
+ },300_000);
+ it('of an earlier run only working-day hours count, also on days of a group without a setting',async()=>{
+  const {early,next,moveCutOff}=await sharedDays(),versionId=await hourPattern(f,{name:'Fictional hours',itemId:normal}),ruleId=await limitGroup(f,{name:'Fictional shared days group',limit:limitOf(8,first)});
+  const worker=await limitWorker(f,{ruleId,versionId,name:'Fictional rostered worker'}),one=await openRun(ctx,b.companyId,early.period);
+  // 1 hour under the setting; then, on the shift of another group, 3 hours of a working day and 2 of an Off Day.
+  await daysWithoutSetting(f,worker,[next.on(2),next.on(3)],next.on(3));
+  await overtimeDay(f,worker,next.on(0),60);await evening(f,worker,next.on(2),3);await evening(f,worker,next.on(3),2);
+  expect([(await recordedAs(worker,next.on(2)))?.kind,(await recordedAs(worker,next.on(3)))?.kind]).toEqual(['assignedPattern','assignedPattern']);
+  await sendDays(ctx,one,worker,[0,2,3].map(next.on));
+  await generatePayslips(ctx,{batchId:one});await closeBatch(ctx,{batchId:one});
+  const closed=payslipOvertimeMonthlyLimit((await payslipOf(one,worker)).statutory)!;
+  expect(hours(closed)).toEqual(['4.00','4.00','0.00']);expect(closed.notCounted.map(row=>[row.dayClass,overtimeLimitHoursText(row.minutes)])).toEqual([['off','2.00']]);
+  await moveCutOff();const two=await openRun(ctx,b.companyId,next.period);
+  await workAndSend(f,two,worker,[[next.on(5),360]]);await generatePayslips(ctx,{batchId:two});
+  const slip=await payslipOf(two,worker),limit=payslipOvertimeMonthlyLimit(slip.statutory)!;
+  // 8 less the 4 posted leaves 4: 4 x 40.00 = 160.00 and 2 x 25.00 = 50.00.
+  expect(limit.earlier).toEqual({minutes:{numerator:'240',denominator:'1'},payPeriods:[early.period]});expect(hours(limit)).toEqual(['6.00','4.00','2.00']);
+  expect(overtimeItems(slip.statutory)).toEqual({OTN:{qty:4,unit:'hours',amount:'160.00',lines:2},OTX:{qty:2,unit:'hours',amount:'50.00',lines:1}});
  },300_000);
  it('a run whose split no longer matches what its payslips recorded does not close until it is worked out again',async()=>{
   const {early,next,moveCutOff}=await sharedDays(),versionId=await hourPattern(f,{name:'Fictional hours',itemId:normal}),ruleId=await limitGroup(f,{name:'Fictional shared days group',limit:limitOf(8,first)});

@@ -16,7 +16,7 @@ import {closeBatch,generatePayslips,readPayrollOvertimePatternCashTx} from '../p
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {attendanceAndPayDigest,clock,pricedEarning,rulesPattern,type FixtureScope} from './helpers/overtime-rules-fixture';
-import {REASON,byHour,hourPattern,limitGroup,limitOf,limitWorker,openCutOffPeriod,openRun,overtimeDay,overtimeItems,ownRestDay,payslipOf,sendDays,workAndSend,type LimitWindow} from './helpers/overtime-limit-fixture';
+import {REASON,byHour,daysWithoutSetting,evening,hourPattern,limitGroup,limitOf,limitWorker,openCutOffPeriod,openRun,overtimeDay,overtimeItems,ownRestDay,payslipOf,recordedAs,sendDays,weeklyOffDay,workAndSend,type LimitWindow} from './helpers/overtime-limit-fixture';
 
 let b:Base,ctx:SessionContext,f:FixtureScope,period:LimitWindow,normal:string,excess:string,versionId:string;
 const hrDay=createPinnedHrDay(),day=hrDay.day;
@@ -118,17 +118,44 @@ describe('e51a0471 · which overtime counts',()=>{
   expect(limit.days.map(row=>row.date)).toEqual([period.on(1)]);expect(limit.notCounted.map(row=>[row.dayClass,overtimeLimitHoursText(row.minutes)])).toEqual([['rest','2.00']]);
  },240_000);
 
- it('a public holiday, a replacement holiday and an off day are paid as they are and use none of the maximum',async()=>{
+ it('an off day, a public holiday and a replacement holiday are paid as they are and use none of the maximum',async()=>{
   const ruleId=await limitGroup(f,{name:'Fictional holiday group',limit:limitOf(5,excess)}),worker=await limitWorker(f,{ruleId,versionId,name:'Fictional holiday worker'});
-  await owner.db.insert(s.holiday).values({tenantId:b.tenantId,country:'MY',companyId:b.companyId,holidayDate:period.on(1),name:'Fictional public holiday'});
+  await weeklyOffDay(f,ruleId,worker,period.on(3));
+  const [holiday]=await owner.db.insert(s.holiday).values({tenantId:b.tenantId,country:'MY',companyId:b.companyId,holidayDate:period.on(1),name:'Fictional public holiday'}).returning();
+  const [policy]=await owner.db.insert(s.replacementHolidayPolicy).values({tenantId:b.tenantId,companyId:b.companyId,effectiveFrom:day(-30),regime:'MY_EA_60D',confirmed:true,restMode:'scheduled_rest',searchDays:30,
+   reason:'Fictional replacement policy',createdBy:'fixture'}).returning();
+  await owner.db.insert(s.replacementHoliday).values({tenantId:b.tenantId,employmentId:worker,companyId:b.companyId,sourceHolidayId:holiday.id,policyId:policy.id,sourceDate:period.on(1),sourceName:holiday.name,
+   inputDigest:'fictional',status:'allocated',replacementDate:period.on(2),reason:'Fictional replacement'});
   const run=await openRun(ctx,b.companyId,period.period);
-  await overtimeDay(f,worker,period.on(0),240);await overtimeDay(f,worker,period.on(1),60);await overtimeDay(f,worker,period.on(2),120);
-  await sendDays(ctx,run,worker,[period.on(0),period.on(1),period.on(2)]);
+  await overtimeDay(f,worker,period.on(0),240);await evening(f,worker,period.on(1),3);await evening(f,worker,period.on(2),4);await evening(f,worker,period.on(3),2);await overtimeDay(f,worker,period.on(4),120);
+  expect(await recordedAs(worker,period.on(3))).toEqual({kind:'attendanceGroupPolicy',day:'workday',source:'default-shift-rest'});
+  await sendDays(ctx,run,worker,[0,1,2,3,4].map(period.on));
   await generatePayslips(ctx,{batchId:run});
-  const limit=payslipOvertimeMonthlyLimit((await payslipOf(run,worker)).statutory)!;
-  // 4 working-day hours, then 2: one of them is above 5. The holiday, whatever its hours, is only listed.
-  expect(hours(limit)).toEqual(['6.00','5.00','1.00']);
-  expect(limit.notCounted.map(row=>row.dayClass)).toEqual(['publicHoliday']);expect(limit.days.map(row=>row.date)).toEqual([period.on(0),period.on(2)]);
+  const slip=await payslipOf(run,worker),limit=payslipOvertimeMonthlyLimit(slip.statutory)!;
+  // 4 working-day hours, then 2: one of them is above 5. Between them 3, 4 and 2 hours that are only listed.
+  expect(hours(limit)).toEqual(['6.00','5.00','1.00']);expect(limit.days.map(row=>row.date)).toEqual([period.on(0),period.on(4)]);
+  expect(limit.notCounted.map(row=>[row.dayClass,overtimeLimitHoursText(row.minutes)])).toEqual([['off','2.00'],['publicHoliday','3.00'],['replacementHoliday','4.00']]);
+  // (5 + 2 + 3 + 4) x 40.00 = 560.00 and 1 x 25.00 = 25.00.
+  expect(overtimeItems(slip.statutory)).toEqual({OTN:{qty:14,unit:'hours',amount:'560.00',lines:5},OTX:{qty:1,unit:'hours',amount:'25.00',lines:1}});
+ },240_000);
+
+ it('days on the shift of a group without a setting: their working day counts, their Off Day does not',async()=>{
+  const ruleId=await limitGroup(f,{name:'Fictional limited group',limit:limitOf(5,excess)}),worker=await limitWorker(f,{ruleId,versionId,name:'Fictional rostered worker'});
+  await daysWithoutSetting(f,worker,[period.on(1),period.on(2)],period.on(2));
+  const run=await openRun(ctx,b.companyId,period.period);
+  await overtimeDay(f,worker,period.on(0),240);await evening(f,worker,period.on(1),2);await evening(f,worker,period.on(2),3);await overtimeDay(f,worker,period.on(3),60);
+  expect(await recordedAs(worker,period.on(1))).toEqual({kind:'assignedPattern',day:'workday',source:'roster-shift'});
+  expect(await recordedAs(worker,period.on(2))).toEqual({kind:'assignedPattern',day:'workday',source:'default-shift-rest'});
+  await sendDays(ctx,run,worker,[0,1,2,3].map(period.on));
+  await generatePayslips(ctx,{batchId:run});
+  const slip=await payslipOf(run,worker),limit=payslipOvertimeMonthlyLimit(slip.statutory)!;
+  // 4, 2 and 1 hours count: 5 within and 2 above. The 3 of the Off Day are only listed.
+  expect(hours(limit)).toEqual(['7.00','5.00','2.00']);
+  expect(limit.days.map(row=>[row.date,...[row.worked,row.total,row.within,row.above].map(overtimeLimitHoursText)])).toEqual([
+   [period.on(0),'4.00','4.00','4.00','0.00'],[period.on(1),'2.00','6.00','1.00','1.00'],[period.on(3),'1.00','7.00','0.00','1.00']]);
+  expect(limit.notCounted.map(row=>[row.dayClass,overtimeLimitHoursText(row.minutes)])).toEqual([['off','3.00']]);
+  // (5 + 3) x 40.00 = 320.00 and 2 x 25.00 = 50.00.
+  expect(overtimeItems(slip.statutory)).toEqual({OTN:{qty:8,unit:'hours',amount:'320.00',lines:3},OTX:{qty:2,unit:'hours',amount:'50.00',lines:2}});
  },240_000);
 });
 

@@ -6,7 +6,7 @@ import {withTenant,type SessionContext} from '../../db/client';
 import * as s from '../../db/schema';
 import {setAttendancePolicy} from '../../core/attendance';
 import {setPayrollConfig} from '../../core/payroll-config';
-import {setEmploymentScheduleGroup,setRestDay} from '../../core/roster';
+import {assignDefaultShift,createShift,setEmploymentScheduleGroup,setRestDay} from '../../core/roster';
 import {saveScheduleGroupControl} from '../../core/schedule-group-controls';
 import {payItemLinesForBuckets,storedComponentLines} from '../../core/payslip-earning-lines';
 import {setStatutoryProfileMY} from '../../localization/my/statutory';
@@ -56,10 +56,39 @@ export async function overtimeDay(f:FixtureScope,employmentId:string,date:string
  const evening=Math.min(minutes,345),morning=minutes-evening;
  await clock(f,employmentId,date,'in',clockText(540-morning));await clock(f,employmentId,date,'out',clockText(1080+evening));
 }
+/** Clocks an evening only, from 18:00 for whole hours: the same time however the day is measured, inside or outside a shift. */
+export async function evening(f:FixtureScope,employmentId:string,date:string,hours:number){
+ await clock(f,employmentId,date,'in','18:00:00');await clock(f,employmentId,date,'out',clockText(1080+hours*60));
+}
+/** The company's working day, 09:00 to 18:00 without a break: what a day without a shift of its own is measured by. */
+export const companyDay=(f:FixtureScope)=>setAttendancePolicy(f.ctx,{companyId:f.b.companyId,workStart:'09:00',workEnd:'18:00',breakMinutes:0,lateAfter:'09:00',halfDayBefore:'13:00',workingDays:[1,2,3,4,5,6,7]});
+let shiftNumber=0;
+/** A 09:00 to 18:00 shift of a group; on `offOn` it has its weekly Off Day. */
+export async function groupShift(f:FixtureScope,ruleId:string,offOn?:string){
+ const off=offOn?new Date(offOn+'T00:00:00Z').getUTCDay()||7:0,index=++shiftNumber;
+ return (await createShift(f.ctx,{code:'LIMIT_'+index,name:'Fictional limit shift '+index,startTime:'09:00',endTime:'18:00',breakMinutes:0,weeklyPattern:[1,2,3,4,5,6,7].filter(n=>n!==off),...(off?{offPattern:[off]}:{}),ruleId})).id;
+}
+/** Gives an employee a shift with a weekly Off Day on this date. */
+export async function weeklyOffDay(f:FixtureScope,ruleId:string,employmentId:string,date:string){
+ await companyDay(f);await assignDefaultShift(f.ctx,{employmentId,shiftId:await groupShift(f,ruleId,date)});
+}
+/** Days on the shift of a group that has no Overtime Setting: their overtime is worked out by the employee's own pattern. On
+ * `offOn`, one of them, HR marks an Off Day. */
+export async function daysWithoutSetting(f:FixtureScope,employmentId:string,dates:readonly string[],offOn:string){
+ const shiftId=await groupShift(f,await scheduleGroup(f,'Fictional group without a setting')),of={tenantId:f.b.tenantId,employmentId};
+ await companyDay(f);await owner.db.insert(s.rosterAssignment).values(dates.map(shiftDate=>({...of,shiftId,shiftDate})));
+ await owner.db.insert(s.attendanceDayAdjustment).values({...of,attendanceDate:offOn,dayKind:'off_day',reason:REASON,updatedBy:'fixture'});
+}
+/** How a recorded day was worked out and what its schedule was. */
+export async function recordedAs(employmentId:string,date:string){
+ const [row]=await owner.client<{kind:string;day:string;source:string|null}[]>`select c.binding_kind as kind,a.day_type::text as day,a.calc_trace#>>'{schedule,source}' as source from attendance a
+  join attendance_overtime_source o on o.attendance_id=a.id join attendance_overtime_calculation c on c.id=o.current_calculation_id where a.employment_id=${employmentId}::uuid and a.attendance_date=${date}::date`;
+ return row&&{...row};
+}
 /** A rostered rest day of an employee who is in the group in their own right, as well as through their shift. It has no shift of its
  * own, so its hours lie on the company's working day, which has no break here: all of 09:00 to 18:00 is rest-day overtime. */
 export async function ownRestDay(f:FixtureScope,ruleId:string,employmentId:string,date:string){
- await setAttendancePolicy(f.ctx,{companyId:f.b.companyId,workStart:'09:00',workEnd:'18:00',breakMinutes:0,lateAfter:'09:00',halfDayBefore:'13:00',workingDays:[1,2,3,4,5,6,7]});
+ await companyDay(f);
  await setEmploymentScheduleGroup(f.ctx,{employmentId,attendanceRuleId:ruleId});await saveScheduleGroupControl(f.ctx,{ruleId,kind:'duty',enabled:true});await setRestDay(f.ctx,{employmentId,shiftDate:date});
 }
 /** The day as recorded, for a transfer and for comparing it before and after payroll. */
