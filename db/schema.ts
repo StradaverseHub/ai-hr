@@ -2801,6 +2801,9 @@ export const leaveRequest = pgTable(
     /** f03e1456 (migration 10190) — the listed reason (leave_reason) the application chose. `reason` above keeps its
      *  wording as submitted. NULL for a typed reason, no reason, and every application before 10190. */
     leaveReasonId: uuid('leave_reason_id'),
+    /** c507f512 (migration 10580) — the rejected or cancelled application this one was made from with Edit & Resubmit.
+     *  Written once by core/leave.ts insertLeaveRequest; a trigger refuses a later change. NULL on every other row. */
+    resubmittedFromId: uuid('resubmitted_from_id'),
     /** 60c7dca0 (migration 10140) — who filed the application when it is not the employee (NULL: the employee filed
      *  it, and every row before 10140). Written once by core/leave.ts insertLeaveRequest. */
     submittedByUserId: uuid('submitted_by_user_id').references(() => appUser.id),
@@ -2815,6 +2818,14 @@ export const leaveRequest = pgTable(
     index('leave_request_employment_idx').on(t.employmentId),
     // Migration 10420: an employee's pending requests, for an approver who answers for them through a relationship.
     index('leave_request_pending_employment_idx').on(t.employmentId).where(sql`${t.status}='pending'`),
+    // Migration 10580: the row's own key for the link below, and the rule "an application is resubmitted once".
+    uniqueIndex('leave_request_person_key_uq').on(t.tenantId, t.employmentId, t.id),
+    uniqueIndex('leave_request_resubmitted_from_uq').on(t.resubmittedFromId).where(sql`${t.resubmittedFromId} IS NOT NULL`),
+    foreignKey({
+      name: 'leave_request_resubmitted_from_fk',
+      columns: [t.tenantId, t.employmentId, t.resubmittedFromId],
+      foreignColumns: [t.tenantId, t.employmentId, t.id],
+    }),
     foreignKey({
       name: 'leave_request_leave_reason_fk',
       columns: [t.leaveReasonId, t.tenantId],

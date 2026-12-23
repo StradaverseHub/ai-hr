@@ -35,6 +35,8 @@ export type OutsideLeaveRequest = {
   currentStepIndex: number | null; currentStepKind: string | null; stepCount: number;
   /** A request decided date by date: each requested date. Empty when it is decided whole. */
   dates: { leaveDate: string; days: string; status: 'pending' | 'approved' | 'rejected' | 'cancelled' }[];
+  /** A resubmission: the short Application ID of the earlier application, and nothing else about it (10580); else null. */
+  resubmittedFrom: string | null;
 };
 export type OutsideLeaveCancellation = {
   id: string; leaveRequestId: string; employmentId: string; personId: string; employee: string; employeeCode: string | null; companyId: string;
@@ -59,7 +61,8 @@ const requestsJsonSql = (requestId: string | null, limit: number): SQL => sql`(s
   'company',w.company,'createdAt',w.created_at,'leaveType',w.leave_type,'leaveTypeI18n',w.leave_type_i18n,'typeCode',w.type_code,
   'startDate',w.start_date,'endDate',w.end_date,'days',w.days::text,'durationType',w.duration_type,'halfDayEdge',w.half_day_edge,
   'hours',w.hours::text,'fromTime',w.from_time,'toTime',w.to_time,'reason',w.reason,'employeeRemark',w.employee_remark,
-  'hasDocument',w.has_document,'currentStepIndex',w.step_index,'currentStepKind',w.step_kind,'stepCount',w.step_count,'dates',w.dates)
+  'hasDocument',w.has_document,'currentStepIndex',w.step_index,'currentStepKind',w.step_kind,'stepCount',w.step_count,'dates',w.dates,
+  'resubmittedFrom',w.resubmitted_from)
   order by w.created_at desc,w.id),'[]'::jsonb) from app.leave_requests_waiting_outside(${requestId}::uuid,${limit}::integer) w)`;
 const cancellationsJsonSql = (requestId: string | null, limit: number): SQL => sql`(select coalesce(jsonb_agg(jsonb_build_object(
   'id',w.id,'leaveRequestId',w.leave_request_id,'employmentId',w.employment_id,'personId',w.person_id,'employee',w.employee,

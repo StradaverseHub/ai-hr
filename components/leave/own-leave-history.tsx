@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
 import { leaveRequestDateBreakdowns, myEmployment, myEmploymentIdsAll, listLeaveTypes, employeeCancelOffers, pendingCancellationProgress } from '@/core/read';
-import { listActiveLeaveReasons, todayInKualaLumpur } from '@/packs/leave/service';
+import { leaveResubmissionRefusal, listActiveLeaveReasons, todayInKualaLumpur } from '@/packs/leave/service';
 import { myUpcomingLeave, ownLeaveApprovalTrails, ownLeaveCancellations, ownLeaveRejections } from '@/core/my-leave';
 import { ownLeaveRequestList, type OwnLeaveRow } from '@/core/own-leave-screens';
 import { type UpcomingLeaveRow } from '@/components/leave/upcoming-leave';
@@ -18,12 +18,14 @@ import { Card, pagerStepCls, pagerStepMutedCls } from '@/components/ui';
 import { CancelDatesDialog } from '@/components/leave/cancel-dates-dialog';
 import { EditLeaveDialog } from '@/components/leave/edit-leave-dialog';
 import { CancelLeaveDialog } from '@/components/leave/cancel-leave-dialog';
+import { ResubmitLeaveDialog } from '@/components/leave/resubmit-leave-dialog';
 import { LeaveDateOutcome } from '@/components/leave/leave-date-outcome';
 import { LeaveHistoryCards, type LeaveHistoryEntry } from '@/components/leave/leave-history-cards';
 import { OwnListFilter, OwnListSort } from '@/components/leave/own-list-filter';
 import { durationLabel } from '@/lib/leave-duration';
 import { leaveDisplaySplit } from '@/lib/leave-split';
-import { requestLeaveCancellationAction, editLeaveAction, cancelOwnLeaveAction } from '@/app/leave/actions';
+import { requestLeaveCancellationAction, editLeaveAction, cancelOwnLeaveAction, previewLeaveDeductionAction, leaveApplySummaryAction } from '@/app/leave/actions';
+import { leaveResubmissionFormAction, resubmitLeaveAction } from '@/app/leave/resubmit-actions';
 
 type OwnSession = Awaited<ReturnType<typeof scopedSession>>['s'];
 type OwnMe = Pick<NonNullable<Awaited<ReturnType<typeof myEmployment>>>,'employmentId'>;
@@ -292,6 +294,14 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
     // progress through the copied approval levels — levels only, never an approver's name.
     const pendingCancellation =
       r.status === 'approved' && r.pendingCancellationId ? (cancelProgress.get(r.pendingCancellationId) ?? null) : null;
+    // c507f512 — EDIT & RESUBMIT, by the same rule the submission refuses by (core/leave-resubmission.ts): one of the
+    // button, the application it was resubmitted as, or why neither (use Apply for Leave).
+    const facts = list.resubmission.get(r.id);
+    const refusal = facts ? leaveResubmissionRefusal(facts) : null;
+    const openHref = (id: string) => `/leave?${new URLSearchParams([...new URLSearchParams(returnContext), ['request', id]])}`;
+    const resubmitNote = refusal === 'apply_for_leave'
+      ? t(facts!.emergencyPart ? 'resubmit.useApplyEmergency' : facts!.importedHistory ? 'resubmit.useApplyImported' : 'resubmit.useApplyPreviousEmployment')
+      : refusal === 'partly_approved' || (isPartial && r.status === 'approved') ? t('resubmit.useApplyPartly') : null;
     const firstWaiting = pendingCancellation?.levels.find((l) => l.status === 'pending')?.stepIndex ?? null;
     return {
       id: r.id,
@@ -386,6 +396,30 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
       documentHref: r.hasDocument ? `/me/leave/attachment/${r.id}?inline=1` : null,
       documentLabel: r.hasDocument ? tMe('viewDocument') : null,
       actions,
+      resubmit: facts && refusal === null ? (
+        <ResubmitLeaveDialog
+          originalId={r.id}
+          reference={requestRefOf(r.id)}
+          ended={r.status === 'rejected'
+            ? {
+                status: 'rejected',
+                on: trail?.decidedAt ? formatDmy(trail.decidedAt) : null,
+                reason: rejection?.reason
+                  ?? (rejection?.dates.map((d) => (d.reason ? `${formatDmy(d.date)}: ${d.reason}` : formatDmy(d.date))).join('; ') || null),
+              }
+            : { status: 'cancelled', line: cancellation?.lines[0] ?? null }}
+          returnContext={returnContext}
+          formAction={leaveResubmissionFormAction}
+          submitAction={resubmitLeaveAction}
+          previewAction={previewLeaveDeductionAction}
+          summaryAction={leaveApplySummaryAction}
+        />
+      ) : null,
+      resubmittedAs: facts?.resubmittedAs
+        ? { applicationId: requestRefOf(facts.resubmittedAs.id), href: openHref(facts.resubmittedAs.id), statusLabel: t(`status.${facts.resubmittedAs.status}`) }
+        : null,
+      resubmitNote,
+      resubmissionOf: r.resubmittedFromId ? { applicationId: requestRefOf(r.resubmittedFromId), href: openHref(r.resubmittedFromId) } : null,
       dateOutcome:
         dateRows.length > 0 ? (
           <LeaveDateOutcome

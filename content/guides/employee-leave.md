@@ -14,6 +14,12 @@ Choose View Details on the request and use the actions available for its current
 
 Requests can have partial outcomes. Read the approved/rejected dates and remaining request rather than relying only on the original total.
 
+## Send a rejected or cancelled application again
+
+Choose View Details on a rejected or cancelled application, then Edit & Resubmit. The form opens with the earlier leave type, dates, reason, remark and document. Change what you need and choose Resubmit for approval. This makes a new application with its own Application ID; the earlier one stays as it is, and each shows a link to the other. Every current leave rule is checked again and approval starts from the first level, even if the earlier application had been approved before it was cancelled.
+
+An application can be resubmitted once. If the new one is also rejected or cancelled, continue from the new one. For a part of divided Emergency Leave, a record from an earlier system, a previous employment, or an application with some dates approved, use Apply for Leave instead.
+
 ## Replacement credit and details
 
 Use [Replacement Credit Request](/leave/credit) to request eligible replacement credit with the Credit Request button, and to follow each date worked: when it was approved, the days credited and when they expire. How many of those days are left is on the Replacement Leave card on [Leave Request](/leave). Actual work, an overtime plan and a replacement-credit award are different records; submitting one does not automatically create the others.

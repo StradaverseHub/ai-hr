@@ -417,6 +417,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/leave/actions.ts":{"adminCancelLeaveAction":"backlog:confirm","cancelOwnLeaveAction":"registered:leave.cancel","decideReplacementLeaveRequestAction":"registered:approvals.toil.decide","editLeaveAction":"registered:leave.edit","leaveApplySummaryAction":"backlog:confirm","leaveCreditDayKindAction":"backlog:confirm","leaveCreditExtendedDayAction":"backlog:confirm","previewLeaveDeductionAction":"backlog:automatic","requestLeaveAction":"registered:leave.apply","requestLeaveCancellationAction":"backlog:confirm","submitReplacementLeaveRequestAction":"registered:toil.replacement.request"},
  "app/leave/credit/actions.ts":{"cancelLeaveCreditRequestAction":"backlog:confirm","leaveCreditClaimReviewAction":"backlog:confirm","leaveCreditDayFactsAction":"backlog:confirm","submitLeaveCreditRequestAction":"backlog:confirm"},
  "app/leave/on-behalf/actions.ts":{"decideLeaveOnBehalfAction":"backlog:approve","requestLeaveOnBehalfAction":"backlog:confirm"},
+ "app/leave/resubmit-actions.ts":{"leaveResubmissionFormAction":"backlog:confirm","resubmitLeaveAction":"backlog:confirm"},
  "app/letters/approval/actions.ts":{"bulkApprove":"backlog:approve","decideApproval":"backlog:approve","delegateApproval":"backlog:confirm"},
  "app/letters/fields/actions.ts":{"saveField":"backlog:confirm"},
  "app/letters/generate/actions.ts":{"createGeneration":"backlog:confirm","declineLetterRequestAction":"backlog:approve","updateGeneration":"backlog:confirm"},

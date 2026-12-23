@@ -247,7 +247,7 @@ describe('the stand-in of a head or of a manager\'s manager', () => {
       id, employmentId: f.nurul.employmentId, personId: f.nurul.personId, employee: 'Nurul Aina', employeeCode: expect.anything(), companyId: f.b.companyId,
       company: 'Contoh Retail Sdn Bhd', createdAt: expect.any(String), leaveType: 'Annual Leave', typeCode: 'ANNUAL', startDate: MON, endDate: addDays(MON, 2),
       days: '3.00', durationType: 'full_day', halfDayEdge: null, hours: null, fromTime: null, toTime: null, reason: 'My cousin\'s wedding', employeeRemark: null,
-      hasDocument: false, currentStepIndex: 1, currentStepKind: kind, stepCount: 2, dates: [],
+      hasDocument: false, currentStepIndex: 1, currentStepKind: kind, stepCount: 2, dates: [], resubmittedFrom: null,
     });
     expect((await pendingLeaveTaskMetadata(sara.ctx)).map((t) => t.id)).toEqual([id]);
     expect((await listPendingTasks(sara.ctx, undefined, NO_MODULES)).map((t) => [t.kind, t.id, t.subjectName])).toEqual([['leave', id, 'Nurul Aina']]);

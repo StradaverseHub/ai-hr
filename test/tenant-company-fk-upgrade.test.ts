@@ -570,6 +570,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13960,version:'7',when:1795495010560,tag:'10560_my_tp3_form_by_year',breakpoints:true},
  // 23 Dec 2026 (board cc6006e7 stage 1, 10570, PROVISIONAL) — toil_policy gains request_selection_mode and request_criteria (NULL on every existing row, a CHECK and a unique (id, tenant_id) index) and the new toil_request_member table holds a policy's ticked employees (tenant-keyed through the policy and employment). No company key, no backfill.
  {idx:13970,version:'7',when:1795495010570,tag:'10570_replacement_request_selection',breakpoints:true},
+ // 23 Dec 2026 (board c507f512 stage 2, 10580, PROVISIONAL) — leave_request.resubmitted_from_id (NULL on every existing row): the rejected or cancelled application a resubmission was made from. A unique index on the row's own (tenant, employment, id) key, a composite self key on it, a partial unique index (one resubmission per application), one trigger that keeps the link, and app.leave_requests_waiting_outside with one more returned field (dropped and created again). No company/tenant key.
+ {idx:13980,version:'7',when:1795495010580,tag:'10580_leave_resubmission',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2215,6 +2217,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.leave_request_turn_targets(uuid)',app:false},
    {fn:'app.leave_cancellation_turn_targets(uuid)',app:false},
    {fn:'app.open_leave_stand_in_decision(text,uuid)',app:true},
+   // 10580 (board c507f512 stage 2): the trigger that keeps a resubmission's link as it was written. Nobody calls it.
+   {fn:'app.leave_request_resubmission_fixed()',app:false},
    // 10360 (board 0bf0b3f9 D3): the persons of the tenant that have an employment, read once per statement by person_rls and
    // employee_statutory_my_rls for a company-scoped HR administrator; evaluated under every role reading either table.
    {fn:'app.employed_person_ids()',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},

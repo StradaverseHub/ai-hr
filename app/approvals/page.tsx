@@ -47,7 +47,9 @@ import { listReviews, pendingManagerReviewsFor } from '@/core/employment-review'
 // facade (a core/ file may not import a pack implementation; this page reads the facade like every other
 // leave surface does). The service and its decide half have existed since 296fc027 with NO caller: the
 // section below is the caller they were missing, and the reason production held zero credits.
-import { listPendingReplacementLeaveRequests } from '@/packs/leave/service';
+import { leaveResubmissionNotes, listPendingReplacementLeaveRequests } from '@/packs/leave/service';
+import { LeaveResubmissionLine } from '@/components/leave/resubmission-line';
+import { requestRefOf } from '@/lib/leave-credit-history';
 import { decideReplacementLeaveRequestAction } from '@/app/leave/actions';
 import { myOwnEmploymentSubjects } from '@/core/read';
 import {listPendingTasks} from '@/core/approvals-inbox';
@@ -447,6 +449,9 @@ export default async function ApprovalsPage({
   // whose recommendation passed every check; it never selects or decides anything by itself.
   const recommendations = await readApprovalRecommendations(s, visible('leave') ? allSortedLeave.filter((r) => !r.outsideCompany).map((r) => r.id) : []);
   const passing = passingIds(recommendations);
+  // c507f512: how the earlier application of a resubmission ended, one read for the rows that are one, under the viewer's
+  // own access. A row that waits for them from outside their reporting line carries the reference only (outside-rows.ts).
+  const earlierApplications = await leaveResubmissionNotes(s, visible('leave') ? allSortedLeave.filter((r) => r.resubmittedFromId).map((r) => r.id) : []);
   const leaveFilterPassing = !focus && leaveFilter === 'passing' && passing.size > 0;
   const sortedLeave = leaveFilterPassing ? allSortedLeave.filter((r) => passing.has(r.id)) : allSortedLeave;
   const recommendationRecordId = (id: string) => {
@@ -691,6 +696,9 @@ export default async function ApprovalsPage({
                       <div className="mt-0.5 max-w-[16rem] whitespace-normal text-xs text-muted-foreground/80" data-submitted-on-behalf>
                         {tOnBehalf('submittedOnBehalfBy', { name: r.submittedByName })}
                       </div>
+                    )}
+                    {(r.resubmittedFrom || r.resubmittedFromId) && (
+                      <LeaveResubmissionLine reference={r.resubmittedFrom ?? requestRefOf(r.resubmittedFromId!)} outcome={earlierApplications.get(r.id)?.outcome} />
                     )}
                   </td>
                   {/* 33bf1a2d: the SHARED days cell — day count + the ADR-0048 duration label (which the

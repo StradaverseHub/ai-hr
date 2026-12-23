@@ -186,3 +186,6 @@ export * from '../../core/leave-on-behalf';
 export { LeaveOutsideApproverReviewError, listOutsideLeaveWaiting, outsideLeaveCancellation, outsideLeaveCancellationTx, outsideLeaveFromJson,
   outsideLeaveRequest, outsideLeaveRequestTx, outsideLeaveWaitingJsonSql, type OutsideLeaveCancellation, type OutsideLeaveRequest,
   type OutsideLeaveTask, type OutsideLeaveWaiting } from '../../core/leave-outside-approver';
+// c507f512 Stage 2 — Edit & Resubmit: the employee's own rejected or cancelled application sent again as a new one. In
+// BOTH drift lists.
+export * from '../../core/leave-resubmission';

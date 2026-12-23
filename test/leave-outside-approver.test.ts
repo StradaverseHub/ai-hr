@@ -77,7 +77,7 @@ describe('one request, for one turn', () => {
       id, employmentId: f.nurul.employmentId, personId: f.nurul.personId, employee: 'Nurul Aina', employeeCode: expect.anything(), companyId: f.b.companyId,
       company: 'Contoh Retail Sdn Bhd', createdAt: expect.any(String), leaveType: 'Annual Leave', typeCode: 'ANNUAL', startDate: MON, endDate: addDays(MON, 2),
       days: '3.00', durationType: 'full_day', halfDayEdge: null, hours: null, fromTime: null, toTime: null, reason: 'My cousin\'s wedding', employeeRemark: null,
-      hasDocument: true, currentStepIndex: 1, currentStepKind: 'specific_employee', stepCount: 2, dates: [],
+      hasDocument: true, currentStepIndex: 1, currentStepKind: 'specific_employee', stepCount: 2, dates: [], resubmittedFrom: null,
     });
     expect((await listPendingTasks(f.daniel.ctx, undefined, NO_MODULES)).filter((t) => t.kind === 'leave').map((t) => [t.id, t.subjectName])).toEqual([[id, 'Nurul Aina']]);
     // The company switcher narrows ordinary lists; a request that waits for this person is listed whatever it says.
