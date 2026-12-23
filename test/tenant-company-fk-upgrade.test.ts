@@ -2360,6 +2360,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // Contract posting check both its triggers read. Trigger side only; owner execution.
    {fn:'app.company_org_assignment_framed(uuid,uuid)',app:false},
    {fn:'app.company_org_assignment_record_rows()',app:false},
+   // 10550 (board cc6006e7 protection fix): whether the overtime law protects one employee, in one word and never an amount
+   // (PUBLIC revoked, ai_hr_app executes; it checks the tenant, the caller's authority and the ceiling itself).
+   {fn:'app.first_schedule_standing(uuid,numeric,date)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

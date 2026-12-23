@@ -46,6 +46,12 @@ async function actor(name: string, p: { basic?: number | null; companyId?: strin
 }
 const line = (subordinate: Actor, manager: Actor, lineType: 'administrative' | 'delegate' = 'administrative') =>
   setReportingLine(hr, { subordinateEmploymentId: subordinate.employmentId, managerEmploymentId: manager.employmentId, lineType, validFrom: '2024-01-01' });
+/** A stand-in must hold the superior's own approval level, so they have somebody reporting to them too. */
+async function standInFor(superior: Actor) {
+  const standIn = await actor('Fictional stand-in');
+  await line(await actor('Fictional report of the stand-in'), standIn);
+  return { standIn, cover: await line(superior, standIn, 'delegate') };
+}
 
 const askTx = async (tx: Tx, employmentId: string, ceiling: number | null = 4000, asOf: string | null = AS_OF) => {
   const rows = await tx.execute<Record<string, unknown>>(sql`select app.first_schedule_standing(${employmentId}::uuid, ${ceiling == null ? null : String(ceiling)}::numeric, ${asOf}::date) as standing`);
@@ -104,9 +110,9 @@ describe('The answer', () => {
 
 describe('Who may ask', () => {
   it('answers HR for the company, the employee, the Direct Superior and the superior’s stand-in alike', async () => {
-    const [employee, superior, standIn] = [await actor('Fictional employee', { basic: PAY }), await actor('Fictional superior'), await actor('Fictional stand-in')];
+    const [employee, superior] = [await actor('Fictional employee', { basic: PAY }), await actor('Fictional superior')];
     await line(employee, superior);
-    await line(superior, standIn, 'delegate');
+    const { standIn } = await standInFor(superior);
     const companyHr: SessionContext = { ...hr, grants: [{ role: 'hr_admin', companyId: b.companyId }] };
     for (const ctx of [hr, companyHr, employee.ctx, superior.ctx, standIn.ctx]) expect(await ask(ctx, employee.employmentId)).toBe('protected');
   });
@@ -140,9 +146,9 @@ describe('Who may ask', () => {
   });
 
   it('does not answer a stand-in whose cover is for claims alone', async () => {
-    const [employee, superior, standIn] = [await actor('Fictional employee', { basic: PAY }), await actor('Fictional superior'), await actor('Fictional stand-in')];
+    const [employee, superior] = [await actor('Fictional employee', { basic: PAY }), await actor('Fictional superior')];
     await line(employee, superior);
-    const cover = await line(superior, standIn, 'delegate');
+    const { standIn, cover } = await standInFor(superior);
     const [scope] = await owner.db.insert(schema.reportingLineScope).values({ tenantId: b.tenantId, reportingLineId: cover.reportingLineId, module: 'claims', taskType: null }).returning();
     expect(await ask(standIn.ctx, employee.employmentId)).toBeNull();
     await owner.db.update(schema.reportingLineScope).set({ module: 'leave' }).where(eq(schema.reportingLineScope.id, scope.id));

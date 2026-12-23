@@ -386,6 +386,9 @@ describe('replacement leave (Leave Credit)', () => {
 
   it('answers the kernel’s availability reason, and refuses an ineligible request without writing anything', async () => {
     const inside = await hire('Inside Worker'), outside = await hire('Outside Worker', 'employee', base.deptB);
+    // cc6006e7: with no salary on record a credit is held, which the phone also reads as not_eligible. Both have one, so the
+    // refusal below can only come from the company's criteria.
+    for (const worker of [inside, outside]) await setCompensation(adminCtx(base), { employmentId: worker.employmentId, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
     caller = inside.ctx;
     expect((await call(rl.GET, '/replacement-leave')).body).toMatchObject({ allowed: false, reason: 'module_off', employmentId: inside.employmentId, timeZone: 'Asia/Kuala_Lumpur', today: CURRENT_DAY });
     const off = await post(rl.POST, '/replacement-leave', { requestId: randomUUID(), rows: [{ workedDate: MULTI, dayType: 'rest_day', claimStart: '09:00', claimEnd: '17:00' }], reason: 'Covered the stock take', firstScheduleConsent: false });
