@@ -256,7 +256,7 @@ function RunResults({
       width="wide"
       title={run ? words.title(run) : t('generateRunsViewResults')}
       description={run ? [tRecords('runByName', { name: run.runBy ?? '—' }), words.types(run), words.method(run)].join(' · ') : undefined}
-      headerExtra={run ? <DownloadLog run={run} /> : null}
+      headerExtra={run ? <span className="mr-2 text-sm"><DownloadLog run={run} /></span> : null}
     >
       <div className="space-y-5" data-testid="generate-run-results">
         {figures ? (

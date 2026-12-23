@@ -34,7 +34,21 @@ const PICKER = en.components.employeePicker;
 const PAGED = en.components.pagedSearch;
 let preview: OwnedVisualPreview | undefined;
 let browser: Browser | undefined;
+const evidence = resolve(process.env.AIHR_FOCUSED_EVIDENCE_DIR ?? '/tmp/aihr-ae9af453-evidence');
+mkdirSync(evidence, { recursive: true });
+/** What was measured, by where. */
+const checks: Record<string, number> = {};
+const spills: Record<string, string[]> = {};
+const movements: Record<string, string[]> = {};
+const browserErrors: string[] = [];
+const tooWide = () => Object.fromEntries(Object.entries(checks).filter(([, by]) => by > 0));
+const seen = <T,>(all: Record<string, T[]>) => Object.fromEntries(Object.entries(all).filter(([, found]) => found.length));
 afterAll(async () => {
+  // Written even when a step above failed: what was measured until then says why.
+  writeFileSync(join(evidence, 'ae9af453-rendered-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks, spills, movements, browserErrors }, null, 2));
+  for (const [name, found] of [['MOVEMENT', seen(movements)], ['CHECKS', tooWide()], ['SPILLS', seen(spills)]] as const) {
+    console.log(`AE9AF453_${name} ${Object.keys(found).length} ${JSON.stringify(found)}`);
+  }
   const results = await Promise.allSettled([browser?.close(), preview?.close()]);
   await closeAll();
   const failures = results.flatMap((r) => (r.status === 'rejected' ? [r.reason] : []));
@@ -65,10 +79,12 @@ function installRects() {
     return out;
   };
 }
-/** Two drawn frames and the end of every animation that ends. */
+/** Two drawn frames and the end of every animation that ends by itself. The line under the page header follows the scroll, not
+ *  the clock, so it never does. */
 async function atRest(page: Page) {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+  await page.waitForFunction(() => document.getAnimations().every((a) =>
+    a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline) || a.effect?.getComputedTiming().iterations === Infinity));
 }
 async function positions(page: Page, watch: Watch): Promise<Rects> {
   await atRest(page);
@@ -132,8 +148,6 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
   const database = new URL(process.env.TEST_DATABASE_URL!);
   expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
   expect(database.pathname).toMatch(/test/);
-  const evidence = resolve(process.env.AIHR_FOCUSED_EVIDENCE_DIR ?? '/tmp/aihr-ae9af453-evidence');
-  mkdirSync(evidence, { recursive: true });
   await migrateTestDb();
   await resetDb();
   const b = await seedBase();
@@ -178,10 +192,6 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
   const runs = async () => (await owner.db.select({ id: s.leaveGenerationRun.id }).from(s.leaveGenerationRun)).length;
   expect(await runs()).toBe(23);
 
-  const checks: Record<string, number> = {};
-  const spills: Record<string, string[]> = {};
-  const movements: Record<string, string[]> = {};
-  const browserErrors: string[] = [];
   const origin = 'http://127.0.0.1:3196';
   preview = new OwnedVisualPreview(origin, join(evidence, 'ae9af453-preview.log'), signal, evidence);
   browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -523,14 +533,9 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
   }
   await preview.stop();
 
-  const seen = <T,>(all: Record<string, T[]>) => Object.fromEntries(Object.entries(all).filter(([, found]) => found.length));
-  writeFileSync(join(evidence, 'ae9af453-rendered-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks, spills, movements, browserErrors }, null, 2));
-  console.log('AE9AF453_MOVEMENT ' + JSON.stringify(seen(movements)));
-  console.log('AE9AF453_CHECKS ' + JSON.stringify(Object.fromEntries(Object.entries(checks).filter(([, v]) => v > 0))));
-  console.log('AE9AF453_SPILLS ' + JSON.stringify(seen(spills)));
   expect.soft(seen(movements), 'nothing moved').toEqual({});
   expect(Object.keys(movements).length).toBeGreaterThan(80);
-  expect.soft(Object.entries(checks).filter(([, v]) => v > 0), 'nothing wider than its place').toEqual([]);
+  expect.soft(tooWide(), 'nothing wider than its place').toEqual({});
   expect.soft(seen(spills), 'no words out of their box').toEqual({});
   // A dialog hides the app frame behind it (aria-hidden). When that reaches the frame's status line before React has started
   // it, the development build reports the attribute it did not draw. That is the frame's, on every page with a dialog.

@@ -134,9 +134,10 @@ export function GenerateResultsList({
       </div>
       <div className={cn(tableWrapCls, '@container')}>
         {/* The padding of an employee's line holds in every theme, so two rows of words are never taller than ROW_HEIGHT. */}
-        <table aria-labelledby={`${id}-title`} className="w-full min-w-[56rem] table-fixed text-sm [&_tr[data-employee]>td]:py-1!">
+        <table aria-labelledby={`${id}-title`} className="w-full min-w-[50rem] table-fixed text-sm sm:min-w-[56rem] [&_tr[data-employee]>td]:py-1!">
           <colgroup>
-            <col className="w-64" />
+            {/* Narrower on a phone, so the status is in view beside the name. */}
+            <col className="w-40 sm:w-64" />
             <col className="w-36" />
             {newDays ? <col className="w-24" /> : null}
             <col />
@@ -301,7 +302,8 @@ function FigureTable({ lines, employeeName }: { lines: readonly GenerationFigure
             const tier = f.tier ? tierLabelParts(f.tier) : null;
             return (
               <tr key={leaveTypeId} data-leave-type={leaveTypeId}>
-                <th scope="row" className={cn(head, frozen, 'bg-card')}>{leaveTypeName}</th>
+                {/* On a phone it wraps, to leave room for the figures. */}
+                <th scope="row" className={cn(head, frozen, 'bg-card max-sm:whitespace-normal!')}>{leaveTypeName}</th>
                 <td className={words}>{f.entitlementTable ?? '—'}</td>
                 <td className={cell}>{t('generateFigureYears', { count: f.serviceYears })}</td>
                 <td className={words}>
