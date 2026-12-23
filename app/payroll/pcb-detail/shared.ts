@@ -74,7 +74,7 @@ import { payslipProvenance } from '@/core/payslip-recompute';
 import { formatMoney } from '@/lib/money';
 // r372 — ONE month formatter for the screen and the document. See lib/month-name.ts on why.
 import { monthYearLabel } from '@/lib/month-name';
-import { SLIP_ITEMS, SLIP_REBATES, pcbSlipData } from './slip-data';
+import { pcbSlipData } from './slip-data';
 // r351 — the SAME assembly the screen paints. See the block comment where it is used.
 import { pcbFormulaBlocks, pcbFormulaByKey, type PcbFormulaBlock } from './formulas';
 // 84c6bd0d — sequence 9 from 9.2 on, as the LHDN slip's Steps 1 to 5: the same model the screen paints.
@@ -134,8 +134,8 @@ export function pcbDetailModel(p: {
           profile: p.slipData.profile,
           // r372 — the head count for sequence 2, read from the same `pcbSlipData` the screen reads.
           childHeadCount: p.slipData.childHeadCount,
-          catalogue: SLIP_ITEMS,
-          rebateCatalogue: SLIP_REBATES,
+          // 07fa93d7 — the relief lines of the payslip's own tax year, with their own wording.
+          ...p.slipData.schedule,
           currentDeduction: p.slipData.currentDeduction,
           accumulatedDeduction: p.slipData.accumulatedDeduction,
           previousDeduction: p.slipData.previousDeduction,

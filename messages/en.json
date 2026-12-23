@@ -2343,7 +2343,7 @@
       "recalcColGrade": "Job grade",
       "recalcGradeUnchanged": "No change",
       "tp3OpenForm": "Open the full Form TP3",
-      "tp3FormNote": "These four figures are what the monthly PCB reads, and they stay that way. The full TP3 — the previous employers, the gross / exempt / EPF boxes the form asks for separately, and its seventeen relief categories — is kept on its own screen, where the form can also be printed.",
+      "tp3FormNote": "These four figures are what the monthly PCB reads, and they stay that way. The full TP3 — the previous employers, the gross / exempt / EPF boxes the form asks for separately, and its relief categories — is kept on its own screen, where the form can also be printed.",
       "childReliefModeAutoTableHint": "Auto (from table) values each child by their official relief category instead of the flat per-child amount — a child in full-time diploma or degree study is worth far more than a child under 18. Choosing it reveals the category grid below; until that grid is keyed it claims nothing, so key it before saving. The Child relief review screen shows what the change is worth in ringgit for everyone at once.",
       "photoView": "View photo",
       "photoViewClose": "Close",
@@ -7843,7 +7843,7 @@
       "desc_socso_eis": "One combined monthly return — SOCSO and EIS go up together through PERKESO ASSIST.",
       "link_tp1": "Form TP1",
       "link_tp1_hint": "The employee’s own declaration of tax reliefs, one per deduction month. Choose a person and a month to open, correct or print theirs.",
-      "desc_tp1": "LHDN’s TP1 (1/2026), drawn from the declaration already on file — Sections A to F, items C1 to C17 and the D1 rebate, in the form’s own numbering, wording and column order, on our own page. One form per employee per deduction month; nothing on it is recalculated here.",
+      "desc_tp1": "LHDN’s TP1 of the claim’s own tax year (1/2026 or 1/2027), drawn from the declaration already on file — Sections A to F, items C1 to C17 for 2026 or C1 to C16 for 2027, and the D1 rebate, in the form’s own numbering, wording and column order, on our own page. One form per employee per deduction month; nothing on it is recalculated here.",
       "desc_hrd_levy": "Every employee’s HRD Corp levy for the month, taken from the payroll run and never recalculated. The levy is employer-only — nothing is deducted from anybody’s pay — and an employee the levy does not cover shows zero rather than being left off the list.",
       "planned_epf_borang_bbcb": "[retired r418 — \"Borang BBCB\" is the same form as BBCD (my.borang-bbcd, item 5c31d379); the planned card left the EPF shelf]",
       "planned_epf_borang_bbcb_hint": "[retired r418 — said BBCB could not be identified; the reporter confirmed it is BBCD, which is built (item 5c31d379)]",
@@ -7910,7 +7910,7 @@
       "pcb2iiNoneForYear": "Nobody at {company} has payroll figures for {year}, so there is no tax to declare on a PCB 2(II). Run that year’s payroll first.",
       "link_tp3": "Form TP3",
       "link_tp3_hint": "Previous-employer figures for a mid-year joiner. Choose a person and an assessment year to open, correct or print theirs.",
-      "desc_tp3": "LHDN's TP3 (1/2026), drawn from the previous-employment record on file — Sections A to E, the C1 to C5 money lines and the D1 to D17 relief schedule, in the form's own numbering, wording and column order, on our own page. One form per employee per assessment year; nothing on it is recalculated here, and nothing on it changes the monthly tax deduction.",
+      "desc_tp3": "LHDN's TP3 of the record's own tax year (1/2026 or 1/2027), drawn from the previous-employment record on file — Sections A to E, the C1 to C5 money lines and the relief schedule, D1 to D17 for 2026 or D1 to D16 for 2027, in the form's own numbering, wording and column order, on our own page. One form per employee per assessment year; nothing on it is recalculated here, and nothing on it changes the monthly tax deduction.",
       "pcb2iiSelectedDate": "Form date",
       "pcb2iiDateHelp": "Choose the date to print on the form. It can differ from the deduction year.",
       "pcb2iiDateInvalid": "Choose a valid form date before previewing or downloading.",
@@ -10400,6 +10400,8 @@
         "employeeNotFound": "Not found in the [[legalEntity.otherLower]] you look after",
         "employeeAmbiguous": "This Employee ID belongs to more than one person in the [[legalEntity.otherLower]] you look after",
         "yearInvalid": "Assessment year must be a year from 2000 to 2100, for example 2026",
+        "otherForm": "Assessment year {year} uses the {current} Form TP3. Download the {current} template and enter the row there",
+        "replacesOtherForm": "The Form TP3 for {year} was entered on the {form} form. Open it on the Form TP3 screen and enter its reliefs again on the {current} form",
         "monthInvalid": "Deduction month must be a whole number from 1 to 12",
         "duplicateInFile": "Same employee and year appears more than once in this file (rows {rows})",
         "amountNotNumber": "Must be an amount in RM, for example 2640.00",
@@ -10474,6 +10476,7 @@
         "sheetInstructions": "Instructions",
         "sheetEmployees": "Employees",
         "title": "Form TP3 import: instructions",
+        "formNote": "This template follows LHDN’s {form} Form TP3. Use it only for an assessment year on that form, because the Section D item numbers belong to it.",
         "intro1": "Fill in one row per employee and assessment year on the first sheet. Keep the headings: the part before \" · \" is what the import reads.",
         "intro2": "Each row is the complete form. A blank amount is saved as 0 and a blank employer as none. A row for an employee and year that already has a Form TP3 replaces it.",
         "intro3": "Amounts are in RM with two decimals, for example 2640.00. The limits are the same as on the Form TP3 screen. The Employees sheet lists the employees you look after.",
@@ -10486,7 +10489,7 @@
         "required": "Required",
         "optional": "Optional",
         "formatEmployeeId": "Employee ID as listed on the Employees sheet",
-        "formatYear": "Four-digit year, for example 2026",
+        "formatYear": "Four-digit year, for example {year}",
         "formatMonth": "The month TP3 deductions start, 1 to 12. Leave blank if the form does not state it",
         "formatText": "Text, up to {max} characters",
         "formatAmount": "Amount in RM with two decimals. Blank means 0",
@@ -19216,6 +19219,7 @@
     "remunerationTypeTip": "Used for PCB (income tax) only: how the pay code enters the PCB calculation (LHDN PCB 2026 specification) — Normal remuneration, Additional remuneration, or an Optional Deduction that reduces the monthly tax. It does not decide EPF, SOCSO, EIS or SKBBK: Additional remuneration with EPF ticked is normal EPF wages unless EPF Bonus 2012 is ticked.",
     "exemptionTypeLabel": "Exemption Type",
     "exemptionTypeTip": "Used for PCB (income tax) only: the LHDN exemption or optional-deduction code with its yearly limit (RM). An exempt amount is left out of PCB only; EPF, SOCSO, EIS and SKBBK still count the whole amount when their ticks are on. The list follows the selected Remuneration Type: PCB codes for Normal/Additional, LP codes for Optional Deduction.",
+    "exemptionCodeFrom": "{code}, from {year}",
     "pcbScopeHint": "Remuneration Type and Exemption Type are used for PCB (income tax) only. EPF, SOCSO, EIS and SKBBK are decided by the EPF, EPF Bonus 2012 and SOCSO/EIS ticks alone, on the whole amount. Only EPF Bonus 2012 puts this pay code's money on the EPF bonus stream.",
     "remType_normal": "Normal",
     "remType_additional": "Additional",
@@ -20572,11 +20576,22 @@
     "countedItemised": "itemised",
     "countedNotItemised": "not itemised",
     "countedTotal": "Total already counted",
-    "countedUnattributedNote": "{amount} of this was declared before the full TP1 form existed. It is included in the amount sent to the tax calculation, but it cannot be shown against a numbered item, so it is not part of the Remaining figures below.",
+    "countedUnattributedNote": "{amount} of this was declared on an earlier form. It is included in the amount sent to the tax calculation, but it cannot be shown against the item numbers of this form, so it is not part of the Remaining figures below.",
     "deductionMonthLabel": "Deduction month",
     "deductionYearLabel": "Deduction year",
     "legacyHeading": "Declared under the previous form",
     "legacyNote": "This declaration was recorded before the full TP1 form was available. It is shown as it was entered, and it still feeds your monthly tax deduction.",
+    "otherFormHeading": "Entered on the {form} form",
+    "otherFormNote": "This declaration for {year} was entered on the {form} form. LHDN changed the item numbers on the {current} form, so the amounts are shown here as they were entered and are not copied into the boxes below. Enter each claim again on the {current} form, then save.",
+    "otherFormReadOnly": "This declaration for {year} was entered on the {form} form. It is shown and printed on that form, with that form’s own item numbers, and its total still counts for the year.",
+    "otherFormPosted": "LHDN’s form for {year} is not the one this page was opened with. Reload the page and enter the claim again.",
+    "formChange": {
+      "yearNote": "A claim deducted in a {year} pay month uses LHDN’s {year} list. Claims already saved for {previous} stay on the {previous} list with their own item numbers.",
+      "new": "New",
+      "changed": "Changed",
+      "was": "Was {code} on the {previous} form",
+      "limitWas": "The limit was {limit} on the {previous} form."
+    },
     "rebateNote": "A rebate reduces the tax itself, not the income it is calculated on, so it is not part of the total above.",
     "declarationText": "I acknowledge that all the information stated in this form is true, correct, and complete. If the information provided is found to be false, legal action may be taken against me under paragraph 113(1)(b) of the Income Tax Act 1967.",
     "declarationTick": "I confirm this declaration.",
@@ -20594,7 +20609,7 @@
     "reject": "Reject",
     "cancelDeclaration": "Cancel declaration",
     "pdfProvenanceMs": "Susun atur kami sendiri, dilukis mengikut Borang PCB/TP1 — bukan borang rasmi LHDN.",
-    "pdfProvenanceEn": "Our own layout, drawn to follow the LHDN TP1 form. This is not the agency’s own page. Every figure is the one stored against this declaration; the item wording and the annual limits come from the TP1 (1/2026) form.",
+    "pdfProvenanceEn": "Our own layout, drawn to follow the LHDN TP1 form. This is not the agency’s own page. Every figure is the one stored against this declaration; the item wording and the annual limits come from the TP1 ({edition}) form.",
     "status": {
       "draft": "Draft",
       "submitted": "Submitted",
@@ -20698,6 +20713,101 @@
         "label": "Entrance fees to tourist centres and cultural/arts programmes for domestic tourism"
       }
     },
+    "items2027": {
+      "c1": {
+        "label": "Expenditure for parents/grandparents",
+        "sub": {
+          "a": "Medical treatment, special needs and caregivers",
+          "b": "Dental treatment",
+          "c": "Full medical check-up including the cost of vaccinations"
+        }
+      },
+      "c2": {
+        "label": "Basic support equipment for use by oneself / spouse / child / parents with disabilities"
+      },
+      "c3": {
+        "label": "Study fees",
+        "sub": {
+          "a": "Certificate, diploma, bachelor’s, master’s or doctorate (PhD) course in any field — oneself",
+          "b": "Skills enhancement or self-development courses in a technical or vocational field — oneself / spouse",
+          "c": "Skills or self-development courses, training or classes not related to work — oneself / spouse; or courses, training or tuition classes in science and technology, engineering, mathematics, arts, languages or religion — child"
+        }
+      },
+      "c4": {
+        "label": "Medical expenses",
+        "sub": {
+          "a": "Serious illness affecting oneself / spouse / child",
+          "b": "Fertility treatment for oneself / spouse",
+          "c": "Vaccination for oneself / spouse / child",
+          "d": "Dental check-up or treatment for oneself / spouse / child",
+          "e": "Purchase of breastfeeding equipment for personal use for a child aged 2 years and below",
+          "f": "Postnatal care services",
+          "g": "Full medical checkup, mental health assessment or consultation, fees for disease screening tests, and purchase of self-health monitoring equipment (not for business use) for oneself / spouse / child",
+          "h": "Assessment for diagnostic purposes, early intervention programs, or rehabilitation treatment for children with learning disabilities aged 18 years and below"
+        }
+      },
+      "c5": {
+        "label": "Lifestyle — expenses for personal use / spouse / child",
+        "sub": {
+          "a": "Purchase or subscription of books, journals, magazines, newspapers and other similar publications (not restricted reading materials)",
+          "b": "Purchase of personal computers / smartphones / tablets (not for business use)",
+          "c": "Monthly subscription for internet services, or for software and artificial intelligence (AI) applications",
+          "d": "Adopting a pet from an animal pound or shelter; vaccinating or neutering a pet by a registered veterinarian"
+        }
+      },
+      "c6": {
+        "label": "Lifestyle — sport-related expenses for the use of oneself / spouse / children / parents",
+        "sub": {
+          "a": "Purchase of sports equipment for sports activities according to the Sports Development Act 1997",
+          "b": "Payment of rental or entry fees for sports facilities",
+          "c": "Payment of registration fees to participate in a sports competition",
+          "d": "Payment of gym membership or sports training fees",
+          "e": "Purchase of sports footwear"
+        }
+      },
+      "c7": {
+        "label": "Fees for a child aged 6 years and below at a registered childcare centre or kindergarten, or a child aged 12 years and below at a registered day-care centre or transit centre"
+      },
+      "c8": {
+        "label": "Net savings in the National Education Savings Scheme"
+      },
+      "c9": {
+        "label": "Alimony payment to the ex-wife"
+      },
+      "c10": {
+        "label": "Voluntary Employees Provident Fund (EPF) / life insurance",
+        "sub": {
+          "a": "Voluntary EPF, including mandatory EPF contributions",
+          "b": "Life insurance / voluntary EPF"
+        }
+      },
+      "c11": {
+        "label": "Private retirement schemes and deferred annuities"
+      },
+      "c12": {
+        "label": "Education and medical insurance"
+      },
+      "c13": {
+        "label": "Contributions to PERKESO (SOCSO)",
+        "sub": {
+          "a": "Contributions under the Employees’ Social Security Act 1969 or the Employment Insurance System Act 2017, or for the industries in paragraphs 1, 9 and 10 of the First Schedule to the Self-Employment Social Security Act 2017",
+          "b": "Contributions for injuries outside work under the Employees’ Social Security Act 1969, or for industries other than those in paragraphs 1, 9 and 10 of the First Schedule to the Self-Employment Social Security Act 2017"
+        }
+      },
+      "c14": {
+        "label": "Expenses for installation fees, rental, purchase (including hire-purchase) of equipment, or subscription for the use of electric-vehicle charging facilities for one's own vehicle; purchase of a food-waste composting machine for household use; purchase and installation of a food-waste shredder machine and CCTV for household use"
+      },
+      "c15": {
+        "label": "Interest payment on the first home loan (must meet eligibility criteria)",
+        "sub": {
+          "a": "House price up to RM500,000",
+          "b": "House price exceeding RM500,000 up to RM750,000"
+        }
+      },
+      "c16": {
+        "label": "Entrance fees to tourist centres and cultural/arts programmes for domestic tourism"
+      }
+    },
     "rebates": {
       "d1": {
         "label": "Rebate",
@@ -20776,6 +20886,12 @@
       "save": "Save",
       "saved": "Form TP3 saved.",
       "savedFormOnly": "Form TP3 saved. The payroll figures were not changed: they are held against {year}, a later year than this form.",
+      "otherFormHeading": "Reliefs entered on the {form} form",
+      "otherFormNote": "This record for {year} was entered on the {form} form. LHDN changed the Section D item numbers on the {current} form, so these reliefs are shown as they were entered and are not copied into the boxes below. Enter them again on the {current} form before you save. Sections A to C stay as they are.",
+      "otherFormReadOnly": "This record for {year} was entered on the {form} form. It is shown and printed on that form, with that form’s own item numbers.",
+      "otherFormConfirm": "I have entered these reliefs again on the {current} form. Saving replaces the ones shown above.",
+      "otherFormRefusal": "Form TP3 for {year} uses the {current} form, and this page was opened with another one. Reload the page and enter the figures again.",
+      "replacesOtherFormRefusal": "This record for {year} was entered on the {form} form. Enter its Section D reliefs again on the {current} form and tick the confirmation before you save.",
       "deleted": "Form TP3 record removed.",
       "deductionMonthBlank": "Not stated",
       "colExemptionLimit": "Exemption limit",
@@ -20790,7 +20906,7 @@
       "cancel": "Cancel",
       "openFromPayrollTab": "Open Form TP3",
       "pdfProvenanceMs": "Susun atur kami sendiri, dilukis mengikut Borang PCB/TP3 — bukan borang rasmi LHDN.",
-      "pdfProvenanceEn": "Our own layout, drawn to follow the LHDN TP3 form. This is not the agency's own page. Every figure is the one stored against this record; the item wording and the annual limits come from the TP3 (1/2026) form.",
+      "pdfProvenanceEn": "Our own layout, drawn to follow the LHDN TP3 form. This is not the agency's own page. Every figure is the one stored against this record; the item wording and the annual limits come from the TP3 ({edition}) form.",
       "backToTransactions": "Transaction Entry",
       "colTaxExempt": "Tax-exempt",
       "colExcess": "Excess (taxable)",

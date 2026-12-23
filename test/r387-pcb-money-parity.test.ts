@@ -130,7 +130,7 @@ describe('r387 complete monetary parity against original calculation',()=>{
    {code:'SYNTH_NONCASH',name:'Recurring Car',pcbExemptionCode:'PCB_PERQUISITE',amount:40,kind:'non_payable' as const,isNonPayable:true,includedInEpf:false,includedInSocsoEis:false,displayCategory:'bik' as const,eaFormLine:'EA_B3'},
   ];
   for(const spec of specs){const {amount,...input}=spec;const c=await upsertPayComponent(ctx,{...flags,...input,label:input.name});await setEmploymentPayComponent(ctx,{employmentId:e.employmentId,componentId:c.id,amount,allowZeroAmount:amount===0,effectiveFrom:`${year}-01-01`});}
-  await saveTp3(ctx,{personId:e.personId,assessmentYear:year,sectionC:{c1:{amount:30000},c2:{subItems:{i:pack.payroll.pcbExemptionTables.pcb.PCB_TRA_BUSINESS-50}}}});
+  await saveTp3(ctx,{personId:e.personId,assessmentYear:year,sectionC:{c1:{amount:30000},c2:{subItems:{i:pack.payroll.taxYearFigures(String(year)).pcbExemptionTables.pcb.PCB_TRA_BUSINESS-50}}}});
   // Capture the exact prior native owners BEFORE processing consumes their opening. The fixture,
   // not the resulting stamp, chooses the complete source population: Jan has none, Feb has Jan,
   // and the Feb bonus has Jan plus its earlier regular run. No imported history is present.

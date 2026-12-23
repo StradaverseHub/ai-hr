@@ -110,7 +110,7 @@ async function main() {
     const lines: string[] = [];
 
     for (const f of forms) {
-      const seed = deriveAccumulatorSeed(f.payload);
+      const seed = deriveAccumulatorSeed(f.payload, f.year);
       const s = storedBy.get(f.personId);
       let verdict: Verdict;
       if (!seed || (seed.netRemuneration === 0 && seed.epfClaimed === 0 && seed.pcbPaid === 0 && seed.zakatPaid === 0)) {

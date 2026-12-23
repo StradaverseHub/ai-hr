@@ -347,6 +347,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13900,version:'7',when:1795495010500,tag:'10500_ai_own_teams',breakpoints:true},
  // 22 Dec 2026 (AI-native P4-4, 10510) — ai_own_team.asks: a team's saved asks (an instruction and read tools), validated jsonb with a lock_timeout. Additive.
  {idx:13910,version:'7',when:1795495010510,tag:'10510_ai_own_team_saved_asks',breakpoints:true},
+ // 23 Dec 2026 (board 07fa93d7 stage 2, 10560) — app.my_tp3_save_draft restated: an employee's own TP3 draft names the form of its assessment year (tp3-2026 up to that year). No table, policy, grant, trigger or data.
+ {idx:13960,version:'7',when:1795495010560,tag:'10560_my_tp3_form_by_year',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

@@ -35,7 +35,7 @@ describe('r387 actual payroll exemption metadata capture',()=>{
   const st=regular.statutory as any;const evidence=readPcbExemptions(st.pcbExemptions);expect(evidence).not.toBeNull();
   const row=(code:string)=>evidence!.rows.find(r=>r.code===code)!;
   expect(evidence!.rows).toHaveLength(5);
-  expect(row('PCB_TRA_BUSINESS')).toMatchObject({annualLimit:pack.payroll.pcbExemptionTables.pcb.PCB_TRA_BUSINESS,accumulated:150,thisMonth:150,reused:false});
+  expect(row('PCB_TRA_BUSINESS')).toMatchObject({annualLimit:pack.payroll.taxYearFigures(String(year)).pcbExemptionTables.pcb.PCB_TRA_BUSINESS,accumulated:150,thisMonth:150,reused:false});
   expect([...row('PCB_TRA_BUSINESS').payItems].sort()).toEqual(['Travel A','Travel B']);
   expect(row('PCB_CHILD_CARE')).toMatchObject({accumulated:0,thisMonth:0});
   expect(row('PCB_NON-TAXABLE')).toMatchObject({annualLimit:-1,accumulated:30,thisMonth:30});

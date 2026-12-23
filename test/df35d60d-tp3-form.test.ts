@@ -38,13 +38,10 @@ import {
   listTp3YearsForPerson,
   saveTp3,
   Tp3Error,
-  tp3LineNumber,
-  TP3_FORM_CODE,
-  TP3_MAX_EMPLOYERS,
-  TP3_SECTION_C,
-  TP3_SECTION_D,
+  tp3CatalogueFor,
+  tp3LineNumber as lineNumberOn,
 } from '../core/tp3';
-import { TP1_ITEMS } from '../core/tax-relief';
+import { tp1CatalogueFor } from '../core/tax-relief';
 import { MY_TP1_2026, MY_TP3_2026 } from '../localization/my/statutory-tables';
 import { renderTp3Pdf, Tp3PdfOverflowError, type Tp3PdfData } from '../lib/tp3-pdf';
 import { readTp3FormInput } from '../lib/tp3-form-input';
@@ -84,6 +81,9 @@ const messages = Object.fromEntries(
 
 let b: Base;
 const YEAR = 2026;
+const { formCode: TP3_FORM_CODE, maxEmployers: TP3_MAX_EMPLOYERS, sectionC: TP3_SECTION_C, sectionD: TP3_SECTION_D } = tp3CatalogueFor(YEAR);
+const TP1_ITEMS = tp1CatalogueFor(YEAR).items;
+const tp3LineNumber = (code: string) => lineNumberOn(TP3_SECTION_D, code);
 
 /**
  * Item 1bb09a73 — a Malaysian statutory row for this person, so a money-carrying form has somewhere to
@@ -178,9 +178,10 @@ describe('df35d60d · Section D is the TP1 schedule, not a copy of it', () => {
   it('prints Section D from the SAME message keys the TP1 form prints, in all six locales', () => {
     // The labels are not duplicated either. `items.<code>.label` is the TP1's own key; the TP3 renderer
     // resolves the same one, so a reworded relief is reworded on both forms at once.
-    expect(ROUTE, 'the route resolves the shared item labels').toContain('t(`items.${item.code}.label`)');
+    expect(ROUTE, 'the route resolves the shared item labels').toContain('t(`${form.labels}.${item.code}.label`)');
     expect(PAGE).toMatch(/<Tp3DeclarationFields[^>]*mode="admin"/);
-    expect(FIELDS).toContain("t(`items.${item.code}.label`)");
+    expect(FIELDS).toContain("t(`${form.labels}.${item.code}.label`)");
+    expect([tp1CatalogueFor(YEAR).labels, tp3CatalogueFor(YEAR).labels], 'one message group for both 2026 forms').toEqual(['items', 'items']);
     for (const l of LOCALES) {
       const tr = (messages[l] as unknown as { taxRelief: { items: Record<string, { label: string; sub?: Record<string, string> }> } }).taxRelief;
       for (const item of TP3_SECTION_D) {
@@ -222,7 +223,7 @@ describe('df35d60d · Section C, and the arithmetic that could not be run backwa
       },
     });
     const row = (await getTp3ForPersonYear(adminCtx(b), { personId, assessmentYear: YEAR }))!;
-    const seed = deriveAccumulatorSeed(row.payload)!;
+    const seed = deriveAccumulatorSeed(row.payload, YEAR)!;
     expect(seed.gross).toBe(60000);
     expect(seed.exemptTotal, 'the server sums C2, the client never sends a total').toBe(4000);
     expect(seed.epfClaimed, 'the RAW box, because the form prints it').toBe(6600);
@@ -251,9 +252,9 @@ describe('df35d60d · Section C, and the arithmetic that could not be run backwa
       sectionC: { c1: { amount: 55000 }, c2: { subItems: { i: 11000, ii: 0, iii: 0, iv: 0, v: 0 } }, c3: { amount: 6600 } },
     });
     const other = (await getTp3ForPersonYear(adminCtx(b), { personId, assessmentYear: YEAR + 1 }))!;
-    expect(deriveAccumulatorSeed(other.payload)!.excessTotal, '11,000 against a 6,000 limit').toBe(5000);
-    expect(deriveAccumulatorSeed(other.payload)!.netRemuneration).toBe(56000);
-    expect(deriveAccumulatorSeed(other.payload)!.gross, 'but the gross differs — hence seven boxes').toBe(55000);
+    expect(deriveAccumulatorSeed(other.payload, YEAR + 1)!.excessTotal, '11,000 against a 6,000 limit').toBe(5000);
+    expect(deriveAccumulatorSeed(other.payload, YEAR + 1)!.netRemuneration).toBe(56000);
+    expect(deriveAccumulatorSeed(other.payload, YEAR + 1)!.gross, 'but the gross differs — hence seven boxes').toBe(55000);
   });
 
   it('returns a NEGATIVE net rather than clamping it, because a clamp hides the keying error', () => {
@@ -263,13 +264,13 @@ describe('df35d60d · Section C, and the arithmetic that could not be run backwa
       form: 'tp3-2026',
       sectionC: { c1: { amount: 1000 }, c2: { amount: 900 }, c3: { amount: 4000 } },
       sectionD: {},
-    })!;
+    }, YEAR)!;
     expect(seed.netRemuneration, '1000 + 0 − 4000').toBe(-3000);
   });
 
   it('has no seed at all for a record with no payload — null, never a row of zeroes', () => {
-    expect(deriveAccumulatorSeed(null)).toBeNull();
-    expect(deriveAccumulatorSeed(undefined)).toBeNull();
+    expect(deriveAccumulatorSeed(null, YEAR)).toBeNull();
+    expect(deriveAccumulatorSeed(undefined, YEAR)).toBeNull();
   });
 });
 
@@ -368,7 +369,7 @@ describe('df35d60d · Section A is ruled for two employers, and a third is refus
   it('declares two, from the pack rather than from a literal in a screen', () => {
     expect(TP3_MAX_EMPLOYERS).toBe(2);
     expect(MY_TP3_2026.maxEmployers).toBe(2);
-    expect(FIELDS, 'the shared fields read the pack’s number').toContain('TP3_MAX_EMPLOYERS');
+    expect(FIELDS, 'the shared fields read the pack’s number').toContain('length: form.maxEmployers');
     expect(FIELDS, 'and never hardcodes it').not.toMatch(/length:\s*2\s*\}/);
   });
 

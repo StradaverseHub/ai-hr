@@ -1411,12 +1411,24 @@ export type PcbSlipCatalogueSub = {
   readonly limit: number | null;
 };
 
-/** One numbered line of the agency's schedule (C1–C17, D1), structurally as the pack declares it. */
+/** One numbered line of the agency's schedule (C1, C2, …, D1), structurally as the pack declares it. */
 export type PcbSlipCatalogueItem = {
   readonly code: string;
   readonly limit: number | null;
   readonly subItems: readonly PcbSlipCatalogueSub[];
   readonly perSubLimit?: boolean;
+};
+
+/** 07fa93d7 — the agency's schedule for ONE tax year: its lines, and the message group (under `taxRelief`) that words them.
+ *  The caller hands both over together, because the same code is another relief on another year's form. */
+export type PcbSlipSchedule = {
+  readonly catalogue: readonly PcbSlipCatalogueItem[];
+  /** Absent ⇒ `items`, the 2026 wording. */
+  readonly catalogueLabels?: string;
+  readonly rebateCatalogue: readonly PcbSlipCatalogueItem[];
+  /** The form the previous employer's reliefs were entered on. Absent ⇒ the same as `catalogue`. */
+  readonly previousCatalogue?: readonly PcbSlipCatalogueItem[];
+  readonly previousCatalogueLabels?: string;
 };
 
 /** Per-item, and per lettered sub-line, exactly the shape `tp1_relief.categories.items` and TP3's
@@ -1431,7 +1443,7 @@ export type PcbSlipAmounts = {
  *
  *   · null           nothing was read at all — no declaration, no form. Every line `notRecorded`.
  *   · attributed:false  money exists and was used, but the row is a LEGACY eight-key or scalar-only
- *                    declaration that carries NO C1–C17 attribution. `core/tax-relief.ts` states in as
+ *                    declaration that carries NO attribution to the numbered lines, or one keyed on another year's form. `core/tax-relief.ts` states in as
  *                    many words that there is no honest way to split it, so every line reads
  *                    `notSeparatelyRecorded` and the total row carries the real figure.
  *   · attributed:true   the per-line figures are real.
@@ -1500,9 +1512,9 @@ function slipSubValue(side: PcbSlipSide | null, code: string, sub: string): PcbW
  * The agency's relief schedule rendered once, over whichever sides the caller resolved.
  *
  * ONE BUILDER FOR THREE OF THE REPORTER'S SECTIONS, on purpose. Sections 4, 7 and 8 are the SAME
- * seventeen-line taxonomy read for three different questions — what a previous employer already
+ * numbered taxonomy read for three different questions — what a previous employer already
  * deducted, what this month's declaration claims, and which rebate lines were declared. Three copies of
- * the C1–C17 row list is three things to keep in step with the form, and `localization/my/statutory-
+ * the row list is three things to keep in step with the form, and `localization/my/statutory-
  * tables.ts` refuses a second transcription of this taxonomy for exactly that reason.
  */
 export function pcbReliefScheduleSection(p: {
@@ -1511,8 +1523,8 @@ export function pcbReliefScheduleSection(p: {
   secondColumn?: string;
   note?: string;
   catalogue: readonly PcbSlipCatalogueItem[];
-  /** Which catalogue the line captions live in — `taxRelief.items.*` or `taxRelief.rebates.*`. */
-  captionGroup: 'items' | 'rebates';
+  /** Which message group the line captions live in — `taxRelief.items.*`, `taxRelief.items2027.*` or `taxRelief.rebates.*`. */
+  captionGroup: string;
   first: PcbSlipSide | null;
   second?: PcbSlipSide | null;
   /** The roll-up row's caption, or absent for a section the form gives no total line. */
@@ -1673,12 +1685,10 @@ export function pcbAccumulatedRemunerationSection(
  */
 export function pcbSlipSections(
   x: PcbExplanation,
-  p: {
+  p: PcbSlipSchedule & {
     profile: PcbChildProfile | null;
     /** r372 — how many children are on record, and from which record. See `PcbChildHeadCount`. */
     childHeadCount?: PcbChildHeadCount | null;
-    catalogue: readonly PcbSlipCatalogueItem[];
-    rebateCatalogue: readonly PcbSlipCatalogueItem[];
     currentDeduction: PcbSlipSide | null;
     accumulatedDeduction: PcbSlipSide | null;
     previousDeduction: PcbSlipSide | null;
@@ -1721,8 +1731,8 @@ export function pcbSlipSections(
       heading: 'slipPrevDeductionHeading',
       firstColumn: 'slipColAccumulated',
       note: 'slipPrevDeductionNote',
-      catalogue: p.catalogue,
-      captionGroup: 'items',
+      catalogue: p.previousCatalogue ?? p.catalogue,
+      captionGroup: p.previousCatalogueLabels ?? p.catalogueLabels ?? 'items',
       first: p.previousDeduction,
     }),
     // 5 and 6 — the component split payroll does not persist. See the block above `SLIP_CURRENT_COMPONENTS`.
@@ -1735,7 +1745,7 @@ export function pcbSlipSections(
       secondColumn: 'slipColAccumulated',
       note: 'slipCurrentDeductionNote',
       catalogue: p.catalogue,
-      captionGroup: 'items',
+      captionGroup: p.catalogueLabels ?? 'items',
       first: p.currentDeduction,
       second: p.accumulatedDeduction,
       totalCaption: 'slipDeductionTotal',

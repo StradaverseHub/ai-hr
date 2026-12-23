@@ -39,10 +39,6 @@ import {
   MY_EPF_THIRD_SCHEDULE_PART_A,
   MY_EPF_THIRD_SCHEDULE_PART_E,
   MY_HRDF,
-  MY_LP_OPTIONAL_DEDUCTION_CODES,
-  MY_PCB_EXEMPTION_CODES,
-  MY_TP1_2026,
-  MY_TP3_2026,
   myTaxYearFigures,
   PCB_REMUNERATION_TYPES,
   pcbExemptionCodesFor,
@@ -230,24 +226,12 @@ export const myPack: CountryPack = {
     // editor's fallback for stored overrides that predate partA/partE (threaded down as props by
     // the configuration pages).
     epfThirdSchedule: { partA: MY_EPF_THIRD_SCHEDULE_PART_A, partE: MY_EPF_THIRD_SCHEDULE_PART_E },
-    // Rung 5a (D6 — the corrected R55 shape): the built-in LHDN PCB 2026 exemption/LP tables and the
-    // remuneration-type vocabulary. The kernel's ruleset fallback and the pay-component classification
-    // validator consume THESE, never the MY table names.
-    pcbExemptionTables: { pcb: MY_PCB_EXEMPTION_CODES, lp: MY_LP_OPTIONAL_DEDUCTION_CODES },
-    // 07fa93d7 — every built-in figure LHDN re-issues by tax year, for the year of a date. No static copy of them
-    // is offered: a reader has to say which pay month or assessment year it means.
+    // 07fa93d7 — every built-in figure LHDN re-issues by tax year, for the year of a date: the PCB fallbacks, the
+    // yearly pay-code limits, and the TP1 and TP3 forms (df35d60d: the TP3's `sectionD` IS the TP1's item array).
+    // No static copy of them is offered: a reader has to say which pay month or assessment year it means.
     taxYearFigures: myTaxYearFigures,
     pcbRemunerationTypes: PCB_REMUNERATION_TYPES,
     pcbExemptionCodesFor,
-    // 7ad37961 (ADR-0081) — the full LHDN TP1 (1/2026) catalogue: C1–C17 with their lettered sub-lines
-    // and the annual limit the form itself prints against each, plus the Section D rebate lines. Every
-    // figure is transcribed from the agency's own form (STATUTORY-SOURCES.md §9); an item the form
-    // prints no figure against carries `limit: null` and is never blocked on (ADR-0008).
-    taxReliefCatalogue: MY_TP1_2026,
-    // df35d60d — LHDN TP3 (1/2026). Its `sectionD` IS `MY_TP1_2026.items`, the same array object: one
-    // relief taxonomy, consumed by the TP1 (claimed through THIS employer) and by the TP3 (claimed
-    // through the PREVIOUS one). See the header over MY_TP3_2026 in ./statutory-tables.
-    tp3Catalogue: MY_TP3_2026,
     // Active-ruleset loader (ADR-0019): resolves the DB override or the verified default. The kernel
     // calls this once per run and threads the result into the calculators above.
     loadRuleset: getActiveStatutoryMY,

@@ -35,7 +35,7 @@ import { payslipProvenance } from '@/core/payslip-recompute';
 import { monthYearLabel } from '@/lib/month-name';
 import { Card, PageHeader, pageWideCls } from '@/components/ui';
 import { PcbDetailView } from './pcb-detail-view';
-import { SLIP_ITEMS, SLIP_REBATES, pcbSlipData } from './slip-data';
+import { pcbSlipData } from './slip-data';
 
 export default async function PcbDetailPage({
   searchParams,
@@ -170,8 +170,8 @@ export default async function PcbDetailPage({
           // r372 — the HEAD COUNT for sequence 2, which is NOT C. Summed in the read layer; see
           // `childHeadCountOf` in ./slip-data.ts and `PcbChildHeadCount` in core/pcb-explain.ts.
           childHeadCount: slipData.childHeadCount,
-          catalogue: SLIP_ITEMS,
-          rebateCatalogue: SLIP_REBATES,
+          // 07fa93d7 — the relief lines of the payslip's own tax year, with their own wording.
+          ...slipData.schedule,
           currentDeduction: slipData.currentDeduction,
           accumulatedDeduction: slipData.accumulatedDeduction,
           previousDeduction: slipData.previousDeduction,

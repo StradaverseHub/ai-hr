@@ -19,6 +19,6 @@ Choose the correct assessment year and employment/company from your personal tax
 
 ## Tax information
 
-Use [Tax relief](/me/tax-relief) for the available TP1 self-service declaration. Review the year, categories, evidence and submission state. A submitted declaration is not a promise that every amount qualifies or will affect the next payslip; payroll must use the applicable data and review process.
+Use [Tax relief](/me/tax-relief) for the available TP1 self-service declaration. Review the year, categories, evidence and submission state. The numbered list of items belongs to the tax year you choose: the 2027 form has other numbers than the 2026 form, so check the name of each item. A submitted declaration is not a promise that every amount qualifies or will affect the next payslip; payroll must use the applicable data and review process.
 
 Keep bank/tax changes within the profile change workflow. Send sensitive supporting documents only through the intended application process or the channel your HR team specifies.

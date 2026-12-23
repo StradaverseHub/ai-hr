@@ -17,7 +17,8 @@
  * fail the reverse-completeness case rather than satisfy it.
  *
  * WHAT IS PRINTED IS WHAT IS STORED. Every figure comes from the declaration row; the structure, the
- * wording and the limits come from the country pack catalogue. Nothing is computed here.
+ * wording and the limits come from the country pack catalogue of the form the ROW names (07fa93d7): a 2026 declaration
+ * prints the 2026 items, numbers and limits for good, whatever year is current. Nothing is computed here.
  *
  * THE LANGUAGE OF THE DOCUMENT, NOT OF THE VIEWER — the same guard app/me/ea/[employmentId]/pdf/route.ts
  * carries, and for a harder reason. `lib/tp1-pdf.ts` embeds Helvetica, which is WinAnsi, and folds every
@@ -35,12 +36,11 @@ import {
   getTp1ByIdForPerson,
   getTp1FormIdentity,
   listTp1DeclarationsForPersonYear,
-  TP1_FORM_CODE,
-  TP1_ITEMS,
-  TP1_REBATES,
+  tp1CatalogueFor,
+  tp1CatalogueOf,
   type Tp1CatalogueItem,
 } from '@/core/tax-relief';
-import { isTp1Categories2026, type Tp1ItemAmounts } from '@/db/schema';
+import { isTp1FormCategories, type Tp1ItemAmounts } from '@/db/schema';
 import { renderTp1Pdf, type Tp1PdfItem } from '@/lib/tp1-pdf';
 
 export const runtime = 'nodejs'; // pdf-lib needs the Node runtime
@@ -93,7 +93,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ year: st
   ]);
   if (!row) return notFound();
 
-  const payload = isTp1Categories2026(row.categories) ? row.categories : null;
+  const own = tp1CatalogueOf(row.categories);
+  const form = own ?? tp1CatalogueFor(year);
+  // The year's count is itemised on the YEAR's own form. On a declaration keyed on another year's form the same code is
+  // another relief, so its Accumulated column stays empty rather than printing a figure that belongs to another line.
+  const countedHere = form.form === tp1CatalogueFor(year).form;
+  const payload = own && isTp1FormCategories(row.categories) ? row.categories : null;
   const entryOf = (code: string): Tp1ItemAmounts | undefined =>
     payload ? (payload.items[code] ?? payload.rebates?.[code]) : undefined;
 
@@ -101,14 +106,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ year: st
   // head", which is a statement about a legal declaration that nobody made.
   const figure = (v: unknown): number | null => (v == null ? null : Number(v));
 
-  const toPdfItem = (def: Tp1CatalogueItem, group: 'items' | 'rebates'): Tp1PdfItem => {
+  const toPdfItem = (def: Tp1CatalogueItem, group: string): Tp1PdfItem => {
     const entry = entryOf(def.code);
     return {
       code: def.code,
       description: t(`${group}.${def.code}.label`),
       limit: def.limit,
       current: figure(entry?.amount),
-      accumulated: figure(accumulated.items[def.code]),
+      accumulated: countedHere ? figure(accumulated.items[def.code]) : null,
       frequency: def.frequency ? t(`frequency.${def.frequency}`) : null,
       perSubLimit: def.perSubLimit,
       subItems: def.subItems.map((sub) => ({
@@ -116,20 +121,20 @@ export async function GET(req: Request, { params }: { params: Promise<{ year: st
         description: t(`${group}.${def.code}.sub.${sub.code}`),
         limit: sub.limit,
         current: figure(entry?.subItems?.[sub.code]),
-        accumulated: figure(accumulated.subItems[def.code]?.[sub.code]),
+        accumulated: countedHere ? figure(accumulated.subItems[def.code]?.[sub.code]) : null,
         frequency: sub.frequency ? t(`frequency.${sub.frequency}`) : null,
       })),
     };
   };
 
   const bytes = await renderTp1Pdf({
-    formCode: TP1_FORM_CODE,
+    formCode: form.formCode,
     deductionMonth: row.deductionMonth ?? month,
     deductionYear: year,
     employer: identity.employer,
     employee: identity.employee,
-    items: TP1_ITEMS.map((d) => toPdfItem(d, 'items')),
-    rebates: TP1_REBATES.map((d) => toPdfItem(d, 'rebates')),
+    items: form.items.map((d) => toPdfItem(d, form.labels)),
+    rebates: form.rebates.map((d) => toPdfItem(d, 'rebates')),
     total: row.tp1Amount,
     declaration: {
       text: t('declarationText'),
@@ -151,7 +156,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ year: st
         : null,
     // The provenance band. Stated in the reader's own language and in English, because this claim is the
     // one thing a reader must not have to take on trust.
-    provenance: [t('pdfProvenanceMs'), t('pdfProvenanceEn')],
+    provenance: [t('pdfProvenanceMs'), t('pdfProvenanceEn', { edition: form.edition })],
   });
 
   const fname = `tp1-${year}-${String(row.deductionMonth ?? month).padStart(2, '0')}-${emp.name}`.replace(

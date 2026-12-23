@@ -90,7 +90,7 @@ describe('which source supplies PCB', () => {
     expect(december.ruleset).toBe(DEFAULT_MY_STATUTORY);
     expect(december).toMatchObject({ version: '2026.11', source: 'default', effectiveFrom: null });
     expect(january.ruleset).toBe(MY_STATUTORY_2027);
-    expect(january).toMatchObject({ version: '2027.1', source: 'default', effectiveFrom: '2027-01-01' });
+    expect(january).toMatchObject({ version: '2027.2', source: 'default', effectiveFrom: '2027-01-01' });
   });
 
   it.each(['override', 'pack'] as const)('a 2026 %s stops supplying PCB on 1 January 2027 and keeps every other body', async (kind) => {
@@ -110,10 +110,10 @@ describe('which source supplies PCB', () => {
       expect(january.ruleset[body], body).toEqual(own[body]);
       expect(january.components[body], body).toMatchObject({ version, source: kind });
     }
-    expect(january.components.pcb).toEqual({ version: '2027.1', source: 'default', effectiveFrom: '2027-01-01' });
+    expect(january.components.pcb).toEqual({ version: '2027.2', source: 'default', effectiveFrom: '2027-01-01' });
     // Two tables in one answer: the version names both, and the source stays that of the bodies it still supplies.
-    expect(january).toMatchObject({ version: `2027.1+${version}`, source: kind });
-    expect(january.ruleset.version).toBe(`2027.1+${version}`);
+    expect(january).toMatchObject({ version: `2027.2+${version}`, source: kind });
+    expect(january.ruleset.version).toBe(`2027.2+${version}`);
   });
 
   it('a 2026 PCB component stops with the year; components of the other bodies go on', async () => {
@@ -125,7 +125,7 @@ describe('which source supplies PCB', () => {
     expect(december.ruleset.pcb).toEqual(own.pcb);
     expect(december.components.pcb).toMatchObject({ version: 'pcb-own', source: 'component' });
     expect(january.ruleset.pcb).toBe(MY_STATUTORY_2027.pcb);
-    expect(january.components.pcb).toMatchObject({ version: '2027.1', source: 'default' });
+    expect(january.components.pcb).toMatchObject({ version: '2027.2', source: 'default' });
     for (const body of OTHER_BODIES) {
       expect(january.ruleset[body], body).toEqual(own[body]);
       expect(january.components[body], body).toMatchObject({ version: `${body}-own`, source: 'component' });
@@ -244,7 +244,7 @@ describe('payroll runs on both sides of New Year', () => {
     const december = await slipOf(await run('2026-12'), e.employmentId);
     const january = await slipOf(await run('2027-01'), e.employmentId);
     expect([december.pcb, december.version]).toEqual([DECEMBER, '2026.11']);
-    expect([january.pcb, january.version]).toEqual([JANUARY, '2027.1']);
+    expect([january.pcb, january.version]).toEqual([JANUARY, '2027.2']);
     expect(january.pcbMeta, 'a new tax year starts from zero').toMatchObject({ ytdNet: 0, pcbPaid: 0 });
     for (const slip of [december, january]) expect(slip.componentVersions, 'one table for every body needs no second stamp').toBeUndefined();
   });
@@ -280,8 +280,8 @@ describe('payroll runs on both sides of New Year', () => {
     const december = await slipOf(await run('2026-12'), e.employmentId);
     const january = await slipOf(await run('2027-01'), e.employmentId);
     expect([december.pcb, december.version, december.componentVersions]).toEqual([DECEMBER, 'own-2026', undefined]);
-    expect([january.pcb, january.version]).toEqual([JANUARY, '2027.1+own-2026']);
-    expect(january.componentVersions).toEqual({ epf: 'own-2026', socso: 'own-2026', eis: 'own-2026', ot: 'own-2026', hrdf: 'own-2026', pcb: '2027.1' });
+    expect([january.pcb, january.version]).toEqual([JANUARY, '2027.2+own-2026']);
+    expect(january.componentVersions).toEqual({ epf: 'own-2026', socso: 'own-2026', eis: 'own-2026', ot: 'own-2026', hrdf: 'own-2026', pcb: '2027.2' });
   });
 
   it('LHDN Exhibit 5 for a February joiner whose Form TP3 carries January: 95.00', async () => {
@@ -292,7 +292,7 @@ describe('payroll runs on both sides of New Year', () => {
     });
     const february = await slipOf(await run('2027-02'), e.employmentId);
     expect(february.pcbMeta).toMatchObject({ ytdNet: 4_895, pcbPaid: 95 });
-    expect([february.pcb, february.version]).toEqual([95, '2027.1']);
+    expect([february.pcb, february.version]).toEqual([95, '2027.2']);
   });
 });
 
@@ -311,8 +311,8 @@ describe('the other readers follow the pay month', () => {
     expect(w.employeeMonthsCompared).toBe(2);
     expect(w.rows.map((r) => r.verdict)).toEqual(['already_aggregated', 'already_aggregated']);
     for (const row of w.rows) expect(row.monthAsOne.pcb, row.period).toBe(row.paid.pcb);
-    expect(w.replayVersion).toBe('2026.11, 2027.1');
-    expect(w.illustration.version, 'the worked example belongs to no month: it uses the day it is opened').toBe('2027.1');
+    expect(w.replayVersion).toBe('2026.11, 2027.2');
+    expect(w.illustration.version, 'the worked example belongs to no month: it uses the day it is opened').toBe('2027.2');
   });
 
   it('pay from two employers is compared on the table of its own month', async () => {
@@ -344,6 +344,6 @@ describe('the other readers follow the pay month', () => {
     await commitPayrollHistoryImport(a, { companyId: b.companyId, records: parseCsvRecords([PAYROLL_HISTORY_HEADERS.join(','), ...lines].join('\n')).records });
     const slips = await owner.db.select({ period: schema.payrollBatch.payPeriod, statutory: schema.payslip.statutory }).from(schema.payslip)
       .innerJoin(schema.payrollBatch, eq(schema.payrollBatch.id, schema.payslip.batchId)).where(eq(schema.payslip.employmentId, employmentId)).orderBy(schema.payrollBatch.payPeriod);
-    expect(slips.map((s) => [s.period, (s.statutory as unknown as Slip).version])).toEqual([['2026-12', '2026.11'], ['2027-01', '2027.1']]);
+    expect(slips.map((s) => [s.period, (s.statutory as unknown as Slip).version])).toEqual([['2026-12', '2026.11'], ['2027-01', '2027.2']]);
   });
 });
