@@ -216,7 +216,7 @@ export function employeeBalanceRows(
   asOf: string,
   locale: string,
   filter: { q?: string; typeIds?: string[]; dir?: 'asc' | 'desc' },
-  opts: { audience: 'self'; tx?: Tx },
+  opts: { audience: 'self'; tx?: Tx; onTypesRead?: (leaveTypeIds: string[]) => void },
 ): Promise<SelfBalanceRow[]>;
 export async function employeeBalanceRows(
   ctx: SessionContext,
@@ -224,7 +224,7 @@ export async function employeeBalanceRows(
   asOf: string,
   locale: string,
   filter: { q?: string; typeIds?: string[]; dir?: 'asc' | 'desc' } = {},
-  opts: { audience?: BalanceAudience; requestedTypeIds?: string[]; tx?: Tx; includeIneligible?: boolean } = {},
+  opts: { audience?: BalanceAudience; requestedTypeIds?: string[]; tx?: Tx; includeIneligible?: boolean; onTypesRead?: (leaveTypeIds: string[]) => void } = {},
 ): Promise<EmployeeBalanceRow[] | SelfBalanceRow[]> {
   const self = opts.audience === 'self';
   // 994a5287: `includeHidden` — this is HR's own screen, so a leave type HR has hidden from EMPLOYEE
@@ -260,6 +260,9 @@ export async function employeeBalanceRows(
   // instead. Omitted, HR reads exactly as above (Employee Balances and its export are unchanged).
   if (!self && opts.includeIneligible === false) balanceOptions.includeIneligible = false;
   const balances = opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions) : await leaveBalances(ctx, employmentId, locale, balanceOptions);
+  // 6c8fb705 — Leave Details offers the leave years of every type the employee may see, whatever is searched for and
+  // whether or not it holds anything on this date. Told here rather than read again.
+  opts.onTypesRead?.(balances.map((b) => b.leaveTypeId));
   // r303 (31492f74): `derivation: true` — this is an HR screen, and its Explain panel prints the per-line working.
   // Same read, same date; the working rides on the very `bd` every figure in the row comes from.
   const selectedBalances = opts.requestedTypeIds ? balances.filter(b => opts.requestedTypeIds!.includes(b.leaveTypeId)) : balances;

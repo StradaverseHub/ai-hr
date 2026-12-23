@@ -8,16 +8,19 @@ import { Field } from '@/components/monolith';
 import { MONO_LABEL, MONO_NUM } from '@/components/monolith/classes';
 import { InquiryNote } from '@/components/leave/inquiry-note';
 import { EntitlementBreakdown } from '@/components/leave/EntitlementBreakdown';
-import { dayPluralCategory, formatDays } from '@/lib/day-format';
+import { LeaveDetailsDrawer, LeaveYearAndDate, ViewDetailsLink, leaveDetailsButtonId } from '@/components/leave/leave-details-client';
+import { dayPluralCategory, formatDays, formatSignedDays } from '@/lib/day-format';
 import {
   ENTITLEMENT_STATUS_LABEL_KEY,
   ENTITLEMENT_STATUS_TIP_KEY,
   entitlementStatusNeedsNotice,
 } from '@/lib/entitlement-status';
+import { spacedDate, spacedRange } from '@/lib/leave-details';
 import { isPoolBorrower, otherContributors, poolBadges, pooledEntitlementCaption } from '@/lib/shared-leave-balance';
 import { cn } from '@/lib/utils';
 import type { SelfBalanceRow } from '../employee-balances/rows';
-import { LEAVE_DETAILS_COLUMNS, leaveDetailsExportHref, loadLeaveDetails } from './data';
+import { LEAVE_DETAILS_COLUMNS, leaveDetailsExportHref, leaveDetailsHref, loadLeaveDetailsScreen, type LeaveDetailsRow } from './data';
+import { LeaveDetailsPanelBody } from './panel';
 
 /**
  * r404 (42e55e2b) · MY LEAVE › LEAVE DETAILS (`/leave/details`).
@@ -26,8 +29,8 @@ import { LEAVE_DETAILS_COLUMNS, leaveDetailsExportHref, loadLeaveDetails } from 
  * Employee Leave Inquiry › Employee Balances — so "why is my balance 9 days?" can be answered without HR.
  *
  * ── WHOSE ROWS ───────────────────────────────────────────────────────────────────────────────────────────
- * The signed-in person's: `loadLeaveDetails` resolves `myEmployment(session)` and reads only `asOf` and `q`
- * off the address (./data.ts says why that is the entire security design). There is no employee picker, no
+ * The signed-in person's: `loadLeaveDetailsScreen` resolves `myEmployment(session)` and reads only the date, the search
+ * and which of the listed leave types is open off the address (./data.ts says why that is the entire security design). There is no employee picker, no
  * company filter, no Edit or Adjust, no Employee Leave Record tab, and the leave code and Taken figure are
  * plain text (on HR's screen they open Employee Leave Record, which employees do not have).
  *
@@ -46,7 +49,12 @@ import { LEAVE_DETAILS_COLUMNS, leaveDetailsExportHref, loadLeaveDetails } from 
  * ── TWO THEMES ────────────────────────────────────────────────────────────────────────────────────────────
  * Classic classes first, Monolith appended under `monolith:` (r400's pattern), so Classic is the screen it
  * would be without Monolith and Monolith paints the board: kicker, 56px title, hairline rows, mono figures.
- * The table scrolls sideways inside its own box on a phone, with Leave Code held at the left edge.
+ *
+ * ── 6c8fb705 ──────────────────────────────────────────────────────────────────────────────────────────────
+ * The leave cycle as dates instead of a bare year (the Excel file keeps Entitlement Year); Available stands out, and shows
+ * under the leave name as well where the table is wider than the screen; the table scrolls both ways inside its own box,
+ * headings and Leave Code held in place; leave booked after the date is named under the table; and View Details opens the
+ * records behind one balance beside the page (./panel.tsx). Explain is unchanged.
  *
  * SERVER COMPONENT. The islands it mounts (InquiryNote, EntitlementBreakdown, Field, Button) receive strings,
  * plain data and ReactNodes only — no translator and no closure crosses the boundary.
@@ -65,7 +73,7 @@ export default async function LeaveDetailsPage({
   const tCol = await getTranslations();
   const sp = await searchParams;
 
-  const { me, asOf, q, rows } = await loadLeaveDetails(session, sp, locale);
+  const { me, asOf, q, rows, today, years, panel } = await loadLeaveDetailsScreen(session, sp, locale);
 
   const kicker = (
     <p className={cn('text-xs font-medium uppercase tracking-wide text-muted-foreground', MONO_LABEL, 'monolith:text-mid')}>
@@ -150,14 +158,28 @@ export default async function LeaveDetailsPage({
   const exportHref = leaveDetailsExportHref(asOf, q);
   const panelHiddenParams: Record<string, string> = q ? { q } : {};
 
-  // Layout: HR's measured asymmetry (026e16b9) — headings wrap on their spaces, figures never wrap.
-  const thBase = cn('px-2 py-2 align-bottom font-medium', MONO_LABEL, 'monolith:px-1.5 monolith:text-[10px] monolith:text-mid');
-  const tdNum = cn('whitespace-nowrap px-2 py-2 text-right', MONO_NUM, 'monolith:px-1.5 monolith:text-[13px]');
-  // LEAVE CODE IS HELD AT THE LEFT EDGE while the rest of the row scrolls under it (the plan: "On a phone the
-  // table scrolls sideways with Leave Code fixed on the left"). It needs an opaque background or the scrolled
-  // figures show through it: the Card's in Classic, the bone page in Monolith (where a card is a section).
+  /** The leave year as dates, or that the leave is given per event. */
+  const periodText = (r: LeaveDetailsRow) =>
+    r.period?.kind === 'range' ? spacedRange(r.period.start, r.period.end) : r.period?.kind === 'event' ? t('perEvent') : null;
+  const typeName = (r: LeaveDetailsRow) => (r.code && r.code !== r.leaveType ? `${r.leaveType} (${r.code})` : r.leaveType);
+  const daysArg = (v: number) => ({ v: formatDays(v), cat: dayPluralCategory(v, locale) });
+  const openHref = (r: LeaveDetailsRow, show?: number) => leaveDetailsHref({ asOf, today, q, type: r.leaveTypeId, show });
+
+  // Layout: HR's measured asymmetry (026e16b9) — headings wrap on their spaces, figures never wrap. The box scrolls both
+  // ways: the headings stay at its top and Leave Code at its left, so each needs a background nothing shows through.
+  // Borders belong to the cells (border-separate): a collapsed border does not travel with a held cell.
+  const line = 'border-b border-border monolith:border-hairline';
+  const thBase = cn('sticky top-0 z-20 bg-muted px-2 py-2 align-bottom font-medium', line, MONO_LABEL, 'monolith:border-ink monolith:bg-background monolith:px-1.5 monolith:text-[10px] monolith:text-mid');
+  const tdBase = cn('px-2 py-2 align-top monolith:px-1.5', line);
+  const tdNum = cn(tdBase, 'whitespace-nowrap text-right', MONO_NUM, 'monolith:text-[13px]');
   const stickyCol = 'sticky left-0 z-10 bg-card monolith:bg-background';
-  const cols = LEAVE_DETAILS_COLUMNS.map((c) => ({ ...c, label: tCol(`${c.ns}.${c.key}`) }));
+  // Available stands out in every theme; the tint is mixed into the surface, so it hides what scrolls under the heading.
+  const tint = 'bg-[color-mix(in_srgb,var(--primary)_9%,var(--card))]';
+  const tintHead = 'bg-[color-mix(in_srgb,var(--primary)_16%,var(--muted))] text-foreground monolith:bg-[color-mix(in_srgb,var(--primary)_16%,var(--background))] monolith:text-ink';
+  const cols = LEAVE_DETAILS_COLUMNS.map((c) => ({ ...c, label: c.id === 'entitlementYear' ? t('cyclePeriod') : tCol(`${c.ns}.${c.key}`) }));
+  const action =
+    'inline-block whitespace-nowrap rounded-md border border-input bg-background px-2 py-1 text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-muted/40 monolith:rounded-none monolith:border-0 monolith:border-b monolith:border-ink monolith:bg-transparent monolith:px-0.5 monolith:text-[14px] monolith:hover:border-signal-text monolith:hover:bg-transparent monolith:hover:text-signal-text';
+  const booked = rows.filter((r) => r.bookedAfter > 0);
 
   return (
     <div className="w-full min-w-0 space-y-5">
@@ -183,10 +205,16 @@ export default async function LeaveDetailsPage({
           carry — the page always shows the person who is signed in. */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <form method="get" action="/leave/details" className="flex flex-wrap items-end gap-3 monolith:gap-6" data-testid="leave-details-form">
-          <Field label={tMe('leaveBalanceTable.asAtDate')} className="w-44">
-            <Input type="date" name="asOf" defaultValue={asOf} />
-          </Field>
-          <Field label={t('searchLabel')} className="w-48">
+          <LeaveYearAndDate
+            key={asOf}
+            asOf={asOf}
+            today={today}
+            years={years}
+            yearLabel={t('leaveYear')}
+            currentLabel={t('yearCurrent', { year: today.slice(0, 4) })}
+            dateLabel={tMe('leaveBalanceTable.asAtDate')}
+          />
+          <Field label={t('searchLabel')} className="w-60 max-w-full">
             <Input name="q" defaultValue={q ?? ''} placeholder={t('searchPlaceholder')} aria-label={t('searchLabel')} />
           </Field>
           <Button type="submit" size="sm">
@@ -210,32 +238,43 @@ export default async function LeaveDetailsPage({
         )}
       </div>
 
-      <Card className="overflow-hidden p-0">
+      <h2 className="text-sm font-semibold text-foreground monolith:text-[17px]" data-testid="leave-details-as-at">
+        {t('balancesAsAt', { date: spacedDate(asOf) })}
+      </h2>
+
+      <Card className="@container overflow-hidden p-0">
         {rows.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground monolith:px-0" data-testid="leave-details-empty">
             {q ? t('noMatch') : t('noRows')}
           </p>
         ) : (
-          <div className="overflow-x-auto overscroll-x-contain" data-testid="leave-details-scroll" tabIndex={0} aria-label={t('scrollHint')}>
-            <table className="w-full min-w-[1180px] border-collapse text-sm" data-testid="leave-details-table">
+          <div
+            className="report-scroll max-h-[max(16rem,65dvh)] overflow-auto overscroll-x-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            data-testid="leave-details-scroll"
+            role="region"
+            tabIndex={0}
+            aria-label={t('scrollHint')}
+          >
+            <table className="w-full min-w-[1360px] border-separate border-spacing-0 text-sm" data-testid="leave-details-table">
               <caption className="sr-only">{t('tableLabel')}</caption>
-              <thead className="bg-muted text-left text-xs uppercase text-muted-foreground monolith:bg-transparent">
-                <tr className="monolith:border-b monolith:border-ink">
+              <thead className="text-left text-xs uppercase text-muted-foreground">
+                <tr>
                   {cols.map((c, i) => (
                     <th
                       key={c.id}
                       scope="col"
-                      className={cn(thBase, c.align === 'right' && 'text-right', i === 0 && cn(stickyCol, 'min-w-36 bg-muted monolith:bg-background'))}
+                      data-column={c.id}
+                      className={cn(thBase, c.align === 'right' && 'text-right', i === 0 && 'left-0 z-30 min-w-36', c.id === 'available' && tintHead)}
                     >
                       {c.label}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border monolith:divide-hairline">
+              <tbody>
                 {rows.map((r) => (
                   <tr key={r.leaveTypeId} data-testid="leave-details-row" data-leave-type={r.leaveTypeId}>
-                    <th scope="row" className={cn('px-2 py-2 text-left align-top font-normal monolith:px-1.5', stickyCol)}>
+                    <th scope="row" className={cn(tdBase, 'text-left font-normal', stickyCol)}>
                       <span className="flex items-center gap-0.5">
                         <span className="font-semibold text-foreground monolith:font-medium">{r.code || r.leaveType}</span>
                         {r.entitlementTemplateName && (
@@ -255,9 +294,17 @@ export default async function LeaveDetailsPage({
                           {r.leaveType}
                         </span>
                       )}
+                      {r.available != null && (
+                        <span className="mt-0.5 block text-xs font-semibold tabular-nums text-foreground @min-[1360px]:hidden" data-testid="leave-details-available-here">
+                          {t('availableIn', { days: formatDays(r.available) })}
+                        </span>
+                      )}
                     </th>
-                    <td className={cn('whitespace-nowrap px-2 py-2 text-muted-foreground', MONO_NUM, 'monolith:px-1.5 monolith:text-mid')}>
-                      {r.entitlementYear ?? '—'}
+                    <td className={cn(tdBase, 'whitespace-nowrap')} data-testid="leave-details-period">
+                      <span className="block text-foreground">{periodText(r) ?? '—'}</span>
+                      <span className="block text-xs text-muted-foreground monolith:text-mid">
+                        {r.period?.kind === 'event' ? t('perEventUpTo', daysArg(r.period.perEvent)) : r.entitlementYear && t('entitlementYear', { year: r.entitlementYear })}
+                      </span>
                     </td>
                     <td className={tdNum}>{num(r.fullEntitlement)}</td>
                     <td className={tdNum}>
@@ -267,7 +314,7 @@ export default async function LeaveDetailsPage({
                     <td className={tdNum}>{num(r.broughtForward)}</td>
                     <td className={tdNum}>{num(r.taken)}</td>
                     <td className={tdNum}>{num(r.pending)}</td>
-                    <td className={tdNum}>{num(r.adjustment)}</td>
+                    <td className={tdNum}>{formatSignedDays(r.adjustment)}</td>
                     <td className={tdNum}>
                       <div>{num(r.share)}</div>
                       {poolBadgeCells(r, 'share', 'shareBadgeTip')}
@@ -278,27 +325,35 @@ export default async function LeaveDetailsPage({
                     </td>
                     <td className={tdNum}>{num(r.overutilized)}</td>
                     <td className={tdNum}>{num(r.forfeitedBf)}</td>
-                    <td className={cn(tdNum, 'font-semibold text-foreground')}>{num(r.balance)}</td>
-                    <td className={cn(tdNum, 'font-semibold text-foreground')}>{num(r.available)}</td>
-                    <td className={cn('whitespace-nowrap px-2 py-2 text-muted-foreground', MONO_NUM, 'monolith:px-1.5 monolith:text-[12px] monolith:text-mid')}>{asOf}</td>
-                    <td className="px-2 py-2 monolith:px-1.5">
-                      {/* The SAME read-only side-sheet HR opens, fed the row's own breakdown, in the reader's voice
-                          ("you"), with the leave type's Employee Leave View applied. No breakdown — none resolved,
-                          or a figure on this row is hidden from employees (rows.ts `selfView`) — ⇒ an em dash. */}
-                      {r.breakdown && r.available != null ? (
-                        <EntitlementBreakdown
-                          data={r.breakdown}
-                          summary={{ available: r.available }}
-                          visual={r.visual}
-                          asOf={asOf}
-                          action="/leave/details"
-                          hiddenParams={panelHiddenParams}
-                          applyEssConfig
-                          triggerLabel={tInq('explainAction')}
-                          hrExplanation={r.hrExplanation}
-                          voice="self"
-                          triggerClassName="whitespace-nowrap rounded-md border border-input bg-background px-2 py-1 text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-muted/40 monolith:rounded-none monolith:border-0 monolith:border-b monolith:border-ink monolith:bg-transparent monolith:px-0.5 monolith:text-[14px] monolith:hover:border-signal-text monolith:hover:bg-transparent monolith:hover:text-signal-text"
-                        />
+                    <td className={cn(tdNum, 'text-foreground')}>{num(r.balance)}</td>
+                    <td className={cn(tdNum, tint, 'text-base font-bold text-foreground monolith:text-[15px]')} data-testid="leave-details-available">
+                      {num(r.available)}
+                    </td>
+                    <td className={cn(tdBase, 'whitespace-nowrap text-muted-foreground', MONO_NUM, 'monolith:text-[12px] monolith:text-mid')}>{spacedDate(asOf)}</td>
+                    <td className={tdBase}>
+                      {/* View Details opens the records behind the balance; Explain is the SAME read-only side-sheet HR
+                          opens, fed the row's own breakdown, in the reader's voice ("you"), with the leave type's Employee
+                          Leave View applied. No breakdown — none resolved, or a figure on this row is hidden from employees
+                          (rows.ts `selfView`) — ⇒ an em dash and neither. */}
+                      {r.breakdown && r.explainAvailable != null ? (
+                        <span className="flex items-center gap-1.5">
+                          <ViewDetailsLink href={openHref(r)} id={leaveDetailsButtonId(r.leaveTypeId)} label={t('viewDetailsOf', { type: r.leaveType })} className={action}>
+                            {t('viewDetails')}
+                          </ViewDetailsLink>
+                          <EntitlementBreakdown
+                            data={r.breakdown}
+                            summary={{ available: r.explainAvailable }}
+                            visual={r.visual}
+                            asOf={asOf}
+                            action="/leave/details"
+                            hiddenParams={panelHiddenParams}
+                            applyEssConfig
+                            triggerLabel={tInq('explainAction')}
+                            hrExplanation={r.hrExplanation}
+                            voice="self"
+                            triggerClassName={action}
+                          />
+                        </span>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
@@ -311,9 +366,36 @@ export default async function LeaveDetailsPage({
         )}
       </Card>
 
+      {booked.length > 0 && (
+        <ul className="space-y-1 rounded-md border border-border bg-muted/50 px-4 py-3 text-sm text-foreground monolith:rounded-none" data-testid="leave-details-booked-after">
+          {booked.map((r) => (
+            <li key={r.leaveTypeId} data-leave-type={r.leaveTypeId}>
+              {t('bookedNote', { type: r.leaveType, ...daysArg(r.bookedAfter) })}
+              {r.breakdown && (
+                <>
+                  {' '}
+                  <ViewDetailsLink href={openHref(r)} label={t('viewDetailsOf', { type: r.leaveType })} className="whitespace-nowrap font-medium text-primary underline underline-offset-4">
+                    {t('viewDetails')}
+                  </ViewDetailsLink>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
       <p className="text-xs text-muted-foreground monolith:text-[14px] monolith:text-mid" data-testid="leave-details-footnote">
         {t('footnote')}
       </p>
+
+      <LeaveDetailsDrawer
+        openTypeId={panel?.row.leaveTypeId ?? null}
+        title={panel ? typeName(panel.row) : ''}
+        context={panel ? t('panel.context', { period: periodText(panel.row) ?? panel.row.entitlementYear ?? '—', date: spacedDate(asOf) }) : ''}
+        closeHref={leaveDetailsHref({ asOf, today, q })}
+      >
+        {panel && <LeaveDetailsPanelBody panel={panel} today={today} moreHref={(show) => openHref(panel.row, show)} />}
+      </LeaveDetailsDrawer>
     </div>
   );
 }
