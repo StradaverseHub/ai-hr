@@ -164,6 +164,24 @@ describe('sending it', () => {
     expect(await resubmitLeaveAction(post(id, { attachment: 'new', document: new File(['fictional booking'], 'booking.png', { type: 'image/png' }) }))).toHaveProperty('navigate');
   });
 
+  it('a leave type HR stops using, before or while the form is open, is refused and never exchanged for another one', async () => {
+    const id = await rejected();
+    const [study] = await owner.db.insert(schema.leaveType).values({ tenantId: f.b.tenantId, code: 'FIC_STUDY', name: 'Study Leave', paid: true, counting: 'calendar_days' }).returning({ id: schema.leaveType.id });
+    await owner.db.insert(schema.leaveLedger).values({ tenantId: f.b.tenantId, employmentId: f.nurul.employmentId, leaveTypeId: study!.id, entryType: 'accrual', days: '20.00', effectiveOn: APPLY_ON });
+    const ofType = async () => (await owner.db.select({ from: schema.leaveRequest.resubmittedFromId, leaveTypeId: schema.leaveRequest.leaveTypeId }).from(schema.leaveRequest));
+    expect((await opened(id)).values.typeId).toBe(annual());
+    await setType({ archivedAt: new Date('2026-01-05T00:00:00Z') });
+    const refusal = { error: 'This leave type is not available to you. Choose another one.' };
+    // The form that was already open, one sent with no type chosen, and one that still names it by hand.
+    for (const leaveTypeId of [annual(), '', annual()]) expect(await resubmitLeaveAction(post(id, { leaveTypeId }))).toEqual(refusal);
+    expect(await ofType()).toEqual([{ from: null, leaveTypeId: annual() }]);
+    // Opened now, no type is chosen, although another one is offered; the person's own choice of it is what is sent.
+    const opening = await opened(id);
+    expect([opening.values.typeId, opening.types.map((type) => type.id).includes(study!.id), opening.types.map((type) => type.id).includes(annual())]).toEqual(['', true, false]);
+    expect(await resubmitLeaveAction(post(id, { leaveTypeId: study!.id }))).toHaveProperty('navigate');
+    expect(await ofType()).toEqual(expect.arrayContaining([{ from: null, leaveTypeId: annual() }, { from: id, leaveTypeId: study!.id }]));
+  });
+
   it('a hand-made post cannot send somebody else’s application, or make one for somebody else', async () => {
     const id = await rejected();
     const elsewhere = await seedBase();

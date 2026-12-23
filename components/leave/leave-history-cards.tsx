@@ -308,8 +308,8 @@ export function LeaveHistoryCards({
           description={selected.leaveType}
           // Actions live HERE, not on the row: Edit + Cancel Leave (pending) or Cancel dates (approved give-back).
           // Each is its own portal-based dialog posting its own form.
-          // c507f512: or Edit & Resubmit (rejected and cancelled), beside a Close of its own.
-          footer={selected.actions ? <div className="flex flex-wrap gap-2">{selected.actions}</div> : selected.resubmit ? (
+          // c507f512: or Edit & Resubmit (rejected and cancelled), beside a Close of its own that stays once it was resubmitted.
+          footer={selected.actions ? <div className="flex flex-wrap gap-2">{selected.actions}</div> : selected.resubmit || selected.resubmittedAs ? (
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" size="sm" variant="outline" onClick={() => onOpenChange(false)}>{tDrawer('close')}</Button>
               {selected.resubmit}

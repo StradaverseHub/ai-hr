@@ -122,6 +122,7 @@ describe('the form opens complete', () => {
     expect(field('attachment').value).toBe('none');
     await wait(400);
     expect(preview).not.toHaveBeenCalled();
+    expect(type.value, 'and none is chosen for them afterwards').toBe('');
     await userEvent.click(screen.getByRole('button', { name: 'Resubmit for approval' }));
     expect(submit, 'the browser asks for a leave type first').not.toHaveBeenCalled();
     await userEvent.selectOptions(type, STUDY);
@@ -213,7 +214,7 @@ describe('sending it', () => {
     const message = await screen.findByRole('alert');
     expect(message.textContent).toBe('You already have an application on these dates.');
     await waitFor(() => expect(document.activeElement).toBe(message));
-    expect([field('reason').value, field('endDate').value]).toEqual(['A family wedding', '2026-12-30']);
+    expect([field('leaveTypeId').value, field('reason').value, field('endDate').value]).toEqual([ANNUAL, 'A family wedding', '2026-12-30']);
     expect([toasts.error.mock.calls.length, router.replace.mock.calls.length]).toEqual([0, 0]);
     fireEvent.click(await screen.findByRole('button', { name: 'Resubmit for approval' }));
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
@@ -268,6 +269,7 @@ describe('the panel and the approver’s line', () => {
       const after = await panel(locale, { resubmittedAs: { applicationId: 'E58B07D4', href: '/leave?hStatus=rejected&request=x', statusLabel: 'S-T' }, resubmissionOf: { applicationId: 'AAAA1111', href: '/leave?request=y' } });
       const box = screen.getByTestId('resubmitted-as');
       expect(box.textContent).toMatch(/E58B07D4.*S-T/);
+      expect([within(after).queryByText('Edit & Resubmit'), within(after).getAllByRole('button').at(-1)!.textContent], 'only the button is replaced').toEqual([null, CATALOGUES[locale].components.drawer.close]);
       expect(within(after).getByRole('link', { name: 'E58B07D4' }).getAttribute('href')).toBe('/leave?hStatus=rejected&request=x');
       expect(within(after).getByRole('link', { name: 'AAAA1111' }).getAttribute('href')).toBe('/leave?request=y');
       cleanup();

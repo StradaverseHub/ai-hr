@@ -170,7 +170,7 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
           <Dialog.Content
             aria-describedby={undefined}
             onCloseAutoFocus={(event) => { event.preventDefault(); button.current?.focus(); }}
-            className="fixed left-1/2 top-[5dvh] z-50 flex h-[min(90dvh,52rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 flex-col rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
+            className="fixed left-1/2 top-[5dvh] z-50 flex h-[min(90dvh,52rem)] w-[calc(100%-2rem)] max-w-[47.5rem] -translate-x-1/2 flex-col rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
             data-testid="resubmit-form"
           >
             <Dialog.Title className="shrink-0 px-5 pb-3 pt-5 text-base font-semibold">{t('resubmit.title')}</Dialog.Title>
@@ -223,7 +223,8 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
                       )}
                     />
                   </div>
-                  <div className="shrink-0 space-y-3 border-t border-border px-5 py-3" data-testid="resubmit-foot">
+                  {/* The same gutter as the part above, so the message and the buttons end where the fields do. */}
+                  <div className="shrink-0 space-y-3 overflow-hidden border-t border-border px-5 py-3 [scrollbar-gutter:stable]" data-testid="resubmit-foot">
                     {/* Two wordings in one place, so neither the buttons nor the fields move when the count is zero. */}
                     <p className="grid text-xs text-muted-foreground">
                       <span aria-hidden={zeroDays} className={zeroDays ? 'invisible [grid-area:1/1]' : '[grid-area:1/1]'}>{t('resubmit.rulesAgain')}</span>
