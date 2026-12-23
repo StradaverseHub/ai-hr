@@ -17182,9 +17182,9 @@
       "reason": {
         "records": "Ia mempunyai rekod lalu. Anda boleh menjadikannya tidak aktif.",
         "recordsInactive": "Ia mempunyai rekod lalu. Ia boleh kekal tidak aktif.",
-        "approvalRules": "Peraturan kelulusannya meliputi syarikat yang tidak anda urus. Pentadbir semua syarikat perlu memadamnya. Anda boleh menjadikannya tidak aktif.",
-        "approvalRulesInactive": "Peraturan kelulusannya meliputi syarikat yang tidak anda urus. Pentadbir semua syarikat perlu memadamnya.",
-        "replacementInUse": "Ia menerima Kredit Gantian, yang dihidupkan untuk sebuah syarikat. Matikannya dahulu.",
+        "approvalRules": "Peraturan kelulusannya meliputi [[legalEntity.oneLower]] yang tidak anda urus. Pentadbir semua [[legalEntity.oneLower]] perlu memadamnya. Anda boleh menjadikannya tidak aktif.",
+        "approvalRulesInactive": "Peraturan kelulusannya meliputi [[legalEntity.oneLower]] yang tidak anda urus. Pentadbir semua [[legalEntity.oneLower]] perlu memadamnya.",
+        "replacementInUse": "Ia menerima Kredit Gantian, yang dihidupkan untuk sebuah [[legalEntity.oneLower]]. Matikannya dahulu.",
         "balanceSource": "Jenis cuti lain mengambil baki daripadanya: {names}. Ubah itu dahulu.",
         "entitledToday": "Pekerja layak mendapat cuti ini sekarang. Jadikannya tidak aktif dahulu, kemudian padam.",
         "gone": "Jenis cuti ini tidak wujud lagi.",

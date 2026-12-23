@@ -17182,9 +17182,9 @@
       "reason": {
         "records": "它有过去的记录。您可以改为将其停用。",
         "recordsInactive": "它有过去的记录。可以保持停用。",
-        "approvalRules": "它的审批规则涉及您不管理的公司。需由管理所有公司的管理员删除。您可以改为将其停用。",
-        "approvalRulesInactive": "它的审批规则涉及您不管理的公司。需由管理所有公司的管理员删除。",
-        "replacementInUse": "它用于接收补休额度，而某家公司已启用补休额度。请先关闭该功能。",
+        "approvalRules": "它的审批规则涉及您不管理的[[legalEntity.oneLower]]。需由管理所有[[legalEntity.otherLower]]的管理员删除。您可以改为将其停用。",
+        "approvalRulesInactive": "它的审批规则涉及您不管理的[[legalEntity.oneLower]]。需由管理所有[[legalEntity.otherLower]]的管理员删除。",
+        "replacementInUse": "它用于接收补休额度，而某家[[legalEntity.oneLower]]已启用补休额度。请先关闭该功能。",
         "balanceSource": "其他假期类型从它获取余额：{names}。请先更改。",
         "entitledToday": "员工目前可享有此假期。请先将其停用，然后再删除。",
         "gone": "此假期类型已不存在。",

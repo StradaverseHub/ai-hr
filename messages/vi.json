@@ -17182,9 +17182,9 @@
       "reason": {
         "records": "Loại này có hồ sơ trước đây. Bạn có thể ngừng hoạt động loại này thay vì xóa.",
         "recordsInactive": "Loại này có hồ sơ trước đây. Có thể giữ ở trạng thái không hoạt động.",
-        "approvalRules": "Quy tắc phê duyệt của loại này áp dụng cho một công ty bạn không quản lý. Quản trị viên của mọi công ty phải xóa loại này. Bạn có thể ngừng hoạt động loại này thay vì xóa.",
-        "approvalRulesInactive": "Quy tắc phê duyệt của loại này áp dụng cho một công ty bạn không quản lý. Quản trị viên của mọi công ty phải xóa loại này.",
-        "replacementInUse": "Loại này nhận Tín dụng nghỉ bù, đang được bật cho một công ty. Hãy tắt tính năng đó trước.",
+        "approvalRules": "Quy tắc phê duyệt của loại này áp dụng cho một [[legalEntity.oneLower]] bạn không quản lý. Quản trị viên của mọi [[legalEntity.oneLower]] phải xóa loại này. Bạn có thể ngừng hoạt động loại này thay vì xóa.",
+        "approvalRulesInactive": "Quy tắc phê duyệt của loại này áp dụng cho một [[legalEntity.oneLower]] bạn không quản lý. Quản trị viên của mọi [[legalEntity.oneLower]] phải xóa loại này.",
+        "replacementInUse": "Loại này nhận Tín dụng nghỉ bù, đang được bật cho một [[legalEntity.oneLower]]. Hãy tắt tính năng đó trước.",
         "balanceSource": "Loại nghỉ phép khác lấy số dư từ loại này: {names}. Hãy thay đổi điều đó trước.",
         "entitledToday": "Hiện nhân viên đang được hưởng loại nghỉ này. Hãy ngừng hoạt động trước, rồi xóa.",
         "gone": "Loại nghỉ phép này không còn tồn tại.",

@@ -17182,9 +17182,9 @@
       "reason": {
         "records": "It has past records. You can make it inactive instead.",
         "recordsInactive": "It has past records. It can stay inactive.",
-        "approvalRules": "Its approval rules cover a company you don't manage. An administrator of every company has to delete it. You can make it inactive instead.",
-        "approvalRulesInactive": "Its approval rules cover a company you don't manage. An administrator of every company has to delete it.",
-        "replacementInUse": "It receives Replacement Credit, which is switched on for a company. Switch that off first.",
+        "approvalRules": "Its approval rules cover a [[legalEntity.oneLower]] you don't manage. An administrator of every [[legalEntity.oneLower]] has to delete it. You can make it inactive instead.",
+        "approvalRulesInactive": "Its approval rules cover a [[legalEntity.oneLower]] you don't manage. An administrator of every [[legalEntity.oneLower]] has to delete it.",
+        "replacementInUse": "It receives Replacement Credit, which is switched on for a [[legalEntity.oneLower]]. Switch that off first.",
         "balanceSource": "Another leave type takes its balance from it: {names}. Change that first.",
         "entitledToday": "Employees can get this leave now. Make it inactive first, then delete it.",
         "gone": "This leave type no longer exists.",
