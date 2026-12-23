@@ -150,14 +150,13 @@ describe('assignment list rendering (template-manager)', () => {
     expect(manager).not.toContain('offCompanies');
   });
 
-  it('slots the relocated escalation editor into the assignment card', () => {
-    const assignSection = manager.slice(manager.indexOf('export function ApprovalAssignmentManager'));
-    expect(assignSection).toContain('escalation?: React.ReactNode');
-    expect(assignSection).toContain('{escalation}');
+  // d8f83691 — the card's escalation slot is gone with the Approval Escalation Settings.
+  it('has no escalation slot', () => {
+    expect(stripComments(manager)).not.toMatch(/escalat/i);
   });
 });
 
-describe('Approval Workflow page — two headed sections', () => {
+describe('Approval Workflow page — the templates, and Assignment Template until the conversion', () => {
   it('heads section 1 with the template list and puts the template actions there', () => {
     // d2736b4c — section 1 is the template LIST (the drawer manager and its "Approval Template Creation"
     // heading are gone). Add / View / Edit / Copy / Preview are pages; the row forms post the same actions.
@@ -176,14 +175,15 @@ describe('Approval Workflow page — two headed sections', () => {
     expect(section1).toContain("t('multiStepNote')");
   });
 
-  it('heads section 2 Assignment Template with the assignment list and escalation', () => {
+  it('heads section 2 Assignment Template with the assignment list, only while it decides who approves', () => {
     const section2 = page.slice(page.indexOf("t('assignmentTemplateTitle')"));
     expect(section2).toContain('<ApprovalAssignmentManager');
     expect(section2).toContain('assign: assignApprovalTemplateAction');
     expect(section2).toContain('unassign: unassignApprovalTemplateAction');
-    // 2.iii escalation is inside the assignment section now. d2736b4c part 2: the editor is built once as
-    // `escalationBlock` and slotted here until the conversion (after it, it is a section of its own).
-    expect(section2).toContain('escalation={escalationBlock}');
+    // d8f83691 — not converted AND at least one active assignment in the whole tenant: `allAssignments`, before
+    // the filter to the companies in view. test/leave-approval-workflow-sections-d8f83691.test.ts renders it.
+    expect(pageCode).toContain('const showAssignments = !rulesActive && allAssignments.length > 0;');
+    expect(pageCode.slice(0, pageCode.indexOf("t('assignmentTemplateTitle')"))).toMatch(/\{showAssignments && \(\s*<section[^>]*>\s*<div>\s*<h2[^>]*>\{$/);
     // The assignment form still carries the 2.i condition (min/max days) and the 22de47c4 employee scope.
     // 6e9a126e release three renamed that scope's feed with the layer it reads (benefit schemes →
     // entitlement eligibility rules); what is asserted is that the section still HAS one.
@@ -238,12 +238,11 @@ describe('Approval Workflow page — two headed sections', () => {
     expect(fs.existsSync(path.join(ROOT, 'app/admin/leave-approval/matrix-labels.ts'))).toBe(false);
   });
 
-  it('KEEPS the templates section, the assignment section, escalation, and the route itself', () => {
+  it('KEEPS the templates section, the assignment section, and the route itself', () => {
     // The item removed one section, not the screen. Stated positively so a later over-eager cleanup that
     // takes the rest of the page with it fails here rather than in production.
     expect(page).toContain("p('list.title')");
     expect(page).toContain('<ApprovalAssignmentManager');
-    expect(page).toContain('<LeaveEscalationEditor');
     expect(fs.existsSync(path.join(ROOT, 'app/admin/leave-config/approval-chains/page.tsx'))).toBe(true);
     // …and the nav entry that reaches it, at the address the cutover moved it to.
     expect(fs.readFileSync(path.join(ROOT, 'packs/leave/index.ts'), 'utf8')).toContain(
@@ -284,7 +283,7 @@ describe('Approval Workflow page — two headed sections', () => {
     expect(actions).not.toContain('saveLeaveApprovalPolicyAction');
     expect(actions).not.toContain('setLeaveApprovalPolicy');
     // The neighbouring actions are untouched — this was a removal, not a rewrite.
-    expect(actions).toContain('saveLeaveEscalationPolicyAction');
+    expect(actions).toContain('assignApprovalTemplateAction');
   });
 
   /**
@@ -316,23 +315,33 @@ describe('Approval Workflow page — two headed sections', () => {
     expect(policy).toContain('export function isCompanyDefaultApprovalRule(');
   });
 
-  it('relocates the escalation editor into the Assignment Template card, action and all', () => {
-    const s2 = page.indexOf("t('assignmentTemplateTitle')");
-    // Inside section 2. The upper bound used to be the company section; that section is gone (241817ef
-    // step 2), so the remaining fact is that escalation sits in the assignment card and appears ONCE.
-    // d2736b4c part 2: the editor is built ONCE (`escalationBlock`) and placed by the cutover: in the assignment
-    // card before the conversion, as its own section after it (the assignment card goes with the conversion).
-    expect(page.split('<LeaveEscalationEditor').length - 1).toBe(1);
-    expect(page.split('const escalationBlock = (').length - 1).toBe(1);
-    expect(page.indexOf('escalation={escalationBlock}')).toBeGreaterThan(s2);
-    const afterCutover = page.slice(page.indexOf('{rulesActive ? ('), s2);
-    expect(afterCutover).toContain('{escalationBlock}</div>');
-    expect(page).toContain('action={saveLeaveEscalationPolicyAction}');
-    // Same editor, same action, same company columns: nothing was dropped and recreated.
-    expect(page).toContain('escalateAfterDays: esc.escalateAfterDays');
-    expect(page).toContain('targetRole: esc.targetRole');
-    // Every company gets one now — the old "multi-step only" condition went with the switch.
-    expect(page).not.toContain("t('escalationUnavailableSingleApprover')");
+  /**
+   * d8f83691 (owner-approved plan, revision 2) — APPROVAL ESCALATION SETTINGS ARE GONE FOR EVERY COMPANY. This case
+   * used to assert the editor sat in the Assignment Template card (r79 0322) and in a section of its own after the
+   * conversion (d2736b4c part 2). The same rule as the two removals above: the save action goes with its screen.
+   * The columns and the nightly sweep stay until a later clean-up, so the service that switches it off stays too.
+   */
+  it('has no escalation settings: no editor, no read, no save action, before or after the conversion', () => {
+    expect(pageCode).not.toMatch(/escalat/i);
+    expect(fs.existsSync(path.join(ROOT, 'app/admin/leave-approval/escalation-editor.tsx'))).toBe(false);
+    const actions = fs.readFileSync(path.join(ROOT, 'app/admin/leave-approval/actions.ts'), 'utf8');
+    expect(actions).not.toContain('saveLeaveEscalationPolicyAction');
+    expect(stripComments(actions)).not.toMatch(/escalat/i);
+    const policy = fs.readFileSync(path.join(ROOT, 'core/leave-approval-policy.ts'), 'utf8');
+    expect(policy).toContain('export async function setLeaveEscalationPolicy(');
+    expect(fs.existsSync(path.join(ROOT, 'core/leave-escalation.ts'))).toBe(true);
+  });
+
+  it('points the template list at the leave type, not at a section that may not be there', () => {
+    expect(pageCode).toContain("p.rich('list.help'");
+    expect(pageCode).toContain("href={leaveConfigScreenHref('leaveTypes')}");
+    for (const loc of LOCALES) {
+      const messages = dict(loc);
+      // The link carries the section's own name, so the two cannot drift apart in any language.
+      expect(messages.leaveApprovalTemplates.list.help, loc).toContain(
+        `<link>${messages.admin.leaveConfigTypes.tab.approvers}</link>`,
+      );
+    }
   });
 });
 
@@ -429,9 +438,9 @@ describe('i18n — new labels ship in all 6 locales', () => {
     });
   }
 
-  it('reuses the existing escalation / scope / condition vocabulary rather than duplicating it', () => {
+  it('reuses the existing scope / condition vocabulary rather than duplicating it', () => {
     const ns = dict('en').leaveApproval;
-    for (const k of ['escalationTitle', 'escalationSectionHint', 'gradeGroup', 'advancedScope', 'conditions']) {
+    for (const k of ['gradeGroup', 'advancedScope', 'conditions']) {
       expect(typeof ns[k], `en.${k}`).toBe('string');
     }
   });
