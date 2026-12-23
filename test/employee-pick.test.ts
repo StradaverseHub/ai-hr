@@ -122,21 +122,22 @@ describe('searching for employees to pick', () => {
     const manages = (subordinateEmploymentId: string) => owner.db.insert(schema.reportingLine).values({
       tenantId: b.tenantId, managerEmploymentId: id.devi, subordinateEmploymentId, lineType: 'administrative', validFrom: '2020-01-01',
     });
-    /** The picker's answer, which has to be the answer of the list a save is checked against, itself under row security alone. */
+    /** The picker's answer, by name, which has to be the answer of the list a save is checked against, itself under row security
+     *  alone. */
     const answer = async () => {
       const found = (await everyPick(ctx)).map((e) => e.id).sort();
       expect(found).toEqual((await listEmployeePickOptions(ctx)).map((e) => e.id).sort());
-      return found;
+      return found.map((one) => Object.keys(id).find((key) => id[key] === one) ?? one).sort();
     };
     // The employees of the company they administer, and themselves.
-    expect(await answer()).toEqual([id.hafiz, id.devi].sort());
-    // A reporting line reaches no further than the manager's own company and the companies under it, so a line into a company
-    // beside it shows nobody, in either list …
+    expect(await answer()).toEqual(['devi', 'hafiz']);
+    // Somebody who manages anybody also sees their own department: Elena and Twin B. A reporting line reaches no further than the
+    // manager's own company and the companies under it, so a line into a company beside it does not show Badrul, in either list …
     await manages(id.badrul);
-    expect(await answer()).toEqual([id.hafiz, id.devi].sort());
-    // … and a line into a company under it does.
+    expect(await answer()).toEqual(['devi', 'elena', 'hafiz', 'twinB']);
+    // … and a line into a company under it shows Jaya.
     await manages(id.jaya);
-    expect(await answer()).toEqual([id.hafiz, id.devi, id.jaya].sort());
+    expect(await answer()).toEqual(['devi', 'elena', 'hafiz', 'jaya', 'twinB']);
     expect((await resolvePastedEmployees(ctx, 'UND-0001 EMP-0011 EMP-0008')).employees.map((e) => e.id)).toEqual([id.jaya]);
   });
 
