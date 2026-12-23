@@ -10,14 +10,15 @@
  *  §2 the Leave page's action, the /me action, the phone route and the assistant's leave.apply step;
  *  §3 what an inactive type does NOT stop: a waiting application is still edited in its own type, approved, rejected
  *     and withdrawn. It cannot be moved INTO another inactive type.
- *  §4 the My Leave edit dialog still offers the request's own inactive type, and HR's records filter lists inactive
- *     types after the active ones.
+ *  §4 the My Leave edit dialog still offers the request's own inactive type (and no other), and HR's records filter
+ *     lists inactive types after the active ones.
  *
  * Fictional data only. Days come from the HR date owner (test/helpers/leave-year-days.ts), never from a fixed date.
  */
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { createTranslator } from 'next-intl';
+import { isValidElement } from 'react';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let caller: import('../db/client').SessionContext | null = null;
@@ -30,6 +31,10 @@ vi.mock('../lib/session', async (orig) => ({
   ...(await orig<typeof import('../lib/session')>()),
   getSession: vi.fn(async () => caller),
   getMobileSession: vi.fn(async () => caller),
+}));
+vi.mock('../lib/scope', async (orig) => ({
+  ...(await orig<typeof import('../lib/scope')>()),
+  scopedSession: vi.fn(async () => ({ s: caller, scopeIds: [], allowedCount: 1 })),
 }));
 vi.mock('next/navigation', () => ({
   redirect: (p: string): never => {
@@ -54,8 +59,10 @@ import { hireEmployee } from '../core/org';
 import { leaveRequestsFor, listLeaveTypes } from '../core/read';
 import { requestLeaveAction } from '../app/leave/actions';
 import { myRequestLeave } from '../app/me/actions';
+import LeaveHistoryPage from '../app/leave/history/page';
+import { EditLeaveDialog } from '../components/leave/edit-leave-dialog';
 import { APPLY_STEPS } from '../packs/leave/changes';
-import { editLeaveTypeOptions, recordsLeaveTypeOptions } from '../lib/leave-type-options';
+import { recordsLeaveTypeOptions } from '../lib/leave-type-options';
 import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { bookableWeekdays } from './helpers/leave-year-days';
 
@@ -292,15 +299,29 @@ describe('§3 a waiting application of an inactive type is still handled', () =>
 });
 
 describe('§4 the lists around it', () => {
+  /** The props of every element of `type` in a server-rendered tree, wherever it is passed (children, lists, props). */
+  function propsOf(node: unknown, type: unknown, seen = new Set<unknown>()): Record<string, unknown>[] {
+    if (node === null || typeof node !== 'object' || seen.has(node)) return [];
+    seen.add(node);
+    const own = isValidElement(node) && node.type === type ? [node.props as Record<string, unknown>] : [];
+    const inside = isValidElement(node) ? Object.values(node.props as Record<string, unknown>) : Object.values(node);
+    return [...own, ...inside.flatMap((v) => propsOf(v, type, seen))];
+  }
+
   it('the edit dialog keeps the request’s own inactive type selectable, and offers no other inactive type', async () => {
     const own = await leaveType({ name: 'Fictional Own' });
     const other = await leaveType({ name: 'Fictional Other' });
     const active = await leaveType({ name: 'Fictional Active' });
+    const { leaveRequestId } = await apply(employee.ctx, own);
     await makeInactive(own);
     await makeInactive(other);
-    const types = await listLeaveTypes(employee.ctx, { includeArchived: true });
-    const options = editLeaveTypeOptions(types, new Set([active]), own).map((o) => o.id);
-    expect(options.sort()).toEqual([active, own].sort());
+
+    const [dialog, ...rest] = propsOf(await LeaveHistoryPage({ searchParams: Promise.resolve({}) }), EditLeaveDialog);
+    expect(rest).toEqual([]);
+    expect(dialog).toMatchObject({ leaveRequestId, current: { leaveTypeId: own } });
+    const offered = (dialog.types as { id: string }[]).map((o) => o.id);
+    expect(offered).toEqual(expect.arrayContaining([own, active]));
+    expect(offered).not.toContain(other);
   });
 
   it('HR’s records filter lists the active types first, then the inactive ones, marked', async () => {

@@ -155,7 +155,7 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
   const t = await getTranslations('leave');
   const tMe = await getTranslations('me');
   const today = todayInKualaLumpur();
-  const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID')?.name;
+  const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID' && lt.archivedAt == null)?.name;
   const historyEmploymentIds = await ownHistoryEmploymentIds(session, me);
   const { hTypeIds, hFrom, hTo, historyFiltered, historyFilterParams } = ownHistoryFilter(sp);
   // Call A is UNFILTERED and is what the tick-list is built from — options taken from the filtered set would
@@ -306,6 +306,9 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
             // box too or "no indication they exist" would hold on the apply form and fail one click away;
             // the union is the deliberate exception, because an employee who no longer qualifies for the type
             // they already filed under must still be able to edit the request they already have.
+            // a32e894e — and so must one whose type HR has made inactive: `leaveTypes` carries the inactive types for
+            // this (the eligible set never holds one). Without its own type in the list the select falls back to the
+            // first option, and saving would move the application to that type.
             types={leaveTypes
               .filter((lt) => eligibleTypeIds.has(lt.id) || lt.id === r.leaveTypeId)
               .map((lt) => ({

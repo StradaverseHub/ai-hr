@@ -48,6 +48,7 @@ import {
   EventDateRequiredError,
   EventLeaveQuotaExceededError,
   LeaveApplyNotAllowedError,
+  LeaveTypeNotOfferedError,
   MissingRejectReasonError,
   LeaveCancellationNotAllowedError,
   ReplacementCreditCancellationBlockedError,
@@ -516,6 +517,8 @@ export async function localizeLeaveError(
       return t('eventQuotaMaxTotalDays', { typeName: e.leaveTypeName, maxDays: q.maxTotalDays ?? 0, usedDays: q.daysUsed, available: q.available, days: e.requestedDays });
     return t('eventQuotaPerEvent', { typeName: e.leaveTypeName, perEvent: q.daysPerEvent, usedDays: q.usedThisEvent, available: q.available, days: e.requestedDays });
   }
+  // a32e894e — HR made the leave type inactive, usually while this form was open. Asked before the class it extends.
+  if (e instanceof LeaveTypeNotOfferedError) return t('typeNotOffered');
   // Leave Type Employee Visibility (7b11f1c1): HR has closed this leave type to employee applications
   // (employee_can_apply=false). Localized so the /me apply form shows a clear "contact HR" message.
   if (e instanceof LeaveApplyNotAllowedError) return t('applyNotAllowed', { typeName: name });
