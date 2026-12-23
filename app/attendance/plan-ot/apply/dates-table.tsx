@@ -31,8 +31,8 @@ const BLOCK_NOTE = {
   notEmployed: 'otRangeNoEmployer',
 } as const;
 
-const AREAS = "[grid-template-areas:'tick_date_pill'_'tick_shift_shift'_'tick_time_time'_'tick_note_note'] @3xl:[grid-template-areas:'tick_date_shift_time_check'] @5xl:[grid-template-areas:'tick_date_day_shift_time_check']";
-const COLUMNS = 'grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,8rem)] @3xl:grid-cols-[1.5rem_8.5rem_minmax(0,1fr)_14.5rem_minmax(0,1.4fr)] @5xl:grid-cols-[1.5rem_8.5rem_9rem_minmax(0,1fr)_14.5rem_minmax(0,1.4fr)]';
+const AREAS = "[grid-template-areas:'tick_date_pill'_'tick_day_day'_'tick_shift_shift'_'tick_time_time'_'tick_note_note'] gap-y-1 @3xl:[grid-template-areas:'tick_date_shift_time_check'_'tick_day_shift_time_check'] @3xl:grid-rows-[auto_1fr] @3xl:gap-y-0 @5xl:[grid-template-areas:'tick_date_day_shift_time_check'] @5xl:grid-rows-none";
+const COLUMNS = 'grid-cols-[1.5rem_minmax(0,1fr)_7.5rem] @3xl:grid-cols-[1.5rem_8.5rem_minmax(0,1fr)_14.5rem_minmax(0,1.4fr)] @5xl:grid-cols-[1.5rem_8.5rem_9rem_minmax(0,1fr)_14.5rem_minmax(0,1.4fr)]';
 
 const never = () => () => {};
 /** False in the server's HTML and until the page runs. */
@@ -77,20 +77,14 @@ function DateRow({ item }: { item: ApplyDateItem }) {
   const kind = row.kind ? t(KIND_LABEL[row.kind]) : '—';
   // Facts of the day itself: the same words whether or not the date is ticked.
   const facts = [row.onLeave ? t('otRangeOnLeave') : null, row.payrollClosed ? t('otRangePayrollClosed') : null].filter(Boolean).join(' · ');
-  const shift = [row.shiftCode ?? row.shiftName, row.shiftStart && row.shiftEnd ? `${row.shiftStart} – ${row.shiftEnd}` : null].filter(Boolean).join(' · ') || '—';
+  const shiftName = row.shiftCode ?? row.shiftName, shiftTimes = row.shiftStart && row.shiftEnd ? `${row.shiftStart} – ${row.shiftEnd}` : '';
   const { state, text } = verdict(item, t);
-  const day = (
-    <>
-      <span className="block">{kind}</span>
-      <span className="block min-h-4 text-[11px] leading-4 text-amber-800 dark:text-amber-200">{facts}</span>
-    </>
-  );
   return (
     <div
       role="row"
       data-date-row={row.date}
       data-check={state}
-      className={`grid gap-x-3 gap-y-1 border-t border-border px-3 py-2.5 text-xs first:border-t-0 ${COLUMNS} ${AREAS} ${selectable ? '' : 'bg-muted/30 text-muted-foreground'}`}
+      className={`grid gap-x-3 border-t border-border px-3 py-2.5 text-xs first:border-t-0 ${COLUMNS} ${AREAS} ${selectable ? '' : 'bg-muted/30 text-muted-foreground'}`}
     >
       <span role="cell" className="[grid-area:tick]">
         <input
@@ -102,13 +96,15 @@ function DateRow({ item }: { item: ApplyDateItem }) {
           className="mt-0.5 size-4 cursor-pointer rounded border-border accent-primary disabled:cursor-default"
         />
       </span>
-      <span role="cell" className="[grid-area:date]">
-        <span className="block font-medium tabular-nums">{`${weekday}, ${date}`}</span>
-        <span className="block text-muted-foreground @5xl:hidden">{day}</span>
+      <span role="cell" className="whitespace-nowrap font-medium leading-5 tabular-nums [grid-area:date]">{`${weekday}, ${date}`}</span>
+      {/* One line each, whatever the day is: a day that becomes another one keeps the height of its row. */}
+      <span role="cell" className="min-w-0 leading-4 [grid-area:day]" title={[kind, facts].filter(Boolean).join(' · ')}>
+        <span className="block truncate">{kind}</span>
+        <span className="block h-4 truncate text-[11px] text-amber-800 dark:text-amber-200">{facts}</span>
       </span>
-      <span role="cell" className="hidden [grid-area:day] @5xl:block">{day}</span>
-      <span role="cell" className="[grid-area:shift]" title={row.shiftName ?? undefined}>
-        <span className="line-clamp-2 min-h-4 tabular-nums">{shift}</span>
+      <span role="cell" className="flex h-4 min-w-0 gap-2 leading-4 tabular-nums [grid-area:shift] @3xl:block @3xl:h-auto" title={row.shiftName ?? undefined}>
+        <span className="block truncate">{shiftName ?? (shiftTimes ? '' : '—')}</span>
+        <span className="block shrink-0 whitespace-nowrap">{shiftTimes}</span>
       </span>
       <span role="cell" className="[grid-area:time]" data-date-time>
         <span className="flex h-9 items-center gap-2">
@@ -151,7 +147,7 @@ function DateRow({ item }: { item: ApplyDateItem }) {
         </span>
       </span>
       <span role="cell" className="contents @3xl:block @3xl:[grid-area:check]">
-        <span className="[grid-area:pill] justify-self-end text-right @3xl:block @3xl:text-left"><CheckPill state={state} label={t(PILL_LABEL[state])} /></span>
+        <span className="h-5 min-w-0 justify-self-end text-right [grid-area:pill] @3xl:block @3xl:text-left"><CheckPill state={state} label={t(PILL_LABEL[state])} /></span>
         <span className="block min-h-12 [grid-area:note] leading-4 text-muted-foreground @3xl:mt-1 @5xl:min-h-8" data-date-note>{text}</span>
       </span>
     </div>
@@ -167,7 +163,7 @@ const PILL_TONE = {
   changed: 'bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200',
 } as const;
 function CheckPill({ state, label }: { state: State; label: string }) {
-  return <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 ${PILL_TONE[state]}`}>{label}</span>;
+  return <span className={`inline-block max-w-full truncate rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 ${PILL_TONE[state]}`} data-date-pill>{label}</span>;
 }
 
 /** One sentence per date, the one that matters most first: what changed, why it cannot be applied for, what it runs into. */

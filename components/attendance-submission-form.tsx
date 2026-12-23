@@ -71,10 +71,16 @@ export function AttendanceSubmissionForm({ action, className, children, onSubmit
   </form></SubmissionError.Provider></SubmissionPending.Provider>;
 }
 
-/** The refusal, where the form keeps room for it; `children` is what the place says otherwise. */
+/** The refusal, where the form keeps room for it; `children` is what the place says otherwise. Its room stays when a refusal
+ *  is shown over it, so a short refusal in the place of a long sentence moves nothing either. */
 export function AttendanceSubmissionError({ children }: { children: ReactNode }) {
   const error = useContext(SubmissionError);
-  return error ? <p role="alert" className="font-medium text-destructive"><DatabaseErrorText message={error} /></p> : <>{children}</>;
+  return (
+    <div className="grid">
+      <div className={`[grid-area:1/1] ${error ? 'invisible' : ''}`} aria-hidden={error ? true : undefined}>{children}</div>
+      {error && <p role="alert" className="font-medium text-destructive [grid-area:1/1]"><DatabaseErrorText message={error} /></p>}
+    </div>
+  );
 }
 
 export function AttendanceSubmissionButton(props: ComponentProps<typeof Button>) {
