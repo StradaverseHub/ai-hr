@@ -43,7 +43,9 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import { formatDmy } from '../lib/date-display';
 import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import { setToilPolicy, LeaveCreditSectionMismatchError, ToilExtendedHoursBelowThresholdError, type ToilPolicyInput } from '../core/toil';
-import { assessExtendedClaim, claimCrossesMidnight, eligibleExtendedMinutes, extendedHoursCreditDays } from '../lib/extended-hours';
+import { assessExtendedClaim, claimCrossesMidnight, eligibleExtendedMinutes } from '../lib/extended-hours';
+import { replacementCreditFor } from '../lib/replacement-credit-conversion';
+import { twoStepRules } from './helpers/credit-rules';
 import {
   decideReplacementLeaveRequest,
   extendedHoursOfferForEmployment,
@@ -206,14 +208,15 @@ beforeEach(async () => {
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('r336 · the derived figures, as pure arithmetic', () => {
-  const TIERS = { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 };
+  /** cc6006e7 stage 2: the two lengths are the first two rows of the normal working day's table. */
+  const creditOf = (minutes: number) => replacementCreditFor({ minutes, workedDate: WORKDAY, dayType: 'workday' }, twoStepRules()).days;
 
   it('(d) 240 and 479 give 0.5, 480 gives 1.0, and 960 is STILL 1.0 — the cap, not a proportion', () => {
-    expect(extendedHoursCreditDays(239, TIERS).days).toBe(0);
-    expect(extendedHoursCreditDays(240, TIERS).days).toBe(0.5);
-    expect(extendedHoursCreditDays(479, TIERS).days).toBe(0.5);
-    expect(extendedHoursCreditDays(480, TIERS).days).toBe(1);
-    expect(extendedHoursCreditDays(960, TIERS).days).toBe(1);
+    expect(creditOf(239)).toBe(0);
+    expect(creditOf(240)).toBe(0.5);
+    expect(creditOf(479)).toBe(0.5);
+    expect(creditOf(480)).toBe(1);
+    expect(creditOf(960)).toBe(1);
   });
 
   /**
@@ -247,7 +250,7 @@ describe('r336 · the derived figures, as pure arithmetic', () => {
     expect(
       eligibleExtendedMinutes({ claimStart: '18:00', claimEnd: '23:51', shiftEnd: '18:00:00', actualClockOut: '18:00:00' }),
     ).toBe(351);
-    expect(extendedHoursCreditDays(351, TIERS).days).toBe(0.5);
+    expect(creditOf(351)).toBe(0.5);
     // Claiming less than the window still gives less: an employee may claim part of what they worked.
     expect(
       eligibleExtendedMinutes({ claimStart: '14:00', claimEnd: '18:00', shiftEnd: '14:00:00', actualClockOut: '22:00:00' }),
@@ -297,7 +300,7 @@ describe('r336 · the derived figures, as pure arithmetic', () => {
   it('18:00 → 18:00 is a zero-length window, not a 24-hour claim', () => {
     const a = assessExtendedClaim({ claimStart: '18:00', claimEnd: '18:00', shiftEnd: '18:00:00', actualClockOut: '18:00:00' });
     expect(a.minutes).toBe(0);
-    expect(extendedHoursCreditDays(a.minutes, TIERS).days).toBe(0);
+    expect(creditOf(a.minutes)).toBe(0);
   });
 
   /**
@@ -362,7 +365,7 @@ describe('r336 · the derived figures, as pure arithmetic', () => {
     it(`(reporter) ${c.name}`, () => {
       const minutes = eligibleExtendedMinutes({ claimStart: c.start, claimEnd: c.end, shiftEnd: '18:00:00', actualClockOut: '18:00:00' });
       expect(minutes, `${c.start}–${c.end}`).toBe(c.minutes);
-      expect(extendedHoursCreditDays(minutes, TIERS).days, `${c.start}–${c.end} in days`).toBe(c.days);
+      expect(creditOf(minutes), `${c.start}–${c.end} in days`).toBe(c.days);
     });
   }
 
@@ -846,12 +849,8 @@ describe('r336 · the screen’s own contracts', () => {
   it('the offer carries the COMPANY’s tier figures, so the screen cannot promise r334 defaults', async () => {
     await setToilPolicy(ctx, extendedPolicy({ extendedHalfDayMinutes: 180, extendedFullDayMinutes: 360, extendedGraceMinutes: 15 }));
     const { employmentId } = await hire();
-    expect(await extendedHoursOfferForEmployment(ctx, employmentId)).toEqual({
-      extendedHalfDayMinutes: 180,
-      extendedFullDayMinutes: 360,
-      extendedBreakMinutes: 0,
-      extendedGraceMinutes: 15,
-    });
+    const rules = twoStepRules(180, 360, 0, 15);
+    expect(await extendedHoursOfferForEmployment(ctx, employmentId)).toEqual({ ...rules, versions: [{ ...rules.versions[0], id: expect.any(String) }] });
   });
 
   it('the approver’s queue names the credit source per row and carries Section B’s four facts', async () => {

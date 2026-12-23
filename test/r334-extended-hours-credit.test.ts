@@ -28,7 +28,6 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import {
   accrueToil,
   runToilExpiry,
-  extendedHoursCreditDays,
   extendedMinutesAfterShiftEnd,
   grantLeaveCredit,
   LeaveCreditError,
@@ -41,6 +40,8 @@ import {
   ToilOrdinaryWorkingDayError,
   type ToilPolicyInput,
 } from '../core/toil';
+import { replacementCreditFor } from '../lib/replacement-credit-conversion';
+import { twoStepRules } from './helpers/credit-rules';
 import type { SessionContext } from '../db/client';
 
 let b: Base;
@@ -215,26 +216,30 @@ beforeEach(async () => {
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('r334 · the pure arithmetic (one owner for the tiers, one owner for the hours)', () => {
-  const P = { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 };
+  /** cc6006e7 stage 2: the tiers are the first two rows of the normal working day's table, read by the one conversion function. */
+  const creditOf = (minutes: number, breakMinutes = 0, graceMinutes = 0) => {
+    const { countedMinutes, days } = replacementCreditFor({ minutes, workedDate: WORKDAY, dayType: 'workday' }, twoStepRules(240, 480, breakMinutes, graceMinutes));
+    return { countedMinutes, days };
+  };
 
   it('rounds DOWN with no partial credit, and one day is the cap however long the day ran', () => {
-    expect(extendedHoursCreditDays(0, P)).toEqual({ countedMinutes: 0, days: 0 });
-    expect(extendedHoursCreditDays(239, P)).toEqual({ countedMinutes: 239, days: 0 });
-    expect(extendedHoursCreditDays(240, P)).toEqual({ countedMinutes: 240, days: 0.5 });
-    expect(extendedHoursCreditDays(479, P)).toEqual({ countedMinutes: 479, days: 0.5 });
-    expect(extendedHoursCreditDays(480, P)).toEqual({ countedMinutes: 480, days: 1 });
+    expect(creditOf(0)).toEqual({ countedMinutes: 0, days: 0 });
+    expect(creditOf(239)).toEqual({ countedMinutes: 239, days: 0 });
+    expect(creditOf(240)).toEqual({ countedMinutes: 240, days: 0.5 });
+    expect(creditOf(479)).toEqual({ countedMinutes: 479, days: 0.5 });
+    expect(creditOf(480)).toEqual({ countedMinutes: 480, days: 1 });
     // The cap: three times the full-day threshold is still one day. A proportional basis would say 3.
-    expect(extendedHoursCreditDays(1440, P).days).toBe(1);
+    expect(creditOf(1440).days).toBe(1);
   });
 
   it('takes the break and the grace period off BEFORE the thresholds are tested', () => {
     // 4h01m worked past the end, 30m of it an unpaid break ⇒ 211 counted ⇒ nothing. Deducting AFTER the
     // test would have credited half a day for time the policy says was not extended work.
-    expect(extendedHoursCreditDays(241, { ...P, extendedBreakMinutes: 30 })).toEqual({ countedMinutes: 211, days: 0 });
+    expect(creditOf(241, 30)).toEqual({ countedMinutes: 211, days: 0 });
     // The grace period is a SUBTRACTION, not a cut-off: 4h15m with a 15-minute grace is exactly 4h counted.
-    expect(extendedHoursCreditDays(255, { ...P, extendedGraceMinutes: 15 })).toEqual({ countedMinutes: 240, days: 0.5 });
+    expect(creditOf(255, 0, 15)).toEqual({ countedMinutes: 240, days: 0.5 });
     // Both, in order, and never below zero.
-    expect(extendedHoursCreditDays(10, { ...P, extendedBreakMinutes: 30, extendedGraceMinutes: 30 })).toEqual({
+    expect(creditOf(10, 30, 30)).toEqual({
       countedMinutes: 0,
       days: 0,
     });
@@ -382,7 +387,7 @@ describe('r334 · (a)(b)(c) the tiers, and ⚠️ THE PAYSLIP', () => {
   });
 
   it('the `premium_equivalent` basis does NOT uplift a tier — 1.0 day stays 1.0, not 1.5', async () => {
-    // The tiers and the accrual basis are two answers to one question; only the tiers price a working day.
+    // The tiers and the accrual basis are two answers to one question; since cc6006e7 only the tables answer it, on any day.
     const { employmentId, shiftId } = await hire(5000);
     await workShift(employmentId, shiftId, WORKDAY, '06:00:00', '23:00:00');
     await setToilPolicy(ctx, extendedPolicy({ accrualBasis: 'premium_equivalent' }));
@@ -498,25 +503,30 @@ describe('r334 · auto-accrual on an approved attendance correction', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
-describe('r334 · rest day / off day / holiday are byte-identical', () => {
-  it('a rest day still banks through the accrual BASIS, untouched by the tiers', async () => {
+/**
+ * cc6006e7 plan point 8 · CHANGED ON PURPOSE. r334 kept a rest day and a holiday on the accrual basis (the minutes over eight
+ * hours, times a premium where the company chose it) and this section pinned that the tiers did not reach them. The approved
+ * plan gives every kind of day one table, so both cases below are the reverse of what they were.
+ */
+describe('cc6006e7 · a rest day from the roster reads its own table', () => {
+  it('banks what the table gives for the hours, and stamps the day type its statutory value needs', async () => {
     const { employmentId } = await hire(5000);
     await workRestDay(employmentId, REST_DAY);
-    // Switch ON, and with thresholds that would have credited 0.5 for 480 minutes if the tiers leaked in.
     await setToilPolicy(ctx, extendedPolicy({ extendedHalfDayMinutes: 240, extendedFullDayMinutes: 960 }));
     const r = await accrueToil(ctx, { employmentId, workedDate: REST_DAY });
-    expect(r.daysCredited, '480 measured minutes over a standard day = 1.0, the pre-r334 answer').toBe(1);
+    expect(r.daysCredited, '480 measured minutes are past half a day and short of a whole one (it was 480 / 480 = 1)').toBe(0.5);
     const acc = await accrualRow(employmentId);
     expect(acc.dayType, 'a rest day still stamps its day type — its statutory valuation is exact').toBe('rest_day');
     expect(acc.workedDayKind).toBe('rest_day');
     expect(acc.otMinutes).toBe(480);
+    expect(acc).toMatchObject({ conversionBasis: 'table', conversionFromMinutes: 240, conversionMinutes: 480 });
   });
 
-  it('a rest day under `premium_equivalent` still uplifts by the day-type multiplier (2x)', async () => {
+  it('the `premium_equivalent` basis no longer multiplies a rest day: 1 day stays 1, not 2', async () => {
     const { employmentId } = await hire(5000);
     await workRestDay(employmentId, REST_DAY);
     await setToilPolicy(ctx, extendedPolicy({ accrualBasis: 'premium_equivalent' }));
-    expect((await accrueToil(ctx, { employmentId, workedDate: REST_DAY })).daysCredited).toBe(2);
+    expect((await accrueToil(ctx, { employmentId, workedDate: REST_DAY })).daysCredited).toBe(1);
   });
 
   it('a rest day’s preview answers null to every extended-hours question', async () => {

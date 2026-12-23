@@ -5,15 +5,17 @@
  * old and the new value. Read when it is opened, a page at a time. A change saved before old values were recorded shows the
  * new values and says "Not recorded" for the old ones; none is guessed.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Drawer } from '@/components/ui/drawer';
 import { selectionBtn, type SelectionFilterField } from '@/components/employee-selection-drawer';
-import { formatDmyTime } from '@/lib/date-display';
+import { formatDmy, formatDmyTime } from '@/lib/date-display';
 import { formatDayAndMonth } from '@/lib/hr-date';
+import { CONVERSION_DAY_TYPES } from '@/lib/replacement-credit-conversion';
 import type { ReplacementCreditHistoryEntry } from '@/packs/leave/service';
 import { listReplacementCreditHistoryAction } from './actions';
 import { useChoiceText } from './choice-text';
+import { useConversionText } from './conversion-tables';
 
 type Value = string | number | boolean | null | undefined;
 
@@ -89,7 +91,9 @@ function HistoryEntry({ entry, filterFields }: { entry: ReplacementCreditHistory
     selection: t('historySelection'),
     other: t('historyOther'),
   }[entry.kind];
-  const rows = entry.changes.map((c) => ({ key: c.field, label: label(c.field), from: value(c.field, c.from), to: value(c.field, c.to) }));
+  const rows: { key: string; label: string; from: ReactNode; to: ReactNode }[] = entry.changes.map((c) => ({ key: c.field, label: label(c.field), from: value(c.field, c.from), to: value(c.field, c.to) }));
+  if (entry.conversion)
+    rows.push({ key: 'conversion', label: t('fieldConversion'), from: <TablesText change={entry.conversion.from} />, to: <TablesText change={entry.conversion.to} /> });
   if (entry.selection)
     rows.push({
       key: 'selection',
@@ -128,6 +132,24 @@ function HistoryEntry({ entry, filterFields }: { entry: ReplacementCreditHistory
       {entry.selection?.addedCount ? <p className="mt-2 text-xs">{t('historyAdded', { names: people(entry.selection.added, entry.selection.addedCount), count: entry.selection.addedCount })}</p> : null}
       {entry.selection?.removedCount ? <p className="mt-1 text-xs">{t('historyRemoved', { names: people(entry.selection.removed, entry.selection.removedCount), count: entry.selection.removedCount })}</p> : null}
     </section>
+  );
+}
+
+/** cc6006e7 stage 2 · a change of the conversion tables in words: its start date, then each table. None: no change was waiting, so
+ *  the rules of that day went on. */
+function TablesText({ change }: { change: NonNullable<ReplacementCreditHistoryEntry['conversion']>['to'] }) {
+  const t = useTranslations('admin.replacementCreditConfig');
+  const text = useConversionText();
+  if (!change) return t('historyTablesNone');
+  return (
+    <>
+      <span className="block">{t('historyTablesFrom', { date: formatDmy(change.startsOn) })}</span>
+      {CONVERSION_DAY_TYPES.map((day) => (
+        <span key={day} className="mt-1 block text-xs">
+          {t('historyTable', { table: text.days[day], rules: text.steps(change.tables[day]) })}
+        </span>
+      ))}
+    </>
   );
 }
 

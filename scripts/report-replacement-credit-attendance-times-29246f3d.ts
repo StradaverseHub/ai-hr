@@ -126,7 +126,7 @@ export async function reportReplacementCreditAttendanceTimes(
           after = l.unit === 'hour'
             ? round2(eligibleExtendedMinutes({ ...claim, shiftEnd: null, actualClockOut: null }) / STANDARD_DAY_MINUTES)
             : leaveCreditWindowCredit({
-                ordinaryWorkingDay: extended, claimStart: claim.claimStart, claimEnd: claim.claimEnd,
+                workedDate: l.worked_date, dayType: day.kind, claimStart: claim.claimStart, claimEnd: claim.claimEnd,
                 shiftEnd: day.shiftEnd, actualClockOut: day.actualClockOut, tiers: tiersOf.get(l.company_id)!,
               }).days;
           if (after <= 0) refused = 'belowThreshold';

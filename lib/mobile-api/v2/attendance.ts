@@ -302,6 +302,9 @@ export type LeaveCreditDayType = z.infer<typeof LeaveCreditDayType>;
 export const ReplacementUnavailable = z.enum(['module_off', 'no_employment', 'not_enabled', 'employee_requests_off', 'not_eligible', 'first_schedule_protected', 'no_leave_type']);
 export type ReplacementUnavailable = z.infer<typeof ReplacementUnavailable>;
 
+/** Rows of a conversion table: from this many counted minutes a day earns this credit. Empty: such a day earns none. */
+const creditSteps = z.array(z.object({ fromMinutes: minutes, days: z.number().min(0).max(1) })).max(24);
+
 /** The kernel's answer to "may I ask for a Leave Credit", with what the form needs when it may. */
 export const ReplacementLeaveOfferV2 = z.object({
   employmentId: z.string().uuid().nullable(),
@@ -312,8 +315,12 @@ export const ReplacementLeaveOfferV2 = z.object({
   reason: ReplacementUnavailable.nullable(),
   requiresFirstScheduleConsent: z.boolean(),
   leaveType: z.object({ id: z.string().uuid(), name }).nullable(),
-  /** The company's tier ladder (minutes) and whether an ordinary working day may earn a credit. */
+  /** The company's rule when it is one half-day and one full-day figure for every date and every kind of day; null when it is not
+   *  (cc6006e7 stage 2). To show only: the credit itself is always the kernel's (`review.creditDays`). */
   tiers: z.object({ halfDayMinutes: minutes, fullDayMinutes: minutes }).nullable(),
+  /** cc6006e7 stage 2: the company's conversion tables, the newest version first. The version of a worked date is the first one whose
+   *  `startsOn` is null or not after it. To show only. Absent from a server without the tables. */
+  tables: z.array(z.object({ startsOn: isoDate.nullable(), rest_day: creditSteps, off_day: creditSteps, holiday: creditSteps, workday: creditSteps })).optional(),
   ordinaryDayAllowed: z.boolean(),
 });
 export type ReplacementLeaveOfferV2 = z.infer<typeof ReplacementLeaveOfferV2>;

@@ -162,6 +162,7 @@
  "reconcileLeaveTaken",
  "renameLeaveReason",
  "replacementCreditDetails",
+ "replacementCreditRulesTx",
  "replacementExpiringSoonTx",
  "replacementRequestOverview",
  "requiresApprovalSteps",

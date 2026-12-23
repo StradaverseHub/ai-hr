@@ -286,10 +286,16 @@ describe('the wording on the screen', () => {
       '1 · Credit Conversion Rules', '2 · Credit Expiry', '3 · Carry Forward', '4 · Employee Request Permission',
     ]);
     // Closed sections are drawn, so every setting is on the page once, whichever sections are open.
-    const names = [...document.querySelectorAll('form [name]')].map((x) => x.getAttribute('name'));
+    const named = [...document.querySelectorAll('form [name]')].map((x) => x.getAttribute('name')!);
+    const names = named.filter((n) => !n.startsWith('conversion'));
     expect(new Set(names).size).toBe(names.length);
     const otherUnits = ['expiryMonths', ...REPLACEMENT_CREDIT_FIXED_DATE] as string[];
     expect(names.sort()).toEqual(REPLACEMENT_CREDIT_SETTING_NAMES.filter((n) => !otherUnits.includes(n)).sort());
+    // cc6006e7 stage 2: beside them, one date and the four conversion tables with the company's own two steps, 200 and 420 minutes.
+    expect(named.filter((n) => n.startsWith('conversion') && !n.includes('-'))).toEqual(['conversionStartsOn']);
+    for (const day of ['workday', 'off_day', 'rest_day', 'holiday'])
+      expect(['hours', 'minutes', 'days'].map((part) => [...document.querySelectorAll<HTMLInputElement>(`[name="conversion-${day}-${part}"]`)].map((x) => x.value)), day)
+        .toEqual([['3', '7'], ['20', '00'], ['0.50', '1.00']]);
   });
 
   it('a company that does not use it shows no settings and no filter lists, only Start', async () => {

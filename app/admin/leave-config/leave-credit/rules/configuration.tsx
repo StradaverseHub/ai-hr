@@ -16,6 +16,9 @@
  * After a save the page below the frame is drawn again and this component keeps its state. Measured in a real browser:
  * test/cc6006e7-replacement-credit-rendered.test.ts.
  *
+ * Stage 2: the four conversion tables (conversion-tables.tsx) are part of the same draft and the same Save. While a table has a
+ * problem Save is off and the bar says which table; a missing start date is said when Save is pressed, like any other box.
+ *
  * The page passes plain data and gives this a `key` per company, so nothing typed for one company can reach another.
  */
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
@@ -29,7 +32,19 @@ import { useUnsavedChangesGuard } from '@/components/ui/unsaved-changes';
 import { CompanyFilterSelect } from '@/components/company-filter-select';
 import type { SelectionFilterField } from '@/components/employee-selection-drawer';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
+import { formatDmy } from '@/lib/date-display';
 import { formatDayAndMonth } from '@/lib/hr-date';
+import { CONVERSION_DAY_TYPES, conversionVersionOn, twoStepMinutes, type ConversionVersion } from '@/lib/replacement-credit-conversion';
+import {
+  conversionDraft,
+  countConversionChanges,
+  earliestConversionStart,
+  effectiveStartsOn,
+  readConversionDraft,
+  rebaseConversionDraft,
+  savedConversionDraft,
+  type ConversionDraft,
+} from '@/lib/replacement-credit-conversion-draft';
 import { isRealMonthDay } from '@/lib/replacement-credit-expiry';
 import {
   REPLACEMENT_CREDIT_NUMBERS,
@@ -53,6 +68,7 @@ import type { ReplacementRequestOverview } from '@/packs/leave/service';
 import { saveReplacementCreditSettingsAction, setReplacementCreditInUseAction } from './actions';
 import { ChangeHistoryDrawer } from './change-history';
 import { useChoiceText } from './choice-text';
+import { ConversionTablesEditor, useConversionText } from './conversion-tables';
 import { RequestSelectionButtons } from './request-selection';
 
 const linkCls = 'text-sm text-primary underline underline-offset-4 hover:no-underline disabled:opacity-50';
@@ -67,6 +83,8 @@ export type ReplacementCreditConfigurationProps = {
   /** The company uses Replacement Credit. */
   inUse: boolean;
   settings: ReplacementCreditSettings;
+  /** Every version of the conversion tables, and the date they were read on. */
+  conversion: { versions: ConversionVersion[]; today: string };
   version: string;
   /** Section 4's choice and numbers. Null only for a company that never had settings. */
   requests: ReplacementRequestOverview | null;
@@ -178,6 +196,7 @@ const longest = (texts: string[]) => texts.reduce((a, b) => (b.length > a.length
 function Sections({
   company,
   settings,
+  conversion,
   version,
   requests,
   filterFields,
@@ -191,16 +210,24 @@ function Sections({
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
   const choice = useChoiceText(filterFields);
+  const { days: dayNames } = useConversionText();
 
   const drawn = useMemo(() => replacementCreditDraft(settings), [settings]);
-  const [saved, setSaved] = useState({ version, draft: drawn });
+  const drawnTables = useMemo(() => conversionDraft(conversion.versions, conversion.today), [conversion]);
+  const rules = useMemo(
+    () => ({ current: conversionVersionOn(conversion.versions, conversion.today).tables, earliest: earliestConversionStart(conversion.versions, conversion.today) }),
+    [conversion],
+  );
+  const [saved, setSaved] = useState({ version, draft: drawn, tables: drawnTables });
   const [draft, setDraft] = useState(drawn);
+  const [tables, setTables] = useState(drawnTables);
   const [seen, setSeen] = useState(version);
   const [open, setOpen] = useState<Record<ReplacementCreditSection, boolean>>({ conversion: false, expiry: false, carryForward: false, requests: true });
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState<string | null>(null);
-  const [warning, setWarning] = useState<string | null>(null);
   const [problems, setProblems] = useState<ReplacementCreditProblem[]>([]);
+  /** What was wrong with the start date when Save was pressed. */
+  const [dateProblem, setDateProblem] = useState<'missing' | 'early' | null>(null);
   const [history, setHistory] = useState(false);
   const use = useInUse(company.id);
 
@@ -210,12 +237,16 @@ function Sections({
     setSeen(version);
     if (version !== saved.version) {
       setDraft(rebaseReplacementCreditDraft(draft, saved.draft, drawn));
-      setSaved({ version, draft: drawn });
+      setTables(rebaseConversionDraft(tables, saved.tables, drawnTables));
+      setSaved({ version, draft: drawn, tables: drawnTables });
     }
   }
 
   const now = effectiveReplacementCreditDraft(draft, saved.draft);
-  const changed = countReplacementCreditChanges(draft, saved.draft);
+  const changed = countReplacementCreditChanges(draft, saved.draft) + countConversionChanges(tables, saved.tables, rules.current);
+  const readTables = readConversionDraft(tables, rules);
+  /** The tables that cannot be saved as they are, in the page's order. */
+  const badTables = readTables.ok ? [] : CONVERSION_DAY_TYPES.filter((day) => readTables.problems[day] > 0);
   // The heading's company list asks before it leaves unsaved changes behind.
   useEffect(() => onUnsaved(changed), [changed, onUnsaved]);
 
@@ -229,19 +260,26 @@ function Sections({
     // A save still running stays "saving": a second one on the same version would be refused as someone else's change.
     setPhase((p) => (p === 'saving' ? p : 'idle'));
     setMessage(null);
-    setProblems((list) => list.filter((p) => p.field !== name && !(p.code === 'order' && name === 'extendedHalfDayMinutes')));
+    setProblems((list) => list.filter((p) => p.field !== name));
+  };
+  const setConversion = (next: ConversionDraft) => {
+    setTables(next);
+    setDateProblem(null);
+    setPhase((p) => (p === 'saving' ? p : 'idle'));
+    setMessage(null);
   };
 
-  /** Nothing was saved: open the section that holds the first problem and go to its box. */
-  const refuse = (text: string, list: ReplacementCreditProblem[]) => {
+  /** Nothing was saved: open the section that holds the first problem and go to its box. The start date is the first box of all. */
+  const refuse = (text: string, list: ReplacementCreditProblem[], date: 'missing' | 'early' | null = null) => {
     setPhase('failed');
     setMessage(text);
     setProblems(list);
-    const first = list[0];
+    setDateProblem(date);
+    const first = date ? 'conversionStartsOn' : list[0]?.field;
     if (!first) return;
-    setOpen((o) => list.reduce((acc, p) => ({ ...acc, [replacementCreditSectionOf(p.field)]: true }), o));
+    setOpen((o) => list.reduce((acc, p) => ({ ...acc, [replacementCreditSectionOf(p.field)]: true }), date ? { ...o, conversion: true } : o));
     window.setTimeout(() => {
-      const box = form.current?.elements.namedItem(first.field) as HTMLElement | null;
+      const box = form.current?.elements.namedItem(first) as HTMLElement | null;
       box?.focus({ preventScroll: true });
       // Its scroll margin keeps it clear of the bar; a box already in view does not move the page.
       box?.scrollIntoView({ block: 'nearest' });
@@ -249,40 +287,43 @@ function Sections({
   };
 
   const save = async () => {
-    if (phase === 'saving' || changed === 0) return;
+    // Enter in a box also submits: a table with a problem is as unsavable there as with the button.
+    if (phase === 'saving' || changed === 0 || badTables.length > 0) return;
     const read = readReplacementCreditDraft(now);
-    if (!read.ok) {
-      refuse(t('errorCheckBoxes'), read.problems);
+    if (!read.ok || !readTables.ok) {
+      refuse(t('errorCheckBoxes'), read.ok ? [] : read.problems, readTables.ok ? null : readTables.date);
       return;
     }
     setPhase('saving');
     setMessage(null);
-    setWarning(null);
-    const res = await saveReplacementCreditSettingsAction({ companyId: company.id, version: saved.version, settings: read.settings });
+    const res = await saveReplacementCreditSettingsAction({ companyId: company.id, version: saved.version, settings: read.settings, conversion: readTables.conversion });
     if (!res.ok) {
       refuse(res.error, res.problems ?? []);
       return;
     }
     const stored = replacementCreditDraft(read.settings);
-    setSaved({ version: res.version, draft: stored });
+    const storedTables = savedConversionDraft(tables, readTables.conversion.startsOn);
+    setSaved({ version: res.version, draft: stored, tables: storedTables });
     // What HR typed while the save ran stays, as a new unsaved change.
     setDraft((d) => rebaseReplacementCreditDraft(d, now, stored));
+    setTables((d) => rebaseConversionDraft(d, tables, storedTables));
     setProblems([]);
-    setWarning(res.warning);
+    setDateProblem(null);
     setPhase('saved');
     redrawPageKeepingFrame(router);
   };
 
   const cancel = () => {
     setDraft(saved.draft);
+    setTables(saved.tables);
     setProblems([]);
+    setDateProblem(null);
     setPhase('idle');
     setMessage(null);
   };
 
-  const duration = (typed: string) => {
-    if (!/^\d+$/.test(typed.trim())) return '—';
-    const { hours, minutes } = hoursAndMinutes(Number(typed));
+  const duration = (total: number) => {
+    const { hours, minutes } = hoursAndMinutes(total);
     return hours === 0 ? t('durationMinutes', { minutes }) : minutes === 0 ? t('durationHours', { hours }) : t('durationBoth', { hours, minutes });
   };
   const basisNames = { approval_date: tf('expiryBasisApproval'), worked_date: tf('expiryBasisWorked'), applied_date: tf('expiryBasisApplied') };
@@ -323,8 +364,17 @@ function Sections({
     (Object.keys(basisNames) as (keyof typeof basisNames)[]).map((basis) => fixedLife(basis, longest(MONTHS.map((month) => formatDayAndMonth(month, 29, locale))), true)),
   );
   const mayAsk = requests?.mayAsk ?? 0;
+  /** The date a change starts on, else the rules in force: in one line when they are still two steps, else since when they apply. */
+  const conversionSummary = () => {
+    const startsOn = effectiveStartsOn(tables, rules.current);
+    if (startsOn) return t('summaryVersionFrom', { date: formatDmy(startsOn) });
+    const steps = twoStepMinutes(rules.current);
+    if (steps) return t('summaryConversion', { half: duration(steps.halfDayMinutes), full: duration(steps.fullDayMinutes) });
+    const since = conversionVersionOn(conversion.versions, conversion.today).startsOn;
+    return since ? t('summaryVersionFrom', { date: formatDmy(since) }) : t('summaryOwnTables');
+  };
   const summaries: Record<ReplacementCreditSection, string> = {
-    conversion: t('summaryConversion', { half: duration(draft.extendedHalfDayMinutes), full: duration(draft.extendedFullDayMinutes) }),
+    conversion: conversionSummary(),
     expiry: expirySummary(),
     carryForward: draft.carryForwardAtYearEnd ? t('summaryCarryYes') : t('summaryCarryNo'),
     requests: draft.employeeRequestEnabled ? t('summaryRequestsOn', { count: mayAsk }) : t('summaryRequestsOff'),
@@ -358,7 +408,7 @@ function Sections({
         />
         {/* Always here, so a problem changes the words and the colour, never the height. */}
         <span id={`${formId}-${name}-limits`} className={cn('text-xs', problem ? 'text-destructive' : 'text-muted-foreground')}>
-          {problem?.code === 'order' ? t('limitsOrder') : t('limits', { min, max })}
+          {t('limits', { min, max })}
         </span>
       </div>
     );
@@ -399,7 +449,7 @@ function Sections({
       </div>
     );
   };
-  const select = <K extends 'accrualBasis' | 'expiryBasis' | 'expiryUnit' | 'onExpiry'>(name: K, label: string, options: [ReplacementCreditDraft[K], string][]) => (
+  const select = <K extends 'expiryBasis' | 'expiryUnit' | 'onExpiry'>(name: K, label: string, options: [ReplacementCreditDraft[K], string][]) => (
     <label className="flex flex-col gap-1.5">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <select name={name} value={draft[name]} onChange={(e) => set(name, e.target.value as ReplacementCreditDraft[K])} className={inputCls}>
@@ -428,19 +478,19 @@ function Sections({
   const bodies: Record<ReplacementCreditSection, ReactNode> = {
     conversion: (
       <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {select('accrualBasis', tf('accrualBasis'), [
-            ['hours_worked', tf('basisHoursWorked')],
-            ['premium_equivalent', tf('basisPremiumEquivalent')],
-          ])}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {numberBox('extendedHalfDayMinutes', tf('extendedHalfDay'))}
-          {numberBox('extendedFullDayMinutes', tf('extendedFullDay'))}
+        <ConversionTablesEditor
+          draft={tables}
+          current={rules.current}
+          earliest={rules.earliest}
+          dateProblem={dateProblem}
+          dateNeeded={!readTables.ok || readTables.conversion.startsOn !== null}
+          onChange={setConversion}
+        />
+        <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-4">
           {numberBox('extendedBreakMinutes', tf('extendedBreak'))}
           {numberBox('extendedGraceMinutes', tf('extendedGrace'))}
         </div>
-        <p className="text-xs text-muted-foreground">{tf('extendedHint')}</p>
+        <p className="text-xs text-muted-foreground">{t('deductionsHint')}</p>
         {checkbox('extendedHoursEnabled', tf('extendedEnabledLabel'), tf('extendedEnabledHint'))}
         {checkbox('allowFirstScheduleEligible', tf('allowEligibleLabel'), tf('allowEligibleHint'))}
       </div>
@@ -518,18 +568,16 @@ function Sections({
   const status =
     phase === 'saving'
       ? t('saving')
-      : phase === 'saved' && changed === 0
-        ? t('saved')
-        : changed > 0
-          ? t('unsaved', { count: changed })
-          : t('noChanges');
+      : badTables.length > 0 && !readTables.ok
+        ? t('fixProblems', { count: badTables.reduce((n, day) => n + readTables.problems[day], 0), tables: badTables.map((day) => dayNames[day]).join(', ') })
+        : phase === 'saved' && changed === 0
+          ? t('saved')
+          : changed > 0
+            ? t('unsaved', { count: changed })
+            : t('noChanges');
   const pending = requests?.pendingRequests ?? 0;
   const refusal = message ?? use.error;
-  const note = refusal
-    ? { text: refusal, refusal: true, close: () => { setMessage(null); use.clear(); } }
-    : warning
-      ? { text: warning, refusal: false, close: () => setWarning(null) }
-      : null;
+  const note = refusal ? { text: refusal, close: () => { setMessage(null); use.clear(); } } : null;
 
   return (
     <form
@@ -542,7 +590,8 @@ function Sections({
       }}
     >
       {(Object.keys(REPLACEMENT_CREDIT_SECTIONS) as ReplacementCreditSection[]).map((section, i) => (
-        <Card key={section} data-testid={`replacement-credit-section-${section}`}>
+        // The theme draws a card that holds a table without an outline. These four are one list, so all keep theirs.
+        <Card key={section} className="atelier:rounded-xl! atelier:border-border!" data-testid={`replacement-credit-section-${section}`}>
           <h2>
             <button
               type="button"
@@ -583,11 +632,11 @@ function Sections({
       >
         {note ? (
           <div
-            role={note.refusal ? 'alert' : 'status'}
+            role="alert"
             className="absolute inset-x-0 bottom-full mb-2 flex items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm shadow-[var(--shadow-card)]"
             data-testid="replacement-credit-note"
           >
-            <p className={cn('min-w-0 flex-1', note.refusal ? 'text-destructive' : 'text-amber-700 dark:text-amber-300')}>{note.text}</p>
+            <p className="min-w-0 flex-1 text-destructive">{note.text}</p>
             <button type="button" aria-label={t('closeNote')} className="shrink-0 text-muted-foreground hover:text-foreground" onClick={note.close}>
               <X aria-hidden className="size-4" />
             </button>
@@ -596,7 +645,12 @@ function Sections({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
             {/* A fixed width: the links beside it stay where they are whatever it says. */}
-            <span role="status" title={status} className="w-44 truncate text-sm text-muted-foreground" data-testid="replacement-credit-status">
+            <span
+              role="status"
+              title={status}
+              className={cn('w-full truncate text-sm sm:w-80', badTables.length > 0 ? 'text-destructive' : 'text-muted-foreground')}
+              data-testid="replacement-credit-status"
+            >
               {status}
             </span>
             <button type="button" className={linkCls} onClick={() => setHistory(true)} data-testid="replacement-credit-history-open">
@@ -610,7 +664,7 @@ function Sections({
             <button type="button" className={cn(btnGhost, 'disabled:opacity-50')} onClick={cancel} disabled={changed === 0 || phase === 'saving'}>
               {t('cancel')}
             </button>
-            <button type="submit" className={btnPrimary} disabled={changed === 0 || phase === 'saving'}>
+            <button type="submit" className={btnPrimary} disabled={changed === 0 || badTables.length > 0 || phase === 'saving'}>
               {t('save')}
             </button>
           </div>

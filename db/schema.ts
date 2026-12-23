@@ -14,6 +14,7 @@ import type {AttendancePolicyInterval} from '../lib/attendance-policy-intervals'
 import type {PolicyMoneyDay} from '../lib/attendance-policy-calendar';
 import type {EmployeeHomeConfiguration} from '../lib/employee-home';
 import type {ShiftWindowDay} from '../lib/shift-ot-window-retirement';
+import type { ConversionStep } from '../lib/replacement-credit-conversion';
 /**
  * Slice 0 schema — "the spine".
  *
@@ -5858,6 +5859,8 @@ export const toilPolicy = pgTable(
     // caller must land on the pre-r334 policy rather than on NULL arithmetic.
     /** OFF by default. When off, every workday election is refused with the pre-r334 message, byte for byte. */
     extendedHoursEnabled: boolean('extended_hours_enabled').notNull().default(false),
+    // cc6006e7 stage 2 (migration 10610): these two only make a policy's FIRST conversion version (toilConversionVersion),
+    // which the database seeds from them on insert. No calculation reads them, and the table refuses to change them after.
     /** ≥ this many counted minutes past shift end ⇒ 0.5 day. Reporter's default: 4 hours. */
     extendedHalfDayMinutes: integer('extended_half_day_minutes').notNull().default(240),
     /** ≥ this many counted minutes ⇒ 1.0 day, and that is the per-day CAP — never more. Default: 8 hours. */
@@ -5904,6 +5907,38 @@ export const toilRequestMember = pgTable(
     }).onDelete('cascade'),
     uniqueIndex('toil_request_member_uq').on(t.policyId, t.employmentId),
     index('toil_request_member_employment_idx').on(t.tenantId, t.employmentId),
+  ],
+);
+
+/**
+ * toil_conversion_version = how many hours earn how much credit (cc6006e7 stage 2, migration 10610): one row per company
+ * policy and start date, with the four tables. `validFrom` NULL is the first version, seeded by the database from the policy's
+ * two minute columns when the policy is inserted. The WORKED date chooses the version, and only
+ * lib/replacement-credit-conversion.ts turns minutes into days from it. A row is never edited: `withdrawnAt` takes back a
+ * change that had not started. Written by core/toil.ts `setToilPolicy`; read through `replacementCreditRulesTx` there.
+ */
+export const toilConversionVersion = pgTable(
+  'toil_conversion_version',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    policyId: uuid('policy_id').notNull(),
+    validFrom: date('valid_from'),
+    workday: jsonb('workday').$type<ConversionStep[]>().notNull(),
+    offDay: jsonb('off_day').$type<ConversionStep[]>().notNull(),
+    restDay: jsonb('rest_day').$type<ConversionStep[]>().notNull(),
+    holiday: jsonb('holiday').$type<ConversionStep[]>().notNull(),
+    createdAt: createdAt(),
+    withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      name: 'toil_conversion_version_policy_fk',
+      columns: [t.policyId, t.tenantId],
+      foreignColumns: [toilPolicy.id, toilPolicy.tenantId],
+    }).onDelete('cascade'),
+    uniqueIndex('toil_conversion_version_first_uq').on(t.policyId).where(sql`${t.validFrom} is null`),
+    uniqueIndex('toil_conversion_version_start_uq').on(t.policyId, t.validFrom).where(sql`${t.withdrawnAt} is null`),
   ],
 );
 
@@ -5998,6 +6033,19 @@ export const toilAccrual = pgTable(
     reversalLedgerEntryId: uuid('reversal_ledger_entry_id').references((): AnyPgColumn => leaveLedger.id),
     settledLedgerEntryId: uuid('settled_ledger_entry_id').references((): AnyPgColumn => leaveLedger.id),
     policyId: uuid('policy_id').references((): AnyPgColumn => toilPolicy.id),
+    // cc6006e7 stage 2 (migration 10610) — where the days came from. All NULL on every credit granted before it, never filled in.
+    //  • 'table'     read from a conversion table: the version, the step that matched ("from" minutes) and the minutes it was
+    //                read at, after break and grace. `otMinutes` is the same figure on a request and on HR's Add. Only on a
+    //                roster or automatic credit for one rest day or holiday is it the day's full overtime, which can be more,
+    //                because the statutory value on expiry is worked out from it.
+    //  • 'dated'     work over several dates: each date's version and step are on its part in `datedCredit`. The days can add up to
+    //                more than 1.00 (the limit is per date), and `otMinutes` is the counted minutes of all dates.
+    //  • 'declared'  the days were given (a request in hours, a typed figure), not read from a table. No limit of 1.00 applies.
+    // Written by every grant. A credit without it is refused where the earlier web version would have got it wrong.
+    conversionBasis: text('conversion_basis').$type<'table' | 'dated' | 'declared' | null>(),
+    conversionVersionId: uuid('conversion_version_id'),
+    conversionFromMinutes: integer('conversion_from_minutes'),
+    conversionMinutes: integer('conversion_minutes'),
     ledgerEntryId: uuid('ledger_entry_id').references((): AnyPgColumn => leaveLedger.id),
     takenByRequestId: uuid('taken_by_request_id').references((): AnyPgColumn => leaveRequest.id),
     createdAt: createdAt(),
@@ -6011,6 +6059,9 @@ export const toilAccrual = pgTable(
       .on(t.tenantId, t.employmentId, t.workedDate)
       .where(sql`${t.status} <> 'reversed'`),
     index('toil_accrual_expiry_idx').on(t.tenantId, t.status, t.expiresOn),
+    // No foreign key on purpose: the trigger toil_accrual_version_guard checks more (its own policy, and that it applies on the
+    // worked date), and a version goes with its policy when an unused company is deleted (core/company-refs.ts).
+    index('toil_accrual_conversion_version_idx').on(t.conversionVersionId).where(sql`${t.conversionVersionId} is not null`),
   ],
 );
 

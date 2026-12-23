@@ -857,6 +857,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13980,when:1795495010580,tag:'10580_leave_resubmission'},
  // 23 Dec 2026 (board cc6006e7 stage 3, 10590, PROVISIONAL) — toil_expiry_unit gains 'fixed_date'; toil_policy gains expiry_fixed_month and expiry_fixed_day and toil_accrual gains expiry_rule (all NULL on every existing row, one CHECK each); one owner-only insert trigger function. No company/tenant key, no policy, no backfill.
  {idx:13990,when:1795495010590,tag:'10590_replacement_credit_fixed_expiry'},
+ // 23 Dec 2026 (board cc6006e7 stage 2, 10610, PROVISIONAL) — the new toil_conversion_version table (tenant-keyed through the policy; no company key) holds each policy's conversion tables by start date, seeded once from the policy's own two minute columns; toil_accrual gains four nullable columns (NULL on every existing row, one CHECK, one partial index); five owner-only trigger functions, one of which checks the version a credit names; the 0590 settlement guard is restated to accept two more rule names.
+ {idx:14010,when:1795495010610,tag:'10610_replacement_credit_conversion'},
  // 23 Dec 2026 (board 9f7e15ef stage 2, 10620, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months. 10610 belongs to another branch.
  {idx:14020,when:1795495010620,tag:'10620_overtime_application'},
 ] as const;
@@ -1018,6 +1020,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10570_replacement_request_selection':'315693d2908022419dd198233eb68803072ca541ec9381b86109373563456c62',
  '10580_leave_resubmission':'e5d575511d27cb0380b6fbb29e77ddd090cbed0e79ec150bdefd27cee2b95cf7',
  '10590_replacement_credit_fixed_expiry':'198b44a76476ce1983c38359669c5237e08ed8dbf2b6267229eaf94b01b32aa0',
+ '10610_replacement_credit_conversion':'f182430296990e681b2e87d978a4202875b332277d641c6abf03ae83e51a18d2',
  '10620_overtime_application':'c465b723ef749f6624297025772c494372be19526e20ff6c8ee128fa64034ac8',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
@@ -1592,6 +1595,8 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  // which rule gave its date.
  {tag:'10590_replacement_credit_fixed_expiry',table:'toil_policy',columns:['expiry_fixed_month','expiry_fixed_day']},
  {tag:'10590_replacement_credit_fixed_expiry',table:'toil_accrual',columns:['expiry_rule']},
+ // cc6006e7 stage 2 (10610): no credit that predates it says which conversion table gave its days.
+ {tag:'10610_replacement_credit_conversion',table:'toil_accrual',columns:['conversion_basis','conversion_version_id','conversion_from_minutes','conversion_minutes']},
  // 9f7e15ef stage 2 (10620): every request and file that predates it belongs to no application of several dates.
  {tag:'10620_overtime_application',table:'attendance_correction',columns:['overtime_application_id']},
  {tag:'10620_overtime_application',table:'attendance_correction_attachment',columns:['overtime_application_id']},

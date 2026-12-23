@@ -175,6 +175,15 @@ function reviewText(r: NonNullable<ReplacementLeaveDayV2['review']>): string {
   return t(REVIEW_REASON[r.reason ?? ''] ?? 'attRlRefused');
 }
 
+/** cc6006e7 stage 2: the company's table for this kind of day on this date, when its rule is not one half-day and one full-day figure. The
+ *  version is the first one that had started. Shown only; the credit is the kernel's review. */
+function tableText(offer: ReplacementLeaveOfferV2, day: Pick<ReplacementLeaveDayV2, 'date' | 'dayType'>): string | null {
+  const version = offer.tiers ? undefined : offer.tables?.find((v) => v.startsOn === null || v.startsOn <= day.date);
+  if (!version) return null;
+  const steps = version[day.dayType].filter((s) => s.days > 0);
+  return steps.length ? t('attRlTable', { rows: steps.map((s) => t('attRlTableRow', { time: fmtMinutes(s.fromMinutes), days: fmtDays(s.days) })).join(', ') }) : t('attRlTableNone');
+}
+
 type ReplacementBody = { requestId: string; rows: { workedDate: string; dayType: LeaveCreditDayType; claimStart: string; claimEnd: string }[]; reason: string; firstScheduleConsent: boolean };
 
 /** One worked date: the kernel's facts and review for the window, the reason, consent when asked, and Send. */
@@ -196,6 +205,7 @@ function ReplacementClaim({ offer, date, onSent }: { offer: ReplacementLeaveOffe
   const online = !!found && !facts.error && !facts.loading;
   const locked = !!command;
   const reviewOk = !!found?.review && (found.review.state === 'ready' || found.review.state === 'legacy');
+  const rule = found && tableText(offer, found);
   const ready = online && both && claim.start !== claim.end && reviewOk && !!reason.trim() && (!offer.requiresFirstScheduleConsent || consent);
 
   async function send(body: ReplacementBody) {
@@ -233,6 +243,7 @@ function ReplacementClaim({ offer, date, onSent }: { offer: ReplacementLeaveOffe
       {(found.shiftCode || found.shiftStart) && <Row label={t('attShift')} value={[found.shiftCode, found.shiftStart && found.shiftEnd ? `${found.shiftStart}–${found.shiftEnd}` : null].filter(Boolean).join(' ')} />}
       <Row label={t('attClocked')} value={t('attInOut', { in: found.actualClockIn ?? '—', out: found.actualClockOut ?? '—' })} />
       {found.approvedOvertime && <Muted>{t('attRlApprovedOt', { hours: fmtMinutes(found.approvedOvertime.minutes) })}</Muted>}
+      {rule && <Muted>{rule}</Muted>}
     </Card>}
     {found && <>
       <View style={{ flexDirection: 'row', gap: 12 }}>

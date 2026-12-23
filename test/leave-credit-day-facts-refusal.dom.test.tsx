@@ -7,10 +7,11 @@ import en from '../messages/en.json';import ms from '../messages/ms.json';import
 import {LeaveCreditRequestTable,type LeaveCreditDayFacts,type LeaveCreditHrMode} from '../components/leave/leave-credit-request-table';
 import type {LeaveCreditDayFactsResult} from '../lib/leave-credit-day-facts-result';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import { twoStepRules } from './helpers/credit-rules';
 const today=todayInKualaLumpur(),facts:LeaveCreditDayFacts={kind:'rest_day',shiftStart:null,shiftEnd:null,actualClockIn:'09:00',actualClockOut:'19:01',measuredExtendedMinutes:0,approvedOtPlan:null,claim:{state:'ready',claimStart:'09:00',claimEnd:'19:01',startFrom:'clockIn'}};
 const hr:LeaveCreditHrMode={employmentId:'picked-employee',help:'Fixture',submitLabel:'Grant',consentLabel:'Consent',pickEmployeeFirst:'Choose',alreadyCredited:'Already',overtimeNote:()=>'',blocked:false};
 function mount(action:(date:string)=>Promise<LeaveCreditDayFactsResult<LeaveCreditDayFacts>>,hrMode?:LeaveCreditHrMode,locale='en',messages:AbstractIntlMessages=en){
- return render(<NextIntlClientProvider locale={locale} messages={messages}><LeaveCreditRequestTable replacementType={{id:'replacement',name:'Replacement'}} submitAction={async()=>{}} today={today} dayFactsAction={action} claimReviewAction={async()=>({basis:'legacy'})} tiers={{extendedHalfDayMinutes:240,extendedFullDayMinutes:480,extendedBreakMinutes:0,extendedGraceMinutes:0}} ordinaryDayAllowed={true} hr={hrMode}/></NextIntlClientProvider>);
+ return render(<NextIntlClientProvider locale={locale} messages={messages}><LeaveCreditRequestTable replacementType={{id:'replacement',name:'Replacement'}} submitAction={async()=>{}} today={today} dayFactsAction={action} claimReviewAction={async()=>({basis:'legacy'})} tiers={twoStepRules()} ordinaryDayAllowed={true} hr={hrMode}/></NextIntlClientProvider>);
 }
 afterEach(cleanup);
 describe('known day-fact refusal is explicit settled state rather than transport retry',()=>{
