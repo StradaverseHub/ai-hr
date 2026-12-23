@@ -50,10 +50,13 @@ const BUDGETS={
  records:{transactions:6,statements:27},
  applications:{transactions:7,statements:25},
  calendar:{transactions:6,statements:35},
- apply:{transactions:6,statements:37},
+ // Stage 2: the table of dates is one more transaction (its own budget is in test/overtime-application-9f7e15ef.test.ts).
+ apply:{transactions:9,statements:90},
  // A date that has happened also reads its attendance day.
- applyPast:{transactions:7,statements:63},
- onBehalf:{transactions:6,statements:41},
+ applyPast:{transactions:10,statements:120},
+ onBehalf:{transactions:9,statements:90},
+ // Several dates: the block about one day and its reads are not there; a second month has its own line.
+ applyRange:{transactions:9,statements:90},
 };
 type Actor={employmentId:string;ctx:SessionContext};
 type Params=Record<string,string>;
@@ -201,15 +204,48 @@ describe('the form inside the page',()=>{
  },120_000);
 });
 
+describe('several dates (stage 2)',()=>{
+ it('draws the table for the range and both months, and costs the same for 2 and for 14 dates',async()=>{
+  const place='/attendance/plan-ot?view=applications&status=pending&from=2026-12-01&to=2026-12-31',list={apply:'1',view:'applications',status:'pending',from:'2026-12-01',to:'2026-12-31'};
+  const table=(tree:unknown)=>props(tree).find(p=>Array.isArray(p.rows)&&Array.isArray(p.months)) as {rows:{date:string;check:{state:string;reason?:string}}[];months:{month:string}[]};
+  const two=await measure('apply 2 dates','applyRange',me,()=>main({...list,date:'2026-12-31',dateTo:'2027-01-01'}));
+  const page=await measure('apply 14 dates','applyRange',me,()=>main({...list,date:'2026-12-25',dateTo:'2027-01-07'}));
+  expect([page.transactions,page.statements]).toEqual([two.transactions,two.statements]);
+  expect(scope(page.tree)).toMatchObject({date:'2026-12-25',dateTo:'2027-01-07',hrefBeforeDate:`${place}&apply=1&date=`});
+  expect(cancel(page.tree)).toBe(place);
+  const {rows,months}=table(page.tree);
+  expect([rows.length,rows[0].date,rows[13].date]).toEqual([14,'2026-12-25','2027-01-07']);
+  expect(months.map(m=>m.month)).toEqual(['2026-12','2027-01']);
+  // The dates applied for in the fixture cannot be ticked, and nothing of the colleague is there.
+  expect(rows.filter(row=>row.check.state==='blocked').map(row=>[row.date,row.check.reason])).toEqual(['2026-12-28','2027-01-04','2027-01-05','2027-01-06','2027-01-07'].map(date=>[date,'overtimeWaiting']));
+  // One line a month; the block about one day gives way to the table.
+  expect(page.text.split('"data-overtime-month":"line"')).toHaveLength(3);
+  expect(page.text).not.toContain('me.otApplyNothingFiled');expect(page.text).not.toContain('me.otCalAlreadyFiled');
+  expect(page.text).toContain('me.otRangeSubmitHelp');
+ },240_000);
+ it('a last date the form does not take opens the first date alone',async()=>{
+  for(const dateTo of ['2027-01-24','2027-01-09','nonsense','2027-02-30']){
+   const page=await open(me,{apply:'1',date:'2027-01-10',dateTo});
+   expect(scope(page.tree),dateTo).toMatchObject({date:'2027-01-10',dateTo:'2027-01-10'});
+  }
+ },120_000);
+ it('an employee cannot read a colleague’s table by address',async()=>{
+  state.session=me.ctx;
+  await expect(oldAddress({onBehalfOf:colleague.employmentId,date:'2027-02-09',dateTo:'2027-02-12'})).rejects.toThrow('NEXT_NOT_FOUND');
+  const behalf=await measure('on behalf 14 dates','onBehalf',hr,()=>oldAddress({onBehalfOf:colleague.employmentId,date:'2027-02-01',dateTo:'2027-02-14'}));
+  expect(scope(behalf.tree)).toMatchObject({date:'2027-02-01',dateTo:'2027-02-14',hrefBeforeDate:`/attendance/plan-ot/apply?onBehalfOf=${colleague.employmentId}&date=`});
+ },120_000);
+});
+
 describe('the old Apply address',()=>{
  it('opens the same form with a chat card’s date and times',async()=>{
   const page=await measure('old address','apply',me,()=>oldAddress({date:'2027-01-11',start:'18:00',end:'21:00'}));
   expect(scope(page.tree)).toMatchObject({date:'2027-01-11',hrefBeforeDate:'/attendance/plan-ot/apply?date='});
-  expect(props(page.tree).find(p=>p.plannedStartAsked!==undefined)).toMatchObject({plannedStartAsked:'18:00',plannedEndAsked:'21:00'});
+  expect(props(page.tree).find(p=>p.startAsked!==undefined)).toMatchObject({startAsked:'18:00',endAsked:'21:00'});
   expect(cancel(page.tree)).toBe('/attendance/plan-ot');
   const refused=await open(me,{date:'2027-01-11',error:'Fictional refusal',start:'25:99'},oldAddress);
   expect(refused.text).toContain('Fictional refusal');
-  expect(props(refused.tree).some(p=>p.plannedStartAsked!==undefined&&p.plannedStartAsked!==null)).toBe(false);
+  expect(props(refused.tree).some(p=>p.startAsked!==undefined&&p.startAsked!==null)).toBe(false);
  },120_000);
 
  it('opens for a chosen employee on behalf, with that employee kept in every address and no link to the requester’s own list',async()=>{
