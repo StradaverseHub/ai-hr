@@ -23,6 +23,7 @@ import { domainEvent, employment, person, toilPolicy, type ReplacementRequestEli
 import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { PERSONNEL_EMPLOYMENT_TYPES } from '../lib/personnel-choice-vocabulary';
+import { checkedConversionTables, sameConversionTables, type ConversionTables } from '../lib/replacement-credit-conversion';
 import { readReplacementCreditDraft, type ReplacementCreditSettings } from '../lib/replacement-credit-settings';
 import {
   REQUEST_SELECTION_AXES,
@@ -129,11 +130,12 @@ export async function setReplacementCreditInUse(ctx: SessionContext, p: { compan
  * must be one the administrator manages and must use Replacement Credit, and the save must be of the settings the page was
  * drawn from (`expectedVersion`, compared under the writer's lock). `enabled`, automatic credits and who may ask are not
  * part of the page's Save, so they are left out here whatever the caller sent, and the writer keeps the stored values.
+ * cc6006e7 stage 2: the conversion tables are saved with them, as a change with its start date, in the same transaction.
  */
 export async function saveReplacementCreditSettings(
   ctx: SessionContext,
-  p: { companyId: string; settings: ReplacementCreditSettings; expectedVersion: string },
-): Promise<{ version: string; premiumEquivalentWarning?: string }> {
+  p: { companyId: string; settings: ReplacementCreditSettings; conversion?: { startsOn: string | null; tables: ConversionTables }; expectedVersion: string },
+): Promise<{ version: string }> {
   const own = administrator(ctx);
   const read = readReplacementCreditDraft(p.settings);
   if (!read.ok) throw new Error('Some of these settings are missing or out of range, so nothing was saved. Reload the page and try again.');
@@ -142,8 +144,14 @@ export async function saveReplacementCreditSettings(
     if (!(await policyOfTx(tx, id))?.enabled) throw new Error('This company does not use Replacement Credit. Start using it first.');
     return id;
   });
-  const saved = await setToilPolicy(own, { companyId, ...read.settings, expectedVersion: String(p.expectedVersion) });
-  return { version: saved.version, premiumEquivalentWarning: saved.premiumEquivalentWarning };
+  const saved = await setToilPolicy(own, {
+    companyId,
+    ...read.settings,
+    // Only the date and the tables travel; the writer checks both, and refuses a date that is past or already in use.
+    ...(p.conversion ? { conversion: { startsOn: p.conversion.startsOn ?? null, tables: p.conversion.tables } } : {}),
+    expectedVersion: String(p.expectedVersion),
+  });
+  return { version: saved.version };
 }
 
 // ── The choice of who may ask ──────────────────────────────────────────────────────────────────────────────────────
@@ -435,6 +443,8 @@ export type HistoryChoice =
   /** `otherCompanyOnly`: its filters named only other companies, so they matched nobody here. */
   | { mode: 'earlier'; criteria: RequestSelectionCriteria; namedCount: number; otherCompanyOnly: boolean };
 
+export type ConversionChange = { startsOn: string; tables: ConversionTables };
+
 export type ReplacementCreditHistoryEntry = {
   id: string;
   /** Send back as `before` for the next page. */
@@ -448,6 +458,9 @@ export type ReplacementCreditHistoryEntry = {
   changes: { field: string; from?: string | number | boolean | null; to: string | number | boolean | null }[];
   /** False when the entry carries new values only. */
   previousRecorded: boolean;
+  /** cc6006e7 stage 2: the change of the conversion tables that waits for its start date, before and after this save. Null when the
+   *  save left it as it was. `null` on a side: no change was waiting. */
+  conversion: { from: ConversionChange | null; to: ConversionChange | null } | null;
   selection: { from: HistoryChoice | null; to: HistoryChoice; added: string[]; addedCount: number; removed: string[]; removedCount: number } | null;
 };
 
@@ -467,6 +480,19 @@ const plain = (v: unknown): string | number | boolean | null =>
 /** A payload with its fixed calendar date as the one value the history shows. Nothing is added where none was recorded. */
 const withFixedDate = (v: Json): Json =>
   'expiryFixedMonth' in v ? { ...v, expiryFixedDate: v.expiryFixedMonth && v.expiryFixedDay ? `${v.expiryFixedMonth}-${v.expiryFixedDay}` : null } : v;
+
+const sameConversionChange = (a: ConversionChange | null, b: ConversionChange | null) =>
+  a === b || (a !== null && b !== null && a.startsOn === b.startsOn && sameConversionTables(a.tables, b.tables));
+/** A recorded change of the tables. One this version cannot read is left out rather than shown wrong. */
+function conversionChangeOf(v: unknown): ConversionChange | null {
+  const { startsOn, tables } = objectOf(v);
+  if (typeof startsOn !== 'string') return null;
+  try {
+    return { startsOn, tables: checkedConversionTables(tables) };
+  } catch {
+    return null;
+  }
+}
 
 function choiceOf(v: Json, companyId: string): HistoryChoice | null {
   if (v.mode === 'criteria') return { mode: 'criteria', criteria: objectOf(v.criteria) as RequestSelectionCriteria };
@@ -545,6 +571,7 @@ export async function listReplacementCreditHistory(
         // A save made before the panel existed (or by a script) carried the older choice among the settings.
         const olderChoice = kind === 'settings' && v.requestEligibility !== undefined
           && !(previousRecorded && JSON.stringify(previous.requestEligibility ?? null) === JSON.stringify(v.requestEligibility));
+        const change = kind === 'settings' && 'conversionChange' in v ? { from: conversionChangeOf(previous.conversionChange), to: conversionChangeOf(v.conversionChange) } : null;
         const to = kind === 'selection' ? choiceOf(v, companyId) : olderChoice ? choiceOf({ requestEligibility: v.requestEligibility }, companyId) : null;
         return {
           id: r.id,
@@ -554,6 +581,7 @@ export async function listReplacementCreditHistory(
           kind,
           changes,
           previousRecorded,
+          conversion: change && !sameConversionChange(change.from, change.to) ? change : null,
           selection: to && {
             from: previousRecorded ? choiceOf(kind === 'selection' ? previous : { requestEligibility: previous.requestEligibility ?? null }, companyId) : null,
             to,

@@ -20,8 +20,7 @@ export function ToilElectButton({ employmentId, workedDate }: { employmentId: st
       setError(null);
       const r = await accrueToilAction({ employmentId, workedDate, firstScheduleConsent });
       if (r.ok) {
-        // Phase-B #14: a premium_equivalent First-Schedule election carries an extra banking-risk note.
-        setDone({ days: r.daysCredited, warning: r.warning ?? r.premiumEquivalentWarning });
+        setDone({ days: r.daysCredited, warning: r.warning });
         router.refresh();
       } else if ('needsConsent' in r) {
         // Phase-B #14: First-Schedule election — record the employee's explicit prior agreement, then retry.

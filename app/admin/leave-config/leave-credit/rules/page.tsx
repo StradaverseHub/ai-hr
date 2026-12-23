@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { requireAdmin, requireModule } from '@/lib/authz';
 import { getScopeIds } from '@/lib/scope';
+import { todayInKualaLumpur } from '@/lib/hr-date';
 import { resolveCompanyFilter } from '@/lib/company-filter';
 import { adminCompanies, listDepartments, listJobGrades } from '@/core/read';
 import { listBusinessUnits, listPositions } from '@/core/admin';
@@ -85,10 +86,7 @@ export default async function ReplacementCreditConfigurationPage({ searchParams 
       companyOptions={companies.map((c) => ({ value: c.id, label: c.name, href: `${PAGE}?company=${encodeURIComponent(c.id)}` }))}
       inUse={policy.enabled}
       settings={{
-        accrualBasis: policy.accrualBasis,
         extendedHoursEnabled: policy.extendedHoursEnabled,
-        extendedHalfDayMinutes: policy.extendedHalfDayMinutes,
-        extendedFullDayMinutes: policy.extendedFullDayMinutes,
         extendedBreakMinutes: policy.extendedBreakMinutes,
         extendedGraceMinutes: policy.extendedGraceMinutes,
         allowFirstScheduleEligible: policy.allowFirstScheduleEligible,
@@ -102,6 +100,7 @@ export default async function ReplacementCreditConfigurationPage({ searchParams 
         carryForwardAtYearEnd: policy.carryForwardAtYearEnd,
         employeeRequestEnabled: policy.employeeRequestEnabled,
       }}
+      conversion={{ versions: policy.conversion, today: todayInKualaLumpur() }}
       version={policy.version}
       requests={requests}
       filterFields={filterFields}

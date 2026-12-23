@@ -623,6 +623,10 @@ async function saveConversionTx(
   if (startsOn !== null && (typeof startsOn !== 'string' || !isIsoDay(startsOn))) throw new Error('Enter a valid date for the new conversion rules.');
   const current = conversionVersionOn(p.versions, p.today);
   const upcoming = upcomingVersion(p.versions, p.today);
+  // What the page was drawn with, sent back as it was: nothing to do. (The tables also equal today's when the change it was drawn with has
+  // started since.)
+  const shown = upcoming ?? current;
+  if (startsOn !== null && startsOn === shown.startsOn && sameConversionTables(tables, shown.tables)) return;
   const unchanged = sameConversionTables(tables, current.tables);
   if (unchanged && startsOn !== null)
     throw new Error('The conversion rules are the same as today, so there is nothing to start on that date. Change a table, or clear the date.');
@@ -631,7 +635,6 @@ async function saveConversionTx(
     if (startsOn < p.today) throw new Error('The new conversion rules cannot start on a past date. Days already worked keep the rules they were worked under.');
     if (current.startsOn !== null && startsOn <= current.startsOn)
       throw new Error('Rules that started on that date are already in use and cannot be changed. Choose a later date.');
-    if (upcoming && upcoming.startsOn === startsOn && sameConversionTables(tables, upcoming.tables)) return;
   }
   if (upcoming?.id)
     await tx.update(toilConversionVersion).set({ withdrawnAt: new Date() }).where(eq(toilConversionVersion.id, upcoming.id));
