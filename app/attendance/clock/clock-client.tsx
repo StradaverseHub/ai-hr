@@ -156,7 +156,7 @@ function ClockFlow({initial,shiftName,employmentId,embedded=false,initialAction,
   },[]);
 
   // ── Camera ──────────────────────────────────────────────────────────────────────────────────────────────────────
-  const setting=today.attendancePhotoSetting,showPhotoCard=setting!=='not_required';
+  const setting=today.attendancePhotoSetting,noPhoto=setting==='not_required';
   const [wanted,setWanted]=React.useState(false),[visible,setVisible]=React.useState(true);
   const cameraOn=setting==='required'||setting==='optional'&&wanted;
   const [camera,setCamera]=React.useState<CameraView>({state:'off'}),cameraRef=React.useRef(camera);cameraRef.current=camera;
@@ -327,24 +327,24 @@ function ClockFlow({initial,shiftName,employmentId,embedded=false,initialAction,
     <div className="grid grid-cols-2 gap-3"><button disabled={blocked} onClick={()=>startClock('in')} className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-[#12795A] px-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-[.35]"><LogIn className="shrink-0" size={20}/><span className="min-w-0 break-words">{t('clockIn')}</span></button><button disabled={blocked} onClick={()=>startClock('out')} className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-[#B3402A] px-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-[.35]"><LogOut className="shrink-0" size={20}/><span className="min-w-0 break-words">{t('clockOut')}</span></button></div>
     <p role="status" className={`min-h-5 text-sm ${success?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}`}>{success||t(setting==='required'?'photoHelper':'serverTimeNote')}</p>
   </>;
-  return <>
+  return <div className="space-y-5">
     {!embedded&&<header><p className="text-xs text-muted-foreground">{t('breadcrumb')}</p><h1 className="text-2xl font-semibold">{t('webTitle')}</h1></header>}
     {pending&&<div className="flex flex-wrap items-center gap-3 rounded-lg border p-3"><p className="text-sm">{t('pendingCommand')}</p><Button aria-busy={busy} disabled={busy} onClick={()=>{if(command.current)void confirm(command.current.direction);}}>{t('checkSubmission')}</Button></div>}
     {(error==='authentication'||error==='accountChanged')&&<Link href="/login" target="_blank" rel="noopener noreferrer" className="text-sm underline">{t('signInAgain')}</Link>}
     {error&&<p role="alert" className="rounded-lg border border-destructive p-3 text-sm text-destructive">{t(error)}</p>}
     <LocationBox view={location} geofencingRequired={today.geofencingRequired} disabled={busy||pending} onCheckAgain={()=>{setError('');void checkLocation();}}/>
-    <div className={`grid gap-5 ${showPhotoCard?'md:grid-cols-2':''}`}>
+    <div className={`grid gap-5 ${noPhoto?'':'md:grid-cols-2'}`}>
       <Card className="space-y-5 p-5"><p>{new Intl.DateTimeFormat(locale,{timeZone:'Asia/Kuala_Lumpur',weekday:'long',day:'2-digit',month:'long',year:'numeric'}).format(new Date(today.date+'T12:00:00+08:00'))}</p>
         <div className="rounded-lg bg-muted/50 p-3"><div className="flex flex-wrap justify-between gap-2"><span className="font-medium">{t('currentShift')}</span><span className="text-sm">{today.clockedIn?'● '+(currentIn?t('clockedInAt',{time:new Intl.DateTimeFormat(locale,{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(currentIn))}):t('punchIn')):'○ '+t('statusNotClockedIn')}</span></div><p className="mt-1 text-sm">{(today.shift.code===initial.shift.code?shiftName:today.shift.code)??t('noShiftAssigned')} · {today.shift.start??'—'} → {today.shift.end??'—'}</p></div>
         <div className="text-center"><p className="text-xs font-semibold tracking-widest text-muted-foreground">{t('serverTimeLabel')}</p><p className="my-2 font-mono text-4xl tabular-nums sm:text-5xl">{time}</p><p className="text-sm">{t('elapsedToday',{time:formatMinutesToHM(Math.floor(worked/60))})}</p><p className="mt-1 text-xs text-muted-foreground">{t('elapsedHelp')}</p></div>
-        {!showPhotoCard&&clockActions}
+        {noPhoto&&clockActions}
       </Card>
-      {showPhotoCard&&<CameraCard required={setting==='required'} on={cameraOn} view={cameraOn&&camera.state==='off'?{state:'starting'}:camera} locked={busy||pending||!!removing} video={video} photoUrl={photoUrl}
+      {!noPhoto&&<CameraCard required={setting==='required'} on={cameraOn} view={cameraOn&&camera.state==='off'?{state:'starting'}:camera} locked={busy||pending||!!removing} video={video} photoUrl={photoUrl}
         webClockingHref={'/attendance/clock'+(employmentId!==undefined?'?'+new URLSearchParams({employmentId}):'')} onSwitch={switchCamera} onStart={()=>{void startCamera();}} onCapture={capture}>{clockActions}</CameraCard>}
     </div>
     {!embedded&&<TodayLog today={today} employmentId={employmentId} removeDisabled={busy||pending} onOpenPhoto={id=>{setEnlarged(id);photoDialog.current?.showModal();}}
       onRemove={(row,trigger)=>{removalTrigger.current=trigger;removalSnapshot.current={baseline:today.removalBaseline,clockContext:today.clockContext};setRemoving(row);setRemovalReason('');setRemovalError('');removalCommand.current=null;}}/>}
     <Dialog.Root open={!!removing} onOpenChange={open=>{if(!open&&!removalBusy&&!removalCommand.current)setRemoving(null);}}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/50"/><Dialog.Content onCloseAutoFocus={e=>{e.preventDefault();removalTrigger.current?.focus();}} onEscapeKeyDown={e=>{if(removalBusy||removalCommand.current)e.preventDefault();}} onInteractOutside={e=>{if(removalBusy||removalCommand.current)e.preventDefault();}} className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] overflow-y-auto w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-lg"><Dialog.Title className="font-semibold">{t('remove')}</Dialog.Title><Dialog.Description className="mt-2 text-sm text-muted-foreground">{t('removalHelp')}</Dialog.Description>{removing&&<p className="mt-3 text-sm">{removing.date} · {t(removing.direction==='in'?'punchIn':'punchOut')} · {new Intl.DateTimeFormat(locale,{timeZone:'Asia/Kuala_Lumpur',timeStyle:'medium'}).format(new Date(removing.recordedAt))}</p>}<form className="mt-4 space-y-3" onSubmit={e=>{e.preventDefault();void removeClock();}}><label className="block text-sm">{t('removalRemark')}<textarea className="mt-1 w-full rounded-md border border-input bg-background p-2" required maxLength={500} value={removalReason} disabled={removalBusy||!!removalCommand.current} onChange={e=>setRemovalReason(e.target.value)}/></label>{removalError&&<p role="alert" className="text-sm text-destructive">{removalError}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={removalBusy||!!removalCommand.current} onClick={()=>setRemoving(null)}>{t('cancelPhoto')}</Button><Button type="submit" disabled={removalBusy}>{t(removalCommand.current?'checkSubmission':'requestRemoval')}</Button></div></form></Dialog.Content></Dialog.Portal></Dialog.Root>
     <dialog ref={photoDialog} aria-label={t('photoHeading')} className="max-w-[90vw] rounded-xl bg-background p-4 text-foreground backdrop:bg-black/70"><Button className="min-h-11" onClick={()=>photoDialog.current?.close()}>{t('cancelPhoto')}</Button>{enlarged&&<img src={'/api/attendance/photo/'+enlarged} alt={t('photoHeading')} className="mt-3 max-h-[75vh] max-w-full"/>}</dialog>
-  </>;
+  </div>;
 }
