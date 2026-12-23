@@ -490,6 +490,11 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     // row are approved; the frozen runtime seeds without the module, and a missing tenant_module row is disabled.
     "  // Board 773bab8f: each customer's own HR administrators answer their users' support tickets; switched on per customer, not billed.\n  { code: 'support_tickets', name: 'Support Tickets', category: 'platform', description: 'Users raise support tickets with attachments; the customer\\'s own HR administrators answer, assign, resolve and close them under one Ticket ID.', dependsOn: ['employees'], billable: false, isCore: false, parentModule: null, packBacked: true, sortOrder: 270 },\n",
     "  support_tickets: 'SUPPORT_TICKETS_ENABLED', // Board 773bab8f: reserved and never set; a missing tenant_module row is disabled.\n",
+    // Board 85115f2d (owner decision, 24 December 2026, "Yes"): the Hiring Default Templates switch is an approved additive leaf.
+    // Only its SETTING_CATALOG entry with its comment line and its LEGACY_SETTING_ENV_GATES row are approved; the frozen runtime
+    // seeds without the setting, and an absent row reads off.
+    "  // Board 85115f2d: Hiring Default Templates on People > Settings > Hiring Defaults; off until a group administrator switches it on.\n  { key: 'people.hiring_templates_enabled', moduleCode: 'employees', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: null, customerVisible: true, description: 'Let HR prepare hiring default templates and choose one when creating a new employee. Off keeps saved templates and leaves employee creation unchanged.', sortOrder: 11 },\n",
+    "  'people.hiring_templates_enabled': null, // Board 85115f2d: never a deployment flag; an absent row reads off.\n",
    ],
   };
   // Board 0cb383b6 (owner decision, 17 December 2026, "Approve exceptions"): ONE approved line REPLACEMENT in the catalogue
