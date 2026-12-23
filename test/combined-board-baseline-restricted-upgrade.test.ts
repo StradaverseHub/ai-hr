@@ -339,6 +339,10 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13860,version:'7',when:1795495010460,tag:'10460_shift_auto_overtime',breakpoints:true},
  // 22 Dec 2026 (board cd72cebb Stage 1, 10470, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (five tables, three trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
  {idx:13870,version:'7',when:1795495010470,tag:'10470_shift_ot_window_retirement',breakpoints:true},
+ // 22 Dec 2026 (board 6e7d2d2f revision 2 stage 1, 10480, PROVISIONAL) — Transaction Submission configurations: four new tables with row security and grants, payroll_txn_submitter_grant.config_id (backfilled from each grant's own company and Pay Items, then NOT NULL), payroll_txn_submission.payroll_cycle_id (NULL), definers and restated guards.
+ {idx:13880,version:'7',when:1795495010480,tag:'10480_payroll_txn_submission_config',breakpoints:true},
+ // 22 Dec 2026 (board 6e7d2d2f revision 2 stage 2, 10490, PROVISIONAL) — Transaction Submission check before transfer: two new tables with row security and grants, status transfer_failed and three history actions, payroll_txn_submission.rest_closed_at and three payroll_txn_submission_line columns (NULL), one bulk_job_kind row, one definer and restated guards.
+ {idx:13890,version:'7',when:1795495010490,tag:'10490_payroll_txn_submission_transfer_check',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

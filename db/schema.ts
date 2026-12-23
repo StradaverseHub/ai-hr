@@ -8257,11 +8257,67 @@ export const payrollIndividualTxn = pgTable(
 // company's reviewers return, reject or confirm them, and a confirmed submission is transferred into
 // payroll_individual_txn (source 'submission', source_ref = line id) by core/payroll-txn-submission-transfer.ts. The one
 // owner of every write is core/payroll-txn-submission.ts. Row security and the status guard are in the migration.
+// 10480 (plan revision 2): a grant belongs to a named configuration, which holds the permitted Pay Items and the Master
+// Persons (core/payroll-txn-submission-config.ts).
+export const payrollTxnSubmissionConfig = pgTable(
+  'payroll_txn_submission_config',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text('name').notNull(),
+    description: text('description'),
+    active: boolean('active').notNull().default(true),
+    version: integer('version').notNull().default(1),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+    updatedBy: uuid('updated_by').references(() => appUser.id),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique('payroll_txn_submission_config_identity_uq').on(t.id, t.tenantId),
+    uniqueIndex('payroll_txn_submission_config_name_uq').on(t.tenantId, sql`lower(${t.name})`),
+  ],
+);
+
+export const payrollTxnSubmissionConfigPayItem = pgTable(
+  'payroll_txn_submission_config_pay_item',
+  {
+    configId: uuid('config_id').notNull(),
+    tenantId: tenantId(),
+    componentId: uuid('component_id').notNull().references(() => payComponent.id),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.configId, t.componentId] }),
+    foreignKey({ name: 'payroll_txn_submission_config_pay_item_config_fk', columns: [t.configId, t.tenantId],
+      foreignColumns: [payrollTxnSubmissionConfig.id, payrollTxnSubmissionConfig.tenantId] }).onDelete('cascade'),
+  ],
+);
+
+export const payrollTxnSubmissionConfigMaster = pgTable(
+  'payroll_txn_submission_config_master',
+  {
+    configId: uuid('config_id').notNull(),
+    tenantId: tenantId(),
+    appUserId: uuid('app_user_id').notNull().references(() => appUser.id),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.configId, t.appUserId] }),
+    foreignKey({ name: 'payroll_txn_submission_config_master_config_fk', columns: [t.configId, t.tenantId],
+      foreignColumns: [payrollTxnSubmissionConfig.id, payrollTxnSubmissionConfig.tenantId] }).onDelete('cascade'),
+    index('payroll_txn_submission_config_master_user_idx').on(t.tenantId, t.appUserId),
+  ],
+);
+
 export const payrollTxnSubmitterGrant = pgTable(
   'payroll_txn_submitter_grant',
   {
     id: id(),
     tenantId: tenantId(),
+    configId: uuid('config_id').notNull(),
     appUserId: uuid('app_user_id').notNull().references(() => appUser.id),
     companyId: uuid('company_id').notNull().references(() => company.id),
     active: boolean('active').notNull().default(true),
@@ -8272,12 +8328,16 @@ export const payrollTxnSubmitterGrant = pgTable(
   },
   (t) => [
     foreignKey({ name: 'payroll_txn_submitter_grant_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
-    unique('payroll_txn_submitter_grant_uq').on(t.tenantId, t.appUserId, t.companyId),
+    foreignKey({ name: 'payroll_txn_submitter_grant_config_fk', columns: [t.configId, t.tenantId],
+      foreignColumns: [payrollTxnSubmissionConfig.id, payrollTxnSubmissionConfig.tenantId] }),
+    unique('payroll_txn_submitter_grant_uq').on(t.tenantId, t.configId, t.appUserId, t.companyId),
     unique('payroll_txn_submitter_grant_identity_uq').on(t.id, t.appUserId, t.companyId),
+    index('payroll_txn_submitter_grant_user_idx').on(t.tenantId, t.appUserId, t.companyId),
     index('payroll_txn_submitter_grant_company_idx').on(t.tenantId, t.companyId),
   ],
 );
 
+/** 10180, no longer read or written: 10480 copied it to payroll_txn_submission_config_pay_item. A later release drops it. */
 export const payrollTxnSubmitterPayItem = pgTable(
   'payroll_txn_submitter_pay_item',
   {
@@ -8297,6 +8357,7 @@ export const payrollTxnSubmitterPayItem = pgTable(
   ],
 );
 
+/** Who is told about a company's submissions. Since 10480 it decides notices only: every payroll administrator reviews. */
 export const payrollTxnSubmissionReviewer = pgTable(
   'payroll_txn_submission_reviewer',
   {
@@ -8349,6 +8410,10 @@ export const payrollTxnSubmission = pgTable(
     cutoffOn: date('cutoff_on'),
     importJobId: uuid('import_job_id'),
     purgedAt: timestamp('purged_at', { withTimezone: true }),
+    // 10480: the payroll cycle the rows are meant for. Null is the regular payroll, as every earlier submission.
+    payrollCycleId: uuid('payroll_cycle_id').references(() => payrollCycle.id),
+    // 10490: the rows left over after a partial transfer were closed (each line says why); nothing changes after it.
+    restClosedAt: timestamp('rest_closed_at', { withTimezone: true }),
   },
   (t) => [
     foreignKey({ name: 'payroll_txn_submission_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
@@ -8357,6 +8422,7 @@ export const payrollTxnSubmission = pgTable(
     index('payroll_txn_submission_submitter_idx').on(t.tenantId, t.submittedBy, t.createdAt.desc(), t.id.desc()),
     index('payroll_txn_submission_company_idx').on(t.tenantId, t.companyId, t.status, t.createdAt.desc(), t.id.desc()),
     index('payroll_txn_submission_retention_idx').on(t.tenantId, t.updatedAt, t.id).where(sql`purged_at is null`),
+    index('payroll_txn_submission_cycle_idx').on(t.payrollCycleId).where(sql`payroll_cycle_id is not null`),
   ],
 );
 
@@ -8382,6 +8448,29 @@ export const payrollTxnSubmissionSetting = pgTable(
 const submissionChild = (t: { submissionId: AnyPgColumn; tenantId: AnyPgColumn; companyId: AnyPgColumn; submitterUserId: AnyPgColumn }, name: string) =>
   foreignKey({ name, columns: [t.submissionId, t.tenantId, t.companyId, t.submitterUserId],
     foreignColumns: [payrollTxnSubmission.id, payrollTxnSubmission.tenantId, payrollTxnSubmission.companyId, payrollTxnSubmission.submittedBy] });
+
+/** 10480: the configurations a submission was sent under, once per round, with their name, Master Persons and permitted Pay
+ *  Items at that moment. Written only by the status guard while sending (app.payroll_txn_submission_record_use). */
+export const payrollTxnSubmissionConfigUse = pgTable(
+  'payroll_txn_submission_config_use',
+  {
+    submissionId: uuid('submission_id').notNull(),
+    round: integer('round').notNull(),
+    configId: uuid('config_id').notNull().references(() => payrollTxnSubmissionConfig.id, { onDelete: 'restrict' }),
+    tenantId: uuid('tenant_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    configName: text('config_name').notNull(),
+    masters: jsonb('masters').notNull().default([]),
+    payItems: jsonb('pay_items').notNull().default([]),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.submissionId, t.round, t.configId] }),
+    submissionChild(t, 'payroll_txn_submission_config_use_submission_fk'),
+    index('payroll_txn_submission_config_use_config_idx').on(t.configId, t.submissionId),
+  ],
+);
 
 export const payrollTxnSubmissionLine = pgTable(
   'payroll_txn_submission_line',
@@ -8413,13 +8502,56 @@ export const payrollTxnSubmissionLine = pgTable(
     duplicateOfSubmissionId: uuid('duplicate_of_submission_id'),
     duplicateOfReference: text('duplicate_of_reference'),
     duplicateOfTxnId: uuid('duplicate_of_txn_id'),
+    // 10490: closed by a payroll administrator after a partial transfer, so never transferred.
+    closedReason: text('closed_reason'),
+    closedBy: uuid('closed_by').references(() => appUser.id),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
   },
   (t) => [
     submissionChild(t, 'payroll_txn_submission_line_submission_fk'),
     unique('payroll_txn_submission_line_no_uq').on(t.submissionId, t.lineNo),
     index('payroll_txn_submission_line_submission_idx').on(t.submissionId, t.lineNo),
     index('payroll_txn_submission_line_employment_idx').on(t.employmentId, t.componentId),
+    index('payroll_txn_submission_line_txn_idx').on(t.txnId).where(sql`txn_id is not null`),
   ],
+);
+
+/** 10490: the latest check before transfer of a submission. Read and written by the company's payroll administrators only;
+ *  the submitter never reads what a Pay Item prices. */
+export const payrollTxnSubmissionCheck = pgTable(
+  'payroll_txn_submission_check',
+  {
+    submissionId: uuid('submission_id').primaryKey(),
+    tenantId: uuid('tenant_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    /** The version of the submission it looked at: a later change makes it stale. */
+    submissionVersion: integer('submission_version').notNull(),
+    jobId: uuid('job_id').notNull(),
+    checkedBy: uuid('checked_by').notNull().references(() => appUser.id),
+    checkedByName: text('checked_by_name'),
+    startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** The transfer started from it. */
+    transferJobId: uuid('transfer_job_id'),
+  },
+  (t) => [submissionChild(t, 'payroll_txn_submission_check_submission_fk')],
+);
+
+/** 10490: what that check found for each row not yet transferred (problem null = valid). */
+export const payrollTxnSubmissionCheckLine = pgTable(
+  'payroll_txn_submission_check_line',
+  {
+    lineId: uuid('line_id').primaryKey().references(() => payrollTxnSubmissionLine.id, { onDelete: 'cascade' }),
+    submissionId: uuid('submission_id').notNull().references(() => payrollTxnSubmissionCheck.submissionId, { onDelete: 'cascade' }),
+    tenantId: uuid('tenant_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    jobId: uuid('job_id').notNull(),
+    problem: text('problem'),
+    amount: numeric('amount', { precision: 12, scale: 2 }),
+    sameTxnId: uuid('same_txn_id'),
+  },
+  (t) => [index('payroll_txn_submission_check_line_submission_idx').on(t.submissionId, t.jobId)],
 );
 
 export const payrollTxnSubmissionLineVersion = pgTable(

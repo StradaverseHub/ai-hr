@@ -833,6 +833,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13860,when:1795495010460,tag:'10460_shift_auto_overtime'},
  // 22 Dec 2026 (board cd72cebb Stage 1, 10470, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (five tables, three trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
  {idx:13870,when:1795495010470,tag:'10470_shift_ot_window_retirement'},
+ // 22 Dec 2026 (board 6e7d2d2f revision 2 stage 1, 10480, PROVISIONAL) — Transaction Submission configurations: four new tables with row security and grants, payroll_txn_submitter_grant.config_id (backfilled from each grant's own company and Pay Items, then NOT NULL), payroll_txn_submission.payroll_cycle_id (NULL), definers and restated guards.
+ {idx:13880,when:1795495010480,tag:'10480_payroll_txn_submission_config'},
+ // 22 Dec 2026 (board 6e7d2d2f revision 2 stage 2, 10490, PROVISIONAL) — Transaction Submission check before transfer: two new tables with row security and grants, status transfer_failed and three history actions, payroll_txn_submission.rest_closed_at and three payroll_txn_submission_line columns (NULL), one bulk_job_kind row, one definer and restated guards.
+ {idx:13890,when:1795495010490,tag:'10490_payroll_txn_submission_transfer_check'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -980,6 +984,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10440_overtime_rules_switch':'ea9b4667d02f8297c8d969e856b277493be7b48392283ed69edb6426ad8f9ce2',
  '10460_shift_auto_overtime':'7bf5d61d302ad8d815e5b61f87376abc81db4711bd88434d7ca5620159904112',
  '10470_shift_ot_window_retirement':'5eac0a782b4443db0c3dbfd105480104412f66b59e07c9fa134892ef4468f22d',
+ '10480_payroll_txn_submission_config':'5bf58b84228a686fa7ee41f206dddfbe3080458c15b14e9488e4bb9b52c996f5',
+ '10490_payroll_txn_submission_transfer_check':'b79fd837253fa9c541a638d0676452717fa0715155e80bd1cffaff4af94f2d81',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

@@ -54,6 +54,8 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   'payroll_txn_submission_transfer',
   // 6e7d2d2f — a Transaction Submission file of more than 2,000 rows into its draft (10210): one chunk of rows per step.
   'payroll_txn_submission_import',
+  // 6e7d2d2f — what Individual Transaction would answer for each row before a transfer (10490): 100 rows per step.
+  'payroll_txn_submission_check',
   // 0c726f32 — the Malaysia public holiday load (10220): about ten holidays per step, then the Holiday Group ticks.
   'holiday_pack_load',
   // 94b2edd0 — the overtime rules switch-over check (10440): read-only, one employee's month per step.

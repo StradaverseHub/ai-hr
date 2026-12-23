@@ -6,7 +6,7 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'A composition variant: it runs only inside a transaction its caller already holds, so no tool call can run it on its own.',names:[
   'applyLeavePayrollEffectsTx','applySubmissionImportChunkTx','assertNoExcludedOvertimeCashTx','assertNoHeldOvertimeDaysTx','assertNoPendingPayComponentsTx',
   'assertOvertimeCashInsideTenureTx','assertPayFormulaDraftAuthorTx','assertReviewedPayrollScopeCompanyTx','assertTxnDatesWithinEmploymentTx',
-  'bindPayFormulaRuleTx','capturePayrollProcessingInputsTx','captureSelectiveReprocessInputsTx','closeReviewedPayrollBatchTx',
+  'bindPayFormulaRuleTx','capturePayrollProcessingInputsTx','captureSelectiveReprocessInputsTx','checkIndividualTxnRowsTx','closeReviewedPayrollBatchTx',
   'completeFullGenerationTx','completePayrollProcessingTx','confirmPayrollHistoryUploadTx','consumeClosedRunChangesTx','consumeRecalcPendingTx',
   'createAdditionalRunTx','createIndividualTxnsBulkTx','createPayComponentTx','createReviewedAdditionalRunTx','createReviewedPayComponentTx',
   'deleteImportedIndividualTxnsTx','deleteIndividualTxnTx','deriveIndividualTxnAmountTx','employeeDailyRateBasisTx','employeeDailyRateFactsTx',
@@ -67,4 +67,8 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'transactionFailureForPayrollError','transferErrorCode','txnSourceOf','unpaidTimeOffDailyRate','unsupportedTaxableReason','usesWorkingDayProration',
   'validatePayComponentCreateSettings','validatePayRule','validatePayRuleAgainstCatalog','validateStatutoryClassification','valuesIdentical',
   'weightedMonthlyBasic','workingDayRoster']},
+ {reason:'A Transaction Submission screen function (board 6e7d2d2f): who may key payroll transactions, and what they key, is that person\'s own work on the screen, and the approved plan adds no tool for it.',names:[
+  'closeRemainingLines','deleteSubmissionConfig','finishSubmissionCheck','listMasterSubmissions','masterSubmission','reviewFilters','saveSubmissionConfig',
+  'saveSubmissionHeader','searchSubmissionPeople','setSubmissionConfigActive','startSubmissionCheck','submissionCompanySettings','submissionConfig',
+  'submissionConfigChoices','submissionConfigs','submissionPeriodChoices','submissionsOfTxns','updateSubmissionLine','writeTransferOutcomeTx']},
 ]);

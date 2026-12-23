@@ -9108,6 +9108,20 @@
       "when": 1795495010470,
       "tag": "10470_shift_ot_window_retirement",
       "breakpoints": true
+    },
+    {
+      "idx": 13880,
+      "version": "7",
+      "when": 1795495010480,
+      "tag": "10480_payroll_txn_submission_config",
+      "breakpoints": true
+    },
+    {
+      "idx": 13890,
+      "version": "7",
+      "when": 1795495010490,
+      "tag": "10490_payroll_txn_submission_transfer_check",
+      "breakpoints": true
     }
   ]
 }

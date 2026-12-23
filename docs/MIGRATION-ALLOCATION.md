@@ -1,3 +1,52 @@
+# Payroll: Transaction Submission check before transfer (board 6e7d2d2f, plan revision 2, stage 2), 22 December 2026
+
+Reserve `10490_payroll_txn_submission_transfer_check`, journal index `13890`, timestamp `1795495010490`, SQL SHA-256
+`b79fd837253fa9c541a638d0676452717fa0715155e80bd1cffaff4af94f2d81`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on the stage 1 branch, whose journal ends at `10480_payroll_txn_submission_config` (index
+`13880`), and never installed before it: a lower number arriving after a higher one is applied would be silently skipped.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner (the owner of the 10180 tables).
+
+New tables `payroll_txn_submission_check` and `payroll_txn_submission_check_line` (row security and grants; the company's
+payroll administrators only). `payroll_txn_submission` gains `rest_closed_at` and the status `transfer_failed`;
+`payroll_txn_submission_line` gains `closed_reason`, `closed_by` and `closed_at` and a partial index on `txn_id`; the
+history gains three actions. One `bulk_job_kind` row (`payroll_txn_submission_check`), so the worker must carry the new
+code before a check is started. Three definers (`app.payroll_txn_own_logins`, `app.payroll_txn_submission_jobs`,
+`app.payroll_txn_submission_removed`); the submission and row guards and the possible-duplicates definer are restated in
+place. Every new column is NULL on existing rows, no row is written, and no
+existing payroll table changes. The two CHECK lists only gain values, so the re-added constraints hold for every existing
+row; each scan reads this item's own tables. A transfer started by the previous web code has no check behind it: the
+new worker writes nothing to payroll for it, the submission reads Transfer Failed, and HR checks and transfers it from the
+new page. This entry carries no deployment authority.
+
+# Payroll: Transaction Submission configurations, Master Persons and payroll cycle (board 6e7d2d2f, plan revision 2, stage 1), 22 December 2026
+
+Reserve `10480_payroll_txn_submission_config`, journal index `13880`, timestamp `1795495010480`, SQL SHA-256
+`5bf58b84228a686fa7ee41f206dddfbe3080458c15b14e9488e4bb9b52c996f5`. PROVISIONAL: the number is to be confirmed by the
+release coordinator (10420 to 10470 are reserved for other pull requests that go in before this one; they are not in this
+journal yet). Built on main `411b8dc50a` and brought up to date with main `5a4d9d12aa`, whose journal ends at
+`10410_leave_half_day_both_edges` (index `13810`). Every lower five-digit migration that ships must reach an installation
+before this one, since a lower number arriving after a higher one is applied would be silently skipped.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner (the owner of the 10180 tables).
+
+New tables `payroll_txn_submission_config`, `…_config_pay_item`, `…_config_master` and `…_config_use`, each with row
+security and grants. `payroll_txn_submitter_grant` gains `config_id`: existing grants of one company with the same Pay
+Items become one configuration with a neutral name, every grant keeps its row, company and active flag, and the column is
+then NOT NULL with a new unique key (tenant, configuration, login, company). Submissions already sent are recorded in
+`…_config_use` under the configuration their submitter's grant became, so a configuration with earlier submissions cannot
+be deleted. `payroll_txn_submission` gains a nullable `payroll_cycle_id` (NULL = the regular payroll, as every earlier row). The backfill reads and writes only this item's own
+10180 tables; `payroll_txn_submitter_pay_item` is copied, kept and no longer read. No existing payroll table changes
+(`payroll_cycle` gains only an incoming foreign key).
+
+`app.payroll_txn_review_company_ids()` now answers the companies whose payroll the caller administers (owner, 22 December
+2026: every payroll administrator reviews; the reviewer rows only decide who is notified). The submission and row guards,
+the employee lookup, the reference counter and the notice recipients are restated in place. While the previous web code is
+still serving it can read, submit, review and transfer as before; only its settings page cannot save a person's access (it
+does not name a configuration, and its upsert names the replaced unique key), and that save fails without changing anything.
+The release coordinator decides whether that is acceptable for a zero-downtime release (owner rule of 15 November 2026 on
+breaking migrations). This entry carries no deployment authority.
+
 # Shift: overtime time windows end on a chosen date (board cd72cebb, stage 1), 22 December 2026
 
 Reserve `10470_shift_ot_window_retirement`, journal index `13870`, timestamp `1795495010470`, SQL SHA-256

@@ -274,9 +274,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const {principals,allowed,scopeIds,viewer,letterDestinations,rewardDestinations,onboardingNav,onboardingQueue,scopedLifecycleNavigation,
     offboardingPostingsAccess,launcher,assistantAccess,privateCaseHandler,recruitmentTeam,referralPortal,identityEmailAvailable,
     performanceAdminPath,lifecycleInbox,noticePopup}=frame;
-  // 6e7d2d2f — Payroll › Transaction Submission: payroll administrators, and a login with an active submitter grant or a
-  // reviewer row (the cached menu profile's one navigation statement, core/shell-navigation-access.ts). Pages recheck.
-  const payrollSubmissionAccess=isModuleEnabledOrFalse(session,'payroll')&&(canManagePayroll(session)||frame.shellAccess.payrollSubmissionAvailable===true);
+  // 6e7d2d2f — two entries: Payroll › Transaction Submission (HR review) for payroll administrators, and Payroll › My
+  // Payroll Transaction Submission for a login with something of its own there (the cached menu profile's one navigation
+  // statement, core/shell-navigation-access.ts). Pages recheck.
+  const payrollSubmissionAccess=isModuleEnabledOrFalse(session,'payroll')&&canManagePayroll(session);
+  const myPayrollSubmissionAccess=isModuleEnabledOrFalse(session,'payroll')&&frame.shellAccess.myPayrollSubmissionAvailable===true;
   const {accessConfigurationAvailable,workforceAvailable,onboarded,peopleGeneralConfigurable,supportDeskAvailable}=frame.shellAccess;
   // Dev identity switcher: developers, plus the gated consultant demo (ALLOW_DEMO_SESSION; see lib/demo-mode).
   const showDevSwitcher = demoSwitcherEnabled();
@@ -384,6 +386,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               supportDeskAccess={supportDeskAvailable===true}
               referralPortal={referralPortal}
               payrollSubmissionAccess={payrollSubmissionAccess}
+              myPayrollSubmissionAccess={myPayrollSubmissionAccess}
               // 82748f92 — the People › Settings General search alias only (command bar). Same function as the page guard.
               canConfigurePeopleGeneral={peopleGeneralConfigurable===true}
               defaultCollapsed={railCollapsed}

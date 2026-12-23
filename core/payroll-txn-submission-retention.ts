@@ -4,7 +4,7 @@
  * cron line, scheduled service or worker job is needed.
  *
  * A submission is due when both its last change and its payroll month are more than seven years before today (the HR
- * date, lib/hr-date.ts). Its rows, row versions and attachments are deleted, and its header keeps only what identifies
+ * date, lib/hr-date.ts). Its rows, row versions, attachments and check before transfer are deleted, and its header keeps only what identifies
  * it (reference, company, month, status, dates) with the description, decision reason and submitter name blanked and
  * purged_at set. The header stays because its history rows (payroll_txn_submission_action) follow the audit retention
  * rule, not this one, and refer to it. Individual Transaction rows written by a transfer are payroll records and are
@@ -43,6 +43,13 @@ export async function sweepPayrollTxnSubmissionRetention(ctx: SessionContext, ru
           delete from payroll_txn_submission_line_version v where v.submission_id in (select id from due) returning 1
         ), files as (
           delete from payroll_txn_submission_attachment a where a.submission_id in (select id from due) returning 1
+        ), checks as (
+          -- The check before transfer: its rows go with the submission's own (foreign key), its header with the rest here.
+          delete from payroll_txn_submission_check k where k.submission_id in (select id from due) returning 1
+        ), masters as (
+          -- The configurations it was sent under stay on record; the people named on them at the time do not.
+          update payroll_txn_submission_config_use u set masters = coalesce((select jsonb_agg(m - 'name') from jsonb_array_elements(u.masters) m), '[]'::jsonb)
+          where u.submission_id in (select id from due)
         ), headers as (
           update payroll_txn_submission x set purged_at = now(), description = null, decision_reason = null, submitter_name = null
           from due where x.id = due.id returning x.id

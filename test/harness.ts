@@ -153,6 +153,9 @@ const ALL_TABLES = [
   // 6e7d2d2f (10180) — Payroll Transaction Submission: grants, reviewers, submissions and their children, listed explicitly.
   'payroll_txn_submission_action', 'payroll_txn_submission_attachment', 'payroll_txn_submission_line_version', 'payroll_txn_submission_line',
   'payroll_txn_submission', 'payroll_txn_submitter_pay_item', 'payroll_txn_submitter_grant', 'payroll_txn_submission_reviewer',
+  // 6e7d2d2f (10480) — the configurations that give access, and which of them a submission was sent under.
+  'payroll_txn_submission_check_line', 'payroll_txn_submission_check',
+  'payroll_txn_submission_config_use', 'payroll_txn_submission_config_pay_item', 'payroll_txn_submission_config_master', 'payroll_txn_submission_config',
   // 6e7d2d2f (10210) — a company's monthly cut-off day for Transaction Submissions.
   'payroll_txn_submission_setting',
   // AI-native P1-6 (10270) — an AI Centre team's autonomy choice and its people.
