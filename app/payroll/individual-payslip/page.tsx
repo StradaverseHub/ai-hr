@@ -1,6 +1,8 @@
 import { recordPayrollAccess } from '@/core/payroll-audit/access-log';
 import { NetPayBand, PayslipBlock as Block, PayslipInformation as Info, PayslipRow as Row } from '@/components/payslip-sections';
 import {PayslipCompanyLogo} from '@/components/payslip-company-logo';
+import {OvertimeLimitSplitDetails} from '@/components/overtime-limit-split';
+import {payslipOvertimeMonthlyLimit} from '@/lib/overtime-monthly-limit';
 import { isRecordedEmployerContribution, payslipConfiguredContributions } from '@/core/payslip-configured-contributions';
 import { selectPayslipInformation, payslipInformationData } from '@/core/payslip-information';
 import { payslipInformationLabels } from '@/lib/payslip-information-labels';
@@ -487,6 +489,7 @@ export default async function IndividualPayslipPage({
   const employerPeriodTotals = row ? sumPayslipEmployerPeriodTotals(ytdRows,row.payPeriod) : null;
 
   const b = row ? deriveHistoryBreakdown(row, sourceTxns) : null;
+  const overtimeLimit = row ? payslipOvertimeMonthlyLimit(row.statutory) : null;
   const quantityFor = (line:{ detail?: {qty:number;unit:string|null}|null; inputQuantity?: {qty:number;unit:string|null} }) => {
     const q=line.detail ?? line.inputQuantity;
     // 0f4f9b77 — the same unit words as the History panel and the PDF, Minutes included (payItemQuantityUnitWord).
@@ -810,6 +813,8 @@ export default async function IndividualPayslipPage({
                 <span className="text-right tabular-nums">{rm(l.amount)}</span>
               </p>
             );})}
+            {/* e51a0471 — the split at the monthly overtime limit this payslip recorded. */}
+            {overtimeLimit && <div className="ps-3"><OvertimeLimitSplitDetails limit={overtimeLimit} /></div>}
             {b.otConvertAmount > 0 && (
               <Row
                 label={tSlip('otConverted', { item: (b.st.otConvert?.name ?? '') })}

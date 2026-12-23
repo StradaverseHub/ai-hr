@@ -9742,7 +9742,8 @@
         "MISSING_SALARY": "Missing salary information",
         "EMPTY_SELECTION": "No employees from the explicit selection belong to this [[legalEntity.oneLower]] for the selected period. No whole-[[legalEntity.oneLower]] run was created.",
         "INVALID_SELECTION": "The employee selection is stale or outside the selected [[legalEntity.otherLower]] and period. Review the selection; no run was created.",
-        "DRAFT_REQUIRES_REGULAR": "Save as draft requires an active Regular payroll cycle."
+        "DRAFT_REQUIRES_REGULAR": "Save as draft requires an active Regular payroll cycle.",
+        "OVERTIME_LIMIT": "The overtime above the monthly limit cannot be paid as it is set up"
       },
       "resumeStep1Note": "You are reviewing a draft payroll process. Its [[legalEntity.oneLower]], pay period and payroll cycle are fixed — continue to review or amend the employee selection. To change the period or [[legalEntity.oneLower]], delete this draft from the Payroll Process listing and create a new run.",
       "stepValidation": "Payroll Validation",
@@ -13046,6 +13047,42 @@
       "sentUnder": "Sent under",
       "sentUnderHelp": "The configuration, Master Persons and Pay Items that applied when it was sent.",
       "sentUnderRound": "Round {round}"
+    },
+    "overtimeLimit": {
+      "title": "Overtime, {from} to {to}",
+      "overtime": "Overtime",
+      "hours": "Hours",
+      "payItem": "Pay item",
+      "within": "Working day, within the limit",
+      "above": "Working day, above the limit",
+      "worked": "Working day overtime worked",
+      "notCounted": "Not counted",
+      "day": {
+        "off": "Off day",
+        "rest": "Rest day",
+        "publicHoliday": "Public holiday",
+        "replacementHoliday": "Replacement holiday",
+        "holiday": "Holiday"
+      },
+      "earlier": "{hours} hours of this period were already taken by an earlier payroll run ({periods}). They count first.",
+      "countedFrom": "Counted from {date}, the employee's first day with this [[legalEntity.oneLower]] in the period.",
+      "howSplit": "How the hours are split",
+      "date": "Date",
+      "dayWorked": "Worked",
+      "runningTotal": "Running total",
+      "dayWithin": "Within the limit",
+      "dayAbove": "Above the limit",
+      "crossing": "The day that crosses {limit} hours is split. Each hour is paid once. The attendance record still shows {hours} hours for {date}.",
+      "eachOnce": "Each hour is paid once. The attendance records are not changed.",
+      "summary": "Overtime limit: {within} hours within, {above} hours above",
+      "draftTitle": "Overtime above the monthly limit",
+      "draftHint": "The hours above the limit are paid under another pay item. Open an employee to see the split day by day.",
+      "refusal": {
+        "item": "Overtime above the monthly limit is paid under {item}, but that pay item is archived, no longer prices overtime hours, or no longer has the EPF, SOCSO and PCB settings of overtime. Correct the pay item, then try again.",
+        "dayLength": "Overtime above the monthly limit is paid under {item}, which is priced by the day, but the Overtime Pattern does not say how many minutes one working day has. Give the pay item a rate per hour, or complete the Overtime Pattern and recalculate the attendance, then try again.",
+        "floor": "The overtime of {employee} on {date} is below the legal minimum: part of it is above the monthly limit and {item} pays too little for it. Review the rate of that pay item, then try again.",
+        "changed": "The hours above the monthly overtime limit changed after this run was processed, for {n, plural, one {# employee} other {# employees}}: {names}. Reprocess them, then close again."
+      }
     }
   },
   "admin": {
@@ -20007,7 +20044,8 @@
         "down": "Round down",
         "nearest": "Nearest ringgit"
       },
-      "roundingHint": "Statutory contribution rounding always follows its own legislated rules and is unaffected."
+      "roundingHint": "Statutory contribution rounding always follows its own legislated rules and is unaffected.",
+      "otScheduleLimitHint": "Max overtime hours is checked only for employees with overtime calculated by an Overtime Pattern. It is not applied where their Schedule Group limits working-day overtime (Attendance > Settings > Schedule > Overtime): that limit is used instead, and the other settings here still apply."
     },
     "createNewPolicy": "Create new policy",
     "fieldCode": "Policy code",
@@ -34701,7 +34739,8 @@
         "autoMethod": "Auto approval method",
         "rounding": "Duration rounding",
         "backdate": "Overtime backdate limit",
-        "calculationRules": "Calculation Rules"
+        "calculationRules": "Calculation Rules",
+        "monthlyLimit": "Working-day overtime limit"
       },
       "days": {
         "normal": "Normal Day",
@@ -34711,7 +34750,9 @@
         "replacementHoliday": "Replacement Public Holiday"
       },
       "backdateDays": "{count, plural, one {# day} other {# days}}",
-      "fromPatterns": "From the matching Overtime Pattern"
+      "fromPatterns": "From the matching Overtime Pattern",
+      "monthlyLimitValue": "{hours} hours, then {item}",
+      "payItemUnavailable": "a pay item that is not available"
     },
     "positionSearch": "Search positions",
     "loadMorePositions": "Load more positions",
@@ -47236,7 +47277,23 @@
     "savedExcept": "Saved. It starts on {date}. {n, plural, one {# [[legalEntity.oneLower]] keeps its} other {# [[legalEntity.otherLower]] keep their}} change that was already scheduled.",
     "savedNotCovered": "Saved. It starts on {date}. Not covered, because no active Overtime Pattern there has Calculation Rules: {names}.",
     "createdNotCovered": "The Overtime Setting does not cover: {names}. No active Overtime Pattern there has Calculation Rules.",
-    "namesMore": "{names} and {n} more"
+    "namesMore": "{names} and {n} more",
+    "limitTitle": "Limitation of Overtime Work",
+    "limitEnable": "Limit working-day overtime",
+    "limitEnableHint": "Rest day, off day and public holiday overtime is not counted.",
+    "limitHours": "The maximum is <hours></hours> hours of overtime per employee in any one month.",
+    "limitHoursLabel": "Maximum overtime hours in one month",
+    "limitHoursHint": "Counted over the [[legalEntity.oneLower]]'s overtime cut-off period, for example 26-Nov-2026 to 25-Dec-2026.",
+    "limitItem": "If exceed maximum, convert overtime into",
+    "limitItemChoose": "Choose a pay item",
+    "limitItemHint": "Lists the pay items that can price overtime hours. One must be chosen before you can save. A pay item with a Formula ID receives the total hours above the maximum once for each employee.",
+    "limitItemUnfit": "{item} (cannot be chosen here)",
+    "limitItemUnavailable": "Pay item not available",
+    "limitItemStopped": "{item} can no longer take overtime above the maximum for every [[legalEntity.oneLower]] here. Correct the pay item or choose another one. Until then, Payroll stops when an employee passes the maximum.",
+    "limitManual": "The limit works only with Auto. With Manual, overtime is entered by hand in Payroll and is not limited.",
+    "limitStarts": "A saved limit starts with the first overtime cut-off period that begins after you save. Periods already running, and closed payroll, keep the rule they started with.",
+    "limitItemRefused": "{item} cannot take the overtime above the maximum for: {names}. The pay item must price hours or days, or be an Overtime item with a Formula ID, and have the same EPF, SOCSO and PCB settings as overtime.",
+    "limitItemDayLength": "{item} is priced by the day, but an active Overtime Pattern does not say how many minutes one working day has, for: {names}. Choose a pay item priced by the hour, or complete the Overtime Pattern first."
   },
   "attendanceOnBehalf": {
     "requestTitle": "Request On Behalf",

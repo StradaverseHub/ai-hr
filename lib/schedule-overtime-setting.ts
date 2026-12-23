@@ -10,8 +10,8 @@
  * 94b2edd0 — the calculation rules (Before/After Shift, Split at Midnight, Offset by Lateness, Rounding) and the choice of
  * pattern per day type left this section: they are each Overtime Pattern's Calculation Rules. A company that has not been
  * switched over still holds its own; they are shown as saved (ScheduleOvertimeOwnRules), never edited here. */
-import {ATTENDANCE_POLICY_BACKDATE_LIMIT_MAX_DAYS,ATTENDANCE_POLICY_DAY_CLASSES,attendanceGroupPolicyCalculationRules,validateAttendanceGroupPolicyV2,
- type AttendanceGroupPolicy,type AttendanceGroupPolicyV2,type AttendancePolicyDayClass,type StoredAttendanceGroupPolicy} from './attendance-group-policy';
+import {ATTENDANCE_POLICY_BACKDATE_LIMIT_MAX_DAYS,ATTENDANCE_POLICY_DAY_CLASSES,ATTENDANCE_POLICY_MONTHLY_LIMIT_MAX_MINUTES,attendanceGroupPolicyCalculationRules,validateAttendanceGroupPolicyV2,
+ type AttendanceGroupPolicy,type AttendanceGroupPolicyV2,type AttendancePolicyDayClass,type AttendancePolicyMonthlyLimit,type StoredAttendanceGroupPolicy} from './attendance-group-policy';
 import type {OvertimePatternCalculationRules} from './overtime-pattern-calculation-rules';
 
 export const SCHEDULE_OVERTIME_AUTO_METHODS=['intersect','actual','preApproved'] as const;
@@ -26,7 +26,21 @@ export type ScheduleOvertimeSetting={
  days:Record<AttendancePolicyDayClass,ScheduleOvertimeDayLimits>;
  /** Overtime Backdate Control: off, or a whole number of days from 1 to 365 (null iff off). */
  backdateControl:boolean;backdateDays:number|null;
+ /** e51a0471 — Limitation of Overtime Work. Absent: no limit. */
+ monthlyLimit?:AttendancePolicyMonthlyLimit;
 };
+/** The number of hours the limit box starts with once it is ticked, and the most it accepts (the hours in 31 days). */
+export const SCHEDULE_OVERTIME_LIMIT_DEFAULT_HOURS='104';
+export const SCHEDULE_OVERTIME_LIMIT_MAX_HOURS=ATTENDANCE_POLICY_MONTHLY_LIMIT_MAX_MINUTES/60;
+/** Typed hours (up to two decimals) as minutes, exactly: a hundredth of an hour is six tenths of a minute. Null when it is
+ * not a plain positive figure of at most the hours in 31 days. */
+export function scheduleOvertimeLimitMinutes(text:string):number|null{
+ const match=/^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(text.trim());if(!match)return null;
+ const hundredths=Number(match[1])*100+Number((match[2]??'').padEnd(2,'0'));
+ return hundredths>0&&hundredths<=SCHEDULE_OVERTIME_LIMIT_MAX_HOURS*100?hundredths*6/10:null;
+}
+/** Saved minutes back as the hours that were typed: '104', '104.5', '104.33'. */
+export const scheduleOvertimeLimitHours=(minutes:number)=>String(Math.round(minutes*100/60)/100);
 /** What a company that is not switched over still holds in its own setting. */
 export type ScheduleOvertimeOwnRules={rules:OvertimePatternCalculationRules;patternVersionIds:Record<AttendancePolicyDayClass,string|null>};
 const noLimits=()=>Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,{minimumMinutes:0,maximumMinutes:null}])) as ScheduleOvertimeSetting['days'];
@@ -40,7 +54,7 @@ export function scheduleOvertimeSettingFromPolicy(policy:StoredAttendanceGroupPo
   // A disabled stored policy is Manual: it creates no attendance overtime.
   approval:ot.enabled&&ot.approval==='auto'?'auto':'manual',autoMethod:ot.autoMethod,
   days:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,{minimumMinutes:ot.days[key].minimumMinutes,maximumMinutes:ot.days[key].maximumMinutes}])) as ScheduleOvertimeSetting['days'],
-  backdateControl:backdateDays!==null,backdateDays};
+  backdateControl:backdateDays!==null,backdateDays,...(ot.monthlyLimit?{monthlyLimit:{...ot.monthlyLimit}}:{})};
 }
 export const scheduleOvertimeOwnRules=(policy:AttendanceGroupPolicy):ScheduleOvertimeOwnRules=>({rules:attendanceGroupPolicyCalculationRules(policy),
  patternVersionIds:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,policy.overtime.days[key].patternVersionId])) as ScheduleOvertimeOwnRules['patternVersionIds']});
@@ -75,12 +89,23 @@ export function parseScheduleOvertimeSetting(fd:FormData):ScheduleOvertimeSettin
   if(maximumMinutes!==null&&minimumMinutes>maximumMinutes)throw new Error('Minimum overtime minutes cannot be more than the maximum for the same day type.');
   return [key,{minimumMinutes,maximumMinutes}];
  })) as ScheduleOvertimeSetting['days'];
+ // e51a0471 — the limit's hours and pay item count only while its box is ticked. Whether the pay item fits every company of the
+ // save is the writer's check (core/attendance-overtime-setting.ts); a missing one is refused here.
+ let monthlyLimit:AttendancePolicyMonthlyLimit|undefined;
+ if(on('otMonthlyLimit')){
+  const maximumMinutes=scheduleOvertimeLimitMinutes(String(fd.get('otMonthlyLimitHours')??''));
+  if(maximumMinutes===null)throw new Error(`Enter the maximum overtime hours in one month: more than 0, at most ${SCHEDULE_OVERTIME_LIMIT_MAX_HOURS}, with up to two decimals.`);
+  const excessPayItemId=String(fd.get('otExcessPayItem')??'').trim().toLowerCase();
+  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(excessPayItemId))throw new Error('Choose the pay item for overtime above the monthly maximum.');
+  monthlyLimit={maximumMinutes,excessPayItemId};
+ }
  // An unticked control drops any stale day count.
- return {allowBackdatedWithoutClock:on('otAllowBackdated'),approval,autoMethod:autoMethod as ScheduleOvertimeSetting['autoMethod'],days,backdateControl,backdateDays};
+ return {allowBackdatedWithoutClock:on('otAllowBackdated'),approval,autoMethod:autoMethod as ScheduleOvertimeSetting['autoMethod'],days,backdateControl,backdateDays,
+  ...(monthlyLimit?{monthlyLimit}:{})};
 }
 /** The stored policy for one company: version 2, with no calculation rule and no pattern choice. Clock pairing and grace are
  * not part of this section: they carry forward from the company's saved revision, or start from the group's own grace periods.
- * The backdate limit is this save's own choice, never carried forward; off writes no key at all. */
+ * The backdate limit and the monthly limit are this save's own choices, never carried forward; off writes no key at all. */
 export function scheduleOvertimeSettingPolicy(setting:ScheduleOvertimeSetting,base:{previous:StoredAttendanceGroupPolicy|null;
  lateGraceMinutes:number;earlyGraceMinutes:number}):AttendanceGroupPolicyV2{
  return validateAttendanceGroupPolicyV2({version:2,
@@ -88,5 +113,5 @@ export function scheduleOvertimeSettingPolicy(setting:ScheduleOvertimeSetting,ba
    earlyGraceMinutes:Math.max(0,Math.trunc(base.earlyGraceMinutes)),skipLatenessIfIncomplete:false},
   overtime:{enabled:setting.approval==='auto',allowBackdatedWithoutClock:setting.allowBackdatedWithoutClock,approval:setting.approval,autoMethod:setting.autoMethod,
    days:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,{...setting.days[key]}])),
-   ...(setting.backdateControl?{backdateLimitDays:setting.backdateDays}:{})}},4320);
+   ...(setting.backdateControl?{backdateLimitDays:setting.backdateDays}:{}),...(setting.monthlyLimit?{monthlyLimit:{...setting.monthlyLimit}}:{})}},4320);
 }

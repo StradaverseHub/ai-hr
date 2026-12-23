@@ -72,6 +72,9 @@ const BOUNDARIES = [
   'core/payroll-individual-txn',
   // Pack-local entry pricing is private too; outside callers still use the service facade.
   'packs/payroll/individual-calculation',
+  // Board e51a0471 — the monthly overtime limit: the split and the pay item owner, consumed through the facade.
+  'packs/payroll/overtime-limit',
+  'packs/payroll/overtime-excess-pay-items',
   'core/payroll-run-group',
   'core/payroll-view',
   'core/payroll-readiness',

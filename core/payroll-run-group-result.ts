@@ -7,6 +7,7 @@
 import { PayItemFormulaRepriceError } from '../lib/pay-item-reprice-error';
 import { NonCashBenefitConfigurationError } from '../localization/noncash-benefits';
 import { overtimeHeldOf, type OvertimeHeld } from '../lib/overtime-held';
+import { overtimeLimitRefusalOf, type OvertimeLimitRefusal } from '../lib/overtime-monthly-limit';
 /** Machine-stable failure reasons the result page renders as friendly, localized text. */
 export type RunGroupReasonCode =
   | 'PERIOD_ALREADY_PROCESSED'
@@ -36,6 +37,8 @@ export type RunGroupReasonCode =
   | 'TRANSACTION_AFTER_LEAVING'
   // cd72cebb — overtime days Payroll cannot use yet (a request still waiting, incomplete facts); `overtimeHeld` names them.
   | 'OVERTIME_HELD'
+  // e51a0471 — overtime above the monthly limit cannot be paid as set up; `overtimeLimit` names the pay item (and the day).
+  | 'OVERTIME_LIMIT'
   | 'SYSTEM_VALIDATION_ERROR'
   | 'EMPTY_SELECTION'
   | 'INVALID_SELECTION'
@@ -97,6 +100,8 @@ export type CompanyOutcome = {
   transactionFailure?: PayrollTransactionFailure;
   /** cd72cebb — set with OVERTIME_HELD: the first employees and dates, and how many more. */
   overtimeHeld?: OvertimeHeld;
+  /** e51a0471 — set with OVERTIME_LIMIT. */
+  overtimeLimit?: OvertimeLimitRefusal;
   historicalTaxPeriod?: string;
   /** Organization Module (361e3b15) — on an INVALID_CYCLE failure, the run TYPE that had no active cycle in
    *  this company, so the result page can name the company AND the missing cycle type (not a bare "no cycle"). */
@@ -145,6 +150,7 @@ export function reasonForError(message: string): RunGroupReasonCode {
 export function reasonForPayrollError(error: unknown): RunGroupReasonCode {
   if (transactionFailureForPayrollError(error)) return 'TRANSACTION_AFTER_LEAVING';
   if (overtimeHeldOf(error)) return 'OVERTIME_HELD';
+  if (overtimeLimitRefusalOf(error)) return 'OVERTIME_LIMIT';
   if (error instanceof Error && error.name === 'TaxSelectionError' && 'code' in error) {
     const codes = {confirmation_required:'TAX_SELECTION_CONFIRMATION_REQUIRED',invalid_scheme:'TAX_SELECTION_INVALID_SCHEME',citizenship_unknown:'TAX_SELECTION_CITIZENSHIP_UNKNOWN',not_resident:'TAX_SELECTION_NOT_RESIDENT'} as const;
     if (typeof error.code === 'string' && Object.hasOwn(codes, error.code)) return codes[error.code as keyof typeof codes];

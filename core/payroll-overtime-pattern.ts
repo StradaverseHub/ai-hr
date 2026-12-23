@@ -20,7 +20,7 @@ import { assertStatutory } from './company-tier';
 import { resolveAssignedPolicy } from './payroll-policy';
 import { deriveIndividualTxnAmountTx } from './pay-components';
 import { isDatabaseError } from '../lib/db-error';
-import { overtimeFormulaAmountCents, overtimeFormulaInputText, overtimeFormulaPostedQuantity, overtimePayItemPricing, overtimePostedQuantity } from './overtime-pattern-pay-item';
+import { overtimeFormulaAmountCents, overtimeFormulaInputText, overtimeFormulaPostedQuantity, overtimePayItemPricing, overtimePayItemTreatmentMatches, overtimePostedQuantity } from './overtime-pattern-pay-item';
 import { priceOvertimeFormulaQuantityTx } from '../packs/payroll/individual-calculation';
 import { lockPayComponentCatalogReadTx } from './pay-component-catalog-lock';
 import { payComponentAppliesToCompany } from '../lib/pay-component-company';
@@ -30,6 +30,8 @@ import { employedByCompanyDuring, provenCompanyDatesTx } from './employment-comp
 import { payrollExcludedDaysTx } from './payroll-exclusion';
 import { payrollDaysOutsideTenureTx } from './payroll-employment-eligibility';
 import { EXCLUDE_TOIL_BANKED_DAYS, collectableCycleIds, prefillOvertimeFromAttendanceTx, resolveBatchScopeFilter, resolveEmploymentOvertimeWindowTx, resolveEmploymentOvertimeWindowsTx, type BatchScope } from './payroll';
+import { applyOvertimeMonthlyLimitsTx, overtimeFloorErrorTx, type OvertimeLineCounting } from '../packs/payroll/overtime-limit';
+import type { OvertimeLimitRefusal, OvertimeMonthlyLimitEvidence } from '../lib/overtime-monthly-limit';
 import { OVERTIME_HELD_SHOWN, clipHeldName, overtimeHeldMessage, type OvertimeHeld } from '../lib/overtime-held';
 
 /** Shared policy configuration precedes a batch lock; source locking remains the transfer
@@ -52,7 +54,8 @@ const SAFE: Record<OvertimePayrollErrorCode,string> = {
 /** `detail` (board 11feba6f): a refusal that names the employee and day it is about; the code, and so every caller's
  * handling, is unchanged. Without it the message is the code's safe sentence, exactly as before. */
 /** `held` (board cd72cebb): the days an 'unavailable' refusal is about, for a screen that shows them in its own language. */
-export class OvertimePayrollError extends Error { constructor(readonly code:OvertimePayrollErrorCode,detail?:string,readonly held?:OvertimeHeld){super(detail??SAFE[code]);this.name='OvertimePayrollError';} }
+/** `limit` (board e51a0471): what a refusal about the monthly overtime limit is about, for a screen that says it in its own language. */
+export class OvertimePayrollError extends Error { constructor(readonly code:OvertimePayrollErrorCode,detail?:string,readonly held?:OvertimeHeld,readonly limit?:OvertimeLimitRefusal){super(detail??SAFE[code]);this.name='OvertimePayrollError';} }
 function fail(code:OvertimePayrollErrorCode):never{throw new OvertimePayrollError(code);}
 const round2=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 function uuid(v:string){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))fail('invalid');return v;}
@@ -131,21 +134,30 @@ export type PayrollOvertimePatternLine={sourceId:string;calculationId:string;for
   * range's own Convert Unit, and the saved formula revision that priced its group. Rate lines never carry it, so they stay
   * byte-identical. The payslip shows the quantity beside the line (core/payroll.ts). */
  posted?:OvertimeFormulaPosting;
+ /** e51a0471 — present only on a line cut at the Schedule Group's monthly limit: which part it is, and the recorded line it
+  * came from. `evidence` stays that recorded line, whole. */
+ monthlyLimit?:{part:'within'|'above';lineId:string};
  evidence:OvertimeLine|{bindingKind:'attendanceFormula';formulaBindingId:string;resultId:string;revisionId:string;mapping:{earningItemId:string;currency:string};quantity:string;unit:string;rate:string|null;sourceHash:string;allocation:{date:string;physicalMinutes:number;countedMinutes:number;amountMinorUnits:string}}};
 export type OvertimeFormulaPosting={pricing:'formula_builder';unit:'minutes'|'hours'|'days';numerator:string;denominator:string;formulaId:string;formulaRevisionId:string};
-export type PayrollOvertimePatternCash={lines:PayrollOvertimePatternLine[];byEmployment:Map<string,PayrollOvertimePatternLine[]>};
+export type PayrollOvertimePatternCash={lines:PayrollOvertimePatternLine[];byEmployment:Map<string,PayrollOvertimePatternLine[]>;
+ /** e51a0471 — the split at the monthly limit, per employee under one. Absent when nobody in the run is. */
+ monthlyLimits?:Map<string,OvertimeMonthlyLimitEvidence>};
 
 /** Board 948d1662 — lines of one calculation before quantity pricing, with the per-date floor checks that run on the
  * priced amount. A quantity line's amountMinorUnits is '0' until priceQuantityLinesTx fills it. `quantities` holds each
  * quantity line's exact quantity in the unit its Pay Item prices (b6acf424: converted when the range unit differs) or,
  * for a Formula ID item (c6abbfa9), in the range's own Convert Unit, never converted. */
-type PostedQuantity={pricing:'rate';unit:'hours'|'days';value:Rational}|{pricing:'formula_builder';unit:'minutes'|'hours'|'days';value:Rational};
-type PreparedOvertimeLines={lines:PayrollOvertimePatternLine[];floors:{keys:string[];minimumMinor:number}[];quantities:Map<string,PostedQuantity>};
+export type PostedQuantity={pricing:'rate';unit:'hours'|'days';value:Rational}|{pricing:'formula_builder';unit:'minutes'|'hours'|'days';value:Rational};
+export type PreparedOvertimeLines={lines:PayrollOvertimePatternLine[];floors:{keys:string[];minimumMinor:number}[];quantities:Map<string,PostedQuantity>;
+ /** e51a0471 — what the monthly limit needs to know of each line; never stored. */
+ counting:Map<string,OvertimeLineCounting>};
 type Rational={n:bigint;d:bigint};
 const rgcd=(a:bigint,b:bigint):bigint=>{while(b){const c=a%b;a=b;b=c;}return a<BigInt(0)?-a:a;};
 const rat=(n:bigint,d:bigint):Rational=>{const g=rgcd(n,d)||BigInt(1);return {n:n/g,d:d/g};};
 const radd=(a:Rational,b:Rational)=>rat(a.n*b.d+b.n*a.d,a.d*b.d);
-const lineKey=(l:PayrollOvertimePatternLine)=>l.settlementId+':'+l.lineId;
+/** One line's identity within a run: its claim and its line. */
+export const overtimeLineKey=(l:Pick<PayrollOvertimePatternLine,'settlementId'|'lineId'>)=>l.settlementId+':'+l.lineId;
+const lineKey=overtimeLineKey;
 /** c6abbfa9 — one Formula ID group (one employment, Pay Item and Convert Unit in this run) priced ONCE by the Formula
  * Builder entry-pricing owner with Input = the exact group quantity (to the formula language's 12 decimals) in the range's
  * own unit. The group's latest overtime date is the work date. Every member line records what it posted and the formula
@@ -202,7 +214,7 @@ async function priceQuantityLinesTx(tx:Tx,ctx:SessionContext,batch:typeof payrol
  const byKey=new Map(lines.map(line=>[lineKey(line),line]));
  for(const {floors}of prepared)for(const floor of floors){
   const amount=floor.keys.reduce((sum,key)=>{const line=byKey.get(key);if(!line)fail('unavailable');return sum+minorNumber(line.amountMinorUnits);},0);
-  if(amount<floor.minimumMinor)fail('statutoryFloor');
+  if(amount<floor.minimumMinor)throw await overtimeFloorErrorTx(tx,floor.keys.map(key=>byKey.get(key)!));
  }
  return lines;
 }
@@ -306,7 +318,7 @@ async function pricedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:ty
 }
 async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:typeof payrollBatch.$inferSelect,settlementId:string):Promise<PreparedOvertimeLines>{
  const bound=await boundCalculationTx(tx,ctx,r),calculationId=bound.calculationId;
- type Allocation={sequence:number;date:string;dayType:'workday'|'rest_day'|'holiday';minutes:OvertimeExact;amountMinorUnits:string;lines:OvertimeLine[];dayMinutes:string|null};
+ type Allocation={sequence:number;date:string;dayType:'workday'|'rest_day'|'holiday';dayClass:OvertimeLineCounting['dayClass'];minutes:OvertimeExact;amountMinorUnits:string;lines:OvertimeLine[];dayMinutes:string|null};
  const allocations:Allocation[]=[];
  const currency=bound.kind==='policy'?bound.contract.currency:bound.evaluation.currency;
  if(bound.kind==='policy'){
@@ -314,7 +326,7 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
    const minutes=attendancePolicyStoredPartCount(part);if(minutes===null)fail('unavailable');if(!minutes)continue;
    if(!['workday','rest_day','holiday'].includes(part.moneyDay))fail('unavailable');
    const lines=bound.contract.lines.filter(row=>row.partSequence===sequence).map(row=>row.line);
-   allocations.push({sequence,date:part.calendarDate,dayType:part.moneyDay as Allocation['dayType'],
+   allocations.push({sequence,date:part.calendarDate,dayType:part.moneyDay as Allocation['dayType'],dayClass:part.dayClass,
     minutes:{unit:'minutes',numerator:String(minutes),denominator:'1'},
     amountMinorUnits:lines.reduce((n,line)=>n+BigInt(line.amountMinorUnits),BigInt('0')).toString(),lines,dayMinutes:bound.dayMinutes[sequence]});
   }
@@ -322,6 +334,7 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
   const day=bound.fresh.input.facts.dayType;
   if(day?.state!=='known'||typeof day.value!=='string'||!['workday','rest_day','holiday'].includes(day.value))fail('unavailable');
   allocations.push({sequence:0,date:r.source.attendanceDate,dayType:day.value as Allocation['dayType'],
+   dayClass:day.value==='rest_day'?'rest':day.value==='holiday'?'holiday':null,
    minutes:bound.evaluation.payableMinutes,amountMinorUnits:bound.evaluation.amountMinorUnits,lines:bound.evaluation.lines,dayMinutes:bound.dayMinutes});
  }
  if(!allocations.length)fail('unavailable');
@@ -338,10 +351,7 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
  const byId=new Map(components.map(row=>[row.id,row]));
  const quantities:PreparedOvertimeLines['quantities']=new Map();
  for(const allocation of allocations)for(const line of allocation.lines){const item=byId.get(line.mapping.earningItemId);
-  if(!item||line.mapping.currency!==entity.currency||item.kind!==seed.kind||item.isNonPayable!==seed.isNonPayable
-   ||item.includedInEpf!==seed.includedInEpf||item.includedInSocsoEis!==seed.includedInSocsoEis
-   ||item.includedInPcb!==seed.includedInPcb||item.includedInHrdfBase!==seed.includedInHrdfBase||item.epfBonus2012
-   ||item.pcbExemptionCode||item.pcbRemunerationType==='optional_deduction'||item.pcbRemunerationType==='normal')fail('mapping');
+  if(!item||line.mapping.currency!==entity.currency||!overtimePayItemTreatmentMatches(item,seed))fail('mapping');
   // 948d1662 — a quantity line needs a Pay Item that prices a quantity (hours or days) for the run's company.
   // b6acf424 — a range in the other unit is converted with the recorded version's minutes in one day.
   // c6abbfa9 — or an Overtime-category Formula ID item: it receives the range's own unit, never converted. Its formula's
@@ -358,7 +368,7 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
   .where(and(eq(compensation.employmentId,r.source.employmentId),compensationEffectiveOn(end))).limit(2);
  if(comps.length!==1||comps[0].currency!==entity.currency)fail('unavailable');
  const rules=await pack.payroll.loadRuleset(tx,{asOf:end}),cfg=(await resolveAssignedPolicy(tx,r.source.employmentId))?.config??null;
- const result:PayrollOvertimePatternLine[]=[],floors:PreparedOvertimeLines['floors']=[];
+ const result:PayrollOvertimePatternLine[]=[],floors:PreparedOvertimeLines['floors']=[],counting:PreparedOvertimeLines['counting']=new Map();
  for(const allocation of allocations){
   const minimum=pack.payroll.overtimePay({monthlyWages:round2(Number(comps[0].basicSalary)+Number(comps[0].monthlyAllowance??0)),
    days:[{dayType:allocation.dayType,minutes:exactNumber(allocation.minutes)}],wageCeiling:rules.ot.wageCeiling,
@@ -369,6 +379,7 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
    {workday:minimum.workday,restDay:minimum.restDay,holiday:minimum.holiday,workedOtHours:0}).capped:0;
   // 948d1662 — checked on the priced amount (after quantity pricing) in priceQuantityLinesTx; a money line's amount is final.
   floors.push({keys:allocation.lines.map(line=>settlementId+':'+line.id),minimumMinor:Math.round(floor*100)});
+  for(const [index,line] of allocation.lines.entries())counting.set(settlementId+':'+line.id,{dayClass:allocation.dayClass,sourceDate:r.source.attendanceDate,sequence:allocation.sequence,index,dayMinutes:allocation.dayMinutes});
   for(const line of allocation.lines)result.push({sourceId:r.source.id,calculationId,sourceRevision:r.source.revision,settlementId,
    employmentId:r.source.employmentId,date:allocation.date,dayType:allocation.dayType,lineId:line.id,
    earningItemId:line.mapping.earningItemId,earningItemCode:byId.get(line.mapping.earningItemId)!.code,
@@ -377,7 +388,7 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
    floorEvidence:{countryMinimumApplicable:minimum.eligible,minimumMinorUnits:String(Math.round(floor*100)),periodEnd:end},
    amountMinorUnits:line.amountMinorUnits,payableMinutes:line.payableMinutes,evidence:line});
  }
- return {lines:result,floors,quantities};
+ return {lines:result,floors,quantities,counting};
 }
 
 /** Retained obligations remain readable after Attendance module removal. No employee/source locks here. */
@@ -401,22 +412,26 @@ export async function readPayrollOvertimePatternCashTx(tx:Tx,ctx:SessionContext,
    dates:calculationDates(contribution),companyId:claim.source.companyId,status:b.status==='draft'||b.status==='processing'?b.status:'processed'});
   pending.push(await preparedLinesTx(tx,ctx,contribution,b,claim.settlement.id));batchRow=b;
  }
- if(pending.length)lines.push(...await priceQuantityLinesTx(tx,ctx,batchRow!,pending));
- const byEmployment=new Map<string,PayrollOvertimePatternLine[]>();for(const line of lines){const list=byEmployment.get(line.employmentId)??[];list.push(line);byEmployment.set(line.employmentId,list);}return {lines,byEmployment};
+ // e51a0471 — the monthly limit cuts the recorded lines before anything is priced, so both parts go through the one pricing below.
+ let monthlyLimits:PayrollOvertimePatternCash['monthlyLimits'];
+ if(pending.length){monthlyLimits=await applyOvertimeMonthlyLimitsTx(tx,ctx,batchRow!,pending);lines.push(...await priceQuantityLinesTx(tx,ctx,batchRow!,pending));}
+ const byEmployment=new Map<string,PayrollOvertimePatternLine[]>();for(const line of lines){const list=byEmployment.get(line.employmentId)??[];list.push(line);byEmployment.set(line.employmentId,list);}return {lines,byEmployment,...(monthlyLimits?.size?{monthlyLimits}:{})};
 }
 
 /** Combined order: legacy policy re-rate/filter; formula filter only; one hours cap then one money cap.
- * Exact minor-unit line allocation uses proportional floors and a residual in stable line order. */
-export function composePayrollOvertime(p:{config:PayrollPolicyConfig|null;legacy:{workday:number;restDay:number;holiday:number;minutes:number|null};lines:PayrollOvertimePatternLine[]}){
- const ot=p.config?.overtime;
+ * Exact minor-unit line allocation uses proportional floors and a residual in stable line order.
+ * e51a0471 — where the Schedule Group limits this employee's overtime (`monthlyLimit`), the policy's own monthly hours cap is
+ * not applied as well; its day types, multiplier and money cap stay. The split is kept in the evidence the payslip stores. */
+export function composePayrollOvertime(p:{config:PayrollPolicyConfig|null;legacy:{workday:number;restDay:number;holiday:number;minutes:number|null};lines:PayrollOvertimePatternLine[];monthlyLimit?:OvertimeMonthlyLimitEvidence}){
+ const ot=p.config?.overtime,maxHours=p.monthlyLimit?undefined:ot?.maxHoursPerMonth;
  const legacy=applyOvertimeCapsDetailed({overtime:{multiplier:ot?.multiplier,eligibleDayTypes:ot?.eligibleDayTypes}},{...p.legacy,workedOtHours:0}).capped;
  const eligible=p.lines.filter(l=>!ot?.eligibleDayTypes||ot.eligibleDayTypes.includes(l.dayType));
  const formulaMinor=eligible.reduce((sum,l)=>sum+BigInt(l.amountMinorUnits),BigInt('0'));if(formulaMinor>BigInt(Number.MAX_SAFE_INTEGER))fail('unavailable');
  const formula=Number(formulaMinor)/100;
- if(ot?.maxHoursPerMonth&&p.legacy.minutes===null&&(p.legacy.workday+p.legacy.restDay+p.legacy.holiday)>0)fail('unknownHours');
+ if(maxHours&&p.legacy.minutes===null&&(p.legacy.workday+p.legacy.restDay+p.legacy.holiday)>0)fail('unknownHours');
  // Canonical policy filters MONEY but compares ALL evidenced OT hours. Source representation cannot alter this basis.
  const minutes=(p.legacy.minutes??0)+p.lines.reduce((sum,l)=>sum+exactNumber(l.payableMinutes),0);
- const capped=applyOvertimeCapsDetailed({overtime:{maxHoursPerMonth:ot?.maxHoursPerMonth,maxAmount:ot?.maxAmount}},{workday:round2(legacy+formula),restDay:0,holiday:0,workedOtHours:minutes/60});
+ const capped=applyOvertimeCapsDetailed({overtime:{maxHoursPerMonth:maxHours,maxAmount:ot?.maxAmount}},{workday:round2(legacy+formula),restDay:0,holiday:0,workedOtHours:minutes/60});
  const preMinor=BigInt(Math.round(capped.preCap*100)),totalMinor=BigInt(Math.round(capped.capped*100));
  const ordered=[{id:'legacy',amount:BigInt(Math.round(legacy*100))},...eligible.map(l=>({id:l.settlementId+':'+l.lineId,amount:BigInt(l.amountMinorUnits)}))];
  const values=ordered.map(l=>preMinor?l.amount*totalMinor/preMinor:BigInt('0'));
@@ -426,7 +441,7 @@ export function composePayrollOvertime(p:{config:PayrollPolicyConfig|null;legacy
  for(let i=ordered.length-1;i>=0&&remaining>BigInt('0');i--){const capacity=ordered[i].amount-values[i],take=capacity<remaining?capacity:remaining;values[i]+=take;remaining-=take;}
  if(remaining!==BigInt('0')||values.some((value,i)=>value<BigInt('0')||value>ordered[i].amount))fail('unavailable');
  const allocations=ordered.map((l,i)=>({id:l.id,amountMinorUnits:values[i].toString()}));
- return {capped:capped.capped,excess:capped.excess,preCap:capped.preCap,allocations,minutes,evidence:{order:'legacy-policy-then-formula-filter-then-hours-then-amount',allocation:'proportional-minor-floor-stable-capacity-residual',hourBasis:'all-evidenced-ot-minutes-before-day-type-money-filter',sourceLines:p.lines,allocations}};
+ return {capped:capped.capped,excess:capped.excess,preCap:capped.preCap,allocations,minutes,evidence:{order:'legacy-policy-then-formula-filter-then-hours-then-amount',allocation:'proportional-minor-floor-stable-capacity-residual',hourBasis:'all-evidenced-ot-minutes-before-day-type-money-filter',sourceLines:p.lines,allocations,...(p.monthlyLimit?{monthlyLimit:p.monthlyLimit}:{})}};
 }
 
 export async function overtimePatternTransferOptions(ctx:SessionContext,p:{employmentId:string;date:string}){

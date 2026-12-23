@@ -9742,7 +9742,8 @@
         "MISSING_SALARY": "缺少薪资信息",
         "EMPTY_SELECTION": "在所选期间，此[[legalEntity.oneLower]]没有明确选择的员工。未创建全[[legalEntity.oneLower]]薪资批次。",
         "INVALID_SELECTION": "员工选择已过期，或不属于所选[[legalEntity.otherLower]]和期间。请检查选择；未创建批次。",
-        "DRAFT_REQUIRES_REGULAR": "保存为草稿需要有效的常规薪资周期。"
+        "DRAFT_REQUIRES_REGULAR": "保存为草稿需要有效的常规薪资周期。",
+        "OVERTIME_LIMIT": "超出每月上限的加班无法按当前设置支付"
       },
       "resumeStep1Note": "您正在查看薪资流程草稿。此草稿的[[legalEntity.oneLower]]、薪资月份和薪资周期已固定——请继续查看或修改员工选择。如需更改月份或[[legalEntity.oneLower]]，请在薪资流程列表中删除此草稿并创建新的薪资运行。",
       "stepValidation": "薪资验证",
@@ -13046,6 +13047,42 @@
       "sentUnder": "Sent under",
       "sentUnderHelp": "The configuration, Master Persons and Pay Items that applied when it was sent.",
       "sentUnderRound": "Round {round}"
+    },
+    "overtimeLimit": {
+      "title": "加班，{from} 至 {to}",
+      "overtime": "加班",
+      "hours": "小时",
+      "payItem": "薪资项目",
+      "within": "工作日，上限以内",
+      "above": "工作日，超出上限",
+      "worked": "工作日实际加班",
+      "notCounted": "不计入",
+      "day": {
+        "off": "非工作日",
+        "rest": "休息日",
+        "publicHoliday": "公共假日",
+        "replacementHoliday": "补假日",
+        "holiday": "假日"
+      },
+      "earlier": "本周期中有 {hours} 小时已由较早的薪资批次（{periods}）计入，并优先计算。",
+      "countedFrom": "自 {date} 起计算，即该员工在本周期内加入此[[legalEntity.oneLower]]的第一天。",
+      "howSplit": "小时如何拆分",
+      "date": "日期",
+      "dayWorked": "实际加班",
+      "runningTotal": "累计",
+      "dayWithin": "上限以内",
+      "dayAbove": "超出上限",
+      "crossing": "越过 {limit} 小时的那一天会被拆分。每小时只支付一次。考勤记录中 {date} 仍显示 {hours} 小时。",
+      "eachOnce": "每小时只支付一次。考勤记录不会更改。",
+      "summary": "加班上限：以内 {within} 小时，超出 {above} 小时",
+      "draftTitle": "超出每月上限的加班",
+      "draftHint": "超出上限的小时按另一薪资项目支付。打开员工可查看逐日拆分。",
+      "refusal": {
+        "item": "超出每月上限的加班按 {item} 支付，但该薪资项目已归档、不再能按加班小时计价，或其 EPF、SOCSO 和 PCB 设置不再与加班相同。请更正该薪资项目后重试。",
+        "dayLength": "超出每月上限的加班按 {item} 支付，该项目按天计价，但加班模式未说明一个工作日有多少分钟。请为该薪资项目设置每小时费率，或完善加班模式并重新计算考勤，然后重试。",
+        "floor": "{employee} 在 {date} 的加班低于法定最低标准：其中一部分超出每月上限，而 {item} 支付的金额过低。请检查该薪资项目的费率后重试。",
+        "changed": "此批次处理后，{n} 名员工超出每月加班上限的小时数发生了变化：{names}。请重新处理这些员工，然后再次关闭。"
+      }
     }
   },
   "admin": {
@@ -20007,7 +20044,8 @@
         "down": "向下舍入",
         "nearest": "最接近的令吉"
       },
-      "roundingHint": "法定缴款的舍入始终遵循其自身的法定规则，不受影响。"
+      "roundingHint": "法定缴款的舍入始终遵循其自身的法定规则，不受影响。",
+      "otScheduleLimitHint": "最高加班小时数仅对由加班模式计算加班的员工进行检查。如果员工的排班组已限制工作日加班（考勤 > 设置 > 排班 > 加班），则改用该限制，此处的其他设置仍然适用。"
     },
     "createNewPolicy": "创建新政策",
     "fieldCode": "政策代码",
@@ -34701,7 +34739,8 @@
         "autoMethod": "自动审批方式",
         "rounding": "时长舍入",
         "backdate": "加班补报期限",
-        "calculationRules": "计算规则"
+        "calculationRules": "计算规则",
+        "monthlyLimit": "工作日加班上限"
       },
       "days": {
         "normal": "正常工作日",
@@ -34711,7 +34750,9 @@
         "replacementHoliday": "补假日"
       },
       "backdateDays": "{count, plural, other {# 天}}",
-      "fromPatterns": "来自匹配的加班方案"
+      "fromPatterns": "来自匹配的加班方案",
+      "monthlyLimitValue": "{hours} 小时，之后计入 {item}",
+      "payItemUnavailable": "不可用的薪资项目"
     },
     "positionSearch": "搜索职位",
     "loadMorePositions": "加载更多职位",
@@ -47236,7 +47277,23 @@
     "savedExcept": "已保存，自 {date} 起生效。{n, plural, other {# 家[[legalEntity.oneLower]]}}保留已排定的更改。",
     "savedNotCovered": "已保存，自 {date} 起生效。以下因没有带计算规则的有效加班模式而未涵盖：{names}。",
     "createdNotCovered": "加班设置未涵盖：{names}。那里没有带计算规则的有效加班模式。",
-    "namesMore": "{names} 及另外 {n} 家"
+    "namesMore": "{names} 及另外 {n} 家",
+    "limitTitle": "加班工作限制",
+    "limitEnable": "限制工作日加班",
+    "limitEnableHint": "休息日、非工作日和公共假日的加班不计入。",
+    "limitHours": "每名员工在任何一个月内的加班上限为 <hours></hours> 小时。",
+    "limitHoursLabel": "一个月内的最高加班小时数",
+    "limitHoursHint": "按[[legalEntity.oneLower]]的加班截止周期计算，例如 26-Nov-2026 至 25-Dec-2026。",
+    "limitItem": "超过上限时，将加班转为",
+    "limitItemChoose": "选择薪资项目",
+    "limitItemHint": "列出可以按加班小时计价的薪资项目。必须先选择一项才能保存。使用公式 ID 的薪资项目，会按每名员工一次性接收超出上限的总小时数。",
+    "limitItemUnfit": "{item}（此处不可选择）",
+    "limitItemUnavailable": "薪资项目不可用",
+    "limitItemStopped": "{item} 已无法为此处的每家[[legalEntity.oneLower]]接收超出上限的加班。请更正该薪资项目或选择其他项目。在此之前，员工超过上限时薪资处理会停止。",
+    "limitManual": "此限制仅在“自动”下生效。选择“手动”时，加班在工资模块中手动录入，不受限制。",
+    "limitStarts": "保存的限制从保存后开始的第一个加班截止周期起生效。已在进行的周期和已关闭的薪资保持原有规则。",
+    "limitItemRefused": "{item} 无法为以下单位接收超出上限的加班：{names}。该薪资项目必须按小时或天计价，或是带公式 ID 的加班项目，并且其 EPF、SOCSO 和 PCB 设置须与加班相同。",
+    "limitItemDayLength": "{item} 按天计价，但以下单位有生效的加班模式未说明一个工作日有多少分钟：{names}。请选择按小时计价的薪资项目，或先完善加班模式。"
   },
   "attendanceOnBehalf": {
     "requestTitle": "代为申请",

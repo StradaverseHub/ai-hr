@@ -34,9 +34,9 @@ export async function overtimeEarning(f:FixtureScope){
 }
 /** A Pay Item that Payroll prices by the hour: a pattern posts it a quantity, never an amount. */
 export async function hourlyEarning(f:FixtureScope,name='Fictional overtime by the hour'){return pricedEarning(f,{code:'RULES_OTH',name,rule:{kind:'per_hour',rate:40}});}
-export async function pricedEarning(f:FixtureScope,p:{code:string;name:string;rule:s.PayRule}){
+export async function pricedEarning(f:FixtureScope,p:{code:string;name:string;rule:s.PayRule;/** Only these companies may use it. */appliedCompanyIds?:string[]}){
  const pack=requirePackFor('MY'),seed=pack.payComponents.defaults.find(row=>row.code===pack.payComponents.backfillCodes.overtime)!;
- return (await createPayComponent(f.ctx,{...seed,code:p.code,name:p.name,label:p.name,prorates:false,rule:p.rule,displayCategory:'overtime'})).id;
+ return (await createPayComponent(f.ctx,{...seed,code:p.code,name:p.name,label:p.name,prorates:false,rule:p.rule,displayCategory:'overtime',...(p.appliedCompanyIds&&{appliedCompanyIds:p.appliedCompanyIds})})).id;
 }
 /** An active pattern from `from`. `rules` null leaves Step 3 unsaved; `dayTypes` omitted includes every day. */
 export async function rulesPattern(f:FixtureScope,p:{earningId:string;name:string;rules:OvertimePatternCalculationRules|null;hourly?:string;dayTypes?:string[];from?:string;companyIds?:string[];companyId?:string;

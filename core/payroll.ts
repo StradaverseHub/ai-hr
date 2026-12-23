@@ -37,6 +37,7 @@ import {
 } from './payroll-period-lock';
 import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, assertNoHeldOvertimeDaysTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
 import { overtimePostedQuantityDisplay } from './overtime-pattern-pay-item';
+import { assertOvertimeLimitSplitUnchangedTx, overtimeLimitPayslipHours } from '../packs/payroll/overtime-limit';
 import { releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
 import { classifyNonCashBenefit, nonCashBenefitStream, NonCashBenefitConfigurationError, readPcbNonCash, totalNonCash, taxableNonCash, taxableNonCashByStream, versionedPcbNonCash, withNonCashStream, type NonCashEntry, type NonCashEaEntry } from '../localization/noncash-benefits';
@@ -7937,7 +7938,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       const combinedOt = patternLines.length ? composePayrollOvertime({ config: cfg,
         legacy: legacyIsKnown ? knownLegacy : {
           workday: bd ? round2(bd.flat + bd.normal + Math.max(0, legacyAmount - bd.flat - bd.normal - bd.rest - bd.holiday)) : legacyAmount,
-          restDay: bd?.rest ?? 0, holiday: bd?.holiday ?? 0, minutes: legacyAmount === 0 ? 0 : null }, lines: patternLines }) : null;
+          restDay: bd?.rest ?? 0, holiday: bd?.holiday ?? 0, minutes: legacyAmount === 0 ? 0 : null }, lines: patternLines, monthlyLimit: formulaCash.monthlyLimits?.get(e.employmentId) }) : null;
       const otCap = combinedOt ?? applyOvertimeCapsForEmp(cfg, e.employmentId, legacyAmount);
       const overtime = otCap.capped;
       // Step 4 (f3148da1) — OT exceed handling. When the policy configures "convert excess to pay item" AND a
@@ -8585,10 +8586,12 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
             stampComponentLines.push({ code:seed.code,name:seed.name,amount:legacyAllocated,buckets:[{bucket:'ot',amount:legacyAllocated}],epf:seed.includedInEpf,socso:seed.includedInSocsoEis,pcb:seed.includedInPcb,hrdf:seed.includedInHrdfBase });
           }
         }
+        // e51a0471 — under a monthly limit every line shows its hours, so the payslip reads "104 hours" and "16 hours" (absent otherwise).
+        const limitedHours = combinedOt.evidence.monthlyLimit ? overtimeLimitPayslipHours(patternLines, allocations) : null;
         for(const line of patternLines) { const amount = allocations.get(line.settlementId+':'+line.lineId) ?? 0;
           // c6abbfa9 — a line posted to a Formula ID item shows its posted quantity in the range's Convert Unit ("90 minutes"),
           // only while the whole priced amount is paid (a policy cap never sits beside the whole quantity). Rate lines unchanged.
-          const posted = line.posted && amount === Number(line.amountMinorUnits)/100 ? { inputQuantity: { qty: overtimePostedQuantityDisplay(line.posted), unit: line.posted.unit } } : {};
+          const posted = line.posted && amount === Number(line.amountMinorUnits)/100 ? { inputQuantity: { qty: overtimePostedQuantityDisplay(line.posted), unit: line.posted.unit } } : limitedHours?.has(line) ? { inputQuantity: { qty: limitedHours.get(line)!, unit: 'hours' } } : {};
           if(amount>0) stampComponentLines.push({code:line.earningItemCode,name:line.earningItemName,amount,buckets:[{bucket:'ot',amount}],...line.treatment,...posted}); }
       }
       // Version 1 (byte for byte as before) unless an entry is Additional, then version 2 with every stream explicit.
@@ -10132,6 +10135,7 @@ async function preparePayrollCloseTx(tx:Tx,ctx:SessionContext,p:{batchId:string}
     const [closeConfiguration]=await tx.execute<{batch_id:string;company_id:string;config:PayrollCloseConfigRow|null;source_version:string}>(sql`select * from app.payroll_close_configuration(${p.batchId}::uuid)`);
     if(!closeConfiguration||closeConfiguration.batch_id!==p.batchId.toLowerCase()||closeConfiguration.company_id!==batch.companyId)throw new Error('Payroll close configuration unavailable.');
     const cashProof=await readPayrollOvertimePatternCashTx(tx, ctx, { batchId: p.batchId });
+    await assertOvertimeLimitSplitUnchangedTx(tx, { batchId: p.batchId, monthlyLimits: cashProof.monthlyLimits }); // e51a0471
     const closeSchedule = await loadBatchCutOffSchedule(tx, batch.companyId,closeConfiguration.config);
     const closeWindow = await unionTypeWindow(tx, closeSchedule, batch.companyId, 'overtime', batch.payPeriod);
     const closingEmployees = await tx.select({ id: nativePayrollPayslip.employmentId }).from(nativePayrollPayslip).where(eq(nativePayrollPayslip.batchId, p.batchId));
