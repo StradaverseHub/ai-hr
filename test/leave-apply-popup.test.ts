@@ -480,9 +480,11 @@ describe('5570c6a2: no document-required badge in the employee leave-type dropdo
    */
   it('…and the Replacement Leave dialog has no option list at all to put a badge in', () => {
     expect(page.indexOf('const replacementLeaveTypeOptions =')).toBe(-1);
-    const at = page.indexOf('const replacementLeaveType = ');
+    // c507f512 — the dialog is on Replacement Credit Request now, and so is the type it is given.
+    const creditPage = read('app/leave/credit/page.tsx');
+    const at = creditPage.indexOf('const replacementType = ');
     expect(at, 'the page resolves ONE replacement type for that dialog').toBeGreaterThan(-1);
-    const block = page.slice(at, page.indexOf(';', at));
+    const block = creditPage.slice(at, creditPage.indexOf(';', at));
     expect(block).toContain('pickReplacementLeaveType(leaveTypes)');
     /*
      * ⚠️ r343 — THE FORM MOVED OUT OF THE DIALOG, SO THIS READS BOTH FILES. The dialog is now a shell

@@ -27,14 +27,13 @@ describe('own leave action return context', () => {
     }
   });
 
-  it('c507f512: the list view an address carries comes back whole, whichever part of the page the form was on', () => {
+  it('c507f512: the list view an address carries comes back whole, and a form that is not the list’s carries none', () => {
     const view = 'hStatus=approved&hType=a%2Cb&hFrom=2026-01-01&hTo=2026-12-31&hSort=oldest&hAfter=0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d&year=2025&state=ended&loaded=2';
-    for (const origin of ['history', 'overview']) {
-      const form = new FormData();
-      form.set('leaveOrigin', origin);
-      form.set('leaveContext', view);
-      expect(leaveSelfReturnUrl(form, 'toast', 'leaveUpdated')).toBe(`/leave?${view}&toast=leaveUpdated`);
-    }
+    const form = new FormData();
+    form.set('leaveContext', view);
+    expect(leaveSelfReturnUrl(form, 'toast', 'leaveUpdated')).toBe('/leave?toast=leaveUpdated');
+    form.set('leaveOrigin', 'history');
+    expect(leaveSelfReturnUrl(form, 'toast', 'leaveUpdated')).toBe(`/leave?${view}&toast=leaveUpdated`);
   });
 
   it('refuses arbitrary destinations, foreign query keys and injected outcomes', () => {

@@ -380,6 +380,6 @@ describe('app/leave/page.tsx wires the fix pass into the history it builds', () 
     expect(page, 'a split row’s Applied / Submitted is its application’s').toContain('trail?.submittedAt ?? new Date(r.appliedOn)');
     expect(page, 'a per-date rejection passes its dates to the island').toContain('rejectedDates: rejection && rejection.dates.length > 0 ? rejection.dates : null');
     expect(page, 'the pre-joined ISO reason read is not used on the page').not.toContain('ownLeaveRejectionReasons(');
-    expect(page, 'Upcoming rows are asked about too, so their badge agrees').toContain('...upcomingRows.map((r) => r.id)');
+    expect(page, 'Upcoming rows are asked about too, so their badge agrees').toContain('ownLeaveApprovalTrails(session, upcomingRows.map((r) => r.id))');
   });
 });

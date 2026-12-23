@@ -6,6 +6,7 @@ import { scopedSession } from '@/lib/scope';
 import { isAdmin } from '@/lib/authz';
 import { viewerEmployment } from '@/lib/viewer';
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { REPLACEMENT_ADD_ON_OFF } from '@/lib/replacement-availability';
 import { leaveCreditPrefill } from '@/lib/leave-credit-prefill';
 import { listLeaveTypes } from '@/core/read';
 import { pickReplacementLeaveType } from '@/core/ess-view';
@@ -77,11 +78,12 @@ export default async function ReplacementCreditRequestPage({
   }
 
   const ess = !isAdmin(session);
+  const addOnOn = isModuleEnabledOrFalse(session, 'toil');
   const [lines, grants, leaveTypes, request] = await Promise.all([
     listOwnLeaveCreditHistory(session),
     listOwnCreditGrants(session),
     ess ? listLeaveTypes(session, { locale, includeArchived: false }) : [],
-    ess
+    ess && addOnOn
       ? replacementRequestAvailability(session, me.employmentId, today).then(async (availability) => ({
           availability,
           offer: availability.allowed ? await leaveCreditOfferForEmployment(session, me.employmentId) : null,
@@ -90,11 +92,7 @@ export default async function ReplacementCreditRequestPage({
   ]);
   const replacementType = pickReplacementLeaveType(leaveTypes);
   // A company that never had a Replacement Leave type has nothing to explain (r219); the add-on being off always does.
-  const notice = !isModuleEnabledOrFalse(session, 'toil')
-    ? ({ allowed: false, reason: 'module_off' } as const)
-    : request && replacementType
-      ? request.availability
-      : null;
+  const notice = !addOnOn ? REPLACEMENT_ADD_ON_OFF : request && replacementType ? request.availability : null;
 
   const q = parseCreditRequestQuery(sp);
   const all = creditRequestRows(lines, grants);

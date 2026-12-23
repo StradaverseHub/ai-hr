@@ -100,3 +100,7 @@ export const REPLACEMENT_CONSENT_NOTICE = {
   body: 'consentNotice.body',
   bodyAdmin: 'consentNotice.bodyAdmin',
 } as const;
+
+/** The answer when the add-on is not on the account, for a screen that knows it without asking the service: the add-on is
+ *  what the service checks first, before it reads anything. */
+export const REPLACEMENT_ADD_ON_OFF = { allowed: false, reason: 'module_off' } as const satisfies { allowed: boolean; reason: ReplacementUnavailableReason };

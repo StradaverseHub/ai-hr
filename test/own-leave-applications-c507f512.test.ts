@@ -129,16 +129,20 @@ describe('whose applications', () => {
 
 describe('every application can be reached, 20 at a time', () => {
   const COUNT = 245;
-  let who: Person; let order: string[];
+  let who: Person; const order: Record<'latest' | 'oldest', string[]> = { latest: [], oldest: [] };
   beforeAll(async () => {
     who = await person('Wira Walker', 'employee');
     // Every seven share one submission time, so a page boundary falls inside a tie.
     const ids = await store(Array.from({ length: COUNT }, (_, i) => application(who.employmentId, Math.floor(i / 7))));
-    order = ids.map((id, i) => ({ id, minute: Math.floor(i / 7) })).sort((x, y) => y.minute - x.minute || (x.id < y.id ? 1 : -1)).map((r) => r.id);
+    // Both orders settle a tie the same way (the shared list read: the higher id first), so neither skips or repeats.
+    const made = ids.map((id, i) => ({ id, minute: Math.floor(i / 7) }));
+    const tie = (x: { id: string }, y: { id: string }) => (x.id < y.id ? 1 : -1);
+    order.latest = [...made].sort((x, y) => y.minute - x.minute || tie(x, y)).map((r) => r.id);
+    order.oldest = [...made].sort((x, y) => x.minute - y.minute || tie(x, y)).map((r) => r.id);
   });
 
   it.each([['latest first', false], ['oldest first', true]] as const)('%s: forward and back, each once and in order', async (_name, oldestFirst) => {
-    const expected = oldestFirst ? [...order].reverse() : order;
+    const expected = oldestFirst ? order.oldest : order.latest;
     const pages: string[][] = [];
     let page = await list(who.ctx, { oldestFirst });
     expect(page.hasPrev).toBe(false);
@@ -164,7 +168,7 @@ describe('the filters and the counts', () => {
   const id: Record<string, string> = {};
   beforeAll(async () => {
     who = await person('Fina Filter', 'employee');
-    [{ id: other }] = await owner.db.insert(schema.leaveType).values({ tenantId: b.tenantId, code: `OLD_${randomUUID().slice(0, 6)}`, name: 'Retired Leave', i18n: { ms: { name: 'Cuti Lama' } }, paid: true, archivedAt: new Date(AT) } as never).returning({ id: schema.leaveType.id });
+    [{ id: other }] = await owner.db.insert(schema.leaveType).values({ tenantId: b.tenantId, code: `OLD_${randomUUID().slice(0, 6).toUpperCase()}`, name: 'Retired Leave', i18n: { ms: { name: 'Cuti Lama' } }, paid: true, archivedAt: new Date(AT) } as never).returning({ id: schema.leaveType.id });
     const rows: [string, string, string, Status, string?][] = [
       ['yearEnd', '2025-12-30', '2026-01-02', 'approved'], ['monthEnd', '2026-01-30', '2026-02-03', 'pending'], ['oneDay', '2026-02-28', '2026-02-28', 'rejected'],
       ['march', '2026-03-01', '2026-03-31', 'cancelled'], ['old', '2024-02-29', '2024-02-29', 'approved', other],
@@ -263,7 +267,7 @@ describe('which status an application stands under, and what is said beside it',
     const back = await requestLeaveCancellation(emp.ctx, { leaveRequestId: id.givenBack, cancelDates: [day(14)], today: applyOn });
     await decideLeaveCancellation(mgr.ctx, { cancellationRequestId: back.cancellationRequestId, decision: 'approved', deciderEmploymentId: mgr.employmentId });
 
-    await owner.db.update(schema.leaveType).set({ perDateApproval: true } as never).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+    await owner.db.update(schema.leaveType).set({ counting: 'working_days', perDateApproval: true } as never).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
     id.partial = await apply(21, 22);
     await decideLeaveDates(mgr.ctx, { leaveRequestId: id.partial, deciderEmploymentId: mgr.employmentId, decisions: [{ leaveDate: day(21), decision: 'approved' }, { leaveDate: day(22), decision: 'rejected', rejectReason: 'Audit' }] });
   }, 240_000);
