@@ -94,7 +94,7 @@ describe('Leave Settings retains every destination with exactly one menu owner',
     expect(page).toContain('<LeaveConfigMap current="leaveCreditRules" />');
     expect(page).toContain('await requireAdmin()'); expect(page).toContain("await requireModule('toil')");
     const credits = fs.readFileSync(path.join(root, 'app/admin/leave-config/leave-credit/page.tsx'), 'utf8');
-    expect(credits).not.toContain('LeaveCreditRulesTab'); expect(credits).not.toContain('setToilPolicyAction');
+    expect(credits).not.toContain('ReplacementCreditConfiguration'); expect(credits).not.toContain('saveReplacementCreditSettingsAction');
     for (const locale of ['en','ms','ta','th','vi','zh']) {
       const messages = JSON.parse(fs.readFileSync(path.join(root, `messages/${locale}.json`), 'utf8'));
       expect(messages.nav.replacementCreditConfig, locale).toBeTruthy();

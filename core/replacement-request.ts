@@ -71,7 +71,7 @@ import {
 } from '../db/schema';
 import { creditHeldReasonTx, firstScheduleStandingTx } from './first-schedule-protection';
 import { assertModuleEnabled, isModuleEnabled } from './entitlements';
-import { isReplacementRequestEligibleTx } from './replacement-eligibility';
+import { mayAskForReplacementCreditTx } from './replacement-eligibility';
 import {
   leaveCreditClaimReview,
   accrueExtendedWorkdayToilTx,
@@ -258,11 +258,7 @@ export async function replacementRequestAvailability(
     // guess the reporter was already making by hand.
     if (!policy || !policy.enabled) return { allowed: false, reason: 'not_enabled' as const };
     if (!policy.employeeRequestEnabled) return { allowed: false, reason: 'employee_requests_off' as const };
-    const eligible = await isReplacementRequestEligibleTx(tx, {
-      employmentId,
-      asOf,
-      eligibility: policy.requestEligibility,
-    });
+    const eligible = await mayAskForReplacementCreditTx(tx, { employmentId, asOf, choice: policy });
     if (!eligible) return { allowed: false, reason: 'not_eligible' as const };
     // The statutory floor decides whether the form shows a consent box — and, when the company has not
     // switched the override on, whether the button appears at all. Asking here rather than letting the
@@ -542,11 +538,7 @@ export async function prepareReplacementLeaveRequestTx(tx:Tx,ctx:SessionContext,
     if (!policy.employeeRequestEnabled) throw new ReplacementRequestDisabledError();
 
     // Control 3 — eligibility, as of the SUBMISSION date.
-    const eligible = await isReplacementRequestEligibleTx(tx, {
-      employmentId: p.employmentId,
-      asOf: p.today,
-      eligibility: policy.requestEligibility,
-    });
+    const eligible = await mayAskForReplacementCreditTx(tx, { employmentId: p.employmentId, asOf: p.today, choice: policy });
     if (!eligible) throw new ReplacementRequestNotEligibleError();
 
     // Control 4 (submit-time half) — the First Schedule gate, so the employee finds out NOW rather than

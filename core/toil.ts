@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {remainingDatedToilCredit,calculateDatedToilCredit,toilMeasuredCreditDays,TOIL_STANDARD_DAY_MINUTES,type DatedToilCreditEvidence} from '../lib/toil-dated-credit';
 /**
  * Leave-in-lieu (TOIL) — ADR-0033. A contractual replacement-leave engine: elected+approved rest-day /
@@ -387,14 +388,18 @@ async function ensureReplacementLeaveType(tx: Tx, tenantId: string): Promise<str
 // ─── policy ────────────────────────────────────────────────────────────────────────────────────────
 export type ToilPolicyInput = {
   companyId: string;
-  enabled: boolean;
+  /** Whether the company uses Replacement Credit. cc6006e7: OMITTED = KEEP the stored value (a new row starts off). The
+   *  configuration page never sends it: Start and Stop (core/replacement-credit-settings.ts) are their own actions, so
+   *  an ordinary save can neither start nor stop a company. */
+  enabled?: boolean;
   accrualBasis: ToilAccrualBasis;
   expiryDays: number;
   onExpiry: ToilExpiryAction;
   allowFirstScheduleEligible: boolean;
   // RL Control Engine (0113): opt-in (default false) — approving a rest-day/holiday attendance correction
   // auto-banks the RL credit (no manual roster election). Triggered ONLY by decideAttendanceCorrection.
-  autoAccrueOnApproval: boolean;
+  // cc6006e7: OMITTED = KEEP the stored value. The switch left the configuration page; a company that has it on keeps it.
+  autoAccrueOnApproval?: boolean;
   // RL Control Engine (0113): opt-in (default false) — an accrual survives the year-end close sweep instead
   // of being expired. FROZEN onto each accrual at accrual time so a mid-year flip cannot change a banked
   // entitlement's fate.
@@ -421,8 +426,13 @@ export type ToilPolicyInput = {
   employeeRequestEnabled?: boolean;
   /** RECORDED ONLY — nothing validates against it and the page says so on screen. */
   replacementLeaveFrom?: ToilReplacementLeaveFrom;
-  /** Who may submit. null/absent ⇒ everyone. See core/replacement-eligibility.ts for the rule. */
+  /** Who may submit, in the shape used before "Select Eligible Employees" (cc6006e7). null ⇒ everyone. OMITTED = KEEP
+   *  the stored choice, whichever shape it has: the configuration page saves that choice through its own panel
+   *  (core/replacement-credit-settings.ts). A caller that passes it replaces the choice, a newer one included. */
   requestEligibility?: ReplacementRequestEligibility | null;
+  /** cc6006e7: the `version` the caller's screen was drawn from (`ToilPolicyView`). When it is no longer the stored one,
+   *  someone else saved in between and nothing is written (`ToilPolicyStaleError`). Omitted ⇒ no check. */
+  expectedVersion?: string;
   // ── r334 928f0454 · "Extended hours on working day" ────────────────────────────────────────────────
   //
   // ALL OPTIONAL, for the reason 296fc027 already recorded above: `setToilPolicy` is a FULL REPLACE and this
@@ -440,6 +450,57 @@ export type ToilPolicyInput = {
   /** The first N minutes past shift end do not count at all (default 0 ⇒ no-op). */
   extendedGraceMinutes?: number;
 };
+
+type ToilPolicyRow = typeof toilPolicy.$inferSelect;
+
+/** cc6006e7: the settings changed after the caller's screen was drawn. Nothing was written. */
+export class ToilPolicyStaleError extends Error {
+  constructor() {
+    super('These settings were changed after you opened this page, so nothing was saved. Reload the page and make your change again.');
+    this.name = 'ToilPolicyStaleError';
+  }
+}
+
+/** The settings of one company as an event records them: every column an administrator can change, nothing derived. */
+function policySettingsOf(r: ToilPolicyRow) {
+  return {
+    enabled: r.enabled,
+    accrualBasis: r.accrualBasis,
+    expiryUnit: r.expiryUnit,
+    expiryDays: r.expiryDays,
+    expiryMonths: r.expiryMonths,
+    expiryBasis: r.expiryBasis,
+    onExpiry: r.onExpiry,
+    carryForwardAtYearEnd: r.carryForwardAtYearEnd,
+    employeeRequestEnabled: r.employeeRequestEnabled,
+    allowFirstScheduleEligible: r.allowFirstScheduleEligible,
+    autoAccrueOnApproval: r.autoAccrueOnApproval,
+    extendedHoursEnabled: r.extendedHoursEnabled,
+    extendedHalfDayMinutes: r.extendedHalfDayMinutes,
+    extendedFullDayMinutes: r.extendedFullDayMinutes,
+    extendedBreakMinutes: r.extendedBreakMinutes,
+    extendedGraceMinutes: r.extendedGraceMinutes,
+    replacementLeaveFrom: r.replacementLeaveFrom,
+    requestEligibility: r.requestEligibility ?? null,
+  };
+}
+
+/**
+ * cc6006e7: WHICH SETTINGS A SCREEN WAS DRAWN FROM, as a digest of the values the page's Save writes plus `enabled` (a
+ * company stopped meanwhile is a changed page). A digest rather than a counter, because three writers exist and one
+ * (module activation) is not a save. The employee selection has its own version: its panel saves separately.
+ */
+function toilPolicyVersion(r: ToilPolicyRow | undefined): string {
+  if (!r) return 'none';
+  const v = policySettingsOf(r);
+  return createHash('sha256')
+    .update(JSON.stringify([
+      v.enabled, v.accrualBasis, v.expiryUnit, v.expiryDays, v.expiryMonths, v.expiryBasis, v.onExpiry, v.carryForwardAtYearEnd,
+      v.employeeRequestEnabled, v.allowFirstScheduleEligible, v.extendedHoursEnabled, v.extendedHalfDayMinutes,
+      v.extendedFullDayMinutes, v.extendedBreakMinutes, v.extendedGraceMinutes,
+    ]))
+    .digest('hex');
+}
 
 /**
  * Upsert one company's TOIL policy (admin-gated by RLS). Enabling ensures the REPLACEMENT leave type.
@@ -533,21 +594,30 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
     throw new Error('The grace period must be a whole number of minutes between 0 and 1440.');
   // Normalised BEFORE the write so the column holds exactly one representation of "no restriction"
   // (NULL), and a criteria object that is all-empty lists cannot masquerade as a restriction.
+  const { expectedVersion, ...settings } = p;
   const requestEligibility = cleanReplacementEligibility(p.requestEligibility);
+  // cc6006e7: a choice passed here is the older shape, so it replaces a newer one; one left out changes nothing.
+  const requestChoice = p.requestEligibility === undefined ? {} : { requestEligibility, requestSelectionMode: null, requestCriteria: null };
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // Read under the exclusive configuration lock every writer of this table takes, so it is what this save replaces.
+    const [before] = await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, p.companyId)).limit(1);
+    if (expectedVersion !== undefined && expectedVersion !== toilPolicyVersion(before)) throw new ToilPolicyStaleError();
+    // cc6006e7: kept when omitted, like replacementLeaveFrom and expiryBasis below. A new row starts with both off.
+    const enabled = p.enabled ?? before?.enabled ?? false;
+    const autoAccrueOnApproval = p.autoAccrueOnApproval ?? before?.autoAccrueOnApproval ?? false;
     const [row] = await tx
       .insert(toilPolicy)
       .values({
         tenantId: ctx.tenantId,
         companyId: p.companyId,
-        enabled: p.enabled,
+        enabled,
         accrualBasis: p.accrualBasis,
         expiryDays: p.expiryDays,
         onExpiry: p.onExpiry,
         allowFirstScheduleEligible: p.allowFirstScheduleEligible,
-        autoAccrueOnApproval: p.autoAccrueOnApproval,
+        autoAccrueOnApproval,
         carryForwardAtYearEnd: p.carryForwardAtYearEnd,
         expiryUnit: p.expiryUnit ?? 'days',
         expiryMonths,
@@ -567,13 +637,13 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
       .onConflictDoUpdate({
         target: toilPolicy.companyId,
         set: {
-          enabled: p.enabled,
+          enabled,
           accrualBasis: p.accrualBasis,
           expiryDays: p.expiryDays,
           onExpiry: p.onExpiry,
           allowFirstScheduleEligible: p.allowFirstScheduleEligible,
           // 0113: new columns MUST be in the update set too, or an upsert silently drops them.
-          autoAccrueOnApproval: p.autoAccrueOnApproval,
+          autoAccrueOnApproval,
           carryForwardAtYearEnd: p.carryForwardAtYearEnd,
           // 296fc027: the same rule, five more columns. An upsert that inserts a value it does not also
           // update is the single most repeatable bug on this function — 0113 left the note; this obeys it.
@@ -588,7 +658,7 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
           // so the form stops posting it; resetting a stored value to the default on every save would be a
           // silent edit to a setting the administrator can no longer see. A caller that passes it still sets it.
           ...(p.replacementLeaveFrom !== undefined ? { replacementLeaveFrom: p.replacementLeaveFrom } : {}),
-          requestEligibility,
+          ...requestChoice,
           // r334 — IN THE UPDATE SET TOO. 0113 and 296fc027 both left the same note above and it is still the
           // single most repeatable bug on this function: a column inserted but not updated is silently
           // dropped on every save after the first.
@@ -599,8 +669,8 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
           extendedGraceMinutes,
         },
       })
-      .returning({ id: toilPolicy.id });
-    if (p.enabled) await ensureReplacementLeaveType(tx, ctx.tenantId);
+      .returning();
+    if (enabled) await ensureReplacementLeaveType(tx, ctx.tenantId);
     // Phase-B #14: premium_equivalent banking combined with allowing First-Schedule staff can over/under-bank
     // vs the exact s.60(3) split-rule cash — surface a warning at policy save so the risk is visible (the
     // convert-to-pay path still reconciles to the exact statutory entitlement; this flags the banking choice).
@@ -612,9 +682,18 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
       aggregateId: row.id,
       eventType: 'toil-policy.updated',
       actor: actorOf(ctx),
-      payload: { ...p, ...(premiumEquivalentWarning ? { premiumEquivalentWarning: true } : {}) },
+      // cc6006e7: the values before this save beside the new ones, for Change history. null = the company had no settings
+      // row. Events written before this change carry the new values only.
+      payload: {
+        ...settings,
+        enabled,
+        autoAccrueOnApproval,
+        previous: before ? policySettingsOf(before) : null,
+        ...(premiumEquivalentWarning ? { premiumEquivalentWarning: true } : {}),
+      },
     });
-    return { ...row, premiumEquivalentWarning };
+    // cc6006e7: `version` is what the next save of the same screen sends back.
+    return { id: row.id, version: toilPolicyVersion(row), premiumEquivalentWarning };
   });
 }
 
@@ -626,6 +705,9 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
  */
 export type ToilPolicyView = Omit<
   ToilPolicyInput,
+  | 'enabled'
+  | 'autoAccrueOnApproval'
+  | 'expectedVersion'
   | 'expiryUnit'
   | 'expiryMonths'
   | 'expiryBasis'
@@ -639,6 +721,10 @@ export type ToilPolicyView = Omit<
   | 'extendedGraceMinutes'
 > & {
   isDefault: boolean;
+  /** cc6006e7: what to send back as `expectedVersion`. */
+  version: string;
+  enabled: boolean;
+  autoAccrueOnApproval: boolean;
   expiryUnit: ToilExpiryUnit;
   expiryMonths: number;
   expiryBasis: ToilExpiryBasis;
@@ -711,8 +797,9 @@ export function listToilPolicies(ctx: SessionContext, companyIds: string[]): Pro
             extendedBreakMinutes: r.extendedBreakMinutes,
             extendedGraceMinutes: r.extendedGraceMinutes,
             isDefault: false,
+            version: toilPolicyVersion(r),
           }
-        : { companyId, ...POLICY_DEFAULTS, isDefault: true };
+        : { companyId, ...POLICY_DEFAULTS, isDefault: true, version: toilPolicyVersion(undefined) };
     });
   });
 }
@@ -1347,6 +1434,17 @@ export async function bankToilCreditTx(
       ...(datedCredit?{datedCredit}:{}),
       ...(formula.kind==='formula'?{overtimePattern:{...formula.audit,qualificationBasis:p.workedDayKind==='workday'?'postShiftWindow':'workedDayDuration',qualifyingMinutes:p.workedDayKind==='workday'?formula.afterShiftMinutes:formula.minutes,consumedMinutes:otMinutes}}:{}),
       accrualBasis: policy.accrualBasis,
+      // cc6006e7 · AUDIT ONLY: the company's conversion rule as it was when this credit was granted, and where the days came
+      // from, for the Replacement Credit details panel. Nothing computes from it. Credits granted before this have none,
+      // and the panel says "Not recorded" for them.
+      conversionRule: {
+        v: 1,
+        days: assessed ? 'dated' : p.declaredDays != null ? 'given' : 'measured',
+        halfDayMinutes: policy.extendedHalfDayMinutes,
+        fullDayMinutes: policy.extendedFullDayMinutes,
+        breakMinutes: policy.extendedBreakMinutes,
+        graceMinutes: policy.extendedGraceMinutes,
+      },
       eligible,
       forcedConvertOnExpiry: eligible,
       expiresOn,

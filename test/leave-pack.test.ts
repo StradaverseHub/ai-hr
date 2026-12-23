@@ -70,6 +70,7 @@ describe('ADR-0080 rung 6: leave pack registration', () => {
       'leave_approval_policy',
       'leave_approval_template',
       'toil_policy',
+      'toil_request_member',
       'toil_accrual',
       'leave_year_config',
       'leave_entitlement_recalc_audit',

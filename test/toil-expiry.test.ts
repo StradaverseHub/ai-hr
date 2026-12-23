@@ -264,11 +264,11 @@ describe('TOIL expiry sweep (ADR-0033 33-4)', () => {
     //    an outstanding liability could not see the settings that govern HOW it settles. `toil` is in no
     //    parity set, so every existing tenant lands in this branch at the flip. What the entitlement
     //    withholds is the write, and that is what these assert.
-    //    3fb1a611 (r299) — the editor moved AGAIN, to Leave Credit's Rules tab: the form component and the
-    //    route that mounts it are read together as "the configuration page".
-    const cfg =
-      fs.readFileSync(path.resolve(__dirname, '..', 'app/admin/leave-config/leave-credit/rules-tab.tsx'), 'utf8') +
-      fs.readFileSync(path.resolve(__dirname, '..', 'app/admin/leave-config/leave-credit/rules/page.tsx'), 'utf8');
+    //    3fb1a611 (r299) — the editor moved AGAIN, to Leave Credit's Rules tab; cc6006e7 made it the four sections of
+    //    Replacement Credit Configuration. The form, its actions and the route that mounts it are read together.
+    const cfg = ['configuration.tsx', 'actions.ts', 'page.tsx']
+      .map((f) => fs.readFileSync(path.resolve(__dirname, '..', 'app/admin/leave-config/leave-credit/rules', f), 'utf8'))
+      .join('\n');
     // The sweeps must NOT have followed the form onto the configuration screen — that would re-gate a
     // statutory settlement behind a page that is read-only without the module.
     //
@@ -284,44 +284,17 @@ describe('TOIL expiry sweep (ADR-0033 33-4)', () => {
         `${sweep} must not be imported by the configuration page — it belongs to the settlement screen`,
       ).toBe(false);
     }
-    const formAt = cfg.indexOf('action={setToilPolicyAction}');
-    expect(formAt, 'the policy form must still exist, on the configuration page').toBeGreaterThan(-1);
-    expect(
-      cfg.slice(0, formAt),
-      'the policy cards must render for an unentitled tenant — the banner promises a review surface',
-    ).not.toMatch(/!moduleOn\s*\?\s*null\s*:/);
-    const formEnd = cfg.indexOf('</form>', formAt);
-    const form = cfg.slice(formAt, formEnd);
-    // ⚠️ 1cf5b37c INVERTED THIS ASSERTION, and the inversion IS the item — read before restoring it.
-    //
-    // It used to require every named control to carry `disabled={!moduleOn}` and the submit to render only
-    // with the module on. That gate is exactly what made Leave Config → Replacement Leave look like an
-    // unfinished placeholder to the reporter: a complete editor with every control dead and no Save.
-    // `toil` is absent from tenant_module on production, so that is what they actually saw. The owner
-    // approved letting the screen be configured ahead of purchase.
-    //
-    // WHAT REPLACES IT IS A STRONGER STATEMENT, not a weaker one. The old assertion protected against a
-    // tenant configuring a module it had not bought — a commercial worry. The real hazard was always that
-    // it might ACCRUE something, and that is now asserted directly in test/toil.test.ts: an unentitled
-    // tenant with an ENABLED policy row still has accrueToil refuse. So this file checks the two facts
-    // that remain its business: the form is reachable and editable, and the sweeps are still not here.
-    const tags = [...form.matchAll(/<(?:input|select)\b[^>]*>/g)].map((m) => m[0]);
-    expect(tags.length, 'the policy form must still have controls').toBeGreaterThan(5);
-    for (const tag of tags) {
-      const name = /name="([^"]+)"/.exec(tag)?.[1];
-      expect(name, `a control in the policy form has no name= attribute: ${tag.slice(0, 60)}`).toBeDefined();
-      expect(
-        tag.includes('disabled={!'),
-        `the '${name}' control is still entitlement-disabled. 1cf5b37c removed that gate so the screen ` +
-          'stops reading as an unfinished placeholder; what keeps it safe is that accrual refuses ' +
-          'without the module (test/toil.test.ts), not that the form is dead.',
-      ).toBe(false);
-    }
-    expect(form, 'and the submit is always offered now').not.toContain('{moduleOn && <button');
+    // ⚠️ 1cf5b37c INVERTED WHAT STOOD HERE (every control disabled without the module, no Save), and r281 replaced that
+    // with a page that draws no form at all without the module. cc6006e7 keeps r281: no control is dead, and what keeps an
+    // unentitled tenant safe is that the page and the service refuse (test/replacement-credit-configuration-75bdb706.test.ts,
+    // test/toil.test.ts), not that the form is greyed out.
+    expect(cfg, 'the settings must still be saved from the configuration page').toContain('saveReplacementCreditSettingsAction(');
+    expect(cfg).toContain("if (!isModuleEnabledOrFalse(s, 'toil'))");
+    expect(cfg, 'no control may be disabled by the entitlement').not.toMatch(/disabled=\{!?moduleOn/);
     // The form used to have to sit ABOVE the settlement card so gating it could not drag the sweeps with
     // it. 296fc027 makes that structurally impossible instead of positionally: they are different files,
     // asserted above. The stronger statement is that this page has no policy form left at all.
-    expect(src, 'the policy form must not linger on the settlement page').not.toContain('setToilPolicyAction');
+    expect(src, 'the policy form must not linger on the settlement page').not.toContain('ReplacementCreditSettingsAction');
     expect(guard, 'the settlement card must still be on this page').toBeGreaterThan(-1);
   });
 });

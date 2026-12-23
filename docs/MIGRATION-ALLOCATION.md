@@ -1,3 +1,19 @@
+# Replacement Credit Configuration: who may ask for a credit (board cc6006e7, plan revision 3, stage 1), 23 December 2026
+
+Reserve `10570_replacement_request_selection`, journal index `13970`, timestamp `1795495010570`, SQL SHA-256
+`315693d2908022419dd198233eb68803072ca541ec9381b86109373563456c62`. PROVISIONAL: the number was given by the release
+coordinator. Built on the protection fix's branch, whose journal ends at `10550_replacement_credit_protection_check` (index
+`13950`). Numbers 10520 to 10560 belong to other branches, so the gap is deliberate. It needs none of them except that every
+lower five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher
+one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation. Applies as the restricted owner.
+
+`toil_policy` gains two columns, `request_selection_mode` and `request_criteria`, NULL on every existing row, with a CHECK on
+the three allowed shapes and a unique index on (id, tenant_id). New table `toil_request_member` (row security and grants): the
+employees HR ticked as the only ones who may ask, per company policy. No backfill: while the mode is NULL the earlier
+`request_eligibility` value keeps deciding, read by the same matcher. `toil_policy` holds one row per company. Decisions and
+rollback: docs/adr/2026-12-23-replacement-credit-configuration.md. Source reservation only; it carries no deployment authority.
+
 # Replacement Credit: the overtime-law check answers the same for every approver (board cc6006e7, protection fix), 23 December 2026
 
 Reserve `10550_replacement_credit_protection_check`, journal index `13950`, timestamp `1795495010550`, SQL SHA-256
