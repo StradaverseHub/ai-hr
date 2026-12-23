@@ -53,20 +53,19 @@ import { employment, employeeStatutoryMy, payrollBatch, payslip, tp1Relief } fro
 import { listEmployees } from '@/core/read';
 import {
   TP1_COUNTABLE_COLUMNS,
-  TP1_ITEMS,
-  TP1_REBATES,
   listTp1DeclarationsForPersonYear,
+  tp1CatalogueFor,
   tp1CountForYear,
   tp1CountableWhere,
   type Tp1CountableRow,
   type Tp1Counted,
 } from '@/core/tax-relief';
-import { getTp3ForPersonYear } from '@/core/tp3';
+import { getTp3ForPersonYear, tp3CatalogueFor, tp3CatalogueOf } from '@/core/tp3';
 import type {
   PcbAccumulatedRemuneration,
   PcbChildHeadCount,
   PcbChildProfile,
-  PcbSlipCatalogueItem,
+  PcbSlipSchedule,
   PcbSlipSide,
 } from '@/core/pcb-explain';
 import { PCB_CHILD_CATEGORIES } from '@/core/pcb-explain';
@@ -74,6 +73,10 @@ import { PCB_CHILD_CATEGORIES } from '@/core/pcb-explain';
 /** Everything the four new sections need, resolved. Every member is independently nullable, because a
  *  missing declaration and a missing child grid are different absences and the screen says which. */
 export type PcbSlipData = {
+  /** 07fa93d7 — the agency's schedule of THIS tax year, handed to `pcbSlipSections` whole: the lines, and the message group
+   *  with their wording. The item numbers moved in 2027, so a schedule drawn with another year's lines would put a real
+   *  figure against the wrong relief. */
+  schedule: PcbSlipSchedule;
   /** `employee_statutory_my` — the tax position the reporter's section 1 and section 2 ask for. */
   profile: (PcbChildProfile & { taxCategory: number | null; numChildren: number | null }) | null;
   /** r372 — how many children are on record, and from which record. NULL ⇒ none was ever recorded. The
@@ -94,11 +97,21 @@ export type PcbSlipData = {
   accumulatedRemuneration: PcbAccumulatedRemuneration | null;
 };
 
-/** The agency's schedule as the pack declares it, narrowed to what the row builder reads. */
-export const SLIP_ITEMS: readonly PcbSlipCatalogueItem[] = TP1_ITEMS;
-export const SLIP_REBATES: readonly PcbSlipCatalogueItem[] = TP1_REBATES;
+/** The tax year's own schedule, as the pack declares it. The previous employer's lines are drawn on the form the TP3 was
+ *  entered on, when that is another year's; everything else on this year's. */
+function scheduleFor(taxYear: number, previous?: { sectionD: PcbSlipSchedule['catalogue']; labels: string } | null): PcbSlipSchedule {
+  const form = tp1CatalogueFor(taxYear);
+  return {
+    catalogue: form.items,
+    catalogueLabels: form.labels,
+    rebateCatalogue: form.rebates,
+    previousCatalogue: previous?.sectionD ?? tp3CatalogueFor(taxYear).sectionD,
+    previousCatalogueLabels: previous?.labels ?? tp3CatalogueFor(taxYear).labels,
+  };
+}
 
-const EMPTY: PcbSlipData = {
+const empty = (taxYear: number): PcbSlipData => ({
+  schedule: scheduleFor(taxYear),
   profile: null,
   childHeadCount: null,
   currentDeduction: null,
@@ -107,7 +120,7 @@ const EMPTY: PcbSlipData = {
   currentRebate: null,
   accumulatedRebate: null,
   accumulatedRemuneration: null,
-};
+});
 
 /**
  * The employee's stored tax position. Fenced on `companyIds` and fails CLOSED on an empty scope.
@@ -266,9 +279,9 @@ const side = (attributed: boolean, amounts: PcbSlipSide['amounts'], total: unkno
  *
  * ⚠️ A MIXED YEAR IS REPORTED AS UNATTRIBUTED, DELIBERATELY. `unattributedTotal` is money that reached
  * payroll through a pre-catalogue declaration, which core/tax-relief.ts says in as many words there is "no
- * honest way to split" across C1–C17. When some of the year's money is attributed and some is not, an
+ * honest way to split" across the numbered lines. When some of the year's money is attributed and some is not, an
  * itemisation drawn from the attributed part alone is INCOMPLETE and does not add up to the total beneath
- * it — and a reader looking at seventeen lines that fall short of the roll-up has no way to tell an
+ * it — and a reader looking at lines that fall short of the roll-up has no way to tell an
  * unattributed declaration from a missing line. So the side reports `attributed: false`, every line reads
  * "recorded only in combination", and the roll-up carries every ringgit. That understates the detail we
  * hold; it asserts nothing untrue, which is the trade CLAUDE.md §8 asks for on this surface.
@@ -333,14 +346,14 @@ export async function pcbSlipData(
   s: SessionContext,
   p: { companyIds: string[]; employmentId: string; taxYear: number; month: number },
 ): Promise<PcbSlipData> {
-  if (p.companyIds.length === 0 || !Number.isInteger(p.taxYear)) return EMPTY;
+  if (p.companyIds.length === 0 || !Number.isInteger(p.taxYear)) return empty(p.taxYear);
   // `listEmployees` is the scope-fenced roster every other admin surface resolves an employment through;
   // it is what turns this screen's `employmentId` into the `personId` the declaration reads need.
   const roster = await listEmployees(s, p.companyIds);
   const emp = roster.find((e) => e.employmentId === p.employmentId);
   const profile = await taxProfile(s, p);
   const childHeadCount = childHeadCountOf(profile);
-  if (!emp) return { ...EMPTY, profile, childHeadCount };
+  if (!emp) return { ...empty(p.taxYear), profile, childHeadCount };
   const personId = emp.personId;
 
   const [, rows, tp3, accumulatedRemuneration] = await Promise.all([
@@ -368,20 +381,22 @@ export async function pcbSlipData(
   const accumulatedDeduction = countedSide(wholeYear);
   // The rebate lines (D1) are keyed in the SAME map: `tp1CountForYear` folds `categories.rebates` into
   // `items` alongside `categories.items`, so one counted column serves the deduction schedule and the
-  // rebate schedule both. The rebate section prints no roll-up — TP1_REBATES's own total is discarded by
+  // rebate schedule both. The rebate section prints no roll-up — the rebate lines' own total is discarded by
   // core/tax-relief.ts on purpose — so it carries no total figure here either.
   const currentRebate = currentDeduction ? side(currentDeduction.attributed, currentDeduction.amounts, null) : null;
   const accumulatedRebate = accumulatedDeduction
     ? side(accumulatedDeduction.attributed, accumulatedDeduction.amounts, null)
     : null;
 
-  // Section D of the TP3 — the previous employer's reliefs, keyed c1…c17 exactly as `tp1_relief` keys
-  // them, which is why the SAME row builder reads both sides. Only when the form's own deduction year is
+  // Section D of the TP3 — the previous employer's reliefs, keyed by item code exactly as `tp1_relief` keys
+  // them, which is why the SAME row builder reads both sides. A code means nothing without its form (07fa93d7), so the
+  // lines are drawn from the form the record NAMES. Only when the form's own deduction year is
   // this payslip's: a declaration for another year seeded nothing and must not be shown as though it did.
   const sectionD = tp3 && tp3.assessmentYear === p.taxYear ? (tp3.payload?.sectionD ?? null) : null;
   const previousDeduction = sectionD ? side(true, { items: sectionD }, null) : null;
 
   return {
+    schedule: scheduleFor(p.taxYear, sectionD ? tp3CatalogueOf(tp3?.payload) : null),
     profile,
     childHeadCount,
     currentDeduction,

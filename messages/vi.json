@@ -10400,6 +10400,8 @@
         "employeeNotFound": "Không tìm thấy trong các [[legalEntity.otherLower]] bạn phụ trách",
         "employeeAmbiguous": "Mã nhân viên này thuộc về nhiều người trong các [[legalEntity.otherLower]] bạn phụ trách",
         "yearInvalid": "Năm tính thuế phải từ 2000 đến 2100, ví dụ 2026",
+        "otherForm": "Năm tính thuế {year} dùng Mẫu TP3 {current}. Hãy tải mẫu tệp {current} và nhập dòng này vào đó",
+        "replacesOtherForm": "Mẫu TP3 cho năm {year} được nhập trên biểu mẫu {form}. Hãy mở trên màn hình Mẫu TP3 và nhập lại các khoản giảm trừ trên biểu mẫu {current}",
         "monthInvalid": "Tháng khấu trừ phải là số nguyên từ 1 đến 12",
         "duplicateInFile": "Cùng một nhân viên và năm xuất hiện nhiều lần trong tệp này (dòng {rows})",
         "amountNotNumber": "Phải là số tiền theo RM, ví dụ 2640.00",
@@ -10474,6 +10476,7 @@
         "sheetInstructions": "Hướng dẫn",
         "sheetEmployees": "Nhân viên",
         "title": "Nhập Mẫu TP3: hướng dẫn",
+        "formNote": "Mẫu tệp này theo Mẫu TP3 {form} của LHDN. Chỉ dùng cho năm tính thuế áp dụng biểu mẫu đó, vì số mục của Mục D thuộc về biểu mẫu đó.",
         "intro1": "Điền một dòng cho mỗi nhân viên và mỗi năm tính thuế ở trang tính đầu tiên. Giữ nguyên tiêu đề: phần trước \" · \" là phần được đọc.",
         "intro2": "Mỗi dòng là một mẫu đầy đủ. Số tiền để trống được lưu là 0 và người sử dụng lao động để trống được coi là không có. Dòng của nhân viên và năm đã có Mẫu TP3 sẽ thay thế mẫu đó.",
         "intro3": "Số tiền tính bằng RM với hai chữ số thập phân, ví dụ 2640.00. Hạn mức giống như trên màn hình Mẫu TP3. Trang Nhân viên liệt kê các nhân viên bạn phụ trách.",
@@ -10486,7 +10489,7 @@
         "required": "Bắt buộc",
         "optional": "Tùy chọn",
         "formatEmployeeId": "Mã nhân viên như trong trang Nhân viên",
-        "formatYear": "Năm bốn chữ số, ví dụ 2026",
+        "formatYear": "Năm bốn chữ số, ví dụ {year}",
         "formatMonth": "Tháng bắt đầu khấu trừ TP3, từ 1 đến 12. Để trống nếu mẫu không ghi",
         "formatText": "Văn bản, tối đa {max} ký tự",
         "formatAmount": "Số tiền theo RM với hai chữ số thập phân. Để trống nghĩa là 0",
@@ -19216,6 +19219,7 @@
     "remunerationTypeTip": "Chỉ dùng cho PCB (thuế thu nhập): cách mã lương vào phép tính PCB (đặc tả LHDN PCB 2026) — Thù lao bình thường, Thù lao bổ sung, hoặc Khấu trừ tùy chọn làm giảm thuế hàng tháng. Không quyết định EPF, SOCSO, EIS hay SKBBK: Thù lao bổ sung có tích EPF là tiền lương EPF thông thường, trừ khi tích EPF Bonus 2012.",
     "exemptionTypeLabel": "Loại miễn trừ",
     "exemptionTypeTip": "Chỉ dùng cho PCB (thuế thu nhập): mã miễn trừ hoặc khấu trừ tùy chọn của LHDN với hạn mức hàng năm (RM). Khoản được miễn chỉ bị loại khỏi PCB; EPF, SOCSO, EIS và SKBBK vẫn tính toàn bộ số tiền khi đã tích. Danh sách theo Loại thù lao đã chọn: mã PCB cho Bình thường/Bổ sung, mã LP cho Khấu trừ tùy chọn.",
+    "exemptionCodeFrom": "{code}, từ năm {year}",
     "pcbScopeHint": "Loại thù lao và Loại miễn trừ chỉ dùng cho PCB (thuế thu nhập). EPF, SOCSO, EIS và SKBBK chỉ do các dấu tích EPF, EPF Bonus 2012 và SOCSO/EIS quyết định, trên toàn bộ số tiền. Chỉ EPF Bonus 2012 đưa tiền của mã lương này vào phần thưởng của EPF.",
     "remType_normal": "Bình thường",
     "remType_additional": "Bổ sung",
@@ -20572,11 +20576,22 @@
     "countedItemised": "có chi tiết theo mục",
     "countedNotItemised": "không có chi tiết theo mục",
     "countedTotal": "Tổng đã tính",
-    "countedUnattributedNote": "Trong đó {amount} được khai trước khi có biểu mẫu TP1 đầy đủ. Số tiền này đã nằm trong con số gửi sang phần tính thuế, nhưng không thể hiển thị dưới bất kỳ mục đánh số nào, nên không được trừ vào các con số Còn lại bên dưới.",
+    "countedUnattributedNote": "Trong đó {amount} được khai trên một biểu mẫu trước đây. Số tiền này đã nằm trong con số gửi sang phần tính thuế, nhưng không thể hiển thị theo số mục của biểu mẫu này, nên không được tính vào các con số Còn lại bên dưới.",
     "deductionMonthLabel": "Tháng khấu trừ",
     "deductionYearLabel": "Năm khấu trừ",
     "legacyHeading": "Kê khai theo biểu mẫu trước đây",
     "legacyNote": "Bản kê khai này được ghi nhận trước khi có biểu mẫu TP1 đầy đủ. Nội dung hiển thị đúng như đã nhập và vẫn được dùng cho khấu trừ thuế hằng tháng của bạn.",
+    "otherFormHeading": "Đã nhập trên biểu mẫu {form}",
+    "otherFormNote": "Tờ khai cho năm {year} này được nhập trên biểu mẫu {form}. LHDN đã đổi số mục trên biểu mẫu {current}, nên các số tiền được hiển thị tại đây đúng như đã nhập và không được chép vào các ô bên dưới. Hãy nhập lại từng khoản trên biểu mẫu {current}, rồi lưu.",
+    "otherFormReadOnly": "Tờ khai cho năm {year} này được nhập trên biểu mẫu {form}. Tờ khai được hiển thị và in theo biểu mẫu đó với số mục riêng của biểu mẫu, và tổng số vẫn được tính cho năm đó.",
+    "otherFormPosted": "Biểu mẫu LHDN cho năm {year} không phải là biểu mẫu khi trang này được mở. Hãy tải lại trang và nhập lại khoản khai.",
+    "formChange": {
+      "yearNote": "Khoản khai được khấu trừ trong tháng lương của năm {year} dùng danh sách {year} của LHDN. Các khoản khai đã lưu cho năm {previous} vẫn theo danh sách {previous} với số mục riêng.",
+      "new": "Mới",
+      "changed": "Thay đổi",
+      "was": "Trước đây là {code} trên biểu mẫu {previous}",
+      "limitWas": "Giới hạn trên biểu mẫu {previous} là {limit}."
+    },
     "rebateNote": "Hoàn thuế làm giảm chính số thuế, không giảm thu nhập tính thuế, nên không nằm trong tổng số ở trên.",
     "declarationText": "Tôi xác nhận rằng mọi thông tin nêu trong biểu mẫu này là đúng sự thật, chính xác và đầy đủ. Nếu thông tin cung cấp bị phát hiện là sai sự thật, tôi có thể bị xử lý theo đoạn 113(1)(b) của Đạo luật Thuế Thu nhập 1967.",
     "declarationTick": "Tôi xác nhận bản kê khai này.",
@@ -20594,7 +20609,7 @@
     "reject": "Từ chối",
     "cancelDeclaration": "Hủy kê khai",
     "pdfProvenanceMs": "Susun atur kami sendiri, dilukis mengikut Borang PCB/TP1 — bukan borang rasmi LHDN.",
-    "pdfProvenanceEn": "Our own layout, drawn to follow the LHDN TP1 form. This is not the agency’s own page. Every figure is the one stored against this declaration; the item wording and the annual limits come from the TP1 (1/2026) form.",
+    "pdfProvenanceEn": "Our own layout, drawn to follow the LHDN TP1 form. This is not the agency’s own page. Every figure is the one stored against this declaration; the item wording and the annual limits come from the TP1 ({edition}) form.",
     "status": {
       "draft": "Bản nháp",
       "submitted": "Đã nộp",
@@ -20698,6 +20713,101 @@
         "label": "Phí vào cửa các trung tâm du lịch và chương trình văn hóa/nghệ thuật cho du lịch nội địa"
       }
     },
+    "items2027": {
+      "c1": {
+        "label": "Chi phí cho cha mẹ/ông bà",
+        "sub": {
+          "a": "Điều trị y tế, nhu cầu đặc biệt và người chăm sóc",
+          "b": "Điều trị nha khoa",
+          "c": "Khám sức khỏe tổng quát bao gồm chi phí tiêm chủng"
+        }
+      },
+      "c2": {
+        "label": "Thiết bị hỗ trợ cơ bản cho bản thân / vợ chồng / con / cha mẹ khuyết tật"
+      },
+      "c3": {
+        "label": "Học phí",
+        "sub": {
+          "a": "Khóa học bậc chứng chỉ, cao đẳng, cử nhân, thạc sĩ hoặc tiến sĩ (PhD) ở bất kỳ lĩnh vực nào — bản thân",
+          "b": "Khóa nâng cao kỹ năng hoặc phát triển bản thân trong lĩnh vực kỹ thuật hoặc dạy nghề — bản thân / vợ chồng",
+          "c": "Khóa học, đào tạo hoặc lớp kỹ năng hay phát triển bản thân không liên quan đến công việc — bản thân / vợ chồng; hoặc khóa học, đào tạo hoặc lớp học thêm về khoa học và công nghệ, kỹ thuật, toán, nghệ thuật, ngôn ngữ hoặc tôn giáo — con"
+        }
+      },
+      "c4": {
+        "label": "Chi phí y tế",
+        "sub": {
+          "a": "Bệnh hiểm nghèo của bản thân / vợ chồng / con",
+          "b": "Điều trị hiếm muộn cho bản thân / vợ chồng",
+          "c": "Tiêm chủng cho bản thân / vợ chồng / con",
+          "d": "Khám hoặc điều trị nha khoa cho bản thân / vợ chồng / con",
+          "e": "Mua thiết bị cho con bú để sử dụng cá nhân cho con từ 2 tuổi trở xuống",
+          "f": "Dịch vụ chăm sóc sau sinh",
+          "g": "Khám sức khỏe tổng quát, đánh giá hoặc tư vấn sức khỏe tâm thần, phí xét nghiệm sàng lọc bệnh, và mua thiết bị tự theo dõi sức khỏe (không dùng cho kinh doanh) cho bản thân / vợ chồng / con",
+          "h": "Đánh giá chẩn đoán, chương trình can thiệp sớm hoặc điều trị phục hồi cho trẻ khuyết tật học tập từ 18 tuổi trở xuống"
+        }
+      },
+      "c5": {
+        "label": "Lối sống — chi phí cá nhân cho bản thân / vợ chồng / con",
+        "sub": {
+          "a": "Mua hoặc đăng ký sách, tạp chí, báo và các ấn phẩm tương tự khác (không phải tài liệu bị cấm)",
+          "b": "Mua máy tính cá nhân / điện thoại thông minh / máy tính bảng (không dùng cho kinh doanh)",
+          "c": "Phí đăng ký hằng tháng cho dịch vụ internet, hoặc phần mềm và ứng dụng trí tuệ nhân tạo (AI)",
+          "d": "Chi phí nhận nuôi thú cưng từ nơi giữ hoặc trạm cứu hộ động vật; tiêm phòng hoặc triệt sản thú cưng do bác sĩ thú y đã đăng ký thực hiện"
+        }
+      },
+      "c6": {
+        "label": "Lối sống — chi phí liên quan đến thể thao cho bản thân / vợ chồng / con / cha mẹ",
+        "sub": {
+          "a": "Mua thiết bị thể thao theo Đạo luật Phát triển Thể thao 1997",
+          "b": "Chi phí thuê hoặc vé vào cửa cơ sở thể thao",
+          "c": "Phí đăng ký tham gia thi đấu thể thao",
+          "d": "Phí hội viên phòng tập hoặc phí huấn luyện thể thao",
+          "e": "Mua giày thể thao"
+        }
+      },
+      "c7": {
+        "label": "Chi phí gửi con từ 6 tuổi trở xuống đến trung tâm giữ trẻ hoặc mẫu giáo đã đăng ký, hoặc con từ 12 tuổi trở xuống đến trung tâm chăm sóc ban ngày hoặc trung tâm trung chuyển đã đăng ký"
+      },
+      "c8": {
+        "label": "Tiết kiệm ròng trong Chương trình Tiết kiệm Giáo dục Quốc gia"
+      },
+      "c9": {
+        "label": "Tiền cấp dưỡng cho vợ cũ"
+      },
+      "c10": {
+        "label": "Quỹ Tiết kiệm Nhân viên (EPF) tự nguyện / bảo hiểm nhân thọ",
+        "sub": {
+          "a": "EPF tự nguyện, bao gồm các khoản đóng góp EPF bắt buộc",
+          "b": "Bảo hiểm nhân thọ / EPF tự nguyện"
+        }
+      },
+      "c11": {
+        "label": "Chương trình hưu trí tư nhân và niên kim trả chậm"
+      },
+      "c12": {
+        "label": "Bảo hiểm giáo dục và y tế"
+      },
+      "c13": {
+        "label": "Đóng góp cho PERKESO (SOCSO)",
+        "sub": {
+          "a": "Đóng góp theo Đạo luật An sinh Xã hội Người lao động 1969 hoặc Đạo luật Hệ thống Bảo hiểm Việc làm 2017, hoặc cho các ngành thuộc đoạn 1, 9 và 10 Phụ lục thứ nhất của Đạo luật An sinh Xã hội Lao động Tự do 2017",
+          "b": "Đóng góp cho thương tật xảy ra ngoài công việc theo Đạo luật An sinh Xã hội Người lao động 1969, hoặc cho các ngành không thuộc đoạn 1, 9 và 10 Phụ lục thứ nhất của Đạo luật An sinh Xã hội Lao động Tự do 2017"
+        }
+      },
+      "c14": {
+        "label": "Chi phí lắp đặt, thuê, mua (kể cả thuê mua) thiết bị, hoặc đăng ký sử dụng trạm sạc xe điện cho xe của bản thân; mua máy ủ phân từ rác thải thực phẩm dùng trong gia đình; mua và lắp đặt máy nghiền rác thải thực phẩm và camera giám sát dùng trong gia đình"
+      },
+      "c15": {
+        "label": "Tiền lãi khoản vay mua nhà đầu tiên (phải đáp ứng điều kiện)",
+        "sub": {
+          "a": "Giá nhà đến RM500,000",
+          "b": "Giá nhà trên RM500,000 đến RM750,000"
+        }
+      },
+      "c16": {
+        "label": "Phí vào cửa các trung tâm du lịch và chương trình văn hóa/nghệ thuật cho du lịch nội địa"
+      }
+    },
     "rebates": {
       "d1": {
         "label": "Hoàn thuế",
@@ -20776,6 +20886,12 @@
       "save": "Lưu",
       "saved": "Đã lưu Mẫu TP3.",
       "savedFormOnly": "Đã lưu Mẫu TP3. Các con số bảng lương không thay đổi: chúng đang được ghi cho năm {year}, muộn hơn năm của mẫu này.",
+      "otherFormHeading": "Các khoản giảm trừ đã nhập trên biểu mẫu {form}",
+      "otherFormNote": "Hồ sơ cho năm {year} này được nhập trên biểu mẫu {form}. LHDN đã đổi số mục của Mục D trên biểu mẫu {current}, nên các khoản giảm trừ này được hiển thị đúng như đã nhập và không được chép vào các ô bên dưới. Hãy nhập lại trên biểu mẫu {current} trước khi lưu. Mục A đến C giữ nguyên.",
+      "otherFormReadOnly": "Hồ sơ cho năm {year} này được nhập trên biểu mẫu {form}. Hồ sơ được hiển thị và in theo biểu mẫu đó với số mục riêng của biểu mẫu.",
+      "otherFormConfirm": "Tôi đã nhập lại các khoản giảm trừ này trên biểu mẫu {current}. Khi lưu, các khoản hiển thị ở trên sẽ được thay thế.",
+      "otherFormRefusal": "Mẫu TP3 cho năm {year} dùng biểu mẫu {current}, còn trang này được mở với biểu mẫu khác. Hãy tải lại trang và nhập lại các số liệu.",
+      "replacesOtherFormRefusal": "Hồ sơ cho năm {year} này được nhập trên biểu mẫu {form}. Hãy nhập lại các khoản giảm trừ ở Mục D trên biểu mẫu {current} và đánh dấu xác nhận trước khi lưu.",
       "deleted": "Đã xoá hồ sơ Mẫu TP3.",
       "deductionMonthBlank": "Không ghi",
       "colExemptionLimit": "Mức miễn thuế tối đa",
@@ -20790,7 +20906,7 @@
       "cancel": "Huỷ",
       "openFromPayrollTab": "Mở Mẫu TP3",
       "pdfProvenanceMs": "Susun atur kami sendiri, dilukis mengikut Borang PCB/TP3 — bukan borang rasmi LHDN.",
-      "pdfProvenanceEn": "Our own layout, drawn to follow the LHDN TP3 form. This is not the agency's own page. Every figure is the one stored against this record; the item wording and the annual limits come from the TP3 (1/2026) form.",
+      "pdfProvenanceEn": "Our own layout, drawn to follow the LHDN TP3 form. This is not the agency's own page. Every figure is the one stored against this record; the item wording and the annual limits come from the TP3 ({edition}) form.",
       "backToTransactions": "Nhập giao dịch",
       "colTaxExempt": "Được miễn thuế",
       "colExcess": "Phần vượt (chịu thuế)",

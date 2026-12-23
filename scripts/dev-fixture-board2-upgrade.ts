@@ -81,7 +81,7 @@ async function main(){
    await requirePackFor('MY').statutory.set(root,{personId:person.personId,icNumber:`90010110${String(index+1).padStart(4,'0')}`,taxCategory:1,numChildren:0});
   }
   await payroll.saveTp3(root,{personId:worker.personId,assessmentYear:year,deductionMonth:null,previousEmployers:[{name:'Fictional previous employer',tin:'F000001'}],sectionC:{c1:{amount:10000},c3:{amount:1000},c5:{amount:500}},sectionD:{},declarationAccepted:true,remarks:'Fictional retained HR note'});
-  const tp1=await payroll.submitTp1ForPerson(root,{personId:worker.personId,assessmentYear:year,deductionMonth:null,declarationAccepted:true,categories:{form:'tp1-2026',items:{c5:{subItems:{a:100}}},rebates:{}}});
+  const tp1=await payroll.submitTp1ForPerson(root,{personId:worker.personId,assessmentYear:year,deductionMonth:null,declarationAccepted:true,categories:{form:payroll.tp1CatalogueFor(year).form,items:{c5:{subItems:{a:100}}},rebates:{}}});
   await payroll.approveTp1ForPerson(root,{personId:worker.personId,id:tp1.id,approvedMonth:Number(today.slice(5,7)),approvedYear:year});
   await setReportingLine(root,{subordinateEmploymentId:worker.employmentId,managerEmploymentId:superior.employmentId,lineType:'administrative',validFrom:`${year-1}-01-01`});
   await attendance.checkIn(root,{employmentId:worker.employmentId,date:today,time:'08:00',manual:true});await attendance.checkOut(root,{employmentId:worker.employmentId,date:today,time:'17:00',manual:true});
