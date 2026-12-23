@@ -31,3 +31,16 @@ export const placesSeen = (page: Page): Promise<Places> => page.evaluate(() => {
 });
 
 export const moved = (seen: Places) => Object.entries(seen).filter(([, lines]) => lines.length !== 1);
+
+/** Whether `first` and `last` can both be seen and used; when they cannot, scrolls `first` to the top and looks again. Do this
+ * before `watchPlaces`: the browser scrolls to a control it cannot see before using it, and that is not the page moving. */
+export const bothInView = async (page: Page, first: string, last: string): Promise<boolean> => {
+  const seen = () => page.evaluate((parts) => parts.every((part) => {
+    const el = document.querySelector(part)!, r = el.getBoundingClientRect();
+    return [r.top + 2, r.bottom - 2].every((y) => el.contains(document.elementFromPoint(r.left + Math.min(r.width / 2, 20), y)));
+  }), [first, last]);
+  if (await seen()) return true;
+  await page.locator(first).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await page.waitForTimeout(300);
+  return seen();
+};
