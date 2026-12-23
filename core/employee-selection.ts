@@ -17,8 +17,12 @@
  * Inside the leave pack's drift boundary (test/leave-pack-drift.test.ts, both lists). Outside callers use the owners.
  */
 import { sql, type SQL } from 'drizzle-orm';
-import type { Tx } from '../db/client';
+import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { uuidArrayParam } from '../db/sql-arrays';
+import { foldEmployeeCode } from '../lib/employee-search';
+import { parsePastedEmploymentIds, pastedReferenceKeys, resolveEmploymentSelection } from '../lib/employment-selection';
+import { todayInKualaLumpur } from '../lib/hr-date';
+import { LIST_COUNT_CAP, cappedTotal, type ListTotal } from '../lib/pagination';
 import { orgCriteriaFromFields, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 
 // ── Vocabulary ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -304,4 +308,124 @@ export async function listSelectedEmployeesTx(
     })),
     more: rows.length > SELECTION_PAGE,
   };
+}
+
+// ── Picking employees one by one (864b2f2d Leave Adjustments, ae9af453 Generate Entitlement) ─────────────────────────
+
+/** Rows of one page of the picker. */
+export const EMPLOYEE_PICK_PAGE = 20;
+/** "Select all matching" takes at most this many at once; the button is offered only when the search finds no more. */
+export const EMPLOYEE_PICK_ALL_MAX = 1000;
+/** References one pasted block may hold. */
+export const EMPLOYEE_PICK_PASTE_MAX = 5000;
+
+/** `position` is the employee's position today. */
+export type EmployeePick = { id: string; name: string; employeeCode: string | null; position: string | null };
+/** `next` asks for the page after this one; null on the last. */
+export type EmployeePickPage = { rows: EmployeePick[]; next: SelectionCursor | null; total: ListTotal };
+export type PastedEmployees = {
+  /** What the pasted block adds to the selection, exactly as the save will read it (an unrecognised reference included). */
+  ids: string[];
+  unmatched: string[];
+  /** The employees it names. */
+  employees: EmployeePick[];
+};
+
+/** The house search rule in SQL (lib/employee-search.ts `matchesEmployeeSearch`): part of the name, part of the Employee
+ *  ID, or part of the ID with its separators left out, so "emp0008" finds "EMP-0008". `name` and `code` are columns. */
+export function employeeSearchSql(search: string | undefined, name: SQL, code: SQL): SQL {
+  const needle = (search ?? '').trim();
+  if (!needle) return sql`true`;
+  const pattern = '%' + needle.replace(/[\\%_]/g, '\\$&') + '%';
+  const folded = foldEmployeeCode(needle);
+  return sql`(${name} ilike ${pattern} or ${code} ilike ${pattern}
+    or (${folded} <> '' and position(${folded} in ${foldedCode(code)}) > 0))`;
+}
+const foldedCode = (code: SQL) => sql`regexp_replace(lower(coalesce(${code}, '')), '[[:space:]._-]', '', 'g')`;
+
+type PickRow = { id: string; name: string; code: string | null; title: string | null };
+const pickOf = (r: PickRow): EmployeePick => ({ id: r.id, name: r.name, employeeCode: r.code, position: r.title });
+
+/**
+ * WHO CAN BE PICKED: the population core/read.ts `listEmployeePickOptions` resolves a save against. Row security decides
+ * which employments this administrator sees; an archived company's are left out; nobody is left out for having resigned,
+ * because who qualifies is the save's to judge, on its own date.
+ */
+const PICK_FROM = sql`from employment join person pp on pp.id = employment.person_id
+  join company pc on pc.id = employment.company_id and pc.archived_at is null`;
+
+/** The position in force today, for one page of rows, never for the population. */
+const withPosition = (page: SQL) => sql`select pg.id, pg.name, pg.code, ps.title from (${page}) pg
+  left join lateral (select coalesce(nullif(trim(po.label), ''), nullif(trim(po.description), ''), po.title) as title
+    from assignment a join position po on po.id = a.position_id
+    where a.employment_id = pg.id and a.superseded_at is null and a.valid_from <= ${todayInKualaLumpur()}::date
+      and (a.valid_to is null or a.valid_to >= ${todayInKualaLumpur()}::date)
+    order by a.valid_from desc limit 1) ps on true
+  order by pg.name, pg.id`;
+
+/** One page of the employees an administrator can pick, by name, with how many match (counted to 1,000). `all` returns
+ *  every match up to `EMPLOYEE_PICK_ALL_MAX` for "Select all matching". */
+export async function searchEmployeePicks(
+  ctx: SessionContext,
+  input: { search?: unknown; after?: unknown; all?: unknown },
+): Promise<EmployeePickPage> {
+  const search = typeof input?.search === 'string' ? input.search.trim().slice(0, 100) : '';
+  const after = cleanSelectionCursor(input?.after);
+  const size = input?.all === true ? EMPLOYEE_PICK_ALL_MAX : EMPLOYEE_PICK_PAGE;
+  const matching = employeeSearchSql(search, sql`pp.full_name`, sql`employment.employee_code`);
+  return withTenant(
+    ctx,
+    async (tx) => {
+      const rows = Array.from(
+        await tx.execute<PickRow>(
+          withPosition(sql`select employment.id, pp.full_name as name, employment.employee_code as code ${PICK_FROM}
+            where ${matching} ${after ? sql`and (pp.full_name, employment.id) > (${after.name}::text, ${after.id}::uuid)` : sql``}
+            order by pp.full_name, employment.id limit ${size + 1}`),
+        ),
+      );
+      const [count] = Array.from(
+        await tx.execute<{ seen: number }>(
+          sql`select count(*)::int as seen from (select 1 ${PICK_FROM} where ${matching} limit ${LIST_COUNT_CAP + 1}) mc`,
+        ),
+      );
+      const page = rows.slice(0, size);
+      const last = page[page.length - 1];
+      return {
+        rows: page.map(pickOf),
+        next: rows.length > size && last ? { name: last.name, id: last.id } : null,
+        total: cappedTotal(Number(count?.seen ?? 0), LIST_COUNT_CAP),
+      };
+    },
+    { readOnlySnapshot: true },
+  );
+}
+
+/**
+ * WHO A PASTED LIST NAMES. The rule is lib/employment-selection.ts, the one the save runs; this reads only the
+ * employments that answer to something in the block, in one statement, instead of every employee.
+ */
+export async function resolvePastedEmployees(ctx: SessionContext, pasted: unknown): Promise<PastedEmployees> {
+  const raw = typeof pasted === 'string' ? pasted : '';
+  const references = parsePastedEmploymentIds(raw).length;
+  if (!references) return { ids: [], unmatched: [], employees: [] };
+  if (references > EMPLOYEE_PICK_PASTE_MAX) throw new EmployeeSelectionError('invalid', `Paste at most ${EMPLOYEE_PICK_PASTE_MAX} Employee IDs at a time.`);
+  const keys = pastedReferenceKeys(raw);
+  // `in (select …)` is one hashed lookup for each employment, however long the block is.
+  const oneOf = (values: string[]) => sql`in (select jsonb_array_elements_text(${JSON.stringify(values)}::jsonb))`;
+  const known = await withTenant(
+    ctx,
+    async (tx) =>
+      Array.from(
+        await tx.execute<PickRow>(
+          withPosition(sql`select employment.id, pp.full_name as name, employment.employee_code as code ${PICK_FROM}
+            where employment.id = any(${uuidArrayParam(keys.ids)})
+              or lower(btrim(employment.employee_code)) ${oneOf(keys.codes)}
+              or ${foldedCode(sql`employment.employee_code`)} ${oneOf(keys.folded)}`),
+        ),
+      ).map(pickOf),
+    { readOnlySnapshot: true },
+  );
+  const { ids, unmatched } = resolveEmploymentSelection([], raw, known);
+  const chosen = new Set(ids);
+  return { ids, unmatched, employees: known.filter((e) => chosen.has(e.id)) };
 }

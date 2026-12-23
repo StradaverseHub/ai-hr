@@ -111,6 +111,15 @@ export * from '../../core/benefit-scheme';
 // documented to only ever shrink.
 export * from '../../core/entitlement-template';
 export * from '../../core/entitlement-archive';
+// 864b2f2d / ae9af453 — picking employees one by one, a page at a time: the search and the reading of a pasted list. Named,
+// not `export *`: the module's SQL builders stay inside the pack. Both are classified in packs/leave/tools.ts.
+export {
+  resolvePastedEmployees,
+  searchEmployeePicks,
+  type EmployeePick,
+  type EmployeePickPage,
+  type PastedEmployees,
+} from '../../core/employee-selection';
 // 16282297 — entitlement tables own their selection: the selection write, the overlap check and the selection panel's
 // reads. Same registration discipline (BOUNDARIES + ALWAYS_ALLOWED in test/leave-pack-drift.test.ts, no allowlist entry).
 // Named, not `export *`: the module's transaction variants and SQL builders stay inside the pack, and each function

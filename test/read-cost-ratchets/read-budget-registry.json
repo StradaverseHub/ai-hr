@@ -41,6 +41,8 @@
  "app/admin/audit/page.tsx": "test/route-read-budget.test.ts",
  "app/attendance/clock/page.tsx": "test/73490540-web-clocking-names.test.ts",
  "app/admin/leave-config/types/setup/actions.ts#completeLeaveTypeSetupAction": "test/leave-type-setup-read-budget-16282297.test.ts",
+ "app/admin/leave-config/employee-picker-actions.ts#resolvePastedEmployeesAction": "test/employee-pick-read-budget-864b2f2d.test.ts",
+ "app/admin/leave-config/employee-picker-actions.ts#searchEmployeePicksAction": "test/employee-pick-read-budget-864b2f2d.test.ts",
  "app/admin/leave-config/leave-credit/actions.ts#readReplacementCreditDetailsAction": "test/replacement-credit-configuration-read-budget-cc6006e7.test.ts",
  "app/admin/leave-config/leave-credit/rules/actions.ts#listReplacementCreditHistoryAction": "test/replacement-credit-configuration-read-budget-cc6006e7.test.ts",
  "app/admin/leave-config/leave-credit/rules/actions.ts#listReplacementRequestEmployeesAction": "test/replacement-credit-configuration-read-budget-cc6006e7.test.ts",

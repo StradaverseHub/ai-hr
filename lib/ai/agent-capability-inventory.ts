@@ -141,6 +141,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/admin/leave-config/earned-accrual/actions.ts":{"previewEarnedAccrualWithReasonAction":"backlog:automatic"},
  "app/admin/leave-config/history-import/actions.ts":{"commitLeaveHistoryImportAction":"backlog:approve","validateLeaveHistoryImportAction":"backlog:automatic"},
  "app/admin/leave-config/leave-credit/actions.ts":{"grantLeaveCreditRowsAction":"registered:toil.credit.grant","leaveCreditGrantClaimReviewAction":"backlog:approve","leaveCreditGrantContextAction":"backlog:approve","leaveCreditGrantDayFactsAction":"backlog:approve","readReplacementCreditDetailsAction":"backlog:automatic","reverseLeaveCreditAction":"backlog:approve"},
+ "app/admin/leave-config/employee-picker-actions.ts":{"resolvePastedEmployeesAction":"backlog:automatic","searchEmployeePicksAction":"backlog:automatic"},
  "app/admin/leave-config/leave-credit/rules/actions.ts":{"listReplacementCreditHistoryAction":"backlog:automatic","listReplacementRequestEmployeesAction":"backlog:automatic","saveReplacementCreditSettingsAction":"backlog:confirm","saveReplacementRequestSelectionAction":"backlog:approve","searchReplacementRequestSelectionAction":"backlog:automatic","setReplacementCreditInUseAction":"backlog:confirm"},
  // Board f03e1456: Leave Settings > Leave Reasons. Adding, renaming and (de)activating a reason changes the list every
  // employee picks from; a person keeps it through the screen (Confirm), like the other Leave Settings lists.
