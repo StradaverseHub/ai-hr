@@ -248,7 +248,10 @@ describe('9e2b2778 · step 3 lists every choice the run makes', () => {
   });
 
   it('past ten people it names ten and counts the rest', async () => {
-    const twelve = Array.from({ length: 12 }, (_, i) => person(i, 'granted', { name: `Fictional Employee ${String(i + 1).padStart(2, '0')}`, employeeCode: null }));
+    // The one ticked is among them: a chosen person the rehearsal does not name is called not recognised, which is another line.
+    const twelve = Array.from({ length: 12 }, (_, i) => person(i, 'granted', {
+      ...(i === 0 ? { employmentId: people.find((p) => p.name === 'Nadia Rahim')!.id } : {}), name: `Fictional Employee ${String(i + 1).padStart(2, '0')}`, employeeCode: null,
+    }));
     server.answerWith(answerOf(twelve));
     const { user } = mountGenerate(server);
     await openStep(user, 'employees');
