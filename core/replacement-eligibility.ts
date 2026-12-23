@@ -22,8 +22,11 @@
  * defaulted to `new Date()` inside the query, so the suite can pin a boundary.
  *
  * NO DB IMPORT AT THE TYPE LEVEL: `matchesReplacementEligibility` is a pure function over already-read
- * facts, so the picker/summary surfaces can import the descriptor and the matcher without dragging in
- * server-only DB code. Only `resolveEligibilityFactsTx` touches a transaction.
+ * facts. Only `resolveEligibilityFactsTx` and, since cc6006e7, `mayAskForReplacementCreditTx` read a transaction.
+ *
+ * SINCE cc6006e7 (stage 1) THIS IS THE OLDER VALUE'S RULE. HR chooses who may ask with the shared Select Eligible Employees
+ * panel, stored beside it (migration 10570). The value below is no longer written by a screen; it keeps deciding, by this
+ * same code, until HR saves a choice with the panel. The second half of the file holds the one answer both gates use.
  */
 import { and, desc, eq, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../db/client';
@@ -34,10 +37,8 @@ import { orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 export type { ReplacementRequestEligibility };
 
 /**
- * One eligibility criterion. `key` is BOTH the JSONB key and the FormData field name (identical by
- * construction, exactly as ORG_ASSIGNMENT_CRITERIA does it), so the form contract is `fd.getAll(key)` with
- * no per-field wiring. `source` records WHERE the fact comes from, which is the whole distinction this
- * module exists to make:
+ * One eligibility criterion of the older value. `key` is its JSONB key. `source` records WHERE the fact comes from, which
+ * is the whole distinction this module exists to make:
  *   - 'employment'  — a column on `employment`, true regardless of date;
  *   - 'assignment'  — a column on the effective-dated `assignment` row valid AS OF the question's date;
  *   - 'identity'    — the employment itself (the named-individual escape hatch).
@@ -48,21 +49,19 @@ export type ReplacementEligibilityCriterion = {
 };
 
 /**
- * The eight dimensions the request names, in the order they read on screen.
+ * The eight dimensions the older value holds.
  *
  * FOUR OF THESE ARE THE DEFERRED ONES. departmentIds / positionIds / employmentTypes come off the
  * effective-dated assignment row; gradeIds comes off employment.gradeId (a UUID, not a text value). The
  * other three org fields (divisions, employmentCategories) are the plain `employment` text columns
- * core/leave-org-criteria.ts already covers, kept here so one picker answers the whole question.
+ * core/leave-org-criteria.ts already covers, kept here so one value answers the whole question.
  */
 export const REPLACEMENT_ELIGIBILITY_CRITERIA = [
   // COMPANY IS NEARLY A NO-OP HERE, and that is worth saying rather than leaving to be discovered. The
   // criteria live on `toil_policy`, which is already ONE ROW PER COMPANY, so an admin who selects this
   // policy's own company has restricted nothing, and one who selects a different company has excluded
-  // everybody. It is offered because the request names company among the eight dimensions, and it is
-  // evaluated honestly rather than silently ignored — a criterion the form accepts and the resolver
-  // discards would be worse than one that behaves predictably. If the policy grain ever widens beyond a
-  // company, this becomes load-bearing without any change here.
+  // everybody. It is evaluated honestly rather than silently ignored. The panel that replaced the form does not offer
+  // it; a stored value naming only other companies stays in force and is shown as such until HR saves a new choice.
   { key: 'companyIds', source: 'employment' },
   { key: 'employmentTypes', source: 'assignment' },
   { key: 'departmentIds', source: 'assignment' },
@@ -136,9 +135,9 @@ function factFor(key: ReplacementEligibilityKey, facts: ReplacementEligibilityFa
  *        (a) they are NAMED individually — `employmentIds` contains their employment; OR
  *        (b) at least one ORG criterion is set AND they match ALL the set ones.
  *
- * Named individuals therefore WIDEN, they do not narrow. The alternative — AND-ing the individual picker
+ * Named individuals therefore WIDEN, they do not narrow. The alternative — AND-ing the named list
  * with the org criteria — makes "and also Aisha" silently exclude Aisha whenever she is not in the chosen
- * department, which is the opposite of what naming her means. It also makes the individual picker useless
+ * department, which is the opposite of what naming her means. It also makes the named list useless
  * on its own, since AND-ing it with seven empty criteria is the only case where it would do anything.
  *
  * Rule (b)'s "at least one org criterion is set" clause is what stops an individuals-only configuration

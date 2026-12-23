@@ -213,7 +213,8 @@ function Sections({
 
   const set = <K extends ReplacementCreditSettingName>(name: K, value: ReplacementCreditDraft[K]) => {
     setDraft((d) => ({ ...d, [name]: value }));
-    setPhase('idle');
+    // A save still running stays "saving": a second one on the same version would be refused as someone else's change.
+    setPhase((p) => (p === 'saving' ? p : 'idle'));
     setMessage(null);
     setProblems((list) => list.filter((p) => p.field !== name && !(p.code === 'order' && name === 'extendedHalfDayMinutes')));
   };
