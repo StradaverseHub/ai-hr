@@ -26,6 +26,13 @@ const sections: CriteriaSection[] = [
   ] },
 ];
 
+/** As a posted form reaches the resolver: every value of a list, or the one value of a box. */
+const resolved = (values: CriteriaValues) =>
+  orgCriteriaFromFields(
+    (name) => [values[name] ?? []].flat(),
+    (name) => [values[name] ?? []].flat()[0] ?? null,
+  );
+
 describe('criteria values', () => {
   it.each<[string, CriteriaValues, number]>([
     ['nothing', {}, 0],
@@ -42,7 +49,7 @@ describe('criteria values', () => {
   ])('%s: used by the form exactly when the resolver uses it', (_name, values, count) => {
     expect(sections.reduce((n, s) => n + criteriaInUse(s, values), 0)).toBe(count);
     expect(hasCriteria(sections, values)).toBe(count > 0);
-    expect(isUnrestrictedOrgCriteria(orgCriteriaFromFields(values))).toBe(count === 0);
+    expect(isUnrestrictedOrgCriteria(resolved(values))).toBe(count === 0);
   });
 
   it('a tag removes its own value and nothing else', () => {

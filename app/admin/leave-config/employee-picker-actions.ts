@@ -29,7 +29,7 @@ export async function searchEmployeePicksAction(input: { search: string; after: 
   }
 }
 
-export async function resolvePastedEmployeesAction(input: { pasted: string }): Promise<Answer<PastedEmployees>> {
+export async function readPastedEmployeesAction(input: { pasted: string }): Promise<Answer<PastedEmployees>> {
   const s = await requireAdmin();
   try {
     return { ok: true, value: await resolvePastedEmployees(s, input?.pasted) };
