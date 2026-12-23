@@ -156,7 +156,7 @@ export function LeaveSharedGroupConfig({
                       '@max-3xl:grid @max-3xl:grid-cols-2 @max-3xl:gap-x-4 @max-3xl:gap-y-3 @max-3xl:py-4 ' + (expanded ? 'bg-muted/60' : '')
                     }
                   >
-                    <StackedTd label="" hideLabel role="aside" className="w-10">
+                    <StackedTd label="" hideLabel role="aside" className="w-10 @max-3xl:w-auto">
                       <button
                         type="button"
                         aria-expanded={expanded}
@@ -200,18 +200,21 @@ export function LeaveSharedGroupConfig({
                   {/* Always there, so the arrow's aria-controls names something; hidden until it is opened. */}
                   <tr role="row" id={`shared-group-${group.id}`} hidden={!expanded} className="bg-muted/30">
                     <td role="cell" colSpan={7} className="py-4 pl-[3.25rem] pr-3 @max-3xl:block @max-3xl:px-0">
-                      <p className="text-xs font-medium text-muted-foreground">{t('rowTypes')}</p>
-                      <ul className="mt-2 flex flex-wrap gap-2">
-                        {group.leaveTypes.map((type, index) => (
-                          <li key={index} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-sm">
-                            {type.name}
-                            {type.archived && <Badge>{t('inactive')}</Badge>}
-                          </li>
-                        ))}
-                      </ul>
-                      {group.description !== null && (
-                        <p className="mt-3 max-w-3xl text-sm text-muted-foreground [overflow-wrap:anywhere]">{group.description}</p>
-                      )}
+                      {/* Counts for nothing in the column widths, so opening a row never moves the columns above it. */}
+                      <div className="w-0 min-w-full" data-testid="shared-group-details">
+                        <p className="text-xs font-medium text-muted-foreground">{t('rowTypes')}</p>
+                        <ul className="mt-2 flex flex-wrap gap-2">
+                          {group.leaveTypes.map((type, index) => (
+                            <li key={index} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-sm">
+                              {type.name}
+                              {type.archived && <Badge>{t('inactive')}</Badge>}
+                            </li>
+                          ))}
+                        </ul>
+                        {group.description !== null && (
+                          <p className="mt-3 max-w-3xl text-sm text-muted-foreground [overflow-wrap:anywhere]">{group.description}</p>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 </Fragment>

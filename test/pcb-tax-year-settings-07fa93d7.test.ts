@@ -225,5 +225,8 @@ describe('the figures in every language', () => {
     expect(html27).toContain('247,600');
     expect(html26).toContain('528,400');
     expect(html26).not.toContain('247,600');
+    // 0.28 * 100 is 28.000000000000004: a whole rate prints whole.
+    expect(html27).toContain('>28%<');
+    expect(html27 + html26).not.toContain('28.00%');
   });
 });
