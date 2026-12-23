@@ -106,7 +106,10 @@ describe('Reverse', () => {
     await user.click(within(dialog).getByRole('button', { name: L.adjustmentsReverse }));
     await waitFor(() => expect(reverse).toHaveBeenCalledTimes(1));
     const sent = reverse.mock.calls[0][0] as FormData;
-    expect([...sent.entries()]).toEqual([['batchId', ANNUAL], ['returnTo', `${LIST}?company=c1&page=2&after=x`]]);
+    // The last one is components/ui/action-navigate-form.tsx's own: this form reads where to go from the answer.
+    expect([...sent.entries()]).toEqual([
+      ['batchId', ANNUAL], ['returnTo', `${LIST}?company=c1&page=2&after=x`], ['__aihrNavigation', 'client'],
+    ]);
   });
 
   it('is not offered for one already reversed', () => {

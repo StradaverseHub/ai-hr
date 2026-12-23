@@ -111,16 +111,16 @@ describe('a6fe37fc — the leave configuration map', () => {
         'the defect a6fe37fc exists to fix. The sub-screens named here are the only exceptions.',
     ).toEqual([
       '/admin/leave-config/settings',
+      // 864b2f2d — Add Adjustment, View History and Leave Balance Import: buttons at the top of Leave Adjustments, which is
+      // on the menu. The import was that row's second tab.
+      '/admin/leave-config/adjustments/new',
+      '/admin/leave-config/adjustments/history',
+      LEAVE_BALANCE_IMPORT_HREF,
       '/admin/leave-config/history-import',
       LEAVE_CONFIG_RECORDS_HREF,
       // 0fad018e — Create and Edit Shared Leave Group: pages of their own, opened from the group list, which is on the menu.
       newSharedGroupHref,
       editSharedGroupHref('[id]'),
-      // 864b2f2d — View History, Add Adjustment and Leave Balance Import: buttons at the top of Leave Adjustments, which is
-      // on the menu. The import was that row's second tab.
-      '/admin/leave-config/adjustments/history',
-      '/admin/leave-config/adjustments/new',
-      LEAVE_BALANCE_IMPORT_HREF,
     ]);
     expect(onMap.has('/admin/leave-config/shared-groups')).toBe(true);
     expect(readFileSync(new URL('../app/admin/leave-config/shared-groups/page.tsx', import.meta.url), 'utf8')).toContain('<Link href={newSharedGroupHref}');

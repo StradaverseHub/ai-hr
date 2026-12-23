@@ -93,12 +93,16 @@ const mount = () => {
 type User = ReturnType<typeof mount>;
 
 const form = () => screen.getByTestId<HTMLFormElement>('adjustment-form');
+/** user-event writes a number input as `String(Number(v))`, so "1.50" reads "1.5" here. The two decimals are checked in a
+ *  browser (test/leave-adjustments-864b2f2d-rendered.test.ts). */
 const field = (name: string) => form().querySelector<HTMLInputElement>(`input[name="${name}"]:not([type="hidden"])`)!;
 const posted = () => [...new FormData(form()).entries()].filter(([, v]) => v !== '');
 const step = (key: string) => form().querySelector<HTMLElement>(`[data-step="${key}"]`)!;
 const states = () => [...form().querySelectorAll<HTMLElement>('[data-step]')].map((el) => el.dataset.state);
-const next = (user: User) => user.click(screen.getByRole('button', { name: L.adjustmentsNext }));
-const back = (user: User) => user.click(screen.getByRole('button', { name: L.adjustmentsBack }));
+/** The form's own row of buttons: the lists inside the steps have a Next of their own. */
+const actionRow = () => within(screen.getByTestId('adjustment-actions'));
+const next = (user: User) => user.click(actionRow().getByRole('button', { name: L.adjustmentsNext }));
+const back = (user: User) => user.click(actionRow().getByRole('button', { name: L.adjustmentsBack }));
 const matched = () => screen.getByTestId('adjustment-matched');
 const lastAsked = () => actions.preview.mock.lastCall![0];
 
@@ -150,7 +154,7 @@ describe('the four steps', () => {
     // Nothing in the later steps was lost, so they keep their ticks and open again.
     expect(states()).toEqual(['current', 'finished', 'finished', 'upcoming']);
     await user.click(within(step('details')).getByRole('button'));
-    expect(field('days').value).toBe('2.00');
+    expect(Number(field('days').value)).toBe(2);
   });
 
   it('every step but the review is mounted from the start, exactly one shows, and no field is `required`', () => {
@@ -399,7 +403,7 @@ describe('Review & Process', () => {
     await waitFor(() => expect(actions.review.mock.lastCall?.[0].days).toBe(-1.5));
     expect(screen.getByTestId('adjustment-summary')).toHaveTextContent('−1.50 days');
     // The sign is the action's to put back, as it always was.
-    expect(posted()).toEqual(expect.arrayContaining([['adjustmentType', 'deduct'], ['days', '1.50']]));
+    expect(posted()).toEqual(expect.arrayContaining([['adjustmentType', 'deduct'], ['days', '1.5']]));
   });
 
   it('says everything the dry run of the save found', async () => {
@@ -456,7 +460,7 @@ describe('Apply adjustment', () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith(LIST));
     expect([...actions.apply.mock.calls[0][0].entries()].filter(([, v]) => v !== '')).toEqual([
       ['leaveTypeIds', 'lt-annual'], ['leaveTypeIds', 'lt-sick'], ['targetMode', 'criteria'], ['companyIds', 'c1'],
-      ['adjustmentType', 'deduct'], ['days', '1.50'], ['effectiveOn', TODAY], ['reason', 'Correction'],
+      ['adjustmentType', 'deduct'], ['days', '1.5'], ['effectiveOn', TODAY], ['reason', 'Correction'],
     ]);
     expect(toast.success).toHaveBeenCalledWith('Adjusted 7 of 7');
     expect(router.push).not.toHaveBeenCalled();

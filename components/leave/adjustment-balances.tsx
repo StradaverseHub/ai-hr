@@ -41,16 +41,16 @@ export function AdjustmentBalances({
   /** Lines on the first page before any search, known before they are read. */
   expected: number;
 }) {
-  const t = useTranslations('admin.leaveAdjustments.balances');
+  const tBalances = useTranslations('admin.leaveAdjustments.balances');
   const columns = severalTypes ? 5 : 4;
   const query = list.search.trim();
   const empty = list.page !== null && lines.length === 0;
   const spare = Math.max(0, expected - lines.length - (empty ? 1 : 0));
   return (
-    <section aria-label={t('title')} className="space-y-3" data-testid="adjustment-balances">
+    <section aria-label={tBalances('title')} className="space-y-3" data-testid="adjustment-balances">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">{t('title')}</h2>
-        <PagedSearchBox list={list} label={t('search')} placeholder={t('search')} className="w-full sm:w-72" />
+        <h2 className="text-sm font-semibold">{tBalances('title')}</h2>
+        <PagedSearchBox list={list} label={tBalances('search')} placeholder={tBalances('search')} className="w-full sm:w-72" />
       </div>
       <div className={tableWrapCls}>
         <table className={cn('w-full table-fixed text-sm', severalTypes ? 'min-w-[48rem]' : 'min-w-[38rem]')} aria-busy={list.busy}>
@@ -63,11 +63,11 @@ export function AdjustmentBalances({
           </colgroup>
           <thead className={theadCls}>
             <tr>
-              <th scope="col" className={thCls}>{t('employee')}</th>
-              {severalTypes ? <th scope="col" className={thCls}>{t('leaveType')}</th> : null}
-              <th scope="col" className={cn(thCls, 'text-right')}>{t('previous')}</th>
-              <th scope="col" className={cn(thCls, 'text-right')}>{t('adjustment')}</th>
-              <th scope="col" className={cn(thCls, 'text-right')}>{t('next')}</th>
+              <th scope="col" className={thCls}>{tBalances('employee')}</th>
+              {severalTypes ? <th scope="col" className={thCls}>{tBalances('leaveType')}</th> : null}
+              <th scope="col" className={cn(thCls, 'text-right')}>{tBalances('previous')}</th>
+              <th scope="col" className={cn(thCls, 'text-right')}>{tBalances('adjustment')}</th>
+              <th scope="col" className={cn(thCls, 'text-right')}>{tBalances('next')}</th>
             </tr>
           </thead>
           <tbody className={tbodyCls}>
@@ -84,7 +84,7 @@ export function AdjustmentBalances({
                 ) : null}
                 <td className={cn('px-3 py-1', tableAmountCls)}>{formatDays(line.previous)}</td>
                 <td className={cn('px-3 py-1', tableAmountCls, line.adjustment === null && 'whitespace-normal text-muted-foreground')}>
-                  {line.adjustment === null ? t('skipped') : signedDays(line.adjustment)}
+                  {line.adjustment === null ? tBalances('skipped') : signedDays(line.adjustment)}
                 </td>
                 <td className={cn('px-3 py-1 font-semibold', tableAmountCls)}>{formatDays(line.next)}</td>
               </tr>
@@ -92,7 +92,7 @@ export function AdjustmentBalances({
             {empty ? (
               <tr style={{ height: ROW_HEIGHT }}>
                 <td colSpan={columns} className="px-3 py-1 text-muted-foreground">
-                  {query ? t('noMatch', { query }) : t('none')}
+                  {query ? tBalances('noMatch', { query }) : tBalances('none')}
                 </td>
               </tr>
             ) : null}
