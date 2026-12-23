@@ -2431,3 +2431,5 @@ Staging batch28 follow-up: saved-ask label "My Leave Credit requests" renamed to
 Staging batch28: PR 666 New Joiners page scope (9ccedd17d9; owner "release the New Joiners fix to staging once checks pass"). Closure 6c89a253… → 55c22811…; the register page helper lifecycleRegisterCompanyIds is listed internal (not offered to AI); no field, purpose or transport change.
 
 Staging batch28: PR 667 steady half-day leave form (0557a59bdb; owner "Approve revision 3 for the half-day leave form"). Closure 55c22811… → b1366c05…; leave form wording in messages/*.json only, no tool, field, purpose or transport change.
+
+2026-12-23 batch29 (PR 670 joiner case company scope + PR 608 date box opens calendar on click): provider-data source digest re-bound b1366c05 -> f4a90bad, digest only. PR 670 narrows database access (migration 10520) and PR 608 changes the date input's click target; no outbound field, transform, purpose or transport change. Pre-approved staging re-bind (owner 2026-11-12).
