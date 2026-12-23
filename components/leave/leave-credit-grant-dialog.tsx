@@ -23,6 +23,8 @@ export type LeaveCreditGrantContextView = {
   ordinaryDayAllowed: boolean;
   policyEnabled: boolean;
   firstSchedule: boolean;
+  /** cc6006e7 · no current salary on record: the grant is refused until HR adds it. */
+  salaryMissing?: boolean;
   allowFirstSchedule: boolean;
   ownRecord: boolean;
   /** 29246f3d stage 2, owner option (a) · the company's expiry rule (core/toil.ts `leaveCreditGrantContextTx`), for
@@ -44,7 +46,8 @@ export type LeaveCreditGrantContextView = {
  * per employee so no fact, row or credit from one person is ever shown against another), that employee's own
  * company tiers fetched after the pick, ⚠️ a per-row note when the date already has overtime recorded (it will
  * not also be paid once credited), "Add credit" for "Send to manager", and the shell's refusals: HR's own
- * record, the company policy switched off, and a First-Schedule employee whose company does not allow it.
+ * record, the company policy switched off, an employee with no salary on record (cc6006e7), and a First-Schedule employee
+ * whose company does not allow it.
  *
  * RETIRED, NOT DELETED (CLAUDE.md §8): the old dialog's `admin.leaveCredit.add.*` keys this form does not render
  * — `description`, `leaveType`, `dateWorked`, `credit`, `expiry`, `expiryHint`, `remarks`, `remarksPlaceholder`,
@@ -111,9 +114,11 @@ export function LeaveCreditGrantDialog({
         ? t('add.ownRecord')
         : !context.policyEnabled
           ? t('add.policyOff')
-          : fsBlocked
-            ? t('add.firstScheduleBlocked')
-            : null;
+          : context.salaryMissing
+            ? t('add.salaryMissing')
+            : fsBlocked
+              ? t('add.firstScheduleBlocked')
+              : null;
 
   const picker = (
     <div className="mt-3 max-w-md space-y-1" data-testid="leave-credit-employee-picker">

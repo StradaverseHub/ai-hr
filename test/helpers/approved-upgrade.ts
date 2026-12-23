@@ -827,6 +827,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13820,when:1795495010420,tag:'10420_leave_approver_turn_access'},
  // 22 Dec 2026 (a stand-in's final leave decision and cancellations, 10430) — four functions (one granted to the application) and two restated 10420 readers. No policy, table, index, data or company/tenant key.
  {idx:13830,when:1795495010430,tag:'10430_leave_stand_in_final_decision'},
+ // 23 Dec 2026 (board cc6006e7 protection fix, 10550, PROVISIONAL) — one definer reader, app.first_schedule_standing: whether the overtime law protects an employee, in one word and never an amount. No table, policy, index, data or company/tenant key.
+ {idx:13950,when:1795495010550,tag:'10550_replacement_credit_protection_check'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -971,6 +973,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10410_leave_half_day_both_edges':'09beabb71220d15aa1cd7766dc8b35ab9c0f7f24cf52a0a1e3d950211bae9be2',
  '10420_leave_approver_turn_access':'e602cff5102c3c736e198acdd2c10809ab56c718224f31fd4cdf3ce6fb9aa896',
  '10430_leave_stand_in_final_decision':'5a437804048ce6de6488ab618c661d5d4e9ffc388dbb46166473a1ada90e77f2',
+ '10550_replacement_credit_protection_check':'0f151fffdc4f733b583fc2ec4e3322c6d84908c1843bf17048fcc8372aef02eb',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

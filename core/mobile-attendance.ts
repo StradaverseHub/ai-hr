@@ -385,7 +385,9 @@ export async function replacementLeaveOfferV2(ctx: SessionContext, employmentId:
   const base = { employmentId, timeZone: HR_LOCAL_TZ, today, requiresFirstScheduleConsent: false, leaveType: null, tiers: null, ordinaryDayAllowed: false };
   if (!employmentId) return { ...base, allowed: false, reason: 'no_employment' };
   const availability = await leave.replacementRequestAvailability(ctx, employmentId, today);
-  if (!availability.allowed) return { ...base, allowed: false, reason: availability.reason ?? 'not_eligible' };
+  // cc6006e7 — installed apps read this list strictly and would reject a word they do not know, so a credit held for HR
+  // to check is sent as `not_eligible`, which the app already says without giving a reason.
+  if (!availability.allowed) return { ...base, allowed: false, reason: !availability.reason || availability.reason === 'hr_check_needed' ? 'not_eligible' : availability.reason };
   const [types, offer] = await Promise.all([listLeaveTypes(ctx, { locale, includeArchived: false }), leave.leaveCreditOfferForEmployment(ctx, employmentId)]);
   const type = pickReplacementLeaveType(types);
   if (!type) return { ...base, allowed: false, reason: 'no_leave_type' };

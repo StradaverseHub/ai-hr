@@ -17291,6 +17291,7 @@
         "firstScheduleConsent": "该员工属于第一附表范围，适用法定加班工资。记入额度须有其已记录的同意，以假期代替该工资；未使用的额度到期时将折现支付。",
         "firstScheduleConsentLabel": "员工已同意以假期代替法定加班工资。",
         "firstScheduleBlocked": "该员工属于第一附表范围，其[[legalEntity.oneLower]]不允许以替假额度代替法定加班工资。请先在“休假 › 设置 › 替假额度配置”中修改。",
+        "salaryMissing": "没有当前薪资记录。请先添加，然后重试。",
         "extendedShort": "这是普通工作日。该员工在排班下班时间之后仅计入 {minutes} 分钟，低于[[legalEntity.oneLower]]的半天阈值，因此该日期无法获得替假额度。",
         "extendedEarned": "该员工在排班下班时间之后计入 {minutes} 分钟，可获得 {days} 天。额度数量已按该数字固定，在此无法更改。",
         "descriptionRows": "为员工已工作的日子记入假期额度。额度将立即添加。",
@@ -22088,7 +22089,10 @@
       "notEligibleBodyAdmin": "此[[legalEntity.oneLower]]在{config} › {screen}的“{eligibilitySection}”中设定谁可以提交申请，而该员工不符合该设定。请在该处放宽条件以纳入此员工。",
       "firstScheduleTitle": "此处适用法定加班工资，而非折算为假期",
       "firstScheduleBody": "您的工资等于或低于法定加班工资上限，因此您有权获得加班工资，而不是把时间折算为假期。贵[[legalEntity.oneLower]]可在{config} › {screen}下打开“{allowSwitch}”以允许折算；届时您需要在每一次申请中记录本人的同意。",
-      "firstScheduleBodyAdmin": "该员工的工资等于或低于法定加班工资上限，因此其有权获得加班工资，而不是把时间折算为假期。在{config} › {screen}下打开“{allowSwitch}”即可允许折算，并在每一次申请中记录该员工本人的同意。"
+      "firstScheduleBodyAdmin": "该员工的工资等于或低于法定加班工资上限，因此其有权获得加班工资，而不是把时间折算为假期。在{config} › {screen}下打开“{allowSwitch}”即可允许折算，并在每一次申请中记录该员工本人的同意。",
+      "hrCheckTitle": "替假额度不可用。",
+      "hrCheckBody": "请联系人力资源部了解详情。",
+      "hrCheckBodyAdmin": "没有当前薪资记录。请先添加，然后重试。"
     },
     "consentNotice": {
       "title": "此处适用加班保护规则",

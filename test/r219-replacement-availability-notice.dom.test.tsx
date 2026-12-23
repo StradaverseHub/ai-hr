@@ -147,6 +147,21 @@ describe('r219: every reason says something, in every locale, to both audiences'
     }
   });
 
+  it('cc6006e7: a credit held because no salary is on record says so to HR only', () => {
+    const self = renderNotice('en', { allowed: false, reason: 'hr_check_needed' }, 'self');
+    expect(Array.from(screen.getByRole('status').querySelectorAll('p'), (line) => line.textContent)).toEqual(['Credit not available.', 'Contact HR.']);
+    self.unmount();
+    const admin = renderNotice('en', { allowed: false, reason: 'hr_check_needed' }, 'admin');
+    expect(screen.getByRole('status').textContent).toContain('No current salary on record. Add it, then try again.');
+    admin.unmount();
+    for (const locale of LOCALES) {
+      const { unmount } = renderNotice(locale, { allowed: false, reason: 'hr_check_needed' }, 'self');
+      const adminText = (CATALOGUES[locale] as unknown as { replacementRequest: { unavailable: Record<string, string> } }).replacementRequest.unavailable.hrCheckBodyAdmin;
+      expect(screen.getByRole('status').textContent, locale).not.toContain(adminText);
+      unmount();
+    }
+  });
+
   it('the account-level reasons say the SAME thing to both, and it is one sentence to keep in step', () => {
     for (const reason of ['module_off', 'not_enabled', 'employee_requests_off', 'no_employment'] as const) {
       const self = renderNotice('en', { allowed: false, reason }, 'self');

@@ -17291,6 +17291,7 @@
         "firstScheduleConsent": "Pekerja ini berada dalam Jadual Pertama, jadi bayaran kerja lebih masa berkanun terpakai. Kredit memerlukan persetujuan mereka yang direkodkan untuk mengambil cuti sebagai ganti bayaran itu, dan sebarang kredit yang tidak digunakan akan dibayar apabila luput.",
         "firstScheduleConsentLabel": "Pekerja telah bersetuju mengambil hari ini sebagai cuti sebagai ganti bayaran kerja lebih masa berkanun.",
         "firstScheduleBlocked": "Pekerja ini berada dalam Jadual Pertama dan [[legalEntity.oneLower]]nya tidak membenarkan Kredit Ganti sebagai ganti bayaran kerja lebih masa berkanun. Ubah di Cuti › Tetapan › Konfigurasi Kredit Ganti terlebih dahulu.",
+        "salaryMissing": "Tiada gaji semasa dalam rekod. Tambahkannya, kemudian cuba lagi.",
         "extendedShort": "Ini hari bekerja biasa. Hanya {minutes} minit selepas waktu tamat syif yang dijadualkan dikira untuk pekerja ini, iaitu di bawah ambang setengah hari [[legalEntity.oneLower]], jadi tarikh ini tidak boleh memperoleh Kredit Ganti.",
         "extendedEarned": "Pekerja ini bekerja {minutes} minit yang dikira selepas waktu tamat syif yang dijadualkan, yang memperoleh {days} hari. Jumlah kredit ditetapkan pada angka itu dan tidak boleh diubah di sini.",
         "descriptionRows": "Kreditkan hari yang telah dikerjakan oleh pekerja. Kredit ditambah serta-merta.",
@@ -22088,7 +22089,10 @@
       "notEligibleBodyAdmin": "[[legalEntity.one]] ini menetapkan siapa yang boleh menghantar permohonan di bawah {config} › {screen}, dalam “{eligibilitySection}”, dan pekerja ini tidak sepadan dengannya. Luaskan tetapan di sana untuk memasukkannya.",
       "firstScheduleTitle": "Bayaran kerja lebih masa berkanun dikenakan, bukan masa yang disimpan sebagai cuti",
       "firstScheduleBody": "Gaji anda berada pada atau di bawah siling gaji kerja lebih masa berkanun, jadi anda berhak menerima bayaran kerja lebih masa dan bukannya masa yang disimpan sebagai cuti. [[legalEntity.one]] anda boleh membenarkan penyimpanan itu dengan menghidupkan “{allowSwitch}” di bawah {config} › {screen}; anda kemudiannya merekodkan persetujuan anda sendiri pada setiap permohonan.",
-      "firstScheduleBodyAdmin": "Gaji pekerja ini berada pada atau di bawah siling gaji kerja lebih masa berkanun, jadi dia berhak menerima bayaran kerja lebih masa dan bukannya masa yang disimpan sebagai cuti. Menghidupkan “{allowSwitch}” di bawah {config} › {screen} membolehkan masa itu disimpan sebagai cuti, dengan persetujuannya sendiri direkodkan pada setiap permohonan."
+      "firstScheduleBodyAdmin": "Gaji pekerja ini berada pada atau di bawah siling gaji kerja lebih masa berkanun, jadi dia berhak menerima bayaran kerja lebih masa dan bukannya masa yang disimpan sebagai cuti. Menghidupkan “{allowSwitch}” di bawah {config} › {screen} membolehkan masa itu disimpan sebagai cuti, dengan persetujuannya sendiri direkodkan pada setiap permohonan.",
+      "hrCheckTitle": "Kredit Ganti tidak tersedia.",
+      "hrCheckBody": "Hubungi HR.",
+      "hrCheckBodyAdmin": "Tiada gaji semasa dalam rekod. Tambahkannya, kemudian cuba lagi."
     },
     "consentNotice": {
       "title": "Peraturan perlindungan kerja lebih masa terpakai di sini",
