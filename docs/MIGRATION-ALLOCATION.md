@@ -1,3 +1,21 @@
+# Replacement Credit Configuration: a fixed calendar expiry date (board cc6006e7, plan revision 3, stage 3), 23 December 2026
+
+Reserve `10590_replacement_credit_fixed_expiry`, journal index `13990`, timestamp `1795495010590`, SQL SHA-256
+`198b44a76476ce1983c38359669c5237e08ed8dbf2b6267229eaf94b01b32aa0`. PROVISIONAL: the number was given by the release
+coordinator. Built on stage 1's branch, whose journal ends at `10570_replacement_request_selection` (index `13970`). 10520 to
+10580 MUST BE INSTALLED FIRST: they belong to this item's earlier two migrations (10550, 10570) and to other branches (10580 is
+the leave resubmission branch), and a lower number arriving after a higher one is applied would be silently skipped. It needs
+10570 (the same table) and none of the others. Stage 2 of this item, built later, takes 10610. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+The enum `toil_expiry_unit` gains the value `fixed_date`. `toil_policy` gains `expiry_fixed_month` and `expiry_fixed_day`, NULL
+on every existing row, with a CHECK that they are a real day of a month exactly when the unit is `fixed_date`. `toil_accrual`
+gains `expiry_rule`, NULL on every existing credit and never filled in, with a CHECK on its four values. One owner-only trigger
+function, `app.guard_toil_accrual_expiry_rule()`: a new credit under a fixed date must name its rule, so the earlier web
+version, which would work the date out as days, is refused. No policy, grant, index, data or existing expiry date is changed.
+Decisions and rollback: docs/adr/2026-12-23-replacement-credit-configuration.md. Source reservation only; it carries no
+deployment authority.
+
 # Replacement Credit Configuration: who may ask for a credit (board cc6006e7, plan revision 3, stage 1), 23 December 2026
 
 Reserve `10570_replacement_request_selection`, journal index `13970`, timestamp `1795495010570`, SQL SHA-256
