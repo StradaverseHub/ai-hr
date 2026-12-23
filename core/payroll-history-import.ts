@@ -13,6 +13,7 @@
  * The record-based compatibility writer at the end delegates there too; it owns no SQL writes.
  */
 import {createHash} from 'node:crypto';
+import { addCalendarMonths, todayInKualaLumpur } from '../lib/hr-date';
 import {importedTaxSettingsTx,importedTaxRulesStateTx,importedTaxRulesStatesTx,projectImportedTaxBasis} from './payroll-import-tax-source';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { chooseEmployeeCodePeriodForRange, employeeCodePeriodColumns, periodFactsOf } from './employee-code-subject';
@@ -29,7 +30,7 @@ import {
   payrollImportCode,
 } from '../db/schema';
 // Rung 5a (ADR-0080 D1/D6): the provenance version stamp is the company's pack's built-in ruleset
-// version (`statutoryConfig.default.version`), resolved fail-loud in analyze() from company.country.
+// version for the month's tax year (`payroll.taxYearFigures`), resolved fail-loud in analyze() from company.country.
 import { requirePackFor } from '../localization/registry';
 import {
   PAYROLL_HISTORY_COLUMNS,
@@ -458,18 +459,19 @@ async function analyze(
   companyId: string,
   records: PayrollHistoryRecord[],
   options: { transaction?: Tx; prepareRevision?: boolean; facts?: (facts: ReturnType<typeof analyzeFacts>) => void; batch?:HistoryAnalyzeBatchContext;retainedCodes?:ImportCodeEntry[];historical?:HistoryMaintenanceSubject[];netModes?:Map<string,'separate'|'zakat_in_pcb'> } = {},
-): Promise<{ preview: HistoryImportPreview; months: ResolvedMonth[]; statutoryVersion: string }> {
+): Promise<{ preview: HistoryImportPreview; months: ResolvedMonth[] }> {
   const originalCodes=options.batch?.codes??await resolveImportCodes(ctx,options.transaction),codes=new Map(originalCodes);
   for(const entry of options.retainedCodes??[])codes.set(up(entry.code),entry);
   const read = <T>(fn: (tx: Tx) => Promise<T>): Promise<T> => options.transaction ? fn(options.transaction) : withTenant(ctx, fn);
 
-  const { companyKeys, targetCompany, employees, cycles, statutoryVersion, placements, taxRulesState } = await read(
+  const { companyKeys, targetCompany, employees, cycles, taxYearFigures, placements, taxRulesState } = await read(
     async (tx) => {
       const inputs = options.batch?.inputs.get(companyId)??await readAnalyzeInputs(tx, companyId);
       options.facts?.(analyzeFacts(originalCodes, inputs));
       const { companies, employees, cycles,taxRulesState } = inputs;
       const targetCompany = companies.find((c) => c.id === companyId);
-      const statutoryVersion = requirePackFor(targetCompany?.country).statutoryConfig.default.version;
+      // 07fa93d7 — an imported month names the built-in set of ITS OWN tax year; 2026 and earlier months keep 2026.11.
+      const { taxYearFigures } = requirePackFor(targetCompany?.country).payroll;
 
       // Company Code lookup, mirroring core/import.ts's key set (id / legal name / label / registration
       // no) — but recording EVERY company a key hits rather than keeping the first. Two companies sharing
@@ -486,7 +488,7 @@ async function analyze(
         }
       }
 
-      return { companyKeys, targetCompany, employees, cycles, statutoryVersion, placements: inputs.placements, taxRulesState };
+      return { companyKeys, targetCompany, employees, cycles, taxYearFigures, placements: inputs.placements, taxRulesState };
     },
   );
 
@@ -529,6 +531,8 @@ async function analyze(
   const missingColumns = missingHistoryColumns(headerKeys);
 
   const issues: HistoryIssue[] = [];
+  // The latest month history may name: next month in Kuala Lumpur, so a run paid early still imports.
+  const latestHistoryPeriod = addCalendarMonths(todayInKualaLumpur(), 1).slice(0, 7);
   const lines: ParsedLine[] = [];
   /**
    * Lines that failed on their own, keyed by month, so the month can be held WHOLE — and so a month
@@ -579,6 +583,12 @@ async function analyze(
     if (rawPeriod && !period) {
       issues.push(
         issue(ref, 'Invalid Payroll Period', `Payroll Period must be YYYYMM with a month of 01–12 (got “${rawPeriod}”)`),
+      );
+    } else if (period && period > latestHistoryPeriod) {
+      // History is payroll already paid elsewhere, so a month after next is a typing error ("292610" for
+      // "202610"). An imported batch cannot be deleted, and a far-future month becomes every screen's newest period.
+      issues.push(
+        issue(ref, 'Invalid Payroll Period', `Payroll Period ${period} is in the future: payroll history can be imported up to ${latestHistoryPeriod}`),
       );
     }
 
@@ -969,7 +979,7 @@ async function analyze(
         lp: t.lp,
         zakat: t.zakat,
         hrdf: t.hrdf,
-        version: statutoryVersion,
+        version: taxYearFigures(b.period).version,
         ...(t.cp38 > 0 ? { cp38: t.cp38 } : {}),
         // b240c0ff — the lines themselves, under their own key (core/payslip-imported-lines.ts says why not
         // `componentLines`). Written on the payslip AND its revision snapshot by the same `values` object,
@@ -1033,7 +1043,7 @@ async function analyze(
     issues: issues.sort((a, b2) => a.rowNum - b2.rowNum),
     missingColumns,
   };
-  return { preview, months, statutoryVersion };
+  return { preview, months };
 }
 
 /** Pure preparation for the revision owner. Occupancy is adjudicated there against exact imported

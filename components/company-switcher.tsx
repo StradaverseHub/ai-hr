@@ -57,7 +57,7 @@ export function CompanySwitcher({
   selected: string[];
 }) {
   const pathname = usePathname();
-  const personalCredits = pathname === '/leave/credit-details';
+  const personalCredits = pathname === '/leave/credit';
   const inquiryReturnPath = pathname === '/leave/employee-balances' || pathname === '/leave/employee-records' ? pathname : undefined;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);

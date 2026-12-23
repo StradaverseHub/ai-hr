@@ -179,6 +179,13 @@ describe('+ Add Leave Credit — the employee’s form, plus an Employee picker'
     expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('cc6006e7: an employee with no salary on record is blocked, and HR is told what to add', async () => {
+    renderGrant('en', { ...CONTEXT, firstSchedule: false, salaryMissing: true });
+    await openAndPick();
+    await waitFor(() => expect(screen.getByTestId('leave-credit-grant-refusal').textContent).toBe('No current salary on record. Add it, then try again.'));
+    expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('HR’s own record is refused on the form, before the save refuses it', async () => {
     renderGrant('en', { ...CONTEXT, firstSchedule: false, ownRecord: true });
     await openAndPick();

@@ -10,6 +10,7 @@ import {AssistantClarificationError} from '@/core/assistant-clarification';
 import { askAssistant, AssistantError } from '@/core/assistant';
 import { loadAiWorkspace } from '@/core/ai-workspace';
 import { resolvePageContext } from '@/lib/ai/page-context';
+import { pageMenuArea } from '@/lib/ai/page-menu-area';
 import {assistantBrowserConversationScope} from './conversation-scope';
 import {listOwnAssistantChats,loadOwnAssistantChat} from '@/core/assistant-threads';
 import { ExchangeReply } from '@/components/assistant/exchange-reply';
@@ -17,6 +18,8 @@ import { getLocale } from 'next-intl/server';
 import type { SessionContext } from '@/db/client';
 import type { ConversationRoute } from '@/core/teras-wiring/switch';
 import type { ConversationTurn } from '@/core/teras-wiring/turn';
+import type { MemberTeamAsks } from '@/core/teams/own-teams';
+import type { SavedAskRunResult } from '@/app/control-tower/teams/actions';
 import { chatImportFileInput, type ChatImportFile } from '@/lib/chat-import';
 // AI-native S5: the turn records the streamed route shares with this command (./turn-stream.ts).
 import { learnFromTurn, storeTurn, unclassifiedFailure, withoutDeletedChat } from './turn-stream';
@@ -35,6 +38,11 @@ export async function askFromLauncherAction(input: { question: unknown; path: un
   /** AI v2 slice 3: a file attached in Ask for an import (lib/chat-import.ts), checked here and read only by the harness's
    * import preparer. The closed grammar never receives it. */
   importFile?: unknown }): Promise<LauncherReply> {
+  return askFromChat(input, true);
+}
+/** The chat command behind both windows. `floating` is the floating chat (AI-native P2-7: its page's menu area goes to
+ * the turn, worked out here from the posted path, a closed key or none); Ask has no page and is never floating. */
+async function askFromChat(input: Parameters<typeof askFromLauncherAction>[0], floating: boolean): Promise<LauncherReply> {
   const t = await getTranslations('assistant');
   const question = typeof input.question === 'string' ? input.question.trim() : '';
   // Page labels and record identifiers are presentation context, never part of human intent.
@@ -49,7 +57,8 @@ export async function askFromLauncherAction(input: { question: unknown; path: un
     // Loaded on demand: the closed grammar path loads only the switch reader, never the turn runner.
     const route:ConversationRoute=await import('@/core/teras-wiring/switch').then(owner=>owner.conversationRoute(session)).catch(():ConversationRoute=>({route:'closed'}));
     const importFile=input.importFile===undefined?undefined:chatImportFileInput(input.importFile)??undefined;
-    if(route.route==='harness')return await askThroughHarness(session,route,{question,conversationScope,clarification:input.clarificationExchangeId!==undefined,continuation:input.previousConversationToken,importFile});
+    if(route.route==='harness')return await askThroughHarness(session,route,{question,conversationScope,clarification:input.clarificationExchangeId!==undefined,continuation:input.previousConversationToken,importFile,
+      ...(floating?{page:{area:pageMenuArea(input.path)}}:{})});
     const { exchangeId, conversationToken } = await askAssistant(session, { question, conversationScope,...(input.clarificationExchangeId===undefined?{}:{clarificationExchangeId:input.clarificationExchangeId as string}), ...(input.previousExchangeId === undefined ? {} : {previousExchangeId: input.previousExchangeId as string,previousConversationToken: input.previousConversationToken as string}) });
     revalidatePath('/assistant');
     const workspace = await loadAiWorkspace(session, { selectedExchangeId: exchangeId, includeGovernance: false });
@@ -70,14 +79,14 @@ export async function askFromLauncherAction(input: { question: unknown; path: un
  * the signed model-side transcript, sent back as `previousConversationToken`; the exchange id is a display key only.
  * A harness reply never asks for the closed grammar's clarification form, so the next question always carries the
  * continuation. */
-async function askThroughHarness(session:SessionContext,route:Extract<ConversationRoute,{route:'harness'}>,input:{question:string;conversationScope:string;clarification:boolean;continuation:unknown;importFile?:ChatImportFile}):Promise<LauncherReply>{
+async function askThroughHarness(session:SessionContext,route:Extract<ConversationRoute,{route:'harness'}>,input:{question:string;conversationScope:string;clarification:boolean;continuation:unknown;importFile?:ChatImportFile;page?:{area:unknown}}):Promise<LauncherReply>{
  const t=await getTranslations('aiCentre.conversation');
  const [{ConversationTurnError,runConversationTurn},{ConversationReply}]=await Promise.all([import('@/core/teras-wiring/turn'),import('@/components/ai-centre/conversation-reply')]);
  try{
   if(input.clarification)throw new ConversationTurnError('continuation_invalid');
   const companyId=(JSON.parse(input.conversationScope) as unknown[]).find((id):id is string=>typeof id==='string')??'';
   const continuation=await withoutDeletedChat(session,input.continuation);
-  const turn=await runConversationTurn(session,route,{question:input.question,companyId,locale:await getLocale(),...(continuation===undefined?{}:{continuation}),...(input.importFile?{importFile:input.importFile}:{})});
+  const turn=await runConversationTurn(session,route,{question:input.question,companyId,locale:await getLocale(),...(continuation===undefined?{}:{continuation}),...(input.importFile?{importFile:input.importFile}:{}),...(input.page?{page:input.page}:{})});
   // AI v2 W11: the case route's form is linkable on its own turn, so a spec case clause naming it renders as a link.
   // An approver's decision card names the applicant, read now from its review for this approver: never in the card's
   // facts, the stored turn or anything the model sees.
@@ -164,7 +173,7 @@ export async function chatImportOfferedAction():Promise<boolean>{
 
 /** Home chat has no posted page context. It uses exactly the same command and authoritative replay. */
 export async function askFromWorkspaceAction(input: {question:unknown;previousExchangeId?:unknown;previousConversationToken?:unknown;clarificationExchangeId?:unknown;importFile?:unknown}):Promise<LauncherReply>{
- return askFromLauncherAction({question:input.question,path:'/assistant',...(input.importFile===undefined?{}:{importFile:input.importFile}),...(input.clarificationExchangeId===undefined?{}:{clarificationExchangeId:input.clarificationExchangeId}),...(input.previousExchangeId===undefined?{}:{previousExchangeId:input.previousExchangeId,previousConversationToken:input.previousConversationToken})});
+ return askFromChat({question:input.question,path:'/assistant',...(input.importFile===undefined?{}:{importFile:input.importFile}),...(input.clarificationExchangeId===undefined?{}:{clarificationExchangeId:input.clarificationExchangeId}),...(input.previousExchangeId===undefined?{}:{previousExchangeId:input.previousExchangeId,previousConversationToken:input.previousConversationToken})},false);
 }
 
 /** Read one earlier page of this exact selected own branch. Scope and canonical answers are rederived. */
@@ -186,13 +195,37 @@ export async function loadMoreChatsAction(input:{cursor:unknown}):Promise<{ok:tr
  catch{return{ok:false,message:t('workspace.conversation.unavailable')};}
 }
 
-/** The destinations this caller's reply may link to, the same set the runner's link check allows (linkablePathsFor,
- * plus this turn's suggestion route and, on a routed turn, its case route), each with the registry's localised title where it has one. */
-async function replyLinksFor(session:SessionContext,...turnRoutes:(string|null|undefined)[]){
- const [{destinationsFor,linkablePathsFor},{visibleModuleCodes},{linkKey}]=await Promise.all([import('@/lib/product-context/destinations'),import('@/lib/nav-entitlements'),import('@/components/ai-centre/reply-markdown')]);
- const nav=await getTranslations('nav'),modules=visibleModuleCodes(session)??undefined,links=new Map<string,string|null>();
- for(const path of linkablePathsFor(session,modules))links.set(linkKey(path),null);
- for(const row of destinationsFor(session,modules))links.set(linkKey(row.href),nav.has(row.labelKey)?nav(row.labelKey):null);
- for(const route of turnRoutes)if(route)links.set(linkKey(route),links.get(linkKey(route))??null);
- return links;
+// The destinations a reply may link to (./reply-links.ts, shared with Run on a saved ask).
+import { replyLinksFor } from './reply-links';
+
+/** AI-native P4-5, saved asks for a team's people (owner, 22 December 2026: group administrators build saved asks, the
+ * team's people run them; "ship, members next"). The floating chat lists the saved asks of the own teams the caller is on
+ * (components/assistant/chat-saved-asks.tsx) and runs one with the Teams page's own Run.
+ *
+ * The list: nothing, and no read at all, while AIHR_OWN_TEAMS_COMPANIES or AIHR_ASK_EVERY_PAGE_COMPANIES lists no company.
+ * Otherwise the browser session, the chat's company as Run takes it (savedAskRunCompany: both settings list it and
+ * ask_page_turn_v1 is approved; else nothing), and one read-only transaction of the teams the caller is on, under the
+ * table's row security (core/teams/own-teams.ts readMemberSavedAsks). Any failure answers nothing, so the chat simply
+ * shows no list. It changes nothing and reaches no model. Read budget: test/saved-asks-members-db.test.ts. */
+export type ChatSavedAskTeam = MemberTeamAsks;
+const NO_SAVED_ASKS: readonly ChatSavedAskTeam[] = Object.freeze([]);
+export async function savedAsksForChatAction(): Promise<readonly ChatSavedAskTeam[]> {
+  try {
+    const [{ ownTeamsCompanies, readMemberSavedAsks }, { askPageCompanies }] = await Promise.all([import('@/core/teams/own-teams'), import('@/core/teras-wiring/ask-page')]);
+    if (ownTeamsCompanies().size === 0 || askPageCompanies().size === 0) return NO_SAVED_ASKS;
+    const session = await getBrowserCommandSession();
+    if (!session.userId || session.agent) return NO_SAVED_ASKS;
+    const { savedAskRunCompany } = await import('@/app/control-tower/teams/own-teams-scope');
+    const companyId = await savedAskRunCompany(session);
+    return companyId ? await readMemberSavedAsks(session, [companyId]) : NO_SAVED_ASKS;
+  } catch { return NO_SAVED_ASKS; }
+}
+
+/** Run, from the floating chat: exactly the Teams page's Run (app/control-tower/teams/actions.ts runSavedAskAction), the
+ * same Ask turn as the person who presses it, in the chat's company, the ask read again under row security. Its answer
+ * is not a turn of this chat: it neither continues the chat nor is continued by it, and nothing is stored as a chat. */
+export type ChatSavedAskRun = SavedAskRunResult;
+export async function runSavedAskFromChatAction(input: { teamId: unknown; askId: unknown }): Promise<ChatSavedAskRun> {
+  const { runSavedAskAction } = await import('@/app/control-tower/teams/actions');
+  return runSavedAskAction({ teamId: input?.teamId, askId: input?.askId });
 }

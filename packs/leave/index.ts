@@ -116,7 +116,6 @@ import {
   FileUp,
   GitBranch,
   HeartPulse,
-  History,
   Layers,
   ListChecks,
   Play,
@@ -349,8 +348,7 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // 3fb1a611 (r299) — LEAVE CREDIT, DIRECTLY AFTER LEAVE ADJUSTMENTS, where the approved plan puts it.
     //
     // Every Replacement Leave credit in one list (earned through a request, added by HR, used, reversed,
-    // expired), + Add Leave Credit, Reverse, and the Rules tab that took the replacement-leave policy off
-    // Company rules. Next to Leave Adjustments because it is the adjustment screen FOR Replacement Leave: Leave
+    // expired), + Add Leave Credit and Reverse. Next to Leave Adjustments because it is the adjustment screen FOR Replacement Leave: Leave
     // Adjustments refuses that type now and points here.
     //
     // ⚠️ THE ONE ROW OF THIS NODE THAT IS MODULE-GATED. Leave is core and its rows are not in the sidebar's
@@ -358,13 +356,15 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // `toil` by hand (there is no toil pack to derive it from) and lib/nav-entitlements.ts lists `toil` so the
     // rail can hide it. The page repeats the check itself — a hidden row is not a gate.
     //
-    // `ownedSubpaths` carries the Rules tab (its own address), so the row stays lit on it. Highlighting only;
-    // it must agree with components/leave-config-map.tsx's `leaveCredit` group (test/r266-leave-config-rows).
+    // 75bdb706 — THE RULES LEFT THIS ROW. The configuration is a Leave > Settings card of its own
+    // (`replacementCreditConfig` below), so this row is the credits list alone and owns no subpath. `exactHref`
+    // because the configuration KEPT its address, which sits under this one: without it the plain prefix rule
+    // would light this row beside Settings on `/leave-credit/rules`.
     {
       href: '/admin/leave-config/leave-credit',
       labelKey: 'leaveCredit',
       icon: CalendarClock,
-      ownedSubpaths: ['/admin/leave-config/leave-credit/rules'],
+      exactHref: true,
     },
     // a6fe37fc ROUND 5 (cutover) — the DESTINATION moved, the row did not. Generate entitlement is
     // `/admin/leave-config/generate` now (the old address is a redirect stub that left lib/permissions.ts
@@ -472,6 +472,12 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // reasons an application picks from. Configuration, so it stays under Settings and not Leave > HR. Same
     // `leaveConfig` permission column and `requireAdmin` guard as every Leave Settings page. NO `ownedSubpaths`.
     { href: '/admin/leave-config/reasons', labelKey: 'leaveReasons', icon: ListChecks },
+    // 75bdb706 — REPLACEMENT CREDIT CONFIGURATION, a Settings card (its key is in LEAVE_SETTINGS_KEYS below), after
+    // Leave Reasons and before the import cards. It was the Rules tab of Leave > HR > Replacement Credit; the screen,
+    // its save, its `leaveConfig` permission column and its ADDRESS are unchanged, so bookmarks keep working. It
+    // belongs to the paid `toil` add-on: LEAVE_SETTINGS_CARD_MODULE below hides the card without it, and the page
+    // refuses for itself.
+    { href: '/admin/leave-config/leave-credit/rules', labelKey: 'replacementCreditConfig', icon: CalendarClock },
     // 73772a36 — LEAVE MANAGEMENT, its own entry under Leave > HR (revision 3; revision 2 made it a Settings card).
     // A rail row: the key is NOT in LEAVE_SETTINGS_KEYS, so the rail keeps the row and lights it on its own href,
     // and lib/navigation-workspaces.ts places the href in the HR section. Special Setting and Leave Data Import
@@ -484,31 +490,48 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // LEAVE_SETTINGS_KEYS, so the rail drops the row and the Settings row's ownedSubpaths take over its href
     // and both sub-screens (history-import, bf-import) — Settings stays lit on all three. Same URLs, same
     // leaveConfig screen and requireAdmin guard, same page with both imports and their run history.
-    { href: '/admin/leave-config/data-import', labelKey: 'leaveDataImport', icon: FileUp, ownedSubpaths: ['/admin/leave-config/history-import', '/admin/leave-config/bf-import'] },
+    // 91a2a986 — the card's VALUE is now "Import Leave History" (key, route and permission unchanged: saved role
+    // configs, tests and bookmarks name them). It holds the leave history import only; carry forward left it
+    // (623cd002), so it owns only the retired history-import address.
+    { href: '/admin/leave-config/data-import', labelKey: 'leaveDataImport', icon: FileUp, ownedSubpaths: ['/admin/leave-config/history-import'] },
+    // 623cd002 — IMPORT CARRY FORWARD, its own Leave > Settings card directly after Import Leave History. The
+    // existing carry-forward importer (core/leave-bf-import.ts) on its existing route and `leaveConfig` key, with
+    // the same `requireAdmin` guard. This undoes the 8fcf22cd consolidation at the owner's request.
+    { href: '/admin/leave-config/bf-import', labelKey: 'leaveBfImport', icon: FileUp },
   ],
 };
 
-// r389 (a6a4aa5f, ba039150, bc3e203d) — the menu reads Leave Request, Leave History, Leave Credit History.
+// r389 (a6a4aa5f, ba039150, bc3e203d), c507f512 — the menu reads Leave Request, Replacement Credit Request, Leave
+// Details. c507f512 took out two rows: Leave Request Status (/leave/history), whose list is on Leave Request now, and
+// Replacement Credit Details (/leave/credit-details), which is part of Replacement Credit Request. Both addresses redirect.
 //   · `leaveOverview` KEEPS ITS KEY and changes its VALUE to "Leave Request" in all six locales: the key is
 //     what tests, the mobile preview's twin (mobilePreview.leave.overview) and saved role configs name, and
-//     the destination did not move. The page heading stays "My Leave" (leave.myAbsenceTitle).
-//   · `leaveCreditHistory` is the employee's own Leave Credit requests at /leave/credit — the page that used
-//     to hold a second copy of the request form plus this list, reached only from a link beside the button.
+//     the destination did not move. The page heading says the same (leave.myAbsenceTitle).
+//   · `leaveCreditHistory` is the employee's own replacement credit at /leave/credit: the request button and one row
+//     per date worked. Its value is "Replacement Credit Request".
 //     It is the paid `toil` add-on's, so components/sidebar.tsx maps it to `toil` by label key exactly as it
 //     maps Leave Config › Leave Credit; the page repeats the check itself (a hidden row is not a gate).
-//   · r392 (e6712304): `leaveHistory` likewise KEEPS ITS KEY; its VALUE (and leave.historyHeading's) is now
-//     "Leave Request Status" in six locales. Leave History Data Import (admin) is a different screen.
 /** 010fdbec: partition the existing destinations; their paths and guards remain authoritative. */
 // 50d9b809 — `leaveSharedGroups` joins the Settings cards (its page used to be a pop-up on Entitlements).
 const LEAVE_SETTINGS_KEYS = new Set([
   'leaveEntitlements', 'leaveSharedGroups', 'leaveBalanceHealth', 'leaveGenerate', 'leaveEarnedAccrual',
   'leaveApprovalWorkflow', 'leaveCompanyRules', 'leaveSpecialSetting', 'leaveReasons',
+  // 75bdb706 — the replacement credit rules, moved here from Leave > HR > Replacement Credit.
+  'replacementCreditConfig',
   // 73772a36 (revision 3) — 'leaveManagement' left the Settings cards: it is a Leave > HR rail row.
   // 67ecc50f — Leave Data Import moves from the HR group to the last Settings card.
-  'leaveDataImport',
+  // 91a2a986 / 623cd002 — renamed Import Leave History, followed by Import Carry Forward.
+  'leaveDataImport', 'leaveBfImport',
 ]);
 export const LEAVE_SETTINGS_DESTINATIONS = LEAVE_ADMIN_DESTINATIONS.children.filter(row => LEAVE_SETTINGS_KEYS.has(row.labelKey));
 export const LEAVE_SETTINGS_HREF = '/admin/leave-config/settings';
+/**
+ * 75bdb706 — the Settings cards that belong to a SELLABLE module, by label key. Leave is core, so a card is absent
+ * here unless it is an add-on's. The Settings page hides such a card with the rail's own check
+ * (lib/nav-entitlements.ts `visibleModuleCodes`), so the card and the add-on's rail rows appear together. Like the
+ * rail, that is a courtesy: the destination page and its writer refuse on their own.
+ */
+export const LEAVE_SETTINGS_CARD_MODULE: Readonly<Record<string, string>> = { replacementCreditConfig: 'toil' };
 /** 60c7dca0 — the two Leave › HR on-behalf rows (see LEAVE_ADMIN_NAV). */
 export const LEAVE_ON_BEHALF_ROWS = [
   { href: '/leave/on-behalf/request', labelKey: 'leaveRequestOnBehalf', icon: UserPen, adminOnly: true },
@@ -532,11 +555,9 @@ export const LEAVE_SELF_NAV: NavNodeGroupDescriptor = {
   group: 'main', labelKey: 'myLeave', icon: CalendarDays, activeMatch: 'children',
   children: [
     {href:'/leave', labelKey:'leaveOverview', icon:CalendarDays, exactHref:true},
-    {href:'/leave/history', labelKey:'leaveHistory', icon:History, exactHref:true},
     {href:'/leave/credit', labelKey:'leaveCreditHistory', icon:CalendarClock, exactHref:true},
-    {href:'/leave/credit-details', labelKey:'leaveCreditDetails', icon:CalendarClock, exactHref:true},
     // r404 (42e55e2b) — My Leave › Leave Details: the employee's own balance for every leave type, laid out
-    // like HR's Employee Balances. Fourth, after Leave Credit History, as the plan says. NOT module-gated:
+    // like HR's Employee Balances. Last, as the plan says. NOT module-gated:
     // leave is core, and the page reads only the signed-in person's own employment (app/leave/details).
     {href:'/leave/details', labelKey:'leaveDetails', icon:ClipboardList, exactHref:true},
   ],
@@ -548,7 +569,7 @@ export const leavePack: ModulePack = {
   navLinks: LEAVE_NAV_LINKS,
   // 645e67c4 — the Administration-group contribution went from a flat row to a node (see LEAVE_ADMIN_NAV).
   // r378: the employee's own Overview and History live in LEAVE_SELF_NAV; configuration stays separate.
-  // r389: …and Leave Credit History beside them (module-gated on `toil` in the sidebar).
+  // r389: …and Replacement Credit Request beside them (module-gated on `toil` in the sidebar).
   navNodes: [LEAVE_SELF_NAV, LEAVE_ADMIN_NAV],
   // Pack-owned satellite tables (D5/D11 criterion 2 — documentation, not DDL). Audited from
   // db/schema.ts 2026-07-24. holiday / holiday_group / holiday_group_holiday stay OUTSIDE (shared
@@ -587,6 +608,7 @@ export const leavePack: ModulePack = {
     { table: 'leave_approval_policy', note: 'per-type/grade approval-chain policy (levels, escalation)' },
     { table: 'leave_approval_template', note: 'reusable approval-workflow templates + assignments' },
     { table: 'toil_policy', note: 'time-off-in-lieu policy: accrual basis, expiry action, eligibility' },
+    { table: 'toil_request_member', note: 'cc6006e7: the employees HR ticked as the only ones who may ask for a replacement credit, per company policy' },
     { table: 'toil_accrual', note: 'per-employment TOIL accruals (active / taken / converted / lapsed)' },
     // 4b0e76ae — the row STAYS (test/leave-pack.test.ts and test/harness.ts both pin the table), but the
     // note was wrong on two counts and is corrected here: the records are TENANT-wide, not per-company, and

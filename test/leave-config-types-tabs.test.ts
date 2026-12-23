@@ -53,6 +53,9 @@ const rawFormsSrc = read(FORMS);
 const tabsSrc = asForms(rawTabsSrc);
 const formsSrc = asForms(rawFormsSrc);
 const pageSrc = read(PAGE);
+/** a32e894e revision 4 — the list the page opens on, and the controls the list and the leave type's header share. */
+const listSrc = read('app/admin/leave-config/types/leave-type-list-screen.tsx');
+const controlsSrc = read('app/admin/leave-config/types/leave-type-controls.tsx');
 const newScreen = `${tabsSrc}\n${formsSrc}`;
 /** The screens that keep their copy of a moved setting for exactly one round. */
 /**
@@ -103,40 +106,24 @@ describe('a6fe37fc R2 · storage-key tripwire — the guard c9e18c7e deleted, re
     ]);
   });
 
-  it('shows exactly one tab at a time, each on its own key (3ac01b97: a tab once left stays drawn, hidden)', () => {
-    for (const key of tabKeysFromSource()) {
-      // Drawn when it is the active tab or one the administrator has left (its unsaved edits are kept), and hidden
-      // whenever another tab is the active one.
+  // 69d66f90 Stage 1 — no step buttons on any tab: every section of a tab is drawn at once, under its heading, gated
+  // only by whether the tab (view) draws that section. Nothing is hidden behind a button.
+  it('draws every section its tab owns, each on its own key, and hides none', () => {
+    expect(tabsSrc).toContain('const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);');
+    for (const key of [...tabKeysFromSource(), 'review', 'payroll']) {
       expect(tabsSrc.includes(`{drawn('${key}') && (`), `section for '${key}' drawn on its own key`).toBe(true);
-      expect(tabsSrc.includes(`hidden={activeTab !== '${key}'}`), `section for '${key}' hidden unless active`).toBe(true);
     }
-    expect(tabsSrc).toContain('const drawn = (key: TabKey) => key === activeTab || leftTabs.has(key);');
+    expect(tabsSrc).not.toContain('hiddenStep');
+    expect(tabsSrc).not.toContain('const [activeTab');
+    expect(tabsSrc).not.toMatch(/hidden=\{(?!countingChoice)/);
   });
 });
 
-describe('a6fe37fc R2 · hydration — a stale browser is remapped, never snapped back to tab 1', () => {
-  it('remaps every retired step / sub-step key onto a tab that exists', () => {
-    const keys = new Set(tabKeysFromSource());
-    // The four step keys of the old panel, plus the two retired ones the old panel could not place.
-    for (const retired of ['general', 'ess', 'entitlement', 'custom', 'eligibility', 'workflow']) {
-      const m = tabsSrc.match(new RegExp(`\\n\\s+${retired}: '([a-z]+)',`));
-      expect(m, `no hydration remap for the retired key '${retired}'`).not.toBeNull();
-      expect(keys, `'${retired}' remaps to a tab that does not exist`).toContain(m![1]);
-    }
-  });
-
-  it('reads its own key first, then the old panel’s, from the SAME leaveTypeCards payload', () => {
-    expect(tabsSrc).toContain('window.localStorage.getItem(`leaveTypeCards:${id}`)');
-    expect(tabsSrc).toContain("typeof parsed.activeTab === 'string'");
-    expect(tabsSrc).toContain("typeof parsed.activeStep === 'string'");
-  });
-
-  it('MERGES on write, so using the new screen does not reset the old one to step 1', () => {
-    // Both screens are live until Round 5. Replacing the object here would drop activeStep /
-    // generalSubStep / essSubStep, and an administrator going back would land on step 1 every time.
-    const persist = tabsSrc.slice(tabsSrc.indexOf('const selectTab ='));
-    expect(persist).toContain('...base');
-    expect(persist).toContain('activeTab: key');
+describe('69d66f90 · no step is remembered in the browser any more', () => {
+  it('neither reads nor writes the old leaveTypeCards payload, and keeps no retired-key remap', () => {
+    expect(tabsSrc).not.toContain('localStorage');
+    expect(tabsSrc).not.toContain('RETIRED_');
+    expect(tabsSrc).not.toContain('selectTab');
   });
 });
 
@@ -161,6 +148,10 @@ const MARKERS = [
   // off the identity form into its own form under More settings — which is exactly that case.
   'aiSensitivity',
   'payrollImpact',
+  // a32e894e Stage 1 — Paid left Basic Information for the Payroll Impact tab as "Unpaid leave". Its OWN marker:
+  // the identity card no longer posts `paid`, so an identity save leaves Paid exactly as stored, and only the
+  // Unpaid leave card (which always draws the box) may write it.
+  'paidSetting',
   // 0a9934e0 stage 1 — Step 1's application-rule sections. Three NEW markers, none merged into a neighbour:
   // `minDays` (the new Minimum days per application), `counting` (Leave Duration Calculation, now HR-writable)
   // and `applicationFields` (Attachment / Reason Required or Optional, which left the document card on tab 4).
@@ -208,7 +199,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders the 28 listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields)', () => {
+  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -303,11 +294,14 @@ const ORG_PICKERS: PostedField = {
 const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   // updateLeaveTypeAction — `identityFields`. 5dce39eb removed the optional audit `reason` input: the action
   // still reads it (an absent reason ⇒ the event carries none), but no form here posts it any more.
-  identity: [posted('description'), posted('paid'), posted('code')],
+  // a32e894e Stage 1 — Description and Paid left Basic Information. The action now forwards `description` only when
+  // a form posts it (none does here: stored descriptions are kept) and reads Paid under `paidSetting` alone.
+  identity: [posted('code')],
   yearCycle: [posted('yearCycleValue')],
   visual: [posted('color'), posted('icon')],
   aiSensitivity: [posted('aiSensitive')],
   payrollImpact: [posted('sendToPayroll')],
+  paidSetting: [posted('unpaid')],
   eligibility: [
     posted('gender'),
     posted('maritalStatus'),
@@ -355,8 +349,10 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   applicationLimits: [posted('maxDaysPerLeaveYear'), posted('maxDaysPeriod')],
   maxConsecutive: [posted('maxConsecutiveDays'), posted('maxConsecutiveUnit')],
   // Each rule's custom message rides ITS OWN rule's marker — one sub-form, one atomic save.
-  backdating: [posted('backdatingLimitDays'), posted('customMessageBackdating')],
-  minAdvance: [posted('minAdvanceDays'), posted('minAdvanceDayType'), posted('customMessageMinAdvance')],
+  // a32e894e Stage 1 — the backdating and advance-notice custom message inputs are gone: the action forwards those
+  // two keys only when posted, so the stored text is kept, and core/leave.ts no longer delivers it.
+  backdating: [posted('backdatingLimitDays')],
+  minAdvance: [posted('minAdvanceDays'), posted('minAdvanceDayType')],
   overrideRules: [postedPerKey('override_'), postedPerKey('overrideOn_')],
   duplicatePolicy: [posted('duplicatePolicyValue')],
   dayTypeInclusion: [postedPerKey('dayType_')],
@@ -397,13 +393,25 @@ function withMountedComponents(body: string, seen = new Set<string>()): string {
   return out;
 }
 
-/** Every `<form>` in the two new files, each with its mounted components folded in. */
+/**
+ * 808b50ea — a control drawn OUTSIDE a form that posts with it through the HTML `form` attribute (the AI name box,
+ * drawn under Name but owned by the AI card's form, `id={aiFormId}`). It belongs to that form's scope, and only to it.
+ */
+function associatedControls(body: string): string {
+  const id = body.match(/\sid=\{(\w+)\}/)?.[1];
+  if (!id) return '';
+  return [tabsSrc, formsSrc]
+    .flatMap((src) => [...src.matchAll(new RegExp(`<input[^>]*?\\sform=\\{${id}\\}[^>]*?/>`, 'g'))].map((m) => m[0]))
+    .join('\n');
+}
+
+/** Every `<form>` in the two new files, each with its mounted components (and 808b50ea's associated controls) folded in. */
 const FORM_SCOPES = [tabsSrc, formsSrc].flatMap((src) =>
   src
     .split('<form')
     .slice(1)
     .map((chunk) => chunk.slice(0, chunk.indexOf('</form>')))
-    .map((body) => ({ body, scope: withMountedComponents(body) })),
+    .map((body) => ({ body, scope: `${withMountedComponents(body)}\n${associatedControls(body)}` })),
 );
 
 const scopeCarrying = (marker: string): string | null =>
@@ -477,22 +485,23 @@ describe('a6fe37fc R2 · rule 2 — no new server action, no changed signature',
       // own readers and services, whose signatures are unchanged; they stay for their other callers.
       'saveLeaveTypeTabAction',
     ]) {
-      expect(pageSrc).toContain(action);
+      expect([pageSrc, listSrc, controlsSrc].join('\n')).toContain(action);
     }
     // Nothing under the new route defines a server action of its own.
-    expect(pageSrc.includes("'use server'"), 'the new page must not declare server actions').toBe(false);
+    for (const src of [pageSrc, listSrc]) expect(src.includes("'use server'"), 'the page must not declare server actions').toBe(false);
     expect(tabsSrc.includes("'use server'")).toBe(false);
   });
 });
 
-describe('a6fe37fc R2 · rule 3 — the left rail is re-created, not dropped', () => {
-  it('mounts the leave type list, the per-type tabs and the add form', () => {
-    expect(pageSrc).toContain('<LeaveTypeWorkspace');
-    expect(pageSrc).toContain('panels={Object.fromEntries(');
+describe('a6fe37fc R2 · rule 3 — every leave type stays reachable from this page', () => {
+  // a32e894e revision 4 — the rail became the list the page opens on; one leave type is a screen of its own.
+  it('mounts the leave type list with the add form, or one leave type\'s tabs', () => {
+    expect(pageSrc).toContain('<LeaveTypeListScreen');
     expect(pageSrc).toContain('<LeaveTypeTabs');
-    const addFormIdx = pageSrc.indexOf('addForm={');
+    expect(listSrc).toContain('<LeaveTypeList');
+    const addFormIdx = listSrc.indexOf('<LeaveTypeAddButton');
     expect(addFormIdx).toBeGreaterThan(-1);
-    expect(pageSrc.indexOf('action={createLeaveTypeAction}', addFormIdx)).toBeGreaterThan(addFormIdx);
+    expect(listSrc.indexOf('action={createLeaveTypeAction}', addFormIdx)).toBeGreaterThan(addFormIdx);
   });
 
   it('does not import the old panel — the file Round 5 deletes', () => {
@@ -513,13 +522,20 @@ describe('a6fe37fc R2 · rule 3 — the left rail is re-created, not dropped', (
 });
 
 describe('a6fe37fc R2 · the two settings that move onto the leave type', () => {
-  it('Send to payroll module is on tab 1, with its marker and its field', () => {
+  // a32e894e Stage 1 — Send to payroll module moved from tab 1 to the Payroll Impact tab, beside "Unpaid leave".
+  it('Send to payroll module is on the Payroll Impact tab, with its marker and its field (and Unpaid leave beside it)', () => {
     const tab1 = tabsSrc.slice(
       tabsSrc.indexOf("{drawn('identity') && ("),
       tabsSrc.indexOf("{drawn('eligibility') && ("),
     );
-    expect(tab1).toContain('name="payrollImpact" value="1"');
-    expect(tab1).toContain('name="sendToPayroll"');
+    expect(tab1).not.toContain('name="payrollImpact"');
+    // 69d66f90 — Payroll Impact is the last section in the source (after Leave Policy's Review & Activate).
+    const payroll = tabsSrc.slice(tabsSrc.indexOf("{drawn('payroll') && ("));
+    expect(payroll.length).toBeGreaterThan(500);
+    expect(payroll).toContain('name="payrollImpact" value="1"');
+    expect(payroll).toContain('name="sendToPayroll"');
+    expect(payroll).toContain('name="paidSetting" value="1"');
+    expect(payroll).toContain('name="unpaid" defaultChecked={!paid}');
   });
 
   it('Per-date approval is on tab 5, with its marker and its field', () => {
@@ -558,7 +574,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
   // They are in §3.1 now, and they are pinned here. A function absent from the table is invisible to a
   // table-keyed guard: when a surface is found missing, the DOCUMENT is half the fix.
   it.each([
-    ['F6 details', 'name="description"'],
+    // a32e894e Stage 1 — F6 Description left Basic Information (stored values kept); pinned as absent below.
     ['F8 leave year type', 'name="yearCycleValue"'],
     ['F9 earning method', 'name="method"'],
     ['F9 accrual day', 'name="accrualDay"'],
@@ -590,19 +606,26 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     ['F23 duplicate policy', 'name="duplicatePolicyValue"'],
     ['F24 day types', 'name={`dayType_${k}`}'],
     ['F25 override rules', 'name={`override_${row.trigger}`}'],
-    ['F29 backdating message', 'name="customMessageBackdating"'],
-    ['F29 notice message', 'name="customMessageMinAdvance"'],
+    // a32e894e Stage 1 — the backdating and advance-notice messages were removed (owner-approved); the minimum-days
+    // message and the apply-time notice stay.
+    ['F29 minimum days message', 'name="customMessageMinDays"'],
     ['F29 apply-time message', 'name="customMessageApplyNotice"'],
+    ['a32e894e unpaid leave (was Paid)', 'name="unpaid"'],
     ['F32 visual', 'name="icon"'],
   ])('%s survived the move (%s)', (_fn, field) => {
     expect(newScreen).toContain(field);
+  });
+
+  it('a32e894e Stage 1 — Description, Paid (as a box) and the two timing messages are off the screen on purpose', () => {
+    for (const gone of ['name="description"', 'name="paid"', 'name="customMessageBackdating"', 'name="customMessageMinAdvance"'])
+      expect(newScreen, gone).not.toContain(gone);
   });
 
   it('F11 the entitlement tables are MOUNTED, not re-implemented; F12 run accrual left a pointer behind', () => {
     // IA §2.3: one component, two mount points. A filtered copy for the tab would be the second
     // implementation this item exists to remove.
     expect(pageSrc).toContain('<EntitlementTablesBlock');
-    expect(pageSrc).toContain('leaveTypeId={leaveTypeId}');
+    expect(pageSrc).toContain('leaveTypeId={lt.id}');
     expect(tabsSrc).toContain('{entitlementTablesSection}');
     // 10b59703 — F12 moved OFF the leave type (it runs a calculation over employees); the tab keeps a
     // one-line pointer in the slot the button occupied, resolved through the map. IA §3.1 F12 carries the
@@ -632,8 +655,8 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     // `LeaveConfigHealthNotice` beside each type's own tables — because a warning shown away from the
     // thing it is about gets ignored. So the assertion follows the property: the derivation is still
     // read here, and the card is asserted GONE, so a half-done move that leaves two copies fails.
-    expect(pageSrc).toContain('leaveConfigHealthAll(');
-    expect(pageSrc).toContain('tablesReachNobody(h)');
+    expect(listSrc).toContain('leaveConfigHealthAll(');
+    expect(listSrc).toContain('filter(tablesReachNobody)');
     expect(pageSrc, 'the full listing moved to its own page; two copies of one list drift').not.toContain(
       '<LeaveConfigHealthCard',
     );
@@ -675,16 +698,16 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
   it('F48 the negative-balance-needs-a-limit list (r126) survived, predicate and all', () => {
     // 9861b8a4's list of types set to allow a negative balance with NO floor: the permission the switch
     // unlocks is inert on them, and the half-made decision has to be visible somewhere page-level.
-    expect(pageSrc).toContain('negativeBalanceNeedsLimit');
-    expect(pageSrc).toContain("t('negativeBalanceNeedsLimitTitle')");
-    expect(pageSrc).toContain("t('negativeBalanceNeedsLimitHelp')");
+    // a32e894e revision 4 — it is on the list, where every leave type is in view.
+    expect(listSrc).toContain("t('negativeBalanceNeedsLimitTitle')");
+    expect(listSrc).toContain("t('negativeBalanceNeedsLimitHelp')");
     // The PREDICATE, not just the card: a list built on a different rule is a different list.
-    expect(pageSrc).toContain('lt.allowNegativeBalance === true && lt.maxNegativeBalance == null && !lt.archivedAt');
+    expect(listSrc).toContain('type.allowNegativeBalance === true && type.maxNegativeBalance == null && !type.archivedAt');
     // Rendered only when non-empty — a permanent empty banner is furniture, and furniture stops being read.
-    expect(pageSrc).toContain('negativeBalanceNeedsLimit.length > 0 &&');
+    expect(listSrc).toContain('negativeBalanceNeedsLimit.length > 0 &&');
   });
 
-  it('F6 the identity form is ALWAYS shown (73cbffa1), saved by the tab bar (3ac01b97), with Archive/Delete outside', () => {
+  it('F6 the identity form is ALWAYS shown (73cbffa1), saved by the tab bar (3ac01b97), with no Archive/Delete beside it', () => {
     // r258 restored a Rename toggle and this case pinned it "so the toggle cannot be dropped a second time
     // without saying so". 73cbffa1 is that explicit decision (owner-approved plan): the fields are always
     // shown, and the toggle's safety moved to a Save / Discard pair that is disabled until something
@@ -705,7 +728,9 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     expect(identityForm).not.toContain('name="leaveUnit"');
     expect(identityForm).not.toContain('name="leaveUnitValue"');
     expect(identityForm).not.toContain('name="aiSensitivity"');
-    expect(identityForm).not.toContain('name="aiSensitive"');
+    // 808b50ea — the AI box is DRAWN under Name inside this form's markup, but belongs to the AI card's own form
+    // through the HTML `form` attribute, so the identity card never posts it.
+    expect(identityForm).toMatch(/name="aiSensitive"\s+form=\{aiFormId\}/);
     expect(identityForm).not.toContain('name="reason"');
     expect(identityForm).toContain('name="id" value={id}');
     // 5bd47b9c stage 2 — the Name input gained the live-preview onChange, so its attributes sit on separate lines.
@@ -714,30 +739,34 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     expect(identityForm).toContain('<LeaveIconPicker');
     expect(identityForm).toContain('<LeaveColourPicker');
     // 3ac01b97 — the dirty-gated Save + Discard moved to the tab's one save bar (tab-save.tsx), and a change to the
-    // Name, Code or Paid setting still asks "Save changes?" there: the identity card names those three fields.
+    // Name or Code still asks "Save changes?" there. a32e894e: Paid moved to the Unpaid leave card, which names it.
     expect(identityForm).not.toContain('<ConfirmSubmit');
     expect(identityForm).not.toContain("{t('discardChanges')}");
     expect(rawTabsSrc).toContain(
       '<TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction}',
     );
-    expect(rawTabsSrc).toContain("const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'paid'];");
-    // Archive / Unarchive / Delete are SIBLING forms in the card header, never nested in the identity form.
-    expect(identityForm).not.toContain('archiveTypeAction');
-    expect(identityForm).not.toContain('deleteTypeAction');
-    const header = tabsSrc.slice(tabsSrc.indexOf("<CardTitle>{tTabs('tab.identity')}</CardTitle>"));
-    const headerEnd = header.indexOf('</CardHeader>');
-    expect(header.slice(0, headerEnd)).toContain('<form action={archiveTypeAction}>');
-    expect(header.slice(0, headerEnd)).toContain('<form action={deleteTypeAction}>');
+    expect(rawTabsSrc).toContain("const IDENTITY_CONFIRM_FIELDS = ['code', 'name'];");
+    expect(rawTabsSrc).toContain("const UNPAID_CONFIRM_FIELDS = ['unpaid'];");
+    // a32e894e revision 4 — the Status switch, Duplicate and Delete are in the screen's header, on every tab; no form of
+    // this tab carries them.
+    expect(tabsSrc).not.toContain('archiveTypeAction');
+    expect(tabsSrc).not.toContain('deleteTypeAction');
+    // 69d66f90 — the title carries the section's unsaved / failed dots.
+    const header = tabsSrc.slice(tabsSrc.indexOf("{tTabs('tab.identity')}\n                <SectionMarker section=\"identity\" />"));
+    expect(header.length).toBeGreaterThan(1000);
+    expect(header.slice(0, header.indexOf('</CardHeader>'))).not.toContain('<form');
   });
 
   it('the sibling navigation and the tour anchor came across with the screen', () => {
     // Without the map this screen cannot reach any other leave-config screen at all; `current="leaveTypes"`
     // because it IS that screen — the map names screens, not addresses.
-    expect(pageSrc).toContain('<LeaveConfigMap current="leaveTypes" />');
+    // a32e894e revision 4 — the header of the leave type's screen draws the map; the list has the way back to Leave Settings.
+    expect(read('app/admin/leave-config/types/leave-type-screen-header.tsx')).toContain('LeaveConfigMap({ current, leaveTypeId: type.id })');
+    expect(listSrc).toContain("LeaveSettingsBackLink({ current: 'leaveTypes' })");
     // lib/module-tours.json → leave · config anchors on this attribute, and carrying the anchor from
     // Round 2 is what made the cutover's repoint a ONE-LINE change to that file rather than a re-scripted
     // tour. A tour step whose route no longer resolves to a screen is a tour that opens on a redirect.
-    expect(pageSrc).toContain('data-tour="leave-config"');
+    expect(listSrc).toContain('data-tour="leave-config"');
     const tours = JSON.parse(read('lib/module-tours.json')) as Record<
       string,
       { id: string; steps: { id: string; route: string; target: string | null }[] }
@@ -758,15 +787,15 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
  * (an Hour type stays Hour, a save with no reason still records its event) in
  * test/5dce39eb-leave-type-identity-save.test.ts.
  */
-describe('5dce39eb · tab 1 — no Reason, no Leave Unit, and a closed More settings section', () => {
+describe('5dce39eb → 808b50ea · tab 1 — no Reason, no Leave Unit, and no More settings section', () => {
   const tab1 = tabsSrc.slice(
     tabsSrc.indexOf("{drawn('identity') && ("),
     tabsSrc.indexOf("{drawn('eligibility') && ("),
   );
-  const moreStart = tab1.indexOf('<details data-testid="more-settings"');
-  const moreEnd = tab1.indexOf('</details>', moreStart);
-  const more = tab1.slice(moreStart, moreEnd);
-  const outside = tab1.slice(0, moreStart) + tab1.slice(moreEnd);
+  // 808b50ea — the AI card's own form, right after the identity form; its box is drawn under Name.
+  const aiStart = tab1.indexOf('id={aiFormId}');
+  const aiCard = tab1.slice(tab1.lastIndexOf('<form', aiStart), tab1.indexOf('</form>', aiStart));
+  const outside = tab1.slice(0, tab1.lastIndexOf('<form', aiStart)) + tab1.slice(tab1.indexOf('</form>', aiStart));
 
   it('the screen renders no Reason input and no Leave Unit control anywhere', () => {
     expect(newScreen).not.toContain('name="reason"');
@@ -775,45 +804,42 @@ describe('5dce39eb · tab 1 — no Reason, no Leave Unit, and a closed More sett
     expect(newScreen).not.toContain("t('leaveUnitLabel')");
   });
 
-  it('More settings is a <details> at the BOTTOM of tab 1, closed by default (no open attribute)', () => {
-    expect(moreStart, 'the More settings section is on tab 1').toBeGreaterThan(-1);
-    expect(moreEnd).toBeGreaterThan(moreStart);
-    const openTag = tab1.slice(moreStart, tab1.indexOf('>', moreStart));
-    expect(openTag).not.toMatch(/\bopen\b/);
-    expect(more).toContain("tTabs('moreSettings.title')");
-    // Nothing configurable follows it on the tab: it is the last section.
-    expect(tab1.slice(moreEnd)).not.toContain('<form');
+  it('808b50ea — More settings is gone: no section, no heading, no hint', () => {
+    expect(tabsSrc).not.toContain('data-testid="more-settings"');
+    expect(tabsSrc).not.toContain("tTabs('moreSettings.title')");
+    expect(tabsSrc).not.toContain("tTabs('moreSettings.hint')");
   });
 
-  it('holds only the AI box (bcf3c0ce removed Employee Tab Placement and Employee Leave View Configuration)', () => {
-    expect(more).toContain('<input type="hidden" name="aiSensitivity" value="1" />');
-    expect(more).toContain('name="aiSensitive" defaultChecked={aiSensitive}');
-    const bodies = more
-      .split('<form')
-      .slice(1)
-      .map((chunk) => chunk.slice(0, chunk.indexOf('</form>')));
-    expect(bodies).toHaveLength(1); // the AI form, and nothing else
-    for (const body of bodies) {
-      expect(body).toContain('action={updateTypeAction}');
-      expect(body).toContain('name="id" value={id}');
-      expect(body).toContain('name="name" value={name}');
-      // 3ac01b97 — no Save of its own: the tab's one save bar saves it with the tab's other changed cards.
-      expect(body).not.toContain("{t('save')}");
-    }
+  it('808b50ea — the AI card keeps its own form, marker, id and preserved name; its box is under Name', () => {
+    expect(aiStart, 'the AI card is on tab 1').toBeGreaterThan(-1);
+    expect(aiCard).toContain('<input type="hidden" name="aiSensitivity" value="1" />');
+    expect(aiCard).toContain('action={updateTypeAction}');
+    expect(aiCard).toContain('name="id" value={id}');
+    expect(aiCard).toContain('name="name" value={name}');
+    // 3ac01b97 — no Save of its own: the tab's one save bar saves it with the tab's other changed cards.
+    expect(aiCard).not.toContain("{t('save')}");
+    // The box: in the identity form's Basic Information, after Name and before Description, joined to the AI card.
+    const identity = tabsSrc.slice(tabsSrc.indexOf('function LeaveTypeIdentityForm('));
+    const nameAt = identity.indexOf('name="name"');
+    const boxAt = identity.indexOf('name="aiSensitive"');
+    expect(boxAt).toBeGreaterThan(nameAt);
+    expect(identity.slice(boxAt, boxAt + 80)).toContain('form={aiFormId}');
+    expect(identity.slice(boxAt)).toContain('defaultChecked={aiSensitive}');
   });
 
-  it('the removed settings appear nowhere on the screen, and the others stay outside the section', () => {
+  it('the removed settings appear nowhere on the screen, and the others keep their own forms', () => {
     expect(outside).not.toContain('name="aiSensitivity"');
     for (const gone of ['name="placement"', 'name="placementValue"', 'name="visibility"', 'name="employeeCanApply"', 'ViewConfigSection', 'essView_', 'formula_']) {
       expect(newScreen, gone).not.toContain(gone);
     }
-    for (const marker of ['yearCycle', 'payrollImpact']) {
-      expect(outside, marker).toContain(`<input type="hidden" name="${marker}" value="1" />`);
-      expect(more, marker).not.toContain(`name="${marker}"`);
-    }
-    // The one line of help that replaces them (not a setting), before Payroll Impact.
+    // a32e894e Stage 1 — payrollImpact left tab 1 for the Payroll Impact tab (pinned above). 69d66f90 — the Leave Cycle
+    // (yearCycle) left it for Leave Policy, where it keeps its own form.
+    expect(outside).not.toContain('name="yearCycle"');
+    expect(aiCard).not.toContain('name="yearCycle"');
+    const policy = tabsSrc.slice(tabsSrc.indexOf("{drawn('entitlement') && ("), tabsSrc.indexOf("{drawn('application') && ("));
+    expect(policy).toContain('<input type="hidden" name="yearCycle" value="1" />');
+    // The one line of help that replaces them (not a setting).
     expect(outside).toContain("tTabs('employeeAccessNote')");
-    expect(outside.indexOf("tTabs('employeeAccessNote')")).toBeLessThan(outside.indexOf('name="payrollImpact"'));
   });
 
   it('bcf3c0ce — the action ignores the four retired markers and no longer forwards their settings', () => {
@@ -823,8 +849,8 @@ describe('5dce39eb · tab 1 — no Reason, no Leave Unit, and a closed More sett
   });
 
   it('the Add Leave Type dialog has no Leave Unit field, so the column default (day) applies', () => {
-    const marker = pageSrc.indexOf('action={createLeaveTypeAction}');
-    const form = pageSrc.slice(pageSrc.lastIndexOf('<form', marker), pageSrc.indexOf('</form>', marker));
+    const marker = listSrc.indexOf('action={createLeaveTypeAction}');
+    const form = listSrc.slice(listSrc.lastIndexOf('<form', marker), listSrc.indexOf('</form>', marker));
     expect(form).not.toContain('name="leaveUnit"');
     expect(actionsSrc).toContain("leaveUnit: formData.get('leaveUnit') === 'hour' ? 'hour' : 'day'");
   });
@@ -868,9 +894,8 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     'tabHint.entitlement',
     'tabHint.application',
     'tabHint.approvers',
-    // 5dce39eb — the collapsed section at the bottom of tab 1.
-    'moreSettings.title',
-    'moreSettings.hint',
+    // 5dce39eb's `moreSettings.title` / `moreSettings.hint` STOOD HERE: 808b50ea removed the section, and the two keys
+    // are retired in place in all six catalogues (nothing renders them).
   ];
   it.each(LOCALES)('%s carries every admin.leaveConfigTypes key with real text', async (loc) => {
     const messages = (await import(`../messages/${loc}.json`)).default as Record<string, unknown>;
@@ -889,7 +914,8 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     const en = JSON.parse(read('messages/en.json')) as {
       admin: { leaveConfigTypes: { tab: Record<string, string>; tabHint: Record<string, string> } };
     };
-    const keys = tabKeysFromSource();
+    // a32e894e Stage 1 — plus `payroll`, the Payroll Impact tab's section (not a TAB_KEYS step: it is drawn by its view).
+    const keys = [...tabKeysFromSource(), 'payroll'];
     expect(Object.keys(en.admin.leaveConfigTypes.tab).sort()).toEqual([...keys].sort());
     expect(Object.keys(en.admin.leaveConfigTypes.tabHint).sort()).toEqual([...keys].sort());
   });
@@ -901,11 +927,16 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
  * this pins the shape: every tab ends in the one bar, and no card form keeps a submit button of its own.
  */
 describe('3ac01b97 · one Save per tab', () => {
-  it('each of the five tabs is a save panel that ends in the one save bar', () => {
-    for (const key of tabKeysFromSource()) {
-      expect(rawTabsSrc).toContain(`<TabSavePanel key={\`${key}-\${discards.${key} ?? 0}\`} tab="${key}"`);
-    }
-    expect(rawTabsSrc.match(/<TabSaveBar \/>/g)).toHaveLength(tabKeysFromSource().length);
+  // 69d66f90 Stage 1 — one save panel per tab: Leave Type (its three sections), Leave Policy (its three sections and
+  // their places), Payroll Impact; each ends in the one bar.
+  it('each tab is ONE save panel that ends in the one save bar', () => {
+    expect(rawTabsSrc).toContain('<TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity">');
+    expect(rawTabsSrc).toContain('<TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy">');
+    expect(rawTabsSrc).toContain('<TabSavePanel key={`payroll-${discards.payroll ?? 0}`} tab="payroll">');
+    expect(rawTabsSrc.match(/<TabSavePanel /g)).toHaveLength(3);
+    expect(rawTabsSrc.match(/<TabSaveBar \/>/g)).toHaveLength(3);
+    expect(rawTabsSrc).not.toContain('StepPanel');
+    expect(rawTabsSrc).not.toContain('StackedPanel');
   });
 
   it('no card form on the screen has a submit button of its own', () => {
@@ -920,9 +951,9 @@ describe('3ac01b97 · one Save per tab', () => {
       expect(body).not.toContain('type="submit"');
       expect(body).not.toContain('<ConfirmSubmit');
     }
-    // Every <form> left on the screen is a non-save action: Archive / Unarchive / Delete in the tab 1 header.
+    // a32e894e revision 4 — no other <form> is left on the tabs: Status, Duplicate and Delete are in the screen's header.
     const plainForms = [...rawTabsSrc.matchAll(/<form action=\{(\w+)\}/g), ...rawFormsSrc.matchAll(/<form action=\{(\w+)\}/g)].map((m) => m[1]);
-    expect([...new Set(plainForms)].sort()).toEqual(['archiveTypeAction', 'deleteTypeAction']);
+    expect(plainForms).toEqual([]);
   });
 
   it('tab 4 says the tab saves together, in every locale', () => {

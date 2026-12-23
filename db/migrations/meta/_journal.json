@@ -8989,6 +8989,209 @@
       "when": 1795495010270,
       "tag": "10270_ai_team_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 13680,
+      "version": "7",
+      "when": 1795495010280,
+      "tag": "10280_ai_team_efficiency",
+      "breakpoints": true
+    },
+    {
+      "idx": 13700,
+      "version": "7",
+      "when": 1795495010300,
+      "tag": "10300_leave_half_day_edge",
+      "breakpoints": true
+    },
+    {
+      "idx": 13710,
+      "version": "7",
+      "when": 1795495010310,
+      "tag": "10310_toil_expiry_basis",
+      "breakpoints": true
+    },
+    {
+      "idx": 13720,
+      "version": "7",
+      "when": 1795495010320,
+      "tag": "10320_holiday_group_year_ticks",
+      "breakpoints": true
+    },
+    {
+      "idx": 13730,
+      "version": "7",
+      "when": 1795495010330,
+      "tag": "10330_benefit_period_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 13740,
+      "version": "7",
+      "when": 1795495010340,
+      "tag": "10340_attendance_sequential_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 13760,
+      "version": "7",
+      "when": 1795495010360,
+      "tag": "10360_person_statutory_admin_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 13770,
+      "version": "7",
+      "when": 1795495010370,
+      "tag": "10370_entitlement_table_carry_and_unpaid_pay_item",
+      "breakpoints": true
+    },
+    {
+      "idx": 13780,
+      "version": "7",
+      "when": 1795495010380,
+      "tag": "10380_admin_scope_followup",
+      "breakpoints": true
+    },
+    {
+      "idx": 13790,
+      "version": "7",
+      "when": 1795495010390,
+      "tag": "10390_domain_event_admin_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 13800,
+      "version": "7",
+      "when": 1795495010400,
+      "tag": "10400_payroll_history_revert_returns_to_run",
+      "breakpoints": true
+    },
+    {
+      "idx": 13810,
+      "version": "7",
+      "when": 1795495010410,
+      "tag": "10410_leave_half_day_both_edges",
+      "breakpoints": true
+    },
+    {
+      "idx": 13820,
+      "version": "7",
+      "when": 1795495010420,
+      "tag": "10420_leave_approver_turn_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 13830,
+      "version": "7",
+      "when": 1795495010430,
+      "tag": "10430_leave_stand_in_final_decision",
+      "breakpoints": true
+    },
+    {
+      "idx": 13840,
+      "version": "7",
+      "when": 1795495010440,
+      "tag": "10440_overtime_rules_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 13860,
+      "version": "7",
+      "when": 1795495010460,
+      "tag": "10460_shift_auto_overtime",
+      "breakpoints": true
+    },
+    {
+      "idx": 13870,
+      "version": "7",
+      "when": 1795495010470,
+      "tag": "10470_shift_ot_window_retirement",
+      "breakpoints": true
+    },
+    {
+      "idx": 13880,
+      "version": "7",
+      "when": 1795495010480,
+      "tag": "10480_payroll_txn_submission_config",
+      "breakpoints": true
+    },
+    {
+      "idx": 13890,
+      "version": "7",
+      "when": 1795495010490,
+      "tag": "10490_payroll_txn_submission_transfer_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 13900,
+      "version": "7",
+      "when": 1795495010500,
+      "tag": "10500_ai_own_teams",
+      "breakpoints": true
+    },
+    {
+      "idx": 13910,
+      "version": "7",
+      "when": 1795495010510,
+      "tag": "10510_ai_own_team_saved_asks",
+      "breakpoints": true
+    },
+    {
+      "idx": 13920,
+      "version": "7",
+      "when": 1795495010520,
+      "tag": "10520_joiner_case_company_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 13930,
+      "version": "7",
+      "when": 1795495010530,
+      "tag": "10530_leave_shared_group_description",
+      "breakpoints": true
+    },
+    {
+      "idx": 13940,
+      "version": "7",
+      "when": 1795495010540,
+      "tag": "10540_leave_type_delete_rule",
+      "breakpoints": true
+    },
+    {
+      "idx": 13950,
+      "version": "7",
+      "when": 1795495010550,
+      "tag": "10550_replacement_credit_protection_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 13960,
+      "version": "7",
+      "when": 1795495010560,
+      "tag": "10560_my_tp3_form_by_year",
+      "breakpoints": true
+    },
+    {
+      "idx": 13970,
+      "version": "7",
+      "when": 1795495010570,
+      "tag": "10570_replacement_request_selection",
+      "breakpoints": true
+    },
+    {
+      "idx": 13980,
+      "version": "7",
+      "when": 1795495010580,
+      "tag": "10580_leave_resubmission",
+      "breakpoints": true
+    },
+    {
+      "idx": 13990,
+      "version": "7",
+      "when": 1795495010590,
+      "tag": "10590_replacement_credit_fixed_expiry",
+      "breakpoints": true
     }
   ]
 }

@@ -39,6 +39,7 @@ import { countOrgCriteriaTargets, resolveOrgCriteriaTargets, type OrgCriteria } 
 import { isReplacementLeaveType } from './ess-view';
 import { leaveCreditRegisterLive } from './leave-credit-live';
 import { lockLeaveDependenciesTx, lockLeaveDependencyReadConfigurationTx } from './leave-dependency-lock';
+import { hiddenFromReversalTx } from './leave-reversal-scope';
 
 export class LeaveAdjustmentError extends Error {
   constructor(message: string) {
@@ -170,7 +171,7 @@ export async function applyLeaveAdjustmentBatchTx(
     // unchanged. Asked second, so a batch with no Replacement Leave type never asks it (core/leave-credit-live.ts).
     if (types.some((t) => isReplacementLeaveType(t)) && leaveCreditRegisterLive(ctx)) {
       throw new LeaveAdjustmentError(
-        'Replacement Leave balances are changed on Leave Config › Leave Credit, so every day has a date worked, an expiry date and a history. Remove Replacement Leave from this adjustment.',
+        'Replacement Leave balances are changed on Leave Config › Replacement Credit, so every day has a date worked, an expiry date and a history. Remove Replacement Leave from this adjustment.',
       );
     }
 
@@ -279,6 +280,9 @@ export async function applyLeaveAdjustmentBatchTx(
  *
  * The reversal rows carry the same batch id ON PURPOSE: "what did this action do, and what undid it" is
  * one question, and answering it should not require joining two batches.
+ *
+ * ALL OR NOTHING: a session that can read only some of the batch's rows is refused before anything is written.
+ * core/leave-reversal-scope.ts says why.
  */
 export async function reverseLeaveAdjustmentBatch(
   ctx: SessionContext,
@@ -303,6 +307,7 @@ export async function reverseLeaveAdjustmentBatch(
             reversedAt: leaveAdjustmentBatch.reversedAt,
             reason: leaveAdjustmentBatch.reason,
             effectiveOn: leaveAdjustmentBatch.effectiveOn,
+            writtenCount: leaveAdjustmentBatch.writtenCount,
           })
           .from(leaveAdjustmentBatch)
           .where(eq(leaveAdjustmentBatch.id, batchId))
@@ -337,6 +342,11 @@ export async function reverseLeaveAdjustmentBatch(
     if (original.some(row => !protectedSubjects.has(row.employmentId))) {
       // Never acquire a newly discovered subject after taking the batch row: refuse and re-review.
       throw new LeaveAdjustmentError('That adjustment changed; review it again.');
+    }
+    if (await hiddenFromReversalTx(tx, original.length, batch.writtenCount)) {
+      throw new LeaveAdjustmentError(
+        'This adjustment includes employees you do not have access to, so nothing was reversed. Ask a group HR administrator to reverse it.',
+      );
     }
 
     const reversedOn = requestedReversedOn && /^\d{4}-\d{2}-\d{2}$/.test(requestedReversedOn) ? requestedReversedOn : batch.effectiveOn;

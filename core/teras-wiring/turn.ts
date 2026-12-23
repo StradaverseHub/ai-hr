@@ -21,7 +21,20 @@ import {stopSignals} from './stop-signal';
  * retractions. While text is being sent the AI Centre stop switch is read again at most once a second (one shared-lock
  * read; a stop withdraws the text and ends the turn after the call in flight, as `ai_control`). A person who leaves ends
  * the turn after the call in flight; its trace is stored with `disconnected`, and accounting always runs. The trace's
- * timing gains the surface's first event and the moment the card was ready (`firstEventMs`, `doneMs`). */
+ * timing gains the surface's first event and the moment the card was ready (`firstEventMs`, `doneMs`).
+ *
+ * AI-native P2-7, Ask on every page (web): a floating-chat turn (`page` posted) whose company is switched on (./ask-page.ts)
+ * runs on the five fixed tools (./fixed-tools.ts, loaded only then) under spec v35's fixedTools instructions, and its
+ * model calls are prepared under ask_page_turn_v1. Until that contract is approved, the turn runs exactly as before and
+ * carries `askPage: 'unavailable'`, which the reply shows as a plain note. Every other turn is unchanged.
+ *
+ * AI-native P4-4, saved asks (owner D2, 22 December 2026): Run on a saved ask is one such turn (`tools` posted: the ask's
+ * chosen read tools; its instruction is the question). It takes the fixed tools or nothing: unless the company is switched
+ * on and ask_page_turn_v1 is approved it is refused (SavedAskRefused 'not_available') before anything is admitted. Its
+ * session is opened first, as the caller, holding only the chosen tools their own catalogue offers (./fixed-tools.ts
+ * openSavedAskSession, the turn's one session statement); when that leaves none it is refused ('no_tools') with no
+ * allowance reserved, no spend bound, no permit used and no model call. Otherwise it runs exactly as a floating-chat turn
+ * with no page area, on that session: the same instructions, contract, disclosure, trace and accounting. */
 import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
@@ -46,9 +59,14 @@ import {PRIVATE_CASE_START_PATH,privateCaseRouteAvailable} from '../private-case
 import {ContinuationRefused,issueConversationContinuation,newConversation,verifyConversationContinuation} from './history';
 import {gatewayModelClient,type ModelClientTotals} from './model-client';
 import type {ChatImportFile} from '../../lib/chat-import';
+import {isPageMenuArea} from '../../lib/ai/page-menu-area';
+import {askPageRoute} from './ask-page';
 
 export type ConversationErrorCode='invalid_question'|'continuation_invalid'|'not_configured'|'provider_not_compliant'|'budget_daily'|'budget_monthly'|'ai_control'|'protected_input'|'provider_error';
 export class ConversationTurnError extends Error{constructor(readonly code:ConversationErrorCode){super('conversation:'+code);this.name='ConversationTurnError';}}
+/** P4-4: a saved ask's turn refused before admission, with nothing reserved or sent. 'not_available': the company is not
+ * switched on for Ask on every page or its contract is not approved; 'no_tools': none of the ask's tools is open to the caller. */
+export class SavedAskRefused extends Error{constructor(readonly code:'not_available'|'no_tools'){super('saved ask:'+code);this.name='SavedAskRefused';}}
 
 const MAX_QUESTION_CHARS=2000;
 
@@ -77,6 +95,9 @@ export type ConversationTurn=Readonly<{
  continuation:string;
  /** S6b: the privacy notice shown under the reply (a messages key), or null. */
  privacyNotice:TurnResult['privacyNotice'];
+ /** AI-native P2-7: 'unavailable' when the company is switched on for Ask on every page but its provider-data contract
+  * is not approved, so this answer came from the usual tools; else null. A messages key, shown under the reply. */
+ askPage:'unavailable'|null;
  /** For the server only (outcome evaluation): the turn's trace and its model-side transcript. Never rendered. */
  trace:TurnResult['trace'];modelTurn:TurnResult['modelTurn']}>;
 
@@ -97,7 +118,13 @@ type TurnRoute=Readonly<{permit:HarnessPermit;attestedProvider:TerasAttestedProv
 type TurnInput=Readonly<{question:unknown;continuation?:unknown;companyId:string;locale:string;
  /** AI v2 slice 3: a file attached to this turn for an import (lib/chat-import.ts). Only prepare_import's native
   * preparer reads it; it is never sent to the model, stored with the chat or traced. */
- importFile?:ChatImportFile}>;
+ importFile?:ChatImportFile;
+ /** AI-native P2-7: posted by the floating chat only. `area` is the open page's menu area (lib/ai/page-menu-area.ts); only
+  * a closed key is kept, anything else is none. It orders find's results and is never sent or stored. */
+ page?:Readonly<{area:unknown}>;
+ /** AI-native P4-4: a saved ask's chosen tools (catalogue names). The turn runs only on those its caller's own catalogue
+  * offers; never sent or stored as such. */
+ tools?:readonly string[]}>;
 export async function runConversationTurn(supplied:SessionContext,route:TurnRoute,input:TurnInput,stream?:ConversationStream):Promise<ConversationTurn>{
  // Preserve the server-issued permit identity while capturing the posted turn. The stream is the route's own writer.
  const ctx=structuredClone(supplied),captured={...route},posted=structuredClone(input);
@@ -119,6 +146,8 @@ async function runConversationTurnActivity(supplied:SessionContext,route:TurnRou
  let conversation;
  try{conversation=input.continuation===undefined?newConversation():verifyConversationContinuation(ctx,input.continuation);}
  catch(error){if(error instanceof ContinuationRefused)throw new ConversationTurnError('continuation_invalid');throw error;}
+ // P4-4: a saved ask's session, before anything is admitted, so a turn with none of its tools open costs nothing.
+ const saved=input.tools===undefined?null:await savedAskSession(ctx,input);
 
  const admitted=await withTenant(ctx,async tx=>{
   const cfg=await resolveActiveAiConfig(tx,ctx,'hr_assistant');
@@ -135,12 +164,19 @@ async function runConversationTurnActivity(supplied:SessionContext,route:TurnRou
  });
 
  const totals:ModelClientTotals={calls:0,inputTokens:0,outputTokens:0,cachedInputTokens:0,costUsd:0};
+ // P2-7: decided before the turn runs (its permit is single use, so there is no second try after a refusal). No read.
+ const askPage=saved?'fixed':askPageRoute(input.companyId,input.importFile===undefined&&input.page!==undefined&&input.page!==null&&typeof input.page==='object');
  let result:TurnResult|undefined,failure:ConversationErrorCode|null=null;
  const surface=streamed?streamSurface(ctx,streamed.stream):null;
  try{
-  result=await runTurn({enabled:route.permit,ctx,conversationId:conversation.conversationId,question,history:conversation.history,
-   scope:{companyId:input.companyId,locale:input.locale,...(input.importFile?{importFile:input.importFile}:{})},model:gatewayModelClient(admitted.configuration,totals),memory:new PostgresTaskMemoryStore(ctx),
-   tools:conversationTools(route.explainers),caseRouteAvailable:()=>privateCaseRouteAvailable(ctx,input.companyId),...(surface?{stream:surface.turn}:{})});
+  const shared={enabled:route.permit,ctx,conversationId:conversation.conversationId,question,history:conversation.history,
+   scope:{companyId:input.companyId,locale:input.locale,...(input.importFile?{importFile:input.importFile}:{})},memory:new PostgresTaskMemoryStore(ctx),
+   caseRouteAvailable:()=>privateCaseRouteAvailable(ctx,input.companyId),...(surface?{stream:surface.turn}:{})};
+  // P2-7: the fixed tools, their instructions and their contract, only for a switched-on company with an approved contract.
+  const fixed=saved?.fixed??(askPage==='fixed'?await import('./fixed-tools'):null),area=saved?null:input.page?.area;
+  result=fixed?await runTurn({...shared,model:gatewayModelClient(admitted.configuration,totals,'ask_page'),
+   tools:fixed.fixedToolProvider({area:isPageMenuArea(area)?area:null,...(saved?{session:saved.session}:{})}),fixedTools:true})
+   :await runTurn({...shared,model:gatewayModelClient(admitted.configuration,totals),tools:conversationTools(route.explainers)});
   // S5: the surface's first event and the moment the card is ready join the trace's timing before it is recorded.
   if(streamed&&surface)result={...result,trace:streamedTrace(result.trace,streamed.firstEventMs,surface.halt(),surface.stopChecks(),Math.max(0,Date.now()-streamed.stream.origin))};
   await persistTurnTrace(ctx,result.trace,{companyId:input.companyId});
@@ -155,11 +191,20 @@ async function runConversationTurnActivity(supplied:SessionContext,route:TurnRou
  // Cards for what this turn prepared; proposals from earlier turns were shown with those turns.
  const started=Date.parse(result.trace.startedAt);
  return Object.freeze({turnId:result.trace.turnId,reply:result.reply,mode:result.mode,slot:result.slot,suggestion:result.suggestion,trace:result.trace,modelTurn:result.modelTurn,
-  privacyNotice:result.privacyNotice,
+  privacyNotice:result.privacyNotice,askPage:askPage==='unavailable'?'unavailable':null,
   proposals:result.proposals.filter(proposal=>Date.parse(proposal.body.createdAt)>=started),changes:result.changes,reads:result.reads,
   sensitive:isSensitiveReason(reason),refused:reason==='workplace_harm',crisis:reason==='sensitive_crisis',fallback:result.trace.outcome.fallback,
   caseRoute:result.caseRoute&&isSensitiveReason(reason)?PRIVATE_CASE_START_PATH:null,
   continuation:issueConversationContinuation(ctx,conversation.conversationId,[...conversation.history,...result.modelTurn])});
+}
+
+/** P4-4: the fixed tools and a saved ask's session, or the refusal. Never a file: a saved ask attaches none. */
+async function savedAskSession(ctx:SessionContext,input:TurnInput){
+ if(input.importFile!==undefined||askPageRoute(input.companyId,true)!=='fixed')throw new SavedAskRefused('not_available');
+ const fixed=await import('./fixed-tools');
+ const session=await fixed.openSavedAskSession(ctx,input.companyId,Array.isArray(input.tools)?input.tools.filter((name):name is string=>typeof name==='string'):[]);
+ if(!session)throw new SavedAskRefused('no_tools');
+ return {fixed,session};
 }
 
 /** The stop reads every open stream of a tenant in this process shares: one per tenant per STOP_RECHECK_MS. */

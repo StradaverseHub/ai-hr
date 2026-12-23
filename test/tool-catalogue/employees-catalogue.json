@@ -1,0 +1,442 @@
+[
+ {
+  "name": "employees.compliance_deadlines",
+  "pack": "employees",
+  "effect": "read",
+  "purpose": "For one company the caller administers: probations that end within 30 days with no decision for that end date, and passports that expire within 90 days, soonest first. Each is a date and where it stands; no name or passport detail.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "companyId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "companyId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "today",
+     "disclosure": "full"
+    },
+    {
+     "path": "probations",
+     "disclosure": "full"
+    },
+    {
+     "path": "probations.endsOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "probations.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "probations.stage",
+     "disclosure": "full"
+    },
+    {
+     "path": "moreProbations",
+     "disclosure": "full"
+    },
+    {
+     "path": "passports",
+     "disclosure": "full"
+    },
+    {
+     "path": "passports.expiresOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "passports.expired",
+     "disclosure": "full"
+    },
+    {
+     "path": "morePassports",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "employees.delete_document",
+  "pack": "employees",
+  "effect": "change",
+  "purpose": "Delete one ordinary document, with its file, from another employee's record. The person confirms it on the card. A filed letter or contract is not offered.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "documentId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "documentId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "deleted",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": false,
+    "why": "The file is deleted. The deletion is recorded, and the document can be added again from the Documents tab."
+   },
+   "movesMoney": false,
+   "affects": "others",
+   "regulated": false,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": []
+  }
+ },
+ {
+  "name": "employees.documents",
+  "pack": "employees",
+  "effect": "read",
+  "purpose": "The documents kept on one employee's record, newest first: each one's title, category, type, size and who added or last changed it. No file contents.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "employmentId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "id",
+     "disclosure": "never"
+    },
+    {
+     "path": "employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "title",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "category",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "description",
+     "disclosure": "never"
+    },
+    {
+     "path": "fileName",
+     "disclosure": "never"
+    },
+    {
+     "path": "mimeType",
+     "disclosure": "full"
+    },
+    {
+     "path": "sizeBytes",
+     "disclosure": "full"
+    },
+    {
+     "path": "uploadedBy",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "uploadedAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "updatedBy",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "updatedAt",
+     "disclosure": "minimum"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "employees.own_profile_gaps",
+  "pack": "employees",
+  "effect": "read",
+  "purpose": "Which details of the caller's own profile are filled in and which are missing. No value is given: the caller reads and changes them on My Profile.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "detail",
+     "disclosure": "full"
+    },
+    {
+     "path": "filled",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "employees.own_profile_requests",
+  "pack": "employees",
+  "effect": "read",
+  "purpose": "The caller's own profile change requests, newest first: which fields each one asks to change and whether it waits, was approved or was rejected. No value or reason is given: both are on My Profile.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "id",
+     "disclosure": "never"
+    },
+    {
+     "path": "status",
+     "disclosure": "full"
+    },
+    {
+     "path": "fields",
+     "disclosure": "full"
+    },
+    {
+     "path": "fields.field",
+     "disclosure": "full"
+    },
+    {
+     "path": "requestedAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "decidedAt",
+     "disclosure": "minimum"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "employees.profile_requests_to_decide",
+  "pack": "employees",
+  "effect": "read",
+  "purpose": "The profile change requests that wait for the caller's decision, newest first: who asked and when. The new values are reviewed in Personnel.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "requests",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "requests.id",
+     "disclosure": "never"
+    },
+    {
+     "path": "requests.employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "requests.employee",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "requests.requestedAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "waiting",
+     "disclosure": "minimum"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "employees.reject_profile_request",
+  "pack": "employees",
+  "effect": "change",
+  "purpose": "Reject another person's profile change request that waits for the caller, with the reason the person types. Nothing in the employee's record changes, and they see the reason on My Profile.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "profileRequestId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "profileRequestId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "currentStatus",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": false,
+    "why": "A rejected request stays rejected. The employee can send the change again, and it is decided again."
+   },
+   "movesMoney": false,
+   "affects": "others",
+   "regulated": false,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": true,
+   "revision": 1,
+   "humanInputs": [
+    "reason"
+   ]
+  }
+ },
+ {
+  "name": "employees.request_profile_change",
+  "pack": "employees",
+  "effect": "change",
+  "purpose": "Ask HR to change details of the caller's own profile, bank details included where the company offers them for a request. Name the details by their personnel field ids; the person types every new value on the card. HR approves or rejects it, and nothing changes until then.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "fieldIds": {
+     "minItems": 1,
+     "maxItems": 20,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[a-z_]+\\.[a-z0-9_]+\\.[a-z0-9_]+$"
+     }
+    }
+   },
+   "required": [
+    "employmentId",
+    "fieldIds"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "currentStatus",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": false,
+    "why": "HR approves or rejects the request. The person can send another request with other values."
+   },
+   "movesMoney": false,
+   "affects": "self",
+   "regulated": false,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": [
+    "fieldValues"
+   ]
+  }
+ },
+ {
+  "name": "employees.update_document_details",
+  "pack": "employees",
+  "effect": "change",
+  "purpose": "Change the title, category or description of one ordinary document on another employee's record, as the person types them. The file is not touched.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "documentId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "documentId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "saved",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": true,
+    "how": "Change the details again, here or on the Documents tab.",
+    "with": [
+     "employees.update_document_details"
+    ]
+   },
+   "movesMoney": false,
+   "affects": "others",
+   "regulated": false,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": [
+    "title",
+    "category",
+    "description"
+   ]
+  }
+ }
+]

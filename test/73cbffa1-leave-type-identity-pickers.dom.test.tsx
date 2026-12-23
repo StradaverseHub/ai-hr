@@ -57,10 +57,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'STUDY_LEAVE',
     description: 'For approved professional exams (fictional).',
     paid: true,
-    archived: false,
-    inUse: true,
-    cascadeApprovalRules: [],
-    cascadeBalanceSourceOf: [],
     eligibility: null,
     durations: null,
     requiresDocument: false,
@@ -103,7 +99,7 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
 }
 
 const savedNothing: SaveLeaveTypeTab = async () => ({ ok: true, saved: 0 });
-function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab = savedNothing) {
+function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab = savedNothing, openTab: 'identity' | 'payroll' = 'identity') {
   const errors: string[] = [];
   const view = render(
     <NextIntlClientProvider
@@ -118,10 +114,8 @@ function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab =
         sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        openTab="identity"
+        openTab={openTab}
         updateTypeAction={noop}
-        archiveTypeAction={noop}
-        deleteTypeAction={noop}
         setTypeRulesAction={noop}
         saveTabAction={saveTab}
       />
@@ -153,7 +147,9 @@ const iconTrigger = (form: HTMLFormElement) => form.querySelector('button[data-p
 const colorTrigger = (form: HTMLFormElement) => form.querySelector('button[data-picker="color"]') as HTMLButtonElement;
 
 describe('73cbffa1 · the fields are shown straight away, in every locale', () => {
-  it.each(LOCALES)('%s — Code, Name, Paid, Description and both pickers; no Reason, Leave Unit or Rename', (loc) => {
+  // a32e894e Stage 1 (owner-approved plan) — Paid and Description left this form: Paid is "Unpaid leave" on the
+  // Payroll Impact tab (below), and a stored description is kept, unshown.
+  it.each(LOCALES)('%s — Code, Name and both pickers; no Paid, Description, Reason, Leave Unit or Rename', (loc) => {
     const { view, errors } = mount(loc, typeData());
     const form = identityForm(view.container);
     const m = L(loc);
@@ -163,11 +159,9 @@ describe('73cbffa1 · the fields are shown straight away, in every locale', () =
     expect(form.querySelector('[name="reason"]')).toBeNull();
     expect(form.querySelector('[name="leaveUnitValue"]')).toBeNull();
     expect(within(form).queryByRole('combobox')).toBeNull();
-    expect(within(form).getByRole('checkbox', { name: m.paidLabel })).toHaveProperty('checked', true);
-    expect(within(form).getByRole('textbox', { name: m.descriptionLabel })).toHaveProperty(
-      'value',
-      'For approved professional exams (fictional).',
-    );
+    expect(form.querySelector('[name="paid"]')).toBeNull();
+    expect(form.querySelector('[name="description"]')).toBeNull();
+    expect(within(form).queryByRole('textbox', { name: m.descriptionLabel })).toBeNull();
     // Both triggers carry their caption as accessible name; the colour one shows the chosen colour's name.
     expect(iconTrigger(form).getAttribute('aria-haspopup')).toBe('dialog');
     expect(iconTrigger(form).getAttribute('aria-expanded')).toBe('false');
@@ -205,7 +199,7 @@ describe('73cbffa1 · one Save / Discard, dirty-gated (in the tab\'s save bar si
     await user.type(nameInput, 'Study Leave');
     await waitFor(() => expect(saveBtn('en').disabled).toBe(true));
 
-    await user.click(within(form).getByRole('checkbox', { name: m.paidLabel }));
+    await user.type(nameInput, ' (draft)');
     await user.click(colorTrigger(form));
     await user.click(screen.getByRole('button', { name: m.visual.color.purple }));
     expect(hidden(form, 'color')).toBe('purple');
@@ -216,7 +210,7 @@ describe('73cbffa1 · one Save / Discard, dirty-gated (in the tab\'s save bar si
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: m.discardChanges }));
     // Discard draws the tab again from what is stored.
     form = identityForm(view.container);
-    expect((within(form).getByRole('checkbox', { name: m.paidLabel }) as HTMLInputElement).checked).toBe(true);
+    expect((within(form).getByRole('textbox', { name: m.nameLabel }) as HTMLInputElement).value).toBe('Study Leave');
     expect(hidden(form, 'color')).toBe('blue');
     expect(hidden(form, 'icon')).toBe('graduationcap');
     expect(colorTrigger(form).textContent).toContain(m.visual.color.blue);
@@ -255,7 +249,9 @@ describe('73cbffa1 · one Save / Discard, dirty-gated (in the tab\'s save bar si
     expect(fd.has('leaveUnitValue')).toBe(false);
     expect(fd.has('reason')).toBe(false);
     expect(fd.has('aiSensitivity')).toBe(false);
-    expect(fd.get('paid')).toBe('on');
+    // a32e894e — nor Paid or Description: Paid is the Unpaid leave card's alone; a stored description is kept.
+    expect(fd.has('paid')).toBe(false);
+    expect(fd.has('description')).toBe(false);
     expect(fd.get('icon')).toBe('plane');
     expect(fd.get('color')).toBe('blue');
     // The administrator stays on the tab and is told it saved.
@@ -277,12 +273,17 @@ describe('73cbffa1 · one Save / Discard, dirty-gated (in the tab\'s save bar si
     expect(sentForm(saveTab).get('icon')).toBe('plane');
   });
 
-  it('a Paid change asks "Save changes?" first, and Cancel sends nothing', async () => {
+  // a32e894e Stage 1 — the Paid setting is now the "Unpaid leave" box on the Payroll Impact tab. It keeps the
+  // confirmation it had on tab 1.
+  it('an Unpaid leave change (Payroll Impact) asks "Save changes?" first, and Cancel sends nothing', async () => {
     const user = userEvent.setup();
     const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: true, saved: 1 }));
-    const { view } = mount('en', typeData(), saveTab);
+    mount('en', typeData(), saveTab, 'payroll');
     const m = L('en');
-    await user.click(within(identityForm(view.container)).getByRole('checkbox', { name: m.paidLabel }));
+    const section = screen.getByTestId('payroll-unpaid-section');
+    const unpaid = within(section).getByRole('checkbox', { name: m.unpaidLeaveLabel }) as HTMLInputElement;
+    expect(unpaid.checked, 'a paid type shows Unpaid leave unticked').toBe(false);
+    await user.click(unpaid);
     await waitFor(() => expect(saveBtn('en').disabled).toBe(false));
     await user.click(saveBtn('en'));
     const dialog = await screen.findByRole('alertdialog');
@@ -392,17 +393,14 @@ describe('73cbffa1 · guards kept', () => {
     expect(new FormData(form).has('code')).toBe(false);
   });
 
-  it('Archive / Delete are sibling forms in the section header, never inside the identity form', () => {
-    const inUse = mount('en', typeData());
-    const form = identityForm(inUse.view.container);
-    const archive = screen.getByRole('button', { name: L('en').archive });
-    expect(form.contains(archive)).toBe(false);
-    expect(archive.closest('[data-ui-card-header]')).not.toBeNull();
-    cleanup();
-    const unused = mount('en', typeData({ inUse: false }));
-    const form2 = identityForm(unused.view.container);
-    const del = screen.getByRole('button', { name: L('en').delete });
-    expect(form2.contains(del)).toBe(false);
-    expect(del.closest('[data-ui-card-header]')).not.toBeNull();
+  // a32e894e Stage 1 — no Archive button: Delete on every type (with records it archives, keeping history).
+  it('a32e894e revision 4 — Delete, Duplicate and the status are in the screen\'s header, not on this tab', () => {
+    const { view } = mount('en', typeData());
+    expect(identityForm(view.container)).toBeTruthy();
+    for (const name of [L('en').delete, L('en').archive, en.admin.leaveConfigTypes.duplicate.button]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(screen.queryByRole('link', { name })).toBeNull();
+    }
+    expect(screen.queryByTestId('leave-type-status')).toBeNull();
   });
 });

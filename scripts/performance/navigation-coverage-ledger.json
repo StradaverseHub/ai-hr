@@ -103,28 +103,10 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.leaveHistory",
-      "sourceOwner": "packs/leave/index.ts",
-      "sourceKey": "shell-slot:leaveHistory",
-      "declaredHref": "/leave/history",
-      "status": "uncovered",
-      "owner": "packs/leave/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
       "id": "shell.leaveCreditHistory",
       "sourceOwner": "packs/leave/index.ts",
       "sourceKey": "shell-slot:leaveCreditHistory",
       "declaredHref": "/leave/credit",
-      "status": "uncovered",
-      "owner": "packs/leave/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
-      "id": "shell.leaveCreditDetails",
-      "sourceOwner": "packs/leave/index.ts",
-      "sourceKey": "shell-slot:leaveCreditDetails",
-      "declaredHref": "/leave/credit-details",
       "status": "uncovered",
       "owner": "packs/leave/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
@@ -1088,6 +1070,15 @@
       "sourceOwner": "lib/navigation/shell-inventory.ts",
       "sourceKey": "shell-slot:myReferrals",
       "declaredHref": "/me/referrals",
+      "status": "uncovered",
+      "owner": "lib/navigation/shell-inventory.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.myPayrollTransactionSubmission",
+      "sourceOwner": "lib/navigation/shell-inventory.ts",
+      "sourceKey": "shell-slot:myPayrollTransactionSubmission",
+      "declaredHref": "/payroll/my-transaction-submission",
       "status": "uncovered",
       "owner": "lib/navigation/shell-inventory.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."

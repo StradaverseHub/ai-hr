@@ -110,6 +110,8 @@ export function navigationPlacement(href:string):NavigationPlacement | undefined
   if(path.startsWith('/admin/claims'))return modulePlacement('claims','config');
   if(path.startsWith('/claims'))return modulePlacement('claims','mine');
   if(path.startsWith('/payroll/setup')||path.startsWith('/admin/pay-components'))return modulePlacement('payroll','config');
+  // 6e7d2d2f — the submitter's own page sits with My Payslips, not with the HR payroll screens.
+  if(path==='/payroll/my-transaction-submission'||path.startsWith('/payroll/my-transaction-submission/'))return modulePlacement('payroll','mine');
   if(path.startsWith('/payroll'))return modulePlacement('payroll','hr');
   // Performance admin: the cycle list (no cycle yet) and the admin area of one cycle, /performance/<cycle>/….
   if(path==='/performance'||PERFORMANCE_CYCLE_PATH.test(path))return modulePlacement('performanceAdmin','hr');

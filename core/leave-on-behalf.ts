@@ -20,8 +20,11 @@
  */
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
-import { payrollPermissionGrant } from '../db/schema';
+import { leaveRequest, payrollPermissionGrant } from '../db/schema';
+import { actorDisplayNameSql } from './actor-display-names';
+import { administersEveryCompany, adminStandingTx } from './approvals';
 import { decidePayrollPermission } from '../lib/payroll-permissions';
+import { inStandInTurn } from './leave-outside-approver';
 
 export type LeaveOnBehalfPurpose = 'request' | 'approve';
 export const LEAVE_ON_BEHALF_KEYS = { request: 'leave.apply_on_behalf', approve: 'leave.approve_on_behalf' } as const;
@@ -228,19 +231,28 @@ export async function currentLeaveStepKindsTx(tx: Tx, leaveRequestId: string): P
 /** Roles whose holders clear HR-kind steps (assertIsHrAdmin) — the same two the decision gate names. */
 const isAdminRole = (ctx: SessionContext) => (ctx.roles ?? []).some((role) => role === 'super_admin' || role === 'hr_admin');
 
+/** An HR role held for another company is not why the caller may decide, so it does not label the decision either. */
+async function administersLeaveSubjectTx(tx: Tx, ctx: SessionContext, leaveRequestId: string): Promise<boolean> {
+  if (administersEveryCompany(ctx)) return true;
+  const [request] = await tx.select({ employmentId: leaveRequest.employmentId }).from(leaveRequest).where(eq(leaveRequest.id, leaveRequestId)).limit(1);
+  return request !== undefined && (await adminStandingTx(tx, ctx, request.employmentId)).admin;
+}
+
 /**
  * How an ORDINARY decision (Approvals, mobile, the AI Centre's reviewed decision) is labelled, once its authority
  * has already passed. A label only: nobody's access changes.
  *   - assigned: the caller is a named approver of the step, or the step is a role step the caller holds;
  *   - administrator: otherwise, an HR Admin / Super Admin deciding for the named approver (today's HR-from-Approvals);
- *   - delegate: otherwise (the only remaining authority is an approval delegation).
+ *   - delegate: otherwise (the only remaining authority is an approval delegation), and always in a stand-in's turn
+ *     (10430), where a role held for another company or a Payroll alternate on the level is not why they may decide.
  * Approvers and kinds are read in one statement each.
  */
 export async function ordinaryLeaveActingTx(tx: Tx, ctx: SessionContext, leaveRequestId: string): Promise<LeaveActing> {
   const approvers = await currentLeaveApproversTx(tx, leaveRequestId);
   const userId = ctx.userId ?? null;
   if (ctx.personId && approvers.some((a) => a.personId === ctx.personId)) return { mode: 'assigned', onBehalfOfEmploymentId: null, userId };
-  const admin = isAdminRole(ctx);
+  if (inStandInTurn(tx)) return { mode: 'delegate', onBehalfOfEmploymentId: approvers[0]?.approverEmploymentId ?? null, userId };
+  const admin = isAdminRole(ctx) && await administersLeaveSubjectTx(tx, ctx, leaveRequestId);
   const kinds = await currentLeaveStepKindsTx(tx, leaveRequestId);
   const roleStep = kinds.some((k) => k === 'hr_admin' || k === 'hr_manager' || k === 'custom_role');
   if ((admin && roleStep) || (!admin && kinds.includes('payroll'))) return { mode: 'assigned', onBehalfOfEmploymentId: null, userId };
@@ -279,10 +291,13 @@ export async function leaveOnBehalfQueue(ctx: SessionContext, approverEmployment
     if (!approver) return null;
     const companies = await leaveOnBehalfCompaniesTx(tx, ctx, 'approve');
     const anchor = after ?? null;
+    // 0bf0b3f9 D3 option A: the filer's employment->person join stays (identical where the reader can read that person);
+    // where row security hides it, the filing login (submitted_by_user_id) is named through app.actor_display_names inside
+    // this statement (actorDisplayNameSql), so the queue costs the same statements whoever filed its rows.
     const rows = await tx.execute<LeaveOnBehalfQueueRow>(sql`select lr.id as "leaveRequestId",lr.employment_id as "employmentId",p.full_name as "employeeName",
         e.employee_code as "employeeCode",c.legal_name as company,lt.name as "leaveType",lr.start_date::text as "startDate",lr.end_date::text as "endDate",
         lr.days::text as days,lr.reason,lr.created_at::text as "createdAt",a.step_index as "stepIndex",lr.submitted_by_user_id as "submittedByUserId",
-        sp.full_name as "submittedByName"
+        coalesce(sp.full_name,case when lr.submitted_by_employment_id is not null and sp.id is null then ${actorDisplayNameSql(sql`lr.submitted_by_user_id`)} end) as "submittedByName"
       from (select distinct q.leave_request_id,q.step_index from (${currentLeaveApproversSql(sql`exists(select 1 from employment se where se.id=lr.employment_id and se.company_id=any(${uuidArray(companies.map((x) => x.id))}))`)}) q
         where q.approver_employment_id=${approver.employmentId}::uuid) a
       join leave_request lr on lr.id=a.leave_request_id

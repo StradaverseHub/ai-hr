@@ -19,8 +19,8 @@ describe('ordinary v3/v4 admission and exact assignment keep unrelated detail lo
         // unrelated queues on an exact Attendance focus. It also prevents a mixed inbox becoming Attendance-only.
         expect(admission).toContain("!focus&&probationOn?resignationInbox(s,{kind:'approvals',companyIds:scopeIds,limit:resignationQuery.limit,offset:resignationQuery.offset})");
         expect(admission).toContain("!focus&&probationOn?contractSharedWorkPage(s,{category:'approvals',companyIds:scopeIds,limit:contractQuery.limit,offset:contractQuery.offset})");
-        const redirect=admission.match(/if\(([^;\n]+)\)redirect\('\/'\);/);
-        expect(redirect, 'ordinary unassigned readers still leave the inbox').not.toBeNull();
+        const redirect=admission.match(/if\(([^;\n]+)\)redirect\('\/approvals\/history'\);/);
+        expect(redirect, 'ordinary unassigned readers still leave the inbox (their own past decisions, and Home when there are none)').not.toBeNull();
         expect(redirect![1].replace(/\s+/g,'').split('&&')).toEqual([
             '!focus','!admin','!manager','!resignationWork.total','!contractWork.total','!rewardReviews.length',
             '!probationApprovals.items.length','!assignedAttendance','!assignedTasks.length',

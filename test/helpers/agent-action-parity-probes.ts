@@ -123,6 +123,7 @@ import {AGENT_ACTIONS} from '../../lib/ai/agent-action-registry';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {AGENT_ACTION_PARITY,ATTENDANCE_WORKFLOW_PARITY,ALWAYS_REFUSED,PARITY_PHASES,PARITY_ROLES,PROBED_ACTION_IDS,expectedAgentOutcome,type ParityPhase,type ParityOutcome,type ParityRole,type ProbedActionId} from './agent-action-parity-matrix';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from '../harness';
+import {recordWorkedHours} from './replacement-credit-claims';
 
 
 vi.mock('server-only',()=>({}));
@@ -495,6 +496,7 @@ const ADAPTERS:Record<ProbedActionId,Adapter>={
   screen:(tx,who,item,_d,o)=>decideAttendanceCorrection(who,{correctionId:item.subjectId,decision:o.decision,...(o.decision==='rejected'?{rejectReason:REJECT_REASON}:{}),expectedStageIndex:0},tx)},
  'approvals.toil.decide':{family:'assigned_decision',store:toilDecisionReviews,
   async create(_w,h){const date=calendarDate(-3);await setRestDay(groupOf(h.base),{employmentId:h.person.employmentId,shiftDate:date});
+   await recordWorkedHours(groupOf(h.base),h.person.employmentId,[{workedDate:date,days:1}]);
    const done=await submitReplacementLeaveRequest(await h.session(),{employmentId:h.person.employmentId,unit:'day',lines:[{workedDate:date,days:1}],reason:'Fictional rest-day release support',today:todayInKualaLumpur()});
    return itemOf(h,done.requestId);},
   human:(item,o)=>({action:ASSIGNED_TOIL_DECISION_ACTION,contractVersion:1,employmentId:item.employmentId,subjectId:item.subjectId,decision:o.decision,note:'Fictional approver note'}),
@@ -521,7 +523,8 @@ const ADAPTERS:Record<ProbedActionId,Adapter>={
  // /me overtime screen: myRequestOvertime resolves the caller's own employment, then requestAttendanceCorrection.
  'toil.replacement.request':{family:'own',screenAdmits:ownEmploymentScreen,
   store:{prepare:toilRequestReviews.prepare,confirm:toilRequestReviews.confirm},
-  async create(_w,h){const date=calendarDate(-3);await setRestDay(groupOf(h.base),{employmentId:h.person.employmentId,shiftDate:date});return itemOf(h,h.person.employmentId,{date});},
+  async create(_w,h){const date=calendarDate(-3);await setRestDay(groupOf(h.base),{employmentId:h.person.employmentId,shiftDate:date});
+   await recordWorkedHours(groupOf(h.base),h.person.employmentId,[{workedDate:date,days:1}]);return itemOf(h,h.person.employmentId,{date});},
   human:item=>({action:'toil.replacement.request',contractVersion:1,engine:'replacement_native',employmentId:item.employmentId,unit:'day',lines:[{workedDate:item.date,days:1}],reason:'Fictional human-declared worked rest day',firstScheduleConsent:false}),
   offered:async(who,item)=>listed(await readToilRequestModuleActionChoices(who),'employments','employmentId',item.employmentId),
   screen:(tx,who,item)=>submitReplacementLeaveRequest(who,{employmentId:item.employmentId,unit:'day',lines:[{workedDate:item.date!,days:1}],reason:'Fictional human-declared worked rest day',firstScheduleConsent:false,today:todayInKualaLumpur()},tx)},

@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Archive, ArchiveRestore, ChevronDown, Copy, Lock, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { ChevronDown, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ORG_ASSIGNMENT_CRITERIA, type OrgAssignmentCriterionKey } from '@/core/leave-org-criteria';
@@ -9,18 +9,16 @@ import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
 import { ELIGIBILITY_GENDERS, MARITAL_STATUSES } from '@/lib/person-vocabulary';
 import { cn } from '@/lib/utils';
 import { isStatutoryDayCountLeaveType } from '@/lib/leave-statutory';
-import type { LeaveWorkspaceStep, LeaveWorkspaceView } from '@/lib/leave-configuration-tabs';
-import { LEAVE_WORKSPACE_STEPS, leaveTypeStepHref } from '@/lib/leave-configuration-tabs';
+import type { LeaveWorkspaceSection, LeaveWorkspaceStep, LeaveWorkspaceView } from '@/lib/leave-configuration-tabs';
+import { LEAVE_WORKSPACE_STEPS, leaveWorkspaceSectionId, leaveWorkspaceViewOf } from '@/lib/leave-configuration-tabs';
 import { LEAVE_COLOR_TOKENS, LEAVE_ICON_KEYS, leaveVisual, type LeaveColorToken, type LeaveIconKey } from '@/lib/leave-visual';
-import { Button, Field, inputCls } from '@/components/ui';
+import { Field, inputCls } from '@/components/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
 import { DescribedSelect } from '@/components/ui/described-select';
 import {
   ApplicationLimitsForm,
   BalanceSourceForm,
-  CarryPolicyForm,
   EarningMethodForm,
   LeaveColourPicker,
   LeaveIconPicker,
@@ -33,7 +31,7 @@ import {
   type LeaveTypeRules,
 } from './leave-type-sub-forms';
 // 3ac01b97 — one Save per tab: the bar, the card wrapper and the tab's registry of changed cards.
-import { TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
+import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
 import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
 
 /**
@@ -77,6 +75,18 @@ import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
  * `saveLeaveTypeTabAction`, which applies them through the same services in one transaction and answers without
  * redirecting. The four actions above keep their signatures and stay for their other callers; the forms still name
  * them as their `action`, but the bar is what sends them now.
+ *
+ * 69d66f90 Stage 1 (owner-approved plan, revision 2) — NO STEP BUTTONS ON ANY TAB. Leave Type and Leave Policy are each
+ * one scrolling page: their sections one below the other under plain headings, one Save bar per tab that saves every
+ * changed card on the tab in one transaction (all or nothing, the failing card outlined), and the unsaved / failed dots
+ * on the section headings. Leave Type: Basic Information (Name, Code, the AI line), Visual Appearance, Who is eligible,
+ * Who approves it. Leave Policy: Leave Cycle, Earning Method with Entitlement Rounding, Carry Forward, the tables, the
+ * balance rules, the application rules (Application Limits, Duration Calculation, Application Timing, Application Fields,
+ * then the others) and Review & Activate last. The Leave Cycle and the rule sections MOVED from Leave Type to Leave
+ * Policy with their forms, markers and writers unchanged; the read-only copies and "Edit in Step 1" are gone. No setting
+ * was added, removed or stored differently. The remembered step (`leaveTypeCards:<id>`'s activeTab / policyTab) is no
+ * longer read or written: every section is on the page, so there is nothing to restore, and an old payload is ignored.
+ * A link naming a section (`?openStep=`, Review & Activate's Fix) scrolls to it and unfolds it.
  */
 
 /** The five tabs, in walk order. THE KEYS ARE STORAGE KEYS (see the header's storage-key rule). */
@@ -86,45 +96,7 @@ const LEAVE_CYCLE_CHOICES = ['c2c', 'a2a', 'a2c', 'event'] as const;
 /** 9fc1a7ab — plus `review`, the Leave Policy tab's last step (Review & Activate), which has no card of its own to
  *  save and so is not one of the storage-keyed TAB_KEYS. Same union as lib/leave-configuration-tabs.ts's
  *  LeaveWorkspaceStep. */
-export type TabKey = (typeof TAB_KEYS)[number] | 'review';
-
-/**
- * The RETIRED step / sub-step keys a stored `leaveTypeCards:<id>` payload may still hold, and the tab
- * each one's CONTENT now lives on. Without this an administrator who last used the old screen is snapped
- * back to tab 1 by the new one.
- *
- *  · `general`  → the old General step. Its Details and Leave Year Type sub-steps are tab 1; its Earning
- *                 and Carry Forward sub-steps moved to tab 3, so `generalSubStep` refines it below.
- *  · `ess`      → the old Condition step: Criteria is tab 2, Leave Application Rules is tab 4, so
- *                 `essSubStep` refines it below.
- *  · `entitlement` → the same content, the same name: the tables and Run Accrual are tab 3.
- *  · `custom`   → Custom Settings held the view configuration, visibility, placement and visual — tab 1.
- *  · `eligibility` → the step b8fcae73 retired. The old panel sent it to Entitlement because that is
- *                 where its per-company policy timeline went; that timeline no longer exists anywhere
- *                 (6e9a126e), so the honest destination is the tab that now answers the question its
- *                 name asks.
- *  · `workflow` → the Approval Workflow sub-step e4238594 removed. The old panel had nowhere to send it
- *                 and fell back to Details; tab 5 is where that question is answered now.
- */
-const RETIRED_STEP_TO_TAB: Record<string, TabKey> = {
-  general: 'identity',
-  ess: 'eligibility',
-  entitlement: 'entitlement',
-  custom: 'identity',
-  eligibility: 'eligibility',
-};
-const RETIRED_GENERAL_SUB_STEP_TO_TAB: Record<string, TabKey> = {
-  details: 'identity',
-  yearType: 'identity',
-  earning: 'entitlement',
-  // 0a9934e0 stage 1 — carry forward is set in Step 1 now.
-  carry: 'identity',
-  workflow: 'approvers',
-};
-const RETIRED_ESS_SUB_STEP_TO_TAB: Record<string, TabKey> = {
-  criteria: 'eligibility',
-  rules: 'application',
-};
+export type TabKey = (typeof TAB_KEYS)[number] | 'review' | 'payroll';
 
 /** ADR-0048: the four non-full-day durations an admin can enable on a leave type. */
 const DURATION_OPTIONS = ['half_day_am', 'half_day_pm', 'hourly'] as const;
@@ -159,10 +131,6 @@ export type LeaveTypeTabsData = {
   /** AI-native S6b: "Keep this type's name from the AI" (leave_type.ai_sensitive). Absent ⇒ shown ticked, so a save
    *  from a screen that did not read the mark never clears it. */
   aiSensitive?: boolean;
-  archived: boolean;
-  inUse: boolean;
-  cascadeApprovalRules: string[];
-  cascadeBalanceSourceOf: string[];
   eligibility: LeaveEligibilityRule | null;
   durations: string[] | null;
   requiresDocument: boolean;
@@ -217,10 +185,10 @@ export type LeaveTypeTabsData = {
   rules: LeaveTypeRules;
 };
 
-/** 5bd47b9c stage 2 — an always-open Step 1 section (A Basic Information, B Visual Appearance, C Leave Cycle). */
-function Step1Section({ testId, title, children }: { testId: string; title: string; children: ReactNode }) {
+/** 5bd47b9c stage 2 — an always-open section (69d66f90: the Leave Cycle, first on Leave Policy). `id` is its anchor. */
+function Step1Section({ testId, id, title, children }: { testId: string; id?: string; title: string; children: ReactNode }) {
   return (
-    <section data-testid={testId} className="space-y-2 rounded-lg border border-border p-3">
+    <section id={id} data-testid={testId} className="scroll-mt-2 space-y-3 rounded-lg border border-border p-4">
       <h3 className="text-sm font-medium text-foreground">{title}</h3>
       {children}
     </section>
@@ -235,11 +203,14 @@ function Step1Section({ testId, title, children }: { testId: string; title: stri
  */
 function Step1Fold({
   testId,
+  id,
   title,
   summary,
   children,
 }: {
   testId: string;
+  /** 69d66f90 — the anchor a link opens (Review & Activate's Fix): the fold is opened, then scrolled to. */
+  id?: string;
   title: string;
   summary: string;
   children: ReactNode;
@@ -259,14 +230,15 @@ function Step1Fold({
   return (
     <details
       ref={ref}
+      id={id}
       data-testid={testId}
       open={open}
       onToggle={(e) => setOpen(e.currentTarget.open)}
       onInputCapture={() => setOpen(true)}
       onChangeCapture={() => setOpen(true)}
-      className="group rounded-lg border border-border"
+      className="group scroll-mt-2 rounded-lg border border-border"
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block text-sm font-medium text-foreground">{title}</span>
           <span data-testid={`${testId}-summary`} className="block truncate text-xs text-muted-foreground group-open:hidden">
@@ -275,50 +247,8 @@ function Step1Fold({
         </span>
         <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
-      <div className="space-y-2 border-t border-border p-3">{children}</div>
+      <div className="space-y-3 border-t border-border p-4">{children}</div>
     </details>
-  );
-}
-
-/** 0a9934e0 stage 1 — a setting that moved to Step 1, shown read-only where it used to be edited, with a way there.
- *  No input: a moved setting is edited in exactly one place. */
-function MovedToStepOne({
-  testId,
-  label,
-  value,
-  note,
-  editLabel,
-  onEdit,
-  editHref,
-}: {
-  testId: string;
-  label: string;
-  value: string;
-  note: string;
-  editLabel: string;
-  onEdit: () => void;
-  /** 9fc1a7ab — on the Leave Policy tab, Step 1 is on the Leave Type tab (another page): the button is a link there. */
-  editHref?: string;
-}) {
-  return (
-    <div data-testid={testId} className="mb-3 break-inside-avoid flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-background p-3 text-xs">
-      <div className="min-w-0 space-y-0.5">
-        <p className="font-medium text-foreground">{label}</p>
-        <p className="text-foreground">{value}</p>
-        <p className="text-muted-foreground">{note}</p>
-      </div>
-      {editHref ? (
-        <Button asChild size="sm" variant="outline">
-          <Link href={editHref} data-testid={`${testId}-edit`}>
-            {editLabel}
-          </Link>
-        </Button>
-      ) : (
-        <Button type="button" size="sm" variant="outline" onClick={onEdit}>
-          {editLabel}
-        </Button>
-      )}
-    </div>
   );
 }
 
@@ -334,11 +264,9 @@ export function LeaveTypeTabs({
   openTab,
   view,
   reviewSection,
-  archiveCheckHref,
-  duplicateHref,
+  payrollItemsSection,
+  carryTablesHref,
   updateTypeAction,
-  archiveTypeAction,
-  deleteTypeAction,
   setTypeRulesAction,
   saveTabAction,
 }: {
@@ -354,7 +282,8 @@ export function LeaveTypeTabs({
    */
   sweep: EarnedSweepFacts;
   /**
-   * r270 (995387c6) — THE TAB THE URL ASKED FOR, and the only thing that outranks stored state.
+   * r270 (995387c6) — THE TAB THE URL ASKED FOR. 69d66f90 Stage 1: every section of the tab is on the page, so this
+   * is the section (or a place inside one: core/leave-policy-review.ts's Fix targets) the page scrolls to and unfolds.
    *
    * The schemes editor left `/admin/leave-config/entitlement-tables` this round, so the explain panel's
    * "Open scheme" link and every rule/table save now come HERE carrying `?editRule=` / `?editTemplate=`.
@@ -366,23 +295,25 @@ export function LeaveTypeTabs({
    * It is deliberately NOT persisted: arriving by such a link is a one-off errand, and writing it to
    * storage would move the tab an administrator chose for every later visit.
    */
-  openTab?: LeaveWorkspaceStep;
+  openTab?: LeaveWorkspaceSection;
   /**
    * 9fc1a7ab (Stage 1) — WHICH LEAVE CONFIGURATION TAB this workspace is drawn on. `type` (the Leave Type tab) shows
    * the leave type, Who is eligible and Who approves it; `policy` (the Leave Policy tab) shows the rules — cycle and
    * earning, rounding, carry forward and balance, application rules — and Review & Activate. Every card keeps its
-   * own form, marker and writer; only the tab it is drawn on changed. Absent ⇒ all five steps, as before (the
-   * component's own tests mount it that way).
+   * own form, marker and writer; only the tab it is drawn on changed. Absent ⇒ every tab's sections, each tab in its
+   * own save panel (the component's own tests mount it that way).
    */
   view?: LeaveWorkspaceView;
   /** 9fc1a7ab — the Leave Policy tab's Review & Activate step, composed on the server (the whole policy on one page,
    *  its checks and the links that fix them). Read-only: activation is the leave type's own status control. */
   reviewSection?: ReactNode;
-  /** 9fc1a7ab — where Archive goes first: the page's archive check for this type (employees still covered,
-   *  future-dated table versions, pending applications, balances), which then posts the existing archive action. */
-  archiveCheckHref?: string;
-  /** 9fc1a7ab — where "Duplicate as new leave type" opens (the page's duplicate form for this type). */
-  duplicateHref?: string;
+  /** a32e894e Stage 3 — the Payroll Impact tab's pay items (Unpaid Leave's deduction pay item; Taken Leave and Negative
+   *  Leave "Not used by payroll today"), composed on the server with its own form (payroll-impact-items.tsx). */
+  payrollItemsSection?: ReactNode;
+  /** a32e894e Stage 2 — where carry forward lives now: this type's Entitlement tables, at the comparison. Resolved on
+   *  the server through leaveConfigScreenHref (components/leave-config-map is server-only), so the link and the menu
+   *  give one answer. Absent: the note shows no link. */
+  carryTablesHref?: string;
   /** The ACTIVE picker values for each of the eight org fields, keyed by profile_option category. A choice limited
    *  to particular companies carries their names as `description` (b3170ce6). */
   orgAssignmentOptions: Record<string, { value: string; label: string; description?: string }[]>;
@@ -402,8 +333,8 @@ export function LeaveTypeTabs({
    *  resolves it through the map, so nothing here names an address. */
   accrualPointer?: ReactNode;
   /**
-   * a6fe37fc ROUND 4 — tab 5's READ-ONLY chain read-out: which chain reaches THIS leave type, its
-   * ordered steps and the escalation, per company. Server-composed for the same reason
+   * a6fe37fc ROUND 4 — tab 5's READ-ONLY chain read-out: which chain reaches THIS leave type and
+   * its ordered steps, per company. Server-composed for the same reason
    * `entitlementTablesSection` is: it resolves through `decideApproval` — THE matcher — over a rule set
    * this page reads ONCE, and a client-side copy of that ranking is the drift IA §2.3 forbids.
    * READ-ONLY by design (IA §2.2): `e4238594` removed a per-leave-type Approval Workflow EDITOR from
@@ -412,8 +343,6 @@ export function LeaveTypeTabs({
    */
   approvalReadoutSection?: ReactNode;
   updateTypeAction: Action;
-  archiveTypeAction: Action;
-  deleteTypeAction: Action;
   setTypeRulesAction: Action;
   /** 3ac01b97 — the tab's one Save (`saveLeaveTypeTabAction`): every changed card on the tab, in one transaction. */
   saveTabAction: SaveLeaveTypeTab;
@@ -429,13 +358,8 @@ export function LeaveTypeTabs({
     id,
     name,
     code,
-    description,
     paid,
     aiSensitive = true,
-    archived,
-    inUse,
-    cascadeApprovalRules,
-    cascadeBalanceSourceOf,
     eligibility,
     durations,
     requiresDocument,
@@ -532,31 +456,23 @@ export function LeaveTypeTabs({
   // silently switch those rules off. Mirrors the service guard as a local literal.
   const codeLocked =
     (STATUTORY_APPLY_SEEDED_CODES as readonly string[]).includes(code) || code === 'EMERGENCY';
+  /** 808b50ea — the AI name card's form id: the box under Name posts with that card (HTML `form` attribute). */
+  const aiFormId = `ai-sensitive-${id}`;
 
-  /** 9fc1a7ab — the steps this workspace tab draws, in walk order, and the one storage field it remembers its step
-   *  in (the Leave Type and Leave Policy tabs share `leaveTypeCards:<id>`; each keeps its own field so neither moves
-   *  the other's place). */
-  const steps: readonly LeaveWorkspaceStep[] = view ? LEAVE_WORKSPACE_STEPS[view] : TAB_KEYS;
-  const storageField = view === 'policy' ? 'policyTab' : 'activeTab';
-  const firstStep = steps[0] as LeaveWorkspaceStep;
-  /** 9fc1a7ab × 0a9934e0 — Step 1 (with the leave cycle and the rules moved there) is drawn on the Leave Type tab only.
-   *  On the Leave Policy tab a moved setting's "Edit in Step 1" opens it there, for this leave type. */
-  const stepOneHref = view && !steps.includes('identity') ? leaveTypeStepHref(id, 'identity') : undefined;
-  const [activeTab, setActiveTab] = useState<TabKey>(openTab && steps.includes(openTab) ? openTab : firstStep);
-  /*
-   * 3ac01b97 — CHANGES ARE KEPT UNTIL YOU LEAVE THE LEAVE TYPE. A tab used to be drawn only while it was the active
-   * one, so switching away threw its unsaved edits away. A tab the administrator has left stays mounted, hidden, so
-   * its edits survive a trip to another tab; the bar on every tab names the tabs that still hold unsaved changes.
-   * Leaving the leave type (picking another one in the list) unmounts this whole component, which is where they go.
-   * A tab never opened is still not drawn at all.
-   */
-  const [leftTabs, setLeftTabs] = useState<ReadonlySet<LeaveWorkspaceStep>>(() => new Set());
+  /** 9fc1a7ab / 69d66f90 — the sections this workspace tab draws, in page order. The page always names its tab; with no
+   *  `view` (the component's own tests) the tab is the one that draws the section asked for, else Leave Type — one tab,
+   *  one page, one Save, as on the real pages. */
+  const shownView: LeaveWorkspaceView = view ?? leaveWorkspaceViewOf(openTab) ?? 'type';
+  const steps: readonly LeaveWorkspaceStep[] = LEAVE_WORKSPACE_STEPS[shownView];
+  /** Drawn: a section of this tab. Every section of the tab is on the page (69d66f90: no step buttons, nothing hidden). */
+  const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);
+  const typeTabDrawn = drawn('identity') || drawn('eligibility') || drawn('approvers');
+  const policyTabDrawn = drawn('entitlement') || drawn('application') || drawn('review');
+  const sectionId = (section: LeaveWorkspaceSection) => leaveWorkspaceSectionId(section, id);
   const [unsaved, setUnsaved] = useState<Record<string, number>>({});
-  // 5bd47b9c — the tabs whose last Save failed, for their step's marker.
-  const [failedTabs, setFailedTabs] = useState<ReadonlySet<string>>(() => new Set());
   // 5bd47b9c — the rail's unsaved dot and "Leave without saving?" read this type's total.
   useReportLeaveTypeUnsaved(id, Object.values(unsaved).reduce((sum, n) => sum + n, 0));
-  /** Bumped by a tab's "Discard changes": the tab's content is drawn again from what is stored. */
+  /** Bumped by a tab's "Discard changes": every section of the tab is drawn again from what is stored. */
   const [discards, setDiscards] = useState<Record<string, number>>({});
   // 2e1666ba — the Leave Cycle choice. Rev 4: the dropdown (DescribedSelect) is controlled by it, and it decides whether
   // the Event / Lifetime Quota numbers are asked for. A type with no cycle of its own (NULL, "Company default" before
@@ -583,144 +499,75 @@ export function LeaveTypeTabs({
    */
 
   /**
-   * Hydration. The payload is the SAME `leaveTypeCards:<id>` the old panel writes, because both screens
-   * are live until Round 5 and an administrator moving between them should land where they were.
-   *
-   * Order: this screen's own `activeTab` wins; failing that the retired keys are REMAPPED (never
-   * ignored), most specific first — a `generalSubStep` of `earning` says tab 3 even though its step says
-   * tab 1. Anything unrecognised leaves tab 1, which is the walk's first step.
+   * 69d66f90 Stage 1 — OPEN A SECTION. A link names a section of this tab, or a place inside one (Review & Activate's
+   * Fix and Edit links, an old `?openStep=` address): every folded section around it (and the place itself, when it is a
+   * fold) is opened, then it is scrolled into view. Returns whether the place is on this page.
    */
+  const revealSection = useCallback(
+    (section: string): boolean => {
+      if (typeof document === 'undefined') return false;
+      const el = document.getElementById(leaveWorkspaceSectionId(section as LeaveWorkspaceSection, id));
+      if (!el) return false;
+      if (el instanceof HTMLDetailsElement) el.open = true;
+      for (let fold = el.parentElement?.closest('details') ?? null; fold; fold = fold.parentElement?.closest('details') ?? null) {
+        fold.open = true;
+      }
+      if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      return true;
+    },
+    [id],
+  );
+  // The section the address asked for (not remembered: arriving by a link is a one-off errand).
   useEffect(() => {
-    // r270 — an explicit tab in the URL beats stored state. Without this early return the effect runs
-    // after mount and puts the reader back on their remembered tab, which is exactly the silent
-    // no-op the "Open scheme" link was repointed to avoid.
-    if (openTab && steps.includes(openTab)) return;
-    // 9fc1a7ab — a remembered step that this workspace tab does not draw is not a place to land: stay on its first.
-    const show = (key: TabKey) => {
-      if (steps.includes(key)) setActiveTab(key);
-    };
-    try {
-      const raw = window.localStorage.getItem(`leaveTypeCards:${id}`);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as Record<string, unknown> | null;
-      if (!parsed || typeof parsed !== 'object') return;
-      const stored = parsed[storageField];
-      if (typeof stored === 'string' && (steps as readonly string[]).includes(stored)) {
-        setActiveTab(stored as LeaveWorkspaceStep);
-        return;
-      }
-      if (view === 'policy') return;
-      if (typeof parsed.activeTab === 'string' && (TAB_KEYS as readonly string[]).includes(parsed.activeTab)) {
-        show(parsed.activeTab as TabKey);
-        return;
-      }
-      const step = typeof parsed.activeStep === 'string' ? parsed.activeStep : null;
-      const generalSub = typeof parsed.generalSubStep === 'string' ? parsed.generalSubStep : null;
-      const essSub = typeof parsed.essSubStep === 'string' ? parsed.essSubStep : null;
-      if (step === 'general' && generalSub && RETIRED_GENERAL_SUB_STEP_TO_TAB[generalSub]) {
-        show(RETIRED_GENERAL_SUB_STEP_TO_TAB[generalSub]);
-        return;
-      }
-      if (step === 'ess' && essSub && RETIRED_ESS_SUB_STEP_TO_TAB[essSub]) {
-        show(RETIRED_ESS_SUB_STEP_TO_TAB[essSub]);
-        return;
-      }
-      if (step && RETIRED_STEP_TO_TAB[step]) {
-        show(RETIRED_STEP_TO_TAB[step]);
-        return;
-      }
-      // The pre-step accordion shape { key: boolean } — first open card wins, in step order.
-      const firstOpen = Object.keys(RETIRED_STEP_TO_TAB).find((k) => parsed[k] === true);
-      if (firstOpen) show(RETIRED_STEP_TO_TAB[firstOpen]);
-    } catch {
-      /* storage unavailable / malformed ⇒ default tab 1 */
-    }
-    // `steps`, `storageField` and `view` are fixed for the life of this mount (one workspace tab per page).
-  }, [id, openTab]);
-
-  /**
-   * Persist. The stored payload is MERGED, never replaced: the old screen's `activeStep` /
-   * `generalSubStep` / `essSubStep` are still live keys for as long as that screen exists, and
-   * overwriting the object here would silently reset it to step 1 for anyone who goes back.
-   */
-  const selectTab = (key: LeaveWorkspaceStep) => {
-    if (key !== activeTab) setLeftTabs((prev) => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)));
-    setActiveTab(key);
-    try {
-      const raw = window.localStorage.getItem(`leaveTypeCards:${id}`);
-      const parsed = raw ? (JSON.parse(raw) as Record<string, unknown> | null) : null;
-      const base = parsed && typeof parsed === 'object' ? parsed : {};
-      // 9fc1a7ab — each view remembers its own step: the Leave Policy tab under `policyTab`, so choosing a policy
-      // step never moves the Leave Type tab (and the reverse).
-      window.localStorage.setItem(
-        `leaveTypeCards:${id}`,
-        JSON.stringify(view === 'policy' ? { ...base, policyTab: key } : { ...base, activeTab: key }),
-      );
-    } catch {
-      /* storage write blocked ⇒ the runtime switch still works, it is simply not remembered */
-    }
+    if (openTab) revealSection(openTab);
+  }, [openTab, revealSection]);
+  /** A Fix / Edit link to a place on this page scrolls there instead of reloading the page; a modified click (new tab,
+   *  new window) and a link to another tab keep their address. */
+  const onPlaceLinkClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = (event.target as Element | null)?.closest?.('a[data-leave-section]');
+    const place = link?.getAttribute('data-leave-section');
+    if (place && revealSection(place)) event.preventDefault();
   };
 
   const reportUnsaved = useCallback((tab: string, changed: number) => {
     setUnsaved((prev) => ((prev[tab] ?? 0) === changed ? prev : { ...prev, [tab]: changed }));
   }, []);
-  const reportFailed = useCallback((tab: string, failed: boolean) => {
-    setFailedTabs((prev) => {
-      if (prev.has(tab) === failed) return prev;
-      const next = new Set(prev);
-      if (failed) next.add(tab);
-      else next.delete(tab);
-      return next;
-    });
-  }, []);
   const discardTab = (tab: string) => {
     setDiscards((prev) => ({ ...prev, [tab]: (prev[tab] ?? 0) + 1 }));
-    // The three switches whose state lives up here rather than in a card go back to what is stored too.
-    if (tab === 'identity') setCycleChoice(storedCycle);
-    if (tab === 'application') {
+    // The switches whose state lives up here rather than in a card go back to what is stored too (69d66f90: they are
+    // all on the Leave Policy tab now).
+    if (tab === 'policy') {
+      setCycleChoice(storedCycle);
+      setCountingChoice(counting === 'working_days' ? 'working_days' : 'calendar_days');
+      setMinDaysDraft(minDaysPerApplication == null ? '' : String(minDaysPerApplication));
       setApplyNoticeEnabled(!!customMessages?.applyNotice);
       setCancelApprovedOn(employeeCancelApproved);
     }
   };
-  /** 9fc1a7ab — a step's name. On the Leave Policy tab the rules step and the application step are named for what
-   *  they hold there; everywhere else the existing five names stand. */
+  /** 9fc1a7ab — a section's name. The two Leave Policy sections are named for what they hold there ("Earning and
+   *  balance", "Application rules"); the Leave Type sections keep their names. */
   const stepLabel = (key: LeaveWorkspaceStep) =>
-    view === 'policy' ? tTabs(`policyTab.${key}`) : tTabs(`tab.${key}`);
-  /** 9fc1a7ab — where the attachment details are edited, named from the step the reader is on: the application step of
-   *  this workspace when it draws one (step 4 of the five), otherwise its step on the Leave Policy tab. */
-  const attachmentDetailsPlace = (() => {
-    const own = steps.indexOf('application');
-    if (own >= 0) return tTabs('step1Rules.fieldsPlaceStep', { n: own + 1, name: stepLabel('application') });
-    return tTabs('step1Rules.fieldsPlaceOtherTab', {
-      n: LEAVE_WORKSPACE_STEPS.policy.indexOf('application') + 1,
-      name: tTabs('policyTab.application'),
-      tab: tMapItem('leavePolicy'),
-    });
-  })();
+    key === 'entitlement' || key === 'application' || key === 'review' ? tTabs(`policyTab.${key}`) : tTabs(`tab.${key}`);
+  /** 69d66f90 — the Save scope's tabs: one per tab drawn (each is one save panel). */
+  const saveTabs = [
+    ...(typeTabDrawn ? [{ key: 'identity', label: tMapItem('leaveTypes') }] : []),
+    ...(policyTabDrawn ? [{ key: 'policy', label: tMapItem('leavePolicy') }] : []),
+    ...(drawn('payroll') ? [{ key: 'payroll', label: tMapItem('leavePayrollImpact') }] : []),
+  ];
   // Rebuilt each render, like the tabs' other props; the panels keep nothing that depends on its identity.
   const saveScope: TabSaveScopeValue = {
     leaveTypeId: id,
     saveTab: saveTabAction,
-    tabs: steps.filter((key) => key !== 'review').map((key) => ({ key, label: stepLabel(key) })),
+    tabs: saveTabs,
     unsaved,
     report: reportUnsaved,
-    reportFailed,
     discard: discardTab,
-    goTo: (tab) => selectTab(tab as LeaveWorkspaceStep),
+    goTo: (tab) => {
+      const panel = document.getElementById(`type-${id}`)?.querySelector(`[data-tab-save-panel="${tab}"]`);
+      if (panel && typeof (panel as HTMLElement).scrollIntoView === 'function') (panel as HTMLElement).scrollIntoView({ block: 'start' });
+    },
   };
-  /** Drawn: the active tab, and every tab the administrator has left (its edits are kept). Never a step this
-   *  workspace tab does not show (9fc1a7ab). */
-  // `activeTab` is always one of this view's steps and `leftTabs` only ever holds an earlier `activeTab`, so a step
-  // of the other view is never drawn here.
-  const drawn = (key: TabKey) => key === activeTab || leftTabs.has(key);
-
-  const tabBtn = (active: boolean) =>
-    cn(
-      'flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-colors',
-      active
-        ? 'border-transparent bg-accent font-semibold text-accent-foreground'
-        : 'border-border text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-    );
 
   // Composable labels for the eligibility values (avoids a key-per-permutation matrix across 6 locales).
   const genderLabel = (g: string) =>
@@ -762,255 +609,74 @@ export function LeaveTypeTabs({
   const dayTypeLabel = (k: string) => t(`dayTypeInclusion.${k}`);
 
   return (
-    <div id={`type-${id}`} className={cn('space-y-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 lg:space-y-0', archived && 'opacity-60')}>
-      {/* 5bd47b9c stage 1 — on large screens the identity line and the five steps stay fixed above the form, which
-          scrolls on its own between them and the save bar (sticky at the bottom of that scroll area). */}
-      <div data-testid="leave-type-fixed-header" className="space-y-3 lg:shrink-0">
-      {/* Workspace header: the selected type's identity. */}
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="truncate text-sm font-medium text-foreground">{name}</span>
-        <span className="text-xs text-muted-foreground">{code}</span>
-        {archived && (
-          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-            {t('archivedBadge')}
-          </span>
-        )}
-        {/* 9fc1a7ab — the leave type's status in words. Active: offered to employees and processed. Inactive: not
-            offered and not processed (today's archived state; a new type starts here until it passes Review &
-            Activate). */}
-        {view ? (
-          <span data-testid="leave-type-status" className="text-xs text-muted-foreground">
-            {tTabs('status.label')}: {archived ? tTabs('status.inactive') : tTabs('status.active')}
-          </span>
-        ) : null}
-      </div>
-
-      {/* The five tabs, numbered in the order the decisions are made. */}
-      <ol aria-label={tTabs('tabsLabel')} className="flex flex-wrap items-center gap-1.5">
-        {steps.map((key, i) => {
-          const tabActive = activeTab === key;
-          return (
-            <li key={key} className="flex items-center gap-1.5">
-              {i > 0 && <span aria-hidden className="hidden h-px w-3 bg-border sm:block" />}
-              <button
-                type="button"
-                onClick={() => selectTab(key)}
-                aria-current={tabActive ? 'step' : undefined}
-                aria-controls={tabActive ? `tab-${key}-${id}` : undefined}
-                className={tabBtn(tabActive)}
-              >
-                <span
-                  aria-hidden
-                  className={cn(
-                    'flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] tabular-nums',
-                    tabActive ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
-                  )}
-                >
-                  {i + 1}
-                </span>
-                {stepLabel(key)}
-                {/* 5bd47b9c — a failed Save outranks unsaved changes; both are named for screen readers. */}
-                {failedTabs.has(key) ? (
-                  <span data-testid={`step-marker-failed-${key}`} className="size-2 shrink-0 rounded-full bg-destructive" title={tTabs('stepFailed')}>
-                    <span className="sr-only">{tTabs('stepFailed')}</span>
-                  </span>
-                ) : (unsaved[key] ?? 0) > 0 ? (
-                  <span data-testid={`step-marker-unsaved-${key}`} className="size-2 shrink-0 rounded-full bg-amber-500" title={tTabs('stepUnsaved')}>
-                    <span className="sr-only">{tTabs('stepUnsaved')}</span>
-                  </span>
-                ) : null}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      </div>
-
-      {/* 3ac01b97 — each tab is a TabSavePanel (its changed cards, and the bar's Save) inside one scope (which tabs hold
-          unsaved changes). The panels below keep the tabs' original indentation so their content reads unchanged. */}
+    // 69d66f90 — a link inside the workspace that names a place on this page (Review & Activate's Fix and Edit links)
+    // scrolls there, unfolding it, instead of reloading the page.
+    // a32e894e revision 4 — the leave type's name, code, Status switch, Duplicate and Delete stand above the tabs, in the one
+    // header all five share (leave-type-screen-header.tsx). 5bd47b9c: on large screens that header stays and the form
+    // scrolls on its own between it and the save bar (sticky at the bottom of that scroll area).
+    <div
+      id={`type-${id}`}
+      onClickCapture={onPlaceLinkClick}
+      className="space-y-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 lg:space-y-0"
+    >
+      {/* 3ac01b97 / a32e894e / 69d66f90 Stage 1 — EACH TAB IS ONE PAGE WITH ONE SAVE. Its sections are drawn one below the
+          other, under their headings, inside ONE TabSavePanel whose bar saves every changed card on the tab in one
+          transaction. Keyed on the tab's discards, so "Discard changes" redraws every section of the tab from what is
+          stored. The section gates keep their keys (`drawn('identity')`…), which are the deep-link and storage keys. */}
       <TabSaveScope value={saveScope}>
       <div data-testid="leave-type-scroll-body" className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+        {/* ── LEAVE TYPE · what the leave is: Basic Information, Visual Appearance, Who is eligible, Who approves it ── */}
+        {typeTabDrawn && (
+        <TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity">
+        <div className="space-y-4">
         {/* ── TAB 1 · The leave type ─────────────────────────────────────────────────────────────── */}
         {drawn('identity') && (
-          <TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity" hidden={activeTab !== 'identity'}>
+          <section data-step-section="identity" id={sectionId('identity')} className="scroll-mt-2">
           <Card>
             <CardHeader>
-              <CardTitle>{tTabs('tab.identity')}</CardTitle>
-              {/* 73cbffa1 — the type-level actions moved to the section's top-right corner. They post their
-                  OWN actions, carry no tri-state marker and touch no configuration column; they stay
-                  SIBLING forms of the identity form below, never nested inside it. */}
-              <div className="flex items-center gap-1">
-                {archived ? (
-                  <form action={archiveTypeAction}>
-                    <input type="hidden" name="id" value={id} />
-                    <input type="hidden" name="archived" value="false" />
-                    <Button type="submit" size="sm" variant="ghost">
-                      <ArchiveRestore aria-hidden className="size-3.5" />
-                      {t('unarchive')}
-                    </Button>
-                  </form>
-                ) : inUse && archiveCheckHref ? (
-                  // 9fc1a7ab — Archive first shows what archiving would leave behind (employees still covered,
-                  // future-dated table versions, pending applications, balances), then posts the same archive action.
-                  <Button asChild size="sm" variant="ghost">
-                    <Link href={archiveCheckHref} data-testid="leave-type-archive-check">
-                      <Archive aria-hidden className="size-3.5" />
-                      {t('archive')}
-                    </Link>
-                  </Button>
-                ) : inUse ? (
-                  <form action={archiveTypeAction}>
-                    <input type="hidden" name="id" value={id} />
-                    <input type="hidden" name="archived" value="true" />
-                    <Button type="submit" size="sm" variant="ghost">
-                      <Archive aria-hidden className="size-3.5" />
-                      {t('archive')}
-                    </Button>
-                  </form>
-                ) : (
-                  <form action={deleteTypeAction}>
-                    <input type="hidden" name="id" value={id} />
-                    {/* The confirmation NAMES what a delete cascades rather than counting it, because one
-                        branch of that cascade changes a leave type that is NOT being deleted. */}
-                    <ConfirmSubmit
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive hover:text-destructive"
-                      title={t('deleteTypeConfirmTitle')}
-                      description={[
-                        t('deleteTypeConfirmDescription'),
-                        cascadeApprovalRules.length > 0
-                          ? t('deleteTypeCascadeRules', { names: cascadeApprovalRules.join(', ') })
-                          : null,
-                        cascadeBalanceSourceOf.length > 0
-                          ? t('deleteTypeCascadeBalanceSource', { names: cascadeBalanceSourceOf.join(', ') })
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join('\n\n')}
-                      confirmLabel={t('deleteConfirmLabel')}
-                    >
-                      <Trash2 aria-hidden className="size-3.5" />
-                      {t('delete')}
-                    </ConfirmSubmit>
-                  </form>
-                )}
-                {duplicateHref ? (
-                  <Button asChild size="sm" variant="ghost">
-                    <Link href={duplicateHref} data-testid="leave-type-duplicate">
-                      <Copy aria-hidden className="size-3.5" />
-                      {tTabs('duplicate.button')}
-                    </Link>
-                  </Button>
-                ) : null}
-              </div>
+              <CardTitle className="flex items-center gap-2">
+                {tTabs('tab.identity')}
+                <SectionMarker section="identity" />
+              </CardTitle>
             </CardHeader>
-            <CardContent id={`tab-identity-${id}`} className="space-y-3">
+            <CardContent id={`tab-identity-${id}`} className="space-y-4">
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.identity')}</p>
-              {/* F6 + F32 — code, name, paid, description, icon and colour, always shown (73cbffa1 retired the
-                  Rename toggle; 5dce39eb removed Reason and Leave Unit). Keyed on the stored values so a
+              {/* F6 + F32 — code, name, icon and colour, always shown (73cbffa1 retired the Rename toggle; 5dce39eb
+                  removed Reason and Leave Unit; a32e894e removed Description and Paid). Keyed on the stored values so a
                   successful save, which re-renders this page with new props, remounts the form clean
                   (snapshot = what is stored). */}
               <LeaveTypeIdentityForm
-                key={[code, name, description ?? '', paid, icon ?? '', color ?? ''].join('\u0001')}
+                key={[code, name, icon ?? '', color ?? ''].join('\u0001')}
                 id={id}
                 code={code}
                 codeLocked={codeLocked}
                 name={name}
-                description={description}
-                paid={paid}
                 icon={icon}
                 color={color}
+                aiSensitive={aiSensitive}
+                aiFormId={aiFormId}
                 updateTypeAction={updateTypeAction}
               />
-
-              {/* F8 — the leave year cycle. Its own form and its own `yearCycle=1` marker: the cycle is
-                  decided BEFORE the rules that operate inside it, and it is a property of the type. */}
-              <Step1Section testId="step1-leave-cycle" title={tTabs('step1Layout.cycleTitle')}>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch the year_cycle_override column (tri-state guard) */}
-                  <input type="hidden" name="yearCycle" value="1" />
-                  {/* 2e1666ba rev 4 — four cycles, each described inside the list; no "Company default". A type still on
-                      NULL shows the required "Choose a leave cycle" and cannot be saved blank. Event / Lifetime Quota
-                      is greyed out, with no reason, for the statutory types (eventCycleRefused, decided on the server). */}
-                  <DescribedSelect
-                    label={t('subStep.yearTypeLabel')}
-                    name="yearCycleValue"
-                    value={cycleChoice}
-                    onValueChange={setCycleChoice}
-                    placeholder={t('subStep.yearTypeChoose')}
-                    required
-                    testId="leave-cycle-field"
-                    options={[
-                      { value: 'c2c', label: t('subStep.yearTypeC2c'), description: t('subStep.yearTypeC2cHelp') },
-                      { value: 'a2a', label: t('subStep.yearTypeA2a'), description: t('subStep.yearTypeA2aHelp') },
-                      { value: 'a2c', label: t('subStep.yearTypeA2c'), description: t('subStep.yearTypeA2cHelp') },
-                      {
-                        value: 'event',
-                        label: t('subStep.yearTypeEvent'),
-                        description: t('subStep.yearTypeEventOptionHelp'),
-                        disabled: eventCycleRefused && cycleChoice !== 'event',
-                      },
-                    ]}
-                  />
-                  {cycleChoice === 'event' ? (
-                    <div data-testid="event-quota-fields" className="grid gap-2 sm:grid-cols-3">
-                      <Field label={t('subStep.eventDaysPerEvent')}>
-                        <input
-                          type="number"
-                          name="eventDaysPerEvent"
-                          min="0.5"
-                          max="366"
-                          step="0.5"
-                          required
-                          defaultValue={eventDaysPerEvent ?? ''}
-                          aria-label={t('subStep.eventDaysPerEvent')}
-                          className={cn(inputCls, 'w-28')}
-                        />
-                      </Field>
-                      <Field label={t('subStep.eventMaxEvents')}>
-                        <input
-                          type="number"
-                          name="eventMaxEvents"
-                          min="1"
-                          max="999"
-                          step="1"
-                          defaultValue={eventMaxEvents ?? ''}
-                          placeholder={t('subStep.eventNoLimit')}
-                          aria-label={t('subStep.eventMaxEvents')}
-                          className={cn(inputCls, 'w-28')}
-                        />
-                      </Field>
-                      <Field label={t('subStep.eventMaxTotalDays')}>
-                        <input
-                          type="number"
-                          name="eventMaxTotalDays"
-                          min="0.5"
-                          max="9999"
-                          step="0.5"
-                          defaultValue={eventMaxTotalDays ?? ''}
-                          placeholder={t('subStep.eventNoLimit')}
-                          aria-label={t('subStep.eventMaxTotalDays')}
-                          className={cn(inputCls, 'w-28')}
-                        />
-                      </Field>
-                      <p className="text-xs text-muted-foreground sm:col-span-3">{t('subStep.eventQuotaHelp')}</p>
-                    </div>
-                  ) : null}
-                </TabCardForm>
-                {/* 5bd47b9c stage 2 — the chosen cycle named in words, with its one-line explanation (no internal code). */}
-                {cycleChoice !== '' && (
-                  <p data-testid="leave-cycle-chosen" className="text-xs text-foreground">
-                    <span className="font-medium">{cycleLabel(cycleChoice)}</span>
-                    {' — '}
-                    <span className="text-muted-foreground">{cycleHelp(cycleChoice)}</span>
-                  </p>
-                )}
-                <p className="text-xs text-muted-foreground">{t('subStep.yearTypeHelp')}</p>
-              </Step1Section>
+              {/* 808b50ea (owner decision 21 Dec 2026) — "Keep this type's name from the AI" left the More Settings
+                  section, which is gone, and is drawn as one line under Name in Basic Information. It is still its
+                  OWN card: this form carries the same `aiSensitivity=1` marker, `id` and preserved `name`, and the box
+                  under Name belongs to it through the HTML `form` attribute (it cannot sit inside this <form>, because
+                  the details card around it is a form too). So the details card never posts the mark, and the mark is
+                  sent, by the tab's one Save, only when the box changed. Keyed on the stored mark so a save remounts it
+                  clean. */}
+              <TabCardForm
+                kind="type"
+                key={aiSensitive ? 'ai-on' : 'ai-off'}
+                id={aiFormId}
+                data-testid="ai-sensitive-card"
+                action={updateTypeAction}
+              >
+                <input type="hidden" name="id" value={id} />
+                {/* preserve the name — this form does not edit it */}
+                <input type="hidden" name="name" value={name} />
+                {/* marker: tells the action to touch the AI sensitive mark (tri-state guard, AI-native S6b) */}
+                <input type="hidden" name="aiSensitivity" value="1" />
+              </TabCardForm>
 
               {/* bcf3c0ce (owner-approved plan) — Employee Visibility, Employee Tab Placement and Employee Leave
                   View Configuration are gone. Eligibility alone decides who sees and applies for the type, so
@@ -1018,369 +684,28 @@ export function LeaveTypeTabs({
               <p data-testid="employee-access-note" className="text-xs text-muted-foreground">
                 {tTabs('employeeAccessNote')}
               </p>
-
-              {/* 5bd47b9c stage 2 (owner-approved plan) — Step 1 in its final sections: A Basic Information and B Visual
-                  Appearance (the identity form), C Leave Cycle, then the leave rules D-H as folding sections with a one-line
-                  summary, I Payroll Impact folded, J More Settings closed. A fold opens by itself when a card inside changes or
-                  reports a problem. 0a9934e0 stage 1 built D-H, in the plan's order. The settings MOVED here from tabs 3 and 4 (each keeps its own form, marker and
-                  service path), so each is edited in one place; tabs 3 and 4 show a read-only line with "Edit in Step 1". */}
-              <Step1Fold testId="step1-application-limits" title={tTabs('step1Rules.limitsTitle')} summary={limitsSummary}>
-                <p className="text-xs text-muted-foreground">{tTabs('step1Rules.limitsHint')}</p>
-                {code !== 'EMERGENCY' ? (
-                  <div className="space-y-2 rounded-lg border border-border bg-background p-3">
-                    <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
-                      <input type="hidden" name="id" value={id} />
-                      {/* preserve the name — this form does not edit it */}
-                      <input type="hidden" name="name" value={name} />
-                      {/* marker: tells the action to touch min_days_per_application (tri-state guard) */}
-                      <input type="hidden" name="minDays" value="1" />
-                      <Field label={tTabs('step1Rules.minDaysLabel')}>
-                        <input
-                          name="minDaysPerApplication"
-                          type="number"
-                          min="0.5"
-                          step="0.5"
-                          defaultValue={minDaysPerApplication ?? ''}
-                          placeholder={tTabs('step1Rules.minDaysPlaceholder')}
-                          onChange={(e) => setMinDaysDraft(e.currentTarget.value)}
-                          className={`${inputCls} w-full`}
-                        />
-                      </Field>
-                      <p className="text-xs text-muted-foreground">{tTabs('step1Rules.minDaysHelp')}</p>
-                      {halfDayRefused && (
-                        <p role="status" data-testid="min-days-half-day-warning" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-foreground">
-                          {tTabs('step1Rules.halfDayWarning', { min: minDaysDraftNumber ?? 0 })}
-                        </p>
-                      )}
-                      <Field label={t('customMessageLabel')}>
-                        <textarea
-                          name="customMessageMinDays"
-                          maxLength={500}
-                          rows={2}
-                          defaultValue={customMessages?.minDaysPerApplication ?? ''}
-                          placeholder={t('customMessagePlaceholder')}
-                          className={inputCls}
-                        />
-                      </Field>
-                      <p className="text-xs text-muted-foreground">{tTabs('step1Rules.minDaysMessageHelp')}</p>
-                    </TabCardForm>
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{tTabs('step1Rules.minDaysEmergency')}</p>
-                )}
-              {/* F19 — how much in ONE GO, and the unit it is read in. `maxConsecutive=1`. */}
-              <div className="space-y-2 rounded-lg border border-border bg-background p-3">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t('conditionStep.maxConsecutiveTitle')}
-                </span>
-                <MaxConsecutiveForm
-                  t={t}
-                  id={id}
-                  name={name}
-                  maxConsecutiveDays={maxConsecutiveDays}
-                  maxConsecutiveUnit={maxConsecutiveUnit}
-                  action={updateTypeAction}
-                />
-                <p className="text-xs text-muted-foreground">{t('conditionStep.maxConsecutiveHelp')}</p>
-              </div>
-              </Step1Fold>
-
-              <Step1Fold testId="step1-duration-calculation" title={tTabs('step1Rules.durationTitle')} summary={durationSummary}>
-                {hasApplications ? (
-                  <div data-testid="counting-locked" className="space-y-1 rounded-lg border border-border bg-background p-3 text-xs">
-                    <p className="font-medium text-foreground">
-                      {counting === 'working_days' ? tTabs('step1Rules.durationWorking') : tTabs('step1Rules.durationCalendar')}
-                    </p>
-                    <p className="text-muted-foreground">{tTabs('step1Rules.durationLocked')}</p>
-                  </div>
-                ) : (
-                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-1.5 rounded-lg border border-border bg-background p-3">
-                    <input type="hidden" name="id" value={id} />
-                    {/* preserve the name — this form does not edit it */}
-                    <input type="hidden" name="name" value={name} />
-                    {/* marker: tells the action to touch counting (tri-state guard) */}
-                    <input type="hidden" name="counting" value="1" />
-                    {(['calendar_days', 'working_days'] as const).map((opt) => (
-                      <label key={opt} className="flex items-center gap-2 text-xs text-foreground">
-                        <input
-                          type="radio"
-                          name="countingValue"
-                          value={opt}
-                          defaultChecked={(counting === 'working_days' ? 'working_days' : 'calendar_days') === opt}
-                          onChange={() => setCountingChoice(opt)}
-                          className="size-3.5 border-border"
-                        />
-                        {opt === 'working_days' ? tTabs('step1Rules.durationWorking') : tTabs('step1Rules.durationCalendar')}
-                      </label>
-                    ))}
-                  </TabCardForm>
-                )}
-                {countingChoice !== 'working_days' && Object.values(dayTypeInclusion ?? {}).some((v) => v === true) && (
-                  <p role="note" data-testid="inclusion-not-applied" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-foreground">
-                    {tTabs('step1Rules.durationTicksNotApplied')}
-                  </p>
-                )}
-                <div data-testid="inclusion-ticks" hidden={countingChoice !== 'working_days'} className="space-y-2">
-                  <p className="text-xs text-muted-foreground">{tTabs('step1Rules.durationAlsoCount')}</p>
-              {/* F24 — which day types are counted when a leave's duration is calculated.
-                  `dayTypeInclusion=1`. Always editable here: the old screen put a summary behind an
-                  Edit button, which is the extra click #165baee5 removed from the criteria form. */}
-              <div className="space-y-2 rounded-lg border border-border bg-background p-3">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t('dayTypeInclusion.sectionTitle')}
-                </span>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch day_type_inclusion (tri-state guard) */}
-                  <input type="hidden" name="dayTypeInclusion" value="1" />
-                  <div className="flex flex-col gap-1.5">
-                    {DAY_TYPE_INCLUSION_OPTIONS.map((k) => (
-                      <label key={k} className="flex items-center gap-2 text-xs text-foreground">
-                        <input
-                          type="checkbox"
-                          name={`dayType_${k}`}
-                          defaultChecked={dayTypeInclusion?.[k] === true}
-                          className="size-3.5 rounded border-border"
-                        />
-                        {dayTypeLabel(k)}
-                      </label>
-                    ))}
-                  </div>
-                </TabCardForm>
-              </div>
-                  <p className="text-xs text-muted-foreground">{tTabs('step1Rules.durationRestOffNote')}</p>
-                </div>
-                <p className="text-xs text-muted-foreground">{tTabs('step1Rules.durationHelp')}</p>
-                {isStatutoryDayCountLeaveType({ role, code }) && (
-                  <p data-testid="duration-statutory-note" className="text-xs text-muted-foreground">{t('dayTypeInclusion.statutoryNote')}</p>
-                )}
-              </Step1Fold>
-
-              <Step1Fold testId="step1-carry-forward" title={tTabs('step1Rules.carryTitle')} summary={carrySummary}>
-                <CarryPolicyForm t={t} rules={rules} action={setTypeRulesAction} leaveTypeId={id} />
-                <p className="text-xs text-muted-foreground">{t('subStep.carryStepHelp')}</p>
-              </Step1Fold>
-
-              <Step1Fold testId="step1-application-timing" title={tTabs('step1Rules.timingTitle')} summary={timingSummary}>
-                {code === 'EMERGENCY' && (
-                  <p className="text-xs text-muted-foreground">{tTabs('step1Rules.timingEmergency')}</p>
-                )}
-              {/* F16 (+F29) — backdating, with its custom message. `backdating=1`. Hidden for Emergency
-                  Leave: EL is inherently retroactive and is never guarded, so the field would be a
-                  value HR could set and the engine would ignore. THE MESSAGE STAYS INSIDE THIS FORM —
-                  the action writes customMessages.backdatingLimitDays only when THIS marker is present,
-                  so a separate wording card would have to carry the marker and would then clear the
-                  limit it does not render. */}
-              {code !== 'EMERGENCY' && (
-                <div className="space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('backdatingSectionTitle')}</span>
-                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
-                    <input type="hidden" name="id" value={id} />
-                    {/* preserve the name — this form does not edit it */}
-                    <input type="hidden" name="name" value={name} />
-                    {/* marker: tells the action to touch backdating_limit_days (tri-state guard) */}
-                    <input type="hidden" name="backdating" value="1" />
-                    <Field label={t('backdatingLimitDaysLabel')}>
-                      <input
-                        name="backdatingLimitDays"
-                        type="number"
-                        min="0"
-                        step="1"
-                        defaultValue={backdatingLimitDays ?? ''}
-                        className={`${inputCls} w-full`}
-                      />
-                    </Field>
-                    <Field label={t('customMessageLabel')}>
-                      <textarea
-                        name="customMessageBackdating"
-                        maxLength={500}
-                        rows={2}
-                        defaultValue={customMessages?.backdatingLimitDays ?? ''}
-                        placeholder={t('customMessagePlaceholder')}
-                        className={inputCls}
-                      />
-                    </Field>
-                    <p className="text-xs text-muted-foreground">{t('customMessageHelp')}</p>
-                  </TabCardForm>
-                  <p className="text-xs text-muted-foreground">{t('backdatingSectionHelp')}</p>
-                </div>
-              )}
-              {/* F17 (+F29) — advance notice, its unit and its custom message. `minAdvance=1`. Hidden
-                  for Emergency Leave for the same reason as backdating. */}
-              {code !== 'EMERGENCY' && (
-                <div className="space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('advanceNoticeSectionTitle')}</span>
-                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
-                    <input type="hidden" name="id" value={id} />
-                    {/* preserve the name — this form does not edit it */}
-                    <input type="hidden" name="name" value={name} />
-                    {/* marker: tells the action to touch min_advance_days (tri-state guard) */}
-                    <input type="hidden" name="minAdvance" value="1" />
-                    <Field label={t('minAdvanceDaysLabel')}>
-                      <input
-                        name="minAdvanceDays"
-                        type="number"
-                        min="0"
-                        step="1"
-                        defaultValue={minAdvanceDays ?? ''}
-                        className={`${inputCls} w-full`}
-                      />
-                    </Field>
-                    {/* REUSES the two option labels Maximum Consecutive Leave already offers, so the
-                        same choice never reads as two different ones on one screen. */}
-                    <Field label={t('minAdvanceDayTypeLabel')}>
-                      <select
-                        name="minAdvanceDayType"
-                        defaultValue={minAdvanceDayType ?? 'calendar_days'}
-                        className={`${inputCls} w-full`}
-                      >
-                        <option value="calendar_days">{t('conditionStep.maxConsecutiveUnitCalendar')}</option>
-                        <option value="working_days">{t('conditionStep.maxConsecutiveUnitWorking')}</option>
-                      </select>
-                    </Field>
-                    <p className="text-xs text-muted-foreground">{t('minAdvanceDayTypeHelp')}</p>
-                    <Field label={t('customMessageLabel')}>
-                      <textarea
-                        name="customMessageMinAdvance"
-                        maxLength={500}
-                        rows={2}
-                        defaultValue={customMessages?.minAdvanceDays ?? ''}
-                        placeholder={t('customMessagePlaceholder')}
-                        className={inputCls}
-                      />
-                    </Field>
-                    <p className="text-xs text-muted-foreground">{t('advanceCustomMessageHelp')}</p>
-                  </TabCardForm>
-                  <p className="text-xs text-muted-foreground">{t('advanceNoticeSectionHelp')}</p>
-                </div>
-              )}
-              </Step1Fold>
-
-              <Step1Fold testId="step1-application-fields" title={tTabs('step1Rules.fieldsTitle')} summary={fieldsSummary}>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg border border-border bg-background p-3">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch requires_document and employee_remark_required (tri-state) */}
-                  <input type="hidden" name="applicationFields" value="1" />
-                  {(
-                    [
-                      { field: 'requiresDocumentValue', label: tTabs('step1Rules.attachmentLabel'), on: requiresDocument },
-                      { field: 'employeeRemarkRequiredValue', label: tTabs('step1Rules.reasonLabel'), on: employeeRemarkRequired },
-                    ] as const
-                  ).map((row) => (
-                    <fieldset key={row.field} className="space-y-1">
-                      <legend className="text-xs font-medium text-foreground">{row.label}</legend>
-                      <div className="flex gap-4">
-                        {(['required', 'optional'] as const).map((opt) => (
-                          <label key={opt} className="flex items-center gap-1.5 text-xs text-foreground">
-                            <input
-                              type="radio"
-                              name={row.field}
-                              value={opt}
-                              defaultChecked={(row.on ? 'required' : 'optional') === opt}
-                              className="size-3.5 border-border"
-                            />
-                            {tTabs(`step1Rules.${opt}`)}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                  ))}
-                </TabCardForm>
-                <p className="text-xs text-muted-foreground">{tTabs('step1Rules.fieldsHelp', { place: attachmentDetailsPlace })}</p>
-              </Step1Fold>
-
-              {/* F39 — "Send to payroll module". IT ARRIVED HERE FROM THE PAYROLL IMPACT SCREEN because
-                  it is a property of the leave type and every other per-type setting is on the type.
-                  This is now the ONLY place it is editable: a6fe37fc Round 5 (737f4356) emptied
-                  app/admin/leave/payroll/page.tsx into a redirect stub, so the second copy is gone and
-                  the `payrollImpact=1` marker on `updateTypeAction` has one caller. */}
-              <Step1Fold testId="step1-payroll-impact" title={t('payrollPerTypeTitle')} summary={sendToPayroll ? tTabs('step1Layout.payrollSendOn') : tTabs('step1Layout.payrollSendOff')}>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch send_to_payroll (tri-state guard) */}
-                  <input type="hidden" name="payrollImpact" value="1" />
-                  {/* derived, informational, NOT posted — reflects whether the type is paid */}
-                  <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <input type="checkbox" checked={!paid} disabled className="size-3.5 rounded border-border" />
-                    {t('affectsPayrollDeductionLabel')}
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs text-foreground">
-                    <input
-                      type="checkbox"
-                      name="sendToPayroll"
-                      defaultChecked={sendToPayroll}
-                      className="size-3.5 rounded border-border"
-                    />
-                    {t('sendToPayrollLabel')}
-                  </label>
-                </TabCardForm>
-                <p className="text-xs text-muted-foreground">{t('affectsPayrollDeductionHelp')}</p>
-              </Step1Fold>
-
-              {/* 5dce39eb (owner-approved plan) — MORE SETTINGS, closed by default, at the bottom of the tab. Since
-                  bcf3c0ce it holds one setting, "Keep this type's name from the AI" (Employee Tab Placement and
-                  Employee Leave View Configuration left with the item). A closed <details> hides its children
-                  without unmounting them, so nothing inside loses what was typed when the section is folded away. */}
-              <details data-testid="more-settings" className="group rounded-lg border border-border">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
-                  <span>{tTabs('moreSettings.title')}</span>
-                  <ChevronDown
-                    aria-hidden
-                    className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-                  />
-                </summary>
-                <div className="space-y-3 border-t border-border p-3">
-                  <p className="text-xs text-muted-foreground">{tTabs('moreSettings.hint')}</p>
-                  {/* AI-native S6b — "Keep this type's name from the AI". MOVED here from the identity form;
-                      nothing else about it changed: the same `aiSensitivity=1` marker (so an unticked box is a
-                      real "no" and every other form leaves the mark alone), the same `aiSensitive` box, the
-                      same action and service path. Keyed on the stored mark so a save remounts it clean. */}
-                  <TabCardForm
-                    kind="type"
-                    key={aiSensitive ? 'ai-on' : 'ai-off'}
-                    action={updateTypeAction}
-                    className="space-y-2 rounded-lg bg-background p-3"
-                  >
-                    <input type="hidden" name="id" value={id} />
-                    {/* preserve the name — this form does not edit it */}
-                    <input type="hidden" name="name" value={name} />
-                    {/* marker: tells the action to touch the AI sensitive mark (tri-state guard, AI-native S6b) */}
-                    <input type="hidden" name="aiSensitivity" value="1" />
-                    <label className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" name="aiSensitive" defaultChecked={aiSensitive} className="size-4 rounded" />
-                      {t('aiSensitiveLabel')}
-                    </label>
-                    <p className="text-xs text-muted-foreground">{t('aiSensitiveHelp')}</p>
-                  </TabCardForm>
-
-                </div>
-              </details>
             </CardContent>
-            <TabSaveBar />
           </Card>
-          </TabSavePanel>
+          </section>
         )}
 
         {/* ── TAB 2 · Who is eligible ────────────────────────────────────────────────────────────── */}
         {drawn('eligibility') && (
-          <TabSavePanel key={`eligibility-${discards.eligibility ?? 0}`} tab="eligibility" hidden={activeTab !== 'eligibility'}>
+          <section data-step-section="eligibility" id={sectionId('eligibility')} className="scroll-mt-2">
           <Card>
             <CardHeader>
-              <CardTitle>{tTabs('tab.eligibility')}</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                {tTabs('tab.eligibility')}
+                <SectionMarker section="eligibility" />
+              </CardTitle>
             </CardHeader>
-            <CardContent id={`tab-eligibility-${id}`} className="space-y-3">
+            <CardContent id={`tab-eligibility-${id}`} className="space-y-4">
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.eligibility')}</p>
               {/* F13 — the gate: gender, marital status, minimum service, probation and the eight
                   organisation-assignment axes. ONE form, ONE `eligibility=1` marker. Saving stays an
                   explicit Save: a mis-click quietly changing who may take leave is not worth one click. */}
               <div className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">{t('eligibilityTitle')}</span>
+                <span className="text-sm font-medium text-foreground">{t('eligibilityTitle')}</span>
                 <TabCardForm kind="type" action={updateTypeAction} className="space-y-3 rounded-lg bg-background p-3">
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
@@ -1470,20 +795,90 @@ export function LeaveTypeTabs({
                 <p className="text-xs text-muted-foreground">{t('eligibilityUndisclosedNote')}</p>
               </div>
             </CardContent>
-            <TabSaveBar />
           </Card>
-          </TabSavePanel>
+          </section>
         )}
 
-        {/* ── TAB 3 · What they are entitled to ──────────────────────────────────────────────────── */}
-        {drawn('entitlement') && (
-          <TabSavePanel key={`entitlement-${discards.entitlement ?? 0}`} tab="entitlement" hidden={activeTab !== 'entitlement'}>
+        {/* ── TAB 5 · Who approves it ────────────────────────────────────────────────────────────── */}
+        {drawn('approvers') && (
+          <section data-step-section="approvers" id={sectionId('approvers')} className="scroll-mt-2">
           <Card>
             <CardHeader>
-              <CardTitle>{stepLabel('entitlement')}</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                {tTabs('tab.approvers')}
+                <SectionMarker section="approvers" />
+              </CardTitle>
             </CardHeader>
-            <CardContent id={`tab-entitlement-${id}`} className="space-y-3">
-              <p className="text-xs text-muted-foreground">{view === 'policy' ? tTabs('policyTabHint.entitlement') : tTabs('tabHint.entitlement')}</p>
+            <CardContent id={`tab-approvers-${id}`} className="space-y-4">
+              <p className="text-xs text-muted-foreground">{tTabs('tabHint.approvers')}</p>
+              {/* a6fe37fc ROUND 4 — THE READ-OUT ROUND 2 DEFERRED, and the reason this tab can answer
+                  its own title. Server-composed above (app/admin/leave-config/approval-readout.tsx):
+                  which chain reaches this leave type, where it came from, its ordered steps, and
+                  how many other rules can route a particular employee elsewhere.
+                  READ-ONLY — every control that CHANGES a chain is on Approval chains, which it links
+                  to. It sits FIRST because it is the question the tab is named after; the per-date
+                  switch below is a property of the leave type, not of the chain. */}
+              {approvalReadoutSection}
+              {/* F7 — per-date (partial) approval. IT ARRIVES HERE FROM *General setting*, where it sat
+                  four steps from anything else about approval, and it is genuinely a property of the
+                  leave type. Same form, same `partialApproval=1` marker, same column. The old screen
+                  KEEPS ITS COPY this round; Round 5 is where it stops being editable in two places. */}
+              <div className="space-y-1.5">
+                <span className="text-sm font-medium text-foreground">{t('partialApprovalSectionTitle')}</span>
+                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
+                  <input type="hidden" name="id" value={id} />
+                  {/* preserve the name — this form does not edit it */}
+                  <input type="hidden" name="name" value={name} />
+                  {/* marker: tells the action to touch the per_date_approval column (tri-state guard) */}
+                  <input type="hidden" name="partialApproval" value="1" />
+                  <label className="flex items-center gap-2 text-xs text-foreground">
+                    <input
+                      type="checkbox"
+                      name="perDateApproval"
+                      defaultChecked={perDateApproval}
+                      className="size-3.5 rounded border-border"
+                    />
+                    {t('perDateApprovalLabel')}
+                  </label>
+                  {/* The type is structurally ineligible (REPLACEMENT or calendar-counted), so the flag
+                      has no effect even when set. Said out loud rather than silently ignored. */}
+                  {(code === 'REPLACEMENT' || counting !== 'working_days') && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400">
+                      {code === 'REPLACEMENT'
+                        ? t('perDateApprovalNoteReplacement')
+                        : t('perDateApprovalNoteCounting')}
+                    </p>
+                  )}
+                  <p className="text-xs text-muted-foreground">{t('perDateApprovalMultiStepNote')}</p>
+                </TabCardForm>
+                <p className="text-xs text-muted-foreground">{t('perDateApprovalHelp')}</p>
+              </div>
+            </CardContent>
+          </Card>
+          </section>
+        )}
+        </div>
+        <TabSaveBar />
+        </TabSavePanel>
+        )}
+
+        {/* ── LEAVE POLICY · how it works: Leave Cycle, earning, carry forward, tables, balance, application rules, and
+            Review & Activate last. One page, one Save (69d66f90 Stage 1). ─────────────────────────────────────────── */}
+        {policyTabDrawn && (
+        <TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy">
+        <div className="space-y-4">
+        {/* ── TAB 3 · Earning and balance ────────────────────────────────────────────────────────── */}
+        {drawn('entitlement') && (
+          <section data-step-section="entitlement" id={sectionId('entitlement')} className="scroll-mt-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                {stepLabel('entitlement')}
+                <SectionMarker section="entitlement" />
+              </CardTitle>
+            </CardHeader>
+            <CardContent id={`tab-entitlement-${id}`} className="space-y-4">
+              <p className="text-xs text-muted-foreground">{tTabs('policyTabHint.entitlement')}</p>
               {/* 6aee1d91 — THE SEPARATION THE REPORTER ASKED FOR, at the top of the tab and in the approved
                   words: tab 2 decides whether an employee may take this leave type at all; the benefit
                   schemes below decide which entitlement table they get. Both mounts of the tables block
@@ -1495,10 +890,99 @@ export function LeaveTypeTabs({
               >
                 {tTabs('entitlementStep.schemeExplainer')}
               </p>}
+              {/* F8 — the leave year cycle. Its own form and its own `yearCycle=1` marker: the cycle is
+                  decided BEFORE the rules that operate inside it. 69d66f90 Stage 1: edited here, first on Leave Policy
+                  (it moved from the Leave Type tab's Basic Information; same form, marker and writer). */}
+              <Step1Section testId="step1-leave-cycle" id={sectionId('cycle')} title={tTabs('step1Layout.cycleTitle')}>
+                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
+                  <input type="hidden" name="id" value={id} />
+                  {/* preserve the name — this form does not edit it */}
+                  <input type="hidden" name="name" value={name} />
+                  {/* marker: tells the action to touch the year_cycle_override column (tri-state guard) */}
+                  <input type="hidden" name="yearCycle" value="1" />
+                  {/* 2e1666ba rev 4 — four cycles, each described inside the list; no "Company default". A type still on
+                      NULL shows the required "Choose a leave cycle" and cannot be saved blank. Event / Lifetime Quota
+                      is greyed out, with no reason, for the statutory types (eventCycleRefused, decided on the server). */}
+                  <DescribedSelect
+                    label={t('subStep.yearTypeLabel')}
+                    name="yearCycleValue"
+                    value={cycleChoice}
+                    onValueChange={setCycleChoice}
+                    placeholder={t('subStep.yearTypeChoose')}
+                    required
+                    testId="leave-cycle-field"
+                    options={[
+                      { value: 'c2c', label: t('subStep.yearTypeC2c'), description: t('subStep.yearTypeC2cHelp') },
+                      { value: 'a2a', label: t('subStep.yearTypeA2a'), description: t('subStep.yearTypeA2aHelp') },
+                      { value: 'a2c', label: t('subStep.yearTypeA2c'), description: t('subStep.yearTypeA2cHelp') },
+                      {
+                        value: 'event',
+                        label: t('subStep.yearTypeEvent'),
+                        description: t('subStep.yearTypeEventOptionHelp'),
+                        disabled: eventCycleRefused && cycleChoice !== 'event',
+                      },
+                    ]}
+                  />
+                  {cycleChoice === 'event' ? (
+                    <div data-testid="event-quota-fields" className="grid gap-2 sm:grid-cols-3">
+                      <Field label={t('subStep.eventDaysPerEvent')}>
+                        <input
+                          type="number"
+                          name="eventDaysPerEvent"
+                          min="0.5"
+                          max="366"
+                          step="0.5"
+                          required
+                          defaultValue={eventDaysPerEvent ?? ''}
+                          aria-label={t('subStep.eventDaysPerEvent')}
+                          className={cn(inputCls, 'w-28')}
+                        />
+                      </Field>
+                      <Field label={t('subStep.eventMaxEvents')}>
+                        <input
+                          type="number"
+                          name="eventMaxEvents"
+                          min="1"
+                          max="999"
+                          step="1"
+                          defaultValue={eventMaxEvents ?? ''}
+                          placeholder={t('subStep.eventNoLimit')}
+                          aria-label={t('subStep.eventMaxEvents')}
+                          className={cn(inputCls, 'w-28')}
+                        />
+                      </Field>
+                      <Field label={t('subStep.eventMaxTotalDays')}>
+                        <input
+                          type="number"
+                          name="eventMaxTotalDays"
+                          min="0.5"
+                          max="9999"
+                          step="0.5"
+                          defaultValue={eventMaxTotalDays ?? ''}
+                          placeholder={t('subStep.eventNoLimit')}
+                          aria-label={t('subStep.eventMaxTotalDays')}
+                          className={cn(inputCls, 'w-28')}
+                        />
+                      </Field>
+                      <p className="text-xs text-muted-foreground sm:col-span-3">{t('subStep.eventQuotaHelp')}</p>
+                    </div>
+                  ) : null}
+                </TabCardForm>
+                {/* 5bd47b9c stage 2 — the chosen cycle named in words, with its one-line explanation (no internal code). */}
+                {cycleChoice !== '' && (
+                  <p data-testid="leave-cycle-chosen" className="text-xs text-foreground">
+                    <span className="font-medium">{cycleLabel(cycleChoice)}</span>
+                    {' — '}
+                    <span className="text-muted-foreground">{cycleHelp(cycleChoice)}</span>
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">{t('subStep.yearTypeHelp')}</p>
+              </Step1Section>
+
               {/* F9 — how days are earned, and how the figure is tidied. MOVED HERE from General setting:
                   this is the first half of "how many days" and the tables below are the second. */}
-              <div className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">{t('subStep.earning')}</span>
+              <div id={sectionId('earning')} data-testid="policy-earning" className="scroll-mt-2 space-y-1.5">
+                <span className="text-sm font-medium text-foreground">{t('subStep.earning')}</span>
                 <EarningMethodForm
                   t={t}
                   rules={rules}
@@ -1508,88 +992,352 @@ export function LeaveTypeTabs({
                 />
                 <p className="text-xs text-muted-foreground">{t('subStep.earningHelp')}</p>
               </div>
-              {/* F10 — 0a9934e0 stage 1: carry forward MOVED to Step 1's Carry Forward section. */}
-              <MovedToStepOne testId="moved-carry-forward" label={t('subStep.carry')} value={carrySummary} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
+              {/* a32e894e Stage 2 — CARRY FORWARD LEFT THE LEAVE TYPE (owner decision, 21 December 2026): each entitlement
+                  table has its own now. The section (69d66f90: on Leave Policy, after the earning method) says where it went; the form
+                  (CarryPolicyForm, leave-type-sub-forms.tsx) is no longer mounted. The type's stored carry forward is
+                  unchanged and keeps applying until HR confirms the type on the Entitlement tables tab. */}
+              <Step1Fold testId="step1-carry-forward" id={sectionId('carry')} title={tTabs('step1Rules.carryTitle')} summary={tTabs('step1Rules.carryInTablesSummary')}>
+                <p data-testid="carry-in-tables-note" className="text-xs text-muted-foreground">
+                  {tTabs('step1Rules.carryInTables', { current: carrySummary })}{' '}
+                  {carryTablesHref ? (
+                    <Link href={carryTablesHref} className="font-medium text-primary hover:underline">
+                      {tTabs('step1Rules.carryInTablesLink')}
+                    </Link>
+                  ) : null}
+                </p>
+              </Step1Fold>
               {/* F11 — the tables themselves and the rules that say who receives them, filtered to this
                   type. The SAME shared block the all-types screen mounts (IA §2.3), which also renders
                   this type's health finding. Each server-composed slot is the SOLE child of its wrapper:
                   two key-less page-created elements in one child array is a React key warning. */}
-              <div>{entitlementTablesSection}</div>
+              <div id={sectionId('tables')} data-testid="policy-tables" className="scroll-mt-2">{entitlementTablesSection}</div>
               {/* F20 F21 F22 — the BALANCE rules. They were on the old Condition step's application-rule
                   grid; they are not application rules, they are what an application is measured against. */}
-              <div className="space-y-2 rounded-lg border border-border bg-background p-3">
-                <span className="text-xs font-medium text-muted-foreground">{t('negativeBalanceSectionTitle')}</span>
-                <NegativeBalanceForm
-                  t={t}
-                  id={id}
-                  name={name}
-                  allowNegativeBalance={allowNegativeBalance}
-                  maxNegativeBalance={maxNegativeBalance}
-                  action={updateTypeAction}
-                />
-                <p className="text-xs text-muted-foreground">{t('negativeBalanceHelp')}</p>
-              </div>
-              <div className="rounded-lg border border-border bg-background p-3">
-                <BalanceSourceForm
-                  t={t}
-                  id={id}
-                  name={name}
-                  balanceSourceTypeId={balanceSourceTypeId}
-                  options={balanceSourceOptions}
-                  action={updateTypeAction}
-                />
-              </div>
-              <div className="space-y-1.5 rounded-lg border border-border bg-background p-3">
-                <span className="text-xs font-medium text-muted-foreground">{t('allowUplSectionTitle')}</span>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch the allow_unpaid_leave column (tri-state guard) */}
-                  <input type="hidden" name="allowUpl" value="1" />
-                  <span className="text-xs font-medium text-foreground">{t('allowUplLabel')}</span>
-                  <div className="space-y-1.5">
-                    {(['no', 'yes'] as const).map((opt) => (
-                      <label key={opt} className="flex items-start gap-2 text-xs text-foreground">
-                        <input
-                          type="radio"
-                          name="allowUnpaidLeaveValue"
-                          value={opt}
-                          defaultChecked={opt === (allowUnpaidLeave ? 'yes' : 'no')}
-                          className="mt-0.5 size-3.5 border-border"
-                        />
-                        <span>{opt === 'yes' ? t('allowUplYes') : t('allowUplNo')}</span>
-                      </label>
-                    ))}
-                  </div>
-                </TabCardForm>
-                <p className="text-xs text-muted-foreground">{t('allowUplHelp')}</p>
+              <div id={sectionId('balance')} data-testid="policy-balance" className="scroll-mt-2 space-y-4">
+                <div className="space-y-2 rounded-lg border border-border bg-background p-3">
+                  <span className="text-sm font-medium text-foreground">{t('negativeBalanceSectionTitle')}</span>
+                  <NegativeBalanceForm
+                    t={t}
+                    id={id}
+                    name={name}
+                    allowNegativeBalance={allowNegativeBalance}
+                    maxNegativeBalance={maxNegativeBalance}
+                    action={updateTypeAction}
+                  />
+                  <p className="text-xs text-muted-foreground">{t('negativeBalanceHelp')}</p>
+                </div>
+                <div className="rounded-lg border border-border bg-background p-3">
+                  <BalanceSourceForm
+                    t={t}
+                    id={id}
+                    name={name}
+                    balanceSourceTypeId={balanceSourceTypeId}
+                    options={balanceSourceOptions}
+                    action={updateTypeAction}
+                  />
+                </div>
+                <div className="space-y-1.5 rounded-lg border border-border bg-background p-3">
+                  <span className="text-sm font-medium text-foreground">{t('allowUplSectionTitle')}</span>
+                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
+                    <input type="hidden" name="id" value={id} />
+                    {/* preserve the name — this form does not edit it */}
+                    <input type="hidden" name="name" value={name} />
+                    {/* marker: tells the action to touch the allow_unpaid_leave column (tri-state guard) */}
+                    <input type="hidden" name="allowUpl" value="1" />
+                    <span className="text-xs font-medium text-foreground">{t('allowUplLabel')}</span>
+                    <div className="space-y-1.5">
+                      {(['no', 'yes'] as const).map((opt) => (
+                        <label key={opt} className="flex items-start gap-2 text-xs text-foreground">
+                          <input
+                            type="radio"
+                            name="allowUnpaidLeaveValue"
+                            value={opt}
+                            defaultChecked={opt === (allowUnpaidLeave ? 'yes' : 'no')}
+                            className="mt-0.5 size-3.5 border-border"
+                          />
+                          <span>{opt === 'yes' ? t('allowUplYes') : t('allowUplNo')}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </TabCardForm>
+                  <p className="text-xs text-muted-foreground">{t('allowUplHelp')}</p>
+                </div>
               </div>
               {/* F12 — Run Earned Accrual USED TO MOUNT HERE (R64). 10b59703 moved it off the leave
                     type, because it processes entitlement rather than defining it, and r281 gave it a menu
                     row of its own; what sits last on this tab is the pointer to it, where the button was. */}
               <div>{accrualPointer}</div>
             </CardContent>
-            <TabSaveBar />
           </Card>
-          </TabSavePanel>
+          </section>
         )}
 
-        {/* ── TAB 4 · How it is applied for ──────────────────────────────────────────────────────── */}
+        {/* ── TAB 4 · Application rules ──────────────────────────────────────────────────────────── */}
         {drawn('application') && (
-          <TabSavePanel key={`application-${discards.application ?? 0}`} tab="application" hidden={activeTab !== 'application'}>
+          <section data-step-section="application" id={sectionId('application')} className="scroll-mt-2">
           <Card>
             <CardHeader>
-              <CardTitle>{stepLabel('application')}</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                {stepLabel('application')}
+                <SectionMarker section="application" />
+              </CardTitle>
             </CardHeader>
-            <CardContent id={`tab-application-${id}`} className="space-y-3">
+            <CardContent id={`tab-application-${id}`} className="space-y-4">
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.application')}</p>
+              {/* 69d66f90 Stage 1 (owner-approved plan, revision 2) — THE APPLICATION RULES ARE EDITED HERE, on Leave Policy.
+                  0a9934e0 / 5bd47b9c had put them in Step 1 of the Leave Type tab, with read-only copies here and "Edit in
+                  Step 1"; the four folding sections moved here unchanged (each keeps its own form, marker and service path),
+                  first in the order the plan gives: Application Limits, Duration Calculation, Application Timing,
+                  Application Fields, then the rules that were already here. A fold opens by itself when a card inside changes
+                  or reports a problem, and when a link names it. */}
+              <Step1Fold testId="step1-application-limits" id={sectionId('applicationLimits')} title={tTabs('step1Rules.limitsTitle')} summary={limitsSummary}>
+                <p className="text-xs text-muted-foreground">{tTabs('step1Rules.limitsHint')}</p>
+                {code !== 'EMERGENCY' ? (
+                  <div className="space-y-2 rounded-lg border border-border bg-background p-3">
+                    <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
+                      <input type="hidden" name="id" value={id} />
+                      {/* preserve the name — this form does not edit it */}
+                      <input type="hidden" name="name" value={name} />
+                      {/* marker: tells the action to touch min_days_per_application (tri-state guard) */}
+                      <input type="hidden" name="minDays" value="1" />
+                      <Field label={tTabs('step1Rules.minDaysLabel')}>
+                        <input
+                          name="minDaysPerApplication"
+                          type="number"
+                          min="0.5"
+                          step="0.5"
+                          defaultValue={minDaysPerApplication ?? ''}
+                          placeholder={tTabs('step1Rules.minDaysPlaceholder')}
+                          onChange={(e) => setMinDaysDraft(e.currentTarget.value)}
+                          className={`${inputCls} w-full`}
+                        />
+                      </Field>
+                      <p className="text-xs text-muted-foreground">{tTabs('step1Rules.minDaysHelp')}</p>
+                      {halfDayRefused && (
+                        <p role="status" data-testid="min-days-half-day-warning" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-foreground">
+                          {tTabs('step1Rules.halfDayWarning', { min: minDaysDraftNumber ?? 0 })}
+                        </p>
+                      )}
+                      <Field label={t('customMessageLabel')}>
+                        <textarea
+                          name="customMessageMinDays"
+                          maxLength={500}
+                          rows={2}
+                          defaultValue={customMessages?.minDaysPerApplication ?? ''}
+                          placeholder={t('customMessagePlaceholder')}
+                          className={inputCls}
+                        />
+                      </Field>
+                      <p className="text-xs text-muted-foreground">{tTabs('step1Rules.minDaysMessageHelp')}</p>
+                    </TabCardForm>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">{tTabs('step1Rules.minDaysEmergency')}</p>
+                )}
+              {/* F19 — how much in ONE GO, and the unit it is read in. `maxConsecutive=1`. */}
+              <div className="space-y-2 rounded-lg border border-border bg-background p-3">
+                <span className="text-sm font-medium text-foreground">
+                  {t('conditionStep.maxConsecutiveTitle')}
+                </span>
+                <MaxConsecutiveForm
+                  t={t}
+                  id={id}
+                  name={name}
+                  maxConsecutiveDays={maxConsecutiveDays}
+                  maxConsecutiveUnit={maxConsecutiveUnit}
+                  action={updateTypeAction}
+                />
+                <p className="text-xs text-muted-foreground">{t('conditionStep.maxConsecutiveHelp')}</p>
+              </div>
+              </Step1Fold>
+
+              <Step1Fold testId="step1-duration-calculation" title={tTabs('step1Rules.durationTitle')} summary={durationSummary}>
+                {hasApplications ? (
+                  <div data-testid="counting-locked" className="space-y-1 rounded-lg border border-border bg-background p-3 text-xs">
+                    <p className="font-medium text-foreground">
+                      {counting === 'working_days' ? tTabs('step1Rules.durationWorking') : tTabs('step1Rules.durationCalendar')}
+                    </p>
+                    <p className="text-muted-foreground">{tTabs('step1Rules.durationLocked')}</p>
+                  </div>
+                ) : (
+                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-1.5 rounded-lg border border-border bg-background p-3">
+                    <input type="hidden" name="id" value={id} />
+                    {/* preserve the name — this form does not edit it */}
+                    <input type="hidden" name="name" value={name} />
+                    {/* marker: tells the action to touch counting (tri-state guard) */}
+                    <input type="hidden" name="counting" value="1" />
+                    {(['calendar_days', 'working_days'] as const).map((opt) => (
+                      <label key={opt} className="flex items-center gap-2 text-xs text-foreground">
+                        <input
+                          type="radio"
+                          name="countingValue"
+                          value={opt}
+                          defaultChecked={(counting === 'working_days' ? 'working_days' : 'calendar_days') === opt}
+                          onChange={() => setCountingChoice(opt)}
+                          className="size-3.5 border-border"
+                        />
+                        {opt === 'working_days' ? tTabs('step1Rules.durationWorking') : tTabs('step1Rules.durationCalendar')}
+                      </label>
+                    ))}
+                  </TabCardForm>
+                )}
+                {countingChoice !== 'working_days' && Object.values(dayTypeInclusion ?? {}).some((v) => v === true) && (
+                  <p role="note" data-testid="inclusion-not-applied" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-foreground">
+                    {tTabs('step1Rules.durationTicksNotApplied')}
+                  </p>
+                )}
+                <div data-testid="inclusion-ticks" hidden={countingChoice !== 'working_days'} className="space-y-2">
+                  <p className="text-xs text-muted-foreground">{tTabs('step1Rules.durationAlsoCount')}</p>
+              {/* F24 — which day types are counted when a leave's duration is calculated.
+                  `dayTypeInclusion=1`. Always editable here: the old screen put a summary behind an
+                  Edit button, which is the extra click #165baee5 removed from the criteria form. */}
+              <div className="space-y-2 rounded-lg border border-border bg-background p-3">
+                <span className="text-sm font-medium text-foreground">
+                  {t('dayTypeInclusion.sectionTitle')}
+                </span>
+                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
+                  <input type="hidden" name="id" value={id} />
+                  {/* preserve the name — this form does not edit it */}
+                  <input type="hidden" name="name" value={name} />
+                  {/* marker: tells the action to touch day_type_inclusion (tri-state guard) */}
+                  <input type="hidden" name="dayTypeInclusion" value="1" />
+                  <div className="flex flex-col gap-1.5">
+                    {DAY_TYPE_INCLUSION_OPTIONS.map((k) => (
+                      <label key={k} className="flex items-center gap-2 text-xs text-foreground">
+                        <input
+                          type="checkbox"
+                          name={`dayType_${k}`}
+                          defaultChecked={dayTypeInclusion?.[k] === true}
+                          className="size-3.5 rounded border-border"
+                        />
+                        {dayTypeLabel(k)}
+                      </label>
+                    ))}
+                  </div>
+                </TabCardForm>
+              </div>
+                  <p className="text-xs text-muted-foreground">{tTabs('step1Rules.durationRestOffNote')}</p>
+                </div>
+                <p className="text-xs text-muted-foreground">{tTabs('step1Rules.durationHelp')}</p>
+                {isStatutoryDayCountLeaveType({ role, code }) && (
+                  <p data-testid="duration-statutory-note" className="text-xs text-muted-foreground">{t('dayTypeInclusion.statutoryNote')}</p>
+                )}
+              </Step1Fold>
+
+              <Step1Fold testId="step1-application-timing" title={tTabs('step1Rules.timingTitle')} summary={timingSummary}>
+                {code === 'EMERGENCY' && (
+                  <p className="text-xs text-muted-foreground">{tTabs('step1Rules.timingEmergency')}</p>
+                )}
+              {/* F16 — backdating. `backdating=1`. Hidden for Emergency Leave: EL is inherently retroactive and is
+                  never guarded, so the field would be a value HR could set and the engine would ignore.
+                  a32e894e Stage 1 (owner-approved plan) — the custom message box is GONE. The employee sees the
+                  standard message, which names the rule and the limit (core/leave.ts no longer passes the stored
+                  text); the action forwards the message key only when a form carries the field, so this card's save
+                  keeps any saved text in the database. */}
+              {code !== 'EMERGENCY' && (
+                <div className="space-y-2 rounded-lg border border-border bg-background p-3">
+                  <span className="text-sm font-medium text-foreground">{t('backdatingSectionTitle')}</span>
+                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
+                    <input type="hidden" name="id" value={id} />
+                    {/* preserve the name — this form does not edit it */}
+                    <input type="hidden" name="name" value={name} />
+                    {/* marker: tells the action to touch backdating_limit_days (tri-state guard) */}
+                    <input type="hidden" name="backdating" value="1" />
+                    <Field label={t('backdatingLimitDaysLabel')}>
+                      <input
+                        name="backdatingLimitDays"
+                        type="number"
+                        min="0"
+                        step="1"
+                        defaultValue={backdatingLimitDays ?? ''}
+                        className={`${inputCls} w-full`}
+                      />
+                    </Field>
+                  </TabCardForm>
+                  <p className="text-xs text-muted-foreground">{t('backdatingSectionHelp')}</p>
+                </div>
+              )}
+              {/* F17 — advance notice and its unit. `minAdvance=1`. Hidden for Emergency Leave for the same reason as
+                  backdating. a32e894e Stage 1: its custom message box is gone too (see backdating above). */}
+              {code !== 'EMERGENCY' && (
+                <div className="space-y-2 rounded-lg border border-border bg-background p-3">
+                  <span className="text-sm font-medium text-foreground">{t('advanceNoticeSectionTitle')}</span>
+                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
+                    <input type="hidden" name="id" value={id} />
+                    {/* preserve the name — this form does not edit it */}
+                    <input type="hidden" name="name" value={name} />
+                    {/* marker: tells the action to touch min_advance_days (tri-state guard) */}
+                    <input type="hidden" name="minAdvance" value="1" />
+                    <Field label={t('minAdvanceDaysLabel')}>
+                      <input
+                        name="minAdvanceDays"
+                        type="number"
+                        min="0"
+                        step="1"
+                        defaultValue={minAdvanceDays ?? ''}
+                        className={`${inputCls} w-full`}
+                      />
+                    </Field>
+                    {/* REUSES the two option labels Maximum Consecutive Leave already offers, so the
+                        same choice never reads as two different ones on one screen. */}
+                    <Field label={t('minAdvanceDayTypeLabel')}>
+                      <select
+                        name="minAdvanceDayType"
+                        defaultValue={minAdvanceDayType ?? 'calendar_days'}
+                        className={`${inputCls} w-full`}
+                      >
+                        <option value="calendar_days">{t('conditionStep.maxConsecutiveUnitCalendar')}</option>
+                        <option value="working_days">{t('conditionStep.maxConsecutiveUnitWorking')}</option>
+                      </select>
+                    </Field>
+                    <p className="text-xs text-muted-foreground">{t('minAdvanceDayTypeHelp')}</p>
+                  </TabCardForm>
+                  <p className="text-xs text-muted-foreground">{t('advanceNoticeSectionHelp')}</p>
+                </div>
+              )}
+              </Step1Fold>
+
+              <Step1Fold testId="step1-application-fields" title={tTabs('step1Rules.fieldsTitle')} summary={fieldsSummary}>
+                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg border border-border bg-background p-3">
+                  <input type="hidden" name="id" value={id} />
+                  {/* preserve the name — this form does not edit it */}
+                  <input type="hidden" name="name" value={name} />
+                  {/* marker: tells the action to touch requires_document and employee_remark_required (tri-state) */}
+                  <input type="hidden" name="applicationFields" value="1" />
+                  {(
+                    [
+                      { field: 'requiresDocumentValue', label: tTabs('step1Rules.attachmentLabel'), on: requiresDocument },
+                      { field: 'employeeRemarkRequiredValue', label: tTabs('step1Rules.reasonLabel'), on: employeeRemarkRequired },
+                    ] as const
+                  ).map((row) => (
+                    <fieldset key={row.field} className="space-y-1">
+                      <legend className="text-xs font-medium text-foreground">{row.label}</legend>
+                      <div className="flex gap-4">
+                        {(['required', 'optional'] as const).map((opt) => (
+                          <label key={opt} className="flex items-center gap-1.5 text-xs text-foreground">
+                            <input
+                              type="radio"
+                              name={row.field}
+                              value={opt}
+                              defaultChecked={(row.on ? 'required' : 'optional') === opt}
+                              className="size-3.5 border-border"
+                            />
+                            {tTabs(`step1Rules.${opt}`)}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  ))}
+                </TabCardForm>
+                <p className="text-xs text-muted-foreground">{tTabs('step1Rules.fieldsHelp', { place: t('documentSectionTitle') })}</p>
+              </Step1Fold>
+
               {/* A multi-column flow rather than a grid: a grid row is as tall as its tallest card, which
                   stranded empty space under the short ones. Each card carries `break-inside-avoid`. */}
               <div className="columns-1 gap-3 md:columns-2 xl:columns-3">
                 {/* F14 — allowed durations (full day is always available). `durations=1`. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('allowedDurationsLabel')}</span>
+                  <span className="text-sm font-medium text-foreground">{t('allowedDurationsLabel')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -1618,16 +1366,16 @@ export function LeaveTypeTabs({
 
                 {/* F15 — supporting document. `document=1`. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('documentSectionTitle')}</span>
+                  <span className="text-sm font-medium text-foreground">{t('documentSectionTitle')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
                     <input type="hidden" name="name" value={name} />
                     {/* marker: tells the action to touch the document columns (tri-state guard) */}
                     <input type="hidden" name="document" value="1" />
-                    {/* 0a9934e0 stage 1 — Required / Optional for the attachment and the reason MOVED to Step 1's
-                        Application Fields. These details apply when the attachment is Required there. */}
-                    <MovedToStepOne testId="moved-attachment" label={tTabs('step1Rules.attachmentLabel')} value={requiresDocument ? tTabs('step1Rules.required') : tTabs('step1Rules.optional')} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
+                    {/* 0a9934e0 stage 1 — Required / Optional for the attachment and the reason are set in Application Fields
+                        above (69d66f90: the read-only copies that stood here are gone). These details apply when the
+                        attachment is Required there. */}
                     <Field label={t('mandatoryAfterDaysLabel')}>
                       <input
                         name="mandatoryAfterDays"
@@ -1666,7 +1414,6 @@ export function LeaveTypeTabs({
                         className={`${inputCls} w-full`}
                       />
                     </Field>
-                    <MovedToStepOne testId="moved-reason" label={tTabs('step1Rules.reasonLabel')} value={employeeRemarkRequired ? tTabs('step1Rules.required') : tTabs('step1Rules.optional')} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
                     <label className="flex items-center gap-2 text-xs text-foreground">
                       <input
                         type="checkbox"
@@ -1682,7 +1429,7 @@ export function LeaveTypeTabs({
 
                 {/* F18 — how much of this type in a YEAR. `applicationLimits=1`. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">
+                  <span className="text-sm font-medium text-foreground">
                     {t('conditionStep.applicationLimitsTitle')}
                   </span>
                   <ApplicationLimitsForm
@@ -1696,31 +1443,11 @@ export function LeaveTypeTabs({
                   <p className="text-xs text-muted-foreground">{t('conditionStep.applicationLimitHelp')}</p>
                 </div>
 
-                {/* PR 575 — the Minimum days per application is edited in Step 1's Application Limits too; Review & Activate's
-                    Application rules "Edit" opens this step, so the minimum is shown here with its way to Step 1. Emergency
-                    Leave has no minimum. */}
-                {code !== 'EMERGENCY' && (
-                  <MovedToStepOne testId="moved-min-days" label={tTabs('step1Rules.minDaysLabel')} value={minDaysPerApplication == null ? tTabs('step1Rules.minDaysPlaceholder') : tTabs('step1Rules.valueDays', { n: minDaysPerApplication })} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
-                )}
-
-                {/* F19 — 0a9934e0 stage 1: Maximum Consecutive Leave MOVED to Step 1's Application Limits. */}
-                <MovedToStepOne testId="moved-max-consecutive" label={t('conditionStep.maxConsecutiveTitle')} value={maxConsecutiveSummary} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
-
-                {/* F16 — 0a9934e0 stage 1: backdating MOVED to Step 1's Application Timing. */}
-                {code !== 'EMERGENCY' && (
-                  <MovedToStepOne testId="moved-backdating" label={t('backdatingSectionTitle')} value={backdatingLimitDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: backdatingLimitDays })} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
-                )}
-
-                {/* F17 — 0a9934e0 stage 1: advance notice MOVED to Step 1's Application Timing. */}
-                {code !== 'EMERGENCY' && (
-                  <MovedToStepOne testId="moved-min-advance" label={t('advanceNoticeSectionTitle')} value={minAdvanceDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: minAdvanceDays })} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
-                )}
-
                 {/* F25 — what happens when one of the rules above is not met. `overrideRules=1`, and the
                     whole set is REPLACED on save (a partial write is how a rule HR believes they turned
                     off stays on). The two triggers are the closed set core/leave.ts already detects. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('overrideSectionTitle')}</span>
+                  <span className="text-sm font-medium text-foreground">{t('overrideSectionTitle')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -1776,7 +1503,7 @@ export function LeaveTypeTabs({
 
                 {/* F23 — may an employee double-book a date. `duplicatePolicy=1`. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('duplicatePolicySectionTitle')}</span>
+                  <span className="text-sm font-medium text-foreground">{t('duplicatePolicySectionTitle')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -1814,13 +1541,10 @@ export function LeaveTypeTabs({
                   <p className="text-xs text-muted-foreground">{t('duplicatePolicyHelp')}</p>
                 </div>
 
-                {/* F24 — 0a9934e0 stage 1: Day Type Inclusion MOVED to Step 1's Leave Duration Calculation. */}
-                <MovedToStepOne testId="moved-day-type-inclusion" label={tTabs('step1Rules.durationTitle')} value={durationSummary} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
-
                 {/* F29 — the message an employee sees on the apply form. `applyNotice=1`. It is about
                     applying, so it lands here rather than in the old Custom Settings step. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('applyNoticeSectionTitle')}</span>
+                  <span className="text-sm font-medium text-foreground">{t('applyNoticeSectionTitle')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -1858,7 +1582,7 @@ export function LeaveTypeTabs({
                     (dormant) and switching it back on restores them. */}
                 {!isEmergencyType && (
                   <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                    <span className="text-xs font-medium text-muted-foreground">{t('cancelApprovedSectionTitle')}</span>
+                    <span className="text-sm font-medium text-foreground">{t('cancelApprovedSectionTitle')}</span>
                     <p className="text-xs text-muted-foreground">{t('cancelApprovedSectionHelp')}</p>
                     <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                       <input type="hidden" name="id" value={id} />
@@ -1926,75 +1650,86 @@ export function LeaveTypeTabs({
                 )}
               </div>
             </CardContent>
-            <TabSaveBar />
           </Card>
-          </TabSavePanel>
+          </section>
         )}
 
-        {/* ── TAB 5 · Who approves it ────────────────────────────────────────────────────────────── */}
-        {drawn('approvers') && (
-          <TabSavePanel key={`approvers-${discards.approvers ?? 0}`} tab="approvers" hidden={activeTab !== 'approvers'}>
+        {/* ── 9fc1a7ab · Review & Activate (Leave Policy tab) ────────────────────────────────────────────
+            The whole policy with its checks and a link to fix each, the last section of the page (69d66f90). Server-composed
+            and read-only: it saves nothing, and its Activate button is its own form. */}
+        {drawn('review') && (
+          <section data-step-section="review" id={sectionId('review')} className="scroll-mt-2">
+            <div id={`tab-review-${id}`} data-testid="leave-policy-review">
+              {reviewSection}
+            </div>
+          </section>
+        )}
+        </div>
+        <TabSaveBar />
+        </TabSavePanel>
+        )}
+
+        {/* ── a32e894e Stage 1 · Payroll Impact (tab 5) ──────────────────────────────────────────────────────────
+            Two cards, one Save. F39 "Send to payroll module" (`payrollImpact=1`) arrived here from Step 1 unchanged —
+            it is still the only place it is edited. "Unpaid leave" is the leave type's Paid setting, shown the way
+            round the reporter asked for, on its own card (`paidSetting=1`): ticked ⇒ paid = false ⇒ payroll counts the
+            days taken as unpaid exactly as before (core/payroll.ts unpaidDaysByEmployment). A change still asks "Save
+            changes?" first, as the Paid switch did, and the service's payroll lock checks still run. */}
+        {drawn('payroll') && (
+          <TabSavePanel key={`payroll-${discards.payroll ?? 0}`} tab="payroll">
           <Card>
             <CardHeader>
-              <CardTitle>{tTabs('tab.approvers')}</CardTitle>
+              <CardTitle>{tMapItem('leavePayrollImpact')}</CardTitle>
             </CardHeader>
-            <CardContent id={`tab-approvers-${id}`} className="space-y-3">
-              <p className="text-xs text-muted-foreground">{tTabs('tabHint.approvers')}</p>
-              {/* a6fe37fc ROUND 4 — THE READ-OUT ROUND 2 DEFERRED, and the reason this tab can answer
-                  its own title. Server-composed above (app/admin/leave-config/approval-readout.tsx):
-                  which chain reaches this leave type, where it came from, its ordered steps, the
-                  escalation, and how many other rules can route a particular employee elsewhere.
-                  READ-ONLY — every control that CHANGES a chain is on Approval chains, which it links
-                  to. It sits FIRST because it is the question the tab is named after; the per-date
-                  switch below is a property of the leave type, not of the chain. */}
-              {approvalReadoutSection}
-              {/* F7 — per-date (partial) approval. IT ARRIVES HERE FROM *General setting*, where it sat
-                  four steps from anything else about approval, and it is genuinely a property of the
-                  leave type. Same form, same `partialApproval=1` marker, same column. The old screen
-                  KEEPS ITS COPY this round; Round 5 is where it stops being editable in two places. */}
-              <div className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">{t('partialApprovalSectionTitle')}</span>
+            <CardContent id={`tab-payroll-${id}`} className="space-y-4">
+              <p className="text-xs text-muted-foreground">{tTabs('tabHint.payroll')}</p>
+              <div data-testid="payroll-unpaid-section" className="space-y-1.5">
+                <span className="text-sm font-medium text-foreground">{t('unpaidLeaveTitle')}</span>
+                <TabCardForm
+                  kind="type"
+                  key={paid ? 'paid' : 'unpaid'}
+                  confirmFields={UNPAID_CONFIRM_FIELDS}
+                  action={updateTypeAction}
+                  className="space-y-2 rounded-lg bg-background p-3"
+                >
+                  <input type="hidden" name="id" value={id} />
+                  {/* preserve the name — this form does not edit it */}
+                  <input type="hidden" name="name" value={name} />
+                  {/* marker: tells the action to touch the paid column (tri-state guard) */}
+                  <input type="hidden" name="paidSetting" value="1" />
+                  <label className="flex items-center gap-2 text-sm text-foreground">
+                    <input type="checkbox" name="unpaid" defaultChecked={!paid} className="size-4 rounded border-border" />
+                    {t('unpaidLeaveLabel')}
+                  </label>
+                </TabCardForm>
+                <p className="text-xs text-muted-foreground">{t('unpaidLeaveHelp')}</p>
+              </div>
+              <div data-testid="payroll-send-section" className="space-y-1.5">
+                <span className="text-sm font-medium text-foreground">{t('payrollPerTypeTitle')}</span>
                 <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
                   <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch the per_date_approval column (tri-state guard) */}
-                  <input type="hidden" name="partialApproval" value="1" />
-                  <label className="flex items-center gap-2 text-xs text-foreground">
+                  {/* marker: tells the action to touch send_to_payroll (tri-state guard) */}
+                  <input type="hidden" name="payrollImpact" value="1" />
+                  <label className="flex items-center gap-2 text-sm text-foreground">
                     <input
                       type="checkbox"
-                      name="perDateApproval"
-                      defaultChecked={perDateApproval}
-                      className="size-3.5 rounded border-border"
+                      name="sendToPayroll"
+                      defaultChecked={sendToPayroll}
+                      className="size-4 rounded border-border"
                     />
-                    {t('perDateApprovalLabel')}
+                    {t('sendToPayrollLabel')}
                   </label>
-                  {/* The type is structurally ineligible (REPLACEMENT or calendar-counted), so the flag
-                      has no effect even when set. Said out loud rather than silently ignored. */}
-                  {(code === 'REPLACEMENT' || counting !== 'working_days') && (
-                    <p className="text-xs text-amber-600 dark:text-amber-400">
-                      {code === 'REPLACEMENT'
-                        ? t('perDateApprovalNoteReplacement')
-                        : t('perDateApprovalNoteCounting')}
-                    </p>
-                  )}
-                  <p className="text-xs text-muted-foreground">{t('perDateApprovalMultiStepNote')}</p>
                 </TabCardForm>
-                <p className="text-xs text-muted-foreground">{t('perDateApprovalHelp')}</p>
+                <p className="text-xs text-muted-foreground">{t('sendToPayrollHelp')}</p>
               </div>
+              {/* a32e894e Stage 3 — the pay items: its own form and Save, server-composed (no closure crosses). */}
+              {payrollItemsSection ? <div>{payrollItemsSection}</div> : null}
             </CardContent>
             <TabSaveBar />
           </Card>
           </TabSavePanel>
-        )}
-
-        {/* ── 9fc1a7ab · Review & Activate (Leave Policy tab) ────────────────────────────────────────────
-            The whole policy on one page with its checks and a link to fix each. Server-composed and read-only: it
-            saves nothing, so it is not a TabSavePanel and has no save bar. */}
-        {drawn('review') && (
-          <div hidden={activeTab !== 'review'} id={`tab-review-${id}`} data-testid="leave-policy-review">
-            {reviewSection}
-          </div>
         )}
       </div>
       </TabSaveScope>
@@ -2002,8 +1737,11 @@ export function LeaveTypeTabs({
   );
 }
 
-/** 3ac01b97 — the details card's fields whose change still asks "Save changes?" (Name, Code, Paid). */
-const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'paid'];
+/** 3ac01b97 — the details card's fields whose change still asks "Save changes?" (Name, Code). a32e894e: Paid moved to
+ *  the Payroll Impact tab's "Unpaid leave" card, which keeps its own confirmation (UNPAID_CONFIRM_FIELDS). */
+const IDENTITY_CONFIRM_FIELDS = ['code', 'name'];
+/** a32e894e — "Unpaid leave" still asks "Save changes?" before the tab saves, as the Paid switch did. */
+const UNPAID_CONFIRM_FIELDS = ['unpaid'];
 
 /** A stored token, or '' when nothing valid is stored (⇒ "Default"). */
 const asIconKey = (v: string | null): LeaveIconKey | '' =>
@@ -2012,24 +1750,24 @@ const asColorToken = (v: string | null): LeaveColorToken | '' =>
   v && (LEAVE_COLOR_TOKENS as readonly string[]).includes(v) ? (v as LeaveColorToken) : '';
 
 /**
- * 73cbffa1 — TAB 1's IDENTITY FORM, ALWAYS SHOWN. TWO markers, one submit: `identity=1` (name / description /
- * paid / code) and `visual=1` (icon / color). The service applies several markers in one transaction and writes
+ * 73cbffa1 — TAB 1's IDENTITY FORM, ALWAYS SHOWN. TWO markers, one submit: `identity=1` (name / code; a32e894e: no
+ * longer description or paid) and `visual=1` (icon / color). The service applies several markers in one transaction and writes
  * ONE leave-type.updated event.
  *
  * 5dce39eb (owner-approved plan) — "Reason for change" and "Leave Unit" are GONE from this form, and with them
  * the `leaveUnit=1` marker. With the select gone, a marker left behind would make every identity save write
  * 'day' over an Hour type; without it a save here leaves leave_unit untouched, so an Hour type stays Hour.
- * The event simply carries no reason. "Keep this type's name from the AI" moved to More settings at the bottom of the
- * tab, in its own form with its own `aiSensitivity=1` marker; this form no longer carries that marker, so an
- * identity save leaves the AI mark exactly as it is (absent marker = column untouched).
+ * The event simply carries no reason. "Keep this type's name from the AI" has its own form with its own
+ * `aiSensitivity=1` marker; this form never carries that marker, so an identity save leaves the AI mark exactly as it
+ * is (absent marker = column untouched). 808b50ea: its box is DRAWN here, under Name, but belongs to that other form
+ * through the HTML `form` attribute, so `new FormData(thisForm)` never includes it.
  *
  * ⚠️ WHAT REPLACED THE RENAME TOGGLE. 3ac01b97 (owner-approved plan) moved this card's Save and Discard into the tab's
  * one save bar (tab-save.tsx): Save is greyed out until something on the tab changes, the bar counts the changed
- * cards, and a change to the Name, Code or Paid setting still opens the "Save changes?" confirmation before
+ * cards, and a change to the Name or Code still opens the "Save changes?" confirmation before
  * anything is saved (`confirmFields`). Discard changes resets every field, the two pickers included.
  *
- * Layout (lg, 3 columns; 1 column below): Code · Icon · Colour theme / Name (two cells) · Paid / Description.
- * Every row is full, so nothing leaves a gap. The locked statutory code is a read-only input with NO `name`,
+ * Layout: Name and Code side by side, the AI line under them; then Visual Appearance. The locked statutory code is a read-only input with NO `name`,
  * so it is never posted.
  */
 function LeaveTypeIdentityForm({
@@ -2037,20 +1775,21 @@ function LeaveTypeIdentityForm({
   code,
   codeLocked,
   name,
-  description,
-  paid,
   icon,
   color,
+  aiSensitive,
+  aiFormId,
   updateTypeAction,
 }: {
   id: string;
   code: string;
   codeLocked: boolean;
   name: string;
-  description: string | null;
-  paid: boolean;
   icon: string | null;
   color: string | null;
+  /** 808b50ea — the stored AI name mark, and the id of the separate card form its box under Name posts with. */
+  aiSensitive: boolean;
+  aiFormId: string;
   updateTypeAction: Action;
 }) {
   const t = useTranslations('admin.leave');
@@ -2063,19 +1802,20 @@ function LeaveTypeIdentityForm({
   const preview = leaveVisual({ icon: selIcon || null, color: selColor || null, code });
   const PreviewIcon = preview.Icon;
 
-  // 3ac01b97 — a change to the Name, Code or Paid setting still asks "Save changes?" before the tab saves; the other
-  // fields here do not.
+  // 3ac01b97 — a change to the Name or Code still asks "Save changes?" before the tab saves; the other fields here do
+  // not (a32e894e: Paid's confirmation went with it to the Payroll Impact tab).
   return (
-    <TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction} className="space-y-3">
+    <TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction} className="space-y-4">
       <input type="hidden" name="id" value={id} />
-      {/* marker: tells the action to touch name / description / paid / code (tri-state guard) */}
+      {/* marker: tells the action to touch name / code (tri-state guard); description only if posted, and paid never
+          (a32e894e — it has its own `paidSetting=1` card on Payroll Impact) */}
       <input type="hidden" name="identity" value="1" />
       {/* marker: tells the action to touch the color + icon columns (tri-state guard). The pickers below
           always render their hidden `icon` / `color` inputs, open or closed. */}
       <input type="hidden" name="visual" value="1" />
-      {/* 5bd47b9c stage 2 — A. Basic Information: Name and Code side by side (required), Description full width, Paid
-          leave as a switch. Same fields, names and markers as before; only the arrangement changed. */}
-      <fieldset data-testid="step1-basic-info" className="space-y-2 rounded-lg border border-border p-3">
+      {/* 5bd47b9c stage 2 — A. Basic Information: Name and Code side by side (required). a32e894e: no Description or
+          Paid. Same names and markers as before. */}
+      <fieldset data-testid="step1-basic-info" className="space-y-3 rounded-lg border border-border p-4">
         <legend className="px-1 text-sm font-medium text-foreground">{tTabs('step1Layout.basicTitle')}</legend>
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
           <Field label={t('nameLabel')} required requiredAriaLabel={tTabs('step1Layout.required')}>
@@ -2113,33 +1853,31 @@ function LeaveTypeIdentityForm({
               />
             )}
           </Field>
-          <Field label={t('descriptionLabel')} className="sm:col-span-2">
-            <textarea
-              name="description"
-              defaultValue={description ?? ''}
-              aria-label={t('descriptionLabel')}
-              placeholder={t('descriptionPlaceholder')}
-              rows={3}
-              className={`${inputCls} h-auto min-h-[4.5rem] w-full resize-y`}
-            />
-          </Field>
-          {/* The `identity=1` marker above means an unchecked box is a real "unpaid" choice, not "untouched".
-              Applies to future leave only; a change still runs the payroll lock checks in the service. Shown as a
-              switch; it is still the same `paid` checkbox underneath. */}
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-foreground sm:col-span-2">
-            <input type="checkbox" name="paid" defaultChecked={paid} aria-label={t('paidLabel')} className="peer sr-only" />
-            <span
-              aria-hidden
-              data-testid="paid-switch"
-              className="relative h-5 w-9 shrink-0 rounded-full bg-muted transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-background after:shadow after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
-            />
-            <span>{t('paidLabel')}</span>
-          </label>
+          {/* 808b50ea — "Keep this type's name from the AI", one line under Name. `form={aiFormId}` makes the box part
+              of the AI card's own form (rendered beside this one), so this details card never posts it. Keyed on the
+              stored mark so a save that changes it redraws the box from what is stored. */}
+          <div data-testid="ai-sensitive-line" className="space-y-0.5 sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm text-foreground">
+              <input
+                key={aiSensitive ? 'ai-on' : 'ai-off'}
+                type="checkbox"
+                name="aiSensitive"
+                form={aiFormId}
+                defaultChecked={aiSensitive}
+                className="size-4 rounded"
+              />
+              {t('aiSensitiveLabel')}
+            </label>
+            <p className="pl-6 text-xs text-muted-foreground">{t('aiSensitiveHelp')}</p>
+          </div>
+          {/* a32e894e Stage 1 (owner-approved plan) — Description and Paid are no longer here. Description is not
+              shown or asked for (saved text is kept; the action leaves it alone when the field is absent). Paid is the
+              Payroll Impact tab's "Unpaid leave", the same setting on its own card (`paidSetting=1`). */}
         </div>
       </fieldset>
       {/* 5bd47b9c stage 2 — B. Visual Appearance: Icon and Colour together, a live preview, and the note that they are
           appearance only. */}
-      <fieldset data-testid="step1-visual" className="space-y-2 rounded-lg border border-border p-3">
+      <fieldset data-testid="step1-visual" className="space-y-3 rounded-lg border border-border p-4">
         <legend className="px-1 text-sm font-medium text-foreground">{tTabs('step1Layout.visualTitle')}</legend>
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
           <LeaveIconPicker t={t} value={selIcon} onChange={setSelIcon} color={selColor} code={code} />

@@ -13,7 +13,7 @@ import { payrollRunRegisterPage, payrollHasRetiredAttendanceFormulaInputs, listB
 import { payrollReadiness, type PayrollReadiness } from '@/core/payroll-readiness';
 import {batchScopeHeadcount,listClosedRunHistoryChanges,payrollExclusionRunCount} from '@/packs/payroll/service';
 import { reverseRetiredAttendanceFormulaAction } from './retired-attendance-formula-action';
-import {PendingMoneyStatus,PendingOvertimeCashAmount,PendingOvertimeCashDetails} from './pending-overtime';
+import {PendingMoneyStatus,PendingOvertimeCashAmount,PendingOvertimeCashDetails,PendingOvertimeLimits} from './pending-overtime';
 import { payrollPrecheckProfileHref } from '@/lib/payroll-precheck-profile';
 import { statutoryPackStale } from '@/lib/statutory-readiness';
 import { auditEvents } from '@/core/read';
@@ -1137,6 +1137,8 @@ export default async function BatchPage({
                   </li>
                 ))}
               </ul>
+
+              {pendingMoney.overtimeLimits && <PendingOvertimeLimits rows={pendingMoney.overtimeLimits} />}
 
               {/* The lines themselves. Deliberately not paginated: a draft run's queued transactions are
                   the thing being checked, and a pager would hide the tail behind a click at the exact

@@ -94,3 +94,85 @@ Three more warnings, which never refuse and never block activation, because each
 
 Emergency Leave stays exempt. The Leave Policy tab's application step, which the Application rules "Edit" opens, now
 shows the minimum beside the maximum consecutive leave with its "Edit in Step 1" link, like the other moved settings.
+
+## Amendment 2026-12-21 — five tabs, no step buttons on the first (board a32e894e, Stage 1)
+
+Owner-approved plan, screens only (no figure changes, no migration):
+
+- The tabs are 1 Basic Information (was Leave Type), 2 Leave Policy, 3 Entitlement Table, 4 Employee Assignment,
+  5 Payroll Impact. Payroll Impact is NOT a new route: it is the leave types page drawn with `?view=payroll`
+  (`LEAVE_PAYROLL_IMPACT_HREF`), so it shares the page's guard, reads and writers and needs no new read budget or
+  route registration. Its map id is `leavePayrollImpact` (the retired `payrollImpact` id stays Company rules' section).
+- Basic Information has no step buttons: its three steps (identity, eligibility, approvers) are drawn one after another
+  inside ONE save panel with one Save. The step keys stay (storage keys, `openStep` deep links scroll to the section).
+  Every sub-form keeps its own marker; only changed cards are sent.
+- Description and Paid left the details card. `identity=1` no longer forwards `paid`, and forwards `description` only
+  when the form carries it (saved descriptions are kept). Paid is the Payroll Impact tab's "Unpaid leave" on its own
+  card with a new `paidSetting=1` marker (`paid = unpaid !== 'on'`), beside the unchanged `payrollImpact=1` card. Paid
+  still drives unpaid-day counting in payroll (core/payroll.ts `unpaidDaysByEmployment`).
+- Application Timing lost the two custom message boxes (backdating, advance notice). The submit and edit guards pass no
+  custom text to `LeaveBackdatingNotAllowedError` / `LeaveAdvanceNoticeRequiredError`, so employees see the standard
+  message; the action forwards those message keys only when a form carries the field, so stored JSONB is kept.
+  The minimum-days message and the apply-time notice (F29) are unchanged.
+- The entitlement table form hides Effective from behind "Schedule for a later date"; the hidden `validFrom` keeps
+  posting today on create and the version's own date on edit.
+- Header: Delete and Copy on every type, no Archive button. Delete on a type with records opens the archive pre-check
+  worded as a delete and posts the existing archive action (history kept); without records it deletes as before.
+
+## Amendment 2026-12-23 — no steps inside any tab; rules edited on Leave Policy (board 69d66f90, Stage 1)
+
+Owner-approved plan revision 2, with the owner's decisions D1–D4: screens only (no figure changes, no migration, no
+setting added, removed, duplicated or stored differently; none of the moved settings is dated).
+
+- No tab has step buttons. Leave Type and Leave Policy are each one scrolling page, their sections one below the other
+  under plain headings. Leave Type: Basic Information (Name, Code, and the "Keep this type's name from the AI" line under
+  Name, D1), Visual Appearance, Who is eligible, Who approves it (D2). Leave Policy: Leave Cycle, Earning Method with
+  Entitlement Rounding, Carry Forward, the entitlement tables, the balance rules, the application rules (Application
+  Limits, Duration Calculation, Application Timing, Application Fields, then the others), and Review & Activate last.
+  Payroll Impact keeps its own tab as a32e894e built it (D3); the "+ Add New Leave" set-up keeps its three steps (D4).
+- The Leave Cycle and the rule sections are edited on Leave Policy (they had moved to the Leave Type tab's first step in
+  0a9934e0 / 5bd47b9c). Every card kept its form, tri-state marker and writer; the read-only copies on Leave Policy and
+  their "Edit in Step 1" links are gone.
+- One Save per tab. The tab's bar sends every changed card on the tab to `saveLeaveTypeTabAction` in one call and
+  `saveLeaveTypeTab` applies them through the same services in ONE transaction: if any card is refused nothing on the tab
+  is saved and that card is outlined. Leave Policy's Save is `tab: 'policy'`; the entitlement table overlap check runs
+  when its batch holds an earning (rules) or default-table card (`'entitlement'` is still accepted from an old page). The
+  card bound `LEAVE_TYPE_TAB_MAX_CARDS` is 20, the number of card forms the Leave Policy page draws. Name and Code (and
+  Unpaid leave on Payroll Impact) still ask "Save changes?"; Discard asks "Discard your changes on this tab?".
+- The unsaved and failed dots moved from the step buttons to the section headings (the panel works out the section of
+  each changed or refused card from `data-step-section`).
+- Links: the step keys remain as section keys (`identity`, `eligibility`, `approvers`, `entitlement`, `application`,
+  `review`) plus the places inside Leave Policy a Fix link opens (`cycle`, `earning`, `carry`, `tables`, `balance`,
+  `applicationLimits`), each an anchor `section-<key>-<leaveTypeId>`. Review & Activate's Fix and Edit links open their
+  place on the same page without reloading and unfold it; tables and assignment findings keep their tab links. An old
+  `?openStep=` address on the tab that no longer draws that section is redirected to the tab that does (same leave type)
+  and scrolls there. The remembered step (`leaveTypeCards:<id>` activeTab / policyTab) is no longer read or written.
+- Permissions unchanged: both pages and the save action run `requireAdmin()` as before; no route was added.
+
+## Amendment 2026-12-23 — a list, and one screen per leave type (board a32e894e, revision 4)
+
+Owner-approved plan revision 4. What is inside the five tabs did not change. The delete rule behind the new Delete button
+is its own decision: [2026-12-23-leave-type-delete-rule](2026-12-23-leave-type-delete-rule.md).
+
+- One address, two screens. `/admin/leave-config/types` without a leave type is the full-page list: active leave types
+  A–Z, then inactive ones A–Z, each with its Status switch, Edit, Duplicate and Delete. The rail beside the tabs, its
+  fold, its separate removed list and the panels of every other leave type are gone (`components/leave-type-workspace.tsx`).
+- `?leaveType=<id>` names the leave type on all five tabs. Basic Information, Leave Policy and Payroll Impact draw that
+  one leave type; Entitlement Table and Employee Assignment keep their all-types view when the address names none. One
+  server component draws the header on every tab (`types/leave-type-screen-header.tsx`), with the leave type's name as
+  the heading. An id that no longer exists is the list with one line that says so.
+- Older addresses keep working. `#type-<id>` never reaches the server, so the list reads it in the browser and replaces
+  the address once (`leaveTypeForwardHref`); `?openType=`, `?duplicate=`, `?editRule=` and `?openStep=` are answered on
+  the server. Every save returns to the leave type by its id in the query.
+- The list reads its own rows only. What a prompt needs (waiting applications, the delete rule) is asked for one leave
+  type when the prompt opens (`types/leave-type-check-actions.ts`). The budgets are in
+  `test/a32e894e-leave-type-screens-read-budget.test.ts`.
+- One read budget goes up. Employee Assignment opened for one leave type now draws the shared header, which reads that
+  leave type by its id (one transaction, also used for the browser title): 18 transactions and 48 statements become 19 and
+  51 (`test/leave-configuration-9fc1a7ab.test.ts`). The read does not grow with companies or employees.
+- One set of controls is drawn in both places (`types/leave-type-controls.tsx`). A row that was switched stays where it
+  is until the list is filtered or opened again, so nothing moves under the pointer. `DeleteConfirm` and `NoticeDialog`
+  are shared parts, used by this delete only for now.
+- The unsaved-changes question moved from the workspace to the screen (`components/leave-type-unsaved-guard.tsx`) and now
+  also covers the back link and the browser's Back button.
+- Permissions unchanged: `requireAdmin()` on both screens, the two checks and every action. No route was added.

@@ -15,7 +15,7 @@ export async function confirmLeaveApplyProposalAction(input: { proposal: unknown
   let session: Awaited<ReturnType<typeof authenticateOwnLeaveBrowserSession>>;
   try { session = await authenticateOwnLeaveBrowserSession(); } catch { return { kind: 'refused', reason: 'unavailable' }; }
   const result = await confirmLeaveApplyProposal(session.ctx, { proposal: input?.proposal, confirm: input?.confirm }, session.locale);
-  if (result.kind === 'submitted') { revalidatePath('/leave'); revalidatePath('/leave/history'); }
+  if (result.kind === 'submitted') revalidatePath('/leave');
   return result;
 }
 

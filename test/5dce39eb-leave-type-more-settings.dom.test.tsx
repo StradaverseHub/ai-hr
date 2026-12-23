@@ -5,12 +5,13 @@
  *   · "Reason for change" and "Leave Unit" are gone, and the identity save posts neither the reason nor the
  *     `leaveUnit=1` marker — so saving an Hour type's details keeps it Hour (what the action then stores is pinned
  *     in test/5dce39eb-leave-type-identity-save.test.ts);
- *   · "Keep this type's name from the AI" sits in one "More settings" section at the bottom of the tab, CLOSED by
- *     default. bcf3c0ce removed the section's other two settings (Employee Tab Placement and Employee Leave View
- *     Configuration) and Employee Visibility above it, so the AI box is the section's only form;
+ *   · "Keep this type's name from the AI" sat in one "More settings" section at the bottom of the tab. 808b50ea
+ *     (owner decision 21 Dec 2026) REMOVED that section: the AI box is one line under Name in Basic Information,
+ *     still in its OWN card form (the box joins it through the HTML `form` attribute), so the details card never
+ *     posts the mark;
  *   · it keeps its own form and marker, and still posts what it posted before — since 3ac01b97 through the tab's one
  *     save bar, which sends only the cards that changed and asks "Save changes?" only for Name, Code and Paid;
- *   · the other tab-1 settings (leave cycle, payroll) stay outside the section.
+ *   · the other tab-1 settings (leave cycle, payroll) keep their own forms.
  *
  * Mounted under the SHIPPING catalogues of all six locales with next-intl's onError collected, so a missing message
  * fails here. Fictional data only.
@@ -61,10 +62,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     description: 'Hourly release for evening classes (fictional).',
     paid: true,
     aiSensitive: true,
-    archived: false,
-    inUse: true,
-    cascadeApprovalRules: [],
-    cascadeBalanceSourceOf: [],
     eligibility: null,
     durations: null,
     requiresDocument: false,
@@ -124,8 +121,6 @@ function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab =
         balanceSourceOptions={[]}
         openTab="identity"
         updateTypeAction={noop}
-        archiveTypeAction={noop}
-        deleteTypeAction={noop}
         setTypeRulesAction={noop}
         saveTabAction={saveTab}
       />
@@ -134,8 +129,8 @@ function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab =
   return { view, errors };
 }
 
-const moreSettings = (container: HTMLElement) =>
-  container.querySelector('details[data-testid="more-settings"]') as HTMLDetailsElement;
+/** 808b50ea — the AI box drawn under Name; it posts with its own card through the HTML `form` attribute. */
+const aiBox = (container: HTMLElement) => container.querySelector('input[type="checkbox"][name="aiSensitive"]') as HTMLInputElement;
 const formWithMarker = (container: HTMLElement, marker: string) =>
   container.querySelector(`input[type="hidden"][name="${marker}"][value="1"]`)?.closest('form') as HTMLFormElement;
 /** 3ac01b97 — the tab's one Save, in the bar at the bottom of the tab. */
@@ -155,22 +150,27 @@ async function pressSave(user: ReturnType<typeof userEvent.setup>) {
   await user.click(barSave());
 }
 
-describe('5dce39eb + bcf3c0ce · More settings, closed by default, in every locale', () => {
-  it.each(LOCALES)('%s — one closed section holding only the AI box; no placement, view configuration or visibility', (loc) => {
+describe('808b50ea (was 5dce39eb + bcf3c0ce) · no More settings; the AI box is one line under Name, in every locale', () => {
+  it.each(LOCALES)('%s — no More settings section; the AI box under Name posts with its own card; no placement, view configuration or visibility', (loc) => {
     const { view, errors } = mount(loc, typeData());
     const m = M(loc);
-    const section = moreSettings(view.container);
-    expect(section, 'the More settings section is on tab 1').not.toBeNull();
-    expect(section.open, 'closed by default').toBe(false);
-    expect(section.hasAttribute('open')).toBe(false);
-    const summary = section.querySelector('summary')!;
-    expect(summary.textContent).toContain(m.leaveConfigTypes.moreSettings.title);
-    expect(section.textContent).toContain(m.leaveConfigTypes.moreSettings.hint);
+    expect(view.container.querySelector('[data-testid="more-settings"]'), 'More settings is gone').toBeNull();
+    // Its heading and hint are retired in place in the catalogues and render nowhere.
+    expect(view.container.textContent).not.toContain(m.leaveConfigTypes.moreSettings.title);
+    expect(view.container.textContent).not.toContain(m.leaveConfigTypes.moreSettings.hint);
     const ai = formWithMarker(view.container, 'aiSensitivity');
     expect(ai, 'aiSensitivity form rendered').toBeTruthy();
-    expect(section.contains(ai), 'the AI box lives inside More settings').toBe(true);
-    expect(section.querySelectorAll('form'), 'the AI box is the section\'s only form').toHaveLength(1);
-    expect(section.textContent).toContain(m.leave.aiSensitiveLabel);
+    const box = aiBox(view.container);
+    expect(box.form, 'the box posts with the AI card').toBe(ai);
+    // Drawn inside Basic Information, after Name and before Description.
+    const basic = view.container.querySelector('[data-testid="step1-basic-info"]') as HTMLElement;
+    expect(basic.contains(box)).toBe(true);
+    const nameInput = basic.querySelector('input[name="name"]')!;
+    expect(nameInput.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING, 'the box comes after Name').toBeTruthy();
+    const line = view.container.querySelector('[data-testid="ai-sensitive-line"]') as HTMLElement;
+    expect(line.textContent).toContain(m.leave.aiSensitiveLabel);
+    expect(line.textContent).toContain(m.leave.aiSensitiveHelp);
+    expect(view.container.querySelectorAll('input[name="aiSensitive"]'), 'one box on the tab').toHaveLength(1);
     // bcf3c0ce — the three employee display settings are gone from the whole tab.
     for (const marker of ['placement', 'essView', 'formula', 'visibility']) {
       expect(formWithMarker(view.container, marker), `${marker} form is gone`).toBeFalsy();
@@ -185,15 +185,16 @@ describe('5dce39eb + bcf3c0ce · More settings, closed by default, in every loca
     const note = screen.getByTestId('employee-access-note');
     expect(note.textContent).toBe(m.leaveConfigTypes.employeeAccessNote);
     expect(m.leaveConfigTypes.employeeAccessNote.trim()).not.toBe('');
-    expect(section.contains(note)).toBe(false);
-    // The other tab-1 settings stay where they were, outside the section.
-    for (const marker of ['identity', 'yearCycle', 'payrollImpact']) {
+    // a32e894e Stage 1 — the payroll card left tab 1 for the Payroll Impact tab, which is not drawn until opened.
+    expect(formWithMarker(view.container, 'payrollImpact'), 'payroll card is on Payroll Impact').toBeFalsy();
+    // The other tab-1 settings keep their own forms; none of them carries the AI box. 69d66f90 — the Leave Cycle is on
+    // Leave Policy now, so the identity card is the one left here.
+    expect(formWithMarker(view.container, 'yearCycle'), 'the Leave Cycle is on Leave Policy').toBeFalsy();
+    for (const marker of ['identity']) {
       const form = formWithMarker(view.container, marker);
       expect(form, `${marker} form rendered`).toBeTruthy();
-      expect(section.contains(form), `${marker} stays outside More settings`).toBe(false);
+      expect(new FormData(form).has('aiSensitive'), `${marker} never posts the AI box`).toBe(false);
     }
-    // More settings is the last thing on the tab.
-    expect(tab.lastElementChild).toBe(section);
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
@@ -228,7 +229,8 @@ describe('5dce39eb · Reason for change and Leave Unit are gone', () => {
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     const [fd] = sentForms(action);
     expect([...fd.keys()].sort()).toEqual(
-      ['code', 'color', 'description', 'icon', 'id', 'identity', 'name', 'paid', 'visual'].sort(),
+      // a32e894e Stage 1 — Description and Paid are no longer posted by this card.
+      ['code', 'color', 'icon', 'id', 'identity', 'name', 'visual'].sort(),
     );
     expect(fd.get('name')).toBe('Exam Release');
     expect(fd.has('leaveUnit')).toBe(false);
@@ -237,33 +239,37 @@ describe('5dce39eb · Reason for change and Leave Unit are gone', () => {
   });
 });
 
-describe('5dce39eb · the AI box under More settings posts what it posted before (through the tab bar since 3ac01b97)', () => {
+describe('5dce39eb → 808b50ea · the AI box (now under Name) posts what it posted before (through the tab bar since 3ac01b97)', () => {
   it('the AI box posts aiSensitivity=1, and nothing from the identity form', async () => {
     const user = userEvent.setup();
     const action = saveSpy();
     const { view } = mount('en', typeData(), action);
-    const form = formWithMarker(view.container, 'aiSensitivity');
-    await user.click(within(form).getByRole('checkbox', { name: M('en').leave.aiSensitiveLabel, hidden: true }));
+    await user.click(aiBox(view.container));
     await pressSave(user);
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     const [fd] = sentForms(action);
     expect([...fd.keys()].sort()).toEqual(['aiSensitivity', 'id', 'name']);
   });
 
-  it('changing the payroll card and the AI box sends both in one save, in screen order, and nothing else', async () => {
+  // a32e894e Stage 1 — the payroll card this case used left tab 1 (Payroll Impact), so the second card is the identity
+  // card: a Name change and the AI box go in one save, in screen order, and nothing else.
+  it('changing the Name and the AI box sends both in one save, in screen order, and nothing else', async () => {
     const user = userEvent.setup();
     const action = saveSpy();
     const { view } = mount('en', typeData(), action);
-    await user.click(
-      within(formWithMarker(view.container, 'payrollImpact')).getByRole('checkbox', { name: M('en').leave.sendToPayrollLabel, hidden: true }),
-    );
-    await user.click(
-      within(formWithMarker(view.container, 'aiSensitivity')).getByRole('checkbox', { name: M('en').leave.aiSensitiveLabel, hidden: true }),
-    );
+    const m = M('en').leave;
+    const identity = formWithMarker(view.container, 'identity');
+    const ai = formWithMarker(view.container, 'aiSensitivity');
+    const nameInput = within(identity).getByRole('textbox', { name: m.nameLabel }) as HTMLInputElement;
+    await user.type(nameInput, ' Plus');
+    await user.click(aiBox(view.container));
     await waitFor(() => expect(screen.getByTestId('tab-save-bar').textContent).toContain('2 cards changed'));
     await pressSave(user);
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: m.saveConfirmConfirm }));
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     const sent = sentForms(action);
-    expect(sent.map((fd) => (fd.has('aiSensitivity') ? 'ai' : fd.has('payrollImpact') ? 'payroll' : 'other'))).toEqual(['payroll', 'ai']);
+    const expected = identity.compareDocumentPosition(ai) & Node.DOCUMENT_POSITION_FOLLOWING ? ['identity', 'ai'] : ['ai', 'identity'];
+    expect(sent.map((fd) => (fd.has('aiSensitivity') ? 'ai' : fd.has('identity') ? 'identity' : 'other'))).toEqual(expected);
   });
 });

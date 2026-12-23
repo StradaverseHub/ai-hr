@@ -19,7 +19,8 @@
  *
  * WHAT IS PRINTED IS WHAT IS STORED. Every figure comes from the `employee_tp3` row; the structure, the
  * wording and the annual limits come from the country pack catalogue, whose Section D IS the TP1's item
- * list. Nothing is computed here — the derived accumulator seed the SCREEN shows is deliberately NOT on
+ * list. The form is the one the RECORD names (07fa93d7): a 2026 record prints the 2026 items, numbers and limits for
+ * good, whatever year is current. Nothing is computed here — the derived accumulator seed the SCREEN shows is deliberately NOT on
  * the document, because it is our arithmetic and not a box the agency's form has.
  *
  * THE LANGUAGE OF THE DOCUMENT, NOT OF THE VIEWER — the same guard the TP1 and EA routes carry, and for
@@ -36,11 +37,9 @@ import { listEmployees } from '@/core/read';
 import {
   getTp3ForPersonYear,
   getTp3Identity,
+  tp3CatalogueFor,
+  tp3CatalogueOf,
   tp3LineNumber,
-  TP3_FORM_CODE,
-  TP3_MAX_EMPLOYERS,
-  TP3_SECTION_C,
-  TP3_SECTION_D,
 } from '@/packs/payroll/service';
 import type { Tp1ItemAmounts } from '@/db/schema';
 import { renderTp3Pdf, type Tp3PdfItem } from '@/lib/tp3-pdf';
@@ -79,14 +78,16 @@ export async function GET(req: Request) {
   ]);
   if (!record) return notFound();
 
-  const payload = record.payload?.form === 'tp3-2026' ? record.payload : null;
+  const own = tp3CatalogueOf(record.payload);
+  const form = own ?? tp3CatalogueFor(record.assessmentYear);
+  const payload = own ? record.payload : null;
   // Null, not zero: an unfilled box prints EMPTY. A printed 0.00 asserts "this money does not exist",
   // which on a PREVIOUS employer's figures is a statement nobody here is in a position to make.
   const figure = (v: unknown): number | null => (v == null || v === 0 ? null : Number(v));
   const entry = (group: 'sectionC' | 'sectionD', code: string): Tp1ItemAmounts | undefined =>
     payload ? payload[group][code] : undefined;
 
-  const sectionC: Tp3PdfItem[] = TP3_SECTION_C.map((line, i) => {
+  const sectionC: Tp3PdfItem[] = form.sectionC.map((line, i) => {
     const stored = entry('sectionC', line.code);
     return {
       label: `C${i + 1}`,
@@ -111,20 +112,20 @@ export async function GET(req: Request) {
     };
   });
 
-  const sectionD: Tp3PdfItem[] = TP3_SECTION_D.map((item) => {
+  const sectionD: Tp3PdfItem[] = form.sectionD.map((item) => {
     const stored = entry('sectionD', item.code);
     return {
       // THE FORM'S OWN NUMBERING, derived from the shared schedule's order — the TP1 prints these items
-      // as C1–C17 and the TP3 as D1–D17, and `tp3LineNumber` is the whole of the difference.
-      label: `D${tp3LineNumber(item.code) ?? '?'}`,
-      description: t(`items.${item.code}.label`),
+      // as C1, C2, … and the TP3 as D1, D2, …, and `tp3LineNumber` is the whole of the difference.
+      label: `D${tp3LineNumber(form.sectionD, item.code) ?? '?'}`,
+      description: t(`${form.labels}.${item.code}.label`),
       limit: item.limit,
       amount: figure(stored?.amount),
       frequency: item.frequency ? t(`frequency.${item.frequency}`) : null,
       perSubLimit: item.perSubLimit,
       subItems: item.subItems.map((sub) => ({
         code: sub.code,
-        description: t(`items.${item.code}.sub.${sub.code}`),
+        description: t(`${form.labels}.${item.code}.sub.${sub.code}`),
         limit: sub.limit,
         amount: figure(stored?.subItems?.[sub.code]),
         frequency: sub.frequency ? t(`frequency.${sub.frequency}`) : null,
@@ -133,10 +134,10 @@ export async function GET(req: Request) {
   });
 
   const bytes = await renderTp3Pdf({
-    formCode: TP3_FORM_CODE,
+    formCode: form.formCode,
     deductionMonth: record.deductionMonth,
     deductionYear: record.assessmentYear,
-    employerSlots: TP3_MAX_EMPLOYERS,
+    employerSlots: form.maxEmployers,
     employers: record.previousEmployers,
     employerFootnote: t('tp3.sectionAFootnote'),
     employee: identity.employee,
@@ -170,7 +171,7 @@ export async function GET(req: Request) {
     },
     // The provenance band. Stated in the reader's own language and in English, because this claim — that
     // the page is OUR rendering and not the agency's own — is the one a reader must not take on trust.
-    provenance: [t('tp3.pdfProvenanceMs'), t('tp3.pdfProvenanceEn')],
+    provenance: [t('tp3.pdfProvenanceMs'), t('tp3.pdfProvenanceEn', { edition: form.edition })],
   });
 
   const fname = `tp3-${year}-${emp.name}`.replace(/[^a-zA-Z0-9._-]+/g, '-');

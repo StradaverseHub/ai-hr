@@ -11,6 +11,8 @@ import { Button, ErrorBanner, inputCls, tableWrapCls, thCls, theadCls, tbodyCls 
 import { fmtMin } from './attendance-format';
 
 type Props={data:AttendanceDayEditorData;employmentId:string;date:string};
+/** The leave durations leave.duration names. b19e17cd: the edge date of a half-day-edge leave reads as its half. */
+const LEAVE_DURATIONS:ReadonlySet<string>=new Set(['full_day','half_day_am','half_day_pm','hourly']);
 function Context({data,employmentId,date,children}:{data:AttendanceDayEditorData;employmentId:string;date:string;children?:ReactNode}){
   return <><input type="hidden" name="employmentId" value={employmentId}/><input type="hidden" name="date" value={date}/><input type="hidden" name="baseline" value={data.baseline}/>{children}</>;
 }
@@ -34,7 +36,7 @@ export function AttendanceDateSchedule(props:Props){
   </Dialog.Root>;
 }
 function AttendanceDateScheduleForm({data,employmentId,date,onSaved,onCancel,onPending}:Props&{onSaved:()=>void;onCancel:()=>void;onPending:(pending:boolean)=>void}){
-  const t=useTranslations('attendance.dayEdit'),router=useRouter();
+  const t=useTranslations('attendance.dayEdit'),tLeave=useTranslations('leave'),router=useRouter();
   const [shift,setShift]=useState(data.shiftId??''),[kind,setKind]=useState(data.dayKind??''),[error,setError]=useState(''),[saved,setSaved]=useState(false),[pending,start]=useTransition();
   const disabled=data.closed||data.self||pending;
   const submit=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();const fd=new FormData(e.currentTarget);onPending(true);start(async()=>{try{setError('');setSaved(false);const r=await saveAttendanceDayScheduleAction(fd);if(r.ok){setSaved(true);toast.success(t('saved'));router.refresh();onSaved();}else setError(r.message);}catch{setError(t('saveFailed'));}finally{onPending(false);}});};
@@ -46,7 +48,7 @@ function AttendanceDateScheduleForm({data,employmentId,date,onSaved,onCancel,onP
       {data.shifts.map(s=><option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select></label>
       <label className="space-y-1 text-sm"><span className="block">{t('dayType')}</span><select name="dayKind" value={kind} className={inputCls} disabled={disabled||data.leave.length>0} onChange={e=>{setSaved(false);setKind(e.target.value);}}>
         <option value="">{t('automaticSchedule')}</option>{(['workday','off_day','rest_day','holiday'] as const).map(k=><option key={k} value={k}>{t(`kind.${k}`)}</option>)}</select></label></div>
-    {data.leave.length>0&&<><input type="hidden" name="dayKind" value={data.dayKind??''}/><p className="rounded-md bg-muted p-3 text-sm">{t('onLeave')}: {data.leave.map(l=>`${l.name} (${l.duration})`).join(', ')} · <a className="text-primary underline" href={`/admin/personnel/${employmentId}?tab=leave`}>{t('manageLeave')}</a><span className="mt-1 block text-muted-foreground">{t('leaveOwner')}</span></p></>}
+    {data.leave.length>0&&<><input type="hidden" name="dayKind" value={data.dayKind??''}/><p className="rounded-md bg-muted p-3 text-sm">{t('onLeave')}: {data.leave.map(l=>`${l.name} (${LEAVE_DURATIONS.has(l.duration)?tLeave(`duration.${l.duration}`):l.duration})`).join(', ')} · <a className="text-primary underline" href={`/admin/personnel/${employmentId}?tab=leave`}>{t('manageLeave')}</a><span className="mt-1 block text-muted-foreground">{t('leaveOwner')}</span></p></>}
     <p className="text-xs text-muted-foreground">{t('beforeAfter',{before:`${data.schedule.shiftCode??'—'} · ${t(`kind.${data.schedule.dayKind}`)}`,after:`${selected?.code??(shift?data.schedule.shiftCode:t('automaticSchedule'))} · ${kind?t(`kind.${kind}`):t('automaticSchedule')}`})}</p>
     <SaveFields data={data} disabled={disabled}/><ErrorBanner message={error}/>{saved&&<p role="status" className="text-sm text-emerald-700">{t('saved')}</p>}
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{t('dateOnly')}</p><div className="flex gap-2"><Button aria-busy={pending} type="button" variant="outline" disabled={pending} onClick={onCancel}>{t('cancel')}</Button><Button type="submit" disabled={disabled}>{t('saveSchedule')}</Button></div></div>

@@ -4,10 +4,11 @@ import type {LeaveCreditClaimReviewAction} from '@/lib/leave-credit-claim-review
 
 import { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { btnPrimary } from '../ui';
 import { Combobox } from '../ui/combobox';
 import type { ExtendedHoursTiers } from '@/lib/extended-hours';
+import { hrGrantExpiry } from '@/lib/replacement-credit-expiry';
 import { LeaveCreditRequestTable, type LeaveCreditDayFacts, type LeaveCreditLeaveTypeView } from './leave-credit-request-table';
 
 type Action = (fd: FormData) => void | Promise<void>;
@@ -22,8 +23,21 @@ export type LeaveCreditGrantContextView = {
   ordinaryDayAllowed: boolean;
   policyEnabled: boolean;
   firstSchedule: boolean;
+  /** cc6006e7 · no current salary on record: the grant is refused until HR adds it. */
+  salaryMissing?: boolean;
   allowFirstSchedule: boolean;
   ownRecord: boolean;
+  /** 29246f3d stage 2, owner option (a) · the company's expiry rule (core/toil.ts `leaveCreditGrantContextTx`), for
+   *  the per-row "already past its expiry" warning. Absent or null: no warning. */
+  expiry?: {
+    basis: 'approval_date' | 'worked_date' | 'applied_date';
+    unit: 'days' | 'months' | 'fixed_date';
+    days: number;
+    months: number;
+    /** cc6006e7 stage 3 · the fixed calendar date, null with the other units. */
+    fixedMonth?: number | null;
+    fixedDay?: number | null;
+  } | null;
 };
 
 /**
@@ -40,7 +54,8 @@ export type LeaveCreditGrantContextView = {
  * per employee so no fact, row or credit from one person is ever shown against another), that employee's own
  * company tiers fetched after the pick, ⚠️ a per-row note when the date already has overtime recorded (it will
  * not also be paid once credited), "Add credit" for "Send to manager", and the shell's refusals: HR's own
- * record, the company policy switched off, and a First-Schedule employee whose company does not allow it.
+ * record, the company policy switched off, an employee with no salary on record (cc6006e7), and a First-Schedule employee
+ * whose company does not allow it.
  *
  * RETIRED, NOT DELETED (CLAUDE.md §8): the old dialog's `admin.leaveCredit.add.*` keys this form does not render
  * — `description`, `leaveType`, `dateWorked`, `credit`, `expiry`, `expiryHint`, `remarks`, `remarksPlaceholder`,
@@ -70,6 +85,7 @@ export function LeaveCreditGrantDialog({
   claimReviewAction?:LeaveCreditClaimReviewAction;
 }) {
   const t = useTranslations('admin.leaveCredit');
+  const format = useFormatter();
   const [open, setOpen] = useState(false);
   const [employmentId, setEmploymentId] = useState('');
   const [context, setContext] = useState<LeaveCreditGrantContextView | null>(null);
@@ -106,9 +122,11 @@ export function LeaveCreditGrantDialog({
         ? t('add.ownRecord')
         : !context.policyEnabled
           ? t('add.policyOff')
-          : fsBlocked
-            ? t('add.firstScheduleBlocked')
-            : null;
+          : context.salaryMissing
+            ? t('add.salaryMissing')
+            : fsBlocked
+              ? t('add.firstScheduleBlocked')
+              : null;
 
   const picker = (
     <div className="mt-3 max-w-md space-y-1" data-testid="leave-credit-employee-picker">
@@ -193,6 +211,27 @@ export function LeaveCreditGrantDialog({
               pickEmployeeFirst: t('add.pickEmployeeFirst'),
               alreadyCredited: t('add.alreadyCredited'),
               overtimeNote: (minutes) => t('add.overtime', { hours: Math.round((minutes / 60) * 100) / 100 }),
+              // 29246f3d stage 2, owner option (a): the same arithmetic the grant freezes (lib/replacement-credit-expiry),
+              // re-run for each row's date as HR types it. A warning only; the save still grants the credit.
+              expiredNote: (workedDate) => {
+                const rule = context?.expiry;
+                if (!rule || !/^\d{4}-\d{2}-\d{2}$/.test(workedDate)) return null;
+                const { expiresOn, expired } = hrGrantExpiry(
+                  {
+                    expiryBasis: rule.basis,
+                    expiryUnit: rule.unit,
+                    expiryDays: rule.days,
+                    expiryMonths: rule.months,
+                    expiryFixedMonth: rule.fixedMonth,
+                    expiryFixedDay: rule.fixedDay,
+                  },
+                  workedDate,
+                  today,
+                );
+                if (!expired) return null;
+                const date = format.dateTime(new Date(`${expiresOn}T00:00:00Z`), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+                return t('add.expiredOnGrant', { date });
+              },
               blocked: refusal != null,
             }}
           />

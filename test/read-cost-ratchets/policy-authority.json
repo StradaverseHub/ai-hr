@@ -170,7 +170,6 @@
  "public.employee_loan | employee_loan_rls | app.can_admin_employment",
  "public.employee_qualification | profile_direct_qualification_insert | app.profile_direct_subject",
  "public.employee_qualification | profile_direct_qualification_update | app.profile_direct_subject",
- "public.employee_statutory_my | employee_statutory_my_rls | app.can_see_person",
  "public.employee_statutory_my | employee_statutory_my_rls | app.is_self_person",
  "public.employee_statutory_my | profile_direct_statutory_insert | app.profile_direct_person",
  "public.employee_statutory_my | profile_direct_statutory_update | app.profile_direct_person",
@@ -845,6 +844,5 @@
  "public.toil_accrual | toil_accrual_rls | app.can_admin_employment",
  "public.toil_accrual | toil_accrual_rls | app.can_see_employment",
  "public.toil_accrual | toil_accrual_rls | app.is_self_person",
- "public.tp1_relief | tp1_relief_rls | app.can_see_person",
  "public.travel_request | travel_request_rls | app.can_see_employment"
 ]

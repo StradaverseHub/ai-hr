@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/authz';
+import { publicErrorMessage } from '@/lib/public-error';
 import { parseCsvRecords } from '@/lib/csv';
 import { requireLeaveImportHeaders } from '@/lib/leave-data-import';
 import {
@@ -17,7 +18,7 @@ import type {
 } from '@/lib/leave-bf-import-schema';
 
 /**
- * db55d08a (r369) — the three server actions behind Leave B/F Data Import.
+ * db55d08a (r369) — the three server actions behind Leave B/F Data Import (623cd002: Import Carry Forward).
  *
  * Both import actions receive plain CSV TEXT, never a workbook: the .xlsx is decoded IN THE BROWSER by
  * `lib/import-file.ts` (the repo's single decode path) into exactly the text a paste would have produced, so
@@ -72,12 +73,19 @@ export async function commitLeaveBfImportAction(
  * It revalidates the same surfaces a commit does, because a rollback moves exactly the same figures in the
  * opposite direction. The one that is easy to forget is `/me`: the employee's own Leave Balance is the
  * screen the reporter's go-live spot-check compares against Employee Balances.
+ *
+ * A refusal is RETURNED, not thrown: a production build replaces a thrown action's message with a generic one,
+ * and the reader has to learn why nothing was rolled back and who can do it.
  */
-export async function reverseLeaveBfImportAction(runId: string): Promise<{ reversed: number }> {
+export async function reverseLeaveBfImportAction(runId: string): Promise<{ reversed: number } | { error: string }> {
   const s = await requireAdmin();
-  const out = await reverseLeaveBfImportRun(s, { runId });
-  revalidateBfSurfaces();
-  return out;
+  try {
+    const out = await reverseLeaveBfImportRun(s, { runId });
+    revalidateBfSurfaces();
+    return out;
+  } catch (e) {
+    return { error: publicErrorMessage(e) };
+  }
 }
 
 /**
@@ -88,8 +96,8 @@ export async function reverseLeaveBfImportAction(runId: string): Promise<{ rever
  */
 function revalidateBfSurfaces(): void {
   // The import log lives on this page and is server-rendered, so it must be re-read after a write.
+  // 623cd002 — Import Carry Forward is its own page again; Import Leave History no longer shows these runs.
   revalidatePath('/admin/leave-config/bf-import');
-  revalidatePath('/admin/leave-config/data-import');
   // The balance surfaces. Employee Balances is the tab whose Brought Forward / B/F Forfeited columns move.
   revalidatePath('/leave/employee-balances');
   revalidatePath('/me');

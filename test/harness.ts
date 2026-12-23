@@ -129,7 +129,8 @@ const ALL_TABLES = [
   // above: a leaked period would answer "which shift was this person on" for a LATER test file's employment
   // and silently re-measure its attendance against a shift that file never created.
   'employment_shift_arrangement',
-  'toil_policy', 'toil_accrual', 'location',
+  // cc6006e7 (10570) — toil_request_member cascades from its policy, listed explicitly per the convention above.
+  'toil_request_member', 'toil_policy', 'toil_accrual', 'location',
   'clocking_location', 'employee_clocking_location',
   // 5249d43f — registered clocking devices: truncate between test files (the global unique token index
   // means a leaked row can't collide, but a surviving device would make a later gate test false-green).
@@ -153,10 +154,28 @@ const ALL_TABLES = [
   // 6e7d2d2f (10180) — Payroll Transaction Submission: grants, reviewers, submissions and their children, listed explicitly.
   'payroll_txn_submission_action', 'payroll_txn_submission_attachment', 'payroll_txn_submission_line_version', 'payroll_txn_submission_line',
   'payroll_txn_submission', 'payroll_txn_submitter_pay_item', 'payroll_txn_submitter_grant', 'payroll_txn_submission_reviewer',
+  // 6e7d2d2f (10480) — the configurations that give access, and which of them a submission was sent under.
+  'payroll_txn_submission_check_line', 'payroll_txn_submission_check',
+  'payroll_txn_submission_config_use', 'payroll_txn_submission_config_pay_item', 'payroll_txn_submission_config_master', 'payroll_txn_submission_config',
   // 6e7d2d2f (10210) — a company's monthly cut-off day for Transaction Submissions.
   'payroll_txn_submission_setting',
   // AI-native P1-6 (10270) — an AI Centre team's autonomy choice and its people.
   'ai_team_setting', 'ai_team_member',
+  // AI-native P1-7 (10280) — a team's standard time per kind of work.
+  'ai_team_standard_time',
+  // AI-native P4-3 (10500) — a customer's own teams.
+  'ai_own_team',
+  // 7ee0135e Stage 2 (10330) — the entitlement tables a Job Grade period had as it ended.
+  'benefit_period_snapshot',
+  // 94b2edd0 (10440) — the overtime rules check, its rows and reasons, and the switch.
+  'overtime_rules_switch', 'overtime_rules_comparison_group_acceptance', 'overtime_rules_comparison_acceptance', 'overtime_rules_comparison_amount', 'overtime_rules_comparison_line',
+  'overtime_rules_comparison',
+  // cd72cebb (10460) — a shift's Auto Pre-Planned Overtime revisions, listed explicitly.
+  'shift_auto_overtime',
+  'shift_auto_overtime_run',
+  // cd72cebb (10470) — the check before a shift's overtime windows end, listed explicitly.
+  'shift_ot_window_comparison', 'shift_ot_window_comparison_company', 'shift_ot_window_comparison_line',
+  'shift_ot_window_comparison_acceptance', 'shift_ot_window_comparison_company_acceptance',
   'tp1_relief', 'employee_tp3_draft',
   'employee_dependent',
   // 23ad620e — emergency-contact register: a leaked live 'primary' row would trip the partial unique

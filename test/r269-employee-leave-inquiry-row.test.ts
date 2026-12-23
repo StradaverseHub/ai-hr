@@ -256,7 +256,8 @@ describe('5ca446db — six rows in the Leave Config fly-out, the new one last', 
     // approved move of a surface it never owned. The three surfaces r269 actually reasoned about are
     // still pinned, and the card's new home is asserted instead, so this cannot go green on a page that
     // simply lost it.
-    for (const kept of ['<LeaveConfigMap current="leaveTypes"', '<EntitlementTablesBlock', '<LeaveTypeWorkspace'])
+    // a32e894e revision 4 — the page is one leave type's screen (or the list): its header carries the tab row now.
+    for (const kept of ['<LeaveTypeScreenHeader', '<EntitlementTablesBlock', '<LeaveTypeTabs'])
       expect(src, kept).toContain(kept);
     expect(read('app/admin/leave-config/balance-health/page.tsx')).toContain('<LeaveConfigHealthCard');
   });
@@ -284,7 +285,7 @@ describe('5ca446db — the sidebar lights the new row on both inquiry screens, a
     // one lights" trivially true.
     expect(ALL_ROWS.length).toBeGreaterThan(10);
     // r389 — `leave:leaveCreditHistory` joined the names: the My Leave node's third row, at /leave/credit.
-    for (const key of ['leave:employeeLeaveInquiry', 'leave:teamLeaveTracker', 'leave:leaveOverview', 'leave:leaveHistory', 'leave:leaveCreditHistory', 'leave:leaveDetails', 'leave:leaveSettings'])
+    for (const key of ['leave:employeeLeaveInquiry', 'leave:teamLeaveTracker', 'leave:leaveOverview', 'leave:leaveCreditHistory', 'leave:leaveDetails', 'leave:leaveSettings'])
       expect(ALL_ROWS.map((r) => r.key), key).toContain(key);
   });
 
@@ -297,7 +298,6 @@ describe('5ca446db — the sidebar lights the new row on both inquiry screens, a
     // each have exactly one child row in the grouped self-service node.
     [TRACKER_HREF, 'leave:teamLeaveTracker'],
     ['/leave', 'leave:leaveOverview'],
-    ['/leave/history', 'leave:leaveHistory'],
     // r389 (bc3e203d) — Leave Credit History lights alone on its own address. `/leave` is exactHref, so
     // Leave Request does not light here by prefix; and the HR row Leave Config › Leave Credit (another
     // address entirely) does not either.
@@ -366,15 +366,28 @@ afterAll(async () => {
 });
 
 describe('5ca446db — the Entitlements page renders, for real, with no way out to the inquiry screen', () => {
-  it('renders its heading and its two tabs, and carries NO link to /leave/employee-balances', async () => {
+  // a32e894e revision 4 — UPDATED ON PURPOSE: the address is the list of leave types without a leave type, and a leave type's
+  // own screen (headed by its name, with the tabs) with one. The link is on neither.
+  it('renders the list of leave types, and carries NO link to /leave/employee-balances', async () => {
     const html = visible(
       toMarkup(await settle(await EntitlementsPage({ searchParams: Promise.resolve({}) }))),
     );
-    // The page is really the Entitlements screen, not an error boundary that happens to lack the link.
+    // The page is really the list, not an error boundary that happens to lack the link.
     expect(html).toContain(`<h1 class="text-xl font-semibold tracking-tight">${CATALOGUES.en.nav.leaveEntitlements}</h1>`);
+    expect(html).toContain(`data-testid="leave-type-open-${b.annualLeaveTypeId}"`);
+    expect(html, 'the Employee Balances link is still rendered').not.toContain(`href="${BALANCES_HREF}"`);
+    expect(html, 'the caption survived somewhere').not.toContain('Employee Balances');
+  });
+
+  it("renders a leave type's heading and its five tabs, and carries NO link to /leave/employee-balances", async () => {
+    const html = visible(
+      toMarkup(await settle(await EntitlementsPage({ searchParams: Promise.resolve({ leaveType: b.annualLeaveTypeId }) }))),
+    );
+    expect(html).toContain('data-testid="leave-type-header"');
     // 9fc1a7ab — the row is Leave Configuration now, with four tabs named as the reporter asked (the old claims read
     // 'Leave types' and 'Entitlement tables').
-    for (const tab of ['Leave Type', 'Leave Policy', 'Entitlement Table', 'Employee Assignment']) expect(html).toContain(tab);
+    // a32e894e Stage 1 — the first tab is renamed Basic Information (was Leave Type) and Payroll Impact is the fifth.
+    for (const tab of ['Basic Information', 'Leave Policy', 'Entitlement Table', 'Employee Assignment', 'Payroll Impact']) expect(html).toContain(tab);
     // THE ASSERTION THIS FILE EXISTS FOR, on rendered markup rather than on source: the corner link is
     // gone from the screen the reporter photographed.
     expect(html, 'the Employee Balances link is still rendered').not.toContain(`href="${BALANCES_HREF}"`);

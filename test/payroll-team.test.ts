@@ -3,7 +3,8 @@
  * stage is done only on a recorded fact: nothing recorded is "not started". */
 import {describe,expect,it} from 'vitest';
 import type {PayrollCycleOverview} from '../core/loops/payroll-cycle-views';
-import {PAYROLL_TEAM,type PayrollStageKey} from '../core/teams/definitions';
+import {COMPLIANCE_TEAM,EMPLOYEE_SERVICE_TEAM,JOINERS_LEAVERS_TEAM,PAYROLL_TEAM,TEAMS,TEAM_KEYS,type PayrollStageKey} from '../core/teams/definitions';
+import {NEVER_AN_AGENT_SKILL} from '../core/agent-run';
 import {currentStage,payrollStages,type StageState} from '../core/teams/payroll-stages';
 import {toolByName} from '../core/tool-contract';
 import en from '../messages/ai-centre/en.json';
@@ -33,10 +34,87 @@ describe('the definition',()=>{
   expect(stages.filter(stage=>stage.by==='engine').map(stage=>stage.key)).toEqual(['calculate']);
  });
  it('has a name on screen for every stage, agent and loop',()=>{
-  const words=en.aiCentre.teams;
-  expect(Object.keys(words.stage).sort()).toEqual(stages.map(stage=>stage.key).sort());
-  expect(Object.keys(words.agent).sort()).toEqual(PAYROLL_TEAM.agents.map(agent=>agent.key).sort());
-  expect(Object.keys(words.loop).sort()).toEqual(PAYROLL_TEAM.loops.map(loop=>loop.key).sort());
+  // Every team's, P2-3 onwards: the words are shared, so no two teams may use one key for different things.
+  const words=en.aiCentre.teams,all=TEAMS.flatMap(team=>team.loops.flatMap(loop=>loop.stages.map(stage=>stage.key)));
+  expect(new Set(all).size).toBe(all.length);
+  expect(Object.keys(words.stage).sort()).toEqual([...all].sort());
+  expect(Object.keys(words.agent).sort()).toEqual(TEAMS.flatMap(team=>team.agents.map(agent=>agent.key)).sort());
+  expect(Object.keys(words.loop).sort()).toEqual(TEAMS.flatMap(team=>team.loops.map(loop=>loop.key)).sort());
+ });
+});
+
+describe('the Employee service team (P2-3)',()=>{
+ const stages=EMPLOYEE_SERVICE_TEAM.loops.flatMap(loop=>loop.stages.map(stage=>({...stage,agent:loop.agent})));
+ it('names registered contracts only, never a decision, and leaves deciding and referring to a person with no tool',()=>{
+  const tools=stages.flatMap(stage=>stage.tools);
+  expect(tools.length).toBeGreaterThan(5);
+  for(const name of tools){
+   const contract=toolByName(name);
+   expect(contract,name).toBeDefined();
+   expect(contract?.facts?.decision??false,name).toBe(false);
+   expect(NEVER_AN_AGENT_SKILL,name).not.toContain(name);
+  }
+  expect(stages.filter(stage=>stage.by==='person').map(stage=>[stage.key,stage.tools])).toEqual([['referToHr',[]],['decideRequest',[]]]);
+ });
+ it('gives the Helpdesk reads only, and has no stored settings yet',()=>{
+  for(const stage of stages.filter(item=>item.agent==='helpdesk'))for(const name of stage.tools)expect(toolByName(name)?.effect,name).toBe('read');
+  expect(EMPLOYEE_SERVICE_TEAM.agents.find(agent=>agent.key==='helpdesk')?.readOnly).toBe(true);
+  expect(TEAM_KEYS).toEqual(['payroll']);
+ });
+});
+
+describe('the Compliance team (P2-4)',()=>{
+ const stages=COMPLIANCE_TEAM.loops.flatMap(loop=>loop.stages.map(stage=>({...stage,agent:loop.agent})));
+ it('only reads, with registered contracts, and leaves following up and the outcome to a person with no tool',()=>{
+  const tools=stages.flatMap(stage=>stage.tools);
+  expect(tools).toEqual(['employees.compliance_deadlines','employees.documents']);
+  for(const name of tools){
+   const contract=toolByName(name);
+   expect(contract,name).toBeDefined();
+   expect(contract?.effect,name).toBe('read');
+   expect(NEVER_AN_AGENT_SKILL,name).not.toContain(name);
+  }
+  expect(COMPLIANCE_TEAM.agents).toEqual([{key:'watcher',readOnly:true}]);
+  expect(stages.filter(stage=>stage.by==='person').map(stage=>[stage.key,stage.tools])).toEqual([['followUp',[]],['recordOutcome',[]]]);
+  expect(TEAM_KEYS).toEqual(['payroll']);
+ });
+});
+
+describe('the Joiners and leavers team (P3-3)',()=>{
+ const stages=JOINERS_LEAVERS_TEAM.loops.flatMap(loop=>loop.stages.map(stage=>({...stage,agent:loop.agent})));
+ it('only reads, with registered contracts, never a decision, and leaves every decision to a person with no tool',()=>{
+  const tools=stages.flatMap(stage=>stage.tools);
+  expect([...new Set(tools)].sort()).toEqual(['employees.documents','lifecycle.my_work','lifecycle.open_cases']);
+  for(const name of tools){
+   const contract=toolByName(name);
+   expect(contract,name).toBeDefined();
+   expect(contract?.effect,name).toBe('read');
+   expect(contract?.facts?.decision??false,name).toBe(false);
+   expect(NEVER_AN_AGENT_SKILL,name).not.toContain(name);
+  }
+  expect(JOINERS_LEAVERS_TEAM.agents).toEqual([{key:'coordinator',readOnly:true}]);
+  expect(JOINERS_LEAVERS_TEAM.loops.map(loop=>[loop.key,loop.agent])).toEqual([['onboarding','coordinator'],['offboarding','coordinator']]);
+  expect(stages.filter(stage=>stage.by==='person').map(stage=>[stage.key,stage.tools])).toEqual([['doJoinerTasks',[]],['approveJoinerCase',[]],
+   ['confirmLastDay',[]],['removeAccess',[]],['settleFinalPay',[]],['approveLeaverCase',[]]]);
+  for(const stage of stages.filter(item=>item.by==='agent'))expect(stage.tools.length,stage.key).toBeGreaterThan(0);
+  expect(TEAM_KEYS).toEqual(['payroll']);
+  expect(TEAMS.map(team=>team.id)).toEqual(['payroll','employee_service','compliance','joiners_leavers']);
+ });
+});
+
+describe('the Joiners and leavers team, second part (P3-6)',()=>{
+ it('starts each loop with HR\'s register of open cases, a registered read, and keeps the first part\'s stages in order',()=>{
+  const keys=(loop:string)=>JOINERS_LEAVERS_TEAM.loops.find(item=>item.key===loop)?.stages.map(stage=>[stage.key,stage.by,stage.tools]);
+  expect(keys('onboarding')).toEqual([['reviewOpenJoiners','agent',['lifecycle.open_cases']],['gatherJoinerWork','agent',['lifecycle.my_work']],
+   ['checkJoinerDocuments','agent',['employees.documents']],['doJoinerTasks','person',[]],['approveJoinerCase','person',[]]]);
+  expect(keys('offboarding')).toEqual([['reviewOpenLeavers','agent',['lifecycle.open_cases']],['gatherLeaverWork','agent',['lifecycle.my_work']],
+   ['confirmLastDay','person',[]],['trackReturns','agent',['lifecycle.my_work']],['removeAccess','person',[]],['settleFinalPay','person',[]],
+   ['approveLeaverCase','person',[]]]);
+  const contract=toolByName('lifecycle.open_cases');
+  expect(contract?.effect).toBe('read');
+  expect(contract?.facts?.decision??false).toBe(false);
+  expect(JOINERS_LEAVERS_TEAM.agents).toEqual([{key:'coordinator',readOnly:true}]);
+  expect(TEAM_KEYS).toEqual(['payroll']);
  });
 });
 

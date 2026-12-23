@@ -928,13 +928,13 @@ describe('§D r210 · the delete actions resolve the leave type BEFORE the row i
     expect(ruleGone).toContain('?toast=');
     expect(decodeURIComponent(ruleGone)).toContain('Deleted Executives');
 
-    // The embedded mount returns to the step it was pressed on, anchor and all.
+    // The embedded mount returns to the leave type it was pressed on (a32e894e revision 4: named in the query).
     const embedded = await captureRedirect(() =>
       deleteEntitlementTemplateAction(
         fd({ lineageId: tpl.lineageId, name: 'PERMANENT', embeddedLeaveTypeId: typeId }),
       ),
     );
-    expect(embedded).toContain(`#type-${typeId}`);
+    expect(new URL(embedded, 'http://app.test').searchParams.get('leaveType')).toBe(typeId);
     expect(await versionsOf(tpl.lineageId)).toBe(0);
   });
 });

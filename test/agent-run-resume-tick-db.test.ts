@@ -45,7 +45,7 @@ async function call<T>(ctx:SessionContext,query:SQL):Promise<T>{
 }
 /** The real grant, as the grantor. */
 function grant(x:World,who:Login):Promise<string>{
- return call<string>(who.ctx,sql`select app.ai_agent_mandate_grant(${x.agentId}::uuid,'{leave.apply_for_me}'::text[],'{leave.apply@1}'::text[],
+ return call<string>(who.ctx,sql`select app.ai_agent_mandate_grant(${x.agentId}::uuid,'{leave.apply_for_me}'::text[],'{leave.apply@3}'::text[],
   ${uuids([x.base.companyId])}::uuid[],'{employee}'::text[],${JSON.stringify(LIMITS)}::jsonb,${new Date(Date.now()+7*86_400_000).toISOString()}::timestamptz,
   'each_action')::text as v`);
 }
@@ -67,7 +67,7 @@ async function waitingRun(x:World,who:Login,mandateId:string,o:Readonly<{created
  const cards=await owner.client`insert into app.ai_change_review(id,tenant_id,company_id,contract,contract_revision,rule_version,run_kind,run_id,
    run_step,mandate_id,agent_identity_id,starter_user_id,undo,moves_money,affects,regulated,unusual,outside_text,changes_controls,decision,dial,
    holds_authority,other_decider,run_state,answer,reason,state,intent_digest,reviewed_digest,prepare_key,ai_generation,created_at,expires_at)
-  select ${cardId}::uuid,${x.base.tenantId}::uuid,${x.base.companyId}::uuid,'leave.apply',1,'checkpoint-rule:v1','mandate',${runId}::uuid,1,m.id,
+  select ${cardId}::uuid,${x.base.tenantId}::uuid,${x.base.companyId}::uuid,'leave.apply',3,'checkpoint-rule:v1','mandate',${runId}::uuid,1,m.id,
    m.agent_identity_id,${who.userId}::uuid,true,false,'self',false,false,false,false,false,'ask_first',true,false,'mandate_covers','ask_me',
    'dial_ask_first','prepared',${hex('intent '+cardId)},${hex('reviewed '+cardId)},${hex('prepare '+cardId)},0,clock_timestamp(),
    clock_timestamp()+interval '10 minutes'
@@ -108,7 +108,7 @@ describe('the agent tick',()=>{
      valid_from,valid_until,agent_id,company_ids,contracts)
     values(${w.base.tenantId}::uuid,'agent_skill',${gus.userId}::uuid,${gus.personId}::uuid,${JSON.stringify({skills:[SKILL]})}::jsonb,
      ${JSON.stringify(LIMITS)}::jsonb,'{}'::jsonb,'each_action',now()-interval '2 days',now()-interval '1 minute',${w.agentId}::uuid,
-     ${uuids([w.base.companyId])}::uuid[],'{leave.apply@1}'::text[]) returning id::text as id`;
+     ${uuids([w.base.companyId])}::uuid[],'{leave.apply@3}'::text[]) returning id::text as id`;
   });
   const ago=(minutes:number)=>new Date(Date.now()-minutes*60_000);
   const gusWaiting=await waitingRun(w,gus,expired.id,{createdAt:ago(90)});

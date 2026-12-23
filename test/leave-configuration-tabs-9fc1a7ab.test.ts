@@ -8,9 +8,13 @@ import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
 import { SCREENS } from '../lib/permissions';
 import {
   LEAVE_ASSIGNMENT_HREF,
+  LEAVE_PAYROLL_IMPACT_HREF,
   LEAVE_POLICY_HREF,
   LEAVE_WORKSPACE_STEPS,
   leaveConfigTabHref,
+  leaveTypeForwardHref,
+  leaveWorkspaceStacked,
+  leavePolicySectionHref,
   leaveTypeStepHref,
   leaveWorkspaceStepIn,
   selectedLeaveTypeFrom,
@@ -28,7 +32,9 @@ const read = (p: string) => readFileSync(p, 'utf8');
 const ID = '0b6c3a52-4d1e-4a39-9e51-7f1c2d3e4f50';
 
 describe('9fc1a7ab · the Leave Configuration tab row', () => {
-  it('is four tabs in the approved order, each on its own address, under the one leaveConfig permission', () => {
+  // a32e894e Stage 1 — a fifth tab, Payroll Impact, after Employee Assignment: the types page's payroll view (no new
+  // route, so the same leaveConfig permission and guard).
+  it('is five tabs in the approved order, under the one leaveConfig permission', () => {
     const group = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!;
     expect(group.navKey).toBe('leaveEntitlements');
     expect(group.items.map((i) => [i.id, i.href])).toEqual([
@@ -36,7 +42,9 @@ describe('9fc1a7ab · the Leave Configuration tab row', () => {
       ['leavePolicy', LEAVE_POLICY_HREF],
       ['entitlementTables', '/admin/leave-config/entitlement-tables'],
       ['employeeAssignment', LEAVE_ASSIGNMENT_HREF],
+      ['leavePayrollImpact', LEAVE_PAYROLL_IMPACT_HREF],
     ]);
+    expect(LEAVE_PAYROLL_IMPACT_HREF).toBe('/admin/leave-config/types?view=payroll');
     const owners = SCREENS.filter((s) => s.routes.includes(LEAVE_POLICY_HREF) || s.routes.includes(LEAVE_ASSIGNMENT_HREF));
     expect(owners.map((s) => s.screenKey)).toEqual(['leaveConfig']);
     expect(owners[0].routes).toEqual(expect.arrayContaining(['/admin/leave-config/types', LEAVE_POLICY_HREF, LEAVE_ASSIGNMENT_HREF]));
@@ -58,6 +66,12 @@ describe('9fc1a7ab · which workspace tab draws which step', () => {
   it('Leave Type keeps the type, who is eligible and who approves it; Leave Policy the rules and Review & Activate', () => {
     expect(LEAVE_WORKSPACE_STEPS.type).toEqual(['identity', 'eligibility', 'approvers']);
     expect(LEAVE_WORKSPACE_STEPS.policy).toEqual(['entitlement', 'application', 'review']);
+    // a32e894e — Payroll Impact draws its one section. 69d66f90 Stage 1 — every tab draws its sections stacked: no step
+    // buttons on any tab.
+    expect(LEAVE_WORKSPACE_STEPS.payroll).toEqual(['payroll']);
+    expect(leaveWorkspaceStacked('type')).toBe(true);
+    expect(leaveWorkspaceStacked('policy')).toBe(true);
+    expect(leaveWorkspaceStacked('payroll')).toBe(true);
     // Every one of the five stored steps is on exactly one tab.
     const all = [...LEAVE_WORKSPACE_STEPS.type, ...LEAVE_WORKSPACE_STEPS.policy].filter((s) => s !== 'review');
     expect(new Set(all).size).toBe(5);
@@ -70,48 +84,61 @@ describe('9fc1a7ab · which workspace tab draws which step', () => {
     expect(leaveWorkspaceStepIn('type', null)).toBe('identity');
   });
 
-  // Merged with 5bd47b9c / 0a9934e0 (batch10c): the Leave Cycle, carry forward and the application limits, timing,
-  // duration and fields live in Step 1 (`identity`), which only the Leave Type tab draws. The Leave Policy tab shows
-  // them read-only, and its "Edit in Step 1" and Review & Activate's fix links open Step 1 on the Leave Type tab.
-  it('the Leave Cycle has one home, Step 1, and the Leave Policy tab links there to edit what moved', () => {
+  // 69d66f90 Stage 1 — the Leave Cycle and the rule sections that 0a9934e0 / 5bd47b9c put in Step 1 of the Leave Type
+  // tab are edited on Leave Policy now, once; the read-only copies and their "Edit in Step 1" links are gone, and Review &
+  // Activate's links open their place on the Leave Policy page.
+  it('the Leave Cycle has one home, Leave Policy\'s first section, and nothing links to Step 1 any more', () => {
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
     const tab3 = tabs.slice(tabs.indexOf("{drawn('entitlement') && ("), tabs.indexOf("{drawn('application') && ("));
     const tab1 = tabs.slice(tabs.indexOf("{drawn('identity') && ("), tabs.indexOf("{drawn('eligibility') && ("));
     expect(tab1.length).toBeGreaterThan(1000);
     expect(tab3.length).toBeGreaterThan(1000);
-    expect(tab1).toContain('name="yearCycleValue"');
-    expect(tab3).not.toContain('name="yearCycleValue"');
+    expect(tab3).toContain('name="yearCycleValue"');
+    expect(tab1).not.toContain('name="yearCycleValue"');
     expect(tabs.match(/name="yearCycleValue"/g)).toHaveLength(1);
-    // Every moved setting's read-only line carries the Leave Type tab's address when Step 1 is not drawn here.
-    expect(tabs).toContain("const stepOneHref = view && !steps.includes('identity') ? leaveTypeStepHref(id, 'identity') : undefined;");
-    const moved = tabs.match(/<MovedToStepOne testId=/g) ?? [];
-    expect(moved.length).toBeGreaterThan(0);
-    expect(tabs.match(/editHref=\{stepOneHref\}/g) ?? []).toHaveLength(moved.length);
-    expect(leaveTypeStepHref(ID, 'identity')).toBe(`/admin/leave-config/types?openType=${ID}&openStep=identity#type-${ID}`);
-    // Review & Activate's cycle, carry and application-limit links go to Step 1; the Leave Type tab opens the step the link names.
+    expect(tabs).not.toContain('MovedToStepOne');
+    expect(tabs).not.toContain('stepOneHref');
+    expect(leaveTypeStepHref(ID, 'identity')).toBe(`/admin/leave-config/types?leaveType=${ID}&openStep=identity`);
+    expect(leavePolicySectionHref(ID, 'cycle')).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=cycle`);
     const page = read('app/admin/leave-config/types/page.tsx');
-    expect(page).toContain("step === 'cycle' || step === 'carry' || step === 'applicationLimits'\n      ? leaveTypeStepHref(id, 'identity')");
-    expect(page).toContain('(leaveWorkspaceStepsFor(view) as readonly string[]).includes(sp.openStep)');
-    // So the Leave Policy tab's first step is named for what it holds, and its hint points to Step 1 for the rest.
+    expect(page).toContain('? leavePolicySectionHref(lt.id, place)');
+    expect(page).toContain('(leaveWorkspaceSectionsFor(view) as readonly string[]).includes(sp.openStep)');
+    // So the Leave Policy tab's first section is named for what it holds, and its hint no longer sends anyone to Step 1.
     const en = JSON.parse(read('messages/en.json')).admin.leaveConfigTypes;
     expect(en.policyTab.entitlement).toBe('Earning and balance');
-    expect(en.policyTabHint.entitlement).toContain(en.step1Rules.movedEdit);
+    expect(en.policyTabHint.entitlement).not.toContain(en.step1Rules.movedEdit);
   });
 });
 
 describe('9fc1a7ab · the leave type is kept when moving between tabs', () => {
-  it('reads a well-formed id from the fragment, then the query, and nothing else', () => {
+  it('reads a well-formed id from the query, then an older link\'s fragment, and nothing else', () => {
+    const OTHER = '7c1d2e3f-4a5b-4c6d-8e7f-a32e894eaa02';
     expect(selectedLeaveTypeFrom({ hash: `#type-${ID}` })).toBe(ID);
     expect(selectedLeaveTypeFrom({ search: `?leaveType=${ID}` })).toBe(ID);
+    // a32e894e revision 4 — the address the server draws is the query; a fragment beside it does not win.
+    expect(selectedLeaveTypeFrom({ search: `?leaveType=${OTHER}`, hash: `#type-${ID}` })).toBe(OTHER);
     expect(selectedLeaveTypeFrom({ hash: '#type-javascript:alert(1)', search: '?leaveType=../../x' })).toBeNull();
     expect(selectedLeaveTypeFrom({})).toBeNull();
   });
 
-  it('carries it to every tab, as the query Employee Assignment reads on the server', () => {
-    expect(leaveConfigTabHref(LEAVE_POLICY_HREF, ID)).toBe(`${LEAVE_POLICY_HREF}#type-${ID}`);
-    expect(leaveConfigTabHref(LEAVE_ASSIGNMENT_HREF, ID)).toBe(`${LEAVE_ASSIGNMENT_HREF}?leaveType=${ID}#type-${ID}`);
+  it('carries it to every tab, as the query every tab reads on the server (a32e894e revision 4)', () => {
+    expect(leaveConfigTabHref(LEAVE_POLICY_HREF, ID)).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}`);
+    expect(leaveConfigTabHref(LEAVE_ASSIGNMENT_HREF, ID)).toBe(`${LEAVE_ASSIGNMENT_HREF}?leaveType=${ID}`);
+    expect(leaveConfigTabHref('/admin/leave-config/types?view=payroll', ID)).toBe(`/admin/leave-config/types?view=payroll&leaveType=${ID}`);
+    // A message beside it is a value, never a second parameter or a fragment.
+    expect(leaveConfigTabHref(LEAVE_POLICY_HREF, ID, { error: 'A & B #1?' })).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&error=A+%26+B+%231%3F`);
     expect(leaveConfigTabHref('/admin/leave-config/types', null)).toBe('/admin/leave-config/types');
     expect(leaveConfigTabHref('/admin/leave-config/types', 'not-an-id')).toBe('/admin/leave-config/types');
+  });
+
+  it('a32e894e revision 4 — an older `#type-<id>` link is moved into the query, and only that', () => {
+    const at = (search: string, hash: string) => leaveTypeForwardHref({ pathname: '/admin/leave-config/types', search, hash });
+    expect(at('', `#type-${ID}`)).toBe(`/admin/leave-config/types?leaveType=${ID}`);
+    expect(at('?view=payroll&toast=Saved', `#type-${ID}`)).toBe(`/admin/leave-config/types?view=payroll&toast=Saved&leaveType=${ID}`);
+    expect(at(`?openType=${ID}&openStep=carry`, `#type-${ID}`)).toBe(`/admin/leave-config/types?openType=${ID}&openStep=carry&leaveType=${ID}`);
+    // The address already names one, or the fragment names none.
+    expect(at(`?leaveType=${ID}`, `#type-${ID}`)).toBeNull();
+    for (const hash of ['', '#', '#type-', '#type-../../x', '#type-javascript:alert(1)', '#leave-type-1']) expect(at('', hash), hash).toBeNull();
   });
 });
 
@@ -360,28 +387,32 @@ describe('9fc1a7ab follow-up · Review & Activate and the Minimum days per appli
     expect(leavePolicyFindings(facts({ code: 'EMERGENCY', minDaysPerApplication: 5 }), { ...tables, highestTableDays: 4 })).toEqual([]);
   });
 
-  it('the page takes the highest yearly days from the tables it already read, and the Leave Policy step shows the minimum', () => {
+  it('the page takes the highest yearly days from the tables it already read, and Leave Policy edits the minimum', () => {
     const page = read('app/admin/leave-config/types/page.tsx');
-    expect(page).toContain('highestTableDays: highestTableDaysFor(lt.id),');
+    // a32e894e revision 4 — computed for the one leave type the page draws, from the same tables read.
+    expect(page).toContain('highestTableDays: bandDays.length ? Math.max(...bandDays) : null,');
+    expect(page).toContain('const bandDays = inForce.flatMap(');
     expect(page).toContain('allowUnpaidLeave: lt.allowUnpaidLeave ?? null,');
     expect(page).toContain('balanceSourceTypeId: lt.balanceSourceTypeId ?? null,');
     expect(page).toContain('overrideRules: lt.overrideRules ?? null,');
     expect(page).toContain('x.serviceBands.map((b) => Number(b.days))');
+    // 69d66f90 — the minimum is edited in Application Limits on Leave Policy, before the maximum consecutive leave.
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
-    const moved = tabs.indexOf('testId="moved-min-days"');
-    expect(moved).toBeGreaterThan(0);
-    expect(tabs.indexOf('testId="moved-max-consecutive"')).toBeGreaterThan(moved);
-    expect(tabs.slice(moved, moved + 600)).toContain('editHref={stepOneHref}');
+    const application = tabs.slice(tabs.indexOf("{drawn('application') && ("), tabs.indexOf("{drawn('review') && ("));
+    const minDays = application.indexOf('name="minDaysPerApplication"');
+    expect(minDays).toBeGreaterThan(0);
+    expect(application.indexOf('<MaxConsecutiveForm')).toBeGreaterThan(minDays);
+    expect(tabs).not.toContain('moved-min-days');
   });
 
-  it('lists the blocking finding first, then the warnings, each linking to Step 1 of the Leave Type tab', () => {
+  it('lists the blocking finding first, then the warnings, each linking to its place on the Leave Policy page', () => {
     const f = leavePolicyFindings(
       facts({ minDaysPerApplication: 3, maxConsecutiveDays: 2, maxDaysPerLeaveYear: 1, durations: ['half_day_pm'], allowNegativeBalance: true }),
       tables,
     );
     expect(f.map((x) => x.code)).toEqual(['minDaysAboveMaxConsecutive', 'negativeWithoutLimit', 'minDaysAboveYearLimit', 'minDaysRefusesHalfDay']);
     const page = read('app/admin/leave-config/types/page.tsx');
-    expect(page).toContain("step === 'cycle' || step === 'carry' || step === 'applicationLimits'\n      ? leaveTypeStepHref(id, 'identity')");
-    expect(leaveTypeStepHref(ID, 'identity')).toBe(`/admin/leave-config/types?openType=${ID}&openStep=identity#type-${ID}`);
+    expect(page).toContain('stepPlace={leavePolicyPlaceFor}');
+    expect(leavePolicySectionHref(ID, 'applicationLimits')).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=applicationLimits`);
   });
 });

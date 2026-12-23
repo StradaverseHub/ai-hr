@@ -90,10 +90,12 @@ async function hrAdministrator() {
 /** Saves a Manual Overtime Setting for the company through the genuine writer, starting tomorrow. */
 async function saveSetting(ruleId: string, over: Partial<ScheduleOvertimeSetting>) {
   const view = await scheduleGroupOvertimeSetting(ctx, { ruleId });
-  const saved = await saveScheduleGroupOvertimeSetting(ctx, { ruleId, scope: { kind: 'companies', companyIds: [b.companyId] }, effectiveFrom: day(1),
-    setting: { ...defaultScheduleOvertimeSetting(null), approval: 'manual', ...over }, expectedToken: view.token, reason: REASON });
-  expect(saved.revisions).toHaveLength(1);
-  return saved.revisions[0].id;
+  const saved = await saveScheduleGroupOvertimeSetting(ctx, { ruleId, setting: { ...defaultScheduleOvertimeSetting('manual'), ...over }, expectedToken: view.token, reason: REASON });
+  expect(saved.effectiveFrom).toBe(day(1));
+  // 94b2edd0 — a save covers every company of the administrator that uses the group.
+  const revision = saved.revisions.find(row => row.companyId === b.companyId);
+  if (!revision) throw Error('Expected a revision for the fixture company');
+  return revision.id;
 }
 /** Declared fixture restoration only: move one genuinely scheduled revision's start into the past. */
 async function restoreStart(revisionId: string, effectiveFrom: string, policyPatch?: Record<string, unknown>) {

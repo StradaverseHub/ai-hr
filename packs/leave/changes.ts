@@ -164,7 +164,7 @@ const DECIDE='leave.decide_request';
  * SQL (leaveSubjectFactsSql, leaveStepDecisionSql) for one request. No lock: prepare holds Access shared only. */
 async function decideFacts(tx:Tx,ctx:SessionContext,leaveRequestId:string):Promise<DecideRow|undefined>{
  const subject=sql`decide_request.employment_id`,task=sql`'leave.application'::text`;
- const facts={self:sql`decide_subject.self`,canDecide:sql`decide_subject.can_decide`};
+ const {facts,lateral}=leaveSubjectFactsSql(ctx,sql`decide_subject`,subject,sql`decide_owner.company_id`,task);
  const step=leaveStepDecisionSql(ctx,facts,subject,{kind:sql`decide_current.approver_kind`,approver:sql`decide_current.approver_employment_id`,
   alternates:sql`decide_current.approver_alternates`},task);
  const rows=await tx.execute(sql`select decide_request.id::text as "leaveRequestId",decide_request.employment_id::text as "employmentId",
@@ -184,7 +184,7 @@ async function decideFacts(tx:Tx,ctx:SessionContext,leaveRequestId:string):Promi
   left join lateral (select current_step.id,current_step.approver_kind,current_step.approver_employment_id,current_step.approver_alternates
     from public.leave_approval_step current_step where current_step.leave_request_id=decide_request.id and current_step.status='pending'
     order by current_step.step_index,current_step.id limit 1) decide_current on true
-  cross join lateral ${leaveSubjectFactsSql(ctx,subject,task)} decide_subject
+  cross join lateral ${lateral}
   where decide_request.id=${leaveRequestId}::uuid and decide_request.tenant_id=${ctx.tenantId}::uuid`);
  return rowsOf<DecideRow>(rows)[0];
 }
@@ -236,7 +236,7 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
 // ── leave.apply ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 type ApplyInput={employmentId:string;leaveTypeId:string;startDate:string;endDate:string;durationType?:'full_day'|'half_day_am'|'half_day_pm';
- reason?:string;employeeRemark?:string};
+ halfDayEdge?:'first'|'last'|'both';reason?:string;employeeRemark?:string};
 type ApplyRow={companyId:string;self:boolean;typeFound:boolean;paid:boolean;requiresDocument:boolean;remarkRequired:boolean;leaveTypeName:string|null;archived:boolean;
  essViewConfig:Record<string,boolean>|null};
 /** Apply for leave on the caller's own employment (requestLeave in the checkpoint's transaction). */
@@ -260,12 +260,17 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
   if(!row.typeFound||row.archived)return refused('leave_type_unavailable',row.companyId,subject);
   if(row.requiresDocument)return refused('use_leave_page',row.companyId,subject);
   const durationType=input.durationType??'full_day',today=todayInKualaLumpur();
+  // b19e17cd: the half days on the first and last dates, when the step proposes any. requestLeave decides at confirm; an
+  // absent one keeps the card, its review and its digest exactly as before.
+  const edge=input.halfDayEdge?{halfDayEdge:input.halfDayEdge}:{};
   // requestLeave refuses an ordinary employee a later leave year than today's (LeaveYearNotOpenError, core/leave.ts), so
   // a card would only be refused at confirm: the person goes to the Leave page instead.
   if(Number(input.startDate.slice(0,4))>Number(today.slice(0,4))&&!isAdmin(ctx))return refused('use_leave_page',row.companyId,subject);
   const preview=await previewLeaveDeduction(ctx,{employmentId:input.employmentId,leaveTypeId:input.leaveTypeId,startDate:input.startDate,endDate:input.endDate,
-   durationType,today,includeAvailableBalance:true,includeHolidayWarnings:true},tx);
+   durationType,...edge,today,includeAvailableBalance:true,includeHolidayWarnings:true},tx);
   if(!Number.isFinite(preview.days)||preview.days<=0)return refused('no_days_in_range',row.companyId,subject);
+  // A half day on a date this type does not count is refused at submission (D2); the Leave form explains it.
+  if(preview.halfDayEdgeNotWorkingDay?.length)return refused('use_leave_page',row.companyId,subject);
   // Splits, unpaid portions and application rules are the Leave form's to explain; a card cannot show them faithfully.
   if(preview.isEmergencySplit||(preview.unpaidDays??0)>0||(preview.overrides?.length??0)>0)return refused('use_leave_page',row.companyId,subject);
   // Days the available balance does not cover are the Leave form's to explain, as the old candidate sent them there.
@@ -276,19 +281,19 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
   const figures={balanceAvailable:preview.balanceAvailable,balanceAfter:preview.balanceAfter,availableBalance:preview.availableBalance,
    availableAfter:preview.availableAfter};
   const shown=resolveEssView(row.essViewConfig).available;
-  const review={leaveTypeName:row.leaveTypeName,startDate:input.startDate,endDate:input.endDate,durationType,days:preview.days,
+  const review={leaveTypeName:row.leaveTypeName,startDate:input.startDate,endDate:input.endDate,durationType,...edge,days:preview.days,
    ...(shown?figures:{balanceAvailable:null,balanceAfter:null,availableBalance:null,availableAfter:null}),
    hasHalfScheduleDate:preview.hasHalfScheduleDate,holidayWarnings:preview.holidayWarnings??[],paid:row.paid,remarkRequired:row.remarkRequired};
   return {allowed:true,review,companyId:row.companyId,subject,subjectIsCaller:true,
    reviewedDigest:digest('leave.apply:v1',callerOf(ctx),{employmentId:input.employmentId.toLowerCase(),leaveTypeId:input.leaveTypeId.toLowerCase(),
-    startDate:input.startDate,endDate:input.endDate,durationType},{...review,...figures},today),
+    startDate:input.startDate,endDate:input.endDate,durationType,...edge},{...review,...figures},today),
    // Leave of an unpaid type lowers the person's pay.
    ...(row.paid?{}:{live:{movesMoney:true as const}})};
  },
  async commit(tx:Tx,ctx:SessionContext,input:ApplyInput,reviewed:Readonly<{review:unknown}>){
   const days=(reviewed.review as {days?:unknown}|null)?.days;
   const done=await requestLeave(ctx,{employmentId:input.employmentId,leaveTypeId:input.leaveTypeId,startDate:input.startDate,endDate:input.endDate,
-   durationType:input.durationType??'full_day',reason:input.reason,employeeRemark:input.employeeRemark,today:todayInKualaLumpur()},tx);
+   durationType:input.durationType??'full_day',...(input.halfDayEdge?{halfDayEdge:input.halfDayEdge}:{}),reason:input.reason,employeeRemark:input.employeeRemark,today:todayInKualaLumpur()},tx);
   if(done.parentGroupId!==null||done.days!==days)throw changed();
   const [event]=rowsOf<{id:string}>(await tx.execute(sql`select event.id::text as id from public.domain_event event
    where event.tenant_id=${ctx.tenantId}::uuid and event.aggregate_type='leave-request' and event.aggregate_id=${done.leaveRequestId}::uuid

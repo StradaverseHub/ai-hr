@@ -327,7 +327,7 @@ describe('LeaveDurationFields: summary + day-by-day disclosure', () => {
     expect(fields.includes('px-3 py-2 text-xs sm:col-span-2')).toBe(true);
     expect(fields.includes('<details className="sm:col-span-2">')).toBe(true);
     expect(
-      fields.includes('<div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-end sm:gap-3">'),
+      fields.includes('<div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-start sm:gap-3">'),
     ).toBe(true);
     expect((fields.match(/sm:col-span-2/g) ?? []).length).toBeGreaterThanOrEqual(3);
   });
@@ -343,21 +343,29 @@ describe('LeaveDurationFields: compact Total badge beside the dates', () => {
   it('wraps the date grid so the badge sits beside it on sm+ and stacks under it on mobile', () => {
     // The date grid keeps grid-cols-2 with NO sm prefix (two-up even on a phone) and becomes a flex-1 child.
     expect(fields.includes('<div className="grid flex-1 grid-cols-2 gap-2">')).toBe(true);
-    expect(fields.includes('sm:flex-row sm:items-end')).toBe(true);
+    // b19e17cd (revision 3): the badge lines up with the date boxes (a row that grows below them must not move it) and
+    // has a fixed width, so the date boxes beside it never change width.
+    expect(fields.includes('sm:flex-row sm:items-start')).toBe(true);
+    expect(fields).toMatch(/data-testid="leave-total"[\s\S]{0,200}shrink-0[^"]*sm:w-40/);
+    // Both pop-ups are held by their top edge, so a change of height never moves the dates.
+    for (const file of ['request-leave-dialog', 'edit-leave-dialog']) {
+      const popup = read(`components/leave/${file}.tsx`);
+      expect(popup, file).toMatch(/top-\[7\.5vh\][^"]*max-w-2xl/);
+      expect(popup, file).not.toContain('-translate-y-1/2');
+    }
   });
 
   it('renders the badge from preview.days, reusing applyDetails.total — footer + badge, exactly twice', () => {
     const uses = fields.split("t('applyDetails.total', { days: preview.days })").length - 1;
     expect(uses).toBe(2); // the day-by-day panel footer AND the new badge — never the footer alone
     // The badge lives INSIDE the date wrapper, not in a block of its own further down the form.
-    const wrapAt = fields.indexOf('sm:flex-row sm:items-end');
+    const wrapAt = fields.indexOf('sm:flex-row sm:items-start');
     const summaryAt = fields.indexOf('{!isEmergency && (summary || isSummarizing) && (');
     const badgeAt = fields.lastIndexOf("t('applyDetails.total', { days: preview.days })", summaryAt);
     expect(badgeAt).toBeGreaterThan(wrapAt);
     // Still day-based only: hourly keeps its own live hours line and never shows a day Total.
-    expect(fields.includes("previewAction && effectiveDuration !== 'hourly' && (preview || isPreviewing)")).toBe(
-      true,
-    );
+    // It is there whatever the preview says (test/leave-half-day-edge-fields.dom.test.tsx renders that).
+    expect(fields.includes("{previewAction && effectiveDuration !== 'hourly' && (")).toBe(true);
     // preview.loading is retained and reused while the debounced preview is in flight.
     expect(fields.includes("t('preview.loading')")).toBe(true);
   });
@@ -385,7 +393,7 @@ describe('summaryAction is bound end to end', () => {
   it('app/leave/page.tsx binds the server action next to previewAction', () => {
     expect(page.includes('summaryAction={leaveApplySummaryAction}')).toBe(true);
     expect(page.includes('previewAction={previewLeaveDeductionAction}')).toBe(true);
-    expect(page.includes('leaveApplySummaryAction,')).toBe(true);
+    expect(page).toMatch(/import \{[^}]*\bleaveApplySummaryAction\b[^}]*\} from '\.\/actions';/);
   });
 });
 
@@ -472,9 +480,11 @@ describe('5570c6a2: no document-required badge in the employee leave-type dropdo
    */
   it('…and the Replacement Leave dialog has no option list at all to put a badge in', () => {
     expect(page.indexOf('const replacementLeaveTypeOptions =')).toBe(-1);
-    const at = page.indexOf('const replacementLeaveType = ');
+    // c507f512 — the dialog is on Replacement Credit Request now, and so is the type it is given.
+    const creditPage = read('app/leave/credit/page.tsx');
+    const at = creditPage.indexOf('const replacementType = ');
     expect(at, 'the page resolves ONE replacement type for that dialog').toBeGreaterThan(-1);
-    const block = page.slice(at, page.indexOf(';', at));
+    const block = creditPage.slice(at, creditPage.indexOf(';', at));
     expect(block).toContain('pickReplacementLeaveType(leaveTypes)');
     /*
      * ⚠️ r343 — THE FORM MOVED OUT OF THE DIALOG, SO THIS READS BOTH FILES. The dialog is now a shell
@@ -515,8 +525,8 @@ describe('5570c6a2: no document-required badge in the employee leave-type dropdo
     // ever taking a request's own type out of its own editor. Pinning `types={leaveTypes.map(` would have
     // pinned the unfiltered catalogue, which is the thing this round removed.
     const history = read('components/leave/own-leave-history.tsx');
-    const entriesStart = history.indexOf('const historyEntries:');
-    const entriesEnd = history.indexOf('const historyTypeOptions', entriesStart);
+    const entriesStart = history.indexOf('const entryOf');
+    const entriesEnd = history.indexOf('const entries = ', entriesStart);
     expect(entriesStart, 'the owned History entries builder exists').toBeGreaterThan(-1);
     expect(entriesEnd, 'the entries builder has a nonempty boundary').toBeGreaterThan(entriesStart);
     const entries = history.slice(entriesStart, entriesEnd);

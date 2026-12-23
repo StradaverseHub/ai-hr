@@ -1,18 +1,29 @@
 'use client';
 /**
- * 5bd47b9c stage 1 — which leave type holds unsaved changes, told by the open type's tabs to the workspace around
- * them, so the rail can mark the type with a dot and ask "Leave without saving?" before another type is chosen.
+ * 5bd47b9c stage 1 — the open leave type's unsaved changes, told by its tabs to the screen around them
+ * (components/leave-type-unsaved-guard.tsx), which asks "Leave without saving?" before they would be lost.
  *
- * Only the selected type's tabs are mounted, so at most one type reports a non-zero count; it reports 0 when it
- * goes away (its edits go with it).
+ * a32e894e revision 4 — the screen holds one leave type, so there is one count; it is 0 when the tabs go away (their edits
+ * go with them). `ask` is the same question for a control outside the tabs that leaves the screen (Duplicate in the
+ * header): it runs `go` at once when nothing is unsaved, else after "Leave without saving". Where no screen is around the
+ * control (a row of the list) nothing can be unsaved.
  */
 import { createContext, useContext, useEffect } from 'react';
 
-export type LeaveTypeUnsavedReporter = { report: (typeId: string, changed: number) => void };
+export type LeaveTypeUnsavedReporter = {
+  report: (typeId: string, changed: number) => void;
+  ask: (go: () => void) => void;
+};
 
 export const LeaveTypeUnsavedContext = createContext<LeaveTypeUnsavedReporter | null>(null);
 
-/** Report this type's count of unsaved cards (all tabs together) to the workspace, if there is one. */
+/** Ask before leaving the leave type's screen (see above). */
+export function useAskBeforeLeavingLeaveType(): (go: () => void) => void {
+  const guard = useContext(LeaveTypeUnsavedContext);
+  return guard ? guard.ask : (go) => go();
+}
+
+/** Report this type's count of unsaved cards (all tabs together) to the screen around them, if there is one. */
 export function useReportLeaveTypeUnsaved(typeId: string, changed: number): void {
   const reporter = useContext(LeaveTypeUnsavedContext);
   useEffect(() => {

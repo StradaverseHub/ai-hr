@@ -5,6 +5,7 @@ import type {SessionContext,Tx} from '../../db/client';
 import {appendEvent,actorOf} from '../../db/events';
 import {withRewardsTenant} from '../../core/module-gate';
 import {lockAccessConfigurationTx} from '../../core/access-configuration-lock';
+import {actorDisplayNamesTx} from '../../core/actor-display-names';
 import {rewardConfigAreas,type RewardConfigArea,type RewardConfigSummary} from './config-change-model';
 export * from './config-change-model';
 
@@ -46,7 +47,7 @@ export type RewardConfigLogRow={id:string;area:RewardConfigArea;action:string;it
 export const REWARD_CONFIG_LOG_PAGE=50;
 export const REWARD_CONFIG_EXPORT_LIMIT=5000;
 
-function filtered(f:z.output<typeof rewardConfigLogFilterSchema>){
+function filtered(f:z.output<typeof rewardConfigLogFilterSchema>,namedActorIds:readonly string[]=[]){
  return sql`c.tenant_id=app.current_tenant_id()
   ${f.area?sql`and c.area=${f.area}`:sql``}
   ${f.itemId?sql`and c.item_id=${f.itemId}::uuid`:sql``}
@@ -54,16 +55,29 @@ function filtered(f:z.output<typeof rewardConfigLogFilterSchema>){
   ${f.from?sql`and c.at>=(${f.from}::date::timestamp at time zone 'Asia/Kuala_Lumpur')`:sql``}
   ${f.to?sql`and c.at<((${f.to}::date+1)::timestamp at time zone 'Asia/Kuala_Lumpur')`:sql``}
   ${f.highImpact?sql`and c.high_impact`:sql``}
-  ${f.actor?sql`and p.full_name ilike ${'%'+f.actor.replace(/[\\%_]/g,m=>'\\'+m)+'%'}`:sql``}`;
+  ${f.actor?sql`and (p.full_name ilike ${'%'+f.actor.replace(/[\\%_]/g,m=>'\\'+m)+'%'} or c.actor_id=any(${`{${namedActorIds.join(',')}}`}::uuid[]))`:sql``}`;
+}
+/** 0bf0b3f9 D3 option A: the actor filter also matches actors the reader cannot read as a person row, by the name
+ *  app.actor_display_names gives (name only). The candidates are the distinct actors of the change rows this reader's
+ *  row security admits; actorDisplayNamesTx sends them in parts of at most 2,000. */
+async function actorIdsNamedTx(tx:Tx,f:z.output<typeof rewardConfigLogFilterSchema>):Promise<string[]>{
+ if(!f.actor)return [];
+ const actors=await tx.execute<{id:string}>(sql`select distinct c.actor_id as id from reward_config_change c where c.tenant_id=app.current_tenant_id() and c.actor_id is not null`);
+ const names=await actorDisplayNamesTx(tx,actors.map(a=>a.id)),needle=f.actor.toLowerCase();
+ return [...names].filter(([,name])=>name.toLowerCase().includes(needle)).map(([id])=>id);
 }
 async function logRowsTx(tx:Tx,f:z.output<typeof rewardConfigLogFilterSchema>,limit:number,offset:number){
  // Row security admits only the companies the reader configures and never a row about their own entry; the page
  // is ordered and bounded in SQL, and company names come from one set-wise join.
- return [...await tx.execute<RewardConfigLogRow>(sql`select c.id,c.area,c.action,c.item_id as "itemId",c.item_label as "itemLabel",c.company_ids as "companyIds",
+ // 0bf0b3f9 D3 option A: the actor's person row is still joined (identical name wherever the reader can read it);
+ // where row security hides it, the login is named by one app.actor_display_names pass over the page's actor ids.
+ const rows=await tx.execute<RewardConfigLogRow&{actorId:string|null}>(sql`select c.id,c.area,c.action,c.item_id as "itemId",c.item_label as "itemLabel",c.company_ids as "companyIds",
    coalesce((select array_agg(x.legal_name order by x.legal_name) from company x where x.tenant_id=c.tenant_id and x.id=any(c.company_ids)),'{}') as "companyNames",
-   c.version_ref as "versionRef",c.actor_kind as "actorKind",p.full_name as "actorName",c.at::text as at,c.reason,c.high_impact as "highImpact",c.changed_count as "changedCount",c.summary,c.restored_from as "restoredFrom"
+   c.version_ref as "versionRef",c.actor_kind as "actorKind",p.full_name as "actorName",c.actor_id as "actorId",c.at::text as at,c.reason,c.high_impact as "highImpact",c.changed_count as "changedCount",c.summary,c.restored_from as "restoredFrom"
   from reward_config_change c left join person p on p.id=c.actor_person_id and p.tenant_id=c.tenant_id
-  where ${filtered(f)} order by c.at desc,c.id desc limit ${limit} offset ${offset}`)];
+  where ${filtered(f,await actorIdsNamedTx(tx,f))} order by c.at desc,c.id desc limit ${limit} offset ${offset}`);
+ const names=await actorDisplayNamesTx(tx,rows.filter(r=>r.actorName===null).map(r=>r.actorId));
+ return rows.map(({actorId,...row}):RewardConfigLogRow=>({...row,actorName:row.actorName??(actorId?names.get(actorId.toLowerCase())??null:null)}));
 }
 /** Readers hold the shared Access lock only (docs/SCALE-AND-RELEASE-RULES.md rule 1). */
 function logRead<T>(ctx:SessionContext,read:(tx:Tx)=>Promise<T>){

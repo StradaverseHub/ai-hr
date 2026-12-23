@@ -38,11 +38,11 @@ const RETIRED_ACTIONS: readonly [string, string][] = [
   ['saveLeaveApprovalRuleAction', '706d34e8 — the Approval Workflows matrix, its only caller'],
   ['archiveLeaveApprovalRuleAction', '706d34e8 — the Approval Workflows matrix, its only caller'],
   ['duplicateApprovalTemplateAction', "d2736b4c — the template drawer's Duplicate button; Copy opens the Add page prefilled"],
+  ['saveLeaveEscalationPolicyAction', 'd8f83691 — Approval Escalation Settings, removed for every company'],
 ];
 
-/** The writers that MUST survive: the approval screen still configures templates, assignments, escalation. */
+/** The writers that MUST survive: the approval screen still configures templates and assignments. */
 const LIVE_ACTIONS: readonly string[] = [
-  'saveLeaveEscalationPolicyAction',
   'saveApprovalTemplateAction',
   'previewApprovalTemplateAction',
   'setApprovalTemplateActiveAction',

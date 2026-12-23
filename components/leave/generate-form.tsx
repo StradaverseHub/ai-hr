@@ -7,7 +7,12 @@ import { useTranslations } from 'next-intl';
 import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
 import { SubStepBar } from '@/components/leave-sub-step-bar';
 import { Button, Field, inputCls } from '@/components/ui';
-import { EmployeeChecklist, SelectedEmployeesPane, type SelectedEmployeeRow } from '@/components/leave/generate-employee-panes';
+import {
+  EmployeeChecklist,
+  LiveCountPanel,
+  SelectedEmployeesPane,
+  type SelectedEmployeeRow,
+} from '@/components/leave/generate-employee-panes';
 import { GenerateResultsList } from '@/components/leave/generate-results-list';
 import { cn } from '@/lib/utils';
 import { formatDmy } from '@/lib/date-display';
@@ -167,6 +172,21 @@ export function GenerateForm({
   const [previewFailed, setPreviewFailed] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * 30c294cc — WHICH PREVIEW REQUEST IS THE NEWEST. Each `refreshPreview` takes the next number; an answer is
+   * applied only if its number is still the latest. Without it a slow answer that arrives after a newer one
+   * put the OLDER numbers beside the newer filters. The guard only drops stale answers — it never cancels or
+   * adds a request.
+   */
+  const previewSeqRef = useRef(0);
+  /**
+   * 30c294cc — the criteria the form holds NOW (read in the same FormData pass `refreshPreview` makes), for the
+   * "N in use" on each section heading. Separate from `summary` on purpose: a heading describes the controls
+   * under it, the summary describes the answered request.
+   */
+  const [liveCriteria, setLiveCriteria] = useState<Record<string, string[] | string>>({});
+  /** 30c294cc — bumped by Clear all filters so every criteria control remounts empty (never `form.reset()`). */
+  const [criteriaKey, setCriteriaKey] = useState(0);
 
   // ── ② PICK INDIVIDUALLY: two ways in, one list out ──────────────────────────────────────────────────
   // The popover's chosen ids, and the paste box's text. Both are held HERE rather than read off the form
@@ -256,21 +276,31 @@ export function GenerateForm({
     // while steps ③ and ④ render: reading a ref during render is a React rule violation that can silently
     // miss an update, and the summary, the confirmation and the counts must all describe the SAME form.
     // 9e2b2778: the selection itself is taken from `payload`, so the summary names exactly who was asked about.
-    setSummary({
+    const nextSummary: ReviewSummary = {
       year,
       leaveTypeIds,
       targetMode: payload.targetMode,
       criteria: payload.criteria,
       employmentIds: payload.employmentIds,
-    });
+    };
+    setLiveCriteria(criteria);
+    // 30c294cc — THE SEQUENCE GUARD. The summary is no longer set before the call: it is applied together with
+    // the answer, and only if this is still the newest request, so the summary and the numbers on screen
+    // always come from the SAME request (a late older answer is dropped whole).
+    const seq = ++previewSeqRef.current;
     startPreview(async () => {
       try {
-        setPreview(await previewAction(payload));
+        const answer = await previewAction(payload);
+        if (seq !== previewSeqRef.current) return;
+        setSummary(nextSummary);
+        setPreview(answer);
         setPreviewFailed(false);
       } catch {
+        if (seq !== previewSeqRef.current) return;
         // A failed preview must not block the flow or invent a number. It must also not go on claiming to
         // be working: `previewFailed` is what lets the screen print a terminal sentence instead of the
         // pending one. The write path validates independently.
+        setSummary(nextSummary);
         setPreview(null);
         setPreviewFailed(true);
       }
@@ -431,6 +461,35 @@ export function GenerateForm({
     }
     return out;
   }, [summary, criteriaSections]);
+
+  // ── 30c294cc · THE LIVE COUNT'S FIGURES, from the one answered dry run ──────────────────────────────────
+  // Only an answer to a request made in THIS mode is shown: right after the mode flips, the last answer
+  // describes the other mode's selection, and the panel says it is working instead.
+  const answered = preview && summary && summary.targetMode === mode ? preview : null;
+  const liveFigures = useMemo(
+    () =>
+      answered
+        ? {
+            // Step ③'s Selected tile, the same list.
+            matched: answered.employees.length,
+            // The service's own per-employee verdict: at least one line granted. Not a recount of lines.
+            newEntitlement: answered.employees.filter((e) => e.status === 'granted').length,
+          }
+        : null,
+    [answered],
+  );
+  /** "N in use" on a section heading: fields of that section the form holds a value for now. */
+  const sectionInUse = (section: CriteriaSection) => section.fields.filter((f) => liveCriteria[f.name] != null).length;
+  /**
+   * 30c294cc — CLEAR ALL FILTERS: the criteria only. Remounting the criteria block empties every chip list,
+   * date and number in one go; the year and leave types on step ① are outside it and keep their values.
+   * NOT `form.reset()`, which would reset step ① too. One preview follows, as for any other change.
+   */
+  const clearAllFilters = () => {
+    setCriteriaKey((k) => k + 1);
+    setAnyCriteria(false);
+    schedulePreview();
+  };
   /**
    * Who Pick individually sent: the people this screen can name, and the pasted references it could not
    * read (they are still sent and still resolve to nobody — the same rule step ② states under the paste box).
@@ -586,51 +645,65 @@ export function GenerateForm({
                 <p className="rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">
                   {t('generateAsAtNote')}
                 </p>
-                {criteriaSections.map((section, i) => (
-                  <details
-                    key={section.key}
-                    open={i === 0}
-                    className="rounded-lg border border-border bg-card/40 px-3 py-2"
-                  >
-                    <summary className="cursor-pointer select-none text-xs font-semibold text-foreground">
-                      {section.title}
-                    </summary>
-                    <div className="space-y-3 pt-3">
-                      {section.fields.map((f) =>
-                        f.kind === 'multi' ? (
-                          <ChipMultiSelect
-                            key={f.name}
-                            name={f.name}
-                            label={f.label}
-                            options={f.options ?? []}
-                            addPlaceholder={t('eligibilityChipAddPlaceholder')}
-                            removeLabelFor={chipRemove}
-                            searchPlaceholder={t('adjustmentsSearchPlaceholder')}
-                            selectAllLabel={t('adjustmentsSelectAll')}
-                            clearAllLabel={t('adjustmentsDeselectAll')}
-                            // A ChipMultiSelect row is a <button>, so picking a department fires no `change` on
-                            // the form and the form-level listener never hears it. Both hooks are needed.
-                            onSelectionChange={() => {
-                              setAnyCriteria(true);
-                              schedulePreview();
-                            }}
-                          />
-                        ) : (
-                          <Field key={f.name} label={f.label}>
-                            <input
+                {/* 30c294cc — clears the filters below and nothing else (see `clearAllFilters`). */}
+                <div className="flex justify-end">
+                  <button type="button" onClick={clearAllFilters} className="text-[11px] font-medium text-primary hover:underline">
+                    {t('generateClearAllFilters')}
+                  </button>
+                </div>
+                {/* Keyed so Clear all filters remounts every control empty. */}
+                <div key={criteriaKey} className="space-y-2">
+                  {criteriaSections.map((section, i) => (
+                    <details
+                      key={section.key}
+                      open={i === 0}
+                      className="rounded-lg border border-border bg-card/40 px-3 py-2"
+                    >
+                      {/* 30c294cc — "N in use" on the heading, so a closed section cannot hide an active filter. */}
+                      <summary className="cursor-pointer select-none text-xs font-semibold text-foreground">
+                        <span>{section.title}</span>
+                        <span data-testid={`generate-section-in-use-${section.key}`} className="ml-2 font-normal text-muted-foreground">
+                          {t('generateSectionInUse', { count: sectionInUse(section) })}
+                        </span>
+                      </summary>
+                      {/* 30c294cc — three columns at lg. DOM order is unchanged, so the posted field order is too. */}
+                      <div className="grid gap-3 pt-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {section.fields.map((f) =>
+                          f.kind === 'multi' ? (
+                            <ChipMultiSelect
+                              key={f.name}
                               name={f.name}
-                              type={f.kind === 'date' ? 'date' : 'number'}
-                              min={f.kind === 'number' ? 0 : undefined}
-                              step={f.kind === 'number' ? 1 : undefined}
-                              className={cn(inputCls, 'w-full')}
+                              label={f.label}
+                              options={f.options ?? []}
+                              addPlaceholder={t('eligibilityChipAddPlaceholder')}
+                              removeLabelFor={chipRemove}
+                              searchPlaceholder={t('adjustmentsSearchPlaceholder')}
+                              selectAllLabel={t('adjustmentsSelectAll')}
+                              clearAllLabel={t('adjustmentsDeselectAll')}
+                              // A ChipMultiSelect row is a <button>, so picking a department fires no `change` on
+                              // the form and the form-level listener never hears it. Both hooks are needed.
+                              onSelectionChange={() => {
+                                setAnyCriteria(true);
+                                schedulePreview();
+                              }}
                             />
-                          </Field>
-                        ),
-                      )}
-                      {section.note && <p className="text-[11px] text-muted-foreground">{section.note}</p>}
-                    </div>
-                  </details>
-                ))}
+                          ) : (
+                            <Field key={f.name} label={f.label}>
+                              <input
+                                name={f.name}
+                                type={f.kind === 'date' ? 'date' : 'number'}
+                                min={f.kind === 'number' ? 0 : undefined}
+                                step={f.kind === 'number' ? 1 : undefined}
+                                className={cn(inputCls, 'w-full')}
+                              />
+                            </Field>
+                          ),
+                        )}
+                        {section.note && <p className="col-span-full text-[11px] text-muted-foreground">{section.note}</p>}
+                      </div>
+                    </details>
+                  ))}
+                </div>
                 {/* THE ACCIDENT THIS EXISTS TO PREVENT: an empty criteria set legitimately means "everyone",
                     and the resolver deliberately does not second-guess an explicit request. */}
                 {!anyCriteria && (
@@ -680,14 +753,27 @@ export function GenerateForm({
               </div>
             )}
           </div>
-          <SelectedEmployeesPane
-            rows={selectedRows}
-            state={selectedPaneState}
-            unmatched={mode === 'individual' ? selection.unmatched : []}
-            readOnlyNote={mode === 'criteria' ? t('generateSelectedByCriteria') : undefined}
-            onRemove={mode === 'individual' ? unpick : undefined}
-            onClearAll={mode === 'individual' ? clearAllChosen : undefined}
-          />
+          {/* 30c294cc — the right-hand column stays on screen while the filters scroll (lg and up). The Live
+              count sits above the employee list it summarises. */}
+          <div className="min-w-0 space-y-3 lg:sticky lg:top-4 lg:self-start">
+            <LiveCountPanel
+              mode={mode}
+              figures={liveFigures}
+              picked={individualIds.length}
+              updating={previewPending}
+              failed={previewFailed}
+              allLeaveTypes={answered != null && summary != null && summary.leaveTypeIds.length === 0}
+              criteria={mode === 'criteria' && answered ? reviewCriteria : null}
+            />
+            <SelectedEmployeesPane
+              rows={selectedRows}
+              state={selectedPaneState}
+              unmatched={mode === 'individual' ? selection.unmatched : []}
+              readOnlyNote={mode === 'criteria' ? t('generateSelectedByCriteria') : undefined}
+              onRemove={mode === 'individual' ? unpick : undefined}
+              onClearAll={mode === 'individual' ? clearAllChosen : undefined}
+            />
+          </div>
         </div>
         <p className="text-xs font-medium text-foreground">
           {/* 9e2b2778 (revision 2) — every chosen employee the run lists, which is also step ③'s Selected tile:
@@ -704,8 +790,9 @@ export function GenerateForm({
       <section className={cn('space-y-3', shown('validate'))}>
         <p className="text-[11px] text-muted-foreground">{t('generateValidationHelp')}</p>
         {/* 9e2b2778 — EVERY CHOICE THE RUN MAKES, ONE LIST, ABOVE THE REHEARSAL. Read from the snapshot the
-            preview was asked with, so it can never describe a different form from the figures below it. It
-            renders while the rehearsal is still working or has failed: the choices are known either way. */}
+            preview was asked with, so it can never describe a different form from the figures below it.
+            30c294cc: the snapshot is applied together with its answer (the sequence guard), so it appears once
+            the first answer — or failure — arrives, and always pairs with the figures shown. */}
         {summary && (
           <div role="group" aria-labelledby="generate-review-title" className="space-y-1.5">
             <span id="generate-review-title" className="block text-xs font-semibold text-foreground">

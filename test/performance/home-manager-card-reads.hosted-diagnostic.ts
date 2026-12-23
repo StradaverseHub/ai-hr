@@ -49,6 +49,7 @@ import {readEmployeeHomeCalendar} from '../../core/employee-home-calendar';
 import {celebrationsResponse,noticesResponse,teamResponse,timeOffResponse} from '../../app/api/home/sharing-responses';
 import {GET} from '../../app/api/home/sharing-initial/route';
 import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from '../harness';
+import {recordWorkedHours} from '../helpers/replacement-credit-claims';
 import {readOwnLeaveInputsTx} from '../../core/own-leave-inputs';
 import {hasEligibleLeaveTypeForTx,hasEligibleLeaveTypeFrom,leaveBalancesTx,leaveEntitlementBreakdowns} from '../../core/read';
 import {leaveTypeApplySummaries,myCurrentLeaveSnapshotCards,nextApprovedLeavePresenceTx} from '../../packs/leave/service';
@@ -446,6 +447,7 @@ async function seedBeforePayrollOwnerFixtures(actors:Actor[],today:string){
   allowFirstScheduleEligible:false,autoAccrueOnApproval:false,carryForwardAtYearEnd:false,employeeRequestEnabled:true}));
  // The most recent Saturday at least a week back: a rest day worked, claimed as one day.
  let worked=day(-7);while(new Date(worked+'T00:00:00Z').getUTCDay()!==6)worked=new Date(Date.parse(worked+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+ for(const who of [employee,manager])await step('toil:worked:'+who.index,()=>recordWorkedHours(admin,who.employmentId,[{workedDate:worked,days:1}]));
  await step('toil:pending',()=>replacement.submitReplacementLeaveRequest(admin,{employmentId:employee.employmentId,unit:'day',lines:[{workedDate:worked,days:1}],today}));
  const approved=await step('toil:submitted',()=>replacement.submitReplacementLeaveRequest(admin,{employmentId:manager.employmentId,unit:'day',lines:[{workedDate:worked,days:1}],today}));
  if(approved)await step('toil:approved',()=>replacement.decideReplacementLeaveRequest(admin,{requestId:approved.requestId,decision:'approved'}));
@@ -1528,7 +1530,7 @@ it('completes every manager Home card and Today section read without a handled f
     decisions[label]=await withTenant(actor.ctx,async tx=>[...await tx.execute(sql`with ${bundles.accountTaskCallerSql(actor.ctx)}
       select decision_candidate.section,decision_candidate.approver_kind as kind,(select users.index from (values ${sql.join(actors.map(a=>sql`(${a.employmentId}::uuid,${a.index}::int)`),sql`,`)}) users(id,index)
        where users.id=decision_candidate.employment_id) as subject,decided.decision
-      ${leaveService.pendingLeaveDecisionCandidatesSql(tx,actor.ctx,undefined,sql`cast((select task_caller.own_ids from task_caller) as uuid[])`)}
+      ${leaveService.pendingLeaveDecisionCandidatesSql(tx,actor.ctx,undefined,bundles.accountTaskCaller(actor.ctx))}
       where decided.decision in ('defer','error') order by 1,3,2`)],{readOnlySnapshot:true}).catch(error=>errorFact(error));
    }
    print('task-owner-leave-decisions',decisions);

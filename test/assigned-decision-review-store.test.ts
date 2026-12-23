@@ -24,7 +24,9 @@ import {claimDecisionReviews,attendanceDecisionReviews,toilDecisionReviews,readC
 import {readCompletedNativeOutcomeTx} from '../core/assistant-actions/completed-outcome-readers';
 import {ASSIGNED_CLAIM_DECISION_ACTION,ASSIGNED_ATTENDANCE_DECISION_ACTION,ASSIGNED_TOIL_DECISION_ACTION} from '../lib/assistant-actions/assigned-decision-contract';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {observeStatements} from './helpers/statement-observer';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {recordWorkedHours} from './helpers/replacement-credit-claims';
 
 type Person={employmentId:string;personId:string};
 type Decision='approved'|'rejected';
@@ -88,7 +90,7 @@ const KINDS:Record<'claim'|'attendance'|'toil',Kind>={
   async nativeTx(tx,who,id){await decideAttendanceCorrection(who,{ expectedStageIndex: 0,correctionId:id,decision:'approved'},tx);const [row]=await tx.execute<{id:string}>(sql`select id from public.domain_event where aggregate_id=${id}::uuid and event_type='attendance-correction.approved' order by id desc limit 1`);return row.id;},
   nativeDecide:(who,id)=>decideAttendanceCorrection(who,{ expectedStageIndex: 0,correctionId:id,decision:'approved'})},
  toil:{action:ASSIGNED_TOIL_DECISION_ACTION,store:toilDecisionReviews,choices:readToilDecisionChoices,table:'replacement_leave_request',subjectKind:'replacement_leave_request',decided:d=>'replacement-leave-request.'+d,
-  async create(){const date=calendarDate(-3-seq++);await setRestDay(group(),{employmentId:subject.employmentId,shiftDate:date});
+  async create(){const date=calendarDate(-3-seq++);await setRestDay(group(),{employmentId:subject.employmentId,shiftDate:date});await recordWorkedHours(adminCtx(b),subject.employmentId,[{workedDate:date,days:1}]);
    return (await submitReplacementLeaveRequest(subjectCtx,{employmentId:subject.employmentId,unit:'day',lines:[{workedDate:date,days:1}],reason:'Fictional rest-day release support',today:todayInKualaLumpur()})).requestId;},
   human:(id,decision='approved')=>({action:ASSIGNED_TOIL_DECISION_ACTION,contractVersion:1,employmentId:subject.employmentId,subjectId:id,decision,note:'Fictional approver note'}),
   elsewhere:id=>cancelOwnReplacementLeaveRequest(subjectCtx,{requestId:id}),
@@ -117,6 +119,17 @@ describe.each(['claim','attendance','toil'] as const)('ADR-0151 assigned %s deci
   });
   expect(await native(k(),id)).toEqual(before);expect(await custody(r.actionId)).toMatchObject({state:'awaiting_confirmation',bodies:1});
   expect((await confirm(r,mgr)).kind).toBe('completed');expect((await native(k(),id)).status).toBe('approved');
+ });
+
+ // An HR role given for named companies is asked for the companies it covers once per list, never once per waiting request
+ // (docs/adr/2026-12-22-hr-role-counts-in-its-own-companies.md). The observer reads the driver, so savepoints count too.
+ it('offers an HR Admin of the company every request with one question about the role',async()=>{
+  const ids=[await k().create(),await k().create()].sort();
+  await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:stranger.userId!,companyId:b.companyId,role:'hr_admin'});
+  const companyHR:SessionContext={...stranger,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:b.companyId}]};
+  const {result,statements}=await observeStatements(()=>k().choices(companyHR)),asked=(name:string)=>statements.filter(row=>row.sql.includes(name)).length;
+  expect((result as {items:{subjectId:string}[]}).items.map(item=>item.subjectId).sort()).toEqual(ids);
+  expect({perRequest:asked('can_admin_employment'),perList:asked('employment_admin_maps')}).toEqual({perRequest:0,perList:1});
  });
 
  it.each(['approved','rejected'] as const)('decides %s exactly once across duplicate deliveries and completes with that event',async decision=>{

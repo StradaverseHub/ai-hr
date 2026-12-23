@@ -4,6 +4,10 @@ import { lcOnboardingCase as cases } from '../../../db/schema';
 import { dayDate, visibleRecentJoiner, type Case, type Config } from '../../../lib/onboarding-model';
 import {isCalendarDate} from '../../../lib/calendar-date';
 
+/** The cases of the caller's companies (migration 10520), asked once per statement. Row security also returns a case the caller
+ * only has work on; a register and its counts list companies, not that work. */
+export const onboardingCompanyCases = sql`${cases.companyId} = any((select app.onboarding_company_ids())::uuid[])`;
+
 const jsonFalsy = (value: SQL) => sql`
   coalesce(${value}, 'null'::jsonb) in ('null'::jsonb, 'false'::jsonb, '0'::jsonb, '""'::jsonb)
 `;
@@ -43,12 +47,13 @@ export function recentOnboardingJoinerCandidates(config:Pick<Config,'recentActiv
  return sql`(${recentJoinerExpression(dayDate(today,relative))}) is not false`;
 }
 
-/** The caller has already checked live module membership; this query uses the ordinary case RLS. */
+/** The caller has already checked live module membership; this query uses the ordinary case RLS
+ * and counts the caller's companies only. */
 export async function recentOnboardingJoinerCountTx(tx: Tx, config: Config, today: string): Promise<number> {
   const relative = -config.recentActiveDays;
   if (!Number.isInteger(relative) || relative < -365 || relative > -1) {
     // A retained invalid window keeps the old short-circuit/error behavior; valid configs never scan DTOs.
-    const retained = await tx.select({ data: cases.data }).from(cases).orderBy(asc(cases.id));
+    const retained = await tx.select({ data: cases.data }).from(cases).where(onboardingCompanyCases).orderBy(asc(cases.id));
     return retained.filter(row => visibleRecentJoiner(config, row.data, today)).length;
   }
   const [result] = await tx.execute<{ matched: number; fallback: Case[] | null }>(sql`
@@ -56,6 +61,7 @@ export async function recentOnboardingJoinerCountTx(tx: Tx, config: Config, toda
       jsonb_agg(${cases.data} order by ${cases.id}) filter (where evaluated.recent is null) as fallback
     from ${cases}
     cross join lateral (select ${recentJoinerExpression(dayDate(today, relative))} as recent offset 0) evaluated
+    where ${onboardingCompanyCases}
   `);
   return result.matched + (result.fallback ?? []).filter(c => visibleRecentJoiner(config, c, today)).length;
 }

@@ -863,7 +863,7 @@
       "profileEmergencyTitle": "Thay đổi người liên hệ khẩn cấp của bạn",
       "profileDependantTitle": "Thêm người phụ thuộc",
       "profileBankTitle": "Đổi tài khoản ngân hàng của bạn sang {bankName}, đuôi {ending}",
-      "toilRequestTitle": "Yêu cầu tín dụng nghỉ phép, {date}, {start} – {end}",
+      "toilRequestTitle": "Yêu cầu tín dụng nghỉ bù, {date}, {start} – {end}",
       "decisionApproveTitle": "Duyệt: {item}",
       "decisionRejectTitle": "Từ chối: {item}",
       "creditDays": "{count, plural, other {# ngày}} được cộng nếu được duyệt",
@@ -930,7 +930,7 @@
         "claims_submit": "Yêu cầu hoàn tiền sẵn sàng để xem xét",
         "claims_cancel": "Hủy yêu cầu hoàn tiền sẵn sàng để xem xét",
         "ess_profile_request": "Thay đổi hồ sơ sẵn sàng để xem xét",
-        "toil_replacement_request": "Yêu cầu tín dụng nghỉ phép sẵn sàng để xem xét",
+        "toil_replacement_request": "Yêu cầu tín dụng nghỉ bù sẵn sàng để xem xét",
         "approvals_claim_decide": "Quyết định hoàn tiền sẵn sàng để xem xét",
         "approvals_attendance_decide": "Quyết định chấm công sẵn sàng để xem xét",
         "letters_request_submit": "Yêu cầu thư sẵn sàng để xem xét"
@@ -953,9 +953,9 @@
         "own_pending_claim": "Yêu cầu vẫn đang chờ",
         "profile_fields_editable": "Bạn có thể yêu cầu các thay đổi này",
         "profile_request_reviewed": "Đã đối chiếu với hồ sơ của bạn",
-        "leave_credit_offered": "Bạn có thể yêu cầu tín dụng nghỉ phép",
+        "leave_credit_offered": "Bạn có thể yêu cầu tín dụng nghỉ bù",
         "worked_day_read": "Loại ngày được đọc từ lịch ca của bạn",
-        "leave_credit_rules": "Quy định tín dụng nghỉ phép cho phép",
+        "leave_credit_rules": "Quy định tín dụng nghỉ bù cho phép",
         "assigned_approver_current": "Bạn là người phê duyệt được giao",
         "not_own_request": "Không phải đơn của chính bạn",
         "request_still_pending": "Đơn vẫn đang chờ",
@@ -1015,6 +1015,9 @@
         "provider_error": "Trung tâm AI chưa thể trả lời lúc này. Vui lòng thử lại."
       },
       "letterRequestTitle": "Yêu cầu {letterType}",
+      "askPage": {
+        "unavailable": "Tính năng trả lời bằng chính công cụ của trang này chưa có, nên Trung tâm AI đã trả lời theo cách thông thường."
+      },
       "privacy": {
         "strict": "“Không gửi bất kỳ tên nào cho AI” đang bật, nên không có tên nào được gửi cho AI cho câu trả lời này: tên người và tên các loại nghỉ phép, khoản chi và khoản mục lương đã được thay bằng ký hiệu giữ chỗ. Các tên hiển thị ở đây chỉ được điền lại trên màn hình này.",
         "unavailable": "Không thể kiểm tra cài đặt quyền riêng tư, nên không có tên nào được gửi cho AI cho câu trả lời này: tên người và tên các loại nghỉ phép, khoản chi và khoản mục lương đã được thay bằng ký hiệu giữ chỗ. Các tên hiển thị ở đây chỉ được điền lại trên màn hình này."
@@ -2455,6 +2458,7 @@
       "title": "Nhóm",
       "description": "Ai thực hiện công việc: các tác nhân AI của mỗi nhóm, các bước chúng làm theo và các bước chỉ con người được làm.",
       "agents": "Tác nhân",
+      "agentsOf": "Tác nhân của {team}",
       "noCompanies": "Không có [[legalEntity.oneLower]] nào để hiển thị. Bạn cần là quản trị viên của một [[legalEntity.oneLower]].",
       "runBy": "Do {agent} thực hiện",
       "open": "Mở chi tiết",
@@ -2464,6 +2468,21 @@
         "name": "Nhóm tính lương",
         "job": "Chuẩn bị bảng lương {month}. Công cụ tính lương tính mọi khoản tiền, còn con người phê duyệt và đóng kỳ."
       },
+      "employeeService": {
+        "name": "Nhóm dịch vụ nhân viên",
+        "job": "Trả lời câu hỏi của nhân viên về hồ sơ của chính họ và tập hợp các yêu cầu đang chờ bộ phận nhân sự. Mọi yêu cầu đều do một người quyết định.",
+        "notRunning": "Các vòng lặp của nhóm này chưa chạy. Mọi thay đổi nhóm chuẩn bị đều chờ một người xác nhận."
+      },
+      "compliance": {
+        "name": "Nhóm tuân thủ",
+        "job": "Theo dõi các thời hạn mỗi [[legalEntity.oneLower]] phải tuân thủ: thời gian thử việc sắp kết thúc mà chưa có quyết định, và hộ chiếu sắp hết hạn. Một người theo dõi và ghi nhận mọi kết quả.",
+        "notRunning": "Các vòng lặp của nhóm này chưa chạy. Nhóm chỉ đọc; việc theo dõi và ghi nhận kết quả vẫn do một người thực hiện."
+      },
+      "joinersLeavers": {
+        "name": "Nhóm nhân viên mới và nghỉ việc",
+        "job": "Theo dõi công việc trong hồ sơ của từng nhân viên mới và nhân viên nghỉ việc: nhiệm vụ, tài liệu của họ và những vật dụng họ phải trả lại. Một người phê duyệt mọi hồ sơ, xác nhận ngày làm việc cuối cùng, thanh toán lương cuối cùng và thu hồi quyền truy cập.",
+        "notRunning": "Các vòng lặp của nhóm này chưa chạy. Nhóm chỉ đọc; mọi quyết định về nhân viên mới hoặc nhân viên nghỉ việc vẫn do một người đưa ra."
+      },
       "agent": {
         "preparer": {
           "name": "Người chuẩn bị",
@@ -2472,12 +2491,33 @@
         "auditor": {
           "name": "Người kiểm toán",
           "role": "Kiểm tra độc lập kỳ lương đã đóng. Chỉ đọc."
+        },
+        "helpdesk": {
+          "name": "Bộ phận hỗ trợ",
+          "role": "Trả lời câu hỏi của nhân viên về hồ sơ, nghỉ phép, yêu cầu hoàn tiền và ngày trả lương của chính họ. Chỉ đọc."
+        },
+        "clerk": {
+          "name": "Thư ký",
+          "role": "Tập hợp yêu cầu, kiểm tra hồ sơ và chuẩn bị thông tin tài liệu để một người xác nhận."
+        },
+        "watcher": {
+          "name": "Người theo dõi",
+          "role": "Tìm các thời hạn sắp đến và kiểm tra hồ sơ được lưu cho chúng. Không thay đổi gì."
+        },
+        "coordinator": {
+          "name": "Điều phối viên",
+          "role": "Với nhân viên On/Off Boarding, liệt kê các nhân viên mới và nhân viên nghỉ việc còn mở trong sổ đăng ký của HR. Tập hợp các nhiệm vụ và việc trả lại vật dụng còn mở trong hồ sơ nhân viên mới và nhân viên nghỉ việc đang chờ người mà tác nhân hỗ trợ, việc đến hạn sớm nhất trước, và kiểm tra tài liệu của nhân viên mới. Không thay đổi gì."
         }
       },
       "loop": {
         "preSalary": "Trước kỳ lương",
         "salary": "Chạy lương",
-        "audit": "Kiểm toán"
+        "audit": "Kiểm toán",
+        "questions": "Câu hỏi",
+        "requests": "Yêu cầu",
+        "deadlines": "Thời hạn",
+        "onboarding": "Tiếp nhận",
+        "offboarding": "Nghỉ việc"
       },
       "by": {
         "agent": "Tác nhân AI",
@@ -2498,7 +2538,29 @@
         "close": "Đóng kỳ",
         "compare": "So sánh với các tháng trước",
         "match": "Đối chiếu tệp với thanh toán",
-        "report": "Báo cáo"
+        "report": "Báo cáo",
+        "answer": "Trả lời từ hồ sơ",
+        "referToHr": "Chuyển cho nhân sự",
+        "gatherRequests": "Tập hợp yêu cầu",
+        "checkRecords": "Kiểm tra hồ sơ",
+        "decideRequest": "Quyết định",
+        "recordDetails": "Ghi thông tin",
+        "findDeadlines": "Tìm các thời hạn",
+        "checkDocuments": "Kiểm tra tài liệu",
+        "followUp": "Theo dõi",
+        "recordOutcome": "Ghi nhận kết quả",
+        "reviewOpenJoiners": "Xem xét nhân viên mới còn mở",
+        "gatherJoinerWork": "Tập hợp công việc của nhân viên mới",
+        "checkJoinerDocuments": "Kiểm tra tài liệu của nhân viên mới",
+        "doJoinerTasks": "Thực hiện nhiệm vụ",
+        "approveJoinerCase": "Phê duyệt hồ sơ",
+        "reviewOpenLeavers": "Xem xét nhân viên nghỉ việc còn mở",
+        "gatherLeaverWork": "Tập hợp công việc của nhân viên nghỉ việc",
+        "confirmLastDay": "Xác nhận ngày làm việc cuối cùng",
+        "trackReturns": "Theo dõi việc trả lại vật dụng",
+        "removeAccess": "Thu hồi quyền truy cập",
+        "settleFinalPay": "Thanh toán lương cuối cùng",
+        "approveLeaverCase": "Phê duyệt hồ sơ"
       },
       "state": {
         "done": "Hoàn tất",
@@ -2579,6 +2641,247 @@
           "invalid": "Hãy chọn người có tài khoản đăng nhập đang hoạt động.",
           "full": "Nhóm này đã có 20 thành viên.",
           "unavailable": "Không thể lưu. Hãy thử lại."
+        }
+      },
+      "own": {
+        "new": "Nhóm mới",
+        "editTitle": "Sửa {name}",
+        "name": "Tên",
+        "job": "Công việc",
+        "jobHelp": "Nhóm dùng để làm gì, trong vài từ.",
+        "loops": "Vòng lặp",
+        "loopsHelp": "Chọn ít nhất một vòng lặp của AI Centre. Mỗi vòng lặp giữ nguyên các bước của nó.",
+        "dialHelp": "Được lưu cùng nhóm để dùng khi các vòng lặp của nhóm chạy. Hiện tại nó không thay đổi gì.",
+        "save": "Lưu nhóm",
+        "cancel": "Hủy",
+        "edit": "Sửa",
+        "editNamed": "Sửa {name}",
+        "archive": "Lưu trữ",
+        "archiveNamed": "Lưu trữ {name}",
+        "archiveConfirm": "Lưu trữ {name}? Nhóm sẽ không còn hiển thị ở đây. Các vòng lặp và hồ sơ của chúng không thay đổi.",
+        "archiveYes": "Lưu trữ nhóm",
+        "created": "Đã tạo nhóm.",
+        "note": "Do tập đoàn của bạn tạo từ các vòng lặp có sẵn của AI Centre. Nhóm chưa chạy gì, và là thành viên không cấp thêm quyền truy cập.",
+        "loopFrom": "Từ {team}",
+        "membersOf": "Thành viên của {name}",
+        "refused": {
+          "access": "Chỉ quản trị viên tập đoàn mới thay đổi được các nhóm riêng.",
+          "off": "Nhóm riêng chưa được bật ở đây.",
+          "full": "Tập đoàn của bạn đã có 20 nhóm riêng. Hãy lưu trữ một nhóm trước.",
+          "duplicate": "Một nhóm khác đã dùng tên này.",
+          "notFound": "Nhóm này đã được lưu trữ hoặc thay đổi. Hãy tải lại trang.",
+          "name": "Hãy đặt tên nhóm tối đa 80 ký tự.",
+          "job": "Hãy nêu công việc của nhóm trong tối đa 200 ký tự.",
+          "loops": "Hãy chọn ít nhất một vòng lặp.",
+          "members": "Chọn tối đa 20 thành viên có tài khoản đăng nhập đang hoạt động, mỗi người một lần cho mỗi nhiệm vụ.",
+          "dial": "Hãy chọn Tắt, Gợi ý hoặc Hỏi trước.",
+          "unavailable": "Không thể lưu. Hãy thử lại."
+        }
+      },
+      "efficiency": {
+        "open": "Hiệu quả",
+        "back": "Quay lại Nhóm",
+        "title": "Hiệu quả nhóm lương",
+        "description": "Nhân sự của nhóm, tính theo cả nhóm, đặt cạnh các tác nhân trên cùng loại công việc.",
+        "restricted": "Chỉ người có quyền Thông tin lực lượng lao động mới xem được trang này. Quản trị viên có thể cấp quyền trong Security Center › Vai trò.",
+        "notRecorded": "Chưa ghi nhận",
+        "notSet": "Chưa đặt",
+        "minutes": "{minutes} phút",
+        "period": "{from} đến {to}",
+        "items": "{count, plural, other {# mục}}",
+        "measured": "đo được {time}",
+        "agentCorrected": "{count} mục bị người hoàn tác hoặc thay đổi",
+        "kept": "{count} mục giữ nguyên như đã chuẩn bị",
+        "changed": "{count} mục đã thay đổi",
+        "estimated": "khoảng {time}",
+        "alwaysPerson": "Luôn do người làm",
+        "noPersonStep": "Không có bước của người",
+        "range": {
+          "label": "Khoảng thời gian",
+          "this_month": "Tháng này",
+          "last_month": "Tháng trước",
+          "last_3_months": "3 tháng gần đây"
+        },
+        "totals": {
+          "title": "Tổng",
+          "agentItems": "Mục do tác nhân thực hiện",
+          "personItems": "Mục do người thực hiện",
+          "agentTime": "Thời gian của tác nhân, đo được",
+          "personTime": "Thời gian của người, ước tính"
+        },
+        "estimateNote": "Thời gian của người là ước tính: thời gian chuẩn của mỗi loại công việc nhân với số mục. Không ghi nhận thời gian làm việc thực tế của bất kỳ ai. Thời gian của tác nhân được đo từ các lần chạy.",
+        "byKind": "Theo loại công việc",
+        "agents": "Tác nhân",
+        "people": "Người",
+        "standard": {
+          "title": "Thời gian chuẩn",
+          "field": "Số phút chuẩn cho {kind}",
+          "unit": "phút mỗi mục",
+          "save": "Lưu",
+          "saved": "Đã lưu.",
+          "refused": {
+            "access": "Chỉ người có quyền Thông tin lực lượng lao động mới thay đổi được mục này.",
+            "invalid": "Nhập số phút nguyên từ 1 đến 480, hoặc để trống.",
+            "unavailable": "Không thể lưu. Hãy thử lại."
+          }
+        },
+        "shape": {
+          "agent": "Việc của tác nhân",
+          "person": "Người theo dõi tiếp",
+          "both": "Tác nhân và người",
+          "person_only": "Luôn do người làm"
+        },
+        "kind": {
+          "pre_salary_checks": {
+            "name": "Kiểm tra trước kỳ lương"
+          },
+          "pre_salary_follow_up": {
+            "name": "Theo dõi trước kỳ lương"
+          },
+          "clock_out_fixes": {
+            "name": "Sửa lỗi quên chấm công ra"
+          },
+          "draft_runs": {
+            "name": "Kỳ lương nháp chuẩn bị cho người"
+          },
+          "salary_checks": {
+            "name": "Kiểm tra kỳ lương"
+          },
+          "salary_follow_up": {
+            "name": "Theo dõi kỳ lương"
+          },
+          "payroll_close": {
+            "name": "Chốt kỳ lương"
+          },
+          "audit_checks": {
+            "name": "Kiểm tra kiểm toán"
+          }
+        },
+        "countNote": "Số liệu là của toàn tập đoàn, từ hồ sơ của các vòng lặp, các lần duyệt thay đổi của AI Centre và tính lương. \"Chưa ghi nhận\" nghĩa là chưa có hồ sơ nào chứa số liệu đó.",
+        "suggestions": {
+          "title": "Gợi ý",
+          "help": "Mỗi gợi ý nói về một loại công việc, không bao giờ về một người. Một người quyết định có làm theo hay không.",
+          "none": "Chưa có gợi ý. Một gợi ý cần ít nhất {min} mục trong khoảng thời gian này.",
+          "check_may_be_redundant": "{kind}: người đã giữ nguyên cả {count} mục như tác nhân chuẩn bị. Bước kiểm tra của người có thể không cần thiết.",
+          "agent_unused": "{kind}: tác nhân không chạy trong 3 tháng gần đây.",
+          "agent_often_corrected": "{kind}: người đã hoàn tác hoặc thay đổi {corrected} trong {count} mục của tác nhân. Vẫn cần người kiểm tra."
+        },
+        "rules": {
+          "group": "Nhân sự được tính theo cả nhóm. Không có gì ở đây nêu tên, chấm điểm hay xếp hạng một người.",
+          "decide": "Trang này gợi ý; một người quyết định. Trang không bao giờ nói một người cụ thể là không cần thiết.",
+          "access": "Là thành viên nhóm không cấp thêm quyền truy cập."
+        }
+      },
+      "asks": {
+        "title": "Câu hỏi đã lưu",
+        "help": "Một chỉ dẫn mà AI Centre trả lời chỉ bằng các công cụ được chọn cho nó. Khi nhấn Chạy, câu trả lời được tạo với tư cách người nhấn, chỉ bằng các công cụ người đó vốn đã được dùng. Câu hỏi đã lưu không thay đổi gì.",
+        "none": "Chưa có câu hỏi đã lưu.",
+        "listOf": "Câu hỏi đã lưu của {name}",
+        "add": "Thêm câu hỏi đã lưu",
+        "added": "Đã thêm câu hỏi đã lưu.",
+        "full": "Nhóm này đã có 10 câu hỏi đã lưu, mức tối đa.",
+        "newTitle": "Câu hỏi đã lưu mới",
+        "editTitle": "Sửa câu hỏi đã lưu",
+        "instruction": "Chỉ dẫn",
+        "instructionHelp": "Điều AI Centre cần trả lời, tối đa 500 ký tự.",
+        "tools": "Công cụ",
+        "toolsHelp": "Chọn tối đa 10. Chỉ có các công cụ đọc dữ liệu.",
+        "toolsList": "Công cụ: {tools}",
+        "save": "Lưu câu hỏi",
+        "cancel": "Hủy",
+        "edit": "Sửa",
+        "editNamed": "Sửa câu hỏi đã lưu: {instruction}",
+        "remove": "Xóa",
+        "removeNamed": "Xóa câu hỏi đã lưu: {instruction}",
+        "removeConfirm": "Xóa câu hỏi đã lưu này khỏi {team}?",
+        "removeYes": "Xóa câu hỏi đã lưu",
+        "runNamed": "Chạy câu hỏi đã lưu: {instruction}",
+        "chat": {
+          "title": "Câu hỏi đã lưu của nhóm bạn",
+          "help": "AI Centre trả lời từng câu chỉ bằng các công cụ bạn vốn đã được dùng."
+        },
+        "run": {
+          "label": "Chạy",
+          "running": "AI Centre đang trả lời…",
+          "failed": "AI Centre không thể trả lời. Hãy thử lại.",
+          "access": "Hãy đăng nhập lại để chạy câu hỏi đã lưu này.",
+          "notAvailable": "Chưa thể chạy câu hỏi đã lưu ở đây.",
+          "notFound": "Câu hỏi đã lưu này đã bị xóa, hoặc bạn không thuộc nhóm của nó.",
+          "noTools": "Không công cụ nào của câu hỏi này mở cho bạn."
+        },
+        "refused": {
+          "access": "Chỉ quản trị viên tập đoàn mới thay đổi được câu hỏi đã lưu.",
+          "off": "Nhóm riêng chưa được bật ở đây.",
+          "full": "Nhóm này đã có 10 câu hỏi đã lưu. Hãy xóa một câu trước.",
+          "notFound": "Câu hỏi đã lưu này hoặc nhóm của nó đã bị xóa hoặc thay đổi. Hãy tải lại trang.",
+          "instruction": "Hãy viết chỉ dẫn tối đa 500 ký tự.",
+          "tools": "Hãy chọn từ 1 đến 10 công cụ.",
+          "unavailable": "Không thể lưu. Hãy thử lại."
+        },
+        "pack": {
+          "attendance": "Chấm công",
+          "claims": "Hoàn tiền",
+          "employees": "Nhân viên",
+          "leave": "Nghỉ phép",
+          "lifecycle": "Nhân viên mới và nghỉ việc",
+          "payroll": "Bảng lương",
+          "performance": "Hiệu suất",
+          "recruitment": "Tuyển dụng",
+          "rewards": "Khen thưởng"
+        },
+        "tool": {
+          "attendance": {
+            "applications": "Yêu cầu chấm công và làm thêm giờ",
+            "month_summary": "Tổng hợp chấm công theo tháng",
+            "own_requests": "Yêu cầu chấm công của tôi",
+            "team_today": "Nhóm của tôi hôm nay"
+          },
+          "claims": {
+            "own_limits": "Hạn mức hoàn tiền của tôi",
+            "own_statuses": "Yêu cầu hoàn tiền của tôi",
+            "requests_to_decide": "Yêu cầu hoàn tiền chờ duyệt"
+          },
+          "employees": {
+            "compliance_deadlines": "Hạn thử việc và hộ chiếu",
+            "documents": "Tài liệu nhân viên",
+            "own_profile_gaps": "Thông tin hồ sơ còn thiếu của tôi",
+            "own_profile_requests": "Yêu cầu thay đổi hồ sơ của tôi",
+            "profile_requests_to_decide": "Thay đổi hồ sơ chờ duyệt"
+          },
+          "leave": {
+            "balance": "Số ngày phép còn lại",
+            "own_credit_history": "Yêu cầu nghỉ bù của tôi",
+            "requests_to_decide": "Đơn nghỉ phép chờ duyệt",
+            "team_away": "Ai đang nghỉ",
+            "team_minimums": "Số người có mặt tối thiểu",
+            "team_presence_for_request": "Số người có mặt cho một đơn nghỉ phép"
+          },
+          "lifecycle": {
+            "my_work": "Việc tiếp nhận và nghỉ việc của tôi",
+            "open_cases": "Hồ sơ nhân viên mới và nghỉ việc đang mở"
+          },
+          "payroll": {
+            "draft_checks": "Kiểm tra kỳ lương nháp",
+            "own_next_payday": "Ngày trả lương tiếp theo của tôi",
+            "readiness": "Mức sẵn sàng chạy lương",
+            "run_gaps": "Kỳ lương chờ tính lại",
+            "runs": "Các kỳ lương",
+            "skipped_employees": "Nhân viên bị bỏ qua trong kỳ lương",
+            "tax_holds": "Tạm giữ thuế thu nhập",
+            "unpaid_transactions": "Giao dịch lương chưa trả"
+          },
+          "performance": {
+            "own_check_ins": "Các buổi trao đổi của tôi",
+            "own_goals": "Mục tiêu của tôi"
+          },
+          "recruitment": {
+            "my_approvals": "Phê duyệt tuyển dụng",
+            "own_referrals": "Người tôi giới thiệu",
+            "referral_jobs": "Vị trí mở để giới thiệu"
+          },
+          "rewards": {
+            "reviews_waiting": "Đánh giá khen thưởng chờ duyệt"
+          }
         }
       }
     }

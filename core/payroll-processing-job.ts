@@ -38,6 +38,8 @@ import {bulkJobId,bulkJobProgress,bulkJobWorkerStatusTx,enqueueBulkJobTx,type Bu
 import {isTransientBulkJobError,type BulkJobDiscardUnit,type BulkJobHandler,type BulkJobPrepared,type BulkJobRefused,type BulkJobStep,type BulkJobStepInput,type BulkJobStepOutcome,type BulkJobUnit} from './bulk-job-worker';
 import {nextGroupSize,rememberGroupPass,splitChunkTime,type GroupPass} from './bulk-job-group-size';
 import {publicErrorMessage} from '../lib/public-error';
+import {overtimeHeldOf} from '../lib/overtime-held';
+import {overtimeLimitRefusalOf} from '../lib/overtime-monthly-limit';
 import {PayrollTaxBasisError} from '../lib/payroll-tax-basis';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {lockNativePayrollBatchPeriodTx} from './payroll-period-lock';
@@ -148,6 +150,10 @@ export async function payrollProcessingStatus(ctx:SessionContext,batchId:string)
  });
 }
 
+/** cd72cebb — the overtime days a refusal is about (e51a0471: or the monthly overtime limit's pay item), kept on the plan for the
+ * run's result screen. */
+const heldPlan=(error:unknown)=>{const overtimeHeld=overtimeHeldOf(error),overtimeLimit=overtimeLimitRefusalOf(error);return {...(overtimeHeld?{overtimeHeld}:{}),...(overtimeLimit?{overtimeLimit}:{})};};
+
 async function batchOf(tx:Tx,batchId:string){
  const [batch]=await tx.select({id:payrollBatch.id,status:payrollBatch.status,companyId:payrollBatch.companyId,processingJobId:payrollBatch.processingJobId,processingStartedAt:payrollBatch.processingStartedAt})
   .from(payrollBatch).where(eq(payrollBatch.id,batchId)).limit(1);
@@ -170,7 +176,7 @@ export const payrollProcessJobHandler:BulkJobHandler<EmployeesStep|Record<string
   catch(error){
    if(error instanceof PayrollRunQueuedError||isTransientBulkJobError(error))throw error;
    // The wizard's result screen names the reason exactly as the synchronous run's catch mapped this error.
-   return{refused:publicErrorMessage(error),plan:{batchId,failureReason:reasonForPayrollError(error),transactionFailure:transactionFailureForPayrollError(error)}};
+   return{refused:publicErrorMessage(error),plan:{batchId,failureReason:reasonForPayrollError(error),transactionFailure:transactionFailureForPayrollError(error),...heldPlan(error)}};
   }
  },
  async commitPrepareTx(tx,_ctx,job,prepared){
@@ -193,7 +199,7 @@ export const payrollProcessJobHandler:BulkJobHandler<EmployeesStep|Record<string
  // kernel merges it into the plan with the failure (describeFailure itself is read only).
  async describeFailure(job,error){
   groupStateOf.delete(job.id);
-  return{error:publicErrorMessage(error),planMerge:{failureReason:reasonForPayrollError(error),transactionFailure:transactionFailureForPayrollError(error)}};
+  return{error:publicErrorMessage(error),planMerge:{failureReason:reasonForPayrollError(error),transactionFailure:transactionFailureForPayrollError(error),...heldPlan(error)}};
  },
  // A wizard run group waiting for this run settles when its last job finishes (core/payroll-run-group-store.ts);
  // the kernel retries a settle that fails until it succeeds. One owner transaction that the kernel opens, attributes

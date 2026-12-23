@@ -1,7 +1,7 @@
 /** Board a7d320fa: the statutory overtime rates and each shift's overtime windows and premium changed screens, not
- * meaning. This file uses only the two save actions, the engine and the tables, so the SAME file runs on the code before
- * the move and after it; the figures are worked out by hand, never read back from the product.
- *  - what a save stores: the 'ot' override row, the shift's windows and its premium;
+ * meaning. The figures are worked out by hand, never read back from the product. Since cd72cebb only windows a shift already has
+ * are edited, so the first ones are put in the table directly.
+ *  - what a save stores: the 'ot' override row and the shift's premium;
  *  - what they pay: overtime minutes from the windows, the overtime amount and the SHIFT_DIFFERENTIAL amount;
  *  - a later save of either setting rewrites no attendance, payroll input, pay item or payslip already stored.
  * All names are invented. */
@@ -13,9 +13,11 @@ const state=vi.hoisted(()=>({session:undefined as unknown}));
 class Redirected extends Error{constructor(public path:string){super(`NEXT_REDIRECT:${path}`);}}
 vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),getSession:async()=>state.session}));
 vi.mock('next/navigation',()=>({redirect:(path:string)=>{throw new Redirected(path);},notFound:()=>{throw new Error('NEXT_NOT_FOUND');}}));
+vi.mock('next-intl/server',()=>({getLocale:async()=>'en',getTranslations:async()=>Object.assign((key:string)=>key,{rich:(key:string)=>key,markup:(key:string)=>key,raw:(key:string)=>key,has:()=>true})}));
 vi.mock('next/cache',()=>({revalidatePath:()=>{},revalidateTag:()=>{}}));
 
 import * as schema from '../db/schema';
+import {saveShiftWindowsAction} from '../app/admin/attendance/[shiftId]/overtime-windows/actions';
 import {saveShiftPayAction} from '../app/admin/attendance/shift-actions';
 import {setStatutoryComponentAction} from '../app/payroll/configuration/actions';
 import {checkIn,checkOut} from '../core/attendance';
@@ -25,6 +27,7 @@ import {seedPayComponentCatalog} from '../core/pay-components';
 import {createBatch,generatePayslips,prefillOvertimeFromAttendance,prefillShiftDifferentialFromRoster} from '../core/payroll';
 import {assignShift,createShift} from '../core/roster';
 import {setStatutoryProfileMY} from '../localization/my/statutory';
+import {seedShiftOtWindows} from './helpers/shift-ot-windows';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
 let b:Base;
@@ -37,7 +40,6 @@ async function saved(run:()=>Promise<unknown>){
  try{await run();}catch(error){if(error instanceof Redirected){expect(error.path).not.toContain('error=');return;}throw error;}
  throw new Error('the action did not redirect');
 }
-const otWindow=(over:Record<string,string>={})=>JSON.stringify([{label:'Evening',startTime:'17:00',endTime:'23:59',endNextDay:false,minMinutes:'27',maxMinutes:'',adjustAfterMinutes:'90',adjustDeltaMinutes:'-30',...over}]);
 
 it('stores the same rows, pays the same amounts, and leaves every stored result alone',async()=>{
  const ctx=await entitledCtx(b);state.session=ctx;
@@ -47,7 +49,8 @@ it('stores the same rows, pays the same amounts, and leaves every stored result 
  await seedPayComponentCatalog(ctx);
  const shift=await createShift(ctx,{companyId:b.companyId,name:'Fictional Day',code:'A7D-DAY',startTime:'08:00:00',endTime:'17:00:00',breakMinutes:60,weeklyPattern:[1,2,3,4,5]});
 
- await saved(()=>saveShiftPayAction(form({shiftId:shift.id,otWindows:otWindow(),differentialKind:'flat_per_shift',differentialValue:'15'})));
+ await seedShiftOtWindows(b.tenantId,shift.id,[{label:'Evening',startTime:'17:00',endTime:'23:59',minMinutes:27,adjustAfterMinutes:90,adjustDeltaMinutes:-30}]);
+ await saved(()=>saveShiftPayAction(form({shiftId:shift.id,differentialKind:'flat_per_shift',differentialValue:'15'})));
  await saved(()=>setStatutoryComponentAction(form({body:'ot',version:'a7d-1',effectiveFrom:'2026-07-01',wageCeiling:'4500',restDayExcessMultiplier:'2.5',holidayExcessMultiplier:'3.5'})));
 
  const windows=await owner.db.select().from(schema.shiftOtWindow).where(eq(schema.shiftOtWindow.shiftId,shift.id)).orderBy(asc(schema.shiftOtWindow.sortOrder));
@@ -89,8 +92,10 @@ it('stores the same rows, pays the same amounts, and leaves every stored result 
  expect(before.items.filter(i=>i.code==='SHIFT_DIFFERENTIAL').map(i=>Number(i.row.amount))).toEqual([30]);
  expect(before.attendance).toHaveLength(3);
 
- // Both settings change later: nothing already stored moves.
- await saved(()=>saveShiftPayAction(form({shiftId:shift.id,otWindows:otWindow({id:windows[0].id,minMinutes:'',adjustAfterMinutes:'',adjustDeltaMinutes:''}),differentialKind:'flat_per_shift',differentialValue:'50',confirmClear:'1'})));
+ // The settings change later: nothing already stored moves.
+ expect((await saveShiftWindowsAction(form({shiftId:shift.id,otWindows:JSON.stringify([{id:windows[0].id,label:'Evening',startTime:'17:00',endTime:'23:59',endNextDay:false}])}))).navigate).toContain('?toast=windowsSaved');
+ expect((await owner.db.select().from(schema.shiftOtWindow).where(eq(schema.shiftOtWindow.shiftId,shift.id)))[0]).toMatchObject({id:windows[0].id,minMinutes:null,adjustAfterMinutes:null});
+ await saved(()=>saveShiftPayAction(form({shiftId:shift.id,differentialKind:'flat_per_shift',differentialValue:'50'})));
  await saved(()=>setStatutoryComponentAction(form({body:'ot',version:'a7d-2',effectiveFrom:'2026-08-01',wageCeiling:'4000',restDayExcessMultiplier:'3',holidayExcessMultiplier:'4'})));
  expect(await stored()).toEqual(before);
 },180_000);

@@ -12,6 +12,7 @@ import {
 import {
   APPROVAL_HISTORY_ACTIONS,
   APPROVAL_HISTORY_MODULES,
+  formatLeaveDates,
   isApprovalHistoryAction,
   isApprovalHistoryModule,
   shapeApprovalHistoryItems,
@@ -32,7 +33,8 @@ const nextDay = (d: string) =>
 
 /**
  * Full approval-activity history (feedback 44a89810) — the view-only decision log behind the bell's
- * History tab. Same viewer gate as /approvals (admin or manager). Visibility, name resolution and the
+ * History tab. For an admin or manager, and (10420) for an employee without either role who decided a leave request as
+ * an approver outside the reporting line: they get their own decisions and nothing else. Visibility, name resolution and the
  * "on behalf of" derivation all live in app.approval_history (migration 0288) via listApprovalHistory —
  * this page only assembles filters, searchParams-driven like /approvals and /admin/audit.
  *
@@ -61,7 +63,7 @@ export default async function ApprovalHistoryPage({
   const { s, scopeIds } = await scopedSession();
   const admin = isAdmin(s);
   const manager = (s.roles ?? []).includes('manager');
-  if (!admin && !manager) redirect('/');
+  const ownOnly = !admin && !manager;
   const sp = await searchParams;
   const t = await getTranslations('approvalHistory');
   const locale = await getLocale();
@@ -72,16 +74,18 @@ export default async function ApprovalHistoryPage({
   // resolves both names under the definer boundary; history:true keeps past windows selectable.
   const [myEmps, delegations] = await Promise.all([
     myEmploymentIdsAll(s),
-    delegationsScoped(s, { isAdmin: false, history: true, asOf: mytToday() }),
+    ownOnly ? Promise.resolve([]) : delegationsScoped(s, { isAdmin: false, history: true, asOf: mytToday() }),
   ]);
+  if (ownOnly && !myEmps.length) redirect('/');
   const myEmpIds = new Set(myEmps.map((e) => e.employmentId));
   const periods = delegations.filter((d) => myEmpIds.has(d.delegatorEmploymentId));
   const period = sp.period ? periods.find((p) => p.id === sp.period) : undefined;
 
   const fromDate = period ? period.validFrom : isDate(sp.from) ? sp.from : undefined;
   const toDate = period ? (period.validTo ?? undefined) : isDate(sp.to) ? sp.to : undefined;
-  const decider = period ? period.delegateEmploymentId : isUuid(sp.decider) ? sp.decider : undefined;
-  const moduleKey = sp.module && isApprovalHistoryModule(sp.module) ? sp.module : undefined;
+  const decider = ownOnly ? myEmps[0]!.employmentId : period ? period.delegateEmploymentId : isUuid(sp.decider) ? sp.decider : undefined;
+  // An employee without either role is here for the leave decisions they took as an approver, and for nothing else.
+  const moduleKey = ownOnly ? 'leave' as const : sp.module && isApprovalHistoryModule(sp.module) ? sp.module : undefined;
   const action = sp.action && isApprovalHistoryAction(sp.action) ? sp.action : undefined;
 
   // fc776376 — the same filters drive the page and its COUNT; since 7290 both come from one keyset read
@@ -95,19 +99,20 @@ export default async function ApprovalHistoryPage({
   };
   const [{ rows, ...read }, people] = await Promise.all([
     approvalHistoryPage(s, historyFilters, pq),
-    employmentPickerList(s, scopeIds),
+    ownOnly ? Promise.resolve([]) : employmentPickerList(s, scopeIds),
   ]);
+  if (ownOnly && !rows.length && !Object.values(sp).some(Boolean)) redirect('/');
   const items = shapeApprovalHistoryItems(rows);
   const pgState = keysetPageState(pq, read, rows.map((r) => r.id));
   const fmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: MYT });
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader title={t('title')} description={t('description')} />
+      <PageHeader title={t('title')} description={t(ownOnly ? 'ownDescription' : 'description')} />
 
       <Card>
         <form className="grid grid-cols-1 items-end gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
-          <Field label={t('period')}>
+          {!ownOnly && <Field label={t('period')}>
             <select name="period" defaultValue={sp.period ?? ''} className={inputCls}>
               <option value="">{t('periodPlaceholder')}</option>
               {periods.map((p) => (
@@ -116,14 +121,14 @@ export default async function ApprovalHistoryPage({
                 </option>
               ))}
             </select>
-          </Field>
+          </Field>}
           <Field label={t('from')}>
             <input name="from" type="date" defaultValue={fromDate ?? ''} className={inputCls} />
           </Field>
           <Field label={t('to')}>
             <input name="to" type="date" defaultValue={toDate ?? ''} className={inputCls} />
           </Field>
-          <Field label={t('area')}>
+          {!ownOnly && <Field label={t('area')}>
             <select name="module" defaultValue={sp.module ?? ''} className={inputCls}>
               <option value="">{t('allAreas')}</option>
               {APPROVAL_HISTORY_MODULES.map((m) => (
@@ -132,7 +137,7 @@ export default async function ApprovalHistoryPage({
                 </option>
               ))}
             </select>
-          </Field>
+          </Field>}
           <Field label={t('action')}>
             <select name="action" defaultValue={sp.action ?? ''} className={inputCls}>
               <option value="">{t('allActions')}</option>
@@ -143,7 +148,7 @@ export default async function ApprovalHistoryPage({
               ))}
             </select>
           </Field>
-          <Field label={t('decider')}>
+          {!ownOnly && <Field label={t('decider')}>
             <select name="decider" defaultValue={decider ?? ''} className={inputCls}>
               <option value="">{t('allDeciders')}</option>
               {people.map((p) => (
@@ -152,7 +157,7 @@ export default async function ApprovalHistoryPage({
                 </option>
               ))}
             </select>
-          </Field>
+          </Field>}
           <div className="flex items-center gap-2">
             <button className={btnPrimary}>{t('filter')}</button>
             <Link href="/approvals/history" className="text-sm text-muted-foreground hover:text-foreground">
@@ -198,6 +203,7 @@ export default async function ApprovalHistoryPage({
                   <td className="px-4 py-2.5">
                     <span className="font-medium">{t(`module.${h.moduleKey}` as 'module.leave')}</span>
                     {h.subjectName && <span className="text-muted-foreground"> · {h.subjectName}</span>}
+                    {h.leaveDates && <span className="text-muted-foreground">, {formatLeaveDates(h.leaveDates, locale)}</span>}
                   </td>
                   <td className="px-4 py-2.5">
                     <span

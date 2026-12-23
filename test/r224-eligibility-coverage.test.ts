@@ -177,17 +177,14 @@ describe('§C r224 · the three surfaces read the derivation rather than recompu
   const read = (p: string) => readFileSync(resolve(ROOT, p), 'utf8');
 
   it('the leave configuration landing screen flags each leave type in its own list', () => {
-    const page = read('app/admin/leave-config/types/page.tsx');
-    // Read from the SAME `configHealth` the card below the list already renders — a badge computed from a
-    // second expression is how a list comes to flag a type the card calls healthy.
-    expect(page).toContain('tablesReachNobody');
-    expect(page).toContain("alert: configHealth.some(");
-    expect(page).toContain("t('workspaceReachesNobody')");
-    const workspace = read('components/leave-type-workspace.tsx');
-    // The flag reaches BOTH renderings of the list, and the mobile one is the easy half to forget: it is a
-    // native <select>, so the alert has to ride in the option TEXT or the phone shows an unflagged list.
-    expect(workspace).toContain('title={item.alert}');
-    expect(workspace).toMatch(/<option[\s\S]{0,240}item\.alert/);
+    // a32e894e revision 4 — the list is a screen of its own, one rendering for the desktop and the phone. The flag is the
+    // derivation's own answer: a badge computed from a second expression is how a list comes to flag a type the health
+    // screen calls healthy. It is rendered in test/a32e894e-leave-type-list.dom.test.tsx.
+    const page = read('app/admin/leave-config/types/leave-type-list-screen.tsx');
+    expect(page).toContain('leaveConfigHealthAll(');
+    expect(page).toContain('new Set(health.filter(tablesReachNobody).map((h) => h.leaveTypeId))');
+    expect(page).toContain('reachesNobody: reachesNobody.has(type.id)');
+    expect(read('app/admin/leave-config/types/leave-type-list.tsx')).toContain("tLeave('workspaceReachesNobody')");
   });
 
   it('configured-versus-actual is rendered on both health mounts, and never claims a statutory credit', () => {

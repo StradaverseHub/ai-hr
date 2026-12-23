@@ -33,6 +33,21 @@ Open **Import log** to find a batch by its reference, file, user and time. **Vie
 
 To undo an eligible batch, select **Revert Import** and check the batch named in the confirmation. The action reverses only transactions created by that batch. If an affected transaction has changed or payroll controls prohibit reversal, the whole reversal is refused. Where processed payroll may be changed, acknowledge the recalculation warning and reprocess the affected payroll before relying on its results. Manual transactions and other batches are unaffected, and the import log remains available after reversal.
 
+## Transactions sent in by people outside HR
+
+People you name can key or import payroll transactions for the companies and Pay Items you choose. Nothing they send reaches payroll until a payroll administrator confirms and transfers it.
+
+1. Open [Payroll > Settings > Transaction Submission Settings](/payroll/setup/transaction-submission) and select **Create configuration**. Give it a name, choose the Permitted Pay Item Codes, search for each Authorised Submitter by Employee ID or name, and tick the companies that person may submit for. Working for a company gives no access by itself. You can add only companies whose payroll you administer; a configuration that also holds another company opens for viewing only.
+2. A person named in several active configurations gets one combined list, but each configuration keeps its own pairs: a Pay Item permitted for one company is never offered for another.
+3. A **Master Person** follows what is sent under the configuration: the reference, who sent it, the company, month, cycle, status and number of rows. They do not see employees, amounts or files, and cannot submit unless they are also named as a submitter.
+4. Under the configurations, choose per company who is told about new submissions and, if you use one, the monthly cut-off day. If nobody chosen can be told, all payroll administrators of that company are. A submission sent after the cut-off day is accepted and marked Late.
+5. Open [Transaction Submission](/payroll/transaction-submission) to review what was sent. Any payroll administrator of the company can return it with a reason, reject it, or confirm it. A confirmed submission can still be returned while none of its rows has been transferred. Rows are not edited during review; return the submission to have a row changed. If the submitter has left and cannot correct a returned submission, reject it with a reason so that someone else can key it again. You cannot review a submission you sent, or one that holds your own pay.
+6. Select **Check before transfer**. Every row is tested as Individual Transaction would test it, and nothing is sent. The page shows the number of employees and rows, the total, which rows have a problem and why, and rows that look the same as a transaction already keyed for the month. A row whose typed amount is not the amount Payroll calculates for it, for example days at the employee's daily rate, is a problem: both amounts are shown and neither is used until the row is corrected.
+7. Then transfer all rows, or, if some have a problem, choose to transfer only the valid rows. This creates them in Individual Transaction for the month and payroll cycle the submitter chose, with a link back to the submission. A closed or processing payroll is refused at every step. A payroll that is processed but still open accepts the rows and is marked for reprocessing. Payroll is never processed automatically.
+8. If only some rows went through, the submission is Partly transferred. Correct the cause, check again and transfer the rest, or select **Close the remaining rows** with a reason when they will not be transferred. **Transfer Failed** means that no row went through; check it again or return it. If a price changed after the check, the row is not transferred until you check again. If the page says that a transfer stopped before its result was recorded, select **Record as Transferred**. A row whose transaction is later deleted in Individual Transaction says so, and is never sent again.
+
+Switch a configuration off to stop new submissions under it. Drafts and returned submissions can then no longer be sent; what was already submitted stays with HR. A configuration can be deleted only if nothing was ever sent under it.
+
 ## Create, process and review
 
 1. Open [Payroll](/payroll), start the process, and choose the company, period, cycle and payment date.
@@ -51,6 +66,25 @@ Personnel Management's **Bank & Statutory → EPF Contribution** preserves the p
 Open [Payroll Reconciliation](/payroll/reconciliation) to review a processed month against the preceding month. Check the comparison status and source version before using the figures. Reprocessing records a new source version when the required payroll results are ready.
 
 Select **New comparison** for different periods or pay cycles. Filter by the employee or employment details and choose how to group the rows. Pay items are compared from recorded payroll figures; any item the records cannot substantiate is listed separately. Add an HR remark where a difference needs a follow-up, or save the selected settings as a template for reuse.
+
+## Check the PCB figures of a tax year
+
+The tax agency publishes PCB (monthly tax deduction) figures for each tax year. Payroll uses the figures of the pay month's own year: a December run keeps December's figures even when it is processed, reopened or recalculated in January, and a January run uses the new year's figures. Nobody has to switch anything on.
+
+1. Open [Statutory Configuration, PCB](/payroll/configuration/pcb). The page opens on the current tax year. Choose another year in **Tax Year** to see it beside the year before it. Changed reliefs are marked, and tax table rows that differ from the year before are shaded.
+2. Figures marked **Pending sign-off** are copied from the official publication named under them. Have your tax adviser or accountant confirm them.
+3. To use your own figures, choose the year, then **Advanced edit**. The effective date must be inside that tax year; another date is refused. The save changes PCB only. EPF, SOCSO and EIS stay as they are on that date.
+4. The history at the bottom lists the saved versions of the year on screen. If your company saved its own PCB figures for an earlier year, they stop applying when the next tax year starts, while the EPF, SOCSO and EIS figures saved with them go on. Save your own figures again for the new year if you still need them.
+
+## Enter TP1 and TP3 on the form of their tax year
+
+The tax agency also changes the numbered lists on Form TP1 and Form TP3. A claim always uses the list of its own tax year: a claim for a 2027 pay month uses the 2027 list of 16 items, and a claim for 2026 stays on the 2026 list of 17 items. The same number can be another relief. C7 is breastfeeding equipment in 2026 and childcare fees in 2027, so check the item's name, not only its number.
+
+1. Open [TP1](/payroll/transactions/tp1) or [TP3](/payroll/transactions/tp3) and choose the year. On a 2027 TP1, new and changed items are marked **New** or **Changed**, a changed limit shows the 2026 limit, and an item that moved shows the number it had in 2026.
+2. Print the form from the same screen. A 2026 record prints on the 2026 form and a 2027 record on the 2027 form.
+3. To import TP3 records, download the template of the year you need. A 2026 template takes no 2027 rows, and a 2027 template takes no 2026 rows. The import names the row and says which template to use.
+4. If a 2027 record was already entered on the 2026 form, it is shown on that form and its total still counts. To correct it, enter the reliefs again on the 2027 form. TP3 also asks you to confirm that you have done so. Nothing is copied from one list to the other.
+5. Pay items for optional deductions (LP) can use four codes that start in 2027: technical and vocational skills, postnatal care, sports footwear, and SOCSO outside work. The list marks them. They give no relief in a 2026 pay month.
 
 ## Review statutory filing history
 

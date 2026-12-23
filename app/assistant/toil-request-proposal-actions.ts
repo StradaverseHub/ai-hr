@@ -20,7 +20,7 @@ export async function confirmToilRequestProposalAction(input: { proposal: unknow
   return result;
 }
 
-/** Edit: the Leave Credit request dialog on My Leave, opened on the card's date and window as validated for the caller;
+/** Edit: the request form on Replacement Credit Request, opened on the card's date and window as validated for the caller;
  * the person completes, ticks any agreement themselves and submits it there. */
 export async function editToilRequestProposalAction(input: { proposal: unknown }): Promise<ToilEditResult> {
   let session: Awaited<ReturnType<typeof authenticateOwnLeaveBrowserSession>>;

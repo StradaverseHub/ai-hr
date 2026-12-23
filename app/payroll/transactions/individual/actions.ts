@@ -7,7 +7,7 @@ import { scopedAdmin } from '@/lib/scope';
 import { BatchNotDraftError, PayrollPermissionDeniedError, batchEditImpact } from '@/core/payroll';
 import { listIndividualTxnsAcross, listUnattachedTxnSummary } from '@/core/payroll-view';
 import { buildTxnPanel, type TxnPanel } from './existing-context';
-import {previewIndividualTxnInput,PayComponentCompanyError} from '@/packs/payroll/service';
+import {previewIndividualTxnInput,PayComponentCompanyError,submissionsOfTxns} from '@/packs/payroll/service';
 import {
   deriveIndividualTxnAmount,
   employeeDailyRateBasis,
@@ -385,7 +385,12 @@ export async function fetchEmployeeTxnPanelAction(input: {
   ]);
   // The join, the status rule and the cent arithmetic live in a pure module so they are unit-testable
   // without a session (test/existing-txn-context.test.ts) — the same split as history-breakdown.ts.
-  return buildTxnPanel(rows, stranded);
+  const panel = buildTxnPanel(rows, stranded);
+  // 6e7d2d2f — rows transferred from a Transaction Submission name it, with a link: one read, only when there are any.
+  const fromSubmissions = panel.rows.filter((r) => r.source === 'submission');
+  if (!fromSubmissions.length) return panel;
+  const submissions = await submissionsOfTxns(s, fromSubmissions.map((r) => r.id));
+  return { ...panel, rows: panel.rows.map((r) => (submissions[r.id] ? { ...r, submission: submissions[r.id] } : r)) };
 }
 
 /**

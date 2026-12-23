@@ -6,6 +6,8 @@ import { paginateRows } from '@/lib/pagination';
 import { ClientPager, useClientPageQuery } from '@/components/client-pager';
 
 import { useTranslations } from 'next-intl';
+import { OvertimeLimitSplitDetails } from '@/components/overtime-limit-split';
+import { payslipOvertimeMonthlyLimit } from '@/lib/overtime-monthly-limit';
 import { tableAmountCls, tableDateCls, Badge, EmployeeName } from '@/components/ui';
 import type { ReprocessEmployeeOutcome } from '@/packs/payroll/service';
 import { isNoPayrollResignedPending, reprocessOutcomeStatusKey } from '@/lib/payroll-reprocess-outcome-label';
@@ -29,7 +31,7 @@ import { payslipSegmentOf } from '@/core/payslip-segment';
 import type { EmployerBorneKey } from '@/core/payslip-employer-borne';
 import { payslipSkbbkLineShown, payslipSkbbkSubject } from '@/core/payslip-skbbk-line';
 // 970e4143 — the day-count composer the other three payslip surfaces already use for these rows.
-import { absenceDaysLabel } from '@/core/payslip-absence-lines';
+import { absenceDaysLabel, unpaidLeaveRows } from '@/core/payslip-absence-lines';
 // 417d4937 request 10 — the one-off transactions behind this run's recorded items, listed BESIDE them
 // (never matched to them: see the component's own note on why a (code, amount) join would be worse).
 import type { PayslipSourceTxnRow } from '@/core/payroll-view';
@@ -201,6 +203,7 @@ export function HistoryTable({
             const b = deriveHistoryBreakdown(r, sourceTxnsByPayslip?.[`${r.batchId}:${r.employmentId}`]);
             const outcome=processingOutcomes?.[r.id];
             const st = b.st;
+            const overtimeLimit = payslipOvertimeMonthlyLimit(r.statutory);
             const isOpen = open.has(r.id);
             // 3c88d593 — null for every payslip that covered its whole month, which is every payslip this
             // system issued until an entity transfer split one. Read from the slip's own coverage record,
@@ -325,6 +328,8 @@ export function HistoryTable({
                           {/* 5a5309d5 — and overtime the ATTENDANCE engine paid (1.5 / 2.0 / 3.0 legs), with
                               the hours each leg recorded, through the same reconciliation gate. */}
                           <SubLines sourceRows={sourceTxnsByPayslip?.[`${r.batchId}:${r.employmentId}`] ?? []} lines={b.overtimeLines} fmt={rm} legLabel={otLegLabel} qtyLabel={qtyLabel} />
+                          {/* e51a0471 — the split at the monthly overtime limit this payslip recorded. */}
+                          {overtimeLimit && <div className="ps-3"><OvertimeLimitSplitDetails limit={overtimeLimit} /></div>}
                           {b.otConvertAmount > 0 && (
                             <Row label={tSlip('otConverted', { item: st.otConvert!.name })} value={rm(b.otConvertAmount)} />
                           )}
@@ -427,12 +432,14 @@ export function HistoryTable({
 
                               Same three rows, same decider and same order as the employee's own payslip
                               and the printed document, so one slip reads the same on all four. */}
-                          {b.absence.unpaidLeave && (
-                            <Row
-                              label={`${tSlip('unpaidLeaveLine')} · ${absenceDaysLabel(b.absence.unpaidLeave.days, tSlip('dayUnit'), tSlip('daysUnit'))}`}
-                              value={rm(b.absence.unpaidLeave.amount)}
-                            />
-                          )}
+                          {b.absence.unpaidLeave &&
+                            unpaidLeaveRows(b.absence.unpaidLeave).map((r, i) => (
+                              <Row
+                                key={`upl-${i}`}
+                                label={`${r.payItem ? `${r.payItem.code} ${r.payItem.name}` : tSlip('unpaidLeaveLine')} · ${absenceDaysLabel(r.days, tSlip('dayUnit'), tSlip('daysUnit'))}`}
+                                value={rm(r.amount)}
+                              />
+                            ))}
                           {b.absence.absent && (
                             <Row
                               label={`${tSlip('absentLine')} · ${absenceDaysLabel(b.absence.absent.days, tSlip('dayUnit'), tSlip('daysUnit'))}`}

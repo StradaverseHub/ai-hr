@@ -1,11 +1,24 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Field, inputCls } from './ui';
 // 4a1abc4a: the per-date preview quotes a fraction of a day ("Yes (0.5)"); the ledger row it becomes reads
 // "0.50", so the preview says it the same way.
 import { DAY_DASH, formatDays } from '@/lib/day-format';
+import { LeaveFiguresStrip } from './leave/leave-figures-strip';
+import {
+  HalfDayEndField,
+  NO_HALF_DAY_ENDS,
+  effectiveHalfDayEnds,
+  halfDayEdgeOf,
+  halfDayEndsAllowed,
+  halfDayEndsOf,
+  halfDayEndsOffered,
+  type HalfDayEdge,
+  type HalfDayEnds,
+} from './leave/half-day-edge-field';
+import { halfDayDateText } from '@/lib/leave-duration';
 
 /** Employee apply-popup day-by-day panel: one row per date in the requested span. `status` mirrors
  *  core/leave.ts LeaveApplyDayStatus (rest and off day are ONE bucket, matching dayWeight's Phase-A collapse)
@@ -33,6 +46,8 @@ export type LeavePreview = {
    *  leave pack's modules are server-side (the ADR-0080 ratchet). The shape crosses the boundary as plain
    *  serialisable data on the preview action's return value, which is the only thing that may cross it. */
   overrides?: LeaveOverrideNotice[];
+  /** b19e17cd D2 — every chosen half-day date that is not a day this type counts; the submission will refuse it. */
+  halfDayEdgeNotWorkingDay?: readonly { date: string; edge: 'first' | 'last' }[];
 };
 
 /** One configured exception the employee must be told about — and, unless it merely refuses, agree to. */
@@ -124,6 +139,50 @@ export type LeaveTypeOption = {
 };
 
 /**
+ * c507f512 Stage 2 (Edit & Resubmit) — everything the form opens with, read BEFORE it is shown: the earlier
+ * application's own values and the first count and balance for them. The form therefore opens filled in and nothing in
+ * it changes until the person changes something. Absent ⇒ Apply for Leave, exactly as it was.
+ */
+export type LeaveFormOpening = {
+  /** '' when the earlier leave type cannot be chosen any more: the form opens with none chosen. */
+  typeId: string;
+  durationType: Duration;
+  startDate: string;
+  endDate: string;
+  halfDayEdge: HalfDayEdge | null;
+  /** HH:MM, or ''. */
+  fromTime: string;
+  toTime: string;
+  eventDate: string;
+  confinementDate: string;
+  survivingChildren: string;
+  preview: LeavePreview | null;
+  summary: LeaveApplySummary | null;
+  /** Emergency Leave is split into paid and unpaid parts here, which only Apply for Leave can send. */
+  emergencySplits: boolean;
+};
+
+/** The form's fields as separate parts, for a caller with its own layout. Each part keeps its place whatever is chosen. */
+export type LeaveFormParts = {
+  leaveType: ReactNode;
+  duration: ReactNode;
+  startDate: ReactNode;
+  /** The End Date box: greyed out for a half day, and From and To in the same place for hours. */
+  endDate: ReactNode;
+  /** The two half-day choices; null when no leave type here has any. */
+  halfDays: ReactNode;
+  /** Available, this application and what is left. */
+  figures: ReactNode;
+  /** What only the chosen leave type asks for or says. */
+  typeDetails: ReactNode;
+  /** What the count found: half days on rest days, unpaid days, rules to agree to, and the dates one by one. */
+  notices: ReactNode;
+};
+
+/** The day-by-day rows on screen, with the dates and halves they were counted for. */
+type DayPanel = { rows: LeaveApplyDayRow[]; start: string; end: string; halves: HalfDayEnds };
+
+/**
  * ADR-0048 client wrapper for the leave apply forms. It owns the Leave Type <select>, the Leave Duration
  * Type <select> (all four options, disabling the ones the selected type does not allow), a conditional
  * Hours input for 'hourly', the Start date, and the End date — which is shown only for full_day; for any
@@ -152,6 +211,8 @@ export function LeaveDurationFields({
   action: previewAction,
   summaryAction,
   onZeroDaysChange,
+  opening,
+  arrange,
 }: {
   types: LeaveTypeOption[];
   /** 76dbcaa1 — the leave type to open on, when the employee arrived from a named Apply action. */
@@ -197,8 +258,13 @@ export function LeaveDurationFields({
     startDate: string;
     endDate: string;
     durationType: Duration;
+    /** b19e17cd — sent only when a half day on the start date, the end date or both is chosen. */
+    halfDayEdge?: HalfDayEdge;
     /** 2e1666ba Part 3 — sent only for an Event / Lifetime Quota type. */
     eventDate?: string;
+    /** c507f512 — sent only by a form with `opening`, whose figures also count hourly leave. */
+    fromTime?: string;
+    toTime?: string;
   }) => Promise<LeavePreview | null>;
   /** Employee apply-popup enhancement: the read-only entitlement summary for the selected leave type (of
    *  which the popup renders Pending approval / Available — see LeaveApplySummary), refreshed whenever the
@@ -207,6 +273,9 @@ export function LeaveDurationFields({
    *  nothing and never blocks the form. */
   summaryAction: (p: { employmentId: string; leaveTypeId: string; eventDate?: string }) => Promise<LeaveApplySummary | null>;
   onZeroDaysChange?: (zero:boolean) => void;
+  /** c507f512 — the values and first figures to open with, and the caller's own layout. Given together or not at all. */
+  opening?: LeaveFormOpening;
+  arrange?: (parts: LeaveFormParts) => ReactNode;
 }) {
   const t = useTranslations('leave');
   // Cross-namespace reuse (already the convention on this page — app/leave/page.tsx holds two translators):
@@ -223,22 +292,36 @@ export function LeaveDurationFields({
    * something the subject cannot take.
    */
   const [typeId, setTypeId] = useState(
-    (defaultTypeId && types.some((t) => t.id === defaultTypeId) ? defaultTypeId : types[0]?.id) ?? '',
+    opening ? opening.typeId : (defaultTypeId && types.some((t) => t.id === defaultTypeId) ? defaultTypeId : types[0]?.id) ?? '',
   );
-  const [duration, setDuration] = useState<Duration>(durationDefault ?? 'full_day');
-  const [start, setStart] = useState(startDefault ?? '');
-  const [end, setEnd] = useState(endDefault ?? startDefault ?? '');
+  const [duration, setDuration] = useState<Duration>(opening?.durationType ?? durationDefault ?? 'full_day');
+  const [start, setStart] = useState(opening?.startDate ?? startDefault ?? '');
+  const [end, setEnd] = useState(opening?.endDate ?? endDefault ?? startDefault ?? '');
   const [employmentId, setEmploymentId] = useState(employeeOptions?.[0]?.id ?? ownEmploymentId ?? '');
   // Hourly-leave time window (0129): the two time pickers are controlled so we can show a live "Total: Nh"
   // as the user picks. This client total is DISPLAY-ONLY — the server recomputes hours authoritatively from
   // the same window on submit (the `required` attributes + the service-boundary throw are the real gates).
-  const [fromTime, setFromTime] = useState('');
-  const [toTime, setToTime] = useState('');
-  const [preview, setPreview] = useState<LeavePreview | null>(null);
-  const [isPreviewing, startPreviewTransition] = useTransition();
-  const [summary, setSummary] = useState<LeaveApplySummary | null>(null);
+  const [fromTime, setFromTime] = useState(opening?.fromTime ?? '');
+  const [toTime, setToTime] = useState(opening?.toTime ?? '');
+  // b19e17cd — the half-day choices under the two dates of a multi-day full-day leave; both start as Full Day.
+  const [halfDayEnds, setHalfDayEnds] = useState<HalfDayEnds>(opening ? halfDayEndsOf(opening.halfDayEdge) : NO_HALF_DAY_ENDS);
+  const [preview, setPreview] = useState<LeavePreview | null>(opening?.preview ?? null);
+  const [, startPreviewTransition] = useTransition();
+  const [summary, setSummary] = useState<LeaveApplySummary | null>(opening?.summary ?? null);
   // 2e1666ba Part 3 — the event an Event / Lifetime Quota application is for.
-  const [eventDate, setEventDate] = useState('');
+  const [eventDate, setEventDate] = useState(opening?.eventDate ?? '');
+  // b19e17cd (revision 3) — the form keeps still while the days are counted again. `preview` is the CURRENT answer only
+  // (null while counting), so every decision, the zero-day block and the consent ticks read nothing older; `dayPanel` is
+  // the last answer's day-by-day rows with the dates and halves they were counted for, for display only.
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [dayPanel, setDayPanel] = useState<DayPanel | null>(() =>
+    opening?.preview?.dayRows?.length
+      ? { rows: opening.preview.dayRows, start: opening.startDate, end: opening.endDate, halves: halfDayEndsOf(opening.halfDayEdge) }
+      : null);
+  const previewSubject = useRef(opening ? `${ownEmploymentId ?? ''}|${opening.typeId}|${opening.durationType}` : '');
+  // While the days are counted again the notices keep the height they had, so nothing below them moves and comes back.
+  const noticesRef = useRef<HTMLDivElement>(null);
+  const [noticesHeight, setNoticesHeight] = useState(0);
   useEffect(()=>{
     onZeroDaysChange?.(preview?.days===0);
   },[preview,onZeroDaysChange]);
@@ -264,12 +347,14 @@ export function LeaveDurationFields({
   // typeId, so a stale id would keep fetching figures for a type no longer on the list.
   useEffect(() => {
     if (visibleTypes.some((x) => x.id === typeId)) return;
+    if (opening) return; // no leave type is chosen for the person: the earlier one is gone, and the form says so
     setTypeId(visibleTypes[0]?.id ?? '');
     setDuration('full_day');
-  }, [visibleTypes, typeId]);
+  }, [visibleTypes, typeId, opening]);
 
   const selected = types.find((x) => x.id === typeId);
-  const allowed = new Set<Duration>(['full_day', ...((selected?.durations ?? []) as Duration[])]);
+  // With no leave type chosen yet (an opening whose type is gone) the earlier duration stays until one is.
+  const allowed = new Set<Duration>(opening && !selected ? ALL_DURATIONS : ['full_day', ...((selected?.durations ?? []) as Duration[])]);
   // If the selected type does not allow the current duration, fall back to full_day (defensive).
   const effectiveDuration: Duration = allowed.has(duration) ? duration : 'full_day';
   void layout; // layout currently affects only the parent wrapper; the date row is two-up in both.
@@ -289,6 +374,12 @@ export function LeaveDurationFields({
   // for such a type, so every other type's preview and summary calls are exactly as before.
   const eventQuotaType = selected?.eventQuota ?? null;
   const sentEventDate = eventQuotaType && eventDate ? eventDate : undefined;
+  // b19e17cd — the half days the form posts: only on a full-day span over more than one date, and only an end the
+  // selected type offers (First/Second Half ticked; never Maternity or the Emergency decomposition).
+  const allowedHalfDayEnds = halfDayEndsAllowed(selected, effectiveDuration);
+  const offeredHalfDayEnds = halfDayEndsOffered(selected, effectiveDuration, start, end);
+  const sentHalfDayEnds = effectiveHalfDayEnds(offeredHalfDayEnds, halfDayEnds);
+  const sentHalfDayEdge = halfDayEdgeOf(sentHalfDayEnds);
 
   // Hourly-leave time window (0129): mirror the server's hoursBetween for the live total. Normalize via
   // slice(0, 5) (the seconds hazard) and only show a positive elapsed span. null hides the badge.
@@ -302,6 +393,13 @@ export function LeaveDurationFields({
     if (!(span > 0)) return null;
     return Math.round((span / 60) * 100) / 100;
   })();
+  const hourlyWindow = opening && hourlyTotal != null ? `${fromTime}|${toTime}` : null;
+
+  // c507f512 — the questions the opening figures already answer; the first one that differs is the first one asked.
+  const previewQuestion = [employmentId, typeId, effectiveDuration, start, end, sentEventDate, sentHalfDayEdge, hourlyWindow].join('|');
+  const summaryQuestion = [employmentId, typeId, sentEventDate].join('|');
+  const previewOpenedFor = useRef(opening && (opening.preview || !opening.typeId) ? previewQuestion : null);
+  const summaryOpenedFor = useRef(opening && (opening.summary || !opening.typeId) ? summaryQuestion : null);
 
   // Feedback 31474452 (Step 5): debounced pre-submission preview — "this will deduct X day(s)" + balance
   // before/after. Day-based durations only (hourly keeps the hourlyTotal display above, no server preview).
@@ -310,36 +408,50 @@ export function LeaveDurationFields({
     // employmentId is required only when the caller renders the employee select here (/leave, on-behalf-of);
     // /me has no employeeOptions and resolves the caller's own employment server-side (see
     // app/me/actions.ts myPreviewLeaveDeduction), so an empty employmentId is fine there.
+    if (previewOpenedFor.current === previewQuestion) return;
+    previewOpenedFor.current = null;
     ++previewReq.current;
     setPreview(null);
+    // Another employee, leave type or duration is another question: its old day rows are never shown.
+    const subject = `${employmentId}|${typeId}|${effectiveDuration}`;
+    if (previewSubject.current !== subject) setDayPanel(null);
+    previewSubject.current = subject;
     const employmentReady = !employeeOptions || !!employmentId;
-    if (!previewAction || effectiveDuration === 'hourly' || !employmentReady || !typeId || !start) {
-      setPreview(null);
-      return;
-    }
     const endDate = effectiveDuration === 'full_day' ? end || start : start;
-    if (effectiveDuration === 'full_day' && endDate < start) {
-      setPreview(null);
+    if (!previewAction || (effectiveDuration === 'hourly' && !hourlyWindow) || !employmentReady || !typeId || !start || endDate < start) {
+      setIsUpdating(false);
+      setDayPanel(null);
       return;
     }
+    setNoticesHeight(noticesRef.current?.offsetHeight ?? 0);
+    setIsUpdating(true);
     const handle = setTimeout(() => {
       const req = ++previewReq.current;
       startPreviewTransition(async () => {
-        const r = await previewAction({
-          employmentId,
-          leaveTypeId: typeId,
-          startDate: start,
-          endDate,
-          durationType: effectiveDuration,
-          ...(sentEventDate ? { eventDate: sentEventDate } : {}),
-        });
+        let r: LeavePreview | null = null;
+        try {
+          r = await previewAction({
+            employmentId,
+            leaveTypeId: typeId,
+            startDate: start,
+            endDate,
+            durationType: effectiveDuration,
+            ...(sentHalfDayEdge ? { halfDayEdge: sentHalfDayEdge } : {}),
+            ...(sentEventDate ? { eventDate: sentEventDate } : {}),
+            ...(hourlyWindow ? { fromTime, toTime } : {}),
+          });
+        } catch {
+          // Best-effort: with no answer the total reads a dash; the submission is measured by the server.
+        }
         if (req !== previewReq.current) return; // a newer request has since been issued — drop this reply
         setPreview(r);
+        setDayPanel(r?.dayRows?.length ? { rows: r.dayRows, start, end: endDate, halves: halfDayEndsOf(sentHalfDayEdge) } : null);
+        setIsUpdating(false);
       });
     }, 300);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previewAction, employeeOptions, employmentId, typeId, effectiveDuration, start, end, sentEventDate]);
+  }, [previewAction, employeeOptions, employmentId, typeId, effectiveDuration, start, end, sentEventDate, sentHalfDayEdge, hourlyWindow]);
 
   // Employee apply-popup enhancement: the entitlement summary for the selected leave type (rendered as
   // Pending approval / Available since r76; the action's payload is unchanged).
@@ -348,6 +460,9 @@ export function LeaveDurationFields({
   // admin's own figures under someone else's name while the selector is still empty.
   useEffect(() => {
     const employmentReady = !employeeOptions || !!employmentId;
+    if (summaryOpenedFor.current === summaryQuestion) return;
+    summaryOpenedFor.current = null;
+    if (opening) setSummary(null); // its "left after approval" must never mix two leave types
     if (!employmentReady || !typeId) {
       setSummary(null);
       return;
@@ -361,6 +476,7 @@ export function LeaveDurationFields({
       });
     }, 300);
     return () => clearTimeout(handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- summaryQuestion is these same values
   }, [summaryAction, employeeOptions, employmentId, typeId, sentEventDate]);
 
   // "{value} Days" — the same format the balance table uses; a gated (null) figure shows a dash.
@@ -387,7 +503,389 @@ export function LeaveDurationFields({
       return '';
     }
   };
-  const dayRows = effectiveDuration === 'full_day' ? (preview?.dayRows ?? []) : [];
+  const shownDays = effectiveDuration === 'full_day' ? dayPanel : null;
+
+  // c507f512 — the parts both layouts are made of: Apply for Leave below, and a caller's own (`arrange`).
+  const leaveTypeField = (
+    <Field label={t('fieldLeaveType')}>
+      <select
+        name="leaveTypeId"
+        required
+        value={typeId}
+        onChange={(e) => {
+          setTypeId(e.target.value);
+          // A duration the new type has not falls back above; an opened form keeps the person's own where it can.
+          if (!opening) setDuration('full_day');
+        }}
+        className={inputCls}
+      >
+        {opening?.typeId === '' && <option value="">{t('resubmit.chooseType')}</option>}
+        {/* ad965821 — `visibleTypes`, not `types`. A type the subject does not qualify for is simply not
+            here: no disabled option, no greyed row, no caption under the select saying one was left out. */}
+        {/* 76dbcaa1 — GROUPED. The reporter's "do not expose every database leave type as a flat list":
+            types that share a pooled entitlement sit under that pool's name, so Special Leave reads as
+            one thing with reasons under it rather than as six separate allowances. Ungrouped types keep
+            their place and their order; the grouped ones move under their heading, and the ORDER WITHIN
+            each set is untouched, so nothing an employee learned to find has moved relative to its
+            neighbours. Still one posted `leaveTypeId` — this is a label, not a second control. */}
+        {visibleTypes
+          .filter((x) => !x.groupName)
+          .map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.label}
+            </option>
+          ))}
+        {[...new Set(visibleTypes.map((x) => x.groupName).filter(Boolean))].map((g) => (
+          <optgroup key={g as string} label={g as string}>
+            {visibleTypes
+              .filter((x) => x.groupName === g)
+              .map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.label}
+                </option>
+              ))}
+          </optgroup>
+        ))}
+      </select>
+    </Field>
+  );
+
+  /* Feedback 9d8cf621: HR-authored custom message for the selected leave type, shown to the employee on
+      the apply form. Rendered only when the selected type carries a non-empty applyNotice. */
+  const applyNotice = selected?.applyNotice && (
+    <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-foreground">
+      {selected.applyNotice}
+    </div>
+  );
+
+  const durationField = (
+    <Field label={t('fieldDurationType')}>
+      <select
+        name="durationType"
+        value={effectiveDuration}
+        onChange={(e) => setDuration(e.target.value as Duration)}
+        className={inputCls}
+      >
+        {ALL_DURATIONS.map((d) => (
+          <option key={d} value={d} disabled={!allowed.has(d)}>
+            {t(`duration.${d}`)}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+
+  /* b19e17cd D2 — a half day on a date the type does not count: every such date is named before submission. */
+  const halfDayNotice = preview?.halfDayEdgeNotWorkingDay?.length ? (
+    <div role="alert" className="space-y-1 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-foreground sm:col-span-2">
+      {preview.halfDayEdgeNotWorkingDay.map(({ date, edge }) => (
+        <p key={edge}>
+          {t(edge === 'first' ? 'halfDayEdge.firstNotWorkingDay' : 'halfDayEdge.lastNotWorkingDay', { date: halfDayDateText(date, locale) })}
+        </p>
+      ))}
+    </div>
+  ) : null;
+
+  /* Allow Unpaid Leave (a7fab30b): tell the employee how many days will be UNPAID before they submit —
+      the reporter's point is that this must not first appear on a payslip. Rendered only when the split
+      is real (the server omits unpaidDays for a fully-covered request, and for every leave type that has
+      not opted in), so no other type gains a line. The figures come straight from the same measurement
+      the submission will make — nothing is recomputed here, so the notice and the outcome cannot drift. */
+  const unpaidNotice = preview && (preview.unpaidDays ?? 0) > 0 && (
+    <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-foreground sm:col-span-2">
+      {t('unpaidSplit.notice', {
+        paid: Math.round((preview.days - preview.unpaidDays!) * 100) / 100,
+        unpaid: preview.unpaidDays!,
+      })}
+    </p>
+  );
+
+  /* ── Override Leave Application (56910869): TELL THE EMPLOYEE, THEN ASK ────────────────────────
+      No application is silently turned into something else. When HR has configured an exception that
+      would CHANGE this application — submit it as Emergency Leave because the notice period was missed,
+      or take part of it unpaid because the balance falls short — the employee sees exactly what will
+      happen and must tick Yes before the form will submit. Ticking nothing submits nothing.
+
+      THE TICK IS NOT THE GATE. The service re-evaluates every rule at submission and refuses a
+      converting rule whose token is missing (LeaveOverrideConsentRequiredError), so a client that skips
+      this block cannot get a converted application through. This is how the employee is ASKED; the
+      server is what makes the answer binding.
+
+      A `block` rule renders as an explanation with no tick — there is nothing to agree to, and saying
+      so here saves the employee filling in the rest of a form that will be refused. */
+  const overrideNotice = (preview?.overrides ?? []).length > 0 && (
+    <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950/40 sm:col-span-2">
+      <p className="text-xs font-medium text-foreground">{t('override.title')}</p>
+      {preview!.overrides!.map((o) => (
+        <div key={o.consentToken} className="space-y-1.5">
+          <p className="text-xs text-foreground">
+            {o.action === 'convert_to_emergency'
+              ? // Advance Notice — calendar days or working days (7daac043). BOTH numbers in this
+                // sentence are counted in the rule's configured unit, so the sentence has to name that
+                // unit: a working-days rule gets the "working day(s)" wording, everything else keeps the
+                // sentence it has always had, word for word.
+                t(
+                  o.minAdvanceDayType === 'working_days'
+                    ? 'override.convertNoticeWorking'
+                    : 'override.convertNotice',
+                  {
+                    typeName: o.fromTypeName ?? '',
+                    days: o.minAdvanceDays ?? 0,
+                    given: o.daysInAdvance ?? 0,
+                  },
+                )
+              : o.action === 'split_unpaid'
+                ? t('override.splitNotice', { paid: o.paidDays ?? 0, unpaid: o.unpaidDays ?? 0 })
+                : t('override.blockNotice', { typeName: o.fromTypeName ?? '' })}
+          </p>
+          {o.action === 'convert_to_emergency' && opening?.emergencySplits ? (
+            // c507f512 — nothing to agree to here: the parts it would be split into are sent by Apply for Leave only.
+            <p className="text-xs font-medium text-foreground">{t('errors.resubmitSplit')}</p>
+          ) : o.needsConsent && (
+            <label className="flex items-start gap-2 text-xs text-foreground">
+              <input
+                type="checkbox"
+                name="overrideConsent"
+                value={o.consentToken}
+                // required is the "No submits nothing and returns them to the form" half: the browser
+                // refuses the submission until it is ticked, so an employee who does not agree simply
+                // stays on the form with everything they typed intact.
+                required
+                className="mt-0.5 h-4 w-4 rounded border-border"
+              />
+              <span>
+                {o.action === 'convert_to_emergency'
+                  ? t('override.convertConfirm')
+                  : t('override.splitConfirm')}
+              </span>
+            </label>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+
+  /* Employee apply-popup enhancement: day-by-day breakdown of the requested span. A native
+      <details>/<summary> disclosure (the pattern components/leave/leave-date-outcome.tsx and 25+ other
+      places already use) — collapsed by default for free, correct aria semantics from the platform, no
+      useState. The rows ride along on the preview call above, so expanding costs no network round-trip
+      and the "Leave applied" column can never contradict the deducted-days figure. */
+  const dayByDay = shownDays && (
+    <details className="sm:col-span-2">
+      <summary className="cursor-pointer text-xs text-primary underline-offset-2 hover:underline">
+        {t('applyDetails.toggle')}
+      </summary>
+      {/* Fixed max height + its own scrollbar so a two-month request cannot stretch the popup down the
+          screen; the header row stays visible while scrolling. */}
+      <div
+        aria-busy={isUpdating}
+        className={`mt-1.5 max-h-56 overflow-y-auto rounded-lg border border-border bg-muted/30 ${isUpdating ? 'opacity-60' : ''}`}
+      >
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 bg-muted text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-2 py-1 text-left font-medium">{tAtt('colDate')}</th>
+              <th scope="col" className="px-2 py-1 text-left font-medium">{tAtt('colDay')}</th>
+              <th scope="col" className="px-2 py-1 text-left font-medium">{t('applyDetails.colStatus')}</th>
+              <th scope="col" className="px-2 py-1 text-right font-medium">{t('applyDetails.colApplied')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shownDays.rows.map((r) => (
+              <tr key={r.date} className="border-t border-border">
+                <td className="px-2 py-1 tabular-nums text-foreground">{fmtDate(r.date)}</td>
+                <td className="px-2 py-1 text-muted-foreground">{fmtWeekday(r.date)}</td>
+                <td className="px-2 py-1 text-muted-foreground">{t(`applyDayStatus.${r.status}`)}</td>
+                <td className="px-2 py-1 text-right tabular-nums text-foreground">
+                  {r.days > 0
+                    ? r.days < 1
+                      ? `${t('applyDetails.yes')} (${formatDays(r.days)})`
+                      : t('applyDetails.yes')
+                    : t('applyDetails.no')}
+                  {/* b19e17cd — which half of the start or end date is on leave. */}
+                  {r.days > 0 && shownDays.halves.start && r.date === shownDays.start && ` · ${t('halfDayEdge.startPm')}`}
+                  {r.days > 0 && shownDays.halves.end && r.date === shownDays.end && ` · ${t('halfDayEdge.endAm')}`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {/* Closes the panel with the total, which MUST equal the deduction line above. Note a half working
+          day is a counted row worth 0.5, so counting "yes" rows will NOT equal this total. */}
+      <p className="mt-1 text-right text-xs font-medium tabular-nums text-foreground">
+        {preview ? t('applyDetails.total', { days: preview.days }) : t('preview.loading')}
+      </p>
+    </details>
+  );
+
+  const eventQuotaFields = eventQuotaType && (
+    <div data-testid="event-quota-apply" className="space-y-2 rounded-lg border border-border bg-muted/30 p-3 sm:col-span-2">
+      <p className="text-xs text-muted-foreground">
+        {t('eventQuota.notice', { perEvent: eventQuotaType.daysPerEvent })}
+        {eventQuotaType.maxEvents != null ? ` ${t('eventQuota.maxEvents', { maxEvents: eventQuotaType.maxEvents })}` : ''}
+        {eventQuotaType.maxTotalDays != null ? ` ${t('eventQuota.maxTotalDays', { maxDays: eventQuotaType.maxTotalDays })}` : ''}
+      </p>
+      <Field label={t('eventQuota.eventDateLabel')}>
+        <input
+          name="eventDate"
+          type="date"
+          required
+          value={eventDate}
+          onChange={(e) => setEventDate(e.target.value)}
+          className={inputCls}
+        />
+      </Field>
+      {summary?.eventQuota ? (
+        <p data-testid="event-quota-used" className="text-xs text-muted-foreground">
+          {t('eventQuota.used', {
+            usedThisEvent: summary.eventQuota.usedThisEvent,
+            eventsUsed: summary.eventQuota.eventsUsed,
+            daysUsed: summary.eventQuota.daysUsed,
+            available: summary.eventQuota.available,
+          })}
+        </p>
+      ) : null}
+    </div>
+  );
+
+  const maternityFields = isMaternity && (
+    <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
+      <p className="text-xs text-muted-foreground">{t('maternity.allowanceNotice')}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label={t('maternity.confinementDateLabel')}>
+          <input name="confinementDate" type="date" defaultValue={opening?.confinementDate} className={inputCls} />
+        </Field>
+        <Field label={t('maternity.survivingChildrenLabel')}>
+          <input
+            name="survivingChildren"
+            type="number"
+            min="0"
+            step="1"
+            placeholder="0"
+            defaultValue={opening?.survivingChildren}
+            className={inputCls}
+          />
+        </Field>
+      </div>
+      <p className="text-xs text-muted-foreground">{t('maternity.allowanceHint')}</p>
+    </div>
+  );
+
+  const fromTimeField = (
+    <Field label={t('fieldFromTime')}>
+      <input
+        name="fromTime"
+        type="time"
+        step="900"
+        required
+        value={fromTime}
+        onChange={(e) => setFromTime(e.target.value)}
+        className={inputCls}
+      />
+    </Field>
+  );
+
+  const toTimeField = (
+    <Field label={t('fieldToTime')}>
+      <input
+        name="toTime"
+        type="time"
+        step="900"
+        required
+        value={toTime}
+        onChange={(e) => setToTime(e.target.value)}
+        className={inputCls}
+      />
+    </Field>
+  );
+
+  const startDateField = (
+    <Field label={t('fieldStartDate')}>
+      <input
+        name="startDate"
+        type="date"
+        required
+        value={start}
+        onChange={(e) => setStart(e.target.value)}
+        className={inputCls}
+      />
+    </Field>
+  );
+
+  const endDateField = (
+    <Field label={t('fieldEndDate')}>
+      <input
+        name="endDate"
+        type="date"
+        required
+        value={end}
+        onChange={(e) => setEnd(e.target.value)}
+        className={inputCls}
+      />
+    </Field>
+  );
+
+  if (arrange) {
+    const endsWithStart = <input type="hidden" name="endDate" value={start} readOnly />;
+    const anyHalfDays = visibleTypes.some((x) => {
+      const ends = halfDayEndsAllowed(x, 'full_day');
+      return ends.start || ends.end;
+    });
+    // What is left is Available less the days the balance pays for, as the service's own preview counts it
+    // (core/leave.ts previewLeaveDeduction, availableAfter); a figure HR hides stays hidden in both places.
+    const unpaid = preview?.unpaidDays ?? preview?.overrides?.find((o) => o.action === 'split_unpaid')?.unpaidDays ?? 0;
+    const left = preview && summary?.available != null ? Math.round((summary.available - (preview.days - unpaid)) * 100) / 100 : null;
+    return arrange({
+      leaveType: leaveTypeField,
+      duration: durationField,
+      startDate: startDateField,
+      endDate: effectiveDuration === 'full_day' ? endDateField : effectiveDuration === 'hourly' ? (
+        <>
+          {endsWithStart}
+          <div className="grid grid-cols-2 gap-2">
+            {fromTimeField}
+            {toTimeField}
+          </div>
+        </>
+      ) : (
+        <>
+          {endsWithStart}
+          <Field label={t('fieldEndDate')}>
+            <input type="date" value={start} readOnly disabled className={`${inputCls} opacity-60`} />
+          </Field>
+        </>
+      ),
+      halfDays: anyHalfDays ? (
+        <div className="grid grid-cols-2 gap-x-4">
+          <HalfDayEndField keepPlace side="start" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
+          <HalfDayEndField keepPlace side="end" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
+        </div>
+      ) : null,
+      figures: (
+        <LeaveFiguresStrip
+          available={summary?.available}
+          thisApplication={preview?.days}
+          left={left}
+          busy={isUpdating || isSummarizing}
+        />
+      ),
+      typeDetails: <>{applyNotice}{eventQuotaFields}{maternityFields}</>,
+      notices: (
+        <div
+          ref={noticesRef}
+          style={isUpdating ? { minHeight: noticesHeight } : undefined}
+          className={isUpdating ? 'space-y-3' : 'space-y-3 empty:hidden'}
+          data-testid="resubmit-notices"
+        >
+          {halfDayNotice}
+          {unpaidNotice}
+          {overrideNotice}
+          {dayByDay}
+        </div>
+      ),
+    });
+  }
 
   return (
     <>
@@ -412,68 +910,11 @@ export function LeaveDurationFields({
         </Field>
       )}
 
-      <Field label={t('fieldLeaveType')}>
-        <select
-          name="leaveTypeId"
-          required
-          value={typeId}
-          onChange={(e) => {
-            setTypeId(e.target.value);
-            setDuration('full_day');
-          }}
-          className={inputCls}
-        >
-          {/* ad965821 — `visibleTypes`, not `types`. A type the subject does not qualify for is simply not
-              here: no disabled option, no greyed row, no caption under the select saying one was left out. */}
-          {/* 76dbcaa1 — GROUPED. The reporter's "do not expose every database leave type as a flat list":
-              types that share a pooled entitlement sit under that pool's name, so Special Leave reads as
-              one thing with reasons under it rather than as six separate allowances. Ungrouped types keep
-              their place and their order; the grouped ones move under their heading, and the ORDER WITHIN
-              each set is untouched, so nothing an employee learned to find has moved relative to its
-              neighbours. Still one posted `leaveTypeId` — this is a label, not a second control. */}
-          {visibleTypes
-            .filter((x) => !x.groupName)
-            .map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.label}
-              </option>
-            ))}
-          {[...new Set(visibleTypes.map((x) => x.groupName).filter(Boolean))].map((g) => (
-            <optgroup key={g as string} label={g as string}>
-              {visibleTypes
-                .filter((x) => x.groupName === g)
-                .map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.label}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-        </select>
-      </Field>
+      {leaveTypeField}
 
-      {/* Feedback 9d8cf621: HR-authored custom message for the selected leave type, shown to the employee on
-          the apply form. Rendered only when the selected type carries a non-empty applyNotice. */}
-      {selected?.applyNotice && (
-        <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-foreground">
-          {selected.applyNotice}
-        </div>
-      )}
+      {applyNotice}
 
-      <Field label={t('fieldDurationType')}>
-        <select
-          name="durationType"
-          value={effectiveDuration}
-          onChange={(e) => setDuration(e.target.value as Duration)}
-          className={inputCls}
-        >
-          {ALL_DURATIONS.map((d) => (
-            <option key={d} value={d} disabled={!allowed.has(d)}>
-              {t(`duration.${d}`)}
-            </option>
-          ))}
-        </select>
-      </Field>
+      {durationField}
 
       {effectiveDuration === 'hourly' && (
         // Hourly-leave time window (0129): pick a From + To time (both required); the server derives the
@@ -482,28 +923,8 @@ export function LeaveDurationFields({
         // below is display-only — the server recomputes authoritatively on submit.
         <>
           <div className="grid grid-cols-2 gap-2">
-            <Field label={t('fieldFromTime')}>
-              <input
-                name="fromTime"
-                type="time"
-                step="900"
-                required
-                value={fromTime}
-                onChange={(e) => setFromTime(e.target.value)}
-                className={inputCls}
-              />
-            </Field>
-            <Field label={t('fieldToTime')}>
-              <input
-                name="toTime"
-                type="time"
-                step="900"
-                required
-                value={toTime}
-                onChange={(e) => setToTime(e.target.value)}
-                className={inputCls}
-              />
-            </Field>
+            {fromTimeField}
+            {toTimeField}
           </div>
           {hourlyTotal != null && (
             <p className="text-xs font-medium text-muted-foreground">
@@ -519,127 +940,42 @@ export function LeaveDurationFields({
           Layout: the date grid is grid-cols-2 with NO sm prefix (two-up even on a phone) while the dialog form
           is grid-cols-1 sm:grid-cols-2, so this wrapper stacks the badge UNDER the dates on mobile and places
           it to their right from sm up — a plain flex at all breakpoints would squeeze the 2-col date row on a
-          narrow screen. sm:col-span-2 because these are direct items of the dialog's 2-column form grid. */}
-      <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-end sm:gap-3">
+          narrow screen. sm:col-span-2 because these are direct items of the dialog's 2-column form grid.
+          b19e17cd (revision 3): the badge has a fixed size and is always there, so the date boxes never change width;
+          it lines up with the date boxes, not with the bottom of the row. */}
+      <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-start sm:gap-3">
         <div className="grid flex-1 grid-cols-2 gap-2">
-          <Field label={t('fieldStartDate')}>
-            <input
-              name="startDate"
-              type="date"
-              required
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-              className={inputCls}
-            />
-          </Field>
-          {effectiveDuration === 'full_day' ? (
-            <Field label={t('fieldEndDate')}>
-              <input
-                name="endDate"
-                type="date"
-                required
-                value={end}
-                onChange={(e) => setEnd(e.target.value)}
-                className={inputCls}
-              />
-            </Field>
-          ) : (
+          {startDateField}
+          {effectiveDuration === 'full_day' ? endDateField : (
             // Half/hourly is single-day: force end = start, no visible End-date field.
             <input type="hidden" name="endDate" value={start} readOnly />
           )}
+          {/* b19e17cd — under each date of a full-day leave, whether that end is a half day. Shown when the type allows
+              it and usable once the end date is later; the preview counts each half day as 0.5. */}
+          <HalfDayEndField side="start" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
+          <HalfDayEndField side="end" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
         </div>
         {/* Day-based durations only — hourly keeps its own live "Total: N hours" line above. The figure is
             preview.days, the SAME fully-ruled deductible count (half-days, rest/off days, public holidays,
             work schedule, eligibility) the day-by-day panel footer totals; reusing applyDetails.total means
             the badge and that footer can never read differently, in any locale. Never recomputed here. */}
-        {previewAction && effectiveDuration !== 'hourly' && (preview || isPreviewing) && (
-          <div className="shrink-0 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
-            {preview ? (
-              <span className="font-medium tabular-nums text-foreground">
-                {t('applyDetails.total', { days: preview.days })}
-              </span>
-            ) : (
-              <span className="text-muted-foreground">{t('preview.loading')}</span>
-            )}
+        {previewAction && effectiveDuration !== 'hourly' && (
+          <div
+            data-testid="leave-total"
+            aria-live="polite"
+            aria-busy={isUpdating}
+            className="flex min-h-9 shrink-0 items-center rounded-lg border border-border bg-muted/30 px-3 py-1.5 text-xs font-medium tabular-nums text-foreground sm:mt-[1.375rem] sm:w-40"
+          >
+            {preview ? t('applyDetails.total', { days: preview.days }) : isUpdating ? t('preview.loading') : DAY_DASH}
           </div>
         )}
       </div>
 
-      {/* Allow Unpaid Leave (a7fab30b): tell the employee how many days will be UNPAID before they submit —
-          the reporter's point is that this must not first appear on a payslip. Rendered only when the split
-          is real (the server omits unpaidDays for a fully-covered request, and for every leave type that has
-          not opted in), so no other type gains a line. The figures come straight from the same measurement
-          the submission will make — nothing is recomputed here, so the notice and the outcome cannot drift. */}
-      {preview && (preview.unpaidDays ?? 0) > 0 && (
-        <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-foreground sm:col-span-2">
-          {t('unpaidSplit.notice', {
-            paid: Math.round((preview.days - preview.unpaidDays!) * 100) / 100,
-            unpaid: preview.unpaidDays!,
-          })}
-        </p>
-      )}
+      {halfDayNotice}
 
-      {/* ── Override Leave Application (56910869): TELL THE EMPLOYEE, THEN ASK ────────────────────────
-          No application is silently turned into something else. When HR has configured an exception that
-          would CHANGE this application — submit it as Emergency Leave because the notice period was missed,
-          or take part of it unpaid because the balance falls short — the employee sees exactly what will
-          happen and must tick Yes before the form will submit. Ticking nothing submits nothing.
+      {unpaidNotice}
 
-          THE TICK IS NOT THE GATE. The service re-evaluates every rule at submission and refuses a
-          converting rule whose token is missing (LeaveOverrideConsentRequiredError), so a client that skips
-          this block cannot get a converted application through. This is how the employee is ASKED; the
-          server is what makes the answer binding.
-
-          A `block` rule renders as an explanation with no tick — there is nothing to agree to, and saying
-          so here saves the employee filling in the rest of a form that will be refused. */}
-      {(preview?.overrides ?? []).length > 0 && (
-        <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950/40 sm:col-span-2">
-          <p className="text-xs font-medium text-foreground">{t('override.title')}</p>
-          {preview!.overrides!.map((o) => (
-            <div key={o.consentToken} className="space-y-1.5">
-              <p className="text-xs text-foreground">
-                {o.action === 'convert_to_emergency'
-                  ? // Advance Notice — calendar days or working days (7daac043). BOTH numbers in this
-                    // sentence are counted in the rule's configured unit, so the sentence has to name that
-                    // unit: a working-days rule gets the "working day(s)" wording, everything else keeps the
-                    // sentence it has always had, word for word.
-                    t(
-                      o.minAdvanceDayType === 'working_days'
-                        ? 'override.convertNoticeWorking'
-                        : 'override.convertNotice',
-                      {
-                        typeName: o.fromTypeName ?? '',
-                        days: o.minAdvanceDays ?? 0,
-                        given: o.daysInAdvance ?? 0,
-                      },
-                    )
-                  : o.action === 'split_unpaid'
-                    ? t('override.splitNotice', { paid: o.paidDays ?? 0, unpaid: o.unpaidDays ?? 0 })
-                    : t('override.blockNotice', { typeName: o.fromTypeName ?? '' })}
-              </p>
-              {o.needsConsent && (
-                <label className="flex items-start gap-2 text-xs text-foreground">
-                  <input
-                    type="checkbox"
-                    name="overrideConsent"
-                    value={o.consentToken}
-                    // required is the "No submits nothing and returns them to the form" half: the browser
-                    // refuses the submission until it is ticked, so an employee who does not agree simply
-                    // stays on the form with everything they typed intact.
-                    required
-                    className="mt-0.5 h-4 w-4 rounded border-border"
-                  />
-                  <span>
-                    {o.action === 'convert_to_emergency'
-                      ? t('override.convertConfirm')
-                      : t('override.splitConfirm')}
-                  </span>
-                </label>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+      {overrideNotice}
 
       {/* Employee apply-popup enhancement: compact Pending approval / Available for the selected leave type,
           refreshed on every type change. Suppressed for EMERGENCY — EL keeps no ledger of its own (it is
@@ -701,55 +1037,7 @@ export function LeaveDurationFields({
         </div>
       )}
 
-      {/* Employee apply-popup enhancement: day-by-day breakdown of the requested span. A native
-          <details>/<summary> disclosure (the pattern components/leave/leave-date-outcome.tsx and 25+ other
-          places already use) — collapsed by default for free, correct aria semantics from the platform, no
-          useState. The rows ride along on the preview call above, so expanding costs no network round-trip
-          and the "Leave applied" column can never contradict the deducted-days figure. */}
-      {dayRows.length > 0 && (
-        <details className="sm:col-span-2">
-          <summary className="cursor-pointer text-xs text-primary underline-offset-2 hover:underline">
-            {t('applyDetails.toggle')}
-          </summary>
-          {/* Fixed max height + its own scrollbar so a two-month request cannot stretch the popup down the
-              screen; the header row stays visible while scrolling. */}
-          <div className="mt-1.5 max-h-56 overflow-y-auto rounded-lg border border-border bg-muted/30">
-            <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-muted text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-2 py-1 text-left font-medium">{tAtt('colDate')}</th>
-                  <th scope="col" className="px-2 py-1 text-left font-medium">{tAtt('colDay')}</th>
-                  <th scope="col" className="px-2 py-1 text-left font-medium">{t('applyDetails.colStatus')}</th>
-                  <th scope="col" className="px-2 py-1 text-right font-medium">{t('applyDetails.colApplied')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dayRows.map((r) => (
-                  <tr key={r.date} className="border-t border-border">
-                    <td className="px-2 py-1 tabular-nums text-foreground">{fmtDate(r.date)}</td>
-                    <td className="px-2 py-1 text-muted-foreground">{fmtWeekday(r.date)}</td>
-                    <td className="px-2 py-1 text-muted-foreground">{t(`applyDayStatus.${r.status}`)}</td>
-                    <td className="px-2 py-1 text-right tabular-nums text-foreground">
-                      {r.days > 0
-                        ? r.days < 1
-                          ? `${t('applyDetails.yes')} (${formatDays(r.days)})`
-                          : t('applyDetails.yes')
-                        : t('applyDetails.no')}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {preview && (
-            // Closes the panel with the total, which MUST equal the deduction line above. Note a half working
-            // day is a counted row worth 0.5, so counting "yes" rows will NOT equal this total.
-            <p className="mt-1 text-right text-xs font-medium tabular-nums text-foreground">
-              {t('applyDetails.total', { days: preview.days })}
-            </p>
-          )}
-        </details>
-      )}
+      {dayByDay}
 
       {/* The old "This will deduct X day(s) / Balance A → B" preview box lived here. It is replaced by the
           compact Total badge beside the dates above: the balance figure is already in the Pending approval /
@@ -777,57 +1065,9 @@ export function LeaveDurationFields({
         </div>
       )}
 
-      {eventQuotaType && (
-        <div data-testid="event-quota-apply" className="space-y-2 rounded-lg border border-border bg-muted/30 p-3 sm:col-span-2">
-          <p className="text-xs text-muted-foreground">
-            {t('eventQuota.notice', { perEvent: eventQuotaType.daysPerEvent })}
-            {eventQuotaType.maxEvents != null ? ` ${t('eventQuota.maxEvents', { maxEvents: eventQuotaType.maxEvents })}` : ''}
-            {eventQuotaType.maxTotalDays != null ? ` ${t('eventQuota.maxTotalDays', { maxDays: eventQuotaType.maxTotalDays })}` : ''}
-          </p>
-          <Field label={t('eventQuota.eventDateLabel')}>
-            <input
-              name="eventDate"
-              type="date"
-              required
-              value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
-              className={inputCls}
-            />
-          </Field>
-          {summary?.eventQuota ? (
-            <p data-testid="event-quota-used" className="text-xs text-muted-foreground">
-              {t('eventQuota.used', {
-                usedThisEvent: summary.eventQuota.usedThisEvent,
-                eventsUsed: summary.eventQuota.eventsUsed,
-                daysUsed: summary.eventQuota.daysUsed,
-                available: summary.eventQuota.available,
-              })}
-            </p>
-          ) : null}
-        </div>
-      )}
+      {eventQuotaFields}
 
-      {isMaternity && (
-        <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
-          <p className="text-xs text-muted-foreground">{t('maternity.allowanceNotice')}</p>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label={t('maternity.confinementDateLabel')}>
-              <input name="confinementDate" type="date" className={inputCls} />
-            </Field>
-            <Field label={t('maternity.survivingChildrenLabel')}>
-              <input
-                name="survivingChildren"
-                type="number"
-                min="0"
-                step="1"
-                placeholder="0"
-                className={inputCls}
-              />
-            </Field>
-          </div>
-          <p className="text-xs text-muted-foreground">{t('maternity.allowanceHint')}</p>
-        </div>
-      )}
+      {maternityFields}
 
       {/* Supporting-document config (Leave-Tab standardization): the same attach + remark fields the /me form
           offers. Hidden for EMERGENCY — EL auto-decomposes into ANNUAL+UNPAID child rows that never carry a

@@ -1,3 +1,505 @@
+# Replacement Credit Configuration: a fixed calendar expiry date (board cc6006e7, plan revision 3, stage 3), 23 December 2026
+
+Reserve `10590_replacement_credit_fixed_expiry`, journal index `13990`, timestamp `1795495010590`, SQL SHA-256
+`198b44a76476ce1983c38359669c5237e08ed8dbf2b6267229eaf94b01b32aa0`. PROVISIONAL: the number was given by the release
+coordinator. Built on stage 1's branch, whose journal ends at `10570_replacement_request_selection` (index `13970`). 10520 to
+10580 MUST BE INSTALLED FIRST: they belong to this item's earlier two migrations (10550, 10570) and to other branches (10580 is
+the leave resubmission branch), and a lower number arriving after a higher one is applied would be silently skipped. It needs
+10570 (the same table) and none of the others. Stage 2 of this item, built later, takes 10610. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+The enum `toil_expiry_unit` gains the value `fixed_date`. `toil_policy` gains `expiry_fixed_month` and `expiry_fixed_day`, NULL
+on every existing row, with a CHECK that they are a real day of a month exactly when the unit is `fixed_date`. `toil_accrual`
+gains `expiry_rule`, NULL on every existing credit and never filled in, with a CHECK on its four values. One owner-only trigger
+function, `app.guard_toil_accrual_expiry_rule()`: a new credit under a fixed date must name its rule, so the earlier web
+version, which would work the date out as days, is refused. No policy, grant, index, data or existing expiry date is changed.
+Decisions and rollback: docs/adr/2026-12-23-replacement-credit-configuration.md. Source reservation only; it carries no
+deployment authority.
+
+# Leave: Edit & Resubmit of a rejected or cancelled application (board c507f512, plan revision 4, stage 2), 23 December 2026
+
+Reserve `10580_leave_resubmission`, journal index `13980`, timestamp `1795495010580`, SQL SHA-256
+`e5d575511d27cb0380b6fbb29e77ddd090cbed0e79ec150bdefd27cee2b95cf7`. PROVISIONAL: 10580 was given by the release
+coordinator. `10520_joiner_case_company_scope`, `10530_leave_shared_group_description`,
+`10550_replacement_credit_protection_check` and the reservations 10560 and 10570 belong to other branches and are not in
+this journal yet; every one that ships must reach an installation before this one, since a lower number arriving after a
+higher one is applied would be silently skipped. This branch's journal ended at `10540_leave_type_delete_rule` (index
+`13940`), merged here from its own branch, which ships first. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
+
+`leave_request` gains `resubmitted_from_id` (nullable; no backfill, no row written), a unique index on its own
+(`tenant_id`, `employment_id`, `id`), a composite foreign key to itself on it, a partial unique index (one resubmission per
+application) and one trigger that refuses a later change of the link. `app.leave_requests_waiting_outside` (10420, last body
+10430, checked by digest) is dropped and created again with one more returned field, the short Application ID of the old
+application; its rule, order, limit and grants are unchanged and the previous release keeps working on it. Each index or key
+build scans `leave_request` once and holds off writes to it while it runs; none is deferred, because both rules have to hold
+from the first use. This entry carries no deployment authority.
+
+# Replacement Credit Configuration: who may ask for a credit (board cc6006e7, plan revision 3, stage 1), 23 December 2026
+
+Reserve `10570_replacement_request_selection`, journal index `13970`, timestamp `1795495010570`, SQL SHA-256
+`315693d2908022419dd198233eb68803072ca541ec9381b86109373563456c62`. PROVISIONAL: the number was given by the release
+coordinator. Built on the protection fix's branch, whose journal ends at `10550_replacement_credit_protection_check` (index
+`13950`). Numbers 10520 to 10560 belong to other branches, so the gap is deliberate. It needs none of them except that every
+lower five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher
+one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation. Applies as the restricted owner.
+
+`toil_policy` gains two columns, `request_selection_mode` and `request_criteria`, NULL on every existing row, with a CHECK on
+the three allowed shapes and a unique index on (id, tenant_id). New table `toil_request_member` (row security and grants): the
+employees HR ticked as the only ones who may ask, per company policy. No backfill: while the mode is NULL the earlier
+`request_eligibility` value keeps deciding, read by the same matcher. `toil_policy` holds one row per company. Decisions and
+rollback: docs/adr/2026-12-23-replacement-credit-configuration.md. Source reservation only; it carries no deployment authority.
+
+# Payroll: an employee's own TP3 draft names its form by assessment year (board 07fa93d7, stage 2), 23 December 2026
+
+Reserve `10560_my_tp3_form_by_year`, journal index `13960`, timestamp `1795495010560`, SQL SHA-256
+`55b801afcd7cc112aa045ed3ecf8c9128e4a1ed54b4342e9afe5977a1f339597`. PROVISIONAL: number given by the release
+coordinator on 23 December 2026, to be confirmed at admission. Built on the stage 1 branch, whose journal ends at
+`10510_ai_own_team_saved_asks` (index `13910`). 10520 to 10550 are reserved by other branches and are not in this
+journal: 10520, 10530, 10540 and 10550 must reach an installation before or together with this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner (the owner of the function).
+
+One `CREATE OR REPLACE` of `app.my_tp3_save_draft` with the body of 5004; only the form condition changed, from
+`tp3-2026` alone to `tp3-` and a year from 2026 up to the draft's own assessment year. The definer setting, search path,
+locks and their order, error text and grants are unchanged. No table, policy, trigger, index or data change, and every
+stored draft stays valid. The previous application version keeps saving during an installation, since it writes
+`tp3-2026`. This entry carries no deployment authority.
+
+# Replacement Credit: the overtime-law check answers the same for every approver (board cc6006e7, protection fix), 23 December 2026
+
+Reserve `10550_replacement_credit_protection_check`, journal index `13950`, timestamp `1795495010550`, SQL SHA-256
+`0f151fffdc4f733b583fc2ec4e3322c6d84908c1843bf17048fcc8372aef02eb`. PROVISIONAL: the number was given by the release coordinator (first
+planned as 10540, which now belongs to another item). Merged with main `d4ec2d88ae`, whose journal ends at
+`10510_ai_own_team_saved_asks` (index `13910`). Numbers 10520 to 10540 are claimed on other branches, so the gap is
+deliberate. It needs none of them, but every lower five-digit migration that ships must reach an installation before this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Adds one function, `app.first_schedule_standing(uuid,numeric,date)`, SECURITY DEFINER, executable by `ai_hr_app` only. It
+says whether the overtime law protects an employee in one word, never an amount. No policy, table, column, index or data, and
+no existing credit is changed. Decisions and rollback: docs/adr/2026-12-23-replacement-credit-protection-check.md. Source
+reservation only; it carries no deployment authority.
+
+# Leave Configuration: the delete rule of a leave type, 23 December 2026
+
+Reserve `10540_leave_type_delete_rule`, journal index `13940`, timestamp `1795495010540`, SQL SHA-256
+`3bc313a8f7b2c0ee7ef1b7734b7ad493d6fc8e4ab6740082d3fa9fedcb578ffd`. The number was confirmed by the release coordinator on 23 December 2026
+(first given as 10530, which belongs to board 0fad018e). Built on main `d4ec2d88ae`, whose journal ends at
+`10510_ai_own_team_saved_asks` (index `13910`); 10520 and 10530 are reserved by other builds and leave a gap in this
+branch's journal. Every lower five-digit migration that ships must reach an installation before this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Adds two administrator-only functions (`app.leave_type_record_kinds(uuid)`, `app.leave_type_reaches_unseen(uuid,date)`), a
+restrictive DELETE rule on `leave_type`, and on `leave_approval_rule` a DELETE rule, its grant and a deferred guard trigger that
+refuses the commit while the leave type still exists. No table, column, index or data. Rollback is in the file's header.
+Source reservation only; it carries no deployment authority.
+
+# Leave: an optional description on a shared leave group (board 0fad018e), 23 December 2026
+
+Reserve `10530_leave_shared_group_description`, journal index `13930`, timestamp `1795495010530`, SQL SHA-256
+`bc89da90d37c5e41a01fb0d290339f4dd1028d94699e68c2f1f4296c02eb7141`. PROVISIONAL: the number was confirmed by the release
+coordinator (`10520_joiner_case_company_scope` is held by another branch and is not in this journal, so the gap is
+deliberate). Brought up to date with main `d4ec2d88ae`, whose journal ends at `10510_ai_own_team_saved_asks` (index `13910`). Every
+lower five-digit migration that ships must reach an installation before this one, since a lower number arriving after a
+higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner (the owner of `leave_shared_group`).
+
+Additive: one nullable column `leave_shared_group.description` (text), NULL on every existing group. No data script, grant,
+policy, constraint, function, trigger or index changes. This entry carries no deployment authority.
+
+# Joiner cases follow each person's companies (AI-native P3-5 follow-up), 23 December 2026
+
+Reserve `10520_joiner_case_company_scope`, journal index `13920`, timestamp `1795495010520`, SQL SHA-256
+`f6f28b61959ae81fc3f9975454afce7b011bdb4f491cc58206b73548e96113b0`. Allocated by the release coordinator on
+23 December 2026. Built on the batch 28 branch, whose journal ends at `10510_ai_own_team_saved_asks` (index `13910`),
+and never installed before it. Applies as the restricted owner.
+
+New `app.onboarding_company_ids()` and `app.onboarding_open_work_elsewhere(text[],text[],boolean)` (PUBLIC revoked,
+`ai_hr_app` executes). Ten policies of `lc_onboarding_case`, `lc_onboarding_case_revision`, `lc_onboarding_note`,
+`lc_onboarding_seen` and `lc_onboarding_notice` and five functions are restated, each guarded by the text or body it
+replaces; `onb_v9_group_read` and `onb_v9_case_actions` are dropped, their arms now in the two case policies. No table,
+column, index or data. Access only narrows: count the people who lose joiner cases before production. See
+`docs/adr/2026-12-23-joiner-case-company-scope.md`. This entry carries no deployment authority.
+
+# Payroll: Transaction Submission check before transfer (board 6e7d2d2f, plan revision 2, stage 2), 22 December 2026
+
+Reserve `10490_payroll_txn_submission_transfer_check`, journal index `13890`, timestamp `1795495010490`, SQL SHA-256
+`b79fd837253fa9c541a638d0676452717fa0715155e80bd1cffaff4af94f2d81`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on the stage 1 branch, whose journal ends at `10480_payroll_txn_submission_config` (index
+`13880`), and never installed before it: a lower number arriving after a higher one is applied would be silently skipped.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner (the owner of the 10180 tables).
+
+New tables `payroll_txn_submission_check` and `payroll_txn_submission_check_line` (row security and grants; the company's
+payroll administrators only). `payroll_txn_submission` gains `rest_closed_at` and the status `transfer_failed`;
+`payroll_txn_submission_line` gains `closed_reason`, `closed_by` and `closed_at` and a partial index on `txn_id`; the
+history gains three actions. One `bulk_job_kind` row (`payroll_txn_submission_check`), so the worker must carry the new
+code before a check is started. Three definers (`app.payroll_txn_own_logins`, `app.payroll_txn_submission_jobs`,
+`app.payroll_txn_submission_removed`); the submission and row guards and the possible-duplicates definer are restated in
+place. Every new column is NULL on existing rows, no row is written, and no
+existing payroll table changes. The two CHECK lists only gain values, so the re-added constraints hold for every existing
+row; each scan reads this item's own tables. A transfer started by the previous web code has no check behind it: the
+new worker writes nothing to payroll for it, the submission reads Transfer Failed, and HR checks and transfers it from the
+new page. This entry carries no deployment authority.
+
+# Payroll: Transaction Submission configurations, Master Persons and payroll cycle (board 6e7d2d2f, plan revision 2, stage 1), 22 December 2026
+
+Reserve `10480_payroll_txn_submission_config`, journal index `13880`, timestamp `1795495010480`, SQL SHA-256
+`5bf58b84228a686fa7ee41f206dddfbe3080458c15b14e9488e4bb9b52c996f5`. PROVISIONAL: the number is to be confirmed by the
+release coordinator (10420 to 10470 are reserved for other pull requests that go in before this one; they are not in this
+journal yet). Built on main `411b8dc50a` and brought up to date with main `5a4d9d12aa`, whose journal ends at
+`10410_leave_half_day_both_edges` (index `13810`). Every lower five-digit migration that ships must reach an installation
+before this one, since a lower number arriving after a higher one is applied would be silently skipped.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner (the owner of the 10180 tables).
+
+New tables `payroll_txn_submission_config`, `…_config_pay_item`, `…_config_master` and `…_config_use`, each with row
+security and grants. `payroll_txn_submitter_grant` gains `config_id`: existing grants of one company with the same Pay
+Items become one configuration with a neutral name, every grant keeps its row, company and active flag, and the column is
+then NOT NULL with a new unique key (tenant, configuration, login, company). Submissions already sent are recorded in
+`…_config_use` under the configuration their submitter's grant became, so a configuration with earlier submissions cannot
+be deleted. `payroll_txn_submission` gains a nullable `payroll_cycle_id` (NULL = the regular payroll, as every earlier row). The backfill reads and writes only this item's own
+10180 tables; `payroll_txn_submitter_pay_item` is copied, kept and no longer read. No existing payroll table changes
+(`payroll_cycle` gains only an incoming foreign key).
+
+`app.payroll_txn_review_company_ids()` now answers the companies whose payroll the caller administers (owner, 22 December
+2026: every payroll administrator reviews; the reviewer rows only decide who is notified). The submission and row guards,
+the employee lookup, the reference counter and the notice recipients are restated in place. While the previous web code is
+still serving it can read, submit, review and transfer as before; only its settings page cannot save a person's access (it
+does not name a configuration, and its upsert names the replaced unique key), and that save fails without changing anything.
+The release coordinator decides whether that is acceptable for a zero-downtime release (owner rule of 15 November 2026 on
+breaking migrations). This entry carries no deployment authority.
+
+# Shift: overtime time windows end on a chosen date (board cd72cebb, stage 1), 22 December 2026
+
+Reserve `10470_shift_ot_window_retirement`, journal index `13870`, timestamp `1795495010470`, SQL SHA-256
+`5eac0a782b4443db0c3dbfd105480104412f66b59e07c9fa134892ef4468f22d`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on `10460_shift_auto_overtime` (board cd72cebb, stage 2), which must reach every installation
+first. Every lower five-digit migration that ships must reach an installation before this one, since a lower number arriving
+after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner (the owner of `shift_ot_window`, `shift` and
+the two functions below).
+
+Additive: one nullable column `shift_ot_window.retired_from` (no default, no backfill: every existing window keeps applying to
+every date), five new tables `shift_ot_window_comparison`, `_company`, `_line`, `_acceptance` and `_company_acceptance` (row
+security on, not forced; read and inserted by a group-wide HR administrator only, never by an AI agent; `ai_hr_app` SELECT and
+INSERT, and UPDATE of `completed_at` and `settings_digest` only), three trigger functions with seven triggers (four ask once per
+statement: a finished check keeps its figures, and only what a finished check leaves open can be accepted; the fifth: a window's
+end date is set once, on a future date, while no check of the shift is running and after a finished one that leaves no
+difference and no company with fewer than three closed months, or without a compared day, without a reason, and the row then
+cannot be changed or directly deleted; the last two, on `bulk_job` and for this kind only: the statement that ends a check's job
+without a result, or removes it, marks its report stopped) and one `bulk_job_kind` row (`shift_ot_window_comparison`, one runs at a time per tenant, input
+`{shiftId, comparisonId}`, 4 KB). `app.home_own_clock_day` (5082) and `app.home_own_schedule_range` (5083) are restated with one
+more returned field, `retiredFrom`, after their installed bodies are proved to be the reviewed ones. `lock_timeout` 5 s. No data
+script. The application of the previous release keeps working: it ignores the date (a window that has ended would apply again
+under it) and is refused when it tries to change windows that have a date. The import worker must be upgraded with the
+application (a new job kind). This entry carries no deployment authority.
+
+# Shift: Auto Pre-Planned Overtime (board cd72cebb, stage 2), 22 December 2026
+
+Reserve `10460_shift_auto_overtime`, journal index `13860`, timestamp `1795495010460`, SQL SHA-256
+`7bf5d61d302ad8d815e5b61f87376abc81db4711bd88434d7ca5620159904112`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Renumbered on 22 December 2026, before any installation had it. Stacked on `10440_overtime_rules_switch`
+(index `13840`, board 94b2edd0), which must ship before or with it; 10450 stays a gap. Every lower five-digit migration that ships must
+reach an installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner (the owner of `attendance_correction` and `shift`).
+
+One new table `shift_auto_overtime` (append-only setting per shift; row security on, not forced; `ai_hr_app` SELECT
+and INSERT only; read by an administrator, inserted by a group-wide administrator), one new table `shift_auto_overtime_run`
+(append-only outcome of each run; the same grants; read and inserted by a group-wide administrator), one nullable column
+`attendance_correction.auto_preplanned_shift_id` with a CHECK (added NOT VALID, then validated) and one partial unique index
+over auto rows only (one auto plan per employee and date that is not cancelled), and one `bulk_job_kind` row
+(`auto_preplanned_overtime`, one runs at a time per tenant, input `{trigger, shiftId?}`, 4 KB). One existing index changes:
+`attendance_correction_one_pending_uq` is dropped and recreated for requests a person files, beside a new
+`attendance_correction_one_pending_ot_uq` for waiting overtime requests, whoever filed them; every existing row satisfies both,
+because the old index covered them all. `lock_timeout` 5 s; the ACCESS EXCLUSIVE lock on `attendance_correction` is held until
+the Drizzle batch commits, for a validation scan of a column that is NULL on every row and three partial index builds. Every
+existing row stays NULL; no data script, and no existing policy, trigger or grant changes. One existing function is restated:
+`app.payroll_run_review(uuid)` (7100) also returns `overtimeHeld`, under the same payroll authority per company. The import worker must be upgraded with the application (a new job kind). This entry carries no
+deployment authority.
+
+# Overtime calculation rules from Overtime Patterns: the switch-over (board 94b2edd0, stage 2 of 24f1f0c9), 22 December 2026
+
+Reserve `10440_overtime_rules_switch`, journal index `13840`, timestamp `1795495010440`, SQL SHA-256
+`ea9b4667d02f8297c8d969e856b277493be7b48392283ed69edb6426ad8f9ce2`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Merged with main `5a4d9d12aa` on 23 December 2026, whose journal ends at
+`10410_leave_half_day_both_edges` (index `13810`). Renumbered from 10420 on 22 December 2026, before any installation had
+it: 10420 and 10430 are reserved for the leave changes on other branches and are not in this journal, so the gap is
+deliberate. Every lower five-digit migration that ships must reach an installation before this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner (the owner of
+`attendance_group_policy_revision` and of the four functions it restates).
+
+The database refused every version-2 Schedule Group setting (0581's CHECK and revision guard, 0590's policy-part guard and
+attested-work effect), so this migration is required for the switch-over, not optional. It (1) widens
+`attendance_group_policy_revision_policy_check` to version 1 or 2; (2) restates those three functions with a version-2
+branch, every version-1 condition being the applied text (the migration stops unless the installed bodies hash to the
+reviewed 0581/0590 ones); (3) adds the deferred `app.guard_attendance_policy_pattern_evidence()`, which returns at once for
+version-1 and assigned-pattern results; (4) restates 0551's `app.check_overtime_assignment_final()` so that two Eligibility
+assignments at one priority overlap only when some day type is included by both patterns, as the service now decides (every
+assignment accepted before is still accepted; the new pure `app.overtime_pattern_day_types(jsonb)` reads the day types);
+(5) creates `overtime_rules_comparison`, `_line`, `_amount`, `_acceptance`, `_group_acceptance` and
+`overtime_rules_switch` (row security on and forced, explicit grants, no DELETE; money is in its own table, for payroll
+administrators only; the guards of the added lines, money and reasons, and of the settings' switch-over, run once per
+statement, over all its rows), and `app.overtime_rules_comparison_unproved_groups(uuid)`; a switch row is refused while an
+automatic Schedule Group has no active pattern with Calculation Rules, or a difference or an uncompared group has no
+reason; (6) registers the `overtime_rules_comparison` background job kind. No existing row changes and no
+backfill. Swapping the CHECK takes ACCESS EXCLUSIVE on the settings table for a scan of its rows (one per company, Schedule
+Group and start date); `lock_timeout` 5 s covers that step. Until a company's administrator switches it over, nothing
+calculates differently. Once a version-2 setting is stored the release is fix forward only: older code cannot read it. The
+import worker is upgraded in the same release. This entry carries no deployment authority.
+
+# AI-native phase 4: saved asks on a customer's own team (P4-4), 22 December 2026
+
+Reserve `10510_ai_own_team_saved_asks`, journal index `13910`, timestamp `1795495010510`, SQL SHA-256
+`a224a8f2c63c418321a23c39cd05bcbbb18bf1b65e2124fc356b8615d237596a`. Number assigned by the release coordinator on 22 December 2026, as a
+migration of its own after `10500_ai_own_teams` (P4-3, the base of this branch). Five-digit numbering. Every lower
+five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher
+one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner (the owner of `ai_own_team`).
+
+Additive: one column, `ai_own_team.asks` (jsonb, NOT NULL, constant default `'[]'`: catalogue only, no rewrite), the team's
+saved asks, at most ten, each an id, an instruction of 1 to 500 characters and 1 to 10 tool names; and its CHECK
+`ai_own_team_asks_check`, added NOT VALID and then validated in the same migration, under `SET LOCAL lock_timeout = '5s'`.
+The service writes the column whole and is its only writer (createOwnTeam and editOwnTeam never write it). No table, grant,
+policy, trigger, index or function changes; no data script. This entry carries no deployment authority.
+
+# AI-native phase 4: a customer's own teams (P4-3), 22 December 2026
+
+Reserve `10500_ai_own_teams`, journal index `13900`, timestamp `1795495010500`, SQL SHA-256
+`6cf845495b0d476f81d386b37aed16b5bd751eeb0563edb5e9e54cd985794805`. Number assigned by the release coordinator on
+22 December 2026 (10490 is taken by another branch). Five-digit numbering. Built on `16d0913662` (the AI-native stack over
+main `411b8dc50a`, whose journal ends at `10360_person_statutory_admin_scope`, index `13760`). Every lower five-digit
+migration that ships must reach an installation before this one, since a lower number arriving after a higher one is
+applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation. Applies as the restricted owner.
+
+Additive: one new table, `ai_own_team` (a team a group administrator built from AI Centre's loops: name, job, loop keys,
+members with their duty, autonomy choice; archived, never deleted), with forced row security, three policies (read: a
+group administrator, or a member; insert and update: a current group administrator as themselves, never an agent), grants
+(`SELECT, INSERT, UPDATE` to `ai_hr_app`, nothing to the public role), one partial unique index on the active names and
+the 9520 person-only trigger. No existing table, row, policy or function changes; no data script. This entry carries no
+deployment authority.
+
+# Leave: a stand-in gives the final decision and decides leave cancellations, 22 December 2026
+
+Reserve `10430_leave_stand_in_final_decision`, journal index `13830`, timestamp `1795495010430`, SQL SHA-256
+`5a437804048ce6de6488ab618c661d5d4e9ffc388dbb46166473a1ada90e77f2`. The number was given by the release coordinator (first reserved as 10500, renumbered in the change that merged
+PR 656's own move to 10420). Built on `claude/leave-named-approver-access`, whose journal ends at
+`10420_leave_approver_turn_access` (index `13820`), and needs it. Every lower five-digit migration that ships must reach an
+installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner.
+
+Adds four functions (one granted to the application role) and restates three readers of 10420, each guarded by the md5 of the
+body it replaces: `app.leave_waiting_outside(text)`, `app.leave_requests_waiting_outside(uuid,integer)` and
+`app.leave_cancellations_waiting_outside(uuid,integer)`. No policy, no shared visibility function, no table, column, index or
+data. Decisions and rollback:
+docs/adr/2026-12-22-leave-stand-in-final-decision.md. Source reservation only; it carries no deployment authority.
+
+# Leave: an approver outside the reporting line gets the one request that waits for them, 22 December 2026
+
+Reserve `10420_leave_approver_turn_access`, journal index `13820`, timestamp `1795495010420`, SQL SHA-256
+`e602cff5102c3c736e198acdd2c10809ab56c718224f31fd4cdf3ce6fb9aa896`. The number was given by the release coordinator
+(first reserved as 10480, renumbered when main was merged). Built on main `5a4d9d12aa`, whose journal ends at
+`10410_leave_half_day_both_edges` (index `13810`). Every lower five-digit migration that ships must reach an installation
+before this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Adds the owner-only table `app.leave_decision_window` (with 9520's `a_ai_agent_no_decision('any')` trigger), ten functions (five granted to the application role) and nine
+partial or lookup indexes through `online_migration.index_or_defer`, so a table over the size limit is indexed by the
+post-migration index pass. Restates two functions, each guarded by the md5 of the body it replaces:
+`app.attendance_effect_window_employment()` (5144) and `app.approval_history_events(...)` (7290). No policy, no shared
+visibility function, no public table or column, and no data. Decisions and rollback:
+docs/adr/2026-12-22-leave-approver-turn-access.md. Source reservation only; it carries no deployment authority.
+
+# Domain events follow the HR administrator's companies (board 0bf0b3f9, owner "Narrow them (b)"), 22 December 2026
+
+Requested `10390_domain_event_admin_scope`, journal index `13790`, timestamp `1795495010390`, SQL SHA-256
+`374e1691fb7e796b1706302582310316e3d40cd88291e996c2b3f93516b7a9ac`. PROVISIONAL: the number is reserved through the release coordinator. Built on
+`claude/admin-scope-followup-0bf0b3f9` at `42d18c2ffe` (10380 on main `411b8dc50a`, where 10360 is merged). It must apply after `10380_admin_scope_followup` and every lower five-digit migration that ships;
+admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner.
+
+Changes `domain_event_read`'s administrator arm (guarded on its exact installed text), restates the 8040 definer
+`app.audit_filter_anchor_set()` and moves `app.audit_filter_pins_hold()`'s policy digest (both guarded on their 8040
+bodies), and adds one definer, `app.catalogue_codes_in_history(text)`, executable by `ai_hr_app` only. No table, data,
+role or command changes. Source reservation only; it carries no deployment authority.
+
+# Employee data access follow-up (board 0bf0b3f9): the other admin-scope rules, 22 December 2026
+
+Requested `10380_admin_scope_followup`, journal index `13780`, timestamp `1795495010380`, SQL SHA-256
+`4215181b39d0e8c44f426c80bcad4cb1daa6664e360c6970bbb6f04c804def49`. PROVISIONAL: reserved by the coordinator for this number; built on main `411b8dc50a`, where 10360 (PR 626) is merged. It must apply after `10360_person_statutory_admin_scope` (it reads
+`app.employed_person_ids()` and restates the WITH CHECK of the two rules 10360 scoped) and after a32e894e's `10370`, which
+lives on another branch and is not added here. Every lower five-digit migration that ships must reach an installation
+before this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted
+owner.
+
+Changes only existing row rules, each guarded by the exact text it replaces: the unscoped `app.is_admin()` arm of
+`employee_tp3_rls`, `tp1_relief_rls`, `employee_dependent_rls`, `person_emergency_contact_rls`, `person_photo_rls`,
+`overtime_assignment_employment_read`, `payroll_employee_result_history_rls` and `pii_key_rls` (USING and, where they have
+one, WITH CHECK), and the WITH CHECK of `person_rls` and `employee_statutory_my_rls`. `domain_event_read` is left as it is
+(owner decision, ADR-0182 Phase 2). No table, data, function, role or command changes; EXECUTE grants on existing readers
+only to roles already holding the affected tables. Source reservation only; it carries no deployment authority.
+# Payroll history: a reverted import returns the employee to the AIHR run, 22 December 2026
+
+Reserve `10400_payroll_history_revert_returns_to_run`, journal index `13800`, timestamp `1795495010400`, SQL SHA-256
+`4d5836f60db6cd68ee5c45d45991c7223022009b553bc93d3c8858abd133a21f`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on main `1e306547ef`, whose journal ends at `10360_person_statutory_admin_scope` (index
+`13760`); another branch claims 10380, so 10400 follows it. Every lower five-digit migration that ships must reach an
+installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner (the owner of the history tables and functions).
+
+Additive: one owner-only table `app.payroll_history_native_return` (row security on, no policy, no application grant), its
+tenant index, three functions (`app.payroll_history_native_return_run`, `app.payroll_history_native_return_record`,
+`app.payroll_history_native_returns`; only the last may be executed by the application) and one AFTER INSERT trigger on
+`payroll_history_import_revision`. Two bodies are restated with one added condition each, guarded by the md5 of the text
+they replace: `app.payroll_history_effective_ids` (6695) and `app.payroll_history_ineffective_compute` (7490). It then
+records the reverts already on file (one record on production on 22 December 2026) and rebuilds the stored history filter
+and run summaries of those tenants. No policy, payslip, revision, snapshot or run row changes; no company/tenant key. The
+trigger and the foreign keys take SHARE ROW EXCLUSIVE on `payroll_history_import_revision` and `tenant` until the batch
+commits; `lock_timeout` 5 s. This entry carries no deployment authority.
+# Leave: a half day on both ends of a multi-day leave (board b19e17cd, revision 2), 22 December 2026
+
+Reserve `10410_leave_half_day_both_edges`, journal index `13810`, timestamp `1795495010410`, SQL SHA-256
+`09beabb71220d15aa1cd7766dc8b35ab9c0f7f24cf52a0a1e3d950211bae9be2`. PROVISIONAL: the number was given by the
+release coordinator and is to be confirmed at integration. Built on main `a5ba4d33fb`, whose journal ends at
+`10360_person_statutory_admin_scope` (index `13760`); 10370 to 10400 are claimed on other branches. Every lower
+five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher
+one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner (the owner of `leave_request`).
+
+Widens one CHECK of 10300: `leave_request_half_day_edge_check` admits 'both' beside 'first' and 'last'. The old CHECK is
+dropped and the wider one added NOT VALID in one statement, so the column is never unchecked, and then validated (one
+scan). The ACCESS EXCLUSIVE lock is held until the Drizzle batch commits, so the window is that scan; `lock_timeout` is
+5s. Every stored value stays valid and no row changes. 10300's bytes, its full-day CHECK, and all grants, policies,
+functions, triggers and indexes are unchanged. Source reservation only; it carries no deployment authority.
+
+# Leave: a half day on the first or last day of a multi-day leave (board b19e17cd, stage 1), 21 December 2026
+
+Reserve `10300_leave_half_day_edge`, journal index `13700`, timestamp `1795495010300`, SQL SHA-256
+`bd302952d08b0fe88c9ba1a2c2305ec064f4dad403608a196a39a6998290964e`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on main `0b67a68b18`, whose journal ends at `10270_ai_team_settings` (index `13670`); another
+branch claims 10280, so 10300 leaves room. Every lower five-digit migration that ships must reach an installation before
+this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner
+(the owner of `leave_request`).
+
+Additive: one nullable column `leave_request.half_day_edge` (text) and two CHECK constraints
+(`leave_request_half_day_edge_check`: NULL, 'first' or 'last'; `leave_request_half_day_edge_full_day_check`: only on a
+`full_day` row with `start_date <= end_date`), each added NOT VALID and then validated in the same migration (VALIDATE
+takes SHARE UPDATE EXCLUSIVE; precedent 8910). The ADD COLUMN's ACCESS EXCLUSIVE lock is still held until the Drizzle
+batch commits, so the exclusive window is the validation scan of a column that is NULL on every row; `lock_timeout` 5 s.
+Every existing row is NULL, so both hold at once; no data script, grant, policy, function, trigger or index changes.
+This entry carries no deployment authority.
+# Holiday Groups: every group's current calendar written in as its ticks, year by year (board 66b9acc6 stage 2), 21 December 2026
+
+Reserve `10320_holiday_group_year_ticks`, journal index `13720`, timestamp `1795495010320`, SQL SHA-256
+`e183fc7380d2256c15d2ce3836fb7edfb2cc1bd26e1c0d2afbfd9eae004bd592`. PROVISIONAL: the number is to be confirmed by the release coordinator (10300, 10310 and
+10330 belong to other builders). Built on main `0b67a68b18`, whose journal ended at `10270_ai_team_settings` (index `13670`); main `f77b647dd2` (batch24) then added `10280_ai_team_efficiency` (index `13680`), which this branch carries before 10320. Every
+lower five-digit migration that ships must reach an installation before this one, since a lower number arriving after a
+higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner (the owner of `holiday_group_holiday`).
+
+Data only: one set-based `INSERT … SELECT … ON CONFLICT DO NOTHING` into the existing `holiday_group_holiday` (grants and
+row security unchanged; no column, constraint, policy, function or trigger definition changes; `holiday_group.archetype`,
+`states` and `parent_group_id` are kept). The 0547 `replacement_holiday_dirty` row trigger is disabled for the insert and
+enabled again in the same migration, as 10230 did, because it would re-queue every employment of the tenant once per
+inserted row. Run the read-only rehearsal on the target first (`scripts/rehearse-holiday-group-year-ticks.sql` over read-only psql as the migration owner, or `scripts/rehearse-holiday-group-year-ticks.ts`); any
+differing employment-year stops the release. This entry carries no deployment authority.
+
+# Replacement Credit Expiry Date Basis (board 29246f3d stage 2), 21 December 2026
+
+Reserve `10310_toil_expiry_basis`, journal index `13710`, timestamp `1795495010310`, SQL SHA-256
+`8a4b84bd164dc97ffc9d96e9edd4aac547782b3cae7d197438f7db402d5b922b`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Five-digit numbering. Built on main `0b67a68b18`, then merged with main `f77b647dd2`, whose journal ends at
+`10280_ai_team_efficiency` (index `13680`); 10290, 10300, 10320 and 10330 belong to other builders. Every lower five-digit migration that ships must reach an
+installation before this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+
+Additive: one enum type `toil_expiry_basis` and one column `toil_policy.expiry_basis` (NOT NULL DEFAULT `'approval_date'`, a
+catalogue-only default with no table rewrite, bounded by `lock_timeout`). No backfill, no data change; `toil_accrual.expires_on`
+is untouched. The column is covered by `toil_policy`'s existing row security and table-level grants (0076); no grant, policy,
+trigger or function changes. Applies as the restricted owner. Source reservation only; it carries no deployment authority.
+# Attendance approval workflow: Sequential approval by approver source (board 3eb2a3f8), 21 December 2026
+
+Reserve `10340_attendance_sequential_sources`, journal index `13740`, timestamp `1795495010340`, SQL SHA-256
+`00e26d201a83032e2f748b2e0296095cf58e2219c816ce533b2c76910a034306`. PROVISIONAL: the number is to be confirmed by the release coordinator. Five-digit numbering. Built on main
+`2a28ca0db0`, whose journal ends at `10270_ai_team_settings` (index `13670`); a scan of main, alpha and 400 recent remote
+branches found the highest claim at 10330. Every lower five-digit migration that ships must reach an installation before
+this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Function bodies only: `app.attendance_workflow_resolve_v4` (5141 body plus the optional `sequentialSources` level key,
+refused with mode `sequential` or fewer than two sources and frozen only when set), `app.attendance_workflow_v3_outstanding`
+and `app.attendance_workflow_v3_completed` (0592 bodies plus a source-by-source branch only for frozen stages carrying the
+key). The migration stops if any installed body differs from 5141/0592. Same signatures, owner, SECURITY DEFINER and
+search_path; grants kept. No table, column, index, policy, trigger, grant or row changes; no backfill. This entry carries
+no deployment authority.
+
+# Employee data access (board 0bf0b3f9, D3): company-scoped HR administrators and person / statutory rows, 21 December 2026
+
+Requested `10360_person_statutory_admin_scope`, journal index `13760`, timestamp `1795495010360`, SQL SHA-256
+`690ca93dbcf201f6071425bfeedf3322080376ab8a67440bb7e0232223867a31`. PROVISIONAL: the number is to be confirmed by the release coordinator; 10340 and 10350 are
+claimed on other branches. Built on main `f77b647dd2`, whose journal ends at `10280_ai_team_efficiency` (index `13680`), then merged with main `4aa85efc5c` (batch25), whose journal ends at `10340_attendance_sequential_sources` (index `13740`); 10360 follows it. Every lower
+five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher one
+is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation. Applies as the restricted owner.
+
+Changes one arm of two existing row rules, each guarded by the exact text it replaces: `person_rls` (piece 1 of its 7910
+read-switch pieces, re-installed under the installation's current modes) and `employee_statutory_my_rls` (0492). The
+unscoped `app.is_admin()` arm becomes the group administrator (`app.is_group_admin()`), or a company-scoped HR administrator
+for persons of companies they administer and for persons with no employment. Adds the definer reader
+`app.employed_person_ids()` and (owner 22 December 2026, option A) `app.actor_display_names(uuid[])`, which names
+history actors (login id to current full name only, same tenant, at most 2,000 ids, EXECUTE to `ai_hr_app` only). Amended
+before any installation applied it, so its SHA-256 changed. No table, data, WITH CHECK, role or command changes. Source reservation only; it carries no
+deployment authority.
+# Leave configuration Stages 2 and 3: carry forward per entitlement table and the unpaid-leave pay item, 21 December 2026
+
+Allocated `10370_entitlement_table_carry_and_unpaid_pay_item`, journal index `13770`, timestamp `1795495010370`, SQL SHA-256
+`3bf8c42b135a415bb3da656c5ccd42a9ebe791d1bbd1a5d005705b631ca9d77b`. Five-digit numbering. PROVISIONAL: number 10370 allocated by the release coordinator 22 Dec 2026, above 10360 from
+0bf0b3f9 in batch25. First requested as 10340 (taken: `10340_attendance_sequential_sources`), then built as 10350, which
+would have arrived below the applied 10360 and been skipped. Carries no deployment authority. Stacked on board a32e894e
+Stage 1 (PR 619), whose journal ends at `10280_ai_team_efficiency` (index `13680`); it must reach an installation after 10360.
+
+`entitlement_template` gains seven nullable carry forward columns (method, days, percentage, expiry), CHECKs added NOT VALID
+and validated in their own statements, seeded in one set-based statement from each table's leave type's current setting.
+`leave_type` gains four nullable columns, all NULL on release: the carry switch (`carry_by_table_from_year`, confirmed at/by)
+and `unpaid_pay_item_id` (FK to `pay_component`, ON DELETE SET NULL, NOT VALID then validated). Nothing reads the table carry
+until HR confirms a leave type, and only from its next leave year. No table, grant, policy or function changes.
+
+# AI-native phase 1: the team efficiency page, 21 December 2026
+
+Requested `10280_ai_team_efficiency`, journal index `13680`, timestamp `1795495010280`, SQL SHA-256
+`5729177cf7878570deb0b59e7ff22ae515d3858b4501525d1fe4592e7dbc0515`. Five-digit numbering. Stacked on `10270_ai_team_settings` (index `13670`); it must reach an
+installation after 10270. Reservation requested from the release coordinator on 21 December 2026.
+
+Additive: the tenant-wide permission `ai.workforce_insights` ("Workforce insights") with grants to the System administrator
+groups only, one new table `ai_team_standard_time` with forced row security, grants and the 9520 person-only trigger, and
+the SECURITY DEFINER reader `app.ai_team_efficiency`, which returns tenant-wide counts per kind of work and no person. No
+existing table, row, policy or function changes. Source reservation only; it carries no deployment authority.
+
+# Profile > Leave Benefit Effective: the entitlement tables a Job Grade period had as it ended (board 7ee0135e, stage 2), 21 December 2026
+
+Reserve `10330_benefit_period_snapshot`, journal index `13730`, timestamp `1795495010330`, SQL SHA-256
+`ea215047337e770f60898ab4342cc7d1d7cf212cf008622e3b338b9d7a526b5a`. PROVISIONAL: the number is to be confirmed by the
+release coordinator (10300, 10310 and 10320 are held by other builders). Built on main `0b67a68b18`, whose journal ends at
+`10270_ai_team_settings` (index `13670`). Every lower five-digit migration that ships must reach an installation before this
+one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Additive: one new table `benefit_period_snapshot` (write-once; only `replaced_at` changes) with two indexes, row security
+enabled (not forced, as its sibling `leave_entitlement_recalc_audit`), three policies (administrator read for the employments
+they see, administrator insert, replaced-only update) and grants (SELECT, INSERT; UPDATE of `replaced_at` only; no DELETE).
+No foreign key beyond the tenant. No existing table, row, policy, function or grant changes, and no backfill.
+This entry carries no deployment authority.
+
 # AI-native phase 1: an AI Centre team's settings, 20 December 2026
 
 Reserve `10270_ai_team_settings`, journal index `13670`, timestamp `1795495010270`, SQL SHA-256

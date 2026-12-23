@@ -172,7 +172,7 @@ describe('a6fe37fc R4 · the route is registered, and it is registered on the RI
     expect(page).not.toContain('<LeaveConfigPreviewNote');
     // ⚠️ STATED RATHER THAN GLOSSED: `app/admin/leave-approval/actions.ts` keeps its own private
     // `PAGE = '/admin/leave/approval'` literal. The migration order's Round 5 names the redirect
-    // constants it moves (app/admin/_redirects.ts's five, and app/admin/actions.ts's LEAVE_REPLACEMENT)
+    // constants it moves (app/admin/_redirects.ts's five, and app/admin/actions.ts's own at the time)
     // and this one is not among them, so it was left alone deliberately. A save still ARRIVES here: the
     // old address is a stub that forwards the query string, so the ?toast= / ?error= reaches this screen
     // through one extra hop. Asserted so the hop is a known, written-down cost rather than a discovery.
@@ -221,14 +221,13 @@ describe('a6fe37fc R4 · the approval editor is MOUNTED at the new address, not 
   it.each([
     ['the template list', "p('list.title')"],
     ['the assignment manager', '<ApprovalAssignmentManager'],
-    ['the per-company escalation editor', '<LeaveEscalationEditor'],
+    // d8f83691 — the per-company escalation editor stood here; it is removed for every company.
   ])('%s is mounted on the new page', (_what, mount) => {
     expect(page).toContain(mount);
   });
 
   it('mounts them from the SAME files the old screen mounts them from', () => {
     for (const spec of [
-      "from '../../leave-approval/escalation-editor'",
       "from '../../leave-approval/template-manager'",
       "from '../../leave-approval/actions'",
     ]) {
@@ -266,11 +265,12 @@ describe('a6fe37fc R4 · the approval editor is MOUNTED at the new address, not 
       'setTenantDefaultTemplateAction',
       'assignApprovalTemplateAction',
       'unassignApprovalTemplateAction',
-      'saveLeaveEscalationPolicyAction',
     ]) {
       expect(fnBody(action), `${action} stopped redirecting to PAGE`).toContain('redirect(`${PAGE}?toast=');
     }
     expect(actions).not.toContain('export async function duplicateApprovalTemplateAction(');
+    // d8f83691 — the escalation save action is RETIRED with its editor.
+    expect(actions).not.toContain('saveLeaveEscalationPolicyAction');
     const formPage = read('app/admin/leave-config/approval-chains/form-page.tsx');
     expect(formPage).toContain('saveAction={saveApprovalTemplateAction}');
     expect(formPage).toContain('previewAction={previewApprovalTemplateAction}');
@@ -283,7 +283,6 @@ describe('a6fe37fc R4 · the approval editor is MOUNTED at the new address, not 
       'setTenantDefaultTemplateAction',
       'assignApprovalTemplateAction',
       'unassignApprovalTemplateAction',
-      'saveLeaveEscalationPolicyAction',
     ]) {
       expect(actions).toContain(`export async function ${action}(`);
       expect(page).toContain(action);
@@ -306,7 +305,7 @@ describe('a6fe37fc R4 · the approval editor is MOUNTED at the new address, not 
 
 describe('a6fe37fc R4 · the rules whose scope or chain nothing shows get a surface back (IA §4.1)', () => {
   it('the list is on the page, and it shows the three scope columns that have been invisible', () => {
-    expect(page).toContain('<ApprovalRuleScopes rows={ruleScopes} />');
+    expect(page).toContain('<ApprovalRuleScopes rows={ruleScopes} assignmentsShown={showAssignments} />');
     // The three dimensions `706d34e8` took the only display of. Each one is READ by `ruleMatches` and
     // decides who approves; showing them is the whole point of the round.
     for (const dim of ['businessUnit', 'department', 'position']) {
@@ -435,7 +434,10 @@ describe('a6fe37fc R4 · tab 5 answers its own title, read-only (IA §2.2)', () 
   it('the tab renders the read-out, and the page supplies it', () => {
     const tab5 = tabs.slice(tabs.indexOf("{drawn('approvers') && ("));
     expect(tab5).toContain('{approvalReadoutSection}');
-    expect(typesPage).toContain('<LeaveTypeApprovalReadout data={approvalReadout} leaveTypeId={lt.id} />');
+    // a32e894e Stage 1 — Basic Information draws Who approves it on first paint, so the page resolves the leave type's
+    // read-out itself (from the ONE read) and hands the finished node down, never an async element inside a prop.
+    expect(typesPage).toContain('await LeaveTypeApprovalReadout({ data: approvalReadout, leaveTypeId: lt.id })');
+    expect(typesPage).toContain('readout={approvalReadoutNode}');
   });
 
   it('the per-date approval setting is STILL there, with its marker and its field', () => {
@@ -461,13 +463,13 @@ describe('a6fe37fc R4 · tab 5 answers its own title, read-only (IA §2.2)', () 
     expect((typesPage.match(/loadLeaveTypeApprovalReadout\(/g) ?? []).length).toBe(1);
   });
 
-  it('reports the chain, where it came from, and the escalation that chases it', () => {
+  it('reports the chain and where it came from, and says nothing about escalation', () => {
     expect(readoutCode).toContain('<ChainSteps levels={decision.levels}');
     for (const key of ['sourceRule', 'sourceTemplate', 'sourceTenantDefault', 'sourceFallback']) {
       expect(readoutCode, `tab 5 no longer says where the chain came from (${key})`).toContain(`tr('${key}'`);
     }
-    expect(readoutCode).toContain("tr('escalationOn'");
-    expect(readoutCode).toContain("tr('escalationOff')");
+    // d8f83691 — the escalation line and its read per company are gone.
+    expect(readoutCode).not.toMatch(/escalat/i);
     // The narrower rules are COUNTED rather than averaged into one answer — a per-employee answer needs
     // an employee, and this tab has none.
     expect(readoutCode).toContain("tr('otherRules', { n: others })");
@@ -508,7 +510,6 @@ describe('a6fe37fc R5 · the editor exists at exactly ONE address, and the other
   it.each([
     ['the template list', "p('list.title')"],
     ['the assignment manager', '<ApprovalAssignmentManager'],
-    ['the escalation editor', '<LeaveEscalationEditor'],
     ['the area map', '<LeaveConfigMap current="approvalChain" />'],
   ])('%s is live at the new address, and nowhere else', (_what, needle) => {
     // Round 4 read "…is still live on the OLD approval screen", because that round removed nothing. The
@@ -577,6 +578,7 @@ describe('a6fe37fc R4 · every new label ships in all six locales with real tran
     'scopesTitle',
     'scopesHint',
     'scopesReadOnly',
+    'scopesReadOnlyConvert',
     'scopesEmpty',
     'colScope',
     'scopeAllEmployees',
@@ -584,15 +586,15 @@ describe('a6fe37fc R4 · every new label ships in all six locales with real tran
     'chainEmptyFallback',
     'readoutTitle',
     'readoutHint',
+    'readoutHintConvert',
     'sourceRule',
     'sourceTemplate',
     'sourceTenantDefault',
     'sourceFallback',
-    'escalationOn',
-    'escalationOff',
     'otherRules',
     'candidateRules',
     'readoutManageLink',
+    'readoutTemplatesLink',
   ] as const;
 
   it.each(LOCALES)('%s carries every new admin.leaveConfigApprovalChains key with real text', async (loc) => {
@@ -627,8 +629,6 @@ describe('a6fe37fc R4 · every new label ships in all six locales with real tran
       expect(ns[k]).toContain('other {');
       expect(ns[k]).toContain('#');
     }
-    expect(ns.escalationOn, `${loc}.escalationOn`).toMatch(/\{days,\s*plural,/);
-    expect(ns.escalationOn).toContain('{target}');
     expect(ns.sourceTemplate, `${loc}.sourceTemplate`).toContain('{name}');
   });
 
@@ -654,10 +654,6 @@ describe('a6fe37fc R4 · every new label ships in all six locales with real tran
     });
     const args: Record<string, Record<string, unknown>[]> = {
       sourceTemplate: [{ name: 'Standard' }],
-      escalationOn: [
-        { days: 1, target: 'HR' },
-        { days: 3, target: 'HR' },
-      ],
       otherRules: [{ n: 0 }, { n: 1 }, { n: 2 }, { n: 5 }],
       candidateRules: [{ n: 0 }, { n: 1 }, { n: 2 }, { n: 5 }],
     };
@@ -724,7 +720,6 @@ describe('a6fe37fc R4 · every new label ships in all six locales with real tran
       'ruleName',
       'leaveType',
       'emptyScope',
-      'escalationNextLevel',
     ]) {
       expect(typeof la[k], `leaveApproval.${k}`).toBe('string');
       expect(readoutCode.includes(`tr('${k}'`), `${k} was duplicated into the new namespace`).toBe(false);

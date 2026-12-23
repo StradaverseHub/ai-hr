@@ -116,10 +116,14 @@ const specialSettingSrc = readFileSync(
 function tabSegment(key: (typeof TABS)[number]): string {
   const start = tabsSrc.indexOf(`{drawn('${key}') && (`);
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
-  const next = TABS.slice(TABS.indexOf(key) + 1)
-    .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
-    .find((i) => i > start);
-  return tabsSrc.slice(start, next ?? tabsSrc.length);
+  // 69d66f90 — the section that follows in the source, whichever it is (the Leave Type sections come first now).
+  const next = Math.min(
+    ...['identity', 'eligibility', 'approvers', 'entitlement', 'application', 'review', 'payroll']
+      .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
+      .filter((i) => i > start),
+    tabsSrc.length,
+  );
+  return tabsSrc.slice(start, next);
 }
 
 /** The two tabs that inherited the Condition step — the successor of the old `essSegment()`. */
@@ -148,23 +152,17 @@ describe('08bc6841 · the Condition step REUSES the SubStepBar (two sub-steps in
     );
     for (const key of ['eligibility', 'application'] as const) {
       expect(tabsSrc.includes(`{drawn('${key}') && (`), `tab '${key}' gated`).toBe(true);
-      expect(tabsSrc.includes(`hidden={activeTab !== '${key}'}`), `tab '${key}' hidden unless active`).toBe(true);
     }
+    // 69d66f90 Stage 1 — no step buttons on any tab: Who is eligible is a section of the Leave Type page, Leave Application
+    // Rules a section of the Leave Policy page; neither is hidden.
+    expect(tabsSrc).not.toContain('hiddenStep');
     expect(tabsSrc).not.toContain('<SubStepBar');
     expect(tabsSrc).not.toContain('ESS_SUB_STEP_KEYS');
   });
 
-  it("a browser holding the retired 'ess' step key is REMAPPED onto the tab that inherited it", () => {
-    // The compatible-migration promise, carried across. 'ess' was Condition's historical storage key and
-    // an administrator's browser may still hold it; the new screen sends `ess` → Criteria's tab and each
-    // retired sub-step to the tab that took it, rather than snapping back to tab 1.
-    expect(tabsSrc).toContain("typeof parsed.essSubStep === 'string'");
-    const table = tabsSrc.slice(
-      tabsSrc.indexOf('const RETIRED_ESS_SUB_STEP_TO_TAB'),
-      tabsSrc.indexOf('const RETIRED_ESS_SUB_STEP_TO_TAB') + 400,
-    );
-    expect(table).toMatch(/criteria: 'eligibility'/);
-    expect(table).toMatch(/rules: 'application'/);
+  it("the retired 'ess' step key is no longer read: no step is remembered in the browser (69d66f90)", () => {
+    expect(tabsSrc).not.toContain('RETIRED_ESS_SUB_STEP_TO_TAB');
+    expect(tabsSrc).not.toContain('essSubStep');
   });
 });
 
@@ -244,7 +242,8 @@ describe('165baee5 · Criteria — the configurable fields shown directly, no "E
     // Explicit save retained — the tab's one Save in its bar (3ac01b97), never an auto-save; the Cancel that only
     // existed to leave edit mode is gone.
     expect(criteria).not.toContain('type="submit"');
-    expect(criteria).toContain('<TabSaveBar />');
+    // 69d66f90 — the Leave Type page's one bar follows its last section (Who approves it), not each section.
+    expect(tabsSrc.slice(tabsSrc.indexOf("{drawn('approvers') && ("), tabsSrc.indexOf("{drawn('entitlement') && ("))).toContain('<TabSaveBar />');
     expect(criteria.includes("t('cancel')")).toBe(false);
   });
 
@@ -447,8 +446,8 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
     // message), where the approved plan and its mockup place it.
     //
     // 0a9934e0 stage 1 (owner-approved plan) takes FOUR away: Maximum Consecutive Leave, Backdated leave, Advance
-    // notice and Day Type Inclusion MOVED to Step 1 (one place to edit each), leaving a read-only line here, which
-    // is a <MovedToStepOne> whose class lives in its component, not in this slice. Twelve less four is eight.
+    // notice and Day Type Inclusion MOVED to Step 1 (one place to edit each). Twelve less four is eight. 69d66f90 moved
+    // them to folds of this same Leave Policy section (above the grid, outside it) and removed the read-only lines.
     const cards = rules.split('break-inside-avoid').length - 1;
     expect(cards, 'every rule card (plus the half-day slot wrapper) carries break-inside-avoid').toBe(8);
   });
@@ -484,11 +483,15 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
       expect(at, `${marker} rule card inside the rules grid, in source order`).toBeGreaterThan(cursor);
       cursor = at;
     }
-    const step1 = tabSegment('identity');
+    // 69d66f90 — they came back to this section as the folds ABOVE the grid (Application Timing), not into it.
+    const gridAt = rules.indexOf('columns-1 gap-3 md:columns-2 xl:columns-3');
+    expect(gridAt).toBeGreaterThan(0);
     for (const marker of MOVED) {
-      expect(rules.includes(`<input type="hidden" ${marker} value="1" />`), `${marker} left tab 4`).toBe(false);
-      expect(step1, `${marker} is on Step 1`).toContain(`<input type="hidden" ${marker} value="1" />`);
+      const at = rules.indexOf(`<input type="hidden" ${marker} value="1" />`);
+      expect(at, `${marker} is in this section`).toBeGreaterThan(-1);
+      expect(at, `${marker} is in a fold above the grid, not in it`).toBeLessThan(gridAt);
     }
+    expect(tabSegment('identity')).not.toContain('name="backdating"');
   });
 
   it('every rule group still carries its own tri-state marker somewhere in the panel', () => {
@@ -500,8 +503,8 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
   });
 
   it('the EMERGENCY gates on backdating + advance-notice survive the re-layout (the EL config-trap)', () => {
-    // 0a9934e0 stage 1 — the two gated groups moved to Step 1's Application Timing, gates and all.
-    const rules = tabSegment('identity');
+    // 0a9934e0 stage 1 — the two gated groups moved to Application Timing, gates and all (69d66f90: on Leave Policy).
+    const rules = tabSegment('application');
     // Both gated groups still render only for non-EMERGENCY types.
     const gates = rules.match(/\{code !== 'EMERGENCY' && \(/g) ?? [];
     expect(gates.length).toBe(2);

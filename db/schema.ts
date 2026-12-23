@@ -7,11 +7,13 @@ import type { PendingPayInputKind } from '../lib/pay-component-contract';
 import type { EmployeeMasterSpec } from '../lib/employee-master-report';
 import type { LeaveCategory } from '../lib/leave-category';
 import type { AttendanceAdminAmendment, AttendanceDayKindOverride, ManualOtRows } from '../lib/attendance-day-adjustment';
-import type {AttendanceGroupPolicy,AttendancePolicyDayClass} from '../lib/attendance-group-policy';
+import type {AttendancePolicyDayClass,StoredAttendanceGroupPolicy} from '../lib/attendance-group-policy';
+import type {OvertimeRulesComparedDay,OvertimeRulesNotCompared,OvertimeRulesPlan,OvertimeRulesQuantity} from '../lib/overtime-rules-comparison';
 import type {AttendanceClockPolicy} from '../lib/attendance-clock-policy';
 import type {AttendancePolicyInterval} from '../lib/attendance-policy-intervals';
 import type {PolicyMoneyDay} from '../lib/attendance-policy-calendar';
 import type {EmployeeHomeConfiguration} from '../lib/employee-home';
+import type {ShiftWindowDay} from '../lib/shift-ot-window-retirement';
 /**
  * Slice 0 schema — "the spine".
  *
@@ -944,7 +946,11 @@ export const businessUnit = pgTable(
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index('business_unit_company_idx').on(t.companyId)],
+  (t) => [
+    index('business_unit_company_idx').on(t.companyId),
+    // Migration 10420: the units an employment heads (who a Business Unit Head level waits for).
+    index('business_unit_head_idx').on(t.headEmploymentId).where(sql`${t.headEmploymentId} IS NOT NULL`),
+  ],
 );
 
 export const department = pgTable(
@@ -972,7 +978,12 @@ export const department = pgTable(
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index('department_company_idx').on(t.companyId)],
+  (t) => [
+    index('department_company_idx').on(t.companyId),
+    // Migration 10420: the departments an employment heads, and a business unit's departments.
+    index('department_head_idx').on(t.headEmploymentId).where(sql`${t.headEmploymentId} IS NOT NULL`),
+    index('department_business_unit_idx').on(t.businessUnitId).where(sql`${t.businessUnitId} IS NOT NULL`),
+  ],
 );
 
 export const costCenter = pgTable(
@@ -1534,6 +1545,22 @@ export const leaveType = pgTable('leave_type', {
   // read-only from !paid (no second stored column). Default false; the migration/seed backfill it true for
   // existing unpaid (paid=false) types so they emit the signal by default.
   sendToPayroll: boolean('send_to_payroll').notNull().default(false),
+  // a32e894e Stage 3 (migration 10370) — the deduction pay item the Payroll Impact tab names for UNPAID LEAVE of this
+  // type. A LABEL, never a rule: the payslip shows the unpaid-leave deduction of this type's days under the item's code
+  // and name, and the history export reports it under that item. The amount and its EPF, SOCSO, EIS and PCB treatment
+  // are worked out exactly as before (core/payroll.ts `unpaidDeduction`, which stays pre-statutory). NULL (every row
+  // today) ⇒ the payslip is unchanged. The service accepts only a non-archived `kind = 'deduction'` item of the same
+  // tenant; ON DELETE SET NULL returns the type to the unnamed line rather than refusing the pay item's delete.
+  unpaidPayItemId: uuid('unpaid_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  // a32e894e Stage 2 (migration 10370) — THE CARRY FORWARD SWITCH. NULL (every row today) ⇒ the engines read this
+  // leave type's own carry forward, exactly as before. A year ⇒ carry forward posted at leave-year openings in that
+  // calendar year and later is read from each employee's entitlement table (core/leave-table-carry.ts
+  // `carryPolicyForOpening`). Written only by `confirmTableCarry` (core/table-carry.ts) after HR has seen the
+  // read-only comparison, always for a leave year that has not opened yet, with who and when beside it and an audit
+  // event. Copying a leave type does not copy it: the copy is confirmed on its own.
+  carryByTableFromYear: integer('carry_by_table_from_year'),
+  carryByTableConfirmedAt: timestamp('carry_by_table_confirmed_at', { withTimezone: true }),
+  carryByTableConfirmedBy: uuid('carry_by_table_confirmed_by'),
   // Wave 2 (ADR-0038 2F-2 / R37): per-locale display names, { ms: { name }, zh: { name }, ... }.
   // Mirrors kb_document.i18n. Reads resolve to the viewer's locale, falling back to `name`.
   i18n: jsonb('i18n').$type<Record<string, { name: string }>>(),
@@ -2210,6 +2237,20 @@ export const entitlementTemplate = pgTable(
      *  stops reading per-band carry (see applyLeaveTypeRules) — so there is exactly one carry rule per
      *  leave type and this table adds none. */
     serviceBands: jsonb('service_bands').notNull(),
+    /** a32e894e Stage 2 (migration 10370) — THIS TABLE'S OWN CARRY FORWARD, dated with the version like its bands.
+     *  The note above ("no second carry definition") is superseded for carry by the owner's 21 December 2026
+     *  decision: 'none' | 'fixed' | 'percent'; `carry_days` is the table's figure for a service range without its own
+     *  Carry Forward Days (Fixed Days) or the limit on such a range (Percentage); `carry_percent` 1..100; the expiry
+     *  in the leave type's own four columns' shape. 10370 seeds every version with its leave type's carry, and NOTHING
+     *  READS IT until HR confirms the leave type (`leave_type.carry_by_table_from_year`, core/leave-table-carry.ts).
+     *  NULL method ⇒ this version has no carry of its own and the leave type's applies. */
+    carryMethod: text('carry_method').$type<'none' | 'fixed' | 'percent'>(),
+    carryDays: numeric('carry_days', { precision: 6, scale: 2 }),
+    carryPercent: numeric('carry_percent', { precision: 5, scale: 2 }),
+    carryExpiryMode: text('carry_expiry_mode').$type<'date' | 'months'>(),
+    carryExpiryMonths: integer('carry_expiry_months'),
+    carryExpiryMonth: integer('carry_expiry_month'),
+    carryExpiryDay: integer('carry_expiry_day'),
     validFrom: date('valid_from').notNull(),
     /** Exclusive, nullable. NULL = the running version. */
     validTo: date('valid_to'),
@@ -2472,6 +2513,9 @@ export const leaveSharedGroup = pgTable(
     id: id(),
     tenantId: tenantId(),
     name: text('name').notNull(),
+    // What the group is for, in HR's own words (0fad018e, migration 10530). NULL = none. Shown on the settings pages
+    // only, never on an employee screen; at most 500 characters, enforced by the service.
+    description: text('description'),
     // The shared annual allowance: the members' usage is summed across the leave year against this.
     totalLimitDays: numeric('total_limit_days', { precision: 6, scale: 2 }).notNull(),
     // The group's PER-APPLICATION day cap — "no single application may exceed N days, whichever member type
@@ -2669,6 +2713,11 @@ export const leaveRequest = pgTable(
     // metadata for display + audit; `days` remains the single deduction source of truth. NOT NULL
     // DEFAULT 'full_day' backfills existing rows to the prior full-day behaviour.
     durationType: text('duration_type').notNull().default('full_day'),
+    // b19e17cd (migrations 10300, 10410): half days on the edges of a multi-day full-day request — 'first' = the
+    // afternoon off on start_date, 'last' = the morning off on end_date, 'both' = the two together. NULL ⇒ none.
+    // The row stays duration_type 'full_day'; `days` already counts each edge date as 0.5. CHECKs: the three
+    // values, and only on a full_day row.
+    halfDayEdge: text('half_day_edge'),
     // ADR-0048: original hours for an 'hourly' request (null otherwise). Kept because round(hours/8,2)
     // can be lossy (1h → 0.13), so the displayed "1h" is recovered from here, not back-computed from days.
     hours: numeric('hours', { precision: 4, scale: 2 }),
@@ -2752,6 +2801,9 @@ export const leaveRequest = pgTable(
     /** f03e1456 (migration 10190) — the listed reason (leave_reason) the application chose. `reason` above keeps its
      *  wording as submitted. NULL for a typed reason, no reason, and every application before 10190. */
     leaveReasonId: uuid('leave_reason_id'),
+    /** c507f512 (migration 10580) — the rejected or cancelled application this one was made from with Edit & Resubmit.
+     *  Written once by core/leave.ts insertLeaveRequest; a trigger refuses a later change. NULL on every other row. */
+    resubmittedFromId: uuid('resubmitted_from_id'),
     /** 60c7dca0 (migration 10140) — who filed the application when it is not the employee (NULL: the employee filed
      *  it, and every row before 10140). Written once by core/leave.ts insertLeaveRequest. */
     submittedByUserId: uuid('submitted_by_user_id').references(() => appUser.id),
@@ -2764,6 +2816,16 @@ export const leaveRequest = pgTable(
   },
   (t) => [
     index('leave_request_employment_idx').on(t.employmentId),
+    // Migration 10420: an employee's pending requests, for an approver who answers for them through a relationship.
+    index('leave_request_pending_employment_idx').on(t.employmentId).where(sql`${t.status}='pending'`),
+    // Migration 10580: the row's own key for the link below, and the rule "an application is resubmitted once".
+    uniqueIndex('leave_request_person_key_uq').on(t.tenantId, t.employmentId, t.id),
+    uniqueIndex('leave_request_resubmitted_from_uq').on(t.resubmittedFromId).where(sql`${t.resubmittedFromId} IS NOT NULL`),
+    foreignKey({
+      name: 'leave_request_resubmitted_from_fk',
+      columns: [t.tenantId, t.employmentId, t.resubmittedFromId],
+      foreignColumns: [t.tenantId, t.employmentId, t.id],
+    }),
     foreignKey({
       name: 'leave_request_leave_reason_fk',
       columns: [t.leaveReasonId, t.tenantId],
@@ -2976,7 +3038,12 @@ export const leaveApprovalStep = pgTable(
     onBehalfOfEmploymentId: uuid('on_behalf_of_employment_id').references(() => employment.id),
     decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
-  (t) => [index('leave_approval_step_request_idx').on(t.leaveRequestId, t.stepIndex)],
+  (t) => [
+    index('leave_approval_step_request_idx').on(t.leaveRequestId, t.stepIndex),
+    // Migration 10420: the pending steps that name an employment, as the step's approver or as one of its alternates.
+    index('leave_approval_step_pending_approver_idx').on(t.approverEmploymentId).where(sql`${t.status}='pending' AND ${t.approverEmploymentId} IS NOT NULL`),
+    index('leave_approval_step_pending_alternates_idx').using('gin', t.approverAlternates.op('jsonb_path_ops')).where(sql`${t.status}='pending' AND ${t.approverAlternates} IS NOT NULL`),
+  ],
 );
 
 // Partial Leave Cancellation (ADR-0065): an employee-initiated request to give back a SUBSET of the dates
@@ -3009,7 +3076,11 @@ export const leaveCancellationRequest = pgTable(
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index('leave_cancellation_request_request_idx').on(t.leaveRequestId)],
+  (t) => [
+    index('leave_cancellation_request_request_idx').on(t.leaveRequestId),
+    // Migration 10420: as on leave_request.
+    index('leave_cancellation_request_pending_employment_idx').on(t.employmentId).where(sql`${t.status}='pending'`),
+  ],
 );
 
 // r301 (board 83511d3b, migration 0471) — a cancellation's OWN copy of the approval chain. Mirrors
@@ -3037,7 +3108,12 @@ export const leaveCancellationStep = pgTable(
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('leave_cancellation_step_request_idx').on(t.cancellationRequestId, t.stepIndex)],
+  (t) => [
+    uniqueIndex('leave_cancellation_step_request_idx').on(t.cancellationRequestId, t.stepIndex),
+    // Migration 10420: as on leave_approval_step.
+    index('leave_cancellation_step_pending_approver_idx').on(t.approverEmploymentId).where(sql`${t.status}='pending' AND ${t.approverEmploymentId} IS NOT NULL`),
+    index('leave_cancellation_step_pending_alternates_idx').using('gin', t.approverAlternates.op('jsonb_path_ops')).where(sql`${t.status}='pending' AND ${t.approverAlternates} IS NOT NULL`),
+  ],
 );
 
 // Wave 2 (ADR-0039 2B-2 + ADR-0071): the configurable approval chain, now a SCOPED RULE MATRIX. `levels` is
@@ -4937,15 +5013,31 @@ export const attendanceCorrection = pgTable(
     submittedByUserId: uuid('submitted_by_user_id'),
     submittedByPersonId: uuid('submitted_by_person_id'),
     submittedByName: text('submitted_by_name'),
+    /** cd72cebb (10460): the shift whose Auto Pre-Planned Overtime setting made this plan. NULL = filed by a person (every
+     *  application before 10460). Written at insert by core/attendance.ts fileAutoPreplannedOvertimeTx only, never from a
+     *  request's input. No writer changes it later (0592's guard refuses it on participant routing). Screens read it as the plan's Source. */
+    autoPreplannedShiftId: uuid('auto_preplanned_shift_id'),
   },
   (t) => [
     index('attendance_correction_employment_idx').on(t.employmentId, t.attendanceDate),
+    // cd72cebb (10460): one auto pre-planned plan per employee and date unless it was cancelled. Auto rows only: a plan or
+    // correction filed by a person is never constrained by it.
+    uniqueIndex('attendance_correction_auto_preplanned_uq')
+      .on(t.tenantId, t.employmentId, t.attendanceDate)
+      .where(sql`auto_preplanned_shift_id is not null and status in ('pending','approved','rejected')`),
     // ADR-0069 data-integrity: at most ONE pending request per (employment, date) — stops a clock-fix and a
     // separate OT-only request for the same date both approving and clobbering each other on the attendance
     // upsert. Partial unique so decided rows don't collide with a fresh request for the same date.
+    // cd72cebb (10460): of the requests a PERSON files. An undecided auto plan may wait beside a clock correction
+    // (lib/auto-preplanned-overtime.ts mayWaitSideBySide); the clobbering above cannot happen between those two, because
+    // approving the correction re-asserts an approved plan and approving the plan writes overtime only.
     uniqueIndex('attendance_correction_one_pending_uq')
       .on(t.employmentId, t.attendanceDate)
-      .where(sql`status = 'pending'`),
+      .where(sql`status = 'pending' and auto_preplanned_shift_id is null`),
+    // cd72cebb (10460): and never two waiting requests for overtime on one date, whoever filed them.
+    uniqueIndex('attendance_correction_one_pending_ot_uq')
+      .on(t.employmentId, t.attendanceDate)
+      .where(sql`status = 'pending' and requested_ot_minutes is not null`),
     // 1e9145d4 (migration 0424) — "the approved, not-yet-applied OT plan for this employee on this day".
     // Partial, so it indexes the handful of live plans rather than every correction ever decided.
     //
@@ -5360,6 +5452,9 @@ export const shiftOtWindow = pgTable(
      *  the reporter's deduction. Both columns or neither (DB CHECK). */
     adjustAfterMinutes: integer('adjust_after_minutes'),
     adjustDeltaMinutes: integer('adjust_delta_minutes'),
+    /** cd72cebb (migration 10470) — the first date the window no longer applies to; NULL = it applies to every date. Set once,
+     *  for the whole shift, by core/shift-ot-window-retirement.ts; the row stays as history. */
+    retiredFrom: date('retired_from'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -5369,6 +5464,137 @@ export const shiftOtWindow = pgTable(
     // row order after a re-save.
     uniqueIndex('shift_ot_window_shift_sort_uq').on(t.shiftId, t.sortOrder),
   ],
+);
+
+/**
+ * cd72cebb (migration 10470) — the check behind ending a shift's overtime windows: one stored report of one shift, a line per
+ * employee and closed payroll month, and the differences HR accepted with a reason. Written by the background job
+ * (core/shift-ot-window-comparison-job.ts) and read and answered by core/shift-ot-window-retirement.ts; a finished report
+ * keeps its figures. No foreign key to shift or employment: a stored report must not block a delete elsewhere.
+ */
+export const shiftOtWindowComparison = pgTable(
+  'shift_ot_window_comparison',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    shiftId: uuid('shift_id').notNull(),
+    bulkJobId: uuid('bulk_job_id').notNull(),
+    /** Written with completedAt. */
+    settingsDigest: text('settings_digest'),
+    createdByUserId: uuid('created_by_user_id').notNull(),
+    createdAt: createdAt(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    /** The job ended without a result; written by the database as the job ends (10470). Neither date: the check is still running. */
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('shift_ot_window_comparison_identity_uq').on(t.id, t.tenantId),
+    uniqueIndex('shift_ot_window_comparison_job_uq').on(t.bulkJobId),
+    index('shift_ot_window_comparison_shift_idx').on(t.tenantId, t.shiftId, t.createdAt.desc()),
+  ],
+);
+export const shiftOtWindowComparisonCompany = pgTable(
+  'shift_ot_window_comparison_company',
+  {
+    comparisonId: uuid('comparison_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    tenantId: tenantId(),
+    /** The company's last closed payroll months ("YYYY-MM"), newest first, at most three. */
+    months: jsonb('months').$type<string[]>().notNull(),
+    /** Its employees who were or can be on the shift. With any, fewer than three months or no day compared asks for a reason. */
+    people: integer('people').notNull(),
+    shortHistory: boolean('short_history').notNull().generatedAlwaysAs(sql`people > 0 AND jsonb_array_length(months) < 3`),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.companyId] })],
+);
+export const shiftOtWindowComparisonLine = pgTable(
+  'shift_ot_window_comparison_line',
+  {
+    comparisonId: uuid('comparison_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    /** First day of the closed payroll month. */
+    month: date('month').notNull(),
+    tenantId: tenantId(),
+    recordedMinutes: integer('recorded_minutes').notNull(),
+    proposedMinutes: integer('proposed_minutes').notNull(),
+    daysCompared: integer('days_compared').notNull(),
+    daysDiffering: integer('days_differing').notNull(),
+    daysNotCompared: integer('days_not_compared').notNull(),
+    /** The days that differ and the days that could not be compared, with why. */
+    days: jsonb('days').$type<ShiftWindowDay[]>().notNull(),
+    differs: boolean('differs').notNull().generatedAlwaysAs(sql`recorded_minutes <> proposed_minutes OR days_differing > 0`),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.employmentId, t.companyId, t.month] })],
+);
+export const shiftOtWindowComparisonAcceptance = pgTable(
+  'shift_ot_window_comparison_acceptance',
+  {
+    comparisonId: uuid('comparison_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    tenantId: tenantId(),
+    reason: text('reason').notNull(),
+    acceptedByUserId: uuid('accepted_by_user_id').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.employmentId] })],
+);
+export const shiftOtWindowComparisonCompanyAcceptance = pgTable(
+  'shift_ot_window_comparison_company_acceptance',
+  {
+    comparisonId: uuid('comparison_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    tenantId: tenantId(),
+    reason: text('reason').notNull(),
+    acceptedByUserId: uuid('accepted_by_user_id').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.companyId] })],
+);
+
+/**
+ * cd72cebb (migration 10460) — a shift's AUTO PRE-PLANNED OVERTIME setting, append-only. Each save adds a revision with the
+ * date it applies from; the setting on a date is the highest revision that has started by then (core/attendance-auto-overtime
+ * autoOvertimeOn). A background job files one ordinary Self Overtime plan per employee and working day from it; the plan pays
+ * nothing by itself. `savedByUserId`: the administrator under whose current authority the job runs.
+ */
+export const shiftAutoOvertime = pgTable(
+  'shift_auto_overtime',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    shiftId: uuid('shift_id')
+      .notNull()
+      .references(() => shift.id, { onDelete: 'cascade' }),
+    revision: integer('revision').notNull(),
+    effectiveFrom: date('effective_from').notNull(),
+    enabled: boolean('enabled').notNull(),
+    /** Both or neither (CHECK): present and different when enabled. An end earlier than the start is the next day. */
+    startTime: time('start_time'),
+    endTime: time('end_time'),
+    savedByUserId: uuid('saved_by_user_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('shift_auto_overtime_revision_uq').on(t.tenantId, t.shiftId, t.revision)],
+);
+/**
+ * cd72cebb (migration 10460) — what each finished run of the Auto Pre-Planned Overtime job did, append-only, for every
+ * administrator who may save the setting (a bulk job itself is visible to the person it ran as only). `shiftId` is null for a
+ * run over every shift. `causes`: short hashes of the problems found (core/attendance-auto-overtime-worker.ts).
+ */
+export const shiftAutoOvertimeRun = pgTable(
+  'shift_auto_overtime_run',
+  {
+    jobId: uuid('job_id').primaryKey(),
+    tenantId: tenantId(),
+    shiftId: uuid('shift_id'),
+    trigger: text('trigger').notNull(),
+    completed: boolean('completed').notNull(),
+    result: jsonb('result'),
+    causes: text('causes').array().notNull().default(sql`'{}'::text[]`),
+    finishedAt: timestamp('finished_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('shift_auto_overtime_run_latest_idx').on(t.tenantId, t.finishedAt.desc())],
 );
 
 // The per-employee "expected" schedule the time engine consumes (C2). One concrete (employment, date) →
@@ -5466,7 +5692,14 @@ export const toilAccrualStatusEnum = pgEnum('toil_accrual_status', ['active', 't
 // 296fc027 (migration 0380): the expiry PERIOD gains a unit. `days` reproduces today's behaviour exactly
 // and is the default every existing row lands on; `months` is calendar-month addition (see addMonths in
 // core/toil.ts), never 30-day arithmetic.
-export const toilExpiryUnitEnum = pgEnum('toil_expiry_unit', ['days', 'months']);
+// cc6006e7 stage 3 (migration 10590): 'fixed_date' is a day and a month (toil_policy.expiry_fixed_*), the next one on or after
+// the basis date. lib/replacement-credit-expiry.ts `resolveExpiry` is the one reader and refuses a unit it does not know.
+export const toilExpiryUnitEnum = pgEnum('toil_expiry_unit', ['days', 'months', 'fixed_date']);
+// 29246f3d stage 2 (migration 10310): the date a credit's expiry period is counted FROM. 'approval_date' is the
+// 00307068 rule and the default every existing row lands on; 'worked_date' is the day the overtime was worked;
+// 'applied_date' is the day the employee applied (requested_on, which is the worked date where nobody applied).
+// core/toil.ts `expiryAnchor` is the one reader.
+export const toilExpiryBasisEnum = pgEnum('toil_expiry_basis', ['approval_date', 'worked_date', 'applied_date']);
 // 296fc027 (migration 0380): "Replacement Leave From" — RECORDED ONLY. Nothing reads this but the form
 // that writes it; no attendance or overtime figure is validated against it, and the page says so on
 // screen. Deliberately NOT folded into `toilAccrualBasisEnum`, which answers a different question (how
@@ -5480,6 +5713,7 @@ export type ToilAccrualBasis = (typeof toilAccrualBasisEnum.enumValues)[number];
 export type ToilExpiryAction = (typeof toilExpiryActionEnum.enumValues)[number];
 export type ToilAccrualStatus = (typeof toilAccrualStatusEnum.enumValues)[number];
 export type ToilExpiryUnit = (typeof toilExpiryUnitEnum.enumValues)[number];
+export type ToilExpiryBasis = (typeof toilExpiryBasisEnum.enumValues)[number];
 export type ToilReplacementLeaveFrom = (typeof toilReplacementLeaveFromEnum.enumValues)[number];
 // 296fc027 (migration 0381): which path minted a credit. NULL on every row banked before this existed.
 // 3fb1a611 (migration 0469) adds 'hr_manual_grant' — a credit HR added on the Leave Credit screen for a day
@@ -5520,10 +5754,19 @@ export const toilPolicy = pgTable(
     // TWO COUNTS, ONE UNIT, and no overloading of `expiryDays`. `expiryDays` keeps its exact current
     // meaning (the stored day count, authoritative when expiryUnit is 'days'), so every existing row is
     // untouched; `expiryMonths` is authoritative when the unit is 'months'. Both are always populated, so
-    // flipping the unit on the form and back is lossless. `resolveExpiry` in core/toil.ts is the single
-    // reader of the trio — nothing else may do the arithmetic.
+    // flipping the unit on the form and back is lossless. `resolveExpiry` in lib/replacement-credit-expiry.ts is
+    // the single reader of the rule — nothing else may do the arithmetic.
     expiryUnit: toilExpiryUnitEnum('expiry_unit').notNull().default('days'),
     expiryMonths: integer('expiry_months').notNull().default(3),
+    // cc6006e7 stage 3 (migration 10590): the month and the day of a 'fixed_date' rule. Set exactly when the unit is
+    // 'fixed_date', and always a real day of that month (29 February included): its CHECK refuses anything else, which
+    // also stops the earlier web version from saving 'days' over a fixed date it does not know.
+    expiryFixedMonth: integer('expiry_fixed_month'),
+    expiryFixedDay: integer('expiry_fixed_day'),
+    // 29246f3d stage 2 (migration 10310): which date the period above is counted from. Default 'approval_date'
+    // reproduces every existing expiry exactly. Read only when a credit is granted; never re-applied to a credit
+    // already held (expires_on is frozen at grant).
+    expiryBasis: toilExpiryBasisEnum('expiry_basis').notNull().default('approval_date'),
     // The employee-request switch. OFF for every existing row (there is no employee path today). When OFF
     // the employee never sees the button AND cannot submit — `assertEmployeeMaySubmit` enforces it in the
     // service, because the UI is one action POST away from being bypassed.
@@ -5534,6 +5777,17 @@ export const toilPolicy = pgTable(
     // absent ⇒ no restriction on that criterion. NULL ⇒ everyone, which is the only safe backfill for a
     // switch that is itself off by default. Resolved by core/replacement-eligibility.ts.
     requestEligibility: jsonb('request_eligibility').$type<ReplacementRequestEligibility | null>(),
+    // cc6006e7 stage 1 (migration 10570): the choice HR saved with "Select Eligible Employees".
+    //   NULL        no new choice yet: `requestEligibility` above decides, exactly as before.
+    //   'criteria'  everyone matching `requestCriteria` on the day the request is sent (later joiners included).
+    //   'named'     the employees in `toilRequestMember` for this policy, nobody else.
+    // `requestEligibility` is kept, unread, once a mode is saved. Saved by core/replacement-credit-settings.ts; set back to
+    // NULL by core/toil.ts `setToilPolicy` only when a caller passes the older value. Answered only by
+    // core/replacement-eligibility.ts `mayAskForReplacementCreditTx`.
+    requestSelectionMode: text('request_selection_mode').$type<'criteria' | 'named' | null>(),
+    /** core/org-criteria.ts `OrgCriteria`, set only with mode 'criteria'. Typed structurally: this file imports nothing
+     *  from core/. An empty object means every employee of the company. */
+    requestCriteria: jsonb('request_criteria').$type<Record<string, unknown> | null>(),
     // ── r334 928f0454 (migration 0486) · EXTENDED HOURS ON AN ORDINARY WORKING DAY ─────────────────────
     //
     // The five settings that let work past a workday's scheduled shift end earn a Leave Credit. Until r334
@@ -5562,7 +5816,42 @@ export const toilPolicy = pgTable(
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex('toil_policy_company_uq').on(t.companyId)],
+  (t) => [
+    uniqueIndex('toil_policy_company_uq').on(t.companyId),
+    // 10570: the target of the member table's composite (policy_id, tenant_id) key.
+    uniqueIndex('toil_policy_id_tenant_uq').on(t.id, t.tenantId),
+  ],
+);
+
+/**
+ * toil_request_member = the employees HR ticked for "Only the employees ticked" (cc6006e7 stage 1, migration 10570), per
+ * company policy. A fixed list: people who join later are not in it. Read by every session of the tenant (an employee's
+ * own check runs as that employee); written only by an administrator of the policy's company (10570's policies). Both keys
+ * are composite with tenant_id, so a row can never name another tenant's policy or employment.
+ */
+export const toilRequestMember = pgTable(
+  'toil_request_member',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    policyId: uuid('policy_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'toil_request_member_policy_fk',
+      columns: [t.policyId, t.tenantId],
+      foreignColumns: [toilPolicy.id, toilPolicy.tenantId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'toil_request_member_employment_fk',
+      columns: [t.employmentId, t.tenantId],
+      foreignColumns: [employment.id, employment.tenantId],
+    }).onDelete('cascade'),
+    uniqueIndex('toil_request_member_uq').on(t.policyId, t.employmentId),
+    index('toil_request_member_employment_idx').on(t.tenantId, t.employmentId),
+  ],
 );
 
 /**
@@ -5621,6 +5910,11 @@ export const toilAccrual = pgTable(
     requestedOn: date('requested_on'),
     approvedOn: timestamp('approved_on', { withTimezone: true }),
     expiresOn: date('expires_on').notNull(),
+    // cc6006e7 stage 3 (migration 10590): which rule gave `expiresOn`: the company's unit when the credit was granted, or
+    // 'typed' when HR entered the date. NULL on every credit granted before it, never filled in. Written by every grant:
+    // without it the database refuses a credit under a fixed calendar date, which is how the earlier web version, that would
+    // work such a date out as days, is stopped.
+    expiryRule: text('expiry_rule').$type<ToilExpiryUnit | 'typed' | null>(),
     status: toilAccrualStatusEnum('status').notNull().default('active'),
     // 0113: the policy's carryForwardAtYearEnd copied at accrual time (mirrors expiryAction's freeze). The
     // year-end close sweep reads THIS per-accrual flag, not the live policy.
@@ -6361,7 +6655,7 @@ export type Tp1CategoryKey = (typeof TP1_CATEGORY_KEYS)[number];
 export type Tp1LegacyCategories = Partial<Record<Tp1CategoryKey, number>> & { remarks?: string | null };
 
 /**
- * One numbered item of the LHDN TP1 (1/2026) form as stored (7ad37961, ADR-0081). `amount` is the item's
+ * One numbered item of an LHDN TP1 form as stored (7ad37961, ADR-0081). `amount` is the item's
  * CURRENT deduction figure; for an item the form gives lettered boxes to, it is the round2 sum of
  * `subItems` and the server always recomputes it — the client's own total is never trusted, at any level.
  */
@@ -6372,27 +6666,31 @@ export type Tp1ItemAmounts = {
 };
 
 /**
- * The TP1 (1/2026) payload: `items` keyed c1…c17 and `rebates` keyed d1, matching the pack catalogue
- * (localization/my/statutory-tables MY_TP1_2026). `form` is the DISCRIMINATOR — a row without it is a
- * legacy eight-key row and is read as one (core/tax-relief.ts resolveInput branches on exactly this).
+ * A TP1 form payload: `items` keyed c1, c2, … and `rebates` keyed d1, matching the catalogue of the form it names
+ * (localization/my/statutory-tables). `form` is the DISCRIMINATOR — a row without it is a legacy eight-key row and is
+ * read as one (core/tax-relief.ts resolveInput branches on exactly this).
+ *
+ * ⚠️ A CODE MEANS NOTHING WITHOUT ITS FORM (07fa93d7). LHDN renumbers the items: `c8` is childcare on 'tp1-2026' and SSPN
+ * savings on 'tp1-2027'. A stored row keeps the form it was entered on for good and is read with that form's catalogue
+ * (`tp1CatalogueOf`); its codes are never moved to another form's numbers.
  *
  * REBATES ARE NOT DEDUCTIONS and are deliberately outside the `tp1_amount` roll-up: a Section D rebate
  * reduces the tax, not the chargeable income the PCB kernel projects. Storing them here keeps the form
  * complete and printable without moving a single cent of the monthly MTD arithmetic.
  */
-export type Tp1Categories2026 = {
-  form: 'tp1-2026';
+export type Tp1FormCategories = {
+  form: `tp1-${number}`;
   items: Record<string, Tp1ItemAmounts>;
   rebates?: Record<string, Tp1ItemAmounts>;
   remarks?: string | null;
 };
 
 /** Either payload shape. Both carry `remarks`, so a reader that only wants the note need not branch. */
-export type Tp1Categories = Tp1LegacyCategories | Tp1Categories2026;
+export type Tp1Categories = Tp1LegacyCategories | Tp1FormCategories;
 
-/** Narrow a stored payload to the 2026 catalogue shape (the discriminator, in one place). */
-export function isTp1Categories2026(c: Tp1Categories | null | undefined): c is Tp1Categories2026 {
-  return !!c && (c as Tp1Categories2026).form === 'tp1-2026';
+/** Narrow a stored payload to the catalogue shape of any year's form (the discriminator, in one place). */
+export function isTp1FormCategories(c: Tp1Categories | null | undefined): c is Tp1FormCategories {
+  return !!c && /^tp1-\d{4}$/.test(String((c as Tp1FormCategories).form ?? ''));
 }
 
 /** HR's approved incentive declaration belongs to one employment, employer and effective period. */
@@ -6546,16 +6844,17 @@ export type Tp3PreviousEmployer = {
 
 /**
  * The TP3 payload. `sectionC` is keyed c1…c5 against the pack's OWN Section C lines; `sectionD` is
- * keyed c1…c17 against the SHARED relief schedule — the same keys, the same sub-item letters and the
- * same limits `tp1_relief` uses, because it is the same taxonomy read for a different employer.
+ * keyed c1, c2, … against the SHARED relief schedule — the same keys, the same sub-item letters and the
+ * same limits that year's TP1 uses, because it is the same taxonomy read for a different employer.
  *
- * `form` is the DISCRIMINATOR, following `Tp1Categories2026`: a payload without it is not this shape.
+ * `form` is the DISCRIMINATOR, following `Tp1FormCategories`: a payload without it is not this shape, and Section D's
+ * codes mean what THAT form says (07fa93d7). A stored record is never read with another year's lines.
  */
 export type Tp3Payload = {
-  form: 'tp3-2026';
+  form: `tp3-${number}`;
   /** C1–C5, with C2's five roman-numeral boxes and C4's two under `subItems`. */
   sectionC: Record<string, Tp1ItemAmounts>;
-  /** D1–D17 — keyed by the SHARED schedule's codes (c1…c17), never by the printed D-number. */
+  /** Section D — keyed by the SHARED schedule's codes (c1, c2, …), never by the printed D-number. */
   sectionD: Record<string, Tp1ItemAmounts>;
   remarks?: string | null;
 };
@@ -8035,11 +8334,67 @@ export const payrollIndividualTxn = pgTable(
 // company's reviewers return, reject or confirm them, and a confirmed submission is transferred into
 // payroll_individual_txn (source 'submission', source_ref = line id) by core/payroll-txn-submission-transfer.ts. The one
 // owner of every write is core/payroll-txn-submission.ts. Row security and the status guard are in the migration.
+// 10480 (plan revision 2): a grant belongs to a named configuration, which holds the permitted Pay Items and the Master
+// Persons (core/payroll-txn-submission-config.ts).
+export const payrollTxnSubmissionConfig = pgTable(
+  'payroll_txn_submission_config',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text('name').notNull(),
+    description: text('description'),
+    active: boolean('active').notNull().default(true),
+    version: integer('version').notNull().default(1),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+    updatedBy: uuid('updated_by').references(() => appUser.id),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique('payroll_txn_submission_config_identity_uq').on(t.id, t.tenantId),
+    uniqueIndex('payroll_txn_submission_config_name_uq').on(t.tenantId, sql`lower(${t.name})`),
+  ],
+);
+
+export const payrollTxnSubmissionConfigPayItem = pgTable(
+  'payroll_txn_submission_config_pay_item',
+  {
+    configId: uuid('config_id').notNull(),
+    tenantId: tenantId(),
+    componentId: uuid('component_id').notNull().references(() => payComponent.id),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.configId, t.componentId] }),
+    foreignKey({ name: 'payroll_txn_submission_config_pay_item_config_fk', columns: [t.configId, t.tenantId],
+      foreignColumns: [payrollTxnSubmissionConfig.id, payrollTxnSubmissionConfig.tenantId] }).onDelete('cascade'),
+  ],
+);
+
+export const payrollTxnSubmissionConfigMaster = pgTable(
+  'payroll_txn_submission_config_master',
+  {
+    configId: uuid('config_id').notNull(),
+    tenantId: tenantId(),
+    appUserId: uuid('app_user_id').notNull().references(() => appUser.id),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.configId, t.appUserId] }),
+    foreignKey({ name: 'payroll_txn_submission_config_master_config_fk', columns: [t.configId, t.tenantId],
+      foreignColumns: [payrollTxnSubmissionConfig.id, payrollTxnSubmissionConfig.tenantId] }).onDelete('cascade'),
+    index('payroll_txn_submission_config_master_user_idx').on(t.tenantId, t.appUserId),
+  ],
+);
+
 export const payrollTxnSubmitterGrant = pgTable(
   'payroll_txn_submitter_grant',
   {
     id: id(),
     tenantId: tenantId(),
+    configId: uuid('config_id').notNull(),
     appUserId: uuid('app_user_id').notNull().references(() => appUser.id),
     companyId: uuid('company_id').notNull().references(() => company.id),
     active: boolean('active').notNull().default(true),
@@ -8050,12 +8405,16 @@ export const payrollTxnSubmitterGrant = pgTable(
   },
   (t) => [
     foreignKey({ name: 'payroll_txn_submitter_grant_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
-    unique('payroll_txn_submitter_grant_uq').on(t.tenantId, t.appUserId, t.companyId),
+    foreignKey({ name: 'payroll_txn_submitter_grant_config_fk', columns: [t.configId, t.tenantId],
+      foreignColumns: [payrollTxnSubmissionConfig.id, payrollTxnSubmissionConfig.tenantId] }),
+    unique('payroll_txn_submitter_grant_uq').on(t.tenantId, t.configId, t.appUserId, t.companyId),
     unique('payroll_txn_submitter_grant_identity_uq').on(t.id, t.appUserId, t.companyId),
+    index('payroll_txn_submitter_grant_user_idx').on(t.tenantId, t.appUserId, t.companyId),
     index('payroll_txn_submitter_grant_company_idx').on(t.tenantId, t.companyId),
   ],
 );
 
+/** 10180, no longer read or written: 10480 copied it to payroll_txn_submission_config_pay_item. A later release drops it. */
 export const payrollTxnSubmitterPayItem = pgTable(
   'payroll_txn_submitter_pay_item',
   {
@@ -8075,6 +8434,7 @@ export const payrollTxnSubmitterPayItem = pgTable(
   ],
 );
 
+/** Who is told about a company's submissions. Since 10480 it decides notices only: every payroll administrator reviews. */
 export const payrollTxnSubmissionReviewer = pgTable(
   'payroll_txn_submission_reviewer',
   {
@@ -8127,6 +8487,10 @@ export const payrollTxnSubmission = pgTable(
     cutoffOn: date('cutoff_on'),
     importJobId: uuid('import_job_id'),
     purgedAt: timestamp('purged_at', { withTimezone: true }),
+    // 10480: the payroll cycle the rows are meant for. Null is the regular payroll, as every earlier submission.
+    payrollCycleId: uuid('payroll_cycle_id').references(() => payrollCycle.id),
+    // 10490: the rows left over after a partial transfer were closed (each line says why); nothing changes after it.
+    restClosedAt: timestamp('rest_closed_at', { withTimezone: true }),
   },
   (t) => [
     foreignKey({ name: 'payroll_txn_submission_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
@@ -8135,6 +8499,7 @@ export const payrollTxnSubmission = pgTable(
     index('payroll_txn_submission_submitter_idx').on(t.tenantId, t.submittedBy, t.createdAt.desc(), t.id.desc()),
     index('payroll_txn_submission_company_idx').on(t.tenantId, t.companyId, t.status, t.createdAt.desc(), t.id.desc()),
     index('payroll_txn_submission_retention_idx').on(t.tenantId, t.updatedAt, t.id).where(sql`purged_at is null`),
+    index('payroll_txn_submission_cycle_idx').on(t.payrollCycleId).where(sql`payroll_cycle_id is not null`),
   ],
 );
 
@@ -8160,6 +8525,29 @@ export const payrollTxnSubmissionSetting = pgTable(
 const submissionChild = (t: { submissionId: AnyPgColumn; tenantId: AnyPgColumn; companyId: AnyPgColumn; submitterUserId: AnyPgColumn }, name: string) =>
   foreignKey({ name, columns: [t.submissionId, t.tenantId, t.companyId, t.submitterUserId],
     foreignColumns: [payrollTxnSubmission.id, payrollTxnSubmission.tenantId, payrollTxnSubmission.companyId, payrollTxnSubmission.submittedBy] });
+
+/** 10480: the configurations a submission was sent under, once per round, with their name, Master Persons and permitted Pay
+ *  Items at that moment. Written only by the status guard while sending (app.payroll_txn_submission_record_use). */
+export const payrollTxnSubmissionConfigUse = pgTable(
+  'payroll_txn_submission_config_use',
+  {
+    submissionId: uuid('submission_id').notNull(),
+    round: integer('round').notNull(),
+    configId: uuid('config_id').notNull().references(() => payrollTxnSubmissionConfig.id, { onDelete: 'restrict' }),
+    tenantId: uuid('tenant_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    configName: text('config_name').notNull(),
+    masters: jsonb('masters').notNull().default([]),
+    payItems: jsonb('pay_items').notNull().default([]),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.submissionId, t.round, t.configId] }),
+    submissionChild(t, 'payroll_txn_submission_config_use_submission_fk'),
+    index('payroll_txn_submission_config_use_config_idx').on(t.configId, t.submissionId),
+  ],
+);
 
 export const payrollTxnSubmissionLine = pgTable(
   'payroll_txn_submission_line',
@@ -8191,13 +8579,56 @@ export const payrollTxnSubmissionLine = pgTable(
     duplicateOfSubmissionId: uuid('duplicate_of_submission_id'),
     duplicateOfReference: text('duplicate_of_reference'),
     duplicateOfTxnId: uuid('duplicate_of_txn_id'),
+    // 10490: closed by a payroll administrator after a partial transfer, so never transferred.
+    closedReason: text('closed_reason'),
+    closedBy: uuid('closed_by').references(() => appUser.id),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
   },
   (t) => [
     submissionChild(t, 'payroll_txn_submission_line_submission_fk'),
     unique('payroll_txn_submission_line_no_uq').on(t.submissionId, t.lineNo),
     index('payroll_txn_submission_line_submission_idx').on(t.submissionId, t.lineNo),
     index('payroll_txn_submission_line_employment_idx').on(t.employmentId, t.componentId),
+    index('payroll_txn_submission_line_txn_idx').on(t.txnId).where(sql`txn_id is not null`),
   ],
+);
+
+/** 10490: the latest check before transfer of a submission. Read and written by the company's payroll administrators only;
+ *  the submitter never reads what a Pay Item prices. */
+export const payrollTxnSubmissionCheck = pgTable(
+  'payroll_txn_submission_check',
+  {
+    submissionId: uuid('submission_id').primaryKey(),
+    tenantId: uuid('tenant_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    /** The version of the submission it looked at: a later change makes it stale. */
+    submissionVersion: integer('submission_version').notNull(),
+    jobId: uuid('job_id').notNull(),
+    checkedBy: uuid('checked_by').notNull().references(() => appUser.id),
+    checkedByName: text('checked_by_name'),
+    startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** The transfer started from it. */
+    transferJobId: uuid('transfer_job_id'),
+  },
+  (t) => [submissionChild(t, 'payroll_txn_submission_check_submission_fk')],
+);
+
+/** 10490: what that check found for each row not yet transferred (problem null = valid). */
+export const payrollTxnSubmissionCheckLine = pgTable(
+  'payroll_txn_submission_check_line',
+  {
+    lineId: uuid('line_id').primaryKey().references(() => payrollTxnSubmissionLine.id, { onDelete: 'cascade' }),
+    submissionId: uuid('submission_id').notNull().references(() => payrollTxnSubmissionCheck.submissionId, { onDelete: 'cascade' }),
+    tenantId: uuid('tenant_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    jobId: uuid('job_id').notNull(),
+    problem: text('problem'),
+    amount: numeric('amount', { precision: 12, scale: 2 }),
+    sameTxnId: uuid('same_txn_id'),
+  },
+  (t) => [index('payroll_txn_submission_check_line_submission_idx').on(t.submissionId, t.jobId)],
 );
 
 export const payrollTxnSubmissionLineVersion = pgTable(
@@ -9278,6 +9709,33 @@ export const leaveEntitlementRecalcAudit = pgTable(
   (t) => [index('leave_entitlement_recalc_audit_employment_idx').on(t.employmentId, t.leaveTypeId)],
 );
 export type LeaveEntitlementRecalcAuditRow = typeof leaveEntitlementRecalcAudit.$inferSelect;
+
+// 7ee0135e Stage 2 (migration 10330) — BENEFIT PERIOD SNAPSHOT: which entitlement table each leave type gave an employee
+// in a Job Grade period that has ended, recorded inside the movement transaction just before the grade changes. Write-once
+// (only replaced_at changes, on reversal or replay); read only by the Profile > Leave "Benefit Effective" card and by no
+// entitlement, balance, approval or payroll path. No foreign keys beyond the tenant: the record outlives the catalogue.
+export const benefitPeriodSnapshot = pgTable(
+  'benefit_period_snapshot',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    employmentId: uuid('employment_id').notNull(),
+    periodStart: date('period_start').notNull(),
+    periodEnd: date('period_end').notNull(),
+    gradeId: uuid('grade_id'),
+    leaveTypeId: uuid('leave_type_id').notNull(),
+    templateLineageId: uuid('template_lineage_id'),
+    templateName: text('template_name'),
+    viaDefault: boolean('via_default').notNull().default(false),
+    movementId: uuid('movement_id').notNull(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+    replacedAt: timestamp('replaced_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('benefit_period_snapshot_live_idx').on(t.tenantId, t.employmentId, t.periodEnd).where(sql`replaced_at is null`),
+    index('benefit_period_snapshot_movement_idx').on(t.tenantId, t.employmentId, t.movementId),
+  ],
+);
 
 // 93249794 — GENERATE ENTITLEMENT: the processing log (0399 / 0400).
 //
@@ -11755,11 +12213,77 @@ export const attendanceExceptionRevision = pgTable('attendance_exception_revisio
 export const attendanceGroupPolicyRevision=pgTable('attendance_group_policy_revision',{
  id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull().references(()=>company.id),
  ruleId:uuid('rule_id').notNull().references(()=>attendanceRule.id),ordinal:integer('ordinal').notNull(),
- effectiveFrom:date('effective_from').notNull(),policy:jsonb('policy').$type<AttendanceGroupPolicy>().notNull(),
+ effectiveFrom:date('effective_from').notNull(),policy:jsonb('policy').$type<StoredAttendanceGroupPolicy>().notNull(),
  activationEpoch:bigint('activation_epoch',{mode:'number'}).notNull().default(0),
  reason:text('reason').notNull(),createdByUserId:uuid('created_by_user_id').notNull().references(()=>appUser.id),createdAt:createdAt(),
 },t=>[uniqueIndex('attendance_group_policy_revision_ordinal_uq').on(t.tenantId,t.companyId,t.ruleId,t.ordinal),
  uniqueIndex('attendance_group_policy_revision_date_uq').on(t.tenantId,t.companyId,t.ruleId,t.effectiveFrom)]);
+
+/** 10440 (94b2edd0) — the check before a company takes its overtime rules from Overtime Patterns: one stored report. */
+export const overtimeRulesComparison=pgTable('overtime_rules_comparison',{
+ id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull(),bulkJobId:uuid('bulk_job_id').notNull(),
+ effectiveFrom:date('effective_from').notNull(),months:date('months').array().notNull(),settingsDigest:text('settings_digest').notNull(),
+ plan:jsonb('plan').$type<OvertimeRulesPlan>().notNull(),createdByUserId:uuid('created_by_user_id').notNull(),createdAt:createdAt(),
+ completedAt:timestamp('completed_at',{withTimezone:true}),
+},t=>[
+ foreignKey({name:'overtime_rules_comparison_company_tenant_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ foreignKey({name:'overtime_rules_comparison_user_fk',columns:[t.createdByUserId,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+ uniqueIndex('overtime_rules_comparison_identity_uq').on(t.id,t.tenantId,t.companyId),
+ uniqueIndex('overtime_rules_comparison_job_uq').on(t.bulkJobId),
+ index('overtime_rules_comparison_company_idx').on(t.tenantId,t.companyId,t.createdAt.desc()),
+]);
+/** One employee's month: overtime minutes paid and with the pattern's rules. Money is in overtimeRulesComparisonAmount. */
+export const overtimeRulesComparisonLine=pgTable('overtime_rules_comparison_line',{
+ comparisonId:uuid('comparison_id').notNull(),employmentId:uuid('employment_id').notNull(),month:date('month').notNull(),
+ tenantId:tenantId(),companyId:uuid('company_id').notNull(),paidMinutes:integer('paid_minutes').notNull(),proposedMinutes:integer('proposed_minutes').notNull(),
+ daysCompared:integer('days_compared').notNull(),daysDiffering:integer('days_differing').notNull(),daysUnavailable:integer('days_unavailable').notNull(),
+ amountState:text('amount_state').$type<'same'|'different'|'unavailable'>().notNull(),days:jsonb('days').$type<OvertimeRulesComparedDay[]>().notNull(),
+ /** The month's other days, counted by reason; the compared days per Schedule Group; overtime that Payroll prices from a quantity. */
+ notCompared:jsonb('not_compared').$type<OvertimeRulesNotCompared>().notNull().default({}),groupDays:jsonb('group_days').$type<Record<string,number>>().notNull().default({}),
+ quantities:jsonb('quantities').$type<OvertimeRulesQuantity[]>().notNull().default([]),
+ differs:boolean('differs').notNull().generatedAlwaysAs(sql`paid_minutes <> proposed_minutes OR days_differing > 0 OR days_unavailable > 0 OR amount_state <> 'same'`),
+},t=>[
+ primaryKey({columns:[t.comparisonId,t.employmentId,t.month]}),
+ foreignKey({name:'overtime_rules_comparison_line_report_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}).onDelete('cascade'),
+]);
+/** The month's money: read and written only by the company's payroll administrators. */
+export const overtimeRulesComparisonAmount=pgTable('overtime_rules_comparison_amount',{
+ comparisonId:uuid('comparison_id').notNull(),employmentId:uuid('employment_id').notNull(),month:date('month').notNull(),
+ tenantId:tenantId(),companyId:uuid('company_id').notNull(),currency:text('currency').notNull(),
+ paidMinorUnits:bigint('paid_minor_units',{mode:'number'}).notNull(),proposedMinorUnits:bigint('proposed_minor_units',{mode:'number'}).notNull(),
+},t=>[
+ primaryKey({columns:[t.comparisonId,t.employmentId,t.month]}),
+ foreignKey({name:'overtime_rules_comparison_amount_line_fk',columns:[t.comparisonId,t.employmentId,t.month],foreignColumns:[overtimeRulesComparisonLine.comparisonId,overtimeRulesComparisonLine.employmentId,overtimeRulesComparisonLine.month]}).onDelete('cascade'),
+ foreignKey({name:'overtime_rules_comparison_amount_report_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}).onDelete('cascade'),
+]);
+/** An employee's difference accepted with a reason. */
+export const overtimeRulesComparisonAcceptance=pgTable('overtime_rules_comparison_acceptance',{
+ comparisonId:uuid('comparison_id').notNull(),employmentId:uuid('employment_id').notNull(),tenantId:tenantId(),companyId:uuid('company_id').notNull(),
+ reason:text('reason').notNull(),acceptedByUserId:uuid('accepted_by_user_id').notNull(),acceptedAt:timestamp('accepted_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[
+ primaryKey({columns:[t.comparisonId,t.employmentId]}),
+ foreignKey({name:'overtime_rules_comparison_acceptance_report_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}).onDelete('cascade'),
+ foreignKey({name:'overtime_rules_comparison_acceptance_user_fk',columns:[t.acceptedByUserId,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+]);
+/** A Schedule Group whose pattern has other rules than its own, with no compared day to show what changes, accepted with a reason. */
+export const overtimeRulesComparisonGroupAcceptance=pgTable('overtime_rules_comparison_group_acceptance',{
+ comparisonId:uuid('comparison_id').notNull(),ruleId:uuid('rule_id').notNull(),tenantId:tenantId(),companyId:uuid('company_id').notNull(),
+ reason:text('reason').notNull(),acceptedByUserId:uuid('accepted_by_user_id').notNull(),acceptedAt:timestamp('accepted_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[
+ primaryKey({columns:[t.comparisonId,t.ruleId]}),
+ foreignKey({name:'overtime_rules_comparison_group_acceptance_report_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}).onDelete('cascade'),
+ foreignKey({name:'overtime_rules_comparison_group_acceptance_user_fk',columns:[t.acceptedByUserId,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+]);
+/** The company's overtime rules come from Overtime Patterns from this date. Never undone. */
+export const overtimeRulesSwitch=pgTable('overtime_rules_switch',{
+ tenantId:tenantId(),companyId:uuid('company_id').notNull(),comparisonId:uuid('comparison_id').notNull(),effectiveFrom:date('effective_from').notNull(),
+ switchedByUserId:uuid('switched_by_user_id').notNull(),switchedAt:timestamp('switched_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[
+ primaryKey({columns:[t.tenantId,t.companyId]}),
+ foreignKey({name:'overtime_rules_switch_company_tenant_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ foreignKey({name:'overtime_rules_switch_comparison_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}),
+ foreignKey({name:'overtime_rules_switch_user_fk',columns:[t.switchedByUserId,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+]);
 
 /** Independent append-only clock configuration. Existing overtime policy revisions stay intact.
  * c03670cc (4600) — company_id NULL is a group-wide revision for every company without its own. */

@@ -15,6 +15,43 @@ export const FIXTURE = JSON.parse(readFileSync('test/fixtures/r395-policy-quals.
 export const POLICIES = FIXTURE.policies;
 // 0560/0561 changed these five semantics; never resurrect them in the live 0515 equivalence swap.
 export const LIVE_SWAPPABLE_POLICIES = POLICIES.filter(p=>!testingFeedbackHistoricalKeys.has(`${p.table}.${p.policy}`)&&`${p.table}.${p.policy}`!==profileHistoricalPolicyKey);
+/** The pre-0515 USING to put back in the live old-vs-new swaps. 10360 (board 0bf0b3f9 D3) later scoped person_rls's
+ * administrator arm: a company-scoped HR administrator no longer sees, through it, a person whose employments are all in
+ * companies they do not administer. Applied per row here, in the old per-row form, so the swap compares like with like:
+ * can_see_person's admin answer counts only for a group administrator, a person with no employment, or a person with an
+ * employment in a company the caller administers (is_admin_for, per row; the live text reads the same set once). */
+export function liveOldQual(p:Policy):string{
+ if(SCOPED_10380.has(p.table)&&p.policy===`${p.table}_rls`)return scoped10380OldQual(p);
+ if(`${p.table}.${p.policy}`==='domain_event.domain_event_read')return domainEvent10390OldQual(p);
+ if(`${p.table}.${p.policy}`!=='person.person_rls')return p.oldQual;
+ if(p.oldQual.split('app.can_see_person(id)').length!==2)throw new Error('person_rls old text changed');
+ return p.oldQual.replace('app.can_see_person(id)',`(app.can_see_person(id) AND (NOT app.is_admin() OR app.is_group_admin()
+  OR NOT (id IN (SELECT unnest(app.employed_person_ids())))
+  OR EXISTS (SELECT 1 FROM employment x WHERE x.person_id = person.id AND app.is_admin_for(x.company_id))
+  OR app.is_self_person(id)
+  OR EXISTS (SELECT 1 FROM employment x WHERE x.person_id = person.id AND app.can_see_employment(x.id))))`);
+}
+/** 10380 (board 0bf0b3f9 follow-up) scoped the same administrator arm of five person-keyed rules: a company-scoped HR
+ * administrator keeps the persons employed in a company they administer (for TP1/TP3: a company where they administer
+ * payroll) and the persons with no employment. Applied per row to the old text, as for person_rls above. */
+const SCOPED_10380=new Map<string,'is_admin_for'|'can_admin_payroll_for'>([['employee_dependent','is_admin_for'],['person_emergency_contact','is_admin_for'],
+ ['person_photo','is_admin_for'],['employee_tp3','can_admin_payroll_for'],['tp1_relief','can_admin_payroll_for']]);
+function scoped10380OldQual(p:Policy):string{
+ if(p.oldQual.split('app.can_see_person(person_id)').length!==2)throw new Error(`${p.table} old text changed`);
+ const company=SCOPED_10380.get(p.table)!;
+ return p.oldQual.replace('app.can_see_person(person_id)',`(app.can_see_person(person_id) AND (NOT app.is_admin() OR app.is_group_admin()
+  OR NOT (person_id IN (SELECT unnest(app.employed_person_ids())))
+  OR EXISTS (SELECT 1 FROM employment x WHERE x.person_id = ${p.table}.person_id AND app.${company}(x.company_id))
+  OR app.is_self_person(person_id)
+  OR EXISTS (SELECT 1 FROM employment x WHERE x.person_id = ${p.table}.person_id AND app.can_see_employment(x.id))))`);
+}
+/** 10390 (board 0bf0b3f9, "Narrow them (b)") scoped domain_event_read's administrator arm: the group administrator,
+ * or any HR administrator for an event with no subject employment (a company-scoped administrator's own companies'
+ * employee events pass the visible-employment arm). Applied to the old per-row text the same way. */
+function domainEvent10390OldQual(p:Policy):string{
+ if(p.oldQual.split('app.is_admin()').length!==2)throw new Error('domain_event_read old text changed');
+ return p.oldQual.replace('app.is_admin()','(app.is_group_admin() OR (app.is_admin() AND (subject_employment_id IS NULL)))');
+}
 export const ACCOUNT_FEEDBACK:{tenantId:string;userId:string;reportId:string;attachmentId:string}[]=[];
 export async function seedLegacyFeedbackParent(e:Row){
   const ctx=CONTEXTS.find(c=>c.tenantId===e.tenant_id&&c.grants.some(g=>g.role==='hr_admin'&&g.companyId===null));

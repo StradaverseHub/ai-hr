@@ -11,6 +11,9 @@
  *  - the existing TOIL review custody (core/assistant-actions/toil-request-review-store.ts) runs the leave service's own
  *    preparation as the caller and saves the sealed review. The days on the card (`creditDays`) are that review's own
  *    total, counted by the Leave Credit rules (core/toil.ts leaveCreditClaimReview). No figure is computed here.
+ *  - 29246f3d Point 2 (owner decision D4, 22 December 2026): the times on the card are the review's too, which the leave
+ *    service reads from attendance. The start and end the person gave are still asked for and are not used, and a date
+ *    without both clocks prepares nothing, so the suggestion stays a pointer to the review page.
  *  - First Schedule (owner decision, 3 November 2026: "Employee ticks consent on card"): the leave service decides who
  *    is within the First Schedule (replacementRequestAvailability). For such a person the review is prepared with the
  *    agreement still to be asked for (`firstScheduleConsentPending`), which the leave service never writes as a request;
@@ -36,8 +39,8 @@ export const TOIL_REQUEST_ACTION=OWN_TOIL_REPLACEMENT_ACTION;
 const CONTRACT_VERSION=1 as const;
 /** The existing TOIL review page (app/assistant/toil/page.tsx), the registry's review route. */
 export const TOIL_REVIEW_ROUTE='/assistant/toil' as const;
-/** Edit opens the Leave Credit request dialog on My Leave (app/leave/page.tsx, lib/leave-credit-prefill.ts). */
-export const LEAVE_CREDIT_FORM_ROUTE='/leave' as const;
+/** Edit opens the request form on Replacement Credit Request (app/leave/credit/page.tsx, lib/leave-credit-prefill.ts). */
+export const LEAVE_CREDIT_FORM_ROUTE='/leave/credit' as const;
 /** The selector that says the person's own First Schedule agreement is asked for on the card. Never the agreement. */
 export const FIRST_SCHEDULE_AGREEMENT_SELECTOR='firstScheduleAgreement' as const;
 
@@ -89,16 +92,19 @@ export async function prepareChatToilRequestProposal(supplied:SessionContext,det
   const review=prepared.review,native=review.review;
   if(native.employmentId!==own.employmentId||native.lines.length!==1||native.lines[0].workedDate!==workedDate||native.firstScheduleConsent!==false
    ||!Number.isFinite(native.totalDays)||native.totalDays<=0)return null;
+  // Attendance's window, as the request stores it, never the one the person gave.
+  const plannedStart=native.lines[0].fromTime,plannedEnd=native.lines[0].toTime;
+  if(!isClock(plannedStart)||!isClock(plannedEnd))return null;
   const action=declared();
   return Object.freeze({kind:'proposal' as const,proposal:issueProposal({
    what:{action:TOIL_REQUEST_ACTION,contractVersion:CONTRACT_VERSION,entity:action.entity,effect:action.effect,
-    selectors:{workedDate,dayType,claimStart,claimEnd,...(agreementAsked?{[FIRST_SCHEDULE_AGREEMENT_SELECTOR]:'required'}:{})},reviewedDigest:review.reviewedDigest},
+    selectors:{workedDate,dayType,claimStart:plannedStart,claimEnd:plannedEnd,...(agreementAsked?{[FIRST_SCHEDULE_AGREEMENT_SELECTOR]:'required'}:{})},reviewedDigest:review.reviewedDigest},
    forWhom:{tenantId:ctx.tenantId,subject:'own_employment',subjectId:own.employmentId},
    authority:{kind:'person',tenantId:ctx.tenantId,userId,personId},
    checks:action.checks.map(check=>({check:check.check,owner:check.owner,ruleVersion:null,result:'pass' as const})),
    review:{route:TOIL_REVIEW_ROUTE,href:`${TOIL_REVIEW_ROUTE}?review=${review.actionId}`,reference:review.actionId},
-   // The leave service's own count of the credit, and the window the person gave. Never a pay figure.
-   facts:{startDate:workedDate,endDate:workedDate,plannedStart:claimStart,plannedEnd:claimEnd,creditDays:native.totalDays,outcome:'submitted_not_approved'},
+   // The leave service's own count of the credit, and the window it read from attendance. Never a pay figure.
+   facts:{startDate:workedDate,endDate:workedDate,plannedStart,plannedEnd,creditDays:native.totalDays,outcome:'submitted_not_approved'},
    createdAt:review.createdAt,expiresAt:review.expiresAt})});
  }catch{return null;}
 }

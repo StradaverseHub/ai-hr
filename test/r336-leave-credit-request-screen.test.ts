@@ -17,8 +17,10 @@ import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixt
  *     scheduled shift end; the discrepancy against the recorded clock-out is RETURNED by
  *     `assessExtendedClaim` and drawn as an amber warning on the employee's row and on the approvals queue.
  *     ⚠️ MONEY: this loosens a control rather than moving it — replacement leave blocks overtime pay for the
- *     same hours and converts to cash on expiry, so the line manager is now the only check. The cases below
- *     therefore assert that a claim past the clock-out CREDITS and WARNS, not that it is refused.
+ *     same hours and converts to cash on expiry, so the line manager is now the only check.
+ *     ⚠️ NARROWED BY 29246f3d POINT 2 (owner decision D4, 22 December 2026, ADR-0033 §10): an employee's window is
+ *     read from attendance, so nothing typed past the clock-out is counted and the cases below assert the refusal. The
+ *     typed window is still the claim on HR's Add Replacement Credit and on a request sent before the change.
  *  3. THE OVERLAP CHECK RUNS BOTH WAYS FROM ONE PREDICATE, and releases on a rejection.
  *  4. ⚠️ MONEY — the credit still suppresses the day's overtime pay exactly as r334 left it, and
  *     `toil_accrual.day_type` is still NULL on an extended-hours credit so `convertAmountFor` cannot price
@@ -38,6 +40,8 @@ import { checkIn, checkOut, decideAttendanceCorrection, requestAttendanceCorrect
 import { assignDefaultShift, assignShift, createShift, setRestDay } from '../core/roster';
 import { createBatch, generatePayslips, prefillOvertimeFromAttendance } from '../core/payroll';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { formatDmy } from '../lib/date-display';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import { setToilPolicy, LeaveCreditSectionMismatchError, ToilExtendedHoursBelowThresholdError, type ToilPolicyInput } from '../core/toil';
 import { assessExtendedClaim, claimCrossesMidnight, eligibleExtendedMinutes, extendedHoursCreditDays } from '../lib/extended-hours';
 import {
@@ -404,8 +408,10 @@ describe('r336 · (a) A-only, B-only and both-in-one-request', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0].sourceType).toBe('non_working_day');
     expect(lines[0].workedDayKind).toBe('rest_day');
-    // Section A stores nothing about a shift it does not claim against.
-    expect(lines[0].eligibleMinutes).toBeNull();
+    // Section A stores nothing about a shift it does not claim against, and since 29246f3d Point 2 it stores the
+    // window attendance shows and the minutes it earned (this was null while the day was a declared figure).
+    expect(lines[0].shiftEnd).toBeNull();
+    expect(lines[0]).toMatchObject({ fromTime: '08:00:00', toTime: '17:00:00', eligibleMinutes: 540 });
   });
 
   it('submits Section B alone, DERIVING the credit from the attendance row', async () => {
@@ -441,18 +447,19 @@ describe('r336 · (a) A-only, B-only and both-in-one-request', () => {
       employmentId,
       unit: 'day',
       lines: [
+        // 29246f3d Point 2 — the half day declared here is not read: attendance shows 08:00 to 17:00, a full day.
         { workedDate: REST_DAY, days: 0.5, sourceType: 'non_working_day' },
         { workedDate: WORKDAY, fromTime: '14:00', toTime: '22:00', sourceType: 'extended_hours' },
       ],
       today: TODAY,
     });
-    // 0.5 from Section A + 1.0 from Section B.
-    expect(res.totalDays).toBe(1.5);
+    // 1.0 from Section A + 1.0 from Section B.
+    expect(res.totalDays).toBe(2);
     const lines = await claimLines(employmentId);
     expect(lines.map((l) => l.sourceType).sort()).toEqual(['extended_hours', 'non_working_day']);
     // And approving it mints BOTH credits, with the ledger agreeing with the grand total.
     await decideReplacementLeaveRequest(ctx, { requestId: res.requestId, decision: 'approved', decidedAt: DECIDED_AT });
-    expect(await replacementBalance(employmentId)).toBe(1.5);
+    expect(await replacementBalance(employmentId)).toBe(2);
     const rows = await accruals(employmentId);
     expect(rows.map((r) => r.workedDayKind).sort()).toEqual(['rest_day', 'workday']);
   });
@@ -537,104 +544,61 @@ describe('r336 · (c) under the half-day threshold blocks the submission', () =>
     expect(ok.totalDays).toBe(0.5);
   });
 
-  it('a claim NARROWED below the threshold is refused even though the day itself qualified', async () => {
+  // 29246f3d Point 2 — UPDATED. This was "a claim NARROWED below the threshold is refused even though the day itself
+  // qualified": the employee could type two of the eight hours. The window is attendance's now, so a narrower posted
+  // one is not read and the day earns what was worked.
+  it('a NARROWER posted window is not read: the day earns what attendance shows', async () => {
     await setToilPolicy(ctx, extendedPolicy());
     const { employmentId, shiftId } = await hire();
     await workShift(employmentId, shiftId, WORKDAY, '06:00:00', '22:00:00'); // 480 measured
-    // The employee claims only two hours of it. The DAY would have earned a full day; the CLAIM earns none.
-    await expect(
-      submitReplacementLeaveRequest(ctx, {
-        employmentId,
-        unit: 'day',
-        lines: [{ workedDate: WORKDAY, fromTime: '14:00', toTime: '16:00', sourceType: 'extended_hours' }],
-        today: TODAY,
-      }),
-    ).rejects.toThrow(ToilExtendedHoursBelowThresholdError);
+    const res = await submitReplacementLeaveRequest(ctx, {
+      employmentId,
+      unit: 'day',
+      lines: [{ workedDate: WORKDAY, fromTime: '14:00', toTime: '16:00', sourceType: 'extended_hours' }],
+      today: TODAY,
+    });
+    expect(res.totalDays).toBe(1);
+    const [line] = await claimLines(employmentId);
+    expect(line).toMatchObject({ fromTime: '14:00:00', toTime: '22:00:00', eligibleMinutes: 480 });
   });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 /**
- * ⚠️⚠️ r353 cbfa8b0b · THE REVERSAL, END TO END THROUGH A REAL ATTENDANCE ROW AND A REAL APPROVAL.
+ * ⚠️⚠️ r353 cbfa8b0b, NARROWED BY 29246f3d POINT 2 (owner decision D4, 22 December 2026, ADR-0033 §10).
  *
- * The pure cases above prove the arithmetic; these two prove that nothing between the form and the ledger
- * puts the ceiling back — `submitReplacementLeaveRequest` re-derives at submit and
- * `accrueExtendedWorkdayToilTx` re-derives again at approval, and either of them re-applying a cap of its own
- * would be invisible to a unit test of lib/extended-hours.ts.
- *
- * ⚠️ BOTH CASES WERE REFUSED BEFORE THIS ROUND, with `ToilExtendedHoursBelowThresholdError` at 0 counted
- * minutes. That is the non-vacuity: they are not new shapes that happen to pass, they are the reporter's
- * complaint reproduced through the whole stack.
+ * r353 made the window an employee typed the claim, whatever the clock-out said, and these two cases banked half a day
+ * each: 351 minutes typed on a day clocked out at the shift end, and the same on a day with no attendance at all. Both
+ * are refused now, because the times come from attendance and a date without clocking is corrected there first. A
+ * request sent before the change still banks what was typed: test/replacement-credit-attendance-times-29246f3d.test.ts.
  */
-describe('r353 · a claim past the clock-out, and a day with no attendance row, both CREDIT', () => {
-  it('⚠️ THE TICKET: clocked out AT the shift end, nothing measured, 351 minutes claimed ⇒ half a day banked', async () => {
-    await setToilPolicy(ctx, extendedPolicy());
-    const { employmentId, shiftId } = await hire();
-    // Out at exactly the 14:00 shift end: the engine measures ZERO extended minutes, which is the reporter's
-    // 18:00/18:00 pair with this fixture's shift times.
-    const measured = await workShift(employmentId, shiftId, WORKDAY, '06:00:00', '14:00:00');
-    expect(measured, 'the fixture must measure nothing, or this case proves nothing').toBe(0);
-
-    // 14:00 → 19:51 is 351 minutes. Under the old rule the clip gave 0 and the cap gave 0, and the submit
-    // was refused; the claim is now the employee's window.
-    const res = await submitReplacementLeaveRequest(ctx, {
+describe('29246f3d Point 2 · hours typed past the clock-out, or on a day with no clocking, earn nothing', () => {
+  const typed = (employmentId: string) =>
+    submitReplacementLeaveRequest(ctx, {
       employmentId,
       unit: 'day',
+      // 14:00 → 19:51 is 351 minutes, which earned half a day under r353.
       lines: [{ workedDate: WORKDAY, fromTime: '14:00', toTime: '19:51', sourceType: 'extended_hours' }],
       today: TODAY,
     });
-    expect(res.totalDays).toBe(0.5);
-    const [line] = await claimLines(employmentId);
-    expect(line.eligibleMinutes).toBe(351);
-    // The two times the approver's warning is derived FROM are stored on the line — no new column, no
-    // migration, and the discrepancy is recomputable from them by `assessExtendedClaim`.
-    expect(line.shiftEnd).toBe('14:00:00');
-    expect(line.actualClockOut).toBe('14:00:00');
-    expect(
-      assessExtendedClaim({ claimStart: line.fromTime!, claimEnd: line.toTime!, shiftEnd: line.shiftEnd, actualClockOut: line.actualClockOut }),
-    ).toEqual({ minutes: 351, hasClockOut: true, exceedsClockOut: true });
 
-    // AND IT BANKS. The approval re-reads the live attendance row, so this is the second place a cap could
-    // have survived.
-    await decideReplacementLeaveRequest(ctx, { requestId: res.requestId, decision: 'approved', decidedAt: DECIDED_AT });
-    expect(await replacementBalance(employmentId)).toBe(0.5);
-    const [accrual] = await accruals(employmentId);
-    expect(Number(accrual.daysCredited)).toBe(0.5);
-    expect(accrual.otMinutes).toBe(351);
-    // ⚠️ MONEY, UNCHANGED BY r353: `day_type` stays NULL on an extended-hours credit so `convertAmountFor`
-    // cannot price a rounded-down tier as exact statutory cash. r334's decision, restated because this round
-    // widened what can be claimed and therefore widened what could be mispriced.
-    expect(accrual.dayType).toBeNull();
-    expect(accrual.workedDayKind).toBe('workday');
+  it('clocked out AT the shift end: the typed 351 minutes are not read, and the date earns no credit', async () => {
+    await setToilPolicy(ctx, extendedPolicy());
+    const { employmentId, shiftId } = await hire();
+    expect(await workShift(employmentId, shiftId, WORKDAY, '06:00:00', '14:00:00')).toBe(0);
+    const refused = await typed(employmentId).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(ToilExtendedHoursBelowThresholdError);
+    expect(await claimLines(employmentId)).toEqual([]);
   });
 
-  it('a rostered working day with NO ATTENDANCE ROW credits, and the line records no clock-out', async () => {
+  it('a rostered working day with NO ATTENDANCE ROW is refused until attendance is corrected', async () => {
     await setToilPolicy(ctx, extendedPolicy());
     const { employmentId, shiftId } = await hire();
-    // Rostered, never clocked: `extendedHoursDayForTx` returns `actualClockOut: null` and 0 measured.
     await assignShift(adminCtx(b), { employmentId, shiftDate: WORKDAY, shiftId });
-
-    const res = await submitReplacementLeaveRequest(ctx, {
-      employmentId,
-      unit: 'day',
-      lines: [{ workedDate: WORKDAY, fromTime: '14:00', toTime: '19:51', sourceType: 'extended_hours' }],
-      today: TODAY,
-    });
-    expect(res.totalDays).toBe(0.5);
-    const [line] = await claimLines(employmentId);
-    expect(line.eligibleMinutes).toBe(351);
-    expect(line.actualClockOut, 'no row ⇒ no clock-out, which is what the screens print as "No record"').toBeNull();
-    const a = assessExtendedClaim({
-      claimStart: line.fromTime!,
-      claimEnd: line.toTime!,
-      shiftEnd: line.shiftEnd,
-      actualClockOut: line.actualClockOut,
-    });
-    // "No record" and "clocked out earlier" are distinguished, and neither blocks the credit.
-    expect(a.hasClockOut).toBe(false);
-    expect(a.exceedsClockOut).toBe(false);
-    await decideReplacementLeaveRequest(ctx, { requestId: res.requestId, decision: 'approved', decidedAt: DECIDED_AT });
-    expect(await replacementBalance(employmentId)).toBe(0.5);
+    await expect(typed(employmentId)).rejects.toThrow(
+      `No clock-in or clock-out is on record for ${formatDmy(WORKDAY)}. Ask for an attendance correction first, then claim it.`,
+    );
+    expect(await claimLines(employmentId)).toEqual([]);
   });
 });
 
@@ -715,7 +679,7 @@ describe('r336 · (e)(f) the double-claim check, in BOTH directions, from ONE pr
       reason: 'Worked the rest day',
     });
     await expect(ot).rejects.toThrow(ClaimOverlapError);
-    await expect(ot).rejects.toThrow(`A Leave Credit request is already open for ${REST_DAY}.`);
+    await expect(ot).rejects.toThrow(`A Replacement Credit request is already open for ${REST_DAY}.`);
   });
 
   it('DIRECTION 2 does NOT block a plain clock-time correction — only an overtime claim', async () => {
@@ -847,27 +811,17 @@ describe('r336 · the screen’s own contracts', () => {
     ).rejects.toThrow(ReplacementRequestInvalidError);
   });
 
-  it('a TAGGED Section A row is 1 or 0.5 only; an UNTAGGED legacy row keeps the old contract', async () => {
+  // 29246f3d Point 2 — UPDATED. A tagged row used to accept 1 or 0.5 only and an untagged one any figure above zero;
+  // no declared figure is read any more, from either.
+  it('a declared number of days is not read, on a tagged row or on an UNTAGGED legacy one', async () => {
     await setToilPolicy(ctx, extendedPolicy());
     const { employmentId } = await hire();
     await workRestDay(employmentId, REST_DAY);
     await workRestDay(employmentId, REST_DAY_2);
-    await expect(
-      submitReplacementLeaveRequest(ctx, {
-        employmentId,
-        unit: 'day',
-        lines: [{ workedDate: REST_DAY, days: 2, sourceType: 'non_working_day' }],
-        today: TODAY,
-      }),
-    ).rejects.toThrow(ReplacementRequestInvalidError);
-    // The pre-r336 caller, unchanged: no sourceType, any figure above zero.
-    const legacy = await submitReplacementLeaveRequest(ctx, {
-      employmentId,
-      unit: 'day',
-      lines: [{ workedDate: REST_DAY_2, days: 2 }],
-      today: TODAY,
-    });
-    expect(legacy.totalDays).toBe(2);
+    const declared = async (line: { workedDate: string; days: number; sourceType?: 'non_working_day' }) =>
+      (await submitReplacementLeaveRequest(ctx, { employmentId, unit: 'day', lines: [line], today: TODAY })).totalDays;
+    expect(await declared({ workedDate: REST_DAY, days: 2, sourceType: 'non_working_day' })).toBe(1);
+    expect(await declared({ workedDate: REST_DAY_2, days: 2 })).toBe(1);
     const lines = await claimLines(employmentId);
     // NULL, not 'non_working_day': the column's documented meaning is "written before r336 ⇒ Section A",
     // and stamping a value on a caller that never said one would erase that distinction.
@@ -966,6 +920,7 @@ describe('r336 · the OFF-day finding, measured rather than assumed', () => {
     // MEASURED, not assumed: the kind this round reports on.
     const resolvedKind = await workedDayKindForEmployment(ctx, e.employmentId, SATURDAY);
     expect(resolvedKind).toBe('off_day');
+    await recordWorkedHours(a, e.employmentId, [{ workedDate: SATURDAY, days: 1 }]);
     const res = await submitReplacementLeaveRequest(ctx, {
       employmentId: e.employmentId,
       unit: 'day',

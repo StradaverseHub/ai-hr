@@ -22,8 +22,13 @@
  * refresh the snapshot instead. The approval rules editor, which is not a form, takes part through
  * `useTabSaveCard`.
  *
- * 5bd47b9c stage 1 — "Discard changes" asks "Discard your changes to this step?" before throwing the edits away, and
- * each tab reports a failed Save to the scope so its step can carry a marker.
+ * 5bd47b9c stage 1 — "Discard changes" asks before throwing the edits away, and each tab reports a failed Save to the
+ * scope.
+ *
+ * 69d66f90 Stage 1 — every tab is one page (no step buttons): the panel is the whole tab, so its Save sends every changed
+ * card of every section on the tab, and Discard asks "Discard your changes on this tab?". The unsaved and failed dots
+ * sit on the SECTION headings (<SectionMarker />): the panel works out which section (`data-step-section`) holds each
+ * changed card, and each card its last Save refused.
  *
  * Non-save actions are untouched and stay immediate: Archive / Delete, the benefit scheme rows (create, stop,
  * delete), and the approval rule editor's Add / Remove of a row, which edit the list the bar then saves.
@@ -83,6 +88,9 @@ type Phase = 'idle' | 'saving' | 'saved' | 'failed';
 type PanelState = {
   tab: string;
   changed: number;
+  /** 69d66f90 — the sections of the tab (`data-step-section`) holding a changed card, and a card the last Save refused. */
+  unsavedSections: ReadonlySet<string>;
+  failedSections: ReadonlySet<string>;
   phase: Phase;
   general: string | null;
   requestSave: () => void;
@@ -127,7 +135,7 @@ const valuesOf = (entries: [string, string][], name: string) =>
     .map(([, v]) => v)
     .join('\u0001');
 
-/** Open every folded <details> around `el`, so a problem inside "More settings" can be seen and fixed. */
+/** Open every folded <details> around `el`, so a problem inside a folded section can be seen and fixed. */
 function openFoldsAround(el: Element) {
   for (let fold = el.closest('details'); fold; fold = fold.parentElement?.closest('details') ?? null) {
     fold.open = true;
@@ -136,16 +144,25 @@ function openFoldsAround(el: Element) {
 
 /** The changed cards, in the order they appear on the tab — the order the server applies them in. */
 function changedInScreenOrder(cards: Map<string, CardHandle>, dirty: ReadonlySet<string>): CardHandle[] {
+  return changedEntriesInScreenOrder(cards, dirty).map(([, handle]) => handle);
+}
+function changedEntriesInScreenOrder(cards: Map<string, CardHandle>, dirty: ReadonlySet<string>): [string, CardHandle][] {
   return [...cards.entries()]
     .filter(([id]) => dirty.has(id))
-    .map(([, handle]) => handle)
-    .sort((a, b) => {
+    .sort(([, a], [, b]) => {
       const ea = a.element();
       const eb = b.element();
       if (!ea || !eb || ea === eb) return 0;
       return ea.compareDocumentPosition(eb) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
     });
 }
+
+/** 69d66f90 — the section of the tab a card is drawn in (its nearest `data-step-section`), or null. */
+function sectionOf(handle: CardHandle | undefined): string | null {
+  return handle?.element()?.closest('[data-step-section]')?.getAttribute('data-step-section') ?? null;
+}
+const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((x) => b.has(x));
+const EMPTY: ReadonlySet<string> = new Set();
 
 function scrollToCard(el: Element) {
   if (typeof (el as HTMLElement).scrollIntoView === 'function') {
@@ -166,6 +183,10 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
   const [phase, setPhase] = useState<Phase>('idle');
   const [general, setGeneral] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // 69d66f90 — the cards the last Save refused (their own check, or the server), for their sections' failed dots.
+  const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(EMPTY);
+  const [unsavedSections, setUnsavedSections] = useState<ReadonlySet<string>>(EMPTY);
+  const [failedSections, setFailedSections] = useState<ReadonlySet<string>>(EMPTY);
   // The changed cards as of the last report — what Save sends. Kept in step with `dirty` where it changes.
   const dirtyRef = useRef<ReadonlySet<string>>(dirty);
   const busy = useRef(false);
@@ -208,22 +229,39 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
   }, [reportFailed, tab, phase]);
   useEffect(() => () => reportFailed?.(tab, false), [reportFailed, tab]);
 
+  // 69d66f90 — which sections hold a changed card, and which a card the last Save refused (only while it reads failed).
+  useEffect(() => {
+    const unsavedNow = new Set([...dirty].map((cardId) => sectionOf(cards.current.get(cardId))).filter((x): x is string => !!x));
+    const failedNow =
+      phase === 'failed'
+        ? new Set([...failedIds].map((cardId) => sectionOf(cards.current.get(cardId))).filter((x): x is string => !!x))
+        : EMPTY;
+    setUnsavedSections((prev) => (sameSet(prev, unsavedNow) ? prev : unsavedNow));
+    setFailedSections((prev) => (sameSet(prev, failedNow) ? prev : failedNow));
+  }, [dirty, failedIds, phase]);
+
   const save = async () => {
     if (!scope || busy.current) return;
-    const list = changedInScreenOrder(cards.current, dirtyRef.current);
+    const entries = changedEntriesInScreenOrder(cards.current, dirtyRef.current);
+    const list = entries.map(([, handle]) => handle);
     if (list.length === 0) return;
     setGeneral(null);
+    setFailedIds(EMPTY);
     for (const card of list) card.showProblem(null);
     const sent: LeaveTypeTabCard[] = [];
     const refused: CardHandle[] = [];
-    for (const card of list) {
+    const refusedIds: string[] = [];
+    for (const [cardId, card] of entries) {
       const collected = card.collect();
-      if ('refused' in collected) refused.push(card);
-      else sent.push(collected.card);
+      if ('refused' in collected) {
+        refused.push(card);
+        refusedIds.push(cardId);
+      } else sent.push(collected.card);
     }
     if (refused.length > 0) {
       // A card's own check refused (a required value missing, a number out of range, a rule list that does not
       // hold together): nothing is sent, so nothing on the tab is saved.
+      setFailedIds(new Set(refusedIds));
       setPhase('failed');
       refused[0].reveal();
       return;
@@ -248,6 +286,7 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
     }
     setPhase('failed');
     let first: CardHandle | null = null;
+    const failedNow = new Set<string>();
     for (const e of result.errors) {
       const card = e.index >= 0 ? list[e.index] : undefined;
       if (!card) {
@@ -255,8 +294,10 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
         continue;
       }
       card.showProblem({ message: e.error, code: e.code, row: e.row ?? null });
+      failedNow.add(entries[e.index][0]);
       first ??= card;
     }
+    setFailedIds(failedNow);
     first?.reveal();
   };
   const saveRef = useRef(save);
@@ -274,8 +315,8 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
   const api = useMemo<PanelApi>(() => ({ register, setDirty, requestSave }), [register, setDirty, requestSave]);
   const discard = useCallback(() => scope?.discard(tab), [scope, tab]);
   const state = useMemo<PanelState>(
-    () => ({ tab, changed: dirty.size, phase, general, requestSave, discard }),
-    [tab, dirty.size, phase, general, requestSave, discard],
+    () => ({ tab, changed: dirty.size, unsavedSections, failedSections, phase, general, requestSave, discard }),
+    [tab, dirty.size, unsavedSections, failedSections, phase, general, requestSave, discard],
   );
   const tLeave = useTranslations('admin.leave');
 
@@ -301,6 +342,32 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
       </PanelStateContext.Provider>
     </PanelContext.Provider>
   );
+}
+
+/**
+ * 69d66f90 Stage 1 — the dot on a section heading: red when the tab's last Save refused a card in this section, amber
+ * while a card in it holds an unsaved change (a failed Save outranks unsaved changes; both are named for screen
+ * readers). It is what the step buttons carried before the tabs became one page (5bd47b9c).
+ */
+export function SectionMarker({ section }: { section: string }) {
+  const state = useContext(PanelStateContext);
+  const tTabs = useTranslations('admin.leaveConfigTypes');
+  if (!state) return null;
+  if (state.failedSections.has(section)) {
+    return (
+      <span data-testid={`step-marker-failed-${section}`} className="size-2 shrink-0 rounded-full bg-destructive" title={tTabs('stepFailed')}>
+        <span className="sr-only">{tTabs('stepFailed')}</span>
+      </span>
+    );
+  }
+  if (state.unsavedSections.has(section)) {
+    return (
+      <span data-testid={`step-marker-unsaved-${section}`} className="size-2 shrink-0 rounded-full bg-amber-500" title={tTabs('stepUnsaved')}>
+        <span className="sr-only">{tTabs('stepUnsaved')}</span>
+      </span>
+    );
+  }
+  return null;
 }
 
 /** The tab's one Save, with Discard changes, the count of changed cards, "Saved", and other tabs' unsaved work. */
@@ -428,6 +495,15 @@ export function TabCardForm({
     };
     const EDITS = ['input', 'change', 'click', 'keydown', 'focusin'] as const;
     for (const type of EDITS) form.addEventListener(type, edited);
+    // 808b50ea — a control drawn elsewhere on the tab that belongs to this card through the HTML `form` attribute
+    // (the AI name box, drawn under Name inside the details card's markup but posted by its own card). Its events do
+    // not reach this <form>, so they are heard on the document; `new FormData(form)` already includes it.
+    const doc = form.ownerDocument;
+    const outside = (event: Event) => {
+      const target = event.target as (Element & { form?: HTMLFormElement | null }) | null;
+      if (target && target.form === form && !form.contains(target)) edited();
+    };
+    for (const type of EDITS) doc.addEventListener(type, outside, true);
     const observer = new MutationObserver(later);
     observer.observe(form, { subtree: true, childList: true, attributes: true });
     const unregister = panel.register(id, {
@@ -460,6 +536,7 @@ export function TabCardForm({
     });
     return () => {
       for (const type of EDITS) form.removeEventListener(type, edited);
+      for (const type of EDITS) doc.removeEventListener(type, outside, true);
       observer.disconnect();
       if (timer !== undefined) clearTimeout(timer);
       unregister();

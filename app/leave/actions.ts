@@ -25,6 +25,7 @@ import {
   todayInKualaLumpur,
   // 5206539f — the typed refusal when a submission names someone the caller may not act for.
   LeaveOnBehalfNotAllowedError,
+  LeaveTypeNotOfferedError,
   type LeaveDurationType,
 } from '@/core/leave';
 import { resolveEssView } from '@/core/ess-view';
@@ -38,6 +39,7 @@ import {
   type ReplacementRequestLineInput,
 } from '@/packs/leave/service';
 import { localizeLeaveError } from '@/app/me/actions';
+import { halfDayEdgeFromForm } from '@/lib/leave-duration';
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 // 5ff7daff — the ONE return-URL builder every /approvals decide action redirects through, so a replacement
 // leave decision keeps the approver's chosen category + sort exactly like the other nine queues do.
@@ -64,8 +66,13 @@ export async function previewLeaveDeductionAction(p: {
   startDate: string;
   endDate: string;
   durationType: LeaveDurationType;
+  /** b19e17cd — a half day on the first date, the last date or both (validated by the preview itself). */
+  halfDayEdge?: 'first' | 'last' | 'both';
   /** 2e1666ba Part 3 — the event date of an Event / Lifetime Quota application (ignored for any other type). */
   eventDate?: string;
+  /** c507f512 — an hourly application's window, so its days are counted too; absent ⇒ hourly is not counted here. */
+  fromTime?: string;
+  toTime?: string;
 }) {
   const session = await getSession();
   if (!p.leaveTypeId || !p.startDate || !p.endDate) return null;
@@ -208,9 +215,10 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
     // disallowed/oversized file is rejected with no committed pending request left behind.
     if (attach) {
       if (!selected) {
-        // The posted type isn't in the projection — we can't resolve its mime/size rule. Let requestLeave
-        // reject the unknown type (it will) and never call addLeaveAttachment for an unresolved type.
-        throw new Error('Leave type not found.');
+        // The posted type isn't in the active list, so its mime/size rule cannot be resolved and nothing is
+        // attached. HR has made it inactive (or it no longer exists): the same answer requestLeave gives below
+        // for the post without a file (a32e894e).
+        throw new LeaveTypeNotOfferedError();
       }
       validateLeaveDocument(
         { allowedMimeTypes: selected.allowedMimeTypes, maxDocBytes: selected.maxDocBytes },
@@ -245,6 +253,8 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
       hasDocument: attach,
       employeeRemark: isEL ? undefined : employeeRemark,
       durationType,
+      // b19e17cd — the half days on the first and last dates of a multi-day full-day leave (the service decides).
+      halfDayEdge: halfDayEdgeFromForm(formData),
       fromTime: durationType === 'hourly' && fromTime !== '' ? fromTime : undefined,
       toTime: durationType === 'hourly' && toTime !== '' ? toTime : undefined,
       reasonCategory,
@@ -294,7 +304,6 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
     ));
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   // Success confirmation (feedback 45c781e2) — until now a successful submission was SILENT: the dialog
   // closed and the page refreshed, which is indistinguishable from having dismissed it. It rides the
   // redirect rather than being raised in the client, so it fires only on CONFIRMED success — this line is
@@ -334,7 +343,6 @@ export async function requestLeaveCancellationAction(formData: FormData) {
     redirect(leaveSelfReturnUrl(formData, 'error', await localizeLeaveError(e)));
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   revalidatePath('/approvals');
   revalidatePath('/'); // the dashboard's Team Away Today count
   revalidatePath('/leave/tracker'); // a00c4f64 — the calendar itself lives here now
@@ -374,7 +382,6 @@ export async function adminCancelLeaveAction(formData: FormData) {
     redirect(withParam(`error=${encodeURIComponent(await localizeLeaveError(e))}`));
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   revalidatePath('/leave/employee-records');
   revalidatePath('/approvals');
   revalidatePath('/'); // the dashboard's Team Away Today count
@@ -383,7 +390,7 @@ export async function adminCancelLeaveAction(formData: FormData) {
 }
 
 // Edit / cancel own leave by status (item c9a19e34): an employee edits or withdraws their OWN PENDING leave
-// from the /leave history table. Both re-run every gate server-side (subject-only + status='pending'). The
+// from the Leave Application History on /leave. Both re-run every gate server-side (subject-only + status='pending'). The
 // listLeaveTypes lookup supplies the localized type name for any validation error message.
 export async function editLeaveAction(formData: FormData) {
   const session = await getSession();
@@ -401,19 +408,21 @@ export async function editLeaveAction(formData: FormData) {
       ...leaveReasonFromForm(formData),
       employeeRemark: (formData.get('employeeRemark') as string) || undefined,
       durationType,
+      // b19e17cd — set, changed or removed (the Edit dialog always posts the two fields).
+      halfDayEdge: halfDayEdgeFromForm(formData),
       fromTime: durationType === 'hourly' && fromTime !== '' ? fromTime : undefined,
       toTime: durationType === 'hourly' && toTime !== '' ? toTime : undefined,
       today: todayInKualaLumpur(),
     });
   } catch (e) {
     const locale = await getLocale();
-    const types = await listLeaveTypes(session, { locale });
+    // a32e894e — inactive types too: an application of one can still be changed, and a refusal must name its type.
+    const types = await listLeaveTypes(session, { locale, includeArchived: true });
     const selected = types.find((t) => t.id === leaveTypeId);
     redirect(leaveSelfReturnUrl(formData, 'error', await localizeLeaveError(e, selected?.name)));
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
-  redirect(leaveSelfReturnUrl(formData, 'toast', 'leaveUpdated'));
+  redirect(leaveSelfReturnUrl(formData, 'toast', (await getTranslations('leave'))('updatedToast')));
 }
 
 export async function cancelOwnLeaveAction(formData: FormData) {
@@ -425,10 +434,9 @@ export async function cancelOwnLeaveAction(formData: FormData) {
     redirect(leaveSelfReturnUrl(formData, 'error', await localizeLeaveError(e)));
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   revalidatePath('/approvals');
   revalidatePath('/leave/tracker'); // a00c4f64 — this action is also posted from the calendar's pills
-  redirect(leaveSelfReturnUrl(formData, 'toast', 'leaveCancelled'));
+  redirect(leaveSelfReturnUrl(formData, 'toast', (await getTranslations('leave'))('withdrawnToast')));
 }
 
 // Item r80 (Request subsection on Employee Details): `decideLeaveAction` used to live here — the Leave
@@ -555,12 +563,11 @@ export async function submitReplacementLeaveRequestAction(formData: FormData) {
       today: todayInKualaLumpur(),
     });
   } catch (e) {
-    redirect(`/leave?error=${encodeURIComponent(publicErrorMessage(e))}`);
+    redirect(`/leave/credit?error=${encodeURIComponent(publicErrorMessage(e))}`);
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   const t = await getTranslations('replacementRequest');
-  redirect(`/leave?toast=${encodeURIComponent(t('submittedToast'))}`);
+  redirect(`/leave/credit?toast=${encodeURIComponent(t('submittedToast'))}`);
 }
 
 /**
@@ -612,7 +619,6 @@ export async function decideReplacementLeaveRequestAction(formData: FormData) {
   }
   // The employee's own My Leave card shows the pending figure, so it goes stale on every decision too.
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   if (toApprovals) {
     // Same shell refresh the other decide actions do (836118c4): the nav badge and the bell's Task count
     // are computed in the ROOT layout, so a page-only revalidate leaves both stale until a hard reload.

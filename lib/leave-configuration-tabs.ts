@@ -6,29 +6,71 @@
  * docs/adr/2026-12-18-leave-configuration-tabs.md): nothing is stored twice and no calculation changed.
  *
  * Two facts live here so the server pages, the client tab link and the tests read one definition:
- *   · which address each tab carries the selected leave type in (the two leave type workspaces keep the selection in
- *     the `#type-<id>` fragment; Employee Assignment reads `?leaveType=<id>`), so switching tab keeps the same leave
- *     type selected;
+ *   · the address of one leave type on each tab. a32e894e revision 4: every tab names it as `?leaveType=<id>`, so the
+ *     server draws that one leave type; without it the leave types page is the list of all of them. The older
+ *     `#type-<id>` fragment (saved links) is read once, in the browser, and moved into the query
+ *     (`leaveTypeForwardHref`);
  *   · which of the leave type's steps each workspace tab shows.
  */
 
 /** The leave type workspace's step keys (app/admin/leave-config/types/leave-type-tabs.tsx `TAB_KEYS`) plus the Leave
- *  Policy tab's read-only Review & Activate step. The keys are storage keys, so the existing five keep their names. */
-export type LeaveWorkspaceStep = 'identity' | 'eligibility' | 'entitlement' | 'application' | 'approvers' | 'review';
+ *  Policy tab's read-only Review & Activate step. The keys are storage keys, so the existing five keep their names.
+ *  a32e894e Stage 1 adds `payroll`, the Payroll Impact tab's one section. */
+export type LeaveWorkspaceStep = 'identity' | 'eligibility' | 'entitlement' | 'application' | 'approvers' | 'review' | 'payroll';
 
-/** Which workspace a leave type page draws. `type` is the Leave Type tab, `policy` the Leave Policy tab. */
-export type LeaveWorkspaceView = 'type' | 'policy';
+/** Which workspace a leave type page draws. `type` is the Basic Information tab (was Leave Type), `policy` the Leave
+ *  Policy tab, `payroll` the Payroll Impact tab (a32e894e Stage 1). */
+export type LeaveWorkspaceView = 'type' | 'policy' | 'payroll';
 
 /**
- * The steps of each workspace tab, in walk order.
- *  · Leave Type — what the leave is: name, code, paid, icon and colour (identity), Who is eligible, Who approves it.
- *  · Leave Policy — the rules governing it: cycle, earning, rounding, carry forward and balance (the `entitlement`
- *    step), application rules, then Review & Activate.
+ * The sections of each workspace tab, in page order.
+ *  · Leave Type — what the leave is: Basic Information and Visual Appearance (identity), Who is eligible, Who approves it.
+ *  · Leave Policy — how it works: the Leave Cycle, earning and rounding, carry forward, the tables and the balance rules
+ *    (the `entitlement` section), the application rules, then Review & Activate.
+ *
+ * a32e894e Stage 1 made the Leave Type tab one page. 69d66f90 Stage 1 (owner-approved plan, revision 2) does the same
+ * for Leave Policy: NO tab has step buttons any more. Every section of a tab is drawn one below the other under its
+ * heading, and the tab has one Save. The keys stay (storage keys, deep links, test keys): they name SECTIONS now.
  */
 export const LEAVE_WORKSPACE_STEPS: Record<LeaveWorkspaceView, readonly LeaveWorkspaceStep[]> = {
   type: ['identity', 'eligibility', 'approvers'],
   policy: ['entitlement', 'application', 'review'],
+  payroll: ['payroll'],
 };
+
+/**
+ * 69d66f90 — the places inside a Leave Policy section a link may open: Review & Activate's Fix and Edit links, and an
+ * old or saved `?openStep=` address. Each is an anchor on the page (`section-<key>-<leaveTypeId>`), drawn inside one of
+ * the policy sections above; a folded one is opened before it is scrolled to.
+ */
+export const LEAVE_POLICY_PLACES = ['cycle', 'earning', 'carry', 'tables', 'balance', 'applicationLimits'] as const;
+export type LeavePolicyPlace = (typeof LEAVE_POLICY_PLACES)[number];
+
+/** A section key, or a place inside one, that a link may ask a workspace tab to open. */
+export type LeaveWorkspaceSection = LeaveWorkspaceStep | LeavePolicyPlace;
+
+/** The sections and places of each tab a link may name. */
+export function leaveWorkspaceSectionsFor(view: LeaveWorkspaceView): readonly LeaveWorkspaceSection[] {
+  return view === 'policy' ? [...LEAVE_WORKSPACE_STEPS.policy, ...LEAVE_POLICY_PLACES] : LEAVE_WORKSPACE_STEPS[view];
+}
+
+/** Which tab draws a section (or a place inside one); null for a name no tab draws. */
+export function leaveWorkspaceViewOf(section: string | null | undefined): LeaveWorkspaceView | null {
+  for (const view of ['type', 'policy', 'payroll'] as const) {
+    if ((leaveWorkspaceSectionsFor(view) as readonly string[]).includes(section ?? '')) return view;
+  }
+  return null;
+}
+
+/** The anchor id of one section (or place) of one leave type's workspace. */
+export function leaveWorkspaceSectionId(section: LeaveWorkspaceSection, leaveTypeId: string): string {
+  return `section-${section}-${leaveTypeId}`;
+}
+
+/** a32e894e / 69d66f90 — every workspace tab is one page: its sections one below the other, no step buttons, one Save. */
+export function leaveWorkspaceStacked(view: LeaveWorkspaceView): boolean {
+  return view === 'type' || view === 'policy' || view === 'payroll';
+}
 
 export function leaveWorkspaceStepsFor(view: LeaveWorkspaceView): readonly LeaveWorkspaceStep[] {
   return LEAVE_WORKSPACE_STEPS[view];
@@ -42,37 +84,118 @@ export function leaveWorkspaceStepIn(view: LeaveWorkspaceView, step: string | nu
 
 /** The address of Employee Assignment for one leave type. */
 export const LEAVE_ASSIGNMENT_HREF = '/admin/leave-config/assignment';
+/**
+ * a32e894e Stage 1 — Payroll Impact, the fifth tab. It is the leave types page drawn in its payroll view, selected by
+ * this query value (no new route: same guard, same reads, same writers as the Basic Information tab). The view only
+ * picks which section is drawn; it grants nothing.
+ */
+export const LEAVE_PAYROLL_VIEW_PARAM = 'view';
+export const LEAVE_PAYROLL_VIEW_VALUE = 'payroll';
+export const LEAVE_PAYROLL_IMPACT_HREF = `/admin/leave-config/types?${LEAVE_PAYROLL_VIEW_PARAM}=${LEAVE_PAYROLL_VIEW_VALUE}`;
 export const LEAVE_POLICY_HREF = '/admin/leave-config/policy';
 /** The Leave Type tab's address (the leave types page). */
 export const LEAVE_TYPE_HREF = '/admin/leave-config/types';
 
+/** a32e894e revision 4 — the query parameter that names the leave type on all five tabs. */
+export const LEAVE_TYPE_PARAM = 'leaveType';
+
+/** The address of `href` for one leave type, with any further parameters after it. The id is a value the caller holds. */
+function withLeaveType(href: string, leaveTypeId: string, extra?: Readonly<Record<string, string | null | undefined>>): string {
+  const [path, query = ''] = href.split('?');
+  const q = new URLSearchParams(query);
+  q.set(LEAVE_TYPE_PARAM, leaveTypeId);
+  for (const [k, v] of Object.entries(extra ?? {})) if (v != null && v !== '') q.set(k, v);
+  return `${path}?${q.toString()}`;
+}
+
+/** The leave type's own screen, on one of the tabs the leave types page draws (Basic Information unless said). */
+export function leaveTypeScreenHref(
+  leaveTypeId: string,
+  view: LeaveWorkspaceView = 'type',
+  extra?: Readonly<Record<string, string | null | undefined>>,
+): string {
+  const href = view === 'policy' ? LEAVE_POLICY_HREF : view === 'payroll' ? LEAVE_PAYROLL_IMPACT_HREF : LEAVE_TYPE_HREF;
+  return withLeaveType(href, leaveTypeId, extra);
+}
+
 /**
- * The address that opens one step of one leave type on the Leave Type tab. 0a9934e0 / 5bd47b9c put the leave cycle,
- * carry forward and the application limits, timing, duration and fields in Step 1 (`identity`), which only the Leave
- * Type tab draws, so the Leave Policy tab links there to edit them.
+ * The address that opens one section of one leave type on the Leave Type tab (the page opens and scrolls to it).
  */
 export function leaveTypeStepHref(leaveTypeId: string, step: 'identity' | 'eligibility' | 'approvers'): string {
-  return `${LEAVE_TYPE_HREF}?openType=${encodeURIComponent(leaveTypeId)}&openStep=${step}#type-${encodeURIComponent(leaveTypeId)}`;
+  return leaveTypeScreenHref(leaveTypeId, 'type', { openStep: step });
+}
+
+/**
+ * 69d66f90 — the address that opens one section (or a place inside one) of one leave type on the Leave Policy tab.
+ * Review & Activate's links use it: on the same page the workspace scrolls to the place without reloading (and opens it
+ * if folded); from anywhere else it opens the tab and scrolls there.
+ */
+export function leavePolicySectionHref(leaveTypeId: string, section: 'entitlement' | 'application' | 'review' | LeavePolicyPlace): string {
+  return leaveTypeScreenHref(leaveTypeId, 'policy', { openStep: section });
+}
+
+/**
+ * 69d66f90 — the place on the Leave Policy page that fixes a Review & Activate finding (core/leave-policy-review.ts
+ * `LeavePolicyStep`), or null for the two that are fixed on another tab (`tables` → Entitlement Table, `assignment` →
+ * Employee Assignment), which keep their tab links.
+ */
+export function leavePolicyPlaceFor(step: string): 'application' | LeavePolicyPlace | null {
+  if (step === 'application') return 'application';
+  if (step === 'tables' || step === 'assignment') return null;
+  return (LEAVE_POLICY_PLACES as readonly string[]).includes(step) ? (step as LeavePolicyPlace) : null;
+}
+
+/**
+ * 69d66f90 — where an old or saved `?openStep=` address belongs. Before this item the Leave Type tab drew every step
+ * (`/admin/leave-config/types?openStep=application`) and the Leave Policy tab linked to Step 1 of the Leave Type tab
+ * for the rules that were edited there. A step this tab does not draw is moved to the tab that draws it now, with the
+ * same leave type; null when this tab draws it (or nothing does).
+ */
+export function leaveWorkspaceMovedHref(
+  view: LeaveWorkspaceView,
+  openType: string | null | undefined,
+  openStep: string | null | undefined,
+): string | null {
+  const owner = leaveWorkspaceViewOf(openStep);
+  if (!owner || owner === view || owner === 'payroll' || !openType || !UUID.test(openType)) return null;
+  return owner === 'policy'
+    ? leavePolicySectionHref(openType, openStep as 'entitlement')
+    : leaveTypeStepHref(openType, openStep as 'identity');
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The leave type a `#type-<id>` fragment or a `?leaveType=<id>` query names, or null. Only a well-formed id is read,
- *  because it is put back into an internal address. */
+/** The id when it is well formed, else null. Only a well-formed id is read from an address: it is put back into one. */
+export function leaveTypeIdFrom(value: unknown): string | null {
+  return typeof value === 'string' && UUID.test(value) ? value : null;
+}
+
+/** The leave type an address names: `?leaveType=<id>`, else an older link's `#type-<id>` fragment, or null. */
 export function selectedLeaveTypeFrom(loc: { hash?: string; search?: string }): string | null {
-  const fromHash = (loc.hash ?? '').match(/^#type-(.+)$/)?.[1] ?? null;
-  if (fromHash && UUID.test(fromHash)) return fromHash;
-  const fromQuery = new URLSearchParams(loc.search ?? '').get('leaveType');
-  return fromQuery && UUID.test(fromQuery) ? fromQuery : null;
+  return (
+    leaveTypeIdFrom(new URLSearchParams(loc.search ?? '').get(LEAVE_TYPE_PARAM)) ??
+    leaveTypeIdFrom((loc.hash ?? '').match(/^#type-(.+)$/)?.[1])
+  );
+}
+
+/** The address a Leave Configuration tab opens with the current leave type kept (and any further parameters after it). */
+export function leaveConfigTabHref(
+  href: string,
+  leaveTypeId: string | null | undefined,
+  extra?: Readonly<Record<string, string | null | undefined>>,
+): string {
+  return leaveTypeIdFrom(leaveTypeId) ? withLeaveType(href, leaveTypeId!, extra) : href;
 }
 
 /**
- * The address a Leave Configuration tab opens with the current leave type kept. The two workspace tabs take it as
- * the `#type-<id>` fragment their rail reads; Employee Assignment takes `?leaveType=<id>` (its page is a server
- * component and a fragment never reaches the server) and the fragment too, so leaving it keeps the choice again.
+ * a32e894e revision 4 — AN OLDER LINK. Until now the leave type was named by the fragment (`#type-<id>`), which never
+ * reaches the server, so the page such a link opens is the list. The list's browser part asks this for the address the
+ * link means: the same page and parameters (the view, a section to open, a set-up step, a message) with `?leaveType=<id>`
+ * in place of the fragment. Null when the fragment names no leave type, or the address already names one.
  */
-export function leaveConfigTabHref(href: string, leaveTypeId: string | null): string {
-  if (!leaveTypeId || !UUID.test(leaveTypeId)) return href;
-  if (href === LEAVE_ASSIGNMENT_HREF) return `${href}?leaveType=${leaveTypeId}#type-${leaveTypeId}`;
-  return `${href}#type-${leaveTypeId}`;
+export function leaveTypeForwardHref(loc: { pathname: string; search?: string; hash?: string }): string | null {
+  const id = leaveTypeIdFrom((loc.hash ?? '').match(/^#type-(.+)$/)?.[1]);
+  const q = new URLSearchParams(loc.search ?? '');
+  if (!id || leaveTypeIdFrom(q.get(LEAVE_TYPE_PARAM))) return null;
+  return withLeaveType(`${loc.pathname}${q.size ? `?${q.toString()}` : ''}`, id);
 }

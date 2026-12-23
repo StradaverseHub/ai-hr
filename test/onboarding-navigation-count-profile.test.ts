@@ -27,7 +27,7 @@ it('profiles the complete shell DTO and exact admitted recent joiner count', asy
   const memberId = await createAppUser(b.tenantId, null, 'employee');
   const otherId = await createAppUser(b.tenantId, null, 'employee');
   const employeeCtx = await entitledCtx(b, ['employee']);
-  const employee = (userId: string): SessionContext => ({ ...employeeCtx, userId, personId: null, roles: ['employee'], grants: [{ role: 'employee', companyId: null }] });
+  const employee = (userId: string): SessionContext => ({ ...employeeCtx, userId, personId: null, roles: ['employee'], grants: [{ role: 'employee', companyId: b.companyId }] });
   const config = structuredClone(ctx.config);
   config.recentActiveDays = 14;
   config.access.onboarding.push(memberId);
@@ -129,7 +129,8 @@ it('profiles the complete shell DTO and exact admitted recent joiner count', asy
   expect(caseReads[0]).toContain('filter (where evaluated.recent is null) as fallback');
   const aggregateRoundTrips = sqlReads.length;
   expect(await onboardingNavigation(employee(memberId))).toEqual({
-    module: true, master: false, v9: false, requisitions: true, joiners: expected, checklists: 1,
+    // One recent case belongs to the second company, which this member's access does not cover (migration 10520).
+    module: true, master: false, v9: false, requisitions: true, joiners: expected - 1, checklists: 1,
     v9Navigation: { onboarding: true, offboarding: false, administration: false, records: true },
   });
   sqlReads.length = 0;

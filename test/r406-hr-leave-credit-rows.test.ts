@@ -23,6 +23,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { adminCtx, closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { correctClocks } from './helpers/replacement-credit-claims';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { checkIn, checkOut, requestAttendanceCorrection } from '../core/attendance';
@@ -40,9 +41,11 @@ import {
   setToilPolicy,
   ToilExtendedHoursBelowThresholdError,
   ToilOrdinaryWorkingDayError,
+  ToilCreditExpiredOnApprovalError,
   ToilSweepForbiddenError,
   type ToilPolicyInput,
 } from '../core/toil';
+import { hrGrantExpiry } from '../lib/replacement-credit-expiry';
 import { LeaveCreditDayTypeMismatchError, submitLeaveCreditRequest, type LeaveCreditRowInput } from '../core/leave-credit-request';
 import { decideReplacementLeaveRequest, ReplacementRequestDisabledError } from '../core/replacement-request';
 import { withTenant, type SessionContext } from '../db/client';
@@ -152,8 +155,22 @@ const accruals = (employmentId: string) =>
     .where(eq(schema.toilAccrual.employmentId, employmentId))
     .orderBy(asc(schema.toilAccrual.workedDate));
 
+/**
+ * 29246f3d Point 2 — HR types the window; the employee's is what attendance shows. So the two paths meet on the same rows
+ * only where the employee clocked those rows: the start is the clock-in on a non-working day, and the 14:00 shift end on
+ * the working one, whose 12:00 is therefore not a clock.
+ */
+async function clockedAs(employmentId: string, rows: LeaveCreditRowInput[]) {
+  for (const row of rows)
+    await correctClocks(employmentId, row.workedDate, {
+      ...(row.dayType === 'workday' ? {} : { in: `${row.claimStart}:00` }),
+      out: `${row.claimEnd}:00`,
+    });
+}
+
 /** Employee path end to end: submit the single-table request, then a line manager (here: admin) approves. */
 async function employeeApproved(employmentId: string, rows = ROWS) {
+  await clockedAs(employmentId, rows);
   const { requestId } = await submitLeaveCreditRequest(ctx, { employmentId, rows, reason: 'Covered the stock take', today: TODAY });
   await decideReplacementLeaveRequest(ctx, { requestId, decision: 'approved', decidedAt: APPROVED });
   return accruals(employmentId);
@@ -219,6 +236,7 @@ describe('r406 · parity — a day worked earns the same credit whoever enters i
     const viaEmployee = await hire('Asks For It');
     const viaHr = await hire('HR Enters It');
     const rest = [ROWS[0]];
+    await clockedAs(viaEmployee.employmentId, rest);
     const e = await refusal(submitLeaveCreditRequest(ctx, { employmentId: viaEmployee.employmentId, rows: rest, reason: 'x', today: TODAY }));
     const h = await refusal(grantLeaveCreditRows(ctx, { employmentId: viaHr.employmentId, rows: rest, reason: 'x', today: TODAY }));
     expect(e).toBeInstanceOf(ToilExtendedHoursBelowThresholdError);
@@ -331,7 +349,7 @@ describe('r406 · HR refusals — each writes nothing', () => {
     await grantLeaveCreditRows(ctx, { employmentId: e.employmentId, rows: [ROWS[1]], reason: 'First', today: TODAY });
     const again = await refusal(grantLeaveCreditRows(ctx, { employmentId: e.employmentId, rows: [ROWS[0], ROWS[1]], reason: 'Again', today: TODAY }));
     expect(again).toBeInstanceOf(LeaveCreditError);
-    expect(again!.message).toMatch(new RegExp(`already has a Leave Credit for ${OFF_DAY}`));
+    expect(again!.message).toMatch(new RegExp(`already has a Replacement Credit for ${OFF_DAY}`));
     const twice = await refusal(grantLeaveCreditRows(ctx, { employmentId: e.employmentId, rows: [ROWS[0], ROWS[0]], reason: 'Twice', today: TODAY }));
     expect(twice).toBeInstanceOf(LeaveCreditError);
     expect(twice!.message).toMatch(/only once/);
@@ -478,5 +496,44 @@ describe('manual leave credit dependency participants', () => {
       expect(Number(after.credits[0].daysCredited)).toBe(command === 'single' ? 1 : 0.5);
       expect(after.ledger.length).toBe(before.ledger.length + 1);
     }
+  });
+});
+
+/**
+ * 29246f3d stage 2 · owner option (a), 21 December 2026. Under Overtime Date + 1 day, a date worked last month is past
+ * its expiry on any day it is granted. HR's multi-row Add WARNS (the form) and SAVES it, recording that it did;
+ * the employee-request approval of the very same row is still REFUSED (D2), so nothing changes on that path.
+ */
+describe('29246f3d option (a): HR\'s Add saves a credit already past its expiry; approval still refuses it', () => {
+  it('HR multi-row Add grants it with the rule\'s expiry and audits expiredOnGrant; the employee-request approval refuses', async () => {
+    await setToilPolicy(adminCtx(b), policy({ expiryBasis: 'worked_date', expiryDays: 1 }));
+    const viaHr = await hire('HR Enters It Late');
+    const viaEmployee = await hire('Asks For It Late');
+    const row = ROWS.filter((r) => r.workedDate === REST_DAY);
+    const today = todayInKualaLumpur(APPROVED);
+    const expected = hrGrantExpiry({ expiryBasis: 'worked_date', expiryUnit: 'days', expiryDays: 1 }, REST_DAY, today);
+    expect(expected.expired).toBe(true); // the premise: the form would show its warning for this row
+
+    const hr = await grantLeaveCreditRows(ctx, { employmentId: viaHr.employmentId, rows: row, reason: 'Late entry', today: TODAY, approvedOn: APPROVED });
+    expect(hr.rows).toHaveLength(1);
+    const [acc] = await accruals(viaHr.employmentId);
+    // The day worked + 1, written out from the fixture date rather than recomputed by the code under test.
+    const dayAfter = new Date(Date.parse(`${REST_DAY}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    expect(acc.expiresOn).toBe(dayAfter);
+    expect(acc.expiresOn).toBe(expected.expiresOn);
+    const [ev] = await owner.db
+      .select({ payload: schema.domainEvent.payload })
+      .from(schema.domainEvent)
+      .where(and(eq(schema.domainEvent.aggregateId, acc.id), eq(schema.domainEvent.eventType, 'toil.accrued')));
+    const payload = ev.payload as Record<string, unknown>;
+    expect(payload.expiredOnGrant).toBe(true);
+    expect(payload.expiredOnGrantOn).toBe(today);
+    expect(payload.expiryBasis).toBe('worked_date');
+
+    const { requestId } = await submitLeaveCreditRequest(ctx, { employmentId: viaEmployee.employmentId, rows: row, reason: 'Late ask', today: TODAY });
+    const err = await refusal(decideReplacementLeaveRequest(ctx, { requestId, decision: 'approved', decidedAt: APPROVED }));
+    expect(err).toBeInstanceOf(ToilCreditExpiredOnApprovalError);
+    expect(err?.message).toMatch(/Reject it, or HR can add it by hand from Add Replacement Credit\.$/);
+    expect(await accruals(viaEmployee.employmentId)).toHaveLength(0);
   });
 });

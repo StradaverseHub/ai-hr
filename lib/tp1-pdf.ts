@@ -1,5 +1,5 @@
 /**
- * 7ad37961 — draw a completed LHDN TP1 (1/2026), A4 portrait, with pdf-lib (pure JS, no WASM/native, so
+ * 7ad37961 — draw a completed LHDN TP1 on the form the caller hands over (1/2026 or 1/2027), A4 portrait, with pdf-lib (pure JS, no WASM/native, so
  * no Next bundler friction). Mirrors lib/borang-a-pdf.ts and lib/borang-8a-pdf.ts, which are the house
  * pattern for a form we draw from scratch.
  *
@@ -10,7 +10,7 @@
  * claims an authority it does not have is worse than an obviously unofficial one. The provenance band at
  * the foot of the last page states it in plain words, in Malay and English.
  *
- * WHAT IS FAITHFUL, DELIBERATELY: the agency's own wording, its numbering (C1–C17, D1, Sections A–F),
+ * WHAT IS FAITHFUL, DELIBERATELY: the agency's own wording, its numbering (C1, C2, …, D1, Sections A–F),
  * its legal references, and its COLUMN ORDER — ANNUAL LIMIT (RM) · DEDUCTION [ CURRENT (RM) ·
  * ACCUMULATED (RM) ]. Those are what the form asks for and what a reader checks it against.
  *
@@ -21,7 +21,7 @@
  * plausible cap we cannot cite would put an invented statutory number on a tax document.
  *
  * ── FOUR THINGS THAT FAIL SILENTLY IF DROPPED, EACH GUARDED BELOW ──────────────────────────────────
- * 1. PAGINATION. Seventeen items with up to six sub-lines each will not fit one A4. `flow()` opens a new
+ * 1. PAGINATION. Sixteen or seventeen items with up to eight sub-lines each will not fit one A4. `flow()` opens a new
  *    page when the cursor passes the floor, and the column headings repeat at the top of each — a table
  *    whose rows continue under no headings is unreadable and no static check can see it.
  * 2. LATIN-1 FOLDING. Helvetica is WinAnsi. An em dash or a curly quote in a company name would print as
@@ -56,7 +56,7 @@ export type Tp1PdfSubItem = {
   frequency?: string | null;
 };
 
-/** One numbered item (C1–C17) or rebate line (D1) as it prints. */
+/** One numbered item (C1, C2, …) or rebate line (D1) as it prints. */
 export type Tp1PdfItem = {
   code: string;
   description: string;
@@ -70,7 +70,7 @@ export type Tp1PdfItem = {
 };
 
 export type Tp1PdfData = {
-  /** The agency's own revision string, from the pack (e.g. "PCB FORM /TP1 (1/2026)"). */
+  /** The agency's own revision string, from the pack (e.g. "MTD/TP1 FORM (1/2027)"). */
   formCode: string;
   deductionMonth: number | null;
   deductionYear: number;

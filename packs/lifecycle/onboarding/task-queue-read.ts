@@ -3,6 +3,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import { lcOnboardingCase as cases, lcOnboardingNote as notes } from '../../../db/schema';
 import type { Note } from '../../../lib/onboarding-model';
+import { onboardingCompanyCases } from './navigation-count';
 
 const canonicalUuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
@@ -28,7 +29,7 @@ export function onboardingTaskQueueBundleSql(tenantId: string, actorId: string |
   const caseIds = sql`array(select ${data}->>'id' from ${cases} where ${onboardingTaskCaseWhere(tenantId, true)}
     and jsonb_typeof(${data}->'id')='string' and ${data}->>'id' ~ '^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$')`;
   return {
-    cases: sql`(select coalesce(jsonb_agg(jsonb_build_object('revision',${cases.revision},'data',${data},'narrow',${onboardingTaskCaseWhere(tenantId, false)},
+    cases: sql`(select coalesce(jsonb_agg(jsonb_build_object('revision',${cases.revision},'data',${data},'narrow',${onboardingTaskCaseWhere(tenantId, false)},'covered',${onboardingCompanyCases},
       'updatedAt',(select updated_case.updated_at::text from ${cases} updated_case where updated_case.tenant_id=${tenantId}::uuid
         and updated_case.id=case when ${data}->>'id' ~ '^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$' then (${data}->>'id')::uuid end)) order by ${cases.id}),'[]'::jsonb)
      from ${cases} where ${onboardingTaskCaseWhere(tenantId, true)})`,
@@ -42,7 +43,7 @@ export function onboardingTaskQueueBundleSql(tenantId: string, actorId: string |
 
 export async function readOnboardingTaskQueueInputsTx(tx: Tx, tenantId: string, actor: { id: string; module: boolean }) {
   const data = cases.data;
-  const list = await tx.select({ revision: cases.revision, data }).from(cases).where(onboardingTaskCaseWhere(tenantId, actor.module)).orderBy(asc(cases.id));
+  const list = await tx.select({ revision: cases.revision, data, covered: sql<boolean>`${onboardingCompanyCases}` }).from(cases).where(onboardingTaskCaseWhere(tenantId, actor.module)).orderBy(asc(cases.id));
   const notesByCase = new Map<string, Note[]>();
   // The interpreter compares exact case JSON IDs to PostgreSQL UUID strings. A differently shaped
   // historical ID never matched a note; do not cast it or drop the case itself.

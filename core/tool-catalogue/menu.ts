@@ -11,7 +11,14 @@
  *   approvals   Approvals: an administrator or a manager, the shell's role rule (shellCanApprove, which is
  *               hasTeamAccess). The menu also shows Approvals to someone with a request assigned to them; that needs
  *               a query, so such a delegate is not offered these tools yet (fail closed);
- *   admin       the administration menus (adminOnly): isAdmin.
+ *   admin       the administration menus (adminOnly): isAdmin;
+ *   module_staff a module's staff row (P3-4), such as Recruitment (/recruitment), shown to the module's administrators and
+ *               to whoever the module finds assigned to its work (a job team, an interview, an approval step), or
+ *               On/Off Boarding's registers (/lifecycle/v9, P3-5), shown to whom its module access gives one. The rule
+ *               is the pack's, handed over with its contracts (core/tool-contract ToolStaffRow): the session-only part
+ *               decides here; the rest is one SQL expression the session joins to its one statement (./caller.ts
+ *               step 3). Without that answer (menuOffers, callerToolCandidates) such a tool is hidden: fail closed. A
+ *               contract placed here sits on its pack's staff row and nowhere else.
  *
  * An area only hides. Every call still goes through the owner's guard and row-level security as the caller.
  *
@@ -25,13 +32,15 @@
  * be a real menu row whose role rule matches the area, and every row the inventory gates behind a module must have
  * that module declared here. The place for these facts is the contract itself; until a contract can declare them,
  * these tables are their one owner. */
+import type {SQL} from 'drizzle-orm';
 import type {SessionContext} from '../../db/client';
 import {hasTeamAccess,isAdmin} from '../../lib/authz-model';
+import {packTools,toolByName} from '../tool-contract';
 
-export type MenuArea='own_record'|'team'|'approvals'|'admin';
+export type MenuArea='own_record'|'team'|'approvals'|'admin'|'module_staff';
 
-/** The menu's own role rule for each area. */
-export const MENU_AREA_RULES:Readonly<Record<MenuArea,(ctx:SessionContext)=>boolean>>=Object.freeze({
+/** The menu's own role rule for each area the session alone decides. `module_staff` is its pack's (menuOffer). */
+export const MENU_AREA_RULES:Readonly<Record<Exclude<MenuArea,'module_staff'>,(ctx:SessionContext)=>boolean>>=Object.freeze({
  own_record:(ctx:SessionContext)=>typeof ctx.personId==='string'&&ctx.personId.length>0,
  team:hasTeamAccess,
  approvals:hasTeamAccess,
@@ -51,6 +60,18 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  'payroll.start_run':'admin',
  'payroll.tax_holds':'admin',
  'payroll.unpaid_transactions':'admin',
+ // Employees: the person's own profile.
+ 'employees.own_profile_gaps':'own_record',
+ 'employees.own_profile_requests':'own_record',
+ 'employees.request_profile_change':'own_record',
+ // Employees: Approvals.
+ 'employees.profile_requests_to_decide':'approvals',
+ 'employees.reject_profile_request':'approvals',
+ // Employees: Personnel (administration).
+ 'employees.documents':'admin',
+ 'employees.update_document_details':'admin',
+ 'employees.compliance_deadlines':'admin',
+ 'employees.delete_document':'admin',
  // Attendance: the person's own requests.
  'attendance.cancel_own_request':'own_record',
  'attendance.own_requests':'own_record',
@@ -87,6 +108,20 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  // Leave: Leave configuration.
  'leave.set_team_minimum':'admin',
  'leave.team_minimums':'admin',
+ // Lifecycle: My onboarding & offboarding, which shows the person's own case and the work assigned to them (P3-1).
+ 'lifecycle.my_work':'own_record',
+ // Lifecycle: HR's registers, New Joiners and Leavers (/lifecycle/v9), the module's staff row (P3-5).
+ 'lifecycle.open_cases':'module_staff',
+ // Performance: My Performance, the person's own goals and check-ins, reached from Performance & Talent (P4-1).
+ 'performance.own_check_ins':'own_record',
+ 'performance.own_goals':'own_record',
+ // Recruitment: My referrals, which shows the person's own referrals and the jobs they may refer someone to (P3-2).
+ 'recruitment.own_referrals':'own_record',
+ 'recruitment.referral_jobs':'own_record',
+ // Recruitment: the recruiter's and hiring manager's pages, Recruitment › Approvals (P3-4).
+ 'recruitment.my_approvals':'module_staff',
+ // Rewards: Approvals, whose Rewards card lists the reviews waiting at the caller's own approval step (P4-2).
+ 'rewards.reviews_waiting':'approvals',
 });
 
 /** The menu row each registered contract is reached from: its href, exactly as the shell inventory spells it. */
@@ -113,6 +148,18 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  // Attendance: Employee Attendance, and Application History.
  'attendance.month_summary':'/attendance',
  'attendance.applications':'/attendance/application-history',
+ // Employees: Personnel › an employee › Documents.
+ 'employees.documents':'/admin/personnel',
+ 'employees.update_document_details':'/admin/personnel',
+ 'employees.delete_document':'/admin/personnel',
+ // Employees: Personnel, where each probation and passport is kept (P2-4).
+ 'employees.compliance_deadlines':'/admin/personnel',
+ // Employees: My Profile, and Approvals.
+ 'employees.own_profile_gaps':'/me',
+ 'employees.own_profile_requests':'/me',
+ 'employees.request_profile_change':'/me',
+ 'employees.profile_requests_to_decide':'/approvals',
+ 'employees.reject_profile_request':'/approvals',
  // Claims: the person's own claims, drafts and limits.
  'claims.cancel_own_request':'/claims',
  'claims.own_limits':'/claims',
@@ -121,15 +168,14 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  // Approvals.
  'claims.decide_request':'/approvals',
  'claims.requests_to_decide':'/approvals',
- // My Leave › Leave Request: the balance cards, the apply form and its preview.
+ // Leave › Mine › Leave Request: the apply form and its preview, the person's own applications, the balance cards.
  'leave.apply':'/leave',
  'leave.balance':'/leave',
+ 'leave.cancel_own_request':'/leave',
+ 'leave.edit_own_request':'/leave',
  'leave.preview_application':'/leave',
- // My Leave › Leave Request Status: the person's own requests.
- 'leave.cancel_own_request':'/leave/history',
- 'leave.edit_own_request':'/leave/history',
- 'leave.request_cancellation':'/leave/history',
- // My Leave › Leave Credit History.
+ 'leave.request_cancellation':'/leave',
+ // Leave › Mine › Replacement Credit Request.
  'leave.own_credit_history':'/leave/credit',
  // My Team.
  'leave.team_away':'/manage/my-team',
@@ -140,6 +186,20 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  // Leave configuration › Leave Settings (company rules).
  'leave.set_team_minimum':'/admin/leave-config/settings',
  'leave.team_minimums':'/admin/leave-config/settings',
+ // My onboarding & offboarding: the person's own case, and the tasks for other people's cases assigned to them.
+ 'lifecycle.my_work':'/me/lifecycle',
+ // New Joiners, the On/Off Boarding staff row: the page both registers (New Joiners, Leavers) are views of.
+ 'lifecycle.open_cases':'/lifecycle/v9',
+ // Performance & Talent: its row owns My Performance (/me/performance), which shows the person's own goals and check-ins.
+ 'performance.own_check_ins':'/performance/home',
+ 'performance.own_goals':'/performance/home',
+ // My referrals: the referral portal's jobs, and the person's own referrals (its My referrals tab).
+ 'recruitment.own_referrals':'/me/referrals',
+ 'recruitment.referral_jobs':'/me/referrals',
+ // Recruitment, the staff row: Recruitment › Approvals, the offer and requisition steps waiting for the caller.
+ 'recruitment.my_approvals':'/recruitment',
+ // Approvals: its Rewards card.
+ 'rewards.reviews_waiting':'/approvals',
 });
 
 /** The module a contract's menu row needs beyond the contract's own pack, by name. Absent: none. */
@@ -152,8 +212,28 @@ export function toolModule(name:string):string|undefined{
  return Object.prototype.hasOwnProperty.call(TOOL_MODULES,name)?TOOL_MODULES[name]:undefined;
 }
 
-/** Whether the caller's menu offers the area of the contract named `name`. False for a contract with no area. */
-export function menuOffers(ctx:SessionContext,name:string):boolean{
+/** What the caller's menu says of one contract's area: offered, hidden, or (a module's staff row its session rule does
+ * not show) offered only if `presence`, its pack's one SQL expression, answers true in the session's one statement. */
+export type MenuOffer=Readonly<{offer:'yes'}>|Readonly<{offer:'no'}>|Readonly<{offer:'presence';pack:string;presence:SQL}>;
+const YES:MenuOffer=Object.freeze<MenuOffer>({offer:'yes'}),NO:MenuOffer=Object.freeze<MenuOffer>({offer:'no'});
+
+/** The menu's answer for one contract. A contract with no area is hidden; so is a `module_staff` contract whose pack
+ * handed over no staff row, or whose menu row is not that row. */
+export function menuOffer(ctx:SessionContext,contract:Readonly<{name:string;pack:string}>):MenuOffer{
+ const name=contract.name;
  const area=Object.prototype.hasOwnProperty.call(TOOL_MENU_AREAS,name)?TOOL_MENU_AREAS[name]:undefined;
- return area!==undefined&&MENU_AREA_RULES[area](ctx)===true;
+ if(area===undefined)return NO;
+ if(area!=='module_staff')return MENU_AREA_RULES[area](ctx)===true?YES:NO;
+ const row=packTools(contract.pack)?.staffRow;
+ if(!row||TOOL_MENU_ENTRIES[name]!==row.href)return NO;
+ if(row.shown(ctx)===true)return YES;
+ const presence=row.presence(ctx);
+ return presence?Object.freeze<MenuOffer>({offer:'presence',pack:contract.pack,presence}):NO;
+}
+
+/** Whether the caller's menu offers the area of the contract named `name`, from the session alone (no query). False for
+ * a contract with no area, and for a staff-row contract whose row only its presence statement would show. */
+export function menuOffers(ctx:SessionContext,name:string):boolean{
+ const contract=toolByName(name);
+ return contract!==undefined&&menuOffer(ctx,contract).offer==='yes';
 }

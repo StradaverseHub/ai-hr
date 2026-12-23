@@ -40,13 +40,13 @@ import type { Tp1FormAction, Tp1FormState } from '@/lib/tp1-form-state';
  *
  * ── AND THE LIMIT THAT BITES IS NOT ALWAYS THE BOX'S OWN ────────────────────────────────────────────
  * The catalogue has four shapes and the server checks all of them, so the screen has to as well:
- *   · an item with one box and an annual limit (C2, C7…C10, C12…C15, C17) — the box's ceiling is the
+ *   · an item with one box and an annual limit (C2, and most of C7 onwards) — the box's ceiling is the
  *     item's own remaining;
  *   · an item with lettered boxes under a GROUP limit, some boxes also carrying their own printed cap
- *     (C1, C3, C4, C11) — a box may go no higher than the SMALLER of its own remaining and what the
+ *     (C1, C3, C4, voluntary EPF and life insurance) — a box may go no higher than the SMALLER of its own remaining and what the
  *     group has left after the other boxes on the item. That is why this island is per ITEM and not per
  *     box: the ceiling of C5(b) depends on what is sitting in C5(a), which no server render can know;
- *   · `perSubLimit` (C16) — two independent claims with their own limits and no group at all;
+ *   · `perSubLimit` (home loan interest) — two independent claims with their own limits and no group at all;
  *   · `limit: null` (Section D, and the un-capped lettered lines) — NOT CLAMPED AND NOT BLOCKED. ADR-0008:
  *     the agency's form prints no figure there, so neither do we, and nothing may invent one.
  *
@@ -121,9 +121,16 @@ export type Tp1AmountBox = {
   already: number;
   /** A frequency rule the form states in words, as its catalogue key. Captured, printed, not enforced. */
   frequency: string | null;
+  /** 07fa93d7 — what is different from the form before this one, in the reader's words. */
+  tag?: string | null;
   /** The saved figure at 2dp, or '' when nothing is keyed. */
   value: string;
 };
+
+/** 07fa93d7 — a small label beside a line that is new, changed or renumbered on the first year of a new form. */
+export function Tp1ChangeTag({ children }: { children: React.ReactNode }) {
+  return <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{children}</span>;
+}
 
 /** Which ceiling bit, and the three figures that explain it. */
 type Bite = { cap: number; kind: 'line' | 'item'; label: string; limit: number; already: number };
@@ -136,14 +143,15 @@ export function Tp1ItemBoxes({
   perSubLimit,
   boxes,
 }: {
-  group: 'items' | 'rebates';
-  /** The catalogue item code — `c1`…`c17`, `d1`. */
+  /** The message group with this form's wording: `items` (2026), `items2027`, `rebates`. */
+  group: string;
+  /** The catalogue item code — `c1`, `c2`, …, `d1`. */
   code: string;
   /** The item's ANNUAL LIMIT column, or null when the form prints none. */
   limit: number | null;
   /** What is already approved this assessment year against the ITEM. */
   already: number;
-  /** C16: each band is its own claim with its own limit, so the item has no group ceiling. */
+  /** Home loan interest: each band is its own claim with its own limit, so the item has no group ceiling. */
   perSubLimit: boolean;
   boxes: Tp1AmountBox[];
 }) {
@@ -279,7 +287,7 @@ export function Tp1ItemBoxes({
 
   return (
     <>
-      {/* A group limit belongs to the ITEM; a `perSubLimit` item (C16) has none and each band carries its
+      {/* A group limit belongs to the ITEM; a `perSubLimit` item (home loan interest) has none and each band carries its
           own — so the item-level strip is skipped there rather than printing a "—". */}
       {!perSubLimit && strip(limit, already)}
       <div className="mt-1 space-y-2">
@@ -287,6 +295,7 @@ export function Tp1ItemBoxes({
           <div key={box.name} className="rounded-md border border-border/60 px-3 py-2">
             <p className="text-xs">
               <span className="font-medium">({box.sub})</span> {t(`${group}.${code}.sub.${box.sub}`)}
+              {box.tag ? <Tp1ChangeTag>{box.tag}</Tp1ChangeTag> : null}
             </p>
             {box.frequency && (
               <p className="mt-0.5 text-xs italic text-muted-foreground">{t(`frequency.${box.frequency}`)}</p>

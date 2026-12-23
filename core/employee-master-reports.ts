@@ -13,6 +13,7 @@ import { masterSpecFields, runEmployeeMasterProjection, validateEmployeeMasterDe
 import { masterReportFieldsTx, MasterReportAccessError } from './employee-master-access';
 import {withAccessDisplayRead} from './access-configuration-lock';
 import { employeeMasterSubjectsTx } from './employee-master-projection';
+import { actorDisplayNamesTx } from './actor-display-names';
 
 export type MasterTemplate={id:string;name:string;description:string;ownerUserId:string|null;ownerName:string|null;shared:boolean;sharedRoleIds:string[];version:number;lastRunAt:string|null;scheduleEnabled:boolean;updatedAt:string;spec:EmployeeMasterSpec;canEdit:boolean};
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -60,9 +61,11 @@ async function readTemplateDefinitionTx(tx:Tx,ctx:SessionContext,scopeIds:readon
 }
 async function projectTemplateTx(tx:Tx,ctx:SessionContext,{row,spec}:Awaited<ReturnType<typeof readTemplateDefinitionTx>>):Promise<MasterTemplate>{
   const [admin]=await tx.execute(sql`select app.is_admin() as admin`) as unknown as {admin:boolean}[];
-  const names=await tx.execute(sql`select p.full_name as name from app_user u left join person p on p.id=u.person_id where u.id=${row.createdByUserId}::uuid`) as unknown as {name:string|null}[];
+  // 0bf0b3f9 D3 option A: the report owner is named through app.actor_display_names, not a person join under row
+  // security, so a company-scoped administrator opening a shared report still sees who created it.
+  const ownerNames=await actorDisplayNamesTx(tx,[row.createdByUserId]);
   const [schedule]=await tx.select({enabled:customReportSchedule.enabled}).from(customReportSchedule).where(eq(customReportSchedule.reportId,row.id)).limit(1);
-  return {id:row.id,name:row.name,description:row.description,ownerUserId:row.createdByUserId,ownerName:names[0]?.name??null,shared:row.shared,sharedRoleIds:row.sharedRoleIds,version:row.version,lastRunAt:row.lastRunAt?.toISOString()??null,scheduleEnabled:schedule?.enabled??false,updatedAt:row.updatedAt.toISOString(),spec,canEdit:row.createdByUserId===ctx.userId||!!admin?.admin};
+  return {id:row.id,name:row.name,description:row.description,ownerUserId:row.createdByUserId,ownerName:row.createdByUserId?ownerNames.get(row.createdByUserId.toLowerCase())??null:null,shared:row.shared,sharedRoleIds:row.sharedRoleIds,version:row.version,lastRunAt:row.lastRunAt?.toISOString()??null,scheduleEnabled:schedule?.enabled??false,updatedAt:row.updatedAt.toISOString(),spec,canEdit:row.createdByUserId===ctx.userId||!!admin?.admin};
 }
 async function templateTx(tx:Tx,ctx:SessionContext,scopeIds:readonly string[],id:string,purpose:'definition'|'execution'):Promise<MasterTemplate>{
   return projectTemplateTx(tx,ctx,await readTemplateDefinitionTx(tx,ctx,scopeIds,id,purpose));

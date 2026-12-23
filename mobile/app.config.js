@@ -54,6 +54,21 @@ function googleServicesFile(androidPackage) {
   return path;
 }
 
+// Both pages open in the phone's browser and their addresses are fixed in the binary, so a wrong one needs a new build.
+function publicPage(name, page) {
+  const value = required(name);
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`Set ${name} to the public HTTPS ${page}.`);
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) {
+    throw new Error(`The store ${page} requires a public HTTPS URL without credentials.`);
+  }
+  return url.href;
+}
+
 module.exports = ({ config }) => {
   if (process.env.EXPO_PUBLIC_AIHR_STORE_BUILD !== '1') return config;
 
@@ -71,15 +86,8 @@ module.exports = ({ config }) => {
     throw new Error('Set valid iOS build and Android version numbers for the store records.');
   }
 
-  let privacyPolicy;
-  try {
-    privacyPolicy = new URL(required('AIHR_STORE_PRIVACY_URL'));
-  } catch {
-    throw new Error('Set AIHR_STORE_PRIVACY_URL to the public HTTPS privacy policy.');
-  }
-  if (privacyPolicy.protocol !== 'https:' || privacyPolicy.username || privacyPolicy.password) {
-    throw new Error('The store privacy policy requires a public HTTPS URL without credentials.');
-  }
+  const privacyUrl = publicPage('AIHR_STORE_PRIVACY_URL', 'privacy policy');
+  const deletionUrl = publicPage('AIHR_STORE_DELETION_URL', 'account deletion page');
 
   return {
     ...config,
@@ -101,7 +109,7 @@ module.exports = ({ config }) => {
     },
     extra: {
       ...config.extra,
-      storeRelease: { workplaceTrust: workplaceTrust(), privacyUrl: privacyPolicy.href },
+      storeRelease: { workplaceTrust: workplaceTrust(), privacyUrl, deletionUrl },
     },
   };
 };

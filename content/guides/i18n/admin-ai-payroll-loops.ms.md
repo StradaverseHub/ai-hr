@@ -33,3 +33,5 @@ Pentadbir kumpulan menghidupkannya bagi setiap syarikat dalam [Tetapan kitaran g
 ## Pasukan Gaji
 
 [Pasukan](/control-tower/teams), di bawah Operasi dalam Pusat AI, menunjukkan Pasukan Gaji yang menjalankan tiga gelung ini: kedudukan setiap peringkat bulan bagi setiap syarikat, ahli pasukan dan tugas mereka, dan sejauh mana pasukan boleh bertindak sendiri. Setiap perubahan masih menunggu seseorang.
+
+[Kecekapan](/control-tower/teams/efficiency) menunjukkan orang dalam pasukan, sebagai satu kumpulan, di sebelah ejennya pada jenis kerja yang sama. Hanya orang yang mempunyai kebenaran Wawasan tenaga kerja boleh melihatnya; pentadbir boleh memberikannya di Security Center › Peranan.

@@ -67,3 +67,7 @@ Any One, Everyone and Sequential rules and level advancement are the existing ow
 application by any routing version. Visibility is not widened: the decision still needs the caller's existing
 calculation visibility for a final effect. The other pre-existing non-self Attendance writers (Individual Attendance,
 unclocked-work attestation, offline claim review, Assistant) are unchanged by this amendment.
+
+## Amendment — a stand-in's leave decision is final, 22 December 2026
+
+Owner-approved: a stand-in gives the final approval on a leave request, and sees and decides the leave cancellations that wait for the person they stand in for. Decision 8 stands: the cover itself grants no visibility. The employee becomes readable for the deciding transaction only, through the one-time window of migration 10480. See [the decision record](2026-12-22-leave-stand-in-final-decision.md).

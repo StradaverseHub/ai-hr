@@ -5,7 +5,7 @@
  * sample's fictional rows pass the form's own checks. No database.
  */
 import { describe, expect, it } from 'vitest';
-import { prepareTp3, TP3_MAX_EMPLOYERS, TP3_SECTION_C, TP3_SECTION_D, TP3_TEXT_LIMITS, Tp3Error } from '../core/tp3';
+import { prepareTp3, tp3CatalogueFor, TP3_TEXT_LIMITS, Tp3Error } from '../core/tp3';
 import { MY_TP1_2026_ITEMS, MY_TP3_2026_SECTION_C } from '../localization/my/statutory-tables';
 import {
   parseTp3Amount, readTp3ImportRow, resolveTp3ImportHeader, tp3BoxToken, tp3HeadingToken, tp3ImportColumns, tp3ImportHeading,
@@ -15,7 +15,8 @@ import { buildTp3ImportWorkbook, type Tp3WorkbookCopy } from '../lib/tp3-import-
 import { parseCsv } from '../lib/csv';
 import { workbookToCsvText } from '../lib/spreadsheet';
 
-const catalogue: Tp3ImportCatalogue = { sectionC: TP3_SECTION_C, sectionD: TP3_SECTION_D, maxEmployers: TP3_MAX_EMPLOYERS, textLimits: TP3_TEXT_LIMITS };
+const { sectionC: TP3_SECTION_C, sectionD: TP3_SECTION_D, maxEmployers: TP3_MAX_EMPLOYERS } = tp3CatalogueFor(2026);
+const catalogue: Tp3ImportCatalogue = { ...tp3CatalogueFor(2026), textLimits: TP3_TEXT_LIMITS };
 const columns = tp3ImportColumns(catalogue);
 const copy = (wording: (token: string) => string): Tp3WorkbookCopy => ({
   sheetImport: 'TP3 Import', sheetInstructions: 'Instructions', sheetEmployees: 'Employees',
@@ -101,7 +102,7 @@ describe('5084d02e Form TP3 import columns', () => {
     if (!('byIndex' in sampleColumns)) throw new Error('sample header unreadable');
     expect(sampleRows.length).toBeGreaterThanOrEqual(3);
     for (const cells of sampleRows) {
-      const read = readTp3ImportRow(cells, sampleColumns.byIndex, TP3_MAX_EMPLOYERS);
+      const read = readTp3ImportRow(cells, sampleColumns.byIndex, catalogue);
       expect(read.problem).toBeNull();
       expect(() => prepareTp3({ ...read.input!, personId: 'fictional' })).not.toThrow();
     }

@@ -2,7 +2,8 @@ import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
-import { isAdmin } from '@/lib/authz';
+import { isAdmin, isGroupAdmin } from '@/lib/authz';
+import { administeredEmploymentIds } from '@/core/approvals';
 import {
   myEmployment,
   plannedAbsences,
@@ -139,6 +140,11 @@ export default async function TeamLeaveTrackerPage({
     ]),
   ];
   const hasDirectReports = (reportingLines?.reports.length ?? 0) > 0;
+  // An HR role cancels leave only in the companies it was given for: a manager who is HR of another company is offered
+  // no HR cancel on their own team here. Null: every person on this calendar.
+  const reports = reportingLines?.reports ?? [];
+  const administeredReports = admin && !isGroupAdmin(s) ? await administeredEmploymentIds(s, reports.map((r) => r.employmentId)) : null;
+  const adminCancelPersonIds = administeredReports && reports.filter((r) => administeredReports.has(r.employmentId)).map((r) => r.personId);
 
   // Partial Leave Cancellation from the calendar (ADR-0065): pass MYT "today" so each approved row's
   // cancellable candidate dates match the Leave page / service cut-off exactly (strictly-after-MYT).
@@ -170,6 +176,7 @@ export default async function TeamLeaveTrackerPage({
         // that capability — an administrator reaches this branch on no path, and the affordance's two
         // surviving homes are Employee Leave Record and this grid for the managers who still see it.
         viewerIsAdmin={admin}
+        adminCancelPersonIds={adminCancelPersonIds}
         adminCancelAction={adminCancelLeaveAction}
         // Edit/cancel-by-status (item c9a19e34): the viewer self-withdraws their own PENDING leave directly
         // from the calendar; the SAME action the Leave page posts (re-asserts subject-only + pending).

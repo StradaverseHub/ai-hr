@@ -40,6 +40,7 @@ import type {ImportActor} from '../lib/import-reference';
  */
 import { randomUUID } from 'node:crypto';
 import {runTaxSkippedSql, taxHeldRowsTx, type TaxHeldEmployeeRow} from './payroll-tax-holds';
+import {overtimeLimitRefusalOf, type OvertimeLimitRefusal, type OvertimeMonthlyLimitEvidence} from '../lib/overtime-monthly-limit';
 import {readPayrollOvertimePatternCashTx, OvertimePayrollError, type OvertimePayrollErrorCode} from './payroll-overtime-pattern';
 import {OvertimeOwnerError} from '../packs/attendance/service';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, lte, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
@@ -1232,11 +1233,28 @@ export async function latestProcessedPayslipPeriodTx(tx: Tx, p: ProcessedPayslip
     (select max(${payrollBatch.payPeriod}) from ${payrollBatch} where ${inArray(payrollBatch.companyId, p.companyIds)}) as "newest"`);
   const live = row?.live ?? null, newest = row?.newest ?? null;
   if (newest == null || (live != null && live >= newest)) return live;
-  const retained = await informationPayslipDocuments(tx, {
-    ...p, cycle: p.payrollCycleId ? undefined : cleanRunType(p.cycle), intendedCycle: true, limit: 1,
-  });
-  const periods = [live, ...retained.map((doc) => informationDocumentRow(doc).payPeriod)];
-  return periods.filter((period): period is string => !!period).sort().at(-1) ?? null;
+  // Only a month newer than the live answer can change it. Each such month is asked newest first with its year and
+  // month, so the document function builds one month's documents, and the first month with one wins. Before this the
+  // whole scope's documents were built to keep one: one batch imported with a mistyped far-future month made every
+  // History open build them all (about 17 s for a group administrator).
+  const cycle = p.payrollCycleId ? undefined : cleanRunType(p.cycle), companies = [...new Set(p.companyIds)];
+  let retained: string | null = null;
+  for (let offset = 0; offset < companies.length; offset += 100) {
+    const chunk = sql`array[${sql.join(companies.slice(offset, offset + 100).map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]`;
+    // The candidate months are materialized newest first, and the scan stops at the first month with a document.
+    const [hit]: { pay_period: string }[] = await tx.execute<{ pay_period: string }>(sql`with "month" as materialized (
+      select distinct ${payrollBatch.payPeriod} as "pay_period" from ${payrollBatch}
+      where ${payrollBatch.companyId} = any(${chunk}) and ${periodFilter(p.year, p.month) ?? sql`true`}
+        and ${payrollBatch.payPeriod} > ${retained ?? live ?? ''}
+      order by 1 desc)
+     select "month"."pay_period" from "month"
+     where exists(select 1 from app.information_payslip_documents(${chunk}, left("month"."pay_period", 4)::integer,
+       substring("month"."pay_period", 6, 2)::integer, ${cycle ?? null}::text, ${p.employmentId ?? null}::uuid, true) as d(document)
+       ${p.payrollCycleId ? sql`where d.document->'batch'->>'payroll_cycle_id' = ${p.payrollCycleId}` : sql``})
+     limit 1`);
+    if (hit?.pay_period) retained = hit.pay_period;
+  }
+  return retained ?? live;
 }
 
 export function listProcessedPayslipsAcross(
@@ -2839,7 +2857,7 @@ export type PendingOvertimeCashEvidence = {
 };
 export type PendingOvertimeReview =
   | {status: 'available'; lineCount: number}
-  | {status: 'unavailable'; code: OvertimePayrollErrorCode | OvertimeOwnerError['code']};
+  | {status: 'unavailable'; code: OvertimePayrollErrorCode | OvertimeOwnerError['code']; /** e51a0471 — a refusal about the monthly overtime limit, with the pay item it names. */ limit?: OvertimeLimitRefusal};
 
 export type PendingMoneyLine = {
   employmentId: string;
@@ -2874,6 +2892,8 @@ export type PendingBatchMoney = {
    */
   inertRows: number;
   formulaOvertimeReview?: PendingOvertimeReview;
+  /** e51a0471 — employees with overtime above their Schedule Group's monthly limit, and how it was split. Absent when nobody has. */
+  overtimeLimits?: {employmentId: string; employeeName: string; employeeCode: string | null; limit: OvertimeMonthlyLimitEvidence}[];
 };
 
 /** The nine doors that can carry a line, in the order the card renders them. */
@@ -2977,6 +2997,7 @@ export function pendingBatchMoneyTx(tx: Tx, ctx: SessionContext, p: { batchId: s
     // The existing financial consumer verifies source freshness, approval, mapping and exact evidence.
     // Expected refusal is visible, never disguised as an empty/basic-only run. Unexpected SQL/errors escape.
     let formulaOvertimeReview: PendingOvertimeReview;
+    let overtimeLimits: PendingBatchMoney['overtimeLimits'];
     try {
       const cash = await readPayrollOvertimePatternCashTx(tx, ctx, p);
       const ids = [...cash.byEmployment.keys()].filter(id=>!selected||selected.has(id));
@@ -2995,9 +3016,15 @@ export function pendingBatchMoneyTx(tx: Tx, ctx: SessionContext, p: { batchId: s
       });
       lines.push(...formulaLines);
       formulaOvertimeReview = {status: 'available', lineCount: formulaLines.length};
+      const above = [...cash.monthlyLimits ?? []].flatMap(([employmentId, limit]) => {
+        const who = byId.get(employmentId);
+        return who && limit.above.numerator !== '0' ? [{...who, limit}] : [];
+      });
+      if (above.length) overtimeLimits = above.sort((a, b) => a.employeeName.localeCompare(b.employeeName));
     } catch (error) {
       if (!(error instanceof OvertimePayrollError) && !(error instanceof OvertimeOwnerError)) throw error;
-      formulaOvertimeReview = {status: 'unavailable', code: error.code};
+      const limit = overtimeLimitRefusalOf(error);
+      formulaOvertimeReview = {status: 'unavailable', code: error.code, ...(limit ? {limit} : {})};
     }
 
     // ── payroll_input: six doors on one row (7-12). Deductions are pushed NEGATIVE. ──
@@ -3181,6 +3208,7 @@ export function pendingBatchMoneyTx(tx: Tx, ctx: SessionContext, p: { batchId: s
       deductions: round2(lines.filter((l) => l.amount < 0).reduce((n, l) => n + l.amount, 0)),
       inertRows,
       formulaOvertimeReview,
+      ...(overtimeLimits ? {overtimeLimits} : {}),
     };
   })();
 }

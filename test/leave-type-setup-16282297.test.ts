@@ -137,7 +137,8 @@ async function hire(name: string, departmentId: string) {
 /** "+ Add New Leave", as the category's dialog posts it; returns the new type's id from the address it lands on. */
 async function addNewLeave(name: string): Promise<{ id: string; code: string; landed: URL }> {
   const code = `FIC_${tag().toUpperCase()}`;
-  const landed = await landing(() => createLeaveTypeAction(fd({ code, name, paid: 'on', category: 'extended', description: '' })));
+  // a32e894e Stage 1 — what the one Add dialog posts: no category, no Description, Paid as a hidden "on".
+  const landed = await landing(() => createLeaveTypeAction(fd({ code, name, paid: 'on' })));
   expect(landed.searchParams.get('error'), 'the add was refused').toBeNull();
   return { id: landed.searchParams.get('setup') ?? '', code, landed };
 }
@@ -221,13 +222,15 @@ describe('A · Step 1, Basic Leave Info', () => {
             ['visual', '1'],
             ['name', name],
             ['code', code],
-            ['description', 'Two days a year for fictional community work.'],
+            // a32e894e Stage 1 — Description left the step (a stored description is kept).
             ['icon', ''],
             ['color', ''],
           ],
         },
         { kind: 'type', entries: [['id', id], ['name', name], ['yearCycle', '1'], ['yearCycleValue', 'c2c']] },
         { kind: 'type', entries: [['id', id], ['name', name], ['payrollImpact', '1'], ['sendToPayroll', 'on']] },
+        // a32e894e Stage 1 — Paid is the "Unpaid leave" box with its own marker (ticked here).
+        { kind: 'type', entries: [['id', id], ['name', name], ['paidSetting', '1'], ['unpaid', 'on']] },
       ],
     });
     expect(res).toMatchObject({ ok: true });
@@ -238,7 +241,6 @@ describe('A · Step 1, Basic Leave Info', () => {
       name,
       code,
       paid: false,
-      description: 'Two days a year for fictional community work.',
       yearCycleOverride: 'c2c',
       sendToPayroll: true,
     });
@@ -361,7 +363,7 @@ describe('C · Step 3, Review and Complete', () => {
     expect(done.searchParams.get('setup')).toBeNull();
     expect(done.searchParams.get('error')).toBeNull();
     expect(done.searchParams.get('toast')).toContain('admin.leaveTypeSetup.completed');
-    expect(done.hash).toBe(`#type-${id}`);
+    expect(done.searchParams.get('leaveType')).toBe(id);
   });
 
   it('a tier without days is a problem; the default table holding nobody is not', async () => {

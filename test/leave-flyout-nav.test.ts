@@ -131,12 +131,17 @@ const ADDED_SINCE: readonly { href: string; labelKey: string }[] = [
   // f03e1456 — Leave Reasons, a Leave > Settings card (LEAVE_SETTINGS_KEYS) after Special Setting, so the rail shows it
   // under the Settings row.
   { href: '/admin/leave-config/reasons', labelKey: 'leaveReasons' },
+  // 75bdb706 — Replacement Credit Configuration, a Leave > Settings card (LEAVE_SETTINGS_KEYS) after Leave Reasons. It
+  // was the Rules tab of the Leave Credit row; the address did not move.
+  { href: '/admin/leave-config/leave-credit/rules', labelKey: 'replacementCreditConfig' },
   // 73772a36 — Leave Management, appended after Leave Reasons. Revision 3 took it out of LEAVE_SETTINGS_KEYS: it is
   // a Leave > HR rail row, directly after Employee Leave Inquiry (the Settings-key rows around it leave the rail).
   { href: '/admin/leave-config/leave-management', labelKey: 'leaveManagement' },
   // 67ecc50f — Leave Data Import, MOVED here from ADDED_AFTER_ADJUSTMENTS: it is now the LAST Leave > Settings card
   // (LEAVE_SETTINGS_KEYS), so it left the HR group and every existing Settings card keeps its place ahead of it.
   { href: '/admin/leave-config/data-import', labelKey: 'leaveDataImport' },
+  // 623cd002 — Import Carry Forward, its own Leave > Settings card again, directly after Import Leave History.
+  { href: '/admin/leave-config/bf-import', labelKey: 'leaveBfImport' },
 ] as const;
 
 /**
@@ -177,7 +182,7 @@ const ADDED_AFTER_GENERATE: readonly { href: string; labelKey: string }[] = [
  * 3fb1a611 (r299) — A ROW ADDED IMMEDIATELY AFTER LEAVE ADJUSTMENTS, and the place is the point once more.
  *
  * Leave Credit is where Replacement Leave balances change now — every credit earned, added by HR, used,
- * reversed or expired, plus the Rules tab that took the replacement-leave policy off Company rules. Leave
+ * reversed or expired (75bdb706: its Rules tab is a Leave > Settings card, in ADDED_SINCE above). Leave
  * Adjustments refuses the Replacement Leave type and points here, so the two are neighbours. Named in its own
  * list with its own insertion point, for the reason the two lists above give. It is the one row of this node
  * gated on a module (`toil`): components/sidebar.tsx maps it by hand, pinned in test/r299-leave-credit-screens.
@@ -293,6 +298,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
         '/admin/leave-config/special-setting': 'leaveConfig',
         // f03e1456 — Leave Reasons is on `leaveConfig` like every Leave Settings page (configuration, requireAdmin).
         '/admin/leave-config/reasons': 'leaveConfig',
+        // 75bdb706 — Replacement Credit Configuration keeps the column its page has always been on.
+        '/admin/leave-config/leave-credit/rules': 'leaveConfig',
         // 73772a36 — Leave Management is its own Function Access row, guarded like Employee Leave Inquiry
         // (`scopedAdmin`): it reads the same employees through the same inquiry snapshot.
         '/admin/leave-config/leave-management': 'leaveManagement',
@@ -300,7 +307,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
       // screenKey of its own would invent a permission NOBODY HAS BEEN GRANTED and split one area's
       // access in two: anyone who could open Leave Balance Import could already load balance movements,
       // which is a strictly wider power than stating an opening figure.
-
+      // 623cd002 — and it is a card of its own again (Import Carry Forward), still on `leaveConfig`.
+      '/admin/leave-config/bf-import': 'leaveConfig',
     };
     for (const child of DESTINATIONS.children) {
       expect(exists(routeFile(child.href)), `${child.href} has no route file`).toBe(true);
@@ -361,7 +369,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     expect(group, 'every Leave Config row is a group; this one must be too').toBeTruthy();
     expect(group.items.map((i) => i.href)).toEqual([BALANCE_HEALTH_ROW.href]);
     // 9fc1a7ab — Leave Configuration has four tabs now; still none of them is Balance Health.
-    expect(LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveEntitlements')!.items).toHaveLength(4);
+    // a32e894e Stage 1 — five, with Payroll Impact.
+    expect(LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveEntitlements')!.items).toHaveLength(5);
     expect(DESTINATIONS.children.find((c) => c.labelKey === 'leaveEntitlements')!.ownedSubpaths).not.toContain(
       BALANCE_HEALTH_ROW.href,
     );
@@ -434,13 +443,15 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // `ownedSubpaths` for it — which is the right answer and is derived, not written down here.
     const SUB_SCREENS: Record<string, string[]> = {
       leaveAdjustments: [LEAVE_CONFIG_RECORDS_HREF],
-      leaveDataImport: ['/admin/leave-config/history-import', '/admin/leave-config/bf-import'],
+      // 623cd002 — bf-import is Import Carry Forward's own row again.
+      leaveDataImport: ['/admin/leave-config/history-import'],
     };
     const MAPLESS_ROWS: Record<string, string[]> = { employeeLeaveInquiry: ['/leave/employee-records'] };
     for (const group of LEAVE_CONFIG_MAP) {
       const row = DESTINATIONS.children.find((c) => c.labelKey === group.navKey)!;
       expect(row, `${group.navKey} has no fly-out row`).toBeTruthy();
-      const tabs = group.items.slice(1).map((i) => i.href);
+      // a32e894e Stage 1 — a tab that is a VIEW of another tab's page (`?view=payroll`) adds no path to own.
+      const tabs = group.items.slice(1).map((i) => i.href).filter((h) => !h.includes('?'));
       expect(row.ownedSubpaths ?? [], `${group.navKey} ownedSubpaths must be exactly its other tabs (plus its named sub-screen)`).toEqual([
         ...tabs,
         ...(SUB_SCREENS[group.navKey] ?? []),
@@ -457,7 +468,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // (2 → 3 at r269), and the sidebar consults them all (components/sidebar.tsx).
     // 3fb1a611 (r299) — 3 → 4: Leave Credit owns its Rules tab.
     // r378 adds the consolidated importer owner for both legacy bookmark paths.
-    expect(DESTINATIONS.children.filter((c) => (c.ownedSubpaths ?? []).length > 0)).toHaveLength(5);
+    // 75bdb706 — 5 → 4: Leave Credit owns no tab; its rules are a Settings card with a row of their own.
+    expect(DESTINATIONS.children.filter((c) => (c.ownedSubpaths ?? []).length > 0)).toHaveLength(4);
     const sidebar = read('components/sidebar.tsx');
     expect(sidebar).toContain('const childPaths = (c: { href: string; ownedSubpaths?: string[] }) => [c.href, ...(c.ownedSubpaths ?? [])];');
     expect(sidebar).toContain('isParentActive(pathname, children.flatMap(childPaths))');
@@ -507,7 +519,7 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
    * leave lib/permissions.ts without test/function-access.test.ts reddening in either direction; and the
    * label key retires WITH the row instead of lingering as an orphan.
    */
-  it('/admin/leave/replacement survives as an UNGUARDED redirect stub to Leave Credit’s Rules tab', () => {
+  it('/admin/leave/replacement survives as an UNGUARDED redirect stub to Replacement Credit Configuration', () => {
     // a6fe37fc Round 5. Same contract as the two stubs above: the bookmark lands, the stub carries no
     // page guard, and the route left lib/permissions.ts in the same commit.
     // 3fb1a611 (r299) — UPDATED, NOT LOOSENED: the replacement-leave policy left Company rules for Leave Config ›
@@ -561,19 +573,23 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // 73772a36 — UPDATED, NOT LOOSENED: Leave Management is appended below Special Setting and names itself here.
     // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import is appended below Leave Management and names itself here.
     // f03e1456 — UPDATED, NOT LOOSENED: Leave Reasons is inserted between Special Setting and Leave Management.
-    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-6)).toEqual([
+    // 623cd002 — UPDATED, NOT LOOSENED: Import Carry Forward is appended below Import Leave History and names itself here.
+    // 75bdb706 — UPDATED, NOT LOOSENED: Replacement Credit Configuration is inserted between Leave Reasons and Leave Management.
+    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-8)).toEqual([
       'leaveCompanyRules',
       'employeeLeaveInquiry',
       'leaveSpecialSetting',
       'leaveReasons',
+      'replacementCreditConfig',
       'leaveManagement',
       'leaveDataImport',
+      'leaveBfImport',
     ]);
-    expect(DESTINATIONS.children.at(-1)!.href).toBe('/admin/leave-config/data-import');
+    expect(DESTINATIONS.children.at(-1)!.href).toBe('/admin/leave-config/bf-import');
     // Company rules is still the last of the rows the a6fe37fc cutover left, which is what that round
     // promised: the only config row below it is the one r281 named above.
     const CONFIG_ROWS = DESTINATIONS.children.filter((c) => c.href.startsWith('/admin/leave-config/'));
-    expect(CONFIG_ROWS.at(-5)!.href).toBe('/admin/leave-config/company-rules');
+    expect(CONFIG_ROWS.at(-7)!.href).toBe('/admin/leave-config/company-rules');
     expect(read('packs/leave/index.ts')).not.toContain("labelKey: 'leaveAudit'");
   });
 
@@ -696,8 +712,9 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // r389 (bc3e203d) — UPDATED, NOT LOOSENED: My Leave › Leave Credit History joined the self-service node
     // at /leave/credit. It is still a self-service row (no adminOnly / managerUp, asserted above); the paid
     // `toil` module gates it in the sidebar, which test/r299-leave-credit-screens.test.ts pins.
-    // r404 adds core Leave Details; approved 2634fa7a inserts Credit Details immediately before it.
-    expect(main[0].children.map((l) => l.href)).toEqual(['/leave', '/leave/history', '/leave/credit', '/leave/credit-details', '/leave/details']);
+    // r404 adds core Leave Details. c507f512 takes out Leave Request Status and Replacement Credit Details, whose
+    // screens are part of the first two rows now.
+    expect(main[0].children.map((l) => l.href)).toEqual(['/leave', '/leave/credit', '/leave/details']);
     expect(main[0].children.every((l) => l.exactHref)).toBe(true);
     expect(leavePack.navLinks!.some((l) => l.group === 'admin'), 'the flat admin row is replaced by the node').toBe(false);
   });

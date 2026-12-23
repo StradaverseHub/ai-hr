@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { updateLeaveType } from '../core/admin';
@@ -127,6 +128,7 @@ describe('Leave Credit history — derived, classified, and the running total is
     for (const d of [2, 3, 4, 5, 6]) await setRestDay(adminCtx(b), { employmentId: emp.employmentId, shiftDate: worked(d) });
 
     // 1 · earned through a request, approved by the manager
+    await recordWorkedHours(adminCtx(b), emp.employmentId, [{ workedDate: worked(2), days: 1 }]);
     const { requestId } = await submitReplacementLeaveRequest(subCtx, {
       employmentId: emp.employmentId,
       unit: 'day',
@@ -301,7 +303,7 @@ describe('Leave Adjustments refuses the Replacement Leave type (gap 8)', () => {
         employmentIds: [emp.employmentId],
       });
       await expect(attempt).rejects.toBeInstanceOf(LeaveAdjustmentError);
-      await expect(attempt).rejects.toThrow(/Leave Credit/);
+      await expect(attempt).rejects.toThrow(/Replacement Credit/);
     }
     const after = await owner.db.select({ id: schema.leaveLedger.id }).from(schema.leaveLedger).where(eq(schema.leaveLedger.employmentId, emp.employmentId));
     expect(after.length).toBe(before.length);
@@ -334,7 +336,7 @@ describe('Leave import refuses the Replacement Leave type (same promise as gap 8
     ];
     const preview = await validateLeaveImport(admin, { records });
     expect(preview.rows[0].ok).toBe(false);
-    expect(preview.rows[0].errors.join(' ')).toMatch(/Leave Credit/);
+    expect(preview.rows[0].errors.join(' ')).toMatch(/Replacement Credit/);
     expect(preview.rows[1].ok).toBe(true);
 
     const replacement = await replacementTypeId();

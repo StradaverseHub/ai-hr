@@ -6,9 +6,11 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ArrowUp, ChevronRight, Inbox, Maximize2, Minimize2, Sparkles, X } from 'lucide-react';
 import { resolvePageContext, type PageArea } from '@/lib/ai/page-context';
+import { pageMenuArea } from '@/lib/ai/page-menu-area';
 import {useShellApprovalFacts} from '@/components/shell-approval-facts';
 import {RECRUITMENT_TASK_KINDS} from '@/lib/assigned-work';
 import {AssistantChatBoundary} from './chat-reply-boundary';
+import {ChatSavedAsks} from './chat-saved-asks';
 import {askStreamed,LiveReply} from './streamed-turn';
 import type {TurnStreamView} from './use-turn-stream';
 import { askFromLauncherAction } from '@/app/assistant/launcher-actions';
@@ -109,7 +111,8 @@ export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxC
     try {
       // A closed-grammar clarification goes through the chat action as before.
       const tried = !clarificationId && streamable.current;
-      const streamed = tried ? await askStreamed({ question: text, ...(previous ? { previousConversationToken: previous.token } : {}) },
+      // AI-native P2-7 (D4): the page's menu area only, a closed key worked out from the path here; never the path.
+      const streamed = tried ? await askStreamed({ question: text, ...(previous ? { previousConversationToken: previous.token } : {}), page: { area: pageMenuArea(pathname) } },
         view => setTurns(list => list.map(turn => turn.id === id ? { ...turn, live: view } : turn)),
         { error: code => tc.has(`errors.${code}`) ? tc(`errors.${code}`) : tc('errors.provider_error'), dropped: tc('stream.interrupted') }) : null;
       // Only a refused stream turns streaming off: a clarification never tried it.
@@ -164,6 +167,8 @@ export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxC
         <div data-message-role="assistant" className="mr-8 w-fit max-w-full rounded-2xl rounded-tl-sm bg-muted/60 px-4 py-3 leading-relaxed">
           <p>{t('welcome')}</p>
         </div>
+        {/* AI-native P4-5: the saved asks of the person's own teams, read when the window opens; nothing when there are none. */}
+        <ChatSavedAsks/>
         {turns.map((turn, index) => <div key={turn.id} className="space-y-3" data-stale-turn={turn.stale || undefined}>
           {turn.stale && turn.area && turns[index - 1]?.area !== turn.area && <p className="text-center text-xs text-muted-foreground">{t('contextNote', { area: areas(turn.area) })}</p>}
           <p data-message-role="user" className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-sm bg-primary/10 px-4 py-3 leading-relaxed">{turn.question}</p>

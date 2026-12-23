@@ -47,7 +47,7 @@ const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
 const leavePage = read('app/leave/page.tsx');
 const ownHistory = read('components/leave/own-leave-history.tsx');
-const historyPage = read('app/leave/history/page.tsx');
+const ownRead = read('core/own-leave-screens.ts');
 const balancesPage = read('app/leave/employee-balances/page.tsx');
 const leaveActionsSrc = read('app/leave/actions.ts');
 const approvalsPage = read('app/approvals/page.tsx');
@@ -110,7 +110,7 @@ describe('§1 r80 removal: the leave decide path exists ONLY under Approval Item
     // Rewards unit membership can assign an employee a review without a global manager role.
     // Existing HR/manager admission remains. Other readers need a proved exact focus or an actual scoped
     // assignment, now including managed resignation decisions/FYI. No assignment promotes their role.
-    const admission = approvalsPage.match(/if\(([^;\n]+)\)redirect\('\/'\);/);
+    const admission = approvalsPage.match(/if\(([^;\n]+)\)redirect\('\/approvals\/history'\);/);
     expect(admission, 'the unassigned-reader redirect guard exists').not.toBeNull();
     expect(admission![1].replace(/\s+/g, '').split('&&')).toEqual([
       '!focus', '!admin', '!manager', '!resignationWork.total','!contractWork.total', '!rewardReviews.length',
@@ -136,12 +136,11 @@ describe('§2 r80 hold: the Requests subsection is not a second Approval Items',
     // UPDATED BY 5f2e20fb (AGENTS rule 18). The register is gone and stays gone; what identifies it is
     // an ORG-WIDE scope, not the read it used. /leave's own history now calls the paginated read narrowed
     // to the viewer's employments, for the filter the reporter asked for on their own records.
-    const ownCalls = ownHistory.match(/listLeaveRequestsPage\(session, \{[\s\S]*?\n\s*\}\)/g) ?? [];
-    expect(ownCalls.length, 'own history read slice is nonempty').toBeGreaterThan(0);
-    for (const call of ownCalls) {
-      expect(call).toContain('employmentIds:');
-      expect(call).not.toContain('companyIds:');
-    }
+    // c507f512: that read is core/own-leave-screens.ts, narrowed to the viewer's employments in every statement.
+    const listRead = ownRead.slice(ownRead.indexOf('export function ownLeaveRequestList('));
+    expect(listRead).toContain('const filter = { employmentIds, leaveTypeIds:');
+    expect(listRead).not.toContain('companyIds');
+    expect(ownHistory).not.toMatch(/listLeaveRequestsPage\(/);
     expect(leavePage).not.toContain("t('requestsTitle')");
     // The point this test has always made still stands and is why the loss is worth recording:
     // /approvals is NOT a substitute — pending rows only, capped at 200, no filters, no export.
@@ -183,8 +182,8 @@ describe('§2 r80 hold: the Requests subsection is not a second Approval Items',
 
   it('ENUMERATION: own-row controls survive for the SUBJECT, and /approvals still self-bans own rows', () => {
     // r378: the subject-only entries builder now belongs to the dedicated own History projection.
-    const from = ownHistory.indexOf('const historyEntries');
-    const to = ownHistory.indexOf('const historyTypeOptions', from);
+    const from = ownHistory.indexOf('const entryOf');
+    const to = ownHistory.indexOf('const entries = ', from);
     expect(from, 'own entries builder starts').toBeGreaterThan(-1);
     expect(to, 'own entries builder ends').toBeGreaterThan(from);
     const entries = ownHistory.slice(from, to);
@@ -192,11 +191,10 @@ describe('§2 r80 hold: the Requests subsection is not a second Approval Items',
       expect(entries.includes(own), own).toBe(true);
       expect(leavePage.includes(own), `${own} is not duplicated on Overview`).toBe(false);
     }
-    expect(ownHistory).toContain('const selfHistory = historyShown.rows;');
-    expect(ownHistory).toContain('employmentIds: historyEmploymentIds');
+    expect(ownHistory).toContain('const entries = list.rows.map(entryOf);');
     expect(leavePage).toContain('if (me == null || admin) {');
-    const guardAt = historyPage.indexOf('if (!me || isAdmin(session))');
-    const loadAt = historyPage.indexOf('await loadOwnLeaveHistory(');
+    const guardAt = leavePage.indexOf('if (me == null || admin) {');
+    const loadAt = leavePage.indexOf('loadOwnLeaveHistory({');
     expect(guardAt).toBeGreaterThan(-1);
     expect(loadAt).toBeGreaterThan(guardAt);
     // The mine() self-ban is unchanged: on /approvals the viewer's OWN row shows a label, never a control.

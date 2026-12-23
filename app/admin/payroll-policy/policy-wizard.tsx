@@ -516,6 +516,7 @@ export function PolicyWizard({
               </Field>
             </div>
             <p className="mt-2 text-xs text-muted-foreground dark:text-muted-foreground">{t('config.otHint')}</p>
+            <p className="mt-1 text-xs text-muted-foreground dark:text-muted-foreground">{t('config.otScheduleLimitHint')}</p>
           </div>
 
           {/* ───────── Step 7 · Leave Calculation ───────── */}

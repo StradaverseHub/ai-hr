@@ -152,7 +152,7 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
   it('KEEPS the entitlement surfaces the item does not touch', () => {
     // Stated positively so an over-eager follow-up cleanup fails here rather than in production. The item
     // removed one card; entitlement configuration itself is untouched by design.
-    expect(entitlementsCode).toContain('<LeaveTypeWorkspace');
+    expect(entitlementsCode).toContain('<LeaveTypeTabs');
     // a6fe37fc ROUND 5 — `<LeaveSharedGroupConfig` moved to Company rules, and the assertion follows it
     // rather than being dropped. A shared leave group is a TENANT catalogue, not a property of a leave
     // type; it sat at the foot of this screen for the same reason the half-day card did — that is where
@@ -215,12 +215,13 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     // category groups. The arity + position assertions are unchanged — they are the guard.
     // 0a9934e0 stage 1 — `applicationRules` JOINS, last: each type's minimum days per application and whether it has
     // applications (Step 1's Leave Duration Calculation lock). Same guard.
+    // a32e894e Stage 1 — `typeCategories` LEFT, with the rail's category groups it fed (one A–Z list now). Same guard.
     const { names, calls } = destructuredAwaitAll(entitlementsCode, 'const [types,');
-    expect(names).toEqual(['types', 'companies', 'profileOptionsAll', 'typeCategories', 'applicationRules']);
+    expect(names).toEqual(['types', 'companies', 'profileOptionsAll', 'applicationRules']);
     expect(calls).toHaveLength(names.length);
     expect(calls[0]).toMatch(/^listLeaveTypes\(/);
     expect(calls[names.indexOf('profileOptionsAll')]).toMatch(/^listAllProfileOptions\(/);
-    expect(calls[names.indexOf('typeCategories')]).toMatch(/^listLeaveTypeCategories\(/);
+    expect(entitlementsCode).not.toContain('listLeaveTypeCategories(');
     expect(calls[names.indexOf('applicationRules')]).toMatch(/^listLeaveTypeApplicationRules\(/);
     expect(entitlementsCode).not.toContain('listLeaveSharedGroups(');
     // …and the read did NOT stay behind on the screen the editor left: an unmounted card's data prep is a
@@ -265,7 +266,6 @@ describe('9a65f808 · …off the Leave Approval screen too, now that BOTH sides 
     // d2736b4c — the template drawer manager became the template list (pages under this route).
     expect(approvalCode).toContain("p('list.title')");
     expect(approvalCode).toContain('<ApprovalAssignmentManager');
-    expect(approvalCode).toContain('<LeaveEscalationEditor');
   });
 });
 

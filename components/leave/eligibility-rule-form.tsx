@@ -105,7 +105,7 @@ export function EligibilityRuleForm({
    *  make, on a screen where that difference is whether a closed leave year's figures move. */
   openValidFrom?: string | null;
   /** ee6b7c69 — set only when this form is mounted INSIDE a leave type's Entitlement step. Posted as a
-   *  hidden field so the save returns to that step (with its `#type-<id>` selection intact) rather than
+   *  hidden field so the save returns to that step (of the same leave type) rather than
    *  bouncing HR onto the standalone Entitlement Tables screen the embed exists to make unnecessary. A
    *  plain string: nothing about this prop crosses the boundary as anything but data. */
   embeddedLeaveTypeId?: string;

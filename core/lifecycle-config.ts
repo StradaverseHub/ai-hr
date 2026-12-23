@@ -19,6 +19,7 @@ import {
 } from './lifecycle-defaults';
 import type { StepDef } from './lifecycle-rules';
 import { LEVEL, LifecycleError, clean, recordConfig, requireLevel, withTenant } from './lifecycle-base';
+import { actorDisplayNamesTx } from './actor-display-names';
 
 const RULES: readonly StepRule[] = ['always', 'carpark', 'laptop', 'outcome_accepted', 'outcome_rejected'];
 export const MAX_STEPS = 60;
@@ -44,12 +45,16 @@ export async function listStaff(ctx: SessionContext): Promise<StaffRow[]> {
   return withTenant(ctx, async (tx) => {
     await requireLevel(tx, null, LEVEL.admin, 'only an administrator manages module staff');
     const rows = await tx
-      .select({ id: lcStaff.id, userId: lcStaff.userId, companyId: lcStaff.companyId, level: lcStaff.level, name: person.fullName })
+      .select({ id: lcStaff.id, userId: lcStaff.userId, companyId: lcStaff.companyId, level: lcStaff.level })
       .from(lcStaff)
       .innerJoin(appUser, eq(appUser.id, lcStaff.userId))
-      .leftJoin(person, eq(person.id, appUser.personId))
-      .orderBy(asc(person.fullName), asc(lcStaff.id));
-    return rows.map((r) => ({ ...r, name: r.name ?? 'User', level: r.level as 'agent' | 'manager' }));
+      .orderBy(asc(lcStaff.id));
+    // Board 0bf0b3f9 follow-up: staff rows this administrator already reads are named through the names-only
+    // app.actor_display_names (10360) in one call, so staff from another company are not shown as "User".
+    const names = await actorDisplayNamesTx(tx, rows.map((r) => r.userId));
+    return rows
+      .map((r) => ({ ...r, name: names.get(r.userId.toLowerCase()) ?? 'User', level: r.level as 'agent' | 'manager' }))
+      .sort((a, b) => Number(!names.has(a.userId.toLowerCase())) - Number(!names.has(b.userId.toLowerCase())) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   });
 }
 

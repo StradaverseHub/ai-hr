@@ -115,7 +115,8 @@ export const AGENT_ACTION_PARITY={
  'toil.replacement.request':{kind:'probed',screen:OWN_REQUEST},
  'multi_cycle_payroll.create_run':{kind:'probed',screen:HR_ON_EMPLOYMENT,page:CALLER_TENANT_ADMIN},
  'typed_pay_components.create':{kind:'probed',scope:'caller_tenant',scopeReason:'The closed input has no tenant selector. Native creation is inside the caller tenant; foreign-tenant own creation is valid, while review custody never crosses logins or tenants.',screen:CALLER_TENANT_ADMIN},
- 'country-my.statutory.update':{kind:'probed',screen:{...HR_ON_EMPLOYMENT,another_company:A},narrowed:{another_company:'Legacy native Personnel statutory write permits this tenant HR actor through its shared-person setter; reviewed source additionally requires is_admin_for(company), can_admin_payroll_employment and access_workforce_employment(workforce.maintain), plus full sensitive field scope. Keep that company-bound refusal; verify actual native withWrite interval on the next SHA. Native setter result observed in 40944662433.'}},
+ // 10360 (board 0bf0b3f9 D3): the native screen no longer reaches another company's person; it refuses like an unknown person.
+ 'country-my.statutory.update':{kind:'probed',screen:HR_ON_EMPLOYMENT},
  'notifications.email_preferences.save':{kind:'probed',screen:OWN_REQUEST},
  'system_testing.execution.save':{kind:'probed',screen:OWN_REQUEST},
  'leave.adjustment.apply':{kind:'probed',screen:HR_ON_EMPLOYMENT},
@@ -128,7 +129,8 @@ export const AGENT_ACTION_PARITY={
  'employees.code.maintain':{kind:'probed',screen:HR_ON_EMPLOYMENT},
  'employees.workforce_profile.maintain':{kind:'probed',screen:HR_ON_EMPLOYMENT},
  'employees.passport.maintain':{kind:'probed',screen:HR_ON_EMPLOYMENT},
- 'employees.tp3_opening.maintain':{kind:'probed',screen:{...HR_ON_EMPLOYMENT,another_company:A},narrowed:{another_company:'The legacy HR-only native setter shares person-level statutory authority across tenant companies. Assistant additionally requires shared-person Workforce maintenance and TP3 payroll/personnel visibility in every retained company before its minimal snapshot.'}},
+ // 10360 (board 0bf0b3f9 D3): the native screen no longer reaches another company's person; it refuses like an unknown person.
+ 'employees.tp3_opening.maintain':{kind:'probed',screen:HR_ON_EMPLOYMENT},
  'employees.bank.maintain':{kind:'probed',screen:HR_ON_EMPLOYMENT},
  'employees.fixed_item.archive':{kind:'probed',screen:HR_ON_EMPLOYMENT},
  'employees.document_metadata.maintain':{kind:'probed',screen:HR_ON_EMPLOYMENT},

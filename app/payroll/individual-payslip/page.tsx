@@ -1,6 +1,8 @@
 import { recordPayrollAccess } from '@/core/payroll-audit/access-log';
 import { NetPayBand, PayslipBlock as Block, PayslipInformation as Info, PayslipRow as Row } from '@/components/payslip-sections';
 import {PayslipCompanyLogo} from '@/components/payslip-company-logo';
+import {OvertimeLimitSplitDetails} from '@/components/overtime-limit-split';
+import {payslipOvertimeMonthlyLimit} from '@/lib/overtime-monthly-limit';
 import { isRecordedEmployerContribution, payslipConfiguredContributions } from '@/core/payslip-configured-contributions';
 import { selectPayslipInformation, payslipInformationData } from '@/core/payslip-information';
 import { payslipInformationLabels } from '@/lib/payslip-information-labels';
@@ -156,7 +158,7 @@ import {
   sumPayslipYtd,
   sumPayslipEmployerPeriodTotals,
 } from '@/core/payroll-view';
-import { absenceDaysLabel } from '@/core/payslip-absence-lines';
+import { absenceDaysLabel, unpaidLeaveRows } from '@/core/payslip-absence-lines';
 import { payslipEmployerBorne, type EmployerBorneKey } from '@/core/payslip-employer-borne';
 import { payslipSkbbkLineShown, payslipSkbbkSubject } from '@/core/payslip-skbbk-line';
 // 3c88d593 — the part of the month THIS employer employed the person for, when a mid-month entity
@@ -487,6 +489,7 @@ export default async function IndividualPayslipPage({
   const employerPeriodTotals = row ? sumPayslipEmployerPeriodTotals(ytdRows,row.payPeriod) : null;
 
   const b = row ? deriveHistoryBreakdown(row, sourceTxns) : null;
+  const overtimeLimit = row ? payslipOvertimeMonthlyLimit(row.statutory) : null;
   const quantityFor = (line:{ detail?: {qty:number;unit:string|null}|null; inputQuantity?: {qty:number;unit:string|null} }) => {
     const q=line.detail ?? line.inputQuantity;
     // 0f4f9b77 — the same unit words as the History panel and the PDF, Minutes included (payItemQuantityUnitWord).
@@ -810,6 +813,8 @@ export default async function IndividualPayslipPage({
                 <span className="text-right tabular-nums">{rm(l.amount)}</span>
               </p>
             );})}
+            {/* e51a0471 — the split at the monthly overtime limit this payslip recorded. */}
+            {overtimeLimit && <div className="ps-3"><OvertimeLimitSplitDetails limit={overtimeLimit} /></div>}
             {b.otConvertAmount > 0 && (
               <Row
                 label={tSlip('otConverted', { item: (b.st.otConvert?.name ?? '') })}
@@ -878,12 +883,15 @@ export default async function IndividualPayslipPage({
                 day count. `residual` is what is left of Other deductions once they come out of it, so
                 the section still sums to Total deductions; a payslip with no stamp takes the `any:false`
                 path and prints the single lumped row exactly as before. */}
-            {b.absence.unpaidLeave && (
-              <Row
-                label={`${tSlip('unpaidLeaveLine')} · ${absenceDaysLabel(b.absence.unpaidLeave.days, tSlip('dayUnit'), tSlip('daysUnit'))}`}
-                value={rm(b.absence.unpaidLeave.amount)}
-              />
-            )}
+            {/* a32e894e Stage 3 — one row per deduction pay item HR named for unpaid leave, then the unnamed rest. */}
+            {b.absence.unpaidLeave &&
+              unpaidLeaveRows(b.absence.unpaidLeave).map((r, i) => (
+                <Row
+                  key={`upl-${i}`}
+                  label={`${r.payItem ? `${r.payItem.code} ${r.payItem.name}` : tSlip('unpaidLeaveLine')} · ${absenceDaysLabel(r.days, tSlip('dayUnit'), tSlip('daysUnit'))}`}
+                  value={rm(r.amount)}
+                />
+              ))}
             {b.absence.absent && (
               <Row
                 label={`${tSlip('absentLine')} · ${absenceDaysLabel(b.absence.absent.days, tSlip('dayUnit'), tSlip('daysUnit'))}`}

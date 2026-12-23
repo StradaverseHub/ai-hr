@@ -25,9 +25,9 @@ import {
   reverseLeaveAdjustmentBatch,
   LeaveAdjustmentError,
 } from '../core/leave-adjustment';
-import { withTenant } from '../db/client';
+import { withTenant, type SessionContext } from '../db/client';
 import { lockLeaveDependenciesTx, lockLeaveDependencyConfigurationTx } from '../core/leave-dependency-lock';
-import { adminCtx, closeAll, ledgerBalance, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { adminCtx, closeAll, createAppUser, eventTypesFor, ledgerBalance, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let b: Base;
 
@@ -415,5 +415,140 @@ describe('participating adjustment creation — authored, unrun acceptance', () 
     expect(after.batches).toHaveLength(before.batches.length + 1);
     expect(after.ledger).toHaveLength(before.ledger.length + 2);
     expect(after.events).toHaveLength(before.events.length + 1);
+  });
+});
+
+
+/**
+ * An adjustment is reversed as ONE unit, and row security decides which of its ledger rows a session can read.
+ * An HR administrator of one company could reverse a group adjustment: only their own company's days came back,
+ * the batch was stamped reversed for everyone, and nobody could reverse the rest. So the reversal is refused
+ * unless every row the batch wrote is in the session's reach.
+ */
+describe('reversing an adjustment that covers more employees than this HR administrator can see', () => {
+  let secondCompanyId: string, secondDeptId: string;
+  beforeEach(async () => {
+    const [company] = await owner.db.insert(schema.company)
+      .values({ tenantId: b.tenantId, legalName: 'Fictional Second Sdn Bhd' }).returning({ id: schema.company.id });
+    secondCompanyId = company.id;
+    const [dept] = await owner.db.insert(schema.department)
+      .values({ tenantId: b.tenantId, companyId: secondCompanyId, name: 'Second Operations' })
+      .returning({ id: schema.department.id });
+    secondDeptId = dept.id;
+  });
+
+  async function hireInSecond(name: string): Promise<string> {
+    const e = await hireEmployee(adminCtx(b), {
+      person: { fullName: name, primaryEmail: `adj_${randomUUID().slice(0, 8)}@t.local` },
+      companyId: secondCompanyId, departmentId: secondDeptId, employmentType: 'full_time', hiredOn: '2020-01-01',
+    });
+    return e.employmentId;
+  }
+
+  /** A separate login whose HR administrator role was given for exactly these companies. */
+  async function hrOf(...companyIds: string[]): Promise<SessionContext> {
+    const userId = await createAppUser(b.tenantId, null, 'hr_admin');
+    await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId, userId));
+    await owner.db.insert(schema.roleAssignment).values(companyIds.map((companyId) => (
+      { tenantId: b.tenantId, appUserId: userId, companyId, role: 'hr_admin' as const })));
+    return { ...adminCtx(b), userId, grants: companyIds.map((companyId) => ({ role: 'hr_admin', companyId })) };
+  }
+
+  const adjust = (typeId: string, employmentIds: string[]) => applyLeaveAdjustmentBatch(adminCtx(b), {
+    leaveTypeIds: [typeId], days: 2, effectiveOn: '2026-06-01', reason: 'Group goodwill days',
+    targetMode: 'individual', employmentIds,
+  });
+  /** The refusal is returned, not thrown, so the test reports the state left behind before the message. */
+  const attempt = (ctx: SessionContext, batchId: string) =>
+    reverseLeaveAdjustmentBatch(ctx, { batchId }).then((r) => r, (e: unknown) => e);
+  const isReversed = async (batchId: string) => {
+    const [row] = await owner.db.select({ at: schema.leaveAdjustmentBatch.reversedAt, by: schema.leaveAdjustmentBatch.reversedByUserId })
+      .from(schema.leaveAdjustmentBatch).where(eq(schema.leaveAdjustmentBatch.id, batchId));
+    return row.at !== null || row.by !== null;
+  };
+
+  it('refuses HR of one company, changes nothing, and leaves it for a group HR administrator to reverse', async () => {
+    const first = await hire('Fictional First'), second = await hireInSecond('Fictional Second');
+    const t = await makeType('SCOPE1');
+    const { batchId, written } = await adjust(t, [first, second]);
+    expect(written).toBe(2);
+
+    const outcome = await attempt(await hrOf(b.companyId), batchId);
+    expect({
+      first: await ledgerBalance(first, t), second: await ledgerBalance(second, t), reversed: await isReversed(batchId),
+    }).toEqual({ first: 2, second: 2, reversed: false });
+    expect(outcome).toBeInstanceOf(LeaveAdjustmentError);
+    expect((outcome as Error).message).toMatch(/employees you do not have access to/);
+    expect(await eventTypesFor(b.tenantId, batchId)).toEqual(['leave.adjustment.applied']);
+
+    expect(await reverseLeaveAdjustmentBatch(adminCtx(b), { batchId })).toEqual({ reversed: 2 });
+    expect([await ledgerBalance(first, t), await ledgerBalance(second, t)]).toEqual([0, 0]);
+    expect(await isReversed(batchId)).toBe(true);
+  });
+
+  it('refuses HR of a company that has nobody in the adjustment, rather than marking it reversed', async () => {
+    const second = await hireInSecond('Fictional Second Only');
+    const t = await makeType('SCOPE2');
+    const { batchId } = await adjust(t, [second]);
+
+    const outcome = await attempt(await hrOf(b.companyId), batchId);
+    expect({ second: await ledgerBalance(second, t), reversed: await isReversed(batchId) })
+      .toEqual({ second: 2, reversed: false });
+    expect(outcome).toBeInstanceOf(LeaveAdjustmentError);
+  });
+
+  it('refuses when one of their own employees has since moved to another company', async () => {
+    const stayer = await hire('Fictional Stayer'), mover = await hire('Fictional Mover');
+    const t = await makeType('SCOPE3');
+    const { batchId } = await adjust(t, [stayer, mover]);
+    await owner.db.update(schema.employment).set({ companyId: secondCompanyId }).where(eq(schema.employment.id, mover));
+
+    const outcome = await attempt(await hrOf(b.companyId), batchId);
+    expect({ stayer: await ledgerBalance(stayer, t), mover: await ledgerBalance(mover, t), reversed: await isReversed(batchId) })
+      .toEqual({ stayer: 2, mover: 2, reversed: false });
+    expect(outcome).toBeInstanceOf(LeaveAdjustmentError);
+  });
+
+  it('still lets HR reverse an adjustment made only for companies they manage', async () => {
+    const first = await hire('Fictional Own'), second = await hireInSecond('Fictional Other');
+    const t = await makeType('SCOPE4');
+    const own = await adjust(t, [first]);
+    expect(await reverseLeaveAdjustmentBatch(await hrOf(b.companyId), { batchId: own.batchId })).toEqual({ reversed: 1 });
+    expect(await ledgerBalance(first, t)).toBe(0);
+
+    const both = await adjust(t, [first, second]);
+    expect(await reverseLeaveAdjustmentBatch(await hrOf(b.companyId, secondCompanyId), { batchId: both.batchId }))
+      .toEqual({ reversed: 2 });
+    expect([await ledgerBalance(first, t), await ledgerBalance(second, t)]).toEqual([0, 0]);
+  });
+
+  it('a balance skipped as frozen does not block HR of that company: written is compared, not targeted', async () => {
+    const frozen = await hire('Fictional Frozen'), open = await hire('Fictional Open');
+    const t = await makeType('SCOPE5');
+    const [{ personId }] = await owner.db.select({ personId: schema.employment.personId })
+      .from(schema.employment).where(eq(schema.employment.id, frozen));
+    const [resignation] = await owner.db.insert(schema.resignationRequest).values({
+      tenantId: b.tenantId, employmentId: frozen, personId, lastWorkingDay: '2026-12-31', status: 'accepted',
+    }).returning({ id: schema.resignationRequest.id });
+    await owner.db.insert(schema.leaveEncashmentSnapshot).values({
+      tenantId: b.tenantId, employmentId: frozen, resignationRequestId: resignation.id, leaveTypeId: t,
+      balanceDays: '5.00', encashableDays: '5.00', calculatedAsOf: '2026-06-01', status: 'frozen',
+    });
+    const applied = await adjust(t, [frozen, open]);
+    expect([applied.targeted, applied.written]).toEqual([2, 1]);
+    expect(await reverseLeaveAdjustmentBatch(await hrOf(b.companyId), { batchId: applied.batchId })).toEqual({ reversed: 1 });
+    expect(await ledgerBalance(open, t)).toBe(0);
+  });
+
+  it('a group HR administrator can still reverse what is left after an operator correction removed a row', async () => {
+    // scripts/reset-medical-hospitalization-ledger.ts deletes ledger rows by leave type. Those rows are gone, not
+    // hidden, and somebody who manages every company must not be locked out of the rest.
+    const kept = await hire('Fictional Kept'), removed = await hireInSecond('Fictional Removed');
+    const t = await makeType('SCOPE6');
+    const { batchId } = await adjust(t, [kept, removed]);
+    await owner.db.delete(schema.leaveLedger)
+      .where(and(eq(schema.leaveLedger.adjustmentBatchId, batchId), eq(schema.leaveLedger.employmentId, removed)));
+    expect(await reverseLeaveAdjustmentBatch(adminCtx(b), { batchId })).toEqual({ reversed: 1 });
+    expect([await ledgerBalance(kept, t), await ledgerBalance(removed, t)]).toEqual([0, 0]);
   });
 });

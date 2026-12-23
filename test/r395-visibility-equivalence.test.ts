@@ -50,7 +50,7 @@ import { closeAll } from './harness';
 import { assertTestingFeedbackPolicyGraph,currentFeedbackPolicySnapshot,testingFeedbackHistoricalKeys } from './r395-current-feedback-policies';
 import {assertCurrentProfilePolicyGraph,currentProfilePolicySnapshot,profileHistoricalPolicyKey} from './r395-current-profile-policies';
 import {
-  ACCOUNT_FEEDBACK, LIVE_SWAPPABLE_POLICIES, ALL_EMP, ALL_PERSON, CONTEXTS, MUTATIONS, POLICIES, Rollback, TABLES, TENANT_OF_PERSON, b, ctxByName, fill, inCtx,
+  ACCOUNT_FEEDBACK, LIVE_SWAPPABLE_POLICIES, liveOldQual, ALL_EMP, ALL_PERSON, CONTEXTS, MUTATIONS, POLICIES, Rollback, TABLES, TENANT_OF_PERSON, b, ctxByName, fill, inCtx,
   nameOf, pg, q, setBasedVsPerRow, setupOrg, sorted, visibleNames, type Row,
 } from './r395-org';
 import { supplyR395PayrollPeriods } from './r395-payroll-period-fill';
@@ -215,7 +215,7 @@ describe('r395 (iii) — every rewritten table shows exactly the same rows', () 
       await tx.unsafe(`set local role ai_hr_app`);
       const after = await read();
       await tx.unsafe(`reset role`);
-      for (const p of LIVE_SWAPPABLE_POLICIES) await tx.unsafe(`alter policy "${p.policy}" on "${p.table}" using (${p.oldQual})`);
+      for (const p of LIVE_SWAPPABLE_POLICIES) await tx.unsafe(`alter policy "${p.policy}" on "${p.table}" using (${liveOldQual(p)})`);
       await tx.unsafe(`set local role ai_hr_app`);
       const before = await read();
       await tx.unsafe('reset role');

@@ -119,7 +119,9 @@ describe('guards are unchanged by the merge',()=>{
   // (app/control-tower/loops/[loop]/promote/page.tsx).
   // AI Centre restructure (4 Nov 2026): plus Administration › Build list (app/control-tower/agents/build-list/page.tsx).
   // AI-native rebuild P1-4: plus Operations › Teams (app/control-tower/teams/page.tsx).
-  expect(pages.length).toBe(24);
+  // AI-native rebuild P1-7: plus the team's efficiency page (app/control-tower/teams/efficiency/page.tsx).
+  expect(pages.length).toBe(25);
+  expect(pages).toContain(path.join('app/control-tower/teams','efficiency','page.tsx'));
   expect(pages).toContain(path.join('app/control-tower/teams','page.tsx'));
   expect(pages).toContain(path.join('app/control-tower/loops','[loop]','promote','page.tsx'));
   expect(pages).toEqual(expect.arrayContaining([path.join('app/control-tower/loops','page.tsx'),path.join('app/control-tower/loops','[loop]','page.tsx'),

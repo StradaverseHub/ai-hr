@@ -12,6 +12,7 @@ import { lockLeaveDependenciesTx } from '../packs/leave/service';
 import { assignEmployeeShiftDated, removeShiftArrangement } from '../core/shift-arrangement';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { seedShiftOtWindows } from './helpers/shift-ot-windows';
 let b: Base;
 beforeAll(migrateTestDb); beforeEach(async () => { await resetDb(); b = await seedBase(); }); afterAll(closeAll);
 const addDays = (date: string, n: number) => new Date(Date.parse(date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
@@ -258,17 +259,17 @@ describe('protected roster generation', () => {
 });
 
 
-/** Actual standalone window editor and compound pay editor owners. Authored UNRUN. */
-describe('shift window configuration participants', () => {
- it.each(['windows', 'pay'] as const)('%s refuses before shift/window/event changes then saves after release', async command => {
+/** The two saves of a shift's pay settings, each its own (cd72cebb): the overtime windows it still has, and the premium. */
+describe('shift window and premium configuration participants', () => {
+ it.each(['windows', 'premium'] as const)('%s refuses before any shift, window or event change, then saves after release', async command => {
   const ctx = adminCtx(b), today = todayInKualaLumpur();
   const employee = await hireEmployee(ctx, { person: { fullName: 'Fictional Window Subject', primaryEmail: `window-${randomUUID()}@t.local` },
    companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: today });
   const created = await createShift(ctx, { name: 'Fictional Window Shift', code: 'FWS', companyId: b.companyId,
    startTime: '09:00', endTime: '18:00', breakMinutes: 60 });
-  const windows = [{ startTime: '18:00', endTime: '20:00', endNextDay: false }];
-  const mutate = () => command === 'windows' ? replaceShiftOtWindows(ctx, { shiftId: created.id, windows })
-   : saveShiftPay(ctx, { shiftId: created.id, windows, differential: null, confirmClear: false });
+  await seedShiftOtWindows(b.tenantId, created.id, [{ startTime: '18:00', endTime: '20:00' }]);
+  const mutate = () => command === 'windows' ? replaceShiftOtWindows(ctx, { shiftId: created.id, windows: [{ startTime: '18:00', endTime: '21:00', endNextDay: false }] })
+   : saveShiftPay(ctx, { shiftId: created.id, differential: { kind: 'flat_per_shift', value: 20 }, confirmClear: false });
   const state = async () => ({
    shifts: await owner.db.select().from(schema.shift).where(eq(schema.shift.tenantId, b.tenantId)).orderBy(schema.shift.id),
    windows: await owner.db.select().from(schema.shiftOtWindow).where(eq(schema.shiftOtWindow.tenantId, b.tenantId)).orderBy(schema.shiftOtWindow.id),
@@ -283,7 +284,8 @@ describe('shift window configuration participants', () => {
   try { await started; await expect(mutate()).rejects.toThrow('Leave source is unavailable'); expect(await state()).toEqual(before); }
   finally { release(); clearTimeout(watchdog); await holder; }
   await mutate(); const after = await state();
-  expect(after.windows).toHaveLength(1); expect(after.windows[0]).toMatchObject({ shiftId: created.id, startTime: '18:00:00', endTime: '20:00:00' });
-  expect(after.events.length).toBe(before.events.length + (command === 'pay' ? 2 : 1));
+  expect(after.shifts.find(row => row.id === created.id)?.differential).toEqual(command === 'windows' ? null : { kind: 'flat_per_shift', value: 20 });
+  expect(after.windows).toHaveLength(1); expect(after.windows[0]).toMatchObject({ shiftId: created.id, startTime: '18:00:00', endTime: command === 'windows' ? '21:00:00' : '20:00:00' });
+  expect(after.events.length).toBe(before.events.length + 1);
  });
 });

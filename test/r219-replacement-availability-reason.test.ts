@@ -35,6 +35,7 @@ import { resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import type { SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
@@ -237,6 +238,7 @@ describe('r219: no reason can reach a screen without a sentence', () => {
     expect(Object.keys(REPLACEMENT_UNAVAILABLE_COPY).sort()).toEqual([
       'employee_requests_off',
       'first_schedule_protected',
+      'hr_check_needed', // cc6006e7: no salary on record, so the statutory floor cannot be judged
       'module_off',
       'no_employment',
       'not_eligible',
@@ -258,13 +260,14 @@ describe('r219: no reason can reach a screen without a sentence', () => {
     });
   }
 
-  it('the two reasons about a PERSON carry an admin wording; the ones about the account do not', () => {
+  it('the reasons about a PERSON carry an admin wording; the ones about the account do not', () => {
     // Not decoration: "you are outside the criteria" and "this employee is outside the criteria" are the
     // same fact with different subjects, and HR reading about somebody else must not be told the first.
     // Where the cause is the account or the company, ONE sentence serves both audiences and a second key
     // would only be a second thing to keep in step.
     expect(REPLACEMENT_UNAVAILABLE_COPY.not_eligible.bodyAdmin).toBeTruthy();
     expect(REPLACEMENT_UNAVAILABLE_COPY.first_schedule_protected.bodyAdmin).toBeTruthy();
+    expect(REPLACEMENT_UNAVAILABLE_COPY.hr_check_needed.bodyAdmin).toBeTruthy(); // cc6006e7: only HR is told what is missing
     expect(REPLACEMENT_UNAVAILABLE_COPY.module_off.bodyAdmin).toBeUndefined();
     expect(REPLACEMENT_UNAVAILABLE_COPY.not_enabled.bodyAdmin).toBeUndefined();
     expect(REPLACEMENT_UNAVAILABLE_COPY.employee_requests_off.bodyAdmin).toBeUndefined();
@@ -274,21 +277,22 @@ describe('r219: no reason can reach a screen without a sentence', () => {
 
 // ── 3. Both surfaces mount it, and neither one re-words a reason itself ──────────────────────────────
 describe('r219: the employee and the admin looking that employee up are told the same cause', () => {
-  const EMPLOYEE_PAGE = 'app/leave/page.tsx';
+  const EMPLOYEE_PAGE = 'app/leave/credit/page.tsx'; // c507f512 — the request form and its notice left app/leave/page.tsx
   const ADMIN_PAGE = 'app/leave/employee-balances/page.tsx';
 
   it('the employee page renders the notice for the SELF audience', () => {
     const src = read(EMPLOYEE_PAGE);
-    expect(src).toContain('<ReplacementAvailabilityNotice availability={replacementRequest} audience="self" />');
+    expect(src).toContain('<ReplacementAvailabilityNotice availability={notice} audience="self" />');
+    expect(read('app/leave/page.tsx')).not.toContain('ReplacementAvailabilityNotice');
     // …and the button gate is untouched: this item ADDED an explanation, it did not change who may submit.
     //
-    // UPDATED BY 2a237f5f (AGENTS rule 18). `replacementRequest.allowed` — the half r219 is about, and the
+    // UPDATED BY 2a237f5f (AGENTS rule 18). `availability.allowed` — the half r219 is about, and the
     // only half that decides who may SUBMIT — is unchanged and still asserted here. What moved is the
     // second conjunct: it was "the employee is eligible for at least one leave type", because the dialog
     // offered a <select> over those types; the leave type is fixed now, so it is "this tenant HAS a
     // Replacement Leave type". That is r219's own model of such a tenant, applied to the button as well as
     // to the notice — see the page comment at the guard.
-    expect(src).toContain('{ess && replacementRequest.allowed && replacementLeaveType != null && (');
+    expect(src).toContain('{ess && request?.availability.allowed && replacementType != null && (');
   });
 
   it("the admin's Employee Balances page renders it for the ADMIN audience, about the selected employee", () => {
@@ -381,6 +385,7 @@ describe('r219: nothing about this workflow is hardcoded (the plan promised the 
     // 3. THE EXPIRY PERIOD is each company's own, counted from the SAME approval date, and asserted END TO
     //    END rather than through the resolver in isolation — c1b14600's version never approved anything in
     //    company B, so "B's row is the one read for B's employee" was the half it could not see.
+    for (const employmentId of [inA, inB]) await recordWorkedHours(ctx, employmentId, [{ workedDate: WORKED, days: 1 }]);
     const reqA = await submitReplacementLeaveRequest(ctx, {
       employmentId: inA,
       unit: 'day',

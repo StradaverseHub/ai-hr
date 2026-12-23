@@ -33,6 +33,7 @@ const LEAVE_TYPE_SCREEN = [
   'app/admin/leave-config/types/leave-type-sub-forms.tsx',
 ];
 const panelSrc = LEAVE_TYPE_SCREEN.map((f) => readFileSync(resolve(here, '..', f), 'utf8')).join('\n');
+const stepsSrc = readFileSync(resolve(here, '../lib/leave-configuration-tabs.ts'), 'utf8');
 
 /**
  * ⚠️ a6fe37fc ROUND 5 — THE FOUR `STEP_KEYS` ARE GONE AND THESE ARE THEIR SUCCESSORS.
@@ -45,39 +46,30 @@ const panelSrc = LEAVE_TYPE_SCREEN.map((f) => readFileSync(resolve(here, '..', f
  */
 const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const;
 
-describe('27136ea6 · c979aa8b · a6fe37fc · the active tab is visually distinguished on the bar', () => {
-  it('each tab button derives highlight + aria-current from ITS OWN activeTab comparison', () => {
-    // The bar renders from one map over TAB_KEYS, so a single comparison drives every pill — pin the
-    // comparison and both consumers (semantic aria-current="step" + the styling call).
-    expect(panelSrc).toContain('const tabActive = activeTab === key');
-    expect(panelSrc).toMatch(/aria-current=\{tabActive \? 'step' : undefined\}/);
-    expect(panelSrc).toContain('className={tabBtn(tabActive)}');
+/**
+ * 69d66f90 Stage 1 (owner-approved plan) — THE STEP BAR IS GONE. Each tab is one page; 27136ea6's requirement (HR can
+ * tell at a glance which section they are editing) is met by the section headings, each a titled card, and by the
+ * unsaved / failed dots that now sit on those headings. Rendered behaviour: test/69d66f90-leave-policy-one-page.dom.test.tsx
+ * and the browser check test/69d66f90-leave-config-rendered.test.ts.
+ */
+describe('27136ea6 · 69d66f90 · each section is named by its heading, with its own dots', () => {
+  it('no step buttons and no aria-current="step" remain on the screen', () => {
+    expect(panelSrc).not.toContain('const tabActive = activeTab === key');
+    expect(panelSrc).not.toMatch(/aria-current=\{tabActive/);
+    expect(panelSrc).not.toContain('const tabBtn');
   });
 
-  it('the active branch carries the accent highlight and the bolder label', () => {
-    const defStart = panelSrc.indexOf('const tabBtn');
-    expect(defStart).toBeGreaterThan(-1);
-    const def = panelSrc.slice(defStart, panelSrc.indexOf('};', defStart));
-    // Kept deliberately loose (substring, not exact literals): bg-accent still matches if a designer later
-    // tunes to bg-accent/60 (the half-active treatment nav-collapsible-group.tsx already uses).
-    expect(def).toContain('bg-accent');
-    expect(def).toContain('font-semibold');
-  });
-
-  it('exactly one section shows at a time — each tab gates its own card', () => {
+  it('every section is drawn on its own key, as a <section> with its heading marker, and none is hidden', () => {
     for (const key of TAB_KEYS) {
-      // 3ac01b97 — a tab the administrator left stays drawn (its unsaved changes are kept) but hidden: only the
-      // active tab is ever visible.
       expect(panelSrc.includes(`{drawn('${key}') && (`), `section for '${key}' drawn on its own key`).toBe(true);
-      expect(panelSrc.includes(`hidden={activeTab !== '${key}'}`), `section for '${key}' hidden unless active`).toBe(true);
+      expect(panelSrc.includes(`<section data-step-section="${key}" id={sectionId('${key}')}`), `section for '${key}'`).toBe(true);
+      expect(panelSrc.includes(`<SectionMarker section="${key}" />`), `dots on '${key}'`).toBe(true);
     }
-    expect(panelSrc).toContain('const drawn = (key: TabKey) => key === activeTab || leftTabs.has(key);');
-    // The accordion's per-card open flags are gone, and so is the step walk that replaced them —
-    // activeTab is the only visibility mechanism now.
+    expect(panelSrc).not.toContain('hiddenStep');
+    expect(panelSrc).toContain('const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);');
+    // Every view stacks now.
+    expect(stepsSrc).toMatch(/export function leaveWorkspaceStacked\(view: LeaveWorkspaceView\): boolean \{\s*return view === 'type' \|\| view === 'policy' \|\| view === 'payroll';/);
     expect(panelSrc.includes('openCards')).toBe(false);
-    // No step-gated section survives. `parsed.activeStep` is READ — that is the hydration remap, which
-    // reads a stale browser payload and sends it to the tab that replaced its step — but nothing on the
-    // screen is rendered by comparing against it.
     expect(panelSrc.includes("{activeStep === '")).toBe(false);
   });
 });

@@ -11,8 +11,8 @@ If the app says your login is not linked to an employee, ask HR to check the exa
 | Job | Page |
 | --- | --- |
 | Personal details and employment overview | [My Workspace](/me) |
-| Request leave and check balances | [My Leave](/leave) |
-| Review requests and leave credit | [Leave history](/leave/history), [Leave credit](/leave/credit) |
+| Request leave, see your applications and check balances | [Leave Request](/leave) |
+| Review requests and replacement credit | [Leave Request](/leave), [Replacement Credit Request](/leave/credit) |
 | Clock in/out | [Clocking](/attendance/clock) |
 | Check punches and calculated attendance | [My records](/attendance/my-records) |
 | Request attendance changes | [Exception Request](/attendance/requests) |
@@ -21,9 +21,14 @@ If the app says your login is not linked to an employee, ask HR to check the exa
 | Complete reviews and goals | [My performance](/me/performance) |
 | Check onboarding tasks or request equipment | [Lifecycle](/lifecycle) |
 | Read messages and set delivery preferences | [Notifications](/me/notifications) |
+| Send payroll transactions to HR, if you were given access | [My Payroll Transaction Submission](/payroll/my-transaction-submission) |
 | Read your company's approved policies | [AI Centre › Policies](/policies) |
 
 Payslips and annual tax statements are available through your personal workspace when the relevant records and permissions are available. The directory and organization chart do not grant access to other people's private payroll data.
+
+## Send payroll transactions to HR
+
+If a payroll administrator gave you access, **Payroll > My Payroll Transaction Submission** is in your menu. Choose the company, payroll month and payroll cycle, then add rows or import them from Excel. You can use only the Pay Items permitted for that company, and you cannot add a row for yourself. While the submission is a draft or was returned to you, you can change its rows, month and cycle. Select **Submit to HR** to send it. HR reviews it and you are told if it is returned, rejected or transferred.
 
 ## Personal preferences
 

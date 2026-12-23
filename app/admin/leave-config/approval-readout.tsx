@@ -7,10 +7,9 @@ import { listBusinessUnits, listPositions } from '@/core/admin';
 import { listGradeGroups } from '@/core/benefit-scheme';
 import {
   decideApproval,
-  getLeaveEscalationPolicy,
   loadApprovalRuleSet,
   type ApprovalRuleSet,
-  type LeaveEscalationPolicy,
+  type ApprovalLevel,
   type LeaveLevelKind,
 } from '@/core/leave-approval-policy';
 import { listLegacyApprovalRules } from '@/core/leave-approval-consolidation';
@@ -22,6 +21,8 @@ import {
 } from '@/core/leave-approval-template';
 import { Card, SectionHeader } from '@/components/ui';
 import { leaveConfigScreenHref } from '@/components/leave-config-map';
+import { levelWords } from './approval-chains/labels';
+import { levelInWords, type LevelWords } from './approval-chains/level-words';
 
 /**
  * a6fe37fc ROUND 4 — THE TWO READ-ONLY APPROVAL READ-OUTS, and the one place they are implemented.
@@ -71,11 +72,12 @@ import { leaveConfigScreenHref } from '@/components/leave-config-map';
  * one's label lives under. The SAME vocabulary
  * `app/admin/leave-approval/step-list-editor.tsx` renders — but that file is `'use client'`, so a server
  * component may not call its `kindLabel` helper (test/rsc-boundary-guard.test.ts pins exactly that
- * class of import). Declared here as data rather than borrowed as code, and zero new i18n keys: every
- * one of the seven strings already ships in all six locales.
+ * class of import). Declared here as data rather than borrowed as code; the strings are the template
+ * screens' own.
  */
 const LEVEL_LABEL_KEY: Record<LeaveLevelKind, string> = {
-  direct_manager: 'manager',
+  // fda51b37 — named as the template's own level cards name them.
+  direct_manager: 'directSuperior',
   // r293 phase 2. This map is a FULL Record on purpose: adding a kind to LEVEL_KINDS without labelling it
   // here is a tsc failure, not a rule listed with a raw `manager_manager` in it.
   manager_manager: 'managerManager',
@@ -87,11 +89,14 @@ const LEVEL_LABEL_KEY: Record<LeaveLevelKind, string> = {
   custom_role: 'customRole',
   // r293 phase 3 — the read-out labels the KIND. Which person a fixed level names is a template-editor
   // concern; this list exists to show an administrator that a rule has a chain of its own at all.
-  specific_employee: 'specificEmployee',
+  specific_employee: 'selectedEmployees',
 };
 
-/** The ordered chain, drawn the way it resolves: step 1 first. Presentational only. */
-function ChainSteps({ levels, labels }: { levels: LeaveLevelKind[]; labels: Record<LeaveLevelKind, string> }) {
+/** The ordered chain, drawn the way it resolves: level 1 first. Presentational only. `chain` is the same levels in full
+ *  (fda51b37): with it, a level of several approvers names them all, its mode and whether they run in order. */
+function ChainSteps({ levels, chain, labels, words }: {
+  levels: LeaveLevelKind[]; chain: readonly ApprovalLevel[] | null; labels: Record<LeaveLevelKind, string>; words: LevelWords;
+}) {
   return (
     <ol className="flex flex-wrap items-center gap-1.5">
       {levels.map((lv, i) => (
@@ -102,7 +107,7 @@ function ChainSteps({ levels, labels }: { levels: LeaveLevelKind[]; labels: Reco
             </span>
           ) : null}
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
-            {i + 1}. {labels[lv]}
+            {i + 1}. {chain?.[i] ? levelInWords(chain[i], words, labels, () => null) : labels[lv]}
           </span>
         </li>
       ))}
@@ -132,6 +137,8 @@ export type ApprovalRuleScopeRow = {
   maxDays: number | null;
   /** The EFFECTIVE ordered chain: the template's steps when template-driven, else the row's own. */
   levels: LeaveLevelKind[];
+  /** fda51b37 — the same levels in full when a template supplies them; null for the row's own kinds-only levels. */
+  chain: ApprovalLevel[] | null;
   /** The template this rule draws its chain from, when it has one. null = the chain is the row's own. */
   templateName: string | null;
 };
@@ -226,7 +233,7 @@ export async function loadApprovalRuleScopes(
   // and what shape it is; which PERSON a fixed level names is the template editor's business, and a rule
   // row's own `levels` never carries one (only a template can).
   const activeTemplateLevels = new Map(
-    templates.filter((x) => x.active).map((x) => [x.id, x.levels.map((l) => l.kind)]),
+    templates.filter((x) => x.active).map((x) => [x.id, x.levels]),
   );
   const templateNameById = new Map(templates.map((x) => [x.id, x.name]));
 
@@ -244,7 +251,8 @@ export async function loadApprovalRuleScopes(
       employmentType: r.employmentType,
       minDays: r.minDays,
       maxDays: r.maxDays,
-      levels: r.templateId === null ? r.levels : (activeTemplateLevels.get(r.templateId) ?? []),
+      levels: r.templateId === null ? r.levels : (activeTemplateLevels.get(r.templateId) ?? []).map((l) => l.kind),
+      chain: r.templateId === null ? null : (activeTemplateLevels.get(r.templateId) ?? []),
       templateName: r.templateId === null ? null : (templateNameById.get(r.templateId) ?? null),
     }))
     // Two reads merged into one table need ONE order, and it must not depend on which read produced a
@@ -262,12 +270,17 @@ export async function loadApprovalRuleScopes(
  * The read-only list. NO form, NO action, NO edit affordance — see this file's header for why that is
  * the whole point rather than an omission.
  */
-export async function ApprovalRuleScopes({ rows }: { rows: ApprovalRuleScopeRow[] }) {
+export async function ApprovalRuleScopes({ rows, assignmentsShown }: {
+  rows: ApprovalRuleScopeRow[];
+  /** d8f83691 — whether the page shows Assignment Template above this list, so the note names a place that exists. */
+  assignmentsShown: boolean;
+}) {
   const t = await getTranslations('leaveApproval');
   const tr = await getTranslations('admin.leaveConfigApprovalChains');
   const labels = Object.fromEntries(
     (Object.keys(LEVEL_LABEL_KEY) as LeaveLevelKind[]).map((k) => [k, t(LEVEL_LABEL_KEY[k])]),
   ) as Record<LeaveLevelKind, string>;
+  const words = await levelWords();
 
   /** Every non-wildcard dimension of one rule, as `label: value` chips. Empty = matches everyone. */
   const scopeOf = (r: ApprovalRuleScopeRow): string[] => {
@@ -293,7 +306,7 @@ export async function ApprovalRuleScopes({ rows }: { rows: ApprovalRuleScopeRow[
       <SectionHeader title={tr('scopesTitle')} count={rows.length} />
       <div className="space-y-3 px-4 py-3">
         <p className="text-xs text-muted-foreground">{tr('scopesHint')}</p>
-        <p className="text-xs text-muted-foreground">{tr('scopesReadOnly')}</p>
+        <p className="text-xs text-muted-foreground">{assignmentsShown ? tr('scopesReadOnly') : tr('scopesReadOnlyConvert')}</p>
         {rows.length === 0 ? (
           /* ⚠️ IT CLAIMS ONLY WHAT THE TWO READS CAN SUPPORT — that no rule narrows by business unit,
              department or position and none carries its own steps. The string this replaced said
@@ -350,7 +363,7 @@ export async function ApprovalRuleScopes({ rows }: { rows: ApprovalRuleScopeRow[
                              loud, because a blank cell reads as "nobody approves this". */
                           <span className="text-xs text-muted-foreground">{tr('chainEmptyFallback')}</span>
                         ) : (
-                          <ChainSteps levels={r.levels} labels={labels} />
+                          <ChainSteps levels={r.levels} chain={r.chain} labels={labels} words={words} />
                         )}
                         {/* WHERE THE CHAIN COMES FROM — the one fact that separates the two kinds of row
                             in this table, reusing tab 5's vocabulary rather than a second copy of it. */}
@@ -386,39 +399,39 @@ export type LeaveTypeApprovalReadoutData = {
   companies: { id: string; name: string }[];
   set: ApprovalRuleSet;
   templateNameById: Map<string, string>;
-  escalationByCompany: Map<string, LeaveEscalationPolicy>;
+  /** d8f83691 — the tenant has at least one active template assignment, so Approval Workflow still shows Assignment
+   *  Template. The same tenant-wide condition the page applies, read from the rule set already in memory. */
+  assignmentsExist: boolean;
 };
 
 export async function loadLeaveTypeApprovalReadout(
   s: SessionContext,
   companies: { id: string; name: string }[],
 ): Promise<LeaveTypeApprovalReadoutData> {
-  const [set, templates, escalations] = await Promise.all([
+  const [set, templates] = await Promise.all([
     withTenant(s, (tx) => loadApprovalRuleSet(tx)),
     listApprovalTemplates(s),
-    Promise.all(
-      companies.map(async (c) => [c.id, await getLeaveEscalationPolicy(s, c.id)] as const),
-    ),
   ]);
   return {
     companies,
     set,
     templateNameById: new Map(templates.map((x) => [x.id, x.name])),
-    escalationByCompany: new Map(escalations),
+    assignmentsExist: [...set.rulesByCompany.values()].some((rules) => rules.some((r) => r.templateId !== null)),
   };
 }
 
 /**
  * TAB 5 — the read-out Round 2 deferred (IA §2.2). It answers "which chain reaches this leave type, and
- * why", per company: the flow that wins today, where that flow came from, its ordered steps, the
- * escalation that chases it, and how many other rules can send a particular employee somewhere else.
+ * why", per company: the flow that wins today, where that flow came from, its ordered steps, and how many
+ * other rules can send a particular employee somewhere else. d8f83691 removed the escalation line.
  *
  * ⚠️ READ-ONLY, AND THAT IS THE DESIGN, NOT A SHORTFALL. `e4238594` removed a per-leave-type Approval
  * Workflow sub-step from this exact panel because it was a second editor over the same
  * `leave_approval_policy` rows the Approval screen creates. This is not that sub-step coming back: every
  * control that would CHANGE a chain lives on Approval chains, and the link below goes there. The
  * reporter also rejected replacing that sub-step with a bare link or a placeholder — so this is an
- * ANSWER, not a signpost.
+ * ANSWER, not a signpost. d8f83691 — with no assignment left in the tenant Approval chains cannot change it
+ * either, so the hint names the conversion card below instead and the link only opens the templates.
  *
  * ⚠️ THE `{}` ATTRS ARE MEANINGFUL. `decideApproval` with no attributes resolves the chain for a
  * requester whose business unit / department / position / grade / grade group / employment type match no
@@ -438,6 +451,7 @@ export async function LeaveTypeApprovalReadout({
   const labels = Object.fromEntries(
     (Object.keys(LEVEL_LABEL_KEY) as LeaveLevelKind[]).map((k) => [k, t(LEVEL_LABEL_KEY[k])]),
   ) as Record<LeaveLevelKind, string>;
+  const words = await levelWords();
 
   const rows = data.companies.map((c) => {
     // THE one matcher, over a rule set read once. Nothing here ranks, filters or scores a rule.
@@ -465,7 +479,6 @@ export async function LeaveTypeApprovalReadout({
       templateName,
       others,
       wonByRule,
-      esc: data.escalationByCompany.get(c.id) ?? null,
     };
   });
 
@@ -476,12 +489,12 @@ export async function LeaveTypeApprovalReadout({
     <div className="space-y-1.5" data-readout="leave-type-approval-chain">
       <span className="text-xs font-medium text-muted-foreground">{tr('readoutTitle')}</span>
       <div className="space-y-2 rounded-lg bg-background p-3">
-        <p className="text-xs text-muted-foreground">{tr('readoutHint')}</p>
+        <p className="text-xs text-muted-foreground">{data.assignmentsExist ? tr('readoutHint') : tr('readoutHintConvert')}</p>
         {rows.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t('emptyScope')}</p>
         ) : (
           <ul className="divide-y divide-border">
-            {rows.map(({ company, decision, templateName, others, wonByRule, esc }) => (
+            {rows.map(({ company, decision, templateName, others, wonByRule }) => (
               <li key={company.id} className="space-y-1.5 py-2 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <span className="text-sm font-medium">{company.name}</span>
@@ -495,18 +508,7 @@ export async function LeaveTypeApprovalReadout({
                         : tr('sourceFallback')}
                   </span>
                 </div>
-                <ChainSteps levels={decision.levels} labels={labels} />
-                <p className="text-xs text-muted-foreground">
-                  {esc?.enabled && esc.escalateAfterDays !== null
-                    ? tr('escalationOn', {
-                        days: esc.escalateAfterDays,
-                        target:
-                          esc.target === 'specific_role' && esc.targetRole
-                            ? labels[esc.targetRole]
-                            : t('escalationNextLevel'),
-                      })
-                    : tr('escalationOff')}
-                </p>
+                <ChainSteps levels={decision.levels} chain={decision.resolvedLevels} labels={labels} words={words} />
                 {others > 0 && (
                   <p className="text-xs text-muted-foreground">
                     {wonByRule ? tr('otherRules', { n: others }) : tr('candidateRules', { n: others })}
@@ -519,7 +521,7 @@ export async function LeaveTypeApprovalReadout({
         {/* The ONE navigation direction the preview module has, resolved through the map so the link and
             the menu cannot give two answers about where Approval chains lives (r259 finding 3). */}
         <Link href={leaveConfigScreenHref('approvalChain')} className="inline-block text-xs underline">
-          {tr('readoutManageLink')}
+          {data.assignmentsExist ? tr('readoutManageLink') : tr('readoutTemplatesLink')}
         </Link>
       </div>
     </div>

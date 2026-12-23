@@ -9,6 +9,12 @@
  * removed: every `await` is the page's own, in the page's own order, sequential, with the page's own
  * arguments. It returns every value those awaits produced.
  *
+ * c507f512 took two of them off the page, so they are gone from both sides of the comparison: whether the employee may
+ * request a replacement credit (asked on /leave/credit now) and the history of applications (a different list now).
+ *
+ * a32e894e — `listLeaveTypes` is asked for inactive types too, on both sides: the Edit form of a waiting application must
+ * still offer the application's own type after HR makes that type inactive.
+ *
  * Any kernel function r397 rewrote is copied below in its pre-r397 form (the `before*` functions) and
  * called from here instead of the live one, so the comparison is old CODE against new CODE, not the
  * new code against itself.
@@ -25,13 +31,8 @@ import { canApplyLeaveOnBehalf } from '../../core/leave';
 // The pre-r397 dashboard, verbatim (its per-type reads were batched by r397).
 import { myLeaveDashboardBefore as myLeaveDashboard } from './r397-my-leave-dashboard-before';
 import { sharedLeaveGroupBalances } from '../../core/leave-shared-group';
-import {
-  leaveCreditOfferForEmployment,
-  listReplacementLeaveRequests,
-  replacementRequestAvailability,
-} from '../../packs/leave/service';
-import { type HistorySearch } from '../../components/leave/own-leave-history';
-import { loadOwnLeaveHistory } from './r397-own-leave-history-before';
+import { listReplacementLeaveRequests } from '../../packs/leave/service';
+import { loadOwnUpcomingLeaveBefore } from './r397-own-upcoming-leave-before';
 import { isReplacementLeaveType } from '../../core/ess-view';
 
 type Me = NonNullable<Awaited<ReturnType<typeof myEmployment>>>;
@@ -40,7 +41,7 @@ export async function loadMyLeaveBefore(p: {
   session: SessionContext;
   scopeIds: string[] | undefined;
   me: Me;
-  sp: HistorySearch & { leaveYear?: string };
+  sp: { leaveYear?: string };
   locale: string;
   today: string;
 }) {
@@ -48,7 +49,7 @@ export async function loadMyLeaveBefore(p: {
   const ess = true; // past the page's short-page return `admin` is necessarily false
   const [employees, leaveTypes, eligibleLeaveTypes] = await Promise.all([
     listEmployees(session, scopeIds),
-    listLeaveTypes(session, { locale, includeArchived: false }),
+    listLeaveTypes(session, { locale, includeArchived: true }),
     listEligibleLeaveTypesFor(session, me.employmentId, locale),
   ]);
   const byName = (a: { name: string }, b: { name: string }) =>
@@ -56,12 +57,8 @@ export async function loadMyLeaveBefore(p: {
   leaveTypes.sort(byName);
   eligibleLeaveTypes.sort(byName);
   const active = employees.filter((e) => !e.terminatedOn);
-  const eligibleTypeIds = new Set(eligibleLeaveTypes.map((lt) => lt.id));
   const myCompanyId = active.find((e) => e.employmentId === me.employmentId)?.companyId ?? null;
   const canApplyOnBehalf = await canApplyLeaveOnBehalf(session, myCompanyId);
-  const replacementRequest = ess && me ? await replacementRequestAvailability(session, me.employmentId, today) : { allowed: false };
-  const leaveCreditOffer =
-    ess && me && replacementRequest.allowed ? await leaveCreditOfferForEmployment(session, me.employmentId) : null;
   const dashboard = ess && me ? await myLeaveDashboard(session, me.employmentId, { today, year: sp.leaveYear, locale }) : null;
   const leaveYearAsOf =
     dashboard && dashboard.selectedYear !== dashboard.currentYear ? `${dashboard.selectedYear}-12-31` : today;
@@ -70,20 +67,17 @@ export async function loadMyLeaveBefore(p: {
   const replacementRequests = replacementCard && me ? await listReplacementLeaveRequests(session, me.employmentId) : [];
   const sharedGroupBalances =
     ess && me ? await sharedLeaveGroupBalances(session, me.employmentId, { locale, asOf: leaveYearAsOf }) : [];
-  const { upcoming, historyFilterParams } = await loadOwnLeaveHistory({ session, me, sp, locale, leaveTypes, eligibleTypeIds });
+  const upcoming = await loadOwnUpcomingLeaveBefore({ session, me });
   return {
     employees,
     leaveTypes,
     eligibleLeaveTypes,
     canApplyOnBehalf,
-    replacementRequest,
-    leaveCreditOffer,
     dashboard,
     leaveYearAsOf,
     replacementLedger,
     replacementRequests,
     sharedGroupBalances,
     upcoming,
-    historyFilterParams,
   };
 }

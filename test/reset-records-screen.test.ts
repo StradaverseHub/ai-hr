@@ -238,7 +238,8 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
   it('Entitlements and Leave Adjustments have two tabs each and neither names a record', () => {
     const byGroup = Object.fromEntries(LEAVE_CONFIG_MAP.map((g) => [g.id, g.items.map((i) => i.id)]));
     // 9fc1a7ab — the Entitlements row became Leave Configuration with four tabs; still no record tab.
-    expect(byGroup.entitlements).toEqual(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment']);
+    // a32e894e Stage 1 — five, with Payroll Impact.
+    expect(byGroup.entitlements).toEqual(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment', 'leavePayrollImpact']);
     expect(byGroup.adjustments).toEqual(['adjustments', 'importLeaveData']);
     const hrefs = LEAVE_CONFIG_MAP.flatMap((g) => g.items.map((i) => i.href));
     expect(hrefs).not.toContain('/admin/leave-config/records/entitlement');
@@ -314,10 +315,14 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       '/admin/leave-config/special-setting',
       // f03e1456 — Leave Reasons, the Leave > Settings reason list, named here as each addition is.
       '/admin/leave-config/reasons',
+      // 75bdb706 — Replacement Credit Configuration, moved here from a tab as a Leave > Settings card, named here as each addition is.
+      '/admin/leave-config/leave-credit/rules',
       // 73772a36 — Leave Management, the employee workspace (a Leave > HR row since revision 3), named here as each addition is.
       '/admin/leave-config/leave-management',
       // 67ecc50f — Leave Data Import, moved here as the last Leave > Settings card; reset-record ownership unchanged.
       '/admin/leave-config/data-import',
+      // 623cd002 — Import Carry Forward, its own Leave > Settings card again, named here as each addition is.
+      '/admin/leave-config/bf-import',
     ]);
     // The one child that is deliberately NOT a Leave Config screen, named so the filter above cannot
     // silently start hiding a second one (its own shape is pinned in test/r269-*).
@@ -630,15 +635,18 @@ describe('7f69bd71 — Leave Adjustments and Entitlements render two tabs; the f
     // 9fc1a7ab — the row is Leave Configuration now: four tabs, still no Configuration record.
     for (const current of ['leaveTypes', 'entitlementTables'] as const) {
       const html = await renderTabs(current);
-      expect(count(html, '<li ')).toBe(4);
-      expect(html).toContain('Leave Type');
+      // a32e894e Stage 1 — five tabs; tab 1 is named Basic Information.
+      expect(count(html, '<li ')).toBe(5);
+      expect(html).toContain('Basic Information');
       expect(html).toContain('Entitlement Table');
       expect(html).not.toContain('Configuration record');
       expect(html).not.toContain('/admin/leave-config/records');
       expect(count(html, 'aria-current="page"')).toBe(1);
     }
     // …and the pages really do mount it with those ids (the r266 rule, re-read here so this render is theirs).
-    expect(withoutComments(read('app/admin/leave-config/types/page.tsx'))).toContain('<LeaveConfigMap current="leaveTypes" />');
+    // a32e894e revision 4 — a leave type's screen draws them in its one header, the same on all five tabs.
+    expect(withoutComments(read('app/admin/leave-config/types/page.tsx'))).toContain("current={view === 'policy' ? 'leavePolicy' : view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'}");
+    expect(withoutComments(read('app/admin/leave-config/types/leave-type-screen-header.tsx'))).toContain('LeaveConfigMap({ current, leaveTypeId: type.id })');
     expect(withoutComments(read('app/admin/leave-config/entitlement-tables/page.tsx'))).toContain('<LeaveConfigMap current="entitlementTables" />');
     const imp = await renderTabs('importLeaveData');
     expect(count(imp, '<li ')).toBe(2);

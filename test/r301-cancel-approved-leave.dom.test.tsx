@@ -53,10 +53,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'ANNUAL',
     description: null,
     paid: true,
-    archived: false,
-    inUse: false,
-    cascadeApprovalRules: [],
-    cascadeBalanceSourceOf: [],
     eligibility: null,
     durations: null,
     requiresDocument: false,
@@ -115,8 +111,6 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
         balanceSourceOptions={[]}
         openTab="application"
         updateTypeAction={noop}
-        archiveTypeAction={noop}
-        deleteTypeAction={noop}
         setTypeRulesAction={noop}
         saveTabAction={async () => ({ ok: true as const, saved: 0 })}
       />
@@ -212,6 +206,9 @@ describe('PENDING CANCELLATION on the employee’s own record, in every locale',
       rejectionReason: null,
       cancellation: null,
       splitRows: null,
+      applicationId: '7C41E0A9',
+      typeVisual: { color: null, icon: null, code: 'ANNUAL' },
+      separatedLine: null,
       sessionSuffix: null,
       sessionLabel: 'Full day',
       statusKey: 'pendingCancellation',
@@ -239,7 +236,7 @@ describe('PENDING CANCELLATION on the employee’s own record, in every locale',
       </NextIntlClientProvider>,
     );
     expect(screen.getByText(leave.pendingCancellationStatus)).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: leave.viewDetails }));
+    await userEvent.click(within(screen.getByTestId('leave-history-row')).getByRole('button'));
     const panel = screen.getByRole('dialog');
     for (const s of entry.cancelProgress!.steps) expect(within(panel).getByText(s.label)).toBeTruthy();
     expect(within(panel).getByText('Days to cancel: 2026-10-13')).toBeTruthy();

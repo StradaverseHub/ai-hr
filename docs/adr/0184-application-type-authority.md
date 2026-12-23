@@ -133,6 +133,22 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
      built output is unchanged. To investigate one, rebuild outside delegation or use `next build --debug-prerender`.
    - Re-check on every Next upgrade that this option still exists and still controls the page-data workers'
      `--enable-source-maps`, and re-measure the canonical margin.
+
+   **Amended 22 December 2026: production builds emit no Turbopack source maps.** By batch25 the compile itself peaked at
+   about 11.8–12.3 GiB on every build, against the 12.5 GiB fail line, and the available-memory floor failed by luck
+   (gates 50814714357: 1.27 GiB; 50840868893: 1.50 GiB). Seven focused builds showed that compiler threads, input source
+   maps and the plugin runtime do not move the peak (11.6–12.0 GiB). A diagnostic build counted what Turbopack writes for
+   the server: 16,861 code files (484 MB) and 15,818 source maps (1,295 MB), of which 8,993 maps are byte-identical copies
+   that `scripts/dedupe-server-source-maps.mjs` removes only after the compiler has held them in memory.
+   - With `turbopackSourceMaps: false` in the production phase (focused builds 50864418495, 50864424429): peak RSS
+     **7.97** and **7.93 GiB**, minimum available **6.06** and **6.25 GiB**, verdict within budget, compile 3.0–3.1 min.
+   - The owner answered **"Turn off server source maps if the runs pass"** (22 December 2026).
+   - Scope: every production build, because the CI build is the deployed build. Browser source maps were already off.
+     Development builds are unchanged. `test/next-build-source-maps.test.ts` pins the setting.
+   - Caveat: a server error's stack trace in production logs now points at compiled server chunk positions, not source
+     files. To map one, rebuild the same commit with source maps on and read the matching chunk's map.
+   - The dedupe script now finds no maps to share; it still shares byte-identical server chunks. The heap, RSS budget,
+     floor, runner, two workers and the decision 5 hold are unchanged. Re-measure on every Next upgrade.
    - This answers the (c) footprint follow-up for now; trimming what each route loads stays available if the margin thins.
 
 5. **The page-data worker waits for `next` to release memory.** Even with one worker, the overlap at compile end left

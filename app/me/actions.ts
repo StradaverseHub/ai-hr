@@ -5,12 +5,14 @@ import { AttendanceWorkflowSubmissionError } from '@/lib/attendance-workflow-sub
 import { AttendanceLevelError } from '@/lib/attendance-workflow-v3';
 import { attendanceWorkflowErrorMessage } from '@/lib/attendance-workflow-error-message';
 import { publicErrorMessage } from '@/lib/public-error';
+import { halfDayDateText, halfDayEdgeFromForm } from '@/lib/leave-duration';
 import { LeavePayrollBusyError, LeavePayrollClosedError } from '@/packs/payroll/service';
 import { plannedOvertimeMinutes } from '@/lib/overtime-duration';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
+import { requestRefOf } from '@/lib/leave-credit-history';
 import { myEmployment, listEligibleLeaveTypesFor, pickName } from '@/core/read';
 import {
   addLeaveAttachment,
@@ -22,6 +24,7 @@ import {
   validateLeaveDocument,
   isEmergencyReasonCategory,
   LeaveEditNotAllowedError,
+  LeaveResubmissionRefusedError,
   LeaveBackdatingNotAllowedError,
   LeaveAdvanceNoticeRequiredError,
   LeaveYearNotOpenError,
@@ -34,6 +37,7 @@ import {
   LeaveOverrideTargetMissingError,
   HourlyLeaveTimeRangeError,
   LeaveNoDaysInRangeError,
+  LeaveHalfDayEdgeNotWorkingDayError,
   DuplicateLeaveApplicationError,
   MarriageLeaveAlreadyPendingError,
   InsufficientLeaveBalanceOnSubmitError,
@@ -46,6 +50,7 @@ import {
   EventDateRequiredError,
   EventLeaveQuotaExceededError,
   LeaveApplyNotAllowedError,
+  LeaveTypeNotOfferedError,
   MissingRejectReasonError,
   LeaveCancellationNotAllowedError,
   ReplacementCreditCancellationBlockedError,
@@ -92,11 +97,15 @@ import { addResignationAttachment, submitResignation, withdrawResignation } from
 import { LeaveBalanceFrozenError } from '@/core/leave-encashment';
 // 6aee1d91 — the read AFTER an insufficient-balance refusal, through the pack facade (ADR-0080 D9).
 import { entitlementCoverageFor } from '@/packs/leave/service';
+// 10420 — the neutral refusal an approver outside the reporting line reads.
+import { LeaveOutsideApproverReviewError } from '@/packs/leave/service';
 // f03e1456 — the leave reason refusals of the edit form.
 import { LeaveReasonNotListedError, LeaveReasonUnavailableError } from '@/packs/leave/service';
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 import type { SessionContext } from '@/db/client';
 import { timeInKualaLumpur, todayInKualaLumpur } from '@/lib/hr-date';
+import { requestsClientNavigation } from '@/lib/action-navigation';
+import { selfOvertimeReturnQuery } from '@/lib/self-overtime-window';
 import {
   createGoal,
   declinePeerFeedback,
@@ -143,6 +152,8 @@ export async function myPreviewLeaveDeduction(p: {
   startDate: string;
   endDate: string;
   durationType: LeaveDurationType;
+  /** b19e17cd — a half day on the first date, the last date or both (validated by the preview itself). */
+  halfDayEdge?: 'first' | 'last' | 'both';
 }) {
   const { s, employmentId } = await resolveMe();
   if (!p.leaveTypeId || !p.startDate || !p.endDate) return null;
@@ -153,6 +164,7 @@ export async function myPreviewLeaveDeduction(p: {
       startDate: p.startDate,
       endDate: p.endDate,
       durationType: p.durationType,
+      halfDayEdge: p.halfDayEdge,
       // Override Leave Application (56910869): the same tenant-local "today" myRequestLeave passes below, so
       // the pop-out and the submission judge the notice period against one date.
       today: todayInKualaLumpur(),
@@ -212,6 +224,7 @@ export async function myRequestLeave(formData: FormData) {
       hasDocument: hasFile,
       employeeRemark,
       durationType,
+      halfDayEdge: halfDayEdgeFromForm(formData),
       fromTime: durationType === 'hourly' && fromTime !== '' ? fromTime : undefined,
       toTime: durationType === 'hourly' && toTime !== '' ? toTime : undefined,
       reasonCategory,
@@ -272,6 +285,7 @@ export async function myEditLeave(formData: FormData) {
       ...reason,
       employeeRemark,
       durationType,
+      halfDayEdge: halfDayEdgeFromForm(formData),
       fromTime: durationType === 'hourly' && fromTime !== '' ? fromTime : undefined,
       toTime: durationType === 'hourly' && toTime !== '' ? toTime : undefined,
       today: todayInKualaLumpur(),
@@ -287,7 +301,7 @@ export async function myEditLeave(formData: FormData) {
     );
   }
   revalidatePath('/leave');
-  redirect('/leave?toast=leaveUpdated');
+  redirect(`/leave?toast=${encodeURIComponent((await getTranslations('leave'))('updatedToast'))}`);
 }
 
 /** Withdraw a PENDING own leave immediately (→ cancelled). */
@@ -300,7 +314,7 @@ export async function myCancelLeave(formData: FormData) {
     redirect(`/leave?error=${encodeURIComponent(await localizeLeaveError(e))}`);
   }
   revalidatePath('/leave');
-  redirect('/leave?toast=leaveCancelled');
+  redirect(`/leave?toast=${encodeURIComponent((await getTranslations('leave'))('withdrawnToast'))}`);
 }
 
 /** Request cancellation (give-back) of an APPROVED own leave — the manager-approved flow (Option A / ADR-0065).
@@ -343,6 +357,8 @@ export async function localizeLeaveError(
     return payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed');
   }
   const t = await getTranslations('leave.errors');
+  // 10420: an approver outside the reporting line is not told why; HR, who may see the reason, checks the request.
+  if (e instanceof LeaveOutsideApproverReviewError) return t('outsideApproverReview');
   const name = typeName ?? '';
   if (e instanceof LeaveDocumentRequiredError) {
     return e.afterDays != null
@@ -354,6 +370,20 @@ export async function localizeLeaveError(
   // from a form while the tenant has a reason list.
   if (e instanceof LeaveReasonUnavailableError) return t('reasonUnavailable');
   if (e instanceof LeaveReasonNotListedError) return t('reasonNotListed');
+  // c507f512 — why an earlier application is not sent again: spelled out, so the i18n guard sees every key.
+  if (e instanceof LeaveResubmissionRefusedError) {
+    switch (e.refusal) {
+      case 'not_available': return t('resubmitNotAvailable');
+      case 'not_finished': return t('resubmitNotFinished');
+      case 'already_resubmitted':
+        return e.resubmittedAs ? t('resubmitAlready', { reference: requestRefOf(e.resubmittedAs) }) : t('resubmitAlreadyNoReference');
+      case 'partly_approved': return t('resubmitPartlyApproved');
+      case 'apply_for_leave': return t('resubmitUseApply');
+      case 'type_unavailable': return t('resubmitTypeUnavailable');
+      case 'type_is_split': return t('resubmitSplit');
+      case 'document_changed': return t('resubmitDocumentChanged');
+    }
+  }
   // Edit/cancel-by-status (item c9a19e34): the leave is not in an editable state (only PENDING plain rows
   // are editable) or the row is grouped/per-date. Localized so all 6 locales see a clear message.
   if (e instanceof LeaveEditNotAllowedError) return t('editNotAllowed');
@@ -409,6 +439,14 @@ export async function localizeLeaveError(
   // that lands on a non-working day (fires for HR admins on the on-behalf path too). Localized so the reason
   // reads clearly instead of raw English via the fallback below.
   if (e instanceof LeaveNoDaysInRangeError) return t('noLeaveDaysInRange');
+  // b19e17cd (owner decision D2) — a half day was put on a holiday or rest day; the message names every such date and
+  // tells the employee to start (or end) the leave on a working day instead.
+  if (e instanceof LeaveHalfDayEdgeNotWorkingDayError) {
+    const locale = await getLocale();
+    return e.days
+      .map(({ date, edge }) => t(edge === 'first' ? 'halfDayEdgeFirstNotWorkingDay' : 'halfDayEdgeLastNotWorkingDay', { date: halfDayDateText(date, locale) }))
+      .join(' ');
+  }
   // Duplicate Leave Application Restriction (d5e51c34): the leave type's duplicate_application_policy blocked
   // this same-date double-booking. Localized so all 6 locales see the reporter's requested message.
   if (e instanceof DuplicateLeaveApplicationError) return t('duplicateApplication');
@@ -497,6 +535,8 @@ export async function localizeLeaveError(
       return t('eventQuotaMaxTotalDays', { typeName: e.leaveTypeName, maxDays: q.maxTotalDays ?? 0, usedDays: q.daysUsed, available: q.available, days: e.requestedDays });
     return t('eventQuotaPerEvent', { typeName: e.leaveTypeName, perEvent: q.daysPerEvent, usedDays: q.usedThisEvent, available: q.available, days: e.requestedDays });
   }
+  // a32e894e — HR made the leave type inactive, usually while this form was open. Asked before the class it extends.
+  if (e instanceof LeaveTypeNotOfferedError) return t('typeNotOffered');
   // Leave Type Employee Visibility (7b11f1c1): HR has closed this leave type to employee applications
   // (employee_can_apply=false). Localized so the /me apply form shows a clear "contact HR" message.
   if (e instanceof LeaveApplyNotAllowedError) return t('applyNotAllowed', { typeName: name });
@@ -803,25 +843,26 @@ export async function myRequestOvertime(formData: FormData) {
     }
   } catch (e) {
     // Back to the FORM, not the list: a refusal (a duplicate approved plan for the date, a bad time window)
-    // is something the employee has to fix in the fields they just filled in.
+    // is something the employee has to fix in the fields they just filled in. The localizer runs before it,
+    // so there is one refusal for every cause (r364).
     //
-    // r364 — STILL EXACTLY ONE REFUSAL REDIRECT HERE. The localizer runs BEFORE it rather than beside it,
-    // deliberately: test/plan-ot-calendar-screen.test.ts counts the redirects out of this action (three:
-    // bad figure, refusal, success) and asserts every one of them carries the date. A second refusal
-    // redirect for the localized case would have been the easy shape and would have broken that guard —
-    // and the guard is right, because a refusal that loses the date resets the form to tomorrow.
+    // 9f7e15ef — the form on screen gets the refusal as an answer and keeps everything entered, its file
+    // included. A post without the mark (no JavaScript) still goes back to the form with the date: a refusal
+    // that loses the date resets the form to tomorrow.
     if (e instanceof AttendanceWorkflowSubmissionError) return { error: await attendanceWorkflowErrorMessage(e) };
     const msg = await localizeOvertimeRequestError(e);
+    if (requestsClientNavigation(formData)) return { error: msg };
     redirect(`${PLAN_OT_PAGE}/apply?date=${encodeURIComponent(date)}${behalf}&error=${encodeURIComponent(msg)}`);
   }
-  revalidatePath(PLAN_OT_PAGE);
-  revalidatePath(`${PLAN_OT_PAGE}/apply`);
-  // ce5ded11 — STAY ON THE CALENDAR. The rule this file states everywhere else is "land the employee back
-  // on the page they posted from", and they posted from the calendar, not the list. Coming back to it with
-  // the same date still selected means the dot they just created is visible on the grid and the next day
-  // is one click away; being thrown to the table meant navigating back in to plan a second day. The date
-  // rides along so the month, the summary and the day card are the ones they were looking at.
-  redirect(`${PLAN_OT_PAGE}/apply?date=${encodeURIComponent(date)}${behalf}&toast=Overtime+plan+submitted`);
+  // 9f7e15ef — back to Self Overtime, on the view the employee came from, with a range that holds the new date
+  // (every posted value is parsed again in lib/self-overtime-window.ts). Request On Behalf stays on the form of
+  // the chosen employee: Self Overtime is the requester's own page.
+  const back = onBehalfOf ? '' : selfOvertimeReturnQuery(String(formData.get('returnQuery') ?? ''), date, todayInKualaLumpur());
+  const next = onBehalfOf
+    ? `${PLAN_OT_PAGE}/apply?date=${encodeURIComponent(date)}${behalf}&toast=Overtime+plan+submitted`
+    : `${PLAN_OT_PAGE}?${back}${back ? '&' : ''}toast=Overtime+plan+submitted`;
+  if (requestsClientNavigation(formData)) return { navigate: next, refreshShellApprovals: true };
+  redirect(next);
 }
 
 /** 1e9145d4 — withdraw an overtime plan. The service enforces subject-only and the allowed states (pending,

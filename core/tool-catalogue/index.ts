@@ -12,12 +12,13 @@
  * every registered pack. It is server-only for that reason: a tools file loads its pack's service facade. The
  * modules above import no pack themselves.
  *
- * Additive: the live chat does not call it yet (test/tool-contract-pack-drift.test.ts pins that). The runner of slice
- * S4 is its first caller. */
+ * The runner of slice S4 is its first caller. AI-native P2-7: the floating chat is its second, through one module of the
+ * Teras wiring loaded only for a company switched on for Ask on every page (test/tool-contract-pack-drift.test.ts pins
+ * both). */
 import '../../packs/register-tools';
 
 export {ToolCatalogueError,catalogueEntry,inputJsonSchema,toolCatalogue,type CatalogueCheckpoint,type CatalogueEntry,type CatalogueField,type CatalogueInputSchema} from './catalogue';
-export {MENU_AREA_RULES,TOOL_MENU_AREAS,TOOL_MENU_ENTRIES,TOOL_MODULES,menuOffers,toolModule,type MenuArea} from './menu';
+export {MENU_AREA_RULES,TOOL_MENU_AREAS,TOOL_MENU_ENTRIES,TOOL_MODULES,menuOffer,menuOffers,toolModule,type MenuArea,type MenuOffer} from './menu';
 export {ToolSessionError,callerToolCandidates,openToolSession,packInMenu,type ToolSession,type ToolSessionRun,type ToolSessionScope} from './caller';
 export {FIND_LIMIT,FIXED_TOOLS,FIXED_TOOL_NAMES,callFixedTool,describeTool,findTool,previewTool,readTool,runTool,searchCatalogue,sessionTool,type FindMatch,type FixedIssue,
  type FixedRefusal,type FixedToolDefinition,type FixedToolName,type FixedToolReply} from './fixed-tools';

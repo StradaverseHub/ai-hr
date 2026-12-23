@@ -10,14 +10,16 @@ import { approversOf } from '../lib/leave-approval-kinds';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { resolveOrgCriteriaTargets } from './org-criteria';
 import { ownPersonPredicate } from './own-person';
-import { assertCanDecide,decisionEmploymentAuthorityTx } from './approvals';
+import { assertCanDecide,decisionEmploymentAuthorityTx,type AdminStanding } from './approvals';
 import { canApproveOnBehalfForCompanyTx } from './attendance-on-behalf-permission';
 import { scopeOf } from '../lib/delegation-scope';
 import { CATEGORY_EMPLOYMENT_COLUMN, EMPLOYMENT_PROFILE_CATEGORIES } from './profile-options';
 import { labelUsableByCompany, visibleLabelIdsCondition } from './system-labels';
 import { ATTENDANCE_APPLICATION_TYPES, type AttendanceWorkflowOptions } from '../lib/attendance-workflow';
 import { uuidArrayParam } from '../db/sql-arrays';
+import { actorDisplayNameSql } from './actor-display-names';
 import { hasGrantFor, withEffectiveGrants } from '../lib/authz-model';
+import { attendanceSourceTurn, attendanceStageBySource } from '../lib/attendance-source-turn';
 import { AttendanceWorkflowError, attendanceScopesOverlap, attendanceCriteriaGroups, attendanceStageLevelNumber, validateAttendanceWorkflow, type AttendanceWorkflowInput, type AttendanceApplicationType, type AttendanceResolvedStage, type AttendanceResolvedApprover, type AttendanceSkippedLevel, type AttendanceCriteriaGroup } from '../lib/attendance-workflow';
 import { ATTENDANCE_PREVIEW_ROW_LIMIT, ATTENDANCE_PREVIEW_HISTORY_LIMIT, ATTENDANCE_SUPERIOR_PROBLEMS, type AttendanceSuperiorProblem, type AttendanceWorkflowPreviewEmployee, type AttendanceWorkflowPreviewWarning } from '../lib/attendance-workflow-preview';
 import { AttendanceLevelError, type AttendanceLevelProblem, type AttendanceV3FrozenLevel } from '../lib/attendance-workflow-v3';
@@ -400,7 +402,9 @@ export async function submissionRouteForSubjectTx(tx:Tx,ctx:SessionContext,subje
     try {
       const route=await resolveAttendanceWorkflowSnapshotTx(tx,ctx,subject,employmentId,applicationType);
       const first=route.stages[0];
-      const firstApprovers=(first.mode==='sequential'?first.approvers.slice(0,1):first.approvers).map(({kind,name})=>({kind,name}));
+      // 3eb2a3f8: a level that runs its sources one by one starts with its first source only.
+      const firstTurn=attendanceStageBySource(first)?new Set(attendanceSourceTurn(first,[]).activeSlots):null;
+      const firstApprovers=(firstTurn?first.approvers.filter(a=>a.slot&&firstTurn.has(a.slot)):first.mode==='sequential'?first.approvers.slice(0,1):first.approvers).map(({kind,name})=>({kind,name}));
       if(first.hrAlternative&&!firstApprovers.some(actor=>actor.kind==='hr_admin'))firstApprovers.push({kind:'hr_admin',name:'HR administrators'});
       // 237c31e6: the approvers' Employee IDs for the panel before Submit, one statement (5697). The function re-resolves
       // the same template for the same subject and answers only the subject or the database half of Request On Behalf.
@@ -425,7 +429,7 @@ export async function snapshotAttendanceWorkflowTx(tx: Tx, ctx: SessionContext, 
     return snapshot;
 }
 /** A workflow assignment grants authority only for its request, never generic Personnel correction access. */
-export async function assertCanDecideAttendanceApplicationTx(tx: Tx, ctx: SessionContext, correctionId: string, employmentId: string) {
+export async function assertCanDecideAttendanceApplicationTx(tx: Tx, ctx: SessionContext, correctionId: string, employmentId: string, known?: AdminStanding) {
     const [flow] = await tx.select({ routingVersion: request.routingVersion, employmentId: request.employmentId }).from(request).where(eq(request.correctionId, correctionId)).limit(1);
     if ((flow?.routingVersion === 3 || flow?.routingVersion === 4)) {
         if (flow.employmentId !== employmentId) throw new AttendanceWorkflowError('scope', 'The application subject does not match its frozen workflow.');
@@ -439,7 +443,7 @@ export async function assertCanDecideAttendanceApplicationTx(tx: Tx, ctx: Sessio
         if (!allowed?.ok) throw new AttendanceWorkflowError('notApprover', 'Only the current frozen approver, their valid delegate or scoped HR may decide this level. Each level requires a different authorized person.');
         return;
     }
-    await assertCanDecide(tx, ctx, employmentId, 'attendance application', scopeOf('attendance.correction'));
+    await assertCanDecide(tx, ctx, employmentId, 'attendance application', scopeOf('attendance.correction'), known);
 }
 /** Read-only task projection using the same live decision owners as the scalar command guard.
  * Caller validates its native principal first. This set never authorizes a command or survives
@@ -1039,15 +1043,21 @@ export async function generateAttendanceWorkflowPreview(ctx:SessionContext,linea
   return{id:stored.id,generatedAt:stored.generatedAt,totalMatching:total,warningCount};
  });
 }
-const previewHeader={id:previewSnapshot.id,lineageId:previewSnapshot.lineageId,templateVersion:previewSnapshot.templateVersion,generatedAt:previewSnapshot.generatedAt,totalMatching:previewSnapshot.totalMatching,warningCount:previewSnapshot.warningCount,truncated:previewSnapshot.truncated,generatedBy:sql<string|null>`(select p.full_name from app_user u join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.id=attendance_workflow_preview.generated_by_user_id and u.tenant_id=attendance_workflow_preview.tenant_id)`.as('generatedBy')};
+const previewHeader={id:previewSnapshot.id,lineageId:previewSnapshot.lineageId,templateVersion:previewSnapshot.templateVersion,generatedAt:previewSnapshot.generatedAt,totalMatching:previewSnapshot.totalMatching,warningCount:previewSnapshot.warningCount,truncated:previewSnapshot.truncated,generatedByUserId:previewSnapshot.generatedByUserId,generatedByName:actorDisplayNameSql(previewSnapshot.generatedByUserId)};
+// 0bf0b3f9 D3 option A: who generated a preview is named through app.actor_display_names inside the preview read itself
+// (actorDisplayNameSql), not a person join under row security, so a company-scoped administrator still sees the
+// generator's name and the page costs the same statements with or without stored previews.
+async function withPreviewGeneratorNames<T extends {generatedByUserId:string|null;generatedByName:string|null}>(_tx:Tx,rows:readonly T[]){
+ return rows.map(({generatedByUserId:_id,generatedByName,...rest})=>({...rest,generatedBy:generatedByName}));
+}
 /** Latest stored previews of a workflow the caller manages (RLS: administrator of every workflow company). */
 export async function listAttendanceWorkflowPreviews(ctx:SessionContext,lineageId:string,companyIds:string[]){
  if(!await getAttendanceWorkflow(ctx,lineageId,companyIds,true))return null;
- return withTenant(ctx,tx=>tx.select(previewHeader).from(previewSnapshot).where(eq(previewSnapshot.lineageId,lineageId)).orderBy(desc(previewSnapshot.generatedAt),desc(previewSnapshot.id)).limit(ATTENDANCE_PREVIEW_HISTORY_LIMIT));
+ return withTenant(ctx,async tx=>withPreviewGeneratorNames(tx,await tx.select(previewHeader).from(previewSnapshot).where(eq(previewSnapshot.lineageId,lineageId)).orderBy(desc(previewSnapshot.generatedAt),desc(previewSnapshot.id)).limit(ATTENDANCE_PREVIEW_HISTORY_LIMIT)));
 }
 /** One stored preview (the latest when no id is given). */
 export async function getAttendanceWorkflowPreview(ctx:SessionContext,lineageId:string,companyIds:string[],previewId?:string){
  if(previewId!==undefined&&!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(previewId))return null;
  if(!await getAttendanceWorkflow(ctx,lineageId,companyIds,true))return null;
- return withTenant(ctx,async tx=>(await tx.select({...previewHeader,companyIds:previewSnapshot.companyIds,employees:previewSnapshot.employees,warnings:previewSnapshot.warnings}).from(previewSnapshot).where(and(eq(previewSnapshot.lineageId,lineageId),previewId?eq(previewSnapshot.id,previewId):undefined)).orderBy(desc(previewSnapshot.generatedAt),desc(previewSnapshot.id)).limit(1))[0]??null);
+ return withTenant(ctx,async tx=>(await withPreviewGeneratorNames(tx,await tx.select({...previewHeader,companyIds:previewSnapshot.companyIds,employees:previewSnapshot.employees,warnings:previewSnapshot.warnings}).from(previewSnapshot).where(and(eq(previewSnapshot.lineageId,lineageId),previewId?eq(previewSnapshot.id,previewId):undefined)).orderBy(desc(previewSnapshot.generatedAt),desc(previewSnapshot.id)).limit(1)))[0]??null);
 }

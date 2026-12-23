@@ -46,7 +46,7 @@ import {
  CombinedLeaveApplicationTooLongError,CombinedLeaveLimitExceededError,DuplicateLeaveApplicationError,InsufficientLeaveBalanceError,
  InsufficientLeaveBalanceOnSubmitError,LEAVE_TEAM_MINIMUM_MAX,LeaveAdvanceNoticeRequiredError,LeaveApplyNotAllowedError,LeaveBackdatingNotAllowedError,
  LeaveBalanceFrozenError,LeaveCancellationDateInvalidError,LeaveCancellationNotAllowedError,LeaveCancellationTooCloseError,LeaveCancellationTooLateError,
- LeaveDocumentRequiredError,LeaveDurationNotAllowedError,LeaveEditNotAllowedError,LeaveIneligibleError,LeaveMinDaysPerApplicationError,LeaveNoDaysInRangeError,LeaveOnBehalfNotAllowedError,
+ LeaveDocumentRequiredError,LeaveDurationNotAllowedError,LeaveEditNotAllowedError,LeaveHalfDayEdgeNotWorkingDayError,LeaveIneligibleError,LeaveMinDaysPerApplicationError,LeaveNoDaysInRangeError,LeaveOnBehalfNotAllowedError,
  LeaveOverrideConsentRequiredError,LeaveRemarkRequiredError,LeaveStaleStepError,LeaveTeamMinimumError,LeaveTypeApplicationTooLongError,
  LeaveYearApplicationLimitExceededError,LeaveYearNotOpenError,MissingRejectReasonError,NegativeLeaveBalanceLimitExceededError,
  ReplacementCreditCancellationBlockedError,UnpaidConsentRequiredError,
@@ -70,6 +70,9 @@ const id=z.guid(),date=z.iso.date();
 const ids=z.array(id).min(1).max(TOOL_ID_LIST_MAX);
 /** Day-based durations. Hourly leave needs a time window and is left to a later contract. */
 const dayDuration=z.enum(['full_day','half_day_am','half_day_pm']);
+/** b19e17cd: full days over several dates with a half day on the first date (the afternoon off), the last (the morning
+ * off) or both. The model may propose it; requestLeave decides whether the leave type allows it and on which dates. */
+const halfDayEdge=z.enum(['first','last','both']);
 const TEXT_MAX=500,CANCEL_DATES_MAX=366;
 const LEAVE_STATUS=['pending','approved','rejected','cancelled'] as const;
 const holidayWarning=[f('country','label','full','Country of the holiday calendar.'),f('state','label','full','State of the holiday calendar.'),f('year','integer','full','Calendar year.'),
@@ -240,7 +243,7 @@ const previewApplication=defineTool({
  name:'leave.preview_application',pack:'leave',effect:'preview',
  purpose:'What a leave application would deduct and leave on the balance, without applying.',
  owner:'packs/leave/service.ts#previewLeaveDeduction',ownerFunction:previewLeaveDeduction,
- input:z.strictObject({employmentId:id,leaveTypeId:id,startDate:date,endDate:date,durationType:dayDuration.optional()}),
+ input:z.strictObject({employmentId:id,leaveTypeId:id,startDate:date,endDate:date,durationType:dayDuration.optional(),halfDayEdge:halfDayEdge.optional()}),
  // The kernel's read-only transaction goes to the owner as its caller-scoped transaction, so nothing can be saved.
  call:(owner,ctx,input,tx)=>owner(ctx,{...input,today:todayInKualaLumpur()},tx),
  output:{shape:'object',audience:'visible_scope',fields:[
@@ -251,19 +254,21 @@ const previewApplication=defineTool({
   f('unpaidDays','number','bands','Days the balance would not cover.'),
   f('holidayWarnings','list','full','Holiday calendars that look incomplete for the range.',{of:holidayWarning}),
   f('dayRows','list','never','Per-day detail for the apply form; not offered through this contract.'),
-  f('overrides','list','never','Application rules that would change the request; not offered through this contract.')]},
+  f('overrides','list','never','Application rules that would change the request; not offered through this contract.'),
+  f('halfDayEdgeNotWorkingDay','list','never','The chosen half-day dates this leave type does not count; the application would be refused. Not offered through this contract.')]},
 });
 
 // ── Changes: through the checkpoint only (./changes.ts) ──────────────────────────────────────────────────────────
 
 const apply=defineTool({
  name:'leave.apply',pack:'leave',effect:'change',
- purpose:'Apply for leave over a date range, as full days or a half day, for an employment the caller may apply for.',
+ purpose:'Apply for leave over a date range, as full days (optionally with a half day on the first or last date) or a half day, for an employment the caller may apply for.',
  owner:'packs/leave/service.ts#requestLeave',ownerFunction:requestLeave,
- input:z.strictObject({employmentId:id,leaveTypeId:id,startDate:date,endDate:date,durationType:dayDuration.optional(),
+ input:z.strictObject({employmentId:id,leaveTypeId:id,startDate:date,endDate:date,durationType:dayDuration.optional(),halfDayEdge:halfDayEdge.optional(),
   reason:z.string().min(1).max(TEXT_MAX).optional(),employeeRemark:z.string().min(1).max(TEXT_MAX).optional()}),
  // The reason and the remark are the person's words: they type them on the card.
- revision:1,humanInputs:['reason','employeeRemark'],steps:APPLY_STEPS,
+ // Revision 2 (b19e17cd): the optional halfDayEdge input. Revision 3: it accepts 'both'.
+ revision:3,humanInputs:['reason','employeeRemark'],steps:APPLY_STEPS,
  // The owner lets an administrator apply for someone else, so this is not limited to the caller's own leave.
  // Regulated: annual, sick and maternity leave are statutory entitlements.
  // Undo: both ways back belong to the employee alone. cancelOwnLeave and requestLeaveCancellation refuse anyone
@@ -286,6 +291,7 @@ const apply=defineTool({
   refusal('document_required',LeaveDocumentRequiredError),refusal('remark_required',LeaveRemarkRequiredError),
   refusal('advance_notice_required',LeaveAdvanceNoticeRequiredError),refusal('backdating_not_allowed',LeaveBackdatingNotAllowedError),
   refusal('no_days_in_range',LeaveNoDaysInRangeError),refusal('duration_not_allowed',LeaveDurationNotAllowedError),
+  refusal('half_day_not_working_day',LeaveHalfDayEdgeNotWorkingDayError),
   refusal('unpaid_consent_required',UnpaidConsentRequiredError),refusal('override_consent_required',LeaveOverrideConsentRequiredError),
   refusal('leave_year_not_open',LeaveYearNotOpenError),refusal('balance_frozen',LeaveBalanceFrozenError),
   refusal('application_too_long',LeaveTypeApplicationTooLongError,CombinedLeaveApplicationTooLongError),
@@ -401,10 +407,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
   'ensureReplacementLeaveTypeForSweepTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
   'findReplacementLeaveTypeIdTx','freezeOnResignationApprovalTx','grantLeaveCreditRowsTx',
-  'isReplacementRequestEligibleTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
+  'isReplacementRequestEligibleTx','mayAskForReplacementCreditTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
   'leaveCreditGrantContextTx','leaveCreditGrantDayFactsTx','leaveCreditRosterKindsTx','leaveEntitlementBreakdownTx',
   'leaveInquiryBalancePairsTx','leaveInquiryRecordsKeysetPageTx','leaveInquiryRecordsPageTx',
-  'leaveTypeCohortRecalcCandidatesTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
+  'leaveTypeCohortRecalcCandidatesTx','leaveTypeTablesReachUnselectedTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
   'lockLeaveDependenciesTx','lockLeaveDependenciesWaitTx','lockLeaveDependencyConfigurationTx',
   'lockLeaveDependencyReadConfigurationTx','lockLeaveReadOnlySourceConfigurationTx',
   'lockLeaveReadOnlySourceDependenciesTx','lockLeaveRequestDependenciesTx','lockPersonLeaveDependenciesWaitTx',
@@ -418,6 +424,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'updateEntitlementTemplateTx']},
  {reason:'Builds a SQL fragment for an owner\'s statement; it reads nothing by itself.',names:[
   'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveStepDecisionSql','leaveSubjectFactsSql',
+  'legacyReplacementEligibilityCondition','mayAskCondition','savedRequestMembersCondition',
   'nextApprovedLeavePresenceSql','ownReplacementChecklistBundleSql','pendingLeaveCancellationCandidatesExistSql',
   'pendingLeaveDecisionCandidatesSql','pendingLeaveDecisionTasksBundleSql','pendingReplacementLeaveTaskBundleSql']},
  {reason:'Pure approval-routing arithmetic over values its caller already holds (a resolved chain, its levels, a template\'s CC '
@@ -447,6 +454,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'application with the minimum on a leave type row its caller already holds, and refuses a shorter one. Submission and '
   +'edit call it inside their own checks; it reads nothing by itself, so a tool call has nothing to ask it. Classified by '
   +'the 0a9934e0 build (18 December 2026).',names:['assertMinDaysPerApplication']},
+ {reason:'Pure Replacement Credit expiry rules (board 29246f3d stage 2): expiryAnchor picks the date a credit\'s expiry is '
+  +'counted from out of dates and a policy its caller already holds, and grantEachOrRefuseExpired runs its caller\'s own grants '
+  +'and refuses the set when a credit had already expired on approval. Neither reads anything by itself, so a tool call has '
+  +'nothing to ask them. Classified by the 29246f3d stage 2 build (21 December 2026).',names:['expiryAnchor','grantEachOrRefuseExpired']},
  {reason:'Reads behind the entitlement table administration screens (board 16282297: the table cards, the Select Eligible '
   +'Employees panel, View list, the leave type code check and the new leave type set-up\'s Review). Which employees an entitlement table holds is configuration a '
   +'person keeps, no Leave tool reads it, and the agent capability inventory keeps the screen\'s actions on the backlog; a '
@@ -510,6 +521,36 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'not-granted employees only, for the admin screen that lists the runs. Its siblings on that screen (listLeaveGenerationRuns, '
   +'leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s decision, not the build\'s. '
   +'Classified by the 9e2b2778 build (18 December 2026).',names:['leaveGenerationRunResults']},
+ {reason:'The one leave request or cancellation that waits for an approver outside the reporting line (migration 10420). The owner '
+  +'decided on 22 December 2026 who sees it (that approver, in their turn, on the web and the phone) and which fields; an AI helper '
+  +'is not that approver, and the database refuses the read while one is acting. A contract is the owner\'s decision, not the '
+  +'build\'s. Classified by the 10420 build (22 December 2026).',
+  names:['listOutsideLeaveWaiting','outsideLeaveCancellation','outsideLeaveRequest']},
+ {reason:'The reads behind Replacement Credit Configuration (board cc6006e7: who may ask, the Select Eligible Employees panel, View '
+  +'list, change history) and the details panel on HR > Replacement Credit. No Leave tool reads this configuration, and a contract '
+  +'for these is the owner\'s decision, not the build\'s. Classified by the cc6006e7 build (23 December 2026).',
+  names:['listReplacementCreditHistory','listReplacementRequestEmployees','replacementCreditDetails','replacementRequestOverview','searchReplacementRequestSelection']},
+ {reason:'The writes behind Replacement Credit Configuration (board cc6006e7): the page\'s Save, Start or Stop using Replacement '
+  +'Credit in a company, and Save Selection for who may ask. Each is configuration a person confirms on the screen (its server actions are on the '
+  +'backlog in lib/ai/agent-capability-inventory.ts). A contract is the owner\'s decision, not the build\'s. Classified by the '
+  +'cc6006e7 build (23 December 2026).',names:['saveReplacementCreditSettings','saveReplacementRequestSelection','setReplacementCreditInUse']},
+ {reason:'The same reads inside a transaction or a statement their caller already holds (migration 10420), and the shaping of the '
+  +'row they return: no tool call can run them on their own.',
+  names:['outsideLeaveCancellationTx','outsideLeaveFromJson','outsideLeaveRequestTx','outsideLeaveWaitingJsonSql']},
+ {reason:'Whether HR has made one leave type inactive (board a32e894e revision 4): the phone\'s submit route asks it to tell an '
+  +'inactive type from a badly formed request, so the refusal is the leave service\'s own. leave.apply already answers an inactive '
+  +'type itself, so no tool needs it. Classified by the a32e894e build (23 December 2026).',names:['isLeaveTypeInactive']},
+ {reason:'Edit & Resubmit (board c507f512 stage 2): the employee opens a rejected or cancelled application of their own on Leave '
+  +'Request, changes it and sends it as a new one; the server actions are backlog:confirm in lib/ai/agent-capability-inventory.ts. '
+  +'The apply tool stays as it is and cannot name an earlier application. leaveResubmissionNotes is the line an approver reads '
+  +'beside such an application on the approvals screen. A contract for any of them is the owner\'s decision, not the build\'s. '
+  +'Classified by the c507f512 stage 2 build (23 December 2026).',
+  names:['leaveResubmissionForm','leaveResubmissionNotes','resubmitLeave']},
+ {reason:'Composition variants of Edit & Resubmit (board c507f512 stage 2): the facts behind the button, and whether an earlier '
+  +'start date would be refused today, read inside the transaction their caller already holds.',
+  names:['leaveResubmissionFactsTx','leaveStartDateRefusalTx']},
+ {reason:'Pure rule of Edit & Resubmit (board c507f512 stage 2) over facts its caller already holds: it reads nothing by itself.',
+  names:['leaveResubmissionRefusal']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

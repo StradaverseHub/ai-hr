@@ -352,8 +352,8 @@ describe('r292 — every optional pack route segment carries a layout guard', ()
 // it misses `core/admin.ts`, which reaches `core/payroll-cycle.ts` through `packs/payroll/service`).
 //
 //   BOUND  core/tax-relief.ts  — every consumer outside the payroll route trees takes only the PURE
-//                                exports (TP1_COUNTABLE_COLUMNS, tp1CountForYear, TP1_FORM_CODE,
-//                                TP1_ITEMS, TP1_REBATES), none of which opens a transaction.
+//                                exports (TP1_COUNTABLE_COLUMNS, tp1CountForYear,
+//                                tp1CatalogueFor, tp1CatalogueOf), none of which opens a transaction.
 //   BOUND  core/back-pay.ts    — no consumer at all outside app/payroll/back-pay/** and the facade.
 //
 //   LEFT   core/pay-components.ts  — app/admin/personnel/[employmentId] (PERSONNEL, core) reads it,

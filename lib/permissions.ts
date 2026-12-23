@@ -155,7 +155,7 @@ export const SCREENS: readonly ScreenEntry[] = [
   {screenKey:'loginActivation',href:'/admin/users',labelKey:'admin.users.activation.screen',guard:'requireGroupAdministration',routes:['/admin/users/activation/[personId]'],hasScopeNote:true},
   {screenKey:'accessConfiguration',href:'/admin/users/access',labelKey:'accessConfiguration.title',guard:'requireAccessConfiguration',routes:['/admin/users/access','/admin/security-center/roles','/admin/security-center/roles/[groupId]'],hasScopeNote:true},
   {screenKey:'myTasks',href:'/tasks',labelKey:'nav.myTasks',guard:'scopedSession',routes:['/tasks'],hasScopeNote:true},
-  {screenKey:'employeeMasterReports',href:'/reports/employee-master',labelKey:'employeeMasterReports.title',guard:'scopedSession',routes:['/reports/employee-master','/reports/employee-master/[id]']},
+  {screenKey:'employeeMasterReports',href:'/reports/employee-master',labelKey:'employeeMasterReports.title',guard:'scopedSession',hasScopeNote:true,routes:['/reports/employee-master','/reports/employee-master/[id]']},
   {screenKey:'performanceHome',href:'/performance/home',labelKey:'nav.performanceTalent',guard:'scopedSession',routes:['/performance/home'],hasScopeNote:true},
   {screenKey:'onehrAssignments',href:'/me/performance',labelKey:'onehr.assignments',guard:'scopedSession',routes:['/performance/workspace','/performance/calibration','/performance/department','/performance/assessment/feedback/[requestId]','/performance/assessment/calibration/[sessionId]','/performance/led','/performance/calibration/talent-box'],hasScopeNote:true},
   // D-P1-32 PT-X2: the Performance & Talent employee/leader tab routes. Each page adds its tab's gate (404 when hidden).
@@ -204,12 +204,13 @@ export const SCREENS: readonly ScreenEntry[] = [
   // 5857), and only their own referrals. Referring grants no other Recruitment access.
   {screenKey:'myReferrals',href:'/me/referrals',labelKey:'nav.myReferrals',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,
     routes:['/me/referrals','/me/referrals/jobs/[jobId]','/me/referrals/mine']},
-  // 6e7d2d2f — Payroll › Transaction Submission. Every signed-in person with the Payroll module reaches the address; the pages
-  // show their content only to a login a payroll administrator granted for a company (a submitter: own submissions, the
-  // granted Pay Items only), a reviewer named for a company (that company's submissions) and payroll administrators
-  // (settings; transfer to Individual Transaction). Row security (10180) and the service refuse independently.
+  // 6e7d2d2f — Payroll › Transaction Submission. Every signed-in person with the Payroll module reaches the addresses; the
+  // pages show their content only to a login a payroll administrator named in a configuration (a submitter: own submissions,
+  // for the companies ticked and the Pay Items permitted there; a Master Person: header columns of submissions sent under
+  // it) and to the company's payroll administrators (settings, review, transfer to Individual Transaction). Row security
+  // (10180, 10480) and the service refuse independently.
   {screenKey:'payrollTransactionSubmission',href:'/payroll/transaction-submission',labelKey:'nav.payrollTransactionSubmission',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,
-    routes:['/payroll/transaction-submission','/payroll/transaction-submission/[submissionId]','/payroll/transaction-submission/review','/payroll/transaction-submission/settings']},
+    routes:['/payroll/my-transaction-submission','/payroll/my-transaction-submission/[submissionId]','/payroll/transaction-submission','/payroll/transaction-submission/[submissionId]','/payroll/transaction-submission/review','/payroll/transaction-submission/settings','/payroll/setup/transaction-submission']},
   {screenKey:'recruitment',href:'/recruitment',labelKey:'nav.recruitment',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,routes:[
     '/recruitment','/recruitment/positions','/recruitment/positions/new','/recruitment/positions/[id]','/recruitment/candidates','/recruitment/settings',
     '/recruitment/applications/[id]','/recruitment/interviews','/recruitment/interviews/[id]/feedback','/recruitment/scorecards/[id]',
@@ -251,7 +252,7 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/personnel'],
     hasScopeNote: true,
   },
-  { screenKey: 'orgChart', href: '/org', labelKey: 'nav.orgChart', guard: 'scopedSession', routes: ['/org'] },
+  { screenKey: 'orgChart', href: '/org', labelKey: 'nav.orgChart', guard: 'scopedSession', routes: ['/org'], hasScopeNote: true },
   {
     // a7cbd895: the /leave screen is now labelled "My Absence" in the sidebar — the matrix column
     // follows the nav label. screenKey stays 'leave' (it may key stored role configs); label-only.
@@ -272,14 +273,14 @@ export const SCREENS: readonly ScreenEntry[] = [
     // sub-route with the same audience, the same scope and the same guard rides the parent's column rather
     // than minting a second one, because a second column would carry the SAME label — two rows reading
     // "My Absence" in the access grid describe one function as if it were two (570fd56e).
-    // r343 (cbfa8b0b) — '/leave/credit' rides THIS column on exactly that argument. r389 (bc3e203d): the
-    // address is now My Leave › Leave Credit History — the employee's own Leave Credit requests and what
-    // became of each credit — reached from the My Leave menu rather than a link on this screen; the form
-    // copy it used to carry is gone (ba039150). Same audience, same scope, same guard, so still this column.
+    // r343 (cbfa8b0b) — '/leave/credit' rides THIS column on exactly that argument. c507f512: the
+    // address is now Leave › Mine › Replacement Credit Request — the employee's own requests, the request form and
+    // what became of each credit. Same audience, same scope, same guard, so still this column. /leave/history and
+    // /leave/credit-details only redirect, here and to it, so they are no screens of their own.
     // r404 (42e55e2b) — '/leave/details' (My Leave › Leave Details) rides this column on the same argument:
     // the employee's own leave balances, same audience, same guard (`scopedSession`), self-scoped in the page
     // by `myEmployment(session)`. A second column would repeat the "My Absence" label.
-    routes: ['/leave', '/leave/history', '/leave/credit', '/leave/credit-details', '/leave/details'],
+    routes: ['/leave', '/leave/credit', '/leave/details'],
     hasScopeNote: true,
   },
   {
@@ -855,13 +856,14 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/admin/leave-config/earned-accrual',
       '/admin/leave-config/adjustments',
       // 3fb1a611 (r299) — LEAVE CREDIT's own address: every Replacement Leave credit movement, + Add Leave
-      // Credit, Reverse, the settlement sweeps and the Rules tab. Same admin surface behind the same
+      // Credit, Reverse and the settlement sweeps. Same admin surface behind the same
       // `requireAdmin` guard as every other `/admin/leave-config/` screen, so it is a ROUTE on this screen key
       // (test/leave-config-map.test.ts requires every map href to be declared here). It REPLACES the
       // `toilPolicy` column below, whose only route (/admin/toil) is a redirect stub to this page now — no
       // role loses access: both were requireAdmin, and screen keys are not persisted anywhere.
       '/admin/leave-config/leave-credit',
-      // …and its Rules tab, the replacement-leave policy form that left Company rules (same guard, same key).
+      // …and Replacement Credit Configuration, the replacement-leave policy form that left Company rules (same
+      // guard, same key). 75bdb706 — a Leave › Settings card; it was the row above's Rules tab, at this address.
       '/admin/leave-config/leave-credit/rules',
       '/admin/leave-config/import',
       // 3f15ffdb (r362) — LEAVE HISTORY DATA IMPORT, the RECORD half of a migration (the line above is
@@ -915,6 +917,9 @@ export const SCREENS: readonly ScreenEntry[] = [
       // permission is created. REGISTERING IT IS NOT PAPERWORK: test/function-access.test.ts fails BOTH
       // ways — a guarded page.tsx absent from REGISTERED_ROUTES, and a registered route with no page.
       '/admin/leave-config/shared-groups',
+      // 0fad018e — creating and editing a group, each on a page of its own. Same `requireAdmin`, no new permission.
+      '/admin/leave-config/shared-groups/new',
+      '/admin/leave-config/shared-groups/[id]/edit',
       // f03e1456 — LEAVE REASONS' own address, a Leave Settings card: the flat list of reasons an application picks
       // from. A ROUTE on this screen key behind the same `requireAdmin` guard as every Leave Settings page, so the
       // people who can open Leave Settings can open it and no new permission is created (test/function-access).
@@ -1098,6 +1103,8 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/admin/attendance/schedule-assignment/bulk',
       '/admin/attendance/schedule-assignment/[employmentId]',
       '/admin/attendance/[shiftId]',
+      // cd72cebb — a shift's overtime windows: the check of the closed months and the date they stop applying.
+      '/admin/attendance/[shiftId]/overtime-windows',
       '/attendance/import',
       '/roster/import',
       '/roster/edit/[employmentId]',
@@ -1347,6 +1354,9 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/control-tower/loops/[loop]/promote',
       // AI-native rebuild P1-4 — AI Centre › Operations › Teams. Same requireAdmin guard as its siblings.
       '/control-tower/teams',
+      // AI-native P1-7 — the team's efficiency page. Same requireAdmin guard; the page itself reads only for a holder of
+      // Workforce insights (ai.workforce_insights) and shows anyone else a notice.
+      '/control-tower/teams/efficiency',
       '/payroll/configuration',
       // R17 31646c85: Statutory Configuration split into per-body sub-menus (EPF/SOCSO/EIS/PCB/HRDF),
       // each a real sub-route under the same scopedAdmin guard as the index.

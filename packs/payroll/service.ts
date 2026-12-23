@@ -61,7 +61,7 @@ export * from '../../core/cp38';
 export * from '../../core/ea-override';
 export * from '../../core/tax-relief';
 // df35d60d — LHDN TP3, the PREVIOUS-employment record. Beside tax-relief on purpose: its Section D is
-// the SAME relief schedule `tax-relief` exposes as TP1_ITEMS, read for a different employer.
+// the SAME relief schedule `tax-relief` exposes for that year's TP1, read for a different employer.
 export * from '../../core/tp3';
 export * from '../../core/loans';
 export * from '../../core/loans-compute';
@@ -109,6 +109,8 @@ export {tryLockPayrollHistoryReadTx} from '../../core/payroll-history-lock';
 export {payFormulaPermittedDraftFieldsTx} from '../../core/pay-formula-personnel';
 
 export {previewIndividualTxnInput,priceIndividualTxnInputTx} from './individual-calculation';
+// Board e51a0471 — the one owner of which Pay Items may take the overtime above a Schedule Group's monthly maximum.
+export {overtimeExcessPayItemsTx,type OvertimeExcessPayItem} from './overtime-excess-pay-items';
 export { payComponentCompanyChoices, PayComponentCompanyError } from '../../core/pay-component-company';
 
 export {payrollHistoryMaintenanceRecords,payrollHistoryMaintenanceRecord} from '../../core/payroll-history-maintenance-read';
@@ -123,5 +125,8 @@ export {readDraftTaxReadiness,requestDraftTaxReadiness} from '../../core/payroll
 // 6e7d2d2f (migration 10180) — Payroll › Transaction Submission, stage 1: submitter grants, submissions, review and the
 // transfer into Individual Transaction (bulk-job kind payroll_txn_submission_transfer).
 export * from '../../core/payroll-txn-submission';
-// 6e7d2d2f (10210): a file of more than 2,000 rows is added by the background import job, kept beside the transfer.
-export {payrollTxnSubmissionImportJobHandler,payrollTxnSubmissionTransferJobHandler,transferErrorCode} from '../../core/payroll-txn-submission-transfer';
+// 10480 — Payroll > Settings > Transaction Submission Settings: the configurations that give access.
+export * from '../../core/payroll-txn-submission-config';
+// 6e7d2d2f (10210): a file of more than 2,000 rows is added by the background import job, kept beside the transfer; (10490)
+// the check before a transfer too.
+export {payrollTxnSubmissionCheckJobHandler,payrollTxnSubmissionImportJobHandler,payrollTxnSubmissionTransferJobHandler,transferErrorCode} from '../../core/payroll-txn-submission-transfer';

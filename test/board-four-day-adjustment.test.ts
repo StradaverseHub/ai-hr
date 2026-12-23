@@ -251,7 +251,7 @@ it('protects an existing Leave Credit instead of changing its attendance evidenc
   const expires=nextDay(DATE());
   const [credit]=await owner.db.insert(s.toilAccrual).values({tenantId:b.tenantId,employmentId:e.employmentId,workedDate:DATE(),dayType:'workday',otMinutes:60,daysCredited:'1.00',accrualBasis:'hours_worked',expiresOn:expires,source:'hr_manual_grant'}).returning();
   const before=await day(e.employmentId);
-  await expect(saveSchedule(e.employmentId,null,'holiday')).rejects.toThrow('dependent Leave Credit');
+  await expect(saveSchedule(e.employmentId,null,'holiday')).rejects.toThrow('dependent Replacement Credit');
   expect(await day(e.employmentId)).toEqual(before);expect(await owner.db.select().from(s.attendanceDayAdjustment)).toEqual([]);
   expect((await owner.db.select().from(s.toilAccrual).where(eq(s.toilAccrual.id,credit.id)))[0]).toEqual(credit);
 });

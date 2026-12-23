@@ -863,7 +863,7 @@
       "profileEmergencyTitle": "Change your emergency contact",
       "profileDependantTitle": "Add a dependant",
       "profileBankTitle": "Change your bank account to {bankName}, ending {ending}",
-      "toilRequestTitle": "Leave Credit request, {date}, {start} – {end}",
+      "toilRequestTitle": "Replacement Credit request, {date}, {start} – {end}",
       "decisionApproveTitle": "Approve: {item}",
       "decisionRejectTitle": "Reject: {item}",
       "creditDays": "{count, plural, one {# day} other {# days}} credited if approved",
@@ -930,7 +930,7 @@
         "claims_submit": "Expense claim ready to review",
         "claims_cancel": "Claim cancellation ready to review",
         "ess_profile_request": "Profile change ready to review",
-        "toil_replacement_request": "Leave Credit request ready to review",
+        "toil_replacement_request": "Replacement Credit request ready to review",
         "approvals_claim_decide": "Claim decision ready to review",
         "approvals_attendance_decide": "Attendance decision ready to review",
         "letters_request_submit": "Letter request ready to review"
@@ -953,9 +953,9 @@
         "own_pending_claim": "Claim still pending",
         "profile_fields_editable": "You may request these changes",
         "profile_request_reviewed": "Checked against your record",
-        "leave_credit_offered": "You may ask for a Leave Credit",
+        "leave_credit_offered": "You may ask for a Replacement Credit",
         "worked_day_read": "Day type read from your roster",
-        "leave_credit_rules": "Leave Credit rules allow it",
+        "leave_credit_rules": "Replacement Credit rules allow it",
         "assigned_approver_current": "You are its assigned approver",
         "not_own_request": "Not your own request",
         "request_still_pending": "Request still pending",
@@ -1015,6 +1015,9 @@
         "provider_error": "The AI Centre could not answer just now. Please try again."
       },
       "letterRequestTitle": "{letterType} request",
+      "askPage": {
+        "unavailable": "Answering with this page's own tools isn't available yet, so the AI Centre answered in the usual way."
+      },
       "privacy": {
         "strict": "“Send no names to the AI” is on, so no names were sent to the AI for this answer: people's names and the names of leave, claim and pay item types were replaced by placeholders. The names shown here were filled back in on this screen only.",
         "unavailable": "The privacy settings could not be checked, so no names were sent to the AI for this answer: people's names and the names of leave, claim and pay item types were replaced by placeholders. The names shown here were filled back in on this screen only."
@@ -2455,6 +2458,7 @@
       "title": "Teams",
       "description": "Who does the work: each team's AI agents, the steps they follow, and the steps only a person may do.",
       "agents": "Agents",
+      "agentsOf": "Agents of the {team}",
       "noCompanies": "No [[legalEntity.oneLower]] to show. You need to be an administrator of a [[legalEntity.oneLower]].",
       "runBy": "Run by {agent}",
       "open": "Open details",
@@ -2464,6 +2468,21 @@
         "name": "Payroll team",
         "job": "Prepares the payroll for {month}. The payroll engine calculates every amount, and a person approves and closes."
       },
+      "employeeService": {
+        "name": "Employee service team",
+        "job": "Answers employees' questions about their own records and gathers the requests that wait for HR. A person decides every request.",
+        "notRunning": "This team's loops are not running yet. Every change it prepares waits for a person to confirm it."
+      },
+      "compliance": {
+        "name": "Compliance team",
+        "job": "Watches the deadlines each [[legalEntity.oneLower]] must keep: probations that end with no decision, and passports that expire. A person follows up and records every outcome.",
+        "notRunning": "This team's loops are not running yet. It only reads; following up and recording the outcome stay with a person."
+      },
+      "joinersLeavers": {
+        "name": "Joiners and leavers team",
+        "job": "Keeps track of the work on each joiner's and leaver's case: their tasks, their documents and the items they must return. A person approves every case, confirms the last day, settles final pay and removes access.",
+        "notRunning": "This team's loops are not running yet. It only reads; every decision about a joiner or leaver stays with a person."
+      },
       "agent": {
         "preparer": {
           "name": "Preparer",
@@ -2472,12 +2491,33 @@
         "auditor": {
           "name": "Auditor",
           "role": "Checks the closed payroll independently. Read-only."
+        },
+        "helpdesk": {
+          "name": "Helpdesk",
+          "role": "Answers an employee's questions about their own profile, leave, claims and pay date. Read-only."
+        },
+        "clerk": {
+          "name": "Clerk",
+          "role": "Gathers requests, checks the records and prepares document details for a person to confirm."
+        },
+        "watcher": {
+          "name": "Watcher",
+          "role": "Finds the deadlines that come up soon and checks the records kept for them. It changes nothing."
+        },
+        "coordinator": {
+          "name": "Coordinator",
+          "role": "For On/Off Boarding staff, lists the open joiners and leavers on HR's registers. Gathers the open tasks and item returns on joiners' and leavers' cases that wait on the person it works for, soonest due first, and checks a joiner's documents. It changes nothing."
         }
       },
       "loop": {
         "preSalary": "Pre-salary",
         "salary": "Salary",
-        "audit": "Audit"
+        "audit": "Audit",
+        "questions": "Questions",
+        "requests": "Requests",
+        "deadlines": "Deadlines",
+        "onboarding": "Onboarding",
+        "offboarding": "Offboarding"
       },
       "by": {
         "agent": "AI agent",
@@ -2498,7 +2538,29 @@
         "close": "Close",
         "compare": "Compare with past months",
         "match": "Match files to payments",
-        "report": "Report"
+        "report": "Report",
+        "answer": "Answer from the records",
+        "referToHr": "Refer to HR",
+        "gatherRequests": "Gather requests",
+        "checkRecords": "Check the records",
+        "decideRequest": "Decide",
+        "recordDetails": "Record details",
+        "findDeadlines": "Find the deadlines",
+        "checkDocuments": "Check the documents",
+        "followUp": "Follow up",
+        "recordOutcome": "Record the outcome",
+        "reviewOpenJoiners": "Review the open joiners",
+        "gatherJoinerWork": "Gather the joiners' work",
+        "checkJoinerDocuments": "Check the joiner's documents",
+        "doJoinerTasks": "Do the tasks",
+        "approveJoinerCase": "Approve the case",
+        "reviewOpenLeavers": "Review the open leavers",
+        "gatherLeaverWork": "Gather the leavers' work",
+        "confirmLastDay": "Confirm the last day",
+        "trackReturns": "Track item returns",
+        "removeAccess": "Remove access",
+        "settleFinalPay": "Settle final pay",
+        "approveLeaverCase": "Approve the case"
       },
       "state": {
         "done": "Done",
@@ -2579,6 +2641,247 @@
           "invalid": "Choose a person with an active login.",
           "full": "This team already has 20 members.",
           "unavailable": "This could not be saved. Try again."
+        }
+      },
+      "own": {
+        "new": "New team",
+        "editTitle": "Edit {name}",
+        "name": "Name",
+        "job": "Job",
+        "jobHelp": "What the team is for, in a few words.",
+        "loops": "Loops",
+        "loopsHelp": "Choose at least one of AI Centre's loops. Each keeps its own stages.",
+        "dialHelp": "Kept with the team for when its loops run. Today it changes nothing.",
+        "save": "Save team",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "editNamed": "Edit {name}",
+        "archive": "Archive",
+        "archiveNamed": "Archive {name}",
+        "archiveConfirm": "Archive {name}? It is no longer shown here. Its loops and their records do not change.",
+        "archiveYes": "Archive team",
+        "created": "Team created.",
+        "note": "Built by your group from AI Centre's own loops. It runs nothing yet, and being on it gives no new access.",
+        "loopFrom": "From the {team}",
+        "membersOf": "Members of {name}",
+        "refused": {
+          "access": "Only a group administrator can change your own teams.",
+          "off": "Your own teams are not switched on here.",
+          "full": "Your group already has 20 teams of its own. Archive one first.",
+          "duplicate": "Another team already has this name.",
+          "notFound": "This team was archived or changed. Reload the page.",
+          "name": "Give the team a name of up to 80 characters.",
+          "job": "Say the team's job in up to 200 characters.",
+          "loops": "Choose at least one loop.",
+          "members": "Choose up to 20 members with an active login, each once per duty.",
+          "dial": "Choose Off, Suggest or Ask first.",
+          "unavailable": "This could not be saved. Try again."
+        }
+      },
+      "efficiency": {
+        "open": "Efficiency",
+        "back": "Back to Teams",
+        "title": "Payroll team efficiency",
+        "description": "The team's people, as a group, beside its agents on the same kinds of work.",
+        "restricted": "Only people with the Workforce insights permission can see this page. An administrator can grant it in Security Center › Roles.",
+        "notRecorded": "Not recorded",
+        "notSet": "Not set",
+        "minutes": "{minutes} min",
+        "period": "{from} to {to}",
+        "items": "{count, plural, one {# item} other {# items}}",
+        "measured": "{time} measured",
+        "agentCorrected": "{count} undone or changed by people",
+        "kept": "{count} kept as prepared",
+        "changed": "{count} changed",
+        "estimated": "about {time}",
+        "alwaysPerson": "Always a person",
+        "noPersonStep": "No person step",
+        "range": {
+          "label": "Period",
+          "this_month": "This month",
+          "last_month": "Last month",
+          "last_3_months": "Last 3 months"
+        },
+        "totals": {
+          "title": "Totals",
+          "agentItems": "Items done by agents",
+          "personItems": "Items done by people",
+          "agentTime": "Agents' time, measured",
+          "personTime": "People's time, estimated"
+        },
+        "estimateNote": "People's time is an estimate: each kind of work's standard time times its items. Nobody's own working time is recorded. Agents' time is measured from their runs.",
+        "byKind": "By kind of work",
+        "agents": "Agents",
+        "people": "People",
+        "standard": {
+          "title": "Standard time",
+          "field": "Standard minutes for {kind}",
+          "unit": "min per item",
+          "save": "Save",
+          "saved": "Saved.",
+          "refused": {
+            "access": "Only people with Workforce insights can change this.",
+            "invalid": "Enter whole minutes from 1 to 480, or leave it empty.",
+            "unavailable": "This could not be saved. Try again."
+          }
+        },
+        "shape": {
+          "agent": "Agent's work",
+          "person": "A person's follow-up",
+          "both": "Agents and people",
+          "person_only": "Always a person"
+        },
+        "kind": {
+          "pre_salary_checks": {
+            "name": "Pre-salary checks"
+          },
+          "pre_salary_follow_up": {
+            "name": "Pre-salary follow-up"
+          },
+          "clock_out_fixes": {
+            "name": "Missed clock-out fixes"
+          },
+          "draft_runs": {
+            "name": "Draft runs prepared for a person"
+          },
+          "salary_checks": {
+            "name": "Salary checks"
+          },
+          "salary_follow_up": {
+            "name": "Salary follow-up"
+          },
+          "payroll_close": {
+            "name": "Payroll close"
+          },
+          "audit_checks": {
+            "name": "Audit checks"
+          }
+        },
+        "countNote": "Counts are for the whole group, from what the loops, the AI Centre change reviews and payroll record. \"Not recorded\" means no record holds that count yet.",
+        "suggestions": {
+          "title": "Suggestions",
+          "help": "Each is about a kind of work, never about a person. A person decides whether to act on it.",
+          "none": "Nothing to suggest yet. A suggestion needs at least {min} items in the period.",
+          "check_may_be_redundant": "{kind}: people kept all {count} items as the agent prepared them. The person's check may not be needed.",
+          "agent_unused": "{kind}: the agent did not run in the last 3 months.",
+          "agent_often_corrected": "{kind}: people undid or changed {corrected} of the agent's {count} items. A person's check is still needed."
+        },
+        "rules": {
+          "group": "People are counted as a group. Nothing here names, scores or ranks a person.",
+          "decide": "The page suggests; a person decides. It never says a named person is not needed.",
+          "access": "Being on a team gives no new access."
+        }
+      },
+      "asks": {
+        "title": "Saved asks",
+        "help": "An instruction AI Centre answers with only the tools chosen for it. Run answers as the person who presses it, with only the tools they can already use. A saved ask changes nothing.",
+        "none": "No saved asks yet.",
+        "listOf": "Saved asks of {name}",
+        "add": "Add saved ask",
+        "added": "Saved ask added.",
+        "full": "This team has 10 saved asks, the most it can keep.",
+        "newTitle": "New saved ask",
+        "editTitle": "Edit saved ask",
+        "instruction": "Instruction",
+        "instructionHelp": "What AI Centre should answer, in up to 500 characters.",
+        "tools": "Tools",
+        "toolsHelp": "Choose up to 10. Only tools that read are offered.",
+        "toolsList": "Tools: {tools}",
+        "save": "Save ask",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "editNamed": "Edit saved ask: {instruction}",
+        "remove": "Remove",
+        "removeNamed": "Remove saved ask: {instruction}",
+        "removeConfirm": "Remove this saved ask from {team}?",
+        "removeYes": "Remove saved ask",
+        "runNamed": "Run saved ask: {instruction}",
+        "chat": {
+          "title": "Saved asks from your teams",
+          "help": "AI Centre answers each one with only the tools you can already use."
+        },
+        "run": {
+          "label": "Run",
+          "running": "AI Centre is answering…",
+          "failed": "AI Centre could not answer. Try again.",
+          "access": "Sign in again to run this saved ask.",
+          "notAvailable": "Saved asks cannot be run here yet.",
+          "notFound": "This saved ask was removed, or you are not on its team.",
+          "noTools": "None of this ask's tools are open to you."
+        },
+        "refused": {
+          "access": "Only a group administrator can change saved asks.",
+          "off": "Your own teams are not switched on here.",
+          "full": "This team already has 10 saved asks. Remove one first.",
+          "notFound": "This saved ask or its team was removed or changed. Reload the page.",
+          "instruction": "Write an instruction of up to 500 characters.",
+          "tools": "Choose from 1 to 10 tools.",
+          "unavailable": "This could not be saved. Try again."
+        },
+        "pack": {
+          "attendance": "Attendance",
+          "claims": "Claims",
+          "employees": "Employees",
+          "leave": "Leave",
+          "lifecycle": "Joiners and leavers",
+          "payroll": "Payroll",
+          "performance": "Performance",
+          "recruitment": "Recruitment",
+          "rewards": "Rewards"
+        },
+        "tool": {
+          "attendance": {
+            "applications": "Attendance and overtime requests",
+            "month_summary": "Attendance month summary",
+            "own_requests": "My attendance requests",
+            "team_today": "My team today"
+          },
+          "claims": {
+            "own_limits": "My claim limits",
+            "own_statuses": "My claims",
+            "requests_to_decide": "Claims to approve"
+          },
+          "employees": {
+            "compliance_deadlines": "Probation and passport deadlines",
+            "documents": "Employee documents",
+            "own_profile_gaps": "My profile gaps",
+            "own_profile_requests": "My profile change requests",
+            "profile_requests_to_decide": "Profile changes to approve"
+          },
+          "leave": {
+            "balance": "Leave balance",
+            "own_credit_history": "My Replacement Credit requests",
+            "requests_to_decide": "Leave to approve",
+            "team_away": "Who is away",
+            "team_minimums": "Minimum people present",
+            "team_presence_for_request": "Team presence for a leave request"
+          },
+          "lifecycle": {
+            "my_work": "My onboarding and offboarding work",
+            "open_cases": "Open joiner and leaver cases"
+          },
+          "payroll": {
+            "draft_checks": "Draft run checks",
+            "own_next_payday": "My next payday",
+            "readiness": "Payroll readiness",
+            "run_gaps": "Runs waiting to be recalculated",
+            "runs": "Payroll runs",
+            "skipped_employees": "Employees a run left out",
+            "tax_holds": "Income tax holds",
+            "unpaid_transactions": "Pay transactions not yet paid"
+          },
+          "performance": {
+            "own_check_ins": "My check-ins",
+            "own_goals": "My goals"
+          },
+          "recruitment": {
+            "my_approvals": "Recruitment approvals",
+            "own_referrals": "My referrals",
+            "referral_jobs": "Jobs open for referral"
+          },
+          "rewards": {
+            "reviews_waiting": "Reward reviews to approve"
+          }
         }
       }
     }

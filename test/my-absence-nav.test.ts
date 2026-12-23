@@ -40,8 +40,10 @@ describe('My Absence: first-level nav rename (label-only, same href)', () => {
   it("nav row is labelKey 'myAbsence' with href '/leave' unchanged (now on the leave pack)", () => {
     expect(leavePack).toContain("group: 'main', labelKey: 'myLeave', icon: CalendarDays,");
     expect(leavePack).toContain("{href:'/leave', labelKey:'leaveOverview', icon:CalendarDays, exactHref:true}");
-    expect(leavePack).toContain("{href:'/leave/history', labelKey:'leaveHistory', icon:History, exactHref:true}");
-    // r389 (bc3e203d) — the third row, Leave Credit History, at the address the old form-plus-list page held.
+    // c507f512 — Leave Request Status and Replacement Credit Details have no row of their own any more.
+    expect(leavePack).not.toContain("'leaveHistory'");
+    expect(leavePack).not.toContain("'leaveCreditDetails'");
+    // r389 (bc3e203d) — Replacement Credit Request, at the address the old form-plus-list page held.
     expect(leavePack).toContain("{href:'/leave/credit', labelKey:'leaveCreditHistory', icon:CalendarClock, exactHref:true}");
     // The old top-level `labelKey: 'leave'` is gone (renamed to myAbsence; leaveConfig — the ADMIN
     // config row — is unaffected). Asserted on the labelKey form directly: since rung 6 the sidebar's
@@ -111,9 +113,11 @@ describe('My Absence: mutations stay on /leave; My Profile has its approved read
 
   it('the self-service leave actions land on /leave — no /me?tab=leave target remains', () => {
     expect(meActions.includes('/me?tab=leave')).toBe(false);
-    // Same toast keys the equivalent /leave actions use (services themselves unchanged).
-    expect(meActions.includes("redirect('/leave?toast=leaveUpdated')")).toBe(true);
-    expect(meActions.includes("redirect('/leave?toast=leaveCancelled')")).toBe(true);
+    // The same sentences as the equivalent /leave actions (services themselves unchanged). c507f512: an edit and a
+    // withdrawal send the translated sentence; the message box shows what it is given.
+    expect(meActions).toContain("redirect(`/leave?toast=${encodeURIComponent((await getTranslations('leave'))('updatedToast'))}`)");
+    expect(meActions).toContain("redirect(`/leave?toast=${encodeURIComponent((await getTranslations('leave'))('withdrawnToast'))}`)");
+    expect(meActions).not.toMatch(/toast=leave(Updated|Cancelled)/);
     expect(meActions.includes("redirect('/leave?toast=cancellationRequested')")).toBe(true);
     // The unchanged core services are still the ones called (no rebuild).
     for (const svc of ['editLeaveRequest(', 'cancelOwnLeave(', 'requestLeaveCancellation(']) {
@@ -147,7 +151,8 @@ describe('My Absence: everything the /me Leave tab had now lives on /leave', () 
   it('ports the per-date outcome expander, document link, stage line and partial badge', () => {
     expect(ownHistory.includes('<LeaveDateOutcome')).toBe(true);
     // UPDATED BY ADR-0181 1.4: the per-date breakdown is still read for the own history, now by one set call.
-    expect(ownHistory.includes('leaveRequestDateBreakdowns(session, selfHistory.slice(0, 5).map((r) => r.id))')).toBe(true);
+    // c507f512: for every row on the page that can have one, still by one set call.
+    expect(ownHistory.includes('leaveRequestDateBreakdowns(session, ids(shown))')).toBe(true);
     // Own uploaded attachment — served by the UNCHANGED route under /me/leave/attachment.
     expect(ownHistory.includes('/me/leave/attachment/${r.id}?inline=1')).toBe(true);
     expect(existsSync(root + 'app/me/leave/attachment/[id]/route.ts')).toBe(true);
@@ -155,7 +160,7 @@ describe('My Absence: everything the /me Leave tab had now lives on /leave', () 
     // r302 (6c9802c9): the stage line ("Manager review" / "HR review") is replaced by the approver line — who
     // it is waiting for and at which level, labelled by the step's KIND — and the step-by-step progress.
     expect(ownHistory.includes("tMe('stageManager')")).toBe(false);
-    expect(ownHistory.includes('approverLine: approverLineFor(r)')).toBe(true);
+    expect(ownHistory.includes('approverLine(r, trail, cancellations.get(r.id), lineDeps)')).toBe(true);
     expect(read('lib/my-leave-history.ts').includes("t('myLeave.waitingForRole', { role, level: line.level, of: line.of })")).toBe(true);
   });
 

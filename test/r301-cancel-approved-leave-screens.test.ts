@@ -110,9 +110,11 @@ describe('THE CARD AND ITS ACTION', () => {
   it('is hidden for Emergency Leave (role first, code fallback) and sits on the "How it is applied for" tab', () => {
     const markerAt = tabs.indexOf('<input type="hidden" name="cancelApproved" value="1" />');
     const applicationTab = tabs.indexOf("{drawn('application') && (");
-    const approversTab = tabs.indexOf("{drawn('approvers') && (");
+    // 69d66f90 — the application rules are a section of the Leave Policy page, followed by Review & Activate.
+    const reviewSection = tabs.indexOf("{drawn('review') && (");
+    expect(applicationTab).toBeGreaterThan(-1);
     expect(markerAt).toBeGreaterThan(applicationTab);
-    expect(markerAt).toBeLessThan(approversTab);
+    expect(markerAt).toBeLessThan(reviewSection);
     const guardAt = tabs.lastIndexOf('{!isEmergencyType && (', markerAt);
     expect(guardAt).toBeGreaterThan(applicationTab);
     expect(tabs).toContain("const isEmergencyType = role ? role === 'emergency' : code === 'EMERGENCY';");
@@ -141,12 +143,12 @@ describe('THE CARD AND ITS ACTION', () => {
 describe('THE BUTTON, THE STATUS AND THE LEVEL — on the server, through one predicate', () => {
   it('/leave renders the Cancel dates button only for a non-null server offer', () => {
     const page = read('components/leave/own-leave-history.tsx');
-    const from = page.indexOf('const historyEntries');
-    const to = page.indexOf('const historyTypeOptions', from);
+    const from = page.indexOf('const entryOf');
+    const to = page.indexOf('const entries = ', from);
     expect(from).toBeGreaterThan(-1);
     expect(to).toBeGreaterThan(from);
     expect(page.slice(from,to)).toContain('<CancelDatesDialog');
-    expect(page).toContain('const cancelOffers = await employeeCancelOffers(session, selfHistory, today);');
+    expect(page).toContain('employeeCancelOffers(session, approved, today)');
     expect(page).toContain(') : (cancelOffers.get(r.id) ?? null) !== null ? (');
     expect(page).toContain('candidateDates={cancelOffers.get(r.id) ?? []}');
     // The old local "strictly after today" filter is gone — the notice period lives in the shared predicate.

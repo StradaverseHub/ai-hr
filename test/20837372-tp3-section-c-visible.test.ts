@@ -25,7 +25,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { tp3LineFigures } from '../lib/tp3-line-figures';
-import { deriveAccumulatorSeed, TP3_SECTION_C, tp3EpfReliefCap } from '../core/tp3';
+import { deriveAccumulatorSeed, tp3CatalogueFor, tp3EpfReliefCap } from '../core/tp3';
 import { MY_RELIEFS } from '../localization/my/statutory-tables';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -36,6 +36,7 @@ it('both TP3 surfaces mount the shared full field owner in the correct mode',()=
  expect(src('app/me/tp3/page.tsx')).toMatch(/<Tp3DeclarationFields[^>]*mode="personal"/);
 });
 
+const TP3_SECTION_C = tp3CatalogueFor(2026).sectionC;
 const c2sub = (code: string) => TP3_SECTION_C.find((l) => l.code === 'c2')!.subItems.find((s) => s.code === code)!;
 
 // ─── (a) The reporter's own two worked examples, as the screen will print them ───────────────────────
@@ -92,13 +93,13 @@ describe('20837372 · (b) a sub-line with no printed limit shows blanks, never z
 
 describe('20837372 · (c) C3 is held to the EPF cap, and the screen now says so', () => {
   it('the cap comes from the pack, via the SAME accessor the kernel uses — never a literal', () => {
-    expect(tp3EpfReliefCap()).toBe(MY_RELIEFS.epfReliefCap);
+    expect(tp3EpfReliefCap(2026)).toBe(MY_RELIEFS.epfReliefCap);
     expect(src(PAGE), 'the page reads the accessor').toContain('tp3EpfReliefCap');
     expect(src(PAGE), 'and carries no hardcoded cap').not.toMatch(/\b4000\b|\b4_000\b/);
   });
 
   it('the reporter’s own row: C3 8,979 shows allowable 4,000 and excess 4,979', () => {
-    const f = tp3LineFigures(8_979, tp3EpfReliefCap());
+    const f = tp3LineFigures(8_979, tp3EpfReliefCap(2026));
     expect(f.exempt).toBe(4_000);
     expect(f.excess).toBe(4_979);
     expect(f.remaining).toBe(0);
@@ -123,7 +124,7 @@ describe('20837372 · (d) the section total is the seed’s own figure', () => {
       c3: { amount: 8_979 },
     },
     sectionD: {},
-  })!;
+  }, 2026)!;
 
   it('what the screen totals equals what the calculation struck the net against', () => {
     expect(seed.exemptTotal, 'C2(i) capped to 6,000 plus C2(ii) 3,600 under its 3,000 limit').toBe(
@@ -228,7 +229,7 @@ describe('20837372 · (g) Accumulated Net Remuneration shows its own working', (
       form: 'tp3-2026',
       sectionC: { c1: { amount: c1 }, c2: { amount: keyed, subItems: { i: keyed } }, c3: { amount: c3 } },
       sectionD: {},
-    })!;
+    }, 2026)!;
 
   it('the reporter’s scenario 1: keyed 3,600 under a 6,000 limit adds NOTHING to ANR', () => {
     const s = seedOf(3_600, 4_000);

@@ -17,15 +17,17 @@ import { company as taCompany } from './locales/ta';
 import { company as thCompany } from './locales/th';
 import { company as viCompany } from './locales/vi';
 import { Button, colors } from './ui';
+import { useTenantDesign } from './design';
 import previewTrust from '../connections/trust.json';
 import previewCatalogue from '../connections/profiles.json';
 import { isWorkplaceSetupLink, readWorkplaceSetupLink, workplaceSetupLinkPayload, WorkplaceSetupLinkError } from '../../lib/mobile-workplace-setup';
 
 const storeConfig = Constants.expoConfig?.extra?.storeRelease as
-  { workplaceTrust: ConnectionTrust; privacyUrl: string } | undefined;
+  { workplaceTrust: ConnectionTrust; privacyUrl: string; deletionUrl: string } | undefined;
 const storeConnection = storeBuild || storeConfig != null;
 const trust = storeConnection ? storeConfig?.workplaceTrust ?? [] : previewTrust;
 const privacyUrl = storeConnection ? storeConfig?.privacyUrl : undefined;
+const deletionUrl = storeConnection ? storeConfig?.deletionUrl : undefined;
 const catalogue = storeConnection ? [] : previewCatalogue;
 
 const enCopy = { title:'Connect to your company', body:'Open your workplace setup link, or import the setup file provided by your administrator.', organization:'Organization code', setupLink:'Paste setup link', reviewLink:'Review setup link', cloud:'Cloud', private:'On-premise', import:'Import company setup', use:'Use this company', change:'Change company', cancel:'Back', server:'HR server', identity:'Sign-in service', review:'Check your company connection', switch:'Changing company signs you out and clears editable drafts and local device registration. Pending submissions stay encrypted for the original company and account. Go back to review them before continuing.', loading:'Preparing company connection…', error:'Company setup could not be completed. Import a current setup file or try again.', retry:'Try again', signInUnavailable:'Unable to verify company sign-in. It may not be activated yet, or your company network/VPN may be unavailable. Contact your administrator.', choose:'Choose another company', test:'Test build · use synthetic employee data', vpn:'A private server may require your company Wi-Fi or VPN.', problem:{ invalid_link:'This is not a complete workplace setup link. Copy the whole link from your administrator and try again.', not_setup:'This is not a workplace setup link or setup file.', too_large:'This file is too large to be a workplace setup file.', untrusted:'This setup was signed with a key this app does not trust. Ask your administrator for a setup made for this app.', bad_signature:'This setup does not match its signature. It may have been changed or damaged. Ask your administrator for a new copy.', expired:'This setup expired on {date}. Ask your administrator for a current one.', not_yet_valid:'This setup is valid from {date}. Check that the date and time on this phone are correct.', invalid:'This setup contains company details this app cannot use. Ask your administrator for a current setup.', wrong_server:'This setup link names a different server from the one that sent it. Ask your administrator for a new link.', missing_organization:'This setup link has no organization code. Ask your administrator for a current link.', unreadable:'The selected file could not be read. Choose it again.' } };
@@ -188,54 +190,78 @@ export function CompanySetup({failed=false,incoming=null}:{failed?:boolean;incom
 }
 const privacyCopy: Record<AppLocaleCode, {
   title: string; unavailable: string; accountTitle: string; accountBody: string;
+  accountPage: string; accountPageUnavailable: string;
 }> = {
   en: {
     title: 'Privacy policy', unavailable: 'Could not open the privacy policy.',
     accountTitle: 'Request account or data deletion',
     accountBody: 'Contact your workplace HR team to request deletion of your AIHR account or personal data.',
+    accountPage: 'Open the deletion request page',
+    accountPageUnavailable: 'Could not open the deletion request page.',
   },
   ms: {
     title: 'Dasar privasi', unavailable: 'Dasar privasi tidak dapat dibuka.',
     accountTitle: 'Minta pemadaman akaun atau data',
     accountBody: 'Hubungi pasukan HR di tempat kerja anda untuk meminta pemadaman akaun AIHR atau data peribadi anda.',
+    accountPage: 'Buka halaman permintaan pemadaman',
+    accountPageUnavailable: 'Halaman permintaan pemadaman tidak dapat dibuka.',
   },
   zh: {
     title: '隐私政策', unavailable: '无法打开隐私政策。',
     accountTitle: '申请删除账户或数据',
     accountBody: '请联系您所在单位的人力资源团队，申请删除您的 AIHR 账户或个人数据。',
+    accountPage: '打开删除申请页面',
+    accountPageUnavailable: '无法打开删除申请页面。',
   },
   ta: {
     title: 'தனியுரிமைக் கொள்கை', unavailable: 'தனியுரிமைக் கொள்கையைத் திறக்க முடியவில்லை.',
     accountTitle: 'கணக்கு அல்லது தரவை நீக்கக் கோருதல்',
     accountBody: 'உங்கள் AIHR கணக்கு அல்லது தனிப்பட்ட தரவை நீக்கக் கோர, உங்கள் பணியிட மனிதவளக் குழுவைத் தொடர்புகொள்ளவும்.',
+    accountPage: 'நீக்கல் கோரிக்கைப் பக்கத்தைத் திற',
+    accountPageUnavailable: 'நீக்கல் கோரிக்கைப் பக்கத்தைத் திறக்க முடியவில்லை.',
   },
   th: {
     title: 'นโยบายความเป็นส่วนตัว', unavailable: 'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้',
     accountTitle: 'ขอลบบัญชีหรือข้อมูล',
     accountBody: 'ติดต่อฝ่ายทรัพยากรบุคคลของที่ทำงานเพื่อขอลบบัญชี AIHR หรือข้อมูลส่วนบุคคลของคุณ',
+    accountPage: 'เปิดหน้าคำขอลบข้อมูล',
+    accountPageUnavailable: 'ไม่สามารถเปิดหน้าคำขอลบข้อมูลได้',
   },
   vi: {
     title: 'Chính sách quyền riêng tư', unavailable: 'Không thể mở chính sách quyền riêng tư.',
     accountTitle: 'Yêu cầu xóa tài khoản hoặc dữ liệu',
     accountBody: 'Liên hệ bộ phận nhân sự tại nơi làm việc để yêu cầu xóa tài khoản AIHR hoặc dữ liệu cá nhân của bạn.',
+    accountPage: 'Mở trang yêu cầu xóa',
+    accountPageUnavailable: 'Không thể mở trang yêu cầu xóa.',
   },
 };
 
-export function PrivacyPolicyLink({ showAccountRequest = false }: { showAccountRequest?: boolean }) {
+/** Opens a public page in the phone's browser, and says so when the phone can't. */
+function PublicPageButton({ title, url, unavailable }: { title: string; url: string; unavailable: string }) {
   const [failed, setFailed] = useState(false);
-  const [showInstructions, setShowInstructions] = useState(false);
-  if (!privacyUrl) return null;
-  const url = privacyUrl;
-  const { title, unavailable, accountTitle, accountBody } = privacyCopy[appLocale()];
   return <>
     <Button title={title} kind="quiet" onPress={() => {
       setFailed(false);
       void Linking.openURL(url).catch(() => setFailed(true));
     }} />
     {failed && <Text accessibilityRole="alert" style={styles.error}>{unavailable}</Text>}
+  </>;
+}
+
+export function PrivacyPolicyLink({ showAccountRequest = false }: { showAccountRequest?: boolean }) {
+  const [showInstructions, setShowInstructions] = useState(false);
+  const { palette } = useTenantDesign();
+  if (!privacyUrl) return null;
+  const copy = privacyCopy[appLocale()];
+  return <>
+    <PublicPageButton title={copy.title} url={privacyUrl} unavailable={copy.unavailable} />
     {showAccountRequest && <>
-      <Button title={accountTitle} kind="quiet" onPress={() => setShowInstructions(open => !open)} />
-      {showInstructions && <Text accessibilityLiveRegion="polite" style={styles.body}>{accountBody}</Text>}
+      <Button title={copy.accountTitle} kind="quiet" onPress={() => setShowInstructions(open => !open)} />
+      {showInstructions && <>
+        {/* Settings follows the app theme, unlike the setup screen's fixed light colours. */}
+        <Text accessibilityLiveRegion="polite" style={[styles.body, { color: palette.muted }]}>{copy.accountBody}</Text>
+        {deletionUrl && <PublicPageButton title={copy.accountPage} url={deletionUrl} unavailable={copy.accountPageUnavailable} />}
+      </>}
     </>}
   </>;
 }

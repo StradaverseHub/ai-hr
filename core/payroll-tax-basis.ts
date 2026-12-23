@@ -219,7 +219,7 @@ async function employeeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection,w
   else if(opening.state==='conflict')hold={code:'saved_evidence_conflict',reason:opening.reason,status:'blocked'};
   else if(hasSavedYearUsage)hold={code:'saved_evidence_conflict',reason:savedSourceUnbound,status:'skipped'};
   else{
-   const resolved=resolveTaxOpeningRow((cache.openings??await readTaxOpeningRowsTx(tx,ctx,selection.year,[who.id])).get(who.id));
+   const resolved=resolveTaxOpeningRow((cache.openings??await readTaxOpeningRowsTx(tx,ctx,selection.year,[who.id])).get(who.id),selection.year);
    if(resolved.state==='access_insufficient')hold={code:'access_insufficient',reason:accessHeld,status:'skipped'};
    else if(resolved.state==='unreadable')fail(resolved.reason);
    else openingInfo=resolved.opening;
@@ -748,11 +748,17 @@ async function executeTaxBasisRecalculation(ctx:SessionContext,input:PreviewInpu
 export async function listTaxBasisBatches(ctx:SessionContext,requestedId?:string):Promise<TaxBasisBatch[]>{
  return withTenant(ctx,async tx=>{
   const rows=await tx.execute<{id:string;companyId:string;preview:TaxBasisPreview;createdAt:string;actorName:string}>(sql`
-   select b.id,b.company_id as "companyId",p.preview,b.created_at::text as "createdAt",
-    coalesce(actor.full_name,b.created_by::text) as "actorName"
-   from payroll_tax_basis_batch b join payroll_tax_basis_preview p on p.id=b.preview_id
-   left join app_user u on u.id=b.created_by left join person actor on actor.id=u.person_id
-   ${requestedId?sql`where b.id=${requestedId}::uuid`:sql``} order by b.created_at desc,b.id desc limit 100`);
+   with listed as (
+    select b.id,b.company_id,p.preview,b.created_at,b.created_by
+    from payroll_tax_basis_batch b join payroll_tax_basis_preview p on p.id=b.preview_id
+    ${requestedId?sql`where b.id=${requestedId}::uuid`:sql``} order by b.created_at desc,b.id desc limit 100
+   )
+   select l.id,l.company_id as "companyId",l.preview,l.created_at::text as "createdAt",
+    coalesce(actor.full_name,l.created_by::text) as "actorName"
+   from listed l
+   -- 0bf0b3f9 D3 option A: actors named through app.actor_display_names, once for the list.
+   left join app.actor_display_names((select array_agg(distinct l2.created_by) from listed l2)) actor on actor.id=l.created_by
+   order by l.created_at desc,l.id desc`);
   const result:TaxBasisBatch[]=[];
   for(const row of rows){
    if(!await resolvePayrollPermission(tx,ctx,'payroll.tax-basis.view',row.companyId))continue;
@@ -822,7 +828,8 @@ export async function listTaxBasisHistory(ctx:SessionContext,options:{cursor?:Ta
     fin.final_at::text as "finalAt",coalesce(fin.kept_months,0)::integer as "keptMonths",coalesce(pr.processing,false) as processing,
     (coalesce(fin.finals,0)<cardinality(page.batch_ids) and not coalesce(wm.worker_managed,false) and pr.last_at<now()-interval '5 minutes') as interrupted
    from page
-   left join app_user u on u.id=page.created_by left join person actor on actor.id=u.person_id
+   -- 0bf0b3f9 D3 option A: actors named through app.actor_display_names, once for the page.
+   left join app.actor_display_names((select array_agg(distinct p2.created_by) from page p2)) actor on actor.id=page.created_by
    cross join lateral (
     select (array_agg(pv.preview->>'companyName' order by b.created_at,b.id))[1] as company_name,
      min((pv.preview->>'year')::integer) as year,min((pv.preview->>'upToMonth')::integer) as up_to_month,

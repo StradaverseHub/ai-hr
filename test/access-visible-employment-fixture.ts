@@ -32,7 +32,10 @@ const MIGRATION=readFileSync('db/migrations/7240_access_visible_employment.sql',
 const constant=(name:string)=>{const m=MIGRATION.match(new RegExp(`${name} constant text := \\$q\\$([\\s\\S]*?)\\$q\\$;`));if(!m)throw Error(name);return m[1];};
 /** The predecessors 7240 replaced: the 5144 function statement and the reviewed policy texts. */
 const PREVIOUS_FUNCTION=(()=>{const s=readFileSync('db/migrations/5144_attendance_lane_security_review.sql','utf8');const i=s.indexOf('CREATE OR REPLACE FUNCTION app.visible_employment_ids()');return s.slice(i,s.indexOf('$$;',s.indexOf('AS $$',i)+5)+3);})();
-const PREVIOUS={employment:constant('emp_pred'),person:constant('person_pred')};
+/** 10360 (board 0bf0b3f9 D3) later scoped person_rls's administrator arm; the old person text carries that change too, so
+ * this comparison stays about 7240's visibility set, not the administrator arm. */
+const PERSON_ADMIN_10360='((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (NOT (id IN (SELECT unnest((SELECT app.employed_person_ids())))))))';
+const PREVIOUS={employment:constant('emp_pred'),person:(()=>{const t=constant('person_pred');if(t.split('(SELECT app.is_admin())').length!==2)throw Error('person_pred changed');return t.replace('(SELECT app.is_admin())',PERSON_ADMIN_10360);})()};
 let installed:{fn:string;employment:string;person:string};
 
 export async function setMode(mode:Mode){await owner.client`select app.access_visible_employment_set_mode(${mode})`;}

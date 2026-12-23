@@ -115,7 +115,8 @@ describe('0e276da0 — the resolver and the s.60D skip are untouched (ADR-0086: 
    */
   it('the Custom skip still suppresses the s.60D warning and names no gazette states', () => {
     // Dated replacement provenance adds the full state set; Custom still opts out entirely.
-    expect(src).toMatch(/if \(effEmpGroupArchetype === 'custom'\) return \{ country: emp\.country, state: null, skipCompleteness: true,\s*states:\s*\[\]\s*\};/);
+    // 66b9acc6 (stage 2) — it also carries the years the group has saved (`...saved`), which the leave guard skips.
+    expect(src).toMatch(/if \(effEmpGroupArchetype === 'custom'\) return \{ country: emp\.country, state: null, skipCompleteness: true,\s*states:\s*\[\](?:,\s*\.\.\.saved)?\s*\};/);
     expect(src, 'the SITE copy is gone with the site rung').not.toContain('effCalArchetype');
   });
 

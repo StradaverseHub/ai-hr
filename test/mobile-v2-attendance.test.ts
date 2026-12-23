@@ -31,6 +31,8 @@ import { saveAttendanceWorkflow, setAttendanceWorkflowEnabled } from '../core/at
 import { assignShift, createShift, setRestDay } from '../core/roster';
 import { setCompensation } from '../core/comp';
 import { setToilPolicy, type ToilPolicyInput } from '../core/toil';
+import type { SelectionInput } from '../core/employee-selection';
+import { saveReplacementRequestSelection } from '../core/replacement-credit-settings';
 import { createBatch, generatePayslips } from '../packs/payroll/service';
 import { attendanceCommandRefusal, replacementLeaveRefusal } from '../core/mobile-attendance';
 import { decodeCursor } from '../lib/mobile-api/v2/common';
@@ -386,6 +388,9 @@ describe('replacement leave (Leave Credit)', () => {
 
   it('answers the kernel’s availability reason, and refuses an ineligible request without writing anything', async () => {
     const inside = await hire('Inside Worker'), outside = await hire('Outside Worker', 'employee', base.deptB);
+    // cc6006e7: with no salary on record a credit is held, which the phone also reads as not_eligible. Both have one, so the
+    // refusal below can only come from the company's criteria.
+    for (const worker of [inside, outside]) await setCompensation(adminCtx(base), { employmentId: worker.employmentId, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
     caller = inside.ctx;
     expect((await call(rl.GET, '/replacement-leave')).body).toMatchObject({ allowed: false, reason: 'module_off', employmentId: inside.employmentId, timeZone: 'Asia/Kuala_Lumpur', today: CURRENT_DAY });
     const off = await post(rl.POST, '/replacement-leave', { requestId: randomUUID(), rows: [{ workedDate: MULTI, dayType: 'rest_day', claimStart: '09:00', claimEnd: '17:00' }], reason: 'Covered the stock take', firstScheduleConsent: false });
@@ -420,5 +425,40 @@ describe('replacement leave (Leave Credit)', () => {
       expect((await post(rl.POST, '/replacement-leave', { requestId: randomUUID(), ...bad })).status).toBe(400);
     expect((await call(rlDay.GET, `/replacement-leave/day?date=${MULTI}&start=09:00`)).status).toBe(400);
     expect(() => replacementLeaveRefusal(new TypeError('boom'))).toThrow(TypeError);
+  });
+
+  it('cc6006e7: follows who may ask as saved with Select Eligible Employees, by filters and by ticks', async () => {
+    const inside = await hire('Ticked Worker'), outside = await hire('Unticked Worker', 'employee', base.deptB);
+    for (const worker of [inside, outside]) {
+      await setCompensation(adminCtx(base), { employmentId: worker.employmentId, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
+      await setRestDay(adminCtx(base), { employmentId: worker.employmentId, shiftDate: MULTI });
+      await checkIn(adminCtx(base), { employmentId: worker.employmentId, date: MULTI, time: '09:00:00' });
+      await checkOut(adminCtx(base), { employmentId: worker.employmentId, date: MULTI, time: '17:00:00' });
+    }
+    await setModule(base.tenantId, 'toil', 'active');
+    const admin = refreshed(adminCtx(base));
+    await setToilPolicy(admin, policy());
+    const ask = (who: typeof inside) => {
+      caller = refreshed(who.ctx);
+      return post(rl.POST, '/replacement-leave', { requestId: randomUUID(), rows: [{ workedDate: MULTI, dayType: 'rest_day', claimStart: '09:00', claimEnd: '17:00' }], reason: 'Covered the stock take', firstScheduleConsent: false });
+    };
+    const offered = async (who: typeof inside) => {
+      caller = refreshed(who.ctx);
+      const { allowed, reason } = (await call(rl.GET, '/replacement-leave')).body as { allowed: boolean; reason: string | null };
+      return { allowed, reason };
+    };
+    const selections: SelectionInput[] = [
+      { mode: 'criteria', criteria: { departmentIds: [base.deptA] } },
+      { mode: 'named', ops: [{ kind: 'add', employmentIds: [inside.employmentId] }] },
+    ];
+    for (const selection of selections) {
+      await saveReplacementRequestSelection(admin, { companyId: base.companyId, selection });
+      expect(await offered(inside), selection.mode).toEqual({ allowed: true, reason: null });
+      expect(await offered(outside), selection.mode).toEqual({ allowed: false, reason: 'not_eligible' });
+      expect((await ask(outside)).body, selection.mode).toMatchObject({ outcome: 'refused', code: 'not_eligible' });
+    }
+    expect(await owner.db.select().from(schema.replacementLeaveRequest)).toEqual([]);
+    expect((await ask(inside)).body).toMatchObject({ outcome: 'submitted', totalDays: 1 });
+    expect((await owner.db.select().from(schema.replacementLeaveRequest)).map((r) => r.employmentId)).toEqual([inside.employmentId]);
   });
 });

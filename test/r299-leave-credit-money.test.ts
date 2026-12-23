@@ -27,6 +27,7 @@ import {
   setModule,
   type Base,
 } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { checkIn, checkOut } from '../core/attendance';
@@ -586,6 +587,7 @@ describe('Row security on the register (migration 0469)', () => {
     await setToilPolicy(ctx, policy({ employeeRequestEnabled: true }));
 
     const sat = firstWeekdayOf(6);
+    await recordWorkedHours(adminCtx(b), sub.employmentId, [{ workedDate: sat, days: 1 }]);
     const { requestId } = await submitReplacementLeaveRequest(subCtx, {
       employmentId: sub.employmentId,
       unit: 'day',

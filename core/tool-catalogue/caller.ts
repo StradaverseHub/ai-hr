@@ -13,11 +13,15 @@
  *     offered. Where the tool's menu row also needs a module beyond the pack (My Leave › Leave Credit History needs
  *     the paid `toil` add-on), that module is asked exactly as the pack is in step 1. The owner's guard and row-level
  *     security still decide every call; this only keeps a tool out of sight of someone whose menu does not lead to it.
+ *     A module's staff row (`module_staff`, P3-4: Recruitment's /recruitment) is shown by its pack's session rule or,
+ *     failing that, by its pack's presence expression (a job team, an interview, an approval step), which step 3 asks.
  *  3. The calling login is current, and the company belongs to its tenant (membership only: not the caller's company
  *     scope, which this never checks; see ToolSession). ONE statement, in one read-only snapshot,
  *     answers both: the company row under the caller's tenant isolation, and the calling-login proof the AI's
  *     presentation reads use (core/ai-principal.ts: the login is not archived or blocked, and its person, roles and
- *     grants are the ones on record).
+ *     grants are the ones on record). A staff-row tool that step 2 left to its presence expression adds that
+ *     expression to the same statement as one more column, once per pack, never a statement of its own; the tool stays
+ *     only if it answers true.
  *
  * READ BUDGET. At most one query per session, and a session is opened once per turn: never one per tool or per
  * pack. Steps 1 and 2 read only the session's own entitlement snapshot and roles; step 3 is one statement whatever
@@ -28,15 +32,20 @@
  * READ BUDGET). test/tool-catalogue-db.test.ts counts them.
  *
  * The session is bound to the caller who opened it: the fixed tools take the session, never a context, and always
- * run as that caller. A tool outside the session answers exactly as a name that does not exist. */
+ * run as that caller. A tool outside the session answers exactly as a name that does not exist.
+ *
+ * AI-native P4-4 (saved asks): `only`, when given, is one more step that can only hide. After steps 1 and 2 it keeps just
+ * the tools it names, so the session holds the intersection of those names and the caller's own catalogue; a name the
+ * caller's menu does not offer stays out, as before. An empty or malformed list leaves nothing, and then no query is
+ * sent. Without `only` nothing changes. */
 import {randomUUID} from 'node:crypto';
-import {sql} from 'drizzle-orm';
+import {sql,type SQL} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
 import {aiPresentationPrincipalSql} from '../ai-principal';
 import {EntitlementError,isModuleEnabled} from '../entitlements';
 import {listTools} from '../tool-contract';
 import {catalogueEntry,type CatalogueEntry} from './catalogue';
-import {menuOffers,toolModule} from './menu';
+import {menuOffer,toolModule} from './menu';
 
 /** The run a session belongs to, as the runner (slice S4) knows it: its id, the step its first change call takes (each
  * run call in the session for a change it has not asked for yet takes the next one; asking again for the same change
@@ -45,7 +54,8 @@ import {menuOffers,toolModule} from './menu';
  * its own, from step 0. Outside text fails closed: the run counts as having read some unless the runner says
  * `outsideText: false` for a run it names. */
 export type ToolSessionRun=Readonly<{runId:string;firstStep?:number;outsideText?:boolean}>;
-export type ToolSessionScope=Readonly<{companyId:string;run?:ToolSessionRun}>;
+/** `only` (P4-4): the tool names a saved ask chose; the session keeps only those the caller's catalogue also offers. */
+export type ToolSessionScope=Readonly<{companyId:string;run?:ToolSessionRun;only?:readonly string[]}>;
 /** What one caller may see this turn. `companyId` is null when the company or the login could not be confirmed;
  * the session then lists nothing.
  *
@@ -72,15 +82,32 @@ export function packInMenu(ctx:SessionContext,pack:string,companyId:string):bool
  catch(error){if(error instanceof EntitlementError)return false;throw error;}
 }
 
-/** Steps 1 and 2 only: the entries this caller's entitlements and roles leave in sight, with no query. A session
- * (openToolSession) adds step 3; nothing may offer these to a model without it. */
-export function callerToolCandidates(ctx:SessionContext,companyId:string):readonly CatalogueEntry[]{
+/** One entry steps 1 and 2 leave, and the staff-row presence expression step 3 must still ask for it (null: none). */
+type Candidate=Readonly<{entry:CatalogueEntry;presence:Readonly<{pack:string;sql:SQL}>|null}>;
+function candidatesOf(ctx:SessionContext,companyId:string):readonly Candidate[]{
  const open=new Map<string,boolean>();
  const inMenu=(code:string)=>{if(!open.has(code))open.set(code,packInMenu(ctx,code,companyId));return open.get(code)===true;};
- return Object.freeze(listTools().filter(contract=>{
+ return listTools().flatMap((contract):Candidate[]=>{
   const extra=toolModule(contract.name);
-  return inMenu(contract.pack)&&(extra===undefined||inMenu(extra))&&menuOffers(ctx,contract.name);
- }).map(catalogueEntry));
+  if(!inMenu(contract.pack)||(extra!==undefined&&!inMenu(extra)))return [];
+  const offer=menuOffer(ctx,contract);
+  if(offer.offer==='no')return [];
+  return [{entry:catalogueEntry(contract),presence:offer.offer==='presence'?{pack:offer.pack,sql:offer.presence}:null}];
+ });
+}
+
+/** P4-4: the candidates `only` names (all of them without it). Anything but a list of names names none. */
+function restricted(candidates:readonly Candidate[],only:unknown):readonly Candidate[]{
+ if(only===undefined)return candidates;
+ const names=new Set(Array.isArray(only)?only.filter((name):name is string=>typeof name==='string'):[]);
+ return candidates.filter(candidate=>names.has(candidate.entry.name));
+}
+
+/** Steps 1 and 2 only: the entries this caller's entitlements and roles leave in sight, with no query. A session
+ * (openToolSession) adds step 3; nothing may offer these to a model without it. A staff-row tool that only its presence
+ * expression would show is not here: that needs step 3's answer (fail closed). */
+export function callerToolCandidates(ctx:SessionContext,companyId:string):readonly CatalogueEntry[]{
+ return Object.freeze(candidatesOf(ctx,companyId).flatMap(candidate=>candidate.presence===null?[candidate.entry]:[]));
 }
 
 const SESSIONS=new WeakMap<ToolSession,Bound>();
@@ -101,14 +128,21 @@ function bind(ctx:SessionContext,companyId:string|null,tools:readonly CatalogueE
 export async function openToolSession(ctx:SessionContext,scope:ToolSessionScope):Promise<ToolSession>{
  const companyId=typeof scope?.companyId==='string'&&GUID.test(scope.companyId)?scope.companyId.toLowerCase():null;
  if(companyId===null)return bind(ctx,null,[]);
- const candidates=callerToolCandidates(ctx,companyId);
+ const candidates=restricted(candidatesOf(ctx,companyId),scope.only);
  const proof=aiPresentationPrincipalSql(ctx);
  if(!candidates.length||proof===null)return bind(ctx,null,[]);
+ // Each pack's staff-row presence expression, once per pack, in the listing's order: one more column each.
+ const asks=[...new Map<string,SQL>(candidates.flatMap((candidate):[string,SQL][]=>candidate.presence?[[candidate.presence.pack,candidate.presence.sql]]:[])).entries()];
+ const staff=asks.map(([,presence],index)=>sql`,
+   (${presence}) as ${sql.identifier('staff_'+index)}`);
  // Company: tenant membership only, not the caller's company scope (see ToolSession).
- const [row]=await withTenant(ctx,tx=>tx.execute<{company:boolean;principal:boolean}>(sql`select
+ const [row]=await withTenant(ctx,tx=>tx.execute<Record<string,unknown>>(sql`select
    exists(select 1 from public.company c where c.id=${companyId}::uuid and c.tenant_id=${ctx.tenantId}::uuid) as company,
-   ${proof} as principal`),{readOnlySnapshot:true});
- return row?.company===true&&row.principal===true?bind(ctx,companyId,candidates,scope.run):bind(ctx,null,[]);
+   ${proof} as principal${sql.join(staff)}`),{readOnlySnapshot:true});
+ const answer:Readonly<Record<string,unknown>>=row??{};
+ if(answer.company!==true||answer.principal!==true)return bind(ctx,null,[]);
+ const present=new Set(asks.flatMap(([pack],index)=>answer['staff_'+index]===true?[pack]:[]));
+ return bind(ctx,companyId,candidates.flatMap(candidate=>candidate.presence===null||present.has(candidate.presence.pack)?[candidate.entry]:[]),scope.run);
 }
 
 /** The caller a session was opened for, its tools by name and its run. For the fixed tools only. */

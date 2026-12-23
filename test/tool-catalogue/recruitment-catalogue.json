@@ -1,0 +1,155 @@
+[
+ {
+  "name": "recruitment.my_approvals",
+  "pack": "recruitment",
+  "effect": "read",
+  "purpose": "The job requisitions and job offers whose approval step is waiting for the caller, at most fifty of each: for a requisition its title, how many people it is for and the step it is at; for an offer only the step it is at. No candidate, amount, number or company.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "requisitions",
+     "disclosure": "full"
+    },
+    {
+     "path": "requisitions.title",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "requisitions.vacancies",
+     "disclosure": "full"
+    },
+    {
+     "path": "requisitions.step",
+     "disclosure": "full"
+    },
+    {
+     "path": "requisitions.steps",
+     "disclosure": "full"
+    },
+    {
+     "path": "moreRequisitions",
+     "disclosure": "full"
+    },
+    {
+     "path": "offers",
+     "disclosure": "full"
+    },
+    {
+     "path": "offers.step",
+     "disclosure": "full"
+    },
+    {
+     "path": "offers.steps",
+     "disclosure": "full"
+    },
+    {
+     "path": "moreOffers",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "recruitment.own_referrals",
+  "pack": "recruitment",
+  "effect": "read",
+  "purpose": "The people the caller referred for a job, newest first, at most fifty: the job, the day, where the application stands for a referrer (in review, interviewing, offer, hired, not progressing, removed) and where the referral reward stands. No contact detail, amount or number.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "referrals",
+     "disclosure": "full"
+    },
+    {
+     "path": "referrals.candidate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "referrals.job",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "referrals.referredOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "referrals.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "referrals.reward",
+     "disclosure": "full"
+    },
+    {
+     "path": "moreReferrals",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "recruitment.referral_jobs",
+  "pack": "recruitment",
+  "effect": "read",
+  "purpose": "The open jobs HR put on the referral portal where the caller may refer someone, at most fifty: the job, its employment and recruitment type, and whether it carries a referral reward. No amount, number or company.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "eligible",
+     "disclosure": "full"
+    },
+    {
+     "path": "jobs",
+     "disclosure": "full"
+    },
+    {
+     "path": "jobs.title",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "jobs.employmentType",
+     "disclosure": "full"
+    },
+    {
+     "path": "jobs.recruitmentType",
+     "disclosure": "full"
+    },
+    {
+     "path": "jobs.hasReward",
+     "disclosure": "full"
+    },
+    {
+     "path": "moreJobs",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ }
+]

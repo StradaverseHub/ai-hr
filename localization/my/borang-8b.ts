@@ -22,7 +22,7 @@ import { withTenant, type SessionContext } from '../../db/client';
 import { company, companyStatutoryAuthority, companyStatutoryMy } from '../../db/schema';
 import { statutorySignatoryOfficerTx } from '../../core/statutory-signatory';
 import { borang8BMonth } from '../../lib/borang-8b';
-import { MY_STATUTORY_VERSION } from './statutory-tables';
+import { myStatutoryVersionAt } from './statutory-tables';
 import type { ReportColumn, ReportParams, ReportResult } from './reports';
 
 /** The schedule's own columns — listed so the figures screen names them, though every line is blank. */
@@ -111,7 +111,7 @@ export function borang8BReport(ctx: SessionContext, params: ReportParams): Promi
       readiness: [],
       meta: {
         hasBatch: true,
-        statutoryVersion: MY_STATUTORY_VERSION,
+        statutoryVersion: myStatutoryVersionAt(params.periodKey),
         formHeader: header,
         notes: [NOTE_BLANK, NOTE_LAYOUT],
       },

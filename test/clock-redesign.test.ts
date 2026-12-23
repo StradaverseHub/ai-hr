@@ -152,14 +152,18 @@ describe('formatElapsed', () => {
 // ─── Source guards on the client island ('use client' — not renderable in a node test) ───────────────
 
 const ISLAND = fs.readFileSync(path.resolve(__dirname, '../app/attendance/clock/clock-client.tsx'), 'utf8');
+const BOX = fs.readFileSync(path.resolve(__dirname, '../app/attendance/clock/location-box.tsx'), 'utf8');
+const LOG = fs.readFileSync(path.resolve(__dirname, '../app/attendance/clock/today-log.tsx'), 'utf8');
 const CAPTURE = fs.readFileSync(path.resolve(__dirname, '../components/attendance-clock-button.tsx'), 'utf8');
 
 describe('clock-client source guards (r430 — Switch removed, always-on buttons, device gate removed, conditional photo)', () => {
   it('both Clock In and Clock Out share the safety gate without clock-state gating, with synchronous duplicate protection', () => {
-    expect(ISLAND).toMatch(/const blocked=!!removing\|\|busy\|\|pending\|\|camera\|\|!!action\|\|!synced\|\|!today\.locationValid/);
+    // 73490540 — the photo now comes before the direction, so an open camera or a chosen direction no longer blocks;
+    // with the camera ON a ready photo is needed, and with geofencing on a position must be on the page.
+    expect(ISLAND).toContain("const blocked=!!removing||busy||pending||!synced||!today.locationValid||(today.geofencingRequired&&location.state!=='detected')||(cameraOn&&!(camera.state==='ready'&&photo));");
     expect(ISLAND).not.toContain('today.deviceValid');
     // r430 — neither button is gated by today.clockedIn any more: clocking out with no clock-in first, or
-    // clocking in again after a clock-out, are both allowed. `blocked` (removal/busy/pending/camera/action/sync/geo)
+    // clocking in again after a clock-out, are both allowed. `blocked` (removal/busy/pending/sync/geo/photo)
     // is the only reason either button is ever disabled.
     expect(ISLAND).toContain("disabled={blocked} onClick={()=>startClock('in')}");
     expect(ISLAND).toContain("disabled={blocked} onClick={()=>startClock('out')}");
@@ -172,21 +176,23 @@ describe('clock-client source guards (r430 — Switch removed, always-on buttons
     expect(ISLAND).not.toContain('if(!photo||!action||busy)return');
     expect(ISLAND).toContain('body:command.current.body');
   });
-  /** Geofencing off permits an absent fix, but only an actual fix may be described as recorded. */
+  /** Geofencing off permits an absent fix, but only an actual fix may be described as recorded. 73490540 moved the
+   *  words to the location box (location-box.tsx) and the log (today-log.tsx); the behaviour is in board-clock-client. */
   it('distinguishes recorded and unavailable location when geofencing is off, in all six locales', () => {
-    expect(ISLAND).toContain("t(today.locationValid?(today.geofencingRequired?'withinLocation':today.locationAvailable?'locationRecordedNoGeofence':'locationUnavailableAllowed'):geo?'outsideLocation':'locationCheckNeeded')");
+    expect(BOX).toContain("t(geofencingRequired?'locationBox.geofenceBlocked':'locationBox.geofenceOff')");
+    expect(BOX).toContain("t(outside?'locationBox.geofenceOutside':'withinLocation')");
     // Stored evidence is distinct from geofencing policy; missing historical policy stays unknown.
-    expect(ISLAND).toContain("t(`captureLocation.${c.locationStatus&&c.locationStatus!=='recorded'?c.locationStatus:'unknown'}`)");
-    expect(ISLAND).toContain("c.geofencingRequired!=null&&");
-    expect(ISLAND).toContain("t(c.geofencingRequired?'geofenceEnforced':'geofencingNotRequired')");
+    expect(LOG).toContain("t(`log.noPosition.${c.locationStatus&&c.locationStatus!=='recorded'?c.locationStatus:'unknown'}`)");
+    expect(LOG).toContain("c.geofencingRequired!=null?t(c.geofencingRequired?'geofenceEnforced':'geofencingNotRequired'):'—'");
     for (const loc of ['en', 'ms', 'ta', 'th', 'vi', 'zh']) {
       const m = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../messages/${loc}.json`), 'utf8'));
-      expect(m.attendance.clock.locationRecordedNoGeofence, loc).toBeTruthy();
-      expect(m.attendance.clock.locationUnavailableAllowed, loc).toBeTruthy();
       expect(m.attendance.clock.geofencingNotRequired, loc).toBeTruthy();
       for (const status of ['unknown','denied','unavailable','timeout','unsupported']) {
         expect(m.attendance.clock.captureLocation[status], `${loc}/${status}`).toBeTruthy();
+        expect(m.attendance.clock.log.noPosition[status], `${loc}/log/${status}`).toBeTruthy();
       }
+      for (const state of ['denied','unavailable','timeout','unsupported']) for (const part of ['','Title','Help'])
+        expect(m.attendance.clock.locationBox[state+part], `${loc}/${state}${part}`).toBeTruthy();
     }
     const READ = fs.readFileSync(path.resolve(__dirname, '../core/attendance-clock-read.ts'), 'utf8');
     expect(READ).toContain('locationValid = result.enforced ? !!result.clockingLocationId : true');
@@ -245,8 +251,9 @@ describe('clock-client source guards (r430 — Switch removed, always-on buttons
     expect(ISLAND).toContain('today.attendancePhotoSetting');
     expect(ISLAND).toContain("setting==='required'");
     expect(ISLAND).toContain("setting==='not_required'");
-    expect(ISLAND).toContain("today.attendancePhotoSetting==='optional'");
-    expect(ISLAND).toContain("t('skipPhoto')");
+    // 73490540 — Optional is an On/Off choice made before clocking; Skip Photo is gone from this page.
+    expect(ISLAND).toContain("const cameraOn=setting==='required'||setting==='optional'&&wanted;");
+    expect(ISLAND).not.toContain("t('skipPhoto')");
     // The photo FormData field is set only when a photo exists — never unconditional any more.
     expect(ISLAND).toContain("if(photo)body.set('photo',photo,'attendance.jpg')");
   });
@@ -289,6 +296,20 @@ describe('i18n keys (attendance.clock)', () => {
       expect(clock.shiftEndsAt).toContain('{time}');
       expect(clock.clockedInAt).toContain('{time}');
       expect(clock.sessionsToday).toContain('{count');
+    });
+    // 73490540 — an instruction names the button exactly as the button names itself, and nothing on this page offers to
+    // skip a photo any more. (skipPhoto and photoOptionalPrompt remain for the mobile preview only.)
+    it(`${locale}.json names the real buttons and no longer offers to skip a photo`, () => {
+      const clock = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../messages/${locale}.json`), 'utf8')).attendance.clock;
+      const names = (text: string, button: string) => expect(text.toLocaleLowerCase(), text).toContain(button.toLocaleLowerCase());
+      for (const key of ['cameraDenied', 'cameraUnavailable', 'cameraBusy']) names(clock[key], clock.retryCamera);
+      for (const key of ['deniedHelp', 'unavailableHelp', 'timeoutHelp', 'geofenceOutside']) names(clock.locationBox[key], clock.locationBox.checkAgain);
+      for (const button of [clock.clockIn, clock.clockOut]) names(clock.camera.hintReady, button);
+      for (const text of [clock.camera.openWebClocking, clock.camera.blocked, clock.locationBox.unsupportedHelp]) names(text, clock.title);
+      const skip = { en: 'skip', ms: 'langkau', ta: 'தவிர்', th: 'ข้าม', vi: 'bỏ qua', zh: '跳过' }[locale]!;
+      expect(clock.skipPhoto.toLocaleLowerCase(), 'the word this check looks for is the right one').toContain(skip);
+      const { skipPhoto: _skipPhoto, photoOptionalPrompt: _photoOptionalPrompt, ...page } = clock;
+      expect(JSON.stringify(page).toLocaleLowerCase()).not.toContain(skip);
     });
   }
 });
