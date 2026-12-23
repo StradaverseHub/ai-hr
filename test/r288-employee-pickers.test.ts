@@ -336,7 +336,7 @@ describe('r288 §C · all four call sites reach for the ONE rule', () => {
     expect(read('app/admin/leave-config/adjustments/new/page.tsx')).toContain('readPasted: readPastedEmployeesAction,');
     expect(read('app/admin/leave-config/employee-picker-actions.ts')).toContain('resolvePastedEmployees(');
     const reader = read('core/employee-selection.ts');
-    expect(reader).toContain('mergeEmploymentSelection([], ');
+    expect(reader).toContain('resolveEmploymentSelection([], raw, known)');
     for (const src of [adjForm, picker, reader]) expect(src).not.toContain('.split(/[\\s,]+/)');
   });
 

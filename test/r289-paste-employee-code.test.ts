@@ -411,8 +411,6 @@ describe('r289 §D · one rule, one normaliser, six call sites', () => {
     ['Generate Entitlement · write', 'app/admin/actions.ts'],
     ['Generate Entitlement · screen', 'components/leave/generate-form.tsx'],
     ['Leave Adjustments · write', 'app/admin/leave/adjustments/actions.ts'],
-    // 864b2f2d: the Leave Adjustments page asks the server to read the box, so its screen side is a core reader now.
-    ['Leave Adjustments · screen', 'core/employee-selection.ts'],
     ['Notice Board · write', 'app/admin/notice-board/actions.ts'],
     ['Notice Board · screen', 'components/notice/notice-form.tsx'],
   ];
@@ -422,6 +420,15 @@ describe('r289 §D · one rule, one normaliser, six call sites', () => {
     expect(src).toMatch(/from '@\/lib\/employment-selection'/);
     expect(src).toMatch(MERGES_WITH_POPULATION);
     // The hand-rolled split must stay gone from every one of them.
+    expect(src).not.toContain('.split(/[\\s,]+/)');
+  });
+
+  // 864b2f2d: the Leave Adjustments page holds no list of employees, so its screen side is a server read. It hands the same
+  // function the employments the pasted text answers to; test/employee-pick.test.ts compares its answer with the save's.
+  it('Leave Adjustments · screen asks the server, which resolves the box against a population', () => {
+    const src = read('core/employee-selection.ts');
+    expect(src).toMatch(/import \{[^}]*\bresolveEmploymentSelection\b[^}]*\} from '\.\.\/lib\/employment-selection';/);
+    expect(src).toContain('resolveEmploymentSelection([], raw, known)');
     expect(src).not.toContain('.split(/[\\s,]+/)');
   });
 
