@@ -43,13 +43,19 @@ and date. Nothing about that may change.
 6. **Warnings do not refuse.** A plan that ends after the next date's shift or plan has started, a past date whose payroll is
    closed, and the monthly total above the overtime limit are shown and may still be sent, as a single application may today.
    The monthly figure adds up the ticked dates of each month.
-7. **The supporting file is stored once**, in the existing file table, on the application's first date and with the application's
-   id. A new SELECT policy lets whoever can read one date of the application open it. The previous web version shows it on the
-   first date, where it always looked.
-8. **Approvals: one card, decisions per date.** The approvals page groups the rows it already read by application. Dates, number
-   of dates and period come from those rows only, never from the header, so an approver who may not see one of the dates is not
-   told that it exists. Approve and reject go through the existing decision service, one date at a time and each in its own
-   transaction, so some can be approved and others rejected.
+7. **The supporting file is stored once**, in the existing file table, on the application's first date and with the
+   application's id. A new SELECT policy lets whoever can read one date of the application open it. It looks up the one
+   application through its index (a scalar lookup with LIMIT 1): written as an EXISTS, PostgreSQL answered it by reading
+   every request under the reader's rules, 4.3 s on the group fixture. The previous web version shows the file on the first
+   date, where it always looked.
+8. **Approvals: one card, decisions per date.** The approvals page groups the rows it already read by application. Dates,
+   number of dates and period come from those rows only, never from the header, so an approver who may not see one of the
+   dates is not told that it exists. Who may read a request is not changed: a person whom the approval route names on a later
+   level is shown the request before their turn, today for each single request and now for each date of an application. The
+   list shows the newest 100 requests; when it ends inside an application, the dates of that application which this reader
+   may see are read too, so nobody decides a part of an application believing it is all of it. Approve and reject go through
+   the existing decision service, one date at a time and each in its own transaction, so some can be approved and others
+   rejected.
 9. **One notice per application and level.** Every date keeps its own event. The submission notice goes out for the event marked
    as the first of the application and names the period. For an escalation and for an overdue reminder the reader skips a date
    when an earlier date of the same application, still waiting at the same level, already carries the notice.
