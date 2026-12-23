@@ -16812,13 +16812,13 @@
         "invalid": "未保存任何内容。请重新加载页面后重试。",
         "notFound": "此休假类型已不存在。未保存任何内容。",
         "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。",
-        "discardConfirmTitle": "放弃此步骤的更改？",
-        "discardConfirmDescription": "您在此步骤所做的更改将丢失，并重新显示已保存的设置。",
+        "discardConfirmTitle": "放弃此标签上的更改？",
+        "discardConfirmDescription": "您在此标签上所做的更改将丢失，并重新显示已保存的设置。",
         "discardConfirmKeep": "继续编辑"
       },
       "employeeAccessNote": "员工符合资格时即可查看并申请此假期类型。请在“谁符合资格”中设置。",
-      "stepUnsaved": "此步骤有未保存的更改",
-      "stepFailed": "此步骤上次保存失败",
+      "stepUnsaved": "此部分有未保存的更改",
+      "stepFailed": "此部分上次保存失败",
       "step1Rules": {
         "limitsTitle": "申请限制",
         "limitsHint": "此假期类型单次申请的最短和最长天数。",
@@ -16878,7 +16878,7 @@
         "review": "审核与启用"
       },
       "policyTabHint": {
-        "entitlement": "累计、按比例计算与舍入，以及余额。假期周期和结转在“假期类型”标签的第 1 步中设置：请使用“在第 1 步中编辑”。额度表在“额度表”标签中设置，谁适用哪张表在“员工分配”中设置。"
+        "entitlement": "假期周期、天数的累计与舍入方式、结转以及余额规则。额度表在“额度表”标签中设置，谁适用哪张表在“员工分配”中设置。"
       },
       "status": {
         "label": "状态",
