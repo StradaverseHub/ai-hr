@@ -33,8 +33,9 @@ and date. Nothing about that may change.
 4. **The locks are taken once.** The Access lock is the shared one every submission already takes; it is exclusive only while
    the company still has to create its replacement leave type. Then the employee's leave and attendance keys and the attendance
    policy import lock for all dates in one statement. The per-date insert re-takes none of them, reuses one schedule memo and
-   one resolved approval route, and all events are appended in one statement. The measured hold for 14 dates is in the test
-   `test/overtime-application-lock-budget-9f7e15ef.test.ts`.
+   one resolved approval route, and all events are appended in one statement. On CI (run 51370891817) 14 dates held the locks
+   for 245 ms (median of five; longest 275 ms), on behalf of an employee for 395 ms (longest 412 ms), against the limit of
+   1,000 ms that `test/overtime-application-lock-budget-9f7e15ef.test.ts` keeps. Two dates took 93 ms.
 5. **One date is an application with one date, and works as today.** From and To on the same day keep the guards of the single
    request, in its own code (`prepareAttendanceCorrectionInputTx`), including the additional positioned plan a dated policy may
    accept. The chosen date is ticked whatever its day type, because the person picked that very date. The phone, the assistant
