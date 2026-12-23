@@ -51,6 +51,8 @@ import { listPendingReplacementLeaveRequests } from '@/packs/leave/service';
 import { decideReplacementLeaveRequestAction } from '@/app/leave/actions';
 import { myOwnEmploymentSubjects } from '@/core/read';
 import {listPendingTasks} from '@/core/approvals-inbox';
+import {approvalsLeaveTurn} from '@/core/account-task-bundle';
+import { outsideCancellationRow, outsideLeaveRow, type LeaveApprovalRow, type LeaveCancellationApprovalRow } from './outside-rows';
 import { Button, Card, EmployeeCode, ErrorBanner, PageHeader, SectionHeader, inputCls } from '@/components/ui';
 import {
   approveClaimAction,
@@ -214,7 +216,7 @@ export default async function ApprovalsPage({
     !focus&&probationOn?resignationInbox(s,{kind:'approvals',companyIds:scopeIds,limit:resignationQuery.limit,offset:resignationQuery.offset}):Promise.resolve({items:[],total:0,cases:[],actionableTotal:0,fyiTotal:0}),
     !focus&&probationOn?contractSharedWorkPage(s,{category:'approvals',companyIds:scopeIds,limit:contractQuery.limit,offset:contractQuery.offset}):Promise.resolve({items:[],total:0}),
   ]);
-  if(!focus&&!admin&&!manager&&!resignationWork.total&&!contractWork.total&&!rewardReviews.length&&!probationApprovals.items.length&&!assignedAttendance&&!assignedTasks.length)redirect('/');
+  if(!focus&&!admin&&!manager&&!resignationWork.total&&!contractWork.total&&!rewardReviews.length&&!probationApprovals.items.length&&!assignedAttendance&&!assignedTasks.length)redirect('/approvals/history'); // 10420: their own past decisions; that page goes Home when there are none
   const attendanceOnly=!admin&&!manager&&!resignationWork.total&&!contractWork.total&&!rewardReviews.length&&!probationApprovals.items.length&&assignedAttendance&&assignedTasks.every(task=>task.kind==='attendance');
   if(admin&&categoryParam==='profileChanges')redirect('/admin/personnel/profile-changes');
   // Approvals sort (09cda965): display-only ordering, read from ?sort= so it survives reload + bulk
@@ -267,7 +269,15 @@ export default async function ApprovalsPage({
   // b833a077 (r362) — `travel` stood between `corrections` and `profileChanges` in this destructuring and
   // `listTravelRequests` in the Promise.all below. My Travel was removed completely: no form can create a
   // travel request any more, so there is no queue to decide. The travel_request rows are kept for audit.
-  const [leave, leaveCancellations, replacementRequests, loadedCorrections, claimResult, resignations] = await Promise.all([
+  // 10420 — beside the two leave lists: the leave requests and cancellations that wait for this viewer while the employee
+  // is outside their reporting line, and (for a manager, whose list also shows their team's requests that wait for
+  // somebody else) which requests are theirs to decide now. One statement. An employee without either role is read only
+  // when their own task list has leave work in it.
+  const leaveFocus = focus?.kind === 'leave' ? { task: 'leave.application' as const, id: focus.id }
+    : focus?.kind === 'leaveCancellation' ? { task: 'leave.cancellation' as const, id: focus.id } : undefined;
+  const readsLeaveTurn = focus ? leaveFocus !== undefined
+    : !attendanceOnly && (admin || manager || assignedTasks.some((task) => task.kind === 'leave' || task.kind === 'leaveCancellation'));
+  const [leave, leaveCancellations, replacementRequests, loadedCorrections, claimResult, resignations, leaveTurnRead] = await Promise.all([
     // 8cb7b089 pre-fix: cap the 200-row limit over PENDING rows only. Without the status filter, a pending
     // request older than the 200 most recent rows of ANY status silently never reached this inbox — quietly
     // incomplete before, actively misleading once calendar pills deep-link straight to this section.
@@ -290,6 +300,7 @@ export default async function ApprovalsPage({
         : listPendingClaimsPage(s,{page:claimsPage,size:claimsSize,sort})
       : Promise.resolve({rows:[],page:pageState(parsePageQuery(),0,0)}),
     admin&&include('resignation') ? listResignationRequests(s, { status: 'pending',requestId:focusedId('resignation') }) : Promise.resolve([]),
+    readsLeaveTurn ? approvalsLeaveTurn(s, { decisions: manager && !admin && !focus, only: leaveFocus }) : Promise.resolve(null),
   ]);
   const claims=claimResult.rows;
   const corrections = attendanceOnly&&!focus ? loadedCorrections.filter(row => (row.workflow?.routingVersion === 3 || row.workflow?.routingVersion === 4) && row.canDecide && row.personId !== s.personId) : loadedCorrections;
@@ -322,13 +333,18 @@ export default async function ApprovalsPage({
     admin&&include('hrReview')?listReviews(s,{status:'pending_hr',requestId:focusedId('hrReview')}):Promise.resolve([]),
   ]);
 
-  const pendingLeave = leave.filter((r) => r.status === 'pending');
+  // A request that waits for the viewer as an outside approver is shown once, with the fields approved for that. (A
+  // stand-in's own list can already hold it.)
+  const outsideLeave = leaveTurnRead?.outside.requests ?? [];
+  const listedLeave = leave.filter((r) => r.status === 'pending' && !outsideLeave.some((own) => own.id === r.id));
+  const pendingLeave: LeaveApprovalRow[] = [...listedLeave, ...outsideLeave.map(outsideLeaveRow)];
   // ADR-0068 §6: eagerly fetch the per-date breakdown for each visible PENDING leave row. A non-empty result
   // means this is a per-date-approval request → render the per-date decision modal trigger instead of the
   // whole-request approve/reject. An empty result → the ordinary single control. RLS scopes each breakdown
   // to the viewer. ADR-0181 1.4: one set read for every pending row (one transaction, one statement), not one
   // read per row; a failed read still fails the page.
-  const breakdowns = await leaveRequestDateBreakdowns(s, pendingLeave.map((r) => r.id));
+  const breakdowns = await leaveRequestDateBreakdowns(s, listedLeave.map((r) => r.id));
+  for (const r of outsideLeave) breakdowns.set(r.id, r.dates.map((d) => ({ id: d.leaveDate, leaveDate: d.leaveDate, days: d.days, status: d.status, rejectReason: null, decidedAt: null, decidedBy: null })));
   // Partial Leave Approval — single-request model (ADR-0068): the per-date expander's label set.
   const locale = await getLocale();
   const dateBreakdownLabels = {
@@ -351,20 +367,40 @@ export default async function ApprovalsPage({
   };
   const mine = (personId: string | null) => s.personId != null && personId === s.personId;
   // Partial Leave Cancellation (ADR-0065): exclude the viewer's OWN cancellation requests (self-approval ban).
-  const pendingCancellations = leaveCancellations.filter((c) => !mine(c.personId));
+  const outsideCancellations = leaveTurnRead?.outside.cancellations ?? [];
+  const pendingCancellations: LeaveCancellationApprovalRow[] = [
+    ...leaveCancellations.filter((c) => !mine(c.personId) && !outsideCancellations.some((own) => own.id === c.id)), ...outsideCancellations.map(outsideCancellationRow)];
   if(focus){
     const focusedRows={leave:pendingLeave,leaveCancellation:pendingCancellations,attendance:corrections,claim:claims,
       resignation:resignations,managerReview:managerReviews,hrReview:hrReviews,replacementLeave:replacementRequests}[focus.kind];
     if(!focusedRows.some(row=>row.id===focus.id))notFound();
   }
-  // 2B-1: a request may sit at a manager step or an HR step. A manager step is decidable by the
-  // viewer the list already scoped to (manager/admin); an HR step only by an admin.
-  // 6fadb036: a manager step reads "Manager review"; every other kind (HR, HR Manager, Payroll, Dept/BU
-  // Head, Custom Role) is an admin/role-authority step and reads under the generic HR-review stage label.
-  // r301 (83511d3b) — the approval-step kinds only an HR admin can clear (core/leave.ts assertCanDecideAsApprover).
-  const HR_ONLY_STEP_KINDS = new Set(['hr_admin', 'hr_manager', 'custom_role']);
-  const stageLabel = (kind: string | null) =>
-    kind === 'direct_manager' ? t('stageManager') : t('stageHr');
+  // Whose turn it is. A leave request or cancellation shows its decide controls to the person who decides it now,
+  // answered by the owner of the task list (the current step's approver, its alternates, the stand-in rules and the
+  // self-approval ban), as the phone does; never guessed from the step's kind. An administrator may clear any step
+  // but their own request. The focused task and an employee's own task list already carry that answer; a manager's
+  // came with the lists above.
+  const leaveTurn = admin ? null
+    : focus ? { leave: new Set([focus.id]), cancellations: new Set([focus.id]) }
+      : leaveTurnRead?.decides
+        ?? { leave: new Set(assignedTasks.filter((task) => task.kind === 'leave').map((task) => task.id)),
+          cancellations: new Set(assignedTasks.filter((task) => task.kind === 'leaveCancellation').map((task) => task.id)) };
+  const decidesLeave = (id: string) => leaveTurn === null || leaveTurn.leave.has(id);
+  const decidesCancellation = (id: string) => leaveTurn === null || leaveTurn.cancellations.has(id);
+  // The step's own name, as the approval template names it. A request without steps waits for the direct manager.
+  const tChain = await getTranslations('leaveApproval');
+  const stepNames: Partial<Record<string, string>> = {
+    direct_manager: t('stageManager'),
+    manager_manager: tChain('managerManager'),
+    department_head: tChain('departmentHead'),
+    business_unit_head: tChain('businessUnitHead'),
+    hr_admin: t('stageHr'),
+    hr_manager: tChain('hrManager'),
+    payroll: tChain('payroll'),
+    custom_role: tChain('customRole'),
+    specific_employee: t('stageSelectedEmployee'),
+  };
+  const stageLabel = (kind: string | null) => stepNames[kind ?? 'direct_manager'] ?? t('stageHr');
   const rm = (n: number) => `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`;
 
   // Category panel (2dec6406) — ONE population per category, taken from the SAME in-memory lists the
@@ -407,7 +443,7 @@ export default async function ApprovalsPage({
   // AI v2 W6: the approver recommendation for each visible leave request assigned to this viewer, while its
   // worker may run (./leave-recommendations.tsx). "Passes every check" narrows the leave table to the requests
   // whose recommendation passed every check; it never selects or decides anything by itself.
-  const recommendations = await readApprovalRecommendations(s, visible('leave') ? allSortedLeave.map((r) => r.id) : []);
+  const recommendations = await readApprovalRecommendations(s, visible('leave') ? allSortedLeave.filter((r) => !r.outsideCompany).map((r) => r.id) : []);
   const passing = passingIds(recommendations);
   const leaveFilterPassing = !focus && leaveFilter === 'passing' && passing.size > 0;
   const sortedLeave = leaveFilterPassing ? allSortedLeave.filter((r) => passing.has(r.id)) : allSortedLeave;
@@ -448,22 +484,20 @@ export default async function ApprovalsPage({
   const nav: NavParams = { category: category === 'all' ? '' : category, sort: sortParam ?? '' };
 
   // Bulk approval (fb99474b): which pending rows are BULK-selectable. Exactly the rows that today show a
-  // single one-click approve/reject — i.e. NOT the viewer's own request, NOT a leave step gated to an
-  // admin the viewer isn't, and NOT a per-date leave request (that one needs the per-date modal). Reviews,
+  // single one-click approve/reject — i.e. NOT the viewer's own request, NOT a leave request or cancellation
+  // that waits for somebody else, and NOT a per-date leave request (that one needs the per-date modal). Reviews,
   // profile changes and resignations are out of v1 scope (richer per-item decide flows) — no checkbox. Every
   // id here is re-checked server-side through assertCanDecide, so this is the UI filter, not the guard.
   // 2dec6406: rows come from the VISIBLE, row-FILTERED sections only — BulkSectionSelectAll keys off the
   // provider rows by type, so a filtered select-all can never touch hidden rows of the other sub-type.
   const leaveBulkActionable = (r: (typeof sortedLeave)[number]) =>
-    !mine(r.personId) &&
-    !(r.currentStepKind && r.currentStepKind !== 'direct_manager' && !admin) &&
-    (breakdowns.get(r.id)?.length ?? 0) === 0;
+    !mine(r.personId) && decidesLeave(r.id) && (breakdowns.get(r.id)?.length ?? 0) === 0;
   const bulkRows: BulkRow[] = [
     ...(visible('leave')
       ? sortedLeave.filter(leaveBulkActionable).map((r) => ({ id: r.id, type: 'leave' as const, category: 'leave' as const, ...(recommendationRecordId(r.id) ? { recommendationRecordId: recommendationRecordId(r.id) } : {}) }))
       : []),
     ...(visible('leaveCancellation')
-      ? sortedCancellations.map((c) => ({ id: c.id, type: 'leaveCancellation' as const, category: 'leaveCancellation' as const }))
+      ? sortedCancellations.filter((c) => decidesCancellation(c.id)).map((c) => ({ id: c.id, type: 'leaveCancellation' as const, category: 'leaveCancellation' as const }))
       : []),
     ...(visible('claims')
       ? sortedClaims.filter((c) => !mine(c.personId)).map((c) => ({ id: c.id, type: 'claim' as const, category: 'claim' as const }))
@@ -599,8 +633,9 @@ export default async function ApprovalsPage({
                   <td className="px-4 py-2.5">
                     <LeaveEmployeeCell
                       name={r.employee}
-                      href={`/personnel/${r.employmentId}`}
+                      href={r.outsideCompany ? undefined : `/personnel/${r.employmentId}`}
                       linkTitle={t('viewHistory')}
+                      company={r.outsideCompany}
                     />
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">
@@ -616,7 +651,7 @@ export default async function ApprovalsPage({
                           FALSE ⇒ the allowance was withheld → the 98-day leave is granted UNPAID (with a reason);
                           TRUE ⇒ paid; NULL on a maternity row ⇒ inputs unconfirmed → defaulted to paid.
                           Approver-only context, so it rides as a child rather than forking the shared cell. */}
-                      {r.typeCode === 'MATERNITY' && (
+                      {r.typeCode === 'MATERNITY' && !r.outsideCompany && (
                         <div className="mt-0.5 text-xs">
                           {r.allowanceEligible === false ? (
                             <span className="text-amber-700 dark:text-amber-400">
@@ -684,17 +719,24 @@ export default async function ApprovalsPage({
                   {/* 33bf1a2d: Attachment. `hasDocument` is already part of the shared leave-request
                       projection in core/read.ts, so this column adds NO query and no per-row fetch. */}
                   <td className="px-4 py-2.5">
+                    {r.outsideCompany && r.hasDocument ? (
+                      // 10420: this approver is told that a document is attached; HR opens it.
+                      <div className="text-xs" data-document-with-hr="">
+                        <div>{t('documentAttached')}</div>
+                        <div className="text-muted-foreground">{t('documentAskHr')}</div>
+                      </div>
+                    ) : (
                     <LeaveAttachmentCell
                       href={r.hasDocument ? `/me/leave/attachment/${r.id}?inline=1` : null}
                       label={t('viewDocument')}
                     />
+                    )}
                   </td>
                   <td className="px-4 py-2.5">
                     {mine(r.personId) ? (
                       <span className="flex justify-end text-xs text-muted-foreground">{decideLabels.yourRequest}</span>
-                    ) : r.currentStepKind && r.currentStepKind !== 'direct_manager' && !admin ? (
-                      // 6fadb036: any non-manager step (HR / HR Manager / Payroll / Dept-BU Head / Custom Role)
-                      // is an admin/role-authority gate — a plain manager viewer sees the stage, not buttons.
+                    ) : !decidesLeave(r.id) ? (
+                      // Waiting for somebody else: the viewer sees whose step it is, not buttons.
                       <span className="flex justify-end text-xs text-muted-foreground">{stageLabel(r.currentStepKind)}</span>
                     ) : (breakdowns.get(r.id)?.length ?? 0) > 0 ? (
                       // Partial Leave Approval — single-request model (ADR-0068): this request has per-date
@@ -761,7 +803,7 @@ export default async function ApprovalsPage({
                 // `approvals-leave-cancellation--<cancellationId>`).
                 <tr key={c.id} id={approvalRowDomId(c.id)} tabIndex={-1} className="scroll-mt-24">
                   <td className="px-4 py-2.5">
-                    <BulkRowCheckbox id={c.id} type="leaveCancellation" />
+                    {decidesCancellation(c.id) && <BulkRowCheckbox id={c.id} type="leaveCancellation" />}
                   </td>
                   <td className="px-4 py-2.5">
                     <EmployeeCode code={c.employeeCode} />
@@ -773,8 +815,9 @@ export default async function ApprovalsPage({
                   <td className="px-4 py-2.5">
                     <LeaveEmployeeCell
                       name={c.employee}
-                      href={`/personnel/${c.employmentId}`}
+                      href={c.outsideCompany ? undefined : `/personnel/${c.employmentId}`}
                       linkTitle={t('viewHistory')}
+                      company={c.outsideCompany}
                     />
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">
@@ -823,11 +866,9 @@ export default async function ApprovalsPage({
                     <LeaveDaysCell days={c.requestedDays} />
                   </td>
                   <td className="px-4 py-2.5">
-                    {/* r301: a level only HR can clear (hr_admin / hr_manager / custom_role — assertIsHrAdmin) shows
-                        its stage to a non-admin viewer instead of buttons. Every OTHER kind keeps the buttons,
-                        because its approver is not an admin: a manager's manager, a department or business-unit
-                        head, a named person, payroll. The service (decideLeaveCancellation) stays the authority. */}
-                    {c.currentStepKind && HR_ONLY_STEP_KINDS.has(c.currentStepKind) && !admin ? (
+                    {/* The same rule as the leave table above: buttons for the person whose turn it is, the step's
+                        name for everyone else. The service (decideLeaveCancellation) stays the authority. */}
+                    {!decidesCancellation(c.id) ? (
                       <span className="flex justify-end text-xs text-muted-foreground">{stageLabel(c.currentStepKind)}</span>
                     ) : (
                       <DecideButtons action={decideLeaveCancellationAction} id={c.id} labels={decideLabels} nav={nav} />
