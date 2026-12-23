@@ -1,3 +1,18 @@
+# Replacement Credit: the overtime-law check answers the same for every approver (board cc6006e7, protection fix), 23 December 2026
+
+Reserve `10550_replacement_credit_protection_check`, journal index `13950`, timestamp `1795495010550`, SQL SHA-256
+`0f151fffdc4f733b583fc2ec4e3322c6d84908c1843bf17048fcc8372aef02eb`. PROVISIONAL: the number was given by the release coordinator (first
+planned as 10540, which now belongs to another item). Merged with main `d4ec2d88ae`, whose journal ends at
+`10510_ai_own_team_saved_asks` (index `13910`). Numbers 10520 to 10540 are claimed on other branches, so the gap is
+deliberate. It needs none of them, but every lower five-digit migration that ships must reach an installation before this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Adds one function, `app.first_schedule_standing(uuid,numeric,date)`, SECURITY DEFINER, executable by `ai_hr_app` only. It
+says whether the overtime law protects an employee in one word, never an amount. No policy, table, column, index or data, and
+no existing credit is changed. Decisions and rollback: docs/adr/2026-12-23-replacement-credit-protection-check.md. Source
+reservation only; it carries no deployment authority.
+
 # Leave Configuration: the delete rule of a leave type, 23 December 2026
 
 Reserve `10540_leave_type_delete_rule`, journal index `13940`, timestamp `1795495010540`, SQL SHA-256

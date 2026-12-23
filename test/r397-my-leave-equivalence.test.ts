@@ -44,6 +44,7 @@ vi.mock('next-intl/server', async () => {
 import * as schema from '../db/schema';
 import { client, type SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
+import { setCompensation } from '../core/comp';
 import { decideLeave, requestLeave } from '../core/leave';
 import { myEmployment } from '../core/read';
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -214,6 +215,8 @@ beforeAll(async () => {
 
   // ── Rich: every kind of row ──────────────────────────────────────────────────────────────────────
   const rich = await hire('Rich Employee', `${YEAR - 3}-01-15`);
+  // cc6006e7: with no salary on record a Replacement Credit is held and the request is not offered.
+  await setCompensation(adminCtx(b), { employmentId: rich.employmentId, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: `${YEAR - 3}-01-15` });
   emps.rich = { ...rich, ctx: await employeeCtx(rich.personId) };
   const r = rich.employmentId;
   await ledger(r, types.annual, 'accrual', 12, `${YEAR - 1}-01-01`);

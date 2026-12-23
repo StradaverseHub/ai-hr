@@ -56,7 +56,7 @@ import { actorOf, appendEvent } from '../db/events';
 import { assertCanDecide,assertAssignedWorkPrincipalTx,administersCompanySql,decisionEmploymentAuthorityTx,decisionEmploymentAuthoritySql,type TaskCallerSql } from './approvals';
 import {
   company,
-  compensation,domainEvent,
+  domainEvent,
   employment,
   person,
   replacementLeaveRequest,
@@ -69,7 +69,7 @@ import {
   type ReplacementLeaveRequestUnit,
   type ToilWorkedDayKind,
 } from '../db/schema';
-import { packFor } from '../localization/registry';
+import { creditHeldReasonTx, firstScheduleStandingTx } from './first-schedule-protection';
 import { assertModuleEnabled, isModuleEnabled } from './entitlements';
 import { isReplacementRequestEligibleTx } from './replacement-eligibility';
 import {
@@ -267,7 +267,10 @@ export async function replacementRequestAvailability(
     // The statutory floor decides whether the form shows a consent box — and, when the company has not
     // switched the override on, whether the button appears at all. Asking here rather than letting the
     // employee fill in a form that submit would refuse.
-    const firstSchedule = await isFirstScheduleTx(tx, { employmentId, country: resolved.country, asOf });
+    const standing = await firstScheduleStandingTx(tx, { employmentId, country: resolved.country, asOf });
+    // cc6006e7 — no salary on record: submit would refuse, so the button is not offered and HR is told why.
+    if (standing === 'unknown') return { allowed: false, reason: 'hr_check_needed' as const };
+    const firstSchedule = standing === 'protected';
     // r219 — its OWN reason, not `not_eligible`. `assertFirstScheduleSubmissionAllowedTx` below already
     // throws a distinct message for this at submit time; the availability read was the half that flattened
     // it, so a screen explaining the absence would have sent an administrator to the criteria list.
@@ -276,28 +279,6 @@ export async function replacementRequestAvailability(
     return { allowed: true, requiresFirstScheduleConsent: firstSchedule };
   };
   return existingTx?read(existingTx):withTenant(ctx,read);
-}
-
-/**
- * Is this employee within the First Schedule (s.2 wages at or below the pack's overtime wage ceiling)?
- *
- * The same comparison `bankToilCreditTx` makes at accrual time. Shared by the availability read and the
- * submit-time gate so the button, the consent checkbox and the refusal cannot disagree about who is
- * protected — the ACCRUAL-time check remains the binding one.
- */
-async function isFirstScheduleTx(
-  tx: Tx,
-  p: { employmentId: string; country: string | null; asOf: string },
-): Promise<boolean> {
-  const [comp] = await tx
-    .select({ basic: compensation.basicSalary, allowance: compensation.monthlyAllowance })
-    .from(compensation)
-    .where(and(eq(compensation.employmentId, p.employmentId), isNull(compensation.validTo), isNull(compensation.supersededAt)))
-    .limit(1);
-  const wages = comp ? round2(Number(comp.basic) + Number(comp.allowance ?? 0)) : null;
-  const pack = packFor(p.country);
-  const ceiling = pack ? (await pack.payroll.loadRuleset(tx, { asOf: p.asOf })).ot.wageCeiling : 4000;
-  return wages != null && wages <= ceiling;
 }
 
 /** The employee's company policy, or null when the employment cannot be resolved. */
@@ -940,8 +921,9 @@ async function assertFirstScheduleSubmissionAllowedTx(
 ): Promise<void> {
   // AI v2 W2: a pending agreement and a given one are exclusive; anything else is a malformed input.
   if (p.consentPending && p.consent) throw new ReplacementRequestInvalidError('The agreement is either given or still to be asked for.');
-  const eligible = await isFirstScheduleTx(tx, p);
-  if (!eligible) return; // above the ceiling: overtime comp is contractual, no statutory floor to protect
+  const standing = await firstScheduleStandingTx(tx, p);
+  if (standing === 'above_ceiling') return; // overtime comp is contractual, no statutory floor to protect
+  if (standing === 'unknown') throw new ReplacementRequestNotEligibleError(await creditHeldReasonTx(tx, p.employmentId));
   if (!p.allowFirstScheduleEligible) {
     throw new ReplacementRequestNotEligibleError(
       'Statutory overtime pay applies to you (within the First Schedule), so replacement leave is not permitted under your company’s current policy.',

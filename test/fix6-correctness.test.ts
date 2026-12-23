@@ -142,6 +142,8 @@ describe('#19 closeReplacementLeaveYear sweeps each company at its own leaveCycl
 
   /** `a` must be a TOIL-entitled context — `accrueToil` is gated on the `toil` module. */
   async function bankRestDay(a: SessionContext, employmentId: string, restDay: string) {
+    // cc6006e7: with no salary on record a credit is held. Above the ceiling, so the policy's `lapse` still applies.
+    await setCompensation(a, { employmentId, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: '2024-11-01' });
     await setRestDay(a, { employmentId, shiftDate: restDay });
     await checkIn(a, { employmentId, date: restDay, time: '08:00:00' });
     await checkOut(a, { employmentId, date: restDay, time: '17:00:00' });

@@ -54,6 +54,7 @@ import { expiryAnchor, resolveExpiry, TOIL_EXPIRY_BASES } from '../lib/replaceme
 export { addMonths, expiryAnchor, resolveExpiry, TOIL_EXPIRY_BASES } from '../lib/replacement-credit-expiry';
 import { cleanReplacementEligibility } from './replacement-eligibility';
 import { packFor } from '../localization/registry';
+import { creditHeldReasonTx, firstScheduleStandingTx } from './first-schedule-protection';
 // 3fb1a611 (r299) — `assertModuleEnabled` is BACK: setToilPolicy is gated on the `toil` entitlement again
 // (see its header for why 1cf5b37c's removal was reversed), and so is the HR grant. `isModuleEnabled` still
 // gates both accrual paths.
@@ -1187,16 +1188,11 @@ export async function bankToilCreditTx(
     .limit(1);
   if (dupe) throw new ToilAlreadyAccruedError();
 
-  // 4 · First-Schedule eligibility gate. s.2 wages (basic + fixed allowance) vs the ceiling from the pack.
-  const [comp] = await tx
-    .select({ basic: compensation.basicSalary, allowance: compensation.monthlyAllowance })
-    .from(compensation)
-    .where(and(eq(compensation.employmentId, p.employmentId), isNull(compensation.validTo), isNull(compensation.supersededAt)))
-    .limit(1);
-  const wages = comp ? round2(Number(comp.basic) + Number(comp.allowance ?? 0)) : null;
-  const pack = packFor(p.country);
-  const ceiling = pack ? (await pack.payroll.loadRuleset(tx, { asOf: p.workedDate })).ot.wageCeiling : 4000;
-  const eligible = wages != null && wages <= ceiling; // First-Schedule: statutory OT pay normally applies
+  // 4 · First-Schedule eligibility gate, the same answer for every caller (core/first-schedule-protection.ts). cc6006e7:
+  // with no salary on record nobody can say whether statutory OT pay applies, so nothing is banked and it stays payable.
+  const standing = await firstScheduleStandingTx(tx, { employmentId: p.employmentId, country: p.country, asOf: p.workedDate });
+  if (standing === 'unknown') throw new ToilNotEligibleError(await creditHeldReasonTx(tx, p.employmentId));
+  const eligible = standing === 'protected'; // First-Schedule: statutory OT pay normally applies
   if (eligible && !policy.allowFirstScheduleEligible) {
     throw new ToilNotEligibleError(
       'Statutory overtime pay applies to this employee (within the First Schedule), so time in lieu is not permitted under the current policy. To allow it, switch on "Allow employees within the First Schedule" in Leave > Settings > Replacement Credit Configuration.',
@@ -2229,22 +2225,6 @@ export class LeaveCreditError extends Error {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Is this employee within the First Schedule (s.2 wages at or below the country pack's OT wage ceiling)? */
-async function firstScheduleEligibleTx(
-  tx: Tx,
-  p: { employmentId: string; country: string | null; asOf: string },
-): Promise<boolean> {
-  const [comp] = await tx
-    .select({ basic: compensation.basicSalary, allowance: compensation.monthlyAllowance })
-    .from(compensation)
-    .where(and(eq(compensation.employmentId, p.employmentId), isNull(compensation.validTo), isNull(compensation.supersededAt)))
-    .limit(1);
-  const wages = comp ? round2(Number(comp.basic) + Number(comp.allowance ?? 0)) : null;
-  const pack = packFor(p.country);
-  const ceiling = pack ? (await pack.payroll.loadRuleset(tx, { asOf: p.asOf })).ot.wageCeiling : 4000;
-  return wages != null && wages <= ceiling;
-}
-
 /**
  * Is the caller an administrator FOR THIS EMPLOYEE'S COMPANY? (`app.can_admin_employment`, migration 0016.)
  *
@@ -2372,6 +2352,8 @@ export type LeaveCreditPreview = {
   policyEnabled: boolean;
   /** Within the First Schedule: a credit needs the company override AND the employee's recorded agreement. */
   firstSchedule: boolean;
+  /** cc6006e7 · no current salary on record: no credit until HR adds it. */
+  salaryMissing: boolean;
   allowFirstSchedule: boolean;
   /** An unreversed credit already exists for this employee and date. */
   alreadyCredited: boolean;
@@ -2420,6 +2402,7 @@ export async function previewLeaveCredit(
       kind === 'workday' && policy?.extendedHoursEnabled
         ? formula.kind==='formula'?(formula.afterShiftMinutes===null?null:extendedHoursCreditDays(formula.afterShiftMinutes,policy)):await extendedHoursOnTx(tx, p.employmentId, p.workedDate, policy)
         : null;
+    const standing = await firstScheduleStandingTx(tx, { employmentId: p.employmentId, country: emp.country, asOf: p.workedDate });
     return {
       workedDayKind: kind,
       eligibleDay: kind !== 'workday' || (extended != null && extended.days > 0),
@@ -2435,7 +2418,8 @@ export async function previewLeaveCredit(
         ? resolveExpiry(expiryAnchor(policy, { workedDate: p.workedDate, requestedOn: p.workedDate, approvedOnDate }), policy)
         : null,
       policyEnabled: policy?.enabled === true,
-      firstSchedule: await firstScheduleEligibleTx(tx, { employmentId: p.employmentId, country: emp.country, asOf: p.workedDate }),
+      firstSchedule: standing === 'protected',
+      salaryMissing: standing === 'unknown',
       allowFirstSchedule: policy?.allowFirstScheduleEligible === true,
       alreadyCredited: dupe != null,
     };
@@ -2623,6 +2607,8 @@ export type LeaveCreditGrantContext = {
   ordinaryDayAllowed: boolean;
   policyEnabled: boolean;
   firstSchedule: boolean;
+  /** cc6006e7 · no current salary on record: no credit until HR adds it. */
+  salaryMissing: boolean;
   allowFirstSchedule: boolean;
   /** The picked employee is the signed-in HR person. The grant refuses it; the form says so first. */
   ownRecord: boolean;
@@ -2659,6 +2645,7 @@ export async function leaveCreditGrantContextTx(
     if (!emp) throw new LeaveCreditError('That employee could not be found.');
     const [row] = await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, emp.companyId)).limit(1);
     const tiers = await extendedHoursPolicyForCompanyTx(tx, emp.companyId);
+    const standing = await firstScheduleStandingTx(tx, { employmentId: p.employmentId, country: emp.country, asOf: today });
     return {
       tiers: {
         extendedHalfDayMinutes: tiers.extendedHalfDayMinutes,
@@ -2668,7 +2655,8 @@ export async function leaveCreditGrantContextTx(
       },
       ordinaryDayAllowed: tiers.extendedHoursEnabled,
       policyEnabled: row?.enabled === true,
-      firstSchedule: await firstScheduleEligibleTx(tx, { employmentId: p.employmentId, country: emp.country, asOf: today }),
+      firstSchedule: standing === 'protected',
+      salaryMissing: standing === 'unknown',
       allowFirstSchedule: row?.allowFirstScheduleEligible === true,
       ownRecord: ctx.personId != null && emp.personId != null && ctx.personId === emp.personId,
       expiry: row ? { basis: row.expiryBasis, unit: row.expiryUnit, days: row.expiryDays, months: row.expiryMonths } : null,

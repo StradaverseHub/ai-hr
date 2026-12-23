@@ -564,6 +564,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13930,version:'7',when:1795495010530,tag:'10530_leave_shared_group_description',breakpoints:true},
  // 23 Dec 2026 (board a32e894e, the delete rule of a leave type, 10540) — two administrator-only answers (functions), a restrictive DELETE rule on leave_type, and a DELETE rule, grant and deferred guard on leave_approval_rule. No table, column, index, data or company/tenant key.
  {idx:13940,version:'7',when:1795495010540,tag:'10540_leave_type_delete_rule',breakpoints:true},
+ // 23 Dec 2026 (board cc6006e7 protection fix, 10550, PROVISIONAL) — one definer reader, app.first_schedule_standing: whether the overtime law protects an employee, in one word and never an amount. No table, policy, index, data or company/tenant key.
+ {idx:13950,version:'7',when:1795495010550,tag:'10550_replacement_credit_protection_check',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2423,6 +2425,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.leave_type_record_kinds(uuid)',app:true},
    {fn:'app.leave_type_reaches_unseen(uuid,date)',app:true},
    {fn:'app.leave_approval_rule_remove_guard()',app:false},
+   // 10550 (board cc6006e7 protection fix): whether the overtime law protects one employee, in one word and never an amount
+   // (PUBLIC revoked, ai_hr_app executes; it checks the tenant, the caller's authority and the ceiling itself).
+   {fn:'app.first_schedule_standing(uuid,numeric,date)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

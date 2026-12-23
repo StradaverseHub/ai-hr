@@ -17688,6 +17688,7 @@
         "firstScheduleConsent": "This employee is within the First Schedule, so statutory overtime pay applies. A credit needs their recorded agreement to take leave instead of that pay, and any credit they do not use will be paid out when it expires.",
         "firstScheduleConsentLabel": "The employee has agreed to take this day as leave instead of statutory overtime pay.",
         "firstScheduleBlocked": "This employee is within the First Schedule and their [[legalEntity.oneLower]] does not allow a Replacement Credit in place of statutory overtime pay. Change that in Leave › Settings › Replacement Credit Configuration first.",
+        "salaryMissing": "No current salary on record. Add it, then try again.",
         "extendedShort": "This is an ordinary working day. Only {minutes} minute(s) past the scheduled shift end counted for this employee, which is below the [[legalEntity.oneLower]]’s half-day threshold, so this date cannot earn a Replacement Credit.",
         "extendedEarned": "This employee worked {minutes} counted minute(s) past the scheduled shift end, which earns {days} day. The credit amount is fixed at that figure and cannot be changed here.",
         "descriptionRows": "Credit a day an employee worked. The credit is added immediately.",
@@ -22636,7 +22637,10 @@
       "notEligibleBodyAdmin": "This [[legalEntity.oneLower]] sets who may submit a request under {config} › {screen}, in “{eligibilitySection}”, and this employee does not match it. Widen it there to include them.",
       "firstScheduleTitle": "Statutory overtime pay applies instead of banked time",
       "firstScheduleBody": "Your wages are at or below the statutory overtime wage ceiling, so you are entitled to overtime pay rather than time banked as leave. Your [[legalEntity.oneLower]] can allow banking instead by switching on “{allowSwitch}” under {config} › {screen}; you would then record your own agreement on each request.",
-      "firstScheduleBodyAdmin": "This employee's wages are at or below the statutory overtime wage ceiling, so they are entitled to overtime pay rather than time banked as leave. Switching on “{allowSwitch}” under {config} › {screen} lets them bank it instead, with their own agreement recorded on each request."
+      "firstScheduleBodyAdmin": "This employee's wages are at or below the statutory overtime wage ceiling, so they are entitled to overtime pay rather than time banked as leave. Switching on “{allowSwitch}” under {config} › {screen} lets them bank it instead, with their own agreement recorded on each request.",
+      "hrCheckTitle": "Credit not available.",
+      "hrCheckBody": "Contact HR.",
+      "hrCheckBodyAdmin": "No current salary on record. Add it, then try again."
     },
     "consentNotice": {
       "title": "The overtime protection rule applies here",

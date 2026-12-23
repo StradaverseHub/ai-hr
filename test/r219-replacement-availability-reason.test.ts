@@ -237,6 +237,7 @@ describe('r219: no reason can reach a screen without a sentence', () => {
     expect(Object.keys(REPLACEMENT_UNAVAILABLE_COPY).sort()).toEqual([
       'employee_requests_off',
       'first_schedule_protected',
+      'hr_check_needed', // cc6006e7: no salary on record, so the statutory floor cannot be judged
       'module_off',
       'no_employment',
       'not_eligible',
@@ -258,13 +259,14 @@ describe('r219: no reason can reach a screen without a sentence', () => {
     });
   }
 
-  it('the two reasons about a PERSON carry an admin wording; the ones about the account do not', () => {
+  it('the reasons about a PERSON carry an admin wording; the ones about the account do not', () => {
     // Not decoration: "you are outside the criteria" and "this employee is outside the criteria" are the
     // same fact with different subjects, and HR reading about somebody else must not be told the first.
     // Where the cause is the account or the company, ONE sentence serves both audiences and a second key
     // would only be a second thing to keep in step.
     expect(REPLACEMENT_UNAVAILABLE_COPY.not_eligible.bodyAdmin).toBeTruthy();
     expect(REPLACEMENT_UNAVAILABLE_COPY.first_schedule_protected.bodyAdmin).toBeTruthy();
+    expect(REPLACEMENT_UNAVAILABLE_COPY.hr_check_needed.bodyAdmin).toBeTruthy(); // cc6006e7: only HR is told what is missing
     expect(REPLACEMENT_UNAVAILABLE_COPY.module_off.bodyAdmin).toBeUndefined();
     expect(REPLACEMENT_UNAVAILABLE_COPY.not_enabled.bodyAdmin).toBeUndefined();
     expect(REPLACEMENT_UNAVAILABLE_COPY.employee_requests_off.bodyAdmin).toBeUndefined();

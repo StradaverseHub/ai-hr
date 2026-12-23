@@ -50,7 +50,13 @@ export type ReplacementUnavailableReason =
    * `not_eligible` since r219: collapsing them sent administrators to edit a criteria list that was never
    * the cause, when the remedy is a different switch and a legal question rather than a configuration one.
    */
-  | 'first_schedule_protected';
+  | 'first_schedule_protected'
+  /**
+   * cc6006e7 — no current salary is on record, so nobody can say whether the statutory floor above applies and the
+   * credit is held. The CODE says only that HR has something to check: it reaches the browser, and the reason itself is
+   * for HR (`bodyAdmin`). The employee is told to contact HR.
+   */
+  | 'hr_check_needed';
 
 /**
  * Reason → the copy that says it, as key paths under the `replacementRequest` i18n namespace.
@@ -85,6 +91,11 @@ export const REPLACEMENT_UNAVAILABLE_COPY: Record<
     title: 'unavailable.firstScheduleTitle',
     body: 'unavailable.firstScheduleBody',
     bodyAdmin: 'unavailable.firstScheduleBodyAdmin',
+  },
+  hr_check_needed: {
+    title: 'unavailable.hrCheckTitle',
+    body: 'unavailable.hrCheckBody',
+    bodyAdmin: 'unavailable.hrCheckBodyAdmin',
   },
 };
 

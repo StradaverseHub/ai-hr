@@ -17688,6 +17688,7 @@
         "firstScheduleConsent": "Nhân viên này thuộc Phụ lục Thứ nhất nên được hưởng tiền làm thêm theo luật. Tín dụng cần có sự đồng ý đã ghi nhận của họ để nhận nghỉ phép thay cho khoản tiền đó, và tín dụng không dùng sẽ được trả thành tiền khi hết hạn.",
         "firstScheduleConsentLabel": "Nhân viên đã đồng ý nhận ngày này làm nghỉ phép thay cho tiền làm thêm theo luật.",
         "firstScheduleBlocked": "Nhân viên này thuộc Phụ lục Thứ nhất và [[legalEntity.oneLower]] không cho phép dùng tín dụng nghỉ bù thay cho tiền làm thêm theo luật. Hãy thay đổi trong Nghỉ phép › Cài đặt › Cấu hình tín dụng nghỉ bù trước.",
+        "salaryMissing": "Chưa có mức lương hiện tại trong hồ sơ. Hãy thêm mức lương rồi thử lại.",
         "extendedShort": "Đây là một ngày làm việc bình thường. Nhân viên này chỉ được tính {minutes} phút sau giờ kết thúc ca theo lịch, thấp hơn ngưỡng nửa ngày của [[legalEntity.oneLower]], nên ngày này không thể nhận tín dụng nghỉ bù.",
         "extendedEarned": "Nhân viên này đã làm {minutes} phút được tính sau giờ kết thúc ca theo lịch, được hưởng {days} ngày. Số tín dụng được cố định theo con số đó và không thể thay đổi ở đây.",
         "descriptionRows": "Ghi có cho một ngày nhân viên đã làm việc. Khoản ghi có được thêm ngay lập tức.",
@@ -22636,7 +22637,10 @@
       "notEligibleBodyAdmin": "[[legalEntity.one]] này quy định ai được gửi yêu cầu trong {config} › {screen}, ở mục “{eligibilitySection}”, và nhân viên này không khớp với quy định đó. Hãy mở rộng tiêu chí tại đó để bao gồm nhân viên này.",
       "firstScheduleTitle": "Áp dụng tiền làm thêm giờ theo luật thay vì quy đổi thành ngày nghỉ",
       "firstScheduleBody": "Tiền lương của bạn bằng hoặc thấp hơn mức trần lương làm thêm giờ theo luật, nên bạn được hưởng tiền làm thêm giờ thay vì quy đổi thời gian thành ngày nghỉ. [[legalEntity.one]] có thể cho phép quy đổi bằng cách bật “{allowSwitch}” trong {config} › {screen}; khi đó bạn sẽ ghi nhận sự đồng ý của chính mình trên từng yêu cầu.",
-      "firstScheduleBodyAdmin": "Tiền lương của nhân viên này bằng hoặc thấp hơn mức trần lương làm thêm giờ theo luật, nên họ được hưởng tiền làm thêm giờ thay vì quy đổi thời gian thành ngày nghỉ. Bật “{allowSwitch}” trong {config} › {screen} sẽ cho phép quy đổi, với sự đồng ý của chính họ được ghi nhận trên từng yêu cầu."
+      "firstScheduleBodyAdmin": "Tiền lương của nhân viên này bằng hoặc thấp hơn mức trần lương làm thêm giờ theo luật, nên họ được hưởng tiền làm thêm giờ thay vì quy đổi thời gian thành ngày nghỉ. Bật “{allowSwitch}” trong {config} › {screen} sẽ cho phép quy đổi, với sự đồng ý của chính họ được ghi nhận trên từng yêu cầu.",
+      "hrCheckTitle": "Không thể cấp tín dụng nghỉ bù.",
+      "hrCheckBody": "Hãy liên hệ bộ phận Nhân sự.",
+      "hrCheckBodyAdmin": "Chưa có mức lương hiện tại trong hồ sơ. Hãy thêm mức lương rồi thử lại."
     },
     "consentNotice": {
       "title": "Quy định bảo vệ tiền làm thêm giờ được áp dụng ở đây",
