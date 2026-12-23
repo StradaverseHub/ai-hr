@@ -185,7 +185,8 @@ it('shows, scrolls and explains every balance at four widths and in all three th
       const byKeys = await box(page);
       if (size !== 'desktop') expect.soft(byKeys.at.across, label('arrow keys scroll across')).toBeGreaterThan(50);
       if (count === 30) expect.soft(byKeys.at.down, label('arrow keys scroll down')).toBeGreaterThan(50);
-      await region.evaluate((el) => el.scrollTo({ left: 420, top: 260 }));
+      // At the end of a short list the arrow keys scroll the page, as in any browser: the box is brought back before it is measured.
+      await region.evaluate((el) => { el.scrollTo({ left: 420, top: 260 }); el.scrollIntoView({ block: 'end' }); });
       await page.waitForTimeout(300);
       const scrolled = await box(page);
       checks[label('scrolled')] = scrolled;
