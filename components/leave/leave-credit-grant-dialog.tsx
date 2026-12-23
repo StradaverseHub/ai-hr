@@ -29,7 +29,15 @@ export type LeaveCreditGrantContextView = {
   ownRecord: boolean;
   /** 29246f3d stage 2, owner option (a) · the company's expiry rule (core/toil.ts `leaveCreditGrantContextTx`), for
    *  the per-row "already past its expiry" warning. Absent or null: no warning. */
-  expiry?: { basis: 'approval_date' | 'worked_date' | 'applied_date'; unit: 'days' | 'months'; days: number; months: number } | null;
+  expiry?: {
+    basis: 'approval_date' | 'worked_date' | 'applied_date';
+    unit: 'days' | 'months' | 'fixed_date';
+    days: number;
+    months: number;
+    /** cc6006e7 stage 3 · the fixed calendar date, null with the other units. */
+    fixedMonth?: number | null;
+    fixedDay?: number | null;
+  } | null;
 };
 
 /**
@@ -209,7 +217,14 @@ export function LeaveCreditGrantDialog({
                 const rule = context?.expiry;
                 if (!rule || !/^\d{4}-\d{2}-\d{2}$/.test(workedDate)) return null;
                 const { expiresOn, expired } = hrGrantExpiry(
-                  { expiryBasis: rule.basis, expiryUnit: rule.unit, expiryDays: rule.days, expiryMonths: rule.months },
+                  {
+                    expiryBasis: rule.basis,
+                    expiryUnit: rule.unit,
+                    expiryDays: rule.days,
+                    expiryMonths: rule.months,
+                    expiryFixedMonth: rule.fixedMonth,
+                    expiryFixedDay: rule.fixedDay,
+                  },
                   workedDate,
                   today,
                 );

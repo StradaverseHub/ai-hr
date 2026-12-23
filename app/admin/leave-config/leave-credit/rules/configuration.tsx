@@ -10,7 +10,8 @@
  * company that has it on keeps it).
  *
  * THE PAGE HOLDS STILL. A summary and the bar's status change their words inside a space of fixed size; a box's limits are
- * always written under it and only change colour when they are broken; a refusal is written on a note over the bar, which
+ * always written under it and only change colour when they are broken; what is said about the expiry unit stands in the space
+ * of the longest thing it can say, so changing the unit moves nothing; a refusal is written on a note over the bar, which
  * takes no room; the bar stands at the foot of the window however short the sections are, so opening one never moves Save.
  * After a save the page below the frame is drawn again and this component keeps its state. Measured in a real browser:
  * test/cc6006e7-replacement-credit-rendered.test.ts.
@@ -19,7 +20,7 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { ChevronDown, X } from 'lucide-react';
 import { Card, PageHeader, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
@@ -28,16 +29,18 @@ import { useUnsavedChangesGuard } from '@/components/ui/unsaved-changes';
 import { CompanyFilterSelect } from '@/components/company-filter-select';
 import type { SelectionFilterField } from '@/components/employee-selection-drawer';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
+import { formatDayAndMonth } from '@/lib/hr-date';
+import { isRealMonthDay } from '@/lib/replacement-credit-expiry';
 import {
   REPLACEMENT_CREDIT_NUMBERS,
   REPLACEMENT_CREDIT_SECTIONS,
-  REPLACEMENT_CREDIT_SETTING_NAMES,
+  countReplacementCreditChanges,
+  effectiveReplacementCreditDraft,
   hoursAndMinutes,
   readReplacementCreditDraft,
   rebaseReplacementCreditDraft,
   replacementCreditDraft,
   replacementCreditSectionOf,
-  sameReplacementCreditValue,
   type ReplacementCreditDraft,
   type ReplacementCreditNumberName,
   type ReplacementCreditProblem,
@@ -168,9 +171,9 @@ function useInUse(companyId: string) {
 
 type Phase = 'idle' | 'saving' | 'saved' | 'failed';
 
-/** The count of the unit HR did not choose is not on screen, so it is sent as stored and is never an unsaved change. */
-const effective = (draft: ReplacementCreditDraft, saved: ReplacementCreditDraft): ReplacementCreditDraft =>
-  draft.expiryUnit === 'days' ? { ...draft, expiryMonths: saved.expiryMonths } : { ...draft, expiryDays: saved.expiryDays };
+const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
+const longest = (texts: string[]) => texts.reduce((a, b) => (b.length > a.length ? b : a));
 
 function Sections({
   company,
@@ -182,6 +185,8 @@ function Sections({
 }: ReplacementCreditConfigurationProps & { onUnsaved: (count: number) => void }) {
   const t = useTranslations('admin.replacementCreditConfig');
   const tf = useTranslations('admin.replacementLeave');
+  const locale = useLocale();
+  const format = useFormatter();
   const router = useRouter();
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -209,13 +214,18 @@ function Sections({
     }
   }
 
-  const now = effective(draft, saved.draft);
-  const changed = REPLACEMENT_CREDIT_SETTING_NAMES.filter((name) => !sameReplacementCreditValue(name, now[name], saved.draft[name])).length;
+  const now = effectiveReplacementCreditDraft(draft, saved.draft);
+  const changed = countReplacementCreditChanges(draft, saved.draft);
   // The heading's company list asks before it leaves unsaved changes behind.
   useEffect(() => onUnsaved(changed), [changed, onUnsaved]);
 
   const set = <K extends ReplacementCreditSettingName>(name: K, value: ReplacementCreditDraft[K]) => {
-    setDraft((d) => ({ ...d, [name]: value }));
+    setDraft((d) => ({
+      ...d,
+      // A company that never had a fixed date starts from the most usual one, on screen and unsaved like any other edit.
+      ...(name === 'expiryUnit' && value === 'fixed_date' && (d.expiryFixedMonth === null || d.expiryFixedDay === null) ? { expiryFixedMonth: 12, expiryFixedDay: 31 } : {}),
+      [name]: value,
+    }));
     // A save still running stays "saving": a second one on the same version would be refused as someone else's change.
     setPhase((p) => (p === 'saving' ? p : 'idle'));
     setMessage(null);
@@ -275,19 +285,47 @@ function Sections({
     const { hours, minutes } = hoursAndMinutes(Number(typed));
     return hours === 0 ? t('durationMinutes', { minutes }) : minutes === 0 ? t('durationHours', { hours }) : t('durationBoth', { hours, minutes });
   };
-  const basisName = { approval_date: tf('expiryBasisApproval'), worked_date: tf('expiryBasisWorked'), applied_date: tf('expiryBasisApplied') }[draft.expiryBasis];
-  const count = Number(draft.expiryUnit === 'days' ? draft.expiryDays : draft.expiryMonths) || 0;
+  const basisNames = { approval_date: tf('expiryBasisApproval'), worked_date: tf('expiryBasisWorked'), applied_date: tf('expiryBasisApplied') };
+  const basisName = basisNames[draft.expiryBasis];
+  /** Null while the two lists name a day the month does not have. */
+  const fixedDate = isRealMonthDay(draft.expiryFixedMonth, draft.expiryFixedDay) ? formatDayAndMonth(draft.expiryFixedMonth!, draft.expiryFixedDay!, locale) : null;
+  const expirySummary = () => {
+    const lapse = draft.onExpiry === 'lapse';
+    switch (draft.expiryUnit) {
+      case 'days': {
+        const values = { count: Number(draft.expiryDays) || 0, basis: basisName };
+        return lapse ? t('summaryExpiryDaysLapse', values) : t('summaryExpiryDaysPaid', values);
+      }
+      case 'months': {
+        const values = { count: Number(draft.expiryMonths) || 0, basis: basisName };
+        return lapse ? t('summaryExpiryMonthsLapse', values) : t('summaryExpiryMonthsPaid', values);
+      }
+      case 'fixed_date': {
+        const values = { date: fixedDate ?? '—', basis: basisName };
+        return lapse ? t('summaryExpiryFixedLapse', values) : t('summaryExpiryFixedPaid', values);
+      }
+    }
+  };
+  /** How short a credit's life can be under a fixed date, and what happens to one that is approved too late for it. */
+  const fixedLife = (basis: ReplacementCreditDraft['expiryBasis'], date: string, leapDay: boolean) =>
+    [
+      t('lifeFixed', { basis: basisNames[basis], date }),
+      ...(basis === 'approval_date' ? [] : [t('lifeFixedLate')]),
+      ...(leapDay ? [t('lifeFixedLeap', { date, instead: formatDayAndMonth(2, 28, locale) })] : []),
+    ].join(' ');
+  const life =
+    draft.expiryUnit !== 'fixed_date'
+      ? t('lifeSame', { basis: basisName })
+      : fixedDate === null
+        ? ''
+        : fixedLife(draft.expiryBasis, fixedDate, draft.expiryFixedMonth === 2 && draft.expiryFixedDay === 29);
+  const longestLife = longest(
+    (Object.keys(basisNames) as (keyof typeof basisNames)[]).map((basis) => fixedLife(basis, longest(MONTHS.map((month) => formatDayAndMonth(month, 29, locale))), true)),
+  );
   const mayAsk = requests?.mayAsk ?? 0;
   const summaries: Record<ReplacementCreditSection, string> = {
     conversion: t('summaryConversion', { half: duration(draft.extendedHalfDayMinutes), full: duration(draft.extendedFullDayMinutes) }),
-    expiry:
-      draft.expiryUnit === 'days'
-        ? draft.onExpiry === 'lapse'
-          ? t('summaryExpiryDaysLapse', { count, basis: basisName })
-          : t('summaryExpiryDaysPaid', { count, basis: basisName })
-        : draft.onExpiry === 'lapse'
-          ? t('summaryExpiryMonthsLapse', { count, basis: basisName })
-          : t('summaryExpiryMonthsPaid', { count, basis: basisName }),
+    expiry: expirySummary(),
     carryForward: draft.carryForwardAtYearEnd ? t('summaryCarryYes') : t('summaryCarryNo'),
     requests: draft.employeeRequestEnabled ? t('summaryRequestsOn', { count: mayAsk }) : t('summaryRequestsOff'),
   };
@@ -321,6 +359,42 @@ function Sections({
         {/* Always here, so a problem changes the words and the colour, never the height. */}
         <span id={`${formId}-${name}-limits`} className={cn('text-xs', problem ? 'text-destructive' : 'text-muted-foreground')}>
           {problem?.code === 'order' ? t('limitsOrder') : t('limits', { min, max })}
+        </span>
+      </div>
+    );
+  };
+  /** The fixed calendar date: two lists in the place of the count box, as tall as it. A day the month does not have is said at
+   *  once, since both parts are always complete; Save refuses it as well. */
+  const fixedDateBox = () => {
+    const part = (name: 'expiryFixedDay' | 'expiryFixedMonth', label: string, options: [number, string][]) => (
+      <select
+        id={`${formId}-${name}`}
+        name={name}
+        aria-label={label}
+        value={draft[name] ?? ''}
+        onChange={(e) => set(name, Number(e.target.value))}
+        aria-invalid={fixedDate === null ? true : undefined}
+        aria-describedby={`${formId}-fixed-date-limits`}
+        className={cn(inputCls, 'scroll-my-40', fixedDate === null && 'border-destructive')}
+      >
+        {options.map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
+    );
+    return (
+      <div role="group" aria-label={t('fixedDate')} className="flex flex-col gap-1.5">
+        <label htmlFor={`${formId}-expiryFixedDay`} className="text-xs font-medium text-muted-foreground">
+          {t('fixedDate')}
+        </label>
+        <div className="grid grid-cols-[2fr_3fr] gap-2">
+          {part('expiryFixedDay', t('fixedDay'), DAYS.map((day) => [day, String(day)]))}
+          {part('expiryFixedMonth', t('fixedMonth'), MONTHS.map((month) => [month, format.dateTime(new Date(Date.UTC(2024, month - 1, 1)), { month: 'long', timeZone: 'UTC' })]))}
+        </div>
+        <span id={`${formId}-fixed-date-limits`} className={cn('text-xs', fixedDate === null ? 'text-destructive' : 'text-muted-foreground')}>
+          {fixedDate === null ? t('fixedDateBad') : t('fixedDateHint')}
         </span>
       </div>
     );
@@ -382,12 +456,26 @@ function Sections({
           {select('expiryUnit', tf('expiryUnit'), [
             ['days', tf('expiryUnitDays')],
             ['months', tf('expiryUnitMonths')],
+            ['fixed_date', tf('expiryUnitFixed')],
           ])}
-          {draft.expiryUnit === 'days' ? numberBox('expiryDays', tf('expiryDays')) : numberBox('expiryMonths', tf('expiryMonths'))}
+          {draft.expiryUnit === 'days'
+            ? numberBox('expiryDays', tf('expiryDays'))
+            : draft.expiryUnit === 'months'
+              ? numberBox('expiryMonths', tf('expiryMonths'))
+              : fixedDateBox()}
           {select('onExpiry', tf('onExpiry'), [
             ['convert_to_pay', tf('expiryConvertToPay')],
             ['lapse', tf('expiryLapse')],
           ])}
+        </div>
+        <div className="grid text-xs text-muted-foreground">
+          {/* The longest sentence this place can hold, unseen: it keeps the height whatever is chosen. */}
+          <span aria-hidden className="invisible [grid-area:1/1]">
+            {longestLife}
+          </span>
+          <span className="[grid-area:1/1]" data-testid="replacement-credit-life">
+            {life}
+          </span>
         </div>
         <ul className="space-y-0.5 text-xs text-muted-foreground">
           <li>{tf('expiryBasisApprovalHint')}</li>

@@ -222,6 +222,26 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   await centre('expiryUnit');
   await still('days to months', () => box('expiryUnit').selectOption('months'));
   movements['days to months'] = movements['days to months'].filter((m) => !/^input:expiry(Days|Months)#1 (came|went)$/.test(m));
+  // Stage 3: the fixed calendar date takes the count's place; the box itself changes, nothing beside or below it moves.
+  const itsOwnBox = (label: string) => { movements[label] = movements[label].filter((m) => !/^(input:expiry(Days|Months)|select:expiryFixed(Day|Month))#1 (came|went)$/.test(m)); };
+  const life = page.getByTestId('replacement-credit-life');
+  await still('months to a fixed date', () => box('expiryUnit').selectOption('fixed_date'));
+  itsOwnBox('months to a fixed date');
+  expect(await life.innerText()).toContain('Shortest life: a credit with Approval Date 31 December expires that same day');
+  await shot('02b-fixed-date');
+  await still('another basis, a longer sentence', () => box('expiryBasis').selectOption('worked_date'));
+  expect(await life.innerText()).toContain('If approval comes after that date, no credit is given');
+  await still('a day that month does not have', () => box('expiryFixedMonth').selectOption('2'));
+  expect(await page.getByTestId('replacement-credit-section-expiry').innerText()).toContain(words.fixedDateBad);
+  await shot('02c-no-such-day');
+  await still('29 February', () => box('expiryFixedDay').selectOption('29'));
+  expect(await life.innerText()).toContain('In a year without 29 February, the credit expires on 28 February.');
+  await shot('02d-29-february');
+  await save('fixed date');
+  expect(await stored()).toMatchObject({ expiryUnit: 'fixed_date', expiryFixedMonth: 2, expiryFixedDay: 29, expiryBasis: 'worked_date', expiryDays: 90, expiryMonths: 3 });
+  await still('a fixed date back to months', () => box('expiryUnit').selectOption('months'));
+  itsOwnBox('a fixed date back to months');
+  await still('back to Approval Date', () => box('expiryBasis').selectOption('approval_date'));
   await still('type the months', () => box('expiryMonths').fill('6'));
   await still('unused credits lapse', () => box('onExpiry').selectOption('lapse'));
   await save('expiry');
@@ -288,6 +308,7 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   const history = page.getByTestId('replacement-credit-history');
   await history.getByText('Aina Fictional').first().waitFor();
   expect(await history.innerText()).toMatch(/240[\s\S]*300/);
+  expect(await history.innerText(), 'the old and the new date, in words').toMatch(/29 February/);
   await shot('08-history');
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -314,6 +335,7 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   await page.getByTestId('replacement-credit-details').first().click();
   await page.getByTestId('replacement-credit-details-panel').waitFor();
   expect(await page.getByTestId('replacement-credit-details-panel').innerText()).toMatch(/Stock take/);
+  expect(await page.getByTestId('replacement-credit-details-panel').innerText(), 'why it expires on that day').toMatch(/90 days from \d{1,2}[-/ ].+\(Approval Date\)/);
   await shot('11-details');
   await context.close();
 
@@ -324,6 +346,13 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   const half = narrow.page.locator('form [name="extendedHalfDayMinutes"]');
   await half.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   movements['phone width: type a number'] = await movement(narrow.page, () => half.fill('240'));
+  await narrow.page.getByTestId('replacement-credit-section-expiry').locator('h2 > button').click();
+  const unit = narrow.page.locator('form [name="expiryUnit"]');
+  await unit.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  movements['phone width: a fixed date'] = await movement(narrow.page, () => unit.selectOption('fixed_date'));
+  itsOwnBox('phone width: a fixed date');
+  movements['phone width: a longer sentence'] = await movement(narrow.page, () => narrow.page.locator('form [name="expiryBasis"]').selectOption('applied_date'));
+  await shot('12b-phone-width-fixed-date', narrow.page);
   checks.overflow = await narrow.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await shot('12-phone-width', narrow.page);
   await narrow.context.close();

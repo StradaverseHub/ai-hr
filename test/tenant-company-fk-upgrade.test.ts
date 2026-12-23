@@ -562,6 +562,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13950,version:'7',when:1795495010550,tag:'10550_replacement_credit_protection_check',breakpoints:true},
  // 23 Dec 2026 (board cc6006e7 stage 1, 10570, PROVISIONAL) — toil_policy gains request_selection_mode and request_criteria (NULL on every existing row, a CHECK and a unique (id, tenant_id) index) and the new toil_request_member table holds a policy's ticked employees (tenant-keyed through the policy and employment). No company key, no backfill.
  {idx:13970,version:'7',when:1795495010570,tag:'10570_replacement_request_selection',breakpoints:true},
+ // 23 Dec 2026 (board cc6006e7 stage 3, 10590, PROVISIONAL) — toil_expiry_unit gains 'fixed_date'; toil_policy gains expiry_fixed_month and expiry_fixed_day and toil_accrual gains expiry_rule (all NULL on every existing row, one CHECK each); one owner-only insert trigger function. No company/tenant key, no policy, no backfill.
+ {idx:13990,version:'7',when:1795495010590,tag:'10590_replacement_credit_fixed_expiry',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2415,6 +2417,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10550 (board cc6006e7 protection fix): whether the overtime law protects one employee, in one word and never an amount
    // (PUBLIC revoked, ai_hr_app executes; it checks the tenant, the caller's authority and the ceiling itself).
    {fn:'app.first_schedule_standing(uuid,numeric,date)',app:true},
+   // 10590 (board cc6006e7 stage 3): refuses a credit under a fixed calendar expiry date that does not name its rule, which is
+   // how the earlier web version is stopped. A trigger function; no grant.
+   {fn:'app.guard_toil_accrual_expiry_rule()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

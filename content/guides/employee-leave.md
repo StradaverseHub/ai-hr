@@ -16,7 +16,7 @@ Requests can have partial outcomes. Read the approved/rejected dates and remaini
 
 ## Replacement credit and details
 
-Use [Replacement credit](/leave/credit) to request eligible replacement credit and follow its decision. Actual work, an overtime plan and a replacement-credit award are different records; submitting one does not automatically create the others.
+Use [Replacement credit](/leave/credit) to request eligible replacement credit and follow its decision. Actual work, an overtime plan and a replacement-credit award are different records; submitting one does not automatically create the others. Each credit has its own expiry date, set when it was granted; use it on or before that date.
 
 [Leave details](/leave/details) explains your balance movements. Pending usage, approved usage, accrual, brought-forward amounts and adjustments have different meanings. Masked or unavailable figures may reflect the leave type or shared pool rather than a fault.
 

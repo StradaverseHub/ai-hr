@@ -51,7 +51,7 @@ import {
 // 29246f3d stage 2 · the expiry date arithmetic (addMonths, resolveExpiry, expiryAnchor) lives in
 // lib/replacement-credit-expiry.ts, unchanged, so HR's Add form shows the same date in the browser without a second
 // copy of the rules. Re-exported here: every server caller and the Leave facade keep their names.
-import { expiryAnchor, resolveExpiry, TOIL_EXPIRY_BASES } from '../lib/replacement-credit-expiry';
+import { expiryAnchor, isRealMonthDay, recordedExpiryRule, resolveExpiry, TOIL_EXPIRY_BASES, TOIL_EXPIRY_UNITS } from '../lib/replacement-credit-expiry';
 export { addMonths, expiryAnchor, resolveExpiry, TOIL_EXPIRY_BASES } from '../lib/replacement-credit-expiry';
 import { cleanReplacementEligibility } from './replacement-eligibility';
 import { packFor } from '../localization/registry';
@@ -415,10 +415,14 @@ export type ToilPolicyInput = {
   // The form always posts all four, so the only callers that omit them are ones that genuinely do not
   // care. A caller that DOES omit them resets them to the defaults below; that is the documented meaning
   // of a full-replace upsert and matches how `enabled`/`onExpiry` already behave.
-  /** 'days' (default, today's behaviour) or 'months' (calendar-month addition). */
+  /** 'days' (default, today's behaviour), 'months' (calendar-month addition) or 'fixed_date' (a day and a month). */
   expiryUnit?: ToilExpiryUnit;
   /** The count when the unit is 'months'. Ignored — but preserved — when the unit is 'days'. */
   expiryMonths?: number;
+  /** cc6006e7 stage 3: the month (1 to 12) and the day of a 'fixed_date' rule; required then, and not kept with any other
+   *  unit (the table allows them only together with it). */
+  expiryFixedMonth?: number | null;
+  expiryFixedDay?: number | null;
   /** 29246f3d stage 2: the date the period is counted from. Omitted ⇒ the stored basis is kept (a new row gets
    *  'approval_date', today's rule). */
   expiryBasis?: ToilExpiryBasis;
@@ -469,6 +473,8 @@ function policySettingsOf(r: ToilPolicyRow) {
     expiryUnit: r.expiryUnit,
     expiryDays: r.expiryDays,
     expiryMonths: r.expiryMonths,
+    expiryFixedMonth: r.expiryFixedMonth,
+    expiryFixedDay: r.expiryFixedDay,
     expiryBasis: r.expiryBasis,
     onExpiry: r.onExpiry,
     carryForwardAtYearEnd: r.carryForwardAtYearEnd,
@@ -497,7 +503,7 @@ function toilPolicyVersion(r: ToilPolicyRow | undefined): string {
     .update(JSON.stringify([
       v.enabled, v.accrualBasis, v.expiryUnit, v.expiryDays, v.expiryMonths, v.expiryBasis, v.onExpiry, v.carryForwardAtYearEnd,
       v.employeeRequestEnabled, v.allowFirstScheduleEligible, v.extendedHoursEnabled, v.extendedHalfDayMinutes,
-      v.extendedFullDayMinutes, v.extendedBreakMinutes, v.extendedGraceMinutes,
+      v.extendedFullDayMinutes, v.extendedBreakMinutes, v.extendedGraceMinutes, v.expiryFixedMonth, v.expiryFixedDay,
     ]))
     .digest('hex');
 }
@@ -568,6 +574,15 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
   const expiryMonths = p.expiryMonths ?? 3;
   if (!Number.isInteger(expiryMonths) || expiryMonths < 1 || expiryMonths > 24)
     throw new Error('Expiry months must be a whole number between 1 and 24.');
+  const expiryUnit = p.expiryUnit ?? 'days';
+  if (!TOIL_EXPIRY_UNITS.includes(expiryUnit))
+    throw new Error('Choose how a credit expires: days, months or a fixed calendar date.');
+  // cc6006e7 stage 3: a real day of a real month, 29 February included. With any other unit the two are cleared, so one
+  // settings row never holds a date that is not in use (migration 10590's CHECK holds the same).
+  const fixedDate = expiryUnit === 'fixed_date';
+  if (fixedDate && !isRealMonthDay(p.expiryFixedMonth, p.expiryFixedDay))
+    throw new Error('Choose a real day and month for the fixed expiry date, such as 31 December.');
+  const expiryFixed = { expiryFixedMonth: fixedDate ? p.expiryFixedMonth! : null, expiryFixedDay: fixedDate ? p.expiryFixedDay! : null };
   if (p.expiryBasis !== undefined && !TOIL_EXPIRY_BASES.includes(p.expiryBasis))
     throw new Error('Choose an expiry date basis: Approval Date, Overtime Date or Submitted Date.');
   // ── r334 928f0454 · the extended-hours thresholds, VALIDATED HERE because this is the only writer ────
@@ -619,8 +634,9 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
         allowFirstScheduleEligible: p.allowFirstScheduleEligible,
         autoAccrueOnApproval,
         carryForwardAtYearEnd: p.carryForwardAtYearEnd,
-        expiryUnit: p.expiryUnit ?? 'days',
+        expiryUnit,
         expiryMonths,
+        ...expiryFixed,
         // 29246f3d stage 2: a new row with no basis gets today's rule (also the column default).
         expiryBasis: p.expiryBasis ?? 'approval_date',
         employeeRequestEnabled: p.employeeRequestEnabled ?? false,
@@ -647,8 +663,9 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
           carryForwardAtYearEnd: p.carryForwardAtYearEnd,
           // 296fc027: the same rule, five more columns. An upsert that inserts a value it does not also
           // update is the single most repeatable bug on this function — 0113 left the note; this obeys it.
-          expiryUnit: p.expiryUnit ?? 'days',
+          expiryUnit,
           expiryMonths,
+          ...expiryFixed,
           // 29246f3d stage 2 — IN THE UPDATE SET, and PRESERVED WHEN OMITTED like replacementLeaveFrom: a caller that
           // predates the setting (module install, older tests) must not silently move a company back to Approval Date.
           ...(p.expiryBasis !== undefined ? { expiryBasis: p.expiryBasis } : {}),
@@ -686,6 +703,7 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
       // row. Events written before this change carry the new values only.
       payload: {
         ...settings,
+        ...expiryFixed,
         enabled,
         autoAccrueOnApproval,
         previous: before ? policySettingsOf(before) : null,
@@ -710,6 +728,8 @@ export type ToilPolicyView = Omit<
   | 'expectedVersion'
   | 'expiryUnit'
   | 'expiryMonths'
+  | 'expiryFixedMonth'
+  | 'expiryFixedDay'
   | 'expiryBasis'
   | 'employeeRequestEnabled'
   | 'replacementLeaveFrom'
@@ -727,6 +747,9 @@ export type ToilPolicyView = Omit<
   autoAccrueOnApproval: boolean;
   expiryUnit: ToilExpiryUnit;
   expiryMonths: number;
+  /** Null unless the unit is 'fixed_date'. */
+  expiryFixedMonth: number | null;
+  expiryFixedDay: number | null;
   expiryBasis: ToilExpiryBasis;
   employeeRequestEnabled: boolean;
   replacementLeaveFrom: ToilReplacementLeaveFrom;
@@ -752,6 +775,8 @@ const POLICY_DEFAULTS = {
   // would render one thing and save another.
   expiryUnit: 'days' as ToilExpiryUnit,
   expiryMonths: 3,
+  expiryFixedMonth: null as number | null,
+  expiryFixedDay: null as number | null,
   // 29246f3d stage 2 — MUST match the column default in migration 10310.
   expiryBasis: 'approval_date' as ToilExpiryBasis,
   employeeRequestEnabled: false,
@@ -786,6 +811,8 @@ export function listToilPolicies(ctx: SessionContext, companyIds: string[]): Pro
             carryForwardAtYearEnd: r.carryForwardAtYearEnd,
             expiryUnit: r.expiryUnit,
             expiryMonths: r.expiryMonths,
+            expiryFixedMonth: r.expiryFixedMonth,
+            expiryFixedDay: r.expiryFixedDay,
             expiryBasis: r.expiryBasis,
             employeeRequestEnabled: r.employeeRequestEnabled,
             replacementLeaveFrom: r.replacementLeaveFrom,
@@ -1324,9 +1351,9 @@ export async function bankToilCreditTx(
   // 29246f3d stage 2: that holds for the default basis, Approval Date. A company that chooses Overtime Date or Applied
   // Date counts from an earlier day on purpose, and a credit already expired on approval is refused below.
   //
-  // 296fc027 · the period is now a NUMBER PLUS A UNIT, and `resolveExpiry` is the only reader of the three
-  // columns that carry it. Still frozen onto the accrual below and never re-derived, so changing the
-  // period later moves nothing already banked.
+  // 296fc027 · the period is now a NUMBER PLUS A UNIT (or, since cc6006e7 stage 3, a day and a month), and
+  // `resolveExpiry` is the only reader of the columns that carry it. Still frozen onto the accrual below and
+  // never re-derived, so changing the rule later moves nothing already banked.
   const approvedOn = p.approvedOn ?? new Date();
   // r299 fix pass — a date from an instant goes through todayInKualaLumpur (CLAUDE.md §8): the UTC date froze
   // an expiry one day early for any approval between midnight and 08:00 in Malaysia.
@@ -1352,8 +1379,8 @@ export async function bankToilCreditTx(
   const expiryAnchorOn = expiryAnchor(policy, { workedDate: p.workedDate, requestedOn, approvedOnDate });
   const expiresOn = p.expiresOnOverride ?? resolveExpiry(expiryAnchorOn, policy);
   // Owner decision D2: a credit already expired on its approval day is refused before anything is written, so the
-  // day's overtime stays payable. Never reached under 'approval_date' (the period is at least one day). HR's typed
-  // expiry is HR's own decision and is not second-guessed here.
+  // day's overtime stays payable. Never reached under 'approval_date' (a period is at least one day, and a fixed calendar
+  // date is the next one on or after that day). HR's typed expiry is HR's own decision and is not second-guessed here.
   const expiredOnGrant = p.expiresOnOverride === undefined && expiresOn < approvedOnDate;
   if (expiredOnGrant && p.allowExpiredOnGrant !== true)
     throw new ToilCreditExpiredOnApprovalError([{ workedDate: p.workedDate, expiresOn }], approvedOnDate);
@@ -1396,6 +1423,8 @@ export async function bankToilCreditTx(
       requestedOn,
       approvedOn,
       expiresOn,
+      // cc6006e7 stage 3: which rule gave that date. The table refuses a credit under a fixed date that does not say.
+      expiryRule: p.expiresOnOverride === undefined ? policy.expiryUnit : 'typed',
       status: 'active',
       // Floor protection: an eligible employee's unused TOIL always converts to pay, never lapses.
       expiryAction: eligible ? 'convert_to_pay' : policy.onExpiry,
@@ -1449,9 +1478,12 @@ export async function bankToilCreditTx(
       forcedConvertOnExpiry: eligible,
       expiresOn,
       // 29246f3d stage 2 · AUDIT ONLY: the basis the expiry was counted from and the date it picked (absent when HR
-      // typed the expiry, which then owes nothing to either).
+      // typed the expiry, which then owes nothing to either). cc6006e7 stage 3: and the rule that turned that date into the
+      // expiry, for the details panel. Credits granted before it have none, and the panel says "Not recorded".
       expiryBasis: policy.expiryBasis,
-      ...(p.expiresOnOverride === undefined ? { expiryAnchorOn } : { expiresOnTypedByHr: true }),
+      ...(p.expiresOnOverride === undefined
+        ? { expiryAnchorOn, expiryRule: recordedExpiryRule(policy) }
+        : { expiresOnTypedByHr: true }),
       // Owner option (a): HR saved a credit already past its expiry on the day it was granted (the form warned).
       ...(expiredOnGrant ? { expiredOnGrant: true, expiredOnGrantOn: approvedOnDate } : {}),
       carryForwardAtYearEnd: policy.carryForwardAtYearEnd,
@@ -2713,7 +2745,7 @@ export type LeaveCreditGrantContext = {
   /** 29246f3d stage 2, owner option (a) · the company's expiry rule, so the form can warn per row (through
    *  lib/replacement-credit-expiry.ts `hrGrantExpiry`, the same arithmetic the grant uses) when a credit would
    *  already be past its expiry on the day it is granted. NULL when the company has no policy row. */
-  expiry: { basis: ToilExpiryBasis; unit: ToilExpiryUnit; days: number; months: number } | null;
+  expiry: { basis: ToilExpiryBasis; unit: ToilExpiryUnit; days: number; months: number; fixedMonth: number | null; fixedDay: number | null } | null;
 };
 
 export async function leaveCreditGrantContext(
@@ -2757,7 +2789,9 @@ export async function leaveCreditGrantContextTx(
       salaryMissing: standing === 'unknown',
       allowFirstSchedule: row?.allowFirstScheduleEligible === true,
       ownRecord: ctx.personId != null && emp.personId != null && ctx.personId === emp.personId,
-      expiry: row ? { basis: row.expiryBasis, unit: row.expiryUnit, days: row.expiryDays, months: row.expiryMonths } : null,
+      expiry: row
+        ? { basis: row.expiryBasis, unit: row.expiryUnit, days: row.expiryDays, months: row.expiryMonths, fixedMonth: row.expiryFixedMonth, fixedDay: row.expiryFixedDay }
+        : null,
     };
   }
 }

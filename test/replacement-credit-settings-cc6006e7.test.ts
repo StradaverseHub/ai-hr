@@ -188,6 +188,18 @@ describe('an ordinary save', () => {
     await expect(saveReplacementCreditSettings(ctx, { companyId: b.companyId, ...opened })).rejects.toBeInstanceOf(ToilPolicyStaleError);
     expect(await stored()).toEqual(newer);
 
+    // Stage 3: the day or the month of a fixed calendar date, changed alone, is a newer version too.
+    await save({ expiryUnit: 'fixed_date', expiryFixedDay: 31, expiryFixedMonth: 12 });
+    for (const changed of [{ expiryFixedDay: 30 }, { expiryFixedMonth: 11 }]) {
+      const openedDate = { settings: await settingsOf(), expectedVersion: await versionOf() };
+      await save(changed);
+      const newest = await stored();
+      await expect(saveReplacementCreditSettings(ctx, { companyId: b.companyId, ...openedDate })).rejects.toBeInstanceOf(ToilPolicyStaleError);
+      expect(await stored()).toEqual(newest);
+    }
+    await save({ expiryUnit: 'days' });
+    expect(await stored()).toEqual(newer);
+
     const choice = async () => (await replacementRequestOverview(ctx, { companyId: b.companyId, today: TODAY }))!.selection.version;
     const first = await choice();
     const tick = { mode: 'named' as const, ops: [{ kind: 'add' as const, employmentIds: [e.employmentId] }] };
@@ -277,6 +289,22 @@ describe('Change history', () => {
     // The other company has settings of its own and none of this.
     await setToilPolicy(ctx, input(other.companyId));
     expect((await listReplacementCreditHistory(ctx, { companyId: other.companyId })).entries.map((e) => e.kind)).toEqual(['settings']);
+  });
+
+  it('stage 3: a fixed calendar date is one line, with the old and the new date', async () => {
+    const hr = await administrator('Aina Fictional');
+    await setToilPolicy(ctx, input(b.companyId));
+    await save({ expiryUnit: 'fixed_date', expiryFixedDay: 31, expiryFixedMonth: 12 }, hr);
+    await save({ expiryFixedDay: 30 }, hr);
+    await save({ expiryFixedDay: 29, expiryFixedMonth: 2, expiryBasis: 'worked_date' }, hr);
+    await save({ expiryUnit: 'months', expiryMonths: 6 }, hr);
+    const { entries } = await listReplacementCreditHistory(ctx, { companyId: b.companyId });
+    expect(entries.slice(0, 4).map((e) => [e.by, e.changes])).toEqual([
+      ['Aina Fictional', [{ field: 'expiryUnit', from: 'fixed_date', to: 'months' }, { field: 'expiryMonths', from: 3, to: 6 }, { field: 'expiryFixedDate', from: '2-29', to: null }]],
+      ['Aina Fictional', [{ field: 'expiryBasis', from: 'approval_date', to: 'worked_date' }, { field: 'expiryFixedDate', from: '12-30', to: '2-29' }]],
+      ['Aina Fictional', [{ field: 'expiryFixedDate', from: '12-31', to: '12-30' }]],
+      ['Aina Fictional', [{ field: 'expiryUnit', from: 'days', to: 'fixed_date' }, { field: 'expiryFixedDate', from: null, to: '12-31' }]],
+    ]);
   });
 
   it('shows new values only for a change made before old values were recorded, and turns the pages without a gap', async () => {

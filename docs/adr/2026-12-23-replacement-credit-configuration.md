@@ -2,8 +2,9 @@
 
 Date: 23 December 2026. Status: built on branch `claude/replacement-credit-screen-cc6006e7` for review, on top of the
 protection fix (`docs/adr/2026-12-23-replacement-credit-protection-check.md`). Board cc6006e7, plan revision 3, stage 1 (plan
-points 3 to 7). Migration: `10570_replacement_request_selection` (journal index 13970). Not installed. This record grants no
-deployment authority.
+points 3 to 7). Migration: `10570_replacement_request_selection` (journal index 13970). Stage 3 (plan point 10, decisions 10 to
+15 below) is built on branch `claude/replacement-credit-fixed-expiry-cc6006e7` on top of it, before stage 2. Migration:
+`10590_replacement_credit_fixed_expiry` (journal index 13990). Neither is installed. This record grants no deployment authority.
 
 ## Context
 
@@ -54,10 +55,41 @@ division or a grade without saying so.
    `toil.accrued` also records the conversion rule used, for the details panel on HR > Replacement Credit. It is a record
    only: no calculation reads it, and no credit figure changes in this stage.
 
+10. **A credit can expire on a fixed calendar date (stage 3).** `expiry_unit` gains `fixed_date` with a month and a day. The
+    credit expires on the next such date on or after the basis date, the same basis as for days and months. A basis date equal
+    to the fixed date gives that same day. The date is worked out once, by `resolveExpiry` in `lib/replacement-credit-expiry.ts`,
+    and kept in `expires_on`; the expiry and year-end runs read nothing else. No credit already held changes.
+
+11. **29 February is 28 February in a year without one.** The last real day of the month is what months ("31 January and one
+    month") and leave carry forward already use. It is decided year by year, so a leap year keeps its 29 February. The page says
+    so when that date is chosen. Any other day a month does not have, such as 31 April, is refused on the page, by the service
+    and by the table.
+
+12. **The refusal of an already expired credit is unchanged.** It cannot happen on Approval Date. On Overtime Date or Submitted
+    Date, an approval after the fixed date gives no credit, and the page says so beside the choice, together with the shortest
+    life a credit can have. HR's Add still warns and gives it, as for days and months.
+
+13. **An unknown unit is refused, never read as days.** The versions before stage 3 read "months, otherwise
+    days" in the calculation and "days, otherwise months" on the page. This version names each unit in both places.
+
+14. **The database stops the earlier versions from giving a wrong date.** Two rules in migration 10590. The month and the day are
+    set exactly when the unit is `fixed_date`, so an earlier version's save, which does not know them, is refused instead of
+    turning a fixed date into days. And every new credit names the rule its date came from (`toil_accrual.expiry_rule`); a
+    credit that does not, under a policy on a fixed date, is refused. The guard is a trigger whose condition is false for this
+    version's credits.
+
+15. **The details panel says why a credit expires on its day**, from the credit's own event: the rule and the date it was counted
+    from. A credit granted before this says "Not recorded".
+
 ## Consequences
 
 - The page that showed all companies at once is gone. An old link to it opens the first company.
 - Rolling the web code back is safe: the previous code ignores the new columns and table and follows `request_eligibility`,
   which is kept. A company that saved a new choice meanwhile would follow its earlier value until the new code returns.
+- After a rollback of the web code to a version before stage 3, a company on a fixed date cannot save these settings and gets no
+  new credits until the new code returns or its unit is changed in the database; with automatic credits on, approving an
+  attendance change that would earn a credit is refused too. That version's own page and Add form can still show a wrong period
+  for such a company ("days"); nothing wrong is stored. Companies on days or months notice nothing. Held credits can be used,
+  reversed and expired on either version.
 - Stage 2 replaces the threshold boxes in Credit Conversion Rules with tables. Board 9f7e15ef, stage 3, adds one switch to
   Employee Request Permission. Both are a change inside one section.
