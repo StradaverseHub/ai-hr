@@ -6,14 +6,23 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { packFor } from '@/localization/registry';
-import { StatutoryRulesetInvalidError } from '@/localization/my/statutory-config';
-import type { StatutoryBody, StatutoryRuleset } from '@/localization/my/statutory-tables';
+import { PCB_TAX_YEAR_MISMATCH, StatutoryRulesetInvalidError } from '@/localization/my/statutory-config';
+import { STATUTORY_BODIES, type StatutoryBody, type StatutoryRuleset } from '@/localization/my/statutory-tables';
 import { CompanyEpfRoundingError } from '@/localization/my/company-statutory';
 import { parseEpfRateRounding } from '@/localization/my/epf-rounding';
 import { requestsClientNavigation, type ActionNavigation } from '@/lib/action-navigation';
 import { isAdmin } from '@/lib/authz-model';
 
 const BASE = '/payroll/configuration';
+
+/** What a refused save tells the administrator, in their language where the refusal is a code. */
+async function refusal(e: unknown): Promise<string> {
+  if (!(e instanceof StatutoryRulesetInvalidError)) return publicErrorMessage(e);
+  const t = await getTranslations('payroll.config');
+  if (e.problems.includes('pcb_child_relief_configuration_invalid')) return t('childQualificationInvalid');
+  if (e.problems.includes(PCB_TAX_YEAR_MISMATCH)) return t('pcbYearMismatch');
+  return e.problems.join('; ');
+}
 
 /** Publish a new effective-dated statutory version (admin; RLS enforces the write). */
 export async function saveStatutoryAction(formData: FormData) {
@@ -28,6 +37,13 @@ export async function saveStatutoryAction(formData: FormData) {
   const returnToRaw = String(formData.get('returnTo') ?? '').trim();
   const returnTo = /^\/[A-Za-z0-9/_-]*$/.test(returnToRaw) ? returnToRaw : BASE;
 
+  // 07fa93d7 — the PCB editor belongs to one tax year: come back to that year, saved or refused.
+  const taxYear = String(formData.get('taxYear') ?? '');
+  const inYear = /^\d{4}$/.test(taxYear) ? `year=${taxYear}&` : '';
+  // The bodies the form showed. Without the field every body counts as shown, which is the strict reading.
+  const listed = formData.has('sections') ? String(formData.get('sections')).split(',') : null;
+  const sections = listed ? STATUTORY_BODIES.filter((body) => listed.includes(body)) : undefined;
+
   const version = String(formData.get('version') ?? '').trim();
   const effectiveFrom = String(formData.get('effectiveFrom') ?? '');
   const notes = String(formData.get('notes') ?? '').trim() || null;
@@ -36,22 +52,19 @@ export async function saveStatutoryAction(formData: FormData) {
   try {
     data = JSON.parse(String(formData.get('data') ?? '')) as StatutoryRuleset;
   } catch {
-    redirect(`${returnTo}?edit=1&error=${encodeURIComponent('Malformed configuration payload.')}`);
+    redirect(`${returnTo}?${inYear}edit=1&error=${encodeURIComponent('Malformed configuration payload.')}`);
   }
 
   try {
-    await pack!.statutoryConfig.save(s, { version, effectiveFrom, data, notes });
+    await pack!.statutoryConfig.save(s, { version, effectiveFrom, data, notes, sections });
   } catch (e) {
-    const t = await getTranslations('payroll.config');
-    const msg = e instanceof StatutoryRulesetInvalidError && e.problems.includes('pcb_child_relief_configuration_invalid')
-      ? t('childQualificationInvalid') : e instanceof StatutoryRulesetInvalidError ? e.problems.join('; ') : publicErrorMessage(e);
-    redirect(`${returnTo}?edit=1&error=${encodeURIComponent(msg)}`);
+    redirect(`${returnTo}?${inYear}edit=1&error=${encodeURIComponent(await refusal(e))}`);
   }
   // Revalidate both the return tab AND the index (the overview banner/history/versions grid reflect the
   // new whole-ruleset version regardless of which tab published it).
   revalidatePath(returnTo);
   if (returnTo !== BASE) revalidatePath(BASE);
-  redirect(`${returnTo}?toast=${encodeURIComponent('Statutory version published')}`);
+  redirect(`${returnTo}?${inYear}toast=${encodeURIComponent('Statutory version published')}`);
 }
 
 /**
@@ -113,10 +126,7 @@ export async function setStatutoryComponentAction(formData: FormData) {
   try {
     await pack!.statutoryConfig.setComponent(s, { body, version, effectiveFrom, data, notes });
   } catch (e) {
-    const t = await getTranslations('payroll.config');
-    const msg = e instanceof StatutoryRulesetInvalidError && e.problems.includes('pcb_child_relief_configuration_invalid')
-      ? t('childQualificationInvalid') : e instanceof StatutoryRulesetInvalidError ? e.problems.join('; ') : publicErrorMessage(e);
-    redirect(`${returnTo}?error=${encodeURIComponent(msg)}`);
+    redirect(`${returnTo}?error=${encodeURIComponent(await refusal(e))}`);
   }
   revalidatePath(returnTo);
   redirect(`${returnTo}?toast=${encodeURIComponent('Per-body override published')}`);

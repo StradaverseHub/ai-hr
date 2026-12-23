@@ -787,6 +787,8 @@ export interface CountryPack {
    */
   statutoryConfig: {
     readActive: MyStatutoryConfigModule['readActiveStatutoryMY'];
+    /** `readActive` on several dates from one set of reads: a tax year's figures beside the year before. */
+    readActiveMany: MyStatutoryConfigModule['readActiveStatutoryManyMY'];
     list: (ctx: SessionContext) => Promise<StatutoryRulesetRow[]>;
     save: (
       ctx: SessionContext,

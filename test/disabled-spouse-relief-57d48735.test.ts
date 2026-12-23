@@ -195,6 +195,7 @@ describe('57d48735 · (g) the red flag r339 left is retired everywhere it was ra
   });
 
   it('the rows still show pending sign-off — a transcription is not an accountant’s signature', () => {
-    expect(read('app/payroll/configuration/pcb/page.tsx')).toContain('reliefsPendingSignOff');
+    // 07fa93d7 — the rows moved from the page into its tax-year view.
+    expect(read('app/payroll/configuration/pcb/tax-year-figures.tsx')).toContain('reliefsPendingSignOff');
   });
 });

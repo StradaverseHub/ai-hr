@@ -64,6 +64,7 @@ import {
   MY_STATUTORY_SOURCES,
   MY_STATUTORY_TAX_YEARS,
   pcbTaxYearOfRow,
+  readActiveStatutoryManyMY,
   readActiveStatutoryMY,
   saveStatutoryRulesetMY,
   setComponentOverrideMY,
@@ -263,6 +264,7 @@ export const myPack: CountryPack = {
   // DEFAULT and per-section source metadata drive the transparency cards.
   statutoryConfig: {
     readActive: readActiveStatutoryMY,
+    readActiveMany: readActiveStatutoryManyMY,
     list: listStatutoryRulesetsMY,
     save: saveStatutoryRulesetMY,
     archive: archiveStatutoryRulesetMY,

@@ -262,6 +262,7 @@ export function StatutoryConfigForm({
   sections = ALL_SECTIONS,
   cancelHref = '/payroll/configuration',
   returnTo,
+  pcbYear,
 }: {
   ruleset: StatutoryRuleset;
   defaultVersion: string;
@@ -275,6 +276,9 @@ export function StatutoryConfigForm({
   /** Same-origin app path saveStatutoryAction redirects/revalidates back to (defaults to BASE in the
    *  action). Body tabs pass their own route so a publish returns to the tab it was launched from. */
   returnTo?: string;
+  /** 07fa93d7 — the tax year of the PCB figures on this form. The effective date stays inside it (`from`/`until`, null =
+   *  open), because a 2027 table dated in 2026 would tax 2026 pay months on 2027 rates. The save refuses it as well. */
+  pcbYear?: { taxYear: number; from: string | null; until: string | null; defaultDate: string };
 }) {
   const t = useTranslations('payroll.config');
   const show = (sec: ConfigFormSection) => sections.includes(sec);
@@ -346,6 +350,8 @@ export function StatutoryConfigForm({
     <form action={saveStatutoryAction} className="space-y-4">
       <input type="hidden" name="data" value={dataJson} />
       {returnTo && <input type="hidden" name="returnTo" value={returnTo} />}
+      <input type="hidden" name="sections" value={sections.join(',')} />
+      {pcbYear && <input type="hidden" name="taxYear" value={pcbYear.taxYear} />}
 
       {/* Version metadata — always rendered (the version/effectiveFrom/notes apply to the whole ruleset). */}
       <Card className="grid gap-4 p-4 sm:grid-cols-3">
@@ -355,7 +361,8 @@ export function StatutoryConfigForm({
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-muted-foreground">{t('fieldEffectiveFrom')}</span>
-          <input type="date" name="effectiveFrom" defaultValue={today} required className={inputCls} />
+          <input type="date" name="effectiveFrom" defaultValue={pcbYear?.defaultDate ?? today} min={pcbYear?.from ?? undefined} max={pcbYear?.until ?? undefined} required className={inputCls} />
+          {pcbYear && <span className="text-xs text-muted-foreground">{t('pcbDateHint', { year: String(pcbYear.taxYear) })}</span>}
         </label>
         <label className="flex flex-col gap-1.5 sm:col-span-3">
           <span className="text-xs font-medium text-muted-foreground">{t('fieldNotes')}</span>

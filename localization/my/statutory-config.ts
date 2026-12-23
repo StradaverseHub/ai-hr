@@ -358,7 +358,7 @@ export const MY_STATUTORY_SOURCES: StatutorySource[] = [
  *  `verified` stays false until a person has signed the figures off, as for every relief marked "Pending sign-off". */
 const MY_PCB_SOURCE_2027: StatutorySource = {
   key: 'pcb',
-  authority: 'LHDN — Specification for MTD Calculations Using Computerised Calculation Method for 2027, updated 1 January 2027 (Table 1: P, M, R, B)',
+  authority: 'LHDN, Specification for MTD Calculations Using Computerised Calculation Method for 2027, updated 1 January 2027',
   url: 'https://www.hasil.gov.my/wp-content/uploads/Spesifikasi-Kaedah-Pengiraan-Berkomputer-PCB-2027.pdf',
   verified: false,
   effectiveNote: 'Budget 2027: individual relief RM12,000 and new rates above RM70,000. The MTD formula is not amended.',
@@ -581,7 +581,12 @@ function mapRow(row: typeof statutoryRuleset.$inferSelect): StatutoryRulesetRow 
 export async function readActiveStatutoryMY(
   ctx: SessionContext,
   p?: { asOf?: string },
-): Promise<{
+): Promise<ActiveStatutoryView> {
+  const asOf = p?.asOf ?? today();
+  return withTenant(ctx, async (tx) => activeView(await resolveActiveRulesetMY(tx, asOf)));
+}
+
+export type ActiveStatutoryView = {
   ruleset: StatutoryRuleset;
   source: 'default' | 'override' | 'pack';
   row: StatutoryRulesetRow | null;
@@ -589,20 +594,22 @@ export async function readActiveStatutoryMY(
   issuedAt: string | null;
   effectiveFrom: string | null;
   components: Record<StatutoryBody, ComponentProvenance>;
-}> {
-  const asOf = p?.asOf ?? today();
-  return withTenant(ctx, async (tx) => {
-    const r = await resolveActiveRulesetMY(tx, asOf);
-    return {
-      ruleset: r.ruleset,
-      source: r.source,
-      row: r.overrideRow,
-      packVersion: r.packVersion,
-      issuedAt: r.issuedAt,
-      effectiveFrom: r.effectiveFrom,
-      components: r.components,
-    };
-  });
+};
+
+const activeView = (r: ActiveResolution): ActiveStatutoryView => ({
+  ruleset: r.ruleset,
+  source: r.source,
+  row: r.overrideRow,
+  packVersion: r.packVersion,
+  issuedAt: r.issuedAt,
+  effectiveFrom: r.effectiveFrom,
+  components: r.components,
+});
+
+/** The same display answer on several dates, from one set of reads: the PCB page shows a tax year beside the one before. */
+export async function readActiveStatutoryManyMY(ctx: SessionContext, asOfs: readonly string[]): Promise<Map<string, ActiveStatutoryView>> {
+  return withTenant(ctx, async (tx) =>
+    new Map([...(await getActiveStatutoryManyMY(tx, asOfs))].map(([asOf, r]) => [asOf, activeView(r)])));
 }
 
 /** All stored versions (incl. archived), newest effective first — the history/audit list. */
@@ -746,7 +753,8 @@ function changedFields(before: StatutoryRuleset, after: StatutoryRuleset): strin
  * `sections` names the bodies the editor SHOWED; absent means all of them. A row always stores every body, so an EPF
  * edit opened in December and dated in January carries the December PCB table without anybody having looked at it. When
  * PCB was not on the form and its tax year does not fit the date, the PCB in force on that date is stored instead; when
- * it was on the form, the save is refused. Saying nothing gets the strict answer.
+ * it was on the form, the save is refused. Saying nothing gets the strict answer. The other way round, an editor that
+ * showed PCB alone (one tax year's figures) stores every other body as it is in force on the date.
  */
 export async function saveStatutoryRulesetMY(
   ctx: SessionContext,
@@ -758,6 +766,8 @@ export async function saveStatutoryRulesetMY(
     // Normalize only the new appended record; the resolved before value and stored rows remain untouched.
     const before = await getActiveStatutoryMY(tx, { asOf: input.effectiveFrom });
     let submitted = input.data;
+    if (input.sections?.length === 1 && input.sections[0] === 'pcb')
+      submitted = { ...before, pcb: input.data?.pcb, pcbExemptions: input.data?.pcbExemptions };
     if (!pcbYearFits(submitted?.pcb, input.effectiveFrom)) {
       if (!input.sections || input.sections.includes('pcb')) throw new StatutoryRulesetInvalidError([PCB_TAX_YEAR_MISMATCH]);
       submitted = { ...submitted, pcb: before.pcb, pcbExemptions: before.pcbExemptions };
