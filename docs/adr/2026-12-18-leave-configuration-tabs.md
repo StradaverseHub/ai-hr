@@ -167,6 +167,9 @@ is its own decision: [2026-12-23-leave-type-delete-rule](2026-12-23-leave-type-d
 - The list reads its own rows only. What a prompt needs (waiting applications, the delete rule) is asked for one leave
   type when the prompt opens (`types/leave-type-check-actions.ts`). The budgets are in
   `test/a32e894e-leave-type-screens-read-budget.test.ts`.
+- One read budget goes up. Employee Assignment opened for one leave type now draws the shared header, which reads that
+  leave type by its id (one transaction, also used for the browser title): 18 transactions and 48 statements become 19 and
+  51 (`test/leave-configuration-9fc1a7ab.test.ts`). The read does not grow with companies or employees.
 - One set of controls is drawn in both places (`types/leave-type-controls.tsx`). A row that was switched stays where it
   is until the list is filtered or opened again, so nothing moves under the pointer. `DeleteConfirm` and `NoticeDialog`
   are shared parts, used by this delete only for now.

@@ -58,7 +58,8 @@ import {observeStatements} from './helpers/statement-observer';
 
 type Key='list'|'typeScreen'|'policyScreen'|'payrollScreen'|'inactiveCheck'|'deleteCheck'|'archive'|'delete';
 /** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising one
- * needs an ADR note (ADR 0181 or ADR-0057). First measured in CI run 51256660620, the same for all three personas. */
+ * needs an ADR note (ADR 0181 or ADR-0057). Measured in CI runs 51256660620 and 51268151694 (the two for Delete), the same
+ * for all three personas. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  list:{transactions:6,statements:12},
  typeScreen:{transactions:11,statements:24},
