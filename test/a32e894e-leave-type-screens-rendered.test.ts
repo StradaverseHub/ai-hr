@@ -161,6 +161,9 @@ it('one list, one screen per leave type, and controls that stay where they are',
   const open = async (path: string) => {
     expect((await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 180000 }))?.status(), path).toBe(200);
     await page.waitForLoadState('load');
+    // A streamed part first lies in a hidden box at the end of the page and is then moved into its place: read before that,
+    // the page still says Loading, or holds the same element twice.
+    await expect.poll(() => page.locator('div[hidden][id^="S:"]').count(), { ...soon, message: `${path} has arrived` }).toBe(0);
     expect(await page.locator('main').innerText(), path).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   };
   const openList = async () => { await open(LIST); await page.getByTestId('leave-type-actions').first().waitFor(); };
