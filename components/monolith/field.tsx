@@ -15,6 +15,11 @@ import { MONO_LABEL } from './classes';
  * Switch is a real checkbox with role="switch" (visually hidden, still focusable and form-submitted) and a
  * drawn track: a 40×22 hairline pill with an ink dot; off moves the dot and hollows it (README §4). Classic
  * paints a conventional track. Client component because of the change handler.
+ *
+ * a32e894e revision 4 — `variant="status"` is the Active / Inactive switch of a list row: the track first and the word
+ * after it, green with the dot on the RIGHT when on, an outline with a grey dot on the left when off, the same in every
+ * theme. (The default's Monolith drawing has its dot on the left when on, which reads as off beside a status word.) The
+ * default drawing is unchanged.
  */
 export function Field({
   label,
@@ -39,12 +44,45 @@ export function Field({
 export type SwitchProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'role'> & {
   label: React.ReactNode;
   onCheckedChange?: (checked: boolean) => void;
+  variant?: 'default' | 'status';
 };
 
 export const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(function Switch(
-  { label, onCheckedChange, onChange, className, disabled, ...input },
+  { label, onCheckedChange, onChange, className, disabled, variant = 'default', ...input },
   ref,
 ) {
+  if (variant === 'status') {
+    return (
+      <label
+        data-switch="status"
+        className={cn('inline-flex min-h-9 cursor-pointer items-center gap-2.5 text-sm pointer-coarse:min-h-11', disabled && 'cursor-not-allowed opacity-50', className)}
+      >
+        <input
+          ref={ref}
+          type="checkbox"
+          role="switch"
+          disabled={disabled}
+          className="peer sr-only"
+          onChange={(e) => {
+            onChange?.(e);
+            onCheckedChange?.(e.currentTarget.checked);
+          }}
+          {...input}
+        />
+        <i
+          aria-hidden="true"
+          data-switch-track
+          className={cn(
+            'relative h-5 w-9 flex-none rounded-full border border-foreground/60 bg-transparent transition-colors',
+            'after:absolute after:left-[3px] after:top-[3px] after:size-3 after:rounded-full after:bg-muted-foreground after:transition-transform',
+            'peer-checked:border-emerald-700 peer-checked:bg-emerald-700 peer-checked:after:translate-x-4 peer-checked:after:bg-white',
+            'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-focus-visible:outline-solid monolith:peer-focus-visible:outline-signal',
+          )}
+        />
+        {label}
+      </label>
+    );
+  }
   return (
     <label
       data-switch

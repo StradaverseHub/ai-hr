@@ -410,7 +410,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'isReplacementRequestEligibleTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
   'leaveCreditGrantContextTx','leaveCreditGrantDayFactsTx','leaveCreditRosterKindsTx','leaveEntitlementBreakdownTx',
   'leaveInquiryBalancePairsTx','leaveInquiryRecordsKeysetPageTx','leaveInquiryRecordsPageTx',
-  'leaveTypeCohortRecalcCandidatesTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
+  'leaveTypeCohortRecalcCandidatesTx','leaveTypeTablesReachUnselectedTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
   'lockLeaveDependenciesTx','lockLeaveDependenciesWaitTx','lockLeaveDependencyConfigurationTx',
   'lockLeaveDependencyReadConfigurationTx','lockLeaveReadOnlySourceConfigurationTx',
   'lockLeaveReadOnlySourceDependenciesTx','lockLeaveRequestDependenciesTx','lockPersonLeaveDependenciesWaitTx',
@@ -528,6 +528,9 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'The same reads inside a transaction or a statement their caller already holds (migration 10420), and the shaping of the '
   +'row they return: no tool call can run them on their own.',
   names:['outsideLeaveCancellationTx','outsideLeaveFromJson','outsideLeaveRequestTx','outsideLeaveWaitingJsonSql']},
+ {reason:'Whether HR has made one leave type inactive (board a32e894e revision 4): the phone\'s submit route asks it to tell an '
+  +'inactive type from a badly formed request, so the refusal is the leave service\'s own. leave.apply already answers an inactive '
+  +'type itself, so no tool needs it. Classified by the a32e894e build (23 December 2026).',names:['isLeaveTypeInactive']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

@@ -4,15 +4,16 @@
  * These four helpers used to be module-private in app/admin/actions.ts. That file is `'use server'`,
  * so it can only export async functions — the helpers could never be exported from it, and a second
  * actions file (app/admin/leave-approval/actions.ts) that needed the SAME "stay on the Entitlements
- * panel" contract had no way to reach them. Rather than hand-re-implement okEntitlements' fragile URL
- * contract (the #type fragment MUST ride AFTER the query so ToastFromQuery still parses ?toast=, and
- * an empty id must degrade to the bare route) in a second place, the definitions live here — a plain
+ * panel" contract had no way to reach them. Rather than hand-re-implement okEntitlements' URL
+ * contract (the leave type and the toast both ride in the query, and an empty id must degrade to the
+ * bare route) in a second place, the definitions live here — a plain
  * module, NOT 'use server' — and both actions files import them. Call sites are unchanged.
  */
 import { publicErrorMessage } from '@/lib/public-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { leaveTypeSetupHref, type LeaveTypeSetupStep } from '@/lib/leave-type-setup';
+import { leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 // 15e5bd93 rev 4 (r372) — `import type { StatutoryAuthority }` STOOD HERE, for `failStatutoryBody`'s
 // signature. That helper built a redirect PATH out of a statutory body so it could return a refused save
 // to the ONE BODY's edit screen. The reporter contested that screen as "an unnecessary intermediate
@@ -26,10 +27,8 @@ import { leaveTypeSetupHref, type LeaveTypeSetupStep } from '@/lib/leave-type-se
  * a6fe37fc ROUND 5 (cutover) — REPOINTED at `/admin/leave-config/types`, and the parenthetical that used
  * to name "General / Condition / Entitlement / Custom Setting steps" is gone with the steps themselves:
  * the workspace is five TABS on the leave type now (IA §2), and `components/leave-type-panel.tsx` was
- * deleted in this same commit. Every leave-TYPE save returns here, including the two helpers below that
- * carry the `#type-<id>` anchor — which is why this constant had to move rather than lean on the stub: a
- * fragment is never sent to the server, so a save routed through a redirect would arrive with no leave
- * type selected.
+ * deleted in this same commit. Every leave-TYPE save returns here; the two helpers below name the leave type
+ * in the query (a32e894e revision 4), which opens its own screen. Without one this address is the list.
  */
 export const ENTITLEMENTS = '/admin/leave-config/types';
 /**
@@ -113,19 +112,18 @@ export function okToast(path: string, msg: string, error?: string | null): never
 }
 
 /** 9b0503ac — success return for entitlement-area saves (policy add/edit/remove, scheme-entitlement
- *  upserts): stay on the Entitlements config panel with a success toast AND preserve the workspace's
- *  #type-<id> selection anchor (the updateLeaveTypeAction / b9dac2d1 stay-on-page keystone), so HR lands
- *  back on the exact leave type + step they were configuring instead of being bounced to /admin/leave.
- *  The anchor rides AFTER the query string so ToastFromQuery still sees ?toast=; an empty leaveTypeId
- *  (form didn't carry one) degrades to the bare Entitlements path — same route, so the workspace's client
- *  selection state still survives the soft navigation.
+ *  upserts): stay on the leave type's own screen with a success toast (the updateLeaveTypeAction / b9dac2d1
+ *  stay-on-page keystone), so HR lands back on the exact leave type they were configuring instead of being
+ *  bounced to /admin/leave. a32e894e revision 4 — the leave type is named in the query (`?leaveType=<id>`),
+ *  beside the ?toast= ToastFromQuery reads; an empty or malformed id (form didn't carry one) degrades to the
+ *  bare path, which is the list.
  *
  *  4e9a4d59 widened the callers: the grade catalog's four saves and the leave-type workspace's embedded
  *  Approval Workflow saves now return through here too, so EVERY save inside the Leave Type setup flow
  *  lands back on the same type + step. */
 export function okEntitlements(msg: string, leaveTypeId: string): never {
   revalidatePath(ENTITLEMENTS);
-  redirect(`${ENTITLEMENTS}?toast=${encodeURIComponent(msg)}${leaveTypeId ? `#type-${leaveTypeId}` : ''}`);
+  redirect(leaveTypeIdFrom(leaveTypeId) ? leaveTypeScreenHref(leaveTypeId, 'type', { toast: msg }) : `${ENTITLEMENTS}?toast=${encodeURIComponent(msg)}`);
 }
 
 /**
@@ -134,14 +132,12 @@ export function okEntitlements(msg: string, leaveTypeId: string): never {
  * The Entitlement Tables are now typed INSIDE a leave type's Entitlement step as well as on the standalone
  * screen. A save from the embedded mount that failed had to be able to report the failure where the form
  * is: `fail(ENTITLEMENT_TEMPLATES, e)` would have thrown HR onto the standalone screen — the screen the
- * embed exists so they need not visit — with a message about a form they can no longer see. The anchor
- * rides AFTER the query for the same reason it does in okEntitlements: ErrorBanner reads ?error=, and the
- * workspace reads #type-. An empty id degrades to the bare route rather than emitting a stray '#type-'.
+ * embed exists so they need not visit — with a message about a form they can no longer see. The leave type
+ * rides in the query beside ?error=, as in okEntitlements; an empty id degrades to the bare route.
  */
 export function failEntitlements(e: unknown, leaveTypeId: string): never {
-  redirect(
-    `${ENTITLEMENTS}?error=${encodeURIComponent(publicErrorMessage(e))}${leaveTypeId ? `#type-${leaveTypeId}` : ''}`,
-  );
+  const error = publicErrorMessage(e);
+  redirect(leaveTypeIdFrom(leaveTypeId) ? leaveTypeScreenHref(leaveTypeId, 'type', { error }) : `${ENTITLEMENTS}?error=${encodeURIComponent(error)}`);
 }
 
 /**

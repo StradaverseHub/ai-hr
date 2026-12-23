@@ -200,12 +200,13 @@ describe('§3 · the filter reaches the warning, and the standalone tab reads it
   });
 
   it('the things that are about being INSIDE a leave type tab stay on `embedded`, not on `scoped`', () => {
-    // Widening `scoped` must not widen these. The `#type-<id>` fragment names a panel that exists only on
-    // the leave type screen; `embeddedLeaveTypeId` sends a save back to a tab the operator was not on; and
+    // Widening `scoped` must not widen these. `embeddedLeaveTypeId` sends a save back to a tab the operator was not on; and
     // the default-table picker is "Not shown" on this tab in the approved responsibility matrix, because
     // putting it on two screens is the duplication the item exists to remove.
     expect(blockCode).toContain('const embedded = leaveTypeId != null;');
-    expect(blockCode).toContain('(embedded ? `${query}#type-${leaveTypeId}` : query)');
+    // a32e894e revision 4 — the links are the exception now: every tab reads `?leaveType=`, so they keep it whenever one
+    // leave type is in view (test/entitlement-tables-embed.test.ts §4).
+    expect(blockCode).not.toContain('#type-${');
     expect(blockCode).toContain('const returnField = embedded ?');
     expect(blockCode).toContain('{embedded && scopedType ? (');
   });
@@ -278,7 +279,8 @@ describe('§5 · tablesReadOnly — GATED, never forked, and never at the cost o
     // tab 3 list every leave type's tables, which is neither what the reporter asked for nor something any
     // other guard would catch — test/entitlement-tables-embed.test.ts §1 asserts the string below, so the
     // two facts are pinned together here.
-    expect(typesCode).toContain('leaveTypeId={leaveTypeId}');
+    // a32e894e revision 4 — the page draws one leave type, so the filter is that row's own id.
+    expect(typesCode).toContain('leaveTypeId={lt.id}');
     expect(typesCode).toContain('tablesReadOnly');
     // The Entitlement tables tab must NOT pass it: it is the one screen that edits tables.
     expect(stripComments(read(STANDALONE))).not.toContain('tablesReadOnly');

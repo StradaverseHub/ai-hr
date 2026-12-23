@@ -62,18 +62,13 @@ const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 // §A · the two links
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
 describe('§A · 995387c6 — neither link points at a parameter nobody reads any more', () => {
-  it('the explain panel opens the rule editor on Leave types, with the anchor that selects the type', () => {
+  it('the explain panel opens the rule editor on the leave type\'s own Leave Policy tab', () => {
     const src = read('app/admin/leave/entitlements/templates/eligibility-explain.tsx');
-    // The destination, resolved through the map so this page and the submenu cannot disagree.
-    expect(src, 'the editor link must resolve through the leave-config map').toContain(
-      "leaveConfigScreenHref('leaveTypes')",
-    );
-    expect(src).toContain('editRule=');
-    // ⚠️ THE ANCHOR. `LeaveTypeWorkspace` seeds its selection from items[0] and applies the hash only
-    // afterwards, so an anchorless hard load lands on the FIRST leave type alphabetically while the rule
-    // being edited belongs to another — the block's own header records this. Without `#type-<id>` the
-    // link navigates and opens nothing, which is the same failure it is being repaired from.
-    expect(src, 'the rule-editor link must carry #type-<leaveTypeId>').toMatch(/#type-\$\{encodeURIComponent\(leaveTypeId\)\}/);
+    // a32e894e revision 4 — the address names the leave type (it was a `#type-<id>` fragment) and the tab the scheme
+    // editor is on, built by the one owner of those addresses. Without the leave type the page is the list, and the
+    // link would open no editor, which is the failure it was repaired from.
+    expect(src).toContain("leaveTypeScreenHref(leaveTypeId, 'policy', { editRule: lineageId })");
+    expect(src).not.toContain('#type-${');
     // And it must NOT still hang editRule off this panel's own explain query.
     expect(src, 'the old self-referential editRule link must be gone').not.toMatch(
       /linkFor\(chosen\.employmentId\)\}&editRule=/,

@@ -9150,6 +9150,13 @@
       "when": 1795495010530,
       "tag": "10530_leave_shared_group_description",
       "breakpoints": true
+    },
+    {
+      "idx": 13940,
+      "version": "7",
+      "when": 1795495010540,
+      "tag": "10540_leave_type_delete_rule",
+      "breakpoints": true
     }
   ]
 }

@@ -617,7 +617,7 @@ describe('§5 the screens derive from the predicate — they do not restate it',
   it('the leave type editor: the switch state and the other Annual Leave names, from the server', () => {
     const page = read('app/admin/leave-config/types/page.tsx');
     expect(page).toContain('annualSwitch: annualLeaveSwitchState(lt),');
-    expect(page).toContain('.filter((lt) => !lt.archivedAt && isEarnedAccrualType(lt))');
+    expect(page).toContain('.filter((x) => !x.archivedAt && isEarnedAccrualType(x))');
     expect(page).toContain('otherAnnualLeaveTypeNames: activeAnnualLeave.filter((a) => a.id !== lt.id).map((a) => a.name),');
   });
 

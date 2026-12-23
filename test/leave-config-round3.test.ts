@@ -338,6 +338,12 @@ describe('a6fe37fc R3 · the seven routes are registered, and the menu stays whe
       expect(Object.values(LEAVE_CONFIG_RECORD_LABEL_ID)).toContain(SCREENS_BUILT[k].mapId);
       return;
     }
+    // a32e894e revision 4 — the leave type's own screen draws the map in its header, on this page's three tabs.
+    if (k === 'leaveTypesScreen') {
+      expect(src[k]).toContain('<LeaveTypeScreenHeader');
+      expect(read('app/admin/leave-config/types/leave-type-screen-header.tsx')).toContain('LeaveConfigMap({ current, leaveTypeId: type.id })');
+      return;
+    }
     expect(src[k]).toContain(`<LeaveConfigMap current="${SCREENS_BUILT[k].mapId}" />`);
   });
 });

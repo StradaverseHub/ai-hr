@@ -213,6 +213,44 @@ export function ConfirmSubmit({
 }
 
 /**
+ * a32e894e revision 4 — a CONTROLLED message with one button: a refusal and its reason ("Medical Leave can't be deleted").
+ * There is nothing to choose, so it is closed, never confirmed. Render it conditionally, like `ConfirmDialog` below.
+ */
+export function NoticeDialog({
+  title,
+  description,
+  closeLabel,
+  onClose,
+  onCloseAutoFocus,
+}: {
+  title: string;
+  description: string;
+  closeLabel: string;
+  onClose: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
+}) {
+  return (
+    <AlertDialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <AlertDialog.Content
+          onCloseAutoFocus={onCloseAutoFocus}
+          className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] overflow-y-auto w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-lg"
+        >
+          <AlertDialog.Title className="text-base font-semibold">{title}</AlertDialog.Title>
+          <AlertDialog.Description className="mt-1.5 text-sm text-muted-foreground">{description}</AlertDialog.Description>
+          <div className="mt-5 flex justify-end">
+            <AlertDialog.Cancel asChild>
+              <Button type="button" variant="outline" size="sm">{closeLabel}</Button>
+            </AlertDialog.Cancel>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  );
+}
+
+/**
  * A CONTROLLED confirmation dialog for imperative flows (no enclosing <form>) — e.g. the Profile Options
  * grid's row delete, which calls a value-returning server action directly rather than submitting a form.
  * Render it conditionally; `onConfirm` runs the action, `onCancel` closes it.

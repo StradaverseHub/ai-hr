@@ -29,28 +29,23 @@ describe('r270 · the tab a link asks for beats the tab a browser remembers', ()
   it('the page derives the tab from BOTH edit parameters and passes it down', () => {
     const src = read(PAGE);
     // Both parameters mean "the embedded tables block wants you": editRule opens a scheme, editTemplate
-    // opens a table. Both must be resolved, or a later edit fixes one link and leaves the other dead.
-    expect(src).toContain('if (editTemplate) return byLineage.get(editTemplate)');
-    expect(src).toContain('r.lineageId === editRule');
+    // opens a table. Both must be read, or a later edit fixes one link and leaves the other dead.
     // …and it is the page that reads them from the URL, not a client guess.
     // 9fc1a7ab — read once as `sp`, because the page decides its workspace tab (Leave Type / Leave Policy) first.
     expect(src).toContain('const { error, editTemplate, editRule } = sp;');
-    // ⚠️ SCOPED TO THE TYPE THE LINK NAMES. The first cut passed the tab to EVERY panel, so arriving by
-    // one link forced tab 3 on every other leave type and made each ignore its own stored tab for that
-    // page load. The r270 verify pass found it. The comparison against the resolved target is the fix,
-    // so it is what gets pinned — `openTab={'entitlement'}` unconditionally would pass a looser check.
-    // 9fc1a7ab — the entitlement step is a Leave Policy step now, so the comparison is made there (the Leave Type tab
-    // redirects both edit parameters away before this point).
-    expect(src).toContain("view === 'policy' && id === editTargetLeaveTypeId");
-    expect(src).toContain('openTab={openStepFor(lt.id)}');
-    // A parameter naming something deleted must resolve to null, so a stale bookmark moves nobody's tab.
-    expect(src).toMatch(/\?\? null/);
+    // a32e894e revision 4 — THE SCREEN HOLDS ONE LEAVE TYPE, the one the address names, so there is no other panel for the
+    // link to reach. A link that names only a scheme (an older one) is sent to the leave type that scheme belongs to, and
+    // one naming a scheme that no longer exists names no leave type, so the page is the list.
+    expect(src).toContain("view === 'policy' && (editRule || editTemplate)");
+    expect(src).toContain('openTab={openStep}');
+    expect(src).toContain('await leaveTypeIdForRuleLineage(s, sp.editRule)');
+    expect(src).toContain("if (ruleTypeId) redirect(leaveTypeScreenHref(ruleTypeId, 'policy', { editRule: sp.editRule }));");
   });
 
   // 69d66f90 Stage 1 — each tab is one page and no step is remembered in the browser, so there is nothing left for the
   // link to beat: the component scrolls to the place the link asked for (the tables, where the editor opens).
   it('the page asks for the tables place, and the component reveals what the link asked for', () => {
-    expect(read(PAGE)).toContain("('tables' as const)");
+    expect(read(PAGE)).toMatch(/\(editRule \|\| editTemplate\)\s*\? 'tables'/);
     const src = read(TABS);
     expect(src).toContain('if (openTab) revealSection(openTab);');
     expect(src).toMatch(/\}, \[openTab, revealSection\]\);/);

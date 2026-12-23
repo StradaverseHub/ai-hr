@@ -7,7 +7,7 @@
  * `completeLeaveTypeSetup` (core/entitlement-selection.ts) to re-read the Review on the server and refuse while a table
  * has no name, a tier has no days, a selecting table holds nobody, or anybody is in two tables — so a post that skips
  * the greyed-out button finishes nothing. A refusal returns to the Review with the reason; success opens the leave type
- * on its tabs (`#type-<id>`), where the other settings are.
+ * on its tabs (`?leaveType=<id>`), where the other settings are.
  *
  * Behind `requireAdmin()`, the leave configuration administrator, as every other step. Measured with
  * `observeStatements` (test/leave-type-setup-read-budget-16282297.test.ts). Both returns go through the shared helpers
