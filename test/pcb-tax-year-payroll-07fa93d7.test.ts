@@ -256,6 +256,7 @@ describe('payroll runs on both sides of New Year', () => {
   });
 
   it('a December run closed, reopened and recalculated in January keeps the 2026 table', async () => {
+    await setModule(b.tenantId, 'multi_cycle_payroll', 'active'); // recalculating chosen employees belongs to this module
     const e = await hire('Reopened', { basic: 120_000, from: '2026-12-01' });
     const batchId = await run('2026-12');
     const before = await slipOf(batchId, e.employmentId);
