@@ -44,7 +44,6 @@ import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setRestDay } from '../core/roster';
 import { grantLeaveCredit, setToilPolicy } from '../core/toil';
-import { submitReplacementLeaveRequest } from '../core/replacement-request';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import LeavePage from '../app/leave/page';
 import CreditPage from '../app/leave/credit/page';
@@ -141,9 +140,11 @@ beforeAll(async () => {
   elsewhere = { ...emp, entitlements: (await entitledCtx(b)).entitlements };
   await setModule(b.tenantId, 'toil', 'active');
 
-  const worked = [addDays(TODAY, -9), addDays(TODAY, -8)];
-  for (const shiftDate of [...worked, addDays(TODAY, -20)]) await setRestDay(admin, { employmentId: empEmployment, shiftDate });
-  await submitReplacementLeaveRequest(emp, { employmentId: empEmployment, unit: 'day', lines: worked.map((workedDate) => ({ workedDate, days: 1 })), reason: 'Fictional stock count', today: TODAY });
+  // Written as stored: how a claim's hours are established is the form's own subject, not this screen's.
+  const [claim] = await owner.db.insert(schema.replacementLeaveRequest)
+    .values({ tenantId: b.tenantId, employmentId: empEmployment, unit: 'day', totalDays: '2.00', reason: 'Fictional stock count', submittedOn: TODAY }).returning({ id: schema.replacementLeaveRequest.id });
+  await owner.db.insert(schema.replacementLeaveRequestDate).values([-9, -8].map((n) => ({ tenantId: b.tenantId, requestId: claim.id, subjectEmploymentId: empEmployment, workedDate: addDays(TODAY, n), days: '1.00', workedDayKind: 'rest_day' as const })));
+  await setRestDay(admin, { employmentId: empEmployment, shiftDate: addDays(TODAY, -20) });
   await grantLeaveCredit(admin, { employmentId: empEmployment, workedDate: addDays(TODAY, -20), days: 1, reason: 'Fictional site opening' });
   [{ id: reportRequest }] = await owner.db.insert(schema.leaveRequest)
     .values({ tenantId: b.tenantId, employmentId: empEmployment, leaveTypeId: b.annualLeaveTypeId, startDate: addDays(TODAY, 30), endDate: addDays(TODAY, 30), days: '1.00', reason: 'Fictional family matter' })

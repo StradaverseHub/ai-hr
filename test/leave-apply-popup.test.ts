@@ -385,7 +385,7 @@ describe('summaryAction is bound end to end', () => {
   it('app/leave/page.tsx binds the server action next to previewAction', () => {
     expect(page.includes('summaryAction={leaveApplySummaryAction}')).toBe(true);
     expect(page.includes('previewAction={previewLeaveDeductionAction}')).toBe(true);
-    expect(page.includes('leaveApplySummaryAction,')).toBe(true);
+    expect(page).toMatch(/import \{[^}]*\bleaveApplySummaryAction\b[^}]*\} from '\.\/actions';/);
   });
 });
 

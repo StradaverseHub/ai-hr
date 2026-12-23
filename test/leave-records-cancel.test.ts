@@ -40,6 +40,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { LEAVE_HISTORY_STATUS_BADGE } from '../components/leave/leave-history-cards';
 import { canAdminCancelLeave, LEAVE_STATUS_PILL, LEAVE_STATUS_PILL_DEFAULT } from '../lib/leave-status';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -107,10 +108,14 @@ describe('§1 the Cancel Leave action now lives on Employee Leave Records', () =
 
   it('the status pill palette has ONE definition, shared by both tables', () => {
     // Two screens describing the same records must not disagree about what "approved" looks like.
-    expect(leavePage).toContain('const REQ_STATUS = LEAVE_STATUS_PILL;');
-    expect(leavePage).toContain("from '@/lib/leave-status'");
+    // c507f512: the employee's own list is drawn on /leave itself now, so its badges are compared by value.
+    expect(ownHistory).toContain('LEAVE_HISTORY_STATUS_BADGE');
     expect(recordsPage).toContain('LEAVE_STATUS_PILL');
-    for (const s of ['pending', 'approved', 'rejected']) expect(LEAVE_STATUS_PILL[s]).toBeTruthy();
+    for (const s of ['pending', 'approved', 'rejected', 'partial']) {
+      expect(LEAVE_STATUS_PILL[s]).toBeTruthy();
+      expect(LEAVE_HISTORY_STATUS_BADGE[s], s).toBe(LEAVE_STATUS_PILL[s]);
+    }
+    expect(LEAVE_HISTORY_STATUS_BADGE.cancelled).toBe(LEAVE_STATUS_PILL_DEFAULT);
     // `cancelled` deliberately has no colour of its own and falls through to the muted default.
     expect(LEAVE_STATUS_PILL.cancelled).toBeUndefined();
     expect(LEAVE_STATUS_PILL_DEFAULT).toContain('muted');
