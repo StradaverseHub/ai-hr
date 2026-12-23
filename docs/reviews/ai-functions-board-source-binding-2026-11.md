@@ -2429,3 +2429,5 @@ Staging batch28 (APPROVED 2 combined 4b23085fc8: 650/652/659 overtime switch-ove
 Staging batch28 follow-up: saved-ask label "My Leave Credit requests" renamed to "My Replacement Credit requests" (owner-approved 29246f3d naming), en and ms. Closure 0832a121… → 6c89a253…; label text only, no field, purpose or transport change.
 
 Staging batch28: PR 666 New Joiners page scope (9ccedd17d9; owner "release the New Joiners fix to staging once checks pass"). Closure 6c89a253… → 55c22811…; the register page helper lifecycleRegisterCompanyIds is listed internal (not offered to AI); no field, purpose or transport change.
+
+Staging batch28: PR 667 steady half-day leave form (0557a59bdb; owner "Approve revision 3 for the half-day leave form"). Closure 55c22811… → b1366c05…; leave form wording in messages/*.json only, no tool, field, purpose or transport change.
