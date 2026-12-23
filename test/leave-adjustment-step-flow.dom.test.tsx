@@ -6,7 +6,7 @@
  * step opens only with Next, Next says what is missing, the add or deduct choice is in step 3, and a refusal keeps the form.
  * What did not: one form, every step mounted, the same field names, and a count asked with the values that would post.
  *
- * jsdom applies no CSS, so nothing here is about positions: test/leave-adjustments-864b2f2d.browser.test.tsx measures those.
+ * jsdom applies no CSS, so nothing here is about positions: test/leave-adjustments-864b2f2d-rendered.test.ts measures those.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
