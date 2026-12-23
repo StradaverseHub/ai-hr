@@ -98,7 +98,7 @@ export function PlanOtFields({
           never move when it changes.
           WARNS, DOES NOT BLOCK. A genuine month-end can legitimately cross the ceiling, and the approver is the
           right person to weigh that, not a form. */}
-      <div role="status" data-time-note className="flex min-h-20 items-start text-[11px] sm:min-h-11">
+      <div role="status" data-time-note className="flex min-h-20 items-start text-[11px] sm:min-h-14 lg:min-h-10">
         {overCap ? (
           <p className="rounded-md bg-amber-50 px-2 py-1 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
             <span className="block font-medium">{t('otCapHeading')}</span>

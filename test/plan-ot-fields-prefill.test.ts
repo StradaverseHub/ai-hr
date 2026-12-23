@@ -10,7 +10,7 @@ import {PlanOtFields} from '../app/attendance/plan-ot/apply/plan-ot-fields';
 const messages=JSON.parse(readFileSync(new URL('../messages/en.json',import.meta.url),'utf8'));
 const committed={knownMinutes:{unit:'minutes' as const,numerator:'0',denominator:'1'},unknownDays:0,formulaDays:0,legacyDays:0,complete:true};
 const render=(extra:Record<string,string>={})=>renderToStaticMarkup(createElement(NextIntlClientProvider,{locale:'en',messages,timeZone:'Asia/Kuala_Lumpur',
- children:createElement(PlanOtFields,{date:'2026-11-07',committed,capMinutes:6240,plannedStartPrefill:'17:00',...extra})}));
+ children:createElement(PlanOtFields,{dateField:null,committed,capMinutes:6240,plannedStartPrefill:'17:00',...extra})}));
 
 describe('Plan Overtime prefill',()=>{
  it('opens on the asked window, derives its duration, and drops the shift-end note',()=>{

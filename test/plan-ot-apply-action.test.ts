@@ -79,6 +79,9 @@ vi.mock('next-intl/server', async () => {
 });
 
 import { myRequestOvertime } from '../app/me/actions';
+import { ACTION_NAVIGATION_FIELD } from '../lib/action-navigation';
+import { todayInKualaLumpur } from '../lib/hr-date';
+import { resolveSelfOvertimeRange } from '../lib/self-overtime-window';
 
 let b: Base;
 let employmentId: string;
@@ -288,16 +291,57 @@ describe('2 · the refusals the employee reads are the ones that are TRUE of wha
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
-describe('3 · the employee lands back on the calendar, with the date they picked', () => {
-  it('a successful submission stays on Apply OT Plan and carries the date and the confirmation', async () => {
-    const url = await redirectOf(() =>
-      myRequestOvertime(form({ date: FUTURE, plannedStart: '18:00', plannedEnd: '20:00', reason: 'Cut-over rehearsal' })),
-    );
-    expect(url).toContain('/attendance/plan-ot/apply');
-    expect(url).toContain(`date=${FUTURE}`);
+describe('3 · the employee lands back on Self Overtime, where the new application can be seen', () => {
+  /** What the form on screen posts: its fields, the mark of a client navigation, and where it was opened from. */
+  const marked = (fields: Record<string, string>) => form({ ...fields, [ACTION_NAVIGATION_FIELD]: 'client' });
+  const params = (url: string) => Object.fromEntries(new URL(url, 'https://app.example').searchParams);
+  const window = { plannedStart: '18:00', plannedEnd: '20:00', reason: 'Cut-over rehearsal' };
+
+  it('a successful submission opens the list with a range that holds the new date, and confirms it', async () => {
+    // 9f7e15ef — it used to stay on the Apply screen's calendar, so a second day could be planned from there. The
+    // form is inside Self Overtime now, and the approved plan returns to the page with the new application on it.
+    const url = await redirectOf(() => myRequestOvertime(form({ date: FUTURE, ...window })));
+    expect(new URL(url, 'https://app.example').pathname).toBe('/attendance/plan-ot');
     expect(url).toContain('toast=Overtime+plan+submitted');
-    // Being thrown to the list is what this replaced: planning a second day meant navigating back in.
-    expect(url.startsWith('/attendance/plan-ot?')).toBe(false);
+    // Whatever today is, the range that address opens holds the date (its exact ends: test/self-overtime-window.test.ts).
+    const { range } = resolveSelfOvertimeRange(params(url), todayInKualaLumpur());
+    expect(range.from! <= FUTURE && range.to! >= FUTURE, `${url} opens ${range.from} to ${range.to}`).toBe(true);
+  });
+
+  it('the form on screen gets the address back instead of a redirect, on the view it came from', async () => {
+    const result = await myRequestOvertime(marked({ date: FUTURE, ...window, returnQuery: 'view=applications&status=rejected&from=2027-06-01&to=2027-06-30' }));
+    expect(result).toEqual({
+      navigate: '/attendance/plan-ot?view=applications&from=2027-06-01&to=2027-06-30&toast=Overtime+plan+submitted',
+      refreshShellApprovals: true,
+    });
+    expect((await planFor(FUTURE)).requestedOtMinutes).toBe(120);
+  });
+
+  it('a forged return address is not followed, whatever it says', async () => {
+    const forged = await myRequestOvertime(marked({
+      date: FUTURE, ...window, returnQuery: 'view=https://evil.example&from=2027-06-01&to=2027-06-30&error=Wrong&next=//evil.example',
+    }));
+    expect(forged).toEqual({ navigate: '/attendance/plan-ot?from=2027-06-01&to=2027-06-30&toast=Overtime+plan+submitted', refreshShellApprovals: true });
+  });
+
+  it('a refusal is answered on the form, which keeps what was entered; nothing is written', async () => {
+    const result = await myRequestOvertime(marked({ date: FUTURE, plannedStart: '18:00', reason: 'Half a window' }));
+    expect(result).toEqual({ error: 'Enter different valid start and end times.' });
+    expect(await plansCount()).toBe(0);
+  });
+
+  it('a forged employee is refused by the server: an employee cannot file for a colleague', async () => {
+    const colleague = await hireEmployee(adminCtx(b), {
+      person: { fullName: 'Another Worker', primaryEmail: uniq() },
+      companyId: b.companyId,
+      departmentId: b.deptA,
+      employmentType: 'full_time',
+      hiredOn: '2024-01-01',
+    });
+    const result = await myRequestOvertime(marked({ date: FUTURE, ...window, onBehalfOf: colleague.employmentId }));
+    expect(result, 'refused, and never answered as an accepted application').toEqual({ error: expect.stringMatching(/\S/) });
+    expect(await owner.db.select().from(schema.attendanceCorrection).where(eq(schema.attendanceCorrection.employmentId, colleague.employmentId))).toEqual([]);
+    expect(await plansCount(), 'nor is it filed for the caller instead').toBe(0);
   });
 
   it('every refusal comes back to the form with the same date still selected', async () => {
