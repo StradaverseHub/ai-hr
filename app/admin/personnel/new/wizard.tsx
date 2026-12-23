@@ -56,7 +56,7 @@ import {DerivedOrganisationFields,useDerivedOrganisation} from '@/components/der
  * `CrossCompanyError` guard in `core/org.ts` remains the last line of defence, exactly as before.
  */
 
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from 'react';
 import { useRouter } from 'next/navigation';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import type {DraftActivateActionResult,DraftDeleteActionResult} from '@/lib/draft-action-result';
@@ -341,27 +341,12 @@ export function EmployeeWizard({
   const finishMutation=()=>{mutationRef.current=false;setOperation(null);};
   const withReference=(message:string,value:unknown)=>{const reference=draftFailureReference(value);return reference?`${message} ${t('failureReference',{reference})}`:message;};
 
-  // The Business Unit is a FILTER on the department list, not a stored field — the assignment writer
-  // takes a department, and the department carries its own BU. Kept in component state, never in the
-  // draft, so a saved draft cannot carry a value nothing will ever read.
-  const [businessUnitId, setBusinessUnitId] = useState('');
-
   // FIXED FOR THE LIFE OF THIS DRAFT (item 06f0cb8f). The company decided which numbering rule the held
   // Employee ID came from, so it is read from the draft and never written back — there is no company
   // picker on this screen at all, and `saveEmployeeDraft` re-pins it server-side.
   const companyId = data.employment?.companyId ?? '';
-  const derivedOrganisation=useDerivedOrganisation({companyId,asOf:data.employment?.hiredOn??today});
-  useEffect(()=>{if(derivedOrganisation.data&&(derivedOrganisation.data.managed||derivedOrganisation.data.status!=='legacy'))setBusinessUnitId(derivedOrganisation.data.businessUnitId??'');},[derivedOrganisation.data]);
   const employeeCode = reservedEmployeeCode ?? data.profile?.employeeCode ?? '';
-  // 8590615a — the single provisional/lifecycle end date the wizard captures MEANS the contract end date
-  // when the hire is a contract hire, so it is labelled that way (the field itself is unchanged).
-  // r392 (685d2380 step 1) — and it is SHOWN only where the type needs one: Contract ("Contract End Date")
-  // and Intern ("Internship End Date"). Full-Time works its probation end out from the Probation Period
-  // (`draftProvisionalEndOn`, the same function Activate calls) and Part-Time carries none.
   const employmentType = data.employment?.employmentType ?? DEFAULT_EMPLOYMENT_TYPE;
-  const isContractHire = employmentType === 'contract';
-  const showsEndDateBox = draftShowsEndDateBox(employmentType);
-  const endDate = draftProvisionalEndOn(data.employment);
   // Advisory outstanding fields and owner refusals name the same declared controls.
   const missingFieldLabel=(key:DraftTabKey,field:string)=>
     draftActivationFieldLabels([{tab:key,field}],(labelKey,fallback)=>tRoot.has(labelKey)?tRoot(labelKey):fallback,employmentType)[0]?.label
@@ -373,61 +358,6 @@ export function EmployeeWizard({
   const statutoryRules = clientPackFor('MY')?.statutory;
   const missing = useMemo(() => missingByTab(data, statutoryRules), [data, statutoryRules]);
   const outstanding = useMemo(() => missingForCreation(data, statutoryRules), [data, statutoryRules]);
-  /**
-   * r374 (item 7dbaf677) — IS THERE NO INITIAL BASIC SALARY? The Payroll tab's whole conditional rule.
-   *
-   * `noBasicSalaryAmount` is the SAME predicate `missingByTab` decides the requirement with, imported
-   * rather than restated: a screen that marked Remarks required on its own reading of the box would
-   * either ask for a reason the rule does not want, or hold Activate back over a field it never
-   * starred. True for blank, whitespace and zero; false for a junk or negative amount, which are
-   * refused outright and are not this case.
-   */
-  const noBasicSalary = noBasicSalaryAmount(data.payroll?.basicSalary);
-
-  const set = <K extends Exclude<keyof EmployeeDraftData, 'creationDefaultsVersion'>>(section: K, patch: Partial<NonNullable<EmployeeDraftData[K]>>) => {
-    setSaved(false);
-    setData((d) => {
-      const merged = { ...(d[section] ?? {}), ...patch };
-      // da7463b4 — "same as permanent address" is a RULE, not a button: while it is ticked the
-      // correspondence block is re-derived from the permanent one on EVERY profile edit, so correcting a
-      // permanent line later moves the correspondence line with it. Applied to the STORED data rather
-      // than only at render, so what is on screen is what a Save writes; `completeEmployeeDraft` applies
-      // the same function again at Activate and is the authority.
-      const next = section === 'profile' ? withSameAsPermanent(merged as EmployeeDraftData['profile']) : merged;
-      return { ...d, [section]: next };
-    });
-  };
-
-  /** 759dfc7d — family needs its own setter: `set` MERGES an object into a section, and merging into a
-   *  LIST is how a removed member comes back (index 2 of a shorter array survives the spread). The whole
-   *  array is replaced instead. */
-  const setFamily = (family: EmployeeDraftFamilyMember[]) => {
-    setSaved(false);
-    setData((d) => ({ ...d, family }));
-  };
-  /** Board 2c1b2fba — the same whole-array rule for the four registers this item added. */
-  const setList = <K extends 'emergencyContacts' | 'qualifications' | 'payItems' | 'costAllocations'>(
-    key: K,
-    list: NonNullable<EmployeeDraftData[K]>,
-  ) => {
-    setSaved(false);
-    setData((d) => ({ ...d, [key]: list }));
-  };
-
-  const visible = (o: Option, withBu: boolean) =>
-    hireOptionVisible({
-      optCompanies: o.companies ?? '',
-      optBusinessUnit: withBu ? (o.businessUnitId ?? '') : null,
-      optBuCompanies: o.buCompanies ?? '',
-      selectedCompany: companyId,
-      selectedBusinessUnit: withBu ? businessUnitId : '',
-    });
-
-  /** Zero-visible-options empty state (feedback d61f0ff2), carried over from the old inline form: a
-   *  select whose company may use NONE of its options says so, instead of presenting a bare
-   *  placeholder that reads as a bug. */
-  const orgEmpty = (opts: Option[]) =>
-    companyId !== '' && opts.length > 0 && opts.every((o) => !visible(o, false));
 
   /** SAVE. Deliberately unvalidated, from whichever tab is open — that is the whole of what a draft is. */
   const saveDraft = () => {
@@ -482,16 +412,189 @@ export function EmployeeWizard({
     });
   };
 
-  /**
-   * THE TAB LABELS — one STATIC `t()` per tab, never a computed key built from the tab name.
-   *
-   * A template key is invisible to test/i18n-coverage.test.ts check C, and these six keys are the whole
-   * point of the change: they carry the ACTIVE RECORD'S OWN WORDS onto the draft (pinned equal to
-   * `people.detail.tabs.*` in all six locales by test/draft-record-tabs.test.ts). Written as a Record so
-   * TypeScript refuses a tab with no label, and so the ORDER still comes from DRAFT_TABS rather than
-   * from whatever order somebody typed them in here.
-   */
-  const tabLabel: Record<DraftTabKey, string> = {
+  const tabLabel = useDraftTabLabels();
+
+  return (
+    <div className="space-y-6">
+      {/* THE RECORD THAT ALREADY EXISTS (item 06f0cb8f) — its held Employee ID, its name and its company,
+          the three things Create settled. Shown at the top, unmissable and unmoving, because the single
+          biggest change this item makes is that HR is now editing something rather than filling in a form
+          that might yet become something. `EmployeeCode` is the same monospaced treatment the employee
+          list and the profile screen give the ID, so the number reads as identical in all three places. */}
+      <Card className="flex flex-wrap items-center gap-x-8 gap-y-3 px-4 py-3">
+        {/* Board 2c1b2fba — the record header's photo and its Upload photo control (PNG/JPG, 2 MB). Stored
+            beside the draft, not in its JSON, and moved onto the person at Activate. */}
+        <DraftPhoto draftId={id} name={data.profile?.fullName?.trim() || t('untitledDraft')} hasPhoto={hasPhoto} />
+        <div>
+          <div className="text-xs font-medium text-muted-foreground">{t('fields.employeeCode')}</div>
+          <div className="mt-0.5">
+            {employeeCode ? (
+              <EmployeeCode code={employeeCode} />
+            ) : (
+              // A draft from before this item holds no ID; it is issued at Activate, as it always was.
+              <span className="text-sm text-muted-foreground">{t('employeeId.issuedAtActivate')}</span>
+            )}
+          </div>
+        </div>
+        <div className="min-w-0">
+          <div className="text-xs font-medium text-muted-foreground">{t('fields.fullName')}</div>
+          <div className="mt-0.5 truncate text-sm font-medium">
+            {data.profile?.fullName?.trim() || t('untitledDraft')}
+          </div>
+        </div>
+        <div className="min-w-0">
+          <div className="text-xs font-medium text-muted-foreground">{t('fields.company')}</div>
+          <div className="mt-0.5 truncate text-sm">
+            {companies.find((c) => c.id === companyId)?.label ?? '—'}
+          </div>
+        </div>
+        {/* 759dfc7d work item 2 — THE STATUS IS A LABEL ON THE RECORD, which is the plan's own sentence:
+            "shown as a label on the record — Draft, pending activation — rather than as a different kind
+            of screen". It sits in the header beside the ID, the name and the company, so what is
+            different about this record is one badge rather than a whole other layout. `ml-auto` puts it
+            at the far end of the header row, where the activated record's own status chip sits. */}
+        <Badge variant="warning" className="ml-auto normal-case">
+          {t('draftStatus')}
+        </Badge>
+        <p className="basis-full text-xs text-muted-foreground">{t('companyFixedAfterCreate')}</p>
+      </Card>
+
+      {error && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
+          <p>{error}</p>
+          {activationFields.length>0&&<ul className="mt-2 space-y-1">{activationFields.map(field=><li key={field.tab+field.label}><button type="button" className="text-left underline underline-offset-2" onClick={()=>selectTabRef.current?.(field.tab)}>{tabLabel[field.tab]} — {field.label}</button></li>)}</ul>}
+        </div>
+      )}
+
+      {/* THE FORM ITSELF — every tab and every field, shared with the Hiring Default Template page
+          (`DraftFormTabs` below). This record keeps the values; the form only shows and changes them. */}
+      <fieldset disabled={busy} className="min-w-0 border-0 p-0">
+      <DraftFormTabs
+        mode="draft"
+        today={today}
+        data={data}
+        setData={setData}
+        onEdit={() => setSaved(false)}
+        openingKey={openingKey}
+        selectTabRef={selectTabRef}
+        onTabChange={setTab}
+        businessUnits={businessUnits}
+        departments={departments}
+        positions={positions}
+        costCenters={costCenters}
+        grades={grades}
+        managers={managers}
+        nationalityOptions={nationalityOptions}
+        profileOptions={profileOptions}
+        relationshipOptions={relationshipOptions}
+        countryOptions={countryOptions}
+        stateOptions={stateOptions}
+        payrollOn={payrollOn}
+        payrollPolicies={payrollPolicies}
+        orgLabelOptions={orgLabelOptions}
+        emergencyRelationshipOptions={emergencyRelationshipOptions}
+        qualificationLevelOptions={qualificationLevelOptions}
+        payComponents={payComponents}
+      />
+      </fieldset>
+
+      {/* WHAT ACTIVATE IS STILL WAITING FOR — the plan's "the screen still says what is outstanding".
+          Named in place, immediately above the button it governs, and visible from EVERY tab rather than
+          on a step at the end; a disabled button that does not say why is the thing this replaces.
+          `tabLabel[k]`, not a computed key: the outstanding list names the same tab the strip does,
+          and it names it with the record's word for it. The name is the way to reach it — the button
+          calls the shell's OWN `selectTab` through `selectRef`, so a jump is the identical switch a
+          click on the strip is. That matters beyond tidiness: the draft registers no unsaved-changes
+          scope today (nothing here is written until Save), and routing through the shell means it
+          inherits the prompt automatically on the day one is added, instead of being the one path
+          around it. */}
+      {outstanding.length > 0 && (
+        <div className="rounded-lg border border-border px-4 py-3 text-sm">
+          <div className="font-medium">{t('activateNeeds')}</div>
+          <ul className="mt-1.5 space-y-0.5 text-xs text-amber-700 dark:text-amber-400">
+            {DRAFT_TABS.filter((k) => missing[k].length > 0).map((k) => (
+              <li key={k}>
+                <button
+                  type="button"
+                  className="font-medium underline underline-offset-2"
+                  onClick={() => selectTabRef.current?.(k)}
+                >
+                  {tabLabel[k]}
+                </button>
+                {' — '}
+                {missing[k].map(field=>missingFieldLabel(k,field)).join(', ')}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* BACK IS GONE with the wizard it belonged to. A draft is filled in over days in whatever order suits
+          whoever is filling it in, so the tabs above are the navigation; the Next button at the foot of
+          each tab (board 2c1b2fba) is a convenience that only moves to the following tab. What is here is
+          the three things that act on the whole record: Save, Discard, Activate. */}
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Deliberately UNVALIDATED: a draft that refused to save until it was complete would not be
+            a draft. The reporter's whole ask is "keep what I have and come back to it". */}
+        <Button variant="secondary" onClick={() => saveDraft()} disabled={busy||!!deleteTarget}>
+          {operation==='save' ? t('saving') : t('saveDraft')}
+        </Button>
+        {saved && <span className="text-xs text-emerald-600 dark:text-emerald-400">{t('draftSaved')}</span>}
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            ref={deleteTriggerRef}
+            onClick={openDelete}
+            disabled={busy}
+            className="text-sm text-muted-foreground hover:text-foreground"
+          >
+            {t('deleteRecord')}
+          </button>
+          <Button onClick={activate} disabled={busy||!!deleteTarget||outstanding.length>0}>
+            {operation==='activate' ? t('activating') : t('activate')}
+          </Button>
+        </div>
+      </div>
+      {/* The one consequence of Discard that is not obvious, said where the button is: a held number is
+          only returned when it is the last one issued. Discarding after somebody else has been created
+          behind this draft leaves a gap in the sequence. */}
+      <p className="text-xs text-muted-foreground">{t('discardReleasesTip')}</p>
+      {deleteTarget&&<AlertDialog.Root open onOpenChange={open=>{if(!open)closeDelete();}}>
+        <AlertDialog.Portal>
+          <AlertDialog.Overlay data-draft-delete-backdrop className="fixed inset-0 z-50 bg-black/50" onClick={event=>{if(event.target===event.currentTarget)closeDelete();}} />
+          <AlertDialog.Content
+            aria-busy={operation==='delete'}
+            onEscapeKeyDown={event=>{if(mutationRef.current)event.preventDefault();}}
+            onCloseAutoFocus={event=>{event.preventDefault();deleteTriggerRef.current?.focus();}}
+            className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-lg"
+          >
+            <AlertDialog.Title className="text-base font-semibold">{t('deleteRecordTitle')}</AlertDialog.Title>
+            <AlertDialog.Description className="mt-2 break-words text-sm text-muted-foreground">{t('deleteRecordDescription',{name:deleteTarget.name,code:deleteTarget.code||t('deleteNoHeldCode')})}</AlertDialog.Description>
+            {deleteError&&<p role="alert" className="mt-3 text-sm text-destructive">{deleteError}</p>}
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <AlertDialog.Cancel asChild><Button type="button" variant="outline" disabled={busy}>{t('deleteRecordCancel')}</Button></AlertDialog.Cancel>
+              <Button type="button" variant="destructive" onClick={confirmDelete} disabled={busy}>{operation==='delete'?t('deletingRecord'):t('deleteRecordConfirm')}</Button>
+            </div>
+          </AlertDialog.Content>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>}
+
+    </div>
+  );
+}
+
+/**
+ * THE TAB LABELS — one STATIC `t()` per tab, never a computed key built from the tab name.
+ *
+ * A template key is invisible to test/i18n-coverage.test.ts check C, and these six keys are the whole
+ * point of the change: they carry the ACTIVE RECORD'S OWN WORDS onto the draft (pinned equal to
+ * `people.detail.tabs.*` in all six locales by test/draft-record-tabs.test.ts). Written as a Record so
+ * TypeScript refuses a tab with no label, and so the ORDER still comes from DRAFT_TABS rather than
+ * from whatever order somebody typed them in here.
+ */
+function useDraftTabLabels(): Record<DraftTabKey, string> {
+  const t = useTranslations('people.wizard');
+  return {
     profile: t('tabs.profile'),
     job: t('tabs.job'),
     bankStatutory: t('tabs.bankStatutory'),
@@ -499,6 +602,152 @@ export function EmployeeWizard({
     qualification: t('tabs.qualification'),
     family: t('tabs.family'),
   };
+}
+
+/** Who is filling the form in: HR on one Draft Employee, or an administrator on a Hiring Default Template. */
+export type DraftFormMode = 'draft' | 'template';
+
+/** The choices the form offers, read by the server page. The same lists serve a draft and a template. */
+export type DraftFormCatalogs = {
+  businessUnits: Option[];
+  departments: Option[];
+  positions: Option[];
+  costCenters: Option[];
+  grades: Option[];
+  managers: Option[];
+  nationalityOptions: ComboboxOption[];
+  profileOptions: { salutation: ComboboxOption[]; religion: ComboboxOption[]; race: ComboboxOption[] };
+  relationshipOptions: CatalogOption[];
+  countryOptions: CatalogOption[];
+  stateOptions: CatalogOption[];
+  payrollOn: boolean;
+  payrollPolicies: AssignablePolicyOption[];
+  orgLabelOptions: OrgLabelCatalogs;
+  emergencyRelationshipOptions: CatalogOption[];
+  qualificationLevelOptions: CatalogOption[];
+  payComponents: DraftPayComponentOption[];
+};
+
+/**
+ * Board 85115f2d — THE DRAFT'S SIX TABS AS ONE FORM, used by the Draft Employee page above and by the Hiring
+ * Default Template page. It is the same form, not a copy: a field added to a tab here appears in both places.
+ *
+ * IT HOLDS NO VALUES. `data` and `setData` belong to the page around it, because that page saves them; `onEdit`
+ * tells the page that something changed. The page also owns the opening tab and is told of every switch.
+ */
+export function DraftFormTabs({
+  mode,
+  today,
+  data,
+  setData,
+  onEdit,
+  openingKey,
+  selectTabRef,
+  onTabChange,
+  businessUnits,
+  departments,
+  positions,
+  costCenters,
+  grades,
+  managers,
+  nationalityOptions,
+  profileOptions,
+  relationshipOptions,
+  countryOptions,
+  stateOptions,
+  payrollOn,
+  payrollPolicies,
+  orgLabelOptions,
+  emergencyRelationshipOptions,
+  qualificationLevelOptions,
+  payComponents,
+}: DraftFormCatalogs & {
+  mode: DraftFormMode;
+  today: string;
+  data: EmployeeDraftData;
+  setData: Dispatch<SetStateAction<EmployeeDraftData>>;
+  onEdit: () => void;
+  openingKey: DraftTabKey;
+  selectTabRef: MutableRefObject<((key: DraftTabKey) => void) | null>;
+  onTabChange?: (key: DraftTabKey) => void;
+}) {
+  const t = useTranslations('people.wizard');
+  const tRoot=useTranslations();
+
+  // The Business Unit is a FILTER on the department list, not a stored field — the assignment writer
+  // takes a department, and the department carries its own BU. Kept in component state, never in the
+  // draft, so a saved draft cannot carry a value nothing will ever read.
+  const [businessUnitId, setBusinessUnitId] = useState('');
+
+  const companyId = data.employment?.companyId ?? '';
+  const derivedOrganisation=useDerivedOrganisation({companyId,asOf:data.employment?.hiredOn??today});
+  useEffect(()=>{if(derivedOrganisation.data&&(derivedOrganisation.data.managed||derivedOrganisation.data.status!=='legacy'))setBusinessUnitId(derivedOrganisation.data.businessUnitId??'');},[derivedOrganisation.data]);
+  // 8590615a — the single provisional/lifecycle end date the wizard captures MEANS the contract end date
+  // when the hire is a contract hire, so it is labelled that way (the field itself is unchanged).
+  // r392 (685d2380 step 1) — and it is SHOWN only where the type needs one: Contract ("Contract End Date")
+  // and Intern ("Internship End Date"). Full-Time works its probation end out from the Probation Period
+  // (`draftProvisionalEndOn`, the same function Activate calls) and Part-Time carries none.
+  const employmentType = data.employment?.employmentType ?? DEFAULT_EMPLOYMENT_TYPE;
+  const isContractHire = employmentType === 'contract';
+  const showsEndDateBox = draftShowsEndDateBox(employmentType);
+  const endDate = draftProvisionalEndOn(data.employment);
+  /**
+   * r374 (item 7dbaf677) — IS THERE NO INITIAL BASIC SALARY? The Payroll tab's whole conditional rule.
+   *
+   * `noBasicSalaryAmount` is the SAME predicate `missingByTab` decides the requirement with, imported
+   * rather than restated: a screen that marked Remarks required on its own reading of the box would
+   * either ask for a reason the rule does not want, or hold Activate back over a field it never
+   * starred. True for blank, whitespace and zero; false for a junk or negative amount, which are
+   * refused outright and are not this case.
+   */
+  const noBasicSalary = noBasicSalaryAmount(data.payroll?.basicSalary);
+
+  const set = <K extends Exclude<keyof EmployeeDraftData, 'creationDefaultsVersion'>>(section: K, patch: Partial<NonNullable<EmployeeDraftData[K]>>) => {
+    onEdit();
+    setData((d) => {
+      const merged = { ...(d[section] ?? {}), ...patch };
+      // da7463b4 — "same as permanent address" is a RULE, not a button: while it is ticked the
+      // correspondence block is re-derived from the permanent one on EVERY profile edit, so correcting a
+      // permanent line later moves the correspondence line with it. Applied to the STORED data rather
+      // than only at render, so what is on screen is what a Save writes; `completeEmployeeDraft` applies
+      // the same function again at Activate and is the authority.
+      const next = section === 'profile' ? withSameAsPermanent(merged as EmployeeDraftData['profile']) : merged;
+      return { ...d, [section]: next };
+    });
+  };
+
+  /** 759dfc7d — family needs its own setter: `set` MERGES an object into a section, and merging into a
+   *  LIST is how a removed member comes back (index 2 of a shorter array survives the spread). The whole
+   *  array is replaced instead. */
+  const setFamily = (family: EmployeeDraftFamilyMember[]) => {
+    onEdit();
+    setData((d) => ({ ...d, family }));
+  };
+  /** Board 2c1b2fba — the same whole-array rule for the four registers this item added. */
+  const setList = <K extends 'emergencyContacts' | 'qualifications' | 'payItems' | 'costAllocations'>(
+    key: K,
+    list: NonNullable<EmployeeDraftData[K]>,
+  ) => {
+    onEdit();
+    setData((d) => ({ ...d, [key]: list }));
+  };
+
+  const visible = (o: Option, withBu: boolean) =>
+    hireOptionVisible({
+      optCompanies: o.companies ?? '',
+      optBusinessUnit: withBu ? (o.businessUnitId ?? '') : null,
+      optBuCompanies: o.buCompanies ?? '',
+      selectedCompany: companyId,
+      selectedBusinessUnit: withBu ? businessUnitId : '',
+    });
+
+  /** Zero-visible-options empty state (feedback d61f0ff2), carried over from the old inline form: a
+   *  select whose company may use NONE of its options says so, instead of presenting a bare
+   *  placeholder that reads as a bug. */
+  const orgEmpty = (opts: Option[]) =>
+    companyId !== '' && opts.length > 0 && opts.every((o) => !visible(o, false));
+
+  const tabLabel = useDraftTabLabels();
   const tabs = DRAFT_TABS.map((key) => ({ key, label: tabLabel[key] }));
   /** Board 2c1b2fba — the five child-relief categories in the record's words, one static key each. */
   const childReliefCategoryLabel: Record<DraftChildReliefCategory, string> = {
@@ -1616,159 +1865,22 @@ export function EmployeeWizard({
     DRAFT_TABS.map((key) => [key, withNext(key, panels[key])]),
   ) as Partial<Record<DraftTabKey, ReactNode>>;
 
+  /* THE RECORD'S OWN TAB SHELL. `defaultTab` reopens the draft where it was left — `openingTab` prefers the
+     `?tab=` the shell itself wrote into the address bar (so a reloaded or shared link opens the tab it names,
+     exactly as the activated record does) and falls back to the stored `current_step`, including the retired
+     5, mapped onto a tab that still exists. `onTabChange` mirrors the switch back so the next save records
+     it; `selectRef` is how the draft's outstanding list moves the shell, through the shell's OWN guarded
+     switch rather than around it. `emptyLabel` can never actually show here (every one of the six tabs has a
+     panel), and is passed because the shell requires a real string rather than a placeholder. */
   return (
-    <div className="space-y-6">
-      {/* THE RECORD THAT ALREADY EXISTS (item 06f0cb8f) — its held Employee ID, its name and its company,
-          the three things Create settled. Shown at the top, unmissable and unmoving, because the single
-          biggest change this item makes is that HR is now editing something rather than filling in a form
-          that might yet become something. `EmployeeCode` is the same monospaced treatment the employee
-          list and the profile screen give the ID, so the number reads as identical in all three places. */}
-      <Card className="flex flex-wrap items-center gap-x-8 gap-y-3 px-4 py-3">
-        {/* Board 2c1b2fba — the record header's photo and its Upload photo control (PNG/JPG, 2 MB). Stored
-            beside the draft, not in its JSON, and moved onto the person at Activate. */}
-        <DraftPhoto draftId={id} name={data.profile?.fullName?.trim() || t('untitledDraft')} hasPhoto={hasPhoto} />
-        <div>
-          <div className="text-xs font-medium text-muted-foreground">{t('fields.employeeCode')}</div>
-          <div className="mt-0.5">
-            {employeeCode ? (
-              <EmployeeCode code={employeeCode} />
-            ) : (
-              // A draft from before this item holds no ID; it is issued at Activate, as it always was.
-              <span className="text-sm text-muted-foreground">{t('employeeId.issuedAtActivate')}</span>
-            )}
-          </div>
-        </div>
-        <div className="min-w-0">
-          <div className="text-xs font-medium text-muted-foreground">{t('fields.fullName')}</div>
-          <div className="mt-0.5 truncate text-sm font-medium">
-            {data.profile?.fullName?.trim() || t('untitledDraft')}
-          </div>
-        </div>
-        <div className="min-w-0">
-          <div className="text-xs font-medium text-muted-foreground">{t('fields.company')}</div>
-          <div className="mt-0.5 truncate text-sm">
-            {companies.find((c) => c.id === companyId)?.label ?? '—'}
-          </div>
-        </div>
-        {/* 759dfc7d work item 2 — THE STATUS IS A LABEL ON THE RECORD, which is the plan's own sentence:
-            "shown as a label on the record — Draft, pending activation — rather than as a different kind
-            of screen". It sits in the header beside the ID, the name and the company, so what is
-            different about this record is one badge rather than a whole other layout. `ml-auto` puts it
-            at the far end of the header row, where the activated record's own status chip sits. */}
-        <Badge variant="warning" className="ml-auto normal-case">
-          {t('draftStatus')}
-        </Badge>
-        <p className="basis-full text-xs text-muted-foreground">{t('companyFixedAfterCreate')}</p>
-      </Card>
-
-      {error && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
-          <p>{error}</p>
-          {activationFields.length>0&&<ul className="mt-2 space-y-1">{activationFields.map(field=><li key={field.tab+field.label}><button type="button" className="text-left underline underline-offset-2" onClick={()=>selectTabRef.current?.(field.tab)}>{tabLabel[field.tab]} — {field.label}</button></li>)}</ul>}
-        </div>
-      )}
-
-      {/* THE RECORD'S OWN TAB SHELL. `defaultTab` reopens the draft where it was left — `openingTab`
-          prefers the `?tab=` the shell itself wrote into the address bar (so a reloaded or shared link
-          opens the tab it names, exactly as the activated record does) and falls back to the stored
-          `current_step`, including the retired 5, mapped onto a tab that still exists.
-          `onTabChange` mirrors the switch back so the next save records it; `selectRef` is how the
-          outstanding list below moves the shell, through the shell's OWN guarded switch rather than
-          around it. `emptyLabel` can never actually show here (every one of the six tabs has a panel),
-          and is passed because the shell requires a real string rather than a placeholder. */}
-      <fieldset disabled={busy} className="min-w-0 border-0 p-0">
-      <ClientTabs
-        tabs={tabs}
-        panels={panelsWithNext}
-        emptyLabel={t('tabs.empty')}
-        defaultTab={openingKey}
-        ariaLabel={t('progressLabel')}
-        selectRef={selectTabRef}
-        onTabChange={setTab}
-      />
-      </fieldset>
-
-      {/* WHAT ACTIVATE IS STILL WAITING FOR — the plan's "the screen still says what is outstanding".
-          Named in place, immediately above the button it governs, and visible from EVERY tab rather than
-          on a step at the end; a disabled button that does not say why is the thing this replaces.
-          `tabLabel[k]`, not a computed key: the outstanding list names the same tab the strip does,
-          and it names it with the record's word for it. The name is the way to reach it — the button
-          calls the shell's OWN `selectTab` through `selectRef`, so a jump is the identical switch a
-          click on the strip is. That matters beyond tidiness: the draft registers no unsaved-changes
-          scope today (nothing here is written until Save), and routing through the shell means it
-          inherits the prompt automatically on the day one is added, instead of being the one path
-          around it. */}
-      {outstanding.length > 0 && (
-        <div className="rounded-lg border border-border px-4 py-3 text-sm">
-          <div className="font-medium">{t('activateNeeds')}</div>
-          <ul className="mt-1.5 space-y-0.5 text-xs text-amber-700 dark:text-amber-400">
-            {DRAFT_TABS.filter((k) => missing[k].length > 0).map((k) => (
-              <li key={k}>
-                <button
-                  type="button"
-                  className="font-medium underline underline-offset-2"
-                  onClick={() => selectTabRef.current?.(k)}
-                >
-                  {tabLabel[k]}
-                </button>
-                {' — '}
-                {missing[k].map(field=>missingFieldLabel(k,field)).join(', ')}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/* BACK IS GONE with the wizard it belonged to. A draft is filled in over days in whatever order suits
-          whoever is filling it in, so the tabs above are the navigation; the Next button at the foot of
-          each tab (board 2c1b2fba) is a convenience that only moves to the following tab. What is here is
-          the three things that act on the whole record: Save, Discard, Activate. */}
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Deliberately UNVALIDATED: a draft that refused to save until it was complete would not be
-            a draft. The reporter's whole ask is "keep what I have and come back to it". */}
-        <Button variant="secondary" onClick={() => saveDraft()} disabled={busy||!!deleteTarget}>
-          {operation==='save' ? t('saving') : t('saveDraft')}
-        </Button>
-        {saved && <span className="text-xs text-emerald-600 dark:text-emerald-400">{t('draftSaved')}</span>}
-        <div className="ml-auto flex items-center gap-2">
-          <button
-            type="button"
-            ref={deleteTriggerRef}
-            onClick={openDelete}
-            disabled={busy}
-            className="text-sm text-muted-foreground hover:text-foreground"
-          >
-            {t('deleteRecord')}
-          </button>
-          <Button onClick={activate} disabled={busy||!!deleteTarget||outstanding.length>0}>
-            {operation==='activate' ? t('activating') : t('activate')}
-          </Button>
-        </div>
-      </div>
-      {/* The one consequence of Discard that is not obvious, said where the button is: a held number is
-          only returned when it is the last one issued. Discarding after somebody else has been created
-          behind this draft leaves a gap in the sequence. */}
-      <p className="text-xs text-muted-foreground">{t('discardReleasesTip')}</p>
-      {deleteTarget&&<AlertDialog.Root open onOpenChange={open=>{if(!open)closeDelete();}}>
-        <AlertDialog.Portal>
-          <AlertDialog.Overlay data-draft-delete-backdrop className="fixed inset-0 z-50 bg-black/50" onClick={event=>{if(event.target===event.currentTarget)closeDelete();}} />
-          <AlertDialog.Content
-            aria-busy={operation==='delete'}
-            onEscapeKeyDown={event=>{if(mutationRef.current)event.preventDefault();}}
-            onCloseAutoFocus={event=>{event.preventDefault();deleteTriggerRef.current?.focus();}}
-            className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-lg"
-          >
-            <AlertDialog.Title className="text-base font-semibold">{t('deleteRecordTitle')}</AlertDialog.Title>
-            <AlertDialog.Description className="mt-2 break-words text-sm text-muted-foreground">{t('deleteRecordDescription',{name:deleteTarget.name,code:deleteTarget.code||t('deleteNoHeldCode')})}</AlertDialog.Description>
-            {deleteError&&<p role="alert" className="mt-3 text-sm text-destructive">{deleteError}</p>}
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <AlertDialog.Cancel asChild><Button type="button" variant="outline" disabled={busy}>{t('deleteRecordCancel')}</Button></AlertDialog.Cancel>
-              <Button type="button" variant="destructive" onClick={confirmDelete} disabled={busy}>{operation==='delete'?t('deletingRecord'):t('deleteRecordConfirm')}</Button>
-            </div>
-          </AlertDialog.Content>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>}
-
-    </div>
+    <ClientTabs
+      tabs={tabs}
+      panels={panelsWithNext}
+      emptyLabel={t('tabs.empty')}
+      defaultTab={openingKey}
+      ariaLabel={t('progressLabel')}
+      selectRef={selectTabRef}
+      onTabChange={onTabChange}
+    />
   );
 }
