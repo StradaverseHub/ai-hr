@@ -130,7 +130,6 @@ function supportTicketRecipes<Reader>(readers:NotificationRecipientReaders<Reade
   'support-ticket.desk-reopened':writer('support.ticket-reopened','reopened','info'),
  };
 }
-export function createNotificationRegistry<Reader>(readers:NotificationRecipientReaders<Reader>):Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]> {
 /** 9f7e15ef — what an overtime request's event says of the application it was filed in; null for an application with one date. */
 export function overtimeApplicationOf(p: Record<string, unknown> | null | undefined): { index: number; dates: number; from: string; to: string; totalMinutes: number } | null {
   const a = p?.overtimeApplication as Record<string, unknown> | null | undefined;
@@ -139,6 +138,7 @@ export function overtimeApplicationOf(p: Record<string, unknown> | null | undefi
   if (typeof index !== 'number' || typeof dates !== 'number' || typeof totalMinutes !== 'number' || typeof from !== 'string' || typeof to !== 'string') return null;
   return dates > 1 ? { index, dates, from: formatDmy(from), to: formatDmy(to), totalMinutes } : null;
 }
+export function createNotificationRegistry<Reader>(readers:NotificationRecipientReaders<Reader>):Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]> {
 function approvalChaseSpec(source: ApprovalChaseSource, kind: string, category: NotificationEmailCategory, title: string, what: string): NotificationSpec<Reader> {
   return {recipientAudience:'reader',
     kind,
