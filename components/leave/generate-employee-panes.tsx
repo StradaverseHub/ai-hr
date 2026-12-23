@@ -139,7 +139,7 @@ export function MatchedEmployees({
           <li className="px-3 py-3 text-sm text-muted-foreground">{query ? t('generateEmployeeNoMatch', { query }) : tGenerate('matched.nobody')}</li>
         ) : null}
       </ul>
-      <PagedSearchPager list={state === 'failed' ? { ...list, error: '', refresh: onRetry } : list} />
+      <PagedSearchPager list={state === 'failed' ? { ...list, error: '', refresh: () => void onRetry() } : list} />
     </section>
   );
 }

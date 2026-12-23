@@ -42,8 +42,8 @@ export function usePagedRows<Row>(
       busy: false,
       error: null,
       from: from + 1,
-      previous: at > 0 ? () => setAt(at - 1) : null,
-      next: from + size < found.length ? () => setAt(at + 1) : null,
+      previous: at > 0 ? () => void setAt(at - 1) : null,
+      next: from + size < found.length ? () => void setAt(at + 1) : null,
     },
   };
 }
