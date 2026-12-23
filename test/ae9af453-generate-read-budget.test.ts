@@ -57,8 +57,8 @@ import { observeStatements } from './helpers/statement-observer';
 type Key = 'page' | 'results';
 /** The largest (transactions, statements) allowed over every persona below. */
 const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
-  page: { transactions: 14, statements: 60 },
-  results: { transactions: 1, statements: 10 },
+  page: { transactions: 11, statements: 23 },
+  results: { transactions: 1, statements: 3 },
 };
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: Persona[] = ['group', 'multi', 'single'];

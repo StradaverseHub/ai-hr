@@ -1033,7 +1033,8 @@ export async function listLeaveGenerationRunsPage(
       used = {};
       found = await read(used);
     }
-    const { rows, hasPrev, hasNext } = keysetSlice(found, { ...place, ...used }, anchorFound);
+    // `place` last: an address query carries a page size of its own, and this list has one size.
+    const { rows, hasPrev, hasNext } = keysetSlice(found, { ...used, ...place }, anchorFound);
     const [count] = await tx.execute<{ seen: number }>(sql`select count(*)::int as seen
       from (select 1 from leave_generation_run g where ${own} limit ${LIST_COUNT_CAP + 1}) counted`);
     return { rows: rows.map(runRecordOf), total: cappedTotal(Number(count?.seen ?? 0), LIST_COUNT_CAP), hasPrev, hasNext, anchorFound };

@@ -29,6 +29,7 @@ import {
 import { hireEmployee } from '../core/org';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
+import { parseKeysetPageQuery } from '../lib/pagination';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 const YEAR = 2025;
@@ -110,6 +111,17 @@ describe('every run, a page at a time', () => {
     const start = await listLeaveGenerationRunsPage(ctx, { before: middle.rows[0].id });
     expect(idsOf(start)).toEqual(idsOf(pages[0]));
     expect([start.hasPrev, start.hasNext]).toEqual([false, true]);
+  });
+
+  it('ten to a page whatever size the address asks for, read as the page reads it', async () => {
+    for (const size of [undefined, '50', 'all']) {
+      const first = await listLeaveGenerationRunsPage(adminCtx(b), parseKeysetPageQuery({ size }));
+      expect(idsOf(first), `size ${size}`).toEqual(runs.slice(0, GENERATION_RUNS_PAGE));
+      expect(first.hasNext).toBe(true);
+      const second = await listLeaveGenerationRunsPage(adminCtx(b), parseKeysetPageQuery({ size, page: '1', after: first.rows.at(-1)!.id }));
+      expect(second.rows.length, `size ${size}`).toBe(GENERATION_RUNS_PAGE);
+      expect([second.hasPrev, second.hasNext]).toEqual([size !== 'all', true]);
+    }
   });
 
   it('an address that names a run which is gone, or another tenant’s, opens the first page', async () => {
