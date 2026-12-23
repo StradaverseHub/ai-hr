@@ -264,7 +264,8 @@ describe('what the browser or the phone sends is not the claim', () => {
     for (const [name, value] of Object.entries({ workedDate: REST[0], dayType: 'rest_day', claimStart: '00:00', claimEnd: '23:59', fromTime: '00:00', toTime: '23:59', days: '1', hours: '24', employmentId: other.employmentId }))
       form.append(name, value);
     form.set('reason', 'Covered the stock take');
-    await expect(submitLeaveCreditRequestAction(form)).rejects.toMatchObject({ digest: expect.stringContaining('NEXT_REDIRECT;replace;/leave?toast=') });
+    // Sent, and told so. Which of the two screens the employee returns to is c507f512's rule, tested with it.
+    await expect(submitLeaveCreditRequestAction(form)).rejects.toMatchObject({ digest: expect.stringMatching(/^NEXT_REDIRECT;replace;\/leave(\/credit)?\?toast=/) });
     expect(await requestsOf(other)).toEqual([]);
     const [request] = await requestsOf(p);
     expect(request).toMatchObject({ status: 'pending', totalDays: '0.50', totalHours: '4.50' });
