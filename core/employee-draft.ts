@@ -1,5 +1,5 @@
 import {setTimeout as delay} from 'node:timers/promises';
-import {pgSqlState} from '../lib/db-error';
+import {pgErrorDetail,pgSqlState} from '../lib/db-error';
 import {boundNativeOutcomeTransactionTx} from './module-native-outcome-bounds';
 import {lockAccessConfigurationTx,lockAccessConfigurationWriteTx,tryLockAccessConfigurationTx} from './access-configuration-lock';
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
@@ -63,6 +63,7 @@ import {
   updatePerson,
 } from './org';
 import { isModuleEnabled } from './entitlements';
+import { applyHiringTemplateTx, HiringTemplateError, recordHiringTemplateUseTx } from './hiring-templates';
 import { bankTransferLacksBank, isPaymentMethod } from '../lib/payment-methods';
 // r393 (685d2380 step 3a) — the custom payment holder rule and its typed refusal are CLIENT-SAFE lib code
 // (the pack's `setBank` re-exports the same class), so this file judges a holder without reaching into
@@ -440,6 +441,8 @@ export type EmployeeDraftDetail = {
   /** The held Employee ID. THE AUTHORITY on which ID this draft owns — `data.profile.employeeCode` is
    *  only a mirror of it, kept so the form can render the value without a second prop. */
   reservedEmployeeCode: string | null;
+  /** Board 85115f2d — the template that filled this draft in: its name on that day, and the fields it could not fill. */
+  hiringTemplate: { name: string; unfilled: string[] } | null;
 };
 
 export function getEmployeeDraft(ctx: SessionContext, id: string): Promise<EmployeeDraftDetail | null> {
@@ -451,6 +454,8 @@ export function getEmployeeDraft(ctx: SessionContext, id: string): Promise<Emplo
         currentStep: employeeDraft.currentStep,
         companyId: employeeDraft.companyId,
         reservedEmployeeCode: employeeDraft.reservedEmployeeCode,
+        hiringTemplateName: employeeDraft.hiringTemplateName,
+        hiringTemplateUnfilled: employeeDraft.hiringTemplateUnfilled,
       })
       .from(employeeDraft)
       .where(eq(employeeDraft.id, id))
@@ -462,6 +467,7 @@ export function getEmployeeDraft(ctx: SessionContext, id: string): Promise<Emplo
           currentStep: row.currentStep,
           companyId: row.companyId,
           reservedEmployeeCode: row.reservedEmployeeCode,
+          hiringTemplate: row.hiringTemplateName === null ? null : { name: row.hiringTemplateName, unfilled: row.hiringTemplateUnfilled ?? [] },
         }
       : null;
   });
@@ -626,6 +632,8 @@ export async function createEmployeeDraftWithReservedCode(
     primaryEmail: string;
     employeeIdMode?: string;
     employeeCode?: string;
+    /** Board 85115f2d — the Hiring Default Template to fill the draft in from. Absent: exactly the path without templates. */
+    hiringTemplateId?: string;
   },
 ): Promise<{ id: string; employeeCode: string }> {
   assertAdmin(ctx);
@@ -633,7 +641,7 @@ export async function createEmployeeDraftWithReservedCode(
   if (!companyId) throw new Error('Cannot create the employee record yet: company');
 
   const rule = await employeeIdRuleFor(ctx, companyId);
-  const data: EmployeeDraftData = {
+  let data: EmployeeDraftData = {
     profile: {
       fullName: str(p.fullName),
       primaryEmail: str(p.primaryEmail),
@@ -667,6 +675,10 @@ export async function createEmployeeDraftWithReservedCode(
     // counter row lock, so two creates never take the same number, and employee_draft_reserved_code_uq remains.
     await lockAccessConfigurationTx(tx,ctx.tenantId);
     await assertWorkforceCompanyTx(tx,ctx,companyId,'maintain');
+    // Board 85115f2d — the template is judged and copied here, BEFORE a number is taken: a refused one leaves the
+    // counter alone. What HR typed on this form is laid over the template's values.
+    const template = p.hiringTemplateId ? await applyHiringTemplateTx(tx, ctx, { templateId: p.hiringTemplateId, companyId, typed: data }) : null;
+    if (template) data = template.data;
     let code: string;
     let configId: string | null = null;
     let number: number | null = null;
@@ -742,12 +754,15 @@ export async function createEmployeeDraftWithReservedCode(
           reservedAt: new Date(),
           reservedConfigId: configId,
           reservedNumber: number,
+          ...(template ? { hiringTemplateId: template.id, hiringTemplateName: template.name, hiringTemplateUnfilled: template.unfilled } : {}),
         })
         .returning({ id: employeeDraft.id });
     } catch (e) {
       if (isReservedCodeUniqueViolation(e)) {
         throw new Error(`Employee ID "${code}" is reserved by a draft employee record`);
       }
+      // The template was deleted while this ran: the whole create rolls back, the Employee ID with it.
+      if (template && pgSqlState(e) === '23503' && pgErrorDetail(e).constraint === 'employee_draft_hiring_template_fk') throw new HiringTemplateError('not_found');
       throw e;
     }
 
@@ -759,8 +774,9 @@ export async function createEmployeeDraftWithReservedCode(
       actor: actorOf(ctx),
       // The reserved code IS on the audit trail, unlike the rest of the payload: an Employee ID that
       // exists but belongs to nobody yet is exactly the thing somebody will later have to account for.
-      payload: { companyId, reservedEmployeeCode: code, mode: decision.mode, hasLabel: true },
+      payload: { companyId, reservedEmployeeCode: code, mode: decision.mode, hasLabel: true, ...(template ? { templateId: template.id } : {}) },
     });
+    if (template) await recordHiringTemplateUseTx(tx, ctx, { templateId: template.id, companyId, draftId: row.id });
     await onboardingSyncDraftTx(ctx,tx,row.id,'save');
     return { id: row.id, employeeCode: code };
   });
