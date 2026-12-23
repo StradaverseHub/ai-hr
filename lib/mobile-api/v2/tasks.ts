@@ -129,6 +129,10 @@ export const LeaveTaskDetailV2 = z.object({
   expected: leaveExpected,
   /** Null when the caller has no team access (the field is absent from their view, not empty). */
   teamCover: TeamCoverV2.nullable(),
+  /** The employee's company, for an approver outside their reporting line. Optional for older servers. */
+  company: name.nullable().optional(),
+  /** True when a document is attached that this approver does not open: HR checks it. Optional for older servers. */
+  documentWithHr: z.boolean().optional(),
 });
 export const LeaveCancellationTaskDetailV2 = z.object({
   kind: z.literal('leaveCancellation'), ...common,
@@ -139,6 +143,8 @@ export const LeaveCancellationTaskDetailV2 = z.object({
   requestedDays: z.number(),
   employeeReason: z.string().max(2000).nullable(),
   expected: leaveExpected,
+  /** As on a leave request. Optional for older servers. */
+  company: name.nullable().optional(),
 });
 export const AttendanceTaskDetailV2 = z.object({
   kind: z.literal('attendance'), ...common,

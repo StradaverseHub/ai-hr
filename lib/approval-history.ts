@@ -75,8 +75,9 @@ export function actionKeyOf(eventType: string, payload: unknown): ApprovalHistor
   // daa76ed4: a system move to the next level after the escalation period — never an approval.
   if(eventType==='attendance-workflow.stage.escalated')return 'escalated';
   if(eventType==='attendance-workflow.stage.decided'||eventType==='attendance-workflow.participant.decided')return (payload as {decision?:string}|null)?.decision==='rejected'?'rejected':'stepApproved';
-  if (eventType === 'leave-request.step.approved') return 'stepApproved';
-  if (eventType === 'leave-request.date.decided') return 'perDayDecision';
+  if (eventType === 'leave-request.step.approved' || eventType === 'leave-cancellation.step.approved') return 'stepApproved';
+  // 10420: a reduced row says its own date, so it can say what was decided on it.
+  if (eventType === 'leave-request.date.decided') return leaveDatesOf(payload) ? ((payload as { decision?: string }).decision === 'rejected' ? 'rejected' : 'approved') : 'perDayDecision';
   if (eventType === 'employment-review.decided') {
     const d = (payload as { decision?: string } | null)?.decision;
     if (d === 'extend') return 'extended';
@@ -99,6 +100,9 @@ export type ApprovalHistoryItem = {
   /** 60c7dca0 — how a leave decision was taken, when the decision recorded it (absent on older rows). With
    *  `onBehalfOfName` it reads "{name} (Approve on Behalf)", "HR, for {name}" or "Stand-in for {name}". */
   actingMode?: LeaveDecisionActingMode;
+  /** 10420 — the leave dates, on the viewer's own decision for an employee outside their reporting line. The database
+   *  sends that row with the name, these dates and the decision only. Absent on every other row. */
+  leaveDates?: LeaveDates;
   /** ISO timestamp (serializable across the RSC boundary). */
   occurredAt: string;
 };
@@ -111,6 +115,22 @@ const ACTING_MODES: readonly LeaveDecisionActingMode[] = ['assigned', 'delegate'
 export function actingModeOf(payload: unknown): LeaveDecisionActingMode | null {
   const mode = payload && typeof payload === 'object' ? (payload as { actingMode?: unknown }).actingMode : undefined;
   return typeof mode === 'string' && (ACTING_MODES as readonly string[]).includes(mode) ? (mode as LeaveDecisionActingMode) : null;
+}
+
+export type LeaveDates = { startDate: string; endDate: string };
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** 10420 — the leave dates a reduced decision row carries, or null. */
+export function leaveDatesOf(payload: unknown): LeaveDates | null {
+  const dates = payload && typeof payload === 'object' ? (payload as { leaveDates?: unknown }).leaveDates : undefined;
+  if (!dates || typeof dates !== 'object') return null;
+  const { startDate, endDate } = dates as Record<string, unknown>;
+  return typeof startDate === 'string' && typeof endDate === 'string' && DAY.test(startDate) && DAY.test(endDate) ? { startDate, endDate } : null;
+}
+/** "14–18 January 2027", in the reader's language. */
+export function formatLeaveDates(dates: LeaveDates, locale: string): string {
+  const at = (day: string) => new Date(`${day}T00:00:00Z`);
+  return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .formatRange(at(dates.startDate), at(dates.endDate));
 }
 
 /** The structural input shape (what listApprovalHistory returns) — kept structural so this module
@@ -129,7 +149,7 @@ type RawApprovalHistoryRow = {
 
 export function shapeApprovalHistoryItems(rows: RawApprovalHistoryRow[]): ApprovalHistoryItem[] {
   return rows.map((r) => {
-    const actingMode = actingModeOf(r.payload);
+    const actingMode = actingModeOf(r.payload), leaveDates = leaveDatesOf(r.payload);
     return {
     id: r.id,
     moduleKey: moduleOfAggregate[r.aggregateType] ?? 'leave',
@@ -141,6 +161,7 @@ export function shapeApprovalHistoryItems(rows: RawApprovalHistoryRow[]): Approv
     isAuto: r.isAuto,
     onBehalfOfName: r.onBehalfOfName,
     ...(actingMode ? { actingMode } : {}),
+    ...(leaveDates ? { leaveDates } : {}),
     occurredAt: r.occurredAt.toISOString(),
     };
   });

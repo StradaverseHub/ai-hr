@@ -9073,6 +9073,20 @@
       "when": 1795495010410,
       "tag": "10410_leave_half_day_both_edges",
       "breakpoints": true
+    },
+    {
+      "idx": 13820,
+      "version": "7",
+      "when": 1795495010420,
+      "tag": "10420_leave_approver_turn_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 13830,
+      "version": "7",
+      "when": 1795495010430,
+      "tag": "10430_leave_stand_in_final_decision",
+      "breakpoints": true
     }
   ]
 }

@@ -944,7 +944,11 @@ export const businessUnit = pgTable(
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index('business_unit_company_idx').on(t.companyId)],
+  (t) => [
+    index('business_unit_company_idx').on(t.companyId),
+    // Migration 10420: the units an employment heads (who a Business Unit Head level waits for).
+    index('business_unit_head_idx').on(t.headEmploymentId).where(sql`${t.headEmploymentId} IS NOT NULL`),
+  ],
 );
 
 export const department = pgTable(
@@ -972,7 +976,12 @@ export const department = pgTable(
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index('department_company_idx').on(t.companyId)],
+  (t) => [
+    index('department_company_idx').on(t.companyId),
+    // Migration 10420: the departments an employment heads, and a business unit's departments.
+    index('department_head_idx').on(t.headEmploymentId).where(sql`${t.headEmploymentId} IS NOT NULL`),
+    index('department_business_unit_idx').on(t.businessUnitId).where(sql`${t.businessUnitId} IS NOT NULL`),
+  ],
 );
 
 export const costCenter = pgTable(
@@ -2799,6 +2808,8 @@ export const leaveRequest = pgTable(
   },
   (t) => [
     index('leave_request_employment_idx').on(t.employmentId),
+    // Migration 10420: an employee's pending requests, for an approver who answers for them through a relationship.
+    index('leave_request_pending_employment_idx').on(t.employmentId).where(sql`${t.status}='pending'`),
     foreignKey({
       name: 'leave_request_leave_reason_fk',
       columns: [t.leaveReasonId, t.tenantId],
@@ -3011,7 +3022,12 @@ export const leaveApprovalStep = pgTable(
     onBehalfOfEmploymentId: uuid('on_behalf_of_employment_id').references(() => employment.id),
     decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
-  (t) => [index('leave_approval_step_request_idx').on(t.leaveRequestId, t.stepIndex)],
+  (t) => [
+    index('leave_approval_step_request_idx').on(t.leaveRequestId, t.stepIndex),
+    // Migration 10420: the pending steps that name an employment, as the step's approver or as one of its alternates.
+    index('leave_approval_step_pending_approver_idx').on(t.approverEmploymentId).where(sql`${t.status}='pending' AND ${t.approverEmploymentId} IS NOT NULL`),
+    index('leave_approval_step_pending_alternates_idx').using('gin', t.approverAlternates.op('jsonb_path_ops')).where(sql`${t.status}='pending' AND ${t.approverAlternates} IS NOT NULL`),
+  ],
 );
 
 // Partial Leave Cancellation (ADR-0065): an employee-initiated request to give back a SUBSET of the dates
@@ -3044,7 +3060,11 @@ export const leaveCancellationRequest = pgTable(
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index('leave_cancellation_request_request_idx').on(t.leaveRequestId)],
+  (t) => [
+    index('leave_cancellation_request_request_idx').on(t.leaveRequestId),
+    // Migration 10420: as on leave_request.
+    index('leave_cancellation_request_pending_employment_idx').on(t.employmentId).where(sql`${t.status}='pending'`),
+  ],
 );
 
 // r301 (board 83511d3b, migration 0471) — a cancellation's OWN copy of the approval chain. Mirrors
@@ -3072,7 +3092,12 @@ export const leaveCancellationStep = pgTable(
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('leave_cancellation_step_request_idx').on(t.cancellationRequestId, t.stepIndex)],
+  (t) => [
+    uniqueIndex('leave_cancellation_step_request_idx').on(t.cancellationRequestId, t.stepIndex),
+    // Migration 10420: as on leave_approval_step.
+    index('leave_cancellation_step_pending_approver_idx').on(t.approverEmploymentId).where(sql`${t.status}='pending' AND ${t.approverEmploymentId} IS NOT NULL`),
+    index('leave_cancellation_step_pending_alternates_idx').using('gin', t.approverAlternates.op('jsonb_path_ops')).where(sql`${t.status}='pending' AND ${t.approverAlternates} IS NOT NULL`),
+  ],
 );
 
 // Wave 2 (ADR-0039 2B-2 + ADR-0071): the configurable approval chain, now a SCOPED RULE MATRIX. `levels` is

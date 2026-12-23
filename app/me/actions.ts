@@ -94,6 +94,8 @@ import { addResignationAttachment, submitResignation, withdrawResignation } from
 import { LeaveBalanceFrozenError } from '@/core/leave-encashment';
 // 6aee1d91 — the read AFTER an insufficient-balance refusal, through the pack facade (ADR-0080 D9).
 import { entitlementCoverageFor } from '@/packs/leave/service';
+// 10420 — the neutral refusal an approver outside the reporting line reads.
+import { LeaveOutsideApproverReviewError } from '@/packs/leave/service';
 // f03e1456 — the leave reason refusals of the edit form.
 import { LeaveReasonNotListedError, LeaveReasonUnavailableError } from '@/packs/leave/service';
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
@@ -350,6 +352,8 @@ export async function localizeLeaveError(
     return payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed');
   }
   const t = await getTranslations('leave.errors');
+  // 10420: an approver outside the reporting line is not told why; HR, who may see the reason, checks the request.
+  if (e instanceof LeaveOutsideApproverReviewError) return t('outsideApproverReview');
   const name = typeName ?? '';
   if (e instanceof LeaveDocumentRequiredError) {
     return e.afterDays != null

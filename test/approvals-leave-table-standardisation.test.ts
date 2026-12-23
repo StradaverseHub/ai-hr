@@ -196,7 +196,8 @@ describe('33bf1a2d — the Attachment column costs no extra query', () => {
     // added for the attachment column.
     const perRowAwaits = [...approvals.matchAll(/pendingLeave\.map\(async/g)];
     expect(perRowAwaits, 'no per-row async map may be added for the attachment column').toHaveLength(0);
-    expect(approvals).toContain('leaveRequestDateBreakdowns(s, pendingLeave.map((r) => r.id))');
+    // UPDATED BY 10420: a request that waits for an outside approver arrives with its dates, so only the listed rows ask.
+    expect(approvals).toContain('leaveRequestDateBreakdowns(s, listedLeave.map((r) => r.id))');
   });
 
   it('the icon links at the existing RLS-scoped attachment route, opened in a new tab', () => {
@@ -257,7 +258,8 @@ describe('33bf1a2d r80 — the Days column shows JUST the days', () => {
     // what the flat and paginated reads return), and the approver reaches it from the same row: the
     // employee name links to the personnel record, whose leave summary carries the balance.
     expect(read('core/read.ts')).toContain('applicantBalance: sql<string>');
-    expect(approvalsLeaveSection()).toContain('href={`/personnel/${r.employmentId}`}');
+    // 10420: no profile link for an approver outside the reporting line.
+    expect(approvalsLeaveSection()).toContain('href={r.outsideCompany ? undefined : `/personnel/${r.employmentId}`}');
     expect(read('app/personnel/[employmentId]/page.tsx')).toContain('leaveSummary.days');
   });
 });
@@ -290,7 +292,7 @@ describe('33bf1a2d r80 — the leave CANCELLATION queue uses the SAME cells', ()
     // typeCode drives the colour palette (styleFor); passing the NAME would silently fall back to the
     // default chip for every row. employmentId is what /personnel is keyed by — personId would 404.
     expect(section).toContain('typeCode={c.typeCode}');
-    expect(section).toContain('href={`/personnel/${c.employmentId}`}');
+    expect(section).toContain('href={c.outsideCompany ? undefined : `/personnel/${c.employmentId}`}');
     expect(section).toContain('days={c.requestedDays}');
   });
 
@@ -316,7 +318,8 @@ describe('33bf1a2d r80 — the leave CANCELLATION queue uses the SAME cells', ()
     expect(section).toContain('action={decideLeaveCancellationAction}');
     expect(section).toContain('<BulkRowCheckbox id={c.id} type="leaveCancellation" />');
     // The self-approval ban is upstream of the table and stays there.
-    expect(approvals).toContain('const pendingCancellations = leaveCancellations.filter((c) => !mine(c.personId))');
+    // UPDATED BY 10420: the rows of an outside approver are added after it; the database never returns the caller's own.
+    expect(approvals).toContain('...leaveCancellations.filter((c) => !mine(c.personId) && ');
   });
 });
 
@@ -358,14 +361,19 @@ describe('33bf1a2d — approval behaviour is unchanged (presentation only)', () 
     expect(read('app/approvals/leave-date-breakdown.tsx')).toContain('decideLeaveDatesAction');
   });
 
-  it('who may act on a row is decided exactly as before', () => {
-    const section = approvalsLeaveSection();
-    expect(section, 'the viewer\'s own request stays non-actionable').toContain('mine(r.personId)');
-    expect(section, 'a non-manager step still gates a plain manager out').toContain(
-      "r.currentStepKind !== 'direct_manager' && !admin",
-    );
-    // The bulk-selection eligibility rule is untouched.
-    expect(approvals).toContain('const leaveBulkActionable');
+  it('who may act on a row is the owner\'s answer to whose turn it is, never the kind of its step', () => {
+    // Replaced on purpose (named leave approvers, 22 December 2026). The page used to hide the buttons for every step
+    // that was not a Direct Superior's, so a named person or a head who could see the request had no way to decide it
+    // on the web, while the phone let them. Behaviour: test/approvals-page-decide-controls.test.ts.
+    const leave = approvalsLeaveSection(), cancellation = approvalsCancellationSection();
+    expect(leave, 'the viewer\'s own request stays non-actionable').toContain('mine(r.personId)');
+    expect(leave).toContain('!decidesLeave(r.id) ? (');
+    expect(cancellation).toContain('!decidesCancellation(c.id) ? (');
+    for (const section of [leave, cancellation]) expect(section, 'no step kind decides who may act').not.toMatch(/StepKind\s*(!==|===)|STEP_KINDS/);
+    // Bulk selection offers exactly the rows that show the single control.
+    expect(approvals).toContain('!mine(r.personId) && decidesLeave(r.id) && (breakdowns.get(r.id)?.length ?? 0) === 0;');
+    expect(approvals).toContain('sortedCancellations.filter((c) => decidesCancellation(c.id)).map(');
+    expect(approvals).toContain('approvalsLeaveTurn(s, { decisions: manager && !admin && !focus');
   });
 
   it('pages Claims detail separately from queue-wide bulk selection and keeps Leave unpaged', () => {
