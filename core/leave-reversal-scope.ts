@@ -9,6 +9,10 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 
+/** Whether this session administers every company, so nothing is hidden from it. One answer for a whole statement. */
+export const ADMINISTERS_EVERY_COMPANY = sql<boolean>`exists(select 1 from app.current_grants() g
+    where g.role in ('hr_admin', 'super_admin') and g.company_id is null)`;
+
 /**
  * True when some of the `written` ledger rows are hidden from this session, which could read only `readable` of them.
  * `written` is the count the action recorded when it was made: rows, not people targeted or lines in a file.
@@ -18,7 +22,6 @@ import type { Tx } from '../db/client';
  */
 export async function hiddenFromReversalTx(tx: Tx, readable: number, written: number): Promise<boolean> {
   if (readable >= written) return false;
-  const rows = await tx.execute<{ every: boolean }>(sql`select exists(select 1 from app.current_grants() g
-    where g.role in ('hr_admin', 'super_admin') and g.company_id is null) as every`);
+  const rows = await tx.execute<{ every: boolean }>(sql`select ${ADMINISTERS_EVERY_COMPANY} as every`);
   return rows[0]?.every !== true;
 }
