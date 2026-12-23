@@ -2586,6 +2586,9 @@ const leaveRequestSelection = {
   // 60c7dca0 (migration 10140): who filed it on the employee's behalf (Request on Behalf); NULL when the employee did.
   // Shown to approvers beside the request ("Submitted on behalf by …"). Same correlated shape as decidedByName.
   submittedByName: sql<string | null>`(select p.full_name from employment se join person p on p.id = se.person_id where se.id = leave_request.submitted_by_employment_id)`,
+  // c507f512 (migration 10580) — the rejected or cancelled application this one was resubmitted from; NULL otherwise.
+  // The id only: how the earlier one ended is read separately, under the reader's own access (leaveResubmissionNotes).
+  resubmittedFromId: leaveRequest.resubmittedFromId,
   // Employee Leave Record (feedback 953be4b0): WHEN the request reached its final decision — the
   // "Final Approval Date" column. Stamped alongside decided_by, so a row that has a decider has a date;
   // NULL while pending. In the SHARED projection so the flat and paginated reads agree.

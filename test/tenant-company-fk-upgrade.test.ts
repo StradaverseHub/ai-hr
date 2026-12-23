@@ -2205,6 +2205,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.leave_request_turn_targets(uuid)',app:false},
    {fn:'app.leave_cancellation_turn_targets(uuid)',app:false},
    {fn:'app.open_leave_stand_in_decision(text,uuid)',app:true},
+   // 10580 (board c507f512 stage 2): the trigger that keeps a resubmission's link as it was written. Nobody calls it.
+   {fn:'app.leave_request_resubmission_fixed()',app:false},
    // 10360 (board 0bf0b3f9 D3): the persons of the tenant that have an employment, read once per statement by person_rls and
    // employee_statutory_my_rls for a company-scoped HR administrator; evaluated under every role reading either table.
    {fn:'app.employed_person_ids()',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},

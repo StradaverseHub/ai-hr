@@ -147,6 +147,10 @@ const BOUNDARIES = [
   // runs inside). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
   'core/leave-outside-approver',
+  // c507f512 — Edit & Resubmit: whether an own application may be resubmitted, the form's read and the submission, which
+  // calls core/leave.ts requestLeave. In BOTH lists for the reason every note above gives. No allowlist entry: outside
+  // callers reach it through packs/leave/service.
+  'core/leave-resubmission',
   // a32e894e Stage 2 — carry forward per entitlement table: the pure switch (leave-table-carry) and its service
   // (table-carry: comparison, confirmation). BOTH lists, no allowlist entry, for the reason the notes above give.
   'core/leave-table-carry',
@@ -191,6 +195,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
+  'core/leave-resubmission.ts', // c507f512 — see the BOUNDARIES note above
   'core/leave-table-carry.ts', // a32e894e — see the BOUNDARIES note above
   'core/table-carry.ts', // a32e894e — see the BOUNDARIES note above
   'core/leave-unpaid-pay-item.ts', // a32e894e Stage 3 — see the BOUNDARIES note above

@@ -528,6 +528,17 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'The same reads inside a transaction or a statement their caller already holds (migration 10420), and the shaping of the '
   +'row they return: no tool call can run them on their own.',
   names:['outsideLeaveCancellationTx','outsideLeaveFromJson','outsideLeaveRequestTx','outsideLeaveWaitingJsonSql']},
+ {reason:'Edit & Resubmit (board c507f512 stage 2): the employee opens a rejected or cancelled application of their own on Leave '
+  +'Request, changes it and sends it as a new one; the server actions are backlog:confirm in lib/ai/agent-capability-inventory.ts. '
+  +'The apply tool stays as it is and cannot name an earlier application. leaveResubmissionNotes is the line an approver reads '
+  +'beside such an application on the approvals screen. A contract for any of them is the owner\'s decision, not the build\'s. '
+  +'Classified by the c507f512 stage 2 build (23 December 2026).',
+  names:['leaveResubmissionForm','leaveResubmissionNotes','resubmitLeave']},
+ {reason:'Composition variants of Edit & Resubmit (board c507f512 stage 2): the facts behind the button, and whether an earlier '
+  +'start date would be refused today, read inside the transaction their caller already holds.',
+  names:['leaveResubmissionFactsTx','leaveStartDateRefusalTx']},
+ {reason:'Pure rule of Edit & Resubmit (board c507f512 stage 2) over facts its caller already holds: it reads nothing by itself.',
+  names:['leaveResubmissionRefusal']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});
