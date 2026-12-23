@@ -36,6 +36,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { observeStatements } from './helpers/statement-observer';
 import { resolveEntitlementsTx } from '../core/entitlements';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
@@ -47,6 +48,7 @@ import {
   requestAttendanceCorrection,
 } from '../core/attendance';
 import { ALL_ROW_CEILING, DEFAULT_PAGE_SIZE } from '../lib/pagination';
+import { dayAfterSelfOvertimeRange, resolveSelfOvertimeRange } from '../lib/self-overtime-window';
 import type { SessionContext } from '../db/client';
 
 const root = (p: string) => path.resolve(__dirname, '..', p);
@@ -245,14 +247,47 @@ describe('B · the list read: filters, sort and the page window', () => {
     expect((await myOvertimePlans(a, employmentId, { sort: 'submitted', dir: 'asc' })).map((p) => p.attendanceDate)).toEqual([D(1), D(2), D(3)]);
   });
 
-  it('the window is open at the top by default, because overtime is filed BEFORE the day', async () => {
+  it('a window without a To stays open, and one with a To closes', async () => {
     const { a, employmentId } = await hire();
     await filePlan(a, employmentId, D(28), 60, 'next month, already planned');
 
-    // `from` with no `to` — the screen's default preset. A closed three-month window would hide exactly
-    // the plan this screen exists to file in advance.
+    // 9f7e15ef: this open window was the default until the page got a To date. It is now what an emptied To
+    // means, and what the closed default leaves out is said on screen (test/self-overtime-window.test.ts, and
+    // the later-applications count below).
     expect(await myOvertimePlans(a, employmentId, { from: '2027-03-01' })).toHaveLength(1);
     expect(await myOvertimePlans(a, employmentId, { from: '2027-03-01', to: '2027-06-01' })).toHaveLength(0);
+  });
+
+  it('9f7e15ef — one count says how many applications lie after To, and up to which date', async () => {
+    // The approved plan's example: on 22 Dec 2026 the page shows 1 Sep to 31 Dec 2026, and the employee has
+    // applied for 4 to 8 January 2027.
+    const { a, employmentId, personId } = await hire();
+    const other = await hire();
+    const today = '2026-12-22';
+    const { range } = resolveSelfOvertimeRange({}, today);
+    expect(range).toEqual({ from: '2026-09-01', to: '2026-12-31' });
+    const january = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'];
+    const filed: string[] = [];
+    for (const date of january) filed.push((await filePlan(a, employmentId, date, 60, `Stock count ${date}`)).correctionId);
+    await filePlan(a, employmentId, '2026-12-31', 60, 'Inside the range');
+    // Another employee's later application is not this employee's.
+    await filePlan(a, other.employmentId, '2027-01-20', 60, 'Somebody else');
+    // A withdrawn one is still an application the list can show, so it is counted with the rest.
+    await cancelPlannedOvertime(await employeeCtx(personId), { correctionId: filed.at(-1)!, today });
+
+    const dayAfter = dayAfterSelfOvertimeRange(range, today);
+    expect(dayAfter).toBe('2027-01-01');
+    const measured = await observeStatements(() => myOvertimePlanCounts(a, employmentId, { from: dayAfter! }));
+    const later = measured.result;
+    expect(later.reduce((n, c) => n + c.count, 0)).toBe(5);
+    expect(at(later, 'pending')).toMatchObject({ count: 4, latestDate: '2027-01-07' });
+    expect(at(later, 'cancelled')).toMatchObject({ count: 1, latestDate: '2027-01-08' });
+    // It is one statement whatever the number of applications, on the page that already counts its chips.
+    expect(measured.statements.filter((s) => /attendance_correction/.test(s.sql))).toHaveLength(1);
+
+    // What the line offers: To moves to the latest of those dates, and all of them are then in the list.
+    const shown = await myOvertimePlans(a, employmentId, { from: range.from, to: '2027-01-08' });
+    expect(shown.map((p) => p.attendanceDate)).toEqual([...january].reverse().concat('2026-12-31'));
   });
 
   it('the row ceiling is the pager’s "All" ceiling, so "All" cannot be a silent partial list', async () => {
@@ -372,10 +407,31 @@ describe('C · the screen: what the approved plan changed, and what it deliberat
     expect(flat(LIST)).toContain('statusLabel(p.status, t, true)');
   });
 
-  it('the default date window is open at the top, and no page size is invented', () => {
-    expect(LIST, 'the default preset has no upper bound — see the header').toContain(
-      "recent: { from: start.toISOString().slice(0, 10), to: undefined },",
-    );
+  it('9f7e15ef — From and To are always on screen, and what lies after To is said', () => {
+    const src = flat(LIST);
+    // This used to pin the open "Last 3 months and upcoming" preset. The range now has one owner, the pure
+    // helper test/self-overtime-window.test.ts covers, and the page only passes it today's Malaysian date.
+    expect(src).toContain('const today = todayInKualaLumpur();');
+    expect(src).toContain('resolveSelfOvertimeRange(sp, today)');
+    expect(src).not.toContain('otPresetRecent');
+    expect(src).toContain('type="date" name="from" defaultValue={dateWindow.from');
+    expect(src).toContain('type="date" name="to" defaultValue={dateWindow.to');
+    expect(src, 'neither date depends on a chosen preset').not.toMatch(/preset === 'custom' &&/);
+    // One count, on the two list views only, and only when To is today or later (dayAfterSelfOvertimeRange).
+    expect(src).toContain('const dayAfterWindow = isCalendar ? null : dayAfterSelfOvertimeRange(dateWindow, today);');
+    expect(src).toContain('dayAfterWindow ? myOvertimePlanCounts(s, me.employmentId, { from: dayAfterWindow }) : Promise.resolve([]),');
+    expect(src).toContain('<LaterApplications to={dateWindow.to} counts={laterCounts}');
+  });
+
+  it('D1 — the two shortcuts live in one file of their own and are used once', () => {
+    expect(LIST.match(/<RangeShortcuts\b/g)).toHaveLength(1);
+    const shortcuts = code(read('app/attendance/plan-ot/range-shortcuts.tsx'));
+    expect(shortcuts).toContain("t('otPresetThisMonth')");
+    expect(shortcuts).toContain("t('otPresetLastMonth')");
+    expect(code(LIST)).not.toMatch(/otPresetThisMonth|otPresetLastMonth/);
+  });
+
+  it('no page size is invented', () => {
     // The ticket asked for 20 rows a page. `lib/pagination.ts` is a product-wide contract offering
     // 25/50/100/200 and starting at 25, the reporter was told so in the approved plan, and this screen
     // must not be the one list in the product that behaves differently.

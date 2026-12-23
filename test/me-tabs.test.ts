@@ -55,7 +55,8 @@ const REQUESTS_PAGE = fs.readFileSync(
 // 1e9145d4 — overtime's new home. Read here so the assertion below can prove the form did not vanish
 // when it left the Attendance Request screen, only moved.
 const PLAN_OT_APPLY_PAGE = fs.readFileSync(
-  path.resolve(__dirname, '../app/attendance/plan-ot/apply/page.tsx'),
+  // 9f7e15ef — the form is a panel both Self Overtime and /attendance/plan-ot/apply draw.
+  path.resolve(__dirname, '../app/attendance/plan-ot/apply/apply-panel.tsx'),
   'utf8',
 );
 // c6bb5f5a — the three screens the shared My Attendance page was split into. Each is read for the same
@@ -245,7 +246,7 @@ describe('/me → /attendance/requests: the request forms moved, they did not di
     // travel form would plausibly land.
     for (const [name, src] of [
       ['app/attendance/requests/page.tsx', REQUESTS_PAGE],
-      ['app/attendance/plan-ot/apply/page.tsx', PLAN_OT_APPLY_PAGE],
+      ['app/attendance/plan-ot/apply/apply-panel.tsx', PLAN_OT_APPLY_PAGE],
       ['app/attendance/request-status/page.tsx', REQUEST_STATUS_SRC],
     ] as const) {
       expect(src.includes('myRequestTravel'), `${name} must not have picked up the removed travel form`).toBe(
@@ -257,7 +258,7 @@ describe('/me → /attendance/requests: the request forms moved, they did not di
   it('overtime moved on to Plan OT — the form is bound there, and only there', () => {
     expect(
       PLAN_OT_APPLY_PAGE.includes('action={myRequestOvertime}'),
-      'the overtime form must be bound on Apply OT Plan',
+      'the overtime form must be bound on the application panel',
     ).toBe(true);
     // Not left behind as a second copy: two overtime forms would drift, and the whole point of the move
     // is that overtime is filed in ONE place.

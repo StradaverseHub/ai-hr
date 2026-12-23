@@ -6,7 +6,8 @@ import { useTranslations } from 'next-intl';
 import { addDaysIso, isoWeekdayOf, monthDates } from '@/lib/roster-month';
 
 /**
- * ce5ded11 (r362) · THE MONTH CALENDAR the Plan OT screens pick a date on.
+ * ce5ded11 (r362) · THE MONTH CALENDAR of Self Overtime's Calendar view. Since 9f7e15ef the application form has a
+ * date field instead; a date here opens that form for the date.
  *
  * WHY IT IS NEW CODE. There was no month calendar in this repo and no calendar library: `grid-cols-7`
  * returned exactly one hit before this file, a hard-coded 31-cell picture inside the Mobile App Preview,
@@ -199,7 +200,6 @@ export function OtPlanCalendar({
             <Link
               key={iso}
               href={`${dayHrefBase}?date=${iso}${dayHrefSuffix}`}
-              scroll={false}
               data-otcal-date={iso}
               aria-current={isSelected ? 'date' : undefined}
               aria-label={[iso, kindLabel, cell?.noRosterEntry ? t('otCalNoRosterEntry') : null, planLabel]

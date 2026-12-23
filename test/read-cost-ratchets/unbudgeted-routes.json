@@ -839,8 +839,6 @@
  "app/attendance/on-behalf/approve/page.tsx",
  "app/attendance/on-behalf/request/page.tsx",
  "app/attendance/page.tsx",
- "app/attendance/plan-ot/apply/page.tsx",
- "app/attendance/plan-ot/page.tsx",
  "app/attendance/recompute/actions.ts#applyRecomputeAction",
  "app/attendance/recompute/actions.ts#previewRecomputeAction",
  "app/attendance/recompute/page.tsx",
