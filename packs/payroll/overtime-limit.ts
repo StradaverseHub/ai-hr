@@ -74,7 +74,7 @@ export async function applyOvertimeMonthlyLimitsTx(tx:Tx,ctx:SessionContext,batc
  });
  const rules=await overtimeMonthlyLimitRulesTx(tx,ctx,{companyId:batch.companyId,periods});
  if(!rules.size)return out;
- const governed=periods.filter(row=>rules.has(row.employmentId));
+ const governed=periods.filter(row=>rules.has(row.employmentId)),linesOf=Map.groupBy(lines,line=>line.employmentId);
  const counting=new Map(prepared.flatMap(row=>[...row.counting]));
  const unclassed=[...new Set(lines.filter(line=>rules.has(line.employmentId)&&counting.get(overtimeLineKey(line))!.dayClass===null).map(line=>line.sourceId))];
  const offDays=await offDayOvertimeSourcesTx(tx,ctx,{sourceIds:unclassed});
@@ -86,7 +86,7 @@ export async function applyOvertimeMonthlyLimitsTx(tx:Tx,ctx:SessionContext,batc
  const parts=new Map<string,{within:OvertimeMinutes;above:OvertimeMinutes;item:OvertimeExcessPayItem|undefined}>();
  for(const {employmentId,from} of governed){
   const {limit,revisionId,ruleId}=rules.get(employmentId)!,item=items.get(limit.excessPayItemId),posted=earlier.get(employmentId),window=windows.get(employmentId)!;
-  const own=lines.filter(line=>line.employmentId===employmentId),counted=own.filter(line=>classOf(line)==='normal').sort((a,b)=>{
+  const own=linesOf.get(employmentId)??[],counted=own.filter(line=>classOf(line)==='normal').sort((a,b)=>{
    const x=counting.get(overtimeLineKey(a))!,y=counting.get(overtimeLineKey(b))!;
    return compare(a.date,b.date)||compare(x.sourceDate,y.sourceDate)||x.sequence-y.sequence||x.index-y.index||compare(overtimeLineKey(a),overtimeLineKey(b));});
   const split=splitOvertimeAtMonthlyLimit({maximum:overtimeLimitMinutes(limit.maximumMinutes),earlier:posted?.minutes??NO_OVERTIME_MINUTES,

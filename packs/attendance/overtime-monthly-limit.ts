@@ -32,17 +32,23 @@ export async function hasOvertimeMonthlyLimitTx(tx:Tx,ctx:SessionContext,p:{comp
  *
  * The group of the first day is the one recorded with the attendance of the earliest recorded day in the period (an attested
  * day keeps it in its own context), as every other dated overtime rule reads it: the employee's current group says nothing
- * about an earlier day. Overtime that began the evening before the period and is the only record in it uses that evening. */
+ * about an earlier day. A rest day, off day or holiday without a shift of its own is recorded under the Standard group whatever
+ * the employee's shift says (scheduleGroupLookupFrom), so such a day is passed over for the next one. Overtime that began the
+ * evening before the period and is the only record in it uses that evening. */
 export async function overtimeMonthlyLimitRulesTx(tx:Tx,ctx:SessionContext,p:{companyId:string;periods:readonly OvertimeLimitPeriod[]}):Promise<Map<string,OvertimeMonthlyLimitRule>>{
  const out=new Map<string,OvertimeMonthlyLimitRule>();if(!p.periods.length)return out;
- // One indexed look-up per employee inside the statement: the first recorded day, never the whole period's records.
- const recorded=await tx.execute<{employmentId:string;ruleId:string|null}>(sql`select w.employment_id::text as "employmentId",case when inside.found then inside.rule_id else before.rule_id end as "ruleId"
+ // One indexed look-up per employee inside the statement: the first day that tells the group, never the whole period's records.
+ const group=sql`coalesce(a.calc_trace#>>'{schedule,ruleId}',a.attested_work_context#>>'{schedule,ruleId}')`;
+ const told=sql`${group} is not null and (${group} is distinct from (select id from standard)
+   or a.day_type='workday' and coalesce(a.calc_trace#>>'{schedule,source}',a.attested_work_context#>>'{schedule,source}','')<>'default-shift-rest')`;
+ const recorded=await tx.execute<{employmentId:string;ruleId:string|null}>(sql`with standard as materialized (select r.id::text as id from attendance_rule r where r.tenant_id=${ctx.tenantId}::uuid and r.is_default limit 1)
+  select w.employment_id::text as "employmentId",coalesce(inside.rule_id,before.rule_id) as "ruleId"
   from ${periodRows(p.periods)}
-  left join lateral (select true as found,coalesce(a.calc_trace#>>'{schedule,ruleId}',a.attested_work_context#>>'{schedule,ruleId}') as rule_id from attendance a
-    where a.tenant_id=${ctx.tenantId}::uuid and a.employment_id=w.employment_id and a.attendance_date between w.first_day and w.last_day and (a.calc_trace ? 'schedule' or a.attested_work_context ? 'schedule')
+  left join lateral (select ${group} as rule_id from attendance a
+    where a.tenant_id=${ctx.tenantId}::uuid and a.employment_id=w.employment_id and a.attendance_date between w.first_day and w.last_day and ${told}
     order by a.attendance_date limit 1) inside on true
-  left join lateral (select coalesce(a.calc_trace#>>'{schedule,ruleId}',a.attested_work_context#>>'{schedule,ruleId}') as rule_id from attendance a
-    where inside.found is null and a.tenant_id=${ctx.tenantId}::uuid and a.employment_id=w.employment_id and a.attendance_date between w.first_day-2 and w.first_day-1 and (a.calc_trace ? 'schedule' or a.attested_work_context ? 'schedule')
+  left join lateral (select ${group} as rule_id from attendance a
+    where inside.rule_id is null and a.tenant_id=${ctx.tenantId}::uuid and a.employment_id=w.employment_id and a.attendance_date between w.first_day-2 and w.first_day-1 and ${told}
     order by a.attendance_date desc limit 1) before on true`);
  const groupOf=new Map(Array.from(recorded,row=>[row.employmentId,row.ruleId]));
  const ruleIds=[...new Set([...groupOf.values()].filter((id):id is string=>!!id))];if(!ruleIds.length)return out;

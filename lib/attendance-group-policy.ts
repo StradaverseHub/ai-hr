@@ -26,7 +26,7 @@ export type AttendanceGroupPolicy={
   /** e51a0471 — Limitation of Overtime Work: how much working-day overtime one employee is paid at its own pay item in one
    * overtime cut-off period, and the pay item the time above it is paid under. Optional exactly like the backdate limit:
    * absent means off. It never changes a recorded minute or amount; Payroll reads it from the revision in force on the
-   * first day of the employee's cut-off period (core/payroll-overtime-limit.ts). */
+   * first day of the employee's cut-off period (packs/payroll/overtime-limit.ts). */
   monthlyLimit?:AttendancePolicyMonthlyLimit};
 };
 /** `maximumMinutes` is the limit in minutes. The setting is typed in hours with two decimals, so a tenth of a minute can

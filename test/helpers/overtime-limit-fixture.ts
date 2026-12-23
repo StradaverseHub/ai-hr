@@ -1,0 +1,82 @@
+/** Board e51a0471 — the shared fictional setup of the Limitation of Overtime Work tests: one Schedule Group on Auto whose
+ * setting may hold a monthly maximum, one Overtime Pattern with a range by the hour, a company with its own overtime cut-off
+ * period, and real clocks, transfers and payslips. The shift is 09:00 to 18:00 every day; time before and after it counts. */
+import {and,eq} from 'drizzle-orm';
+import {withTenant,type SessionContext} from '../../db/client';
+import * as s from '../../db/schema';
+import {setPayrollConfig} from '../../core/payroll-config';
+import {payItemLinesForBuckets,storedComponentLines} from '../../core/payslip-earning-lines';
+import {setStatutoryProfileMY} from '../../localization/my/statutory';
+import {addCalendarDays} from '../../lib/hr-date-calendar';
+import type {OvertimeSettingsRow} from '../../lib/overtime-pattern-settings';
+import {createBatch,transferOvertimePatternToPayroll} from '../../packs/payroll/service';
+import {readOvertimeCalculationTx} from '../../packs/attendance/service';
+import {owner} from '../harness';
+import {PLAIN_RULES,assignPattern,clock,insertRevision,rulesPattern,rulesWorker,scheduleGroup,versionTwo,type FixtureScope} from './overtime-rules-fixture';
+
+export const REASON='Fictional overtime limit day';
+/** One overtime cut-off period of a month: `on(0)` is its first day. */
+export type LimitWindow={from:string;to:string;period:string;on:(offset:number)=>string};
+const nextMonth=(month:string)=>{const [y,m]=month.split('-').map(Number);return m===12?`${y+1}-01`:`${y}-${String(m+1).padStart(2,'0')}`;};
+export const cutOffWindow=(from:string):LimitWindow=>{const period=nextMonth(from.slice(0,7)),on=(offset:number)=>addCalendarDays(from,offset);
+ return {from,to:addCalendarDays(period+from.slice(7),-1),period,on};};
+/** Gives the company an overtime cut-off period that starts two to five days from now, so that everything in it is saved ahead of
+ * it, and returns that period. It crosses a month end on every date but the 1st. */
+export async function openCutOffPeriod(f:FixtureScope,companyId=f.b.companyId):Promise<LimitWindow>{
+ const from=[2,3,4,5].map(f.day).find(date=>Number(date.slice(8))<=28)!;
+ await setPayrollConfig(f.ctx,{companyId,overtimeCutOffDay:Number(from.slice(8))});
+ return cutOffWindow(from);
+}
+export const byHour=(earningItemId:string):OvertimeSettingsRow=>({from:'0',to:'',rounding:'none',roundTo:'',unit:'hours',earningItemId,remark:''});
+export const limitOf=(hours:number,excessPayItemId:string)=>({monthlyLimit:{maximumMinutes:hours*60,excessPayItemId}});
+/** The setting as saved for a company that takes its rules from Overtime Patterns; without a limit it writes no key at all. */
+export function settingPolicy(limit?:ReturnType<typeof limitOf>){const policy=versionTwo();return {...policy,overtime:{...policy.overtime,...limit}};}
+export async function limitGroup(f:FixtureScope,p:{name:string;limit?:ReturnType<typeof limitOf>;companyId?:string}){
+ const ruleId=await scheduleGroup(f,p.name);
+ await insertRevision(f,{ruleId,ordinal:1,effectiveFrom:f.day(1),policy:settingPolicy(p.limit),...(p.companyId?{companyId:p.companyId}:{})});
+ return ruleId;
+}
+export function hourPattern(f:FixtureScope,p:{name:string;itemId:string;rows?:OvertimeSettingsRow[];dayHours?:string;companyIds?:string[]}){
+ return rulesPattern(f,{earningId:'',name:p.name,rules:{...PLAIN_RULES,beforeShift:true},ranges:{rows:p.rows??[byHour(p.itemId)],dayHours:p.dayHours??''},...(p.companyIds?{companyIds:p.companyIds}:{})});
+}
+export async function limitWorker(f:FixtureScope,p:{ruleId:string;versionId:string;name:string;companyId?:string;departmentId?:string;icNumber?:string}){
+ const employmentId=await rulesWorker(f,p.ruleId,p.name,{companyId:p.companyId,departmentId:p.departmentId});await assignPattern(f,p.versionId,[employmentId]);
+ const [row]=await owner.db.select({personId:s.employment.personId}).from(s.employment).where(eq(s.employment.id,employmentId));
+ await setStatutoryProfileMY(f.ctx,{personId:row.personId,icNumber:p.icNumber??'900101011234'});
+ return employmentId;
+}
+const clockText=(minutes:number)=>`${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}:00`;
+/** Clocks a day with exactly these minutes outside the shift: after 18:00 first, and before 09:00 once the evening is full at 23:45. */
+export async function overtimeDay(f:FixtureScope,employmentId:string,date:string,minutes:number){
+ const evening=Math.min(minutes,345),morning=minutes-evening;
+ await clock(f,employmentId,date,'in',clockText(540-morning));await clock(f,employmentId,date,'out',clockText(1080+evening));
+}
+/** The day as recorded, for a transfer and for comparing it before and after payroll. */
+export async function recordedDay(ctx:SessionContext,employmentId:string,date:string){
+ const read=await withTenant(ctx,tx=>readOvertimeCalculationTx(tx,ctx,{employmentId,date}));if(!read?.calculation)throw Error('Expected a recorded calculation on '+date);
+ return {id:read.calculation.id,revision:read.source.revision,minutes:read.calculation.payableNumerator+'/'+read.calculation.payableDenominator};
+}
+export const openRun=async(ctx:SessionContext,companyId:string,payPeriod:string)=>(await createBatch(ctx,{companyId,payPeriod})).batchId;
+export async function sendDays(ctx:SessionContext,batchId:string,employmentId:string,dates:readonly string[]){
+ for(const date of dates){const at=await recordedDay(ctx,employmentId,date);
+  await transferOvertimePatternToPayroll(ctx,{employmentId,date,expectedCalculationId:at.id,expectedSourceRevision:at.revision,batchId,reason:REASON});}
+}
+/** Clocks the days (offsets in the period, with their minutes) and sends them to the run. */
+export async function workAndSend(f:FixtureScope,batchId:string,employmentId:string,days:readonly (readonly [string,number])[]){
+ for(const [date,minutes] of days)await overtimeDay(f,employmentId,date,minutes);
+ await sendDays(f.ctx,batchId,employmentId,days.map(([date])=>date));
+}
+export async function payslipOf(batchId:string,employmentId:string){
+ const [row]=await owner.db.select().from(s.payslip).where(and(eq(s.payslip.batchId,batchId),eq(s.payslip.employmentId,employmentId)));if(!row)throw Error('Expected a payslip');
+ return row;
+}
+/** The overtime lines of a payslip as its screens and its file read them, added up per pay item: hours (or days) and ringgit. */
+export function overtimeItems(statutory:unknown){
+ const out:Record<string,{qty:number|null;unit:string|null;amount:string;lines:number}>={};
+ for(const line of payItemLinesForBuckets(storedComponentLines(statutory),['ot'])){
+  const known=out[line.code!],shown=line.detail??line.inputQuantity??null,cents=Math.round(Number(known?.amount??0)*100)+Math.round(line.amount*100);
+  const qty=!shown||known&&known.qty===null?null:Math.round(((known?.qty??0)+shown.qty)*100)/100;
+  out[line.code!]={qty,unit:shown?.unit??known?.unit??null,amount:(cents/100).toFixed(2),lines:(known?.lines??0)+1};
+ }
+ return out;
+}
