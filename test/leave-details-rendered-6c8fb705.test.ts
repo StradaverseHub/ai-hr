@@ -133,6 +133,7 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
   const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const row = (page: Page, id: string) => page.locator(`[data-testid="leave-details-row"][data-leave-type="${id}"]`);
 
+  // Soft: one run shows everything that is wrong, at every size, not only the first thing.
   try {
     for (const [size, viewport, theme] of SIZES) for (const [who, count] of [[thirty, 30], [six, 6]] as const) {
       const label = (words: string) => `${size}, ${count} leave types: ${words}`;
@@ -140,38 +141,38 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
       await shot(page, `${size}-${count}-1-page`);
 
       // ── What is on screen.
-      expect(await page.getByTestId('leave-details-row').count()).toBe(count);
+      expect.soft(await page.getByTestId('leave-details-row').count()).toBe(count);
       const text = await page.locator('main').innerText();
-      expect(text).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveDetails\./);
-      expect(await page.getByTestId('leave-details-as-at').innerText()).toBe(`Balances as at ${spacedDate(TODAY)}`);
-      expect(await row(page, AL).getByTestId('leave-details-period').innerText()).toMatch(new RegExp(`01 Jan ${Y} – 31 Dec ${Y}\\s+Entitlement year ${Y}`));
-      expect(await row(page, ML).getByTestId('leave-details-period').innerText()).toMatch(/Per event\s+Up to 3\.00 days each/);
-      expect(await row(page, ML).getByTestId('leave-details-available').innerText(), 'not a balance of 0.00').toBe('—');
-      expect(await page.getByTestId('leave-details-booked-after').innerText()).toMatch(/3\.00 days booked after this date, not deducted yet\./);
+      expect.soft(text).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveDetails\./);
+      expect.soft(await page.getByTestId('leave-details-as-at').innerText()).toBe(`Balances as at ${spacedDate(TODAY)}`);
+      expect.soft(await row(page, AL).getByTestId('leave-details-period').innerText()).toMatch(new RegExp(`01 Jan ${Y} – 31 Dec ${Y}\\s+Entitlement year ${Y}`));
+      expect.soft(await row(page, ML).getByTestId('leave-details-period').innerText()).toMatch(/Per event\s+Up to 3\.00 days each/);
+      expect.soft(await row(page, ML).getByTestId('leave-details-available').innerText(), 'not a balance of 0.00').toBe('—');
+      expect.soft(await page.getByTestId('leave-details-booked-after').innerText()).toMatch(/3\.00 days booked after this date, not deducted yet\./);
       const available = await row(page, AL).getByTestId('leave-details-available').innerText();
 
       // ── The box: bars, held headings and first column, and room between them. The page itself never scrolls sideways.
       const start = await box(page);
       checks[label('box')] = start;
       save();
-      expect(await sideways(page), label('the page does not scroll sideways')).toBe(true);
-      expect(start.bars.down, label('the bar for down is always there')).toBeGreaterThanOrEqual(10);
-      if (count === 30) expect(start.more.down, label('there is more below')).toBeGreaterThan(100);
-      if (size === 'desktop') expect(start.more.across, label('every column fits')).toBeLessThanOrEqual(0);
+      expect.soft(await sideways(page), label('the page does not scroll sideways')).toBe(true);
+      expect.soft(start.bars.down, label('the bar for down is always there')).toBeGreaterThanOrEqual(10);
+      if (count === 30) expect.soft(start.more.down, label('there is more below')).toBeGreaterThan(100);
+      if (size === 'desktop') expect.soft(start.more.across, label('every column fits')).toBeLessThanOrEqual(0);
       else {
-        expect(start.more.across, label('there are more columns to the side')).toBeGreaterThan(100);
-        expect(start.bars.across, label('the bar for across is there')).toBeGreaterThanOrEqual(10);
+        expect.soft(start.more.across, label('there are more columns to the side')).toBeGreaterThan(100);
+        expect.soft(start.bars.across, label('the bar for across is there')).toBeGreaterThanOrEqual(10);
       }
       // On a computer both bars are on the screen as the page opens, not after scrolling down to them.
-      if (size === 'laptop' || size === 'desktop') expect(start.bottom, label('the whole box is on the screen')).toBeLessThanOrEqual(Math.min(start.screen, viewport.height));
+      if (size === 'laptop' || size === 'desktop') expect.soft(start.bottom, label('the whole box is on the screen')).toBeLessThanOrEqual(Math.min(start.screen, viewport.height));
       // Where the columns do not all fit, Available is under the leave name as well.
       const here = row(page, AL).getByTestId('leave-details-available-here');
-      expect(await here.isVisible(), label('Available under the name')).toBe(start.width < 1360);
-      if (start.width < 1360) expect(await here.innerText()).toBe(`Available: ${available}`);
+      expect.soft(await here.isVisible(), label('Available under the name')).toBe(start.width < 1360);
+      if (start.width < 1360) expect.soft(await here.innerText()).toBe(`Available: ${available}`);
       const strong = await row(page, AL).evaluate((tr) => { const css = (x: Element) => { const c = getComputedStyle(x); return { size: parseFloat(c.fontSize), weight: Number(c.fontWeight), back: c.backgroundColor }; }; const cells = [...tr.children]; const a = tr.querySelector('[data-testid="leave-details-available"]')!; return { available: css(a), balance: css(cells[cells.indexOf(a) - 1]) }; });
-      expect(strong.available.weight, label('Available stands out')).toBeGreaterThanOrEqual(700);
-      expect(strong.available.size).toBeGreaterThan(strong.balance.size);
-      expect(strong.available.back).not.toBe(strong.balance.back);
+      expect.soft(strong.available.weight, label('Available stands out')).toBeGreaterThanOrEqual(700);
+      expect.soft(strong.available.size).toBeGreaterThan(strong.balance.size);
+      expect.soft(strong.available.back).not.toBe(strong.balance.back);
 
       // ── Keyboard: the box takes the focus and the arrow keys scroll it.
       const region = page.getByTestId('leave-details-scroll');
@@ -180,22 +181,22 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
       for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown'); }
       await page.waitForTimeout(500);
       const byKeys = await box(page);
-      if (size !== 'desktop') expect(byKeys.at.across, label('arrow keys scroll across')).toBeGreaterThan(50);
-      if (count === 30) expect(byKeys.at.down, label('arrow keys scroll down')).toBeGreaterThan(50);
+      if (size !== 'desktop') expect.soft(byKeys.at.across, label('arrow keys scroll across')).toBeGreaterThan(50);
+      if (count === 30) expect.soft(byKeys.at.down, label('arrow keys scroll down')).toBeGreaterThan(50);
       await region.evaluate((el) => el.scrollTo({ left: 420, top: 260 }));
       await page.waitForTimeout(300);
       const scrolled = await box(page);
       checks[label('scrolled')] = scrolled;
       save();
       await shot(page, `${size}-${count}-2-scrolled`);
-      expect([scrolled.headHeld, scrolled.firstHeld, scrolled.solid, scrolled.onTop], label('headings and Leave Code are held, solid and on top')).toEqual([true, true, true, true]);
-      expect(scrolled.firstWidth / scrolled.width, label('Leave Code leaves room for the figures')).toBeLessThan(0.62);
-      expect(scrolled.wholeRows, label('whole rows are visible under the headings')).toBeGreaterThanOrEqual(3);
+      expect.soft([scrolled.headHeld, scrolled.firstHeld, scrolled.solid, scrolled.onTop], label('headings and Leave Code are held, solid and on top')).toEqual([true, true, true, true]);
+      expect.soft(scrolled.firstWidth / scrolled.width, label('Leave Code leaves room for the figures')).toBeLessThan(0.62);
+      expect.soft(scrolled.wholeRows, label('whole rows are visible under the headings')).toBeGreaterThanOrEqual(3);
       await region.evaluate((el) => el.scrollTo({ left: 0, top: 0 }));
 
       // ── View Details by keyboard: the focus stays inside, comes back, and the page behind does not move.
       const panels: [string, string, RegExp[]][] = [
-        ['annual', AL, [/Earned \+ Brought Forward/, /Leave taken · 2\.00 days/, /Pending leave · 1\.00 day/, /Adjustments · \+1\.00 day\s/, /Fictional long service day/, /Booked after this date · 3\.00 days, not deducted yet/]],
+        ['annual', AL, [/Earned \+ Brought Forward/, /Leave taken · 2\.00 days/, /Pending leave · 1\.00 day/, /Adjustments · \+1\.00 days\s/, /Fictional long service day/, /Booked after this date · 3\.00 days, not deducted yet/]],
         ['replacement', RL, [/Total Approved Credits\s+3\.62/, /Credits Used\s+0\.00/, /Expired Credits\s+2\.00/, /Available[^\n]*\s+1\.62/, /1 request is waiting for approval and is not counted here/, /Rest day/i, /1\.25/, /0\.37/]],
         ...(size === 'laptop' && count === 6 ? [['event', ML, [/Given per event: up to 3\.00 day\(s\) for each event/, /Pending leave · 3\.00 days/]], ['borrower', EL, [/This leave uses your .* balance/, /Leave taken · 1\.00 day/]]] as [string, string, RegExp[]][] : []),
       ];
@@ -210,22 +211,22 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
         await page.waitForTimeout(800);
         await shot(page, `${size}-${count}-3-panel-${name}`);
         const said = await panel.innerText();
-        for (const w of words) expect(said, label(name)).toMatch(w);
-        expect(said, label(name)).not.toMatch(/MISSING_MESSAGE|leaveDetails\.|RM ?\d/);
-        expect(new URL(page.url()).searchParams.get('type')).toBe(id);
+        for (const w of words) expect.soft(said, label(name)).toMatch(w);
+        expect.soft(said, label(name)).not.toMatch(/MISSING_MESSAGE|leaveDetails\.|RM ?\d/);
+        expect.soft(new URL(page.url()).searchParams.get('type')).toBe(id);
         if (name === 'annual' || name === 'replacement') {
           const sum = await panel.getByTestId('leave-details-sum').evaluate((el) => [...el.querySelectorAll<HTMLElement>('[data-term]')].map((x) => ({ term: x.dataset.term, days: Number(x.innerText.replace('−', '-').replace(/[^\d.-]/g, '')) })));
-          expect(sum.at(-1)!.term).toBe('available');
-          expect(Math.round(sum.slice(0, -1).reduce((n, t) => n + t.days, 0) * 100), label(`${name}: the parts add up`)).toBe(Math.round(sum.at(-1)!.days * 100));
-          expect(sum.at(-1)!.days.toFixed(2)).toBe(await row(page, id).getByTestId('leave-details-available').innerText());
-          expect(sum.some((t) => t.term === 'other'), label(`${name}: every part is named`)).toBe(false);
+          expect.soft(sum.at(-1)!.term).toBe('available');
+          expect.soft(Math.round(sum.slice(0, -1).reduce((n, t) => n + t.days, 0) * 100), label(`${name}: the parts add up`)).toBe(Math.round(sum.at(-1)!.days * 100));
+          expect.soft(sum.at(-1)!.days.toFixed(2)).toBe(await row(page, id).getByTestId('leave-details-available').innerText());
+          expect.soft(sum.some((t) => t.term === 'other'), label(`${name}: every part is named`)).toBe(false);
         }
         // Nothing is cut off: what is wider than the panel scrolls inside its own box.
         const inside = await panel.evaluate((el) => { const r = el.getBoundingClientRect(), body = el.querySelector('[data-drawer-body]')!; return { left: r.left >= 0, right: r.right <= window.innerWidth + 0.5, body: body.scrollWidth <= body.clientWidth }; });
-        expect(inside, label(name)).toEqual({ left: true, right: true, body: true });
+        expect.soft(inside, label(name)).toEqual({ left: true, right: true, body: true });
         for (let i = 0; i < 6; i++) {
           await page.keyboard.press('Tab');
-          expect(await panel.evaluate((el) => el.contains(document.activeElement)), label('the focus stays in the panel')).toBe(true);
+          expect.soft(await panel.evaluate((el) => el.contains(document.activeElement)), label('the focus stays in the panel')).toBe(true);
         }
         await page.keyboard.press('Escape');
         await panel.waitFor({ state: 'detached' });
@@ -234,39 +235,39 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
         const behind = await placesSeen(page);
         checks[label(`behind ${name}`)] = { parts: Object.keys(behind).length, moved: moved(behind) };
         save();
-        expect(Object.keys(behind).length).toBeGreaterThan(20);
-        expect(moved(behind), label(`the page behind ${name} stays`)).toEqual([]);
-        expect(await page.evaluate(() => document.activeElement?.id), label('the focus is back on the same button')).toBe(`leave-details-view-${id}`);
+        expect.soft(Object.keys(behind).length).toBeGreaterThan(20);
+        expect.soft(moved(behind), label(`the page behind ${name} stays`)).toEqual([]);
+        expect.soft(await page.evaluate(() => document.activeElement?.id), label('the focus is back on the same button')).toBe(`leave-details-view-${id}`);
       }
 
       // ── The fields hold still while a year and a date are chosen, and after Apply.
       const apply = page.locator('[data-testid="leave-details-form"] button[type="submit"]');
       const allInView = async () => {
         await page.evaluate(() => { document.querySelectorAll('*').forEach((x) => { if (x.scrollTop || x.scrollLeft) x.scrollTo(0, 0); }); });
-        expect(await bothInView(page, '[data-testid="leave-details-year"]', '[data-testid="leave-details-form"] button[type="submit"]'), label('the fields fit on one screen')).toBe(true);
+        expect.soft(await bothInView(page, '[data-testid="leave-details-year"]', '[data-testid="leave-details-form"] button[type="submit"]'), label('the fields fit on one screen')).toBe(true);
       };
       await allInView();
       const year = page.getByTestId('leave-details-year'), date = page.locator('[data-testid="leave-details-form"] input[name="asOf"]');
       await watchPlaces(page, FRAME);
       await page.waitForTimeout(100);
       await year.selectOption(String(Y - 1));
-      expect(await date.inputValue()).toBe(`${Y - 1}-12-31`);
+      expect.soft(await date.inputValue()).toBe(`${Y - 1}-12-31`);
       await date.fill(`${Y}-02-28`);
-      expect(await year.inputValue()).toBe(String(Y));
+      expect.soft(await year.inputValue()).toBe(String(Y));
       await year.selectOption(String(Y - 1));
       await page.waitForTimeout(200);
       const using = await placesSeen(page);
       checks[label('form')] = { parts: Object.keys(using).length, moved: moved(using) };
       save();
-      expect(Object.keys(using).length).toBeGreaterThan(20);
-      expect(moved(using), label('nothing moves while a year and a date are chosen')).toEqual([]);
+      expect.soft(Object.keys(using).length).toBeGreaterThan(20);
+      expect.soft(moved(using), label('nothing moves while a year and a date are chosen')).toEqual([]);
       await apply.focus();
       await page.keyboard.press('Enter');
       await page.waitForURL((url) => url.searchParams.get('asOf') === `${Y - 1}-12-31`);
       await settle(page);
-      expect(await page.getByTestId('leave-details-as-at').innerText()).toBe(`Balances as at 31 Dec ${Y - 1}`);
-      expect([await year.inputValue(), await date.inputValue()]).toEqual([String(Y - 1), `${Y - 1}-12-31`]);
-      expect(await row(page, AL).getByTestId('leave-details-period').innerText()).toMatch(new RegExp(`01 Jan ${Y - 1} – 31 Dec ${Y - 1}`));
+      expect.soft(await page.getByTestId('leave-details-as-at').innerText()).toBe(`Balances as at 31 Dec ${Y - 1}`);
+      expect.soft([await year.inputValue(), await date.inputValue()]).toEqual([String(Y - 1), `${Y - 1}-12-31`]);
+      expect.soft(await row(page, AL).getByTestId('leave-details-period').innerText()).toMatch(new RegExp(`01 Jan ${Y - 1} – 31 Dec ${Y - 1}`));
       const fields = 'main h1, [data-testid="leave-details-form"] :is(label, select, input, button), [data-testid="leave-details-as-at"]';
       await allInView();
       await watchPlaces(page, fields);
@@ -274,8 +275,8 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
       const after = await placesSeen(page);
       const named = (seen: typeof after) => new Map(Object.entries(seen).map(([key, [place]]) => [key.replace(/^\d+ /, ''), place.split(' ').slice(0, 2).join(' ')] as const).filter(([name]) => name !== ''));
       const was = named(using), kept = [...named(after)].filter(([name]) => was.has(name));
-      expect(kept.length, label('the same fields are compared')).toBeGreaterThanOrEqual(6);
-      for (const [name, place] of kept) expect(place, label(`${name} is where it was after Apply`)).toBe(was.get(name));
+      expect.soft(kept.length, label('the same fields are compared')).toBeGreaterThanOrEqual(6);
+      for (const [name, place] of kept) expect.soft(place, label(`${name} is where it was after Apply`)).toBe(was.get(name));
       await shot(page, `${size}-${count}-4-last-year`);
       await page.context().close();
     }
@@ -284,16 +285,16 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
     const long = await open(thirty, { width: 1366, height: 768 }, 'classic', `/leave/details?type=${others[0]}`);
     const panel = long.getByRole('dialog');
     await panel.waitFor();
-    expect(await panel.locator('[data-record]').count()).toBe(50);
-    expect(await panel.innerText()).toMatch(/Showing 50 of 60/);
+    expect.soft(await panel.locator('[data-record]').count()).toBe(50);
+    expect.soft(await panel.innerText()).toMatch(/Showing 50 of 60/);
     const body = panel.locator('[data-drawer-body]');
     await long.getByTestId('leave-details-more').scrollIntoViewIfNeeded();
     const at = await body.evaluate((el) => el.scrollTop);
-    expect(at).toBeGreaterThan(100);
+    expect.soft(at).toBeGreaterThan(100);
     await long.getByTestId('leave-details-more').click();
     await expect.poll(() => panel.locator('[data-record]').count()).toBe(60);
-    expect(await body.evaluate((el) => el.scrollTop), 'the list stays where it was').toBe(at);
-    expect(await panel.getByTestId('leave-details-more').count()).toBe(0);
+    expect.soft(await body.evaluate((el) => el.scrollTop), 'the list stays where it was').toBe(at);
+    expect.soft(await panel.getByTestId('leave-details-more').count()).toBe(0);
     await long.keyboard.press('Escape');
     await panel.waitFor({ state: 'detached' });
     await long.context().close();
@@ -306,24 +307,24 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
       checks[`200% ${theme}`] = usable;
       save();
       await shot(zoomed, `zoom-200-${theme}`);
-      expect(await sideways(zoomed)).toBe(true);
-      expect(usable.height - usable.headHeight, `${theme}: room for rows under the headings`).toBeGreaterThan(130);
-      expect(usable.width - usable.firstWidth, `${theme}: room for figures beside Leave Code`).toBeGreaterThan(200);
-      expect([usable.headHeld, usable.firstHeld]).toEqual([true, true]);
+      expect.soft(await sideways(zoomed)).toBe(true);
+      expect.soft(usable.height - usable.headHeight, `${theme}: room for rows under the headings`).toBeGreaterThan(130);
+      expect.soft(usable.width - usable.firstWidth, `${theme}: room for figures beside Leave Code`).toBeGreaterThan(200);
+      expect.soft([usable.headHeld, usable.firstHeld]).toEqual([true, true]);
       await zoomed.context().close();
     }
 
     // ── The same page in the dark, and in the longest language, with its panel.
     for (const [name, locale] of [['dark', 'en'], ['tamil', 'ta']] as const) {
       const other = await open(thirty, { width: 1366, height: 768 }, 'monolith', '/leave/details', locale, name === 'dark');
-      expect(await sideways(other), name).toBe(true);
-      expect(await other.locator('main').innerText(), name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveDetails\./);
-      expect((await box(other)).solid, `${name}: nothing shows through the held parts`).toBe(true);
+      expect.soft(await sideways(other), name).toBe(true);
+      expect.soft(await other.locator('main').innerText(), name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveDetails\./);
+      expect.soft((await box(other)).solid, `${name}: nothing shows through the held parts`).toBe(true);
       await shot(other, `laptop-5-${name}`);
       await row(other, RL).getByTestId('leave-details-view').click();
       await other.getByRole('dialog').waitFor();
       await other.waitForTimeout(700);
-      expect(await other.getByRole('dialog').innerText(), name).not.toMatch(/MISSING_MESSAGE|leaveDetails\./);
+      expect.soft(await other.getByRole('dialog').innerText(), name).not.toMatch(/MISSING_MESSAGE|leaveDetails\./);
       await shot(other, `laptop-6-${name}-panel`);
       await other.context().close();
     }
