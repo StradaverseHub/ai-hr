@@ -31,12 +31,10 @@ import { redirect } from 'next/navigation';
  * `editTemplate` / `editRule` — the embedded Entitlement Tables' edit state — are forwarded with the rest
  * of the query string, and the new screen reads the same two params on the same shared block.
  *
- * ⚠️ THE `#type-<id>` FRAGMENT IS NOT AND CANNOT BE FORWARDED, and that is a property of the web, not an
- * omission: a fragment is never sent to the server. `okEntitlements` / `failEntitlements`
- * (app/admin/_redirects.ts) build that anchor, and BOTH now name `/admin/leave-config/types` directly, so
- * a save keeps its anchor by never passing through this stub. What reaches here is a human's saved
- * bookmark, which lands on the leave type screen with no type pre-selected — the same thing the old
- * `/admin/leave` stub has always done.
+ * ⚠️ THE `#type-<id>` FRAGMENT OF AN OLD BOOKMARK is never sent to the server, so this stub cannot read it. The
+ * browser keeps it across the redirect, and the list of leave types it arrives at opens the leave type it names
+ * (a32e894e revision 4, `leaveTypeForwardHref`). No save builds that address any more: every one names the leave
+ * type in the query (`?leaveType=<id>`).
  *
  * ⚠️ THIS STUB IS NEVER DELETED (migration order → Round 6). It is the single most-bookmarked address in
  * the area, and "no address ever 404s" is rule 4 of the whole sequence.

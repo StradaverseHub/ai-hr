@@ -13,7 +13,7 @@ vi.mock('../packs/payroll/service',async()=>{
  const actual=await vi.importActual<typeof import('../core/tp3')>('../core/tp3');
  return{deriveAccumulatorSeed:actual.deriveAccumulatorSeed,tp3EpfReliefCap:actual.tp3EpfReliefCap,
   tp3ExemptionOverLimits:actual.tp3ExemptionOverLimits,tp3LineNumber:actual.tp3LineNumber,
-  TP3_MAX_EMPLOYERS:actual.TP3_MAX_EMPLOYERS,TP3_SECTION_C:actual.TP3_SECTION_C,TP3_SECTION_D:actual.TP3_SECTION_D};
+  tp3CatalogueFor:actual.tp3CatalogueFor,tp3CatalogueOf:actual.tp3CatalogueOf,tp3OtherForm:actual.tp3OtherForm,tp3SectionDHasMoney:actual.tp3SectionDHasMoney};
 });
 const identity={employee:{name:'Fictional TP3 employee',idNumber:null,tin:null},stored:{tp3Year:null,netRemuneration:null,epfClaimed:null,pcbPaid:null,zakatPaid:null,lp:null}};
 const named=(name:string)=>document.querySelector(`[name="${name}"]`) as HTMLInputElement;
@@ -56,10 +56,10 @@ it('retains an explicit blank deduction month and unticked declaration after a r
  expect(submitted.get('deductionMonth')).toBe('');expect(submitted.getAll('declarationAccepted')).toEqual(['no']);
 });
 
-it('gives every canonical numeric TP3 field its unique section code and translated description',async()=>{
- render(<MyTp3EditableForm>{await Tp3DeclarationFields({record:null,identity,selectedYear:Number(todayInKualaLumpur().slice(0,4)),mode:'personal'})}</MyTp3EditableForm>);
+it.each([[2026,44],[2027,47]])('gives every canonical numeric field of the %i TP3 its unique section code and translated description',async(selectedYear,boxes)=>{
+ render(<MyTp3EditableForm>{await Tp3DeclarationFields({record:null,identity,selectedYear,mode:'personal'})}</MyTp3EditableForm>);
  const fields=screen.getAllByRole('spinbutton');
- expect(fields).toHaveLength(44);
+ expect(fields).toHaveLength(boxes);
  const labels=fields.map(field=>field.getAttribute('aria-label'));
  expect(labels.every(label=>!!label&&/^[CD]\d+(\([a-z]+\))? · .+/.test(label))).toBe(true);
  expect(new Set(labels).size).toBe(fields.length);

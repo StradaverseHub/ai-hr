@@ -1,5 +1,5 @@
 /**
- * df35d60d — draw a completed LHDN TP3 (1/2026), A4 portrait, with pdf-lib. Follows lib/tp1-pdf.ts and
+ * df35d60d — draw a completed LHDN TP3, on the form the caller hands over (1/2026 or 1/2027), A4 portrait, with pdf-lib. Follows lib/tp1-pdf.ts and
  * lib/pcb2ii-pdf.ts, which are the house pattern for a form we draw from scratch.
  *
  * ⚠️ THIS IS OUR OWN LAYOUT, DRAWN TO MATCH THE AGENCY'S FORM, AND THE PAGE SAYS SO. Nothing is overlaid
@@ -10,7 +10,7 @@
  * one.
  *
  * WHAT IS FAITHFUL, DELIBERATELY: the agency's own wording, its section headings A–E, its numbering
- * (A1–A4, B1–B3, C1–C5 with C2's five numerals and C4's two, D1–D17 with their lettered sub-lines), its
+ * (A1–A4, B1–B3, C1–C5 with C2's five numerals and C4's two, D1, D2, … with their lettered sub-lines), its
  * legal reference, its NOTE block, and its COLUMN LAYOUT — Section C has ONE money column and no annual
  * limit column; Section D has ANNUAL LIMIT (RM) then ACCUMULATED DEDUCTION (RM). Those are what the form
  * asks for and what a reader checks it against.
@@ -64,7 +64,7 @@ export type Tp3PdfSubItem = {
   frequency?: string | null;
 };
 
-/** One numbered line — C1–C5 or D1–D17 — as it prints. */
+/** One numbered line of Section C or D as it prints. */
 export type Tp3PdfItem = {
   /** The number the FORM prints against this line ("C1", "D16"), resolved by the caller. */
   label: string;
@@ -73,12 +73,12 @@ export type Tp3PdfItem = {
   amount: number | null;
   frequency?: string | null;
   subItems: Tp3PdfSubItem[];
-  /** D16 — each house-price band carries its own limit AND its own accumulated box. */
+  /** Home loan interest — each house-price band carries its own limit AND its own accumulated box. */
   perSubLimit?: boolean;
 };
 
 export type Tp3PdfData = {
-  /** The agency's own revision string, from the pack (e.g. "PCB FORM /TP3 (1/2026)"). */
+  /** The agency's own revision string, from the pack (e.g. "MTD FORM /TP3 (1/2027)"). */
   formCode: string;
   deductionMonth: number | null;
   deductionYear: number;
@@ -321,7 +321,7 @@ export async function renderTp3Pdf(data: Tp3PdfData): Promise<Uint8Array> {
   headingsC();
   for (const item of data.sectionC) drawItem(item, false);
 
-  // ── Section D — the shared relief schedule, printed as D1–D17 ─────────────────────────────────────
+  // ── Section D — the shared relief schedule, printed as D1, D2, … ─────────────────────────────────────
   y -= 8;
   banner(data.labels.sectionD, data.labels.sectionDHelp);
   const headingsD = () => {

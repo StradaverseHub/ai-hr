@@ -37,6 +37,8 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:leave.adjustment.apply','action:notifications.email_preferences.save',
  ],
  'semantic,corpus':[
+ // Board 07fa93d7: the payroll guide now covers the PCB settings with their Tax Year, and TP1 and TP3 on the form of their tax year.
+ 'page:/payroll/configuration/pcb','page:/payroll/transactions/tp1','page:/payroll/transactions/tp3',
  // AI-native P1-4 (owner decision, 21 Dec 2026, "List like siblings"): AI Centre › Operations › Teams, beside the other AI Centre
  // pages. Its semantic read would be a new AI guidance purpose; its guide gap is closed by admin-ai-payroll-loops.
  'page:/control-tower/teams',
@@ -63,6 +65,10 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // f03e1456 (owner decision, 18 Dec 2026, "List beside siblings"; listed like 73772a36's Leave Management): the Leave
  // Reasons page ships with its guide link (admin-leave-attendance); its semantic read would be a new AI guidance purpose.
  'page:/admin/leave-config/reasons',
+ // 0fad018e (owner's standing "List like siblings", applied 23 Dec 2026): creating a shared leave group moved to a page of its
+ // own. It ships with its guide link (admin-leave-attendance); the groups themselves stay answered through the list page above
+ // it (shared_leave_groups), and a semantic read of the form would be a new AI guidance purpose.
+ 'page:/admin/leave-config/shared-groups/new',
  // 6bffcfc9 (owner exception, 1 Dec 2026, "List like siblings"): the Borang A and BBCD Detail Listings ship with their guide
  // links; their semantic reads would be a new AI guidance purpose, so they wait beside the Borang A and BBCD previews.
  'page:/payroll/borang-a/listing','page:/payroll/borang-bbcd/listing',
@@ -91,6 +97,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/claims/mileage','page:/admin/claims/reimbursements','page:/admin/holidays','page:/admin/leave-config/adjustments',
  'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health','page:/admin/leave-config/company-rules',
  'page:/admin/leave-config/earned-accrual','page:/admin/leave-config/generate','page:/admin/leave-config/leave-credit',
+ 'page:/admin/leave-config/leave-credit/rules',
  // d2736b4c part 1 (owner standing staging approval 2 Dec 2026, routine sibling-style exemption, applied 14 Dec 2026): the
  // new approval workflow template page ships with its guide link (admin-leave-attendance), beside its parent above and the
  // sibling /new pages; its semantic read would be a new AI guidance purpose, outside this change.
@@ -112,7 +119,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/attendance/import/logs','page:/attendance/my-roster','page:/attendance/plan-ot','page:/attendance/recompute',
  'page:/attendance/request-status','page:/attendance/requests','page:/control-tower/agents',
  'page:/control-tower/exceptions','page:/control-tower/how-it-works','page:/delegations','page:/feedback','page:/knowledge-base','page:/leave/credit',
- 'page:/leave/details','page:/leave/employee-balances','page:/leave/history','page:/leave/tracker','page:/lifecycle','page:/lifecycle/onboarding',
+ 'page:/leave/details','page:/leave/employee-balances','page:/leave/tracker','page:/lifecycle','page:/lifecycle/onboarding',
  'page:/manage/my-team','page:/me','page:/me/notifications','page:/me/performance','page:/me/tax-relief','page:/notices','page:/payroll',
  'page:/payroll/back-pay','page:/payroll/history-import','page:/payroll/payment-submission','page:/payroll/pcb-detail',
  'page:/payroll/statutory-adjustment','page:/payroll/statutory-detail','page:/payroll/statutory-forms',
@@ -151,7 +158,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // AI guidance purpose, outside this change.
  'page:/admin/leave-config/assignment',
  'page:/admin/leave-config/bf-import','page:/admin/leave-config/data-import','page:/admin/leave-config/entitlement-tables',
- 'page:/admin/leave-config/history-import','page:/admin/leave-config/import','page:/admin/leave-config/leave-credit/rules',
+ 'page:/admin/leave-config/history-import','page:/admin/leave-config/import',
  // 73772a36 (owner decision, 17 Dec 2026, "List beside siblings"): the new Leave Management page ships beside these Leave
  // Settings pages with the same three gaps; its semantic read would be a new AI guidance purpose, outside this change.
  'page:/admin/leave-config/leave-management',
@@ -190,7 +197,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/attendance/application-history/visible','page:/attendance/daily','page:/attendance/individual','page:/attendance/plan-ot/apply',
  'page:/control-tower/agents/allowances','page:/control-tower/agents/assistant','page:/control-tower/agents/features',
  'page:/control-tower/agents/provider',
- 'page:/control-tower/agents/runs','page:/control-tower/agents/spending','page:/leave/credit-details',
+ 'page:/control-tower/agents/runs','page:/control-tower/agents/spending',
  'page:/leave/employee-records',
  // Board 60c7dca0 (Leave › Request on Behalf / Approve on Behalf): listed beside the other Leave pages with the same three
  // gaps, pending the owner's choice between this listing and closing them with AI reads as 96a54ed2 later did. Filing and
@@ -202,7 +209,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/lifecycle/requisitions/onboarding','page:/me/calendar','page:/me/ea','page:/me/home','page:/me/letters',
  'page:/me/lifecycle','page:/me/tp3','page:/payroll/borang-8a/preview','page:/payroll/borang-8b/preview','page:/payroll/borang-a/preview',
  'page:/payroll/borang-bbcd/preview','page:/payroll/configuration','page:/payroll/configuration/eis','page:/payroll/configuration/epf',
- 'page:/payroll/configuration/hrdf','page:/payroll/configuration/ot','page:/payroll/configuration/pcb','page:/payroll/configuration/skbbk','page:/payroll/configuration/socso',
+ 'page:/payroll/configuration/hrdf','page:/payroll/configuration/ot','page:/payroll/configuration/skbbk','page:/payroll/configuration/socso',
  'page:/payroll/control-tower','page:/payroll/cp39/preview','page:/payroll/cp8d/preview','page:/payroll/formula-builder',
  'page:/payroll/formula-builder/new','page:/payroll/history-import/logs','page:/payroll/income-tax-recalculation','page:/payroll/individual-payslip',
  'page:/payroll/multi-cycle-worksheet','page:/payroll/payslip-information','page:/payroll/process','page:/payroll/process/result',
@@ -210,7 +217,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/payroll/statutory-forms/event','page:/payroll/statutory-forms/open','page:/payroll/statutory-forms/pcb2ii',
  'page:/payroll/statutory-forms/pcb2ii/receipts','page:/payroll/statutory-forms/pcb2ii/view','page:/payroll/transactions/adjustments',
  'page:/payroll/transactions/fixed','page:/payroll/transactions/import-components','page:/payroll/transactions/individual/imports',
- 'page:/payroll/transactions/tp1','page:/payroll/transactions/tp1/new','page:/payroll/transactions/tp3','page:/payroll/transactions/view',
+ 'page:/payroll/transactions/tp1/new','page:/payroll/transactions/view',
  'page:/payroll/transactions/zakat','page:/payroll/transactions/zakat/election','page:/performance/assessments','page:/performance/calibration',
  'page:/performance/calibration/talent-box','page:/performance/competency','page:/performance/competency/team','page:/performance/department',
  'page:/performance/feedback','page:/performance/home','page:/performance/leaders','page:/performance/led','page:/performance/my',

@@ -55,6 +55,17 @@ describe('central review of canonical dated group settings',()=>{
   // The rules' row and each of the five day classifications.
   expect(screen.getAllByText(words.fromPatterns)).toHaveLength(6);expect(screen.queryByText(words.unassigned)).toBeNull();
  });
+ // e51a0471 — the monthly maximum of working-day overtime, with the pay item that takes the hours above it.
+ it('shows the monthly overtime limit with its pay item, and Off where there is none',()=>{
+  const p=props(),words=en.overtimePatterns.policyReview,review=p.review!;
+  const row=()=>screen.getByText(words.fields.monthlyLimit).nextElementSibling;
+  show();expect(row()).toHaveTextContent(words.off);cleanup();
+  const limited=(payItems?:{id:string;name:string}[])=>({...p,review:{...review,patterns:[],payItems,history:review.history.map(version=>{const policy=attendanceGroupPolicyV2From(version.policy as AttendanceGroupPolicy);
+   return {...version,policy:{...policy,overtime:{...policy.overtime,enabled:true,approval:'auto' as const,monthlyLimit:{maximumMinutes:6270,excessPayItemId:id(21)}}}};})}});
+  expect(show(limited([{id:id(21),name:'Fictional excess allowance'}]))).toEqual([]);
+  expect(row()).toHaveTextContent('104.5 hours, then Fictional excess allowance');cleanup();
+  expect(show(limited())).toEqual([]);expect(row()).toHaveTextContent('104.5 hours, then a pay item that is not available');
+ });
  it('separates saved zero maximum from no maximum and selects the current version before a scheduled version',()=>{
   show();
   const normal=screen.getByRole('rowheader',{name:en.overtimePatterns.policyReview.days.normal}).closest('tr')!;

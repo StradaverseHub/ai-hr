@@ -37,6 +37,7 @@ import {
 } from './payroll-period-lock';
 import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, assertNoHeldOvertimeDaysTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
 import { overtimePostedQuantityDisplay } from './overtime-pattern-pay-item';
+import { assertOvertimeLimitSplitUnchangedTx, overtimeLimitPayslipHours } from '../packs/payroll/overtime-limit';
 import { releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
 import { classifyNonCashBenefit, nonCashBenefitStream, NonCashBenefitConfigurationError, readPcbNonCash, totalNonCash, taxableNonCash, taxableNonCashByStream, versionedPcbNonCash, withNonCashStream, type NonCashEntry, type NonCashEaEntry } from '../localization/noncash-benefits';
@@ -4741,8 +4742,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const rules = resolved.ruleset;
     // #6 (ADR-0037): per-body provenance to stamp on each payslip — but ONLY when a component override
     // is actually in effect, so a tenant with no overrides keeps a byte-identical statutory snapshot.
-    const anyComponentOverride = Object.values(resolved.components).some((c) => c.source === 'component');
-    const componentVersions = anyComponentOverride
+    // 07fa93d7: and when PCB follows the tax year while the other bodies stay with an older source, because the
+    // payslip then carries two tables and `version` alone cannot say which body came from which.
+    const perBodyVersions = Object.values(resolved.components).some((c) => c.source === 'component' || c.version !== resolved.version);
+    const componentVersions = perBodyVersions
       ? (Object.fromEntries(Object.entries(resolved.components).map(([b, c]) => [b, c.version])) as Record<string, string>)
       : null;
     const statutoryProvenance =
@@ -5768,7 +5771,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // payslips per employment, in period order, applying the cumulative EPF relief cap — the
     // payslip history is the ledger; no mutable accumulator state. TP3 / opening balances on the
     // statutory profile seed the replay for mid-year joiners or mid-year system adoption.
-    const EPF_RELIEF_CAP = pack.payroll.epfReliefCap; // pack-owned: cap math always matches the calculator
+    const yearFigures = pack.payroll.taxYearFigures(payPeriod); // the PAY MONTH's tax year, whenever the run is made
+    const EPF_RELIEF_CAP = yearFigures.epfReliefCap; // pack-owned: cap math always matches the calculator
     type Acc = {
       netRemuneration: number;
       epfClaimed: number;
@@ -6600,7 +6604,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // pack/override predating 2026.5 omits them and falls back to the verified built-ins, mirroring hrdf).
     // Rung 5a (ADR-0080 D6 — the corrected R55 shape): the built-in fallback tables come from the batch's
     // resolved country pack, not a direct MY import.
-    const exemptionTables = rules.pcbExemptions ?? pack.payroll.pcbExemptionTables;
+    const exemptionTables = rules.pcbExemptions ?? yearFigures.pcbExemptionTables;
 
     /** Per-employee earnings, from the typed components (flag on) or the legacy comp+input (flag off).
      *  Returns the exact variables the loop already used so the rest of the kernel is unchanged.
@@ -7934,7 +7938,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       const combinedOt = patternLines.length ? composePayrollOvertime({ config: cfg,
         legacy: legacyIsKnown ? knownLegacy : {
           workday: bd ? round2(bd.flat + bd.normal + Math.max(0, legacyAmount - bd.flat - bd.normal - bd.rest - bd.holiday)) : legacyAmount,
-          restDay: bd?.rest ?? 0, holiday: bd?.holiday ?? 0, minutes: legacyAmount === 0 ? 0 : null }, lines: patternLines }) : null;
+          restDay: bd?.rest ?? 0, holiday: bd?.holiday ?? 0, minutes: legacyAmount === 0 ? 0 : null }, lines: patternLines, monthlyLimit: formulaCash.monthlyLimits?.get(e.employmentId) }) : null;
       const otCap = combinedOt ?? applyOvertimeCapsForEmp(cfg, e.employmentId, legacyAmount);
       const overtime = otCap.capped;
       // Step 4 (f3148da1) — OT exceed handling. When the policy configures "convert excess to pay item" AND a
@@ -8582,10 +8586,12 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
             stampComponentLines.push({ code:seed.code,name:seed.name,amount:legacyAllocated,buckets:[{bucket:'ot',amount:legacyAllocated}],epf:seed.includedInEpf,socso:seed.includedInSocsoEis,pcb:seed.includedInPcb,hrdf:seed.includedInHrdfBase });
           }
         }
+        // e51a0471 — under a monthly limit every line shows its hours, so the payslip reads "104 hours" and "16 hours" (absent otherwise).
+        const limitedHours = combinedOt.evidence.monthlyLimit ? overtimeLimitPayslipHours(patternLines, allocations) : null;
         for(const line of patternLines) { const amount = allocations.get(line.settlementId+':'+line.lineId) ?? 0;
           // c6abbfa9 — a line posted to a Formula ID item shows its posted quantity in the range's Convert Unit ("90 minutes"),
           // only while the whole priced amount is paid (a policy cap never sits beside the whole quantity). Rate lines unchanged.
-          const posted = line.posted && amount === Number(line.amountMinorUnits)/100 ? { inputQuantity: { qty: overtimePostedQuantityDisplay(line.posted), unit: line.posted.unit } } : {};
+          const posted = line.posted && amount === Number(line.amountMinorUnits)/100 ? { inputQuantity: { qty: overtimePostedQuantityDisplay(line.posted), unit: line.posted.unit } } : limitedHours?.has(line) ? { inputQuantity: { qty: limitedHours.get(line)!, unit: 'hours' } } : {};
           if(amount>0) stampComponentLines.push({code:line.earningItemCode,name:line.earningItemName,amount,buckets:[{bucket:'ot',amount}],...line.treatment,...posted}); }
       }
       // Version 1 (byte for byte as before) unless an entry is Additional, then version 2 with every stream explicit.
@@ -8666,7 +8672,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         ...(otConvertAmount > 0 && otConvertComp
           ? { otConvert: { code: otConvertComp.code, name: otConvertComp.name, amount: otConvertAmount } }
           : {}),
-        // #6 (ADR-0037): per-body version map, present only when a component override is in effect.
+        // #6 (ADR-0037): per-body version map, present only when the bodies do not all share one version.
         ...(componentVersions ? { componentVersions } : {}),
         // ADR-0025 §5 (Option A): non-payable, non-taxable components recorded for the payslip only — they
         // do NOT affect gross/net (key present only when there is at least one, to preserve byte-identical
@@ -10129,6 +10135,7 @@ async function preparePayrollCloseTx(tx:Tx,ctx:SessionContext,p:{batchId:string}
     const [closeConfiguration]=await tx.execute<{batch_id:string;company_id:string;config:PayrollCloseConfigRow|null;source_version:string}>(sql`select * from app.payroll_close_configuration(${p.batchId}::uuid)`);
     if(!closeConfiguration||closeConfiguration.batch_id!==p.batchId.toLowerCase()||closeConfiguration.company_id!==batch.companyId)throw new Error('Payroll close configuration unavailable.');
     const cashProof=await readPayrollOvertimePatternCashTx(tx, ctx, { batchId: p.batchId });
+    await assertOvertimeLimitSplitUnchangedTx(tx, { batchId: p.batchId, monthlyLimits: cashProof.monthlyLimits }); // e51a0471
     const closeSchedule = await loadBatchCutOffSchedule(tx, batch.companyId,closeConfiguration.config);
     const closeWindow = await unionTypeWindow(tx, closeSchedule, batch.companyId, 'overtime', batch.payPeriod);
     const closingEmployees = await tx.select({ id: nativePayrollPayslip.employmentId }).from(nativePayrollPayslip).where(eq(nativePayrollPayslip.batchId, p.batchId));
@@ -13925,7 +13932,7 @@ async function preProcessChecksTx(
         ),
       );
     for (const t of tp3Rows) {
-      const seed = deriveAccumulatorSeed(t.payload);
+      const seed = deriveAccumulatorSeed(t.payload, y);
       // An all-blank Section C AND Section D declares nothing, so nothing can be dropped by not reading
       // it. ⚠️ `lpDeclared` JOINED THIS TEST IN ITEM 20837372: a form whose only money is in Section D
       // now moves the monthly deduction, so a year mismatch on it drops a real figure. Leaving it out

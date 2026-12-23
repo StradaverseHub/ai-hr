@@ -32,6 +32,7 @@ import {confirmToilRequestProposal} from '../core/assistant-actions/toil-request
 import {confirmToilRequestReview,reopenToilRequestReview} from '../core/assistant-actions/toil-request-review-store';
 import {confirmToilRequestProposalAction,editToilRequestProposalAction} from '../app/assistant/toil-request-proposal-actions';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {correctClocks,recordWorkedHours} from './helpers/replacement-credit-claims';
 
 type Person={uid:string;employmentId:string;personId:string};
 let base:Base,worker:Person,colleague:Person,restDay:string;
@@ -47,6 +48,8 @@ async function hire(name:string,basicSalary:number,shiftId:string):Promise<Perso
  // Monthly wages decide the First Schedule (at or below the pack's overtime wage ceiling): the leave service reads them.
  await setCompensation(admin,{employmentId:hired.employmentId,basicSalary,monthlyAllowance:0,effectiveFrom:'2020-01-01'});
  await assignDefaultShift(admin,{employmentId:hired.employmentId,shiftId});await setRestDay(admin,{employmentId:hired.employmentId,shiftDate:restDay});
+ // 29246f3d Point 2: the leave service reads the window from attendance, whatever times the chat was given.
+ await recordWorkedHours(admin,hired.employmentId,[{workedDate:restDay,fromTime:'08:00',toTime:'16:00'}]);
  const uid=await createAppUser(base.tenantId,hired.personId,'employee');await grantAssistant(admin,{appUserId:uid});
  return{uid,employmentId:hired.employmentId,personId:hired.personId};
 }
@@ -117,6 +120,23 @@ describe('a Leave Credit request from chat, outside the First Schedule',()=>{
   expect(await requests()).toHaveLength(1);
  });
 
+ it('the card shows and submits the times attendance holds, not the ones the person gave (29246f3d Point 2)',async()=>{
+  // The chat says 8am to 4pm; the person clocked in at 8am and out at noon.
+  await correctClocks(worker.employmentId,restDay,{out:'12:00:00'});
+  const proposal=await card();
+  expect(proposal.body).toMatchObject({what:{selectors:{claimStart:'08:00',claimEnd:'12:00'}},facts:{plannedStart:'08:00',plannedEnd:'12:00',creditDays:0.5}});
+  const submitted=await confirmToilRequestProposal(await caller(),{proposal,confirm:true});
+  if(submitted.kind!=='submitted')throw Error('Fictional confirmation refused: '+JSON.stringify(submitted));
+  const [line]=await owner.db.select().from(schema.replacementLeaveRequestDate).where(eq(schema.replacementLeaveRequestDate.requestId,submitted.requestId));
+  expect(line).toMatchObject({fromTime:'08:00:00',toTime:'12:00:00',days:'0.50',eligibleMinutes:240});
+ });
+
+ it('prepares nothing for a date without a clock-out: attendance is corrected first (owner decision D4)',async()=>{
+  await correctClocks(worker.employmentId,restDay,{out:null});
+  expect(await prepareChatToilRequestProposal(await caller(),details(),WORDS())).toBeNull();
+  expect(await requests()).toHaveLength(0);
+ });
+
  it('two Confirms of one card at the same moment write one request, and a later press answers with that same request',async()=>{
   const proposal=await card(),session=await caller();
   const both=await Promise.all([1,2].map(()=>confirmToilRequestProposal(session,{proposal,confirm:true})));
@@ -152,7 +172,7 @@ describe('a Leave Credit request from chat, outside the First Schedule',()=>{
  it('Edit opens the Leave Credit form on My Leave with the date and window, and no reason or agreement',async()=>{
   const proposal=await card();
   const edit=await editToilRequestProposalAction({proposal});
-  expect(edit).toEqual({ok:true,href:`/leave?credit=1&creditDate=${restDay}&creditStart=08%3A00&creditEnd=16%3A00`});
+  expect(edit).toEqual({ok:true,href:`/leave/credit?credit=1&creditDate=${restDay}&creditStart=08%3A00&creditEnd=16%3A00`});
   expect(JSON.stringify(edit)).not.toMatch(/stock|consent|agree/i);
   expect(await requests()).toHaveLength(0);
  });
@@ -236,7 +256,7 @@ describe('a Leave Credit request from chat, within the First Schedule',()=>{
  it('Edit opens the form with the agreement box for the person to tick, never ticked from the link',async()=>{
   const proposal=await card();
   const edit=await editToilRequestProposalAction({proposal});
-  expect(edit).toEqual({ok:true,href:`/leave?credit=1&creditDate=${restDay}&creditStart=08%3A00&creditEnd=16%3A00`});
+  expect(edit).toEqual({ok:true,href:`/leave/credit?credit=1&creditDate=${restDay}&creditStart=08%3A00&creditEnd=16%3A00`});
   expect(JSON.stringify(edit)).not.toMatch(/consent|agree/i);
  });
 });

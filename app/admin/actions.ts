@@ -138,22 +138,10 @@ import {
   updateGradeGroup,
   deleteGradeGroup,
 } from '@/core/benefit-scheme';
-// r88 1ef1cf95 — shared leave groups are tenant-level now, so their CRUD has its own module rather than
-// riding on the benefit-scheme one.
-import {
-  createLeaveSharedGroup,
-  updateLeaveSharedGroup,
-  deleteLeaveSharedGroup,
-  LeaveTypeAlreadyGroupedError,
-  LeaveSharedGroupNameTakenError,
-} from '@/core/leave-shared-group';
 import { inviteUser, revokeInvitation, setAppUserArchived } from '@/core/auth';
-import { setToilPolicy } from '@/core/toil';
 import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_RUNNING } from '@/core/toil-sweep-job';
-import { REPLACEMENT_ELIGIBILITY_CRITERIA, type ReplacementRequestEligibility } from '@/core/replacement-eligibility';
 import { setEncashmentPolicy } from '@/core/leave-encashment';
 import { LeaveTeamMinimumError, OverlappingEntitlementSelectionError, setLeaveTeamMinimum } from '@/packs/leave/service';
-import type { ToilAccrualBasis, ToilExpiryAction, ToilExpiryBasis, ToilExpiryUnit, ToilReplacementLeaveFrom } from '@/db/schema';
 import { upsertCompanyBankProfile, removeCompanyBankProfile, type DisbursementBank } from '@/core/bank-profile';
 import { isMyBankKey, myBankLabel } from '@/lib/my-banks';
 import { accountLast4 } from '@/lib/bank-account-last4';
@@ -179,7 +167,6 @@ import {
   ENTITLEMENTS,
   GENERATE,
   ORGANIZATION,
-  SHARED_GROUPS,
   SPECIAL_SETTING,
   SYSTEM_LABELS,
   fail,
@@ -194,7 +181,11 @@ import {
   okStatutorySetup,
   okToast,
   okEntitlements,
+  failEntitlements,
 } from './_redirects';
+import { LEAVE_POLICY_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
+import { LeaveTypeGoneError } from '@/core/leave-type-delete';
+import { leaveTypeRefusalText } from './leave-config/types/leave-type-refusals';
 
 // One path, one owner. `ORGANIZATION` is the constant okCompany/failCompany build on; the short local
 // alias is what the ~40 org-catalog actions below have always read, so nothing else in this file moves.
@@ -289,7 +280,7 @@ type Session = Awaited<ReturnType<typeof getSession>>;
 // TYPE screen, so a leave-type archive/delete used to land after two hops; the type screen moved to
 // `/admin/leave-config/types` in this commit and both stubs now point there, so the constant names the
 // screen directly. It is deliberately NOT folded into ENTITLEMENTS: the two differ, and the difference is
-// the `#type-<id>` anchor — okEntitlements returns to a SELECTED type, this returns to the list, which is
+// the leave type in the address — okEntitlements returns to ONE type's screen, this returns to the list, which is
 // the right destination for an action that just archived or deleted the type that was selected.
 const LEAVE = '/admin/leave-config/types';
 // 4b0e76ae — the managed Leave-Year table and its five create/edit/open/close/delete/opening-rule actions
@@ -327,18 +318,8 @@ const SCHEDULE_TAB = '/admin/attendance/settings/company-policy';
 // entitlement lapses with credits outstanding), the policy on its Rules tab. /admin/toil is a redirect stub.
 // The constant keeps its name so the two sweep actions below read as they always did.
 const TOIL_POLICY = '/admin/leave-config/leave-credit';
-// a6fe37fc ROUND 5 (cutover) — REPOINTED at Company rules, and this is the line that turns three
-// banners on that screen from dead markup into live UI. `setToilPolicyAction` returns through here with
-// `?saved=`, `?warning=` or `?error=`, and the `warning=` one carries the Phase-B #14 premium-equivalent
-// BANKING-RISK warning — produced on every qualifying save for months and silently dropped, because the
-// screen it landed on never read the param. Company rules was built reading all three precisely so this
-// repoint could not set that up to happen a second time.
-//
-// 3fb1a611 (r299) — REPOINTED AGAIN, at Leave Credit's Rules tab. The replacement-leave policy left Company
-// rules entirely (not re-gated there); the three banners moved with the form, so `?saved=` / `?warning=` /
-// `?error=` land on the screen the change was made on.
-// 75bdb706 — the same address is Leave › Settings › Replacement Credit Configuration now (it left the HR row's tabs).
-const LEAVE_REPLACEMENT = '/admin/leave-config/leave-credit/rules';
+// The policy itself is saved by app/admin/leave-config/leave-credit/rules/actions.ts (cc6006e7), which answers the page
+// with a value and redirects nowhere.
 // 639bf4a5 (r336) — `/admin/locations` is a guarded redirect stub; read from the shared contract so the
 // actions cannot land on the old address. rev 2 (r338): the register is Attendance › Locations again and
 // the ADDRESS is deliberately unchanged, so this line is too. It is the FALLBACK every whitelisted
@@ -796,7 +777,7 @@ export async function createLeaveTypeAction(formData: FormData) {
   }
   // 16282297 phase B — success continues into the new type's three-step set-up (Basic Leave Info → Entitlement
   // Tables → Review, app/admin/leave-config/types/setup). The step lives in the URL; leaving part-way keeps what was
-  // saved, and the type is on the list from this moment. Complete opens it on its tabs (#type-<id>).
+  // saved, and the type is on the list from this moment. Complete opens it on its own screen.
   revalidatePath(ENTITLEMENTS);
   redirect(leaveTypeSetupHref(created.id, 'basic'));
 }
@@ -993,7 +974,7 @@ export async function setLeaveTypeRulesAction(formData: FormData) {
     // r303 (05db6aa7) — the ERROR, not its message. `fail()` reads `.message` off what it is given, so passing
     // the string put `?error=undefined` in the URL and every refusal of this form (the rounding table's
     // row-by-row sentences included) reached the operator as the word "undefined".
-    if (e instanceof LeaveTypeRuleError) return fail(ENTITLEMENTS, e);
+    if (e instanceof LeaveTypeRuleError) return failEntitlements(e, id);
     throw e;
   }
   // bc36c768 — THE CATCH-UP, AFTER THE CONFIG WRITE HAS COMMITTED, never inside it.
@@ -2396,14 +2377,8 @@ export async function updateLeaveTypeAction(fd: FormData) {
   try {
     await updateLeaveType(s, params);
   } catch (e) {
-    // Edit Leave Type Code (a7194511): the identity/rename form lives on the Entitlements tab (the per-type
-    // config panel), so a failed save — e.g. the duplicate-code / statutory-lock validation — returns there so
-    // HR sees the error banner + toast without being bounced off the page. (No #type anchor here: fail() appends
-    // ?error=, and a fragment before the query string would swallow it.) Other sub-forms keep the LEAVE target.
-    // Stay-on-page keystone (b9dac2d1): the per-type config panel lives on the Entitlements tab, so EVERY
-    // sub-form save — not just identity/rename — must return there on failure with the error banner + toast,
-    // rather than bouncing HR to /admin/leave. (No #type anchor here: fail() appends ?error=, and a fragment
-    // before the query string would swallow it.)
+    // Stay-on-page keystone (a7194511, b9dac2d1): a refused save returns to the leave type's own screen with the
+    // error, so HR reads it where the form is. a32e894e revision 4 — the leave type is named in the address.
     //
     // 464b58e6 — A DRIVER ERROR IS NOT A MESSAGE FOR HR. fail() puts (e as Error).message straight into
     // ?error=, and drizzle wraps a failed statement as `Failed query: <the entire SQL>\nparams: …`
@@ -2415,25 +2390,23 @@ export async function updateLeaveTypeAction(fd: FormData) {
     // failure itself, which still stops the save and still says so.
     if (e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError) {
       const payroll = await getTranslations('payrollLeaveFollowup');
-      fail(ENTITLEMENTS, new Error(payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed')));
+      failEntitlements(new Error(payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed')), leaveTypeId);
     }
     const raw = e instanceof Error ? e.message : String(e);
     if (raw.startsWith('Failed query:')) {
       console.error('updateLeaveTypeAction — database error while saving a leave type:', e);
       const tErr = await getTranslations('admin.leave');
-      fail(ENTITLEMENTS, new Error(tErr('saveDatabaseError')));
+      failEntitlements(new Error(tErr('saveDatabaseError')), leaveTypeId);
     }
-    fail(ENTITLEMENTS, e);
+    failEntitlements(e, leaveTypeId);
   }
   // Stay-on-page keystone (b9dac2d1): on ANY successful sub-form save, stay on the Entitlements config panel,
-  // surface a success toast, and preserve the #type-<id> anchor so the edited row re-expands and stays in view
+  // surface a success toast, and name the leave type in the address so its own screen is drawn again
   // (requirement: "display a success message and remain on the current page without redirecting"). The
   // identity/rename save keeps its own leave-type-specific toast; all other sub-forms get the generic "saved".
   const t = await getTranslations('admin.leave');
   revalidatePath(ENTITLEMENTS);
-  redirect(
-    `${ENTITLEMENTS}?toast=${encodeURIComponent(t(touchIdentity ? 'codeSavedToast' : 'savedToast'))}#type-${leaveTypeId}`,
-  );
+  redirect(leaveTypeScreenHref(leaveTypeId, 'type', { toast: t(touchIdentity ? 'codeSavedToast' : 'savedToast') }));
 }
 /**
  * 3ac01b97 (owner-approved plan) — THE ONE SAVE OF A LEAVE TYPE TAB.
@@ -2567,49 +2540,62 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
   return { ok: true, saved: commands.length };
 }
 
-export async function archiveLeaveTypeAction(fd: FormData) {
-  const s = await getSession();
-  // 9fc1a7ab — "Make active" on the Leave Policy tab's Review & Activate posts here too, and returns there (on the same
-  // leave type) so a refusal is read beside the checks that explain it. Every other caller keeps today's return.
-  const id = String(fd.get('id'));
-  if (fd.get('returnTo') === 'policy') {
-    const anchor = /^[0-9a-f-]{36}$/i.test(id) ? `#type-${id}` : '';
-    try { await archiveLeaveType(s, { id, archived: archived(fd) }); } catch (e) {
-      redirect(`/admin/leave-config/policy?error=${encodeURIComponent(publicErrorMessage(e))}${anchor}`);
-    }
-    redirect(`/admin/leave-config/policy${anchor}`);
+/** What the leave type's switch, Duplicate and Delete get back: they stay where they are and say what happened. */
+export type LeaveTypeActionResult = { ok: true; navigate?: string } | { ok: false; error: string };
+
+/**
+ * The Active / Inactive switch of a leave type (a32e894e revision 4), on the list and in the leave type's header.
+ *
+ * It answers with a value and never redirects: the switch moves when the save is accepted and stays, with the reason, when
+ * it is refused. The one caller that navigates is "Make active" on Leave Policy › Review & Activate (`returnTo=policy`,
+ * 9fc1a7ab), a plain form: it returns to the same leave type there, so a refusal is read beside the checks that explain it.
+ */
+export async function archiveLeaveTypeAction(fd: FormData): Promise<LeaveTypeActionResult> {
+  const s = await requireAdmin();
+  const id = leaveTypeIdFrom(fd.get('id'));
+  let error: string | null = null;
+  try {
+    if (!id) throw new LeaveTypeGoneError();
+    await archiveLeaveType(s, { id, archived: archived(fd) });
+  } catch (e) {
+    error = await leaveTypeRefusalText(e);
   }
-  try { await archiveLeaveType(s, { id, archived: archived(fd) }); } catch (e) { fail(LEAVE, e); }
-  ok(LEAVE);
+  if (fd.get('returnTo') === 'policy') redirect(leaveConfigTabHref(LEAVE_POLICY_HREF, id, error ? { error } : undefined));
+  return error ? { ok: false, error } : { ok: true };
 }
 /**
- * 9fc1a7ab (Stage 1) — "Duplicate as new leave type". Copies the source type's settings and entitlement tables (never
- * balances or history) into a new, INACTIVE type and opens it on the Leave Policy tab, where Review & Activate says
- * what is left to do before it is made active. requireAdmin, like every other leave type command here; the service
- * runs under the session's tenant and row-level security. Redirects without revalidating (FUTURE-BUILD-CONTRACT rule
- * 4): the target page is rendered fresh by the navigation itself.
+ * 9fc1a7ab (Stage 1) — DUPLICATE. Copies the source type's settings and entitlement tables (never balances or history)
+ * into a new, INACTIVE type and opens it on its Leave Policy tab, where Review & Activate says what is left to do before
+ * it is made active. requireAdmin, like every other leave type command here; the service runs under the session's tenant
+ * and row-level security. a32e894e revision 4: it answers with where to go, so a refused code or name is read in the
+ * dialog that asked for it.
  */
-export async function duplicateLeaveTypeAction(fd: FormData) {
+export async function duplicateLeaveTypeAction(fd: FormData): Promise<LeaveTypeActionResult> {
   const s = await requireAdmin();
-  const sourceId = String(fd.get('sourceId') ?? '');
-  const sourceRef = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sourceId) ? sourceId : '';
   let created: { id: string; tablesCopied: number };
   try {
     created = await duplicateLeaveType(s, {
-      sourceId,
+      sourceId: String(fd.get('sourceId') ?? ''),
       code: String(fd.get('code') ?? ''),
       name: String(fd.get('name') ?? ''),
     });
   } catch (e) {
-    redirect(`${LEAVE}?duplicate=${sourceRef}&error=${encodeURIComponent(publicErrorMessage(e))}${sourceRef ? `#type-${sourceRef}` : ''}`);
+    return { ok: false, error: await leaveTypeRefusalText(e) };
   }
   const t = await getTranslations('admin.leaveConfigTypes.duplicate');
-  redirect(`/admin/leave-config/policy?toast=${encodeURIComponent(t('done', { tables: created!.tablesCopied }))}#type-${created!.id}`);
+  return { ok: true, navigate: leaveTypeScreenHref(created.id, 'policy', { toast: t('done', { tables: created.tablesCopied }) }) };
 }
-export async function deleteLeaveTypeAction(fd: FormData) {
+/** Delete, after its prompt (a32e894e revision 4). The service asks the delete rule again under the configuration lock. */
+export async function deleteLeaveTypeAction(fd: FormData): Promise<LeaveTypeActionResult> {
   const s = await requireAdmin();
-  try { await deleteLeaveType(s, { id: String(fd.get('id')) }); } catch (e) { fail(LEAVE, e); }
-  ok(LEAVE);
+  const id = leaveTypeIdFrom(fd.get('id'));
+  try {
+    if (!id) throw new LeaveTypeGoneError();
+    await deleteLeaveType(s, { id });
+  } catch (e) {
+    return { ok: false, error: await leaveTypeRefusalText(e) };
+  }
+  return { ok: true, navigate: LEAVE };
 }
 
 // ADR-0033 33-4 — run the TOIL expiry sweep for today (manual; a scheduled job will do this later).
@@ -2662,89 +2648,8 @@ export async function closeReplacementLeaveYearAction() {
   redirect(`${TOIL_POLICY}?job=${job!.id}`);
 }
 
-// ADR-0033 33-5 — upsert one company's TOIL (leave-in-lieu) policy. Checkboxes ⇒ presence test.
-//
-// 296fc027: the form this serves MOVED to /admin/leave/replacement, so every redirect target moved with
-// it. The action itself did not move — it stays here beside the two sweep actions it is related to, and
-// beside `fail`/`ok`, which is what the plan asked for ("move the policy editor form and its
-// setToilPolicyAction TARGET"). Redirecting to the old page would have landed the admin on a screen that
-// no longer shows the form they just submitted, with their validation error invisible.
-//
-// 20e759a0 — THE PAGE IS NOW FILTERED TO ONE COMPANY (`?company=`), so every return path out of this
-// action has to carry that selection back. It did not, and all three targets dropped it: `saved=1`, the
-// premium-equivalent `warning=`, and `fail(LEAVE_REPLACEMENT, e)` on the error path. The consequence is
-// worst on the error path — the admin is thrown onto the DEFAULT company's form, where the `?error=`
-// banner describes a validation failure in a form that is no longer on screen.
-//
-// The id comes off the FormData, from the hidden `companyId` input the form already posts, so there is
-// nothing new for the page to send. Saving from the "All companies" view therefore lands on the company
-// whose Save was pressed rather than back on the stacked list — that is the company being edited, and it
-// is where the saved/error banner belongs.
-//
-// `fail()` cannot be used any more: it appends `?error=` to whatever path it is given, so passing it a
-// path that already carries `?company=` would produce two `?`. The redirect is built here instead.
-export async function setToilPolicyAction(fd: FormData) {
-  const s = await getSession();
-  const companyId = String(fd.get('companyId') ?? '');
-  const back = (params: string) =>
-    `${LEAVE_REPLACEMENT}?${params}${companyId ? `&company=${encodeURIComponent(companyId)}` : ''}`;
-  let warning: string | undefined;
-  try {
-    // 296fc027 — the eligibility criteria, read the way every other multi-select criteria form in this
-    // codebase is read: one repeated hidden input per selected value, under the criterion's own key,
-    // pulled back with getAll. No JSON round-trip. The key IS the stored JSONB key by construction
-    // (core/replacement-eligibility.ts), so this loop needs no per-field wiring and cannot drift from the
-    // picker. `setToilPolicy` normalises the result (dedupe, drop blanks, all-empty ⇒ NULL).
-    const requestEligibility: ReplacementRequestEligibility = {};
-    for (const c of REPLACEMENT_ELIGIBILITY_CRITERIA) {
-      requestEligibility[c.key] = fd.getAll(c.key).map(String);
-    }
-    // Phase-B #14: premium_equivalent + allowing First-Schedule staff returns a banking-risk warning.
-    const r = await setToilPolicy(s, {
-      companyId,
-      enabled: fd.get('enabled') === 'on',
-      accrualBasis: String(fd.get('accrualBasis') ?? 'hours_worked') as ToilAccrualBasis,
-      expiryDays: Number(fd.get('expiryDays') ?? 90),
-      onExpiry: String(fd.get('onExpiry') ?? 'convert_to_pay') as ToilExpiryAction,
-      allowFirstScheduleEligible: fd.get('allowFirstScheduleEligible') === 'on',
-      autoAccrueOnApproval: fd.get('autoAccrueOnApproval') === 'on',
-      carryForwardAtYearEnd: fd.get('carryForwardAtYearEnd') === 'on',
-      // Both counts are posted on every save regardless of which unit is selected, so flipping the unit
-      // and flipping back does not lose the other count — see the two-column note in migration 0380.
-      expiryUnit: String(fd.get('expiryUnit') ?? 'days') as ToilExpiryUnit,
-      expiryMonths: Number(fd.get('expiryMonths') ?? 3),
-      // 29246f3d stage 2 — Expiry Date Basis. Read by PRESENCE like replacementLeaveFrom: a form that does not post
-      // it leaves the stored basis alone (setToilPolicy validates the value).
-      expiryBasis: fd.has('expiryBasis') ? (String(fd.get('expiryBasis')) as ToilExpiryBasis) : undefined,
-      employeeRequestEnabled: fd.get('employeeRequestEnabled') === 'on',
-      // 3fb1a611 (r299) — NOT POSTED ANY MORE: the Rules tab dropped "Replacement leave from" (nothing reads
-      // it), so an absent field is passed as undefined and setToilPolicy keeps the stored value rather than
-      // resetting it to the default on every save. A form that still posts it still sets it.
-      replacementLeaveFrom: fd.has('replacementLeaveFrom')
-        ? (String(fd.get('replacementLeaveFrom')) as ToilReplacementLeaveFrom)
-        : undefined,
-      requestEligibility,
-      // r334 928f0454 — the extended-hours block. A checkbox is read by PRESENCE (the form posts nothing when
-      // it is off), and the four numbers are read with the same defaults `setToilPolicy` and the column
-      // defaults use, so a caller that somehow omits them writes the pre-r334 policy rather than NaN.
-      extendedHoursEnabled: fd.get('extendedHoursEnabled') === 'on',
-      extendedHalfDayMinutes: Number(fd.get('extendedHalfDayMinutes') ?? 240),
-      extendedFullDayMinutes: Number(fd.get('extendedFullDayMinutes') ?? 480),
-      extendedBreakMinutes: Number(fd.get('extendedBreakMinutes') ?? 0),
-      extendedGraceMinutes: Number(fd.get('extendedGraceMinutes') ?? 0),
-    });
-    warning = r.premiumEquivalentWarning;
-  } catch (e) {
-    redirect(back(`error=${encodeURIComponent(publicErrorMessage(e))}`));
-  }
-  revalidatePath(LEAVE_REPLACEMENT);
-  // The warning has been produced since Phase-B #14 but the old target never read the param, so it was
-  // dropped on every save. The new page renders it.
-  redirect(warning ? back(`warning=${encodeURIComponent(warning)}`) : back('saved=1'));
-}
-
 // ADR-0069 — upsert one company's leave encashment policy (Company Leave Settings -> Encashment Policy).
-// Checkboxes ⇒ presence test (mirrors setToilPolicyAction).
+// Checkboxes ⇒ presence test.
 export async function setLeaveEncashmentPolicyAction(fd: FormData) {
   const s = await getSession();
   try {
@@ -3255,100 +3160,4 @@ export async function deleteGradeGroupAction(fd: FormData) {
     fail(SYSTEM_LABELS, e);
   }
   ok(SYSTEM_LABELS);
-}
-
-
-
-
-
-
-// SHARED LEAVE GROUPS (r88, feedback 1ef1cf95) — CRUD for the tenant-level groups that pool several leave
-// types under one shared allowance. These replace the scheme-level combined-limit actions (create / update /
-// delete / move / group-from-drag), which are gone with the tables they wrote: the reporter rejected the
-// Benefit Scheme shape outright, so there is no scheme id on any of these forms and no drag-to-group path.
-
-/** r82a 1ef1cf95 — read the OPTIONAL per-application cap out of a form. An empty box means "no cap", which
- *  is a real answer here and must arrive as null: `Number('')` is 0, so the usual Number(fd.get(...)) shape
- *  would turn "left blank" into a zero-day cap that refuses every application. Trim first so whitespace
- *  reads as blank too. A non-blank, non-numeric value stays NaN and the core validator rejects it loudly. */
-function maxDaysPerApplicationFrom(fd: FormData): number | null {
-  const raw = String(fd.get('maxDaysPerApplication') ?? '').trim();
-  return raw === '' ? null : Number(raw);
-}
-
-/** The clash a leave type in two groups would be, rendered as a sentence naming BOTH — the plan's promise
- *  that we "tell you which one rather than silently moving it". Localized here, at the action boundary, the
- *  same way every other typed core error is (the core throws structured data, never a display string). */
-async function sharedGroupFailure(e: unknown): Promise<never> {
-  const t = await getTranslations('admin.leave.sharedGroup');
-  // a6fe37fc ROUND 5 (cutover) — a shared leave group is a TENANT catalogue, not a property of one leave
-  // type; it sat at the foot of the Leave types screen and moved to Company rules with the other three
-  // company/tenant settings (IA §2.0.3, F3). These messages name the clashing group by name, so landing
-  // them on a screen with no group editor on it would show an administrator a sentence about a form they
-  // can no longer see.
-  //
-  // r281 (cdd7500b) — ENTITLEMENTS, not COMPANY_RULES. The reporter asked for the catalogue back on the
-  // Leave types screen; it is drawn there at PAGE level, above the per-type workspace and outside it, so
-  // it still reads as spanning several types rather than as a property of the selected one. The return
-  // address follows the editor, exactly as it did at the cutover and for the same reason.
-  //
-  // 50d9b809 — SHARED_GROUPS, not ENTITLEMENTS. The editor left the Entitlements screen for its own
-  // Shared Leave Groups page under Leave Settings, so every success and every refusal of the three actions
-  // below returns there — the `?error=` banner lands on the page that holds the form it is about.
-  if (e instanceof LeaveTypeAlreadyGroupedError) {
-    return fail(SHARED_GROUPS, t('errorAlreadyGrouped', { type: e.leaveTypeName, group: e.groupName }));
-  }
-  if (e instanceof LeaveSharedGroupNameTakenError) {
-    return fail(SHARED_GROUPS, t('errorNameTaken', { name: e.groupName }));
-  }
-  return fail(SHARED_GROUPS, e);
-}
-
-export async function createLeaveSharedGroupAction(fd: FormData) {
-  const s = await requireAdmin();
-  try {
-    await createLeaveSharedGroup(s, {
-      name: String(fd.get('name') ?? ''),
-      totalLimitDays: Number(fd.get('totalLimitDays') ?? ''),
-      maxDaysPerApplication: maxDaysPerApplicationFrom(fd),
-      // 46afcc48 — the group's placement on the employee Leave tab. Read BY VALUE from a <select> that is
-      // always submitted: reading it by presence would be trap 17 (an always-sent field cannot answer a
-      // yes/no question). An absent or tampered value is narrowed to Hidden by the service, not here.
-      essPlacement: String(fd.get('essPlacement') ?? ''),
-      leaveTypeIds: fd.getAll('leaveTypeIds').map((v) => String(v)).filter(Boolean),
-    });
-  } catch (e) {
-    await sharedGroupFailure(e);
-  }
-  ok(SHARED_GROUPS);
-}
-
-export async function updateLeaveSharedGroupAction(fd: FormData) {
-  const s = await requireAdmin();
-  try {
-    await updateLeaveSharedGroup(s, {
-      id: String(fd.get('id') ?? ''),
-      name: String(fd.get('name') ?? ''),
-      totalLimitDays: Number(fd.get('totalLimitDays') ?? ''),
-      maxDaysPerApplication: maxDaysPerApplicationFrom(fd),
-      // 46afcc48 — the group's placement on the employee Leave tab. Read BY VALUE from a <select> that is
-      // always submitted: reading it by presence would be trap 17 (an always-sent field cannot answer a
-      // yes/no question). An absent or tampered value is narrowed to Hidden by the service, not here.
-      essPlacement: String(fd.get('essPlacement') ?? ''),
-      leaveTypeIds: fd.getAll('leaveTypeIds').map((v) => String(v)).filter(Boolean),
-    });
-  } catch (e) {
-    await sharedGroupFailure(e);
-  }
-  ok(SHARED_GROUPS);
-}
-
-export async function deleteLeaveSharedGroupAction(fd: FormData) {
-  const s = await requireAdmin();
-  try {
-    await deleteLeaveSharedGroup(s, { id: String(fd.get('id') ?? '') });
-  } catch (e) {
-    fail(SHARED_GROUPS, e);
-  }
-  ok(SHARED_GROUPS);
 }

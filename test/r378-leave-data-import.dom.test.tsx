@@ -68,10 +68,14 @@ describe('Import Carry Forward (623cd002) — carry forward only', () => {
     expect(screen.getAllByRole('button', { name: messages.admin.leaveBfImport.rollback })).toHaveLength(1);
   });
 
-  it.each(['success', 'refusal'] as const)('rolls a past batch back once, with two clicks, holding the control while it runs (%s)', async outcome => {
+  // A refusal is RETURNED by the action (a production build hides thrown messages); a failure is still thrown.
+  it.each(['success', 'refusal', 'failure'] as const)('rolls a past batch back once, with two clicks, holding the control while it runs (%s)', async outcome => {
     const user = userEvent.setup(); wrap(<LeaveBfImport runs={[pastRun()]} />);
     let finish!: () => void;
-    actions.reverse.mockImplementation(() => new Promise<{ reversed: number }>((resolve, reject) => { finish = () => outcome === 'success' ? resolve({ reversed: 1 }) : reject(new Error('Synthetic rollback refusal')); }));
+    actions.reverse.mockImplementation(() => new Promise<{ reversed: number } | { error: string }>((resolve, reject) => {
+      finish = () => outcome === 'success' ? resolve({ reversed: 1 })
+        : outcome === 'refusal' ? resolve({ error: 'Synthetic rollback refusal' }) : reject(new Error('Synthetic rollback failure'));
+    }));
     await user.click(screen.getByRole('button', { name: messages.admin.leaveBfImport.rollback }));
     expect(actions.reverse).not.toHaveBeenCalled();
     const confirm = screen.getByRole('button', { name: messages.admin.leaveBfImport.rollbackConfirm });
@@ -80,7 +84,10 @@ describe('Import Carry Forward (623cd002) — carry forward only', () => {
     await act(async () => finish());
     await waitFor(() => expect(confirm).toBeEnabled());
     expect(actions.reverse).toHaveBeenCalledExactlyOnceWith('3c1e5a77-0b2d-4c8e-9f10-2a4b6c8d0e1f');
-    if (outcome === 'refusal') expect(screen.getByText('Synthetic rollback refusal')).toBeVisible();
-    else expect(actions.refresh).toHaveBeenCalled();
+    if (outcome === 'success') expect(actions.refresh).toHaveBeenCalled();
+    else {
+      expect(screen.getByText(`Synthetic rollback ${outcome}`)).toBeVisible();
+      expect(actions.refresh).not.toHaveBeenCalled();
+    }
   });
 });

@@ -32,6 +32,7 @@ function setStoreInputs() {
     AIHR_STORE_IOS_BUILD_NUMBER: '5',
     AIHR_STORE_ANDROID_VERSION_CODE: '5',
     AIHR_STORE_PRIVACY_URL: 'https://example.test/mobile-privacy',
+    AIHR_STORE_DELETION_URL: 'https://example.test/delete-account',
     AIHR_STORE_WORKPLACE_TRUST: JSON.stringify(releaseTrust),
     AIHR_STORE_GOOGLE_SERVICES_JSON: storeFirebase,
   })) {
@@ -47,7 +48,7 @@ describe('mobile store configuration', () => {
     expect(releaseConfig({ config: preview })).toBe(preview);
   });
 
-  it('uses the registered store identifiers, public trust and privacy URL', () => {
+  it('uses the registered store identifiers, public trust and public page addresses', () => {
     setStoreInputs();
     expect(releaseConfig({ config: preview })).toMatchObject({
       name: 'AIHR',
@@ -59,6 +60,7 @@ describe('mobile store configuration', () => {
       extra: { eas: preview.extra.eas, storeRelease: {
         workplaceTrust: releaseTrust,
         privacyUrl: 'https://example.test/mobile-privacy',
+        deletionUrl: 'https://example.test/delete-account',
       } },
     });
   });
@@ -82,5 +84,17 @@ describe('mobile store configuration', () => {
     vi.stubEnv('AIHR_STORE_WORKPLACE_TRUST', JSON.stringify(releaseTrust));
     vi.stubEnv('AIHR_STORE_PRIVACY_URL', 'http://example.test/privacy');
     expect(() => releaseConfig({ config: preview })).toThrow('public HTTPS URL');
+  });
+
+  it.each(['AIHR_STORE_PRIVACY_URL', 'AIHR_STORE_DELETION_URL'])('refuses %s when missing, malformed, unencrypted or with credentials', (name) => {
+    setStoreInputs();
+    vi.stubEnv(name, undefined);
+    expect(() => releaseConfig({ config: preview })).toThrow(`Set ${name} before building`);
+    vi.stubEnv(name, 'example.test/page');
+    expect(() => releaseConfig({ config: preview })).toThrow(`Set ${name} to the public HTTPS`);
+    for (const url of ['http://example.test/page', 'https://user:secret@example.test/page']) {
+      vi.stubEnv(name, url);
+      expect(() => releaseConfig({ config: preview })).toThrow('public HTTPS URL without credentials');
+    }
   });
 });

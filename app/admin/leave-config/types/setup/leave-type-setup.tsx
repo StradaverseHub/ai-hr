@@ -7,7 +7,7 @@
  *   3 Review             every table with its tiers, employees and problems, the employees in two tables, the employees
  *                        in no table (a warning), and Complete, which the server refuses until nothing is left to fix.
  *
- * "+ Add New Leave" (030d6d8d) creates the type and lands here on Step 1. The leave type screen
+ * "+ Add Leave" (030d6d8d) creates the type and lands here on Step 1. The leave type screen
  * (app/admin/leave-config/types/page.tsx) draws this INSTEAD OF its workspace when the address carries `?setup=<id>`:
  * no route of its own, so no new permission, menu row or map entry (lib/leave-type-setup.ts). THE STEP LIVES IN THE
  * ADDRESS, never in browser storage: each step saves through the type's own writers before it moves on, so Back and
@@ -23,6 +23,7 @@ import { getTranslations } from 'next-intl/server';
 import type { SessionContext } from '@/db/client';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { listLeaveTypes } from '@/core/read';
+import { leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { leaveTypeOwnTierRules, serviceDurationMessage } from '@/app/admin/leave/entitlements/templates/entitlement-tier-display';
 import { formatDays } from '@/lib/day-format';
 import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
@@ -86,7 +87,7 @@ export async function LeaveTypeSetup({ s, params }: { s: SessionContext; params:
       <PageHeader
         title={t('titleFor', { name: type.name })}
         description={t('intro')}
-        back={{ href: `${typesHref}#type-${type.id}`, label: t('leaveSetup') }}
+        back={{ href: leaveTypeScreenHref(type.id), label: t('leaveSetup') }}
       />
       <StepBar leaveTypeId={type.id} current={step} labels={{ basic: t('stepBasic'), tables: t('stepTables'), review: t('stepReview') }} />
       {params.error ? <ErrorBanner message={params.error} /> : null}

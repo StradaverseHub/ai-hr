@@ -7,7 +7,7 @@
  *    it marks the pay code as a BONUS payment for EPF purposes, EPF Bonus 2012 contribution rules).
  *  - PCB panel: the PCB flag; when ticked, the mandatory Remuneration Type (Normal / Additional / Optional
  *    Deduction) and Exemption Type dropdowns appear. The Exemption Type list refreshes with the selected
- *    Remuneration Type (PCB_* codes for Normal/Additional, the 24 LP_* optional-deduction codes otherwise)
+ *    Remuneration Type (PCB_* codes for Normal/Additional, the LP_* optional-deduction codes otherwise)
  *    so only valid combinations can be submitted — the server action re-validates authoritatively.
  *  - Other panel: SOCSO/EIS + HRDF, unchanged semantics.
  * Client island (the PayRuleEditor pattern) so the dynamic dropdown filters without a round trip. Imports
@@ -30,6 +30,7 @@ import { inputCls } from '@/components/ui';
 import { classifyNonCashBenefit } from '@/localization/noncash-benefits';
 import {
   PCB_REMUNERATION_TYPES,
+  pcbExemptionCodeSince,
   pcbExemptionCodesFor,
   type PcbRemunerationType,
 } from '@/localization/my/statutory-tables';
@@ -255,11 +256,15 @@ export function StatutoryConfig(p: Props) {
                 className={inputCls}
               >
                 <option value="">{t('selectOption')}</option>
-                {options.map(([code, cap]) => (
-                  <option key={code} value={code}>
-                    {`${code} (${cap})`}
-                  </option>
-                ))}
+                {options.map(([code, cap]) => {
+                  // 07fa93d7 — a code LHDN added later counts nothing in a pay month before its first year; say so here.
+                  const since = pcbExemptionCodeSince(code);
+                  return (
+                    <option key={code} value={code}>
+                      {since ? t('exemptionCodeFrom', { code: `${code} (${cap})`, year: String(since) }) : `${code} (${cap})`}
+                    </option>
+                  );
+                })}
               </select>
             </label>
           </div>

@@ -1,6 +1,6 @@
 # Malaysia Statutory Figures — Sources & Verification
 
-**Statutory-table version:** `2026.11` (see `MY_STATUTORY_VERSION`)
+**Statutory-table version:** `2026.11` (see `MY_STATUTORY_VERSION`); from pay month January 2027, `2027.2` (see `MY_STATUTORY_VERSION_2027`, §1a and §8)
 **Retrieved:** 2026-06-06 (PCB/EPF) · 2026-06-11 (SOCSO/EIS exact schedules) · 2026-06-19 (EPF Third Schedule Part A #95; SOCSO Lindung-24-Jam/SKBBK #155)
 **Encoded in:** `localization/my/statutory-tables.ts`, applied by `localization/my/payroll.ts`
 
@@ -205,10 +205,10 @@ to these tables is traceable to the exact runs it affects.
     page cited, then record the sign-off below.
 - **Where the seven pending figures are visible in the running system:** Payroll → Configuration → PCB
   renders all of them (`disabledIndividual`, `disabledSpouse`, and the five `childByCategory` amounts)
-  under **"Reliefs awaiting sign-off"**, each carrying an *Awaiting sign-off* badge, resolved through the
-  same optional-with-fallback path `pcbMonth` uses — so the screen shows the number the kernel actually
-  applies rather than a second copy that can drift.
-  ⚠️ The heading is about **sign-off**, not provenance: since 2026.8 the five `childByCategory` rows
+  with a **"Pending sign-off"** badge, resolved through the same optional-with-fallback path `pcbMonth`
+  uses — so the screen shows the number the kernel actually applies rather than a second copy that can
+  drift. Since `07fa93d7` the page shows one tax year at a time; the whole 2027 set carries the badge.
+  ⚠️ The badge is about **sign-off**, not provenance: since 2026.8 the five `childByCategory` rows
   under it are primary-sourced (page-cited above) while the two spouse/individual rows are not, and one of
   those two disagrees with the spec. Do not read the shared badge as a shared footing.
 - **Known limitations (documented, not bugs):**
@@ -243,6 +243,44 @@ to these tables is traceable to the exact runs it affects.
     as legacy, and is excluded from comparative replay instead of silently reinterpreted.
   - **Cross-employer concurrent employment** (ADR-0009) accumulates per employment, not per
     person — the ADR-0010 flagged gap stands.
+
+## 1a. PCB / MTD for tax year 2027 — transcribed from the primary source, PENDING SIGN-OFF
+
+- **Item** `07fa93d7`, 23 December 2026: version 2027.1 brought the table and the reliefs, **2027.2** the four new
+  optional deduction codes of §8. How a pay month finds its set: [ADR](../adr/2026-12-23-pcb-tax-year-sets.md).
+- **Source (primary, read directly 23 December 2026):** LHDN, _Specification for MTD Calculations Using Computerized
+  Calculation for 2027_, cover "Updated : 01 January 2027", 58 pages.
+  <https://www.hasil.gov.my/wp-content/uploads/Spesifikasi-Kaedah-Pengiraan-Berkomputer-PCB-2027.pdf>
+  (SHA-256 of the file read: `91ec3961e16959cc11fb4939803baeafcce4fecbf1710619241e955084f1a245`).
+- **What we encoded:** `MY_PCB_BANDS_2027` = **Table 1 (Value of P, M, R, B)**, printed page 16 (repeated on page 56),
+  and `MY_RELIEFS_2027`, printed pages 31–33. Checked row by row against the file above.
+
+  | Up to P (RM) | M | R | B, category 1 and 3 | B, category 2 |
+  | --- | --- | --- | --- | --- |
+  | 5,000 | 0 | 0% | 0 | 0 |
+  | 20,000 | 5,000 | 1% | −400 | −800 |
+  | 35,000 | 20,000 | 3% | −250 | −650 |
+  | 50,000 | 35,000 | 6% | 600 | 600 |
+  | 70,000 | 50,000 | 11% | 1,500 | 1,500 |
+  | 100,000 | 70,000 | 18% | 3,700 | 3,700 |
+  | 150,000 | 100,000 | 24% | 9,100 | 9,100 |
+  | 400,000 | 150,000 | 25% | 21,100 | 21,100 |
+  | 600,000 | 400,000 | 26% | 83,600 | 83,600 |
+  | 1,000,000 | 600,000 | 28% | 135,600 | 135,600 |
+  | Above | 1,000,000 | 30% | 247,600 | 247,600 |
+
+- **Arithmetic check:** every B equals the tax on the rows below it, less the RM400 (category 2: RM800) rebate up to
+  RM35,000. `test/pcb-tax-year-2027.test.ts` derives each B that way and states the table a second time.
+- **Reliefs:** the individual relief rises from RM9,000 to **RM12,000**. Spouse RM4,000, child RM2,000 with the weights
+  1, 1, 4, 4, 8, EPF RM4,000, disabled individual RM7,000 and disabled spouse RM6,000 are unchanged.
+- **Unchanged method:** printed page 10, "In line with the Budget 2027 as above, there is no amendment to the MTD
+  formula." The 15% incentive schemes and the 30% non-resident rate are also unchanged.
+- **Golden:** Exhibit 5 (printed pages 51–57) to the sen: 95.00, 95.00, 93.20, then 91.20 plus 577.50 on the bonus.
+  Two amounts printed in the narrative of that exhibit (RM220.00 and RM328.20) are not used in its own arithmetic; the
+  worked lines are what the test follows.
+- **The TP1 and TP3 lines and limits** that the 2027 specification also changes are in §8.
+- **⚠️ Action before a real filing:** have an accountant confirm the table and the reliefs above, then record it here.
+  - Reviewer: __________________  Date: __________
 
 ## 2. EPF / KWSP — ✅ Part A/E/F implemented + accountant-signed (#95)
 
@@ -450,7 +488,7 @@ to these tables is traceable to the exact runs it affects.
   under s.152 ITA 1967. **Supplied as an attachment on board item `7ad37961`**, not retrieved from
   hasil.gov.my. Two A4 pages, producer metadata `Microsoft Word 2019`.
 - **Encoded in:** `localization/my/statutory-tables.ts` → `MY_TP1_2026`, surfaced on the pack contract
-  as `payroll.taxReliefCatalogue` and consumed by `core/tax-relief.ts`.
+  through `payroll.taxYearFigures(date)` and consumed by `core/tax-relief.ts` for assessment years up to 2026 (§8 for 2027).
 - **What we encoded** — the ANNUAL LIMIT (RM) column, item by item, exactly as the form prints it:
 
   | Item | Annual limit | Printed sub-limits |
@@ -492,6 +530,68 @@ to these tables is traceable to the exact runs it affects.
 
 ---
 
+## 8. LHDN TP1 and TP3 (1/2027) — deduction & rebate catalogue — transcribed from the primary source, PENDING SIGN-OFF
+
+- **Item** `07fa93d7`, stage 2, 23 December 2026. A form belongs to the assessment year, not to the day it is opened: every
+  reader asks `payroll.taxYearFigures(year)`, and a stored claim names its form (`tp1-2026`, `tp1-2027`, `tp3-2026`,
+  `tp3-2027`). An item code means nothing without its form: `c7` is breastfeeding equipment in 2026 and childcare in 2027.
+- **Sources (primary, read directly from hasil.gov.my on 23 December 2026), with the SHA-256 of each file read:**
+
+  | Document | SHA-256 |
+  | --- | --- |
+  | MTD/TP1 FORM (1/2027), English | `5073a49ca1cd727cb676c3758100ad48dc95e56b007281d4ef7325be0a6ffe68` |
+  | BORANG PCB/TP1 (1/2027), Malay | `a657535439c875b96c06fc93d1b3c32aeb4fa2c09e975c9379eb0d81dc8a06e4` |
+  | MTD FORM /TP3 (1/2027), English | `64c32571be28b7445737e442f52f977fa81cbc77bdbbfa60675c5e5c7f092c86` |
+  | BORANG PCB/TP3 (1/2027), Malay | `b3e765b3597bbda7443014dc4301ca4b6490746e3faad842b365f7e32149b1fb` |
+  | TP1 explanatory notes 2027 (Malay only) | `07e974f06066fd745a912f8dd8cf58762be6f2d18b97d5d2d46b5b578959ae4f` |
+  | MTD specification 2027 | `91ec3961e16959cc11fb4939803baeafcce4fecbf1710619241e955084f1a245` |
+
+  LHDN's page also lists TP3 notes for 2027 and test questions for 2027. Neither had a file behind it on that day.
+- **Encoded in:** `localization/my/statutory-tables.ts` → `MY_TP1_2027`, `MY_TP3_2027` (Section D is the same array as the
+  TP1's items; Section C is unchanged from 2026) and `MY_LP_OPTIONAL_DEDUCTION_CODES_2027`.
+- **What we encoded:**
+
+  | 2027 item | Annual limit | Printed sub-limits | Against 2026 |
+  | --- | --- | --- | --- |
+  | C1 Parents/grandparents | 8,000 | (c) 1,000 | same |
+  | C2 Basic support equipment | 6,000 | — | same |
+  | C3 Study fees (self) | 7,000 | (b) technical and vocational skills 3,000 · (c) 2,000 | (b) new, (c) changed |
+  | C4 Medical expenses | 10,000 | (c) (d) (e) (g) 1,000 each · (f) postnatal care 3,000 · (h) 10,000 | (e) was C7, (f) new |
+  | C5 Lifestyle | 2,500 | — | (c) changed, (d) new |
+  | C6 Lifestyle — sport | 1,000 | (e) sports footwear 300 | (e) new |
+  | C7 Childcare / kindergarten | 3,000 | — | was C8 |
+  | C8 National Education Savings Scheme | 8,000 | — | was C9 |
+  | C9 Alimony | 4,000 | — | was C10 |
+  | C10 Voluntary EPF / life insurance | 7,000 | (a) 4,000 incl. mandatory EPF · (b) 3,000 | was C11 |
+  | C11 Private retirement / deferred annuity | 3,000 | — | was C12 |
+  | C12 Education & medical insurance | 4,000 | — | was C13 |
+  | C13 PERKESO contributions | 500 | (a) 350 · (b) outside work 150 | was C14 at 350, (b) new |
+  | C14 EV charging / food waste / CCTV | 2,500 | composting once/3 years; grinder + CCTV once/2 years | was C15 |
+  | C15 First home loan interest | *(none — per band)* | (a) 7,000 · (b) 5,000 | was C16 |
+  | C16 Domestic tourism / cultural & arts | 1,000 | — | was C17 |
+  | D1 Rebate | *(none printed)* | (a) zakat · (b) Umrah levy, 2 claims in a lifetime | same |
+
+- **Where LHDN's own documents disagree, and what we follow** (the specification and the notes, over a form's slip):
+  - **C13(b):** both language versions of the form say the industries *in* paragraphs 1, 9 and 10; the notes say the
+    industries *other than* those, and the specification lists the sectors outside the mandatory ones. Notes and
+    specification followed.
+  - **C4(e) breastfeeding equipment, "once every 2 years":** in the specification, not on the form or in the notes. The
+    note is kept.
+  - **C3(a):** the form's wording leaves out a Master's degree; the notes include it.
+  - **C5(d):** the form names only the adoption fee; the specification and the notes also allow vaccination and neutering
+    by a registered veterinarian.
+  - **English TP3:** numbers its Section D lines 14 to 16 as C14 to C16 and prints no limit against them. The Malay TP3
+    has D14 to D16 with their limits, and so has our form.
+  - **Malay TP1** has a fourth employee box (B4, employee or payroll number) that the English one does not. Our printed
+    form keeps B1 to B3.
+- **Optional deduction codes of the specification, from 2027 only:** technical and vocational skills 3,000, postnatal care
+  3,000, sports footwear 300, SOCSO outside work 150. A pay item on one of them gives no relief in a 2026 pay month.
+- **Frequency rules are captured and printed, never enforced**, for the reason in §7.
+- **⚠️ Action before a real filing:** have an accountant confirm the table above, then record it here.
+  - Reviewer: __________________  Date: __________
+
+---
+
 ## Verification checklist (before production payroll)
 
 - [x] PCB Table 1 (M/R/B) + reliefs confirmed against the LHDN 2026 spec; full computerised
@@ -511,3 +611,4 @@ to these tables is traceable to the exact runs it affects.
 - [ ] Sign-off recorded (who / date) and `MY_STATUTORY_VERSION` bumped on any change.
 - [ ] **TP1 (1/2026) catalogue re-checked against the LHDN forms page** — see §7. The figures came from
       an attachment on a board item, not from the agency's own site.
+- [ ] **TP1 and TP3 (1/2027) catalogue confirmed by an accountant** — see §8.

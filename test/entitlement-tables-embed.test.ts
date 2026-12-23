@@ -113,7 +113,8 @@ describe('§1 ee6b7c69 · one definition of the tables, two mount points', () =>
     // …and the filter it does carry is read from the URL, so the default render is still every type. A prop
     // spelling a literal id here would be the hardcoded filter wearing a different name.
     expect(standaloneProps, 'the filter is a URL parameter, not a constant').toContain('typeFilter={sp.leaveType}');
-    expect(entitlementsCode).toContain('leaveTypeId={leaveTypeId}');
+    // a32e894e revision 4 — the page draws one leave type, so the filter is that row's own id.
+    expect(entitlementsCode).toContain('leaveTypeId={lt.id}');
     // The step must NOT also carry the operator filter: its type is a host decision, and a filter inside a
     // tab already about one leave type could only contradict its own heading.
     const stepMount = entitlementsCode.slice(entitlementsCode.indexOf('<EntitlementTablesBlock'));
@@ -204,7 +205,9 @@ describe('§3 ee6b7c69 · the Open Entitlement tables link is gone from the step
     const entitlements = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!;
     expect(entitlements.items.map((i) => i.id)).toContain('entitlementTables');
     expect(entitlements.items.find((i) => i.id === 'entitlementTables')!.href).toBe('/admin/leave-config/entitlement-tables');
-    expect(entitlementsCode).toContain('<LeaveConfigMap current="leaveTypes" />');
+    // a32e894e revision 4 — the row of tabs is drawn by the leave type's one header, which this page mounts.
+    expect(entitlementsCode).toContain('<LeaveTypeScreenHeader');
+    expect(stripComments(read('/app/admin/leave-config/types/leave-type-screen-header.tsx'))).toContain('LeaveConfigMap({ current, leaveTypeId: type.id })');
     expect(entitlementsCode).not.toContain("leaveConfigScreenHref('entitlementTables')");
   });
 
@@ -236,27 +239,16 @@ describe('§3 ee6b7c69 · the Open Entitlement tables link is gone from the step
   });
 });
 
-describe('§4 ee6b7c69 · embedded links carry the #type deep-link anchor', () => {
-  it('every Edit / Cancel href goes through the anchor helper when the block is scoped', () => {
-    // LeaveTypeWorkspace seeds `selected` from items[0] and only then applies #type-<id>. A hard reload of
-    // /admin/leave/entitlements?editTemplate=… without the anchor lands on the first leave type
-    // alphabetically while the edit form below shows another type's table. Soft navigation survives
-    // without it, which is precisely why this needs pinning rather than trusting.
-    /**
-     * 3a4efe9f (r369) — THE PIN MOVED FROM `scoped` TO `embedded`, and the old claim is quoted rather than
-     * dropped. What this line used to require, verbatim:
-     *
-     *     /const href = \(query: string\) =>\s*\(scoped \? `\$\{query\}#type-\$\{leaveTypeId\}` : query\)/
-     *
-     * `scoped` meant "my host bound me to one leave type" and now means "exactly one leave type is in
-     * view" — which the Entitlement tables tab can also be, once the operator picks one from its new Leave
-     * type filter. The FRAGMENT must not follow that widening: `#type-<id>` names a leave type PANEL, and
-     * panels exist only on the leave type screen, so a filtered standalone tab would emit links to an
-     * anchor the browser cannot find. The property this case is about — an embedded Edit / Cancel link
-     * carries the anchor, a standalone one does not — is therefore unchanged, and `embedded` is the name
-     * that still means exactly what `scoped` meant when this was written.
-     */
-    expect(blockSrc).toMatch(/const href = \(query: string\) =>\s*\(embedded \? `\$\{query\}#type-\$\{leaveTypeId\}` : query\)/);
+describe('§4 ee6b7c69 · links in the block keep the leave type in view', () => {
+  it('every Edit / Cancel href goes through the one helper, which names the leave type in the address', () => {
+    // a32e894e revision 4 — the leave type is named in the QUERY on every Leave Configuration tab (it was a
+    // `#type-<id>` fragment on the leave type screen only). These links replace the whole query, so one that did not
+    // name it would leave the leave type's screen for the page of every leave type.
+    // 3a4efe9f pinned this to `embedded`, because the fragment named a panel only the leave type screen had. The query is
+    // read by every tab, so it follows "one leave type is in view" (`scoped`) again; with none in view there is none to keep.
+    expect(blockSrc).toContain(
+      "const href = (query: string) => (scoped ? `?${LEAVE_TYPE_PARAM}=${encodeURIComponent(viewTypeId!)}${query === '?' ? '' : `&${query.slice(1)}`}` : query);",
+    );
     const hrefs = blockSrc.match(/href=\{[^}]*\}/g) ?? [];
     const paramHrefs = hrefs.filter((h) => h.includes('editTemplate=') || h.includes('editRule=') || h === "href={href('?')}");
     expect(paramHrefs.length, 'the two Edit links and the two Cancel links').toBe(4);
@@ -316,12 +308,13 @@ describe('§5 ee6b7c69 · a save from the embedded form returns to the step it w
     }
   });
 
-  it('the return is the Entitlements page WITH the type anchor, not the bare route', () => {
-    // Same contract as okEntitlements: the anchor rides after the query so ?toast= / ?error= still parse,
-    // and an empty id degrades to the bare path rather than emitting a stray '#type-'.
+  it('the return is the leave type\'s own screen, not the bare route', () => {
+    // Same contract as okEntitlements: the leave type is named beside ?toast= / ?error=, and an empty or malformed id
+    // degrades to the bare path.
     const redirects = read('/app/admin/_redirects.ts');
     expect(redirects).toContain('export function failEntitlements');
-    expect(redirects).toMatch(/failEntitlements[\s\S]*?ENTITLEMENTS\}\?error=[\s\S]*?leaveTypeId \? `#type-\$\{leaveTypeId\}` : ''/);
+    const fail = redirects.slice(redirects.indexOf('export function failEntitlements'));
+    expect(fail.slice(0, fail.indexOf('\n}'))).toContain("leaveTypeIdFrom(leaveTypeId) ? leaveTypeScreenHref(leaveTypeId, 'type', { error })");
     expect(actionsSrc).toContain('okEntitlements(msg, embedded)');
     expect(actionsSrc).toContain('failEntitlements(e, embedded)');
   });

@@ -137,7 +137,7 @@ describe('5dce39eb · the identity save after Reason and Leave Unit were removed
     const before = await updatedEvents(id);
 
     const to = await run(() => updateLeaveTypeAction(identityPost(id, c, 'Exam Release (fictional)')));
-    expect(to).toContain(`#type-${id}`);
+    expect(new URL(to, 'http://app.test').searchParams.get('leaveType')).toBe(id);
 
     const r = await row(id);
     expect(r.name).toBe('Exam Release (fictional)');

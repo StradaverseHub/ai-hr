@@ -1,3 +1,115 @@
+# Replacement Credit Configuration: a fixed calendar expiry date (board cc6006e7, plan revision 3, stage 3), 23 December 2026
+
+Reserve `10590_replacement_credit_fixed_expiry`, journal index `13990`, timestamp `1795495010590`, SQL SHA-256
+`198b44a76476ce1983c38359669c5237e08ed8dbf2b6267229eaf94b01b32aa0`. PROVISIONAL: the number was given by the release
+coordinator. Built on stage 1's branch, whose journal ends at `10570_replacement_request_selection` (index `13970`). 10520 to
+10580 MUST BE INSTALLED FIRST: they belong to this item's earlier two migrations (10550, 10570) and to other branches (10580 is
+the leave resubmission branch), and a lower number arriving after a higher one is applied would be silently skipped. It needs
+10570 (the same table) and none of the others. Stage 2 of this item, built later, takes 10610. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+The enum `toil_expiry_unit` gains the value `fixed_date`. `toil_policy` gains `expiry_fixed_month` and `expiry_fixed_day`, NULL
+on every existing row, with a CHECK that they are a real day of a month exactly when the unit is `fixed_date`. `toil_accrual`
+gains `expiry_rule`, NULL on every existing credit and never filled in, with a CHECK on its four values. One owner-only trigger
+function, `app.guard_toil_accrual_expiry_rule()`: a new credit under a fixed date must name its rule, so the earlier web
+version, which would work the date out as days, is refused. No policy, grant, index, data or existing expiry date is changed.
+Decisions and rollback: docs/adr/2026-12-23-replacement-credit-configuration.md. Source reservation only; it carries no
+deployment authority.
+
+# Leave: Edit & Resubmit of a rejected or cancelled application (board c507f512, plan revision 4, stage 2), 23 December 2026
+
+Reserve `10580_leave_resubmission`, journal index `13980`, timestamp `1795495010580`, SQL SHA-256
+`e5d575511d27cb0380b6fbb29e77ddd090cbed0e79ec150bdefd27cee2b95cf7`. PROVISIONAL: 10580 was given by the release
+coordinator. `10520_joiner_case_company_scope`, `10530_leave_shared_group_description`,
+`10550_replacement_credit_protection_check` and the reservations 10560 and 10570 belong to other branches and are not in
+this journal yet; every one that ships must reach an installation before this one, since a lower number arriving after a
+higher one is applied would be silently skipped. This branch's journal ended at `10540_leave_type_delete_rule` (index
+`13940`), merged here from its own branch, which ships first. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
+
+`leave_request` gains `resubmitted_from_id` (nullable; no backfill, no row written), a unique index on its own
+(`tenant_id`, `employment_id`, `id`), a composite foreign key to itself on it, a partial unique index (one resubmission per
+application) and one trigger that refuses a later change of the link. `app.leave_requests_waiting_outside` (10420, last body
+10430, checked by digest) is dropped and created again with one more returned field, the short Application ID of the old
+application; its rule, order, limit and grants are unchanged and the previous release keeps working on it. Each index or key
+build scans `leave_request` once and holds off writes to it while it runs; none is deferred, because both rules have to hold
+from the first use. This entry carries no deployment authority.
+
+# Replacement Credit Configuration: who may ask for a credit (board cc6006e7, plan revision 3, stage 1), 23 December 2026
+
+Reserve `10570_replacement_request_selection`, journal index `13970`, timestamp `1795495010570`, SQL SHA-256
+`315693d2908022419dd198233eb68803072ca541ec9381b86109373563456c62`. PROVISIONAL: the number was given by the release
+coordinator. Built on the protection fix's branch, whose journal ends at `10550_replacement_credit_protection_check` (index
+`13950`). Numbers 10520 to 10560 belong to other branches, so the gap is deliberate. It needs none of them except that every
+lower five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher
+one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation. Applies as the restricted owner.
+
+`toil_policy` gains two columns, `request_selection_mode` and `request_criteria`, NULL on every existing row, with a CHECK on
+the three allowed shapes and a unique index on (id, tenant_id). New table `toil_request_member` (row security and grants): the
+employees HR ticked as the only ones who may ask, per company policy. No backfill: while the mode is NULL the earlier
+`request_eligibility` value keeps deciding, read by the same matcher. `toil_policy` holds one row per company. Decisions and
+rollback: docs/adr/2026-12-23-replacement-credit-configuration.md. Source reservation only; it carries no deployment authority.
+
+# Payroll: an employee's own TP3 draft names its form by assessment year (board 07fa93d7, stage 2), 23 December 2026
+
+Reserve `10560_my_tp3_form_by_year`, journal index `13960`, timestamp `1795495010560`, SQL SHA-256
+`55b801afcd7cc112aa045ed3ecf8c9128e4a1ed54b4342e9afe5977a1f339597`. PROVISIONAL: number given by the release
+coordinator on 23 December 2026, to be confirmed at admission. Built on the stage 1 branch, whose journal ends at
+`10510_ai_own_team_saved_asks` (index `13910`). 10520 to 10550 are reserved by other branches and are not in this
+journal: 10520, 10530, 10540 and 10550 must reach an installation before or together with this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner (the owner of the function).
+
+One `CREATE OR REPLACE` of `app.my_tp3_save_draft` with the body of 5004; only the form condition changed, from
+`tp3-2026` alone to `tp3-` and a year from 2026 up to the draft's own assessment year. The definer setting, search path,
+locks and their order, error text and grants are unchanged. No table, policy, trigger, index or data change, and every
+stored draft stays valid. The previous application version keeps saving during an installation, since it writes
+`tp3-2026`. This entry carries no deployment authority.
+
+# Replacement Credit: the overtime-law check answers the same for every approver (board cc6006e7, protection fix), 23 December 2026
+
+Reserve `10550_replacement_credit_protection_check`, journal index `13950`, timestamp `1795495010550`, SQL SHA-256
+`0f151fffdc4f733b583fc2ec4e3322c6d84908c1843bf17048fcc8372aef02eb`. PROVISIONAL: the number was given by the release coordinator (first
+planned as 10540, which now belongs to another item). Merged with main `d4ec2d88ae`, whose journal ends at
+`10510_ai_own_team_saved_asks` (index `13910`). Numbers 10520 to 10540 are claimed on other branches, so the gap is
+deliberate. It needs none of them, but every lower five-digit migration that ships must reach an installation before this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Adds one function, `app.first_schedule_standing(uuid,numeric,date)`, SECURITY DEFINER, executable by `ai_hr_app` only. It
+says whether the overtime law protects an employee in one word, never an amount. No policy, table, column, index or data, and
+no existing credit is changed. Decisions and rollback: docs/adr/2026-12-23-replacement-credit-protection-check.md. Source
+reservation only; it carries no deployment authority.
+
+# Leave Configuration: the delete rule of a leave type, 23 December 2026
+
+Reserve `10540_leave_type_delete_rule`, journal index `13940`, timestamp `1795495010540`, SQL SHA-256
+`3bc313a8f7b2c0ee7ef1b7734b7ad493d6fc8e4ab6740082d3fa9fedcb578ffd`. The number was confirmed by the release coordinator on 23 December 2026
+(first given as 10530, which belongs to board 0fad018e). Built on main `d4ec2d88ae`, whose journal ends at
+`10510_ai_own_team_saved_asks` (index `13910`); 10520 and 10530 are reserved by other builds and leave a gap in this
+branch's journal. Every lower five-digit migration that ships must reach an installation before this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Adds two administrator-only functions (`app.leave_type_record_kinds(uuid)`, `app.leave_type_reaches_unseen(uuid,date)`), a
+restrictive DELETE rule on `leave_type`, and on `leave_approval_rule` a DELETE rule, its grant and a deferred guard trigger that
+refuses the commit while the leave type still exists. No table, column, index or data. Rollback is in the file's header.
+Source reservation only; it carries no deployment authority.
+
+# Leave: an optional description on a shared leave group (board 0fad018e), 23 December 2026
+
+Reserve `10530_leave_shared_group_description`, journal index `13930`, timestamp `1795495010530`, SQL SHA-256
+`bc89da90d37c5e41a01fb0d290339f4dd1028d94699e68c2f1f4296c02eb7141`. PROVISIONAL: the number was confirmed by the release
+coordinator (`10520_joiner_case_company_scope` is held by another branch and is not in this journal, so the gap is
+deliberate). Brought up to date with main `d4ec2d88ae`, whose journal ends at `10510_ai_own_team_saved_asks` (index `13910`). Every
+lower five-digit migration that ships must reach an installation before this one, since a lower number arriving after a
+higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner (the owner of `leave_shared_group`).
+
+Additive: one nullable column `leave_shared_group.description` (text), NULL on every existing group. No data script, grant,
+policy, constraint, function, trigger or index changes. This entry carries no deployment authority.
+
 # Joiner cases follow each person's companies (AI-native P3-5 follow-up), 23 December 2026
 
 Reserve `10520_joiner_case_company_scope`, journal index `13920`, timestamp `1795495010520`, SQL SHA-256

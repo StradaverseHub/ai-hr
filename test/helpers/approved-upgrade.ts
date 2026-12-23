@@ -843,6 +843,20 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13910,when:1795495010510,tag:'10510_ai_own_team_saved_asks'},
  // 23 Dec 2026 (AI-native P3-5 follow-up, 10520) — joiner cases follow each person's companies: ten policies and five functions restated, two policies dropped, two functions added. No table or data.
  {idx:13920,when:1795495010520,tag:'10520_joiner_case_company_scope'},
+ // 23 Dec 2026 (board 0fad018e, 10530) — leave_shared_group.description, nullable text: what a shared leave group is for. NULL on every existing group. No policy, grant, index or data.
+ {idx:13930,when:1795495010530,tag:'10530_leave_shared_group_description'},
+ // 23 Dec 2026 (board a32e894e, the delete rule of a leave type, 10540) — two administrator-only answers (functions), a restrictive DELETE rule on leave_type, and a DELETE rule, grant and deferred guard on leave_approval_rule. No table, column, index, data or company/tenant key.
+ {idx:13940,when:1795495010540,tag:'10540_leave_type_delete_rule'},
+ // 23 Dec 2026 (board cc6006e7 protection fix, 10550, PROVISIONAL) — one definer reader, app.first_schedule_standing: whether the overtime law protects an employee, in one word and never an amount. No table, policy, index, data or company/tenant key.
+ {idx:13950,when:1795495010550,tag:'10550_replacement_credit_protection_check'},
+ // 23 Dec 2026 (board 07fa93d7 stage 2, 10560) — app.my_tp3_save_draft restated: an employee's own TP3 draft names the form of its assessment year (tp3-2026 up to that year). No table, policy, grant, trigger or data.
+ {idx:13960,when:1795495010560,tag:'10560_my_tp3_form_by_year'},
+ // 23 Dec 2026 (board cc6006e7 stage 1, 10570, PROVISIONAL) — toil_policy gains request_selection_mode and request_criteria (NULL on every existing row, a CHECK and a unique (id, tenant_id) index) and the new toil_request_member table holds a policy's ticked employees (tenant-keyed through the policy and employment). No company key, no backfill.
+ {idx:13970,when:1795495010570,tag:'10570_replacement_request_selection'},
+ // 23 Dec 2026 (board c507f512 stage 2, 10580, PROVISIONAL) — leave_request.resubmitted_from_id (NULL on every existing row): the rejected or cancelled application a resubmission was made from. A unique index on the row's own (tenant, employment, id) key, a composite self key on it, a partial unique index (one resubmission per application), one trigger that keeps the link, and app.leave_requests_waiting_outside with one more returned field (dropped and created again).
+ {idx:13980,when:1795495010580,tag:'10580_leave_resubmission'},
+ // 23 Dec 2026 (board cc6006e7 stage 3, 10590, PROVISIONAL) — toil_expiry_unit gains 'fixed_date'; toil_policy gains expiry_fixed_month and expiry_fixed_day and toil_accrual gains expiry_rule (all NULL on every existing row, one CHECK each); one owner-only insert trigger function. No company/tenant key, no policy, no backfill.
+ {idx:13990,when:1795495010590,tag:'10590_replacement_credit_fixed_expiry'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -995,6 +1009,13 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10500_ai_own_teams':'6cf845495b0d476f81d386b37aed16b5bd751eeb0563edb5e9e54cd985794805',
  '10510_ai_own_team_saved_asks':'a224a8f2c63c418321a23c39cd05bcbbb18bf1b65e2124fc356b8615d237596a',
  '10520_joiner_case_company_scope':'f6f28b61959ae81fc3f9975454afce7b011bdb4f491cc58206b73548e96113b0',
+ '10530_leave_shared_group_description':'bc89da90d37c5e41a01fb0d290339f4dd1028d94699e68c2f1f4296c02eb7141',
+ '10540_leave_type_delete_rule':'3bc313a8f7b2c0ee7ef1b7734b7ad493d6fc8e4ab6740082d3fa9fedcb578ffd',
+ '10550_replacement_credit_protection_check':'0f151fffdc4f733b583fc2ec4e3322c6d84908c1843bf17048fcc8372aef02eb',
+ '10560_my_tp3_form_by_year':'55b801afcd7cc112aa045ed3ecf8c9128e4a1ed54b4342e9afe5977a1f339597',
+ '10570_replacement_request_selection':'315693d2908022419dd198233eb68803072ca541ec9381b86109373563456c62',
+ '10580_leave_resubmission':'e5d575511d27cb0380b6fbb29e77ddd090cbed0e79ec150bdefd27cee2b95cf7',
+ '10590_replacement_credit_fixed_expiry':'198b44a76476ce1983c38359669c5237e08ed8dbf2b6267229eaf94b01b32aa0',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1558,6 +1579,16 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'10370_entitlement_table_carry_and_unpaid_pay_item',table:'leave_type',columns:['unpaid_pay_item_id','carry_by_table_from_year','carry_by_table_confirmed_at','carry_by_table_confirmed_by']},
  // cd72cebb (10460): every application that predates it was filed by a person.
  {tag:'10460_shift_auto_overtime',table:'attendance_correction',columns:['auto_preplanned_shift_id']},
+ // 0fad018e (10530): no shared leave group that predates it has a description.
+ {tag:'10530_leave_shared_group_description',table:'leave_shared_group',columns:['description']},
+ // cc6006e7 (10570): no company that predates it has saved who may ask with the new panel; its earlier value decides.
+ {tag:'10570_replacement_request_selection',table:'toil_policy',columns:['request_selection_mode','request_criteria']},
+ // c507f512 (10580): no application that predates it is a resubmission of another.
+ {tag:'10580_leave_resubmission',table:'leave_request',columns:['resubmitted_from_id']},
+ // cc6006e7 stage 3 (10590): no company that predates it has a fixed calendar expiry date, and no credit that predates it says
+ // which rule gave its date.
+ {tag:'10590_replacement_credit_fixed_expiry',table:'toil_policy',columns:['expiry_fixed_month','expiry_fixed_day']},
+ {tag:'10590_replacement_credit_fixed_expiry',table:'toil_accrual',columns:['expiry_rule']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

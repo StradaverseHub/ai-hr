@@ -272,9 +272,19 @@ describe('ec991c2a — which surface asks for which answer, pinned across both f
     // The item is explicit that an inherited default is how this defect comes back. Both self-service
     // balance reads state the answer they want rather than relying on `leaveBalances`' default.
     // The old dashboard's own leave card was the second such caller; it was retired with the dashboard (12 Nov 2026).
-    expect(read('../app/leave/page.tsx')).toContain('includeArchived: false');
-    // …and it does not opt out of the archived gate.
-    expect(read('../app/leave/page.tsx')).not.toContain('includeArchived: true');
+    // Leave Request's dashboard asks for its balances in core/my-leave.ts, and Replacement Credit Request, which took the
+    // credit form over (c507f512), asks on its own page.
+    expect(read('../core/my-leave.ts')).toContain('leaveBalances(ctx, employmentId, locale, { includeArchived: false }');
+    expect(read('../app/leave/credit/page.tsx')).toContain('listLeaveTypes(session, { locale, includeArchived: false })');
+    // …and neither page opts out of the archived gate.
+    for (const file of ['../app/leave/page.tsx', '../app/leave/credit/page.tsx'])
+      expect(read(file), file).not.toContain('includeArchived: true');
+    // a32e894e — the catalogue Leave Request's loader reads (r397) does carry inactive types, once and by name: a waiting
+    // application stays in its own type after HR makes it inactive, and its Edit form must still offer that type. What
+    // the apply form offers is the eligible list. test/a32e894e-inactive-leave-type-refused.test.ts §4 renders the page
+    // and finds no inactive type in the apply form or the balances.
+    expect(read('../app/leave/my-leave-data.ts').match(/includeArchived: \w+/g)).toEqual(['includeArchived: true']);
+    expect(read('../app/leave/page.tsx')).toContain('const requestLeaveTypeOptions = eligibleLeaveTypes.map(');
   });
 
   it('the shared-pool summer is the ONE self-service caller that opts out, and says why', () => {

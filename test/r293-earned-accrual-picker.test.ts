@@ -208,7 +208,7 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
     expect(popover).not.toMatch(/useTranslations|next-intl/);
     const callSites = ['app/payroll/dashboard-filters.tsx', 'components/attendance/location-assignment.tsx',
       'components/leave/adjustment-form.tsx', 'components/leave/generate-form.tsx',
-      'components/notice/notice-form.tsx', 'components/replacement-eligibility-picker.tsx'];
+      'components/notice/notice-form.tsx', 'components/employee-selection-drawer.tsx'];
     for (const rel of callSites) {
       expect(read(rel), `${rel} unexpectedly marks options`).not.toContain('optionNote');
       expect(read(rel), `${rel} unexpectedly disables options`).not.toContain('optionDisabled');

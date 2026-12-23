@@ -1,19 +1,19 @@
 import { getTranslations } from 'next-intl/server';
 import {
-  TP1_FORM_CODE,
-  TP1_ITEMS,
-  TP1_REBATES,
+  tp1CatalogueFor,
+  tp1CatalogueOf,
   type Tp1CatalogueItem,
   type Tp1Counted,
   type Tp1Row,
 } from '@/core/tax-relief';
-import { isTp1Categories2026, TP1_CATEGORY_KEYS, type Tp1ItemAmounts, type Tp1LegacyCategories } from '@/db/schema';
+import { isTp1FormCategories, TP1_CATEGORY_KEYS, type Tp1ItemAmounts, type Tp1LegacyCategories } from '@/db/schema';
 import { Button, Card, inputCls } from '@/components/ui';
 // The four client islands (r352, item 0df7dd44). THIS FILE STAYS A SERVER COMPONENT and stays the shell —
 // see its own header for why, and components/tp1-form-client.tsx for what each island is for. Only PLAIN
 // DATA crosses into them (numbers, strings, nulls and arrays of those) plus the one server action, which
 // is the form's own submit target; r123's 500 was a FUNCTION prop crossing into a client island.
 import {
+  Tp1ChangeTag,
   Tp1DeclarationTick,
   Tp1EditableForm,
   Tp1ItemBoxes,
@@ -47,7 +47,7 @@ const rm = (n: unknown) =>
  * to add anything a narrow container did not already have.
  */
 /**
- * Section C's seventeen items and Section D's rebates: one-, two-, then three-up.
+ * Section C's numbered items and Section D's rebates: one-, two-, then three-up.
  *
  * BELOW `@xl` THIS IS DELIBERATELY NOT A GRID OF CELLS. `@max-xl:gap-0` closes the gap and `itemBlock`
  * drops its box at the same breakpoint, so a narrow container gets back the stacked, rule-separated list
@@ -59,11 +59,11 @@ const rm = (n: unknown) =>
  */
 const reliefGridCls = 'grid grid-cols-1 items-start gap-3 @max-xl:gap-0 @xl:grid-cols-2 @5xl:grid-cols-3';
 /**
- * Section D is ONE line in the 2026 catalogue (`TP1_REBATES`), and a three-column grid drawn for a single
+ * Section D is ONE line on every form so far, and a three-column grid drawn for a single
  * cell reads as a mis-sized column with two thirds of the card blank. So the grid is used only once there
  * is more than one rebate to line up; with one, the item stays the full-width row it has always been.
  */
-const rebateLayoutCls = TP1_REBATES.length > 1 ? reliefGridCls : '';
+const rebateLayoutCls = (rebates: readonly unknown[]) => (rebates.length > 1 ? reliefGridCls : '');
 /** The legacy read-out: label/amount rows, so it columns up like the items but keeps its own tight gap. */
 const legacyGridCls = 'grid grid-cols-1 gap-x-6 gap-y-1 @xl:grid-cols-2 @5xl:grid-cols-3';
 /** Two whole CARDS side by side once there is room for both (A beside B, Section E beside Remarks). */
@@ -97,7 +97,7 @@ export type Tp1Employer = { name: string; tin: string | null };
 export type Tp1Employee = { name: string; idNumber: string | null; tin: string | null };
 
 /**
- * The LHDN TP1 (1/2026) declaration — Sections A to F (item 7ad37961, ADR-0081).
+ * The LHDN TP1 declaration — Sections A to F (item 7ad37961, ADR-0081).
  *
  * ONE FORM, TWO SURFACES. This is the SAME component the employee's own screen (/me/tax-relief) and the
  * HR admin-on-behalf screen (/payroll/transactions/tp1/[year]/[month]) render, which is what guarantees
@@ -106,7 +106,7 @@ export type Tp1Employee = { name: string; idNumber: string | null; tin: string |
  * the one thing an employee must not be able to give themselves.
  *
  * ── THE STRUCTURE IS THE PACK'S, NOT THIS FILE'S ────────────────────────────────────────────────────
- * Every item, every lettered sub-line and every ringgit limit comes from `TP1_ITEMS` / `TP1_REBATES`,
+ * Every item, every lettered sub-line and every ringgit limit comes from `tp1CatalogueFor(assessment year)`,
  * which the country pack supplies. This file renders `def.limit`; it never states a figure. The legacy
  * eight-key form embedded "RM 9,000" in its own help text in six message catalogues — six copies of a
  * statutory number, none of which moves when the law does. That is the mistake this replaces, and it is
@@ -123,7 +123,7 @@ export type Tp1Employee = { name: string; idNumber: string | null; tin: string |
  * figure the server enforces; not two implementations that agree today.
  *
  * ── AND THE FOUR FIGURES ARE NOT THE WHOLE STORY, WHICH IS WHY THE COUNTED PANEL EXISTS (r209) ───────
- * A declaration carried forward from before this form carries MONEY but no C1–C17 attribution, so it
+ * A declaration carried forward from before this form carries MONEY but no attribution to its items, so it
  * cannot appear in any item's Accumulated. It still reaches payroll. r201 shipped exactly that gap and
  * was held for it: HR read a Remaining figure that had never heard of an RM 9,000 carried-forward claim,
  * keyed against it, and the deduction came out wrong silently. `accumulated.total` /
@@ -157,8 +157,16 @@ export type Tp1Employee = { name: string; idNumber: string | null; tin: string |
  * ── LEGACY ROWS ─────────────────────────────────────────────────────────────────────────────────────
  * A declaration written before this round holds the eight-key payload. It is rendered READ-ONLY in its
  * own block, exactly as it was entered, above the current form — it still feeds payroll and it still
- * prints. It is deliberately not migrated into C1–C17: there is no honest mapping from
+ * prints. It is deliberately not migrated into the numbered items: there is no honest mapping from
  * "medicalInsurance" onto C4 / C11 / C13, and inventing one would rewrite a statutory record.
+ *
+ * ── ONE FORM PER ASSESSMENT YEAR (07fa93d7) ─────────────────────────────────────────────────────────
+ * The boxes are always the ASSESSMENT YEAR'S OWN form. LHDN renumbers the items, so a declaration for that year that was
+ * keyed on ANOTHER year's form (entered before this year's form was available) never pre-fills them: it is shown in its
+ * own block, on its own item numbers, for the person to enter again. A read-only page draws such a declaration on the form
+ * it was entered on, without this year's Accumulated and Remaining, which are counted on this year's items.
+ * In a new form's own year, lines that are new, changed or renumbered carry a small label, and a note says which years use
+ * which list.
  *
  * ── THE LAYOUT IS DRIVEN BY THE CONTAINER, NOT BY THE WINDOW (r210) ─────────────────────────────────
  * The two surfaces render this component at DIFFERENT widths — the HR month page fills the Payroll
@@ -245,12 +253,27 @@ export async function Tp1DeclarationForm({
   const isSubmitted = status === 'submitted';
   const isDecided = status === 'approved' || status === 'rejected' || status === 'cancelled';
   const cats = latest?.categories ?? null;
-  const cat2026 = isTp1Categories2026(cats) ? cats : null;
-  const legacy = cats && !cat2026 ? (cats as Tp1LegacyCategories) : null;
+  const formCats = isTp1FormCategories(cats) ? cats : null;
+  const legacy = cats && !formCats ? (cats as Tp1LegacyCategories) : null;
   const extraHidden = Object.entries(hiddenFields ?? {});
 
+  const yearForm = tp1CatalogueFor(selectedYear);
+  const own = tp1CatalogueOf(formCats);
+  /** The declaration's own form, when it is not this year's. */
+  const otherForm = own && own.form !== yearForm.form ? own : null;
+  const form = readOnly && otherForm ? otherForm : yearForm;
+  const onYearForm = form === yearForm;
+  /** Shown only in the form's own first year: in a later year on the same form nothing is new any more. */
+  const previousYear = onYearForm && form.form === `tp1-${selectedYear}` ? (form.previousYear ?? null) : null;
+  const itemOf = (code: string) => code.toUpperCase();
+  const changeText = (line: { change?: 'new' | 'changed' | 'moved'; was?: string }): string | null =>
+    previousYear == null ? null
+      : line.was ? t('formChange.was', { code: itemOf(line.was), previous: String(previousYear) })
+        : line.change === 'new' ? t('formChange.new') : line.change === 'changed' ? t('formChange.changed') : null;
+
+  const drawn = formCats && own?.form === form.form ? formCats : null;
   const entryOf = (code: string): Tp1ItemAmounts | undefined =>
-    cat2026 ? (cat2026.items[code] ?? cat2026.rebates?.[code]) : undefined;
+    drawn ? (drawn.items[code] ?? drawn.rebates?.[code]) : undefined;
   const num = (v: unknown) => (v == null || v === '' ? '' : Number(v).toFixed(2));
 
   /**
@@ -261,6 +284,12 @@ export async function Tp1DeclarationForm({
    * server checks this claim against — same function, same month.
    */
   const strip = (limit: number | null, prior: number) => {
+    // Another year's form: this year's count is not on these item numbers, so only the form's own limit is printed.
+    if (!onYearForm) {
+      return limit == null ? null : (
+        <p className="mt-1 text-xs text-muted-foreground">{t('colAnnualLimit')} <span className="tabular-nums">{rm(limit)}</span></p>
+      );
+    }
     const remaining = limit == null ? null : Math.max(0, Math.round((limit - prior) * 100) / 100);
     return (
       <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
@@ -326,6 +355,7 @@ export async function Tp1DeclarationForm({
           limit: sub.limit ?? null,
           already: priorSubs[sub.code] ?? 0,
           frequency: sub.frequency ?? null,
+          tag: changeText(sub),
           value: num(entry?.subItems?.[sub.code]),
         }));
 
@@ -333,7 +363,9 @@ export async function Tp1DeclarationForm({
     const entry = entryOf(def.code);
     const priorItem = accumulated.items[def.code] ?? 0;
     const priorSubs = accumulated.subItems[def.code] ?? {};
-    const code = def.code.toUpperCase();
+    const code = itemOf(def.code);
+    const labels = group === 'items' ? form.labels : group;
+    const tag = changeText(def);
     return (
       <div
         key={def.code}
@@ -341,8 +373,16 @@ export async function Tp1DeclarationForm({
       >
         <div className="flex flex-wrap items-baseline gap-2">
           <span className="text-sm font-semibold tabular-nums">{code}</span>
-          <span className="text-sm">{t(`${group}.${def.code}.label`)}</span>
+          <span className="text-sm">
+            {t(`${labels}.${def.code}.label`)}
+            {tag ? <Tp1ChangeTag>{tag}</Tp1ChangeTag> : null}
+          </span>
         </div>
+        {previousYear != null && def.limitWas != null && (
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {t('formChange.limitWas', { limit: rm(def.limitWas), previous: String(previousYear) })}
+          </p>
+        )}
         {def.frequency && (
           <p className="mt-0.5 text-xs italic text-muted-foreground">{t(`frequency.${def.frequency}`)}</p>
         )}
@@ -355,14 +395,15 @@ export async function Tp1DeclarationForm({
             </>
           ) : (
             <>
-              {/* A group limit belongs to the ITEM; a `perSubLimit` item (C16) has none and each band
+              {/* A group limit belongs to the ITEM; a `perSubLimit` item (home loan interest) has none and each band
                   carries its own — so the item-level strip is skipped there rather than printing a "—". */}
               {!def.perSubLimit && strip(def.limit, priorItem)}
               <div className="mt-1 space-y-2">
                 {def.subItems.map((sub) => (
                   <div key={sub.code} className="rounded-md border border-border/60 px-3 py-2">
                     <p className="text-xs">
-                      <span className="font-medium">({sub.code})</span> {t(`${group}.${def.code}.sub.${sub.code}`)}
+                      <span className="font-medium">({sub.code})</span> {t(`${labels}.${def.code}.sub.${sub.code}`)}
+                      {changeText(sub) ? <Tp1ChangeTag>{changeText(sub)}</Tp1ChangeTag> : null}
                     </p>
                     {sub.frequency && (
                       <p className="mt-0.5 text-xs italic text-muted-foreground">{t(`frequency.${sub.frequency}`)}</p>
@@ -385,7 +426,7 @@ export async function Tp1DeclarationForm({
             against (`accumulated`, from `getTp1Accumulated*`), never a second count of it.
           */
           <Tp1ItemBoxes
-            group={group}
+            group={labels}
             code={def.code}
             limit={def.limit}
             already={priorItem}
@@ -429,7 +470,12 @@ export async function Tp1DeclarationForm({
     <div className="@container space-y-4">
       <Card className="p-5">
         <h2 className="text-sm font-semibold">{t('declarationHeading', { year: String(selectedYear) })}</h2>
-        <p className="mt-1 text-xs text-muted-foreground">{TP1_FORM_CODE}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{form.formCode}</p>
+        {previousYear != null && (
+          <p className="mt-3 border-l-4 border-primary pl-3 text-sm" data-tp1-year-note>
+            {t('formChange.yearNote', { year: String(selectedYear), previous: String(previousYear) })}
+          </p>
+        )}
         <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2">
           <Field label={t('deductionMonthLabel')} value={deductionMonth == null ? null : String(deductionMonth)} />
           <Field label={t('deductionYearLabel')} value={String(selectedYear)} />
@@ -442,7 +488,7 @@ export async function Tp1DeclarationForm({
         ── WHAT HAS ALREADY BEEN COUNTED FOR THIS YEAR, AND WHERE IT CAME FROM (r209) ──────────────────
         The Accumulated/Remaining strip beside each item answers "how much of C3's limit is left". It
         CANNOT answer "what else is already going to payroll for this year", because a declaration
-        carried forward from before this form has money but no C1–C17 attribution — and that is exactly
+        carried forward from before this form has money but no attribution to the numbered items — and that is exactly
         the gap that held this build: HR keyed an increment against a Remaining figure that did not know
         about an RM 9,000 carried-forward claim, and the PCB came out wrong with nothing on the screen
         to say so.
@@ -511,11 +557,40 @@ export async function Tp1DeclarationForm({
         </Card>
       )}
 
+      {/* 07fa93d7 — this year's declaration, keyed on another year's form. The boxes below stay blank: the numbers moved. */}
+      {otherForm && (
+        <Card className="space-y-2 border-amber-300 p-5 dark:border-amber-500/40" data-tp1-other-form={otherForm.form}>
+          <h2 className="text-sm font-semibold">{t('otherFormHeading', { form: otherForm.form.slice(4) })}</h2>
+          <p className="text-xs text-muted-foreground">
+            {t(readOnly ? 'otherFormReadOnly' : 'otherFormNote', { form: otherForm.form.slice(4), current: yearForm.form.slice(4), year: String(selectedYear) })}
+          </p>
+          {!readOnly && (
+            <ul className={`${countedMeasureCls} divide-y divide-border rounded-md border border-border bg-muted/40 px-3`}>
+              {([['items', otherForm.items, otherForm.labels], ['rebates', otherForm.rebates, 'rebates']] as const).flatMap(([group, defs, labels]) =>
+                defs.flatMap((def) => {
+                  const entry = formCats?.[group]?.[def.code];
+                  const lines = def.subItems.length
+                    ? def.subItems.map((sub) => ({ key: `${def.code}${sub.code}`, no: `${itemOf(def.code)}(${sub.code})`, text: t(`${labels}.${def.code}.sub.${sub.code}`), amount: entry?.subItems?.[sub.code] }))
+                    : [{ key: def.code, no: itemOf(def.code), text: t(`${labels}.${def.code}.label`), amount: entry?.amount }];
+                  return lines.filter((line) => Number(line.amount ?? 0) > 0).map((line) => (
+                    <li key={line.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 text-sm">
+                      <span className="w-14 shrink-0 font-semibold">{line.no}</span>
+                      <span className="min-w-0 flex-1">{line.text}</span>
+                      <span className="tabular-nums">{rm(line.amount)}</span>
+                    </li>
+                  ));
+                }),
+              )}
+            </ul>
+          )}
+        </Card>
+      )}
+
       {readOnly ? (
         <>
           <Card className="p-5">
             <h2 className="text-sm font-semibold">{t('sectionC')}</h2>
-            <div className={`mt-2 ${reliefGridCls}`}>{TP1_ITEMS.map((def) => itemBlock(def, 'items'))}</div>
+            <div className={`mt-2 ${reliefGridCls}`}>{form.items.map((def) => itemBlock(def, 'items'))}</div>
             <div className="mt-4 flex items-baseline justify-between border-t border-border pt-3">
               <span className="text-sm font-medium">{t('totalLabel')}</span>
               <span className="text-lg font-semibold tabular-nums">{rm(latest?.tp1Amount ?? 0)}</span>
@@ -524,7 +599,7 @@ export async function Tp1DeclarationForm({
           <Card className="p-5">
             <h2 className="text-sm font-semibold">{t('sectionD')}</h2>
             <p className="mt-1 text-xs text-muted-foreground">{t('rebateNote')}</p>
-            <div className={`mt-2 ${rebateLayoutCls}`}>{TP1_REBATES.map((def) => itemBlock(def, 'rebates'))}</div>
+            <div className={`mt-2 ${rebateLayoutCls(form.rebates)}`}>{form.rebates.map((def) => itemBlock(def, 'rebates'))}</div>
           </Card>
           <Card className="space-y-2 p-5">
             <h2 className="text-sm font-semibold">{t('sectionE')}</h2>
@@ -553,7 +628,7 @@ export async function Tp1DeclarationForm({
               the top of this form and the reader keeps every box they keyed. Success still redirects. */}
           <Tp1EditableForm action={formAction} formId="tp1-form" className="space-y-4">
             <input type="hidden" name="assessmentYear" value={selectedYear} />
-            <input type="hidden" name="tp1Form" value="tp1-2026" />
+            <input type="hidden" name="tp1Form" value={yearForm.form} />
             {deductionMonth != null && <input type="hidden" name="deductionMonth" value={deductionMonth} />}
             {extraHidden.map(([name, value]) => (
               <input key={name} type="hidden" name={name} value={value} />
@@ -562,13 +637,13 @@ export async function Tp1DeclarationForm({
             <Card className="p-5">
               <h2 className="text-sm font-semibold">{t('sectionC')}</h2>
               <p className="mt-1 text-xs text-muted-foreground">{t('sectionCHelp')}</p>
-              <div className={`mt-2 ${reliefGridCls}`}>{TP1_ITEMS.map((def) => itemBlock(def, 'items'))}</div>
+              <div className={`mt-2 ${reliefGridCls}`}>{form.items.map((def) => itemBlock(def, 'items'))}</div>
             </Card>
 
             <Card className="p-5">
               <h2 className="text-sm font-semibold">{t('sectionD')}</h2>
               <p className="mt-1 text-xs text-muted-foreground">{t('rebateNote')}</p>
-              <div className={`mt-2 ${rebateLayoutCls}`}>{TP1_REBATES.map((def) => itemBlock(def, 'rebates'))}</div>
+              <div className={`mt-2 ${rebateLayoutCls(form.rebates)}`}>{form.rebates.map((def) => itemBlock(def, 'rebates'))}</div>
             </Card>
 
             {/* The tick and the remarks box are the last two things before Save/Submit and neither of

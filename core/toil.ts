@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {remainingDatedToilCredit,calculateDatedToilCredit,toilMeasuredCreditDays,TOIL_STANDARD_DAY_MINUTES,type DatedToilCreditEvidence} from '../lib/toil-dated-credit';
 /**
  * Leave-in-lieu (TOIL) — ADR-0033. A contractual replacement-leave engine: elected+approved rest-day /
@@ -50,10 +51,11 @@ import {
 // 29246f3d stage 2 · the expiry date arithmetic (addMonths, resolveExpiry, expiryAnchor) lives in
 // lib/replacement-credit-expiry.ts, unchanged, so HR's Add form shows the same date in the browser without a second
 // copy of the rules. Re-exported here: every server caller and the Leave facade keep their names.
-import { expiryAnchor, resolveExpiry, TOIL_EXPIRY_BASES } from '../lib/replacement-credit-expiry';
+import { expiryAnchor, isRealMonthDay, recordedExpiryRule, resolveExpiry, TOIL_EXPIRY_BASES, TOIL_EXPIRY_UNITS } from '../lib/replacement-credit-expiry';
 export { addMonths, expiryAnchor, resolveExpiry, TOIL_EXPIRY_BASES } from '../lib/replacement-credit-expiry';
 import { cleanReplacementEligibility } from './replacement-eligibility';
 import { packFor } from '../localization/registry';
+import { creditHeldReasonTx, firstScheduleStandingTx } from './first-schedule-protection';
 // 3fb1a611 (r299) — `assertModuleEnabled` is BACK: setToilPolicy is gated on the `toil` entitlement again
 // (see its header for why 1cf5b37c's removal was reversed), and so is the HR grant. `isModuleEnabled` still
 // gates both accrual paths.
@@ -386,14 +388,18 @@ async function ensureReplacementLeaveType(tx: Tx, tenantId: string): Promise<str
 // ─── policy ────────────────────────────────────────────────────────────────────────────────────────
 export type ToilPolicyInput = {
   companyId: string;
-  enabled: boolean;
+  /** Whether the company uses Replacement Credit. cc6006e7: OMITTED = KEEP the stored value (a new row starts off). The
+   *  configuration page never sends it: Start and Stop (core/replacement-credit-settings.ts) are their own actions, so
+   *  an ordinary save can neither start nor stop a company. */
+  enabled?: boolean;
   accrualBasis: ToilAccrualBasis;
   expiryDays: number;
   onExpiry: ToilExpiryAction;
   allowFirstScheduleEligible: boolean;
   // RL Control Engine (0113): opt-in (default false) — approving a rest-day/holiday attendance correction
   // auto-banks the RL credit (no manual roster election). Triggered ONLY by decideAttendanceCorrection.
-  autoAccrueOnApproval: boolean;
+  // cc6006e7: OMITTED = KEEP the stored value. The switch left the configuration page; a company that has it on keeps it.
+  autoAccrueOnApproval?: boolean;
   // RL Control Engine (0113): opt-in (default false) — an accrual survives the year-end close sweep instead
   // of being expired. FROZEN onto each accrual at accrual time so a mid-year flip cannot change a banked
   // entitlement's fate.
@@ -409,10 +415,14 @@ export type ToilPolicyInput = {
   // The form always posts all four, so the only callers that omit them are ones that genuinely do not
   // care. A caller that DOES omit them resets them to the defaults below; that is the documented meaning
   // of a full-replace upsert and matches how `enabled`/`onExpiry` already behave.
-  /** 'days' (default, today's behaviour) or 'months' (calendar-month addition). */
+  /** 'days' (default, today's behaviour), 'months' (calendar-month addition) or 'fixed_date' (a day and a month). */
   expiryUnit?: ToilExpiryUnit;
   /** The count when the unit is 'months'. Ignored — but preserved — when the unit is 'days'. */
   expiryMonths?: number;
+  /** cc6006e7 stage 3: the month (1 to 12) and the day of a 'fixed_date' rule; required then, and not kept with any other
+   *  unit (the table allows them only together with it). */
+  expiryFixedMonth?: number | null;
+  expiryFixedDay?: number | null;
   /** 29246f3d stage 2: the date the period is counted from. Omitted ⇒ the stored basis is kept (a new row gets
    *  'approval_date', today's rule). */
   expiryBasis?: ToilExpiryBasis;
@@ -420,8 +430,13 @@ export type ToilPolicyInput = {
   employeeRequestEnabled?: boolean;
   /** RECORDED ONLY — nothing validates against it and the page says so on screen. */
   replacementLeaveFrom?: ToilReplacementLeaveFrom;
-  /** Who may submit. null/absent ⇒ everyone. See core/replacement-eligibility.ts for the rule. */
+  /** Who may submit, in the shape used before "Select Eligible Employees" (cc6006e7). null ⇒ everyone. OMITTED = KEEP
+   *  the stored choice, whichever shape it has: the configuration page saves that choice through its own panel
+   *  (core/replacement-credit-settings.ts). A caller that passes it replaces the choice, a newer one included. */
   requestEligibility?: ReplacementRequestEligibility | null;
+  /** cc6006e7: the `version` the caller's screen was drawn from (`ToilPolicyView`). When it is no longer the stored one,
+   *  someone else saved in between and nothing is written (`ToilPolicyStaleError`). Omitted ⇒ no check. */
+  expectedVersion?: string;
   // ── r334 928f0454 · "Extended hours on working day" ────────────────────────────────────────────────
   //
   // ALL OPTIONAL, for the reason 296fc027 already recorded above: `setToilPolicy` is a FULL REPLACE and this
@@ -439,6 +454,59 @@ export type ToilPolicyInput = {
   /** The first N minutes past shift end do not count at all (default 0 ⇒ no-op). */
   extendedGraceMinutes?: number;
 };
+
+type ToilPolicyRow = typeof toilPolicy.$inferSelect;
+
+/** cc6006e7: the settings changed after the caller's screen was drawn. Nothing was written. */
+export class ToilPolicyStaleError extends Error {
+  constructor() {
+    super('These settings were changed after you opened this page, so nothing was saved. Reload the page and make your change again.');
+    this.name = 'ToilPolicyStaleError';
+  }
+}
+
+/** The settings of one company as an event records them: every column an administrator can change, nothing derived. */
+function policySettingsOf(r: ToilPolicyRow) {
+  return {
+    enabled: r.enabled,
+    accrualBasis: r.accrualBasis,
+    expiryUnit: r.expiryUnit,
+    expiryDays: r.expiryDays,
+    expiryMonths: r.expiryMonths,
+    expiryFixedMonth: r.expiryFixedMonth,
+    expiryFixedDay: r.expiryFixedDay,
+    expiryBasis: r.expiryBasis,
+    onExpiry: r.onExpiry,
+    carryForwardAtYearEnd: r.carryForwardAtYearEnd,
+    employeeRequestEnabled: r.employeeRequestEnabled,
+    allowFirstScheduleEligible: r.allowFirstScheduleEligible,
+    autoAccrueOnApproval: r.autoAccrueOnApproval,
+    extendedHoursEnabled: r.extendedHoursEnabled,
+    extendedHalfDayMinutes: r.extendedHalfDayMinutes,
+    extendedFullDayMinutes: r.extendedFullDayMinutes,
+    extendedBreakMinutes: r.extendedBreakMinutes,
+    extendedGraceMinutes: r.extendedGraceMinutes,
+    replacementLeaveFrom: r.replacementLeaveFrom,
+    requestEligibility: r.requestEligibility ?? null,
+  };
+}
+
+/**
+ * cc6006e7: WHICH SETTINGS A SCREEN WAS DRAWN FROM, as a digest of the values the page's Save writes plus `enabled` (a
+ * company stopped meanwhile is a changed page). A digest rather than a counter, because three writers exist and one
+ * (module activation) is not a save. The employee selection has its own version: its panel saves separately.
+ */
+function toilPolicyVersion(r: ToilPolicyRow | undefined): string {
+  if (!r) return 'none';
+  const v = policySettingsOf(r);
+  return createHash('sha256')
+    .update(JSON.stringify([
+      v.enabled, v.accrualBasis, v.expiryUnit, v.expiryDays, v.expiryMonths, v.expiryBasis, v.onExpiry, v.carryForwardAtYearEnd,
+      v.employeeRequestEnabled, v.allowFirstScheduleEligible, v.extendedHoursEnabled, v.extendedHalfDayMinutes,
+      v.extendedFullDayMinutes, v.extendedBreakMinutes, v.extendedGraceMinutes, v.expiryFixedMonth, v.expiryFixedDay,
+    ]))
+    .digest('hex');
+}
 
 /**
  * Upsert one company's TOIL policy (admin-gated by RLS). Enabling ensures the REPLACEMENT leave type.
@@ -506,6 +574,15 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
   const expiryMonths = p.expiryMonths ?? 3;
   if (!Number.isInteger(expiryMonths) || expiryMonths < 1 || expiryMonths > 24)
     throw new Error('Expiry months must be a whole number between 1 and 24.');
+  const expiryUnit = p.expiryUnit ?? 'days';
+  if (!TOIL_EXPIRY_UNITS.includes(expiryUnit))
+    throw new Error('Choose how a credit expires: days, months or a fixed calendar date.');
+  // cc6006e7 stage 3: a real day of a real month, 29 February included. With any other unit the two are cleared, so one
+  // settings row never holds a date that is not in use (migration 10590's CHECK holds the same).
+  const fixedDate = expiryUnit === 'fixed_date';
+  if (fixedDate && !isRealMonthDay(p.expiryFixedMonth, p.expiryFixedDay))
+    throw new Error('Choose a real day and month for the fixed expiry date, such as 31 December.');
+  const expiryFixed = { expiryFixedMonth: fixedDate ? p.expiryFixedMonth! : null, expiryFixedDay: fixedDate ? p.expiryFixedDay! : null };
   if (p.expiryBasis !== undefined && !TOIL_EXPIRY_BASES.includes(p.expiryBasis))
     throw new Error('Choose an expiry date basis: Approval Date, Overtime Date or Submitted Date.');
   // ── r334 928f0454 · the extended-hours thresholds, VALIDATED HERE because this is the only writer ────
@@ -532,24 +609,34 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
     throw new Error('The grace period must be a whole number of minutes between 0 and 1440.');
   // Normalised BEFORE the write so the column holds exactly one representation of "no restriction"
   // (NULL), and a criteria object that is all-empty lists cannot masquerade as a restriction.
+  const { expectedVersion, ...settings } = p;
   const requestEligibility = cleanReplacementEligibility(p.requestEligibility);
+  // cc6006e7: a choice passed here is the older shape, so it replaces a newer one; one left out changes nothing.
+  const requestChoice = p.requestEligibility === undefined ? {} : { requestEligibility, requestSelectionMode: null, requestCriteria: null };
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // Read under the exclusive configuration lock every writer of this table takes, so it is what this save replaces.
+    const [before] = await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, p.companyId)).limit(1);
+    if (expectedVersion !== undefined && expectedVersion !== toilPolicyVersion(before)) throw new ToilPolicyStaleError();
+    // cc6006e7: kept when omitted, like replacementLeaveFrom and expiryBasis below. A new row starts with both off.
+    const enabled = p.enabled ?? before?.enabled ?? false;
+    const autoAccrueOnApproval = p.autoAccrueOnApproval ?? before?.autoAccrueOnApproval ?? false;
     const [row] = await tx
       .insert(toilPolicy)
       .values({
         tenantId: ctx.tenantId,
         companyId: p.companyId,
-        enabled: p.enabled,
+        enabled,
         accrualBasis: p.accrualBasis,
         expiryDays: p.expiryDays,
         onExpiry: p.onExpiry,
         allowFirstScheduleEligible: p.allowFirstScheduleEligible,
-        autoAccrueOnApproval: p.autoAccrueOnApproval,
+        autoAccrueOnApproval,
         carryForwardAtYearEnd: p.carryForwardAtYearEnd,
-        expiryUnit: p.expiryUnit ?? 'days',
+        expiryUnit,
         expiryMonths,
+        ...expiryFixed,
         // 29246f3d stage 2: a new row with no basis gets today's rule (also the column default).
         expiryBasis: p.expiryBasis ?? 'approval_date',
         employeeRequestEnabled: p.employeeRequestEnabled ?? false,
@@ -566,18 +653,19 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
       .onConflictDoUpdate({
         target: toilPolicy.companyId,
         set: {
-          enabled: p.enabled,
+          enabled,
           accrualBasis: p.accrualBasis,
           expiryDays: p.expiryDays,
           onExpiry: p.onExpiry,
           allowFirstScheduleEligible: p.allowFirstScheduleEligible,
           // 0113: new columns MUST be in the update set too, or an upsert silently drops them.
-          autoAccrueOnApproval: p.autoAccrueOnApproval,
+          autoAccrueOnApproval,
           carryForwardAtYearEnd: p.carryForwardAtYearEnd,
           // 296fc027: the same rule, five more columns. An upsert that inserts a value it does not also
           // update is the single most repeatable bug on this function — 0113 left the note; this obeys it.
-          expiryUnit: p.expiryUnit ?? 'days',
+          expiryUnit,
           expiryMonths,
+          ...expiryFixed,
           // 29246f3d stage 2 — IN THE UPDATE SET, and PRESERVED WHEN OMITTED like replacementLeaveFrom: a caller that
           // predates the setting (module install, older tests) must not silently move a company back to Approval Date.
           ...(p.expiryBasis !== undefined ? { expiryBasis: p.expiryBasis } : {}),
@@ -587,7 +675,7 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
           // so the form stops posting it; resetting a stored value to the default on every save would be a
           // silent edit to a setting the administrator can no longer see. A caller that passes it still sets it.
           ...(p.replacementLeaveFrom !== undefined ? { replacementLeaveFrom: p.replacementLeaveFrom } : {}),
-          requestEligibility,
+          ...requestChoice,
           // r334 — IN THE UPDATE SET TOO. 0113 and 296fc027 both left the same note above and it is still the
           // single most repeatable bug on this function: a column inserted but not updated is silently
           // dropped on every save after the first.
@@ -598,8 +686,8 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
           extendedGraceMinutes,
         },
       })
-      .returning({ id: toilPolicy.id });
-    if (p.enabled) await ensureReplacementLeaveType(tx, ctx.tenantId);
+      .returning();
+    if (enabled) await ensureReplacementLeaveType(tx, ctx.tenantId);
     // Phase-B #14: premium_equivalent banking combined with allowing First-Schedule staff can over/under-bank
     // vs the exact s.60(3) split-rule cash — surface a warning at policy save so the risk is visible (the
     // convert-to-pay path still reconciles to the exact statutory entitlement; this flags the banking choice).
@@ -611,9 +699,19 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
       aggregateId: row.id,
       eventType: 'toil-policy.updated',
       actor: actorOf(ctx),
-      payload: { ...p, ...(premiumEquivalentWarning ? { premiumEquivalentWarning: true } : {}) },
+      // cc6006e7: the values before this save beside the new ones, for Change history. null = the company had no settings
+      // row. Events written before this change carry the new values only.
+      payload: {
+        ...settings,
+        ...expiryFixed,
+        enabled,
+        autoAccrueOnApproval,
+        previous: before ? policySettingsOf(before) : null,
+        ...(premiumEquivalentWarning ? { premiumEquivalentWarning: true } : {}),
+      },
     });
-    return { ...row, premiumEquivalentWarning };
+    // cc6006e7: `version` is what the next save of the same screen sends back.
+    return { id: row.id, version: toilPolicyVersion(row), premiumEquivalentWarning };
   });
 }
 
@@ -625,8 +723,13 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
  */
 export type ToilPolicyView = Omit<
   ToilPolicyInput,
+  | 'enabled'
+  | 'autoAccrueOnApproval'
+  | 'expectedVersion'
   | 'expiryUnit'
   | 'expiryMonths'
+  | 'expiryFixedMonth'
+  | 'expiryFixedDay'
   | 'expiryBasis'
   | 'employeeRequestEnabled'
   | 'replacementLeaveFrom'
@@ -638,8 +741,15 @@ export type ToilPolicyView = Omit<
   | 'extendedGraceMinutes'
 > & {
   isDefault: boolean;
+  /** cc6006e7: what to send back as `expectedVersion`. */
+  version: string;
+  enabled: boolean;
+  autoAccrueOnApproval: boolean;
   expiryUnit: ToilExpiryUnit;
   expiryMonths: number;
+  /** Null unless the unit is 'fixed_date'. */
+  expiryFixedMonth: number | null;
+  expiryFixedDay: number | null;
   expiryBasis: ToilExpiryBasis;
   employeeRequestEnabled: boolean;
   replacementLeaveFrom: ToilReplacementLeaveFrom;
@@ -665,6 +775,8 @@ const POLICY_DEFAULTS = {
   // would render one thing and save another.
   expiryUnit: 'days' as ToilExpiryUnit,
   expiryMonths: 3,
+  expiryFixedMonth: null as number | null,
+  expiryFixedDay: null as number | null,
   // 29246f3d stage 2 — MUST match the column default in migration 10310.
   expiryBasis: 'approval_date' as ToilExpiryBasis,
   employeeRequestEnabled: false,
@@ -699,6 +811,8 @@ export function listToilPolicies(ctx: SessionContext, companyIds: string[]): Pro
             carryForwardAtYearEnd: r.carryForwardAtYearEnd,
             expiryUnit: r.expiryUnit,
             expiryMonths: r.expiryMonths,
+            expiryFixedMonth: r.expiryFixedMonth,
+            expiryFixedDay: r.expiryFixedDay,
             expiryBasis: r.expiryBasis,
             employeeRequestEnabled: r.employeeRequestEnabled,
             replacementLeaveFrom: r.replacementLeaveFrom,
@@ -710,8 +824,9 @@ export function listToilPolicies(ctx: SessionContext, companyIds: string[]): Pro
             extendedBreakMinutes: r.extendedBreakMinutes,
             extendedGraceMinutes: r.extendedGraceMinutes,
             isDefault: false,
+            version: toilPolicyVersion(r),
           }
-        : { companyId, ...POLICY_DEFAULTS, isDefault: true };
+        : { companyId, ...POLICY_DEFAULTS, isDefault: true, version: toilPolicyVersion(undefined) };
     });
   });
 }
@@ -835,7 +950,7 @@ export function extendedMinutesAfterShiftEnd(p: { otMinutes: number | null; calc
 // as they type, so the arithmetic has to run in the browser too, and this file is server-only (db/client).
 // A second copy in the component would have been the alternative, and two implementations of "240 minutes is
 // half a day, rounded down, capped at one" agree only until a company changes a threshold. See that file.
-import { extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
+import { attendanceClaimWindow, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
 import { actorDisplayNamesTx } from './actor-display-names';
 // r406 — `leaveCreditWindowCredit` joins the re-export: the one Leave Credit row window → days step.
 export { eligibleExtendedMinutes, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
@@ -1187,16 +1302,11 @@ export async function bankToilCreditTx(
     .limit(1);
   if (dupe) throw new ToilAlreadyAccruedError();
 
-  // 4 · First-Schedule eligibility gate. s.2 wages (basic + fixed allowance) vs the ceiling from the pack.
-  const [comp] = await tx
-    .select({ basic: compensation.basicSalary, allowance: compensation.monthlyAllowance })
-    .from(compensation)
-    .where(and(eq(compensation.employmentId, p.employmentId), isNull(compensation.validTo), isNull(compensation.supersededAt)))
-    .limit(1);
-  const wages = comp ? round2(Number(comp.basic) + Number(comp.allowance ?? 0)) : null;
-  const pack = packFor(p.country);
-  const ceiling = pack ? (await pack.payroll.loadRuleset(tx, { asOf: p.workedDate })).ot.wageCeiling : 4000;
-  const eligible = wages != null && wages <= ceiling; // First-Schedule: statutory OT pay normally applies
+  // 4 · First-Schedule eligibility gate, the same answer for every caller (core/first-schedule-protection.ts). cc6006e7:
+  // with no salary on record nobody can say whether statutory OT pay applies, so nothing is banked and it stays payable.
+  const standing = await firstScheduleStandingTx(tx, { employmentId: p.employmentId, country: p.country, asOf: p.workedDate });
+  if (standing === 'unknown') throw new ToilNotEligibleError(await creditHeldReasonTx(tx, p.employmentId));
+  const eligible = standing === 'protected'; // First-Schedule: statutory OT pay normally applies
   if (eligible && !policy.allowFirstScheduleEligible) {
     throw new ToilNotEligibleError(
       'Statutory overtime pay applies to this employee (within the First Schedule), so time in lieu is not permitted under the current policy. To allow it, switch on "Allow employees within the First Schedule" in Leave > Settings > Replacement Credit Configuration.',
@@ -1241,9 +1351,9 @@ export async function bankToilCreditTx(
   // 29246f3d stage 2: that holds for the default basis, Approval Date. A company that chooses Overtime Date or Applied
   // Date counts from an earlier day on purpose, and a credit already expired on approval is refused below.
   //
-  // 296fc027 · the period is now a NUMBER PLUS A UNIT, and `resolveExpiry` is the only reader of the three
-  // columns that carry it. Still frozen onto the accrual below and never re-derived, so changing the
-  // period later moves nothing already banked.
+  // 296fc027 · the period is now a NUMBER PLUS A UNIT (or, since cc6006e7 stage 3, a day and a month), and
+  // `resolveExpiry` is the only reader of the columns that carry it. Still frozen onto the accrual below and
+  // never re-derived, so changing the rule later moves nothing already banked.
   const approvedOn = p.approvedOn ?? new Date();
   // r299 fix pass — a date from an instant goes through todayInKualaLumpur (CLAUDE.md §8): the UTC date froze
   // an expiry one day early for any approval between midnight and 08:00 in Malaysia.
@@ -1269,8 +1379,8 @@ export async function bankToilCreditTx(
   const expiryAnchorOn = expiryAnchor(policy, { workedDate: p.workedDate, requestedOn, approvedOnDate });
   const expiresOn = p.expiresOnOverride ?? resolveExpiry(expiryAnchorOn, policy);
   // Owner decision D2: a credit already expired on its approval day is refused before anything is written, so the
-  // day's overtime stays payable. Never reached under 'approval_date' (the period is at least one day). HR's typed
-  // expiry is HR's own decision and is not second-guessed here.
+  // day's overtime stays payable. Never reached under 'approval_date' (a period is at least one day, and a fixed calendar
+  // date is the next one on or after that day). HR's typed expiry is HR's own decision and is not second-guessed here.
   const expiredOnGrant = p.expiresOnOverride === undefined && expiresOn < approvedOnDate;
   if (expiredOnGrant && p.allowExpiredOnGrant !== true)
     throw new ToilCreditExpiredOnApprovalError([{ workedDate: p.workedDate, expiresOn }], approvedOnDate);
@@ -1313,6 +1423,8 @@ export async function bankToilCreditTx(
       requestedOn,
       approvedOn,
       expiresOn,
+      // cc6006e7 stage 3: which rule gave that date. The table refuses a credit under a fixed date that does not say.
+      expiryRule: p.expiresOnOverride === undefined ? policy.expiryUnit : 'typed',
       status: 'active',
       // Floor protection: an eligible employee's unused TOIL always converts to pay, never lapses.
       expiryAction: eligible ? 'convert_to_pay' : policy.onExpiry,
@@ -1351,13 +1463,27 @@ export async function bankToilCreditTx(
       ...(datedCredit?{datedCredit}:{}),
       ...(formula.kind==='formula'?{overtimePattern:{...formula.audit,qualificationBasis:p.workedDayKind==='workday'?'postShiftWindow':'workedDayDuration',qualifyingMinutes:p.workedDayKind==='workday'?formula.afterShiftMinutes:formula.minutes,consumedMinutes:otMinutes}}:{}),
       accrualBasis: policy.accrualBasis,
+      // cc6006e7 · AUDIT ONLY: the company's conversion rule as it was when this credit was granted, and where the days came
+      // from, for the Replacement Credit details panel. Nothing computes from it. Credits granted before this have none,
+      // and the panel says "Not recorded" for them.
+      conversionRule: {
+        v: 1,
+        days: assessed ? 'dated' : p.declaredDays != null ? 'given' : 'measured',
+        halfDayMinutes: policy.extendedHalfDayMinutes,
+        fullDayMinutes: policy.extendedFullDayMinutes,
+        breakMinutes: policy.extendedBreakMinutes,
+        graceMinutes: policy.extendedGraceMinutes,
+      },
       eligible,
       forcedConvertOnExpiry: eligible,
       expiresOn,
       // 29246f3d stage 2 · AUDIT ONLY: the basis the expiry was counted from and the date it picked (absent when HR
-      // typed the expiry, which then owes nothing to either).
+      // typed the expiry, which then owes nothing to either). cc6006e7 stage 3: and the rule that turned that date into the
+      // expiry, for the details panel. Credits granted before it have none, and the panel says "Not recorded".
       expiryBasis: policy.expiryBasis,
-      ...(p.expiresOnOverride === undefined ? { expiryAnchorOn } : { expiresOnTypedByHr: true }),
+      ...(p.expiresOnOverride === undefined
+        ? { expiryAnchorOn, expiryRule: recordedExpiryRule(policy) }
+        : { expiresOnTypedByHr: true }),
       // Owner option (a): HR saved a credit already past its expiry on the day it was granted (the form warned).
       ...(expiredOnGrant ? { expiredOnGrant: true, expiredOnGrantOn: approvedOnDate } : {}),
       carryForwardAtYearEnd: policy.carryForwardAtYearEnd,
@@ -1470,6 +1596,10 @@ export async function extendedHoursDayForEmploymentTx(
   attendanceRecordPresent: boolean;
   shiftStart: string | null;
   shiftEnd: string | null;
+  /** 29246f3d Point 2 · the company's standard end of work, only where no shift is assigned (core/attendance.ts). */
+  scheduledEnd?: string | null;
+  /** 29246f3d Point 2 · the day's work falls under more than one day class and each part is credited by its own rule. */
+  mixedClasses?: true;
   actualClockIn: string | null;
   actualClockOut: string | null;
   measuredExtendedMinutes: number;
@@ -1481,7 +1611,7 @@ export async function extendedHoursDayForEmploymentTx(
       const [day]=await tx.select({checkIn:attendance.checkInAt,checkOut:attendance.checkOutAt}).from(attendance)
         .where(and(eq(attendance.tenantId,ctx.tenantId),eq(attendance.employmentId,employmentId),eq(attendance.attendanceDate,date))).limit(1);
       return {kind:dated.sourceDayKind,scheduleName:null,shiftCode:null,shiftName:null,attendanceRecordPresent:day!==undefined,
-        shiftStart:null,shiftEnd:null,actualClockIn:day?.checkIn??null,actualClockOut:day?.checkOut??null,
+        shiftStart:null,shiftEnd:null,mixedClasses:true,actualClockIn:day?.checkIn??null,actualClockOut:day?.checkOut??null,
         measuredExtendedMinutes:dated.parts.reduce((n,part)=>n+(part.afterShiftMinutes??0),0)};
     }
     const formula=await provenToilDurationTx(tx,ctx,employmentId,date);if(formula.kind==='formula')return recordedToilDayFacts(formula);}
@@ -1587,6 +1717,10 @@ export async function accrueSelfDeclaredToilTx(
  * attendance row for the SHIFT END (the floor, which is kept) and for the clock-out it shows the approver —
  * not for a ceiling. The check this removed is now the approver's, on the approvals queue.
  *
+ * 29246f3d Point 2 (owner decision D4, 22 December 2026) NARROWED THAT AGAIN, in the caller: the window an employee's
+ * request is banked on is read from attendance at approval, so it cannot run past the clock-out. Only a request sent
+ * before the change still brings a typed window here.
+ *
  * ── EVERY GATE IS RE-RUN HERE, because this is the binding moment and submission was the courtesy ────────
  *  1. the company switch (`extended_hours_enabled`) — off ⇒ r334's byte-identical pre-r334 sentence;
  *  2. the day kind — a date that is no longer an ordinary working day is refused (a roster can move between
@@ -1610,7 +1744,8 @@ export async function accrueExtendedWorkdayToilTx(
   p: {
     employmentId: string;
     workedDate: string;
-    /** The employee's claimed window, as typed on the form. */
+    /** The claimed window: attendance's, read by the caller at this approval (29246f3d Point 2), or the one the
+     *  employee typed on a request sent before that. */
     claimStart: string;
     claimEnd: string;
     approvedOn: Date;
@@ -2229,22 +2364,6 @@ export class LeaveCreditError extends Error {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Is this employee within the First Schedule (s.2 wages at or below the country pack's OT wage ceiling)? */
-async function firstScheduleEligibleTx(
-  tx: Tx,
-  p: { employmentId: string; country: string | null; asOf: string },
-): Promise<boolean> {
-  const [comp] = await tx
-    .select({ basic: compensation.basicSalary, allowance: compensation.monthlyAllowance })
-    .from(compensation)
-    .where(and(eq(compensation.employmentId, p.employmentId), isNull(compensation.validTo), isNull(compensation.supersededAt)))
-    .limit(1);
-  const wages = comp ? round2(Number(comp.basic) + Number(comp.allowance ?? 0)) : null;
-  const pack = packFor(p.country);
-  const ceiling = pack ? (await pack.payroll.loadRuleset(tx, { asOf: p.asOf })).ot.wageCeiling : 4000;
-  return wages != null && wages <= ceiling;
-}
-
 /**
  * Is the caller an administrator FOR THIS EMPLOYEE'S COMPANY? (`app.can_admin_employment`, migration 0016.)
  *
@@ -2372,6 +2491,8 @@ export type LeaveCreditPreview = {
   policyEnabled: boolean;
   /** Within the First Schedule: a credit needs the company override AND the employee's recorded agreement. */
   firstSchedule: boolean;
+  /** cc6006e7 · no current salary on record: no credit until HR adds it. */
+  salaryMissing: boolean;
   allowFirstSchedule: boolean;
   /** An unreversed credit already exists for this employee and date. */
   alreadyCredited: boolean;
@@ -2420,6 +2541,7 @@ export async function previewLeaveCredit(
       kind === 'workday' && policy?.extendedHoursEnabled
         ? formula.kind==='formula'?(formula.afterShiftMinutes===null?null:extendedHoursCreditDays(formula.afterShiftMinutes,policy)):await extendedHoursOnTx(tx, p.employmentId, p.workedDate, policy)
         : null;
+    const standing = await firstScheduleStandingTx(tx, { employmentId: p.employmentId, country: emp.country, asOf: p.workedDate });
     return {
       workedDayKind: kind,
       eligibleDay: kind !== 'workday' || (extended != null && extended.days > 0),
@@ -2435,7 +2557,8 @@ export async function previewLeaveCredit(
         ? resolveExpiry(expiryAnchor(policy, { workedDate: p.workedDate, requestedOn: p.workedDate, approvedOnDate }), policy)
         : null,
       policyEnabled: policy?.enabled === true,
-      firstSchedule: await firstScheduleEligibleTx(tx, { employmentId: p.employmentId, country: emp.country, asOf: p.workedDate }),
+      firstSchedule: standing === 'protected',
+      salaryMissing: standing === 'unknown',
       allowFirstSchedule: policy?.allowFirstScheduleEligible === true,
       alreadyCredited: dupe != null,
     };
@@ -2623,13 +2746,15 @@ export type LeaveCreditGrantContext = {
   ordinaryDayAllowed: boolean;
   policyEnabled: boolean;
   firstSchedule: boolean;
+  /** cc6006e7 · no current salary on record: no credit until HR adds it. */
+  salaryMissing: boolean;
   allowFirstSchedule: boolean;
   /** The picked employee is the signed-in HR person. The grant refuses it; the form says so first. */
   ownRecord: boolean;
   /** 29246f3d stage 2, owner option (a) · the company's expiry rule, so the form can warn per row (through
    *  lib/replacement-credit-expiry.ts `hrGrantExpiry`, the same arithmetic the grant uses) when a credit would
    *  already be past its expiry on the day it is granted. NULL when the company has no policy row. */
-  expiry: { basis: ToilExpiryBasis; unit: ToilExpiryUnit; days: number; months: number } | null;
+  expiry: { basis: ToilExpiryBasis; unit: ToilExpiryUnit; days: number; months: number; fixedMonth: number | null; fixedDay: number | null } | null;
 };
 
 export async function leaveCreditGrantContext(
@@ -2659,6 +2784,7 @@ export async function leaveCreditGrantContextTx(
     if (!emp) throw new LeaveCreditError('That employee could not be found.');
     const [row] = await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, emp.companyId)).limit(1);
     const tiers = await extendedHoursPolicyForCompanyTx(tx, emp.companyId);
+    const standing = await firstScheduleStandingTx(tx, { employmentId: p.employmentId, country: emp.country, asOf: today });
     return {
       tiers: {
         extendedHalfDayMinutes: tiers.extendedHalfDayMinutes,
@@ -2668,21 +2794,37 @@ export async function leaveCreditGrantContextTx(
       },
       ordinaryDayAllowed: tiers.extendedHoursEnabled,
       policyEnabled: row?.enabled === true,
-      firstSchedule: await firstScheduleEligibleTx(tx, { employmentId: p.employmentId, country: emp.country, asOf: today }),
+      firstSchedule: standing === 'protected',
+      salaryMissing: standing === 'unknown',
       allowFirstSchedule: row?.allowFirstScheduleEligible === true,
       ownRecord: ctx.personId != null && emp.personId != null && ctx.personId === emp.personId,
-      expiry: row ? { basis: row.expiryBasis, unit: row.expiryUnit, days: row.expiryDays, months: row.expiryMonths } : null,
+      expiry: row
+        ? { basis: row.expiryBasis, unit: row.expiryUnit, days: row.expiryDays, months: row.expiryMonths, fixedMonth: row.expiryFixedMonth, fixedDay: row.expiryFixedDay }
+        : null,
     };
   }
 }
 
-/** Canonical duration-only review; no ledger, request, pricing or source mutation. */
-export async function leaveCreditClaimReviewTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;workedDate:string;claimStart?:string;claimEnd?:string}):Promise<LeaveCreditClaimReview> {
+type ClaimReviewInput={employmentId:string;workedDate:string;claimStart?:string;claimEnd?:string;timesFrom?:'attendance'};
+/**
+ * Canonical duration-only review; no ledger, request, pricing or source mutation.
+ *
+ * 29246f3d Point 2 · `timesFrom: 'attendance'` marks an employee's claim, whose window is attendance's. With no window
+ * given it is read here (never from the client). The clocks span more than the recorded overtime pays, for example an
+ * unpaid break, and the employee cannot shorten the window to fit, so the credit is counted on the proven minutes instead
+ * of being refused with `exceedsBound`. A typed window, HR's manual grant or a request sent before the change, keeps
+ * that refusal. Neither can earn more than the proven minutes; `bankToilCreditTx` checks it again.
+ */
+export async function leaveCreditClaimReviewTx(tx:Tx,ctx:SessionContext,p:ClaimReviewInput):Promise<LeaveCreditClaimReview> {
   if(!ISO_DATE.test(p.workedDate)||[p.claimStart,p.claimEnd].some(value=>value&&!/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(value)))return {basis:'unavailable',reason:'unavailable'};
   const [visible]=await tx.select({id:employment.id}).from(employment).where(eq(employment.id,p.employmentId)).limit(1);
   if(!visible)return {basis:'unavailable',reason:'unavailable'};
   try {
-    const window=p.claimStart&&p.claimEnd?{start:p.claimStart,end:p.claimEnd}:undefined;
+    let window=p.claimStart&&p.claimEnd?{start:p.claimStart,end:p.claimEnd}:undefined;
+    if(!window&&p.timesFrom==='attendance'){
+      const claim=attendanceClaimWindow(await extendedHoursDayForEmploymentTx(tx,p.employmentId,p.workedDate,ctx));
+      if(claim.state==='ready')window={start:claim.claimStart,end:claim.claimEnd};
+    }
 
     const dated=await provenDatedToilQualificationTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate,mixedOnly:true,claimWindow:window});
     if(dated){
@@ -2705,7 +2847,10 @@ export async function leaveCreditClaimReviewTx(tx:Tx,ctx:SessionContext,p:{emplo
     const claimed=leaveCreditWindowCredit({ordinaryWorkingDay:ordinary,claimStart:window.start,claimEnd:window.end,shiftEnd:formula.recordedDay.shiftEnd,actualClockOut:formula.recordedDay.actualClockOut,tiers});
     if(ordinary&&!tiers.extendedHoursEnabled)return {...base,status:'refused',reason:'ordinaryDisabled',claimedMinutes:claimed.countedMinutes,eligibleMinutes:null,creditDays:null};
     if(ordinary&&formula.afterShiftMinutes===null)return {basis:'unavailable',reason:'unavailable'};
-    const assessed=ordinary?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),tiers):claimed;
+    const assessed=ordinary?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),tiers)
+      :p.timesFrom==='attendance'&&claimed.countedMinutes>formula.minutes
+        // The break and grace deductions already came off `claimed`; only the tiers are asked again.
+        ?extendedHoursCreditDays(formula.minutes,{...tiers,extendedBreakMinutes:0,extendedGraceMinutes:0}):claimed;
     if(assessed.countedMinutes>formula.minutes)return {...base,status:'refused',reason:'exceedsBound',claimedMinutes:claimed.countedMinutes,eligibleMinutes:null,creditDays:null};
     if(assessed.days<=0)return {...base,status:'refused',reason:'belowThreshold',claimedMinutes:claimed.countedMinutes,eligibleMinutes:assessed.countedMinutes,creditDays:null};
     return {...base,status:'ready',reason:null,claimedMinutes:claimed.countedMinutes,eligibleMinutes:assessed.countedMinutes,creditDays:assessed.days};
@@ -2717,7 +2862,7 @@ export async function leaveCreditClaimReviewTx(tx:Tx,ctx:SessionContext,p:{emplo
     throw error;
   }
 }
-export function leaveCreditClaimReview(ctx:SessionContext,p:{employmentId:string;workedDate:string;claimStart?:string;claimEnd?:string}) {
+export function leaveCreditClaimReview(ctx:SessionContext,p:ClaimReviewInput) {
   if(!ISO_DATE.test(p.workedDate))return Promise.resolve<LeaveCreditClaimReview>({basis:'unavailable',reason:'unavailable'});
   return withTenant(ctx,tx=>leaveCreditClaimReviewTx(tx,ctx,p));
 }

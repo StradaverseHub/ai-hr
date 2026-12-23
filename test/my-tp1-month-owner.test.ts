@@ -5,7 +5,7 @@ import type {SessionContext} from '../db/client';
 import {hireEmployee} from '../core/org';
 import {saveMyTp1Draft,submitMyTp1,getMyTp1ById,listMyTp1Declarations,listMyTp1Versions,tp1Revision,
  getTp1ByIdForPerson,saveTp1DraftForPerson,submitTp1ForPerson,approveTp1ForPerson,rejectTp1ForPerson,
- getLatestApprovedTp1,Tp1ChangedError,type Tp1WriteInput} from '../packs/payroll/service';
+ getLatestApprovedTp1,Tp1ChangedError,tp1CatalogueFor,type Tp1WriteInput} from '../packs/payroll/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {domainEvent} from '../db/schema';
@@ -18,7 +18,8 @@ async function employee(role:'employee'|'hr_admin'='employee') {
  return{...e,ctx};
 }
 const year=()=>Number(todayInKualaLumpur().slice(0,4));
-const input=(month:number|null,amount=100,expectedRevision='new'):Tp1WriteInput=>({assessmentYear:year(),deductionMonth:month,expectedRevision,declarationAccepted:true,categories:{form:'tp1-2026',items:{c5:{subItems:{a:amount}}},rebates:{}}});
+// Each claim is entered on the form of its own year, so the file reads the same in any year (board 07fa93d7).
+const input=(month:number|null,amount=100,expectedRevision='new',assessmentYear=year()):Tp1WriteInput=>({assessmentYear,deductionMonth:month,expectedRevision,declarationAccepted:true,categories:{form:tp1CatalogueFor(assessmentYear).form,items:{c5:{subItems:{a:amount}}},rebates:{}}});
 const own=(e:Awaited<ReturnType<typeof employee>>,id:string)=>getMyTp1ById(e.ctx,{id});
 describe('monthly Mine TP1 shares canonical records, revisions and employer consent',()=>{
  it('saves and reopens one month without changing another month or turning null into January',async()=>{
@@ -63,9 +64,9 @@ describe('monthly Mine TP1 shares canonical records, revisions and employer cons
   expect((await listMyTp1Versions(e.ctx,{assessmentYear:year(),deductionMonth:2})).filter(row=>row.status==='submitted')).toHaveLength(1);
  });
  it('retains past and rejected history but refuses past-year writes and spoofed employee consent fields',async()=>{
-  const e=await employee(),past=await submitTp1ForPerson(adminCtx(base),{...input(null),personId:e.personId,expectedRevision:undefined,assessmentYear:year()-1});
+  const e=await employee(),past=await submitTp1ForPerson(adminCtx(base),{...input(null,100,'new',year()-1),personId:e.personId,expectedRevision:undefined});
   expect(await own(e,past.id)).toMatchObject({assessmentYear:year()-1,deductionMonth:null,status:'submitted'});
-  await expect(saveMyTp1Draft(e.ctx,{...input(1),assessmentYear:year()-1})).rejects.toThrow('read-only');
+  await expect(saveMyTp1Draft(e.ctx,input(1,100,'new',year()-1))).rejects.toThrow('read-only');
   const saved=await submitMyTp1(e.ctx,Object.assign(input(3),{status:'approved',approvedMonth:1,approvedYear:year(),approvedBy:base.adminUserId}));
   expect(await own(e,saved.id)).toMatchObject({status:'submitted',approvedMonth:null,approvedYear:null,approvedBy:null});
   await rejectTp1ForPerson(adminCtx(base),{personId:e.personId,id:saved.id});

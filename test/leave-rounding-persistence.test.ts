@@ -252,9 +252,10 @@ describe('§1 8fec719e — the TYPE-level round trip: method and table are saved
     // The refusal reaches the operator verbatim through the redirect, naming the row and the rule. (Before
     // r303 the action passed `e.message` to `fail()`, which reads `.message` again: the URL said "undefined".)
     expect(redirectSpy).toHaveBeenCalledTimes(1);
-    const target = decodeURIComponent(String(redirectSpy.mock.calls[0]![0]));
-    expect(target).not.toContain('error=undefined');
-    expect(target).toContain(
+    // Read as the screen reads it: the address may write a space as %20 or as a plus sign.
+    const refusal = new URL(String(redirectSpy.mock.calls[0]![0]), 'http://app.test').searchParams.get('error');
+    expect(refusal).not.toBe('undefined');
+    expect(refusal).toContain(
       'Row 2: 0.50 to 1.00 overlaps 0.00 to 0.50 (row 1); two ranges cannot cover the same figure, and a range includes both its From and its To.',
     );
     expect((await typeRulesOf()).roundingBands).toEqual(HALF_DAY_TABLE);

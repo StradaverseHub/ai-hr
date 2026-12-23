@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/authz';
+import { publicErrorMessage } from '@/lib/public-error';
 import { parseCsvRecords } from '@/lib/csv';
 import { requireLeaveImportHeaders } from '@/lib/leave-data-import';
 import {
@@ -72,12 +73,19 @@ export async function commitLeaveBfImportAction(
  * It revalidates the same surfaces a commit does, because a rollback moves exactly the same figures in the
  * opposite direction. The one that is easy to forget is `/me`: the employee's own Leave Balance is the
  * screen the reporter's go-live spot-check compares against Employee Balances.
+ *
+ * A refusal is RETURNED, not thrown: a production build replaces a thrown action's message with a generic one,
+ * and the reader has to learn why nothing was rolled back and who can do it.
  */
-export async function reverseLeaveBfImportAction(runId: string): Promise<{ reversed: number }> {
+export async function reverseLeaveBfImportAction(runId: string): Promise<{ reversed: number } | { error: string }> {
   const s = await requireAdmin();
-  const out = await reverseLeaveBfImportRun(s, { runId });
-  revalidateBfSurfaces();
-  return out;
+  try {
+    const out = await reverseLeaveBfImportRun(s, { runId });
+    revalidateBfSurfaces();
+    return out;
+  } catch (e) {
+    return { error: publicErrorMessage(e) };
+  }
 }
 
 /**

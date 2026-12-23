@@ -3,6 +3,8 @@
 // rejection reason — making the "tap to see the breakdown" notification promise real. Server component (no
 // interactivity); weekday is derived from the locale via Intl (no i18n keys needed).
 
+import { formatDmy } from '@/lib/date-display';
+
 export type LeaveDateOutcomeRow = {
   id: string;
   leaveDate: string;
@@ -29,15 +31,6 @@ export function LeaveDateOutcome({
   };
 }) {
   if (dates.length === 0) return null;
-  // r302 — the date in the viewer's own format, not the ISO string (the rest of the history formats dates).
-  const shortDate = (iso: string) => {
-    try {
-      // The history's own format (components/leave/leave-history-cards.tsx fmtDate), so one View panel reads one way.
-      return new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
-    } catch {
-      return iso;
-    }
-  };
   const weekday = (iso: string) => {
     try {
       return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(`${iso}T00:00:00`));
@@ -68,7 +61,7 @@ export function LeaveDateOutcome({
           return (
             <li key={d.id} className="flex flex-wrap items-start justify-between gap-2 border-t border-border pt-1.5 first:border-0 first:pt-0">
               <span className="tabular-nums text-muted-foreground">
-                {shortDate(d.leaveDate)} <span className="text-muted-foreground/70">{weekday(d.leaveDate)}</span>
+                {formatDmy(d.leaveDate)} <span className="text-muted-foreground/70">{weekday(d.leaveDate)}</span>
               </span>
               <span className="flex flex-col items-end gap-0.5">
                 <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${p.cls}`}>

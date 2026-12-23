@@ -19,23 +19,18 @@
  * rather than pinned by scanning the page source for a string.
  */
 
-/** The sentinel that means "keep today's stacked, every-company view". Never a real company id (uuid). */
-export const ALL_COMPANIES = 'all';
-
 /**
  * Resolve `?company=` against the companies the caller may actually see.
  *
  * @param raw        the query parameter, exactly as it arrived (may be undefined / junk / stale).
  * @param visibleIds the in-scope company ids, in the order they are rendered.
- * @returns `ALL_COMPANIES`, one id from `visibleIds`, or `null` when there is nothing to show at all.
+ * @returns one id from `visibleIds`, or `null` when there is nothing to show at all. An older link's `?company=all` (the
+ *   stacked view of every company, gone with cc6006e7) opens the first company like any other unknown value.
  */
 export function resolveCompanyFilter(
   raw: string | undefined,
   visibleIds: readonly string[],
 ): string | null {
-  // Checked before the membership test, not after: `all` is a reserved word here, and a company whose
-  // id were literally "all" (impossible — ids are uuids) must not be able to shadow it.
-  if (raw === ALL_COMPANIES) return ALL_COMPANIES;
   if (raw && visibleIds.includes(raw)) return raw;
   return visibleIds[0] ?? null;
 }

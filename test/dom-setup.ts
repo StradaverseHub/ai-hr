@@ -26,8 +26,7 @@ installFakeTestClockFromEnv();
  * (and has since long before the test that first tripped over it), so the gap belongs here, once.
  *
  * A no-op is the honest stub: there is no layout to scroll and nothing to assert about a scroll that cannot
- * happen. The BEHAVIOUR is pinned by source assertion instead — see test/leave-type-workspace.test.ts, which
- * checks the call and its dependency list are still there. Do not "improve" this into a spy that tests
+ * happen; where scrolling matters it is checked in a real browser. Do not "improve" this into a spy that tests
  * assert on; that would test jsdom, not the product.
  */
 if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {

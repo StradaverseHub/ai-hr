@@ -20,16 +20,12 @@ import {
 } from '@/packs/leave/service';
 
 /**
- * r389 (ba039150) — WHERE A SUBMISSION LANDS. It used to be `/leave/credit` on success AND on error, because
- * that page held a second copy of the form and the list of what had been submitted. The form copy is gone
- * (the dialog on My Leave is the only place to ask) and the page is Leave Credit History now, so a
- * submission returns to My Leave — where the dialog was opened — with the confirmation, exactly as Request
- * Leave does (app/leave/actions.ts `requestLeaveAction`). An error returns there too, rather than to a page
- * with no form on it to correct.
+ * c507f512 — WHERE A SUBMISSION LANDS, on success and on error: Replacement Credit Request, the screen that holds the
+ * button and the list the new request appears in, so the employee stays where they are.
  */
-const SUBMIT_LANDING = '/leave';
-/** The history page, which a submission and a cancellation both change. */
-const HISTORY = '/leave/credit';
+const SUBMIT_LANDING = '/leave/credit';
+/** Leave Request, whose Replacement Leave balance card counts the days still waiting for approval. */
+const BALANCES = '/leave';
 
 /**
  * r343 cbfa8b0b · One date's read-only facts for the single table: what the ROSTER holds for it, the
@@ -51,6 +47,7 @@ export async function leaveCreditDayFactsAction(workedDate: string) {
   // the Attendance panel behind the row's View button. Listed one by one rather than spread, deliberately:
   // this is the server→client boundary and every field crossing it has to be a value somebody chose to
   // send (test/server-client-boundary.test.ts). None of the three is read by any arithmetic.
+  // 29246f3d Point 2 — `claim` is the window the row's two read-only time cells show, or why there is none.
   return {
     kind: day.kind,
     scheduleName: day.scheduleName,
@@ -63,21 +60,26 @@ export async function leaveCreditDayFactsAction(workedDate: string) {
     actualClockOut: day.actualClockOut,
     measuredExtendedMinutes: day.measuredExtendedMinutes,
     approvedOtPlan: day.approvedOtPlan,
+    claim: day.claim,
   };
 }
 
-/** Subject authority is derived from the current account, never a client employment ID. */
-export async function leaveCreditClaimReviewAction(workedDate:string,claimStart:string,claimEnd:string) {
+/** Subject authority is derived from the current account, never a client employment ID. 29246f3d Point 2 — nor is the
+ *  window the client's: the review reads the date's own attendance, as the submission does. */
+export async function leaveCreditClaimReviewAction(workedDate:string) {
   const session=await getSession(),me=await myEmployment(session);
   if(!me)return {basis:'unavailable' as const,reason:'unavailable' as const};
-  return leaveCreditClaimReview(session,{employmentId:me.employmentId,workedDate,claimStart,claimEnd});
+  return leaveCreditClaimReview(session,{employmentId:me.employmentId,workedDate,timesFrom:'attendance'});
 }
 
 /**
  * Submit the single-table Leave Credit request.
  *
- * ── THE FIVE FIELD LISTS ARE THE SAME LENGTH BY CONSTRUCTION, AND THAT IS THE CONTRACT ──────────────────
- * The form posts `workedDate`, `dayType`, `days`, `claimStart` and `claimEnd` once per row, from hidden
+ * 29246f3d Point 2 — `claimStart` AND `claimEnd` ARE POSTED AND NOT READ. An employee's times are attendance's, which
+ * the service reads for itself (core/replacement-request.ts); a posted time is a form field, so it is not taken here.
+ *
+ * ── THE FIELD LISTS ARE THE SAME LENGTH BY CONSTRUCTION, AND THAT IS THE CONTRACT ───────────────────────
+ * The form posts `workedDate`, `dayType`, `claimStart` and `claimEnd` once per row, from hidden
  * inputs that are present whatever the row's day type — because a browser does not submit a DISABLED input
  * at all, and r336's header records what a short list does to a by-index zip: every row after the gap
  * shifts. So this zips by index without checking lengths first, and the values are read BY VALUE — an empty
@@ -91,8 +93,6 @@ export async function submitLeaveCreditRequestAction(formData: FormData) {
   const session = await getSession();
   const dates = formData.getAll('workedDate').map(String);
   const dayTypes = formData.getAll('dayType').map(String);
-  const starts = formData.getAll('claimStart').map(String);
-  const ends = formData.getAll('claimEnd').map(String);
 
   const rows: LeaveCreditRowInput[] = dates
     .map((workedDate, i) => {
@@ -107,8 +107,6 @@ export async function submitLeaveCreditRequestAction(formData: FormData) {
         // property checking never fires — the same blind spot that silently dropped a `workedDayKind` I
         // added during r358 itself. `getAll('days')` returned [] against a form that emits no such input,
         // so every row carried `days: undefined` and nothing read it. Inert, but it read as live code.
-        claimStart: (starts[i] ?? '').trim() || undefined,
-        claimEnd: (ends[i] ?? '').trim() || undefined,
       };
     })
     .filter((r) => r.workedDate !== '');
@@ -131,7 +129,7 @@ export async function submitLeaveCreditRequestAction(formData: FormData) {
   // Both pages read what was just written: My Leave's card shows the pending figure, and Leave Credit
   // History lists the new request.
   revalidatePath(SUBMIT_LANDING);
-  revalidatePath(HISTORY);
+  revalidatePath(BALANCES);
   // The ALREADY-LOCALISED sentence, which the global ToastFromQuery (app/layout.tsx) renders as is — the
   // house convention requestLeaveAction follows (never an i18n key in the address).
   const t = await getTranslations('replacementRequest');
@@ -139,11 +137,11 @@ export async function submitLeaveCreditRequestAction(formData: FormData) {
 }
 
 /**
- * r389 (bc3e203d) — Cancel on a PENDING row of Leave Credit History.
+ * r389 (bc3e203d) — Cancel on a PENDING row of Replacement Credit Request.
  *
  * The request id is the only thing read off the form; WHOSE it is and WHETHER it is still pending are decided
  * by `cancelOwnReplacementLeaveRequest` against the session (see its header for why RLS cannot decide
- * either). The redirect keeps the page's filters, tab and paging (`back`, narrowed to a query string on this
+ * either). The redirect keeps the page's filters and paging (`back`, narrowed to a query string on this
  * page), so the row the employee was looking at stays in view with its new status.
  *
  * A refusal because the request is no longer pending gets its own translated sentence; anything else goes
@@ -160,7 +158,7 @@ export async function cancelLeaveCreditRequestAction(formData: FormData) {
     q.delete('toast');
     q.delete('error');
     q.set(key, message);
-    return `${HISTORY}?${q.toString()}`;
+    return `${SUBMIT_LANDING}?${q.toString()}`;
   };
   // Its own name, not `t`: the submit action above binds `t` to `replacementRequest`, and the leave key
   // resolver (test/leave-i18n-key-resolution.test.ts) maps a translator by its variable name per file.
@@ -170,9 +168,9 @@ export async function cancelLeaveCreditRequestAction(formData: FormData) {
   } catch (e) {
     redirect(there('error', e instanceof ReplacementRequestNotPendingError ? tHistory('cancelNotPending') : publicErrorMessage(e)));
   }
-  // The approver's list and its badge, My Leave's pending figure, and this page.
-  revalidatePath(HISTORY);
+  // This screen, the balance card's pending figure, and the approver's list and its badge.
   revalidatePath(SUBMIT_LANDING);
+  revalidatePath(BALANCES);
   revalidatePath('/approvals');
   redirect(there('toast', tHistory('cancelledToast')));
 }

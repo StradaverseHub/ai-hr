@@ -7,6 +7,7 @@ import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vit
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
+import {setCompensation} from '../core/comp';
 import {createCompany,createDepartment} from '../core/admin';
 import {grantAssistant} from '../core/assistant-grant';
 import {applyLeaveAdjustmentBatchTx,grantLeaveCreditRowsTx,setToilPolicy} from '../packs/leave/service';
@@ -53,6 +54,8 @@ afterAll(closeAll);afterEach(()=>{vi.restoreAllMocks();vi.unstubAllEnvs();});
 beforeEach(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-hr-prepared-custody-key-1234');
  await resetDb();b=await seedBase();for(const code of ['assistant','toil'])await setModule(b.tenantId,code,'active');
  subject=await hire('Fictional Adjusted Employee');hrPerson=await hire('Fictional HR Administrator');outsider=await hire('Fictional Unrelated Colleague');
+ // cc6006e7: with no salary on record a Replacement Credit is held, so both have one above the overtime ceiling.
+ for(const who of [subject,hrPerson])await setCompensation(group(),{employmentId:who.employmentId,basicSalary:8000,monthlyAllowance:0,effectiveFrom:hiredOn()});
  hr=await login(hrPerson.personId,'hr_admin');
  // Leave Credit: the company policy on, and a rostered rest day both the subject and the HR person worked.
  await setToilPolicy(group(),{companyId:b.companyId,enabled:true,accrualBasis:'hours_worked',expiryDays:90,onExpiry:'convert_to_pay',allowFirstScheduleEligible:false,autoAccrueOnApproval:false,carryForwardAtYearEnd:false,employeeRequestEnabled:true});
@@ -199,5 +202,13 @@ describe('ADR-0151 HR-prepared Leave Credit rules stay the engine\'s',()=>{
   const future=new Date(todayInKualaLumpur()+'T12:00:00Z');future.setUTCDate(future.getUTCDate()+2);
   await expect(leaveCreditReviews.prepare(hr,{...human,workedDate:future.toISOString().slice(0,10)})).rejects.toThrow();
   expect(await KINDS.credit.effects(subject.employmentId)).toEqual(credited);
+ });
+ it('cc6006e7: prepares nothing for an employee with no salary on record, and refuses one whose salary ends after the review',async()=>{
+  const endSalary=()=>owner.db.update(schema.compensation).set({validTo:creditDate}).where(eq(schema.compensation.employmentId,subject.employmentId));
+  const human=KINDS.credit.human(subject.employmentId),r=(await leaveCreditReviews.prepare(hr,human)).review;
+  await endSalary();
+  await expect(leaveCreditReviews.confirm(hr,{actionId:r.actionId,reviewedDigest:r.reviewedDigest})).rejects.toThrow();
+  await expect(leaveCreditReviews.prepare(hr,human)).rejects.toThrow();
+  expect((await KINDS.credit.effects(subject.employmentId)).rows).toBe(0);
  });
 });

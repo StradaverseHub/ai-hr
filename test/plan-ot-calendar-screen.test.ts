@@ -8,8 +8,8 @@
  *
  * WHAT IS PINNED, and why each one:
  *
- *  A. The calendar is mounted, on BOTH screens, and it is the SAME component — the reason it exists is
- *     that the Apply screen and the Self Overtime list must not grow two month grids that disagree.
+ *  A. The calendar is mounted on Self Overtime's Calendar view. Since 9f7e15ef the application form has a date
+ *     field instead of a second calendar, and both of its addresses draw one panel.
  *  B. THE REFUSALS. The approved plan lists what this round deliberately does not build, each for an
  *     evidenced reason: Draft / Resubmit, a second overtime period, the 2100- / 0300+ notation (ordinary overnight HH:mm is now supported), a
  *     configurable ceiling, a configurable long-plan threshold, Day Type and Actual Hours columns on the
@@ -38,9 +38,13 @@ import { formatMinutesToHM, plannedOvertimeMinutes } from '../lib/overtime-durat
 const root = (p: string) => path.resolve(__dirname, '..', p);
 const read = (p: string) => fs.readFileSync(root(p), 'utf8');
 
-const APPLY = read('app/attendance/plan-ot/apply/page.tsx');
+// 9f7e15ef — the application form is one panel, drawn by Self Overtime (?apply=1) and by the old Apply address.
+const APPLY = read('app/attendance/plan-ot/apply/apply-panel.tsx');
+const APPLY_PAGE = read('app/attendance/plan-ot/apply/page.tsx');
+const APPLY_FORM = read('app/attendance/plan-ot/apply/apply-form.tsx');
 const FIELDS = read('app/attendance/plan-ot/apply/plan-ot-fields.tsx');
 const LIST = read('app/attendance/plan-ot/page.tsx');
+const MONTH_CARD = read('app/attendance/plan-ot/month-card.tsx');
 const CAL = read('components/ot-plan-calendar.tsx');
 const ACTIONS = read('app/me/actions.ts');
 
@@ -61,14 +65,34 @@ function keyEverywhere(key: string) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
-describe('A · one calendar, mounted on both Plan OT screens', () => {
-  it('Apply OT Plan renders the month grid and keeps the overtime form bound to the one action', () => {
-    expect(APPLY).toContain('<OtPlanCalendar');
-    expect(APPLY).toContain("from '@/components/ot-plan-calendar'");
+describe('A · one calendar on Self Overtime, and one application form at both addresses', () => {
+  it('the form picks its date in a date field, not on a calendar, and stays bound to the one action', () => {
+    // 9f7e15ef: the month calendar for choosing a date is gone; the Calendar view of the list keeps it.
+    for (const src of [APPLY, APPLY_PAGE, APPLY_FORM, FIELDS]) expect(src).not.toContain('<OtPlanCalendar');
+    expect(APPLY).toContain('dateField={<ApplyDateField />}');
     expect(APPLY).toContain('action={myRequestOvertime}');
-    // The day panel and the summary card are the other two things the plan promised on this screen.
-    expect(APPLY).toContain("t('otCalThisMonth')");
+    // The day's facts stay on the form, and the month's figures are one line above it.
     expect(APPLY).toContain("t('otCalActuallyClocked')");
+    expect(APPLY).toContain('<OvertimeMonthCard figures={figures} today={today} line />');
+    expect(MONTH_CARD).toContain("t('otCalThisMonth')");
+  });
+
+  it('Self Overtime and the old Apply address draw the same panel, and a calendar date opens it for that date', () => {
+    expect(LIST).toContain("if (sp.apply === '1') {");
+    expect(LIST).toContain('<OvertimeApplyPanel');
+    expect(APPLY_PAGE).toContain('<OvertimeApplyPanel');
+    expect(LIST).toContain('dayHrefBase={LIST_PATH}');
+    expect(LIST).toContain('dayHrefSuffix={`&apply=1&view=calendar&month=${month}`}');
+    // The old address keeps its parameters: a chat card's window, a chosen employee, a refusal.
+    expect(APPLY_PAGE).toContain('asked={{ date: sp.date, start: sp.start, end: sp.end }}');
+    expect(APPLY_PAGE).toContain("attendanceOnBehalfSubject(s, 'request', sp.onBehalfOf)");
+    expect(APPLY_PAGE).toContain('<ErrorBanner message={sp.error} />');
+  });
+
+  it('the This month card is on top of the main page, before the list', () => {
+    const card = LIST.indexOf('<OvertimeMonthCard figures={figures} today={today} />');
+    expect(card).toBeGreaterThan(-1);
+    expect(card).toBeLessThan(LIST.indexOf("t('otRecViewRecords')"));
   });
 
   it('the Self Overtime list offers the SAME component behind a Records / Applications / Calendar switch', () => {
@@ -103,7 +127,7 @@ describe('A · one calendar, mounted on both Plan OT screens', () => {
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('B · the refusals the approved plan owes the reporter', () => {
-  const SURFACE = [code(APPLY), code(FIELDS), code(LIST), code(CAL)].join('\n').toLowerCase();
+  const SURFACE = [code(APPLY), code(APPLY_PAGE), code(APPLY_FORM), code(FIELDS), code(LIST), code(CAL)].join('\n').toLowerCase();
 
   it('no Draft and no Resubmit — the stored status vocabulary has four values and this round adds none', () => {
     for (const word of ['draft', 'resubmit']) {
@@ -235,7 +259,7 @@ describe('E · the two right-hand panels, and what happened to their keys', () =
     expect(code(APPLY).includes('otAlreadyApprovedForDate')).toBe(false);
     keyEverywhere('otAlreadyApprovedForDate');
     expect(APPLY).toContain('plansOnDate.length > 0');
-    expect(APPLY).toContain('monthPlans.filter((p) => p.attendanceDate === date)');
+    expect(APPLY).toContain('myOvertimePlans(s, employmentId, { from: date, to: date })');
   });
 
   it('ec30b2e9 (r364) — the refusal the ErrorBanner prints comes from the CATALOGUE, in two dated flavours', () => {
@@ -262,13 +286,16 @@ describe('E · the two right-hand panels, and what happened to their keys', () =
   it('the footer no longer promises the superior is told "the moment" it arrives', () => {
     // Notifications materialise when dispatchNotifications runs, which is triggered on an ADMIN page
     // load — so "the moment it arrives" is optimistic. The replacement sentence says "when it arrives".
-    expect(APPLY).toContain("t('otStaysOnCalendarHelp')");
-    expect(MESSAGES.en.me.otStaysOnCalendarHelp.includes('the moment')).toBe(false);
-    expect(MESSAGES.en.me.otStaysOnCalendarHelp).toContain('when it arrives');
-    expect(MESSAGES.en.me.otStaysOnCalendarHelp).toContain('You stay on this calendar afterwards.');
+    // 9f7e15ef: it no longer says "You stay on this calendar afterwards" either, because you do not.
+    expect(APPLY).toContain("t('otApplySubmitHelp')");
+    expect(MESSAGES.en.me.otApplySubmitHelp.includes('the moment')).toBe(false);
+    expect(MESSAGES.en.me.otApplySubmitHelp).toContain('when it arrives');
+    expect(APPLY).toContain("behalfEmploymentId ? '' : ` ${t('otApplyThenList')}`");
+    expect(code(APPLY)).not.toContain('otStaysOnCalendarHelp');
+    keyEverywhere('otStaysOnCalendarHelp');
   });
   it('does not name a reporting-line superior as the configured workflow approver', () => {
-    expect(APPLY).toContain("ownAttendanceSubmissionRoute(s, me.employmentId, 'self_overtime')");
+    expect(APPLY).toContain("ownAttendanceSubmissionRoute(s, employmentId, 'self_overtime')");
     // 237c31e6: "Goes to" is the approval progress panel — every level and approver from the configured route, or the
     // native submission refusal — rendered by the shared component rather than the first approver's name.
     expect(APPLY).toContain('AttendanceSubmissionRouteProgress({ route })');
@@ -286,15 +313,15 @@ describe('E · the two right-hand panels, and what happened to their keys', () =
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('F · the contract between the form and the server action', () => {
   it('the form still posts exactly the field names the action reads', () => {
-    for (const name of ['date', 'plannedStart', 'plannedEnd', 'otMinutes']) {
+    for (const name of ['plannedStart', 'plannedEnd', 'otMinutes']) {
       expect(FIELDS.includes(`name="${name}"`), `the island must keep posting ${name}`).toBe(true);
     }
     expect(FIELDS).not.toContain('name="otHours"');
     expect(FIELDS).not.toContain('name="otReasonCategory"');
     expect(APPLY).toContain('name="reason"');
-    // The date is no longer typed — the calendar picks it — so it rides as a hidden field.
-    expect(FIELDS).toContain('<input type="hidden" name="date" value={date} />');
-    expect(code(FIELDS).includes('type="date"'), 'the plain date box is gone').toBe(false);
+    // 9f7e15ef: the date is typed again, once, in the row of the times. It is the only field posting `date`.
+    expect(code(APPLY_FORM).replace(/\s+/g, ' ')).toContain('type="date" name="date" required');
+    expect((code(APPLY) + code(APPLY_FORM) + code(FIELDS)).match(/name="date"/g)).toHaveLength(1);
   });
 
   it('Remarks and Attachment are offered, and the action posts both', () => {
@@ -302,8 +329,9 @@ describe('F · the contract between the form and the server action', () => {
     expect(APPLY).toContain('name="attachment"');
     // The retained live form sends FormData to the same server action, including its file,
     // without a navigation or reset on routing refusal. Native fallback must never put input in a URL.
-    const form = APPLY.match(/<AttendanceSubmissionForm\b[^>]*action=\{myRequestOvertime\}[^>]*>/)?.[0];
+    const form = APPLY.match(/<OvertimeApplyForm\b[^>]*action=\{myRequestOvertime\}[^>]*>/)?.[0];
     expect(form).toBeDefined();
+    expect(code(APPLY_FORM).replace(/\s+/g, ' ')).toContain('<AttendanceSubmissionForm action={action}');
     const wrapper=read('components/attendance-submission-form.tsx');
     expect(wrapper).toContain('new FormData(event.currentTarget)');
     expect(wrapper).toContain('<form action={action as');
@@ -339,18 +367,22 @@ describe('F · the contract between the form and the server action', () => {
     expect(code(FIELDS)).not.toContain('initialOtMinutes');
   });
 
-  it('the common refusal redirect carries the date, and success stays on the calendar', () => {
+  it('the common refusal redirect carries the date, and success goes back to Self Overtime', () => {
     const fn = ACTIONS.slice(ACTIONS.indexOf('export async function myRequestOvertime'));
     const body = fn.slice(0, fn.indexOf('\n}\n') + 3);
-    // Every redirect out of this action names the apply screen AND the date the employee picked. The
-    // non-negative-hours one used to drop it and reset the form to tomorrow.
+    // The refusal names the apply screen AND the date the employee picked. The non-negative-hours one used to
+    // drop it and reset the form to tomorrow.
     const redirects = [...body.matchAll(/redirect\(\s*\n?\s*`([^`]*)`/g)].map((m) => m[1]);
-    expect(redirects.length, 'validation and service failures share one refusal; then success').toBe(2);
-    for (const r of redirects) {
-      expect(r, `redirect must return to the form: ${r}`).toContain('${PLAN_OT_PAGE}/apply');
-      expect(r, `redirect must carry the date: ${r}`).toContain('date=${encodeURIComponent(date)}');
-    }
-    expect(redirects.some((r) => r.includes('toast=Overtime+plan+submitted'))).toBe(true);
+    expect(redirects, 'validation and service failures share one refusal').toHaveLength(1);
+    expect(redirects[0]).toContain('${PLAN_OT_PAGE}/apply');
+    expect(redirects[0]).toContain('date=${encodeURIComponent(date)}');
+    // 9f7e15ef: success has one address, whether the browser or the form on screen follows it. The return query
+    // is rebuilt by its owner, never copied from the post (test/plan-ot-apply-action.test.ts §3 reads the result).
+    expect(body.match(/redirect\(next\)/g)).toHaveLength(1);
+    expect(body).toContain('return { navigate: next, refreshShellApprovals: true };');
+    expect(body).toContain("selfOvertimeReturnQuery(String(formData.get('returnQuery') ?? ''), date, todayInKualaLumpur())");
+    // Saves keep the app frame (ADR 0181 decision 4): nothing here redraws it.
+    expect(body).not.toContain('revalidatePath');
   });
 
   it('on a phone Submit is pinned to the bottom of the screen, and is an ordinary footer row from lg up', () => {
@@ -369,12 +401,19 @@ describe('F · the contract between the form and the server action', () => {
     // `md` while the form was still one stacked column would disagree with the layout across that band.
     expect(APPLY).toContain('sticky bottom-0');
     expect(APPLY).toContain('lg:static');
+    // Staging, 23 December 2026: with the sentence inside it the pinned bar was 157 px tall at 375 px and lay over End
+    // Time. Only the buttons are pinned; the sentence is read at the end of the form, and the wrapper takes no box on a
+    // phone, or the bar would stick inside the wrapper instead of the form.
+    const bar = APPLY.slice(APPLY.indexOf('sticky bottom-0'));
+    expect(APPLY.indexOf("t('otApplySubmitHelp')")).toBeLessThan(APPLY.indexOf('sticky bottom-0'));
+    expect(bar).toContain('data-apply-cancel');
+    expect(bar).toContain("t('otSubmitPlan')");
+    expect(APPLY).toContain('<div className="contents lg:flex ');
     expect(read('components/ui/card.tsx').includes('overflow-hidden'), 'a clipping Card would strand the sticky bar').toBe(
       false,
     );
-    // Single column below lg, two from lg up — the calendar on top, the day panel and the form under it.
-    // d1ac7134: with a date given the day panel comes first and takes the wider column; the calendar folds under Change date.
-    expect(APPLY).toContain("grid gap-4 ${hasDate ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'}");
+    // 9f7e15ef: one column of rows; reason and remark, then attachment and approval, stand side by side from lg up.
+    expect(APPLY).toContain('<div className="grid items-start gap-3 lg:grid-cols-2">');
     // And the old breakpoint is gone from the page, not merely joined by the new one: `md:static` beside
     // `lg:static` would leave the footer un-pinning a breakpoint early, which is the defect this pins.
     expect(code(APPLY).includes('md:'), 'no `md:` variant survives on this screen').toBe(false);
@@ -386,6 +425,19 @@ describe('F · the contract between the form and the server action', () => {
     expect(APPLY).toContain("const plannedStartPrefill = day?.kind === 'workday' ? (day.scheduleEnd ?? '') : '';");
     expect(FIELDS).toContain('const startValue = start ?? plannedStartPrefill;');
     expect(FIELDS).toContain("t('otStartFromShiftEnd')");
+  });
+
+  it('9f7e15ef — the form holds still: fixed columns, one place for messages, the same day rows for every date', () => {
+    const fields = code(FIELDS);
+    expect(fields).toContain('sm:grid-cols-[10rem_10rem_10rem_minmax(0,1fr)]');
+    // The message place is outside every condition and has a height of its own, so no message moves the fields.
+    expect(fields).toContain('<div role="status" data-time-note className="flex min-h-20 items-start text-[11px] sm:min-h-14 lg:min-h-10">');
+    // Six facts about the day, none of them conditional, and a line for "already filed" that is always there.
+    const panel = code(APPLY);
+    const facts = panel.slice(panel.indexOf('<dl '), panel.indexOf('</dl>'));
+    expect(facts.match(/<Fact\b/g)).toHaveLength(6);
+    expect(facts).not.toMatch(/&&\s*\(?\s*<Fact|\?\s*\(?\s*<Fact/);
+    expect(panel).toContain("t('otApplyNothingFiled')");
   });
 });
 

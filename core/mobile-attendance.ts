@@ -386,7 +386,9 @@ export async function replacementLeaveOfferV2(ctx: SessionContext, employmentId:
   const base = { employmentId, timeZone: HR_LOCAL_TZ, today, requiresFirstScheduleConsent: false, leaveType: null, tiers: null, ordinaryDayAllowed: false };
   if (!employmentId) return { ...base, allowed: false, reason: 'no_employment' };
   const availability = await leave.replacementRequestAvailability(ctx, employmentId, today);
-  if (!availability.allowed) return { ...base, allowed: false, reason: availability.reason ?? 'not_eligible' };
+  // cc6006e7 — installed apps read this list strictly and would reject a word they do not know, so a credit held for HR
+  // to check is sent as `not_eligible`, which the app already says without giving a reason.
+  if (!availability.allowed) return { ...base, allowed: false, reason: !availability.reason || availability.reason === 'hr_check_needed' ? 'not_eligible' : availability.reason };
   const [types, offer] = await Promise.all([listLeaveTypes(ctx, { locale, includeArchived: false }), leave.leaveCreditOfferForEmployment(ctx, employmentId)]);
   const type = pickReplacementLeaveType(types);
   if (!type) return { ...base, allowed: false, reason: 'no_leave_type' };
@@ -413,7 +415,11 @@ export async function replacementLeaveDayV2(ctx: SessionContext, employmentId: s
   let day: Awaited<ReturnType<typeof leave.extendedHoursDayForEmployment>>;
   try { day = await leave.extendedHoursDayForEmployment(ctx, employmentId, q.date); }
   catch (e) { if (leave.leaveCreditDayFactsUnavailable(e)) return { outcome: 'refused', code: 'unavailable' }; throw e; }
-  const review = q.start && q.end ? reviewOf(await leave.leaveCreditClaimReview(ctx, { employmentId, workedDate: q.date, claimStart: q.start, claimEnd: q.end }), q.start, q.end) : null;
+  // 29246f3d Point 2: the phone still sends two times, and a request no longer uses them. The credit reviewed here is the
+  // one a request would store, from the date's attendance, so the phone never shows a figure the submission will not give.
+  const window = day.claim.state === 'ready' ? { start: day.claim.claimStart, end: day.claim.claimEnd } : { start: q.start, end: q.end };
+  const review = q.start && q.end && window.start && window.end
+    ? reviewOf(await leave.leaveCreditClaimReview(ctx, { employmentId, workedDate: q.date, timesFrom: 'attendance' }), window.start, window.end) : null;
   return {
     outcome: 'found', timeZone: HR_LOCAL_TZ,
     day: {

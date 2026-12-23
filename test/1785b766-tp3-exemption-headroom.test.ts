@@ -39,7 +39,7 @@ import type { SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setStatutoryProfileMY, setTp3ProfileMY } from '../localization/my/statutory';
-import { deriveAccumulatorSeed, deleteTp3, saveTp3, TP3_SECTION_C } from '../core/tp3';
+import { deriveAccumulatorSeed, deleteTp3, saveTp3, tp3CatalogueFor } from '../core/tp3';
 import { createBatch, generatePayslips, preProcessAdvisory, PreProcessBlockedError } from '../core/payroll';
 import {
   listPayComponents,
@@ -76,6 +76,7 @@ const UNMAPPED = [
   { sub: 'v', why: 'a remainder over entries with different limit SHAPES' },
 ] as const;
 
+const TP3_SECTION_C = tp3CatalogueFor(YEAR).sectionC;
 const c2Sub = (code: string) => TP3_SECTION_C.find((l) => l.code === 'c2')!.subItems.find((s) => s.code === code)!;
 /** The travel cap, READ from the table the mapping points at — never a literal in this file. */
 const TRAVEL_CAP = MY_PCB_EXEMPTION_CODES.PCB_TRA_BUSINESS;
@@ -147,7 +148,7 @@ const seedOfWith = (c1: number, c2: Record<string, number>) =>
       c2: { amount: Object.values(c2).reduce((a, x) => a + x, 0), subItems: c2 },
     },
     sectionD: {},
-  })!;
+  }, YEAR)!;
 /** The ordinary shape: taxable pay in C1 alongside the C2 boxes. */
 const seedOf = (c2: Record<string, number>) => seedOfWith(60_000, c2);
 
@@ -179,7 +180,7 @@ describe('1785b766 §2 · deriveAccumulatorSeed splits ΣC2 by exemption code', 
       form: 'tp3-2026',
       sectionC: { c1: { amount: 1_000 }, c2: { amount: 900 } },
       sectionD: {},
-    })!;
+    }, YEAR)!;
     expect(s.exemptionUsed).toEqual({});
     expect(s.exemptTotal, 'the stored amount still stands for the TOTAL (20837372)').toBe(900);
   });

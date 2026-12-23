@@ -56,7 +56,7 @@ const data = (over: Partial<LeavePolicyReviewData> = {}): LeavePolicyReviewData 
 // 69d66f90 — every in-page place is an address on the Leave Policy page, and the link carries the place.
 const stepHref = (step: LeavePolicyStep) => {
   const place = leavePolicyPlaceFor(step);
-  return place ? leavePolicySectionHref(ID, place) : `/admin/leave-config/entitlement-tables#type-${ID}`;
+  return place ? leavePolicySectionHref(ID, place) : `/admin/leave-config/entitlement-tables?leaveType=${ID}`;
 };
 
 async function show(d: LeavePolicyReviewData, findings: Parameters<typeof LeavePolicyReview>[0]['findings'] = []) {
@@ -95,7 +95,7 @@ describe('9fc1a7ab follow-up · Review & Activate shows the Minimum days per app
     expect(formatDays(1.5)).toBe('1.50');
     expect(rows.findIndex(([l]) => l === R.row.minDays)).toBe(rows.findIndex(([l]) => l === R.row.maxConsecutive) - 1);
     const edit = within(section).getByRole('link', { name: R.edit });
-    expect(edit.getAttribute('href')).toBe(`/admin/leave-config/policy?openType=${ID}&openStep=application#type-${ID}`);
+    expect(edit.getAttribute('href')).toBe(`/admin/leave-config/policy?leaveType=${ID}&openStep=application`);
     expect(edit.getAttribute('data-leave-section')).toBe('application');
   });
 
@@ -132,7 +132,7 @@ describe('9fc1a7ab follow-up · Review & Activate shows the Minimum days per app
       expect(item.getAttribute('data-severity'), code).toBe(severity);
       expect(item.textContent, code).toContain(text);
       const fix = within(item).getByRole('link', { name: R.fix });
-      expect(fix.getAttribute('href'), code).toBe(`/admin/leave-config/policy?openType=${ID}&openStep=applicationLimits#type-${ID}`);
+      expect(fix.getAttribute('href'), code).toBe(`/admin/leave-config/policy?leaveType=${ID}&openStep=applicationLimits`);
       expect(fix.getAttribute('data-leave-section'), code).toBe('applicationLimits');
     }
     // The blocking finding stops "Make active".

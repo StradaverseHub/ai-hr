@@ -32,7 +32,7 @@ const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[^\
 
 const CREDITS = 'app/admin/leave-config/leave-credit/page.tsx';
 const RULES = 'app/admin/leave-config/leave-credit/rules/page.tsx';
-const RULES_TAB = 'app/admin/leave-config/leave-credit/rules-tab.tsx';
+const CONFIGURATION = 'app/admin/leave-config/leave-credit/rules/configuration.tsx';
 const COMPANY_RULES = 'app/admin/leave-config/company-rules/page.tsx';
 
 describe('Leave Config › Leave Credit — the row, the tabs, the registry', () => {
@@ -110,18 +110,17 @@ describe('The menu row is gated on the toil module', () => {
   it('the sidebar maps the Leave Credit row to `toil`, and the resolver offers toil only when the tenant has it', async () => {
     expect(MODULE_CODES_WITH_NAV).toContain('toil');
     // The sidebar picks the row out of the leave pack by label key (no href is hardcoded there).
-    // Approved 2634fa7a adds My Leave › Leave Credit Details to the same guarded family as Leave Config ›
-    // Leave Credit and My Leave › Leave Credit History. This originally read
-    // `…filter((c) => c.labelKey === 'leaveCredit')…`; the HR row is still in it, by the same key.
+    // The guarded family is Leave Config › Leave Credit and the employee's own Replacement Credit Request; c507f512 took
+    // Replacement Credit Details out with its row.
     const sidebar = code(read('lib/navigation/shell-inventory.ts'));
     expect(sidebar).toContain(
-      "n.children.filter((c) => c.labelKey === 'leaveCredit' || c.labelKey === 'leaveCreditHistory' || c.labelKey === 'leaveCreditDetails').map((c) => [c.href, 'toil'] as const)",
+      "n.children.filter((c) => c.labelKey === 'leaveCredit' || c.labelKey === 'leaveCreditHistory').map((c) => [c.href, 'toil'] as const)",
     );
     // Every guarded label names a real row of the leave pack, so none is dead text.
     const childKeys = (leavePack.navNodes ?? []).flatMap((n) => n.children.map((c) => c.labelKey));
     expect(childKeys).toContain('leaveCredit');
     expect(childKeys).toContain('leaveCreditHistory');
-    expect(childKeys).toContain('leaveCreditDetails');
+    expect(childKeys).not.toContain('leaveCreditDetails');
 
     const off = await entitledCtx(b);
     expect(visibleModuleCodes(off), 'no toil row → the Leave Credit row is hidden').not.toContain('toil');
@@ -159,9 +158,13 @@ describe('The pages gate on the module — with the wind-down exception on Credi
 
   it('Rules: the policy form only with the module', () => {
     const src = read(RULES);
-    expect(src).toContain("const moduleOn = isModuleEnabledOrFalse(s, 'toil');");
-    expect(src).toMatch(/\{moduleOn \? \(\s*<LeaveCreditRulesTab/);
-    expect(read(RULES_TAB)).toContain('<form action={setToilPolicyAction}');
+    // cc6006e7 — UPDATED, NOT LOOSENED: without the module the page returns its notice before anything is read or drawn.
+    const gate = src.indexOf("if (!isModuleEnabledOrFalse(s, 'toil'))");
+    expect(gate).toBeGreaterThan(-1);
+    expect(src.indexOf('data-testid="leave-credit-module-off"')).toBeGreaterThan(gate);
+    expect(src.indexOf('listToilPolicies(')).toBeGreaterThan(src.indexOf('data-testid="leave-credit-module-off"'));
+    expect(src).toContain('<ReplacementCreditConfiguration');
+    expect(read(CONFIGURATION)).toContain('saveReplacementCreditSettingsAction(');
   });
 });
 
@@ -169,8 +172,8 @@ describe('Company rules no longer renders the toil policy form', () => {
   it('no form, no picker, no policy read, no company filter, no gate left behind', () => {
     const src = read(COMPANY_RULES);
     for (const needle of [
-      'setToilPolicyAction',
-      '<ReplacementEligibilityPicker',
+      'ReplacementCreditConfiguration',
+      'RequestSelectionButtons',
       'listToilPolicies',
       'isModuleEnabledOrFalse',
       '<CompanyFilterSelect',
@@ -216,7 +219,8 @@ describe('My Leave — the Leave Credit request and the Apply form', () => {
     // request". The icon stays; the value lost its "+" in all six locales (pinned there by
     // test/r389-leave-credit-history.test.ts). The NAME this case is about — "Leave Credit request" — is
     // unchanged.
-    expect(en.replacementRequest.trigger).toBe('Replacement Credit request');
+    // c507f512 — the button is on Replacement Credit Request and reads "Credit Request"; the form's title is unchanged.
+    expect(en.replacementRequest.trigger).toBe('Credit Request');
     expect(en.replacementRequest.title).toBe('Replacement Credit request');
     const dialog = read('components/leave/replacement-leave-request-dialog.tsx');
     const table = read('components/leave/leave-credit-request-table.tsx');
@@ -250,8 +254,8 @@ describe('My Leave — the Leave Credit request and the Apply form', () => {
     expect(table).toContain("t('workingDayRefused')");
     expect(en.replacementRequest.workingDayRefused).toMatch(/cannot earn a credit/);
     expect(en.replacementRequest.table.rosterMismatch).toMatch(/\{roster\}/);
-    // The roster read that feeds the adjudication, wired from My Absence to the dialog it opens.
-    expect(read('app/leave/page.tsx')).toContain('dayFactsAction={leaveCreditDayFactsAction}');
+    // The roster read that feeds the adjudication, wired from the credit screen to the dialog it opens.
+    expect(read('app/leave/credit/page.tsx')).toContain('dayFactsAction={leaveCreditDayFactsAction}');
   });
 
   it('the Apply summary renders Expiring soon when (and only when) the figure is a number', () => {

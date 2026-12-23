@@ -54,7 +54,7 @@ import {
   type PcbSlipCatalogueItem,
   type PcbSlipSection,
 } from '../core/pcb-explain';
-import { TP1_ITEMS, TP1_REBATES } from '../core/tax-relief';
+import { tp1CatalogueFor } from '../core/tax-relief';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
@@ -78,8 +78,8 @@ const SHARED = 'app/payroll/pcb-detail/shared.ts';
 const EXPLAIN = 'core/pcb-explain.ts';
 const READS = 'app/payroll/pcb-detail/slip-data.ts';
 
-const CATALOGUE = TP1_ITEMS as readonly PcbSlipCatalogueItem[];
-const REBATES = TP1_REBATES as readonly PcbSlipCatalogueItem[];
+const CATALOGUE: readonly PcbSlipCatalogueItem[] = tp1CatalogueFor(2026).items;
+const REBATES: readonly PcbSlipCatalogueItem[] = tp1CatalogueFor(2026).rebates;
 
 const CURRENT: PcbReliefBreakdown = {
   individual: 9000, spouse: 0, children: 6000, disabledIndividual: 0, disabledSpouse: 0, lp: 0, total: 15000,

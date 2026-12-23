@@ -6,6 +6,8 @@ import { paginateRows } from '@/lib/pagination';
 import { ClientPager, useClientPageQuery } from '@/components/client-pager';
 
 import { useTranslations } from 'next-intl';
+import { OvertimeLimitSplitDetails } from '@/components/overtime-limit-split';
+import { payslipOvertimeMonthlyLimit } from '@/lib/overtime-monthly-limit';
 import { tableAmountCls, tableDateCls, Badge, EmployeeName } from '@/components/ui';
 import type { ReprocessEmployeeOutcome } from '@/packs/payroll/service';
 import { isNoPayrollResignedPending, reprocessOutcomeStatusKey } from '@/lib/payroll-reprocess-outcome-label';
@@ -201,6 +203,7 @@ export function HistoryTable({
             const b = deriveHistoryBreakdown(r, sourceTxnsByPayslip?.[`${r.batchId}:${r.employmentId}`]);
             const outcome=processingOutcomes?.[r.id];
             const st = b.st;
+            const overtimeLimit = payslipOvertimeMonthlyLimit(r.statutory);
             const isOpen = open.has(r.id);
             // 3c88d593 — null for every payslip that covered its whole month, which is every payslip this
             // system issued until an entity transfer split one. Read from the slip's own coverage record,
@@ -325,6 +328,8 @@ export function HistoryTable({
                           {/* 5a5309d5 — and overtime the ATTENDANCE engine paid (1.5 / 2.0 / 3.0 legs), with
                               the hours each leg recorded, through the same reconciliation gate. */}
                           <SubLines sourceRows={sourceTxnsByPayslip?.[`${r.batchId}:${r.employmentId}`] ?? []} lines={b.overtimeLines} fmt={rm} legLabel={otLegLabel} qtyLabel={qtyLabel} />
+                          {/* e51a0471 — the split at the monthly overtime limit this payslip recorded. */}
+                          {overtimeLimit && <div className="ps-3"><OvertimeLimitSplitDetails limit={overtimeLimit} /></div>}
                           {b.otConvertAmount > 0 && (
                             <Row label={tSlip('otConverted', { item: st.otConvert!.name })} value={rm(b.otConvertAmount)} />
                           )}

@@ -34,10 +34,11 @@ import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
 import { createBatch, generatePayslips } from '../core/payroll';
-import { approveTp1ForPerson, submitTp1ForPerson, tp1RebateInForce, TP1_ITEMS, TP1_REBATES } from '../core/tax-relief';
+import { approveTp1ForPerson, submitTp1ForPerson, tp1CatalogueFor, tp1RebateInForce } from '../core/tax-relief';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 const YEAR = 2026;
+const { items: TP1_ITEMS, rebates: TP1_REBATES } = tp1CatalogueFor(YEAR);
 /** High enough that PCB is a real four-figure-ish number, so a RM300 rebate cannot be lost in rounding. */
 const BASIC = 12000;
 
@@ -140,7 +141,7 @@ describe('72d1a390 · the TP1 zakat and departure levy reduce the month’s MTD'
       rebates: Record<string, Record<string, number>>,
       approvedMonth: number | null = deductionMonth,
       createdAt = new Date('2026-01-01T00:00:00Z'),
-    ) => ({ id, deductionMonth, approvedMonth, createdAt, tp1Amount: '0', categories: payload({}, rebates) }) as never;
+    ) => ({ id, assessmentYear: YEAR, deductionMonth, approvedMonth, createdAt, tp1Amount: '0', categories: payload({}, rebates) }) as never;
 
     it('sums D1(a) zakat and D1(b) departure levy — rule 5 puts both in one column', () => {
       const rows = [row('r1', 3, { d1: { a: 200, b: 100 } })];

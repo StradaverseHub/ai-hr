@@ -409,13 +409,14 @@ export function listLocations(
  * 16282297 — the ACTIVE work locations as picker choices (id, code, name), for the `workLocationIds` criteria axis.
  * One statement, no headcount: `listLocations` counts each location's open assignments in a correlated subquery,
  * which a criteria picker does not need. RLS scopes the rows exactly as it scopes that list.
+ * cc6006e7: `companyId` keeps only that company's locations, for a picker that is about one company.
  */
-export function listLocationChoices(ctx: SessionContext, outerTx?: Tx): Promise<{ id: string; code: string; name: string }[]> {
+export function listLocationChoices(ctx: SessionContext, outerTx?: Tx, companyId?: string): Promise<{ id: string; code: string; name: string }[]> {
   const run = (tx: Tx) =>
     tx
       .select({ id: location.id, code: location.code, name: location.name })
       .from(location)
-      .where(isNull(location.archivedAt))
+      .where(and(isNull(location.archivedAt), companyId === undefined ? undefined : eq(location.companyId, companyId)))
       .orderBy(asc(location.name), asc(location.code), asc(location.id));
   return outerTx ? run(outerTx) : withTenant(ctx, run);
 }

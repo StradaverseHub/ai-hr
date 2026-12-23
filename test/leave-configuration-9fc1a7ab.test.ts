@@ -17,7 +17,7 @@
  *  - the old addresses redirect to the new tabs.
  * BUDGETS are first-measurement ceilings, to be pinned to the CI measurements. All names are invented. */
 import {randomUUID} from 'node:crypto';
-import {createElement} from 'react';
+import {createElement,isValidElement} from 'react';
 import {and,eq,inArray,isNull} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
 
@@ -46,6 +46,8 @@ import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import LeavePolicyPage from '../app/admin/leave-config/policy/page';
 import LeaveTypesPage from '../app/admin/leave-config/types/page';
+import {LeaveTypeHeaderControls} from '../app/admin/leave-config/types/leave-type-header-controls';
+import {LeaveTypeScreenHeader} from '../app/admin/leave-config/types/leave-type-screen-header';
 import LeaveConfigAssignmentPage from '../app/admin/leave-config/assignment/page';
 import LeaveConfigEntitlementTablesPage from '../app/admin/leave-config/entitlement-tables/page';
 import {duplicateLeaveTypeAction} from '../app/admin/actions';
@@ -62,8 +64,10 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
  * assignment look-up 19 / 52, duplicate 1 / 14; the same for all three personas), with a small statement margin. The page counts are the Leave Type page's own reads (the policy tab draws it)
  * plus the shared Leave Configuration header and map; none grows with the persona's companies (asserted below).
  * Merged with batch10c: the Leave Type page reads each type's minimum days and whether it has applications in one
- * more statement (0a9934e0 `listLeaveTypeApplicationRules`), measured at policy 23 / 49 in CI run 50336591164. */
-const BUDGETS={policy:{transactions:23,statements:52},assignment:{transactions:18,statements:48},
+ * more statement (0a9934e0 `listLeaveTypeApplicationRules`), measured at policy 23 / 49 in CI run 50336591164.
+ * a32e894e revision 4: Employee Assignment with a leave type in the address draws that leave type's own header, which is
+ * one more small read (the leave type by its id, also the browser title), measured at 19 / 51 in CI run 51256687730. */
+const BUDGETS={policy:{transactions:23,statements:52},assignment:{transactions:19,statements:51},
  assignmentLookup:{transactions:20,statements:56},duplicate:{transactions:1,statements:16}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
@@ -95,6 +99,19 @@ afterAll(async()=>{console.log('LEAVE_CONFIGURATION_BUDGET_SUMMARY '+JSON.string
 
 const personaCtx=(persona:Persona):SessionContext=>({...fixture.personas[persona]});
 const renderPolicy=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeavePolicyPage,{searchParams:Promise.resolve(sp)}));
+/** What a leave type's header hands its controls, as it is (a snapshot drops booleans): the notes the Duplicate prompt shows. */
+async function duplicatePrompt(ctx:SessionContext,leaveTypeId:string){
+ state.session=ctx;
+ const header=elementOf(await LeaveTypesPage({searchParams:Promise.resolve({duplicate:leaveTypeId})}),LeaveTypeScreenHeader)!;
+ expect(header,'an older duplicate link opens the leave type').toBeTruthy();
+ expect(header.duplicateNow,'with its prompt open').toBe(true);
+ return elementOf(await LeaveTypeScreenHeader(header),LeaveTypeHeaderControls)!.type;
+}
+function elementOf<P>(node:unknown,type:(props:P)=>unknown):P|null{
+ if(Array.isArray(node)){for(const child of node){const found=elementOf(child,type);if(found)return found;}return null;}
+ if(!isValidElement(node))return null;
+ return node.type===type?node.props as P:elementOf((node.props as {children?:unknown}).children,type);
+}
 const renderAssignment=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeaveConfigAssignmentPage,{searchParams:Promise.resolve(sp)}));
 async function measure(label:string,persona:Persona,run:()=>Promise<unknown>,budget:keyof typeof BUDGETS){
  state.session=personaCtx(persona);state.cookies={};
@@ -135,13 +152,14 @@ const redirectOf=async(run:()=>Promise<unknown>)=>{
 
 describe('9fc1a7ab: Leave Configuration at group scale',()=>{
  it('the Leave Policy tab renders within budget for every persona, with Review & Activate on the policy steps',async()=>{
-  state.session=personaCtx('group');await renderPolicy({});
+  // a32e894e revision 4 — the tab belongs to one leave type; without one the address is the list, which has no steps.
+  state.session=personaCtx('group');await renderPolicy({leaveType:typeId});
   const runs=[] as Awaited<ReturnType<typeof measure>>[];
-  for(const persona of ['group','multi','single'] as const)runs.push(await measure('policy',persona,()=>renderPolicy({}),'policy'));
+  for(const persona of ['group','multi','single'] as const)runs.push(await measure('policy',persona,()=>renderPolicy({leaveType:typeId}),'policy'));
   noWider(runs[0],runs[2]);noWider(runs[1],runs[2]);
   await databaseMs('policy group',runs[0].statements);
   const reviews=byTestId(runs[0].result,'review-activation');
-  expect(reviews.length,'every leave type has its Review & Activate step').toBeGreaterThan(0);
+  expect(reviews,'the leave type has its Review & Activate step').toHaveLength(1);
  },600_000);
 
  it('Employee Assignment renders within budget, and its look-up equals the engine for a matched and an unmatched employee',async()=>{
@@ -186,16 +204,15 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   expect(await redirectOf(()=>renderPolicy({}))).toBe('/');
  },300_000);
 
- it('the archive pre-check counts what is still attached, against independent reads',async()=>{
-  const check=(await leaveTypeArchiveCheck(personaCtx('group'),{leaveTypeId:typeId,asOf:today}))!;
-  const activeInSingle=(await owner.db.select({id:schema.employment.id}).from(schema.employment)
-   .where(and(eq(schema.employment.tenantId,b.tenantId),eq(schema.employment.companyId,fixture.singleCompanyId))))
-   .filter(r=>fixture.activeEmploymentIds.includes(r.id)).length;
-  expect(activeInSingle).toBeGreaterThan(0);
-  expect(check.employeesCovered).toBe(activeInSingle);
-  expect(check.employeesWithBalance).toBe(1);
-  expect(check.pendingApplications).toBe(0);
-  expect(check.futureTableVersions).toBe(0);
+ // a32e894e revision 4: the question shows the waiting applications only, so that is all it reads.
+ it('the Make inactive question counts the applications still waiting, against an independent read',async()=>{
+  const ask=()=>leaveTypeArchiveCheck(personaCtx('group'),{leaveTypeId:typeId});
+  const waiting=(await owner.db.select({id:schema.leaveRequest.id}).from(schema.leaveRequest).where(and(eq(schema.leaveRequest.leaveTypeId,typeId),eq(schema.leaveRequest.status,'pending')))).length;
+  const [name]=await owner.db.select({name:schema.leaveType.name}).from(schema.leaveType).where(eq(schema.leaveType.id,typeId));
+  expect(await ask()).toEqual({leaveTypeId:typeId,name:name.name,archived:false,pendingApplications:waiting});
+  const [request]=await owner.db.insert(schema.leaveRequest).values({tenantId:b.tenantId,employmentId:inSingle,leaveTypeId:typeId,startDate:today,endDate:today,days:'1.00',status:'pending'}).returning({id:schema.leaveRequest.id});
+  expect((await ask())!.pendingApplications).toBe(waiting+1);
+  await owner.db.delete(schema.leaveRequest).where(eq(schema.leaveRequest.id,request.id));
  },300_000);
 
  it('Review & Activate refuses activation while a blocking check is open, and allows it once fixed',async()=>{
@@ -236,13 +253,14 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   const [prior]=await owner.db.select({customMessages:schema.leaveType.customMessages}).from(schema.leaveType).where(eq(schema.leaveType.id,typeId));
   await owner.db.update(schema.leaveType).set({minDaysPerApplication:'1.50',customMessages:{...((prior.customMessages as Record<string,string>|null)??{}),minDaysPerApplication:'Fictional minimum message'}}).where(eq(schema.leaveType.id,typeId));
   let target='';
-  const run=await measure('duplicate','group',async()=>{target=await redirectOf(()=>duplicateLeaveTypeAction(fd));},'duplicate');
+  const run=await measure('duplicate','group',async()=>{const done=await duplicateLeaveTypeAction(fd);if(!done.ok||!done.navigate)throw new Error('expected an address to open');target=done.navigate;},'duplicate');
   expect(run.row.transactions).toBeGreaterThan(0);
   expect(target.startsWith('/admin/leave-config/policy?')).toBe(true);
   const [copy]=await owner.db.select().from(schema.leaveType).where(and(eq(schema.leaveType.tenantId,b.tenantId),eq(schema.leaveType.code,'FICT_COPY_9FC')));
   const [source]=await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id,typeId));
   expect(copy.archivedAt,'starts inactive').not.toBeNull();
-  expect(target).toContain(`#type-${copy.id}`);
+  // a32e894e revision 4 — it answers with the copy's own screen, named in the address, and the dialog goes there.
+  expect(new URL(target,'http://app.test').searchParams.get('leaveType')).toBe(copy.id);
   expect(copy.role).toBeNull();
   for(const k of ['paid','counting','accrualMethod','durations','requiresDocument','eligibility','yearCycleOverride','category','minDaysPerApplication','customMessages'] as const)
    expect(copy[k],k).toEqual(source[k]);
@@ -268,7 +286,7 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   // A duplicate code is refused and creates nothing.
   const again=new FormData();again.set('sourceId',typeId);again.set('code','FICT_COPY_9FC');again.set('name','Fictional Another Copy 9fc');
   state.session=personaCtx('group');
-  expect(await redirectOf(()=>duplicateLeaveTypeAction(again))).toContain('error=');
+  expect(await duplicateLeaveTypeAction(again)).toMatchObject({ok:false,error:expect.stringMatching(/\S/)});
   expect(await owner.db.select({id:schema.leaveType.id}).from(schema.leaveType)
    .where(and(eq(schema.leaveType.tenantId,b.tenantId),eq(schema.leaveType.name,'Fictional Another Copy 9fc'),isNull(schema.leaveType.archivedAt)))).toHaveLength(0);
  },300_000);
@@ -294,9 +312,7 @@ describe('9fc1a7ab review fixes: the copy never holds what the writers refuse',(
   await owner.db.update(schema.leaveType).set({accrualMethod:'earned_monthly',accrualUnconfigured:null}).where(eq(schema.leaveType.id,b.annualLeaveTypeId));
   try{
    // The confirmation says so before it is pressed.
-   state.session=ctx;
-   const card=await serverTreeSnapshot(createElement(LeaveTypesPage,{searchParams:Promise.resolve({duplicate:b.annualLeaveTypeId})}));
-   expect(byTestId(card,'duplicate-earned-not-copied')).toHaveLength(1);
+   expect(await duplicatePrompt(ctx,b.annualLeaveTypeId)).toMatchObject({id:b.annualLeaveTypeId,earnedNotCopied:true});
    const copy=await duplicateLeaveType(ctx,{sourceId:b.annualLeaveTypeId,code:'FICT_AL_COPY_9FC',name:'Fictional Annual Copy 9fc'});
    expect(copy.earnedMethodNotCopied).toBe(true);
    const [row]=await owner.db.select({accrualMethod:schema.leaveType.accrualMethod,accrualUnconfigured:schema.leaveType.accrualUnconfigured,role:schema.leaveType.role,archivedAt:schema.leaveType.archivedAt})
@@ -354,16 +370,12 @@ describe('9fc1a7ab review fixes: the copy never holds what the writers refuse',(
   const lender=await createLeaveType(ctx,{code:'FICT_LEND_9FC',name:'Fictional Lender Leave 9fc',category:'operational',active:true}) as {id:string};
   const borrower=await createLeaveType(ctx,{code:'FICT_BORR_9FC',name:'Fictional Borrower Leave 9fc',category:'operational',active:true}) as {id:string};
   await owner.db.update(schema.leaveType).set({balanceSourceTypeId:lender.id}).where(eq(schema.leaveType.id,borrower.id));
-  state.session=ctx;
-  const card=await serverTreeSnapshot(createElement(LeaveTypesPage,{searchParams:Promise.resolve({duplicate:borrower.id})}));
-  const note=byTestId(card,'duplicate-shared-balance');
-  expect(note).toHaveLength(1);
-  expect(JSON.stringify(note[0])).toContain('Fictional Lender Leave 9fc');
+  expect(await duplicatePrompt(ctx,borrower.id)).toMatchObject({balanceSourceName:'Fictional Lender Leave 9fc',earnedNotCopied:false});
   await owner.db.update(schema.leaveType).set({archivedAt:new Date()}).where(eq(schema.leaveType.id,lender.id));
   await expect(duplicateLeaveType(ctx,{sourceId:borrower.id,code:'FICT_BORR_COPY_9FC',name:'Fictional Borrower Copy 9fc'}))
    .rejects.toThrow(/Fictional Lender Leave 9fc is archived/);
   const fd=new FormData();fd.set('sourceId',borrower.id);fd.set('code','FICT_BORR_COPY_9FC');fd.set('name','Fictional Borrower Copy 9fc');
-  expect(await redirectOf(()=>duplicateLeaveTypeAction(fd))).toContain('error=');
+  expect(await duplicateLeaveTypeAction(fd)).toEqual({ok:false,error:expect.stringMatching(/Fictional Lender Leave 9fc is archived/)});
   expect(await owner.db.select({id:schema.leaveType.id}).from(schema.leaveType)
    .where(and(eq(schema.leaveType.tenantId,b.tenantId),eq(schema.leaveType.code,'FICT_BORR_COPY_9FC')))).toHaveLength(0);
  },300_000);

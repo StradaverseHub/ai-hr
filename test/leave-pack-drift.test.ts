@@ -87,9 +87,14 @@ const BOUNDARIES = [
   // give: as a BOUNDARY it is guarded like its siblings, so a future file importing it directly is caught;
   // in ALWAYS_ALLOWED it may import them back. Its outside importer (app/admin/actions) is ALREADY audited
   // debt on the leave allowlist for importing core/leave itself, so this adds no entry — the list only
-  // shrinks. components/replacement-eligibility-picker.tsx deliberately does NOT import it (the descriptor
-  // is passed to it as serialisable props) — see that file's header.
+  // shrinks.
   'core/replacement-eligibility',
+  // cc6006e7 (23 December 2026) — the shared employee selection engine (moved out of core/entitlement-selection, below),
+  // Replacement Credit Configuration's service and the credit details read. BOTH lists, no allowlist entry, for the reason
+  // the notes above give; outside callers reach them through packs/leave/service.
+  'core/employee-selection',
+  'core/replacement-credit-settings',
+  'core/replacement-credit-details',
   // 296fc027 Step 2 — the employee replacement-leave request path. In BOTH lists, same reasoning.
   'core/replacement-request',
   // r343 cbfa8b0b — the single-table Leave Credit request (Day Type as an input, adjudicated against the
@@ -147,12 +152,19 @@ const BOUNDARIES = [
   // runs inside). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
   'core/leave-outside-approver',
+  // c507f512 — Edit & Resubmit: whether an own application may be resubmitted, the form's read and the submission, which
+  // calls core/leave.ts requestLeave. In BOTH lists for the reason every note above gives. No allowlist entry: outside
+  // callers reach it through packs/leave/service.
+  'core/leave-resubmission',
   // a32e894e Stage 2 — carry forward per entitlement table: the pure switch (leave-table-carry) and its service
   // (table-carry: comparison, confirmation). BOTH lists, no allowlist entry, for the reason the notes above give.
   'core/leave-table-carry',
   'core/table-carry',
   // a32e894e Stage 3 — the Payroll Impact tab's unpaid-leave pay item write. Same discipline.
   'core/leave-unpaid-pay-item',
+  // a32e894e revision 4 — whether a leave type can be deleted (the Delete dialog and core/admin's deleteLeaveType). BOTH
+  // lists, no allowlist entry, for the reason the notes above give.
+  'core/leave-type-delete',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -174,6 +186,9 @@ const ALWAYS_ALLOWED = [
   'core/leave-adjustment.ts', // 491c499f — see the BOUNDARIES note above
   'core/toil.ts',
   'core/replacement-eligibility.ts', // 296fc027 — see the BOUNDARIES note above
+  'core/employee-selection.ts', // cc6006e7 — see the BOUNDARIES note above
+  'core/replacement-credit-settings.ts', // cc6006e7 — see the BOUNDARIES note above
+  'core/replacement-credit-details.ts', // cc6006e7 — see the BOUNDARIES note above
   'core/replacement-request.ts', // 296fc027 Step 2 — see the BOUNDARIES note above
   'core/leave-credit-request.ts', // r343 cbfa8b0b — see the BOUNDARIES note above
   'core/leave-inquiry.ts',
@@ -191,9 +206,11 @@ const ALWAYS_ALLOWED = [
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
+  'core/leave-resubmission.ts', // c507f512 — see the BOUNDARIES note above
   'core/leave-table-carry.ts', // a32e894e — see the BOUNDARIES note above
   'core/table-carry.ts', // a32e894e — see the BOUNDARIES note above
   'core/leave-unpaid-pay-item.ts', // a32e894e Stage 3 — see the BOUNDARIES note above
+  'core/leave-type-delete.ts', // a32e894e revision 4 — see the BOUNDARIES note above
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',

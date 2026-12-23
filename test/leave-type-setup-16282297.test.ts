@@ -363,7 +363,7 @@ describe('C · Step 3, Review and Complete', () => {
     expect(done.searchParams.get('setup')).toBeNull();
     expect(done.searchParams.get('error')).toBeNull();
     expect(done.searchParams.get('toast')).toContain('admin.leaveTypeSetup.completed');
-    expect(done.hash).toBe(`#type-${id}`);
+    expect(done.searchParams.get('leaveType')).toBe(id);
   });
 
   it('a tier without days is a problem; the default table holding nobody is not', async () => {

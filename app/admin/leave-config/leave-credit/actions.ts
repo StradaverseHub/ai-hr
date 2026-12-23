@@ -1,7 +1,7 @@
 'use server';
 
 /**
- * 3fb1a611 (r299) · Leave Config › Leave Credit — the three actions this screen owns.
+ * 3fb1a611 (r299) · Leave Config › Leave Credit — the actions this screen owns.
  *
  * Kept beside the page rather than in app/admin/actions.ts because two of them MOVE MONEY and the reasoning
  * belongs next to them: adding a credit takes that worked day's overtime out of payroll
@@ -13,26 +13,29 @@
  * and the unused/unexpired rule for reversal. `requireAdmin` is this surface's own guard, not the authority:
  * a server action is one POST away from being called directly.
  *
- * The policy form (Leave › Settings › Replacement Credit Configuration) still posts `setToilPolicyAction` in app/admin/actions.ts, and the two
- * settlement sweeps still post `runToilExpiryAction` / `closeReplacementLeaveYearAction` there; their return
- * addresses were repointed at this page in the same commit.
+ * The policy (Leave › Settings › Replacement Credit Configuration) has its own actions in ./rules/actions.ts, and the two
+ * settlement sweeps still post `runToilExpiryAction` / `closeReplacementLeaveYearAction` in app/admin/actions.ts; their
+ * return addresses were repointed at this page in the same commit.
  */
 
 import type {LeaveCreditDayFactsUnavailable} from '@/lib/leave-credit-day-facts-result';
 import { publicErrorMessage } from '@/lib/public-error';
 import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/authz';
 import {
   grantLeaveCreditRows,
   leaveCreditDayFactsUnavailable,
   isLeaveCreditDayType,
+  replacementCreditDetails,
   leaveCreditGrantContext,
   leaveCreditGrantDayFacts,
   leaveCreditGrantClaimReview,
   reverseLeaveCredit,
   type LeaveCreditGrantContext,
   type LeaveCreditRowInput,
+  type ReplacementCreditDetails,
 } from '@/packs/leave/service';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 
@@ -136,6 +139,22 @@ export async function grantLeaveCreditRowsAction(formData: FormData) {
     q.set('otMinutes', String(granted.overtimeSuppressedMinutes));
   }
   redirect(`${PAGE}?${q.toString()}`);
+}
+
+/** cc6006e7 — one credit's details panel: its counted hours, the rule used, where it came from and the approver's remarks.
+ *  A credit that does not exist and one outside the administrator's companies are answered alike. */
+export async function readReplacementCreditDetailsAction(input: {
+  accrualId: string;
+}): Promise<{ ok: true; value: ReplacementCreditDetails } | { ok: false; error: string }> {
+  const s = await requireAdmin();
+  try {
+    const value = await replacementCreditDetails(s, { accrualId: String(input?.accrualId ?? '') });
+    if (value) return { ok: true, value };
+    const t = await getTranslations('admin.leaveCredit.details');
+    return { ok: false, error: t('notFound') };
+  } catch (e) {
+    return { ok: false, error: publicErrorMessage(e) };
+  }
 }
 
 /** Reverse one unused, unexpired credit. Nothing is deleted. */

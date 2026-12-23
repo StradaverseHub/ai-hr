@@ -148,3 +148,31 @@ setting added, removed, duplicated or stored differently; none of the moved sett
   `?openStep=` address on the tab that no longer draws that section is redirected to the tab that does (same leave type)
   and scrolls there. The remembered step (`leaveTypeCards:<id>` activeTab / policyTab) is no longer read or written.
 - Permissions unchanged: both pages and the save action run `requireAdmin()` as before; no route was added.
+
+## Amendment 2026-12-23 — a list, and one screen per leave type (board a32e894e, revision 4)
+
+Owner-approved plan revision 4. What is inside the five tabs did not change. The delete rule behind the new Delete button
+is its own decision: [2026-12-23-leave-type-delete-rule](2026-12-23-leave-type-delete-rule.md).
+
+- One address, two screens. `/admin/leave-config/types` without a leave type is the full-page list: active leave types
+  A–Z, then inactive ones A–Z, each with its Status switch, Edit, Duplicate and Delete. The rail beside the tabs, its
+  fold, its separate removed list and the panels of every other leave type are gone (`components/leave-type-workspace.tsx`).
+- `?leaveType=<id>` names the leave type on all five tabs. Basic Information, Leave Policy and Payroll Impact draw that
+  one leave type; Entitlement Table and Employee Assignment keep their all-types view when the address names none. One
+  server component draws the header on every tab (`types/leave-type-screen-header.tsx`), with the leave type's name as
+  the heading. An id that no longer exists is the list with one line that says so.
+- Older addresses keep working. `#type-<id>` never reaches the server, so the list reads it in the browser and replaces
+  the address once (`leaveTypeForwardHref`); `?openType=`, `?duplicate=`, `?editRule=` and `?openStep=` are answered on
+  the server. Every save returns to the leave type by its id in the query.
+- The list reads its own rows only. What a prompt needs (waiting applications, the delete rule) is asked for one leave
+  type when the prompt opens (`types/leave-type-check-actions.ts`). The budgets are in
+  `test/a32e894e-leave-type-screens-read-budget.test.ts`.
+- One read budget goes up. Employee Assignment opened for one leave type now draws the shared header, which reads that
+  leave type by its id (one transaction, also used for the browser title): 18 transactions and 48 statements become 19 and
+  51 (`test/leave-configuration-9fc1a7ab.test.ts`). The read does not grow with companies or employees.
+- One set of controls is drawn in both places (`types/leave-type-controls.tsx`). A row that was switched stays where it
+  is until the list is filtered or opened again, so nothing moves under the pointer. `DeleteConfirm` and `NoticeDialog`
+  are shared parts, used by this delete only for now.
+- The unsaved-changes question moved from the workspace to the screen (`components/leave-type-unsaved-guard.tsx`) and now
+  also covers the back link and the browser's Back button.
+- Permissions unchanged: `requireAdmin()` on both screens, the two checks and every action. No route was added.

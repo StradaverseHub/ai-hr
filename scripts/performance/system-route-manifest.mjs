@@ -7,7 +7,7 @@ const aiAdminRoutes=['/assistant?view=insights','/control-tower/loops','/control
 export const employeeRoutes=Object.freeze([
  ...aiCentreRoutes,...attendanceReadRoutes,
  '/','/me','/claims','/leave','/attendance/individual','/me/payslip','/notices','/performance/home','/lifecycle',
- '/tasks','/org','/delegations','/leave/history','/leave/credit','/leave/credit-details','/leave/tracker',
+ '/tasks','/org','/delegations','/leave/credit','/leave/tracker',
  '/me/calendar','/me/letters','/me/notifications','/me/payroll-readiness','/me/ea','/me/tp3','/me/tax-relief',
 ]);
 export const hrRoutes=Object.freeze([
@@ -29,7 +29,7 @@ export const wholeSystemRouteCount=concreteReadRoutes.size;
 /** Keep known static views distinct; discard arbitrary query values from measurement labels. */
 export function readRouteForMeasurement(path){return concreteReadRoutes.has(path)?path:path.split('?')[0];}
 export const additionalBrowserRoutes=Object.freeze({
- employee:[...aiCentreRoutes,'/tasks','/org','/me/calendar','/me/letters','/me/notifications','/leave/history'],
+ employee:[...aiCentreRoutes,'/tasks','/org','/me/calendar','/me/letters','/me/notifications'],
  manager:['/tasks','/delegations','/leave/tracker'],
  companyHR:['/lifecycle',...aiAdminRoutes,...architectureHrReadRoutes,'/admin/claims','/admin/attendance/schedule','/roster/import'],
  groupHR:['/lifecycle',...architectureHrReadRoutes,'/control-tower/agents/spending','/control-tower/agents/provider','/control-tower/agents/build-list','/letters/templates','/letters/settings','/admin/rewards','/admin/notice-board'],
@@ -70,7 +70,7 @@ const roleContentWitness=new Map([
 export function nativePreflightContentWitness(role,requested){
  return roleContentWitness.get(role+':'+requested)??null;
 }
-const expectedCounts=Object.freeze({employee:30,manager:16,companyHR:74,groupHR:77});
+const expectedCounts=Object.freeze({employee:28,manager:16,companyHR:74,groupHR:77});
 const nativeRoutes=Object.freeze(Object.entries(routePools).flatMap(([role,routes])=>
  routes.map(requested=>{
   const compatibility=compatibilityRoutes.get(requested);

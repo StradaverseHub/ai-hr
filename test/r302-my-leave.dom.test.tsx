@@ -1,14 +1,13 @@
 /**
- * r302 (board 6c9802c9) · MY LEAVE — THE DASHBOARD, THE RING, UPCOMING LEAVE, THE HISTORY TABS AND VIEW, RENDERED.
+ * r302 (board 6c9802c9) · MY LEAVE — THE DASHBOARD, THE RING, UPCOMING LEAVE, THE APPLICATION HISTORY AND VIEW, RENDERED.
  *
- * All of it is client state or client-only markup: the ring's arcs, the Details and View side-sheets, the tab
- * bar. A server render and a curl of /leave see none of the panels, so a MISSING_MESSAGE or FORMATTING_ERROR in
+ * All of it is client state or client-only markup: the ring's arcs, the Details and View side-sheets. A server render and a curl of /leave see none of the panels, so a MISSING_MESSAGE or FORMATTING_ERROR in
  * them would pass tsc, the suite, `next build` and a dev-server log (CLAUDE.md §8). This file mounts the real
  * components under the SHIPPING catalogues, in all six locales, with next-intl's onError collected and asserted
  * empty — and clicks.
  */
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi as vitest } from 'vitest';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 
@@ -25,6 +24,9 @@ import { UpcomingLeave } from '../components/leave/upcoming-leave';
 import { LeaveHistoryCards, type LeaveHistoryEntry } from '../components/leave/leave-history-cards';
 import type { LeaveEntitlementBreakdown } from '../core/read';
 import { formatDays } from '../lib/day-format';
+
+const address = vitest.hoisted(() => ({ search: '' }));
+vitest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(address.search), useRouter: () => ({ push: () => undefined }) }));
 
 const CATALOGUES = { en, ms, ta, th, vi, zh } as const;
 type Locale = keyof typeof CATALOGUES;
@@ -304,6 +306,9 @@ describe('UPCOMING LEAVE, in every locale', () => {
 });
 
 const entry = (over: Partial<LeaveHistoryEntry> = {}): LeaveHistoryEntry => ({
+  applicationId: '7C41E0A9',
+  typeVisual: { color: null, icon: null, code: 'ANNUAL' },
+  separatedLine: null,
   id: 'lr-1',
   leaveType: 'Annual Leave',
   groupLabel: null,
@@ -335,33 +340,29 @@ const entry = (over: Partial<LeaveHistoryEntry> = {}): LeaveHistoryEntry => ({
   ...over,
 });
 
-describe('MY LEAVE HISTORY — tabs, rows and View, in every locale', () => {
-  it.each(LOCALES)('%s — four tab links, the row’s approver line, and View with progress, reason and submitted date', async (loc) => {
+describe('THE LEAVE APPLICATION HISTORY — rows and View Details, in every locale', () => {
+  it.each(LOCALES)('%s — the plan’s columns, the approver line under the status, and View Details with progress, reason and submitted date', async (loc) => {
     const L = ml(loc);
-    const leave = (CATALOGUES[loc] as unknown as { leave: { status: Record<string, string>; viewDetails: string } }).leave;
-    const tabs = (['pending', 'approved', 'rejected', 'cancelled'] as const).map((k, i) => ({
-      key: k,
-      label: leave.status[k],
-      count: i + 1,
-      href: `/leave?hTab=${k}`,
-      active: k === 'pending',
-    }));
-    const { errors } = mount(loc, <LeaveHistoryCards entries={[entry()]} locale={loc} tabs={tabs} emptyLabel={L.emptyPending} />);
+    const A = (CATALOGUES[loc] as unknown as { leave: { applications: Record<string, string> } }).leave.applications;
+    const { errors } = mount(loc, <LeaveHistoryCards entries={[entry()]} locale={loc} />);
 
-    const nav = screen.getByRole('navigation', { name: L.historyTabsLabel });
-    const links = within(nav).getAllByRole('link');
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/leave?hTab=pending', '/leave?hTab=approved', '/leave?hTab=rejected', '/leave?hTab=cancelled']);
-    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual(['page', null, null, null]);
-
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(
+      [A.leaveType, A.startDate, A.endDate, A.duration, A.submitted, A.applicationId, A.status, A.viewDetails]);
     const row = screen.getByTestId('leave-history-row');
-    expect(within(row).getByText('Waiting for Dora Head · Level 2 of 2')).toBeTruthy();
-    expect(within(row).getByText('Pending')).toBeTruthy();
-    expect(row.textContent).toContain(formatDays(3));
+    const cells = within(row).getAllByRole('cell');
+    expect(cells).toHaveLength(8);
+    expect(cells[5].textContent).toContain('7C41E0A9');
+    // Who it waits for is a small line under its status, not a column of its own.
+    expect(within(cells[6]).getByText('Pending')).toBeTruthy();
+    expect(within(cells[6]).getByText('Waiting for Dora Head · Level 2 of 2')).toBeTruthy();
+    expect(cells[3].textContent).toContain(formatDays(3));
     // No action, document link or outcome on the row itself.
     expect(within(row).queryByRole('link')).toBeNull();
+    expect(row.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
 
-    await userEvent.click(within(row).getByRole('button', { name: leave.viewDetails }));
+    await userEvent.click(within(row).getByRole('button', { name: `${A.viewDetails} 7C41E0A9` }));
     const panel = screen.getByRole('dialog');
+    expect(within(panel).getByText(A.applicationId, { selector: 'dt' }).parentElement!.textContent).toContain('7C41E0A9');
     expect(within(panel).getByText(L.reason, { selector: 'dt' })).toBeTruthy();
     expect(within(panel).getByText('Family trip')).toBeTruthy();
     expect(within(panel).getByText(L.submitted, { selector: 'dt' })).toBeTruthy();
@@ -374,8 +375,8 @@ describe('MY LEAVE HISTORY — tabs, rows and View, in every locale', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  it('a rejection shows its reason; a cancellation shows who and when; an empty tab says so', async () => {
-    const { view } = mount(
+  it('a rejection shows its reason; a cancellation shows who and when; one record never shows the other’s', async () => {
+    mount(
       'en',
       <LeaveHistoryCards
         locale="en"
@@ -386,25 +387,47 @@ describe('MY LEAVE HISTORY — tabs, rows and View, in every locale', () => {
             leaveType: 'Medical Leave',
             statusKey: 'cancelled',
             statusLabel: 'Cancelled',
-            approverLine: 'Cancelled by Hana HR',
-            cancellation: { lines: ['Cancelled by Hana HR · 03 Sep 2026, 11:00'], reason: 'Duplicate application' },
+            approverLine: 'Cancelled by Hana HR · 03-Sep-2026 11:00',
+            separatedLine: 'Separated on 03-Sep-2026, when some days were given back',
+            cancellation: { lines: ['Cancelled by Hana HR · 03-Sep-2026 11:00'], reason: 'Duplicate application' },
           }),
         ]}
       />,
     );
     const rows = screen.getAllByTestId('leave-history-row');
-    await userEvent.click(within(rows[0]).getByRole('button', { name: en.leave.viewDetails }));
-    let panel = screen.getByRole('dialog');
-    expect(within(panel).getByText(en.leave.myLeave.rejectionReason)).toBeTruthy();
-    expect(within(panel).getByText('Year-end close')).toBeTruthy();
+    expect(rows[1].textContent).toContain('Cancelled by Hana HR · 03-Sep-2026 11:00');
+    expect(rows[1].textContent).toContain('Separated on 03-Sep-2026, when some days were given back');
+    await userEvent.click(within(rows[0]).getByRole('button'));
+    const first = screen.getByRole('dialog');
+    expect(within(first).getByText(en.leave.myLeave.rejectionReason)).toBeTruthy();
+    expect(within(first).getByText('Year-end close')).toBeTruthy();
     await userEvent.keyboard('{Escape}');
-    await userEvent.click(within(rows[1]).getByRole('button', { name: en.leave.viewDetails }));
-    panel = screen.getByRole('dialog');
-    expect(within(panel).getByText('Cancelled by Hana HR · 03 Sep 2026, 11:00')).toBeTruthy();
-    expect(within(panel).getByText('Reason: Duplicate application')).toBeTruthy();
-    view.unmount();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(within(rows[1]).getByRole('button'));
+    const second = screen.getByRole('dialog');
+    expect(within(second).getByText('Cancelled by Hana HR · 03-Sep-2026 11:00')).toBeTruthy();
+    expect(within(second).getByText('Reason: Duplicate application')).toBeTruthy();
+    expect(second.textContent).not.toContain('Year-end close');
+  });
 
-    mount('en', <LeaveHistoryCards locale="en" entries={[]} tabs={[]} emptyLabel={en.leave.myLeave.emptyCancelled} />);
-    expect(screen.getByText(en.leave.myLeave.emptyCancelled)).toBeTruthy();
+  it('?request= opens that application’s details, on this page of the list or not, and closing takes it out of the address', async () => {
+    const listed = entry({ id: 'aaaaaaaa-0000-4000-8000-000000000001', applicationId: 'AAAAAAAA' });
+    const elsewhere = entry({ id: 'bbbbbbbb-0000-4000-8000-000000000002', applicationId: 'BBBBBBBB', reason: 'On another page' });
+    window.history.replaceState(null, '', `/leave?hStatus=approved&request=${elsewhere.id}`);
+    address.search = window.location.search;
+    mount('en', <LeaveHistoryCards locale="en" entries={[listed]} openEntry={elsewhere} />);
+    expect(screen.getAllByTestId('leave-history-row')).toHaveLength(1);
+    expect(screen.getByRole('dialog').textContent).toContain('On another page');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(window.location.search).toBe('?hStatus=approved');
+    cleanup();
+
+    // An id the server did not hand over (somebody else's, or none) opens nothing.
+    address.search = '?request=cccccccc-0000-4000-8000-000000000003';
+    mount('en', <LeaveHistoryCards locale="en" entries={[listed]} openEntry={null} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    address.search = '';
+    window.history.replaceState(null, '', '/');
   });
 });

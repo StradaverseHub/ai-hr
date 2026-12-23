@@ -10,7 +10,7 @@ import { UploadCloud } from 'lucide-react';
 import { Button, Card } from '@/components/ui';
 import { bulkJobActive } from '@/lib/bulk-job';
 import {
-  TP3_IMPORT_LOG, TP3_IMPORT_MAX_CSV_BYTES, TP3_IMPORT_SAMPLE_FILENAME, TP3_IMPORT_TEMPLATE_FILENAME,
+  TP3_IMPORT_LOG, TP3_IMPORT_MAX_CSV_BYTES, tp3FormYear, tp3ImportFileName,
   type Tp3ImportCatalogue, type Tp3ImportColumn,
 } from '@/lib/tp3-import-columns';
 import type { Tp3WorkbookCopy, Tp3WorkbookEmployee } from '@/lib/tp3-import-workbook';
@@ -42,7 +42,12 @@ function download(bytes: BlobPart, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-export function Tp3ImportButtons({ catalogue, employees }: { catalogue: Tp3ImportCatalogue; employees: Tp3WorkbookEmployee[] }) {
+export function Tp3ImportButtons({ catalogue, year, employees }: {
+  /** The form of the year selected on the page (07fa93d7): the template and the sample are that form's. */
+  catalogue: Tp3ImportCatalogue;
+  year: number;
+  employees: Tp3WorkbookEmployee[];
+}) {
   const t = useTranslations('payroll.tp3Import');
   const tr = useTranslations('taxRelief');
   const router = useRouter();
@@ -80,7 +85,7 @@ export function Tp3ImportButtons({ catalogue, employees }: { catalogue: Tp3Impor
 
   // ── The workbook copy, from the catalogue's own wording ──
   const box = (column: Extract<Tp3ImportColumn, { kind: 'amount' }>) => {
-    const base = column.section === 'C' ? `tp3.money.${column.code}` : `items.${column.code}`;
+    const base = column.section === 'C' ? `tp3.money.${column.code}` : `${catalogue.labels}.${column.code}`;
     const key = column.sub ? `${base}.sub.${column.sub}` : `${base}.label`;
     return tr.has(key as never) ? tr(key as never) : '';
   };
@@ -99,7 +104,7 @@ export function Tp3ImportButtons({ catalogue, employees }: { catalogue: Tp3Impor
     format: (column) => {
       switch (column.kind) {
         case 'employeeId': return t('template.formatEmployeeId');
-        case 'assessmentYear': return t('template.formatYear');
+        case 'assessmentYear': return t('template.formatYear', { year });
         case 'deductionMonth': return t('template.formatMonth');
         case 'amount': return t('template.formatAmount');
         default: return t('template.formatText', { max: column.max });
@@ -117,7 +122,7 @@ export function Tp3ImportButtons({ catalogue, employees }: { catalogue: Tp3Impor
     required: t('template.required'),
     optional: t('template.optional'),
     title: t('template.title'),
-    intro: [t('template.intro1'), t('template.intro2'), t('template.intro3')],
+    intro: [t('template.formNote', { form: tp3FormYear(catalogue.form) }), t('template.intro1'), t('template.intro2'), t('template.intro3')],
     instructionsHeader: [t('template.headColumn'), t('template.headMeaning'), t('template.headRequired'), t('template.headFormat'), t('template.headLimit')],
     employeesHeader: [t('template.employeesCode'), t('template.employeesName'), t('template.employeesCompany')],
   };
@@ -127,7 +132,7 @@ export function Tp3ImportButtons({ catalogue, employees }: { catalogue: Tp3Impor
       const { buildTp3ImportWorkbook } = await import('@/lib/tp3-import-workbook');
       const bytes = await buildTp3ImportWorkbook(catalogue, kind === 'sample' ? { ...copy, intro: [...copy.intro, t('template.sampleNote')] } : copy,
         kind === 'sample' ? { kind } : { kind, employees });
-      download(bytes as BlobPart, kind === 'sample' ? TP3_IMPORT_SAMPLE_FILENAME : TP3_IMPORT_TEMPLATE_FILENAME);
+      download(bytes as BlobPart, tp3ImportFileName(kind, catalogue.form));
     } catch {
       setError(t('error.fileReadError'));
     }

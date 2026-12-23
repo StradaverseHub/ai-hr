@@ -40,7 +40,7 @@ import { LeaveTeamMinimumCard } from './team-minimum-card';
  * IT IS COMPLETE. Replacement leave and Payroll Related are redirect stubs pointing here, and the two
  * blocks that used to sit on the Leave types screen (half-day full deduction, shared leave groups) are
  * here rather than there. Every one of the four settings has exactly ONE editor, and it is this page:
- * `LEAVE_REPLACEMENT` and the new `COMPANY_RULES` constant (app/admin/_redirects.ts) both name this
+ * the `COMPANY_RULES` constant (app/admin/_redirects.ts) names this
  * address, so a save returns to the screen the change was made on. `introTwoEditors` — the paragraph that
  * told the administrator each setting was still editable on its old screen — was TRUE for exactly three
  * commits and came off with the last of them, along with its key in all six locales: an obsolete
@@ -52,7 +52,7 @@ import { LeaveTeamMinimumCard } from './team-minimum-card';
  * closed it: one editor, one record.
  *
  * ⚠️ NO NEW SERVER ACTION AND NO CHANGED SIGNATURE (Round 2's rule 2, still in force). What Round 5
- * changes is only where those actions RETURN: `LEAVE_REPLACEMENT` names this page now, and the
+ * changes is only where those actions RETURN: the
  * half-day / shared-group / encashment constants follow in their own screens' commits. The shared
  * `LeaveConfigPreviewNote` came off here in the same commit and the file was deleted with it — this was
  * its last mount, and a screen the menu points at telling the administrator it is a preview is worse

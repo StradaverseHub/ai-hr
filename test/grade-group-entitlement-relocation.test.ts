@@ -152,7 +152,7 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
   it('KEEPS the entitlement surfaces the item does not touch', () => {
     // Stated positively so an over-eager follow-up cleanup fails here rather than in production. The item
     // removed one card; entitlement configuration itself is untouched by design.
-    expect(entitlementsCode).toContain('<LeaveTypeWorkspace');
+    expect(entitlementsCode).toContain('<LeaveTypeTabs');
     // a6fe37fc ROUND 5 — `<LeaveSharedGroupConfig` moved to Company rules, and the assertion follows it
     // rather than being dropped. A shared leave group is a TENANT catalogue, not a property of a leave
     // type; it sat at the foot of this screen for the same reason the half-day card did — that is where
@@ -266,7 +266,6 @@ describe('9a65f808 · …off the Leave Approval screen too, now that BOTH sides 
     // d2736b4c — the template drawer manager became the template list (pages under this route).
     expect(approvalCode).toContain("p('list.title')");
     expect(approvalCode).toContain('<ApprovalAssignmentManager');
-    expect(approvalCode).toContain('<LeaveEscalationEditor');
   });
 });
 

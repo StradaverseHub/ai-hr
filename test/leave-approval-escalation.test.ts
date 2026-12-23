@@ -1,5 +1,6 @@
 /**
- * R51 722904dc/71b9143a — leave approval escalation: per-company settings (core/leave-approval-policy.ts)
+ * R51 722904dc/71b9143a — leave approval escalation: per-company settings (core/leave-approval-policy.ts; since
+ * d8f83691 they can only be switched OFF, and the sweep cases below switch it on with a direct table write)
  * + the nightly sweep (core/leave-escalation.ts). The sweep chases the LOWEST pending approval step of a
  * pending request once it has sat past company.escalate_after_days WORKING days, appending exactly ONE
  * `leave-request.escalation-due` event per (group, step) EVER — the domain_event log is the dedup ledger.
@@ -13,6 +14,7 @@ import * as schema from '../db/schema';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { requestLeave } from '../core/leave';
 import {
+  LEAVE_ESCALATION_RETIRED_MESSAGE,
   getLeaveEscalationPolicy,
   setLeaveApprovalPolicy,
   setLeaveEscalationPolicy,
@@ -107,28 +109,20 @@ afterAll(async () => {
   await closeAll();
 });
 
-describe('escalation settings (722904dc)', () => {
-  it('saves and reads back the config, appending the audit event', async () => {
-    await setLeaveEscalationPolicy(adminCtx(b), {
-      companyId: b.companyId,
-      enabled: true,
-      escalateAfterDays: 5,
-      target: 'specific_role',
-      targetRole: 'payroll',
-      reason: 'audit note',
-    });
-    expect(await getLeaveEscalationPolicy(adminCtx(b), b.companyId)).toEqual({
-      enabled: true,
-      escalateAfterDays: 5,
-      target: 'specific_role',
-      targetRole: 'payroll',
-    });
-    const [co] = await owner.db
-      .select({ updatedAt: schema.company.escalationUpdatedAt })
+describe('escalation settings (722904dc; switching on retired by d8f83691)', () => {
+  const stored = async () =>
+    (await owner.db
+      .select({
+        enabled: schema.company.escalationEnabled,
+        days: schema.company.escalateAfterDays,
+        target: schema.company.escalationTarget,
+        targetRole: schema.company.escalationTargetRole,
+        updatedAt: schema.company.escalationUpdatedAt,
+      })
       .from(schema.company)
-      .where(eq(schema.company.id, b.companyId));
-    expect(co.updatedAt).not.toBeNull();
-    const events = await owner.db
+      .where(eq(schema.company.id, b.companyId)))[0];
+  const settingEvents = () =>
+    owner.db
       .select({ payload: schema.domainEvent.payload })
       .from(schema.domainEvent)
       .where(
@@ -137,28 +131,59 @@ describe('escalation settings (722904dc)', () => {
           eq(schema.domainEvent.eventType, 'leave-escalation-policy.updated'),
         ),
       );
+
+  it('a company that still has it on can be switched off, with the audit event', async () => {
+    await enableEscalation(5, { target: 'specific_role', targetRole: 'payroll' });
+    expect(await getLeaveEscalationPolicy(adminCtx(b), b.companyId), 'non-vacuous: it starts on').toEqual({
+      enabled: true,
+      escalateAfterDays: 5,
+      target: 'specific_role',
+      targetRole: 'payroll',
+    });
+    await setLeaveEscalationPolicy(adminCtx(b), { companyId: b.companyId, enabled: false, reason: 'audit note' });
+    expect(await getLeaveEscalationPolicy(adminCtx(b), b.companyId)).toEqual({
+      enabled: false,
+      escalateAfterDays: null,
+      target: 'next_level',
+      targetRole: null,
+    });
+    expect((await stored()).updatedAt!.getTime(), 'the clock stamp moved').toBeGreaterThan(Date.parse('2020-01-01T00:00:00Z'));
+    const events = await settingEvents();
     expect(events).toHaveLength(1);
     const payload = events[0].payload as Record<string, unknown>;
-    expect(payload.after).toEqual({ enabled: true, escalateAfterDays: 5, target: 'specific_role', targetRole: 'payroll' });
+    expect(payload.before).toEqual({ enabled: true, escalateAfterDays: 5, target: 'specific_role', targetRole: 'payroll' });
+    expect(payload.after).toEqual({ enabled: false, escalateAfterDays: null, target: 'next_level', targetRole: null });
     expect(payload.reason).toBe('audit note');
-    // Disabling clears the days.
-    await setLeaveEscalationPolicy(adminCtx(b), { companyId: b.companyId, enabled: false });
-    expect((await getLeaveEscalationPolicy(adminCtx(b), b.companyId)).escalateAfterDays).toBeNull();
   });
 
-  it('rejects enabled-without-days, days outside 1-90, and a bogus specific role', async () => {
-    const base = { companyId: b.companyId, enabled: true };
-    await expect(setLeaveEscalationPolicy(adminCtx(b), { ...base, escalateAfterDays: null })).rejects.toThrow();
-    await expect(setLeaveEscalationPolicy(adminCtx(b), { ...base, escalateAfterDays: 0 })).rejects.toThrow();
-    await expect(setLeaveEscalationPolicy(adminCtx(b), { ...base, escalateAfterDays: 91 })).rejects.toThrow();
+  it('cannot be switched on by a direct service call, whether it is off or already on, and nothing is written', async () => {
+    const off = await stored();
+    expect(off.enabled, 'the fixture starts off').toBe(false);
+    // The second value is what an untyped caller could send: only an explicit `false` is accepted.
+    for (const enabled of [true, 'true' as unknown as boolean]) {
+      await expect(
+        setLeaveEscalationPolicy(adminCtx(b), { companyId: b.companyId, enabled }),
+      ).rejects.toThrow(LEAVE_ESCALATION_RETIRED_MESSAGE);
+    }
+    expect(await stored()).toEqual(off);
+    await enableEscalation(5);
+    const on = await stored();
+    await expect(
+      setLeaveEscalationPolicy(adminCtx(b), { companyId: b.companyId, enabled: true, target: 'specific_role', targetRole: 'hr_admin' }),
+    ).rejects.toThrow(LEAVE_ESCALATION_RETIRED_MESSAGE);
+    expect(await stored()).toEqual(on);
+    expect(await settingEvents()).toEqual([]);
+  });
+
+  it('switching off still refuses a bogus specific role', async () => {
     await expect(
       setLeaveEscalationPolicy(adminCtx(b), {
-        ...base,
-        escalateAfterDays: 5,
+        companyId: b.companyId,
+        enabled: false,
         target: 'specific_role',
         targetRole: 'not_a_kind',
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow('Escalating to a specific role needs a valid approval level');
   });
 });
 

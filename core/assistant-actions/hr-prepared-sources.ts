@@ -164,7 +164,7 @@ async function leaveCreditReview(tx:Tx,fresh:SessionContext,human:HrLeaveCreditH
  const row=await subjectRow(tx,fresh,human.subjectId);if(!row||row.employmentId!==human.employmentId)return fail();notSelf(fresh,row.subjectPersonId);
  if(human.workedDate>todayInKualaLumpur())return fail();
  const context=await creditAuthority(tx,fresh,row.employmentId),facts=await leaveCreditGrantDayFactsTx(tx,fresh,{employmentId:row.employmentId,workedDate:human.workedDate});
- if(context.ownRecord||!context.policyEnabled||facts.alreadyCredited)return fail();
+ if(context.ownRecord||!context.policyEnabled||context.salaryMissing||facts.alreadyCredited)return fail();
  if(context.firstSchedule&&human.firstScheduleConsent&&!context.allowFirstSchedule)return fail();
  const preview=await leaveCreditClaimReviewTx(tx,fresh,{employmentId:row.employmentId,workedDate:human.workedDate,claimStart:human.claimStart,claimEnd:human.claimEnd});
  if(preview.basis==='unavailable'||preview.basis==='formula'&&preview.status!=='ready')return fail();

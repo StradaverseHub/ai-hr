@@ -26,6 +26,7 @@ import {ASSIGNED_CLAIM_DECISION_ACTION,ASSIGNED_ATTENDANCE_DECISION_ACTION,ASSIG
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {observeStatements} from './helpers/statement-observer';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {recordWorkedHours} from './helpers/replacement-credit-claims';
 
 type Person={employmentId:string;personId:string};
 type Decision='approved'|'rejected';
@@ -89,7 +90,7 @@ const KINDS:Record<'claim'|'attendance'|'toil',Kind>={
   async nativeTx(tx,who,id){await decideAttendanceCorrection(who,{ expectedStageIndex: 0,correctionId:id,decision:'approved'},tx);const [row]=await tx.execute<{id:string}>(sql`select id from public.domain_event where aggregate_id=${id}::uuid and event_type='attendance-correction.approved' order by id desc limit 1`);return row.id;},
   nativeDecide:(who,id)=>decideAttendanceCorrection(who,{ expectedStageIndex: 0,correctionId:id,decision:'approved'})},
  toil:{action:ASSIGNED_TOIL_DECISION_ACTION,store:toilDecisionReviews,choices:readToilDecisionChoices,table:'replacement_leave_request',subjectKind:'replacement_leave_request',decided:d=>'replacement-leave-request.'+d,
-  async create(){const date=calendarDate(-3-seq++);await setRestDay(group(),{employmentId:subject.employmentId,shiftDate:date});
+  async create(){const date=calendarDate(-3-seq++);await setRestDay(group(),{employmentId:subject.employmentId,shiftDate:date});await recordWorkedHours(adminCtx(b),subject.employmentId,[{workedDate:date,days:1}]);
    return (await submitReplacementLeaveRequest(subjectCtx,{employmentId:subject.employmentId,unit:'day',lines:[{workedDate:date,days:1}],reason:'Fictional rest-day release support',today:todayInKualaLumpur()})).requestId;},
   human:(id,decision='approved')=>({action:ASSIGNED_TOIL_DECISION_ACTION,contractVersion:1,employmentId:subject.employmentId,subjectId:id,decision,note:'Fictional approver note'}),
   elsewhere:id=>cancelOwnReplacementLeaveRequest(subjectCtx,{requestId:id}),

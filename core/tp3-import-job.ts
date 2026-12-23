@@ -29,7 +29,7 @@ import { isAdmin } from '../lib/authz-model';
 import { parseCsv } from '../lib/csv';
 import { bulkJobActive, type BulkJobRowError, type BulkJobState, type BulkJobWorkerStatus } from '../lib/bulk-job';
 import {
-  TP3_IMPORT_MAX_CSV_BYTES, TP3_IMPORT_MAX_ROWS, readTp3ImportRow, resolveTp3ImportHeader, tp3ImportColumns,
+  TP3_FIRST_TEMPLATE_FORM, TP3_IMPORT_MAX_CSV_BYTES, TP3_IMPORT_MAX_ROWS, readTp3ImportRow, resolveTp3ImportHeader, tp3ImportColumns, tp3ImportHeaderYear,
   type Tp3ImportCatalogue, type Tp3ImportRowInput, type Tp3ImportRowProblem,
 } from '../lib/tp3-import-columns';
 import { BulkJobError, bulkJobId, bulkJobTx, bulkJobWorkerStatusTx, enqueueBulkJobTx, type BulkJobRow } from './bulk-job';
@@ -37,15 +37,16 @@ import { isTransientBulkJobError, type BulkJobHandler, type BulkJobStepOutcome }
 import { withPayrollTenant } from './module-gate';
 import { lockPayrollHistoryReadTx } from './payroll-history-lock';
 import {
-  deriveAccumulatorSeed, prepareTp3, saveImportedTp3Tx, tp3SeedCarriesMoney, Tp3Error,
-  TP3_MAX_EMPLOYERS, TP3_SECTION_C, TP3_SECTION_D, TP3_TEXT_LIMITS,
+  assertOtherFormReplaced, deriveAccumulatorSeed, prepareTp3, saveImportedTp3Tx, tp3CatalogueFor, tp3SeedCarriesMoney, Tp3Error, TP3_TEXT_LIMITS,
 } from './tp3';
+import type { Tp3Payload } from '../db/schema';
 
 export const TP3_IMPORT_KIND = 'tp3_import';
 
-/** The form's definition the template and the reader are generated from (plain data, safe to hand the browser). */
-export function tp3ImportCatalogue(): Tp3ImportCatalogue {
-  return { sectionC: TP3_SECTION_C, sectionD: TP3_SECTION_D, maxEmployers: TP3_MAX_EMPLOYERS, textLimits: TP3_TEXT_LIMITS };
+/** One year's form as the template and the reader are generated from it (plain data, safe to hand the browser). */
+export function tp3ImportCatalogue(assessmentYear: number): Tp3ImportCatalogue {
+  const { form, labels, sectionC, sectionD, maxEmployers } = tp3CatalogueFor(assessmentYear);
+  return { form, labels, sectionC, sectionD, maxEmployers, textLimits: TP3_TEXT_LIMITS };
 }
 
 type Mode = 'check' | 'save';
@@ -145,37 +146,44 @@ export async function confirmTp3Import(ctx: SessionContext, p: { checkJobId: str
 
 // ── Checking a file ───────────────────────────────────────────────────────────────────────────────────────────
 
+/** A stored record of this person on another form than the file's. */
+type OtherForm = { year: number; payload: Tp3Payload | null };
 type Analysis = { rows: Tp3ImportPlanRow[]; ready: Step[] } | { fileError: string; detail?: Record<string, string | number> };
 
 /**
  * Every row of the file, checked as a save would check it, with ONE read for all of its Employee IDs. Reason order
  * per row: Employee ID, year, the same employee and year twice in the file, the cell formats, the form's own checks
- * (`prepareTp3`), and last the statutory profile the figures must land on (the test `saveTp3` applies).
+ * (`prepareTp3`, the row's year being on the file's form first), a stored record on another year's form that the row
+ * would replace, and last the statutory profile the figures must land on (the test `saveTp3` applies).
  */
 export async function analyseTp3Import(ctx: SessionContext, text: string, companyIds: readonly string[]): Promise<Analysis> {
-  const columns = tp3ImportColumns(tp3ImportCatalogue());
   const table = parseCsv(text).filter((row) => row.some((cell) => String(cell ?? '').trim() !== ''));
   if (!table.length) return { fileError: 'noRows' };
-  const header = resolveTp3ImportHeader(table[0], columns);
+  // The file says which year's form its columns are; every row is read on that form or refused (07fa93d7).
+  const catalogue = tp3ImportCatalogue(tp3ImportHeaderYear(table[0]));
+  const header = resolveTp3ImportHeader(table[0], tp3ImportColumns(catalogue));
   if ('fileError' in header) return header;
   const data = table.slice(1);
   if (!data.length) return { fileError: 'noRows' };
   if (data.length > TP3_IMPORT_MAX_ROWS) return { fileError: 'tooManyRows', detail: { max: TP3_IMPORT_MAX_ROWS } };
   // Excel row numbers: the header is row 1.
-  const reads = data.map((cells, i) => ({ rowNum: i + 2, ...readTp3ImportRow(cells, header.byIndex, TP3_MAX_EMPLOYERS) }));
+  const reads = data.map((cells, i) => ({ rowNum: i + 2, ...readTp3ImportRow(cells, header.byIndex, catalogue) }));
 
   // One statement for every Employee ID in the file, within the importer's companies (and row security). The codes
   // go in as typed and in both cases so the (tenant, employee_code) index answers; matching is case-insensitive.
   const codes = [...new Set(reads.flatMap((r) => (r.employeeId ? [r.employeeId, r.employeeId.toUpperCase(), r.employeeId.toLowerCase()] : [])))];
   const found = codes.length && companyIds.length
-    ? await withPayrollTenant(ctx, (tx) => tx.execute<{ code: string; personId: string; hasStatutory: boolean }>(sql`
+    ? await withPayrollTenant(ctx, (tx) => tx.execute<{ code: string; personId: string; hasStatutory: boolean; otherForms: OtherForm[] }>(sql`
         select e.employee_code as code, e.person_id::text as "personId",
-          exists(select 1 from public.employee_statutory_my s where s.tenant_id = e.tenant_id and s.person_id = e.person_id) as "hasStatutory"
+          exists(select 1 from public.employee_statutory_my s where s.tenant_id = e.tenant_id and s.person_id = e.person_id) as "hasStatutory",
+          coalesce((select jsonb_agg(jsonb_build_object('year', t.assessment_year, 'payload', t.payload)) from public.employee_tp3 t
+            where t.tenant_id = e.tenant_id and t.person_id = e.person_id and t.payload->>'form' is distinct from ${catalogue.form}), '[]'::jsonb) as "otherForms"
         from public.employment e
         where e.tenant_id = ${ctx.tenantId}::uuid and ${anyUuid(sql`e.company_id`, companyIds)}
           and e.employee_code = any(array(select jsonb_array_elements_text(${JSON.stringify(codes)}::jsonb)))`))
     : [];
   const byCode = new Map<string, Map<string, boolean>>();
+  const otherForms = new Map(found.map((f) => [f.personId, f.otherForms]));
   for (const f of found) {
     const key = f.code.trim().toUpperCase();
     const persons = byCode.get(key) ?? new Map<string, boolean>();
@@ -211,7 +219,8 @@ export async function analyseTp3Import(ctx: SessionContext, text: string, compan
     if (r.read.problem || !r.read.input) { rows.push({ ...r.base, ...(r.read.problem ?? { reason: 'unexpected' }) }); continue; }
     try {
       const prepared = prepareTp3({ ...r.read.input, personId: r.personId });
-      const seed = deriveAccumulatorSeed(prepared.payload);
+      assertOtherFormReplaced(otherForms.get(r.personId)?.find((other) => other.year === prepared.assessmentYear)?.payload, prepared.assessmentYear, false);
+      const seed = deriveAccumulatorSeed(prepared.payload, prepared.assessmentYear);
       if (!r.hasStatutory && seed && tp3SeedCarriesMoney(seed)) { rows.push({ ...r.base, reason: 'noStatutoryProfile' }); continue; }
     } catch (error) {
       if (!(error instanceof Tp3Error)) throw error;
@@ -382,7 +391,8 @@ export const tp3ImportJobHandler: BulkJobHandler<Step> = {
       limit 1`);
     if (!target) throw new Error(refusalMessage('employeeNotFound', 'employeeId'));
     try {
-      const saved = await saveImportedTp3Tx(tx, ctx, { ...payload.input, personId: payload.personId }, { jobId: job.id, rowNumber: payload.rowNum });
+      // A step queued before the forms had years names none; its columns were the first template's (07fa93d7).
+      const saved = await saveImportedTp3Tx(tx, ctx, { ...payload.input, form: payload.input.form ?? TP3_FIRST_TEMPLATE_FORM, personId: payload.personId }, { jobId: job.id, rowNumber: payload.rowNum });
       if (saved.unchanged) return { result: { o: 'unchanged' }, counters: { unchanged: 1 } };
       const seed = saved.seed;
       if (seed && !seed.applied && seed.reason === 'laterYearHoldsColumns') return { result: { o: 'formOnly', heldBy: seed.heldBy }, counters: { written: 1 } };

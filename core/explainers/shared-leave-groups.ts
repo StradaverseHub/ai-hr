@@ -2,13 +2,14 @@
  * (core/semantic-model/entities-leave-settings.ts), served as the operations_status topic of the same name.
  *
  * Runs the page's own read owners AS THE CALLER, under tenant row-level security: core/leave-shared-group.ts
- * listLeaveSharedGroups (the groups, ordered by name, exactly as the page lists them) and core/read.ts listLeaveTypes
+ * listLeaveSharedGroups (the groups, ordered by name, as the page opens) and core/read.ts listLeaveTypes
  * (the member leave types' names). The same authority as the page: administrators only (lib/authz-model.ts isAdmin,
  * which the page's requireAdmin calls); anyone else is refused not_permitted before anything is read.
  *
  * Copies only the declared fields: each group's name, its member leave types' names, its shared limit, its cap per
- * application and where employees see it. Never a group or leave type id, an employee, a balance or a request. Read
- * only: groups are created, edited and deleted on the page, by the administrator, through the page's own actions.
+ * application and where employees see it. Never a group's description (0fad018e: the administrator's own free text), a group
+ * or leave type id, an employee, a balance or a request. Read only: groups are created and edited on the pages opened from
+ * that list, and deleted on it, by the administrator, through the pages' own actions.
  * Nothing here calculates a balance or enforces a limit; that stays with the leave service at apply and approval. */
 import type {SessionContext} from '../../db/client';
 import {isAdmin} from '../../lib/authz-model';

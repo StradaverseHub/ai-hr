@@ -10,7 +10,7 @@ import {
   type EntitlementWinReason,
 } from '@/packs/leave/service';
 import { Card, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
-import { leaveConfigScreenHref } from '@/components/leave-config-map';
+import { LEAVE_TYPE_PARAM, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import {
   eligibilityExplainSentence,
   type EligibilityNotice,
@@ -50,6 +50,8 @@ import type { EntitlementTablesData } from './entitlement-tables-block';
 const MAX_MATCHES = 20;
 
 export type EligibilityExplainParams = {
+  /** a32e894e revision 4 — the leave type whose screen the panel is drawn on (`?leaveType=`), or absent. */
+  leaveType?: string;
   explainQ?: string;
   explainEmployment?: string;
   explainLeaveType?: string;
@@ -116,7 +118,10 @@ export async function EligibilityExplainPanel({
   // a leave type nobody can be granted, which is the "permanent red row" the health card refuses too.
   const typeOptions = data.leaveTypes.filter((x) => !x.archived);
   const leaveTypeId =
-    typeOptions.find((x) => x.id === params.explainLeaveType)?.id ?? typeOptions[0]?.id ?? '';
+    typeOptions.find((x) => x.id === params.explainLeaveType)?.id ??
+    typeOptions.find((x) => x.id === params.leaveType)?.id ??
+    typeOptions[0]?.id ??
+    '';
 
   // ONE query, and only behind a search — see the header.
   const matches = q
@@ -129,9 +134,11 @@ export async function EligibilityExplainPanel({
   const shown = matches.slice(0, MAX_MATCHES);
   const chosen = shown.find((e) => e.employmentId === params.explainEmployment) ?? null;
 
+  /** a32e894e revision 4 — the leave type whose screen this panel is drawn on, kept in every address it builds. */
+  const screenType = leaveTypeIdFrom(params.leaveType);
   /** Carry the current selection through a link without losing the search that produced it. */
   const linkFor = (employmentId: string) =>
-    `?explainQ=${encodeURIComponent(q)}&explainEmployment=${encodeURIComponent(employmentId)}` +
+    `?${screenType ? `${LEAVE_TYPE_PARAM}=${screenType}&` : ''}explainQ=${encodeURIComponent(q)}&explainEmployment=${encodeURIComponent(employmentId)}` +
     `&explainLeaveType=${encodeURIComponent(leaveTypeId)}&explainAsOf=${encodeURIComponent(asOf)}`;
 
   // The SAME labels the rule editor's own pickers carry, for BOTH halves of "does not match X: yours is Y"
@@ -163,18 +170,16 @@ export async function EligibilityExplainPanel({
    * `searchParams` and passes it into every per-type `EntitlementTablesBlock` mount, and that block
    * resolves it against its running rules and renders the rule editor. One contract, two mounts.
    *
-   * ⚠️ THE `#type-<id>` ANCHOR IS LOAD-BEARING, and the block's own header says why: `LeaveTypeWorkspace`
-   * seeds its selection from `items[0]` and only then applies the hash, so a hard load with no anchor
-   * lands on the FIRST leave type alphabetically while the rule being edited belongs to another. The
-   * anchor is the deep-link contract every Edit link in that block already carries.
+   * a32e894e revision 4 — THE LEAVE TYPE IS NAMED IN THE ADDRESS (`?leaveType=<id>`, it was a `#type-<id>`
+   * fragment): the Leave Policy tab draws the one leave type it names, and that is the tab the scheme editor
+   * is on, so the link goes straight there.
    *
    * WHAT IS LOST, stated rather than papered over: the explain query no longer rides along, because the
    * destination is a different screen and would ignore it. The browser's Back returns to the explanation
    * intact — it is a GET form, so the address still holds the whole question.
    */
   const ruleEditorHref = (lineageId: string) =>
-    `${leaveConfigScreenHref('leaveTypes')}?editRule=${encodeURIComponent(lineageId)}` +
-    `#type-${encodeURIComponent(leaveTypeId)}`;
+    leaveTypeScreenHref(leaveTypeId, 'policy', { editRule: lineageId });
 
   const explanation =
     chosen && leaveTypeId
@@ -277,6 +282,7 @@ export async function EligibilityExplainPanel({
 
         {/* A GET form: the whole panel is addressable, so an answer can be sent to somebody as a link. */}
         <form method="get" className="grid items-end gap-3 sm:grid-cols-4">
+          {screenType ? <input type="hidden" name={LEAVE_TYPE_PARAM} value={screenType} /> : null}
           <label className="flex flex-col gap-1 text-xs text-muted-foreground sm:col-span-2">
             {t('explainSearchLabel')}
             <input className={inputCls} name="explainQ" defaultValue={q} />

@@ -70,10 +70,10 @@ import { effectiveEpfRateRounding, type EpfRateRounding } from './epf-rounding';
 import { pricesChildReliefFromGrid } from '../../core/dependents';
 import { computeMonthlyRuns, type MonthRunInput, type RunType } from './multicycle';
 import { pcbNonCashStreams } from '../noncash-benefits';
-import { getActiveStatutoryMY } from './statutory-config';
+import { getActiveStatutoryManyMY } from './statutory-config';
 import { todayInKualaLumpur } from '../../lib/hr-date';
 import { groupTaxPriorSlips, readGroupTaxOpeningStamp } from '../../lib/payroll-group-tax-stamp';
-import { DEFAULT_MY_STATUTORY, type StatutoryRuleset } from './statutory-tables';
+import { myTaxYearSetAt, type StatutoryRuleset } from './statutory-tables';
 import { autoSocsoCategoryMY, eisAutoReasonMY, socsoEisResidencyMY } from './socso-category';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -377,9 +377,7 @@ export async function multiCycleWorksheetMY(
   p: { companyIds: string[]; year?: string },
 ): Promise<MultiCycleWorksheet> {
   return withTenant(ctx, async (tx) => {
-    const rules = await activeRules(tx);
-    const empty = emptyWorksheet(rules);
-    if (!p.companyIds.length) return empty;
+    if (!p.companyIds.length) return emptyWorksheet((await loadRules(tx, [])).today);
 
     // 1. The (company, month) periods that had MORE THAN ONE run. Everything else is out of scope by
     //    definition: one run a month is what the system did before multi-cycle existed.
@@ -408,6 +406,11 @@ export async function multiCycleWorksheetMY(
       byPeriod.set(key, [...(byPeriod.get(key) ?? []), b]);
     }
     const multi = [...byPeriod.entries()].filter(([, bs]) => bs.length > 1);
+    // 07fa93d7 — EVERY MONTH IS REPLAYED ON ITS OWN RULES, those in force on its last day, exactly as the run that paid
+    // it resolved them. One set of rules taken on the day the page is opened re-priced a December month on January's PCB
+    // table once the year had turned, and reported a correct month as unexplained.
+    const rules = await loadRules(tx, [...new Set(multi.flatMap(([, bs]) => bs.map((b) => b.period.slice(0, 4))))]);
+    const empty = emptyWorksheet(rules.today);
     if (!multi.length) return empty;
 
     const batchIds = multi.flatMap(([, bs]) => bs.map((b) => b.batchId));
@@ -455,7 +458,7 @@ export async function multiCycleWorksheetMY(
       runs.sort((a, b) => a.runSeq - b.runSeq);
       const outcome = replayEmployeeMonth({
         runs,
-        rules,
+        rules: rules.of(runs[0].period),
         rounding: roundingByCompany.get(runs[0].companyId) ?? 'table',
         profile: profiles.get(runs[0].employmentId),
         priorAcc: priorAcc.get(`${runs[0].companyId}|${runs[0].employmentId}|${runs[0].period}`),
@@ -519,8 +522,8 @@ export async function multiCycleWorksheetMY(
       rows: rows.slice(0, ROW_CAP),
       skips: skips.slice(0, ROW_CAP),
       skipCounts,
-      illustration: illustrationOf(rules),
-      replayVersion: rules.version,
+      illustration: illustrationOf(rules.today),
+      replayVersion: [...new Set(slips.map((s) => rules.of(s.period).version))].sort().join(', '),
       ...(correctionEvidence.refs.length ? {taxBasisCorrections:correctionEvidence.refs,correctedPriorTaxBases:correctionEvidence.prior} : {}),
       truncated: rows.length > ROW_CAP || skips.length > ROW_CAP,
     };
@@ -834,21 +837,22 @@ function ageAt(dob: string | null, on: string): number | undefined {
 
 // ─────────────────────────────────────────── loaders ───────────────────────────────────────────
 
-async function activeRules(tx: Tx): Promise<StatutoryRuleset> {
-  try {
-    // ⚠️ `todayInKualaLumpur()`, never the UTC-instant form. This product runs at UTC+8, so a date taken
-    // off the current instant in UTC names YESTERDAY between 00:00 and 08:00 MYT (item bb4f2265, guarded
-    // by test/today-in-myt-drift.test.ts — which scans source WITHOUT stripping comments, so do not spell
-    // the forbidden expression out here). It matters at this line specifically: this picks WHICH STATUTORY
-    // RULESET the whole replay is priced with, so a worksheet generated before 8am on the day a new
-    // ruleset takes effect would be built entirely on the superseded rates — on the very document an
-    // accountant is being asked to sign.
-    return await getActiveStatutoryMY(tx, { asOf: todayInKualaLumpur() });
-  } catch {
-    // A tenant with no ruleset row resolves the verified built-in — the same fallback the loader itself
-    // makes. Reported through `replayVersion` so the page can name which tables the replay used.
-    return DEFAULT_MY_STATUTORY;
-  }
+/** The rules of the day the page is opened (the worked example) and of each pay month replayed. */
+type WorksheetRules = { today: StatutoryRuleset; of: (period: string) => StatutoryRuleset };
+
+/** Resolved from ONE set of reads for every month of `years`, however many months the history holds. */
+async function loadRules(tx: Tx, years: string[]): Promise<WorksheetRules> {
+  // ⚠️ `todayInKualaLumpur()`, never the UTC-instant form. This product runs at UTC+8, so a date taken
+  // off the current instant in UTC names YESTERDAY between 00:00 and 08:00 MYT (item bb4f2265, guarded
+  // by test/today-in-myt-drift.test.ts — which scans source WITHOUT stripping comments, so do not spell
+  // the forbidden expression out here). Only the worked example, which belongs to no month, is priced with it.
+  const today = todayInKualaLumpur();
+  const ends = years.flatMap((year) => Array.from({ length: 12 }, (_, i) => periodEndOf(`${year}-${String(i + 1).padStart(2, '0')}`)));
+  // A tenant with no ruleset row resolves the verified built-in of the date's tax year — the same fallback the loader
+  // itself makes. Reported through `replayVersion` so the page can name which tables the replay used.
+  const resolved = await getActiveStatutoryManyMY(tx, [today, ...ends]).catch(() => null);
+  const at = (date: string) => resolved?.get(date)?.ruleset ?? myTaxYearSetAt(date).ruleset;
+  return { today: at(today), of: (period) => at(periodEndOf(period)) };
 }
 
 async function loadSlips(tx: Tx, batchIds: string[]): Promise<SlipRow[]> {
@@ -994,12 +998,11 @@ async function loadPriorAccumulators(
   ctx: SessionContext,
   employmentIds: string[],
   years: string[],
-  rules: StatutoryRuleset,
+  rules: WorksheetRules,
   evidence: {refs:TaxBasisCorrectionRef[];prior:{employmentId:string;period:string;accumulators:PcbAccumulators}[]},
 ): Promise<Map<string, PcbAccumulators>> {
   const out = new Map<string, PcbAccumulators>();
   if (!employmentIds.length || !years.length) return out;
-  const cap = rules.pcb.reliefs.epfReliefCap;
   const rows = await tx
     .select({
       id:payslip.id,
@@ -1078,6 +1081,7 @@ async function loadPriorAccumulators(
     // (a later month may have been given more of them). At most twelve months, so at most 144 folds per employee-year.
     const periods = [...months.keys()].sort();
     for (const period of periods) {
+      const cap = rules.of(period).pcb.reliefs.epfReliefCap;
       const stamp = (months.get(period) ?? []).map(slip => readGroupTaxOpeningStamp(slip.statutory)).find(Boolean) ?? null;
       const replaced = stamp?.tp3 === 'replaced';
       const opening = () => openingAccumulatorsFromTp3(

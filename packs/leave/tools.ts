@@ -407,10 +407,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
   'ensureReplacementLeaveTypeForSweepTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
   'findReplacementLeaveTypeIdTx','freezeOnResignationApprovalTx','grantLeaveCreditRowsTx',
-  'isReplacementRequestEligibleTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
+  'isReplacementRequestEligibleTx','mayAskForReplacementCreditTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
   'leaveCreditGrantContextTx','leaveCreditGrantDayFactsTx','leaveCreditRosterKindsTx','leaveEntitlementBreakdownTx',
   'leaveInquiryBalancePairsTx','leaveInquiryRecordsKeysetPageTx','leaveInquiryRecordsPageTx',
-  'leaveTypeCohortRecalcCandidatesTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
+  'leaveTypeCohortRecalcCandidatesTx','leaveTypeTablesReachUnselectedTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
   'lockLeaveDependenciesTx','lockLeaveDependenciesWaitTx','lockLeaveDependencyConfigurationTx',
   'lockLeaveDependencyReadConfigurationTx','lockLeaveReadOnlySourceConfigurationTx',
   'lockLeaveReadOnlySourceDependenciesTx','lockLeaveRequestDependenciesTx','lockPersonLeaveDependenciesWaitTx',
@@ -424,6 +424,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'updateEntitlementTemplateTx']},
  {reason:'Builds a SQL fragment for an owner\'s statement; it reads nothing by itself.',names:[
   'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveStepDecisionSql','leaveSubjectFactsSql',
+  'legacyReplacementEligibilityCondition','mayAskCondition','savedRequestMembersCondition',
   'nextApprovedLeavePresenceSql','ownReplacementChecklistBundleSql','pendingLeaveCancellationCandidatesExistSql',
   'pendingLeaveDecisionCandidatesSql','pendingLeaveDecisionTasksBundleSql','pendingReplacementLeaveTaskBundleSql']},
  {reason:'Pure approval-routing arithmetic over values its caller already holds (a resolved chain, its levels, a template\'s CC '
@@ -525,9 +526,31 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'is not that approver, and the database refuses the read while one is acting. A contract is the owner\'s decision, not the '
   +'build\'s. Classified by the 10420 build (22 December 2026).',
   names:['listOutsideLeaveWaiting','outsideLeaveCancellation','outsideLeaveRequest']},
+ {reason:'The reads behind Replacement Credit Configuration (board cc6006e7: who may ask, the Select Eligible Employees panel, View '
+  +'list, change history) and the details panel on HR > Replacement Credit. No Leave tool reads this configuration, and a contract '
+  +'for these is the owner\'s decision, not the build\'s. Classified by the cc6006e7 build (23 December 2026).',
+  names:['listReplacementCreditHistory','listReplacementRequestEmployees','replacementCreditDetails','replacementRequestOverview','searchReplacementRequestSelection']},
+ {reason:'The writes behind Replacement Credit Configuration (board cc6006e7): the page\'s Save, Start or Stop using Replacement '
+  +'Credit in a company, and Save Selection for who may ask. Each is configuration a person confirms on the screen (its server actions are on the '
+  +'backlog in lib/ai/agent-capability-inventory.ts). A contract is the owner\'s decision, not the build\'s. Classified by the '
+  +'cc6006e7 build (23 December 2026).',names:['saveReplacementCreditSettings','saveReplacementRequestSelection','setReplacementCreditInUse']},
  {reason:'The same reads inside a transaction or a statement their caller already holds (migration 10420), and the shaping of the '
   +'row they return: no tool call can run them on their own.',
   names:['outsideLeaveCancellationTx','outsideLeaveFromJson','outsideLeaveRequestTx','outsideLeaveWaitingJsonSql']},
+ {reason:'Whether HR has made one leave type inactive (board a32e894e revision 4): the phone\'s submit route asks it to tell an '
+  +'inactive type from a badly formed request, so the refusal is the leave service\'s own. leave.apply already answers an inactive '
+  +'type itself, so no tool needs it. Classified by the a32e894e build (23 December 2026).',names:['isLeaveTypeInactive']},
+ {reason:'Edit & Resubmit (board c507f512 stage 2): the employee opens a rejected or cancelled application of their own on Leave '
+  +'Request, changes it and sends it as a new one; the server actions are backlog:confirm in lib/ai/agent-capability-inventory.ts. '
+  +'The apply tool stays as it is and cannot name an earlier application. leaveResubmissionNotes is the line an approver reads '
+  +'beside such an application on the approvals screen. A contract for any of them is the owner\'s decision, not the build\'s. '
+  +'Classified by the c507f512 stage 2 build (23 December 2026).',
+  names:['leaveResubmissionForm','leaveResubmissionNotes','resubmitLeave']},
+ {reason:'Composition variants of Edit & Resubmit (board c507f512 stage 2): the facts behind the button, and whether an earlier '
+  +'start date would be refused today, read inside the transaction their caller already holds.',
+  names:['leaveResubmissionFactsTx','leaveStartDateRefusalTx']},
+ {reason:'Pure rule of Edit & Resubmit (board c507f512 stage 2) over facts its caller already holds: it reads nothing by itself.',
+  names:['leaveResubmissionRefusal']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

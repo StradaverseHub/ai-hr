@@ -5,8 +5,6 @@
  "app/admin/attendance-policy/policy-last-updated.ts": 1,
  "app/admin/attendance/schedule/clock-policy-options.ts": 1,
  "app/admin/claims/page.tsx": 1,
- "app/admin/leave-config/approval-chains/page.tsx": 1,
- "app/admin/leave-config/approval-readout.tsx": 1,
  "app/admin/leave-config/leave-credit/page.tsx": 1,
  "app/admin/lifecycle/page.tsx": 1,
  "app/admin/loans/page.tsx": 1,

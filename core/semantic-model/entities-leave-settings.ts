@@ -9,7 +9,8 @@
  *
  * A shared leave group is CONFIGURATION: several leave types drawing on one pooled allowance. It holds no employee, so
  * the read returns no person, balance, request or id: each group's name, its member leave types' names, its shared limit,
- * the most days one application may take from it, and where employees see it. Group names are configuration the
+ * the most days one application may take from it, and where employees see it. A group's description (0fad018e) is the
+ * administrator's own free text and is not declared, so it is never read here. Group names are configuration the
  * administrator owns, `minimum`, and since the S6b follow-up (15 December 2026) screened like a type's name, as the
  * member leave type names, `full`, always were; the day figures are configuration, `full`. Read only: nothing here creates, edits or deletes a group, which stays on the page.
  * Pure declarations; nothing here reads or grants. */
@@ -37,14 +38,14 @@ export const LEAVE_SETTINGS_ENTITIES:readonly SemanticEntity[]=freeze([
     f('name','label','minimum','The shared leave group\'s name, as the administrator configured it.',{screen:'sensitive_label'}),
     f('leaveTypes','list','full','The leave types in the group, which draw on its pooled allowance.',{of:[
      f('name','label','full','The leave type\'s name.',{screen:'sensitive_label'})]}),
-    f('sharedLimitDays','number','full','The days a year the member leave types share between them.'),
-    f('maxDaysPerApplication','number','full','The most days one leave application may take from the group; null when there is no limit.'),
+    f('sharedLimitDays','number','full','The days each employee may use across all the member leave types together in one calendar year, 1 January to 31 December.'),
+    f('maxDaysPerApplication','number','full','The most calendar days, weekends included, one leave application may take from the group; null when there is no limit.'),
     f('employeePlacement','enum','full','Where employees see the group on their Leave tab: primary (one balance card at the top), secondary (lower down with the other leave) or hidden (not shown). Separate from each leave type\'s own placement.',{values:SHARED_GROUP_PLACEMENTS})]}),
    provenanceField]},
 ] satisfies SemanticEntity[]);
 
 export const LEAVE_SETTINGS_READS:readonly SemanticRead[]=freeze([
  {name:'shared_leave_groups',entity:'shared_leave_group',
-  purpose:'Administrators only: the shared leave groups of this organisation, as the Shared Leave Groups page under Leave Settings shows them. For each group, its name, the leave types that draw on its pooled allowance, the days a year they share, the most days one application may take from it, and where employees see it on their Leave tab. Configuration only: never an employee, a balance or a leave request. Groups are set up and edited on that page.',
+  purpose:'Administrators only: the shared leave groups of this organisation, as the Shared Leave Groups page under Leave Settings shows them. For each group, its name, the leave types that draw on its pooled allowance, the days a year they share, the most days one application may take from it, and where employees see it on their Leave tab. Configuration only: never an employee, a balance or a leave request. Groups are created, edited and deleted from that page.',
   input:[]},
 ] satisfies SemanticRead[]);

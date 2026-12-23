@@ -76,7 +76,7 @@ import {
   perkesoUploadFilename,
   type PerkesoFileLayout,
 } from '../../lib/perkeso-socso-file';
-import { MY_STATUTORY_VERSION } from './statutory-tables';
+import { myStatutoryVersionAt } from './statutory-tables';
 // r372 — the month's wage, once, for all three statutory read paths. The Borang A read and the Borang 8A
 // read call the SAME function; see that module's header for why summing `bases` across the month's runs was
 // wrong and why the per-payslip stamp is not touched.
@@ -262,7 +262,7 @@ export function socsoEisFileForBatch(
         ...(layout === 'v2.0' ? { skbbkCents: t.sen.skbbk } : {}),
         ...(skbbkNotCarried > 0 ? { skbbkNotCarriedCents: Math.round(skbbkNotCarried * 100) } : {}),
       },
-      statutoryVersion: versions.length ? versions.join(',') : MY_STATUTORY_VERSION,
+      statutoryVersion: versions.length ? versions.join(',') : myStatutoryVersionAt(p.periodKey),
     };
   });
 }

@@ -6,7 +6,6 @@ import { scopedAdmin } from '@/lib/scope';
 import { listCompanies, listJobGrades, listLeaveTypes } from '@/core/read';
 import type { LeaveLevelKind } from '@/lib/leave-approval-kinds';
 import { previewApprovalChain } from '@/core/leave';
-import { getLeaveEscalationPolicy } from '@/core/leave-approval-policy';
 import {
   listApprovalTemplates,
   listEligibilityRuleScopes,
@@ -16,12 +15,10 @@ import { loadLeaveRuleTemplateUsage } from '@/core/leave-approval-rules';
 import { Badge, Button, Card, ErrorBanner, PageHeader, tableWrapCls, tbodyCls, thCls } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/components/leave-config-map';
-import { LeaveEscalationEditor, type EscalationLabels } from '../../leave-approval/escalation-editor';
 import { ApprovalAssignmentManager, type TemplateManagerLabels } from '../../leave-approval/template-manager';
 import {
   assignApprovalTemplateAction,
   deleteApprovalTemplateAction,
-  saveLeaveEscalationPolicyAction,
   setApprovalTemplateActiveAction,
   setTenantDefaultTemplateAction,
   unassignApprovalTemplateAction,
@@ -45,7 +42,7 @@ import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref, 
  * ⚠️ THE HEADING IS THE MENU'S OWN STRING and the old page's private `leaveApproval.title` ("Leave
  * Approval Chain", against a menu entry reading "Approval chain") is DELETED in all six locales with the
  * page that owned it — the third of the four mismatches IA §1.1 measured. The rest of the `leaveApproval`
- * namespace stays: the template manager, the escalation editor and the Tab 5 read-out all read it.
+ * namespace stays: the assignment manager, the template pages and the Tab 5 read-out all read it.
  *
  * ⚠️ THE ONE PERMISSION EXCEPTION IN THE WHOLE NEW MODULE, AND IT IS DELIBERATE.
  * Every other `/admin/leave-config/` route hangs off the `leaveConfig` screen key behind `requireAdmin`.
@@ -62,13 +59,25 @@ import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref, 
  * d2736b4c — SECTION 1 IS A TEMPLATE LIST, laid out like the Attendance approval workflow list. Add, View,
  * Edit, Copy and Preview are full pages under this route (`./new`, `./[id]`, `./[id]/edit`); the drawer
  * (`ApprovalTemplateManager`) is gone with its only mount. Saving still goes through the one
- * `saveApprovalTemplateAction`. Assignment stays on this page until Part 2 moves it to the leave type.
+ * `saveApprovalTemplateAction`.
  *
- * ⚠️ THE FLOW IS NOT CHANGING, SO NOTHING IN IT IS RE-IMPLEMENTED (IA §2.3 — one component, several
- * mount points). Templates, assignment and escalation below are the SAME `ApprovalTemplateManager`,
- * `ApprovalAssignmentManager` and `LeaveEscalationEditor` the old page mounts, from the same files, with
- * the same server actions and the same label object. A second copy of the assignment card is the exact
- * defect this item exists to remove.
+ * ═══ d8f83691 — THE PAGE IS THE TEMPLATES AND THE PREVIEW ═══
+ *
+ * ASSIGNMENT TEMPLATE SHOWS ONLY WHILE ITS ROWS DECIDE WHO APPROVES: the tenant has not run the one-off
+ * conversion (d2736b4c part 2) AND it has at least one active assignment. The leave type's "Who approves it"
+ * section owns assignment after that.
+ *
+ * ⚠️ THE COUNT IS THE WHOLE TENANT'S, NOT THE COMPANIES' IN VIEW. A company-scoped administrator whose own
+ * companies have no assignment still sees the section: other companies' assignments exist, the tenant has not
+ * converted, and hiding it would tell that administrator there is nothing left to convert. The rows listed
+ * inside stay limited to the companies in view, as before.
+ *
+ * ⚠️ DO NOT HIDE IT ON ANY OTHER CONDITION. Until the conversion no other screen can change these rows, so a
+ * hidden section would leave them routing live requests with no way to see or change them.
+ *
+ * APPROVAL ESCALATION SETTINGS ARE GONE FOR EVERY COMPANY, with their editor and their save action. Leave
+ * escalation can no longer be switched on (`setLeaveEscalationPolicy` refuses it). The columns and the nightly
+ * sweep stay until a later clean-up; see the addendum in docs/adr/2026-12-14-leave-type-approval-priority-rules.md.
  *
  * ═══ WHAT IS GENUINELY NEW HERE, AND IT IS A RESTORATION RATHER THAN A REARRANGEMENT ═══
  *
@@ -90,17 +99,16 @@ import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref, 
  * its own `PAGE` constant (`/admin/leave/approval`), which is a redirect stub as of a6fe37fc Round 5.
  * Round 2's rule 2 stands with ONE deliberate exception: no new action is written, and no action changes
  * signature EXCEPT `saveApprovalTemplateAction`, which r304 (board 85875e4b) made RETURN its outcome
- * instead of redirecting, so the template drawer can keep a refused save's edits on screen. Its only caller
- * is the template manager below; the wiring on this page did not change. The constant was
+ * instead of redirecting, so the template form can keep a refused save's edits on screen. The constant was
  * left where it is deliberately — the migration order's Round 5 names the redirect constants it moves
- * (app/admin/_redirects.ts's five, and app/admin/actions.ts's LEAVE_REPLACEMENT) and this private one is
+ * (app/admin/_redirects.ts's five, and app/admin/actions.ts's own at the time) and this private one is
  * not among them. So the hop is real and its whole cost is that the stub must forward the query string,
  * or every remaining `?toast=` / `?error=` return (14 since r304) lands here blank. test/leave-config-round4.test.ts pins the
  * forwarding loop by name rather than by token. (Before the cutover this was said out loud on the page
  * itself by `../preview-note.tsx`; that component came off at the cutover and was deleted with it,
  * because a real screen telling the administrator it is a preview is worse than no note.)
  *
- * SERVER COMPONENT, like the page it mirrors: the three client islands receive only serialisable props
+ * SERVER COMPONENT, like the page it mirrors: the client islands receive only serialisable props
  * and server actions, and the read-out is server-rendered markup (test/server-client-boundary.test.ts).
  */
 export default async function LeaveConfigApprovalChainsPage({
@@ -112,8 +120,6 @@ export default async function LeaveConfigApprovalChainsPage({
   const p = await getTranslations('leaveApprovalTemplates');
   const t = await getTranslations('leaveApproval');
   const tr = await getTranslations('admin.leaveConfigApprovalChains');
-  // r304 fix 3 — the template drawer's footer says the plain common "Save" (the approved plan and mockup:
-  // "Cancel" and "Save"). "Save chain" stays where it still is: the escalation editor below.
   const tc = await getTranslations('common');
   const { error, previewEmployment, previewLeaveType } = await searchParams;
 
@@ -130,10 +136,6 @@ export default async function LeaveConfigApprovalChainsPage({
     // that translation: one implementation is what stops the picker offering a rule the service refuses.
     listEligibilityRuleScopes(s),
   ]);
-
-  const rows = await Promise.all(
-    companies.map(async (c) => ({ company: c, esc: await getLeaveEscalationPolicy(s, c.id) })),
-  );
 
   const [templates, allAssignments, { employees: employeeSearchOptions }, shared] = await Promise.all([
     listApprovalTemplates(s),
@@ -160,6 +162,8 @@ export default async function LeaveConfigApprovalChainsPage({
      archived, so neither the assignment manager nor this read-out is shown, and "Used by" counts the priority rules. */
   const ruleUsage = await loadLeaveRuleTemplateUsage(s);
   const rulesActive = ruleUsage.active;
+  /* d8f83691 — `allAssignments`, before the company filter: see the header. */
+  const showAssignments = !rulesActive && allAssignments.length > 0;
   const ruleScopes = rulesActive ? [] : await loadApprovalRuleScopes(s, companies, templates, tr('scopeUnknown'));
 
   /* Keyed by LEVEL_KINDS value, so a kind added to the vocabulary without a hint renders no hint rather
@@ -192,24 +196,6 @@ export default async function LeaveConfigApprovalChainsPage({
     specific_employee: t('selectedEmployees'),
   };
 
-  const escalationLabels: EscalationLabels = {
-    title: t('escalationTitle'),
-    hint: t('escalationHint'),
-    enable: t('escalationEnable'),
-    escalateAfter: t('escalateAfter'),
-    workingDaysUnit: t('workingDaysUnit'),
-    level: t('escalationLevel'),
-    nextLevel: t('escalationNextLevel'),
-    specificRole: t('escalationSpecificRole'),
-    role: t('escalationRole'),
-    notifyNote: t('escalationNotifyNote'),
-    save: t('save'),
-    reason: t('reason'),
-    reasonPlaceholder: t('reasonPlaceholder'),
-    // r293 — the SAME map the builder and the preview label kinds with. Three copies of one lookup is
-    // three places for a new kind to be missed.
-    roleLabels: kindLabels,
-  };
   /* The five captions the shared employee picker shows. Read once: the builder's named-approver cards and
      the preview's employee box are the same control and must not caption it differently. */
   const employeeSearchLabels = {
@@ -359,42 +345,6 @@ export default async function LeaveConfigApprovalChainsPage({
     kindLabels,
   };
 
-  /* d2736b4c part 2 — the per-company escalation, a slot of the assignment card until the conversion and its own
-     section after it. */
-  const escalationBlock = (
-    <div className="border-t border-border">
-      <div className="px-4 pb-1 pt-3">
-        <h3 className="text-sm font-semibold">{t('escalationTitle')}</h3>
-        <p className="text-xs text-muted-foreground">{t('escalationSectionHint')}</p>
-      </div>
-      <ul className="divide-y divide-border">
-        {rows.map(({ company, esc }) => (
-          <li key={company.id}>
-            <details className="group">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-                <span>{company.name}</span>
-                <span aria-hidden className="text-xs text-muted-foreground group-open:rotate-180">
-                  ▾
-                </span>
-              </summary>
-              <LeaveEscalationEditor
-                companyId={company.id}
-                action={saveLeaveEscalationPolicyAction}
-                initial={{
-                  enabled: esc.enabled,
-                  escalateAfterDays: esc.escalateAfterDays,
-                  target: esc.target,
-                  targetRole: esc.targetRole,
-                }}
-                labels={escalationLabels}
-              />
-            </details>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -421,7 +371,13 @@ export default async function LeaveConfigApprovalChainsPage({
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="approval-templates-title" className="text-base font-semibold">{p('list.title')}</h2>
-                <p className="text-xs text-muted-foreground">{p('list.help')}</p>
+                <p className="text-xs text-muted-foreground">
+                  {p.rich('list.help', {
+                    link: (chunks) => (
+                      <Link className="text-primary underline-offset-4 hover:underline" href={leaveConfigScreenHref('leaveTypes')}>{chunks}</Link>
+                    ),
+                  })}
+                </p>
               </div>
               <Link className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground" href={`${approvalTemplatesRoot}/new`}>
                 {p('list.add')}
@@ -532,21 +488,9 @@ export default async function LeaveConfigApprovalChainsPage({
             />
           </section>
 
-          {rulesActive ? (
-            <section className="space-y-3">
-              <div>
-                <h2 className="text-base font-semibold">{t('escalationTitle')}</h2>
-                <p className="text-xs text-muted-foreground">
-                  {p('movedToLeaveType')}{' '}
-                  <Link className="text-primary underline-offset-4 hover:underline" href={leaveConfigScreenHref('leaveTypes')}>{p('openLeaveTypes')}</Link>
-                </p>
-              </div>
-              <div className="rounded-lg border border-border">{escalationBlock}</div>
-            </section>
-          ) : (
-            <>
-          {/* ══ Section 2 — Assignment Template: who each flow applies to, and the escalation that
-              chases it (r79 0322 put the escalation editor inside this card). ══ */}
+          {/* ══ Section 2 — Assignment Template: who each flow applies to. d8f83691 — only while these rows
+              decide who approves (see the header); after the conversion the page ends with the preview. ══ */}
+          {showAssignments && (
           <section className="space-y-3">
             <div>
               <h2 className="text-base font-semibold">{t('assignmentTemplateTitle')}</h2>
@@ -586,14 +530,12 @@ export default async function LeaveConfigApprovalChainsPage({
                 unassign: unassignApprovalTemplateAction,
               }}
               labels={templateLabels}
-              escalation={escalationBlock}
             />
           </section>
-            </>
           )}
 
           {/* ══ Section 3 — THE RESTORATION (IA §4.1). Read-only: no form, no action, no edit. ══ */}
-          {!rulesActive && <ApprovalRuleScopes rows={ruleScopes} />}
+          {!rulesActive && <ApprovalRuleScopes rows={ruleScopes} assignmentsShown={showAssignments} />}
         </>
       )}
     </div>

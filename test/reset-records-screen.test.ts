@@ -644,7 +644,9 @@ describe('7f69bd71 — Leave Adjustments and Entitlements render two tabs; the f
       expect(count(html, 'aria-current="page"')).toBe(1);
     }
     // …and the pages really do mount it with those ids (the r266 rule, re-read here so this render is theirs).
-    expect(withoutComments(read('app/admin/leave-config/types/page.tsx'))).toContain('<LeaveConfigMap current="leaveTypes" />');
+    // a32e894e revision 4 — a leave type's screen draws them in its one header, the same on all five tabs.
+    expect(withoutComments(read('app/admin/leave-config/types/page.tsx'))).toContain("current={view === 'policy' ? 'leavePolicy' : view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'}");
+    expect(withoutComments(read('app/admin/leave-config/types/leave-type-screen-header.tsx'))).toContain('LeaveConfigMap({ current, leaveTypeId: type.id })');
     expect(withoutComments(read('app/admin/leave-config/entitlement-tables/page.tsx'))).toContain('<LeaveConfigMap current="entitlementTables" />');
     const imp = await renderTabs('importLeaveData');
     expect(count(imp, '<li ')).toBe(2);

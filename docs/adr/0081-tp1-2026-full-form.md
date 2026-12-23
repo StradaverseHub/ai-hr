@@ -8,6 +8,8 @@
   statutory number), ADR-0030 (PDPA Layer-0 event payloads).
 - **Corrects:** ADR-0073's note that there is "no PDF tooling in the repo" — `pdf-lib` has been a
   dependency since the CP22 work, and there are now six generators beside it.
+- **Amended by:** [PCB figures are a dated set per tax year](2026-12-23-pcb-tax-year-sets.md) §7–§10 (board `07fa93d7`):
+  the catalogue is read per assessment year through `payroll.taxYearFigures`, and an item code is read only with its form.
 
 ## Context
 

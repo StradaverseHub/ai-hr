@@ -5,7 +5,7 @@ import {and,asc,desc,eq,inArray,lte,sql} from 'drizzle-orm';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import type {SessionContext,Tx} from '../db/client';
 import {withAttendanceTenant} from './module-gate';
-import {attendanceGroupPolicyRevision,attendanceRule,company,overtimePatternVersion,overtimePatternVersionCompany} from '../db/schema';
+import {attendanceGroupPolicyRevision,attendanceRule,company,overtimePatternVersion,overtimePatternVersionCompany,payComponent} from '../db/schema';
 import {actorOf,appendEvent} from '../db/events';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {attendanceGroupPolicyActivationDate,attendanceGroupPolicyV2From,effectiveAttendanceGroupPolicy,validateAttendanceGroupPolicy,validateStoredAttendanceGroupPolicy,type AttendanceGroupPolicy,type AttendancePolicyPatternBinding} from '../lib/attendance-group-policy';
@@ -16,6 +16,8 @@ export type AttendanceGroupPolicyReview={
  rule:{id:string;name:string;label:string|null};
  history:AttendanceGroupPolicyVersion[];
  patterns:{versionId:string;patternId:string;name:string;ordinal:number}[];
+ /** e51a0471 — the pay items named by a monthly overtime maximum in this history. Absent when there is none. */
+ payItems?:{id:string;name:string}[];
 };
 export type ResolvedAttendanceGroupPolicy={id:string;companyId:string;ruleId:string;ordinal:number;effectiveFrom:string;
  /** The policy the calculation uses. For a version-2 revision its rules are the resolved pattern's, or all off while
@@ -64,10 +66,14 @@ export function attendanceGroupPolicyReview(ctx:SessionContext,p:{companyId:stri
    .where(and(eq(overtimePatternVersion.tenantId,ctx.tenantId),inArray(overtimePatternVersion.id,ids),
     sql`app.attendance_policy_principal_current() AND app.is_admin_for(${p.companyId}::uuid)`))
    .orderBy(asc(overtimePatternVersion.patternId),asc(overtimePatternVersion.ordinal)):[];
+  // e51a0471 — the pay items chosen for the overtime above a monthly maximum, by name. No statement without one.
+  const itemIds=[...new Set(history.flatMap(row=>row.policy.overtime.monthlyLimit?[row.policy.overtime.monthlyLimit.excessPayItemId]:[]))];
+  const payItems=itemIds.length?await tx.select({id:payComponent.id,name:payComponent.name}).from(payComponent)
+   .where(and(eq(payComponent.tenantId,ctx.tenantId),inArray(payComponent.id,itemIds))):[];
   // A current-authority refusal during this multi-statement read must not look like an empty
   // history (legacy mode). Recheck before returning the composed review.
   await adminCompany(tx,ctx,p.companyId);
-  return {rule,history,patterns};
+  return {rule,history,patterns,...(payItems.length?{payItems}:{})};
  });
 }
 /** Internal canonical reader. The caller proves the subject's dated employer and resolved group;
@@ -110,6 +116,8 @@ export async function scheduleAttendanceGroupPolicy(ctx:SessionContext,p:{compan
   throw Error('Provide the saved revision and a reason for the policy change.');
  const effectiveFrom=attendanceGroupPolicyActivationDate(p.effectiveFrom,todayInKualaLumpur());
  const policy=validateAttendanceGroupPolicy(p.policy,4320);
+ // e51a0471 — the Overtime Setting's writer checks the limit's pay item for every company; nothing else may save one.
+ if(policy.overtime.monthlyLimit)throw Error('Set the monthly overtime maximum in the Overtime Setting of the Schedule Group.');
  return withAttendanceTenant(ctx,async tx=>{
   // Access/profile authority writers take this barrier before their data locks. Recheck current
   // scope after waiting for them, then take the central overtime configuration lock below.
