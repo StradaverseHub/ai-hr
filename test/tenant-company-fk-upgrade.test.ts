@@ -558,6 +558,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13900,version:'7',when:1795495010500,tag:'10500_ai_own_teams',breakpoints:true},
  // 22 Dec 2026 (AI-native P4-4, 10510) — ai_own_team.asks: a team's saved asks (an instruction and read tools), validated jsonb with a lock_timeout. Additive.
  {idx:13910,version:'7',when:1795495010510,tag:'10510_ai_own_team_saved_asks',breakpoints:true},
+ // 23 Dec 2026 (AI-native P3-5 follow-up, 10520) — joiner cases follow each person's companies: ten policies and five functions restated, two policies dropped, two functions added. No table or data.
+ {idx:13920,version:'7',when:1795495010520,tag:'10520_joiner_case_company_scope',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2390,6 +2392,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_txn_submission_jobs(uuid)',app:true},
    // …and the transferred rows whose payroll transaction was deleted since, for its submitter and those administrators.
    {fn:'app.payroll_txn_submission_removed(uuid,uuid[])',app:true},
+   // 10520 (P3-5 follow-up): the companies whose joiner cases the caller's access covers, and whether a settings change
+   // reaches open joiner work outside them.
+   {fn:'app.onboarding_company_ids()',app:true},
+   {fn:'app.onboarding_open_work_elsewhere(text[],text[],boolean)',app:true},
    // 10250 (access sweep Part 1.2 follow-up): a multi-row assignment INSERT's Group structure tags, and the protected
    // Contract posting check both its triggers read. Trigger side only; owner execution.
    {fn:'app.company_org_assignment_framed(uuid,uuid)',app:false},

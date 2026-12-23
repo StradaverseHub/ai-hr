@@ -3090,7 +3090,8 @@ no team, no screen, no migration, no definer function and no new database privil
     see every company's joiners, because the joiner readers are group-wide;
   - an HR administrator is narrowed further, to the companies an administrator role covers
     (`isRoleCovered`, board 3a58ec92). The page asks the same rule (`lifecycleRegisterCompanyIds`, owner 23 December
-    2026) and drops every other company's joiner on the server, so none reaches the browser. Someone who works at company A, or manages a team there, and is HR administrator
+    2026) and drops every other company's joiner on the server, so none reaches the browser. Migration 10520 asks it in
+    the database too, for a direct link and the older list (`docs/adr/2026-12-23-joiner-case-company-scope.md`). Someone who works at company A, or manages a team there, and is HR administrator
     of company B only reads none of A's cases. A member of a joiner viewing group holds no administrator role and reads
     the joiners of their own company, as the page shows them. The tool uses all the caller's companies,
     not the page's scope cookie.
