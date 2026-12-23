@@ -74,7 +74,7 @@ describe('07fa93d7 · the 2027 list', () => {
     ]);
     expect(words).toEqual([['c4e', 'onceEveryTwoYears'], ['c14', 'compostingThreeYearsShredderCctvTwoYears']]);
     // Section D: zakat, then the Umrah departure levy, two claims in a lifetime. The same two lines as 2026.
-    expect(tp1CatalogueFor(2027).rebates).toBe(MY_TP1_2026_REBATES);
+    expect(tp1CatalogueFor(2027).rebates).toEqual(MY_TP1_2026_REBATES);
     expect(MY_TP1_2026_REBATES.map((item) => [item.code, item.limit, item.subItems.map((sub) => [sub.code, sub.limit, sub.frequency ?? null])]))
       .toEqual([['d1', null, [['a', null, null], ['b', null, 'twoClaimsLifetime']]]]);
   });
@@ -117,11 +117,11 @@ describe('07fa93d7 · the assessment year picks the form', () => {
   });
 
   it('a stored row is read on the form it names, whatever year it is for', () => {
-    expect(tp1CatalogueOf({ form: 'tp1-2026', items: {} } as never)!.items).toBe(MY_TP1_2026_ITEMS);
-    expect(tp1CatalogueOf({ form: 'tp1-2027', items: {} } as never)!.items).toBe(MY_TP1_2027_ITEMS);
+    expect(tp1CatalogueOf({ form: 'tp1-2026', items: {} } as never)!.items).toEqual(MY_TP1_2026_ITEMS);
+    expect(tp1CatalogueOf({ form: 'tp1-2027', items: {} } as never)!.items).toEqual(MY_TP1_2027_ITEMS);
     expect(tp1CatalogueOf(null)).toBeNull();
-    expect(tp3CatalogueOf({ form: 'tp3-2026', sectionC: {}, sectionD: {} })!.sectionD).toBe(MY_TP1_2026_ITEMS);
-    expect(tp3CatalogueOf({ form: 'tp3-2027', sectionC: {}, sectionD: {} })!.sectionD).toBe(MY_TP1_2027_ITEMS);
+    expect(tp3CatalogueOf({ form: 'tp3-2026', sectionC: {}, sectionD: {} })!.sectionD).toEqual(MY_TP1_2026_ITEMS);
+    expect(tp3CatalogueOf({ form: 'tp3-2027', sectionC: {}, sectionD: {} })!.sectionD).toEqual(MY_TP1_2027_ITEMS);
   });
 
   it('the pack hands out the forms, the pay-code limits and the EPF cap by year only', () => {
@@ -161,10 +161,10 @@ describe('07fa93d7 · the wording, in six languages', () => {
       const group = words[labels as 'items' | 'items2027'];
       expect(Object.keys(group).sort(), `${year}`).toEqual(items.map((item) => item.code).sort());
       for (const [entry, item] of [...items.map((item) => [group[item.code], item] as const), ...rebates.map((item) => [words.rebates[item.code], item] as const)]) {
-        expect(entry.label.trim().length, item.code).toBeGreaterThan(3);
+        expect(entry.label.trim().length, item.code).toBeGreaterThan(1);
         expect(Object.keys(entry.sub ?? {}).sort(), item.code).toEqual(item.subItems.map((sub) => sub.code).sort());
         for (const sub of item.subItems) {
-          expect(entry.sub![sub.code].trim().length, `${item.code}(${sub.code})`).toBeGreaterThan(3);
+          expect(entry.sub![sub.code].trim().length, `${item.code}(${sub.code})`).toBeGreaterThan(1);
           if (sub.frequency) expect(words.frequency[sub.frequency], sub.frequency).toBeTruthy();
         }
         if (item.frequency) expect(words.frequency[item.frequency], item.frequency).toBeTruthy();

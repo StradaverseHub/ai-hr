@@ -5,6 +5,7 @@
 -- condition changed: 'tp3-' and four digits, a year from 2026 up to the assessment year of the draft. An earlier form
 -- stays accepted, because the previous application version still writes 'tp3-2026' while a release is being installed.
 -- CASE checks the shape before the year is cast, so a malformed marker is refused as 'Invalid TP3 draft'.
+-- Its brackets are needed: without them PL/pgSQL takes the CASE's own THEN for the end of the IF condition.
 --
 -- CREATE OR REPLACE keeps the owner and the grants (ai_hr_app executes). No table, policy, grant, trigger or data change.
 CREATE OR REPLACE FUNCTION app.my_tp3_save_draft(wanted_employment uuid,wanted_year integer,expected_revision integer,
@@ -18,7 +19,7 @@ BEGIN
  e:=app.my_tp3_eligible(wanted_employment);y:=extract(year FROM coalesce(e.join_date,e.hired_on));
  IF wanted_year IS DISTINCT FROM y OR expected_revision<0 OR expected_revision IS NULL OR wanted_declaration IS NULL
   OR wanted_month NOT BETWEEN 1 AND 12 OR jsonb_typeof(wanted_employers) IS DISTINCT FROM 'array'
-  OR jsonb_typeof(wanted_payload) IS DISTINCT FROM 'object' OR CASE WHEN wanted_payload->>'form' ~ '^tp3-[0-9]{4}$' THEN substr(wanted_payload->>'form',5)::integer NOT BETWEEN 2026 AND y ELSE true END
+  OR jsonb_typeof(wanted_payload) IS DISTINCT FROM 'object' OR (CASE WHEN wanted_payload->>'form' ~ '^tp3-[0-9]{4}$' THEN substr(wanted_payload->>'form',5)::integer NOT BETWEEN 2026 AND y ELSE true END)
   OR wanted_payload ? 'remarks' OR pg_column_size(wanted_payload)>30000 OR pg_column_size(wanted_employers)>10000
   OR (SELECT count(*) FROM jsonb_object_keys(wanted_payload))<>3 OR NOT wanted_payload ?& ARRAY['form','sectionC','sectionD'] THEN RAISE EXCEPTION 'Invalid TP3 draft'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('tp3|'||e.tenant_id::text||'|'||e.person_id::text||'|'||y::text,0));

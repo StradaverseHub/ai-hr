@@ -32,7 +32,7 @@ const restated = (source: string) => {
   return source.slice(at, end + 'END $$;'.length);
 };
 const OLD_CONDITION = `wanted_payload->>'form' IS DISTINCT FROM 'tp3-2026'`;
-const NEW_CONDITION = `CASE WHEN wanted_payload->>'form' ~ '^tp3-[0-9]{4}$' THEN substr(wanted_payload->>'form',5)::integer NOT BETWEEN 2026 AND y ELSE true END`;
+const NEW_CONDITION = `(CASE WHEN wanted_payload->>'form' ~ '^tp3-[0-9]{4}$' THEN substr(wanted_payload->>'form',5)::integer NOT BETWEEN 2026 AND y ELSE true END)`;
 
 let base: Base;
 let installedEligible = '';
