@@ -454,7 +454,8 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
       await open(page, `${ADJUSTMENTS_HREF}?details=${everyone.batchId}`);
       await loaded(page);
       expect(await drawerOf(page).innerText(), locale).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
-      expect(await drawerOf(page).innerText(), locale).toContain(words.admin.leaveAdjustments.balances.previous);
+      // The words themselves: the headings are drawn in capitals.
+      expect(await drawerOf(page).textContent(), locale).toContain(words.admin.leaveAdjustments.balances.previous);
       await shot(page, `21-details-${device}-${locale}`);
       await page.keyboard.press('Escape');
       await drawerOf(page).waitFor({ state: 'detached' });

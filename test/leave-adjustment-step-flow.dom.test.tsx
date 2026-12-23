@@ -477,6 +477,9 @@ describe('Review & Process', () => {
   });
 
   it('a deduction is asked about, and shown, below zero', async () => {
+    actions.review.mockResolvedValue(page([
+      { id: 'id-1|lt-annual', name: 'Fictional Person One', employeeCode: 'EMP-1', leaveType: 'Annual Leave', previous: 0.5, next: -1, frozen: false },
+    ]));
     const user = mount();
     await toDetails(user);
     await user.click(screen.getByRole('radio', { name: L.adjustmentsTypeDeduct }));
@@ -485,6 +488,9 @@ describe('Review & Process', () => {
     await next(user);
     await waitFor(() => expect(actions.review.mock.lastCall?.[0].days).toBe(-1.5));
     expect(screen.getByTestId('adjustment-summary')).toHaveTextContent('−1.50 days');
+    // A balance below zero has the same minus as the adjustment beside it.
+    await waitFor(() => expect([...within(screen.getByTestId('adjustment-balances')).getAllByRole('row')[1].children].map((c) => c.textContent))
+      .toEqual(['Fictional Person OneEMP-1', '0.50', '−1.50', '−1.00']));
     // The sign is the action's to put back, as it always was.
     expect(posted()).toEqual(expect.arrayContaining([['adjustmentType', 'deduct'], ['days', '1.5']]));
   });

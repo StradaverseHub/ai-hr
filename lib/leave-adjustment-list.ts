@@ -63,3 +63,5 @@ export function adjustmentFiltersInForce(filters: LeaveAdjustmentFilters, view: 
 
 /** "+1.00", "−1.50": the sign says whether days were added or taken away. */
 export const signedDays = (days: number): string => `${days < 0 ? '−' : '+'}${formatDays(Math.abs(days))}`;
+/** A balance, "12.00" or "−1.00", with the minus of the adjustment it stands beside. */
+export const balanceDays = (days: number): string => formatDays(days).replace('-', '−');

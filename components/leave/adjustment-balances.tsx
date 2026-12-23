@@ -11,8 +11,8 @@ import type { ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { PagedSearchBox, PagedSearchPager, type PagedSearch } from '@/components/paged-search';
 import { tableAmountCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
-import { dayPluralCategory, formatDays } from '@/lib/day-format';
-import { signedDays } from '@/lib/leave-adjustment-list';
+import { dayPluralCategory } from '@/lib/day-format';
+import { balanceDays, signedDays } from '@/lib/leave-adjustment-list';
 import { cn } from '@/lib/utils';
 
 export type BalanceLine = {
@@ -82,11 +82,11 @@ export function AdjustmentBalances({
                     <span className="line-clamp-2" title={line.leaveType}>{line.leaveType}</span>
                   </td>
                 ) : null}
-                <td className={cn('px-3 py-1', tableAmountCls)}>{formatDays(line.previous)}</td>
+                <td className={cn('px-3 py-1', tableAmountCls)}>{balanceDays(line.previous)}</td>
                 <td className={cn('px-3 py-1', tableAmountCls, line.adjustment === null && 'whitespace-normal text-muted-foreground')}>
                   {line.adjustment === null ? tBalances('skipped') : signedDays(line.adjustment)}
                 </td>
-                <td className={cn('px-3 py-1 font-semibold', tableAmountCls)}>{formatDays(line.next)}</td>
+                <td className={cn('px-3 py-1 font-semibold', tableAmountCls)}>{balanceDays(line.next)}</td>
               </tr>
             ))}
             {empty ? (
