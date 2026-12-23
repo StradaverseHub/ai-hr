@@ -9089,6 +9089,55 @@
       "breakpoints": true
     },
     {
+      "idx": 13840,
+      "version": "7",
+      "when": 1795495010440,
+      "tag": "10440_overtime_rules_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 13860,
+      "version": "7",
+      "when": 1795495010460,
+      "tag": "10460_shift_auto_overtime",
+      "breakpoints": true
+    },
+    {
+      "idx": 13870,
+      "version": "7",
+      "when": 1795495010470,
+      "tag": "10470_shift_ot_window_retirement",
+      "breakpoints": true
+    },
+    {
+      "idx": 13880,
+      "version": "7",
+      "when": 1795495010480,
+      "tag": "10480_payroll_txn_submission_config",
+      "breakpoints": true
+    },
+    {
+      "idx": 13890,
+      "version": "7",
+      "when": 1795495010490,
+      "tag": "10490_payroll_txn_submission_transfer_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 13900,
+      "version": "7",
+      "when": 1795495010500,
+      "tag": "10500_ai_own_teams",
+      "breakpoints": true
+    },
+    {
+      "idx": 13910,
+      "version": "7",
+      "when": 1795495010510,
+      "tag": "10510_ai_own_team_saved_asks",
+      "breakpoints": true
+    },
+    {
       "idx": 13950,
       "version": "7",
       "when": 1795495010550,

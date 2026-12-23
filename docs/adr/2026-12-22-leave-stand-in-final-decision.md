@@ -58,6 +58,8 @@ nothing at all unless they also covered the employee's Direct Superior, so HR ha
    employee's company and of the whole group are unaffected. The owner decided on 22 December 2026 that this holds for
    everyone, managers included ("Yes, for everyone"). The question asked is `app.can_admin_employment`: visibility would let
    a manager who is HR elsewhere clear both levels of their own team, and adds a call that the read-cost list only lets shrink.
+   *Extended the same day by* `2026-12-22-hr-role-counts-in-its-own-companies.md`: the same rule on every other gate and in the
+   lists. `chainStepDeciderTx` is replaced by the shared `adminStandingTx` (core/approvals.ts), which asks the same question.
 
 9. **The approval event of an unseen employee carries no payroll note.** A login may read the events of its own decisions, so
    the leave type sent to Payroll is left out for a stand-in as it is for an outside approver (10420).
@@ -86,9 +88,8 @@ nothing at all unless they also covered the employee's Direct Superior, so HR ha
   approvers and their stand-ins, heads' included, and what that notice opens now exists.
 - **A decision confirmed from the AI Centre's reviewed decision card** (`decideReviewedLeaveTx`). It does not run inside the
   window, for outside approvers or stand-ins, and behaves as before.
-- **The lists.** The person of decision 8 is still offered a request that waits at this company's HR level, and is refused when
-  they decide it. The lists ask the same role question in SQL for every pending request; changing it belongs with the other
-  places that accept an HR Admin role without its company (`assertCanDecide`, `adminCancelLeave`), as separate work.
+- **The lists** still offered the person of decision 8 a request that waits at this company's HR level. Closed by
+  `2026-12-22-hr-role-counts-in-its-own-companies.md`.
 
 ## Consequences
 

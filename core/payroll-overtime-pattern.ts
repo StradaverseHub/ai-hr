@@ -9,7 +9,7 @@ import { appendEvent, actorOf } from '../db/events';
 import {
   assertOvertimeSettlementAvailableTx, reserveOvertimeSettlementTx, readOvertimeCalculationTx,
   readOvertimeSettlementForDayTx, readOvertimeCashSettlementsTx, listCoveredOvertimeDaysTx,
-  readOvertimeCashDefinitionTx, canonicalOvertimePayrollInputTx, attendancePolicyFinancialContract, attendancePolicyStoredPartCount, lockOvertimePayrollBatchContextTx,
+  readOvertimeCashDefinitionTx, canonicalOvertimePayrollInputTx, attendancePolicyFinancialContract, attendancePolicyStoredPartCount, heldOvertimeRemediesTx, lockOvertimePayrollBatchContextTx,
 } from '../packs/attendance/service';
 import { parseRecordedOvertimeEvaluation } from '../lib/overtime-pattern-result';
 import { evaluateOvertimePattern, validateOvertimeInput } from '../lib/overtime-pattern-evaluate';
@@ -29,7 +29,8 @@ import { applyOvertimeCapsDetailed } from './payroll-policy-config';
 import { employedByCompanyDuring, provenCompanyDatesTx } from './employment-company';
 import { payrollExcludedDaysTx } from './payroll-exclusion';
 import { payrollDaysOutsideTenureTx } from './payroll-employment-eligibility';
-import { EXCLUDE_TOIL_BANKED_DAYS, collectableCycleIds, prefillOvertimeFromAttendanceTx, resolveBatchScopeFilter, resolveEmploymentOvertimeWindowTx, type BatchScope } from './payroll';
+import { EXCLUDE_TOIL_BANKED_DAYS, collectableCycleIds, prefillOvertimeFromAttendanceTx, resolveBatchScopeFilter, resolveEmploymentOvertimeWindowTx, resolveEmploymentOvertimeWindowsTx, type BatchScope } from './payroll';
+import { OVERTIME_HELD_SHOWN, clipHeldName, overtimeHeldMessage, type OvertimeHeld } from '../lib/overtime-held';
 
 /** Shared policy configuration precedes a batch lock; source locking remains the transfer
  * owner's employee/source order, and generation/close retain their no-source-lock read path. */
@@ -50,7 +51,8 @@ const SAFE: Record<OvertimePayrollErrorCode,string> = {
 };
 /** `detail` (board 11feba6f): a refusal that names the employee and day it is about; the code, and so every caller's
  * handling, is unchanged. Without it the message is the code's safe sentence, exactly as before. */
-export class OvertimePayrollError extends Error { constructor(readonly code:OvertimePayrollErrorCode,detail?:string){super(detail??SAFE[code]);this.name='OvertimePayrollError';} }
+/** `held` (board cd72cebb): the days an 'unavailable' refusal is about, for a screen that shows them in its own language. */
+export class OvertimePayrollError extends Error { constructor(readonly code:OvertimePayrollErrorCode,detail?:string,readonly held?:OvertimeHeld){super(detail??SAFE[code]);this.name='OvertimePayrollError';} }
 function fail(code:OvertimePayrollErrorCode):never{throw new OvertimePayrollError(code);}
 const round2=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 function uuid(v:string){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))fail('invalid');return v;}
@@ -83,8 +85,30 @@ export async function assertOvertimeCashInsideTenureTx(tx:Tx,p:{lines:readonly {
  throw new OvertimePayrollError('coverage',`Overtime for ${who} on ${first.date} is ${bound}, so it cannot be paid. Remove it from this payroll run.`);
 }
 
-/** All selected formula outcomes exclude legacy payment. Missing source identity is a durable refusal. */
-export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{companyId:string;from:string;to:string;employmentIds?:readonly string[];refuseUnresolved?:boolean;payPeriod?:string}){
+type HeldOvertimeDay={employmentId:string;date:string};
+/** Board cd72cebb (review, item 1) — refuse a run because of held overtime days, naming the employees and dates. Whatever
+ * holds a day (a request waiting for a decision, a plan made under an earlier setting, incomplete facts, any other recorded
+ * refusal), the reader is told whose day it is and, for the days shown, what frees it. The code stays 'unavailable'. Three
+ * statements, whatever the number of days. */
+export async function assertNoHeldOvertimeDaysTx(tx:Tx,ctx:SessionContext,days:readonly HeldOvertimeDay[]){
+ if(!days.length)return;
+ // An employee who has since left this employer can be outside the reader's directory: their code stands in for the name,
+ // and a day with neither is counted in "more".
+ const rows=await tx.execute<{id:string;name:string;code:string|null;date:string}>(sql`
+  select e.id,coalesce(p.full_name,e.employee_code) as name,e.employee_code as code,d.day::text as date
+  from unnest(${`{${days.map(d=>uuid(d.employmentId)).join(',')}}`}::uuid[],${`{${days.map(d=>date(d.date)).join(',')}}`}::date[]) as d(employment_id,day)
+  join employment e on e.id=d.employment_id left join person p on p.id=e.person_id
+  where coalesce(p.full_name,e.employee_code) is not null order by d.day,2,3 limit ${OVERTIME_HELD_SHOWN}`);
+ const remedies=await heldOvertimeRemediesTx(tx,ctx,Array.from(rows,row=>({employmentId:row.id,date:row.date})));
+ const shown=Array.from(rows,row=>{const known=remedies.get(`${row.id}|${row.date}`);return {employeeName:clipHeldName(row.name),employeeCode:row.code,date:row.date,...(known?{remedies:known}:{})};});
+ const held:OvertimeHeld={days:shown,more:days.length-shown.length};
+ throw new OvertimePayrollError('unavailable',overtimeHeldMessage(held),held);
+}
+
+/** All selected formula outcomes exclude legacy payment. Missing source identity is a durable refusal.
+ * `refuseUnresolved` refuses the held days inside each employee's own overtime cut-off, by name; 'collect' returns them in
+ * `held` instead, for a caller that asks in groups and names them all at once (assertNoHeldOvertimeDaysTx). */
+export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{companyId:string;from:string;to:string;employmentIds?:readonly string[];refuseUnresolved?:boolean|'collect';payPeriod?:string}){
  await financial(tx,p.companyId);
  const days=await tx.select({employmentId:attendance.employmentId,date:attendance.attendanceDate,trace:attendance.calcTrace,minutes:attendance.otMinutes,dayType:attendance.dayType,cashEligible:EXCLUDE_TOIL_BANKED_DAYS}).from(attendance).innerJoin(employment,eq(employment.id,attendance.employmentId)).where(and(employedByCompanyDuring(p.companyId,p.from,p.to),gte(attendance.attendanceDate,p.from),lte(attendance.attendanceDate,p.to),p.employmentIds?inArray(attendance.employmentId,[...p.employmentIds]):undefined)).orderBy(asc(attendance.employmentId),asc(attendance.attendanceDate)).limit(50001);
  if(days.length>50000)fail('unavailable');
@@ -93,8 +117,13 @@ export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{
  const keys=new Set(covered.filter(r=>r.companyId===p.companyId).map(r=>r.employmentId+'|'+r.date));
  const unresolved:{employmentId:string;date:string}[]=[];
  for(const day of days){const marker=record(record(day.trace)?.overtimePattern);if(marker?.status==='refused'&&marker.reason==='sourceUnavailable'){keys.add(day.employmentId+'|'+day.date);unresolved.push(day);}}
- if(p.refuseUnresolved&&unresolved.length){for(const day of unresolved){const window=await resolveEmploymentOvertimeWindowTx(tx,{companyId:p.companyId,employmentId:day.employmentId,payPeriod:p.payPeriod??p.to.slice(0,7)});if(day.date>=window.start&&day.date<=window.end)fail('unavailable');}}
- return {keys,days,employmentIds:[...new Set([...covered.filter(r=>r.companyId===p.companyId).map(r=>r.employmentId),...unresolved.map(r=>r.employmentId)])],unresolved};
+ const held:HeldOvertimeDay[]=[];
+ if(p.refuseUnresolved&&unresolved.length){
+  const windows=await resolveEmploymentOvertimeWindowsTx(tx,{companyId:p.companyId,employmentIds:unresolved.map(day=>day.employmentId),payPeriod:p.payPeriod??p.to.slice(0,7)});
+  for(const day of unresolved){const window=windows.get(day.employmentId)!;if(day.date>=window.start&&day.date<=window.end)held.push({employmentId:day.employmentId,date:day.date});}
+  if(p.refuseUnresolved!=='collect')await assertNoHeldOvertimeDaysTx(tx,ctx,held);
+ }
+ return {keys,days,employmentIds:[...new Set([...covered.filter(r=>r.companyId===p.companyId).map(r=>r.employmentId),...unresolved.map(r=>r.employmentId)])],unresolved,held};
 }
 
 export type PayrollOvertimePatternLine={sourceId:string;calculationId:string;formulaBindingId?:string;sourceRevision:number;settlementId:string;employmentId:string;date:string;dayType:'workday'|'rest_day'|'holiday';lineId:string;earningItemId:string;earningItemCode:string;earningItemName:string;treatment:{epf:boolean;socso:boolean;pcb:boolean;hrdf:boolean};floorEvidence:{countryMinimumApplicable:boolean;minimumMinorUnits:string;periodEnd:string};amountMinorUnits:string;payableMinutes:OvertimeExact;
@@ -240,7 +269,13 @@ async function boundPolicyCalculationTx(tx:Tx,ctx:SessionContext,r:CalculationRe
    ||row.lineKey!==expected.line.id||row.componentId!==expected.line.mapping.earningItemId
    ||row.amountMinorUnits!==expected.line.amountMinorUnits||stableJSON(row.evidence)!==stableJSON(expected))fail('unavailable');
  }
- return {kind:'policy' as const,contract,fresh,calculationId:c.id,dayMinutes:null};
+ // 94b2edd0: each date's own pattern says how many minutes one day has, as b6acf424 does for an assigned pattern.
+ const formulas=fresh.policyFormulaInput?.state==='known'?fresh.policyFormulaInput.references:[];
+ const dayMinutes=contract.parts.map(part=>{
+  const own=formulas.find(row=>row.state==='known'&&row.date===part.calendarDate&&row.versionId===part.versionId);
+  return own?.state==='known'?own.definition.dayMinutes??null:null;
+ });
+ return {kind:'policy' as const,contract,fresh,calculationId:c.id,dayMinutes};
 }
 
 /** Cutoff admission follows every positive dated allocation of a validated parent.
@@ -271,7 +306,7 @@ async function pricedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:ty
 }
 async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:typeof payrollBatch.$inferSelect,settlementId:string):Promise<PreparedOvertimeLines>{
  const bound=await boundCalculationTx(tx,ctx,r),calculationId=bound.calculationId;
- type Allocation={sequence:number;date:string;dayType:'workday'|'rest_day'|'holiday';minutes:OvertimeExact;amountMinorUnits:string;lines:OvertimeLine[]};
+ type Allocation={sequence:number;date:string;dayType:'workday'|'rest_day'|'holiday';minutes:OvertimeExact;amountMinorUnits:string;lines:OvertimeLine[];dayMinutes:string|null};
  const allocations:Allocation[]=[];
  const currency=bound.kind==='policy'?bound.contract.currency:bound.evaluation.currency;
  if(bound.kind==='policy'){
@@ -281,13 +316,13 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
    const lines=bound.contract.lines.filter(row=>row.partSequence===sequence).map(row=>row.line);
    allocations.push({sequence,date:part.calendarDate,dayType:part.moneyDay as Allocation['dayType'],
     minutes:{unit:'minutes',numerator:String(minutes),denominator:'1'},
-    amountMinorUnits:lines.reduce((n,line)=>n+BigInt(line.amountMinorUnits),BigInt('0')).toString(),lines});
+    amountMinorUnits:lines.reduce((n,line)=>n+BigInt(line.amountMinorUnits),BigInt('0')).toString(),lines,dayMinutes:bound.dayMinutes[sequence]});
   }
  }else{
   const day=bound.fresh.input.facts.dayType;
   if(day?.state!=='known'||typeof day.value!=='string'||!['workday','rest_day','holiday'].includes(day.value))fail('unavailable');
   allocations.push({sequence:0,date:r.source.attendanceDate,dayType:day.value as Allocation['dayType'],
-   minutes:bound.evaluation.payableMinutes,amountMinorUnits:bound.evaluation.amountMinorUnits,lines:bound.evaluation.lines});
+   minutes:bound.evaluation.payableMinutes,amountMinorUnits:bound.evaluation.amountMinorUnits,lines:bound.evaluation.lines,dayMinutes:bound.dayMinutes});
  }
  if(!allocations.length)fail('unavailable');
  // The parent is indivisible. Every actual payable date must fit this run's existing cut-off
@@ -302,7 +337,7 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
  const components=ids.length?await tx.select().from(payComponent).where(and(inArray(payComponent.id,ids),eq(payComponent.tenantId,ctx.tenantId),isNull(payComponent.archivedAt),isNull(payComponent.pendingInputKind))):[];
  const byId=new Map(components.map(row=>[row.id,row]));
  const quantities:PreparedOvertimeLines['quantities']=new Map();
- for(const line of allLines){const item=byId.get(line.mapping.earningItemId);
+ for(const allocation of allocations)for(const line of allocation.lines){const item=byId.get(line.mapping.earningItemId);
   if(!item||line.mapping.currency!==entity.currency||item.kind!==seed.kind||item.isNonPayable!==seed.isNonPayable
    ||item.includedInEpf!==seed.includedInEpf||item.includedInSocsoEis!==seed.includedInSocsoEis
    ||item.includedInPcb!==seed.includedInPcb||item.includedInHrdfBase!==seed.includedInHrdfBase||item.epfBonus2012
@@ -316,7 +351,7 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
    if(!pricing||!payComponentAppliesToCompany(item,batch.companyId))fail('mapping');
    if(!/^\d{1,78}$/.test(line.quantity.numerator)||!/^[1-9]\d{0,77}$/.test(line.quantity.denominator))fail('unavailable');
    if(pricing.kind==='formula_builder'){const posted=overtimeFormulaPostedQuantity(line.quantity);if(!posted)fail('mapping');quantities.set(settlementId+':'+line.id,{pricing:'formula_builder',...posted});}
-   else{const posted=overtimePostedQuantity(line.quantity,pricing.unit,bound.dayMinutes);if(!posted)fail('mapping');quantities.set(settlementId+':'+line.id,{pricing:'rate',...posted});}
+   else{const posted=overtimePostedQuantity(line.quantity,pricing.unit,allocation.dayMinutes);if(!posted)fail('mapping');quantities.set(settlementId+':'+line.id,{pricing:'rate',...posted});}
   }
  }
  const end=periodEnd(batch.payPeriod),comps=await tx.select().from(compensation)

@@ -44,6 +44,7 @@ import { listPendingTasks } from './approvals-inbox';
 import { createMobileTaskReadFlights } from './mobile-task-read-flight';
 import { isCurrentAssignedApproval } from './assigned-approval-focus';
 import { isApprovalDecisionRefusal } from './approvals';
+import { ClaimOverlapError } from './credit-ot-overlap';
 import { isModuleEnabled } from './entitlements';
 import { MyTeamAuthorizationError, resolveMyTeamScope } from './my-team-scope';
 import { leaveRequestDateBreakdown, listLeaveRequests, listPendingLeaveCancellations, myEmployment } from './read';
@@ -417,7 +418,8 @@ export function decisionRefusal(e: unknown): TaskDecisionRefusal {
   if (e instanceof leave.ToilDisabledError || e instanceof leave.ToilNotEligibleError || e instanceof leave.ToilNoOvertimeError || e instanceof leave.ToilAlreadyAccruedError) return {...refused('decision_refused'),message:publicErrorMessage(e).slice(0,4000)};
   if (e instanceof leave.ReplacementRequestNotPendingError) return refused('already_decided');
   if (e instanceof leave.ReplacementRequestInvalidError) return {...refused('decision_refused'),message:publicErrorMessage(e).slice(0,4000)};
-  const sentence = e instanceof AttendanceWorkflowError || e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError || isLeaveDomainError(e)
+  // cd72cebb: ClaimOverlapError — an auto overtime plan and a Replacement Credit claim of one date cannot both be approved.
+  const sentence = e instanceof AttendanceWorkflowError || e instanceof ClaimOverlapError || e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError || isLeaveDomainError(e)
     || (e instanceof Error && e.constructor === Error && !isDatabaseError(e));
   if (sentence) return { ...refused('decision_refused'), message: publicErrorMessage(e).slice(0, 4000) };
   throw e;

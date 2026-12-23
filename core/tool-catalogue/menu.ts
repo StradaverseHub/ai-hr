@@ -13,7 +13,8 @@
  *               a query, so such a delegate is not offered these tools yet (fail closed);
  *   admin       the administration menus (adminOnly): isAdmin;
  *   module_staff a module's staff row (P3-4), such as Recruitment (/recruitment), shown to the module's administrators and
- *               to whoever the module finds assigned to its work (a job team, an interview, an approval step). The rule
+ *               to whoever the module finds assigned to its work (a job team, an interview, an approval step), or
+ *               On/Off Boarding's registers (/lifecycle/v9, P3-5), shown to whom its module access gives one. The rule
  *               is the pack's, handed over with its contracts (core/tool-contract ToolStaffRow): the session-only part
  *               decides here; the rest is one SQL expression the session joins to its one statement (./caller.ts
  *               step 3). Without that answer (menuOffers, callerToolCandidates) such a tool is hidden: fail closed. A
@@ -109,6 +110,8 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  'leave.team_minimums':'admin',
  // Lifecycle: My onboarding & offboarding, which shows the person's own case and the work assigned to them (P3-1).
  'lifecycle.my_work':'own_record',
+ // Lifecycle: HR's registers, New Joiners and Leavers (/lifecycle/v9), the module's staff row (P3-5).
+ 'lifecycle.open_cases':'module_staff',
  // Performance: My Performance, the person's own goals and check-ins, reached from Performance & Talent (P4-1).
  'performance.own_check_ins':'own_record',
  'performance.own_goals':'own_record',
@@ -186,6 +189,8 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  'leave.team_minimums':'/admin/leave-config/settings',
  // My onboarding & offboarding: the person's own case, and the tasks for other people's cases assigned to them.
  'lifecycle.my_work':'/me/lifecycle',
+ // New Joiners, the On/Off Boarding staff row: the page both registers (New Joiners, Leavers) are views of.
+ 'lifecycle.open_cases':'/lifecycle/v9',
  // Performance & Talent: its row owns My Performance (/me/performance), which shows the person's own goals and check-ins.
  'performance.own_check_ins':'/performance/home',
  'performance.own_goals':'/performance/home',

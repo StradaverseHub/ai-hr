@@ -131,7 +131,7 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
   const loadPreview=(cursor?:string)=>startPreview(async()=>{
     const posted=plannedForPost();if(!posted){setPreviewFailed(t('editor.priorityInvalid'));return;}
     const saved=Boolean(version&&!version.activatedAt&&!dirty);
-    const result=await previewOvertimeEligibilityAction({patternId:detail?.pattern.id,versionId:saved?version!.id:undefined,expectedRevision:saved?version!.revision:undefined,companyIds,plannedEligibility:posted,search:previewSearch||undefined,cursor});
+    const result=await previewOvertimeEligibilityAction({patternId:detail?.pattern.id,versionId:saved?version!.id:undefined,expectedRevision:saved?version!.revision:undefined,companyIds,plannedEligibility:posted,dayTypes:overtimeDayTypes(pattern.eligibility),search:previewSearch||undefined,cursor});
     if(!mounted.current)return;
     if(!result.ok){setPreviewFailed(refusalText(result));return;}
     setPreviewFailed(null);setPreview(previous=>cursor&&previous?{...result.value,rows:[...previous.rows,...result.value.rows]}:result.value);
