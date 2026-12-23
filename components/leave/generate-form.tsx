@@ -202,8 +202,9 @@ export function GenerateForm({
     setOpening((n) => n + 1);
     show('validate', () => resultsRef.current);
   };
+  /** The last step is finished only by the run itself, which opens a fresh page. */
   const isFinished = (key: StepKey) =>
-    been.has(key) && (key === 'employees' ? !nobodyPicked : key === 'validate' ? checked === question : true);
+    key !== 'process' && been.has(key) && (key === 'employees' ? !nobodyPicked : key === 'validate' ? checked === question : true);
 
   const typeName = (id: string) => leaveTypes.find((o) => o.value === id)?.label ?? id;
 
