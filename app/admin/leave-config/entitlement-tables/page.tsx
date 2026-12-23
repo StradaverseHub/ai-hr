@@ -146,7 +146,7 @@ export default async function LeaveConfigEntitlementTablesPage({
     : [];
 
   return (
-    <div className="space-y-6">
+    <div className={screenType ? 'space-y-6 lg:pt-3' : 'space-y-6'}>
       {screenType ? (
         <LeaveTypeScreenHeader type={screenType} current="entitlementTables" />
       ) : (

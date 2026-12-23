@@ -27,8 +27,9 @@ export async function LeaveTypeScreenHeader({
 }) {
   const [tNav, tabs] = await Promise.all([getTranslations('nav'), LeaveConfigMap({ current, leaveTypeId: type.id })]);
   return (
-    <>
-      <div data-page-header data-testid="leave-type-header" className="space-y-2 lg:shrink-0">
+    // One block with its own spacing, so the header and its tabs stand at the same place on all five pages.
+    <div className="space-y-6 lg:shrink-0 lg:space-y-3">
+      <div data-page-header data-testid="leave-type-header" className="space-y-2">
         <Link
           href={LEAVE_TYPE_HREF}
           data-testid="leave-type-back"
@@ -58,6 +59,6 @@ export async function LeaveTypeScreenHeader({
         </div>
       </div>
       {tabs}
-    </>
+    </div>
   );
 }
