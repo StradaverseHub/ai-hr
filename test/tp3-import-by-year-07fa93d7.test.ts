@@ -91,7 +91,7 @@ describe('the file names its form', () => {
       ['C0103', 2027, 'problem', 'otherForm', 'assessmentYear', { year: '2027', current: '2027' }],
     ]);
     await save(checked.id, csv);
-    expect((await forms(people.C0101)).map((form) => form.payload.form)).toEqual(['tp3-2026']);
+    expect((await forms(people.C0101)).map((form) => form.payload?.form)).toEqual(['tp3-2026']);
     expect([await forms(people.C0102), await forms(people.C0103)]).toEqual([[], []]);
   });
 
@@ -117,8 +117,8 @@ describe('a record the previous version stored on the 2026 form', () => {
     ]);
     await save(checked.id, csv);
     expect((await forms(people.C0101)).map((form) => form.payload)).toEqual([{ form: 'tp3-2026', sectionC: { c1: { amount: 100 } }, sectionD: { c7: { amount: 950 } } }]);
-    expect((await forms(people.C0102)).map((form) => form.payload.form)).toEqual(['tp3-2027']);
-    expect((await forms(people.C0103)).map((form) => [form.assessmentYear, form.payload.form])).toEqual([[2026, 'tp3-2026'], [2027, 'tp3-2027']]);
+    expect((await forms(people.C0102)).map((form) => form.payload?.form)).toEqual(['tp3-2027']);
+    expect((await forms(people.C0103)).map((form) => [form.assessmentYear, form.payload?.form])).toEqual([[2026, 'tp3-2026'], [2027, 'tp3-2027']]);
   });
 
   it('is found by the save too, when it appeared after the check', async () => {
@@ -129,7 +129,7 @@ describe('a record the previous version stored on the 2026 form', () => {
     const saved = await save(checked.id, csv);
     expect(saved).toMatchObject({ saved: 0, failed: 1 });
     expect(saved.rows[0]).toMatchObject({ reason: 'replacesOtherForm' });
-    expect((await forms(people.C0101))[0].payload.sectionD).toEqual({ c7: { amount: 950 } });
+    expect((await forms(people.C0101))[0].payload?.sectionD).toEqual({ c7: { amount: 950 } });
   });
 
   it('a step queued before the release names no form: its columns were 2026’s, so 2026 saves and 2027 is refused', async () => {
@@ -139,7 +139,7 @@ describe('a record the previous version stored on the 2026 form', () => {
     const step = (assessmentYear: number) => withTenant(a, (tx) => tp3ImportJobHandler.applyStepTx!(tx, a, job, { payload: {
       rowNum: 2, employeeId: 'C0101', personId: people.C0101,
       input: { assessmentYear, deductionMonth: null, previousEmployers: [], sectionC: { c1: { amount: 5_000 } }, sectionD: { c7: { amount: 800 } }, remarks: null },
-    } } as never));
+    } } as never, new Map()));
     await expect(step(2027)).rejects.toThrow(/^otherForm /);
     await step(2026);
     expect((await forms(people.C0101)).map((form) => form.payload)).toMatchObject([{ form: 'tp3-2026', sectionD: { c7: { amount: 800 } } }]);

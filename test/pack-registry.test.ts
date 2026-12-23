@@ -59,7 +59,7 @@ describe('ADR-0080 D8: pack registry rung-1 wiring', () => {
       expect(figures.taxReliefCategoryCaps).toBeDefined();
       expect(figures.pcbExemptionTables.pcb).toBeDefined();
       expect(figures.pcbExemptionTables.lp).toBeDefined();
-      expect([figures.taxReliefCatalogue.form, figures.tp3Catalogue.form]).toEqual([`tp1-${year}`, `tp3-${year}`]);
+      expect([figures.taxReliefCatalogue.form, figures.tp3Catalogue?.form]).toEqual([`tp1-${year}`, `tp3-${year}`]);
     }
     for (const key of ['pcbExemptionTables', 'taxReliefCatalogue', 'tp3Catalogue']) expect(pack.payroll, key).not.toHaveProperty(key);
     expect(pack.statutory.normalizeIC('900101-01-9999')).toBe('900101019999');

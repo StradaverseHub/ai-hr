@@ -262,12 +262,12 @@ describe('07fa93d7 · a TP3 is checked on its own year’s limits', () => {
 
   it('the figures payroll starts from are the same for a record on either form', () => {
     // C1 30,000 − C3 capped at the year’s RM4,000 = 26,000; D 1,200 in total. Section C has the same lines on both forms.
-    const payload = (form: string) => ({ form, sectionC: { c1: { amount: 30_000 }, c3: { amount: 5_000 }, c5: { amount: 700 } }, sectionD: { c2: { amount: 200 }, c7: { amount: 1_000 } } });
-    for (const form of ['tp3-2026', 'tp3-2027']) expect(deriveAccumulatorSeed(payload(form), 2027), form).toMatchObject({ netRemuneration: 26_000, epfClaimed: 5_000, epfAllowable: 4_000, pcbPaid: 700, lpDeclared: 1_200 });
+    const payload = (form: `tp3-${number}`) => ({ form, sectionC: { c1: { amount: 30_000 }, c3: { amount: 5_000 }, c5: { amount: 700 } }, sectionD: { c2: { amount: 200 }, c7: { amount: 1_000 } } });
+    for (const form of ['tp3-2026', 'tp3-2027'] as const) expect(deriveAccumulatorSeed(payload(form), 2027), form).toMatchObject({ netRemuneration: 26_000, epfClaimed: 5_000, epfAllowable: 4_000, pcbPaid: 700, lpDeclared: 1_200 });
   });
 
   it('knows a record of another form, and whether its Section D holds money', () => {
-    const payload = { form: 'tp3-2026', sectionC: { c1: { amount: 1 } }, sectionD: { c7: { amount: 0 } } };
+    const payload = { form: 'tp3-2026' as const, sectionC: { c1: { amount: 1 } }, sectionD: { c7: { amount: 0 } } };
     expect(tp3OtherForm(payload, 2027)!.form).toBe('tp3-2026');
     expect(tp3OtherForm(payload, 2026)).toBeNull();
     expect(tp3OtherForm(null, 2027)).toBeNull();

@@ -78,7 +78,7 @@ async function hire(name: string, p: { basic?: number; from?: string; category?:
 }
 type Items = Record<string, number | Record<string, number>>;
 const items = (source: Items) => Object.fromEntries(Object.entries(source).map(([code, value]) => [code, typeof value === 'number' ? { amount: value } : { subItems: value }]));
-const claim = (personId: string, assessmentYear: number, deductionMonth: number, source: Items, form = tp1CatalogueFor(assessmentYear).form) =>
+const claim = (personId: string, assessmentYear: number, deductionMonth: number, source: Items, form: string = tp1CatalogueFor(assessmentYear).form) =>
   ({ personId, assessmentYear, deductionMonth, declarationAccepted: true, categories: { form, items: items(source), rebates: {} } });
 async function approved(personId: string, year: number, month: number, source: Items) {
   const { id } = await submitTp1ForPerson(a, claim(personId, year, month, source));
@@ -176,7 +176,7 @@ describe('what the pages post', () => {
 
   it('TP3: another year’s page is refused, and a record on the 2026 form is replaced only when the box is ticked', async () => {
     const e = await hire('Tp3 Post', { from: '2027-01-01' });
-    const old = { form: 'tp3-2026', sectionC: { c1: { amount: 9_000 } }, sectionD: { c7: { amount: 950 } } };
+    const old = { form: 'tp3-2026' as const, sectionC: { c1: { amount: 9_000 } }, sectionD: { c7: { amount: 950 } } };
     await owner.db.insert(schema.employeeTp3).values({ tenantId: b.tenantId, personId: e.personId, assessmentYear: 2027, previousEmployers: [], payload: old });
     const fields = { employmentId: e.employmentId, assessmentYear: '2027', tp3Form: 'tp3-2027', tp3_c_c1_amount: '9000', tp3_d_c4_sub_e: '950', replacesOtherForm: 'no' };
     const stored = async () => (await getTp3ForPersonYear(a, { personId: e.personId, assessmentYear: 2027 }))!.payload;
