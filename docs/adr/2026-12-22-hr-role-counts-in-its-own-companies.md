@@ -1,8 +1,9 @@
 # An HR Admin role counts only in the companies it was given for
 
-Date: 22 December 2026. Status: built on branch `claude/hr-admin-company-scope` for review, on top of
-`claude/leave-stand-in-final-decision`. No migration. Not installed. The owner decided it on 22 December 2026 ("Yes, for
-everyone": stand-ins, and managers who are HR Admin of a different company). This record grants no deployment authority.
+Date: 22 December 2026. Status: built on branch `claude/hr-admin-company-scope`, on main since batch 27b brought in the leave
+approver and stand-in changes it needs (10420, 10430). No migration. Not installed. The owner decided it on 22 December 2026
+("Yes, for everyone": stand-ins, and managers who are HR Admin of a different company). This record grants no deployment
+authority.
 
 ## Context
 
