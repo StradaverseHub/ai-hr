@@ -837,6 +837,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13880,when:1795495010480,tag:'10480_payroll_txn_submission_config'},
  // 22 Dec 2026 (board 6e7d2d2f revision 2 stage 2, 10490, PROVISIONAL) — Transaction Submission check before transfer: two new tables with row security and grants, status transfer_failed and three history actions, payroll_txn_submission.rest_closed_at and three payroll_txn_submission_line columns (NULL), one bulk_job_kind row, one definer and restated guards.
  {idx:13890,when:1795495010490,tag:'10490_payroll_txn_submission_transfer_check'},
+ // 22 Dec 2026 (AI-native P4-3, 10500) — ai_own_team: a customer's own teams, built by a group administrator from AI Centre's loops. Additive.
+ {idx:13900,when:1795495010500,tag:'10500_ai_own_teams'},
+ // 22 Dec 2026 (AI-native P4-4, 10510) — ai_own_team.asks: a team's saved asks (an instruction and read tools), validated jsonb with a lock_timeout. Additive.
+ {idx:13910,when:1795495010510,tag:'10510_ai_own_team_saved_asks'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -986,6 +990,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10470_shift_ot_window_retirement':'5eac0a782b4443db0c3dbfd105480104412f66b59e07c9fa134892ef4468f22d',
  '10480_payroll_txn_submission_config':'5bf58b84228a686fa7ee41f206dddfbe3080458c15b14e9488e4bb9b52c996f5',
  '10490_payroll_txn_submission_transfer_check':'b79fd837253fa9c541a638d0676452717fa0715155e80bd1cffaff4af94f2d81',
+ '10500_ai_own_teams':'6cf845495b0d476f81d386b37aed16b5bd751eeb0563edb5e9e54cd985794805',
+ '10510_ai_own_team_saved_asks':'a224a8f2c63c418321a23c39cd05bcbbb18bf1b65e2124fc356b8615d237596a',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

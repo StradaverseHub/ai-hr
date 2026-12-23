@@ -3065,3 +3065,234 @@ contract, no team, no screen, no migration and no change to the pack catalogue.
   recruitment change. Deciding an offer or a requisition is a hiring outcome, always a person's.
 - The new output fields and the moved transform digest change what the model may be given. The staging re-bind for this
   slice needs the owner's own approval of these fields.
+
+### P3-5 The HR joiner and leaver registers
+
+Owner, 22 December 2026, on the plan page for this slice: "Build as recommended". One new bounded read of the open
+cases on New Joiners and Leavers, offered only to On/Off Boarding's own staff on the registers' row. No change contract,
+no team, no screen, no migration, no definer function and no new database privilege. Staging only.
+
+- **Which data.** New Joiners and Leavers are two views of one page, `/lifecycle/v9`. Joiners are the native onboarding
+  cases (`lc_onboarding_case`); leavers are the V9 offboarding cases (`lc_v9_case`, module `off`). The page's loaders,
+  `v9Workspace` and `onboardingList`, stay untouched and are not wrapped: they read every case the tenant ever had and
+  check signers company by company (P3-4).
+- **The owner, `openLifecycleCases`** (`packs/lifecycle/v9/registers.ts`, exported by the facade). It reads only open
+  cases, as the caller, under row security:
+  - a joiner is open while being prepared, or once submitted while a task is not done or the current equipment
+    requisition is not handed over. That is the active part of `visibleRecentJoiner`, with the same facts rule as
+    `packs/lifecycle/onboarding/navigation-count.ts`. Only a New Joiners page or record reader is listed joiners
+    (`app.onboarding_v9_page_reader()` or `app.onboarding_v9_record_reader()`, asked once per statement), so a person
+    who merely has a task on a joiner's case reads none;
+  - a leaver is open while pending or submitted. Row security (`app.lc_v9_off_access(company)`) already limits leavers to
+    the Offboarding members who administer that company;
+  - both are narrowed to the caller's own companies (`allowedCompaniesTx`), the narrowing the register page applies in
+    `app/lifecycle/v9/read-workspace.ts`. Without it a company-scoped HR administrator who is a joiner page reader would
+    see every company's joiners, because the joiner readers are group-wide;
+  - an HR administrator is narrowed further than that page, to the companies an administrator role covers
+    (`isRoleCovered`, board 3a58ec92). Someone who works at company A, or manages a team there, and is HR administrator
+    of company B only reads none of A's cases. A member of a joiner viewing group holds no administrator role and reads
+    the joiners of their own company, as the page shows them. The tool uses all the caller's companies,
+    not the page's scope cookie.
+
+  Soonest date first (the joiner's start date, the leaver's last working day; no date last), at most fifty, plus a
+  total.
+- **`lifecycle.open_cases`**, audience `visible_scope`, no input:
+
+  | Field | Type | Class |
+  |---|---|---|
+  | `cases` | list | full |
+  | `cases.kind` | enum `joiner`, `leaver` | full |
+  | `cases.stage` | enum `pending`, `submitted` | full |
+  | `cases.date` | date | minimum |
+  | `cases.openTasks` | integer | full |
+  | `cases.overdueTasks` | integer (open tasks due before the HR date) | full |
+  | `cases.itemsNotReturned` | integer (a leaver's items still to return or recorded not returned; 0 for a joiner) | full |
+  | `cases.name` | name | minimum |
+  | `cases.company` | label, sensitive-label screen | minimum |
+  | `more` | boolean | full |
+  | `total` | integer | full |
+
+  The plan named three stages ("pending, submitted, in progress"). A case stores two states while it is open, so
+  `submitted` covers "submitted and in progress". The joiner's date is the one stored on the case. The page also refreshes
+  it from current Personnel through `app.onboarding_current_personnel`, which reads statutory data, so the tool does not.
+- **Never read or sent:** IC and passport numbers, personal email, phone, address, salary, bank details, the leaving
+  type or reason, a cancellation reason, notes, a replaced person's name, the case contact, documents, task and item
+  names, case and requisition numbers, employee numbers and every record id. The statement selects none of them.
+  `test/lifecycle-registers-tool-contract-db.test.ts` stores those values on a joiner's case and proves that none is sent.
+- **Statements.** The read is one read-only transaction (repeatable read), with no lock: the identity statement, then
+  the caller's company list (`allowedCompaniesTx`), then one statement over both registers. That is two statements
+  after the identity statement, not the one the plan asked for. The company list has one owner in `core/read.ts`;
+  copying its SQL would make a second owner, and the per-company `app.is_admin_for` is banned in packs by the read-cost
+  ratchet. A login with no person and no grant reads nothing, after the identity statement only. The statement reads the
+  caller's companies' open leavers through `lc_v9_case_company`, and all their joiner cases through
+  `lc_onboarding_case_tenant_company`, before filtering on the stored state. No index is added. A tenant with very many
+  closed joiner cases pays for scanning them.
+- **The row.** `/lifecycle/v9`, declared as `LIFECYCLE_STAFF_ROW` next to the owner. It equals `V9_NAVIGATION`'s
+  New Joiners row and the `module_staff` entry in `core/tool-catalogue/menu.ts`.
+  - `shown` is never true. No grant alone shows the registers: an administrator also needs a place in On/Off Boarding's
+    access, so the session always asks `presence`.
+  - `presence` is `(app.onboarding_v9_page_reader() or app.lc_v9_off_access()) and (app.is_group_admin() or
+    app.onboarding_v9_checklists() is not null)`. The shell shows New Joiners for V9 access and a page reader, and
+    Leavers for V9 access and `app.lc_v9_off_access()`. For anyone who reads either register, `onboardingNavigation`'s
+    V9 access reduces to "a group administrator, or the V9 configuration exists". Every part is the database function
+    the shell asks.
+
+  The rule now has two forms: the shell's TypeScript in `onboardingNavigation` and this expression. The DB test checks
+  them login by login (a group administrator, a company administrator, a joiner viewer, a bystander, the person with a
+  leaver's task, and the leaver).
+- **Statements per session: unchanged.** Still one statement after the identity statement. Where Lifecycle is active,
+  every login's statement carries one more `staff_<n>` column. It is the two reader functions the shell already runs on
+  every page.
+- **Ask on every page.** `lib/ai/page-menu-area.ts` gains `/lifecycle/v9` as `module_staff`. The transform digest moves.
+  Regenerating `lib/ai/provider-data-source-manifest.ts` and re-binding `ask_page_turn_v1` are left to the release
+  coordinator.
+- **Pending:** a register case's detail and every register change; the asset, IT and requisition registers;
+  resignations and probation; adding the read to a team; and `v9Workspace` and `onboardingList` themselves.
+- The new output fields and the moved transform digest change what the model may be given. The staging re-bind for this
+  slice needs the owner's own approval of these fields.
+
+### P3-6 The Joiners and leavers team, second part
+
+Owner, 22 December 2026: "Build the next slice". The team (P3-3) gains HR's view of the open cases, the read P3-5 added.
+It grants nothing. No new contract, no new output field, no migration, no grant and no change to the pack catalogue.
+
+- Each loop now starts with a Coordinator stage that reads HR's registers (`lifecycle.open_cases`): onboarding with
+  "Review the open joiners" (`reviewOpenJoiners`), offboarding with "Review the open leavers" (`reviewOpenLeavers`). The
+  first part's stages follow in their order, so the loops have twelve stages.
+- The Coordinator still only reads. Its description now says it lists the open cases for On/Off Boarding staff. The
+  catalogue offers `lifecycle.open_cases` only to On/Off Boarding's own staff on the registers' row (P3-5); the Teams page
+  shows the stage to any administrator as a description and reads nothing more for it.
+- `TEAM_KEYS` stays Payroll only. The output fields are P3-5's, unchanged, so this slice needs no re-bind of fields
+  beyond P3-5's.
+- The two stage names and the Coordinator's description are in all six languages.
+- Still pending: a Clerk and any On/Off Boarding change contracts; the asset, IT and requisition registers; resignations
+  and probation; and running the loops.
+
+### P4-3 Customers' own teams
+
+Owner, 22 December 2026 ("Build as recommended"): a customer builds its own teams, only from the loops AI Centre already
+ships. Migration 10500. Saved asks (P4-4) are not in this slice.
+
+- **What a team is (D1).** A name (up to 80 characters), a job (up to 200), at least one of our loops, its people and
+  its autonomy choice. The loops are the eight of the Payroll, Employee service, Compliance and Joiners and leavers teams
+  (`core/teams/definitions.ts`), keyed `<team>.<loop>` (`core/teams/own-team-rules.ts`), each with its own stages. A
+  team adds no stage, tool, contract, agent or grant, so it runs nothing: the Teams page draws its loops' stages as
+  descriptions, with no state. People have the same duties as the Payroll team's (approves, handles exceptions), at most
+  20, each a current login of the tenant; being on a team grants nothing. The choices are Off, Suggest and Ask first; "Do
+  and tell me" is not offered. The choice is kept with the team for when its loops run; today it changes nothing.
+- **One table (D3).** `ai_own_team`, tenant-keyed (`(tenant_id, id)`; its user columns reference `app_user (id,
+  tenant_id)`), with forced row security, grants (`SELECT, INSERT, UPDATE` to the application, nothing to the public
+  role, no delete: a team is archived, never deleted), one partial unique index on the active names, whatever their case,
+  and the 9520 person-only trigger. Its own checks hold the limits again: lengths, a loop list with no blank, and a member
+  list of at most 20 well-formed entries. A group administrator reads every team; anyone else reads only the teams they
+  are on. At most 20 active teams per tenant; the 21st is refused until one is archived.
+- **Who changes them (D4).** Only a current group administrator creates, edits or archives a team. The service
+  (`core/teams/own-teams.ts`) takes the Access configuration lock, rechecks the group-administrator authority in the
+  database, as `core/teams/settings.ts` does, and appends the audit event in the same transaction:
+  `ai-own-team.created`, `ai-own-team.changed` (from and to) and `ai-own-team.archived`. Saving a team unchanged records
+  nothing. Row security refuses anyone else's write past the service, and the person-only trigger an agent's step. The
+  Teams page stays the administrators' page it was; a one-company administrator sees the teams they are on, with no
+  controls.
+- **Off by default (D5).** The server setting `AIHR_OWN_TEAMS_COMPANIES` lists the companies it is shown for, read as
+  `AIHR_ASK_EVERY_PAGE_COMPANIES` is: unset, empty or any malformed entry is off for everyone. A team belongs to the
+  tenant, so it is shown when the caller's current company context holds a listed company. That context is the admin
+  company picker's choice, or every company the caller's role covers when none is picked
+  (`app/control-tower/teams/own-teams-scope.ts`, `adminCompanyContextForPage`). Off, "New team" is not drawn, every
+  action is refused, and stored teams stay as they are, hidden. Staging only until the owner says otherwise.
+- **Read budget.** Off, the page reads nothing more. On, the page reads the teams in one read-only transaction of two
+  statements (the identity statement and one statement for the teams with their people's names, at most 20 teams) and
+  takes no lock; its company context is the frame's cached read. Measured on the 71-company fixture, the page goes
+  from 44 statements in 3 transactions to 47 in 5 with own teams on (the read-budget test has no frame, so it reads the
+  company context itself). Create and edit send 12 statements and archive 11, each in 3 transactions (the session, the
+  company context and the write). The new rules are timed at 71 companies with 20 teams of 20 people
+  (`test/own-teams-10500-timing.test.ts`): about 14 ms (14.24 ms at most, measured on run 51052135324).
+- **Nothing reaches a model.** No model is involved and nothing is sent to any provider. The migration's name puts it in
+  the AI source digest; regenerating the manifests is left to the release coordinator.
+- Still pending: saved asks (P4-4); a team's loops running as that team, with its people and its autonomy choice; and
+  scheduled or agent skills, which need the planner's approval.
+
+### P4-4 Saved asks
+
+Owner, 22 December 2026 (D2, "Build as recommended"): an own team (P4-3) keeps saved asks, and its people run them as
+an Ask turn. Migration 10510. No schedule, agent, planner or new card kind.
+
+- **What a saved ask is.** A short instruction (up to 500 characters, one line, no control or direction characters) and
+  from 1 to 10 read tools of the tool catalogue, chosen by name (`core/teams/saved-ask-rules.ts`: the 34 catalogue
+  entries whose effect is a read; no preview, run or change contract). At most 10 per team. They are kept on the team's
+  own row, in one validated `asks` column of `ai_own_team` (no new table, no definer); the column's check holds the same
+  limits again (an array of at most 10 objects, each with a UUID id, an instruction of 1 to 500 characters with no
+  control character, and 1 to 10 tool names). The migration sets `lock_timeout` to 5 seconds, adds the check `NOT VALID`
+  and validates it in the same file.
+- **Who changes them.** Only a current group administrator adds, edits or removes a saved ask, as a team is changed
+  (`core/teams/own-teams.ts`): the Access configuration lock, the group-administrator recheck in the database, and the
+  audit event in the same transaction: `ai-own-team.ask-added`, `ai-own-team.ask-changed` (from and to) and
+  `ai-own-team.ask-removed`. An unchanged edit records nothing. Row security refuses anyone else's write past the
+  service.
+- **Run.** Anyone on the team, or a group administrator, presses Run on the Teams page. Run is exactly one Ask turn
+  through the approved Ask path (`core/teras-wiring/turn.ts`, `ask_page_turn_v1`, the five fixed tools), as the person
+  who pressed it, in the floating chat's company, with the instruction as the question. The turn's tool session is the
+  person's own menu-scoped catalogue for that company narrowed to the saved ask's tools (`core/tool-catalogue/caller.ts`
+  `only`, opened by `openSavedAskSession` in `core/teras-wiring/fixed-tools.ts`): find, describe and read see nothing
+  else, and describe, read, preview and run answer any other name exactly as they answer a name that exists nowhere. A
+  tool outside the person's menu area is not theirs even when the ask chose it. When none of the chosen tools is open to
+  the person, Run answers "None of this ask's tools are open to you." before admission: no provider call, allowance,
+  accounting or trace. The answer is drawn below the ask as the floating chat draws a reply
+  (`components/ai-centre/conversation-reply.tsx`, with its links). Run stores no chat and learns no gap; its accounting
+  row is the Ask turn's.
+- **Switches.** Run needs `AIHR_OWN_TEAMS_COMPANIES` and `AIHR_ASK_EVERY_PAGE_COMPANIES` both to list the chat's company,
+  and `ask_page_turn_v1` approved. Otherwise Run is not drawn and the action answers "Saved asks cannot be run here yet."
+  inline, never an error page. The writes follow `AIHR_OWN_TEAMS_COMPANIES` alone, as a team's do.
+- **What is sent.** The provider-data contract gains no field, tool or purpose. The instruction travels as a typed
+  question does: the person's message, in the same form and with the same screening, and the first request of a Run is
+  byte-for-byte the first request of the same question typed in the floating chat (the same system text, the same five
+  fixed tools; `test/saved-asks-db.test.ts`). The chosen tools are never declared to the provider. Their catalogue
+  entries (name, effect, purpose, page and input schema) reach it only when the model calls find or describe, and then
+  only those in the narrowed session; a typed question has the person's whole catalogue behind the same calls. Source in
+  the AI digest changed (`turn.ts`, `fixed-tools.ts`, `caller.ts`); regenerating the manifests and re-binding the
+  approvals is left to the release coordinator.
+- **Read budget.** The Teams page reads nothing more while the Ask path lists no company; otherwise it adds the chat
+  company from the frame's cached company context. Run sends no more statements, and opens no more transactions, than the
+  same question typed in the floating chat plus the saved-ask read (one read-only transaction: the identity statement and
+  one select). Measured on run 51069284766 with one read tool call: the typed question 171 statements in 27
+  transactions, Run 173 in 28, the saved-ask read 2 in 1. The saved-ask read takes no lock; Run takes exactly the locks
+  the typed question takes (the Ask turn's own) and no other. Adding, editing and removing a saved ask send 12
+  statements each, in 3 transactions (the session, the company context and the write).
+- Still pending: scheduled or agent-run customer skills, which need the model planner and the owner's separate approval;
+  a team's loops running as that team.
+
+### P4-5 Saved asks for team members
+
+Owner, 22 December 2026: group administrators build saved asks (P4-4) and the team's people run them; "ship, members
+next". A person on an own team now sees their teams' saved asks in the floating chat on every page and presses Run
+there. The Teams page stays the group administrators' surface, unchanged. No migration, contract, field, purpose,
+transform or provider data.
+
+- **Who sees what.** The list holds the saved asks of the active teams whose people include the signed-in person,
+  within their own tenant, teams in name order, at most 20 teams of 10 asks (`core/teams/own-teams.ts`
+  `readMemberSavedAsks`). The database keeps everyone else out: the statement runs under the table's row security
+  (10500 `ai_own_team_read`: the caller's tenant, and a group administrator or a person on the team), and it adds its own
+  condition that the caller is on the team, so a group administrator also lists only the teams they are on. A team with
+  no ask, an archived team and a team the person is not on are not listed. A login of the tenant on no team, and a
+  member of another tenant's team, list nothing of the tenant's, and row security alone returns them no row of it
+  (`test/saved-asks-members-db.test.ts`). No agent session lists anything.
+- **Run.** Run in the chat calls the Teams page's Run (`runSavedAskAction`) as it is: the same company, the same
+  re-read of the ask under row security, the same narrowed tool session and the same Ask turn. Someone not on the team
+  is told "This saved ask was removed, or you are not on its team." with no provider call. The first provider request
+  of a Run from the chat is byte-for-byte the first request of the same question typed in the floating chat (the same
+  system text, the same five fixed tools). The answer is drawn below the ask, as on the Teams page, and is not a chat
+  turn: it is not stored in the chat and is gone when the window closes.
+- **Switches.** Nothing is listed while `AIHR_OWN_TEAMS_COMPANIES` or `AIHR_ASK_EVERY_PAGE_COMPANIES` lists no company
+  or holds a malformed entry, and then nothing is read. Nothing is listed while the two settings do not both list the
+  chat's company or `ask_page_turn_v1` is not approved (the company Run takes, `savedAskRunCompany`). Any failure of the
+  list draws nothing: the chat works as before, with no error, Busy or timeout page.
+- **Read budget.** Opening a page reads nothing more: the list is read when the floating chat opens, once per opening
+  (`components/assistant/chat-saved-asks.tsx`). Measured on run 51082610952: the list sends 8 statements in 3
+  transactions (the session 4 in 1, the chat's company 2 in 1, the member read 2 in 1: the identity statement and one
+  select), with no lock; 0 statements while either setting is off. The member read's plan on the fixture took 0.16 ms to
+  execute. It is bounded by the tenant and the 20-team limit, as the Teams page's own read is. Run from the chat sends
+  what the Teams page's Run sends: the typed question 171 statements in 27 transactions, Run 173 in 28, the saved-ask
+  read 2 in 1. Run takes exactly the locks the typed question takes and no other.
+- **Text.** Two new strings under `aiCentre.teams.asks.chat` in the six AI Centre catalogues: the list's title and its
+  one help line. The tools line, Run, the running state and the refusals are P4-4's.
+- **AI digest.** No file in the AI provider-data source closure changed (`core/teams`, `app/` and `components/` are
+  outside it); the manifests need no regeneration for this slice.
