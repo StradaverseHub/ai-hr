@@ -558,6 +558,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13900,version:'7',when:1795495010500,tag:'10500_ai_own_teams',breakpoints:true},
  // 22 Dec 2026 (AI-native P4-4, 10510) — ai_own_team.asks: a team's saved asks (an instruction and read tools), validated jsonb with a lock_timeout. Additive.
  {idx:13910,version:'7',when:1795495010510,tag:'10510_ai_own_team_saved_asks',breakpoints:true},
+ // 23 Dec 2026 (board 4972accf, 10600) — API Builder stage 1: three permissions held by nobody, eight tables, the secret definers and a job kind. Additive.
+ {idx:14000,version:'7',when:1795495010600,tag:'10600_api_builder',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2408,6 +2410,15 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.guard_shift_ot_window_comparison_rows()',app:false},
    {fn:'app.guard_shift_ot_window_retirement()',app:false},
    {fn:'app.stop_shift_ot_window_comparison()',app:false},
+   // 10600 (board 4972accf): API Builder. The permission's companies, the secret seal/unseal/slots and the in-use answer are the
+   // application's; the two guards are triggers (owner only).
+   {fn:'app.api_builder_company_ids(text)',app:true},
+   {fn:'app.api_builder_companies_guard()',app:false},
+   {fn:'app.api_connection_secret_put(uuid,uuid,text,text)',app:true},
+   {fn:'app.api_connection_secrets(uuid)',app:true},
+   {fn:'app.api_connection_secret_slots(uuid)',app:true},
+   {fn:'app.api_builder_company_in_use(uuid)',app:true},
+   {fn:'app.api_builder_company_delete_guard()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3798,6 +3809,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'overtime_rules_switch':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10500 (AI-native P4-3): a customer's own teams, archived and never deleted.
    'ai_own_team':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   // 10600 (board 4972accf): API Builder. Row security for the application, not forced (the owner-run secret definers and
+   // company guard see every row); no DELETE; the sealed secrets have no application grant at all.
+   'api_connection':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   'api_connection_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'api_connection_secret':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'api_action':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   'api_action_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'api_approval':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   'api_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   'api_run_batch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -4276,6 +4297,27 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"ai_own_team",name:"ai_own_team_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND ((SELECT app.is_group_admin()) OR members @> (SELECT jsonb_build_array(jsonb_build_object('appUserId', app.current_user_id()::text))))",check:null},
    {table:"ai_own_team",name:"ai_own_team_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.is_group_admin()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by_user_id = (SELECT app.current_user_id()) AND changed_by_user_id = (SELECT app.current_user_id())"},
    {table:"ai_own_team",name:"ai_own_team_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.is_group_admin()) AND (SELECT app.principal_snapshot_current()) IS TRUE",check:"tenant_id = (SELECT app.current_tenant_id()) AND changed_by_user_id = (SELECT app.current_user_id())"},
+   // 10600 (board 4972accf): API Builder. A person reaches a connection, action or run only with the permission in every one
+   // of its companies (app.api_builder_company_ids, once per statement); versions, approvals and batches through their parent.
+   {table:"api_connection",name:"api_connection_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_view'))",check:null},
+   {table:"api_connection",name:"api_connection_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by = (SELECT app.current_user_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
+   {table:"api_connection",name:"api_connection_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
+   {table:"api_connection_version",name:"api_connection_version_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_connection c WHERE c.id = api_connection_version.connection_id)",check:null},
+   {table:"api_connection_version",name:"api_connection_version_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by = (SELECT app.current_user_id()) AND EXISTS (SELECT 1 FROM public.api_connection c WHERE c.id = api_connection_version.connection_id AND c.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))"},
+   {table:"api_action",name:"api_action_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_view'))",check:null},
+   {table:"api_action",name:"api_action_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by = (SELECT app.current_user_id()) AND approved_version_id IS NULL AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
+   {table:"api_action",name:"api_action_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND (company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')) OR company_ids <@ (SELECT app.api_builder_company_ids('integration.api_approve')))",check:"tenant_id = (SELECT app.current_tenant_id()) AND (company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')) OR company_ids <@ (SELECT app.api_builder_company_ids('integration.api_approve')))"},
+   {table:"api_action_version",name:"api_action_version_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_action_version.action_id)",check:null},
+   {table:"api_action_version",name:"api_action_version_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by = (SELECT app.current_user_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_action_version.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))) AND EXISTS (SELECT 1 FROM public.api_connection c WHERE c.id = api_action_version.connection_id AND c.archived_at IS NULL AND c.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))"},
+   {table:"api_approval",name:"api_approval_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id)",check:null},
+   {table:"api_approval",name:"api_approval_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND requested_by = (SELECT app.current_user_id()) AND outcome = 'pending' AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))"},
+   {table:"api_approval",name:"api_approval_decide",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND outcome = 'pending'",check:"tenant_id = (SELECT app.current_tenant_id()) AND decided_by = (SELECT app.current_user_id()) AND ( (outcome IN ('approved','rejected') AND requested_by <> (SELECT app.current_user_id()) AND version_author <> (SELECT app.current_user_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_approve')))) OR (outcome = 'withdrawn' AND requested_by = (SELECT app.current_user_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))))"},
+   {table:"api_run",name:"api_run_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_view'))",check:null},
+   {table:"api_run",name:"api_run_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND started_by = (SELECT app.current_user_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
+   {table:"api_run",name:"api_run_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
+   {table:"api_run_batch",name:"api_run_batch_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_run r WHERE r.id = api_run_batch.run_id)",check:null},
+   {table:"api_run_batch",name:"api_run_batch_write",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_run r WHERE r.id = api_run_batch.run_id AND r.started_by = (SELECT app.current_user_id()) AND r.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))"},
+   {table:"api_run_batch",name:"api_run_batch_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_run r WHERE r.id = api_run_batch.run_id AND r.started_by = (SELECT app.current_user_id()) AND r.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))",check:"tenant_id = (SELECT app.current_tenant_id())"},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

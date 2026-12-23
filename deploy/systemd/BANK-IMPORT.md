@@ -111,8 +111,8 @@ worker; include a Profile file and a Qualification file in staging worker accept
 
 ### Lanes (ADR 0181 J1)
 
-Every kind belongs to exactly one lane (`core/bulk-job-lanes.ts`): `payroll`, `tax`, `import`, `export` or
-`default`. A worker started with `AIHR_WORKER_LANE=<lane>` registers only that lane's handlers, so its claim and its
+Every kind belongs to exactly one lane (`core/bulk-job-lanes.ts`): `payroll`, `tax`, `import`, `export`,
+`integration` (API Builder sends to a customer's own receiver, board 4972accf) or `default`. A worker started with `AIHR_WORKER_LANE=<lane>` registers only that lane's handlers, so its claim and its
 heartbeat cover exactly that lane, and a payroll run no longer waits behind an import's units. Only a process that
 serves the default lane runs the Bank, Individual Transaction, reward plan and probation ticks; they stay single-runner
 through their existing advisory locks and `SKIP LOCKED` claims. With `AIHR_WORKER_LANE` unset the worker serves every
@@ -139,7 +139,7 @@ Lanes run as child processes of `aihr-bank-import.service`, not as separate unit
 and every root worker tool (first install, staging update, CI runtime, prepared and published recovery, production)
 stay exactly as they are, and a drain, update or rollback of the unit covers every lane.
 
-- Add `AIHR_WORKER_LANES="payroll,tax,import,export"` (any subset, comma separated, no spaces) to
+- Add `AIHR_WORKER_LANES="payroll,tax,import,export,integration"` (any subset, comma separated, no spaces) to
   `/etc/aihr/import-worker.env` in the installer's format, through the reviewed-key flow
   (`--previous-worker-env-sha256`, below). `AIHR_WORKER_LANES` is a reviewed key (`ENV_KEYS`); the installer refuses
   any other value. Add the same line to `.env.production`, so the deploy budget check counts the lanes.

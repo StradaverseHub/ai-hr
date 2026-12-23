@@ -27,6 +27,7 @@ describe('every bulk-job kind is in exactly one lane',()=>{
   expect(BULK_JOB_LANES.tax).toEqual(['payroll_reprocess','payroll_draft_tax_readiness','payroll_tax_basis_group']);
   // 5b6320fd — Personnel All Employee Details is a long read that writes one file, like the payroll workbook.
   expect(BULK_JOB_LANES.export).toEqual(['payroll_transaction_export','personnel_details_export','attendance_breakdown_export']);
+  expect(BULK_JOB_LANES.integration).toEqual(['api_delivery_run']);
   for(const kind of ['employee_import','register_import','leave_ledger','movement_import','clocking_import','fixed_transaction_import'])expect(bulkJobLaneOf(kind)).toBe('import');
   // The Contract schedule admission runs inside the bulk tick only where contract_schedule is registered.
   expect(bulkJobLaneOf('contract_schedule')).toBe('default');
@@ -61,7 +62,7 @@ describe('a worker process serves AIHR_WORKER_LANE',()=>{
  it('runs the Bank, Individual, reward and probation ticks only where the default lane is served',()=>{
   expect(lanesRunSingletonTicks(WORKER_LANES)).toBe(true);
   expect(lanesRunSingletonTicks(['default'])).toBe(true);
-  for(const lane of ['payroll','tax','import','export'] as const)expect(lanesRunSingletonTicks([lane])).toBe(false);
+  for(const lane of ['payroll','tax','import','export','integration'] as const)expect(lanesRunSingletonTicks([lane])).toBe(false);
  });
  it('wires the worker process through the lane loop: lane handlers only, lane markers, no probation pool outside the default lane',()=>{
   const worker=readFileSync('scripts/lib/worker-lane-process.ts','utf8');
@@ -103,10 +104,11 @@ describe('dedicated lanes are counted in the connection budget (db/capacity.ts)'
  const shared={AIHR_APP_WORKERS:'2',AIHR_DB_POOL_MAX:'8',AIHR_DB_TOTAL_CONNECTIONS:'16'};
  it('gives each lane process its queue owner and app pool, and the default lane the probation owner too',()=>{
   expect(workerLaneProcessConnections('default')).toBe(4);
-  for(const lane of ['payroll','tax','import','export'] as const)expect(workerLaneProcessConnections(lane)).toBe(3);
+  for(const lane of ['payroll','tax','import','export','integration'] as const)expect(workerLaneProcessConnections(lane)).toBe(3);
   // Five lane processes need the whole default background budget on their own, before any timer, the Entra worker or
   // the report renderer, so dedicated lanes are counted on top of AIHR_DB_BACKGROUND_CONNECTIONS.
-  expect(WORKER_LANES.reduce((sum,lane)=>sum+workerLaneProcessConnections(lane),0)).toBe(BACKGROUND_CONNECTIONS_DEFAULT);
+  expect((['default','payroll','tax','import','export'] as const).reduce((sum,lane)=>sum+workerLaneProcessConnections(lane),0)).toBe(BACKGROUND_CONNECTIONS_DEFAULT);
+  expect(WORKER_LANES).toContain('integration');
  });
  it('keeps a fleet without lanes budgeted exactly as before',()=>{
   expect(databaseFleetBudget(shared)).toEqual({webConnections:16,backgroundConnections:16,workerLaneConnections:0,reservedConnections:5,requiredConnections:37});

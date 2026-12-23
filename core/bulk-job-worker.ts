@@ -518,8 +518,9 @@ async function finalizeUnit(connection:postgres.ReservedSql,handler:WorkerHandle
  // What finalize and release trust: the plan and input every unit, every step before the first unit after a step write.
  await verifySealOf(connection,c,'first');
  if(job.kind==='contract_posting_apply')return finalizeContractPostingUnit(connection,c,ctx);
- // XLSX generation scans and compresses the full matching snapshot before publishing any parts.
- if(job.kind==='payroll_transaction_export'){
+ // XLSX generation scans and compresses the full matching snapshot before publishing any parts. An API Builder run's
+ // unit reads every employee once, or sends one batch (a token renewal and one retry after a 401 included) (4972accf).
+ if(job.kind==='payroll_transaction_export'||job.kind==='api_delivery_run'){
   await connection`update bulk_job set lease_expires_at=now()+make_interval(secs=>${PREPARE_LEASE_SECONDS})
    where id=${job.id}::uuid and lease_token=${c.token}::uuid`;
  }
