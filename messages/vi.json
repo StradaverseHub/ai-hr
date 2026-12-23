@@ -18548,7 +18548,7 @@
       "summaryRequestsOn": "Bật, {count, plural, other {# nhân viên}} có thể xin",
       "summaryRequestsOff": "Tắt, nhân viên không thể xin",
       "limits": "Từ {min} đến {max}",
-      "limitsOrder": "Không được nhỏ hơn ngưỡng nửa ngày.",
+      "limitsOrder": "Phải lớn hơn ngưỡng nửa ngày.",
       "requestsSwitch": "Nhân viên có thể xin tín dụng",
       "requestsSwitchHint": "Khi tắt, nhân viên không thấy nút gửi yêu cầu và không thể gửi yêu cầu.",
       "mayAskToday": "Hôm nay {count, number} trong {total, plural, other {# nhân viên}} có thể xin",

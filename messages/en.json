@@ -18548,7 +18548,7 @@
       "summaryRequestsOn": "On, {count, plural, one {# employee may ask} other {# employees may ask}}",
       "summaryRequestsOff": "Off, employees cannot ask",
       "limits": "From {min} to {max}",
-      "limitsOrder": "Cannot be less than the half-day threshold.",
+      "limitsOrder": "Must be more than the half-day threshold.",
       "requestsSwitch": "Employees may ask for a credit",
       "requestsSwitchHint": "When off, employees do not see the request button and cannot send a request.",
       "mayAskToday": "{count, number} of {total, plural, one {# employee} other {# employees}} may ask today",

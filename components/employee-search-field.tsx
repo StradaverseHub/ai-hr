@@ -56,8 +56,8 @@ import { EMPLOYEE_SEARCH_RESULT_CAP, matchEmployees } from '@/lib/employee-searc
  * components, and a function crossing that boundary is a 500 on every request that tsc, `next build` and
  * the whole suite stay green through (r123). There is deliberately no `onChange` here to tempt anyone.
  *
- * LABELS ARRIVE PRE-TRANSLATED, the way `CollapsibleEmployeePanel` and `ReplacementEligibilityPicker`
- * take theirs: the caller does the literal `t('…')` lookup so the i18n coverage guard can still see the
+ * LABELS ARRIVE PRE-TRANSLATED, the way `CollapsibleEmployeePanel`
+ * takes its own: the caller does the literal `t('…')` lookup so the i18n coverage guard can still see the
  * key on the page that owns it, and this file needs no namespace of its own.
  */
 

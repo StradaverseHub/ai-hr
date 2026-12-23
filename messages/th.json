@@ -18548,7 +18548,7 @@
       "summaryRequestsOn": "เปิด, {count, plural, other {พนักงาน # คน}}ขอได้",
       "summaryRequestsOff": "ปิด พนักงานขอไม่ได้",
       "limits": "ตั้งแต่ {min} ถึง {max}",
-      "limitsOrder": "ต้องไม่น้อยกว่าเกณฑ์ครึ่งวัน",
+      "limitsOrder": "ต้องมากกว่าเกณฑ์ครึ่งวัน",
       "requestsSwitch": "พนักงานขอเครดิตได้",
       "requestsSwitchHint": "เมื่อปิด พนักงานจะไม่เห็นปุ่มส่งคำขอและส่งคำขอไม่ได้",
       "mayAskToday": "วันนี้พนักงาน {count, number} จาก {total, plural, other {# คน}}ขอได้",

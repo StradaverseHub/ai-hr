@@ -18548,7 +18548,7 @@
       "summaryRequestsOn": "已开启，{count, plural, other {# 名员工}}可申请",
       "summaryRequestsOff": "已关闭，员工不能申请",
       "limits": "{min} 至 {max}",
-      "limitsOrder": "不能小于半天阈值。",
+      "limitsOrder": "必须大于半天阈值。",
       "requestsSwitch": "员工可以申请额度",
       "requestsSwitchHint": "关闭时，员工看不到申请按钮，也不能提交申请。",
       "mayAskToday": "今天 {total, plural, other {# 名员工}}中有 {count, number} 名可申请",

@@ -18548,7 +18548,7 @@
       "summaryRequestsOn": "Dihidupkan, {count, plural, other {# pekerja}} boleh memohon",
       "summaryRequestsOff": "Dimatikan, pekerja tidak boleh memohon",
       "limits": "Dari {min} hingga {max}",
-      "limitsOrder": "Tidak boleh kurang daripada ambang separuh hari.",
+      "limitsOrder": "Mesti lebih daripada ambang separuh hari.",
       "requestsSwitch": "Pekerja boleh memohon kredit",
       "requestsSwitchHint": "Apabila dimatikan, pekerja tidak melihat butang permohonan dan tidak boleh menghantar permohonan.",
       "mayAskToday": "{count, number} daripada {total, plural, other {# pekerja}} boleh memohon hari ini",

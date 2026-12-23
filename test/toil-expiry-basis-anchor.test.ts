@@ -15,6 +15,7 @@ import {
   ToilNotEligibleError,
   TOIL_EXPIRY_BASES,
 } from '../core/toil';
+import { readReplacementCreditDraft } from '../lib/replacement-credit-settings';
 
 const days = (n: number) => ({ expiryUnit: 'days' as const, expiryDays: n, expiryMonths: 3 });
 const months = (n: number) => ({ expiryUnit: 'months' as const, expiryDays: 90, expiryMonths: n });
@@ -143,18 +144,21 @@ describe('the configuration form, the save action and the messages', () => {
     'expiryHint', 'footnote',
   ];
 
-  it('the drop-down posts the three choices, shows a one-line hint per choice and one short note', () => {
-    const src = read('app/admin/leave-config/leave-credit/rules-tab.tsx');
-    expect(src).toContain('name="expiryBasis" defaultValue={p.expiryBasis}');
-    for (const v of TOIL_EXPIRY_BASES) expect(src).toContain(`<option value="${v}">`);
+  it('the drop-down offers the three choices, shows a one-line hint per choice and one short note', () => {
+    // cc6006e7: the Credit Expiry section of the page (what it draws and sends is driven in
+    // test/replacement-credit-configuration-cc6006e7.dom.test.tsx).
+    const src = read('app/admin/leave-config/leave-credit/rules/configuration.tsx');
+    expect(src).toContain("select('expiryBasis', tf('expiryBasis'), [");
+    for (const v of TOIL_EXPIRY_BASES) expect(src).toContain(`['${v}', tf('expiryBasis`);
     for (const k of ['expiryBasisApprovalHint', 'expiryBasisWorkedHint', 'expiryBasisAppliedHint', 'expiryHint'])
-      expect(src).toContain(`tr('${k}')`);
+      expect(src).toContain(`tf('${k}')`);
     // 75bdb706 — the shorter-life warning and the "counted from" sentence became the one note, `expiryHint`.
     expect(src).not.toContain('expiryBasisWarning');
   });
 
-  it('the action reads the basis by presence, so a form without it keeps the stored basis', () => {
-    expect(read('app/admin/actions.ts')).toContain("expiryBasis: fd.has('expiryBasis') ? (String(fd.get('expiryBasis')) as ToilExpiryBasis) : undefined,");
+  it('a save that names no basis is refused by the page\'s reader, and a caller that omits it keeps the stored basis', () => {
+    const empty = readReplacementCreditDraft({});
+    expect(empty.ok ? [] : empty.problems).toContainEqual({ field: 'expiryBasis', code: 'choice' });
     expect(read('core/toil.ts')).toContain('...(p.expiryBasis !== undefined ? { expiryBasis: p.expiryBasis } : {}),');
   });
 

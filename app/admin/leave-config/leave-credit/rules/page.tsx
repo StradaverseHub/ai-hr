@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { requireAdmin, requireModule } from '@/lib/authz';
 import { getScopeIds } from '@/lib/scope';
+import { resolveCompanyFilter } from '@/lib/company-filter';
 import { adminCompanies, listDepartments, listJobGrades } from '@/core/read';
 import { listBusinessUnits, listPositions } from '@/core/admin';
 import { listAllProfileOptions } from '@/core/profile-options';
@@ -57,7 +58,8 @@ export default async function ReplacementCreditConfigurationPage({ searchParams 
   const managed = await adminCompanies(s);
   const scopeIds = await getScopeIds(managed.map((c) => c.id));
   const companies = managed.filter((c) => scopeIds.includes(c.id));
-  const company = companies.find((c) => c.id === asked) ?? companies[0];
+  const chosen = resolveCompanyFilter(asked, companies.map((c) => c.id));
+  const company = companies.find((c) => c.id === chosen);
   if (!company) {
     const tr = await getTranslations('admin.replacementLeave');
     return (
