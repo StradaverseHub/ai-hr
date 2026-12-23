@@ -62,10 +62,13 @@ function installRects() {
     return out;
   };
 }
-/** After two drawn frames and the end of every animation that ends. */
-async function positions(page: Page, watch: Watch): Promise<Rects> {
+/** Two drawn frames and the end of every animation that ends. */
+async function atRest(page: Page) {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+}
+async function positions(page: Page, watch: Watch): Promise<Rects> {
+  await atRest(page);
   return page.evaluate((w) => (window as unknown as Watched).__rects(w), watch);
 }
 /** What is still there and moved or changed size by more than half a pixel. */
@@ -171,7 +174,10 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     page.on('pageerror', (e) => browserErrors.push(String(e).slice(0, 400)));
     return { context, cookie, page };
   };
-  const shot = (page: Page, name: string, fullPage = false) => page.screenshot({ path: join(evidence, `864b2f2d-${name}.png`), fullPage, caret: 'initial' });
+  const shot = async (page: Page, name: string, fullPage = false) => {
+    await atRest(page); // A drawer is photographed where it stops.
+    await page.screenshot({ path: join(evidence, `864b2f2d-${name}.png`), fullPage, caret: 'initial' });
+  };
   const open = async (page: Page, path: string) => {
     expect((await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status(), path).toBe(200);
     // Every island is running before anything is pressed.
@@ -250,6 +256,8 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
       for (const dark of [false, true]) {
         const where = `${theme} ${dark ? 'dark' : 'light'}`;
         await page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark);
+        // Every button of a row is in view without scrolling the list sideways.
+        checks[`list at 1440 px, ${where}`] = await page.getByTestId('adjustment-list').evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth);
         const button = viewButton(page, target.id);
         await centre(button);
         movements[`${where}: open the details`] = await movement(page, async () => { await button.click(); await loaded(page); }, BEHIND);
