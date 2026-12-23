@@ -14106,7 +14106,7 @@
         "deleteConfirm": "Delete group",
         "deleteRefusedTitle": "{name} cannot be deleted",
         "deleteInUse": "{count, plural, one {# pending or approved application counts} other {# pending or approved applications count}} towards this shared allowance, this year or later. Deleting the group would remove the limit {count, plural, one {it was} other {they were}} checked against.",
-        "deleteOtherCompanies": "This group covers every company, and you manage only some of them. Ask an administrator of all companies to delete it.",
+        "deleteOtherCompanies": "This group covers every [[legalEntity.oneLower]], and you manage only some of them. Ask an administrator of all [[legalEntity.otherLower]] to delete it.",
         "createTitle": "Create Shared Leave Group",
         "editTitle": "Edit {name}",
         "back": "Back to Shared Leave Groups",

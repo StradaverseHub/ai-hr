@@ -14106,7 +14106,7 @@
         "deleteConfirm": "Xóa nhóm",
         "deleteRefusedTitle": "Không thể xóa {name}",
         "deleteInUse": "{count, plural, other {# đơn đang chờ duyệt hoặc đã duyệt}} được tính vào hạn mức dùng chung này, trong năm nay hoặc sau đó. Xóa nhóm sẽ bỏ giới hạn đã dùng để kiểm tra các đơn đó.",
-        "deleteOtherCompanies": "Nhóm này áp dụng cho mọi công ty, còn bạn chỉ quản lý một số công ty. Hãy nhờ quản trị viên của tất cả công ty xóa nhóm.",
+        "deleteOtherCompanies": "Nhóm này áp dụng cho mọi [[legalEntity.oneLower]], còn bạn chỉ quản lý một số [[legalEntity.oneLower]]. Hãy nhờ quản trị viên của tất cả [[legalEntity.otherLower]] xóa nhóm.",
         "createTitle": "Tạo nhóm nghỉ phép dùng chung",
         "editTitle": "Sửa {name}",
         "back": "Quay lại Nhóm nghỉ phép dùng chung",

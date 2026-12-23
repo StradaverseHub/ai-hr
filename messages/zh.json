@@ -14106,7 +14106,7 @@
         "deleteConfirm": "删除组",
         "deleteRefusedTitle": "无法删除 {name}",
         "deleteInUse": "今年或以后有 {count, plural, other {# 份待审批或已批准的申请}}计入此共享额度。删除该组会移除这些申请所依据的上限。",
-        "deleteOtherCompanies": "此组适用于所有公司，而您只管理其中一部分。请由管理所有公司的管理员删除。",
+        "deleteOtherCompanies": "此组适用于所有[[legalEntity.otherLower]]，而您只管理其中一部分。请由管理所有[[legalEntity.otherLower]]的管理员删除。",
         "createTitle": "创建共享休假组",
         "editTitle": "编辑 {name}",
         "back": "返回共享休假组",

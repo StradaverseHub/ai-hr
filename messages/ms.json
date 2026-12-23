@@ -14106,7 +14106,7 @@
         "deleteConfirm": "Padam kumpulan",
         "deleteRefusedTitle": "{name} tidak boleh dipadam",
         "deleteInUse": "{count, plural, other {# permohonan yang belum diputuskan atau telah diluluskan}} dikira dalam peruntukan dikongsi ini, tahun ini atau selepasnya. Memadam kumpulan ini akan membuang had yang digunakan untuk menyemak permohonan itu.",
-        "deleteOtherCompanies": "Kumpulan ini meliputi semua syarikat, dan anda hanya mengurus sebahagian daripadanya. Minta pentadbir semua syarikat untuk memadamnya.",
+        "deleteOtherCompanies": "Kumpulan ini meliputi semua [[legalEntity.otherLower]], dan anda hanya mengurus sebahagian daripadanya. Minta pentadbir semua [[legalEntity.otherLower]] untuk memadamnya.",
         "createTitle": "Cipta Kumpulan Cuti Dikongsi",
         "editTitle": "Sunting {name}",
         "back": "Kembali ke Kumpulan Cuti Dikongsi",
