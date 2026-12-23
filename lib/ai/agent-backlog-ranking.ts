@@ -30,6 +30,7 @@ export const BACKLOG_PROCESS_LINKS: Readonly<Record<string, readonly ProcessId[]
   'app/me/actions.ts#myPreviewLeaveDeduction': ['leave'],
   'app/me/actions.ts#myRequestLeaveCancellation': ['leave'],
   'app/me/actions.ts#myRequestProfileChange': ['profile_change'],
+  'app/me/actions.ts#myWithdrawOvertimeApplication': ['attendance_correction'],
   'app/me/actions.ts#myWithdrawOvertimePlan': ['attendance_correction'],
   'app/lifecycle/actions.ts#createOnboardingAction': ['onboarding'],
   'app/lifecycle/actions.ts#createOffboardingAction': ['offboarding'],

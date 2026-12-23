@@ -88,7 +88,7 @@ describe('A · one calendar on Self Overtime, and one application form at both a
     expect(LIST).toContain('dayHrefBase={LIST_PATH}');
     expect(LIST).toContain('dayHrefSuffix={`&apply=1&view=calendar&month=${month}`}');
     // The old address keeps its parameters: a chat card's window, a chosen employee, a refusal.
-    expect(APPLY_PAGE).toContain('asked={{ date: sp.date, start: sp.start, end: sp.end }}');
+    expect(APPLY_PAGE).toContain('asked={{ date: sp.date, dateTo: sp.dateTo, start: sp.start, end: sp.end }}');
     expect(APPLY_PAGE).toContain("attendanceOnBehalfSubject(s, 'request', sp.onBehalfOf)");
     expect(APPLY_PAGE).toContain('<ErrorBanner message={sp.error} />');
   });

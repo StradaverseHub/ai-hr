@@ -4693,24 +4693,30 @@ export async function addAttendanceCorrectionAttachment(
 /** Supporting file for the download route. RLS admits existing employment visibility or a live
  *  exact v2/v3 request assignment; the latter never grants file writes or general Personnel visibility. */
 export function getAttendanceCorrectionAttachment(ctx: SessionContext, correctionId: string) {
+  const file = {
+    content: attendanceCorrectionAttachment.content,
+    fileName: attendanceCorrectionAttachment.fileName,
+    mimeType: attendanceCorrectionAttachment.mimeType,
+  };
   return withTenant(ctx, async (tx) => {
-    const [row] = await tx
-      .select({
-        content: attendanceCorrectionAttachment.content,
-        fileName: attendanceCorrectionAttachment.fileName,
-        mimeType: attendanceCorrectionAttachment.mimeType,
-      })
+    const [own] = await tx
+      .select(file)
       .from(attendanceCorrectionAttachment)
-      // 9f7e15ef: the one file of an application for several dates opens from each date the reader may see. The request
-      // below is read under its own RLS, so an application id is found only through a visible date.
-      .where(or(
-        eq(attendanceCorrectionAttachment.attendanceCorrectionId, correctionId),
-        inArray(attendanceCorrectionAttachment.overtimeApplicationId, tx.select({ id: attendanceCorrection.overtimeApplicationId })
-          .from(attendanceCorrection).where(and(eq(attendanceCorrection.id, correctionId), isNotNull(attendanceCorrection.overtimeApplicationId)))),
-      ))
+      .where(eq(attendanceCorrectionAttachment.attendanceCorrectionId, correctionId))
       .orderBy(desc(attendanceCorrectionAttachment.createdAt))
       .limit(1);
-    return row ?? null;
+    if (own) return own;
+    // 9f7e15ef: the one file of an application for several dates opens from each date the reader may see. The request is
+    // read under its own RLS, so an application is found only through a visible date. Asked by itself: with one OR over both
+    // questions the database reads every file and runs the access rule on each.
+    const [shared] = await tx
+      .select(file)
+      .from(attendanceCorrection)
+      .innerJoin(attendanceCorrectionAttachment, eq(attendanceCorrectionAttachment.overtimeApplicationId, attendanceCorrection.overtimeApplicationId))
+      .where(eq(attendanceCorrection.id, correctionId))
+      .orderBy(desc(attendanceCorrectionAttachment.createdAt))
+      .limit(1);
+    return shared ?? null;
   });
 }
 
@@ -5753,9 +5759,10 @@ export function listAttendanceCorrections(
         approvedOtMinutes: attendanceCorrection.approvedOtMinutes,
         otApprovalMethod: attendanceCorrection.otApprovalMethod,
         // The file stays behind the same RLS boundary; this list reads presence, never bytes.
-        // 9f7e15ef: an application for several dates keeps its one file on one of them.
+        // 9f7e15ef: an application for several dates keeps its one file on one of them. LIMIT 1 rather than EXISTS: it is
+        // looked up for each row shown, never answered by reading every file first.
         hasAttachment: sql<boolean>`(exists (select 1 from ${attendanceCorrectionAttachment} where ${attendanceCorrectionAttachment.attendanceCorrectionId} = ${attendanceCorrection.id})
-          or (${attendanceCorrection.overtimeApplicationId} is not null and exists (select 1 from ${attendanceCorrectionAttachment} where ${attendanceCorrectionAttachment.overtimeApplicationId} = ${attendanceCorrection.overtimeApplicationId})))`,
+          or coalesce((select true from ${attendanceCorrectionAttachment} where ${attendanceCorrectionAttachment.overtimeApplicationId} = ${attendanceCorrection.overtimeApplicationId} limit 1), false))`,
         /** 9f7e15ef: the application this date was filed in with others; null for an application of its own. */
         overtimeApplicationId: attendanceCorrection.overtimeApplicationId,
         reason: attendanceCorrection.reason,

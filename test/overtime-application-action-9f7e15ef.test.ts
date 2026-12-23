@@ -29,10 +29,10 @@ import {formatDmy} from '../lib/date-display';
 import {assignShift} from '../core/roster';
 import {overtimeApplicationPreview} from '../packs/attendance/service';
 
-/** Statements the withdrawal of three dates may send (the CI measurement), and what one more date adds. */
-const WITHDRAW_BUDGET={statements:120,transactions:9};
-/** What one more date adds to a submission: its own row, its own route and their checks. */
-const SUBMIT_STATEMENTS_PER_DATE=8;
+/** The withdrawal of three dates (measured on CI, run 51370891817): one transaction for the dates and one for each of them. */
+const WITHDRAW_BUDGET={statements:43,transactions:5};
+/** What one more date adds to a submission: its own row, its own route and their checks (the same run). */
+const SUBMIT_STATEMENTS_PER_DATE=6;
 
 let b:Base,me:Actor,kit:Awaited<ReturnType<typeof shifts>>;
 beforeAll(migrateTestDb);afterAll(closeAll);

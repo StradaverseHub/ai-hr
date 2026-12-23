@@ -45,7 +45,8 @@ beforeAll(async()=>{
 afterAll(closeAll);
 
 async function timed(label:string,statements:readonly Captured[],read:RegExp){
- const reads=(await explainStatements(statements)).filter(row=>read.test(row.sql));
+ // The whole statement is matched; the explained row carries only its first characters.
+ const reads=(await explainStatements(statements)).filter(row=>read.test(statements[row.ordinal-1].sql));
  expect(reads.length,label+': the statement timed').toBeGreaterThan(0);
  for(const row of reads){
   console.log('POLICY_TIMING_10620 '+JSON.stringify({label,executionMs:row.executionMs,planningMs:row.planningMs,hotspots:row.hotspots.slice(0,4)}));

@@ -36,6 +36,15 @@ async function twoLevels(first:Partial<AttendanceV4Level>={}){
  await saveAttendanceWorkflow(adminCtx(b),overtimeWorkflow(b,[me],[level([superior(1)],first),level([named(hr)])]));
  return{kit,me,boss,hr,stranger};
 }
+/** One request whose second level is given to somebody else. */
+async function secondApproverOf(correctionId:string,to:Actor){
+ const request=await workflowRequestOf(correctionId),previous=request.stages[1].approvers[0];
+ await owner.client.begin(async tx=>{
+  await tx`set local session_replication_role = replica`;
+  await tx`insert into attendance_workflow_participant_reassignment(tenant_id,request_id,stage_index,participant_slot,previous_assigned,assigned,reason,actual_user_id,actual_person_id,actual_actor_name)
+   values(${b.tenantId}::uuid,${request.id}::uuid,1,'1:0',${tx.json(previous as never)},${tx.json({...previous,employmentId:to.employmentId,personId:to.personId,userId:to.userId,name:to.name} as never)},'Fictional change of approver',${b.adminUserId}::uuid,${to.personId}::uuid,'Fictional administrator')`;
+ });
+}
 const decide=(who:Actor,correctionId:string,stage:number,decision:'approved'|'rejected'='approved')=>decideAttendanceCorrection(who.ctx,{correctionId,decision,expectedStageIndex:stage,expectedParticipantSlot:`${stage}:0`,...(decision==='rejected'?{rejectReason:'Fictional rejection'}:{})});
 /** What the approvals page builds its cards from. */
 const queue=async(who:Actor)=>overtimeApplicationGroups(await listAttendanceCorrections(who.ctx,{status:'pending'}));
@@ -83,10 +92,13 @@ describe('who learns what',()=>{
  },60_000);
 
  it('an approver outside the reporting line, reached by one date only, sees that date and nothing of the others',async()=>{
-  const kit=await shifts(b),me=await worker(b,'Fictional applicant',kit.day.id),boss=await actor(b,'Fictional superior',{role:'manager'}),head=await actor(b,'Fictional department head'),hr=await actor(b,'Fictional last HR',{role:'hr_admin'});
+  const kit=await shifts(b),me=await worker(b,'Fictional applicant',kit.day.id),boss=await actor(b,'Fictional superior',{role:'manager'}),head=await actor(b,'Fictional department head'),other=await actor(b,'Fictional other head');
   await reports(b,me,boss);
-  await saveAttendanceWorkflow(adminCtx(b),overtimeWorkflow(b,[me],[level([superior(1)]),level([named(head)]),level([named(hr)])]));
+  await saveAttendanceWorkflow(adminCtx(b),overtimeWorkflow(b,[me],[level([superior(1)]),level([named(other)])]));
   const dates=[day(10),day(11),day(12)],{applicationId,correctionIds}=await applied(me,dates[0],dates[2],dates,{attachment:PDF});
+  // Every date starts on the same route, and a person named on it may read them all from the start. Here one date has another
+  // second approver than the rest, the only way its readers can differ.
+  await secondApproverOf(correctionIds[1],head);
   await decide(boss,correctionIds[1],0);
   const rows=await listAttendanceCorrections(head.ctx,{status:'pending'}),mine=rows.filter(row=>row.canDecide);
   expect(datesOf(mine)).toEqual([dates[1]]);

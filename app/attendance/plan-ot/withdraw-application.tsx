@@ -5,7 +5,7 @@ import { Button } from '@/components/ui';
 import { formatDmy } from '@/lib/date-display';
 
 /** The first row, on this page of the list, of every application with more than one date left to withdraw. */
-export function withdrawableTogether<P extends { id: string; overtimeApplicationId: string | null }>(plans: readonly P[], canWithdraw: (plan: P) => boolean): Set<string> {
+export function withdrawableTogether<P extends { id: string; overtimeApplicationId?: string | null }>(plans: readonly P[], canWithdraw: (plan: P) => boolean): Set<string> {
   const byApplication = new Map<string, string[]>();
   for (const plan of plans) if (plan.overtimeApplicationId && canWithdraw(plan)) {
     byApplication.set(plan.overtimeApplicationId, [...(byApplication.get(plan.overtimeApplicationId) ?? []), plan.id]);
