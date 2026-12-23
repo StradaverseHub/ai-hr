@@ -66,11 +66,11 @@ describe('e51a0471 · 120 hours with a maximum of 104',()=>{
   // The recorded attendance, its calculations and the setting are exactly what they were.
   const after=await attendanceAndPayDigest();
   for(const table of Object.keys(before).filter(name=>name!=='payslip'&&name!=='payroll_batch'))expect(after[table],table).toBe(before[table]);
-  // The day that crosses: 15 minutes before the shift and 5 h 45 m after it. The second is posted as 1 h 45 m and 4 hours, and both
-  // keep the recorded line whole as their evidence.
+  // The day that crosses: 15 minutes before the shift, paid as recorded, and 5 h 45 m after it. The second is posted as 1 h 45 m and
+  // 4 hours, and both keep the recorded line whole as their evidence.
   const cash=await withTenant(ctx,tx=>readPayrollOvertimePatternCashTx(tx,ctx,{batchId:run}));
   const crossing=cash.lines.filter(line=>line.date===period.on(12));
-  expect(crossing.map(line=>[line.earningItemCode,line.monthlyLimit?.part,line.payableMinutes.numerator+'/'+line.payableMinutes.denominator,line.amountMinorUnits])).toEqual([['OTN','within','15/1','1000'],['OTN','within','105/1','7000'],['OTX','above','240/1','10000']]);
+  expect(crossing.map(line=>[line.earningItemCode,line.monthlyLimit?.part,line.payableMinutes.numerator+'/'+line.payableMinutes.denominator,line.amountMinorUnits])).toEqual([['OTN',undefined,'15/1','1000'],['OTN','within','105/1','7000'],['OTX','above','240/1','10000']]);
   expect(crossing[2].evidence).toEqual(crossing[1].evidence);expect(new Set(crossing.map(line=>line.calculationId)).size).toBe(1);
 
   // Reset and worked out a second time, an open run gives the same payslip; then it closes.

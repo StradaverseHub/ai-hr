@@ -6,7 +6,7 @@ import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {setPayrollConfig} from '../core/payroll-config';
-import {setEmploymentScheduleGroup} from '../core/roster';
+import {assignDefaultShift} from '../core/roster';
 import {addCalendarDays} from '../lib/hr-date-calendar';
 import {overtimeLimitHoursText,overtimeLimitRefusalOf,payslipOvertimeMonthlyLimit,type OvertimeMonthlyLimitEvidence} from '../lib/overtime-monthly-limit';
 import {closeBatch,generatePayslips,readPayrollOvertimePatternCashTx} from '../packs/payroll/service';
@@ -47,9 +47,11 @@ describe('e51a0471 · the rule of a period is the one in force on its first day'
   const run=await openRun(ctx,b.companyId,period.period);
   for(const id of [kept,open])await workAndSend(f,run,id,[[period.on(0),240],[period.on(8),240]]);
   await workAndSend(f,run,joiner,[[period.on(8),240]]);
-  // One leaves the limited group after the first day; the other enters it.
-  await overtimeDay(f,moved,period.on(0),240);await setEmploymentScheduleGroup(ctx,{employmentId:moved,attendanceRuleId:late});await overtimeDay(f,moved,period.on(8),240);await sendDays(ctx,run,moved,[period.on(0),period.on(8)]);
-  await overtimeDay(f,entered,period.on(0),240);await setEmploymentScheduleGroup(ctx,{employmentId:entered,attendanceRuleId:steady});await overtimeDay(f,entered,period.on(8),240);await sendDays(ctx,run,entered,[period.on(0),period.on(8)]);
+  // After the first day one leaves the limited group and the other enters it: they swap shifts, and the group comes with the shift.
+  await workAndSend(f,run,moved,[[period.on(0),240]]);await workAndSend(f,run,entered,[[period.on(0),240]]);
+  const shiftOf=async(id:string)=>(await owner.db.select({shiftId:s.employment.defaultShiftId}).from(s.employment).where(eq(s.employment.id,id)))[0].shiftId,[from,to]=[await shiftOf(moved),await shiftOf(entered)];
+  await assignDefaultShift(ctx,{employmentId:moved,shiftId:to});await assignDefaultShift(ctx,{employmentId:entered,shiftId:from});
+  await workAndSend(f,run,moved,[[period.on(8),240]]);await workAndSend(f,run,entered,[[period.on(8),240]]);
 
   const found=await splits(run);
   // 8 hours each. Kept and moved: the 6 hours of the first day. Open and entered: no limit until the next period.
@@ -131,6 +133,7 @@ describe('e51a0471 · what an earlier run has used counts first',()=>{
   expect(overtimeLimitRefusalOf(error)).toMatchObject({reason:'changed',n:1});expect((error as Error).message).toContain('Fictional changed worker');
   const [row]=await owner.db.select({status:s.payrollBatch.status}).from(s.payrollBatch).where(eq(s.payrollBatch.id,two));expect(row.status).toBe('processed');
   // What the message asks for: reprocess the employee it names. Then the run closes.
+  await setModule(b.tenantId,'multi_cycle_payroll','active');ctx=await entitledCtx(b);
   await reprocessSelectedEmployees(ctx,{batchId:two,employmentIds:[worker],reason:REASON});
   expect(hours(payslipOvertimeMonthlyLimit((await payslipOf(two,worker)).statutory))).toEqual(['6.00','2.00','4.00']);
   await closeBatch(ctx,{batchId:two});

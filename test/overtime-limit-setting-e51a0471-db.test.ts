@@ -101,7 +101,7 @@ describe('e51a0471 · which pay items fit',()=>{
   const refused={
    NOEPF:await item('NOEPF',{includedInEpf:!overtime.includedInEpf}),NOSOC:await item('NOSOC',{includedInSocsoEis:!overtime.includedInSocsoEis}),NOPCB:await item('NOPCB',{includedInPcb:!overtime.includedInPcb}),
    FIXED:await item('FIXED',{rule:{kind:'fixed'}}),ARCHIVED:await item('ARCHIVED',{archivedAt:new Date()}),
-   ACMEONLY:await item('ACMEONLY',{appliedCompanyIds:[b.companyId]}),
+   ACMEONLY:await pricedEarning(f,{code:'ACMEONLY',name:'Fictional ACMEONLY',rule:{kind:'per_hour',rate:30},appliedCompanyIds:[b.companyId]}),
   };
   const offered=(await view(ruleId)).excessPayItems.filter(row=>['OTN','OTX','DAYS',...Object.keys(refused)].includes(row.code));
   expect(names(offered)).toEqual(['ACMEONLY (cannot be chosen)','DAYS','OTN','OTX']);
