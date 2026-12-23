@@ -110,6 +110,34 @@ An employee's decision to prevent an unaccepted pending submission from being re
 accepted request keeps its outcome and follows the normal attendance correction or leave cancellation process.
 _Avoid_: Delete attendance, cancel approved leave, erase history
 
+## Payroll transactions from outside HR
+
+**Transaction Submission**:
+A set of payroll transactions that a person outside HR sends for one company, one payroll month and one payroll cycle.
+It is not payroll: its rows reach Individual Transaction only when a payroll administrator confirms and transfers it.
+_Avoid_: Payroll batch, import, claim, payment submission (the bank and statutory files)
+
+**Check before transfer**:
+What Individual Transaction would answer now for each row of a confirmed Transaction Submission: valid, or the reason it
+would be refused. It writes nothing; a payroll administrator then transfers all rows, or knowingly only the valid ones.
+_Avoid_: Validation import, payroll processing, dry run
+
+**Submission configuration**:
+A named rule of who may submit payroll transactions, for which companies and with which Pay Items, and who coordinates
+them. Its permission is the pairs of its own ticked companies and its own Pay Items; pairs are never mixed between two
+configurations.
+_Avoid_: Submission role, access group, permission template
+
+**Authorised Submitter**:
+A person named in a submission configuration with the companies they may submit for. Being employed by a company gives
+no access to submit for it.
+_Avoid_: Payroll user, delegate, requester
+
+**Master Person**:
+A person who follows the submissions sent under a configuration by reference, submitter, company, month, status and
+number of rows. They do not see employees, amounts or files, and do not submit, review or transfer by that role.
+_Avoid_: Master Login Account (a merged login), approver, reviewer, payroll administrator
+
 ## AI Centre operations
 
 Each of these facts has one page that owns it (AI Centre restructure, owner decisions 26–29). Every other screen,

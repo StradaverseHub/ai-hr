@@ -2,20 +2,23 @@
  * Board 6e7d2d2f (stage 1) — Payroll > Transaction Submission: the dependency-free rules shared by the screens, the
  * Excel template and the service (core/payroll-txn-submission.ts). No database, no React.
  *
- * A submission is one company and one payroll month, keyed by a non-HR submitter who holds a grant for that company
- * and the Pay Items on it. HR reviewers of the company decide; only a reviewer who did not submit it may confirm it,
- * and only confirmed rows are transferred into Individual Transaction (source 'submission', one row per line).
+ * A submission is one company, one payroll month and one payroll cycle, keyed by a submitter a payroll administrator named
+ * in a configuration (core/payroll-txn-submission-config.ts). The company's payroll administrators review it; none acts on
+ * their own submission or on one with their own pay, and only confirmed rows are transferred into Individual Transaction
+ * (source 'submission', one row per line).
  */
 import { TXN_UNITS, isTxnUnit, type TxnUnit } from './payroll-transaction-units';
 
 export const SUBMISSION_STATUSES = [
-  'draft', 'submitted', 'in_review', 'returned', 'resubmitted', 'confirmed', 'partly_transferred', 'transferred', 'rejected', 'withdrawn',
+  'draft', 'submitted', 'in_review', 'returned', 'resubmitted', 'confirmed', 'transfer_failed', 'partly_transferred', 'transferred', 'rejected', 'withdrawn',
 ] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 export const isSubmissionStatus = (v: unknown): v is SubmissionStatus => SUBMISSION_STATUSES.includes(v as SubmissionStatus);
 
-/** Who may move a submission from one status to another. Mirrored by the database guard in migration 10180
- *  (app.payroll_txn_submission_guard), which refuses any other change whatever the screen sent. */
+/** Who may move a submission from one status to another. Mirrored by the database guard (app.payroll_txn_submission_guard,
+ *  migrations 10180 to 10490), which refuses any other change whatever the screen sent. Back to the submitter after
+ *  confirming only while no row has been transferred and no transfer runs (the guard asks both). A returned one can be
+ *  rejected by HR: when its submitter has left, it is keyed again by someone else. */
 export type SubmissionActor = 'submitter' | 'reviewer';
 export const SUBMISSION_TRANSITIONS: Readonly<Record<SubmissionActor, readonly (readonly [SubmissionStatus, SubmissionStatus])[]>> = Object.freeze({
   submitter: [
@@ -25,8 +28,9 @@ export const SUBMISSION_TRANSITIONS: Readonly<Record<SubmissionActor, readonly (
   ],
   reviewer: [
     ['submitted', 'in_review'], ['resubmitted', 'in_review'],
-    ['in_review', 'returned'], ['in_review', 'rejected'], ['in_review', 'confirmed'],
-    ['confirmed', 'confirmed'], ['confirmed', 'transferred'], ['confirmed', 'partly_transferred'],
+    ['in_review', 'returned'], ['in_review', 'rejected'], ['in_review', 'confirmed'], ['returned', 'rejected'],
+    ['confirmed', 'confirmed'], ['confirmed', 'transferred'], ['confirmed', 'partly_transferred'], ['confirmed', 'transfer_failed'], ['confirmed', 'returned'],
+    ['transfer_failed', 'transfer_failed'], ['transfer_failed', 'transferred'], ['transfer_failed', 'partly_transferred'], ['transfer_failed', 'returned'],
     ['partly_transferred', 'partly_transferred'], ['partly_transferred', 'transferred'],
   ],
 });
@@ -36,8 +40,12 @@ export function canTransition(actor: SubmissionActor, from: SubmissionStatus, to
 /** The submitter may change rows and attachments only while the submission is a draft or returned for correction. */
 export const isEditableBySubmitter = (status: SubmissionStatus) => status === 'draft' || status === 'returned';
 /** Statuses waiting for a reviewer (the Review & Confirmation queue's default view). */
-export const REVIEW_QUEUE_STATUSES: readonly SubmissionStatus[] = ['submitted', 'resubmitted', 'in_review', 'confirmed', 'partly_transferred'];
-export const isTransferable = (status: SubmissionStatus) => status === 'confirmed' || status === 'partly_transferred';
+export const REVIEW_QUEUE_STATUSES: readonly SubmissionStatus[] = ['submitted', 'resubmitted', 'in_review', 'confirmed', 'transfer_failed', 'partly_transferred'];
+/** Statuses that can still change: neither transferred in full nor rejected or withdrawn. */
+export const isOpenSubmission = (status: SubmissionStatus) => status === 'draft' || status === 'returned' || REVIEW_QUEUE_STATUSES.includes(status);
+/** Confirmed, and not every row transferred yet. A partly transferred submission whose remaining rows were closed is finished
+ *  (rest_closed_at, migration 10490): the screens and the service ask for that beside the status. */
+export const isTransferable = (status: SubmissionStatus) => status === 'confirmed' || status === 'transfer_failed' || status === 'partly_transferred';
 
 /** TS-2026-00042: tenant-wide sequence per calendar year of creation. */
 export function submissionReference(year: number, seq: number): string {
@@ -50,6 +58,16 @@ export function isIsoDate(v: unknown): v is string {
   if (typeof v !== 'string' || !ISO_DATE_RE.test(v)) return false;
   const d = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+/** A time read from the database as ISO text. A raw statement answers it as Postgres writes it ("2026-12-22 17:36:18.72+08"),
+ *  which the date formatter does not read. */
+export function isoInstant(v: unknown): string | null {
+  if (v == null) return null;
+  if (v instanceof Date) return v.toISOString();
+  const s = String(v);
+  const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}(?:\.\d+)?)([+-]\d{2})(?::?(\d{2}))?$/.exec(s);
+  const at = m ? new Date(`${m[1]}T${m[2].slice(0, 12)}${m[3]}:${m[4] ?? '00'}`) : null;
+  return at && !Number.isNaN(at.getTime()) ? at.toISOString() : s;
 }
 export function payPeriodEnd(payPeriod: string): string {
   const [y, m] = payPeriod.split('-').map(Number);
@@ -86,6 +104,8 @@ export const SUBMISSION_RETENTION_YEARS = 7;
 export const SUBMISSION_DESCRIPTION_MAX = 500;
 export const SUBMISSION_REMARKS_MAX = 500;
 export const SUBMISSION_REASON_MAX = 1000;
+/** What a submitter chooses for the regular payroll when the company has cycles but none for it. Stored as no cycle. */
+export const REGULAR_PAYROLL = 'regular';
 export const SUBMISSION_AMOUNT_MAX = 9_999_999_999.99;
 export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
 export const ATTACHMENT_MAX_FILES = 10;
@@ -110,6 +130,16 @@ export type LineProblem =
   | 'employee' | 'employeeNotEmployed' | 'payItem' | 'date' | 'unit' | 'quantity' | 'amount' | 'amountNotAllowed'
   | 'remarks' | 'duplicate' | 'self';
 
+/** Why Individual Transaction refused a row, as stored on it (core/payroll-txn-submission-transfer.ts transferErrorCode)
+ *  and shown translated (payroll.transactionSubmission.transferError). */
+export const TRANSFER_PROBLEMS = [
+  'forbidden', 'invalid', 'afterLastDay', 'otherCompany', 'notInRun', 'notEmployed', 'excluded', 'payItem', 'amount', 'duplicate', 'date', 'quantity',
+  'dailyRate', 'noRun', 'month', 'cycle', 'runClosed', 'refused', 'amountDiffers', 'amountTooLarge', 'priceChanged',
+] as const;
+export type TransferProblem = (typeof TRANSFER_PROBLEMS)[number];
+
+/** The same money, to the cent. */
+export const sameAmount = (a: string | number, b: string | number): boolean => Math.round(Number(a) * 100) === Math.round(Number(b) * 100);
 const twoDp = (n: number) => Number(n.toFixed(2)) === n;
 export function parseDecimal(raw: unknown): number | null | 'invalid' {
   if (raw == null) return null;

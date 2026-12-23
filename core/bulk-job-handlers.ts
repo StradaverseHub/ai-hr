@@ -8,7 +8,10 @@ import {employeeImportJobHandler} from './employee-import-worker';
 import {leaveImportJobHandler} from './leave-import-worker';
 import {earnedAccrualJobHandler,leaveGenerationJobHandler} from './leave-cohort-worker';
 import {rosterBulkJobHandler,scheduleGroupBulkJobHandler} from './roster-bulk-worker';
-import {clockingImportJobHandler} from '../packs/attendance/service';
+// cd72cebb — Auto Pre-Planned Overtime (migration 10460).
+import {autoPreplannedOvertimeJobHandler,clockingImportJobHandler} from '../packs/attendance/service';
+// cd72cebb — the check before a shift's overtime time windows end (migration 10470).
+import {shiftWindowComparisonJobHandler} from './shift-ot-window-comparison-job';
 import {attendanceRecomputeJobHandler,attendanceRecomputePreviewJobHandler} from './attendance-recompute-job';
 import {taxBasisGroupJobHandler} from './payroll-tax-basis-group';
 import {draftTaxReadinessJobHandler} from './payroll-draft-tax-readiness';
@@ -37,10 +40,13 @@ import {attendanceBreakdownExportJobHandler} from './attendance-breakdown-export
 import {accountInvitationBatchJobHandler} from './account-invitation-batch-job';
 // 6e7d2d2f — a confirmed Payroll Transaction Submission written into Individual Transaction (migration 10180).
 // 6e7d2d2f (10210) — and its background import of a large file, kept in the same module.
-import {payrollTxnSubmissionImportJobHandler,payrollTxnSubmissionTransferJobHandler} from './payroll-txn-submission-transfer';
+// 6e7d2d2f (10490) — and the check before a transfer.
+import {payrollTxnSubmissionCheckJobHandler,payrollTxnSubmissionImportJobHandler,payrollTxnSubmissionTransferJobHandler} from './payroll-txn-submission-transfer';
 import {companyBusinessUnitRetagJobHandler} from './company-business-unit-retag-job';
 // 0c726f32 — System Configuration > Holiday: load a published public holiday calendar (migration 10220).
 import {holidayPackLoadJobHandler} from './holiday-pack-load';
+// 94b2edd0 — the read-only check before a company takes its overtime rules from Overtime Patterns (migration 10440).
+import {overtimeRulesComparisonJobHandler} from './overtime-rules-comparison-job';
 // 87757bca — Group structure publication brings employees in line in the background (migration 8630).
 import {companyOrganisationPublicationJobHandler} from './company-organisation-publication-job';
 // AI-native S7 — an agent skill run (9540): the procedure planner, or the reviewed model planner through the AI gateway.
@@ -48,8 +54,8 @@ import {agentRunHandler,plannerRouter} from './agent-run/handler';
 import {gatewayModelPlannerFor} from './agent-run/planner-gateway';
 
 export const BULK_JOB_HANDLERS:BulkJobWorkerOptions['handlers']= [lifecyclePersonnelCompletionPreviewHandler,lifecyclePersonnelCompletionRecoveryHandler,lifecycleManagerRecoveryHandler,rewardPlanReviewsJobHandler,employeeImportJobHandler,leaveImportJobHandler,leaveGenerationJobHandler,
- earnedAccrualJobHandler,rosterBulkJobHandler,scheduleGroupBulkJobHandler,clockingImportJobHandler,attendanceRecomputePreviewJobHandler,
+ earnedAccrualJobHandler,rosterBulkJobHandler,scheduleGroupBulkJobHandler,clockingImportJobHandler,autoPreplannedOvertimeJobHandler,shiftWindowComparisonJobHandler,attendanceRecomputePreviewJobHandler,
  attendanceRecomputeJobHandler,payrollProcessJobHandler,draftTaxReadinessJobHandler,taxBasisGroupJobHandler,systemLabelImportJobHandler,employeeImportRevertJobHandler,sectionImportJobHandler,fixedTransactionImportJobHandler,tp3ImportJobHandler,
  registerImportJobHandler,leaveRecalcJobHandler,leaveA2cJobHandler,toilExpiryJobHandler,toilYearCloseJobHandler,payrollHistoryJobHandler,
- payrollReprocessJobHandler,movementImportJobHandler,movementCheckJobHandler,movementImportRevertJobHandler,recruitmentCandidateImportJobHandler,rewardPersonHistoryJobHandler,rewardCycleRefreshJobHandler,rewardDataSyncJobHandler,rewardBranchRecalcJobHandler,rewardErCaseUploadJobHandler,contractPreviewJobHandler,contractAutomationJobHandler,contractSetupJobHandler,contractScheduleJobHandler,contractScheduledAutomationJobHandler,contractPostingApplyJobHandler,transactionExportJobHandler,payrollRunOutstandingRefreshJobHandler,accountInvitationBatchJobHandler,personnelDetailsExportJobHandler,attendanceBreakdownExportJobHandler,companyBusinessUnitRetagJobHandler,companyOrganisationPublicationJobHandler,payrollTxnSubmissionTransferJobHandler,payrollTxnSubmissionImportJobHandler,holidayPackLoadJobHandler,
+ payrollReprocessJobHandler,movementImportJobHandler,movementCheckJobHandler,movementImportRevertJobHandler,recruitmentCandidateImportJobHandler,rewardPersonHistoryJobHandler,rewardCycleRefreshJobHandler,rewardDataSyncJobHandler,rewardBranchRecalcJobHandler,rewardErCaseUploadJobHandler,contractPreviewJobHandler,contractAutomationJobHandler,contractSetupJobHandler,contractScheduleJobHandler,contractScheduledAutomationJobHandler,contractPostingApplyJobHandler,transactionExportJobHandler,payrollRunOutstandingRefreshJobHandler,accountInvitationBatchJobHandler,personnelDetailsExportJobHandler,attendanceBreakdownExportJobHandler,companyBusinessUnitRetagJobHandler,companyOrganisationPublicationJobHandler,payrollTxnSubmissionTransferJobHandler,payrollTxnSubmissionImportJobHandler,payrollTxnSubmissionCheckJobHandler,holidayPackLoadJobHandler,overtimeRulesComparisonJobHandler,
  agentRunHandler(plannerRouter({modelPlannerFor:gatewayModelPlannerFor}))];

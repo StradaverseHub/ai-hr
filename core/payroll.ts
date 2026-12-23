@@ -35,7 +35,7 @@ import {
   lockPayrollPeriodsTx, lockPayrollBatchPeriodTx, lockNativePayrollPeriodsTx,
   lockNativePayrollBatchPeriodTx, tryLockNativePayrollClosePeriodTx, PayrollPeriodOwnershipUnavailable, withRunPayPeriod,
 } from './payroll-period-lock';
-import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
+import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, assertNoHeldOvertimeDaysTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
 import { overtimePostedQuantityDisplay } from './overtime-pattern-pay-item';
 import { releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
@@ -1988,6 +1988,13 @@ export async function resolveBatchCutOffWindow(
 export async function resolveEmploymentOvertimeWindowTx(tx: Tx, p: { companyId: string; employmentId: string; payPeriod: string }) {
   const sched = await loadBatchCutOffSchedule(tx, p.companyId);
   return employmentTypeWindow(tx, sched, new Map(), p.employmentId, 'overtime', p.payPeriod);
+}
+/** The same window for many employments (board cd72cebb): the company schedule once and every assigned policy in one bulk
+ *  read, instead of both per held day. */
+export async function resolveEmploymentOvertimeWindowsTx(tx: Tx, p: { companyId: string; employmentIds: readonly string[]; payPeriod: string }) {
+  const sched = await loadBatchCutOffSchedule(tx, p.companyId);
+  const policies = await resolveAssignedPoliciesTx(tx, p.employmentIds);
+  return new Map([...policies].map(([id, policy]) => [id, cutOffWindowFor('overtime', policy?.config ?? null, sched.companyCfg, p.payPeriod)] as const));
 }
 
 /**
@@ -5128,11 +5135,15 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       const planWindow = await unionTypeWindow(tx, planSchedule, batch.companyId, 'overtime', payPeriod);
       // The full generation's coverage question over the whole run, asked in groups (the reader bounds one call).
       let prefillOvertime = false;
+      // cd72cebb — held days are collected over every group and refused together, so the refusal names the whole run's days.
+      const heldOvertime: { employmentId: string; date: string }[] = [];
       for (let i = 0; i < employmentIds.length; i += PAYROLL_PROCESSING_COVERAGE_GROUP) {
         const coverage = await readPayrollOvertimeCoverageTx(tx, ctx, { companyId: batch.companyId, from: planWindow.start, to: planWindow.end,
-          employmentIds: employmentIds.slice(i, i + PAYROLL_PROCESSING_COVERAGE_GROUP), refuseUnresolved: true, payPeriod });
+          employmentIds: employmentIds.slice(i, i + PAYROLL_PROCESSING_COVERAGE_GROUP), refuseUnresolved: 'collect', payPeriod });
         if (coverage.keys.size) prefillOvertime = true;
+        heldOvertime.push(...coverage.held);
       }
+      await assertNoHeldOvertimeDaysTx(tx, ctx, heldOvertime);
       await assertNoPendingPayComponentsTx(tx, { batchId: p.batchId, employmentIds, periodStart, periodEnd });
       const plan: PayrollProcessingPlan = { employmentIds, prefillOvertime };
       return { processingPlan: plan };

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { dateTimeFormatter } from '@/lib/date-time-formatter';
 import { HR_LOCAL_TZ } from '@/lib/hr-date';
+import { isOvertimeHeld, overtimeHeldText } from '@/lib/overtime-held';
 import { requirePayrollAccess } from '@/lib/authz';
 import { Badge, Card, ErrorBanner, EmployeeCode, PageHeader } from '@/components/ui';
 import { listEmployeesForPayrollRun } from '@/core/read';
@@ -43,6 +44,7 @@ export default async function PayrollProcessResultPage({
 }) {
   const s = await requirePayrollAccess();
   const t = await getTranslations('payroll.process');
+  const tHeld = await getTranslations('payroll.overtimeHeld');
   const { r, g, from } = await searchParams;
   // 9066bd6c — this screen is the terminal step of the run flow and had no way back at all: the only
   // exit was the browser's own. Back returns the Payroll Process list as it was left. The label and the
@@ -96,6 +98,8 @@ export default async function PayrollProcessResultPage({
   const reasonDetail = (c: (typeof result.perCompany)[number]): string =>
     c.reason === 'TRANSACTION_AFTER_LEAVING' && c.transactionFailure
       ? t('transactionAfterLeaving', c.transactionFailure)
+      : c.reason === 'OVERTIME_HELD' && isOvertimeHeld(c.overtimeHeld)
+      ? overtimeHeldText(c.overtimeHeld, 'process', tHeld)
       : c.reason === 'INVALID_CYCLE' && c.missingCycleRunType
       ? t('payrollCycleMissingForCompanyType', { company: c.companyName, runType: t(`runType.${c.missingCycleRunType}`) })
       : t(`reason.${c.reason as RunGroupReasonCode}`);

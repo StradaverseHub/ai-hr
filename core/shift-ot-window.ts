@@ -74,7 +74,8 @@ export type ShiftOtWindowResult = { total: number; rows: ShiftOtWindowMatch[] };
  *                 at zero. The reporter's shift is literally named "WITH 0.5 OT HOUR ADJ": at 1h30 of
  *                 overtime, deduct 30 minutes.
  * Windows are independent and their credits add up; two windows that overlap each other would double-count
- * the shared minutes, which is why the write path (core/roster.ts replaceShiftOtWindows) refuses them.
+ * the shared minutes, which is why the write path (core/roster.ts replaceShiftOtWindows) refuses them. Windows end on a date
+ * (cd72cebb, core/shift-ot-window-retirement.ts), and the caller leaves out the ones that have ended for the day.
  */
 export function otMinutesFromWindows(
   windows: ShiftOtWindowSpec[],

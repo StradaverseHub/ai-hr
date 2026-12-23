@@ -7,7 +7,9 @@
  *
  * Pinned here:
  *   1. DB: an employee session is refused by every Tier A service, and the row (proven to exist first) is still
- *      there afterwards. A8 includes saveShiftPay, which replaces (deletes) a shift's overtime windows.
+ *      there afterwards. A8 includes a shift's pay settings, which cd72cebb split in two saves: the overtime windows
+ *      (replaceShiftOtWindows deletes the ones left out) and the premium (saveShiftPay). It also includes the only other
+ *      thing that can happen to a window, its end date, whose rule is narrower: a group-wide administrator.
  *   2. DB: an HR administrator of another company is refused the company-scoped deletes (A5 logo, A6 labels).
  *   3. DB: an HR administrator's deletes still work.
  *   4. Source: every Tier A action opens with requireAdmin(), and every service checks before its transaction.
@@ -36,7 +38,8 @@ import { createConfig, deleteConfig } from '../core/employee-id-config';
 import { createClaimType, deleteClaimType } from '../core/claims';
 import { deletePayComponent, upsertPayComponent } from '../core/pay-components';
 import { createAttendanceRule, deleteAttendanceRule } from '../core/attendance-rule';
-import { createShift, deleteShift, saveShiftPay } from '../core/roster';
+import { createShift, deleteShift, replaceShiftOtWindows, saveShiftPay } from '../core/roster';
+import { acceptShiftWindowCompanies, acceptShiftWindowDifferences, endShiftWindows, startShiftWindowComparison } from '../core/shift-ot-window-retirement';
 import { createCard, deleteCard } from '../core/dashboard-card-config';
 import { createApprovalTemplate, deleteApprovalTemplate } from '../core/leave-approval-template';
 import {
@@ -57,6 +60,7 @@ import {
   seedBase,
   type Base,
 } from './harness';
+import { seedShiftOtWindows, shiftOtWindowRows } from './helpers/shift-ot-windows';
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -245,12 +249,47 @@ describe('an employee cannot run a Tier A delete', () => {
   it("A8 shift pay: refused replacing a shift's overtime windows, and the windows are still there", async () => {
     const a = adminCtx(b);
     const shiftId = await cases.find((c) => c.name === 'A8 shift')!.make(a);
-    const pay = { shiftId, windows: [{ label: 'After work', startTime: '18:00', endTime: '20:00' }], differential: { kind: 'flat_per_shift' as const, value: 20 }, confirmClear: false };
-    await saveShiftPay(a, pay);
-    const windows = () => owner.db.select({ id: schema.shiftOtWindow.id }).from(schema.shiftOtWindow).where(eq(schema.shiftOtWindow.shiftId, shiftId));
-    expect(await windows()).toHaveLength(1);
-    await expect(saveShiftPay(employee, { ...pay, windows: [], differential: null, confirmClear: true })).rejects.toThrow(SHIFT_PAY_ADMIN_MESSAGE);
-    expect(await windows()).toHaveLength(1);
+    const [before, after] = await seedShiftOtWindows(b.tenantId, shiftId, [
+      { label: 'Before work', startTime: '07:00', endTime: '09:00' }, { label: 'After work', startTime: '18:00', endTime: '20:00' }]);
+    const windows = await shiftOtWindowRows(shiftId);
+    expect(windows).toHaveLength(2);
+    // Leaving one out deletes it; the other is kept as it is.
+    const kept = { shiftId, windows: [{ id: after.id, label: 'After work', startTime: '18:00', endTime: '20:00' }] };
+    await expect(replaceShiftOtWindows(employee, kept)).rejects.toBeInstanceOf(AdminDeleteForbiddenError);
+    await expect(replaceShiftOtWindows(employee, kept)).rejects.toThrow(SHIFT_PAY_ADMIN_MESSAGE);
+    expect(await shiftOtWindowRows(shiftId)).toEqual(windows);
+    // The same save by an administrator does delete it, so the refusal above is what kept it.
+    await replaceShiftOtWindows(a, kept);
+    expect((await shiftOtWindowRows(shiftId)).map((row) => row.id)).toEqual([after.id]);
+    expect(await count(schema.shiftOtWindow, before.id)).toBe(0);
+  });
+
+  it('A8 shift premium: refused changing or clearing it, and it is still there', async () => {
+    const a = adminCtx(b);
+    const shiftId = await cases.find((c) => c.name === 'A8 shift')!.make(a);
+    const premium = async () => (await owner.db.select({ value: schema.shift.differential }).from(schema.shift).where(eq(schema.shift.id, shiftId)))[0].value;
+    await saveShiftPay(a, { shiftId, differential: { kind: 'flat_per_shift', value: 20 }, confirmClear: false });
+    expect(await premium()).toEqual({ kind: 'flat_per_shift', value: 20 });
+    await expect(saveShiftPay(employee, { shiftId, differential: null, confirmClear: true })).rejects.toThrow(SHIFT_PAY_ADMIN_MESSAGE);
+    await expect(saveShiftPay(employee, { shiftId, differential: { kind: 'flat_per_shift', value: 90 }, confirmClear: false })).rejects.toThrow(SHIFT_PAY_ADMIN_MESSAGE);
+    expect(await premium()).toEqual({ kind: 'flat_per_shift', value: 20 });
+  });
+
+  it('A8 end date of the overtime windows: refused to an employee and to an administrator of one company', async () => {
+    const shiftId = await cases.find((c) => c.name === 'A8 shift')!.make(adminCtx(b));
+    await seedShiftOtWindows(b.tenantId, shiftId, [{ label: 'After work', startTime: '18:00', endTime: '20:00' }]);
+    const windows = await shiftOtWindowRows(shiftId);
+    const comparisonId = randomUUID(), reason = 'Fictional reason';
+    for (const ctx of [employee, otherCompanyAdmin]) {
+      for (const attempt of [
+        () => startShiftWindowComparison(ctx, { shiftId }),
+        () => acceptShiftWindowDifferences(ctx, { shiftId, comparisonId, employmentIds: [randomUUID()], reason }),
+        () => acceptShiftWindowCompanies(ctx, { shiftId, comparisonId, companyIds: [b.companyId], reason }),
+        () => endShiftWindows(ctx, { shiftId, comparisonId, retiredFrom: '2999-01-01' }),
+      ]) await expect(attempt()).rejects.toMatchObject({ code: 'notAllowed' });
+    }
+    expect(await shiftOtWindowRows(shiftId)).toEqual(windows);
+    expect(await owner.db.$count(schema.shiftOtWindowComparison)).toBe(0);
   });
 });
 
@@ -284,13 +323,19 @@ describe('an HR administrator can still delete', () => {
     expect(await owner.db.select({ id: schema.companyLogo.id }).from(schema.companyLogo).where(eq(schema.companyLogo.companyId, b.companyId))).toHaveLength(0);
   });
 
-  it('A8 shift pay: clears the overtime windows', async () => {
+  // cd72cebb: the last window is no longer deleted by a save. It ends on a date, after a check of the closed months.
+  it('A8 shift pay: deletes an overtime window, but never the last one, and clears the premium', async () => {
     const a = adminCtx(b);
     const shiftId = await cases.find((c) => c.name === 'A8 shift')!.make(a);
-    const pay = { shiftId, windows: [{ label: 'After work', startTime: '18:00', endTime: '20:00' }], differential: null, confirmClear: false };
-    await saveShiftPay(a, pay);
-    await saveShiftPay(a, { ...pay, windows: [], confirmClear: true });
-    expect(await owner.db.select({ id: schema.shiftOtWindow.id }).from(schema.shiftOtWindow).where(eq(schema.shiftOtWindow.shiftId, shiftId))).toHaveLength(0);
+    const [, after] = await seedShiftOtWindows(b.tenantId, shiftId, [
+      { label: 'Before work', startTime: '07:00', endTime: '09:00' }, { label: 'After work', startTime: '18:00', endTime: '20:00' }]);
+    await saveShiftPay(a, { shiftId, differential: { kind: 'flat_per_shift', value: 20 }, confirmClear: false });
+    await replaceShiftOtWindows(a, { shiftId, windows: [{ id: after.id, label: 'After work', startTime: '18:00', endTime: '20:00' }] });
+    expect((await shiftOtWindowRows(shiftId)).map((row) => row.id)).toEqual([after.id]);
+    await expect(replaceShiftOtWindows(a, { shiftId, windows: [] })).rejects.toMatchObject({ code: 'lastWindow' });
+    await saveShiftPay(a, { shiftId, differential: null, confirmClear: true });
+    expect(await owner.db.select({ value: schema.shift.differential }).from(schema.shift).where(eq(schema.shift.id, shiftId))).toEqual([{ value: null }]);
+    expect(await shiftOtWindowRows(shiftId)).toHaveLength(1);
   });
 });
 
@@ -375,6 +420,7 @@ describe('source: every Tier A path checks the administrator', () => {
     ['app/admin/pay-components/actions.ts', ['deleteComponentAction']],
     ['app/admin/attendance-policy/rule-actions.ts', ['deleteAttendanceRuleAction']],
     ['app/admin/attendance/shift-actions.ts', ['deleteShiftAction', 'saveShiftPayAction']],
+    ['app/admin/attendance/[shiftId]/overtime-windows/actions.ts', ['saveShiftWindowsAction', 'startShiftWindowCheckAction', 'acceptShiftWindowDifferencesAction', 'acceptShiftWindowCompaniesAction', 'endShiftWindowsAction']],
     ['app/admin/settings/dashboard/actions.ts', ['deleteCardAction']],
     ['app/admin/leave-approval/actions.ts', ['deleteApprovalTemplateAction']],
   ];
@@ -399,6 +445,7 @@ describe('source: every Tier A path checks the administrator', () => {
     ['core/attendance-rule.ts', 'export async function deleteAttendanceRule(', 'assertAdminDelete(ctx);'],
     ['core/roster.ts', 'export async function deleteShift(', 'assertAdminDelete(ctx);'],
     ['core/roster.ts', 'export async function saveShiftPay(', 'assertAdminDelete(ctx, SHIFT_PAY_ADMIN_MESSAGE);'],
+    ['core/roster.ts', 'export async function replaceShiftOtWindows(', 'assertAdminDelete(ctx, SHIFT_PAY_ADMIN_MESSAGE);'],
     ['core/dashboard-card-config.ts', 'export async function deleteCard(', 'assertAdminDelete(ctx);'],
     ['core/leave-approval-template.ts', 'export async function deleteApprovalTemplate(', 'assertAdminDelete(ctx);'],
   ];
@@ -408,6 +455,15 @@ describe('source: every Tier A path checks the administrator', () => {
     expect(at, `${declaration} checks`).toBeGreaterThan(-1);
     expect(at, `${declaration} checks before withTenant`).toBeLessThan(text.indexOf('withTenant('));
   });
+
+  it.each(['startShiftWindowComparison', 'acceptShiftWindowDifferences', 'acceptShiftWindowCompanies', 'endShiftWindows'])(
+    'core/shift-ot-window-retirement.ts %s asks for a group-wide administrator before its transaction', (name) => {
+      const text = body(read('core/shift-ot-window-retirement.ts'), `export async function ${name}(`);
+      const at = text.indexOf("if (!mayEndShiftWindows(ctx)) refuse('notAllowed');"), transaction = text.indexOf('withAttendanceTenant(');
+      expect(at, `${name} checks`).toBeGreaterThan(-1);
+      expect(transaction, `${name} has a transaction`).toBeGreaterThan(-1);
+      expect(at, `${name} checks first`).toBeLessThan(transaction);
+    });
 
   it('the company-scoped deletes also check the row company inside the transaction, with no per-row access function', () => {
     const core = read('core/admin.ts');

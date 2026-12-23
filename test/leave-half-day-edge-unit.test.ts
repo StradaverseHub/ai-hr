@@ -186,7 +186,7 @@ describe('messages', () => {
   it('every locale carries the two choices, the label, the preview warning and the refusal, with the date placeholder', () => {
     for (const catalogue of [en, ms, zh, ta, th, viMessages]) {
       const leave = catalogue.leave as unknown as { halfDayEdge: Record<string, string>; errors: Record<string, string> };
-      for (const key of ['startLabel', 'endLabel', 'fullDay', 'startPm', 'endAm', 'startPmHint', 'endAmHint', 'first', 'last'])
+      for (const key of ['startLabel', 'endLabel', 'fullDay', 'startPm', 'endAm', 'startPmHint', 'endAmHint', 'wholeDayHint', 'needsLaterEnd', 'first', 'last'])
         expect(leave.halfDayEdge[key]?.length, key).toBeGreaterThan(0);
       // The stored-value labels carry the same half names as the choices; the retired option labels are gone.
       expect(leave.halfDayEdge.first).toContain(leave.halfDayEdge.startPm);

@@ -58,6 +58,7 @@ const BOUNDARIES = [
   'core/payroll-exclusion-bulk',
   // Board 6e7d2d2f — Payroll Transaction Submission and its transfer job: payroll implementation, consumed through the facade.
   'core/payroll-txn-submission',
+  'core/payroll-txn-submission-config',
   'core/payroll-txn-submission-transfer',
   'core/payroll-leave',
   'core/payroll-attendance-allowance',
@@ -120,6 +121,7 @@ const ALWAYS_ALLOWED = [
   'core/payroll-exclusion.ts', // Board 6c833a14 — see the BOUNDARIES note above
   'core/payroll-exclusion-bulk.ts', // Board 34beedcd — see the BOUNDARIES note above
   'core/payroll-txn-submission.ts', // Board 6e7d2d2f — see the BOUNDARIES note above
+  'core/payroll-txn-submission-config.ts', // Board 6e7d2d2f — its access configurations; see the BOUNDARIES note above
   'core/payroll-txn-submission-transfer.ts', // Board 6e7d2d2f — see the BOUNDARIES note above
   'core/payroll-leave.ts',
   'core/payroll-cycle.ts',
