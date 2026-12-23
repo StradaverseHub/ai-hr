@@ -231,6 +231,15 @@
   --tracking-display: -0.04em;
 }
 
+/* Board 40066191 — native date, month, date-time and week boxes open their calendar on any click
+   (components/date-picker-on-click.tsx), so they show a hand. In the base layer, so a utility such as
+   cursor-not-allowed still wins; disabled and read-only boxes keep the default cursor. */
+@layer base {
+  input:is([type='date'], [type='month'], [type='datetime-local'], [type='week']):not(:disabled):not([readonly]) {
+    cursor: pointer;
+  }
+}
+
 /* r396 — Monolith's theme-level rules (tokens.css `@layer base`, README §2), scoped so Classic is
    unaffected. The reduced-motion half of tokens.css is already covered by the global rule below.
    .mono = labels, figures, status words; .num = any figure (tabular). Neither class existed before. */

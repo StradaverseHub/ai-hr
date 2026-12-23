@@ -96,7 +96,8 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // page:/payroll/setup/transaction-submission and page:/payroll/transaction-submission (semantic, corpus; both guide gaps are closed
 // by admin-payroll-statutory). HR's review list was exempt while a named reviewer opened it; every payroll administrator does now:
 // 379/368/237/4/362.
-const CEILING={entries:379,semantic:368,guide:237,readiness:4,corpus:362} as const;
+// Board 07fa93d7 (23 Dec 2026): admin-payroll-statutory now links page:/payroll/configuration/pcb, so its guide gap closed: 379/368/236/4/362.
+const CEILING={entries:379,semantic:368,guide:236,readiness:4,corpus:362} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

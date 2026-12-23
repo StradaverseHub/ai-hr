@@ -10,7 +10,7 @@ const box=(value:number|undefined)=>value==null||value===0?'':String(value);
 export async function Tp3DeclarationFields({record,identity,selectedYear,mode='admin',declarationAccepted}:{record:Tp3Record|null;identity:Tp3Identity;selectedYear:number;mode?:'admin'|'personal';declarationAccepted?:boolean}) {
  const t=await getTranslations('taxRelief');
  const c=record?.payload?.sectionC??{},d=record?.payload?.sectionD??{};
- const derived=deriveAccumulatorSeed(record?.payload),overLimits=tp3ExemptionOverLimits(record?.payload),epfCap=tp3EpfReliefCap();
+ const derived=deriveAccumulatorSeed(record?.payload),overLimits=tp3ExemptionOverLimits(record?.payload),epfCap=tp3EpfReliefCap(selectedYear);
  const unlimitedC2Keyed=(TP3_SECTION_C.find(line=>line.code==='c2')?.subItems??[]).some(sub=>sub.exemptionLimit==null&&Number(c.c2?.subItems?.[sub.code]??0)>0);
  const monthFmt=new Intl.DateTimeFormat(await getLocale(),{month:'long',timeZone:'UTC'});
  const MONTH_OPTIONS=Array.from({length:12},(_,i)=>({value:i+1,label:monthFmt.format(new Date(Date.UTC(2000,i,1)))}));

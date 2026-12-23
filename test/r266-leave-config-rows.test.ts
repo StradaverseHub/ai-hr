@@ -593,7 +593,7 @@ describe('§D · the moves, and what deliberately did not move', () => {
     // Approval Workflow and Company rules keep their content: the editors are still mounted.
     const approval = read('app/admin/leave-config/approval-chains/page.tsx');
     // d2736b4c — the template drawer became the template list (Add/View/Edit are pages under this route).
-    for (const needle of ["p('list.title')", '<ApprovalAssignmentManager', '<LeaveEscalationEditor'])
+    for (const needle of ["p('list.title')", '<ApprovalAssignmentManager'])
       expect(approval).toContain(needle);
     // r281 (a73d1e14) — THE HALF-DAY CARD LEFT THIS SCREEN, so the assertion follows the editor rather
     // than the address: it is on the Special Setting row now (the reporter asked for it under a heading

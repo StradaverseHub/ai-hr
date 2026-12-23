@@ -43,7 +43,9 @@ import {
   MY_RELIEFS,
   CHILD_RELIEF_CATEGORY_KEYS,
   type StatutoryRuleset,
+  myStatutoryVersionAt,
 } from '../localization/my/statutory-tables';
+import { todayInKualaLumpur } from '../lib/hr-date';
 import { childReliefAmountFor, pcbMonth } from '../localization/my/payroll';
 import {
   ChildReliefReviewAccessError,
@@ -396,7 +398,8 @@ describe('99b2d6c0 · the report and the kernel gates, against a real database',
     expect(view.totals.todayRM).toBeCloseTo(2 * RELIEFS.perChild + RELIEFS.childByCategory!.study_tertiary, 2);
     expect(view.totals.deltaRM).toBeCloseTo(-2 * RELIEFS.perChild, 2);
     // The version that priced it is the ruleset's own stamp — this screen adds no second year marker.
-    expect(view.statutoryVersion).toBe(DEFAULT_MY_STATUTORY.version);
+    // 07fa93d7 — the screen prices on today's rules, so the stamp is the set of today's tax year.
+    expect(view.statutoryVersion).toBe(myStatutoryVersionAt(todayInKualaLumpur()));
     expect(view.perChild).toBeCloseTo(RELIEFS.perChild, 2);
   });
 

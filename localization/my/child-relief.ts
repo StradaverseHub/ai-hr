@@ -63,14 +63,21 @@ const whole = (v: unknown) =>
  * per-child figure prices no counts at all (0 rather than Infinity), and the caller then shows the ringgit
  * alone rather than a number nobody can read.
  */
-/** Payroll refuses invalid category keys/settings; client readers present the absence instead. */
-export function assertChildReliefConfigurationMY(reliefs: StatutoryRuleset['pcb']['reliefs']): void {
-  assertChildQualificationReliefs(reliefs, DEFAULT_MY_STATUTORY.pcb.reliefs.childByCategory);
+/** Payroll refuses invalid category keys/settings; client readers present the absence instead. `fallback` is the built-in
+ *  set of the PCB body's own tax year: a relief object does not say which year it belongs to, so the caller does. */
+export function assertChildReliefConfigurationMY(
+  reliefs: StatutoryRuleset['pcb']['reliefs'],
+  fallback: StatutoryRuleset['pcb']['reliefs'] = DEFAULT_MY_STATUTORY.pcb.reliefs,
+): void {
+  assertChildQualificationReliefs(reliefs, fallback.childByCategory);
   for (const values of [reliefs.childByCategory, reliefs.childQualificationWeights])
     if (values && Object.keys(values).some(key => !(CHILD_RELIEF_CATEGORY_KEYS as readonly string[]).includes(key)))
       throw new ChildReliefConfigurationError();
 }
 
+/** A stored body that omits the category map (none saved since 2026.11 does) is priced from the oldest set's map. The
+ *  child figures are the same in every set so far; test/pcb-tax-year-2027.test.ts fails on the first set that moves one,
+ *  because that set's year then has to reach this function. */
 export function childReliefPrices(reliefs?: StatutoryRuleset['pcb']['reliefs']): ChildReliefPrice[] {
   const amounts = reliefs?.childByCategory ?? DEFAULT_MY_STATUTORY.pcb.reliefs.childByCategory ?? {};
   const perChild = reliefs?.perChild ?? DEFAULT_MY_STATUTORY.pcb.reliefs.perChild;

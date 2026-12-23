@@ -134,7 +134,7 @@ function tp3Packs(): Tp3Catalogue[] {
  * The EPF relief cap of the pack that owns the TP3 catalogue — LHDN's K limit (item 20837372).
  *
  * ⚠️ READ FROM THE PACK, NEVER WRITTEN HERE. `core/payroll.ts` already caps K with
- * `pack.payroll.epfReliefCap` and its comment says why ("pack-owned: cap math always matches the
+ * the pack's `taxYearFigures(...).epfReliefCap` and its comment says why ("pack-owned: cap math always matches the
  * calculator"). A second literal in this file would be the duplicate-source-of-truth CLAUDE.md §1
  * forbids, and the two copies would disagree the first time an agency moved the figure.
  *
@@ -144,10 +144,13 @@ function tp3Packs(): Tp3Catalogue[] {
  * EXPORTED IN r345 so the TP3 screen can print C3's cap beside the box. The screen must not carry a
  * literal 4000 and must not work the cap out a second way: this accessor and `deriveAccumulatorSeed`
  * are then provably reading one figure, which is the whole point of the item that exported it.
+ *
+ * 07fa93d7 — the cap of the form's ASSESSMENT YEAR, and of the 2026 form when no year is given: `tp3-2026` is the only
+ * form there is until the 2027 one is built. Both years cap K at the same RM4,000.
  */
-export function tp3EpfReliefCap(): number | null {
+export function tp3EpfReliefCap(assessmentYear = 2026): number | null {
   const owner = countryPacks().find((p) => p.payroll.tp3Catalogue != null);
-  return owner?.payroll.epfReliefCap ?? null;
+  return owner?.payroll.taxYearFigures(String(assessmentYear)).epfReliefCap ?? null;
 }
 
 /**

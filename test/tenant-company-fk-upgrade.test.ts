@@ -558,6 +558,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13900,version:'7',when:1795495010500,tag:'10500_ai_own_teams',breakpoints:true},
  // 22 Dec 2026 (AI-native P4-4, 10510) — ai_own_team.asks: a team's saved asks (an instruction and read tools), validated jsonb with a lock_timeout. Additive.
  {idx:13910,version:'7',when:1795495010510,tag:'10510_ai_own_team_saved_asks',breakpoints:true},
+ // 23 Dec 2026 (AI-native P3-5 follow-up, 10520) — joiner cases follow each person's companies: ten policies and five functions restated, two policies dropped, two functions added. No table or data.
+ {idx:13920,version:'7',when:1795495010520,tag:'10520_joiner_case_company_scope',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2390,6 +2392,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_txn_submission_jobs(uuid)',app:true},
    // …and the transferred rows whose payroll transaction was deleted since, for its submitter and those administrators.
    {fn:'app.payroll_txn_submission_removed(uuid,uuid[])',app:true},
+   // 10520 (P3-5 follow-up): the companies whose joiner cases the caller's access covers, and whether a settings change
+   // reaches open joiner work outside them.
+   {fn:'app.onboarding_company_ids()',app:true},
+   {fn:'app.onboarding_open_work_elsewhere(text[],text[],boolean)',app:true},
    // 10250 (access sweep Part 1.2 follow-up): a multi-row assignment INSERT's Group structure tags, and the protected
    // Contract posting check both its triggers read. Trigger side only; owner execution.
    {fn:'app.company_org_assignment_framed(uuid,uuid)',app:false},
@@ -4750,6 +4756,28 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(String(afterDomainEventRead.qual)).not.toContain('(app.is_admin() OR');
   expect({...afterDomainEventRead,qual:beforeDomainEventRead.qual}).toEqual(beforeDomainEventRead);
   const restore10390=(row:PolicyRow):PolicyRow=>isDomainEventRead(row)?{...row,qual:beforeDomainEventRead.qual}:row;
+  // 10520 (joiner cases follow each person's companies): ten rules ask app.onboarding_company_ids() once per statement, and
+  // the two case rules whose arms they took over are gone. Names, roles, commands and every other column are unchanged
+  // (behaviour is pinned by test/joiner-case-company-scope-db.test.ts).
+  const scoped10520:Record<string,{using:boolean;check:boolean}>={
+   onb_case_read:{using:true,check:false},onb_case_update:{using:true,check:false},onb_revision_read:{using:true,check:false},
+   onb_v9_revision_append:{using:false,check:true},onb_v9_note_read:{using:true,check:false},onb_v9_note_append:{using:false,check:true},
+   onb_v9_note_edit:{using:true,check:true},onb_v9_seen:{using:false,check:true},onb_v9_seen_update:{using:true,check:true},onb_notice_read:{using:true,check:false},
+  };
+  const isScoped10520=(row:PolicyRow)=>row.schemaname==='public'&&String(row.tablename).startsWith('lc_onboarding_')&&Object.hasOwn(scoped10520,String(row.policyname));
+  const before10520=new Map(beforePerformancePrivileges.policies.filter(isScoped10520).map(row=>[String(row.policyname),row]));
+  expect([...before10520.keys()].sort()).toEqual(Object.keys(scoped10520).sort());
+  expect(afterPerformancePrivileges.policies.filter(isScoped10520)).toHaveLength(10);
+  for(const row of afterPerformancePrivileges.policies.filter(isScoped10520)){
+   const spec=scoped10520[String(row.policyname)],before=before10520.get(String(row.policyname))!;
+   if(spec.using)expect(String(row.qual),String(row.policyname)).toContain('( SELECT app.onboarding_company_ids() AS onboarding_company_ids)');
+   if(spec.check)expect(String(row.with_check),String(row.policyname)).toContain('( SELECT app.onboarding_company_ids() AS onboarding_company_ids)');
+   expect({...row,...(spec.using?{qual:before.qual}:{}),...(spec.check?{with_check:before.with_check}:{})},String(row.policyname)).toEqual(before);
+  }
+  const restore10520=(row:PolicyRow):PolicyRow=>{if(!isScoped10520(row))return row;const before=before10520.get(String(row.policyname))!;return {...row,qual:before.qual,with_check:before.with_check};};
+  const isDropped10520=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='lc_onboarding_case'&&['onb_v9_group_read','onb_v9_case_actions'].includes(String(row.policyname));
+  expect(beforePerformancePrivileges.policies.filter(isDropped10520)).toHaveLength(2);
+  expect(afterPerformancePrivileges.policies.filter(isDropped10520)).toEqual([]);
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
@@ -4760,13 +4788,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
-     .map(restoreEpochOwner).map(restoreStatutoryMy).map(restore10380).map(restore10390),
+     .map(restoreEpochOwner).map(restoreStatutoryMy).map(restore10380).map(restore10390).map(restore10520),
   };
   // 10010 drops 2126's two row-trigger epoch functions (replaced by statement-trigger functions, listed as added).
   const droppedBy10010=['app.company_org_identity_changed()','app.company_org_source_changed()'];
   expect(beforePerformancePrivileges.functions.filter(row=>droppedBy10010.includes(row.fn)).map(row=>row.fn).sort()).toEqual(droppedBy10010);
   expect(afterPerformancePrivileges.functions.filter(row=>droppedBy10010.includes(row.fn))).toEqual([]);
-  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedFunctions.includes(row.fn)&&!droppedBy10010.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
+  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedFunctions.includes(row.fn)&&!droppedBy10010.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row)&&!isDropped10520(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);
   expect(complete.slice(0,performanceStart)).toEqual(beforePerformanceLedger);
   expect(complete.slice(671).map(row=>({hash:row.hash,created_at:row.created_at}))).toEqual(APPROVED_UPGRADE_TAIL.map(entry=>({hash:hash(readFileSync('db/migrations/'+entry.tag+'.sql')),created_at:String(entry.when)})));

@@ -22,6 +22,7 @@ import { readPcbNonCash, type NonCashAmounts } from '../noncash-benefits';
  *  - EIS      — exact Act 800 Second Schedule amounts, verified to the RM6,000 ceiling (2026.1).
  */
 import {
+  builtInPcbFor,
   DEFAULT_MY_STATUTORY,
   EPF_NO_CONTRIB_AGE,
   EPF_SCHEDULE_MAX,
@@ -1575,13 +1576,15 @@ export function pcbMonth(p: {
   const month = Math.min(12, Math.max(1, Math.trunc(p.month)));
   const n = 12 - month; // balance of months AFTER the current one
   const pcb = p.pcb ?? DEFAULT_MY_STATUTORY.pcb;
+  // 07fa93d7 — an optional figure this body omits falls back to the built-in set of the body's OWN tax year.
+  const builtIn = builtInPcbFor(pcb);
   const cap = pcb.reliefs.epfReliefCap;
   // d64d0df4 — the further OKU deduction. Read from the RULESET (the pack / an admin override), falling
   // back to the verified built-in when the ruleset predates 2026.6 — the same shape `hrdfLevy` uses for
   // rules.hrdf, so a relief amount is never an inline constant in the calculation. Applied ONLY when this
   // employee is flagged, so an unflagged employee's P is arithmetically identical to before.
   const disabledRelief = p.profile?.disabled
-    ? (pcb.reliefs.disabledIndividual ?? DEFAULT_MY_STATUTORY.pcb.reliefs.disabledIndividual ?? 0)
+    ? (pcb.reliefs.disabledIndividual ?? builtIn.reliefs.disabledIndividual ?? 0)
     : 0;
   // d64d0df4 — the further deduction for a DISABLED SPOUSE. Read from the RULESET with the same
   // optional-with-fallback shape as `disabledIndividual` above, and GATED TO CATEGORY 2 exactly as the
@@ -1589,13 +1592,13 @@ export function pcbMonth(p: {
   // employee has no spouse deduction to add to, so the flag is stored and shown but moves nothing.
   const disabledSpouseRelief =
     p.profile?.disabledSpouse && category === 2
-      ? (pcb.reliefs.disabledSpouse ?? DEFAULT_MY_STATUTORY.pcb.reliefs.disabledSpouse ?? 0)
+      ? (pcb.reliefs.disabledSpouse ?? builtIn.reliefs.disabledSpouse ?? 0)
       : 0;
   // d64d0df4 — the child leg. `childReliefAmount` is supplied ONLY for an employee in 'auto_table'
   // child-relief mode, where the caller has already worked the total out category by category from the
   // ruleset's `childByCategory` map (halving any 50%-share child). For every other employee it is
   // undefined and this is `children * perChild` — the identical expression that was here before.
-  assertChildReliefConfigurationMY(pcb.reliefs);
+  assertChildReliefConfigurationMY(pcb.reliefs, builtIn.reliefs);
   const childRelief = childReliefAllowed(category)
     ? (p.profile?.childReliefAmount ?? children * pcb.reliefs.perChild)
     : 0;
@@ -1627,7 +1630,7 @@ export function pcbMonth(p: {
   // `annualTaxFor` used to return, so this line is arithmetically identical to the one it replaces.
   // The P/history/EPF/TP1 owner is shared. Only the annual tax map differs by approved scheme.
   // §D.2 and the incentive-section Yt footnote retain the normal/additional five-step split.
-  const incentive = pcb.incentive ?? MY_PCB_INCENTIVE;
+  const incentive = pcb.incentive ?? builtIn.incentive ?? MY_PCB_INCENTIVE;
   if (scheme !== 'resident' && (['rate', 'rebateThreshold', 'rebateCat13', 'rebateCat2'] as const).some(k => typeof incentive[k] !== 'number' || !Number.isFinite(incentive[k]) || incentive[k] < 0) || (scheme !== 'resident' && incentive.rate > 1)) {
     throw new StatutoryRulesetMalformedError('Invalid incentive PCB table');
   }

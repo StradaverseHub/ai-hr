@@ -1,6 +1,6 @@
 # Malaysia Statutory Figures — Sources & Verification
 
-**Statutory-table version:** `2026.11` (see `MY_STATUTORY_VERSION`)
+**Statutory-table version:** `2026.11` (see `MY_STATUTORY_VERSION`); from pay month January 2027, `2027.1` (see `MY_STATUTORY_VERSION_2027` and §1a)
 **Retrieved:** 2026-06-06 (PCB/EPF) · 2026-06-11 (SOCSO/EIS exact schedules) · 2026-06-19 (EPF Third Schedule Part A #95; SOCSO Lindung-24-Jam/SKBBK #155)
 **Encoded in:** `localization/my/statutory-tables.ts`, applied by `localization/my/payroll.ts`
 
@@ -205,10 +205,10 @@ to these tables is traceable to the exact runs it affects.
     page cited, then record the sign-off below.
 - **Where the seven pending figures are visible in the running system:** Payroll → Configuration → PCB
   renders all of them (`disabledIndividual`, `disabledSpouse`, and the five `childByCategory` amounts)
-  under **"Reliefs awaiting sign-off"**, each carrying an *Awaiting sign-off* badge, resolved through the
-  same optional-with-fallback path `pcbMonth` uses — so the screen shows the number the kernel actually
-  applies rather than a second copy that can drift.
-  ⚠️ The heading is about **sign-off**, not provenance: since 2026.8 the five `childByCategory` rows
+  with a **"Pending sign-off"** badge, resolved through the same optional-with-fallback path `pcbMonth`
+  uses — so the screen shows the number the kernel actually applies rather than a second copy that can
+  drift. Since `07fa93d7` the page shows one tax year at a time; the whole 2027 set carries the badge.
+  ⚠️ The badge is about **sign-off**, not provenance: since 2026.8 the five `childByCategory` rows
   under it are primary-sourced (page-cited above) while the two spouse/individual rows are not, and one of
   those two disagrees with the spec. Do not read the shared badge as a shared footing.
 - **Known limitations (documented, not bugs):**
@@ -243,6 +243,45 @@ to these tables is traceable to the exact runs it affects.
     as legacy, and is excluded from comparative replay instead of silently reinterpreted.
   - **Cross-employer concurrent employment** (ADR-0009) accumulates per employment, not per
     person — the ADR-0010 flagged gap stands.
+
+## 1a. PCB / MTD for tax year 2027 — transcribed from the primary source, PENDING SIGN-OFF
+
+- **Item** `07fa93d7`, version **2027.1**, 23 December 2026. How a pay month finds its set:
+  [ADR](../adr/2026-12-23-pcb-tax-year-sets.md).
+- **Source (primary, read directly 23 December 2026):** LHDN, _Specification for MTD Calculations Using Computerized
+  Calculation for 2027_, cover "Updated : 01 January 2027", 58 pages.
+  <https://www.hasil.gov.my/wp-content/uploads/Spesifikasi-Kaedah-Pengiraan-Berkomputer-PCB-2027.pdf>
+  (SHA-256 of the file read: `91ec3961e16959cc11fb4939803baeafcce4fecbf1710619241e955084f1a245`).
+- **What we encoded:** `MY_PCB_BANDS_2027` = **Table 1 (Value of P, M, R, B)**, printed page 16 (repeated on page 56),
+  and `MY_RELIEFS_2027`, printed pages 31–33. Checked row by row against the file above.
+
+  | Up to P (RM) | M | R | B, category 1 and 3 | B, category 2 |
+  | --- | --- | --- | --- | --- |
+  | 5,000 | 0 | 0% | 0 | 0 |
+  | 20,000 | 5,000 | 1% | −400 | −800 |
+  | 35,000 | 20,000 | 3% | −250 | −650 |
+  | 50,000 | 35,000 | 6% | 600 | 600 |
+  | 70,000 | 50,000 | 11% | 1,500 | 1,500 |
+  | 100,000 | 70,000 | 18% | 3,700 | 3,700 |
+  | 150,000 | 100,000 | 24% | 9,100 | 9,100 |
+  | 400,000 | 150,000 | 25% | 21,100 | 21,100 |
+  | 600,000 | 400,000 | 26% | 83,600 | 83,600 |
+  | 1,000,000 | 600,000 | 28% | 135,600 | 135,600 |
+  | Above | 1,000,000 | 30% | 247,600 | 247,600 |
+
+- **Arithmetic check:** every B equals the tax on the rows below it, less the RM400 (category 2: RM800) rebate up to
+  RM35,000. `test/pcb-tax-year-2027.test.ts` derives each B that way and states the table a second time.
+- **Reliefs:** the individual relief rises from RM9,000 to **RM12,000**. Spouse RM4,000, child RM2,000 with the weights
+  1, 1, 4, 4, 8, EPF RM4,000, disabled individual RM7,000 and disabled spouse RM6,000 are unchanged.
+- **Unchanged method:** printed page 10, "In line with the Budget 2027 as above, there is no amendment to the MTD
+  formula." The 15% incentive schemes and the 30% non-resident rate are also unchanged.
+- **Golden:** Exhibit 5 (printed pages 51–57) to the sen: 95.00, 95.00, 93.20, then 91.20 plus 577.50 on the bonus.
+  Two amounts printed in the narrative of that exhibit (RM220.00 and RM328.20) are not used in its own arithmetic; the
+  worked lines are what the test follows.
+- **Not in this set:** the TP1 and TP3 lines and limits that the 2027 specification also changes. Until they ship, the TP1
+  and TP3 forms offer the 2026 lines for every year.
+- **⚠️ Action before a real filing:** have an accountant confirm the table and the reliefs above, then record it here.
+  - Reviewer: __________________  Date: __________
 
 ## 2. EPF / KWSP — ✅ Part A/E/F implemented + accountant-signed (#95)
 

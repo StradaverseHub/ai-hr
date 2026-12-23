@@ -23,7 +23,7 @@ import type {AssignedPersonalTaskMetadata} from '../../../lib/assigned-work';
 import { visibleLabelIdsCondition } from '../../../core/system-labels';
 import type { EmployeeDraftData } from '../../../lib/employee-draft-schema';
 import * as M from '../../../lib/onboarding-model';
-import { recentOnboardingJoinerCountTx,recentOnboardingJoinerCandidates } from './navigation-count';
+import { onboardingCompanyCases,recentOnboardingJoinerCountTx,recentOnboardingJoinerCandidates } from './navigation-count';
 import { onboardingTaskQueueBundleSql, readOnboardingTaskQueueInputsTx } from './task-queue-read';
 export type { Config as OnboardingConfig, Case as OnboardingCase, Note as OnboardingNote, Facts as OnboardingFacts, Actor as OnboardingActor } from '../../../lib/onboarding-model';
 export { effectiveFacts as onboardingFacts, matchChecklist as onboardingChecklist, matches as onboardingMatches, progress as onboardingProgress, currentReq as onboardingRequisition, requisitionStatus as onboardingRequisitionStatus, stepOpen as onboardingStepOpen, activeItem as onboardingActiveItem, inGroup as onboardingGroupMember } from '../../../lib/onboarding-model';
@@ -52,8 +52,10 @@ function configFromV9Row(row: V9ConfigRow | undefined): { config: M.Config; revi
     if (row?.projection) return { config: { ...row.data, checklists: onboardingV9Checklists(row.projection), v9ChecklistRevision: row.projection.revision, v9CaseFields: row.projection.caseFields ?? defaultV9CaseFields('onb') }, revision: row.revision };
     return { config: row?.data ?? M.defaultConfig(''), revision: row?.revision ?? 0 };
 }
-type ActorRow = { master: boolean; hr: boolean; name: string };
-const actorSql = (companyId?: string) => sql `select app.is_group_admin() as master, app.is_admin_for(${companyId ?? null}::uuid) as hr, coalesce(p.full_name,'User '||left(u.id::text,8)) as name from app_user u left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.id=app.current_user_id() and u.tenant_id=app.current_tenant_id() and not app.login_blocked(u.id)`;
+type ActorRow = { master: boolean; hr: boolean; name: string; covered?: boolean };
+const actorSql = (companyId?: string) => sql `select app.is_group_admin() as master, app.is_admin_for(${companyId ?? null}::uuid) as hr, ${companyId ? sql`${companyId}::uuid = any(app.onboarding_company_ids())` : sql`true`} as covered, coalesce(p.full_name,'User '||left(u.id::text,8)) as name from app_user u left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.id=app.current_user_id() and u.tenant_id=app.current_tenant_id() and not app.login_blocked(u.id)`;
+/** With a company, the actor on that company's case: On/Off Boarding's access, a joiner viewing group and a record group count
+ * only in the companies app.onboarding_company_ids() names. Work on a case (participantTx) is asked separately and is kept. */
 async function actorTx(tx: Tx, ctx: SessionContext, config: M.Config, companyId?: string): Promise<M.Actor> {
     const [row] = rows<ActorRow>(await tx.execute(actorSql(companyId)));
     return actorFromRow(row, ctx, config);
@@ -61,8 +63,8 @@ async function actorTx(tx: Tx, ctx: SessionContext, config: M.Config, companyId?
 function actorFromRow(row: ActorRow | undefined, ctx: SessionContext, config: M.Config): M.Actor {
     if (!row)
         M.fail('Your login is not available.', 'forbidden');
-    const sections=joinerPageSections(config,uid(ctx)),module=config.access.onboarding.includes(uid(ctx));
-    return { id:uid(ctx),name:row.name,module,page:!!sections,sections,caseActions:!!sections&&sections.actions==='allowed',records:joinerRecordAccess(config,uid(ctx)),master:row.master,hr:row.hr&&(module||!sections||sections.hr==='view') };
+    const covered=row.covered!==false,sections=covered?joinerPageSections(config,uid(ctx)):null,module=covered&&config.access.onboarding.includes(uid(ctx));
+    return { id:uid(ctx),name:row.name,module,page:!!sections,sections,caseActions:!!sections&&sections.actions==='allowed',records:covered&&joinerRecordAccess(config,uid(ctx)),master:row.master,hr:row.hr&&(module||!sections||sections.hr==='view') };
 }
 const clock = () => ({ now: new Date().toISOString(), today: todayInKualaLumpur() });
 async function directoryTx(tx: Tx) {
@@ -174,9 +176,9 @@ export function onboardingRegisterContext(ctx: SessionContext) {
 export async function onboardingContext(ctx: SessionContext) {
     return withTenant(ctx, async (tx) => {
         const { config, revision, actor } = await onboardingContextTx(tx, ctx);
-        const all = (await tx.select({ data: cases.data }).from(cases).orderBy(asc(cases.id))).map(r => r.data);
-        const environment = await environmentTx(tx, ctx, config, all);
-        const current = all.filter(c => c.state !== 'cancelled');
+        const all = await tx.select({ data: cases.data, covered: sql<boolean>`${onboardingCompanyCases}` }).from(cases).orderBy(asc(cases.id));
+        const environment = await environmentTx(tx, ctx, config, all.map(r => r.data));
+        const current = all.filter(r => r.covered && r.data.state !== 'cancelled').map(r => r.data);
         return { config, revision, actor, directory: await directoryTx(tx), loads: environment.taskLoads, availability: environment.leave, totalJoiners: current.length, checklistCounts: Object.fromEntries(config.checklists.map(cl => [cl.id, current.filter(c => M.matchChecklist(config, c).checklist?.id === cl.id).length])), matchCounts: Object.fromEntries(config.catalogue.map(i => [i.id, current.filter(c => i.active && M.matches(i.rules, M.effectiveFacts(c))).length])) };
     });
 }
@@ -254,7 +256,7 @@ export async function onboardingList(ctx: SessionContext, companyIds?: string[])
     return withTenant(ctx, async (tx) => {
         const { config } = await configTx(tx, ctx), actor = await actorTx(tx, ctx, config);
         requireOnboardingListActor(actor);
-        const list = await tx.select().from(cases).where(companyIds ? inArray(cases.companyId, companyIds) : undefined).orderBy(asc(cases.createdAt), asc(cases.id));
+        const list = await tx.select().from(cases).where(and(onboardingCompanyCases, companyIds ? inArray(cases.companyId, companyIds) : undefined)).orderBy(asc(cases.createdAt), asc(cases.id));
         const reads = await tx.select({ caseId: seen.caseId }).from(seen).where(eq(seen.userId, uid(ctx))), opened = new Set(reads.map(x => x.caseId));
         const open = list.filter(row => ['pending','submitted'].includes(row.data.state));
         if (open.length) {
@@ -294,14 +296,14 @@ export function onboardingRegisterRows(ctx: SessionContext, display: Pick<M.Conf
             latestSync:sql<string|null>`max((${cases.data}->>'syncedAt') collate "C")`,
             safe:sql<boolean>`coalesce(bool_and(coalesce(jsonb_typeof(${cases.data}->'syncedAt') in ('string','null')
                 and coalesce((${cases.data}->>'syncedAt') !~ '[^ -~]',true),true)),true)`,
-        }).from(cases);
+        }).from(cases).where(onboardingCompanyCases);
         const candidates=metadata.safe?recentOnboardingJoinerCandidates(display,display.today):undefined;
-        const rows = await tx.select({ id: cases.id, data: cases.data }).from(cases).where(candidates?or(
+        const rows = await tx.select({ id: cases.id, data: cases.data }).from(cases).where(and(onboardingCompanyCases,candidates?or(
             candidates,
             // Current Personnel may change any open linked case's join date. Always refresh
             // those cases before the canonical privacy and visibility decision.
             and(sql`${cases.data}->>'state' in ('pending','submitted')`,or(isNotNull(cases.employmentId),isNotNull(cases.sourceDraftId))),
-        ):undefined).orderBy(asc(cases.createdAt), asc(cases.id));
+        ):undefined)).orderBy(asc(cases.createdAt), asc(cases.id));
         const open = rows.filter(row => ['pending','submitted'].includes(row.data.state));
         if (open.length) {
             const projections = await tx.execute<{id:string;value:CurrentPersonnel|null}>(sql`select id,app.onboarding_current_personnel(id,${todayInKualaLumpur()}::date) as value from lc_onboarding_case where id in (${sql.join(open.map(row => sql`${row.id}::uuid`),sql`,`)})`);
@@ -931,6 +933,18 @@ async function saveConfig(ctx: SessionContext, revision: number, input: M.Config
             next.exceptions.groups = next.exceptions.groups.filter(x => x !== g.id);
         }
         M.validateConfig(next);
+        // Settings are shared by the group, but this person opens only their companies' cases. A change that would alter open work
+        // on the others is refused, so that no case keeps a group, item or checklist that is gone.
+        if (!actor.master) {
+            const retired = flagRetired ? old.catalogue.filter(i => i.active && !next.catalogue.find(x => x.id === i.id)?.active).map(i => i.id) : [];
+            const checklists = !isDeepStrictEqual(old.checklists, next.checklists);
+            if (deleted.length || retired.length || checklists) {
+                const list = (ids: string[]) => sql`array(select jsonb_array_elements_text(${JSON.stringify(ids)}::text::jsonb))`;
+                const [reach] = await tx.execute<{ elsewhere: boolean }>(sql`select app.onboarding_open_work_elsewhere(${list(deleted.map(g => g.id))},${list(retired)},${checklists}) as elsewhere`);
+                if (reach?.elsewhere)
+                    M.fail('This change would alter new joiners in companies your role does not cover. Ask a group administrator to make it.', 'forbidden');
+            }
+        }
         const list = await tx.select().from(cases).orderBy(asc(cases.id)).for('update');
         const { now, today } = clock(), env: M.Environment = { now, today, id: randomUUID, nextNumber: () => '', leave: {}, taskLoads: {}, lastTaskAssignment: {}, pendingApprovals: {}, lifetimeApprovals: {}, users: [...users] };
         for (const row of list) {
@@ -1102,21 +1116,21 @@ export async function onboardingTasks(ctx: SessionContext): Promise<OnboardingTa
     });
 }
 /** onboardingTasks' interpreter over its read inputs. `directory` is read only when a claimed team item needs a name. */
-async function interpretOnboardingTasks(config: M.Config, actor: M.Actor, list: readonly { revision: number; data: M.Case }[], notesByCase: ReadonlyMap<string, M.Note[]>,
+async function interpretOnboardingTasks(config: M.Config, actor: M.Actor, list: readonly { revision: number; data: M.Case; covered: boolean }[], notesByCase: ReadonlyMap<string, M.Note[]>,
     today: string, directory: () => Promise<Awaited<ReturnType<typeof directoryTx>>>): Promise<OnboardingTask[]> {
         const out: OnboardingTask[] = [];
         // An empty candidate list needs no directory; actual claimant names remain lazy below.
         if (!list.length) return out;
         let names:Awaited<ReturnType<typeof directoryTx>>|undefined;
         for (const row of list) {
-            const c = row.data, f = M.effectiveFacts(c), r = M.currentReq(c);
+            const c = row.data, f = M.effectiveFacts(c), r = M.currentReq(c), module = actor.module && row.covered;
             if (c.state === 'cancelled')
                 continue;
             const add = (partial: Pick<OnboardingTask, 'kind' | 'title'> & Partial<OnboardingTask>) => {
                 const due = partial.due ?? f.joinDate;
                 out.push({ id: c.id + ':' + partial.kind + ':' + (partial.taskId ?? partial.noteId ?? partial.itemIds?.join(',') ?? ''), caseId: c.id, revision: row.revision, joiner: f.fullName, businessGroup: f.businessGroup, joinDate: f.joinDate, due, overdue: !!due && due < today, assigned: false, tagged: false, team: false, ...partial });
             };
-            if (c.state === 'pending' && actor.module)
+            if (c.state === 'pending' && module)
                 add({ kind: 'case', title: 'Submit onboarding case', due: M.validDate(f.joinDate) ? M.dayDate(f.joinDate, -7) : '', team: true });
             if (c.state !== 'submitted')
                 continue;
@@ -1126,13 +1140,13 @@ async function interpretOnboardingTasks(config: M.Config, actor: M.Actor, list: 
                 const locked = !!(t.opensOn && t.opensOn > today || t.gate && !r?.handedAt), lockReason = t.gate && !r?.handedAt ? 'After Day 1 handover' : t.opensOn && t.opensOn > today ? 'Opens ' + t.opensOn.split('-').reverse().join('/') : undefined;
                 if (t.assignee === actor.id)
                     add({ kind: t.by === 'joiner' && t.gate ? 'acknowledgement' : 'checklist', title: t.name, taskId: t.id, documentTemplate:t.documentTemplate, documentAction:t.documentAction, due: t.dueOn, status: t.status, assigned: true, locked, lockReason });
-                if (t.by !== 'group' && !t.assignee && t.failure && actor.module)
+                if (t.by !== 'group' && !t.assignee && t.failure && module)
                     add({ kind: 'owner', title: 'Link the Personnel account: ' + t.name, taskId: t.id, due: t.dueOn, team: true });
-                if (t.by === 'group' && !t.assignee && actor.module && (t.failure || t.dueOn <= M.dayDate(today, 8)))
+                if (t.by === 'group' && !t.assignee && module && (t.failure || t.dueOn <= M.dayDate(today, 8)))
                     add({ kind: 'owner', title: 'Assign an owner: ' + t.name, taskId: t.id, due: t.dueOn, team: true });
             }
             if (r && !r.cancelledAt && !r.handedAt) {
-                if (actor.module && r.items.some(i => !i.removed && !i.team))
+                if (module && r.items.some(i => !i.removed && !i.team))
                     add({ kind: 'owner', title: 'Choose a fulfilling team', itemIds: r.items.filter(i => !i.removed && !i.team).map(i => i.id) });
                 const actionable = r.items.filter(i => !i.removed && i.approval === 'pending' && i.steps.some(s => M.stepOpen(i, s) && s.status === 'pending' && (!s.manual || s.user) && (s.user === actor.id || M.inGroup(config, s.group, actor.id))));
                 if (actionable.length)
@@ -1202,10 +1216,10 @@ const canonicalCaseId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 class OnboardingBundleUnanswered extends Error {}
 export async function onboardingAssignedTasksFromBundle(value: unknown, ctx: SessionContext): Promise<AssignedPersonalTaskMetadata[] | null> {
     const section = value as { available: boolean; config: V9ConfigRow | null; actor: ActorRow | null;
-        cases: { revision: number; data: M.Case; narrow: boolean; updatedAt: string | null }[]; notes: { caseId: string; data: M.Note }[]; directory: Awaited<ReturnType<typeof directoryTx>> | null };
+        cases: { revision: number; data: M.Case; narrow: boolean; covered: boolean; updatedAt: string | null }[]; notes: { caseId: string; data: M.Note }[]; directory: Awaited<ReturnType<typeof directoryTx>> | null };
     if (!section.available) return null;
     const { config } = configFromV9Row(section.config ?? undefined), actor = actorFromRow(section.actor ?? undefined, ctx, config), today = todayInKualaLumpur();
-    const list = section.cases.filter(row => actor.module || row.narrow).map(row => ({ revision: row.revision, data: row.data }));
+    const list = section.cases.filter(row => actor.module || row.narrow).map(row => ({ revision: row.revision, data: row.data, covered: row.covered }));
     const notesByCase = new Map<string, M.Note[]>();
     for (const row of section.notes) { const matching = notesByCase.get(row.caseId); if (matching) matching.push(row.data); else notesByCase.set(row.caseId, [row.data]); }
     const tasks = await interpretOnboardingTasks(config, actor, list, notesByCase, today, async () => {
@@ -1483,8 +1497,8 @@ export async function onboardingMyAcknowledgement(ctx: SessionContext, caseId?: 
 export async function onboardingRequisitions(ctx: SessionContext) {
     return withTenant(ctx, async (tx) => {
         const { config } = await configTx(tx, ctx), actor = await actorTx(tx, ctx, config);
-        const list = await tx.select({ data: cases.data, id: cases.id, hr: sql<boolean> `app.is_admin_for(${cases.companyId})` }).from(cases).orderBy(asc(cases.createdAt), asc(cases.id));
-        return list.flatMap(row => row.data.requisitions.filter(r => canReadRequisition(config, r, { ...actor, hr: row.hr })).map(r => ({
+        const list = await tx.select({ data: cases.data, id: cases.id, hr: sql<boolean> `app.is_admin_for(${cases.companyId})`, covered: sql<boolean>`${onboardingCompanyCases}` }).from(cases).orderBy(asc(cases.createdAt), asc(cases.id));
+        return list.flatMap(row => row.data.requisitions.filter(r => canReadRequisition(config, r, { ...actor, module: actor.module && row.covered, records: actor.records && row.covered, hr: row.hr })).map(r => ({
             id: r.id, caseId: row.id, caseNumber: row.data.number, number: r.number, joiner: M.effectiveFacts(row.data).fullName,
             joinDate: M.effectiveFacts(row.data).joinDate, createdAt: r.createdAt,
             status: M.requisitionStatus(r), ready: M.requisitionItemCounts(r).ready,

@@ -169,17 +169,17 @@ const YEAR_MAX = 2100;
 const REMARKS_MAX = 2000;
 
 // Per-category caps we ACTUALLY have a sourced statutory number for — supplied by the country packs
-// (ADR-0080 D6, rung 5a: `payroll.taxReliefCategoryCaps`; MY sources them from the LHDN 2026 MTD
-// projection reliefs, VERIFIED in the pack's statutory tables). The pack supplies ONLY the categories
+// (ADR-0080 D6, rung 5a: `payroll.taxYearFigures(year).taxReliefCategoryCaps`; MY sources them from the LHDN
+// MTD reliefs of the declaration's OWN assessment year, 07fa93d7). The pack supplies ONLY the categories
 // with a genuine sourced cap. The other TP1 categories (medical/insurance, lifestyle, parent,
 // education, other) have NO sourced cap in the system today; under ADR-0008 (no unsourced statutory
 // number) they get the non-negative check only, and a sourced per-category cap is a DEFERRED follow-up
 // (owned by the pack). TP1 declarations are person-level with no acting company, so the caps merge
 // across registered packs — byte-identical with MY as the only pack; per-person pack resolution is a
 // later slice. (`children` / EPF stay per-unit in the pack tables; a flat aggregate cap would be wrong.)
-const SOURCED_CATEGORY_CAPS: Partial<Record<Tp1CategoryKey, number>> = Object.assign(
+const sourcedCategoryCaps = (assessmentYear: number): Partial<Record<Tp1CategoryKey, number>> => Object.assign(
   {},
-  ...countryPacks().map((p) => p.payroll.taxReliefCategoryCaps),
+  ...countryPacks().map((p) => p.payroll.taxYearFigures(String(assessmentYear)).taxReliefCategoryCaps),
 );
 
 /**
@@ -288,14 +288,15 @@ function validateAmount(
  * non-negative; the four we have a sourced cap for are cap-checked; the SUM is held under `TP1_MAX`.
  * The client NEVER supplies the total — it is always recomputed here.
  */
-function validateCategories(raw: Partial<Record<string, unknown>>): {
+function validateCategories(raw: Partial<Record<string, unknown>>, assessmentYear: number): {
   categories: Tp1LegacyCategories;
   amount: number;
 } {
   const categories: Tp1LegacyCategories = {};
+  const caps = sourcedCategoryCaps(assessmentYear);
   let sum = 0;
   for (const key of TP1_CATEGORY_KEYS) {
-    const value = validateAmount(raw[key], key, SOURCED_CATEGORY_CAPS[key]);
+    const value = validateAmount(raw[key], key, caps[key]);
     categories[key] = value;
     sum += value;
   }
@@ -750,7 +751,7 @@ function resolveInput(p: Tp1WriteInput): { year: number; amount: number; categor
     const { categories, amount } =
       (p.categories as { form?: string }).form === 'tp1-2026'
         ? validateCatalogueCategories(p.categories)
-        : validateCategories(p.categories);
+        : validateCategories(p.categories, year);
     return { year, amount, categories };
   }
   const amount = validateAmount(p.tp1Amount, 'Relief amount');
