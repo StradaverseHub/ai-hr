@@ -12,6 +12,7 @@ import { listPositions, listCostCenters, listBusinessUnits } from '@/core/admin'
 import { resolveProbationMonths } from '@/core/org';
 import { getHiringDefaults } from '@/core/hiring-defaults';
 import { getEmployeeDraft } from '@/core/employee-draft';
+import { hiringTemplatesOn, listHiringTemplateChoices } from '@/core/hiring-templates';
 // r393 (685d2380 step 2) — the Payroll Policy picker offers what the Personnel record's offers: the DRAFT
 // COMPANY'S active policies, read through the Payroll pack's facade, and only where Payroll is switched on.
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
@@ -100,6 +101,8 @@ export default async function CreateEmployeePage({
         hireRefused = true;
       }
     }
+    // Board 85115f2d — the optional template dropdown, only while Hiring Default Templates are On.
+    const templates = hiringTemplatesOn(session) ? { today, rows: await listHiringTemplateChoices(session) } : null;
     const rt = hire || hireRefused ? await getTranslations('recruitment.hire') : null;
     return (
       <div className="mx-auto max-w-3xl space-y-6">
@@ -124,6 +127,7 @@ export default async function CreateEmployeePage({
           employeeIdRules={employeeIdRules}
           initial={hire ? { companyId: hire.companyId, fullName: hire.fullName, primaryEmail: hire.email } : undefined}
           recruitmentApplicationId={hire?.applicationId}
+          templates={templates}
         />
       </div>
     );
@@ -236,6 +240,7 @@ export default async function CreateEmployeePage({
         initialData={withEmploymentDefaults(draft.data, { hiredOn: today, probationMonths })}
         initialStep={draft.currentStep}
         initialTab={sp.tab}
+        hiringTemplate={draft.hiringTemplate}
         companies={companies.map((c) => ({ id: c.id, label: c.name }))}
         businessUnits={organisationChoiceLabels(businessUnits).map((b) => ({
           id: b.id,

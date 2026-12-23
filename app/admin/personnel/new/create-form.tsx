@@ -37,15 +37,20 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Button, Card, inputCls } from '@/components/ui';
+import { Button, Card, Field, inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
 import { ChoiceSelect } from '@/components/ui/choice-select';
 import { personnelInput, personnelControl, personnelDisplay } from '@/lib/personnel-form-contract';
 import { missingToCreate } from '@/lib/employee-draft-schema';
 import { resolveEmployeeIdMode, type EmployeeIdRule } from '@/lib/employee-id-mode';
+import { formatDmy } from '@/lib/date-display';
 import { createDraftAction, checkEmployeeCodeAction } from './actions';
 
 export type Option = { id: string; label: string };
+
+/** Board 85115f2d — the active Hiring Default Templates, or null while the switch is Off. The join date is the only value a
+ *  template sends here, for the "already passed" warning; `companyId` null = for all companies. */
+export type CreateTemplates = { today: string; rows: { id: string; name: string; companyId: string | null; hiredOn: string | null }[] };
 
 /** What the caller is told the moment the record exists. `employeeCode` is the ID the SERVER issued —
  *  never the previewed sample (item 034a5080; see the note on the read-only field below). */
@@ -64,6 +69,7 @@ export function CreateEmployeeFields({
   onCancel,
   initial,
   recruitmentApplicationId,
+  templates = null,
 }: {
   companies: Option[];
   /** Item bd271009 — the Employee ID rule per company, PLAIN DATA (see the page's boundary note). */
@@ -79,6 +85,8 @@ export function CreateEmployeeFields({
   initial?: { companyId: string; fullName: string; primaryEmail: string };
   /** The application the draft is linked back to once it exists (the action re-checks it on the server). */
   recruitmentApplicationId?: string;
+  /** Null = Hiring Default Templates are Off: no dropdown, and this form is what it was before them. */
+  templates?: CreateTemplates | null;
 }) {
   const t = useTranslations('people.wizard');
   const [companyId, setCompanyId] = useState(initial?.companyId ?? '');
@@ -86,8 +94,20 @@ export function CreateEmployeeFields({
   const [employeeCode, setEmployeeCode] = useState('');
   const [fullName, setFullName] = useState(initial?.fullName ?? '');
   const [primaryEmail, setPrimaryEmail] = useState(initial?.primaryEmail ?? '');
+  const [templateId, setTemplateId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  // This company's own templates first, then the all-companies ones under their own heading.
+  const templateOptions = useMemo(() => {
+    const rows = companyId ? (templates?.rows ?? []) : [];
+    return [
+      ...rows.filter((r) => r.companyId === companyId).map((r) => ({ value: r.id, label: r.name })),
+      ...rows.filter((r) => r.companyId === null).map((r) => ({ value: r.id, label: r.name, group: t('template.allCompanies') })),
+    ];
+  }, [templates, companyId, t]);
+  const templateJoinDate = templates?.rows.find((r) => r.id === templateId)?.hiredOn ?? null;
+  const joinDatePassed = !!templates && !!templateJoinDate && templateJoinDate < templates.today;
 
   const [dupCode, setDupCode] = useState<string | null>(null);
   const [freeCode, setFreeCode] = useState<string | null>(null);
@@ -118,6 +138,9 @@ export function CreateEmployeeFields({
     setFreeCode(null);
     const nextRule = employeeIdRules[next] ?? null;
     if (nextRule?.hasConfig && !nextRule.allowManualOverride) setEmployeeCode('');
+    // Another company's template cannot be used; one for all companies stays chosen.
+    const chosen = templates?.rows.find((r) => r.id === templateId);
+    if (chosen?.companyId && chosen.companyId !== next) setTemplateId('');
   };
 
   /** Look ahead for a clash while HR is still in the field. Advisory — Create re-checks, in a transaction. */
@@ -146,7 +169,12 @@ export function CreateEmployeeFields({
           employeeIdMode,
           employeeCode,
           ...(recruitmentApplicationId ? { recruitmentApplicationId } : {}),
+          ...(templateId ? { hiringTemplateId: templateId } : {}),
         });
+        if ('refused' in res) {
+          setError(res.refused);
+          return;
+        }
         // `res.employeeCode` IS THE ISSUED ID and the previewed sample is not — see the read-only field
         // below. Whatever the caller does with this, it must show the server's answer.
         onCreated({
@@ -168,6 +196,19 @@ export function CreateEmployeeFields({
           blank={t('selectPrompt')} options={companies.map((c) => ({ value: c.id, label: c.label }))} />
         <p className="mt-1 text-xs text-muted-foreground">{t('hints.companyFixed')}</p>
       </PersonnelField>
+
+      {/* Board 85115f2d — optional, and only while Hiring Default Templates are On. It chooses what the draft starts from;
+          it is not a fact about the employee, so it binds to no Personnel field. Two lines are kept under it for the
+          warning, so nothing below moves when a template or a company is chosen. */}
+      {templates && (
+        <Field label={t('template.label')}>
+          <ChoiceSelect name="hiringTemplate" className={inputCls} value={templateId} onChange={setTemplateId} disabled={!companyId}
+            blank={t('template.none')} options={templateOptions} />
+          <p aria-live="polite" data-template-hint className={`mt-1 min-h-10 text-xs leading-5 ${joinDatePassed ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}>
+            {joinDatePassed ? t('template.joinDatePassed', { date: formatDmy(templateJoinDate) }) : companyId ? t('template.hint') : t('template.chooseCompanyFirst')}
+          </p>
+        </Field>
+      )}
 
       <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
         <div className="text-sm font-medium">{t('employeeId.heading')}</div>
@@ -340,11 +381,13 @@ export function CreateEmployeeForm({
   employeeIdRules,
   initial,
   recruitmentApplicationId,
+  templates = null,
 }: {
   companies: Option[];
   employeeIdRules: Record<string, EmployeeIdRule>;
   initial?: { companyId: string; fullName: string; primaryEmail: string };
   recruitmentApplicationId?: string;
+  templates?: CreateTemplates | null;
 }) {
   const router = useRouter();
   return (
@@ -353,6 +396,7 @@ export function CreateEmployeeForm({
       employeeIdRules={employeeIdRules}
       initial={initial}
       recruitmentApplicationId={recruitmentApplicationId}
+      templates={templates}
       onCreated={(created) => router.push(`/admin/personnel/new?draft=${created.id}`)}
     />
   );

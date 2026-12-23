@@ -10,6 +10,7 @@ import type { EmployeeIdRule } from '@/lib/employee-id-mode';
 import {
   CreateEmployeeFields,
   type CreatedEmployee,
+  type CreateTemplates,
   type Option,
 } from './new/create-form';
 
@@ -53,6 +54,7 @@ export function CreateEmployeeDialog({
   triggerLabel,
   companies,
   employeeIdRules,
+  templates = null,
 }: {
   /** `people.list.createNewEmployee`, resolved by the server page. Passed as PLAIN DATA rather than read
    *  here so this file stays on ONE message namespace (test/i18n-coverage.test.ts check C skips a file
@@ -60,6 +62,8 @@ export function CreateEmployeeDialog({
   triggerLabel: string;
   companies: Option[];
   employeeIdRules: Record<string, EmployeeIdRule>;
+  /** Board 85115f2d — the same optional dropdown as on the full page; null while the switch is Off. */
+  templates?: CreateTemplates | null;
 }) {
   const t = useTranslations('people.wizard');
   const router = useRouter();
@@ -157,6 +161,7 @@ export function CreateEmployeeDialog({
                 companies={companies}
                 employeeIdRules={employeeIdRules}
                 framed={false}
+                templates={templates}
                 onCreated={setCreated}
                 onCancel={() => change(false)}
               />

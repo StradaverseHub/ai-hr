@@ -5,6 +5,7 @@ import {personnelPrivateCriteriaFrom, personnelPrivateCriteriaSql} from '@/core/
 import {employeeListColumnsFrom, LIST_PREFERENCES_SQL} from '@/core/employee-list-prefs';
 import {administratorPhotoRowsSql, employmentPhotoIdsTx} from '@/core/person-photo';
 import {listConfigs} from '@/core/employee-id-config';
+import {hiringTemplatesOn, listHiringTemplateChoices} from '@/core/hiring-templates';
 import {rehiredAsForEmploymentsTx} from '@/core/rehire';
 import type {WorkforcePageRead} from '@/lib/workforce-authz';
 import {sql} from 'drizzle-orm';
@@ -43,6 +44,8 @@ export async function readPersonnelPageTx(access: WorkforcePageRead, p: {
     ? await readPersonnelDraftList(session, draftListScope(scopeIds, access.allowedCount), query, page.offset === 0, tx)
     : {rows: [], count: 0};
   const idConfigs = canCreate ? await listConfigs(session, scopeIds, tx) : [];
+  // 85115f2d — the create prompt's templates: one read, and only while Hiring Default Templates are On.
+  const hiringTemplates = canCreate && hiringTemplatesOn(session) ? await listHiringTemplateChoices(session, tx) : null;
   const employees = query.draftOnly ? [] : overview.employees.rows;
   // 597c810a — photos for the page's own rows only, after the rows are known.
   const photoIds = overview.pagePhotos ?? await employmentPhotoIdsTx(tx, session, employees.map(e => e.employmentId));
@@ -53,6 +56,6 @@ export async function readPersonnelPageTx(access: WorkforcePageRead, p: {
   return {
     session, scopeIds, maintainIds, canCreate, overview,
     privateCriteria: criteria ? personnelPrivateCriteriaFrom(overview.attached.criteria) : null,
-    companies, departments, drafts, savedColumns: employeeListColumnsFrom(access.extra), idConfigs, photoIds, rehiredAs,
+    companies, departments, drafts, savedColumns: employeeListColumnsFrom(access.extra), idConfigs, hiringTemplates, photoIds, rehiredAs,
   };
 }

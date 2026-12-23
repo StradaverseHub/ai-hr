@@ -225,6 +225,8 @@ export function hiringTemplateClassOf(path: string): HiringTemplateClass | null 
 
 /** Controls of the form whose Personnel descriptor names no draft key: a group of them by id prefix, or one alone. */
 const CONTROL_CLASS: readonly (readonly [string, HiringTemplateClass])[] = [
+  // Read-only: it repeats who the template is for. The company itself is never stored with the values.
+  ['employment.organisation_assignment.companyname', 'fill'],
   ['employment.additional_organisation_labels.', 'fill'],
   ['employment.cost_center_allocation.', 'company_only'],
   // Narrows the department list and is never stored; the business units differ by company.

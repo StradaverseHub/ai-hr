@@ -62,10 +62,10 @@ import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import type {DraftActivateActionResult,DraftDeleteActionResult} from '@/lib/draft-action-result';
 import {draftActivationMessageKey,draftActivationFieldLabels,draftFailureReference} from '@/lib/draft-activation-presentation';
 import { useTranslations } from 'next-intl';
-import { Badge, Button, Card, EmployeeCode, Field, SectionHeader, inputCls } from '@/components/ui';
+import { Badge, Button, Card, EmployeeCode, SectionHeader, inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
 import { TemplateFields } from '@/components/hiring-template-fields';
-import type { HiringTemplateScope } from '@/lib/hiring-template-schema';
+import { hiringTemplateFieldLabelKey, hiringTemplateFieldTab, stillUnfilled, type HiringTemplateScope } from '@/lib/hiring-template-schema';
 import { personnelInput, personnelControl, personnelDisplay, personnelFormChoices, personnelFormLabel } from '@/lib/personnel-form-contract';
 // 759dfc7d work item 2 — the SAME tab shell app/admin/personnel/[employmentId] uses, not a copy of it.
 // A second strip would be a second set of tab behaviours to keep in step: the unsaved-changes guard, the
@@ -253,6 +253,7 @@ export function EmployeeWizard({
   qualificationLevelOptions = [],
   payComponents = [],
   hasPhoto = false,
+  hiringTemplate = null,
 }: {
   today: string;
   draftId: string;
@@ -307,6 +308,8 @@ export function EmployeeWizard({
   payComponents?: DraftPayComponentOption[];
   /** Board 2c1b2fba — does the draft already hold a photo (`hasEmployeeDraftPhoto`)? */
   hasPhoto?: boolean;
+  /** Board 85115f2d — the Hiring Default Template this draft was filled in from, and the fields it could not fill in. */
+  hiringTemplate?: { name: string; unfilled: string[] } | null;
 }) {
   const t = useTranslations('people.wizard');
   const tRoot=useTranslations();
@@ -461,6 +464,8 @@ export function EmployeeWizard({
         <p className="basis-full text-xs text-muted-foreground">{t('companyFixedAfterCreate')}</p>
       </Card>
 
+      {hiringTemplate && <FilledFromTemplate template={hiringTemplate} initialData={initialData} data={data} tabLabel={tabLabel} openTab={(key) => selectTabRef.current?.(key)} />}
+
       {error && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
           <p>{error}</p>
@@ -604,6 +609,48 @@ function useDraftTabLabels(): Record<DraftTabKey, string> {
     qualification: t('tabs.qualification'),
     family: t('tabs.family'),
   };
+}
+
+/**
+ * Board 85115f2d — which template filled this draft in, and what it could not fill in. The second line is here only when
+ * something was still open as the draft was opened, and every field on it keeps its place: one that HR chooses gets a tick,
+ * so nothing on the page moves while the list gets shorter.
+ */
+function FilledFromTemplate({ template, initialData, data, tabLabel, openTab }: {
+  template: { name: string; unfilled: string[] };
+  initialData: EmployeeDraftData;
+  data: EmployeeDraftData;
+  tabLabel: Record<DraftTabKey, string>;
+  openTab: (key: DraftTabKey) => void;
+}) {
+  const t = useTranslations('people.wizard');
+  const tRoot = useTranslations();
+  const [listed] = useState(() => stillUnfilled(initialData, template.unfilled));
+  const open = new Set(stillUnfilled(data, listed));
+  return (
+    <div className="space-y-2" data-filled-from-template>
+      <p className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 [overflow-wrap:anywhere] dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
+        {t.rich('template.filledFrom', { name: template.name, b: (chunks) => <strong>{chunks}</strong> })}
+      </p>
+      {listed.length > 0 && (
+        <div role="note" data-template-unfilled className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+          <p>{t('template.unfilled', { count: listed.length })}</p>
+          <ul className="mt-1 space-y-1">
+            {listed.map((id) => {
+              const key = hiringTemplateFieldLabelKey(id);
+              const tab = hiringTemplateFieldTab(id);
+              return (
+                <li key={id} className="flex items-baseline gap-2">
+                  <button type="button" className="text-left underline underline-offset-2" onClick={() => openTab(tab)}>{tabLabel[tab]} — {key && tRoot.has(key) ? tRoot(key) : id}</button>
+                  <span className="text-xs">{open.has(id) ? '' : `✓ ${t('template.nowFilled')}`}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** Who is filling the form in: HR on one Draft Employee, or an administrator on a Hiring Default Template. */
@@ -1073,11 +1120,11 @@ export function DraftFormTabs({
                 is not merely "chosen elsewhere" but FIXED — the held Employee ID came from this company's
                 numbering rule, so changing it would orphan the number. */}
             {template && (
-              <Field label={t('fields.company')}>
+              <PersonnelField fieldId="employment.organisation_assignment.companyname" mode="draft">
                 <input {...personnelDisplay('employment.organisation_assignment.companyname')} readOnly disabled
                   className={`${inputCls} bg-muted/50`} value={templateCompany} />
                 <p className="mt-1 text-xs text-muted-foreground">{tRoot('hiringDefaults.templateForm.companyFromAbove')}</p>
-              </Field>
+              </PersonnelField>
             )}
             {!allCompanies && <DerivedOrganisationFields state={derivedOrganisation}/>}
             {(allCompanies || derivedOrganisation.data?.status==='legacy'&&!derivedOrganisation.data.managed)&&<PersonnelField fieldId={"employment.organisation_assignment.businessunitname"} mode="draft">

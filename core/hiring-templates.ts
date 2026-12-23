@@ -265,12 +265,13 @@ export const HIRING_TEMPLATE_CHOICE_LIMIT = 2000;
 
 /** What the create form's dropdown offers: active templates in the caller's companies and the all-companies ones, in one
  *  read. Empty when the switch is off. The join date is the only value sent, for the "already passed" warning. */
-export async function listHiringTemplateChoices(ctx: SessionContext): Promise<HiringTemplateChoice[]> {
+export async function listHiringTemplateChoices(ctx: SessionContext, outerTx?: Tx): Promise<HiringTemplateChoice[]> {
   if (!isAdmin(ctx) || !hiringTemplatesOn(ctx)) return [];
-  return withTenant(ctx, async (tx) => Array.from(await tx.execute<HiringTemplateChoice>(sql`
+  const run = async (tx: Tx) => Array.from(await tx.execute<HiringTemplateChoice>(sql`
     select x.id, x.name, x.company_id as "companyId", nullif(x.data -> 'employment' ->> 'hiredOn', '') as "hiredOn"
     from hiring_default_template x where x.tenant_id = ${ctx.tenantId}::uuid and x.active
-    order by lower(x.name), x.id limit ${HIRING_TEMPLATE_CHOICE_LIMIT}`)));
+    order by lower(x.name), x.id limit ${HIRING_TEMPLATE_CHOICE_LIMIT}`), (r) => ({ id: r.id, name: r.name, companyId: r.companyId, hiredOn: r.hiredOn }));
+  return outerTx ? run(outerTx) : withTenant(ctx, run);
 }
 
 /** The companies whose templates the caller may write, and whether the all-companies ones too: the form's "For" list. */

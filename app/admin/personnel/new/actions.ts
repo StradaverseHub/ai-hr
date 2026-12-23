@@ -22,7 +22,9 @@ import {
   saveEmployeeDraft,
 } from '@/core/employee-draft';
 import { normalizeEmployeeCode } from '@/lib/employee-code';
+import { HiringTemplateError } from '@/core/hiring-templates';
 import { hireHandoffPrefill, linkHireDraft } from '@/packs/recruitment/service';
+import { getTranslations } from 'next-intl/server';
 import type { EmployeeDraftData } from '@/lib/employee-draft-schema';
 import { DraftPhotoError, removeEmployeeDraftPhoto, setEmployeeDraftPhoto } from '@/core/employee-draft-photo';
 import { profilePhotoMime } from '@/core/person-photo';
@@ -45,7 +47,9 @@ export async function createDraftAction(p: {
   employeeCode?: string;
   /** Recruitment slice 3 — the application this draft starts the hire for. Re-checked here, never trusted. */
   recruitmentApplicationId?: string;
-}): Promise<{ id: string; employeeCode: string }> {
+  /** Board 85115f2d — the Hiring Default Template to fill the draft in from. Absent = none, as before. */
+  hiringTemplateId?: string;
+}): Promise<{ id: string; employeeCode: string } | { refused: string }> {
   const s = await requireAdmin();
   const { recruitmentApplicationId, ...draft } = p;
   if (recruitmentApplicationId) {
@@ -55,7 +59,15 @@ export async function createDraftAction(p: {
     if (hire.companyId !== draft.companyId) throw new Error('Keep the company of the application this new hire comes from.');
   }
   // The employee draft is created ONLY here, by the existing personnel writer, when HR saves.
-  const out = await createEmployeeDraftWithReservedCode(s, draft);
+  // 85115f2d — a refused template (switched off, deactivated or deleted since the form was opened) comes back as a value:
+  // the reason thrown by a server action never reaches the browser in production. Nothing was created and no Employee ID used.
+  let out: { id: string; employeeCode: string };
+  try {
+    out = await createEmployeeDraftWithReservedCode(s, draft);
+  } catch (error) {
+    if (!(error instanceof HiringTemplateError)) throw error;
+    return { refused: (await getTranslations('hiringDefaults.templates'))(`problem.${error.problem}`) };
+  }
   if (recruitmentApplicationId) {
     try {
       await linkHireDraft(s, recruitmentApplicationId, out.id, out.employeeCode);
