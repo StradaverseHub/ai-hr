@@ -39,7 +39,7 @@ const UUID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 function plain(value:unknown,names:ReadonlyMap<string,string>):string{
  const days=(iso:string)=>Math.round((Date.parse(iso+'T00:00:00Z')-Date.parse(period.from+'T00:00:00Z'))/86_400_000);
  const months=(ym:string)=>{const [y,m]=ym.split('-').map(Number),[py,pm]=period.period.split('-').map(Number);return (y-py)*12+m-pm;};
- return JSON.stringify(value).replace(UUID,id=>names.get(id.toLowerCase())??'id').replace(/\b[0-9a-f]{64}\b/g,'hash')
+ return JSON.stringify(value).replace(UUID,id=>names.get(id.toLowerCase())??'id').replace(/\b[0-9a-f]{64}\b/g,'hash').replace(/RULES_[0-9a-f]{8}/gi,'pattern')
   .replace(/\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?/g,'moment')
   .replace(/\b\d{4}-\d{2}-\d{2}\b/g,date=>`day${days(date)}`).replace(/\b20\d{2}-(?:0[1-9]|1[0-2])\b(?!-)/g,month=>`month${months(month)}`);
 }
@@ -82,7 +82,7 @@ describe('e51a0471 · without a monthly limit nothing changes',()=>{
    cash:Object.fromEntries(Object.keys(slips).map(key=>[key,Object.keys(cashOf(key)).sort()])),line:Object.fromEntries(Object.keys(slips).map(key=>[key,[...new Set(cashOf(key).sourceLines.map(line=>JSON.stringify(shape(line))))]])),
    first:JSON.parse(plain(cashOf('A').sourceLines.find(line=>line.date===period.on(1)),names)) as unknown,
    file:{columns:overtime.map(({column})=>column),rows:Object.fromEntries(file.rows.map((row,index)=>[paid[index].employeeName,overtime.map(({index:at})=>row[at])]))}};
-  const tables=['payslip','payroll_batch','payroll_batch_component','payroll_status_history','payroll_employee_result_history','overtime','overtime_source_settlement','payroll_individual_txn'];
+  const tables=['payslip','payroll_batch','payroll_batch_component','payroll_status_history','payroll_employee_result_history','payroll_input','payroll_individual_txn','overtime_source_settlement','pay_formula_evaluation','payroll_run_outstanding','payroll_recalc_pending'];
   const everything:{draft:string;file:string}&Record<string,string|string[]>={draft:plain(draft,names),file:plain([file.columns,file.rows],names),events:await rowsOf('domain_event',names,`where t.aggregate_type like 'payroll%' or t.aggregate_type like 'payslip%' or t.aggregate_type like 'overtime%'`),
    ...Object.fromEntries(await Promise.all(tables.map(async table=>[table,await rowsOf(table,names)] as const)))};
   const digests=Object.fromEntries(Object.entries(everything).map(([key,value])=>[key,`${Array.isArray(value)?value.length:1}:${createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0,16)}`]));
