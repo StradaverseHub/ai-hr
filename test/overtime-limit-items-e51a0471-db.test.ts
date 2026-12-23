@@ -28,6 +28,8 @@ beforeEach(async()=>{
  for(const module of ['attendance','payroll','toil'])await setModule(b.tenantId,module,'active');await setModule(b.tenantId,'typed_pay_components','active');
  await setSetting(b.tenantId,'payroll.individual_txn_pay_enabled',false);await setSetting(b.tenantId,'payroll.reset_enabled',true);
  ctx=await entitledCtx(b);f={b,ctx,day};period=await openCutOffPeriod(f);
+ // A Formula ID is worked out in the company's one regular payroll cycle.
+ await owner.db.insert(s.payrollCycle).values({tenantId:b.tenantId,companyId:b.companyId,name:'Fictional monthly',code:'MONTHLY',runType:'regular'});
  normal=await pricedEarning(f,{code:'OTN',name:'Fictional Normal Overtime',rule:{kind:'per_hour',rate:40}});
 },120_000);
 const excessItem=(rule:s.PayRule)=>pricedEarning(f,{code:'OTX',name:'Fictional OT Excess Allowance',rule});

@@ -6,7 +6,6 @@ import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {setPayrollConfig} from '../core/payroll-config';
-import {assignDefaultShift} from '../core/roster';
 import {addCalendarDays} from '../lib/hr-date-calendar';
 import {overtimeLimitHoursText,overtimeLimitRefusalOf,payslipOvertimeMonthlyLimit,type OvertimeMonthlyLimitEvidence} from '../lib/overtime-monthly-limit';
 import {closeBatch,generatePayslips,readPayrollOvertimePatternCashTx} from '../packs/payroll/service';
@@ -47,11 +46,11 @@ describe('e51a0471 · the rule of a period is the one in force on its first day'
   const run=await openRun(ctx,b.companyId,period.period);
   for(const id of [kept,open])await workAndSend(f,run,id,[[period.on(0),240],[period.on(8),240]]);
   await workAndSend(f,run,joiner,[[period.on(8),240]]);
-  // After the first day one leaves the limited group and the other enters it: they swap shifts, and the group comes with the shift.
-  await workAndSend(f,run,moved,[[period.on(0),240]]);await workAndSend(f,run,entered,[[period.on(0),240]]);
+  // After the first day one leaves the limited group and the other enters it: each is rostered on the other's shift, and the group
+  // comes with the shift.
   const shiftOf=async(id:string)=>(await owner.db.select({shiftId:s.employment.defaultShiftId}).from(s.employment).where(eq(s.employment.id,id)))[0].shiftId,[from,to]=[await shiftOf(moved),await shiftOf(entered)];
-  await assignDefaultShift(ctx,{employmentId:moved,shiftId:to});await assignDefaultShift(ctx,{employmentId:entered,shiftId:from});
-  await workAndSend(f,run,moved,[[period.on(8),240]]);await workAndSend(f,run,entered,[[period.on(8),240]]);
+  await owner.db.insert(s.rosterAssignment).values([[moved,to],[entered,from]].map(([employmentId,shiftId])=>({tenantId:b.tenantId,employmentId:employmentId!,shiftId,shiftDate:period.on(8)})));
+  for(const id of [moved,entered])await workAndSend(f,run,id,[[period.on(0),240],[period.on(8),240]]);
 
   const found=await splits(run);
   // 8 hours each. Kept and moved: the 6 hours of the first day. Open and entered: no limit until the next period.

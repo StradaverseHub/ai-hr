@@ -30,6 +30,8 @@ beforeEach(async()=>{
  await setModule(b.tenantId,'attendance','active');await setModule(b.tenantId,'payroll','active');await setModule(b.tenantId,'typed_pay_components','active');
  await setSetting(b.tenantId,'payroll.individual_txn_pay_enabled',false);
  ctx=await entitledCtx(b);f={b,ctx,day};period=await openCutOffPeriod(f);
+ // A Formula ID is worked out in the company's one regular payroll cycle.
+ await owner.db.insert(s.payrollCycle).values({tenantId:b.tenantId,companyId:b.companyId,name:'Fictional monthly',code:'MONTHLY',runType:'regular'});
 },120_000);
 
 const UUID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -81,7 +83,7 @@ describe('e51a0471 · without a monthly limit nothing changes',()=>{
    first:JSON.parse(plain(cashOf('A').lines.find(line=>line.date===period.on(1)),names)) as unknown,
    file:{columns:overtime.map(({column})=>column),rows:Object.fromEntries(file.rows.map((row,index)=>[paid[index].employeeName,overtime.map(({index:at})=>row[at])]))}};
   const tables=['payslip','payroll_batch','payroll_batch_component','payroll_status_history','payroll_employee_result_history','overtime','overtime_source_settlement','payroll_individual_txn'];
-  const everything={draft:plain(draft,names),file:plain([file.columns,file.rows],names),events:await rowsOf('domain_event',names,`where t.aggregate_type like 'payroll%' or t.aggregate_type like 'payslip%' or t.aggregate_type like 'overtime%'`),
+  const everything:{draft:string;file:string}&Record<string,string|string[]>={draft:plain(draft,names),file:plain([file.columns,file.rows],names),events:await rowsOf('domain_event',names,`where t.aggregate_type like 'payroll%' or t.aggregate_type like 'payslip%' or t.aggregate_type like 'overtime%'`),
    ...Object.fromEntries(await Promise.all(tables.map(async table=>[table,await rowsOf(table,names)] as const)))};
   const digests=Object.fromEntries(Object.entries(everything).map(([key,value])=>[key,`${Array.isArray(value)?value.length:1}:${createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0,16)}`]));
   console.log('E51_LIMIT_OFF '+JSON.stringify({day:day(0),digest:createHash('sha256').update(JSON.stringify(everything)).digest('hex'),digests}));
