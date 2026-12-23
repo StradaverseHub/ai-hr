@@ -1,0 +1,270 @@
+/**
+ * ae9af453: RECENT GENERATION RECORDS, rendered (components/leave/generate-records.tsx): what a run's row says, the pages, the
+ * panel View Results opens from a row or from a link, and that the four steps above keep what HR has entered.
+ *
+ * Which runs and employees the server hands over is in test/ae9af453-generate-records.test.ts. jsdom applies no CSS, so nothing
+ * here is about positions or the panel's width. Fictional data only.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
+
+vi.mock('next/navigation', async () => {
+  const { useSyncExternalStore } = await import('react');
+  // Next.js keeps useSearchParams in step with window.history, which is how the panel opens without reading the page again.
+  const listeners = new Set<() => void>();
+  const tell = () => listeners.forEach((l) => l());
+  for (const method of ['pushState', 'replaceState'] as const) {
+    const real = window.history[method].bind(window.history);
+    window.history[method] = (...args: Parameters<History['pushState']>) => {
+      real(...args);
+      queueMicrotask(tell);
+    };
+  }
+  window.addEventListener('popstate', tell);
+  const query = () =>
+    useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => window.location.search, () => '');
+  return { usePathname: () => window.location.pathname, useSearchParams: () => new URLSearchParams(query()) };
+});
+
+import messages from '../messages/en.json';
+import { GenerateForm } from '../components/leave/generate-form';
+import { GenerateRecords } from '../components/leave/generate-records';
+import type { LeaveGenerationRunRecord, LeaveGenerationRunResults } from '../packs/leave/service';
+import { choose, criteriaSections, figures, hidden, leaveTypes, stubServer } from './helpers/generate-form';
+
+const L = messages.admin.leave as unknown as Record<string, string>;
+const G = messages.admin.leaveGenerate;
+const PAGE = messages.pagination;
+const PATH = '/admin/leave-config/generate';
+const DECEMBER = '7f4a1c2e-0000-4000-8000-000000000001';
+const JANUARY = '3b9d22e1-0000-4000-8000-000000000002';
+
+const december: LeaveGenerationRunRecord = {
+  id: DECEMBER, createdAt: '2026-12-22T06:05:00.000Z', runBy: 'Fictional Officer', leaveYear: 2027, leaveTypes: ['Annual Leave', 'Sick Leave'],
+  targetMode: 'criteria', employeesSelected: 128, employeesPassed: 120, employeesFailed: 5, employeesNotIncluded: 3, granted: 240, forfeits: 7,
+};
+const january: LeaveGenerationRunRecord = {
+  id: JANUARY, createdAt: '2026-01-02T01:00:00.000Z', runBy: null, leaveYear: 2026, leaveTypes: null,
+  targetMode: 'individual', employeesSelected: 1, employeesPassed: 1, employeesFailed: 0, employeesNotIncluded: 0, granted: 4, forfeits: 0,
+};
+const notGranted = (count: number): LeaveGenerationRunResults['employees'] =>
+  Array.from({ length: count }, (_, i) => ({
+    employmentId: `n-${i}`, name: `Fictional Person ${String(i).padStart(2, '0')}`, employeeCode: `FP-${i}`,
+    lines: [{ leaveTypeId: 'lt-sick', leaveTypeName: 'Sick Leave', outcome: 'not_eligible' as const, earnedMethodNotAnnualLeave: false }],
+  }));
+const resultsOf = (run: LeaveGenerationRunRecord, employees = notGranted(run.employeesFailed)): LeaveGenerationRunResults => ({ ...run, employees, truncated: false });
+
+type Read = Parameters<typeof GenerateRecords>[0]['readRun'];
+const readRun = vi.fn<Read>();
+beforeEach(() => {
+  window.localStorage.clear();
+  window.history.replaceState(null, '', `${PATH}?runsPage=1&runsAfter=x`);
+  readRun.mockReset();
+  readRun.mockImplementation(async ({ runId }) => ({ ok: true, value: runId === DECEMBER ? resultsOf(december) : runId === JANUARY ? resultsOf(january) : null }));
+});
+
+const inApp = (node: React.ReactNode) => (
+  <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">{node}</NextIntlClientProvider>
+);
+const records = (over: Partial<Parameters<typeof GenerateRecords>[0]> = {}) => (
+  <GenerateRecords
+    rows={[december, january]} size={10} from={11} total={{ count: 12, capped: false }}
+    previousHref={`${PATH}?runsBefore=${DECEMBER}`} nextHref={null} readRun={readRun} {...over}
+  />
+);
+const mount = (over?: Partial<Parameters<typeof GenerateRecords>[0]>) => {
+  const view = render(inApp(records(over)));
+  return { user: userEvent.setup(), ...view };
+};
+const cellsOf = (id: string) => [...document.querySelectorAll(`tr[data-run="${id}"] td`)].map((c) => c.textContent);
+const viewOf = (id: string) => within(document.querySelector<HTMLElement>(`tr[data-run="${id}"]`)!).getByRole('button', { name: new RegExp(`^${L.generateRunsViewResults}`) });
+const panel = () => screen.findByRole('dialog');
+const runParam = () => new URLSearchParams(window.location.search).get('results');
+
+describe('a run’s row', () => {
+  it('says when, by whom, for which year and leave types, how people were chosen, and the six figures stored with it', () => {
+    mount();
+    expect(cellsOf(DECEMBER).slice(1, 11)).toEqual(['Fictional Officer', '2027', 'Annual Leave, Sick Leave', L.adjustmentsByCriteria, '128', '120', '5', '3', '240', '7']);
+    expect(cellsOf(DECEMBER)[0]).toMatch(/^22-Dec-2026/);
+    // Nobody can be named for a deleted login, and choosing no leave type meant every one of them.
+    expect(cellsOf(JANUARY).slice(1, 5)).toEqual(['—', '2026', L.generateReviewAllTypes, L.adjustmentsByIndividual]);
+  });
+
+  it('each number has its column: a past run says Granted, not Passed', () => {
+    mount();
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    expect(heads).toEqual([
+      G.records.madeAt, G.records.runBy, G.year, G.types.label, L.adjustmentsSelectionMethod, G.records.selected,
+      L.generateResultStatus_granted_plain, L.generateValidationNotGranted, L.generateValidationNotIncluded, G.records.records, G.records.forfeits, G.records.actions,
+    ]);
+  });
+
+  it('Download Log is the address it always was', () => {
+    mount();
+    const link = within(document.querySelector<HTMLElement>(`tr[data-run="${DECEMBER}"]`)!).getByRole('link', { name: L.generateRunsDownload });
+    expect(link.getAttribute('href')).toBe(`/admin/leave/generate/export?run=${DECEMBER}`);
+  });
+});
+
+describe('the pages', () => {
+  it('say which runs are shown, and lead to the others by an address', () => {
+    mount();
+    expect(screen.getByTestId('generate-records-range').textContent).toBe('11–12 of 12');
+    expect(screen.getByRole('link', { name: PAGE.previous }).getAttribute('href')).toBe(`${PATH}?runsBefore=${DECEMBER}`);
+    // The last page: Next is there to read, and is no link.
+    expect(screen.queryByRole('link', { name: PAGE.next })).toBeNull();
+    expect(screen.getByText(PAGE.next)).toBeTruthy();
+  });
+
+  it('no run yet: says so', () => {
+    mount({ rows: [], from: 1, total: { count: 0, capped: false }, previousHref: null });
+    expect(screen.getByText(L.generateRunsNone)).toBeTruthy();
+    expect(screen.getByTestId('generate-records-range').textContent).toBe('0 of 0');
+  });
+});
+
+describe('View Results', () => {
+  it('opens that run in the panel, with its facts, its four figures and the employees it did not grant', async () => {
+    const { user } = mount();
+    await user.click(viewOf(DECEMBER));
+    const dialog = await panel();
+    expect(within(dialog).getByRole('heading', { level: 2 }).textContent).toMatch(/^Leave year 2027 · 22-Dec-2026/);
+    expect(dialog.textContent).toContain('Run by Fictional Officer · Annual Leave, Sick Leave · By criteria');
+    await waitFor(() => expect(within(dialog).getByTestId('generate-results')).toBeTruthy());
+    expect(figures(within(dialog).getByTestId('generate-run-results'))).toEqual({ selected: '128', granted: '120', not_granted: '5', not_included: '3' });
+    expect(dialog.querySelectorAll('tr[data-employee]')).toHaveLength(5);
+    expect(dialog.textContent).toContain('3 employees were selected but not included in this run.');
+    expect(within(dialog).getByRole('link', { name: L.generateRunsDownload }).getAttribute('href')).toBe(`/admin/leave/generate/export?run=${DECEMBER}`);
+    expect(readRun.mock.calls).toEqual([[{ runId: DECEMBER }]]);
+  });
+
+  it('is in the address, beside the page of records, and Back closes it', async () => {
+    const { user } = mount();
+    await user.click(viewOf(DECEMBER));
+    await panel();
+    expect(window.location.search).toBe(`?runsPage=1&runsAfter=x&results=${DECEMBER}`);
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(window.location.search).toBe('?runsPage=1&runsAfter=x');
+  });
+
+  it('closed with Escape or the close button, the address loses it and the button that opened it has focus', async () => {
+    const { user } = mount();
+    for (const close of ['escape', 'button'] as const) {
+      await user.click(viewOf(DECEMBER));
+      const dialog = await panel();
+      if (close === 'escape') await user.keyboard('{Escape}');
+      else await user.click(within(dialog).getByRole('button', { name: messages.components.drawer.close }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(runParam()).toBeNull();
+      expect(document.activeElement).toBe(viewOf(DECEMBER));
+    }
+  });
+
+  it('a link opens it, also for a run that is not on this page of records', async () => {
+    window.history.replaceState(null, '', `${PATH}?results=${JANUARY}`);
+    const { user } = mount({ rows: [december] });
+    const dialog = await panel();
+    await waitFor(() => expect(within(dialog).getByText(L.generateRunsResultsNone)).toBeTruthy());
+    expect(within(dialog).getByRole('heading', { level: 2 }).textContent).toMatch(/^Leave year 2026 · 02-Jan-2026/);
+    // It was not opened here, so closing it must not leave the page: the address loses the run and nothing else.
+    const length = window.history.length;
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(window.location.pathname + window.location.search).toBe(PATH);
+    expect(window.history.length).toBe(length);
+  });
+
+  it('an address that names no run of this tenant says so', async () => {
+    window.history.replaceState(null, '', `${PATH}?results=not-a-run`);
+    mount();
+    expect(await screen.findByText(L.generateRunsResultsNotFound)).toBeTruthy();
+    expect(screen.queryByTestId('generate-results')).toBeNull();
+  });
+
+  it('a read that fails says why, and Try again asks again', async () => {
+    readRun.mockResolvedValueOnce({ ok: false, error: 'The list could not be read.' }).mockRejectedValueOnce(new Error('offline'));
+    const { user } = mount();
+    await user.click(viewOf(DECEMBER));
+    const dialog = await panel();
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('The list could not be read.');
+    // The facts on the row are still shown.
+    expect(figures(within(dialog).getByTestId('generate-run-results')).selected).toBe('128');
+    await user.click(within(dialog).getByRole('button', { name: messages.components.pagedSearch.retry }));
+    await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toContain(messages.components.pagedSearch.failed));
+    await user.click(within(dialog).getByRole('button', { name: messages.components.pagedSearch.retry }));
+    await waitFor(() => expect(within(dialog).getByTestId('generate-results')).toBeTruthy());
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
+  it('every employee it lists is reachable by page and by search', async () => {
+    readRun.mockResolvedValue({ ok: true, value: resultsOf(december, notGranted(45)) });
+    const { user } = mount();
+    await user.click(viewOf(DECEMBER));
+    const list = within(await panel());
+    await waitFor(() => expect(list.getByText('1 to 20 of 45')).toBeTruthy());
+    await user.click(list.getByRole('button', { name: messages.components.pagedSearch.next }));
+    await user.click(list.getByRole('button', { name: messages.components.pagedSearch.next }));
+    expect(list.getByText('41 to 45 of 45')).toBeTruthy();
+    await user.type(list.getByRole('searchbox'), 'fp7');
+    expect(document.querySelectorAll('tr[data-employee]')).toHaveLength(1);
+    expect(document.querySelector('tr[data-employee]')!.textContent).toContain('Fictional Person 07');
+  });
+
+  it('a slow answer for one run is never shown in the panel of another', async () => {
+    let answerDecember!: (value: Awaited<ReturnType<Read>>) => void;
+    readRun.mockImplementation(({ runId }) =>
+      runId === DECEMBER ? new Promise((resolve) => { answerDecember = resolve; }) : Promise.resolve({ ok: true, value: resultsOf(january) }));
+    const { user } = mount();
+    await user.click(viewOf(DECEMBER));
+    await panel();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(viewOf(JANUARY));
+    const dialog = await panel();
+    await waitFor(() => expect(within(dialog).getByText(L.generateRunsResultsNone)).toBeTruthy());
+    answerDecember({ ok: true, value: resultsOf(december) });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(figures(within(dialog).getByTestId('generate-run-results')).selected).toBe('1');
+    expect(within(dialog).queryByTestId('generate-results')).toBeNull();
+  });
+});
+
+describe('the four steps above', () => {
+  it('keep what HR has entered, the step they are on and the last rehearsal while a run is opened, closed and paged past', async () => {
+    const server = stubServer();
+    const page = (rows: LeaveGenerationRunRecord[]) => inApp(
+      <>
+        <GenerateForm
+          action={server.action} previewAction={server.preview} searchEmployees={server.search} readPasted={server.readPasted}
+          years={[2026, 2027]} defaultYear={2026} leaveTypes={leaveTypes} criteriaSections={criteriaSections}
+        />
+        {records({ rows })}
+      </>,
+    );
+    const view = render(page([december, january]));
+    const user = userEvent.setup();
+    await choose(user, G.types.label, 'Sick Leave');
+    await user.click(screen.getByRole('button', { name: L.adjustmentsNext }));
+    const form = screen.getByTestId('generate-form');
+    await waitFor(() => expect(form.getAttribute('aria-busy')).toBe('false'));
+    const asked = server.asked.length;
+
+    await user.click(viewOf(DECEMBER));
+    await panel();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // The next page of records: the server draws the page again with other rows.
+    view.rerender(page([january]));
+    expect(cellsOf(DECEMBER)).toEqual([]);
+
+    expect(screen.getByTestId('generate-form')).toBe(form);
+    expect(hidden('leaveTypeIds')).toEqual(['lt-sick']);
+    expect(form.querySelector<HTMLElement>('[data-step][data-state="current"]')!.dataset.step).toBe('employees');
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(server.asked).toHaveLength(asked);
+    expect(server.action).not.toHaveBeenCalled();
+  });
+});

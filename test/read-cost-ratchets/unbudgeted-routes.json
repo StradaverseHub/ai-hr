@@ -201,7 +201,6 @@
  "app/admin/leave-config/earned-accrual/actions.ts#previewEarnedAccrualWithReasonAction",
  "app/admin/leave-config/earned-accrual/page.tsx",
  "app/admin/leave-config/entitlement-tables/page.tsx",
- "app/admin/leave-config/generate/page.tsx",
  "app/admin/leave-config/history-import/actions.ts#commitLeaveHistoryImportAction",
  "app/admin/leave-config/history-import/actions.ts#validateLeaveHistoryImportAction",
  "app/admin/leave-config/history-import/page.tsx",
