@@ -464,7 +464,7 @@ export function AdjustmentForm({
           </Field>
           <Problem text={shownProblem('details', 'date')} help={tForm('dateHelp')} />
           {/* Its place is kept, so changing the date moves nothing below. */}
-          <p role="status" className="mt-1 min-h-20 text-sm sm:min-h-10" data-testid="adjustment-date-matters">
+          <p role="status" className="mt-1 min-h-20 text-sm sm:min-h-15" data-testid="adjustment-date-matters">
             {!dateChanged || !confirmed ? null : countFailed || confirmed.failed ? (
               <CountFailed onRetry={countAgain} />
             ) : preview && confirmed.employees !== null ? (
