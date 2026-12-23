@@ -197,6 +197,7 @@ export const LIFECYCLE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'synchronizeResignationOffboardingLastDayTx','tickStepTx','undoStepTx','v9CreateOffboardingTx','v9LockSharedContractOffboardingTx']},
  {reason:'A query fragment or its reader for the shared task bundle (core/account-task-bundle.ts); it is not a read on its own.',names:[
   'onboardingAssignedTasksBundleSql','onboardingAssignedTasksFromBundle','onboardingMyAcknowledgementsBundleSql','onboardingMyAcknowledgementsFromBundle']},
+ {reason:'The register page\'s company ids, which narrow what that page shows; lifecycle.open_cases already applies the same rule.',names:['lifecycleRegisterCompanyIds']},
 ]);
 
 registerPackTools({pack:'lifecycle',contracts:LIFECYCLE_TOOLS,internal:LIFECYCLE_TOOL_INTERNAL,staffRow:LIFECYCLE_STAFF_ROW});
