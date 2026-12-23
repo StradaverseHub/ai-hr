@@ -163,11 +163,11 @@ describe('e51a0471 · Limitation of Overtime Work',()=>{
   const gone=fields(props({editing:false,initial:{...defaultScheduleOvertimeSetting('auto'),monthlyLimit:{...limit,excessPayItemId:id(99)}}}));
   expect(gone.form.querySelector('[data-ot-setting="limitItemUnfit"]')).toHaveTextContent(words.limitItemUnavailable);
  });
- it('says that Manual is not limited, and only then',()=>{
+ it('says that Manual is not limited, whichever method is chosen, so nothing moves when it changes',()=>{
   const {form}=fields();
   expect(form.querySelector('[data-ot-setting="limitManual"]')).toHaveTextContent(words.limitManual);
   fireEvent.change(form.querySelector('select[name="otApproval"]')!,{target:{value:'auto'}});
-  expect(form.querySelector('[data-ot-setting="limitManual"]')).toBeNull();
+  expect(form.querySelector('[data-ot-setting="limitManual"]')).toHaveTextContent(words.limitManual);
  });
  it('is read-only on View: the hours and the pay item as saved, or Off',()=>{
   const {form}=fields(props({editing:false,initial:{...defaultScheduleOvertimeSetting('auto'),monthlyLimit:limit}}));

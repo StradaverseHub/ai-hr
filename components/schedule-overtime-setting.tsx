@@ -119,7 +119,7 @@ export function ScheduleOvertimeSettingFields(props:ScheduleOvertimeSettingIslan
    </div>
   </section>
 
-  <MonthlyLimit limit={initial.monthlyLimit} items={props.excessPayItems} editing={editing} manual={value.approval==='manual'}/>
+  <MonthlyLimit limit={initial.monthlyLimit} items={props.excessPayItems} editing={editing}/>
 
   <section className={CARD} aria-label={t('backdateTitle')} data-ot-section="backdate">
    <div><h4 className="text-sm font-semibold">{t('backdateTitle')}</h4><p className="text-xs text-muted-foreground">{t('backdateIntro')}</p></div>
@@ -136,7 +136,7 @@ export function ScheduleOvertimeSettingFields(props:ScheduleOvertimeSettingIslan
 }
 
 /** The maximum of working-day overtime in one cut-off period, and the pay item that takes the hours above it. */
-function MonthlyLimit({limit,items,editing,manual}:{limit:ScheduleOvertimeSetting['monthlyLimit'];items:ScheduleOvertimeSettingIslandProps['excessPayItems'];editing:boolean;manual:boolean}){
+function MonthlyLimit({limit,items,editing}:{limit:ScheduleOvertimeSetting['monthlyLimit'];items:ScheduleOvertimeSettingIslandProps['excessPayItems'];editing:boolean}){
  const t=useTranslations('scheduleOvertimeSetting');
  const [on,setOn]=useState(!!limit);
  const [hours,setHours]=useState(limit?scheduleOvertimeLimitHours(limit.maximumMinutes):SCHEDULE_OVERTIME_LIMIT_DEFAULT_HOURS);
@@ -161,7 +161,8 @@ function MonthlyLimit({limit,items,editing,manual}:{limit:ScheduleOvertimeSettin
      :<span className="block">{saved?name(saved):t('limitItemUnavailable')}</span>}
     <span className="block text-xs text-muted-foreground">{t('limitItemHint')}</span></label>
    {limit&&!saved?.fits&&<p className={NOTE} role="note" data-ot-setting="limitItemUnfit">{t('limitItemStopped',{item:saved?name(saved):t('limitItemUnavailable')})}</p>}
-   {manual&&<p className="text-xs text-muted-foreground" data-ot-setting="limitManual">{t('limitManual')}</p>}
+   {/* Shown whichever method is chosen: the form holds still when the method changes. */}
+   <p className="text-xs text-muted-foreground" data-ot-setting="limitManual">{t('limitManual')}</p>
    <p className="border-l-2 border-border pl-3 text-sm">{t('limitStarts')}</p>
   </div>}
  </section>;
