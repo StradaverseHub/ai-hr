@@ -26,6 +26,7 @@
  * LABELS FROM `people.detail.employerBears*` — the Personnel card's own keys; no message key is added.
  */
 import { useTranslations } from 'next-intl';
+import { TemplateYesNoField, useTemplateForm } from '@/components/personnel-field';
 import {personnelInput,personnelFormLabel} from '@/lib/personnel-form-contract';
 
 /** The four schemes, in the order the Personnel card names them within each of its two fieldsets. */
@@ -50,6 +51,10 @@ export function EmployerBearsSwitch(
   // Only EPF has its own hint on the Personnel card; the other three share the fieldset's one. Passing
   // the shared hint as a title on each keeps the draft — which has no fieldset legend — as informative.
   const title = props.field === 'employerBearsEpf' ? t('employerBearsEpfHint') : t('employerBearsHint');
+
+  // Board 85115f2d: a tick box cannot say "not set", so a Hiring Default Template asks with a list.
+  const template = useTemplateForm();
+  if (template && props.mode === 'controlled') return <TemplateYesNoField fieldId={fieldId} value={props.value} onChange={props.onChange} hint={title} />;
 
   return (
     <label className="flex items-center gap-2 text-sm" title={title}>

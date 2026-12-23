@@ -20,7 +20,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { PersonnelField } from '@/components/personnel-field';
+import { PersonnelField, useLockedTemplateField } from '@/components/personnel-field';
 import { personnelInput, personnelFormLabel } from '@/lib/personnel-form-contract';
 
 // Inlined from components/ui (server module) so this stays a clean client island — the same copy
@@ -74,6 +74,10 @@ export function CustomHolderFields(props: Props) {
   const enableName = props.mode === 'form' ? formName : isYes(props.value.enableCustomHolderName);
   const enableId = props.mode === 'form' ? formId : isYes(props.value.enableCustomHolderId);
 
+  // Board 85115f2d: the holder belongs to one person, so a Hiring Default Template shows both as grey boxes.
+  const lockedName = useLockedTemplateField(fields.customHolderName);
+  const lockedId = useLockedTemplateField(fields.customHolderId);
+
   const tick = (which: 'name' | 'id', checked: boolean) => {
     if (props.mode === 'form') {
       if (which === 'name') setFormName(checked);
@@ -103,7 +107,7 @@ export function CustomHolderFields(props: Props) {
         {t('customHolderTitle')}
       </legend>
       <p className="text-xs text-muted-foreground">{t('customHolderHint')}</p>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {lockedName ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{lockedName}{lockedId}</div> : <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <label className="flex items-center gap-2 text-sm">
             <input

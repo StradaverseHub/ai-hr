@@ -210,17 +210,50 @@ const LISTS = Object.keys(LIST_ROWS) as HiringTemplateList[];
 export const hiringTemplateAllows = (cls: HiringTemplateClass, scope: HiringTemplateScope): boolean =>
   cls === 'fill' || (cls === 'company_only' && scope === 'company');
 
-/** The class of one draft key by its registry path: `gender`, `employment.gradeId`, `payItems`. A profile key has no
- *  prefix in the registry (`form.draftPath`). Null = not a draft key. */
+/** The class of one draft key by its registry path (`form.draftPath`): `profile.gender`, `employment.gradeId`, `payItems`.
+ *  Null = not a draft key. */
 export function hiringTemplateClassOf(path: string): HiringTemplateClass | null {
-  const [head, rest] = path.includes('.') ? [path.slice(0, path.indexOf('.')), path.slice(path.indexOf('.') + 1)] : ['profile', path];
-  if (head in HIRING_TEMPLATE_FIELDS && Object.hasOwn(HIRING_TEMPLATE_FIELDS[head as FieldSection], rest))
-    return (HIRING_TEMPLATE_FIELDS[head as FieldSection] as Record<string, HiringTemplateClass>)[rest];
-  if (head === 'statutory' && rest.startsWith('childReliefTable_')) return CHILD_RELIEF_CELL_CLASS;
-  const section = rest && head === 'profile' && !path.includes('.') ? path : head;
-  const cls = Object.hasOwn(HIRING_TEMPLATE_SECTIONS, section) ? HIRING_TEMPLATE_SECTIONS[section as keyof EmployeeDraftData] : null;
+  const dot = path.indexOf('.');
+  const head = dot < 0 ? path : path.slice(0, dot);
+  const key = dot < 0 ? '' : path.slice(dot + 1);
+  if (key && Object.hasOwn(HIRING_TEMPLATE_FIELDS, head) && Object.hasOwn(HIRING_TEMPLATE_FIELDS[head as FieldSection], key))
+    return (HIRING_TEMPLATE_FIELDS[head as FieldSection] as Record<string, HiringTemplateClass>)[key];
+  if (head === 'statutory' && key.startsWith('childReliefTable_')) return CHILD_RELIEF_CELL_CLASS;
+  const cls = Object.hasOwn(HIRING_TEMPLATE_SECTIONS, head) ? HIRING_TEMPLATE_SECTIONS[head as keyof EmployeeDraftData] : null;
   return cls === 'by_field' ? null : cls;
 }
+
+/** Controls of the form whose Personnel descriptor names no draft key: a group of them by id prefix, or one alone. */
+const CONTROL_CLASS: readonly (readonly [string, HiringTemplateClass])[] = [
+  ['employment.additional_organisation_labels.', 'fill'],
+  ['employment.cost_center_allocation.', 'company_only'],
+  // Narrows the department list and is never stored; the business units differ by company.
+  ['employment.organisation_assignment.businessunitname', 'company_only'],
+  // Shows the Group Join Date again.
+  ['employment.employment_dates_and_service.joindate', 'fill'],
+  ['payroll.pay_items.', 'company_only'],
+  ['bank_statutory.bank_information.bankpayeeresidency', 'fill'],
+  ['bank_statutory.income_tax_pcb.childrelieftable_', 'per_person'],
+  // Worked out from the date of birth.
+  ['profile.personal_details.age', 'per_person'],
+  ['profile.emergency_contact.', 'fill'],
+  ['qualification.academic_and_professional_qualifications.', 'fill'],
+];
+
+/** The class of a control on the shared form, by its Personnel field id. Null = the form has no such control. */
+export function hiringTemplateClassOfControl(fieldId: string): HiringTemplateClass | null {
+  const listed = CONTROL_CLASS.find(([id]) => (id.endsWith('.') || id.endsWith('_') ? fieldId.startsWith(id) : fieldId === id));
+  if (listed) return listed[1];
+  const path = PERSONNEL_FIELDS.find((f) => f.id === fieldId)?.form?.draftPath;
+  return path ? hiringTemplateClassOf(path) : null;
+}
+
+const PERIODS = [
+  ['probationValue', 'probationUnit'],
+  ['extendedProbationValue', 'extendedProbationUnit'],
+  ['noticeBeforeConfirmationValue', 'noticeBeforeConfirmationUnit'],
+  ['noticeAfterConfirmationValue', 'noticeAfterConfirmationUnit'],
+] as const satisfies readonly (readonly [keyof EmployeeDraftEmployment, keyof EmployeeDraftEmployment])[];
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const textOf = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined);
@@ -262,13 +295,21 @@ export function sanitizeHiringTemplate(input: unknown, scope: HiringTemplateScop
     if (kept.length) out[list] = kept;
   }
   const data = out as EmployeeDraftData;
+  const terms = data.employment as Record<string, string> | undefined;
+  for (const [value, unit] of PERIODS) {
+    // The unit box always shows one, Month to begin with: store what is shown, and never a unit without its number, which
+    // would stop the company's own probation length from being filled in.
+    if (terms?.[value] !== undefined) terms[unit] ??= 'month';
+    else if (terms) delete terms[unit];
+  }
+  // The rate box is on the form only for a daily or hourly mode.
+  if (data.payroll?.rateAmount !== undefined && (data.payroll.payMode ?? 'monthly') === 'monthly') delete data.payroll.rateAmount;
   // A Contract or Internship End Date is on the form only for those two types: one left behind by a change of type would be
   // a value nobody can see on the template.
   if (data.employment?.provisionalEndOn !== undefined && !draftShowsEndDateBox(data.employment.employmentType)) {
-    const { provisionalEndOn: _hidden, ...employment } = data.employment;
-    if (Object.keys(employment).length) data.employment = employment;
-    else delete data.employment;
+    delete data.employment.provisionalEndOn;
   }
+  for (const section of FIELD_SECTIONS) if (data[section] && Object.keys(data[section]!).length === 0) delete data[section];
   return data;
 }
 
@@ -431,8 +472,7 @@ const DESCRIPTOR_ID: Partial<Record<HiringTemplateFieldId, string>> = {
 /** The translation key of a field's own name on the form, from the shared Personnel declaration. Null = not a field. */
 export function hiringTemplateFieldLabelKey(id: string): string | null {
   const descriptorId = DESCRIPTOR_ID[id as HiringTemplateFieldId];
-  const path = id.startsWith('profile.') ? id.slice('profile.'.length) : id;
-  const field = PERSONNEL_FIELDS.find((f) => (descriptorId ? f.id === descriptorId : f.form?.draftPath === path));
+  const field = PERSONNEL_FIELDS.find((f) => (descriptorId ? f.id === descriptorId : f.form?.draftPath === id));
   return field?.labelKey ?? null;
 }
 

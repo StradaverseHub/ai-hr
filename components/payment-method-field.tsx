@@ -20,6 +20,7 @@
  */
 
 import { useTranslations } from 'next-intl';
+import { useTemplateForm } from '@/components/personnel-field';
 import { inputCls } from '@/components/ui';
 import { personnelControl,personnelFormChoices,personnelFormLabel } from '@/lib/personnel-form-contract';
 
@@ -38,6 +39,8 @@ type Mode =
 
 export function PaymentMethodField(props: Mode) {
   const t = useTranslations('people.detail');
+  // Board 85115f2d: nothing is required on a Hiring Default Template.
+  const markRequired = props.mode === 'controlled' && props.markRequired && !useTemplateForm();
   const fieldId='payroll.payment_method_and_payroll_policy.paymentmethod';
   const mode=props.mode==='controlled'?'draft':'edit';
   const label=personnelFormLabel(fieldId,(key,fallback)=>key.startsWith('people.detail.')?t(key.slice(14)):fallback);
@@ -45,7 +48,7 @@ export function PaymentMethodField(props: Mode) {
     <>
       <span className="text-xs font-medium text-muted-foreground">
         {label}
-        {props.mode === 'controlled' && props.markRequired && (
+        {props.mode === 'controlled' && markRequired && (
           <span className="ml-0.5 text-destructive" aria-label={props.requiredAriaLabel}>
             *
           </span>
@@ -58,7 +61,7 @@ export function PaymentMethodField(props: Mode) {
             ? { defaultValue: props.defaultValue ?? '', disabled: !!props.disabled }
             : {
                 'aria-label': label,
-                ...(props.markRequired ? { 'aria-required': true } : {}),
+                ...(markRequired ? { 'aria-required': true } : {}),
                 value: props.value ?? '',
                 onChange: (e: React.ChangeEvent<HTMLSelectElement>) => props.onChange(e.target.value),
               })}

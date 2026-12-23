@@ -62,8 +62,10 @@ import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import type {DraftActivateActionResult,DraftDeleteActionResult} from '@/lib/draft-action-result';
 import {draftActivationMessageKey,draftActivationFieldLabels,draftFailureReference} from '@/lib/draft-activation-presentation';
 import { useTranslations } from 'next-intl';
-import { Badge, Button, Card, EmployeeCode, SectionHeader, inputCls } from '@/components/ui';
+import { Badge, Button, Card, EmployeeCode, Field, SectionHeader, inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
+import { TemplateFields } from '@/components/hiring-template-fields';
+import type { HiringTemplateScope } from '@/lib/hiring-template-schema';
 import { personnelInput, personnelControl, personnelDisplay, personnelFormChoices, personnelFormLabel } from '@/lib/personnel-form-contract';
 // 759dfc7d work item 2 — the SAME tab shell app/admin/personnel/[employmentId] uses, not a copy of it.
 // A second strip would be a second set of tab behaviours to keep in step: the unsaved-changes guard, the
@@ -637,6 +639,9 @@ export type DraftFormCatalogs = {
  */
 export function DraftFormTabs({
   mode,
+  templateScope = 'all',
+  templateCompany = '',
+  readOnly = false,
   today,
   data,
   setData,
@@ -663,6 +668,12 @@ export function DraftFormTabs({
   payComponents,
 }: DraftFormCatalogs & {
   mode: DraftFormMode;
+  /** Template mode only. For all companies, the fields whose choices differ by company are grey. */
+  templateScope?: HiringTemplateScope;
+  /** Template mode only: what the Company box says. */
+  templateCompany?: string;
+  /** A template's View page: every tab opens and nothing can be changed. */
+  readOnly?: boolean;
   today: string;
   data: EmployeeDraftData;
   setData: Dispatch<SetStateAction<EmployeeDraftData>>;
@@ -679,15 +690,25 @@ export function DraftFormTabs({
   // draft, so a saved draft cannot carry a value nothing will ever read.
   const [businessUnitId, setBusinessUnitId] = useState('');
 
+  // Board 85115f2d — A TEMPLATE SHOWS WHAT IT HOLDS. An unset choice reads "Not set" instead of the default a draft starts
+  // from, nothing is required, and an empty Group Join Date stays empty (the employee starts on the day it is created).
+  // Which fields are grey is decided once, by `TemplateFields` around the tabs, for every shared control.
+  const template = mode === 'template';
+  const allCompanies = template && templateScope === 'all';
+  const notSet = tRoot('people.detail.optionNotSet');
+
   const companyId = data.employment?.companyId ?? '';
-  const derivedOrganisation=useDerivedOrganisation({companyId,asOf:data.employment?.hiredOn??today});
+  const joinDate = (template ? data.employment?.hiredOn || undefined : data.employment?.hiredOn) ?? today;
+  /** What the two date boxes show: a draft's day falls back to today, a template's empty date is shown empty. */
+  const shownJoinDate = template ? (data.employment?.hiredOn ?? '') : joinDate;
+  const derivedOrganisation=useDerivedOrganisation({companyId,asOf:joinDate});
   useEffect(()=>{if(derivedOrganisation.data&&(derivedOrganisation.data.managed||derivedOrganisation.data.status!=='legacy'))setBusinessUnitId(derivedOrganisation.data.businessUnitId??'');},[derivedOrganisation.data]);
   // 8590615a — the single provisional/lifecycle end date the wizard captures MEANS the contract end date
   // when the hire is a contract hire, so it is labelled that way (the field itself is unchanged).
   // r392 (685d2380 step 1) — and it is SHOWN only where the type needs one: Contract ("Contract End Date")
   // and Intern ("Internship End Date"). Full-Time works its probation end out from the Probation Period
   // (`draftProvisionalEndOn`, the same function Activate calls) and Part-Time carries none.
-  const employmentType = data.employment?.employmentType ?? DEFAULT_EMPLOYMENT_TYPE;
+  const employmentType = data.employment?.employmentType ?? (template ? '' : DEFAULT_EMPLOYMENT_TYPE);
   const isContractHire = employmentType === 'contract';
   const showsEndDateBox = draftShowsEndDateBox(employmentType);
   const endDate = draftProvisionalEndOn(data.employment);
@@ -701,6 +722,7 @@ export function DraftFormTabs({
    * refused outright and are not this case.
    */
   const noBasicSalary = noBasicSalaryAmount(data.payroll?.basicSalary);
+  const askWhyNoSalary = noBasicSalary && !template;
 
   const set = <K extends Exclude<keyof EmployeeDraftData, 'creationDefaultsVersion'>>(section: K, patch: Partial<NonNullable<EmployeeDraftData[K]>>) => {
     onEdit();
@@ -1050,15 +1072,22 @@ export function DraftFormTabs({
                 gone entirely now: it is in the header card above, on every step, because since 06f0cb8f it
                 is not merely "chosen elsewhere" but FIXED — the held Employee ID came from this company's
                 numbering rule, so changing it would orphan the number. */}
-            <DerivedOrganisationFields state={derivedOrganisation}/>
-            {derivedOrganisation.data?.status==='legacy'&&!derivedOrganisation.data.managed&&<PersonnelField fieldId={"employment.organisation_assignment.businessunitname"} mode="draft">
+            {template && (
+              <Field label={t('fields.company')}>
+                <input {...personnelDisplay('employment.organisation_assignment.companyname')} readOnly disabled
+                  className={`${inputCls} bg-muted/50`} value={templateCompany} />
+                <p className="mt-1 text-xs text-muted-foreground">{tRoot('hiringDefaults.templateForm.companyFromAbove')}</p>
+              </Field>
+            )}
+            {!allCompanies && <DerivedOrganisationFields state={derivedOrganisation}/>}
+            {(allCompanies || derivedOrganisation.data?.status==='legacy'&&!derivedOrganisation.data.managed)&&<PersonnelField fieldId={"employment.organisation_assignment.businessunitname"} mode="draft">
               {/* 9d152a92 — every list on these steps follows the 5-choice rule: fewer than 5 choices is a plain
                   select, 5 or more opens with a search box (decided when the step opens). */}
               <ChoiceSelect {...personnelControl("employment.organisation_assignment.businessunitname", 'draft')}
                 className={inputCls}
                 value={businessUnitId}
                 onChange={setBusinessUnitId}
-                blank={t('none')}
+                blank={template ? notSet : t('none')}
                 options={businessUnits.filter((b) => visible(b, false)).map((b) => ({ value: b.id, label: b.label }))}
               />
               {orgEmpty(businessUnits) && (
@@ -1071,7 +1100,7 @@ export function DraftFormTabs({
                 className={inputCls}
                 value={data.employment?.departmentId ?? ''}
                 onChange={(next) => set('employment', { departmentId: next })}
-                blank={t('selectPrompt')}
+                blank={template ? notSet : t('selectPrompt')}
                 options={departments.filter((d) => visible(d, true)).map((d) => ({ value: d.id, label: d.label }))}
               />
               {orgEmpty(departments) && (
@@ -1083,7 +1112,7 @@ export function DraftFormTabs({
                 className={inputCls}
                 value={data.employment?.positionId ?? ''}
                 onChange={(next) => set('employment', { positionId: next })}
-                blank={t('none')}
+                blank={template ? notSet : t('none')}
                 options={positions.filter((p) => visible(p, false)).map((p) => ({ value: p.id, label: p.label }))}
               />
               {orgEmpty(positions) && (
@@ -1095,7 +1124,7 @@ export function DraftFormTabs({
                 className={inputCls}
                 value={data.employment?.gradeId ?? ''}
                 onChange={(next) => set('employment', { gradeId: next })}
-                blank={t('none')}
+                blank={template ? notSet : t('none')}
                 options={grades.map((g) => ({ value: g.id, label: g.label }))}
               />
             </PersonnelField>
@@ -1110,8 +1139,9 @@ export function DraftFormTabs({
             <PersonnelField fieldId={"employment.organisation_assignment.employmenttype"} mode="draft">
               <ChoiceSelect {...personnelControl("employment.organisation_assignment.employmenttype", 'draft')}
                 className={inputCls}
-                value={data.employment?.employmentType ?? DEFAULT_EMPLOYMENT_TYPE}
+                value={employmentType}
                 onChange={(next) => set('employment', { employmentType: next })}
+                {...(template ? { blank: notSet } : {})}
                 options={personnelFormChoices('employment.organisation_assignment.employmenttype').map(choice=>({value:choice.value,label:tRoot(choice.labelKey)}))}
               />
             </PersonnelField>
@@ -1133,7 +1163,7 @@ export function DraftFormTabs({
                       personnelFieldId={fieldId}
                       value={value}
                       options={options}
-                      placeholder={t('selectPrompt')}
+                      placeholder={template ? notSet : t('selectPrompt')}
                       legacySuffix={tRoot('people.detail.optionLegacySuffix')}
                       onChange={(v) => set('employment', { [key]: v } as EmploymentPatch)}
                     />
@@ -1168,7 +1198,7 @@ export function DraftFormTabs({
                       className={inputCls}
                       value={superior}
                       options={superiorOptions}
-                      blank={t('directSuperiorNone')}
+                      blank={template ? notSet : t('directSuperiorNone')}
                       legacy={legacyChoice(superior, superiorOptions, (stored) => `${stored} `)}
                       searchPlaceholder={t('directSuperiorSearch')}
                       noResultsLabel={t('directSuperiorNoResults')}
@@ -1183,6 +1213,7 @@ export function DraftFormTabs({
               one or more cost centres with percentages, at most 100% in total, effective from the Group Join
               Date. A legacy single `costCenterId` reads as one row at 100% (`draftCostAllocations`) and is
               only written as a list when HR changes it and saves. */}
+          {allCompanies ? <OneCompanyOnly title={t('sections.costCenterAllocation')} note={tRoot('hiringDefaults.templateForm.companyOnly')} /> : (
           <DraftCostAllocations
             title={t('sections.costCenterAllocation')}
             rows={draftCostAllocations(data)}
@@ -1193,6 +1224,7 @@ export function DraftFormTabs({
               <p className="text-xs text-muted-foreground">{t('orgLabelsEmptyForCompany')}</p>
             )}
           />
+          )}
         </div>
         <Card>
           <SectionHeader title={t('sections.employmentDates')} />
@@ -1208,19 +1240,19 @@ export function DraftFormTabs({
               <input {...personnelInput("employment.employment_dates_and_service.hiredon", 'draft')}
 
                 className={inputCls}
-                value={data.employment?.hiredOn ?? today}
+                value={shownJoinDate}
                 onChange={(e) => set('employment', { hiredOn: e.target.value })}
               />
               {/* 89ea527b — Group Join Date and Join Date are the same day at creation and become
                   movement-only afterwards. The wizard captures the one date, as the ticket asks. */}
-              <p className="mt-1 text-xs text-muted-foreground">{t('hints.groupJoinDate')}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{template ? tRoot('hiringDefaults.templateForm.joinDateHint') : t('hints.groupJoinDate')}</p>
             </PersonnelField>
             {/* Board 2c1b2fba — JOIN DATE, read-only, as the record lays the card out: a new employee starts
                 the group and the company on the same day (`hireEmployee` writes join_date = hired_on), so it
                 mirrors the Group Join Date. After activation it moves only through a movement event. */}
             <PersonnelField fieldId="employment.employment_dates_and_service.joindate" mode="draft">
               <input {...personnelDisplay('employment.employment_dates_and_service.joindate')} readOnly disabled
-                className={`${inputCls} bg-muted/50`} value={data.employment?.hiredOn ?? today} />
+                className={`${inputCls} bg-muted/50`} value={shownJoinDate} />
               <p className="mt-1 text-xs text-muted-foreground">{t('hints.joinDate')}</p>
             </PersonnelField>
             {/* 8590615a — for a CONTRACT hire this one date is the contract end date, so it says so. The
@@ -1297,7 +1329,7 @@ export function DraftFormTabs({
                     `draftProvisionalEndOn` that `completeEmployeeDraft` hands `hireEmployee`, so the date on
                     this line is the date the employee is created with. A pre-r392 draft with no period keeps
                     the end date it already holds, and the line says that is where it came from. */}
-                {employmentType === 'full_time' && (
+                {employmentType === 'full_time' && (!template || endDate.date) && (
                   <p className="self-end text-sm text-muted-foreground sm:col-span-2 lg:col-span-3" data-probation-ends>
                     {endDate.source === 'period' && endDate.date
                       ? t('probationEndsOn', { date: endDate.date })
@@ -1505,7 +1537,7 @@ export function DraftFormTabs({
                   perkesoFirstRegistered
                   // Board f9b437f4 revision 3 — the Permanent Resident tick and the "Auto: ..." lines, from the Profile
                   // step's date of birth and Nationality and the Group Join Date this hire will have.
-                  autoExplain={{ dateOfBirth: data.profile?.dateOfBirth, groupJoinDate: data.employment?.hiredOn ?? today, asOf: today }}
+                  autoExplain={{ dateOfBirth: data.profile?.dateOfBirth, groupJoinDate: joinDate, asOf: today }}
                   icNumber={data.profile?.icNumber}
                   // 35b7af0a group 8 — the wizard now ASKS for the nationality (Profile step), so the
                   // IC-derived number default fires here exactly as it does on the Personnel card. It had to
@@ -1690,7 +1722,7 @@ export function DraftFormTabs({
 
 
 
-                placeholder={t('fields.basicSalaryBlankPlaceholder')}
+                placeholder={template ? notSet : t('fields.basicSalaryBlankPlaceholder')}
                 className={inputCls}
                 value={data.payroll?.basicSalary ?? ''}
                 onChange={(e) => set('payroll', { basicSalary: e.target.value })}
@@ -1725,6 +1757,7 @@ export function DraftFormTabs({
               payMode={(data.payroll?.payMode ?? 'monthly') as PayModeOption}
               paymentTerm={data.payroll?.paymentTerm ?? 'monthly'}
               rateAmount={data.payroll?.rateAmount ?? ''}
+              stored={{ payMode: data.payroll?.payMode, paymentTerm: data.payroll?.paymentTerm }}
               /* r374 — the reporter's requirement 3 names Pay Mode and Payment Term alongside Remarks
                  when there is no basic amount. They are marked required ON SCREEN and NOT by presence:
                  both are <select>s that always carry a value, and this very screen displays "Monthly"
@@ -1736,6 +1769,8 @@ export function DraftFormTabs({
                 set('payroll', {
                   ...patch,
                   ...(patch.payMode === 'monthly' ? { rateAmount: '' } : {}),
+                  // "Not set", offered on a template only.
+                  ...(patch.payMode !== undefined && !patch.payMode ? { payMode: undefined, rateAmount: '' } : {}),
                 })
               }
             />
@@ -1749,7 +1784,7 @@ export function DraftFormTabs({
             >
               <input {...personnelInput("payroll.basic_salary_and_salary_history.remarks", 'draft')}
                 className={inputCls}
-                placeholder={noBasicSalary ? t('fields.remarksNoBasicPlaceholder') : undefined}
+                placeholder={askWhyNoSalary ? t('fields.remarksNoBasicPlaceholder') : undefined}
                 value={data.payroll?.remarks ?? ''}
                 onChange={(e) => set('payroll', { remarks: e.target.value })}
               />
@@ -1757,7 +1792,7 @@ export function DraftFormTabs({
             {/* SAID WHERE IT IS NEEDED, not after a save is refused. The outstanding list above the
                 Activate button names the tab and the field; this names the RULE, on the tab, the moment
                 the amount goes blank or to zero. */}
-            {noBasicSalary && (
+            {askWhyNoSalary && (
               <p className="text-xs text-amber-700 sm:col-span-2 dark:text-amber-400">
                 {t('hints.noBasicSalary')}
               </p>
@@ -1784,20 +1819,21 @@ export function DraftFormTabs({
       {/* Board 2c1b2fba — PAY ITEMS, the record's section, shown where the record shows it: Payroll on for
           the draft's company AND a non-empty ready catalogue. Lines are held in the draft and written by
           `setEmploymentPayComponent` at Activate, starting on the Group Join Date by default. */}
-      {payrollOn && payComponents.length > 0 && (
+      {allCompanies && <OneCompanyOnly title={t('sections.payItems')} note={tRoot('hiringDefaults.templateForm.companyOnly')} />}
+      {!allCompanies && payrollOn && payComponents.length > 0 && (
         <DraftPayItems
           title={t('sections.payItems')}
           items={draftPayItems(data)}
           onChange={(list) => setList('payItems', list)}
           components={payComponents}
-          groupJoinDate={data.employment?.hiredOn ?? today}
+          groupJoinDate={shownJoinDate}
         />
       )}
       {/* r393 — THE PAYROLL POLICY, only where Payroll is switched on for this company (the record's
           `payrollOn` rule). The list is the record's: this company's active policies, blank = the Monthly
           default. The company is fixed on a draft (see the header), so a pick can never be left pointing
           at another company's policy by this screen; Activate refuses one that a blob somehow carries. */}
-      {payrollOn && (
+      {(allCompanies || payrollOn) && (
         <Card>
           <SectionHeader title={t('sections.payrollPolicy')} />
           <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2" data-payroll-policy>
@@ -1828,7 +1864,9 @@ export function DraftFormTabs({
         levelOptions={qualificationLevelOptions}
       />
     ),
-    family: (
+    family: template ? (
+      <OneCompanyOnly title={tRoot('people.detail.family.title')} note={tRoot('hiringDefaults.templateForm.perPerson')} />
+    ) : (
       <DraftFamilyStep
         members={draftFamily(data)}
         onChange={setFamily}
@@ -1849,7 +1887,8 @@ export function DraftFormTabs({
     const next = nextDraftTab(key);
     return (
       <div className="space-y-6">
-        {panel}
+        {/* A fieldset around the tab's own fields, not around the strip: a View page can still change tab. */}
+        {readOnly ? <fieldset disabled className="min-w-0 space-y-6 border-0 p-0">{panel}</fieldset> : panel}
         {next && (
           <div className="flex justify-end" data-next-tab={next}>
             <Button type="button" onClick={() => selectTabRef.current?.(next)} title={tabLabel[next]}>
@@ -1872,7 +1911,7 @@ export function DraftFormTabs({
      it; `selectRef` is how the draft's outstanding list moves the shell, through the shell's OWN guarded
      switch rather than around it. `emptyLabel` can never actually show here (every one of the six tabs has a
      panel), and is passed because the shell requires a real string rather than a placeholder. */
-  return (
+  const form = (
     <ClientTabs
       tabs={tabs}
       panels={panelsWithNext}
@@ -1882,5 +1921,16 @@ export function DraftFormTabs({
       selectRef={selectTabRef}
       onTabChange={onTabChange}
     />
+  );
+  return template ? <TemplateFields scope={templateScope}>{form}</TemplateFields> : form;
+}
+
+/** Board 85115f2d — a section a template cannot hold keeps its place and its title, and says why it is empty. */
+function OneCompanyOnly({ title, note }: { title: string; note: string }) {
+  return (
+    <Card data-template-section-locked>
+      <SectionHeader title={title} />
+      <p className="p-4 text-sm text-muted-foreground">{note}</p>
+    </Card>
   );
 }
