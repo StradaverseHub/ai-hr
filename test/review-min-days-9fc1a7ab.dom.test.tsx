@@ -1,7 +1,7 @@
 /**
  * Board 9fc1a7ab follow-up — Review & Activate shows the leave type's Minimum days per application (0a9934e0 stage 1,
  * migration 10170) in its Application rules summary, formatted like its siblings, and draws the three findings that
- * follow from it with their words and their Step 1 link. The server component is rendered with the English catalogue;
+ * follow from it with their words and their link (69d66f90: to Application Limits on the Leave Policy page). The server component is rendered with the English catalogue;
  * the checks themselves are proven in test/leave-configuration-tabs-9fc1a7ab.test.ts. Fictional values only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ import { NextIntlClientProvider, createTranslator } from 'next-intl';
 import en from '../messages/en.json';
 import { LeavePolicyReview, type LeavePolicyReviewData } from '../app/admin/leave-config/policy/policy-review';
 import { leavePolicyFindings, type LeavePolicyStep } from '../core/leave-policy-review';
-import { leaveTypeStepHref } from '../lib/leave-configuration-tabs';
+import { leavePolicyPlaceFor, leavePolicySectionHref } from '../lib/leave-configuration-tabs';
 import { formatDays } from '../lib/day-format';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a> }));
@@ -53,15 +53,16 @@ const data = (over: Partial<LeavePolicyReviewData> = {}): LeavePolicyReviewData 
 });
 
 // The page's own mapping for the steps this follow-up uses (app/admin/leave-config/types/page.tsx policyStepHref).
-const stepHref = (step: LeavePolicyStep) =>
-  step === 'applicationLimits' || step === 'cycle' || step === 'carry'
-    ? leaveTypeStepHref(ID, 'identity')
-    : `/admin/leave-config/policy?openType=${ID}&openStep=${step}#type-${ID}`;
+// 69d66f90 — every in-page place is an address on the Leave Policy page, and the link carries the place.
+const stepHref = (step: LeavePolicyStep) => {
+  const place = leavePolicyPlaceFor(step);
+  return place ? leavePolicySectionHref(ID, place) : `/admin/leave-config/entitlement-tables#type-${ID}`;
+};
 
 async function show(d: LeavePolicyReviewData, findings: Parameters<typeof LeavePolicyReview>[0]['findings'] = []) {
   return render(
     <NextIntlClientProvider locale="en" messages={en}>
-      {await LeavePolicyReview({ data: d, findings, stepHref, activateAction: vi.fn() })}
+      {await LeavePolicyReview({ data: d, findings, stepHref, stepPlace: leavePolicyPlaceFor, activateAction: vi.fn() })}
     </NextIntlClientProvider>,
   );
 }
@@ -93,10 +94,12 @@ describe('9fc1a7ab follow-up · Review & Activate shows the Minimum days per app
     expect(rows).toContainEqual([R.row.maxConsecutive, `${formatDays(5)} days`]);
     expect(formatDays(1.5)).toBe('1.50');
     expect(rows.findIndex(([l]) => l === R.row.minDays)).toBe(rows.findIndex(([l]) => l === R.row.maxConsecutive) - 1);
-    expect(within(section).getByRole('link', { name: R.edit }).getAttribute('href')).toBe(stepHref('application'));
+    const edit = within(section).getByRole('link', { name: R.edit });
+    expect(edit.getAttribute('href')).toBe(`/admin/leave-config/policy?openType=${ID}&openStep=application#type-${ID}`);
+    expect(edit.getAttribute('data-leave-section')).toBe('application');
   });
 
-  it('draws each finding with its words, its severity and a Fix link to Step 1 of the Leave Type tab', async () => {
+  it('draws each finding with its words, its severity and a Fix link to Application Limits on the Leave Policy page', async () => {
     const findings = leavePolicyFindings(
       {
         role: null,
@@ -128,7 +131,9 @@ describe('9fc1a7ab follow-up · Review & Activate shows the Minimum days per app
       const item = screen.getByTestId(`review-check-${code}`);
       expect(item.getAttribute('data-severity'), code).toBe(severity);
       expect(item.textContent, code).toContain(text);
-      expect(within(item).getByRole('link', { name: R.fix }).getAttribute('href'), code).toBe(leaveTypeStepHref(ID, 'identity'));
+      const fix = within(item).getByRole('link', { name: R.fix });
+      expect(fix.getAttribute('href'), code).toBe(`/admin/leave-config/policy?openType=${ID}&openStep=applicationLimits#type-${ID}`);
+      expect(fix.getAttribute('data-leave-section'), code).toBe('applicationLimits');
     }
     // The blocking finding stops "Make active".
     expect(screen.queryByTestId('review-activate')).toBeNull();
