@@ -343,6 +343,17 @@ export function employeeSearchSql(search: string | undefined, name: SQL, code: S
 }
 const foldedCode = (code: SQL) => sql`regexp_replace(lower(coalesce(${code}, '')), '[[:space:]._-]', '', 'g')`;
 
+/**
+ * THE EMPLOYMENTS THIS SESSION MAY READ, worked out once for a statement: `from ${READABLE_EMPLOYMENTS} join employment on
+ * employment.id = readable.id`. It is what row security lets a signed-in person read anyway (employment_rls: a company they
+ * administer, or a relationship), so it changes no answer. What it saves is the price of everybody else: the policy asks two
+ * authority questions about every employee it then hides, so an HR administrator of one company waited 2 seconds a statement
+ * in a group of 5,000 (test/employee-pick-read-budget-864b2f2d.test.ts).
+ */
+export const READABLE_EMPLOYMENTS = sql`(select re.id from employment re
+    where re.company_id = any((select app.employment_read_companies())::uuid[])
+  union select unnest(app.access_visible_employment_ids())) readable`;
+
 type PickRow = { id: string; name: string; code: string | null; title: string | null };
 const pickOf = (r: PickRow): EmployeePick => ({ id: r.id, name: r.name, employeeCode: r.code, position: r.title });
 
@@ -351,7 +362,7 @@ const pickOf = (r: PickRow): EmployeePick => ({ id: r.id, name: r.name, employee
  * which employments this administrator sees; an archived company's are left out; nobody is left out for having resigned,
  * because who qualifies is the save's to judge, on its own date.
  */
-const PICK_FROM = sql`from employment join person pp on pp.id = employment.person_id
+const PICK_FROM = sql`from ${READABLE_EMPLOYMENTS} join employment on employment.id = readable.id join person pp on pp.id = employment.person_id
   join company pc on pc.id = employment.company_id and pc.archived_at is null`;
 
 /** The position in force today, for one page of rows, never for the population. */

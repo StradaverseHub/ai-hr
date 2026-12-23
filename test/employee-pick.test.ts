@@ -33,7 +33,10 @@ async function hire(key: string, fullName: string, employeeCode: string, at = { 
   id[key] = e.employmentId;
 }
 async function hrOf(...companyIds: string[]): Promise<SessionContext> {
-  const userId = await createAppUser(b.tenantId, null, 'hr_admin');
+  return hrWho(null, ...companyIds);
+}
+async function hrWho(personId: string | null, ...companyIds: string[]): Promise<SessionContext> {
+  const userId = await createAppUser(b.tenantId, personId, 'hr_admin');
   await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId, userId));
   await owner.db.insert(schema.roleAssignment).values(companyIds.map((companyId) => ({ tenantId: b.tenantId, appUserId: userId, companyId, role: 'hr_admin' as const })));
   return { ...adminCtx(b), userId, grants: companyIds.map((companyId) => ({ role: 'hr_admin', companyId })) };
@@ -105,6 +108,20 @@ describe('searching for employees to pick', () => {
     expect(await resolvePastedEmployees(ctx, `EMP-0008 SEC-0008 ${id.aina}`)).toMatchObject({
       ids: ['EMP-0008', id.devi, id.aina], unmatched: ['EMP-0008', id.aina], employees: [{ id: id.devi }],
     });
+  });
+
+  it('… and, where that administrator also manages somebody elsewhere, that person too: what row security shows, no more', async () => {
+    const [{ personId }] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, id.devi));
+    const ctx = await hrWho(personId, second.companyId);
+    expect((await everyPick(ctx)).map((e) => e.id)).not.toContain(id.badrul);
+    await owner.db.insert(schema.reportingLine).values({
+      tenantId: b.tenantId, managerEmploymentId: id.devi, subordinateEmploymentId: id.badrul, lineType: 'administrative', validFrom: '2020-01-01',
+    });
+    const found = (await everyPick(ctx)).map((e) => e.id);
+    expect(found).toEqual(expect.arrayContaining([id.devi, id.elena, id.twinB, id.badrul]));
+    expect(found.sort()).toEqual((await listEmployeePickOptions(ctx)).map((e) => e.id).sort());
+    expect(found).not.toContain(id.aina);
+    expect((await resolvePastedEmployees(ctx, 'EMP-0011 EMP-0008')).employees.map((e) => e.id)).toEqual([id.badrul]);
   });
 
   it('another customer finds nobody', async () => {
