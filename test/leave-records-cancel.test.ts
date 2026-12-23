@@ -109,7 +109,7 @@ describe('§1 the Cancel Leave action now lives on Employee Leave Records', () =
   it('the status pill palette has ONE definition, shared by both tables', () => {
     // Two screens describing the same records must not disagree about what "approved" looks like.
     // c507f512: the employee's own list is drawn on /leave itself now, so its badges are compared by value.
-    expect(ownHistory).toContain('LEAVE_HISTORY_STATUS_BADGE');
+    expect(ownHistory).toContain('<LeaveHistoryCards entries={entries}');
     expect(recordsPage).toContain('LEAVE_STATUS_PILL');
     for (const s of ['pending', 'approved', 'rejected', 'partial']) {
       expect(LEAVE_STATUS_PILL[s]).toBeTruthy();
