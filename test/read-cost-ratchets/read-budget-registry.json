@@ -102,6 +102,7 @@
  "app/control-tower/agents/disclosure-actions.ts#setAiStrictDisclosureAction": "test/ai-strict-disclosure-read-budget.test.ts",
  "app/leave/credit-details/page.tsx": "test/my-leave-request-read-budget-c507f512.test.ts",
  "app/leave/credit/page.tsx": "test/my-leave-request-read-budget-c507f512.test.ts",
+ "app/leave/details/page.tsx": "test/leave-details-read-budget-6c8fb705.test.ts",
  "app/leave/history/page.tsx": "test/my-leave-request-read-budget-c507f512.test.ts",
  "app/leave/page.tsx": "test/my-leave-request-read-budget-c507f512.test.ts",
  "app/leave/resubmit-actions.ts#leaveResubmissionFormAction": "test/leave-resubmit-actions-c507f512.test.ts",
