@@ -139,7 +139,7 @@ export function EmployeePicker({
         <section aria-label={t('chooseTitle')} className="min-w-0 space-y-2 rounded-lg border border-border bg-card p-4">
           <h3 className="flex h-6 items-center text-sm font-semibold">{t('chooseTitle')}</h3>
           <PagedSearchBox list={list} label={t('search')} placeholder={t('searchPlaceholder')} className="w-full" />
-          <div className="flex h-6 items-center text-sm">
+          <div className="flex min-h-6 items-center text-sm">
             <button
               type="button"
               onClick={() => void addAll()}
@@ -230,7 +230,7 @@ function Selected({ pick }: { pick: EmployeePickState }) {
         aria-label={t('searchSelected')}
         className={cn(inputCls, 'w-full')}
       />
-      <div className="flex h-6 items-center text-sm">
+      <div className="flex min-h-6 items-center text-sm">
         <button type="button" onClick={pick.clear} disabled={rows.length === 0 && !pick.pasted} className={pagerStepButtonCls}>
           {t('clear')}
         </button>
