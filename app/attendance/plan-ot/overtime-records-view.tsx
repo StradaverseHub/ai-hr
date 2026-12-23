@@ -200,7 +200,7 @@ export async function OvertimeRecordsView({
                         </form>
                       ) : r.apply === 'available' ? (
                         <Button asChild size="sm">
-                          <Link href={`/attendance/plan-ot/apply?date=${r.date}`} aria-label={t('otRecApplyFor', { date: r.date })} data-record-apply>
+                          <Link href={pageHref(basePath, { ...params, apply: 1, date: r.date })} aria-label={t('otRecApplyFor', { date: r.date })} data-record-apply>
                             {t('otRecApply')}
                           </Link>
                         </Button>

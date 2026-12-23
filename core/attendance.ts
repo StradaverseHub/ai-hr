@@ -5718,6 +5718,8 @@ export type OvertimePlanCountRow = {
   count: number;
   requestedMinutes: number;
   approvedMinutes: number;
+  /** 9f7e15ef — the latest overtime date in the group, for "applications are dated after …". */
+  latestDate: string | null;
 };
 
 /** What the Apply OT Plan form needs to warn the employee before they submit. */
@@ -6530,6 +6532,7 @@ export function myOvertimePlanCounts(
         count: sql<number>`count(*)::int`,
         requestedMinutes: sql<number>`coalesce(sum(${attendanceCorrection.requestedOtMinutes}), 0)::int`,
         approvedMinutes: sql<number>`coalesce(sum(${attendanceCorrection.approvedOtMinutes}), 0)::int`,
+        latestDate: sql<string | null>`max(${attendanceCorrection.attendanceDate})::text`,
       })
       .from(attendanceCorrection)
       .where(and(...overtimePlanFilters(employmentId, filter)))

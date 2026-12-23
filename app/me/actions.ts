@@ -101,6 +101,8 @@ import { LeaveReasonNotListedError, LeaveReasonUnavailableError } from '@/packs/
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 import type { SessionContext } from '@/db/client';
 import { timeInKualaLumpur, todayInKualaLumpur } from '@/lib/hr-date';
+import { requestsClientNavigation } from '@/lib/action-navigation';
+import { selfOvertimeReturnQuery } from '@/lib/self-overtime-window';
 import {
   createGoal,
   declinePeerFeedback,
@@ -822,25 +824,26 @@ export async function myRequestOvertime(formData: FormData) {
     }
   } catch (e) {
     // Back to the FORM, not the list: a refusal (a duplicate approved plan for the date, a bad time window)
-    // is something the employee has to fix in the fields they just filled in.
+    // is something the employee has to fix in the fields they just filled in. The localizer runs before it,
+    // so there is one refusal for every cause (r364).
     //
-    // r364 — STILL EXACTLY ONE REFUSAL REDIRECT HERE. The localizer runs BEFORE it rather than beside it,
-    // deliberately: test/plan-ot-calendar-screen.test.ts counts the redirects out of this action (three:
-    // bad figure, refusal, success) and asserts every one of them carries the date. A second refusal
-    // redirect for the localized case would have been the easy shape and would have broken that guard —
-    // and the guard is right, because a refusal that loses the date resets the form to tomorrow.
+    // 9f7e15ef — the form on screen gets the refusal as an answer and keeps everything entered, its file
+    // included. A post without the mark (no JavaScript) still goes back to the form with the date: a refusal
+    // that loses the date resets the form to tomorrow.
     if (e instanceof AttendanceWorkflowSubmissionError) return { error: await attendanceWorkflowErrorMessage(e) };
     const msg = await localizeOvertimeRequestError(e);
+    if (requestsClientNavigation(formData)) return { error: msg };
     redirect(`${PLAN_OT_PAGE}/apply?date=${encodeURIComponent(date)}${behalf}&error=${encodeURIComponent(msg)}`);
   }
-  revalidatePath(PLAN_OT_PAGE);
-  revalidatePath(`${PLAN_OT_PAGE}/apply`);
-  // ce5ded11 — STAY ON THE CALENDAR. The rule this file states everywhere else is "land the employee back
-  // on the page they posted from", and they posted from the calendar, not the list. Coming back to it with
-  // the same date still selected means the dot they just created is visible on the grid and the next day
-  // is one click away; being thrown to the table meant navigating back in to plan a second day. The date
-  // rides along so the month, the summary and the day card are the ones they were looking at.
-  redirect(`${PLAN_OT_PAGE}/apply?date=${encodeURIComponent(date)}${behalf}&toast=Overtime+plan+submitted`);
+  // 9f7e15ef — back to Self Overtime, on the view the employee came from, with a range that holds the new date
+  // (every posted value is parsed again in lib/self-overtime-window.ts). Request On Behalf stays on the form of
+  // the chosen employee: Self Overtime is the requester's own page.
+  const back = onBehalfOf ? '' : selfOvertimeReturnQuery(String(formData.get('returnQuery') ?? ''), date, todayInKualaLumpur());
+  const next = onBehalfOf
+    ? `${PLAN_OT_PAGE}/apply?date=${encodeURIComponent(date)}${behalf}&toast=Overtime+plan+submitted`
+    : `${PLAN_OT_PAGE}?${back}${back ? '&' : ''}toast=Overtime+plan+submitted`;
+  if (requestsClientNavigation(formData)) return { navigate: next, refreshShellApprovals: true };
+  redirect(next);
 }
 
 /** 1e9145d4 — withdraw an overtime plan. The service enforces subject-only and the allowed states (pending,
