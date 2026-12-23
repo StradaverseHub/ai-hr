@@ -4,6 +4,7 @@
  "10480_payroll_txn_submission_config.sql": "test/payroll-txn-submission-10180-timing.test.ts",
  "10490_payroll_txn_submission_transfer_check.sql": "test/payroll-txn-submission-10180-timing.test.ts",
  "10570_replacement_request_selection.sql": "test/replacement-request-selection-10570-policy-timing.test.ts",
+ "10630_hiring_default_template.sql": "test/hiring-default-template-10630-policy-timing.test.ts",
  "7360_audit_trail_company_scope.sql": "test/leave-approval-cc-8970-policy-timing.test.ts",
  "7450_payroll_run_outstanding.sql": "test/payroll-run-outstanding-7450-policy-timing.test.ts",
  "7460_payroll_read_access_switch.sql": "test/payroll-read-policy-timing.test.ts",

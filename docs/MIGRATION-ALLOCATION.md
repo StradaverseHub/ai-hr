@@ -1,3 +1,21 @@
+# Hiring Default Templates (board 85115f2d), 23 December 2026
+
+Reserve `10630_hiring_default_template`, journal index `14030`, timestamp `1795495010630`, SQL SHA-256
+`0fca879becc9c6095547f2bf3c30fe9036487221e8cadec7fe1321d4d157f804`. PROVISIONAL: allocated by the release
+coordinator on 23 December 2026. Built on batch 32, whose journal ends at `10590_replacement_credit_fixed_expiry` (index
+`13990`). 10600 and 10610 ARE RESERVED ELSEWHERE for work that is not in this branch: 10630 must never be installed before them
+if they ship, because a lower number arriving after a higher one is applied would be silently skipped. It needs none of them.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
+
+One new table, `hiring_default_template`: the employee information HR administrators prepare for a kind of hire, for one company
+or (`company_id` NULL) for all companies. ENABLE and FORCE row security, four rules, grants to `ai_hr_app` and none to PUBLIC, one
+unique index (a name once per company or among the all-companies templates, ignoring capital letters) and a validated
+company/tenant key. `employee_draft` gains `hiring_template_id` (ON DELETE SET NULL on that column only),
+`hiring_template_name` and `hiring_template_unfilled`, NULL on every existing draft, with one partial index. The setting
+`people.hiring_templates_enabled` is a catalogue row written by `scripts/seed-catalogs.ts`, not by this migration. No backfill
+and no data script. This record carries no deployment authority.
+
 # Replacement Credit Configuration: a fixed calendar expiry date (board cc6006e7, plan revision 3, stage 3), 23 December 2026
 
 Reserve `10590_replacement_credit_fixed_expiry`, journal index `13990`, timestamp `1795495010590`, SQL SHA-256

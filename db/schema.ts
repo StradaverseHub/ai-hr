@@ -10780,10 +10780,25 @@ export const employeeDraft = pgTable(
     }),
     /** The number that was issued. Rolling back is only safe when this is still the counter's tip. */
     reservedNumber: integer('reserved_number'),
+    // ── The Hiring Default Template it was filled in from (board 85115f2d, migration 10630) ─────────
+    // Written once, by Create. They say where the values came from; they never link the draft to the template:
+    // no save writes them, and a later change to the template never reaches this row. NULL = no template.
+    hiringTemplateId: uuid('hiring_template_id'),
+    /** Its name on the day of Create, kept when the template is renamed or deleted. */
+    hiringTemplateName: text('hiring_template_name'),
+    /** Field ids the template set but this company can no longer use. The form names each one while it is still empty. */
+    hiringTemplateUnfilled: text('hiring_template_unfilled').array(),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
+    foreignKey({
+      // ON DELETE SET NULL (hiring_template_id) in the database: the tenant column stays (Drizzle cannot name the column).
+      name: 'employee_draft_hiring_template_fk',
+      columns: [t.hiringTemplateId, t.tenantId],
+      foreignColumns: [hiringDefaultTemplate.id, hiringDefaultTemplate.tenantId],
+    }).onDelete('set null'),
+    index('employee_draft_hiring_template_idx').on(t.hiringTemplateId, t.tenantId).where(sql`hiring_template_id is not null`),
     index('employee_draft_tenant_updated_idx').on(t.tenantId, t.updatedAt),
     index('employee_draft_author_idx').on(t.tenantId, t.createdByPersonId),
     // THE ACTUAL RESERVATION. Two administrators pressing Create in the same second serialize here; the
@@ -10793,6 +10808,42 @@ export const employeeDraft = pgTable(
       // Raw column name in the predicate, matching every other partial index in this file: the builder
       // qualifies a `${t.col}` reference, which is not what a CREATE INDEX ... WHERE clause accepts.
       .where(sql`reserved_employee_code is not null`),
+  ],
+);
+
+/**
+ * hiring_default_template = the employee information HR prepares once for a kind of hire (board 85115f2d, migration 10630).
+ * company_id NULL = for all companies. `data` holds only what the template sets, in the draft's own shape, cleaned by
+ * lib/hiring-template-schema.ts on save and again on use: a value that belongs to one person is never kept.
+ * Its rows are read and written through core/hiring-templates.ts only. Row security: an administrator of the company; any
+ * administrator reads an all-companies template and only a group administrator writes one; never an agent.
+ */
+export const hiringDefaultTemplate = pgTable(
+  'hiring_default_template',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    companyId: uuid('company_id'),
+    name: text('name').notNull(),
+    data: jsonb('data').notNull().default({}),
+    active: boolean('active').notNull().default(true),
+    /** Goes up by one on every save; a save that names an older one is refused. */
+    version: integer('version').notNull().default(1),
+    createdByUserId: uuid('created_by_user_id'),
+    createdAt: createdAt(),
+    updatedByUserId: uuid('updated_by_user_id'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique('hiring_default_template_id_tenant_uq').on(t.id, t.tenantId),
+    // NULLS NOT DISTINCT in the database: two all-companies templates cannot share a name either.
+    uniqueIndex('hiring_default_template_name_uq').on(t.tenantId, t.companyId, sql`lower(${t.name})`),
+    foreignKey({ name: 'hiring_default_template_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    foreignKey({ name: 'hiring_default_template_created_by_fk', columns: [t.createdByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    foreignKey({ name: 'hiring_default_template_updated_by_fk', columns: [t.updatedByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    check('hiring_default_template_name_check', sql`char_length(${t.name}) between 1 and 120 and ${t.name} = btrim(${t.name})`),
+    check('hiring_default_template_data_check', sql`jsonb_typeof(${t.data}) = 'object' and octet_length(${t.data}::text) <= 65536`),
+    check('hiring_default_template_version_check', sql`${t.version} >= 1`),
   ],
 );
 

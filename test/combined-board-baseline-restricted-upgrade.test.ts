@@ -363,6 +363,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13980,version:'7',when:1795495010580,tag:'10580_leave_resubmission',breakpoints:true},
  // 23 Dec 2026 (board cc6006e7 stage 3, 10590, PROVISIONAL) — toil_expiry_unit gains 'fixed_date'; toil_policy gains expiry_fixed_month and expiry_fixed_day and toil_accrual gains expiry_rule (all NULL on every existing row, one CHECK each); one owner-only insert trigger function. No company/tenant key, no policy, no backfill.
  {idx:13990,version:'7',when:1795495010590,tag:'10590_replacement_credit_fixed_expiry',breakpoints:true},
+ // 23 Dec 2026 (board 85115f2d, 10630, PROVISIONAL) — hiring_default_template: Hiring Default Templates per company or for all companies (forced row security, grants, a validated company/tenant key), and three columns on employee_draft naming the template that filled a draft in (NULL on every existing draft) with one foreign key and one partial index. No backfill.
+ {idx:14030,version:'7',when:1795495010630,tag:'10630_hiring_default_template',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
