@@ -435,10 +435,10 @@ describe('a6fe37fc R4 · tab 5 answers its own title, read-only (IA §2.2)', () 
   it('the tab renders the read-out, and the page supplies it', () => {
     const tab5 = tabs.slice(tabs.indexOf("{drawn('approvers') && ("));
     expect(tab5).toContain('{approvalReadoutSection}');
-    // a32e894e Stage 1 — Basic Information draws Who approves it on first paint, so the page resolves each type's
+    // a32e894e Stage 1 — Basic Information draws Who approves it on first paint, so the page resolves the leave type's
     // read-out itself (from the ONE read) and hands the finished node down, never an async element inside a prop.
     expect(typesPage).toContain('await LeaveTypeApprovalReadout({ data: approvalReadout, leaveTypeId: lt.id })');
-    expect(typesPage).toContain('readout={approvalReadoutNodes.get(lt.id) ?? null}');
+    expect(typesPage).toContain('readout={approvalReadoutNode}');
   });
 
   it('the per-date approval setting is STILL there, with its marker and its field', () => {

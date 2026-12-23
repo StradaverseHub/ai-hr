@@ -19,7 +19,8 @@ vi.mock('next-intl/server', async () => {
   }};
 });
 vi.mock('next/navigation',()=>({useRouter:()=>({push:vi.fn()}),useSearchParams:()=>new URLSearchParams()}));
-vi.mock('../app/leave/actions',()=>({requestLeaveCancellationAction:vi.fn(),editLeaveAction:vi.fn(),cancelOwnLeaveAction:vi.fn()}));
+vi.mock('../app/leave/actions',()=>({requestLeaveCancellationAction:vi.fn(),editLeaveAction:vi.fn(),cancelOwnLeaveAction:vi.fn(),previewLeaveDeductionAction:vi.fn(),leaveApplySummaryAction:vi.fn()}));
+vi.mock('../app/leave/resubmit-actions',()=>({leaveResubmissionFormAction:vi.fn(),resubmitLeaveAction:vi.fn()}));
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import { hireEmployee, setReportingLine } from '../core/org';

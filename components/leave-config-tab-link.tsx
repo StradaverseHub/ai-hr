@@ -6,10 +6,10 @@ import Link from '@/components/intent-link';
 import { leaveConfigTabHref, selectedLeaveTypeFrom } from '@/lib/leave-configuration-tabs';
 
 /**
- * 9fc1a7ab — a Leave Configuration tab that keeps the selected leave type. The tab row is a server component and
- * cannot know which leave type the rail has selected (that lives in the `#type-<id>` fragment), so this link reads
- * it at the moment of the click and opens the next tab on the same type. Without JavaScript it is a plain link to
- * the tab, as before.
+ * 9fc1a7ab — a Leave Configuration tab that keeps the selected leave type, for a page that draws the tab row without
+ * naming one (Entitlement Table and Employee Assignment opened for every leave type). A leave type's own screen hands
+ * the row its id, so those links carry it already (a32e894e revision 4); an address that names one here (`?leaveType=`, or
+ * an older `#type-<id>`) is read at the moment of the click.
  */
 export function LeaveConfigTabLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
   const router = useRouter();

@@ -31,11 +31,11 @@
  * `test/leave-config-map.test.ts` pins that every screen here IS a declared route on its screen key, which
  * is the property worth enforcing — agreement, not a shared source.
  *
- * ═══ ⚠️ IT IS ADDITIVE. IT MUST NOT REPLACE THE LEFT RAIL ═══
+ * ═══ THE LIST OF LEAVE TYPES IS THE WAY TO CHOOSE ONE ═══
  *
- * On `/admin/leave/entitlements` the left rail is the leave-type list — the only way to choose a leave
- * type. The first draft of the mockup put this map there and quietly removed that. It renders ABOVE the
- * workspace and changes nothing below it.
+ * a32e894e revision 4 — Leave Configuration opens on the full-page list (types/leave-type-list-screen.tsx); this map is the
+ * tab row of ONE leave type's screen. Its heading is the leave type's name, the one deliberate exception to the rule above;
+ * the list keeps the menu label.
  *
  * ═══ WHAT IS DELIBERATELY ABSENT ═══
  *
@@ -49,7 +49,7 @@
  */
 import Link from '@/components/intent-link';
 import { LeaveConfigTabLink } from '@/components/leave-config-tab-link';
-import { LEAVE_PAYROLL_IMPACT_HREF } from '@/lib/leave-configuration-tabs';
+import { LEAVE_PAYROLL_IMPACT_HREF, leaveConfigTabHref } from '@/lib/leave-configuration-tabs';
 import { LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF } from '@/packs/leave';
 import { getTranslations } from 'next-intl/server';
 
@@ -563,48 +563,62 @@ export async function leaveConfigPageHeader(
   return { title: await leaveConfigRowTitle(group.id), description: t(key) };
 }
 
+/** The way back to the Leave Settings cards, for a row that is one of them; nothing for any other row. */
+export async function LeaveSettingsBackLink({ current }: { current: MappedLeaveConfigScreenId }) {
+  const group = leaveConfigGroupOf(current);
+  if (!LEAVE_SETTINGS_DESTINATIONS.some((row) => row.labelKey === group.navKey)) return null;
+  const settings = await getTranslations('leaveSettingsHub');
+  return <Link href={LEAVE_SETTINGS_HREF} className="inline-flex min-h-11 w-fit items-center text-sm text-primary underline underline-offset-4">{settings('back')}</Link>;
+}
+
 /**
  * THE TAB ROW OF THE CURRENT PAGE — the current row's screens, and only those. Directly under the
  * PageHeader. Renders nothing when the row owns a single screen: a tab row of one is furniture.
  *
- * The look is the leave-type tab strip's (app/admin/leave-config/types/leave-type-tabs.tsx `tabBtn`)
- * without the step numbers, because these are places, not steps. SERVER COMPONENT, plain links, one
- * `getTranslations`, and it must stay one (test/server-client-boundary.test.ts).
+ * a32e894e revision 4 — Leave Configuration's row is the five tabs of ONE LEAVE TYPE: `leaveTypeId` names it, every tab's
+ * address carries it, and the way back is the header's link to the list (types/leave-type-screen-header.tsx), so the link
+ * to Leave Settings is not drawn a second time. Entitlement Table and Employee Assignment opened for every leave type at
+ * once hand over no id and keep that link. The tabs are underlined, the mark of tabs over one record.
+ *
+ * SERVER COMPONENT, plain links, one `getTranslations`, and it must stay one (test/server-client-boundary.test.ts).
  */
-export async function LeaveConfigMap({ current }: { current: MappedLeaveConfigScreenId }) {
+export async function LeaveConfigMap({ current, leaveTypeId }: { current: MappedLeaveConfigScreenId; leaveTypeId?: string }) {
   const group = leaveConfigGroupOf(current);
-  const settings = await getTranslations('leaveSettingsHub');
-  const back = LEAVE_SETTINGS_DESTINATIONS.some(row => row.labelKey === group.navKey)
-    ? <Link href={LEAVE_SETTINGS_HREF} className="inline-flex min-h-11 w-fit items-center text-sm text-primary underline underline-offset-4">{settings('back')}</Link> : null;
+  const back = leaveTypeId ? null : await LeaveSettingsBackLink({ current });
   if (group.items.length < 2) return back;
   const t = await getTranslations('admin.leaveConfigMap');
+  const ofLeaveType = group.id === 'entitlements';
   const tab = (active: boolean) =>
-    `flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-colors ${
-      active
-        ? 'border-transparent bg-accent font-semibold text-accent-foreground'
-        : 'border-border text-muted-foreground hover:bg-accent/60 hover:text-foreground'
-    }`;
+    ofLeaveType
+      ? `flex min-h-10 items-center border-b-2 px-1 text-sm transition-colors pointer-coarse:min-h-11 ${
+          active ? 'border-foreground font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
+        }`
+      : `flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-colors ${
+          active
+            ? 'border-transparent bg-accent font-semibold text-accent-foreground'
+            : 'border-border text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+        }`;
 
   return (
-    <>{back}<nav aria-label={t('label')} data-testid="leave-config-tabs">
-      <ol className="flex flex-wrap items-center gap-1.5">
+    <>{back}<nav aria-label={t('label')} data-testid="leave-config-tabs" className={ofLeaveType ? 'border-b border-border lg:shrink-0' : undefined}>
+      <ol className={ofLeaveType ? 'flex flex-wrap items-center gap-x-6' : 'flex flex-wrap items-center gap-1.5'}>
         {group.items.map((it, i) => (
-          <li key={it.id} className="flex items-center gap-1.5">
-            {i > 0 ? <span aria-hidden className="hidden h-px w-3 bg-border sm:block" /> : null}
+          <li key={it.id} className={ofLeaveType ? '-mb-px' : 'flex items-center gap-1.5'}>
+            {i > 0 && !ofLeaveType ? <span aria-hidden className="hidden h-px w-3 bg-border sm:block" /> : null}
             {it.id === current ? (
               // The current tab is NOT a link. A link to where you already are is a dead control, and
               // aria-current is what tells a screen reader which tab is the live one.
               <span aria-current="page" className={tab(true)}>
                 {t(`item.${it.id}`)}
               </span>
-            ) : group.id === 'entitlements' ? (
-              // 9fc1a7ab — Leave Configuration's tabs keep the selected leave type (a small client link reads the
-              // rail's `#type-<id>` at the click); every other row's tabs stay plain links.
+            ) : ofLeaveType && !leaveTypeId ? (
+              // 9fc1a7ab — a page drawn for every leave type may still be opened by an address that names one; a small
+              // client link reads it at the click.
               <LeaveConfigTabLink href={it.href} className={tab(false)}>
                 {t(`item.${it.id}`)}
               </LeaveConfigTabLink>
             ) : (
-              <Link href={it.href} className={tab(false)}>
+              <Link href={leaveConfigTabHref(it.href, leaveTypeId)} className={tab(false)}>
                 {t(`item.${it.id}`)}
               </Link>
             )}

@@ -12,6 +12,7 @@ import {
   LEAVE_POLICY_HREF,
   LEAVE_WORKSPACE_STEPS,
   leaveConfigTabHref,
+  leaveTypeForwardHref,
   leaveWorkspaceStacked,
   leavePolicySectionHref,
   leaveTypeStepHref,
@@ -97,10 +98,10 @@ describe('9fc1a7ab · which workspace tab draws which step', () => {
     expect(tabs.match(/name="yearCycleValue"/g)).toHaveLength(1);
     expect(tabs).not.toContain('MovedToStepOne');
     expect(tabs).not.toContain('stepOneHref');
-    expect(leaveTypeStepHref(ID, 'identity')).toBe(`/admin/leave-config/types?openType=${ID}&openStep=identity#type-${ID}`);
-    expect(leavePolicySectionHref(ID, 'cycle')).toBe(`${LEAVE_POLICY_HREF}?openType=${ID}&openStep=cycle#type-${ID}`);
+    expect(leaveTypeStepHref(ID, 'identity')).toBe(`/admin/leave-config/types?leaveType=${ID}&openStep=identity`);
+    expect(leavePolicySectionHref(ID, 'cycle')).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=cycle`);
     const page = read('app/admin/leave-config/types/page.tsx');
-    expect(page).toContain('? leavePolicySectionHref(id, place)');
+    expect(page).toContain('? leavePolicySectionHref(lt.id, place)');
     expect(page).toContain('(leaveWorkspaceSectionsFor(view) as readonly string[]).includes(sp.openStep)');
     // So the Leave Policy tab's first section is named for what it holds, and its hint no longer sends anyone to Step 1.
     const en = JSON.parse(read('messages/en.json')).admin.leaveConfigTypes;
@@ -110,18 +111,34 @@ describe('9fc1a7ab · which workspace tab draws which step', () => {
 });
 
 describe('9fc1a7ab · the leave type is kept when moving between tabs', () => {
-  it('reads a well-formed id from the fragment, then the query, and nothing else', () => {
+  it('reads a well-formed id from the query, then an older link\'s fragment, and nothing else', () => {
+    const OTHER = '7c1d2e3f-4a5b-4c6d-8e7f-a32e894eaa02';
     expect(selectedLeaveTypeFrom({ hash: `#type-${ID}` })).toBe(ID);
     expect(selectedLeaveTypeFrom({ search: `?leaveType=${ID}` })).toBe(ID);
+    // a32e894e revision 4 — the address the server draws is the query; a fragment beside it does not win.
+    expect(selectedLeaveTypeFrom({ search: `?leaveType=${OTHER}`, hash: `#type-${ID}` })).toBe(OTHER);
     expect(selectedLeaveTypeFrom({ hash: '#type-javascript:alert(1)', search: '?leaveType=../../x' })).toBeNull();
     expect(selectedLeaveTypeFrom({})).toBeNull();
   });
 
-  it('carries it to every tab, as the query Employee Assignment reads on the server', () => {
-    expect(leaveConfigTabHref(LEAVE_POLICY_HREF, ID)).toBe(`${LEAVE_POLICY_HREF}#type-${ID}`);
-    expect(leaveConfigTabHref(LEAVE_ASSIGNMENT_HREF, ID)).toBe(`${LEAVE_ASSIGNMENT_HREF}?leaveType=${ID}#type-${ID}`);
+  it('carries it to every tab, as the query every tab reads on the server (a32e894e revision 4)', () => {
+    expect(leaveConfigTabHref(LEAVE_POLICY_HREF, ID)).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}`);
+    expect(leaveConfigTabHref(LEAVE_ASSIGNMENT_HREF, ID)).toBe(`${LEAVE_ASSIGNMENT_HREF}?leaveType=${ID}`);
+    expect(leaveConfigTabHref('/admin/leave-config/types?view=payroll', ID)).toBe(`/admin/leave-config/types?view=payroll&leaveType=${ID}`);
+    // A message beside it is a value, never a second parameter or a fragment.
+    expect(leaveConfigTabHref(LEAVE_POLICY_HREF, ID, { error: 'A & B #1?' })).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&error=A+%26+B+%231%3F`);
     expect(leaveConfigTabHref('/admin/leave-config/types', null)).toBe('/admin/leave-config/types');
     expect(leaveConfigTabHref('/admin/leave-config/types', 'not-an-id')).toBe('/admin/leave-config/types');
+  });
+
+  it('a32e894e revision 4 — an older `#type-<id>` link is moved into the query, and only that', () => {
+    const at = (search: string, hash: string) => leaveTypeForwardHref({ pathname: '/admin/leave-config/types', search, hash });
+    expect(at('', `#type-${ID}`)).toBe(`/admin/leave-config/types?leaveType=${ID}`);
+    expect(at('?view=payroll&toast=Saved', `#type-${ID}`)).toBe(`/admin/leave-config/types?view=payroll&toast=Saved&leaveType=${ID}`);
+    expect(at(`?openType=${ID}&openStep=carry`, `#type-${ID}`)).toBe(`/admin/leave-config/types?openType=${ID}&openStep=carry&leaveType=${ID}`);
+    // The address already names one, or the fragment names none.
+    expect(at(`?leaveType=${ID}`, `#type-${ID}`)).toBeNull();
+    for (const hash of ['', '#', '#type-', '#type-../../x', '#type-javascript:alert(1)', '#leave-type-1']) expect(at('', hash), hash).toBeNull();
   });
 });
 
@@ -372,7 +389,9 @@ describe('9fc1a7ab follow-up · Review & Activate and the Minimum days per appli
 
   it('the page takes the highest yearly days from the tables it already read, and Leave Policy edits the minimum', () => {
     const page = read('app/admin/leave-config/types/page.tsx');
-    expect(page).toContain('highestTableDays: highestTableDaysFor(lt.id),');
+    // a32e894e revision 4 — computed for the one leave type the page draws, from the same tables read.
+    expect(page).toContain('highestTableDays: bandDays.length ? Math.max(...bandDays) : null,');
+    expect(page).toContain('const bandDays = inForce.flatMap(');
     expect(page).toContain('allowUnpaidLeave: lt.allowUnpaidLeave ?? null,');
     expect(page).toContain('balanceSourceTypeId: lt.balanceSourceTypeId ?? null,');
     expect(page).toContain('overrideRules: lt.overrideRules ?? null,');
@@ -394,6 +413,6 @@ describe('9fc1a7ab follow-up · Review & Activate and the Minimum days per appli
     expect(f.map((x) => x.code)).toEqual(['minDaysAboveMaxConsecutive', 'negativeWithoutLimit', 'minDaysAboveYearLimit', 'minDaysRefusesHalfDay']);
     const page = read('app/admin/leave-config/types/page.tsx');
     expect(page).toContain('stepPlace={leavePolicyPlaceFor}');
-    expect(leavePolicySectionHref(ID, 'applicationLimits')).toBe(`${LEAVE_POLICY_HREF}?openType=${ID}&openStep=applicationLimits#type-${ID}`);
+    expect(leavePolicySectionHref(ID, 'applicationLimits')).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=applicationLimits`);
   });
 });

@@ -57,13 +57,13 @@ describe('69d66f90 · sections and places', () => {
     expect(leavePolicyPlaceFor('tables'), 'fixed on the Entitlement Table tab').toBeNull();
     expect(leavePolicyPlaceFor('assignment'), 'fixed on the Employee Assignment tab').toBeNull();
     expect(leavePolicyPlaceFor('identity')).toBeNull();
-    expect(leavePolicySectionHref(ID, 'carry')).toBe(`${LEAVE_POLICY_HREF}?openType=${ID}&openStep=carry#type-${ID}`);
+    expect(leavePolicySectionHref(ID, 'carry')).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=carry`);
   });
 
   it('the page builds each link from the place (in-page), the tables tab, or Employee Assignment', () => {
     const page = read('app/admin/leave-config/types/page.tsx');
-    expect(page).toContain('? leavePolicySectionHref(id, place)');
-    expect(page).toContain('`${LEAVE_ASSIGNMENT_HREF}?leaveType=${id}#type-${id}`');
+    expect(page).toContain('? leavePolicySectionHref(lt.id, place)');
+    expect(page).toContain("leaveConfigTabHref(step === 'assignment' ? LEAVE_ASSIGNMENT_HREF : ENTITLEMENT_TEMPLATES, lt.id)");
     expect(page).toContain('stepPlace={leavePolicyPlaceFor}');
     const review = read('app/admin/leave-config/policy/policy-review.tsx');
     expect(review.match(/data-leave-section=\{stepPlace\?\.\(/g) ?? []).toHaveLength(2);
@@ -72,14 +72,14 @@ describe('69d66f90 · sections and places', () => {
 
 describe('69d66f90 · old step addresses open the tab that draws the step now', () => {
   it.each([
-    ['type', 'application', `${LEAVE_POLICY_HREF}?openType=${ID}&openStep=application#type-${ID}`],
-    ['type', 'entitlement', `${LEAVE_POLICY_HREF}?openType=${ID}&openStep=entitlement#type-${ID}`],
-    ['type', 'review', `${LEAVE_POLICY_HREF}?openType=${ID}&openStep=review#type-${ID}`],
-    ['type', 'applicationLimits', `${LEAVE_POLICY_HREF}?openType=${ID}&openStep=applicationLimits#type-${ID}`],
-    ['type', 'cycle', `${LEAVE_POLICY_HREF}?openType=${ID}&openStep=cycle#type-${ID}`],
-    ['policy', 'eligibility', `${LEAVE_TYPE_HREF}?openType=${ID}&openStep=eligibility#type-${ID}`],
-    ['policy', 'approvers', `${LEAVE_TYPE_HREF}?openType=${ID}&openStep=approvers#type-${ID}`],
-    ['policy', 'identity', `${LEAVE_TYPE_HREF}?openType=${ID}&openStep=identity#type-${ID}`],
+    ['type', 'application', `${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=application`],
+    ['type', 'entitlement', `${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=entitlement`],
+    ['type', 'review', `${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=review`],
+    ['type', 'applicationLimits', `${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=applicationLimits`],
+    ['type', 'cycle', `${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=cycle`],
+    ['policy', 'eligibility', `${LEAVE_TYPE_HREF}?leaveType=${ID}&openStep=eligibility`],
+    ['policy', 'approvers', `${LEAVE_TYPE_HREF}?leaveType=${ID}&openStep=approvers`],
+    ['policy', 'identity', `${LEAVE_TYPE_HREF}?leaveType=${ID}&openStep=identity`],
   ] as const)('%s tab, ?openStep=%s', (view, step, href) => {
     expect(leaveWorkspaceMovedHref(view, ID, step)).toBe(href);
   });
@@ -88,7 +88,7 @@ describe('69d66f90 · old step addresses open the tab that draws the step now', 
     expect(leaveWorkspaceMovedHref('type', ID, 'identity')).toBeNull();
     expect(leaveWorkspaceMovedHref('policy', ID, 'carry')).toBeNull();
     expect(leaveWorkspaceMovedHref('type', ID, 'payroll')).toBeNull();
-    expect(leaveWorkspaceMovedHref('payroll', ID, 'identity')).toBe(`${LEAVE_TYPE_HREF}?openType=${ID}&openStep=identity#type-${ID}`);
+    expect(leaveWorkspaceMovedHref('payroll', ID, 'identity')).toBe(`${LEAVE_TYPE_HREF}?leaveType=${ID}&openStep=identity`);
     expect(leaveWorkspaceMovedHref('type', ID, 'general')).toBeNull();
     expect(leaveWorkspaceMovedHref('type', ID, null)).toBeNull();
     expect(leaveWorkspaceMovedHref('type', null, 'application')).toBeNull();
@@ -108,7 +108,7 @@ describe('69d66f90 · permissions unchanged', () => {
     const page = read('app/admin/leave-config/types/page.tsx');
     const guard = page.indexOf('const s = await requireAdmin();');
     expect(guard).toBeGreaterThan(-1);
-    expect(guard).toBeLessThan(page.indexOf('leaveWorkspaceMovedHref(view, sp.openType, sp.openStep)'));
+    expect(guard).toBeLessThan(page.indexOf('leaveWorkspaceMovedHref(view, sp.openType ?? sp.leaveType, sp.openStep)'));
     expect(guard).toBeLessThan(page.indexOf('listLeaveTypes(s'));
     expect(read('app/admin/leave-config/policy/page.tsx')).toContain('return LeaveTypesPage(');
   });

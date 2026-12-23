@@ -113,9 +113,11 @@ describe('My Absence: mutations stay on /leave; My Profile has its approved read
 
   it('the self-service leave actions land on /leave — no /me?tab=leave target remains', () => {
     expect(meActions.includes('/me?tab=leave')).toBe(false);
-    // Same toast keys the equivalent /leave actions use (services themselves unchanged).
-    expect(meActions.includes("redirect('/leave?toast=leaveUpdated')")).toBe(true);
-    expect(meActions.includes("redirect('/leave?toast=leaveCancelled')")).toBe(true);
+    // The same sentences as the equivalent /leave actions (services themselves unchanged). c507f512: an edit and a
+    // withdrawal send the translated sentence; the message box shows what it is given.
+    expect(meActions).toContain("redirect(`/leave?toast=${encodeURIComponent((await getTranslations('leave'))('updatedToast'))}`)");
+    expect(meActions).toContain("redirect(`/leave?toast=${encodeURIComponent((await getTranslations('leave'))('withdrawnToast'))}`)");
+    expect(meActions).not.toMatch(/toast=leave(Updated|Cancelled)/);
     expect(meActions.includes("redirect('/leave?toast=cancellationRequested')")).toBe(true);
     // The unchanged core services are still the ones called (no rebuild).
     for (const svc of ['editLeaveRequest(', 'cancelOwnLeave(', 'requestLeaveCancellation(']) {

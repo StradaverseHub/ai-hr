@@ -146,6 +146,9 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/admin/leave-config/reasons/actions.ts":{"createLeaveReasonAction":"backlog:confirm","renameLeaveReasonAction":"backlog:confirm","setLeaveReasonActiveAction":"backlog:confirm"},
  "app/admin/leave-config/types/approval-rules-actions.ts":{"convertLeaveApprovalAssignmentsAction":"backlog:approve","previewLeaveTypeApprovalAction":"backlog:automatic","saveLeaveTypeApprovalRulesAction":"backlog:approve","searchLeaveRuleEmployeesAction":"backlog:automatic"},
  "app/admin/leave-config/types/carry-and-payroll-actions.ts":{"cancelTableCarryAction":"backlog:approve","confirmTableCarryAction":"backlog:approve","setLeaveTypeUnpaidPayItemAction":"backlog:approve"},
+ // Board a32e894e revision 4: what the leave type's two prompts ask before a person makes it inactive or deletes it.
+ // Read-only checks of one leave type (Automatic); the change itself is app/admin/actions.ts's own action.
+ "app/admin/leave-config/types/leave-type-check-actions.ts":{"checkLeaveTypeDeleteAction":"backlog:automatic","checkLeaveTypeInactiveAction":"backlog:automatic"},
  // Board 16282297 phase B: the new leave type set-up's Complete. It re-reads the Review and refuses an unfinished set-up;
  // it writes nothing, and it is the last press of a walk a person makes, like creating the type (Confirm).
  "app/admin/leave-config/types/setup/actions.ts":{"completeLeaveTypeSetupAction":"backlog:confirm"},
@@ -410,6 +413,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/leave/actions.ts":{"adminCancelLeaveAction":"backlog:confirm","cancelOwnLeaveAction":"registered:leave.cancel","decideReplacementLeaveRequestAction":"registered:approvals.toil.decide","editLeaveAction":"registered:leave.edit","leaveApplySummaryAction":"backlog:confirm","leaveCreditDayKindAction":"backlog:confirm","leaveCreditExtendedDayAction":"backlog:confirm","previewLeaveDeductionAction":"backlog:automatic","requestLeaveAction":"registered:leave.apply","requestLeaveCancellationAction":"backlog:confirm","submitReplacementLeaveRequestAction":"registered:toil.replacement.request"},
  "app/leave/credit/actions.ts":{"cancelLeaveCreditRequestAction":"backlog:confirm","leaveCreditClaimReviewAction":"backlog:confirm","leaveCreditDayFactsAction":"backlog:confirm","submitLeaveCreditRequestAction":"backlog:confirm"},
  "app/leave/on-behalf/actions.ts":{"decideLeaveOnBehalfAction":"backlog:approve","requestLeaveOnBehalfAction":"backlog:confirm"},
+ "app/leave/resubmit-actions.ts":{"leaveResubmissionFormAction":"backlog:confirm","resubmitLeaveAction":"backlog:confirm"},
  "app/letters/approval/actions.ts":{"bulkApprove":"backlog:approve","decideApproval":"backlog:approve","delegateApproval":"backlog:confirm"},
  "app/letters/fields/actions.ts":{"saveField":"backlog:confirm"},
  "app/letters/generate/actions.ts":{"createGeneration":"backlog:confirm","declineLetterRequestAction":"backlog:approve","updateGeneration":"backlog:confirm"},

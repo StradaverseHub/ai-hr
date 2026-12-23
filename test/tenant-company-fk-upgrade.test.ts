@@ -558,6 +558,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13900,version:'7',when:1795495010500,tag:'10500_ai_own_teams',breakpoints:true},
  // 22 Dec 2026 (AI-native P4-4, 10510) — ai_own_team.asks: a team's saved asks (an instruction and read tools), validated jsonb with a lock_timeout. Additive.
  {idx:13910,version:'7',when:1795495010510,tag:'10510_ai_own_team_saved_asks',breakpoints:true},
+ // 23 Dec 2026 (board a32e894e, the delete rule of a leave type, 10540) — two administrator-only answers (functions), a restrictive DELETE rule on leave_type, and a DELETE rule, grant and deferred guard on leave_approval_rule. No table, column, index, data or company/tenant key.
+ {idx:13940,version:'7',when:1795495010540,tag:'10540_leave_type_delete_rule',breakpoints:true},
+ // 23 Dec 2026 (board c507f512 stage 2, 10580, PROVISIONAL) — leave_request.resubmitted_from_id (NULL on every existing row): the rejected or cancelled application a resubmission was made from. A unique index on the row's own (tenant, employment, id) key, a composite self key on it, a partial unique index (one resubmission per application), one trigger that keeps the link, and app.leave_requests_waiting_outside with one more returned field (dropped and created again). No company/tenant key.
+ {idx:13980,version:'7',when:1795495010580,tag:'10580_leave_resubmission',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2203,6 +2207,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.leave_request_turn_targets(uuid)',app:false},
    {fn:'app.leave_cancellation_turn_targets(uuid)',app:false},
    {fn:'app.open_leave_stand_in_decision(text,uuid)',app:true},
+   // 10580 (board c507f512 stage 2): the trigger that keeps a resubmission's link as it was written. Nobody calls it.
+   {fn:'app.leave_request_resubmission_fixed()',app:false},
    // 10360 (board 0bf0b3f9 D3): the persons of the tenant that have an employment, read once per statement by person_rls and
    // employee_statutory_my_rls for a company-scoped HR administrator; evaluated under every role reading either table.
    {fn:'app.employed_person_ids()',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
@@ -2408,6 +2414,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.guard_shift_ot_window_comparison_rows()',app:false},
    {fn:'app.guard_shift_ot_window_retirement()',app:false},
    {fn:'app.stop_shift_ot_window_comparison()',app:false},
+   // 10540 (board a32e894e): what a leave type holds and whom it reaches, for an administrator; the deferred guard that lets a
+   // rule version go only together with its leave type (owner only; triggers need no grant).
+   {fn:'app.leave_type_record_kinds(uuid)',app:true},
+   {fn:'app.leave_type_reaches_unseen(uuid,date)',app:true},
+   {fn:'app.leave_approval_rule_remove_guard()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3708,7 +3719,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'leave_approval_cc_delivery':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
    // 8990 (d2736b4c part 2): leave type approval rules and the tenant's cutover; the application reads and inserts
    // (administrators of the rows' companies), and may only stamp a rule superseded (column grant below). No DELETE.
-   'leave_approval_rule':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10540 (board a32e894e) adds DELETE: a rule version goes with its leave type, and only then (the deferred guard).
+   'leave_approval_rule':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
    'leave_approval_rule_cutover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 9010 (6b85f06a): the one-time carry-over list and the access list reviews; no application grant (9010 definers only).
    'reward_access_carryover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
@@ -4276,6 +4288,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"ai_own_team",name:"ai_own_team_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND ((SELECT app.is_group_admin()) OR members @> (SELECT jsonb_build_array(jsonb_build_object('appUserId', app.current_user_id()::text))))",check:null},
    {table:"ai_own_team",name:"ai_own_team_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.is_group_admin()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by_user_id = (SELECT app.current_user_id()) AND changed_by_user_id = (SELECT app.current_user_id())"},
    {table:"ai_own_team",name:"ai_own_team_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.is_group_admin()) AND (SELECT app.principal_snapshot_current()) IS TRUE",check:"tenant_id = (SELECT app.current_tenant_id()) AND changed_by_user_id = (SELECT app.current_user_id())"},
+   // 10540 (board a32e894e): only an administrator deletes a leave type, and its rule versions go under the supersede rule's scope.
+   {restrictive:true,table:'leave_type',name:'leave_type_delete_admin_only',cmd:'DELETE',role:'ai_hr_app',using:'(SELECT app.is_admin())',check:null},
+   {table:'leave_approval_rule',name:'leave_approval_rule_remove',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND company_ids <@ (SELECT app.admin_company_ids())',check:null},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

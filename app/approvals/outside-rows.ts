@@ -11,7 +11,13 @@ export type LeaveApprovalRow = Pick<LeaveRequestRow,
   | 'id' | 'personId' | 'employmentId' | 'employee' | 'employeeCode' | 'leaveType' | 'typeCode' | 'appliedOn' | 'startDate' | 'endDate' | 'days'
   | 'unpaidDays' | 'durationType' | 'halfDayEdge' | 'hours' | 'fromTime' | 'toTime' | 'isEmergencyGroup' | 'allowanceEligible' | 'maternityReason'
   | 'hasDocument' | 'currentStepKind' | 'currentStepIndex' | 'stepCount' | 'submittedByName' | 'reason' | 'employeeRemark'
-> & { outsideCompany?: string };
+> & {
+  outsideCompany?: string;
+  /** The earlier application's id, when the viewer reads this request through their own access (c507f512). */
+  resubmittedFromId?: string | null;
+  /** Its short Application ID, all an approver from outside the reporting line is given. */
+  resubmittedFrom?: string | null;
+};
 type ListedCancellation = Awaited<ReturnType<typeof listPendingLeaveCancellations>>[number];
 export type LeaveCancellationApprovalRow = ListedCancellation & { outsideCompany?: string };
 
@@ -20,6 +26,7 @@ export const outsideLeaveRow = (r: OutsideLeaveRequest): LeaveApprovalRow => ({
   typeCode: r.typeCode, appliedOn: new Date(r.createdAt), startDate: r.startDate, endDate: r.endDate, days: r.days, durationType: r.durationType ?? 'full_day',
   halfDayEdge: r.halfDayEdge, hours: r.hours, fromTime: r.fromTime, toTime: r.toTime, hasDocument: r.hasDocument, currentStepKind: r.currentStepKind,
   currentStepIndex: r.currentStepIndex, stepCount: r.stepCount, reason: r.reason, employeeRemark: r.employeeRemark, outsideCompany: r.company,
+  resubmittedFrom: r.resubmittedFrom,
   // Not read for this approver.
   unpaidDays: null, isEmergencyGroup: false, allowanceEligible: null, maternityReason: null, submittedByName: null,
 });

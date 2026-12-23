@@ -13,6 +13,7 @@ import { and, desc, eq, exists, inArray, isNotNull, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import { employment, leaveRequest, leaveType, toilAccrual } from '../db/schema';
 import { uuidArrayParam } from '../db/sql-arrays';
+import { leaveResubmissionFactsTx, type LeaveResubmissionFacts } from '../packs/leave/service';
 import { countLeaveRequestsByStatusTx, listLeaveRequestsKeysetPageTx, listLeaveRequestsPageTx, myEmploymentIdsAll, pickName } from './read';
 import { timeInKualaLumpur, todayInKualaLumpur } from '../lib/hr-date';
 import { DEFAULT_PAGE_SIZE } from '../lib/pagination';
@@ -122,6 +123,8 @@ export type OwnLeaveList = {
   leaveTypes: OwnAppliedLeaveType[];
   /** request id -> the reference an imported application had in the system it came from. */
   references: Map<string, string>;
+  /** The rejected and cancelled ones: whether each may be resubmitted, and as which application it already was. */
+  resubmission: Map<string, LeaveResubmissionFacts>;
   opened: OwnLeaveRow | null;
 };
 
@@ -139,7 +142,7 @@ export function ownLeaveRequestList(ctx: SessionContext, q: OwnLeaveListQuery): 
   return withTenant(ctx, async (tx) => {
     const none = { pending: 0, approved: 0, rejected: 0, cancelled: 0 };
     const employmentIds = (await myEmploymentIdsAll(ctx, tx)).map((e) => e.employmentId);
-    if (employmentIds.length === 0) return { rows: [], hasPrev: false, hasNext: false, counts: none, leaveTypes: [], references: new Map(), opened: null };
+    if (employmentIds.length === 0) return { rows: [], hasPrev: false, hasNext: false, counts: none, leaveTypes: [], references: new Map(), resubmission: new Map(), opened: null };
     const filter = { employmentIds, leaveTypeIds: [...q.leaveTypeIds], from: q.from, to: q.to };
     // A period that ends before it starts holds nothing; the screen says so instead of asking for it.
     const reversed = q.from != null && q.to != null && q.from > q.to;
@@ -165,6 +168,7 @@ export function ownLeaveRequestList(ctx: SessionContext, q: OwnLeaveListQuery): 
       .select({ id: leaveRequest.id, reference: leaveRequest.externalReference })
       .from(leaveRequest)
       .where(and(inArray(leaveRequest.id, shownIds), isNotNull(leaveRequest.externalReference)));
+    const ended = [...rows, ...(opened ? [opened] : [])].filter((r) => r.status === 'rejected' || r.status === 'cancelled').map((r) => r.id);
     return {
       rows,
       hasPrev: page?.hasPrev ?? false,
@@ -173,6 +177,7 @@ export function ownLeaveRequestList(ctx: SessionContext, q: OwnLeaveListQuery): 
       leaveTypes: types
         .map(({ i18n, name, ...t }) => ({ ...t, name: pickName(name, i18n, q.locale) }))
         .sort((a, b) => a.name.localeCompare(b.name, q.locale, { sensitivity: 'base' })),
+      resubmission: await leaveResubmissionFactsTx(tx, ended, employmentIds),
       references: new Map(imported.flatMap((r) => (r.reference?.trim() ? [[r.id, r.reference.trim()] as [string, string]] : []))),
       opened,
     };

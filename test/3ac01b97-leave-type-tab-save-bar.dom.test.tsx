@@ -87,10 +87,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     description: 'For a death in the family (fictional).',
     paid: true,
     aiSensitive: true,
-    archived: false,
-    inUse: true,
-    cascadeApprovalRules: [],
-    cascadeBalanceSourceOf: [],
     eligibility: null,
     durations: null,
     requiresDocument: false,
@@ -181,8 +177,6 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
         approvalReadoutSection={rulesSection as ReactNode}
         openTab={openTab}
         updateTypeAction={noop}
-        archiveTypeAction={noop}
-        deleteTypeAction={noop}
         setTypeRulesAction={noop}
         saveTabAction={saveTab}
       />
@@ -435,13 +429,12 @@ describe('5bd47b9c stage 1 · the frame around the tabs', () => {
     return input;
   };
 
-  it('the identity line sits in a fixed header (no step buttons since 69d66f90); the sections and their bar scroll below', () => {
+  it('no identity line and no step buttons here (a32e894e: the screen\'s header names the type); the sections and their bar scroll', () => {
     const { view } = mount('en', 'identity');
-    const header = within(view.container).getByTestId('leave-type-fixed-header');
     const body = within(view.container).getByTestId('leave-type-scroll-body');
-    expect(within(header).queryByRole('list', { name: T.tabsLabel })).toBeNull();
-    expect(header.querySelector('[aria-current="step"]')).toBeNull();
-    expect(header.className).toContain('lg:shrink-0');
+    expect(within(view.container).queryByTestId('leave-type-fixed-header')).toBeNull();
+    expect(within(view.container).queryByRole('list', { name: T.tabsLabel })).toBeNull();
+    expect(view.container.querySelector('[aria-current="step"]')).toBeNull();
     expect(body.className).toContain('lg:overflow-y-auto');
     expect(body.className).toContain('lg:flex-1');
     // The bar stays at the bottom of the scroll area, so the last field always stops above it.

@@ -91,7 +91,8 @@ describe('leave submission retains correction context',()=>{
   expect(screen.getByRole('dialog')).toBeVisible();expect(reason).toHaveValue('Keep this reason');
   expect(file!.files?.[0]).toBe(document);
   expect(submit.mock.calls[0][0].get('reason')).toBe('Keep this reason');expect(submit.mock.calls[0][1]).toBe(true);
-  await userEvent.click(within(dialog).getByRole('button',{name:en.leave.submitRequest}));
+  // The refusal is shown at once; the button reads "Submit request" again when the sending transition ends, which can be a moment later.
+  await userEvent.click(await within(dialog).findByRole('button',{name:en.leave.submitRequest}));
   await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());expect(navigation.push).toHaveBeenCalledWith('/leave?toast=Saved');
  });
  it('blocks a known zero-day selection and explains how to recover',async()=>{

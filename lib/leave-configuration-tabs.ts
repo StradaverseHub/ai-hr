@@ -6,9 +6,10 @@
  * docs/adr/2026-12-18-leave-configuration-tabs.md): nothing is stored twice and no calculation changed.
  *
  * Two facts live here so the server pages, the client tab link and the tests read one definition:
- *   · which address each tab carries the selected leave type in (the two leave type workspaces keep the selection in
- *     the `#type-<id>` fragment; Employee Assignment reads `?leaveType=<id>`), so switching tab keeps the same leave
- *     type selected;
+ *   · the address of one leave type on each tab. a32e894e revision 4: every tab names it as `?leaveType=<id>`, so the
+ *     server draws that one leave type; without it the leave types page is the list of all of them. The older
+ *     `#type-<id>` fragment (saved links) is read once, in the browser, and moved into the query
+ *     (`leaveTypeForwardHref`);
  *   · which of the leave type's steps each workspace tab shows.
  */
 
@@ -95,11 +96,33 @@ export const LEAVE_POLICY_HREF = '/admin/leave-config/policy';
 /** The Leave Type tab's address (the leave types page). */
 export const LEAVE_TYPE_HREF = '/admin/leave-config/types';
 
+/** a32e894e revision 4 — the query parameter that names the leave type on all five tabs. */
+export const LEAVE_TYPE_PARAM = 'leaveType';
+
+/** The address of `href` for one leave type, with any further parameters after it. The id is a value the caller holds. */
+function withLeaveType(href: string, leaveTypeId: string, extra?: Readonly<Record<string, string | null | undefined>>): string {
+  const [path, query = ''] = href.split('?');
+  const q = new URLSearchParams(query);
+  q.set(LEAVE_TYPE_PARAM, leaveTypeId);
+  for (const [k, v] of Object.entries(extra ?? {})) if (v != null && v !== '') q.set(k, v);
+  return `${path}?${q.toString()}`;
+}
+
+/** The leave type's own screen, on one of the tabs the leave types page draws (Basic Information unless said). */
+export function leaveTypeScreenHref(
+  leaveTypeId: string,
+  view: LeaveWorkspaceView = 'type',
+  extra?: Readonly<Record<string, string | null | undefined>>,
+): string {
+  const href = view === 'policy' ? LEAVE_POLICY_HREF : view === 'payroll' ? LEAVE_PAYROLL_IMPACT_HREF : LEAVE_TYPE_HREF;
+  return withLeaveType(href, leaveTypeId, extra);
+}
+
 /**
  * The address that opens one section of one leave type on the Leave Type tab (the page opens and scrolls to it).
  */
 export function leaveTypeStepHref(leaveTypeId: string, step: 'identity' | 'eligibility' | 'approvers'): string {
-  return `${LEAVE_TYPE_HREF}?openType=${encodeURIComponent(leaveTypeId)}&openStep=${step}#type-${encodeURIComponent(leaveTypeId)}`;
+  return leaveTypeScreenHref(leaveTypeId, 'type', { openStep: step });
 }
 
 /**
@@ -108,7 +131,7 @@ export function leaveTypeStepHref(leaveTypeId: string, step: 'identity' | 'eligi
  * if folded); from anywhere else it opens the tab and scrolls there.
  */
 export function leavePolicySectionHref(leaveTypeId: string, section: 'entitlement' | 'application' | 'review' | LeavePolicyPlace): string {
-  return `${LEAVE_POLICY_HREF}?openType=${encodeURIComponent(leaveTypeId)}&openStep=${section}#type-${encodeURIComponent(leaveTypeId)}`;
+  return leaveTypeScreenHref(leaveTypeId, 'policy', { openStep: section });
 }
 
 /**
@@ -142,22 +165,37 @@ export function leaveWorkspaceMovedHref(
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The leave type a `#type-<id>` fragment or a `?leaveType=<id>` query names, or null. Only a well-formed id is read,
- *  because it is put back into an internal address. */
+/** The id when it is well formed, else null. Only a well-formed id is read from an address: it is put back into one. */
+export function leaveTypeIdFrom(value: unknown): string | null {
+  return typeof value === 'string' && UUID.test(value) ? value : null;
+}
+
+/** The leave type an address names: `?leaveType=<id>`, else an older link's `#type-<id>` fragment, or null. */
 export function selectedLeaveTypeFrom(loc: { hash?: string; search?: string }): string | null {
-  const fromHash = (loc.hash ?? '').match(/^#type-(.+)$/)?.[1] ?? null;
-  if (fromHash && UUID.test(fromHash)) return fromHash;
-  const fromQuery = new URLSearchParams(loc.search ?? '').get('leaveType');
-  return fromQuery && UUID.test(fromQuery) ? fromQuery : null;
+  return (
+    leaveTypeIdFrom(new URLSearchParams(loc.search ?? '').get(LEAVE_TYPE_PARAM)) ??
+    leaveTypeIdFrom((loc.hash ?? '').match(/^#type-(.+)$/)?.[1])
+  );
+}
+
+/** The address a Leave Configuration tab opens with the current leave type kept (and any further parameters after it). */
+export function leaveConfigTabHref(
+  href: string,
+  leaveTypeId: string | null | undefined,
+  extra?: Readonly<Record<string, string | null | undefined>>,
+): string {
+  return leaveTypeIdFrom(leaveTypeId) ? withLeaveType(href, leaveTypeId!, extra) : href;
 }
 
 /**
- * The address a Leave Configuration tab opens with the current leave type kept. The two workspace tabs take it as
- * the `#type-<id>` fragment their rail reads; Employee Assignment takes `?leaveType=<id>` (its page is a server
- * component and a fragment never reaches the server) and the fragment too, so leaving it keeps the choice again.
+ * a32e894e revision 4 — AN OLDER LINK. Until now the leave type was named by the fragment (`#type-<id>`), which never
+ * reaches the server, so the page such a link opens is the list. The list's browser part asks this for the address the
+ * link means: the same page and parameters (the view, a section to open, a set-up step, a message) with `?leaveType=<id>`
+ * in place of the fragment. Null when the fragment names no leave type, or the address already names one.
  */
-export function leaveConfigTabHref(href: string, leaveTypeId: string | null): string {
-  if (!leaveTypeId || !UUID.test(leaveTypeId)) return href;
-  if (href === LEAVE_ASSIGNMENT_HREF) return `${href}?leaveType=${leaveTypeId}#type-${leaveTypeId}`;
-  return `${href}#type-${leaveTypeId}`;
+export function leaveTypeForwardHref(loc: { pathname: string; search?: string; hash?: string }): string | null {
+  const id = leaveTypeIdFrom((loc.hash ?? '').match(/^#type-(.+)$/)?.[1]);
+  const q = new URLSearchParams(loc.search ?? '');
+  if (!id || leaveTypeIdFrom(q.get(LEAVE_TYPE_PARAM))) return null;
+  return withLeaveType(`${loc.pathname}${q.size ? `?${q.toString()}` : ''}`, id);
 }

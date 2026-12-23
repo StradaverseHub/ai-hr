@@ -25,6 +25,7 @@ import {
   todayInKualaLumpur,
   // 5206539f — the typed refusal when a submission names someone the caller may not act for.
   LeaveOnBehalfNotAllowedError,
+  LeaveTypeNotOfferedError,
   type LeaveDurationType,
 } from '@/core/leave';
 import { resolveEssView } from '@/core/ess-view';
@@ -69,6 +70,9 @@ export async function previewLeaveDeductionAction(p: {
   halfDayEdge?: 'first' | 'last' | 'both';
   /** 2e1666ba Part 3 — the event date of an Event / Lifetime Quota application (ignored for any other type). */
   eventDate?: string;
+  /** c507f512 — an hourly application's window, so its days are counted too; absent ⇒ hourly is not counted here. */
+  fromTime?: string;
+  toTime?: string;
 }) {
   const session = await getSession();
   if (!p.leaveTypeId || !p.startDate || !p.endDate) return null;
@@ -211,9 +215,10 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
     // disallowed/oversized file is rejected with no committed pending request left behind.
     if (attach) {
       if (!selected) {
-        // The posted type isn't in the projection — we can't resolve its mime/size rule. Let requestLeave
-        // reject the unknown type (it will) and never call addLeaveAttachment for an unresolved type.
-        throw new Error('Leave type not found.');
+        // The posted type isn't in the active list, so its mime/size rule cannot be resolved and nothing is
+        // attached. HR has made it inactive (or it no longer exists): the same answer requestLeave gives below
+        // for the post without a file (a32e894e).
+        throw new LeaveTypeNotOfferedError();
       }
       validateLeaveDocument(
         { allowedMimeTypes: selected.allowedMimeTypes, maxDocBytes: selected.maxDocBytes },
@@ -411,12 +416,13 @@ export async function editLeaveAction(formData: FormData) {
     });
   } catch (e) {
     const locale = await getLocale();
-    const types = await listLeaveTypes(session, { locale });
+    // a32e894e — inactive types too: an application of one can still be changed, and a refusal must name its type.
+    const types = await listLeaveTypes(session, { locale, includeArchived: true });
     const selected = types.find((t) => t.id === leaveTypeId);
     redirect(leaveSelfReturnUrl(formData, 'error', await localizeLeaveError(e, selected?.name)));
   }
   revalidatePath('/leave');
-  redirect(leaveSelfReturnUrl(formData, 'toast', 'leaveUpdated'));
+  redirect(leaveSelfReturnUrl(formData, 'toast', (await getTranslations('leave'))('updatedToast')));
 }
 
 export async function cancelOwnLeaveAction(formData: FormData) {
@@ -430,7 +436,7 @@ export async function cancelOwnLeaveAction(formData: FormData) {
   revalidatePath('/leave');
   revalidatePath('/approvals');
   revalidatePath('/leave/tracker'); // a00c4f64 — this action is also posted from the calendar's pills
-  redirect(leaveSelfReturnUrl(formData, 'toast', 'leaveCancelled'));
+  redirect(leaveSelfReturnUrl(formData, 'toast', (await getTranslations('leave'))('withdrawnToast')));
 }
 
 // Item r80 (Request subsection on Employee Details): `decideLeaveAction` used to live here — the Leave

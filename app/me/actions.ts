@@ -12,6 +12,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
+import { requestRefOf } from '@/lib/leave-credit-history';
 import { myEmployment, listEligibleLeaveTypesFor, pickName } from '@/core/read';
 import {
   addLeaveAttachment,
@@ -23,6 +24,7 @@ import {
   validateLeaveDocument,
   isEmergencyReasonCategory,
   LeaveEditNotAllowedError,
+  LeaveResubmissionRefusedError,
   LeaveBackdatingNotAllowedError,
   LeaveAdvanceNoticeRequiredError,
   LeaveYearNotOpenError,
@@ -48,6 +50,7 @@ import {
   EventDateRequiredError,
   EventLeaveQuotaExceededError,
   LeaveApplyNotAllowedError,
+  LeaveTypeNotOfferedError,
   MissingRejectReasonError,
   LeaveCancellationNotAllowedError,
   ReplacementCreditCancellationBlockedError,
@@ -296,7 +299,7 @@ export async function myEditLeave(formData: FormData) {
     );
   }
   revalidatePath('/leave');
-  redirect('/leave?toast=leaveUpdated');
+  redirect(`/leave?toast=${encodeURIComponent((await getTranslations('leave'))('updatedToast'))}`);
 }
 
 /** Withdraw a PENDING own leave immediately (→ cancelled). */
@@ -309,7 +312,7 @@ export async function myCancelLeave(formData: FormData) {
     redirect(`/leave?error=${encodeURIComponent(await localizeLeaveError(e))}`);
   }
   revalidatePath('/leave');
-  redirect('/leave?toast=leaveCancelled');
+  redirect(`/leave?toast=${encodeURIComponent((await getTranslations('leave'))('withdrawnToast'))}`);
 }
 
 /** Request cancellation (give-back) of an APPROVED own leave — the manager-approved flow (Option A / ADR-0065).
@@ -365,6 +368,20 @@ export async function localizeLeaveError(
   // from a form while the tenant has a reason list.
   if (e instanceof LeaveReasonUnavailableError) return t('reasonUnavailable');
   if (e instanceof LeaveReasonNotListedError) return t('reasonNotListed');
+  // c507f512 — why an earlier application is not sent again: spelled out, so the i18n guard sees every key.
+  if (e instanceof LeaveResubmissionRefusedError) {
+    switch (e.refusal) {
+      case 'not_available': return t('resubmitNotAvailable');
+      case 'not_finished': return t('resubmitNotFinished');
+      case 'already_resubmitted':
+        return e.resubmittedAs ? t('resubmitAlready', { reference: requestRefOf(e.resubmittedAs) }) : t('resubmitAlreadyNoReference');
+      case 'partly_approved': return t('resubmitPartlyApproved');
+      case 'apply_for_leave': return t('resubmitUseApply');
+      case 'type_unavailable': return t('resubmitTypeUnavailable');
+      case 'type_is_split': return t('resubmitSplit');
+      case 'document_changed': return t('resubmitDocumentChanged');
+    }
+  }
   // Edit/cancel-by-status (item c9a19e34): the leave is not in an editable state (only PENDING plain rows
   // are editable) or the row is grouped/per-date. Localized so all 6 locales see a clear message.
   if (e instanceof LeaveEditNotAllowedError) return t('editNotAllowed');
@@ -516,6 +533,8 @@ export async function localizeLeaveError(
       return t('eventQuotaMaxTotalDays', { typeName: e.leaveTypeName, maxDays: q.maxTotalDays ?? 0, usedDays: q.daysUsed, available: q.available, days: e.requestedDays });
     return t('eventQuotaPerEvent', { typeName: e.leaveTypeName, perEvent: q.daysPerEvent, usedDays: q.usedThisEvent, available: q.available, days: e.requestedDays });
   }
+  // a32e894e — HR made the leave type inactive, usually while this form was open. Asked before the class it extends.
+  if (e instanceof LeaveTypeNotOfferedError) return t('typeNotOffered');
   // Leave Type Employee Visibility (7b11f1c1): HR has closed this leave type to employee applications
   // (employee_can_apply=false). Localized so the /me apply form shows a clear "contact HR" message.
   if (e instanceof LeaveApplyNotAllowedError) return t('applyNotAllowed', { typeName: name });

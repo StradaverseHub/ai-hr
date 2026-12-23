@@ -182,7 +182,7 @@ describe('leave filter panel: surviving inquiry and dedicated own History surfac
     // no name in it and post leaveTypeId='' by the one route still open.
     expect(creditPage).toContain('{ess && request?.availability.allowed && replacementType != null && (');
     // The unfiltered catalogue is STILL read — two consumers need it and would break silently otherwise.
-    expect(ownHistory).toContain("const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID')?.name;");
+    expect(ownHistory).toContain("const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID' && lt.archivedAt == null)?.name;");
     expect(ownHistory).toContain('eligibleTypeIds.has(lt.id) || lt.id === r.leaveTypeId');
     // NOTHING announces that a row was removed: no caption, no disabled option, no count under the select.
     const fields = read('components/leave-duration-fields.tsx');

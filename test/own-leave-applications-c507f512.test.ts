@@ -16,7 +16,8 @@ vi.mock('next-intl/server', async () => {
   const messages = JSON.parse((await import('node:fs')).readFileSync('messages/en.json', 'utf8'));
   return { getLocale: async () => 'en', getTranslations: async (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }) };
 });
-vi.mock('../app/leave/actions', () => ({ requestLeaveCancellationAction: vi.fn(), editLeaveAction: vi.fn(), cancelOwnLeaveAction: vi.fn() }));
+vi.mock('../app/leave/actions', () => ({ requestLeaveCancellationAction: vi.fn(), editLeaveAction: vi.fn(), cancelOwnLeaveAction: vi.fn(), previewLeaveDeductionAction: vi.fn(), leaveApplySummaryAction: vi.fn() }));
+vi.mock('../app/leave/resubmit-actions', () => ({ leaveResubmissionFormAction: vi.fn(), resubmitLeaveAction: vi.fn() }));
 
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
@@ -24,6 +25,7 @@ import { hireEmployee, setReportingLine } from '../core/org';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { adminCancelLeave, cancelOwnLeave, decideLeave, decideLeaveCancellation, decideLeaveDates, requestLeave, requestLeaveCancellation } from '../core/leave';
 import { listLeaveRequestsPage, listLeaveTypes } from '../core/read';
+import { resubmitLeave } from '../packs/leave/service';
 import { OWN_LEAVE_PAGE_ROWS, ownLeaveRequestList, type OwnLeaveListQuery } from '../core/own-leave-screens';
 import { loadOwnLeaveHistory, OwnLeaveHistory } from '../components/leave/own-leave-history';
 import { LeaveHistoryCards, type LeaveHistoryEntry } from '../components/leave/leave-history-cards';
@@ -326,6 +328,30 @@ describe('which status an application stands under, and what is said beside it',
     expect(all.get(id.first)!.applicationId).toBe(requestRefOf(id.first));
     expect(all.get(id.first)!.applicationId).toMatch(/^[0-9A-F]{8}$/);
     expect(all.get(imported)!.applicationId).toBe('LV/2023/00418');
+  });
+
+  it('Edit & Resubmit stands on a rejected and a cancelled one only, and gives way to a link once it was used', async () => {
+    const [imported] = await store([application(emp.employmentId, 1, { status: 'cancelled', startDate: '2023-05-02', endDate: '2023-05-02', externalReference: 'LV/2023/00419', importedHistory: true })]);
+    const before = await under('all');
+    const offered = [...before.values()].filter((e) => e.resubmit != null);
+    expect(offered.map((e) => e.statusKey).sort()).toEqual(['cancelled', 'cancelled', 'cancelled', 'rejected']);
+    expect(offered.map((e) => e.id)).toEqual(expect.arrayContaining([id.rejected, id.withdrawn, id.byHr]));
+    const told = (e: LeaveHistoryEntry) => (e.resubmit as ReactElement<{ originalId: string; reference: string; returnContext: string; ended: unknown }>).props;
+    expect(told(before.get(id.rejected)!)).toMatchObject({ originalId: id.rejected, reference: requestRefOf(id.rejected), returnContext: 'hStatus=all',
+      ended: { status: 'rejected', on: formatDmy(today), reason: 'Stock count that week' } });
+    expect(told(before.get(id.byHr)!).ended).toEqual({ status: 'cancelled', line: expect.stringMatching(/^Cancelled by Hana HR · /) });
+    // Where it is not offered the panel says what to do instead; a pending or an approved one needs no such line.
+    expect(before.get(imported)!.resubmitNote).toBe('This record came from an earlier system. To apply again, use Apply for Leave.');
+    expect(before.get(id.partial)!.resubmitNote).toBe('Some dates were approved. To apply again for the rejected dates, use Apply for Leave.');
+    for (const plain of [id.first, id.approved, id.waiting]) expect(before.get(plain)).toMatchObject({ resubmit: null, resubmitNote: null, resubmittedAs: null, resubmissionOf: null });
+
+    const made = (await resubmitLeave(emp.ctx, { originalId: id.rejected, leaveTypeId: b.annualLeaveTypeId, startDate: day(28), endDate: day(28), attachment: 'none', today: applyOn })).leaveRequestId;
+    const after = await under('all');
+    expect(after.get(id.rejected)).toMatchObject({ resubmit: null, resubmitNote: null,
+      resubmittedAs: { applicationId: requestRefOf(made), statusLabel: 'Pending', href: `/leave?hStatus=all&request=${made}` } });
+    expect(after.get(made)).toMatchObject({ statusKey: 'pending', resubmissionOf: { applicationId: requestRefOf(id.rejected), href: `/leave?hStatus=all&request=${id.rejected}` } });
+    // The other one opens although the list is filtered to a status it does not have.
+    expect((await screen(emp.ctx, { hStatus: 'rejected', request: made })).openEntry).toMatchObject({ id: made, resubmissionOf: { applicationId: requestRefOf(id.rejected) } });
   });
 });
 

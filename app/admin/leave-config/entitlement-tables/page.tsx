@@ -16,8 +16,10 @@ import {
 } from '../../leave/entitlements/templates/entitlement-tables-block';
 // 9fc1a7ab (Stage 1) — the employee explain panel (F49) and "every employee no entitlement table reaches" (9e2a89e9)
 // MOVED to the Employee Assignment tab (`/admin/leave-config/assignment`), still mounted once and nowhere else.
-import { LEAVE_ASSIGNMENT_HREF } from '@/lib/leave-configuration-tabs';
+import { LEAVE_ASSIGNMENT_HREF, leaveConfigTabHref } from '@/lib/leave-configuration-tabs';
 import { TableCarryCard } from './table-carry-card';
+import { leaveTypeMetadata, leaveTypeOfAddress } from '../types/leave-type-identity';
+import { LeaveTypeScreenHeader } from '../types/leave-type-screen-header';
 
 /**
  * a6fe37fc — ENTITLEMENT TABLES (`/admin/leave-config/entitlement-tables`).
@@ -55,6 +57,8 @@ import { TableCarryCard } from './table-carry-card';
  * props and the explain panel's search is a plain GET form, so nothing new crosses a boundary
  * (test/server-client-boundary.test.ts).
  */
+export const generateMetadata = ({ searchParams }: { searchParams: Promise<{ leaveType?: string }> }) => leaveTypeMetadata(searchParams);
+
 export default async function LeaveConfigEntitlementTablesPage({
   searchParams,
 }: {
@@ -123,6 +127,9 @@ export default async function LeaveConfigEntitlementTablesPage({
   // tab row below says which tab. The back-link to the leave type screen is gone with it — the first tab
   // of the same row is one click away and the submenu row stays lit here (ownedSubpaths).
   const header = await leaveConfigPageHeader('entitlementTables');
+  // a32e894e revision 4 — with a leave type in the address this is that leave type's own tab: its shared header stands
+  // above, and there is no leave type to choose. Without one it stays the list of every leave type's tables.
+  const screenType = await leaveTypeOfAddress(sp.leaveType);
   /** The leave type the filter is actually on — resolved through the SAME pure function the block scopes
    *  itself with, so the caption and the table below it cannot disagree about whether a filter applied. An
    *  id naming nothing resolves to undefined here exactly as it does there, and the caption says "all". */
@@ -139,10 +146,16 @@ export default async function LeaveConfigEntitlementTablesPage({
     : [];
 
   return (
-    <div className="space-y-6">
-      <PageHeader title={header.title} description={header.description} />
-      {/* `current="entitlementTables"` because this IS that tab of the Entitlements row. */}
-      <LeaveConfigMap current="entitlementTables" />
+    <div className={screenType ? 'space-y-6 lg:pt-3' : 'space-y-6'}>
+      {screenType ? (
+        <LeaveTypeScreenHeader type={screenType} current="entitlementTables" />
+      ) : (
+        <>
+          <PageHeader title={header.title} description={header.description} />
+          {/* `current="entitlementTables"` because this IS that tab of the Entitlements row. */}
+          <LeaveConfigMap current="entitlementTables" />
+        </>
+      )}
       <ErrorBanner message={sp.error} />
       <LeaveFollowUpJobs session={s} />
 
@@ -165,7 +178,20 @@ export default async function LeaveConfigEntitlementTablesPage({
           ⚠️ THIS IS NOT THE HARDCODED FILTER RETURNING. The default — "All leave types", the empty value —
           is this screen's every-type view, unchanged, and it is what an operator who never touches the
           control sees. What the filter buys is a screen that KNOWS which leave type it is about, which is
-          the only condition under which the create form's reach warning can be worded at all. */}
+          the only condition under which the create form's reach warning can be worded at all.
+
+          a32e894e revision 4 — on a leave type's own screen (`?leaveType=` names one) the header already says which leave
+          type this is and the list is the way to another, so only the jump to the create form is drawn. */}
+      {screenType ? (
+        <div className="flex justify-end">
+          <Link
+            href="#new-entitlement-table"
+            className="h-9 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          >
+            {t('newTableJump')}
+          </Link>
+        </div>
+      ) : (
       <Card>
         <form className="flex flex-wrap items-end gap-3 p-4" method="get">
           <Field label={t('filterLeaveType')}>
@@ -207,6 +233,7 @@ export default async function LeaveConfigEntitlementTablesPage({
           </p>
         </form>
       </Card>
+      )}
 
       {/* F33 — unfiltered BY DEFAULT: no `leaveTypeId`, so with no filter chosen the Leave type column stays
           and the create form keeps its type picker.
@@ -238,7 +265,7 @@ export default async function LeaveConfigEntitlementTablesPage({
       {/* 9fc1a7ab — F49 (the named-employee explain panel) and 9e2a89e9 (employees no table reaches) are on the
           Employee Assignment tab now: who gets which table is that tab's question. */}
       <p className="text-xs text-muted-foreground">
-        <Link href={LEAVE_ASSIGNMENT_HREF} className="font-medium text-primary hover:underline">
+        <Link href={leaveConfigTabHref(LEAVE_ASSIGNMENT_HREF, screenType?.id)} className="font-medium text-primary hover:underline">
           {t('assignmentMovedPointer')} →
         </Link>
       </p>

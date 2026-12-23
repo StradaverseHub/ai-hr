@@ -51,6 +51,7 @@ import {
   leaveConfigPageHeader,
   type MappedLeaveConfigScreenId,
 } from '../components/leave-config-map';
+import { leaveConfigTabHref } from '../lib/leave-configuration-tabs';
 import { leavePack, LEAVE_ADMIN_DESTINATIONS } from '../packs/leave';
 import { REGISTERED_ROUTES, SCREENS } from '../lib/permissions';
 
@@ -109,6 +110,15 @@ const TEMPLATE_SUB_SCREENS = [
 const PAGES = pages().filter(
   (p) => p !== SETTINGS_HUB && p !== SUB_SCREEN && !STUBS.includes(p) && !(p in IMPORT_ALIASES) && !TEMPLATE_SUB_SCREENS.includes(p),
 );
+/**
+ * a32e894e revision 4 — THE TWO ADDRESSES THAT ONLY DRAW ONE LEAVE TYPE'S SCREEN (or, without one, the list). They mount no
+ * row of tabs themselves: the leave type's one header does, for whichever tab is asked for. Entitlement Table and Employee
+ * Assignment draw that same header when the address names a leave type, and their own heading and row when it does not.
+ */
+const LEAVE_TYPE_HEADER = 'app/admin/leave-config/types/leave-type-screen-header.tsx';
+const LEAVE_TYPE_LIST = 'app/admin/leave-config/types/leave-type-list-screen.tsx';
+const OF_ONE_LEAVE_TYPE = ['app/admin/leave-config/types/page.tsx', 'app/admin/leave-config/policy/page.tsx'];
+const EITHER_WAY = ['app/admin/leave-config/entitlement-tables/page.tsx', 'app/admin/leave-config/assignment/page.tsx'];
 const MAP_SRC = read('components/leave-config-map.tsx');
 const MAP_CODE = stripComments(MAP_SRC);
 const CHILDREN = LEAVE_ADMIN_DESTINATIONS.children;
@@ -314,20 +324,30 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
     expect(getPath(en, 'admin.leaveConfigMap.group')).toBeUndefined();
     // One tab is current, not a link; the rest are plain links to the row's other tabs.
     expect(render).toContain('aria-current="page"');
-    expect(render).toContain('<Link href={it.href}');
+    // a32e894e revision 4 — a tab of a leave type carries that leave type; without one it is the row's plain address.
+    expect(render).toContain('<Link href={leaveConfigTabHref(it.href, leaveTypeId)}');
+    expect(leaveConfigTabHref('/admin/leave-config/adjustments', undefined)).toBe('/admin/leave-config/adjustments');
   });
 
   it('every page mounts the map exactly once with its own id, and the id\'s group is the page\'s row', () => {
-    for (const rel of PAGES) {
+    // a32e894e revision 4 — the leave type's header draws the row once, with the id it is given.
+    const header = stripComments(read(LEAVE_TYPE_HEADER));
+    expect(header.match(/LeaveConfigMap\(\{ current, leaveTypeId: type\.id \}\)/g) ?? []).toHaveLength(1);
+    expect(header).not.toContain('<nav ');
+    const types = stripComments(read(OF_ONE_LEAVE_TYPE[0]));
+    expect(types.match(/<LeaveTypeScreenHeader/g) ?? [], 'one header for the three tabs the page draws').toHaveLength(1);
+    expect(types).toContain("current={view === 'policy' ? 'leavePolicy' : view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'}");
+    expect(stripComments(read(OF_ONE_LEAVE_TYPE[1])), 'Leave Policy is that page, on its own tab').toContain('return LeaveTypesPage({');
+    for (const rel of [...OF_ONE_LEAVE_TYPE, LEAVE_TYPE_LIST]) {
+      expect(stripComments(read(rel)), `${rel} draws no row of its own`).not.toMatch(/<LeaveConfigMap|<nav /);
+    }
+    for (const rel of PAGES.filter((p) => !OF_ONE_LEAVE_TYPE.includes(p))) {
       const src = read(rel);
       const mounts = [...src.matchAll(/<LeaveConfigMap current="([a-zA-Z]+)" \/>/g)];
-      // a32e894e Stage 1 — ONE named exception: the Leave Type page also draws the Payroll Impact tab (its
-      // `?view=payroll`), so it has the two alternative mounts of one ternary — still one strip on any render.
-      if (rel === 'app/admin/leave-config/types/page.tsx') {
-        expect(mounts.map((m) => m[1])).toEqual(['leaveTypes', 'leavePayrollImpact']);
-        mounts.pop();
-      }
       expect(mounts, `${rel} must mount the tab row exactly once`).toHaveLength(1);
+      // The other arm, with a leave type in the address, is the same tab.
+      const ofOneType = [...src.matchAll(/<LeaveTypeScreenHeader type=\{screenType\} current="([a-zA-Z]+)" \/>/g)].map((m) => m[1]);
+      expect(ofOneType, rel).toEqual(EITHER_WAY.includes(rel) ? [mounts[0][1]] : []);
       const id = mounts[0][1] as MappedLeaveConfigScreenId;
       const own = rel.replace(/^app/, '').replace(/\/page\.tsx$/, '');
       expect(leaveConfigGroupOf(id).items.map((i) => i.href), `${rel} mounts a tab of another row`).toContain(own);
@@ -403,7 +423,11 @@ describe('§C · every page\'s heading is its submenu row, and its description i
   });
 
   it('each page reads its PageHeader through leaveConfigPageHeader(<its own id>)', () => {
-    for (const rel of PAGES) {
+    // a32e894e revision 4 — a leave type's own screen is headed by its name, the one named exception (stated where it is
+    // drawn); the list keeps the row's label.
+    expect(stripComments(read(LEAVE_TYPE_LIST))).toContain("leaveConfigPageHeader('leaveTypes')");
+    expect(stripComments(read(LEAVE_TYPE_HEADER))).toMatch(/<h1 [^>]*>\{type\.name\}<\/h1>/);
+    for (const rel of PAGES.filter((p) => !OF_ONE_LEAVE_TYPE.includes(p))) {
       const src = read(rel);
       const mount = src.match(/<LeaveConfigMap current="([a-zA-Z]+)" \/>/);
       expect(mount, `${rel} has a real map mount`).not.toBeNull();
@@ -617,8 +641,9 @@ describe('§D · the moves, and what deliberately did not move', () => {
     for (const gone of ['<LeaveSharedGroupConfig', 'listLeaveSharedGroups(', 'SharedGroupAction', "getTranslations('admin.leave.sharedGroup')"]) {
       expect(types, `${gone} must have left the Entitlements screen with the pop-up`).not.toContain(gone);
     }
-    // …and it is not handed into the workspace as a slot either, which would be the same defect by prop.
-    const workspaceMount = types.slice(types.indexOf('<LeaveTypeWorkspace'));
+    // …and it is not handed into the leave type's tabs as a slot either, which would be the same defect by prop.
+    expect(types).toContain('<LeaveTypeTabs');
+    const workspaceMount = types.slice(types.indexOf('<LeaveTypeTabs'));
     expect(workspaceMount.slice(0, workspaceMount.indexOf('/>'))).not.toContain('SharedGroup');
     expect(companyRules, 'the shared-group card must not survive on Company rules too').not.toContain(
       '<LeaveSharedGroupConfig',
@@ -652,7 +677,8 @@ describe('§D · the moves, and what deliberately did not move', () => {
     const tours = JSON.parse(read('lib/module-tours.json')) as Record<string, { steps: { route: string; target: string | null }[] }>;
     const step = Object.values(tours).flatMap((m) => m.steps).find((x) => x.target === '[data-tour="leave-config"]');
     expect(step?.route).toBe('/admin/leave-config/types');
-    expect(read('app/admin/leave-config/types/page.tsx')).toContain('data-tour="leave-config"');
+    // a32e894e revision 4 — the tour lands on the list, so the anchor is there.
+    expect(read(LEAVE_TYPE_LIST)).toContain('data-tour="leave-config"');
   });
 });
 

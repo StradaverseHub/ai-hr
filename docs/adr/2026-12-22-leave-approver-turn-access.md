@@ -32,7 +32,8 @@ could see the request could decide it only on the phone.
 
 4. **What is shown.** Name, Employee ID, company, dates, days, leave type, the employee's reason and remark, whether a
    document is attached, and which step this is. Not shown: the document itself, the balance, the unpaid split, maternity
-   details, other leave, reject reasons, the profile and the rule check.
+   details, other leave, reject reasons, the profile and the rule check. Since 10580 (board c507f512), for an application
+   that was sent again: the short Application ID of the earlier one, and nothing about how that one ended.
 
 5. **Narrow readers, not wider policies.** Row security, `can_see_employment` and the visible-employment functions are
    untouched. Being named on a step in a policy would open the whole row, and every table that joins to it, to that person,

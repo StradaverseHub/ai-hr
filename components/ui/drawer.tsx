@@ -12,8 +12,8 @@ import { cn } from '@/lib/utils';
  * A thin wrapper over @radix-ui/react-dialog in MODAL mode, so the focus trap, Escape, the dimmed overlay
  * and `aria-modal` semantics are Radix's rather than a fourth hand-rolled copy. Before this file the same
  * side sheet had been built separately in components/leave/LeaveDetailsPanel.tsx,
- * components/leave/leave-history-cards.tsx and components/leave-type-workspace.tsx; those three are
- * deliberately NOT moved onto it this round (the plan promises they can move later with no visible change).
+ * components/leave/leave-history-cards.tsx and the old leave type workspace (gone since a32e894e revision 4);
+ * the first two are deliberately NOT moved onto it (the plan promises they can move later with no visible change).
  *
  * GENERIC ON PURPOSE: it knows nothing about what it holds. Header (title + optional extra + close X), a body
  * that scrolls, and a footer that does NOT scroll — so Cancel / Save stay on screen however long the body is.
