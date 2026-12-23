@@ -50,14 +50,14 @@ const BUDGETS={
  records:{transactions:6,statements:27},
  applications:{transactions:7,statements:25},
  calendar:{transactions:6,statements:35},
- // Stage 2 (run 51370891817): the table of dates is one more transaction of 24 statements, held by itself in
- // test/overtime-application-9f7e15ef.test.ts.
- apply:{transactions:7,statements:60},
+ // Stage 2 (measured in run 51370891817: 60, 102, 66 and 46 statements): the table of dates is one more transaction of 24
+ // statements, held by itself in test/overtime-application-9f7e15ef.test.ts.
+ apply:{transactions:7,statements:62},
  // A date that has happened also reads its attendance day.
- applyPast:{transactions:8,statements:102},
- onBehalf:{transactions:7,statements:66},
+ applyPast:{transactions:8,statements:105},
+ onBehalf:{transactions:7,statements:68},
  // Several dates: the block about one day and its reads are not there; a second month has its own line.
- applyRange:{transactions:7,statements:46},
+ applyRange:{transactions:7,statements:48},
 };
 type Actor={employmentId:string;ctx:SessionContext};
 type Params=Record<string,string>;

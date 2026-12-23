@@ -5734,6 +5734,8 @@ export async function decideAttendanceCorrection(
   }
 }
 
+/** The newest requests one list shows; an overtime application for several dates at the end of them is shown whole. */
+const ATTENDANCE_CORRECTION_LIST_LIMIT = 100;
 /** Correction inbox — RLS trims to what the viewer may see (admin all in scope, manager
  *  their reports, employee their own). Recent first. */
 export function listAttendanceCorrections(
@@ -5741,7 +5743,7 @@ export function listAttendanceCorrections(
   opts: { companyIds?: string[]; status?: 'pending' | 'approved' | 'rejected';requestId?:string;requestIds?:readonly string[] } = {},
 ) {
   return withTenant(ctx, async (tx) => {
-    const rows = await tx
+    const page = (within?: SQL) => tx
       .select({
         id: attendanceCorrection.id,
         requestKind: attendanceCorrection.requestKind,
@@ -5800,10 +5802,20 @@ export function listAttendanceCorrections(
           opts.companyIds && opts.companyIds.length
             ? sql`(subject.company_id IN (${sql.join(opts.companyIds.map(id=>sql`${id}::uuid`),sql`,`)}) OR app.attendance_workflow_v3_decision_slot(${attendanceCorrection.id}) IS NOT NULL)`
             : undefined,
+          within,
         ),
       )
       .orderBy(desc(attendanceCorrection.createdAt),desc(attendanceCorrection.id))
-      .limit(100);
+      .limit(ATTENDANCE_CORRECTION_LIST_LIMIT);
+    const rows = await page();
+    // 9f7e15ef: the dates of one overtime application are filed at the same moment and stand together, so the limit can only cut
+    // the application it ends in. Its other dates are read as well, by the same rules and for the same reader: whoever decides
+    // an application here decides all of what they may see of it.
+    if (rows.length === ATTENDANCE_CORRECTION_LIST_LIMIT) {
+      const last = rows[rows.length - 1].createdAt.getTime(), shown = new Set(rows.map((r) => r.id));
+      const cut = [...new Set(rows.flatMap((r) => (r.overtimeApplicationId && r.createdAt.getTime() === last ? [r.overtimeApplicationId] : [])))];
+      if (cut.length) rows.push(...(await page(inArray(attendanceCorrection.overtimeApplicationId, cut))).filter((r) => !shown.has(r.id)));
+    }
     // R51 (baf56348): trim delegation-routed rows whose subject is outside the delegation's org coverage
     // from the approver-facing list (a no-op for rows the caller sees in their own right).
     const genericVisible = await filterDelegationOrgScopeTx(tx, ctx, rows, (r) => r.employmentId);

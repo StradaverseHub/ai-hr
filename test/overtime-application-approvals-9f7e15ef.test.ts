@@ -10,7 +10,7 @@ import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {agentContext,agentSwitchStatesTx,attributedEnablements,ensureAgentPrincipal} from '../core/agent-principal';
-import {cancelPlannedOvertime,decideAttendanceCorrection,getAttendanceCorrectionAttachment,listAttendanceCorrections} from '../core/attendance';
+import {cancelPlannedOvertime,decideAttendanceCorrection,getAttendanceCorrectionAttachment,listAttendanceCorrections,requestAttendanceCorrection} from '../core/attendance';
 import {saveAttendanceWorkflow} from '../core/attendance-workflow';
 import {sweepAttendanceWorkflowEscalations} from '../core/attendance-workflow-escalation';
 import {engineWorkingDayCalendar,runApprovalChasers} from '../core/automatic-chasers';
@@ -80,6 +80,23 @@ describe('one card, one decision per date',()=>{
  });
 });
 
+describe('a long list of requests',()=>{
+ it('shows an application whole when the newest 100 requests end inside it, and only then reads more',async()=>{
+  const {me,boss,stranger}=await twoLevels(),dates=[10,11,12,13,14].map(day),{applicationId}=await applied(me,dates[0],dates[4],dates);
+  await owner.client.begin(async tx=>{
+   // Plain rows, newer than the application: what is under test is the list, not how a request is filed.
+   await tx`set local session_replication_role = replica`;
+   await tx`insert into attendance_correction(tenant_id,employment_id,attendance_date,requested_ot_minutes,planned_start_time,planned_end_time,reason,request_kind,created_at)
+    select ${b.tenantId}::uuid,${me.employmentId}::uuid,${day(30)}::date+n,60,'17:30','18:30','Fictional newer request','self_overtime',now()+interval '1 minute' from generate_series(0,97) n`;
+  });
+  const rows=await listAttendanceCorrections(boss.ctx,{status:'pending'}),of=rows.filter(row=>row.overtimeApplicationId===applicationId);
+  expect([rows.length,new Set(rows.map(row=>row.id)).size,datesOf(of).sort()]).toEqual([103,103,dates]);
+  expect(datesOf(overtimeApplicationGroups(rows).applications[0])).toEqual(dates);
+  // Only what the reader may see is ever read more of.
+  expect(await listAttendanceCorrections(stranger.ctx,{status:'pending'})).toEqual([]);
+ },90_000);
+});
+
 describe('who learns what',()=>{
  it('another manager sees no date, no card and no application, and cannot decide or open the file',async()=>{
   const {me,stranger}=await twoLevels(),dates=[day(10),day(11)];
@@ -91,13 +108,37 @@ describe('who learns what',()=>{
   await expect(decide(stranger,correctionIds[0],0)).rejects.toThrow();
  },60_000);
 
+ it('an approver named on a later level is shown what three separate requests show today, and no more',async()=>{
+  const kit=await shifts(b),me=await worker(b,'Fictional applicant',kit.day.id),single=await worker(b,'Fictional other applicant',kit.day.id);
+  const boss=await actor(b,'Fictional superior',{role:'manager'}),head=await actor(b,'Fictional department head'),hr=await actor(b,'Fictional last HR',{role:'hr_admin'});
+  await reports(b,me,boss);await reports(b,single,boss);
+  await saveAttendanceWorkflow(adminCtx(b),overtimeWorkflow(b,[me,single],[level([superior(1)]),level([named(head)]),level([named(hr)])]));
+  const dates=[day(10),day(11),day(12)],{applicationId,correctionIds}=await applied(me,dates[0],dates[2],dates,{attachment:PDF});
+  const separate:string[]=[];
+  for(const date of dates)separate.push((await requestAttendanceCorrection(single.ctx,{employmentId:single.employmentId,date,requestedOtMinutes:120,plannedStartTime:'17:30',plannedEndTime:'19:30',reason:'Fictional overtime',requestKind:'self_overtime'})).correctionId);
+  await decide(boss,correctionIds[1],0);await decide(boss,separate[1],0);
+  const rows=await listAttendanceCorrections(head.ctx,{status:'pending'}),of=(who:Actor)=>rows.filter(row=>row.employmentId===who.employmentId).map(row=>[row.attendanceDate,row.canDecide]).sort();
+  // The route names this person from the start, so the existing read rule shows them each request before their turn. One
+  // application adds nothing to that: the same dates, and only the one that has reached them is theirs to decide.
+  expect(of(single)).toEqual([[dates[0],false],[dates[1],true],[dates[2],false]]);
+  expect(of(me)).toEqual(of(single));
+  const {applications:cards,others}=overtimeApplicationGroups(rows);
+  expect(cards.map(datesOf)).toEqual([dates]);expect(datesOf(others).sort()).toEqual(dates);
+  // The application row holds the whole period, so it is not theirs to read.
+  expect(await withTenant(head.ctx,tx=>tx.select().from(s.overtimeApplication).where(eq(s.overtimeApplication.id,applicationId)))).toEqual([]);
+  // Their notice names their own date only.
+  await dispatchNotifications(adminCtx(b),{});
+  const told=await owner.db.select().from(s.notification).where(eq(s.notification.recipientEmploymentId,head.employmentId));
+  for(const n of told)for(const other of [dates[0],dates[2]]){expect(n.body).not.toContain(formatDmy(other));expect(n.body).not.toContain(other);}
+ },90_000);
+
  it('an approver outside the reporting line, reached by one date only, sees that date and nothing of the others',async()=>{
   const kit=await shifts(b),me=await worker(b,'Fictional applicant',kit.day.id),boss=await actor(b,'Fictional superior',{role:'manager'}),head=await actor(b,'Fictional department head'),other=await actor(b,'Fictional other head');
   await reports(b,me,boss);
   await saveAttendanceWorkflow(adminCtx(b),overtimeWorkflow(b,[me],[level([superior(1)]),level([named(other)])]));
   const dates=[day(10),day(11),day(12)],{applicationId,correctionIds}=await applied(me,dates[0],dates[2],dates,{attachment:PDF});
-  // Every date starts on the same route, and a person named on it may read them all from the start. Here one date has another
-  // second approver than the rest, the only way its readers can differ.
+  // Every date starts on the same route. Here one date has another second approver than the rest, which is the only way the
+  // people who may read its dates can differ.
   await secondApproverOf(correctionIds[1],head);
   await decide(boss,correctionIds[1],0);
   const rows=await listAttendanceCorrections(head.ctx,{status:'pending'}),mine=rows.filter(row=>row.canDecide);
@@ -110,6 +151,7 @@ describe('who learns what',()=>{
   expect(await withTenant(head.ctx,tx=>tx.select().from(s.overtimeApplication).where(eq(s.overtimeApplication.id,applicationId)))).toEqual([]);
   // The file was sent with the first date; it opens from the date that is theirs, and from no other.
   expect((await getAttendanceCorrectionAttachment(head.ctx,correctionIds[1]))?.fileName).toBe('fictional.pdf');
+  for(const id of [correctionIds[0],correctionIds[2]])expect(await getAttendanceCorrectionAttachment(head.ctx,id)).toBeNull();
   expect(mine[0].hasAttachment).toBe(true);
   // Their notice names their own date only.
   await dispatchNotifications(adminCtx(b),{});

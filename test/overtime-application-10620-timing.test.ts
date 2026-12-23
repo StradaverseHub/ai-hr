@@ -1,6 +1,7 @@
 /** ADR 0181 access-rule timing for migration 10620 (db/migrations/10620_overtime_application.sql, board 9f7e15ef stage 2), on the
  * fictional 71-company / 1,000-employment group fixture (buildScaleFixture) with 3 applications of 4 dates for every
- * employment (3,000 applications, 12,000 dates) and one file for every application.
+ * employment (3,000 applications, 12,000 dates), one file for every application, and one ordinary request with a file for every
+ * employment.
  *
  * 10620 creates a table with its own rules, one new read rule on the file table and one reader function; it changes no existing
  * rule, so there is no old text to compare: the new text is timed alone with EXPLAIN ANALYZE on the statements the product
@@ -15,10 +16,10 @@ import {getAttendanceCorrectionAttachment,listAttendanceCorrections} from '../co
 import {closedOvertimeDatesTx} from '../packs/payroll/service';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
-import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
+import {explainStatements,isIdentityStatement,observeStatements,type Captured} from './helpers/statement-observer';
 
 const LIMITS={executionMs:400,planningMs:400},APPLICATIONS=3,DATES=4;
-let b:Base,other:Base,fixture:ScaleFixture,sample:{application:string;correction:string;employment:string};
+let b:Base,other:Base,fixture:ScaleFixture,sample:{application:string;correction:string;employment:string},ordinary:string;
 
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();other=await seedBase();
@@ -35,12 +36,20 @@ beforeAll(async()=>{
   await tx`insert into attendance_correction_attachment(tenant_id,attendance_correction_id,overtime_application_id,employment_id,content,file_name,mime_type,size_bytes)
    select c.tenant_id,c.id,c.overtime_application_id,c.employment_id,convert_to('fictional','UTF8'),'fictional.pdf','application/pdf',9
    from attendance_correction c join overtime_application a on a.id=c.overtime_application_id and a.from_date=c.attendance_date`;
+  // And one ordinary request with a file for every employment, as they are filed today.
+  await tx`insert into attendance_correction(tenant_id,employment_id,attendance_date,requested_ot_minutes,planned_start_time,planned_end_time,reason,status,request_kind)
+   select ${b.tenantId}::uuid,e.id,'2026-02-01',120,'17:30','19:30','Fictional ordinary request','approved','self_overtime' from employment e where e.tenant_id=${b.tenantId}::uuid`;
+  await tx`insert into attendance_correction_attachment(tenant_id,attendance_correction_id,employment_id,content,file_name,mime_type,size_bytes)
+   select c.tenant_id,c.id,c.employment_id,convert_to('fictional','UTF8'),'ordinary.pdf','application/pdf',9
+   from attendance_correction c where c.tenant_id=${b.tenantId}::uuid and c.overtime_application_id is null and c.attendance_date='2026-02-01'`;
  });
  await owner.db.execute(sql`analyze public.overtime_application, public.attendance_correction, public.attendance_correction_attachment`);
  const [row]=await owner.db.execute<{application:string;correction:string;employment:string}>(sql`select a.id application,c.id correction,a.employment_id employment
   from overtime_application a join attendance_correction c on c.overtime_application_id=a.id and c.attendance_date=a.to_date
   join employment e on e.id=a.employment_id where e.company_id=${fixture.singleCompanyId}::uuid order by a.id limit 1`);
  sample=row;
+ const [one]=await owner.db.execute<{id:string}>(sql`select id from attendance_correction where employment_id=${sample.employment}::uuid and attendance_date='2026-02-01'`);
+ ordinary=one.id;
 },300_000);
 afterAll(closeAll);
 
@@ -54,6 +63,37 @@ async function timed(label:string,statements:readonly Captured[],read:RegExp){
   expect(row.executionMs!,label+': execution ms').toBeLessThanOrEqual(LIMITS.executionMs);
   expect(row.planningMs!,label+': planning ms').toBeLessThanOrEqual(LIMITS.planningMs);
  }
+}
+
+/** Execution times of the same captured reads with and without the new rule on the file table, in one transaction that is
+ * rolled back; each read runs `RUNS` times, the two ways in turn, and the median counts. */
+const RUNS=7;
+async function withAndWithout(statements:readonly Captured[],read:RegExp){
+ const ms={with:[] as number[],without:[] as number[]},median=(all:number[])=>[...all].sort((x,y)=>x-y)[Math.floor(all.length/2)];
+ const undo=new Error('undo');
+ await owner.client.begin(async tx=>{
+  const replay=async(into:number[])=>{
+   let total=0;
+   for(const {sql:text,params} of statements){
+    if(isIdentityStatement(text)){await tx.unsafe(text,params as never[]);continue;}
+    if(!read.test(text))continue;
+    const [row]=await tx.unsafe(`explain (analyze, format json) ${text}`,params as never[]);
+    total+=(row as unknown as {'QUERY PLAN':[{'Execution Time':number}]})['QUERY PLAN'][0]['Execution Time'];
+   }
+   into.push(total);
+  };
+  for(let i=0;i<RUNS;i++){
+   await tx`set local role ai_hr_app`;await replay(ms.with);await tx`reset role`;
+   await tx.savepoint(async sp=>{
+    await sp`drop policy overtime_application_attachment_read on public.attendance_correction_attachment`;
+    await sp`set local role ai_hr_app`;await replay(ms.without);
+    throw undo;
+   }).catch(error=>{if(error!==undo)throw error;});
+   await tx`reset role`;
+  }
+  throw undo;
+ }).catch(error=>{if(error!==undo)throw error;});
+ return{with:median(ms.with),without:median(ms.without)};
 }
 
 describe('10620: the overtime application rules at group scale',()=>{
@@ -70,6 +110,19 @@ describe('10620: the overtime application rules at group scale',()=>{
    const ctx:SessionContext={...fixture.personas[persona]},run=await observeStatements(()=>getAttendanceCorrectionAttachment(ctx,sample.correction));
    expect(run.result?.fileName,persona).toBe('fictional.pdf');
    await timed('file '+persona,run.statements,/from "attendance_correction_attachment"/);
+  }
+ },300_000);
+ it('an ordinary file opens as fast as without the new rule, for every kind of reader',async()=>{
+  for(const persona of ['group','multi','single'] as const){
+   const ctx:SessionContext={...fixture.personas[persona]},run=await observeStatements(()=>getAttendanceCorrectionAttachment(ctx,ordinary));
+   expect(run.result?.fileName,persona).toBe('ordinary.pdf');
+   const files=run.statements.filter(statement=>/attendance_correction_attachment/.test(statement.sql));
+   expect(files,'one read, by the request itself').toHaveLength(1);
+   const ms=await withAndWithout(run.statements,/attendance_correction_attachment/);
+   console.log('POLICY_TIMING_10620_ORDINARY '+JSON.stringify({persona,...ms}));
+   // Both are a few milliseconds; the allowance is for the clock, not for another way of reading.
+   expect(ms.with,persona+': with the new rule').toBeLessThanOrEqual(ms.without*1.5+2);
+   await timed('ordinary file '+persona,run.statements,/attendance_correction_attachment/);
   }
  },300_000);
  it('whether each request of the approvals list has a file: asked for the rows shown, by application',async()=>{

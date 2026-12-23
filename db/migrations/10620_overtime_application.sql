@@ -19,9 +19,11 @@
 -- Access. The application is read and inserted by whoever can see the employment, the same rule as its dates; the caller can
 -- only name themselves as the sender. An approver outside the reporting line reads the dates that are theirs to decide and
 -- NOT the application, because its first and last date could tell them about a date that is not theirs. The file is readable
--- by whoever can read at least one date of the application: the EXISTS runs under the reader's own rules on
--- attendance_correction. No function is called with a column of the row (ADR 0181). SELECT and INSERT only: no UPDATE, no
--- DELETE. Row security enabled, not forced, as on attendance_correction.
+-- by whoever can read at least one date of the application: the lookup runs under the reader's own rules on
+-- attendance_correction. It is a scalar lookup with LIMIT 1 and not an EXISTS on purpose: PostgreSQL may answer an EXISTS by
+-- reading every request of every application under those rules first (4.3 s on the group fixture), and never does so for a
+-- scalar lookup, which goes to the one application through its index. No function is called with a column of the row (ADR
+-- 0181). SELECT and INSERT only: no UPDATE, no DELETE. Row security enabled, not forced, as on attendance_correction.
 --
 -- Locks: attendance_correction and its file table are held from ADD COLUMN to commit, for the check of a column that is NULL on
 -- every row; lock_timeout keeps a busy table from queueing. Applies as the restricted owner. No existing policy, trigger,
@@ -86,9 +88,9 @@ CREATE INDEX attendance_correction_attachment_application_idx ON public.attendan
  WHERE overtime_application_id IS NOT NULL;
 --> statement-breakpoint
 CREATE POLICY overtime_application_attachment_read ON public.attendance_correction_attachment FOR SELECT
- USING (tenant_id = (SELECT app.current_tenant_id()) AND overtime_application_id IS NOT NULL AND EXISTS (
-  SELECT 1 FROM public.attendance_correction c WHERE c.overtime_application_id = attendance_correction_attachment.overtime_application_id
-   AND c.tenant_id = attendance_correction_attachment.tenant_id));
+ USING (tenant_id = (SELECT app.current_tenant_id()) AND overtime_application_id IS NOT NULL AND (
+  SELECT true FROM public.attendance_correction c WHERE c.overtime_application_id = attendance_correction_attachment.overtime_application_id
+   AND c.tenant_id = attendance_correction_attachment.tenant_id LIMIT 1));
 --> statement-breakpoint
 CREATE FUNCTION app.overtime_closed_pay_months(p_employment uuid, p_from date, p_to date)
 RETURNS TABLE (pay_period text, policy_config jsonb, cut_off_day integer, overtime_cut_off_day integer)

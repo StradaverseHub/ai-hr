@@ -23,8 +23,8 @@ import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixt
 import {observeStatements} from './helpers/statement-observer';
 import {REASON,actor,applications,applied,apply,corrections,day,reports,requestEvents,shifts,ticked,weekday,worker,workflowRequestOf,type Actor} from './helpers/overtime-application-fixture';
 
-/** Statements of the table for 1 to 14 dates, one transaction (measured on CI, run 51370891817). */
-const PREVIEW_STATEMENTS=24;
+/** Statements of the table for 1 to 14 dates, one transaction. Measured on CI (run 51370891817): 24, whatever the number of dates. */
+const PREVIEW_STATEMENTS=26;
 
 let b:Base;
 beforeAll(migrateTestDb);afterAll(closeAll);

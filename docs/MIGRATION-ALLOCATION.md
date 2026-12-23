@@ -1,7 +1,7 @@
 # Self Overtime: several dates in one application (board 9f7e15ef, stage 2), 23 December 2026
 
 Reserve `10620_overtime_application`, journal index `14020`, timestamp `1795495010620`, SQL SHA-256
-`086f20b7eae85cda3397219595fdc9f4836837edf69c1c88e073d5ae00b4239c`. PROVISIONAL: the number was given by the release
+`c465b723ef749f6624297025772c494372be19526e20ff6c8ee128fa64034ac8`. PROVISIONAL: the number was given by the release
 coordinator. This branch's journal ended at `10590_replacement_credit_fixed_expiry` (index `13990`). The gap is deliberate:
 10610 (index `14010`) is reserved for `10610_replacement_credit_conversion` on another branch that is not merged yet. 10610 MUST
 BE INSTALLED FIRST if it ships at all, since a lower number arriving after a higher one is applied would be silently skipped;

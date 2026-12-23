@@ -37,10 +37,10 @@ const person=()=>worker(b,`Fictional lock employee ${++serial}`,shiftId);
 async function held(sender:Actor,who:Actor,dates:number){
  const from=day(20),to=day(19+dates),onBehalf=sender!==who;
  const sent=await ticked(sender.ctx,who.employmentId,from,to,Array.from({length:dates},(_,i)=>day(20+i)),undefined,onBehalf);
- const options=(client as unknown as {options:{debug?:unknown}}).options,previous=options.debug,locks:{sql:string;access:boolean}[]=[];
+ const options=(client as unknown as {options:{debug?:unknown}}).options,previous=options.debug,locks:{sql:string;access:boolean}[]=[],texts:string[]=[];
  let first:number|null=null,statements=0;
  options.debug=(_connection:number,text:string,params:unknown[])=>{
-  statements++;
+  statements++;texts.push(text.replace(/\s+/g,' ').trim());
   if(!LOCK.test(text))return;
   const access=(params??[]).some(value=>typeof value==='string'&&value.startsWith('access-configuration:'));
   if(access)first??=performance.now();
@@ -51,7 +51,7 @@ async function held(sender:Actor,who:Actor,dates:number){
   const ms=performance.now()-first!;
   if(result.state!=='submitted')throw new Error(`Refused: ${JSON.stringify(result.changed)}`);
   expect(result.correctionIds).toHaveLength(dates);
-  return{ms,statements,locks:locks.map(lock=>lock.sql),access:locks.filter(lock=>lock.access).map(lock=>/shared/i.test(lock.sql)?'shared':'exclusive')};
+  return{ms,statements,texts,locks:locks.map(lock=>lock.sql),access:locks.filter(lock=>lock.access).map(lock=>/shared/i.test(lock.sql)?'shared':'exclusive')};
  }finally{options.debug=previous;}
 }
 async function series(label:string,run:()=>Promise<Awaited<ReturnType<typeof held>>>){
@@ -71,6 +71,11 @@ describe('an application for 14 dates against the lock-hold budget',()=>{
   expect(two.runs[0].locks.length).toBeGreaterThanOrEqual(4);
   for(const run of [...two.runs,...all.runs]){expect(run.locks).toEqual(two.runs[0].locks);expect(new Set(run.access)).toEqual(new Set(['shared']));}
   expect(all.max,'14 dates, shared').toBeLessThan(HOLD_MS);
+  // What one more date adds, by statement: its own two rows, and the checks its insert owner makes for every request.
+  const perDate=new Map<string,number>();
+  for(const [run,sign] of [[all.runs[0],1],[two.runs[0],-1]] as const)for(const text of run.texts)perDate.set(text,(perDate.get(text)??0)+sign/12);
+  const added=[...perDate].filter(([,n])=>n>0).map(([text,n])=>[Math.round(n*100)/100,text.slice(0,160)]);
+  console.log('OVERTIME_APPLICATION_PER_DATE '+JSON.stringify(added));
  },240_000);
 
  it('HR on behalf of an employee, in the whole group',async()=>{
