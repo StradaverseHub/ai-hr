@@ -167,9 +167,8 @@ describe('Leave Request has no replacement credit button, for anyone', () => {
     const all = await parts('/leave', emp);
     expect(all.map((p) => p.name).filter((n) => wanted.includes(n))).toEqual(wanted);
     // The days left on each credit are still in the Replacement Leave balance card, and nowhere else.
-    const cards = JSON.stringify(all.find((p) => p.name === 'MyLeaveDashboard')!.props);
-    expect(cards).toContain(addDays(TODAY, -20));
-    expect(cards).toMatch(/"remaining/);
+    const cards = all.find((p) => p.name === 'MyLeaveDashboard')!.props.cards as { replacement?: { rows: unknown[] } }[];
+    expect(cards.flatMap((c) => c.replacement?.rows ?? [])).toEqual([expect.objectContaining({ workedDate: addDays(TODAY, -20), remaining: 1 })]);
   });
 });
 
