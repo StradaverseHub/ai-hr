@@ -89,6 +89,7 @@ import {
   type CreditRequestRow,
 } from '../lib/leave-credit-history';
 import { formatDmy } from '../lib/date-display';
+import { csvSafeCell } from '../lib/csv';
 import { formatDays } from '../lib/day-format';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { leaveBookingFrame } from './helpers/leave-booking-frame';
@@ -678,7 +679,7 @@ describe('r389 · every credit status, read as the system stored it', () => {
         r.workedDate ? formatDmy(r.workedDate) : '',
         'Rest day',
         r.requestedDays == null ? '' : formatDays(r.requestedDays),
-        r.creditedDays == null ? '' : formatDays(r.creditedDays),
+        r.creditedDays == null ? '' : csvSafeCell(formatDays(r.creditedDays)),
         r.expiresOn ? formatDmy(r.expiresOn) : '',
         r.status ? { pending: 'Pending', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled' }[r.status] : '',
         { request: 'Employee Request', hr: 'HR Adjustment', roster: 'Roster', attendance: 'Attendance', other: '' }[r.source],
@@ -690,8 +691,11 @@ describe('r389 · every credit status, read as the system stored it', () => {
     expect(compared, 'non-vacuity: most of the queries above did export rows').toBeGreaterThanOrEqual(8);
     const whole = await csvRows('', true);
     expect(whole.body).toHaveLength(11);
-    // The deduction is a plain signed number a spreadsheet can add up, and the credit it took back names the day.
-    expect(whole.body.filter((r) => r.includes(',-1.00,'))).toHaveLength(1);
+    // The deduction keeps its minus sign, and the credit it took back names the day. In the Excel file, the one the screen
+    // downloads, it is a number a spreadsheet can add up; in a CSV file every export here puts a quote before a leading minus.
+    expect(whole.body.filter((r) => r.includes(",'-1.00,"))).toHaveLength(1);
+    const excel = await (await exportGET(new Request('http://localhost/leave/credit/export'))).text();
+    expect(excel.match(/x:num="-1\.00">-1\.00</g)).toHaveLength(1);
     expect(whole.body.filter((r) => r.endsWith(`,${formatDmy(TODAY)}`))).toHaveLength(1);
     expect((await csvRows('status=approved', true)).body.some((r) => r.includes('-1.00'))).toBe(false);
     // Paging is not a filter: a later page of the screen still exports the whole filtered list.

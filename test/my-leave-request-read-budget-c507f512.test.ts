@@ -54,10 +54,14 @@ import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, se
 
 /** Ceilings for one whole page, its streamed list included. Measured on CI on 23 December 2026: Leave Request 21
  *  transactions and 78 statements with sixty applications (19 and 74 with one), Replacement Credit Request 6 and 14. The
- *  room above that is one more holiday-calendar year, which a leave period across 31 December reads. */
+ *  room above that is one more holiday-calendar year, which a leave period across 31 December reads.
+ *  2af612d5 raised Replacement Credit Request on purpose, from 17 to 23 statements in the same 6 transactions: the screen now
+ *  also lists the credits and changes that did not come from a request. Measured: 16 when there are none, 23 when HR added
+ *  credits and took some back (who added them, who took them back, and the days first asked for are each one read of a
+ *  whole set), and the same 23 for 5 records as for 250. */
 const BUDGETS = {
   leave: { transactions: 22, statements: 84 },
-  credit: { transactions: 7, statements: 17 },
+  credit: { transactions: 7, statements: 23 },
 };
 
 let b: Base;
