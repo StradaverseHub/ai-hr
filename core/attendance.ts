@@ -68,7 +68,7 @@ import { assertModuleGate, withAttendanceTenant as withTenant } from './module-g
 import { EntitlementError, isModuleEnabled } from './entitlements';
 import { actorOf, appendEvent, appendEvents } from '../db/events';
 import { createHash, randomUUID } from 'node:crypto';
-import { filterDelegationOrgScopeTx, assertAssignedWorkPrincipalTx, decisionEmploymentAuthoritySql } from './approvals';
+import { filterDelegationOrgScopeTx, assertAssignedWorkPrincipalTx, administersCompanySql, decisionEmploymentAuthoritySql, type TaskCallerSql } from './approvals';
 import type {AssignedApprovalMetadata} from '../lib/assigned-work';
 import { scopeOf } from '../lib/delegation-scope';
 import { enforceDeviceGateTx } from './attendance-device';
@@ -8766,14 +8766,14 @@ function pendingAttendanceCandidateSource(ctx:SessionContext,requestId?:string){
  * candidate by decisionEmploymentAuthoritySql (the SQL twin of decisionEmploymentAuthorityTx) in the
  * 'attendance.correction' scope. A request whose frozen subject differs from its candidate's is the owner's
  * AttendanceWorkflowError: `defer` is then true and the owner runs (and throws) itself. */
-export function pendingAttendanceTaskBundleSql(ctx:SessionContext,companyIds?:string[],own?:SQL){
+export function pendingAttendanceTaskBundleSql(ctx:SessionContext,companyIds?:string[],caller?:TaskCallerSql){
   if(companyIds?.length===0)return sql`jsonb_build_object('possible',false,'section',null)`;
   const {source,otherPerson}=pendingAttendanceCandidateSource(ctx);
   const scoped=companyIds===undefined?sql`true`:
     sql`(pending_attendance.company_id IN (${sql.join(companyIds.map(id=>sql`${id}::uuid`),sql`,`)}) OR app.attendance_workflow_v3_decision_slot(pending_attendance.id) IS NOT NULL)`;
   const decision=sql`case
     when attendance_flow.id is null or attendance_flow.routing_version not in (2,3,4)
-     then case when ${decisionEmploymentAuthoritySql(ctx,sql`pending_attendance.employment_id`,scopeOf('attendance.correction'),own)} then 'allow' else 'refuse' end
+     then case when ${decisionEmploymentAuthoritySql(ctx,sql`pending_attendance.employment_id`,administersCompanySql(ctx,sql`pending_attendance.company_id`,caller),scopeOf('attendance.correction'),caller)} then 'allow' else 'refuse' end
     when attendance_flow.employment_id<>pending_attendance.employment_id then 'error'
     when (case when attendance_flow.routing_version=2 then app.attendance_workflow_v2_decide(attendance_flow.correction_id)
       when attendance_flow.routing_version in (3,4) then app.attendance_workflow_v3_decision_slot(attendance_flow.correction_id) is not null

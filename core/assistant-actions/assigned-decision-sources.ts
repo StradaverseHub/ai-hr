@@ -12,7 +12,7 @@ import {assertAiPrincipalTx} from '../ai-principal';
 import {assertMayUseAssistant} from '../assistant-grant';
 import {assertAiActionUnpausedTx} from '../ai-governance';
 import {resolveEntitlementsTx,assertModuleEnabled} from '../entitlements';
-import {assertCanDecide} from '../approvals';
+import {adminStandingsTx,assertCanDecide,type AdminStanding} from '../approvals';
 import {scopeOf} from '../../lib/delegation-scope';
 import {decideClaimTx} from '../../packs/claims/service';
 import {decideAttendanceCorrection,assertCanDecideAttendanceApplicationTx} from '../../packs/attendance/service';
@@ -40,10 +40,10 @@ const claimSql=sql`select q.id as "subjectId",q.employment_id as "employmentId",
  join public.claim_type t on t.id=q.claim_type_id and t.tenant_id=q.tenant_id left join public.claim_item i on i.id=q.claim_item_id`;
 const claimItem=(row:ClaimRow)=>AssignedClaimDecision.Item.parse({employmentId:row.employmentId,subjectId:row.subjectId,employeeName:row.employeeName,employeeCode:row.employeeCode,claimTypeName:row.claimTypeName,itemName:row.itemName,incurredOn:row.incurredOn,amount:row.amount,description:row.description});
 async function claimRow(tx:Tx,fresh:SessionContext,id:string){return rowsOf<ClaimRow>(await tx.execute(sql`${claimSql} where q.id=${z.guid().parse(id)}::uuid and q.tenant_id=${fresh.tenantId}::uuid`))[0];}
-const claimAuthority=(tx:Tx,fresh:SessionContext,row:{employmentId:string})=>assertCanDecide(tx,fresh,row.employmentId,'claim',scopeOf('claims.claim'));
+const claimAuthority=(tx:Tx,fresh:SessionContext,row:{employmentId:string},known?:AdminStanding)=>assertCanDecide(tx,fresh,row.employmentId,'claim',scopeOf('claims.claim'),known);
 export async function readAssignedClaimChoicesTx(tx:Tx,supplied:SessionContext){
  const fresh=await actor(tx,supplied,'claims'),rows=rowsOf<ClaimRow>(await tx.execute(sql`${claimSql} where q.tenant_id=${fresh.tenantId}::uuid and q.status='pending' and not app.is_self_person(e.person_id) order by q.created_at,q.id limit 60`));
- const items=[];for(const row of rows){if(row.subjectPersonId===fresh.personId)continue;try{await claimAuthority(tx,fresh,row);}catch{continue;}items.push(claimItem(row));if(items.length>25)break;}
+ const standing=await adminStandingsTx(tx,fresh,rows.map(row=>row.employmentId)),items=[];for(const row of rows){if(row.subjectPersonId===fresh.personId)continue;try{await claimAuthority(tx,fresh,row,standing(row.employmentId));}catch{continue;}items.push(claimItem(row));if(items.length>25)break;}
  return AssignedClaimDecision.Choices.parse({kind:'choices',items:items.slice(0,25),truncated:items.length>25||rows.length>=60});
 }
 export async function withAssignedClaimSubjectTx<T>(tx:Tx,supplied:SessionContext,subjectId:string,mode:'pending'|'recorded',work:(fresh:SessionContext,subject:AssignedSubject)=>Promise<T>):Promise<T>{
@@ -81,10 +81,10 @@ async function attendanceRow(tx:Tx,fresh:SessionContext,id:string){return rowsOf
 /** Clock-data changes show punches this card cannot render faithfully; they stay on the approvals inbox. */
 const decidable=(row:AttendanceRow)=>row.status==='pending'&&!row.clockChanges;
 /** The native frozen-workflow check runs SQL; a savepoint keeps one refusal from aborting the listing. */
-const attendanceAuthority=(tx:Tx,fresh:SessionContext,row:{subjectId:string;employmentId:string})=>tx.transaction(inner=>assertCanDecideAttendanceApplicationTx(inner as unknown as Tx,fresh,row.subjectId,row.employmentId));
+const attendanceAuthority=(tx:Tx,fresh:SessionContext,row:{subjectId:string;employmentId:string},known:AdminStanding)=>tx.transaction(inner=>assertCanDecideAttendanceApplicationTx(inner as unknown as Tx,fresh,row.subjectId,row.employmentId,known));
 export async function readAssignedAttendanceChoicesTx(tx:Tx,supplied:SessionContext){
  const fresh=await actor(tx,supplied,'attendance'),rows=rowsOf<AttendanceRow>(await tx.execute(sql`${attendanceSql} where q.tenant_id=${fresh.tenantId}::uuid and q.status='pending' and q.cancelled_at is null and q.clock_changes is null and not app.is_self_person(s.person_id) order by q.created_at,q.id limit 60`));
- const items=[];for(const row of rows){if(row.subjectPersonId===fresh.personId||!decidable(row))continue;try{await attendanceAuthority(tx,fresh,row);}catch{continue;}items.push(attendanceItem(row));if(items.length>25)break;}
+ const standing=await adminStandingsTx(tx,fresh,rows.map(row=>row.employmentId)),items=[];for(const row of rows){if(row.subjectPersonId===fresh.personId||!decidable(row))continue;try{await attendanceAuthority(tx,fresh,row,standing(row.employmentId));}catch{continue;}items.push(attendanceItem(row));if(items.length>25)break;}
  return AssignedAttendanceDecision.Choices.parse({kind:'choices',items:items.slice(0,25),truncated:items.length>25||rows.length>=60});
 }
 export async function withAssignedAttendanceSubjectTx<T>(tx:Tx,supplied:SessionContext,subjectId:string,mode:'pending'|'recorded',work:(fresh:SessionContext,subject:AssignedSubject)=>Promise<T>):Promise<T>{
@@ -138,10 +138,10 @@ const toilSql=sql`select q.id as "subjectId",q.employment_id as "employmentId",e
  from public.replacement_leave_request q cross join lateral app.delegated_approval_subject(q.employment_id,'leave','leave.replacement') e`;
 const toilItem=(row:ToilRow)=>AssignedToilDecision.Item.parse({employmentId:row.employmentId,subjectId:row.subjectId,employeeName:row.employeeName,employeeCode:row.employeeCode,submittedOn:row.submittedOn,totalDays:Number(row.totalDays),totalHours:Number(row.totalHours),lines:row.lines,reason:row.reason});
 async function toilRow(tx:Tx,fresh:SessionContext,id:string){return rowsOf<ToilRow>(await tx.execute(sql`${toilSql} where q.id=${z.guid().parse(id)}::uuid and q.tenant_id=${fresh.tenantId}::uuid`))[0];}
-const toilAuthority=(tx:Tx,fresh:SessionContext,row:{employmentId:string})=>assertCanDecide(tx,fresh,row.employmentId,'replacement leave request',scopeOf('leave.replacement'));
+const toilAuthority=(tx:Tx,fresh:SessionContext,row:{employmentId:string},known?:AdminStanding)=>assertCanDecide(tx,fresh,row.employmentId,'replacement leave request',scopeOf('leave.replacement'),known);
 export async function readAssignedToilChoicesTx(tx:Tx,supplied:SessionContext){
  const fresh=await actor(tx,supplied,'toil'),rows=rowsOf<ToilRow>(await tx.execute(sql`${toilSql} where q.tenant_id=${fresh.tenantId}::uuid and q.status='pending' and not app.is_self_person(e.person_id) order by q.created_at,q.id limit 60`));
- const items=[];for(const row of rows){if(row.subjectPersonId===fresh.personId||row.lines<1)continue;try{await toilAuthority(tx,fresh,row);}catch{continue;}items.push(toilItem(row));if(items.length>25)break;}
+ const standing=await adminStandingsTx(tx,fresh,rows.map(row=>row.employmentId)),items=[];for(const row of rows){if(row.subjectPersonId===fresh.personId||row.lines<1)continue;try{await toilAuthority(tx,fresh,row,standing(row.employmentId));}catch{continue;}items.push(toilItem(row));if(items.length>25)break;}
  return AssignedToilDecision.Choices.parse({kind:'choices',items:items.slice(0,25),truncated:items.length>25||rows.length>=60});
 }
 export async function withAssignedToilSubjectTx<T>(tx:Tx,supplied:SessionContext,subjectId:string,mode:'pending'|'recorded',work:(fresh:SessionContext,subject:AssignedSubject)=>Promise<T>):Promise<T>{
