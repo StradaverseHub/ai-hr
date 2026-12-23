@@ -336,7 +336,7 @@ it('one list, one screen per leave type, and controls that stay where they are',
   expect(path()).toBe(`${LIST}?leaveType=${annual}`);
   // One that names no leave type any more is the list, with a line that says so.
   await open(`${LIST}?leaveType=${old}`);
-  expect(await page.locator('main').innerText()).toContain(words.notFound);
+  await expect.poll(() => page.locator('main').innerText(), soon).toContain(words.notFound);
 
   // ── Unsaved changes: the browser's Back and the back link both ask first ──────────────────────────────────────────
   await openList();
