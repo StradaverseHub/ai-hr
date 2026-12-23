@@ -40,7 +40,7 @@
 import { and, asc, eq, inArray, isNull, gte, lte, or, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
-import { leaveRequest, leaveSharedGroup, leaveSharedGroupMember, leaveType } from '../db/schema';
+import { company, leaveRequest, leaveSharedGroup, leaveSharedGroupMember, leaveType } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import {
   SHARED_GROUPS_PAGE_SIZE,
@@ -55,7 +55,7 @@ import {
   type EssPlacement,
 } from '../lib/leave-groups';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { leaveBalances, pickName } from './read';
+import { adminCompaniesTx, leaveBalances, pickName } from './read';
 
 /** A shared group as the config surfaces read it. `leaveTypeIds` is the tick list. */
 export type LeaveSharedGroupRow = {
@@ -154,11 +154,14 @@ function assertAdmin(ctx: SessionContext): void {
   if (!isAdmin(ctx)) throw new LeaveSharedGroupAdminRequiredError();
 }
 
-/** Whether the caller's administrator role covers every company, so a count of leave they can read is the whole count. */
-function administersEveryCompany(ctx: SessionContext): boolean {
-  // The same reading of a session without grants as db/client.ts: its roles are group-wide.
-  const grants = ctx.grants ?? (ctx.roles ?? []).map((role) => ({ role, companyId: null }));
-  return grants.some((g) => (g.role === 'hr_admin' || g.role === 'super_admin') && g.companyId == null);
+/**
+ * Whether the caller administers every company of the tenant, archived ones included, so a count of leave they can read is
+ * the whole count. The database's own answer (a role for the whole group, for its top company or for each company).
+ */
+async function administersEveryCompany(tx: Tx): Promise<boolean> {
+  const administered = await adminCompaniesTx(tx);
+  const [all] = await tx.select({ companies: sql<number>`count(*)::int` }).from(company);
+  return administered.length === Number(all.companies);
 }
 
 const ISSUE_MESSAGE: Record<SharedGroupIssueReason, string> = {
@@ -686,7 +689,7 @@ export async function deleteLeaveSharedGroup(ctx: SessionContext, p: { id: strin
     if (!current) throw new LeaveSharedGroupNotFoundError();
     const applications = await groupApplicationsTx(tx, current.id);
     if (applications > 0) throw new LeaveSharedGroupInUseError(current.name, applications);
-    if (!administersEveryCompany(ctx)) throw new LeaveSharedGroupOtherCompaniesError(current.name);
+    if (!(await administersEveryCompany(tx))) throw new LeaveSharedGroupOtherCompaniesError(current.name);
     await tx.delete(leaveSharedGroup).where(eq(leaveSharedGroup.id, current.id));
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
