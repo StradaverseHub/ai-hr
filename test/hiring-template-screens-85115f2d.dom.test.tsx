@@ -75,6 +75,8 @@ type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTML
 const controls = () => [...document.querySelectorAll<Control>('[data-personnel-field]')];
 const idOf = (path: string) => PERSONNEL_FIELDS.find((f) => f.form?.draftPath === path)!.id;
 const box = (path: string) => { const found = document.querySelector<Control>(`[data-personnel-field="${idOf(path)}"]`); expect(found, path).toBeTruthy(); return found!; };
+/** Greyed itself, or inside a group that is (View greys whole tabs). */
+const greyed = (c: Control) => c.disabled || c.closest('fieldset[disabled]') !== null;
 const nameBox = () => document.querySelector<HTMLInputElement>('input[name="templateName"]')!;
 const saveButton = () => screen.getByRole('button', { name: messages.hiringDefaults.save });
 const openTab = (name: string) => userEvent.click(screen.getByRole('tab', { name }));
@@ -111,6 +113,14 @@ describe('the template form offers exactly what a template keeps', () => {
     // Nothing that can be typed into is outside the shared fields, except the template's own two.
     const loose = [...document.querySelectorAll<Control>('input:not([type="hidden"]), select, textarea')].filter((c) => !c.disabled && !c.closest('[data-enter-owner="combobox"]') && !c.dataset.personnelField);
     expect(loose.map((c) => c.getAttribute('name')).sort()).toEqual(['templateFor', 'templateName']);
+  });
+
+  it('choosing a nationality adds and removes no box on the tab', () => {
+    openForm();
+    const boxes = () => [...shownPanel().querySelectorAll<Control>('[data-personnel-field]')].map((c) => c.dataset.personnelField);
+    const before = boxes();
+    pickOption(box('profile.nationality'), 'Malaysian');
+    expect(boxes()).toEqual(before);
   });
 
   it('nothing is chosen to begin with, nothing is required but the name, and an empty form saves an empty template', async () => {
@@ -175,6 +185,8 @@ describe('saving and mistakes', () => {
     pickOption(box('employment.departmentId'), 'Fictional Finance');
     pickOption('templateFor', 'Fictional Two');
     await waitFor(() => expect(catalogsAction).toHaveBeenCalledWith(CO2));
+    // The form waits for the other company's lists before anything can be typed.
+    await waitFor(() => expect(nameBox().disabled).toBe(false));
     await userEvent.type(nameBox(), 'Fictional Moved');
     await userEvent.click(saveButton());
     await waitFor(() => expect(saveAction).toHaveBeenCalledTimes(1));
@@ -204,7 +216,7 @@ describe('Edit and View', () => {
   });
   it('View opens every tab and changes nothing; Edit is offered only to who may', async () => {
     const view = openForm({ readOnly: true, editable: true }, stored);
-    expect(controls().filter((c) => !c.disabled).map((c) => c.dataset.personnelField)).toEqual([]);
+    expect(controls().filter((c) => !greyed(c)).map((c) => c.dataset.personnelField)).toEqual([]);
     await openTab(W.tabs.payroll);
     expect(shownPanel().contains(box('payroll.basicSalary'))).toBe(true);
     expect((box('payroll.basicSalary') as HTMLInputElement).value).toBe('3000');

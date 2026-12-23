@@ -54,7 +54,7 @@ import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-se
 import { legacyChoice } from '@/components/ui/choice-options';
 import { IcDobAutofill, deriveDobFromIcInput, nextAutofilledDob } from '@/components/ic-dob-autofill';
 import { inputCls } from '@/components/ui';
-import { PersonnelField } from '@/components/personnel-field';
+import { PersonnelField, useTemplateForm } from '@/components/personnel-field';
 import { personnelControl, personnelInput, personnelFormName } from '@/lib/personnel-form-contract';
 import { clientCountryPacks } from '@/localization/registry.client';
 
@@ -168,6 +168,9 @@ export function IdentityNumberField(
   ),
 ) {
   const t = useTranslations('people.detail');
+  // Board 85115f2d: on a Hiring Default Template it is one grey box whatever the nationality, so choosing one moves nothing.
+  const template = useTemplateForm();
+  if (template) return <PersonnelField fieldId="profile.identity_and_passport.icnumber" mode="draft" className={props.fieldClassName}>{null}</PersonnelField>;
   if (!isLocalNationality(props.nationality)) return null;
 
   return (

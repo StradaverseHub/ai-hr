@@ -16,10 +16,10 @@ choices, so a template that simply stored "a draft" would store one person's det
 ## Decisions
 
 1. **A template is a classified subset of a draft.** `lib/hiring-template-schema.ts` classes every draft field as `fill`,
-   `company` (only on a template for one company) or `person` (never). The map is typed over the draft's own schema, so a
-   new draft field does not compile until somebody classes it. The server keeps only allowed fields when a template is
-   saved and again when it is applied, so a forged request or a row written another way cannot carry a person's details
-   into a draft.
+   `company_only` (only on a template for one company), `per_person` (never) or `system` (never: the app decides it). The
+   map is typed over the draft's own schema, so a new draft field does not compile until somebody classes it. The server
+   keeps only allowed fields when a template is saved and again when it is applied, so a forged request or a row written
+   another way cannot carry a person's details into a draft.
 
 2. **It is copied once.** Creating the draft merges the template under what HR typed; what HR typed wins, and an empty
    template field writes nothing. The template's name and the fields that could not be filled in are kept beside the draft,
