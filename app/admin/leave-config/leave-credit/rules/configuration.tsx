@@ -385,8 +385,8 @@ function Sections({
       </select>
     );
     return (
-      <div role="group" aria-labelledby={`${formId}-fixed-date`} className="flex flex-col gap-1.5">
-        <label id={`${formId}-fixed-date`} htmlFor={`${formId}-expiryFixedDay`} className="text-xs font-medium text-muted-foreground">
+      <div role="group" aria-label={t('fixedDate')} className="flex flex-col gap-1.5">
+        <label htmlFor={`${formId}-expiryFixedDay`} className="text-xs font-medium text-muted-foreground">
           {t('fixedDate')}
         </label>
         <div className="grid grid-cols-[2fr_3fr] gap-2">

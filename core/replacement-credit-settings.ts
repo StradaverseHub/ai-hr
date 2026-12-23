@@ -535,7 +535,7 @@ export async function listReplacementCreditHistory(
           'toil-policy.updated': 'settings',
           'toil-policy.request-selection-saved': 'selection',
         } as const)[r.type] ?? 'other';
-        const changes = kind !== 'settings' ? [] : HISTORY_SETTING_FIELDS.flatMap((field) => {
+        const changes = kind !== 'settings' ? [] : HISTORY_SETTING_FIELDS.flatMap((field): ReplacementCreditHistoryEntry['changes'] => {
           if (v[field] === undefined) return [];
           const to = plain(v[field]);
           if (!previousRecorded) return to === null ? [] : [{ field, to }];
