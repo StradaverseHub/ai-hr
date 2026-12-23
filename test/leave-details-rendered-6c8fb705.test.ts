@@ -1,7 +1,7 @@
 /**
  * 6c8fb705 — Mine > Leave Details in a real browser, against the real page (preview server, test database, fictional people):
  * the leave period, the balance that stands out, the table that scrolls inside its own box, and View Details, at 1366 and
- * 1920 wide, on a tablet and on a phone, in both themes, for a person with 6 leave types and one with 30.
+ * 1920 wide, on a tablet and on a phone, in all three themes, for a person with 6 leave types and one with 30.
  *
  * MEASURED: both scrollbars take up space where there is something to scroll to, the headings and Leave Code stay put with
  * nothing showing through them, the fields hold still while a year and a date are chosen, and the page behind View Details
@@ -33,6 +33,7 @@ afterAll(async () => {
 
 const SIZES = [
   ['laptop', { width: 1366, height: 768 }, 'classic'],
+  ['laptop-atelier', { width: 1366, height: 768 }, 'atelier'],
   ['desktop', { width: 1920, height: 1080 }, 'monolith'],
   ['tablet', { width: 820, height: 1180 }, 'classic'],
   ['phone', { width: 390, height: 844 }, 'monolith'],
@@ -56,7 +57,7 @@ const box = (page: Page) => page.getByTestId('leave-details-scroll').evaluate((n
   return {
     bars: { down: Math.round(el.offsetWidth - el.clientWidth - border), across: Math.round(el.offsetHeight - el.clientHeight) },
     more: { down: el.scrollHeight - el.clientHeight, across: el.scrollWidth - el.clientWidth }, at: { down: el.scrollTop, across: el.scrollLeft },
-    height: el.clientHeight, width: el.clientWidth, bottom: Math.round(r.bottom), screen: Math.round(el.closest('main')!.getBoundingClientRect().bottom), headHeight: headBox.height, firstWidth: headBox.width,
+    height: el.clientHeight, width: el.clientWidth, tall: el.offsetHeight, bottom: Math.round(r.bottom), screen: Math.round(el.closest('main')!.getBoundingClientRect().bottom), room: el.closest('main')!.clientHeight, headHeight: headBox.height, firstWidth: headBox.width,
     headHeld: [...el.querySelectorAll('thead th')].every((x) => Math.abs(x.getBoundingClientRect().top - r.top) < 1.5),
     firstHeld: Math.abs(headBox.left - r.left) < 1.5 && firsts.every((x) => Math.abs(x.getBoundingClientRect().left - r.left) < 1.5),
     solid: [...el.querySelectorAll('thead th, tbody th, [data-testid="leave-details-available"]')].every(solid),
@@ -64,7 +65,7 @@ const box = (page: Page) => page.getByTestId('leave-details-scroll').evaluate((n
   };
 });
 
-it('shows, scrolls and explains every balance at four widths and in both themes, and holds still', async ({ signal }) => {
+it('shows, scrolls and explains every balance at four widths and in all three themes, and holds still', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
   expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
   expect(database.pathname).toMatch(/test/);
@@ -120,10 +121,10 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
   const save = () => writeFileSync(join(evidence, '6c8fb705-rendered-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks }, null, 2));
   const shot = (page: Page, name: string) => page.screenshot({ path: join(evidence, `6c8fb705-${name}.png`) });
   const settle = async (page: Page) => { await page.getByTestId('leave-details-as-at').waitFor(); await page.waitForLoadState('networkidle'); await page.waitForTimeout(700); };
-  const open = async (who: Person, viewport: { width: number; height: number }, theme: string, address = '/leave/details', locale = 'en', dark = false) => {
+  const open = async (who: Person, viewport: { width: number; height: number }, theme: string, address = '/leave/details', locale = 'en', light = false) => {
     const context = await browser!.newContext({ viewport });
     await context.addCookies([{ name: 'dev_user', value: who.ctx.userId!, url: origin }, { name: LOCALE_COOKIE, value: locale, url: origin }, { name: UI_THEME_COOKIE, value: theme, url: origin }]);
-    if (dark) await context.addInitScript(() => { try { localStorage.setItem('theme', 'dark'); } catch { /* blank page */ } });
+    if (light) await context.addInitScript(() => { try { localStorage.setItem('theme', 'light'); } catch { /* blank page */ } });
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
     expect((await page.goto(origin + address, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
@@ -163,8 +164,9 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
         expect.soft(start.more.across, label('there are more columns to the side')).toBeGreaterThan(100);
         expect.soft(start.bars.across, label('the bar for across is there')).toBeGreaterThanOrEqual(10);
       }
+      expect.soft(start.tall, label('the headings and the bar for across fit on one screen')).toBeLessThanOrEqual(start.room);
       // On a computer both bars are on the screen as the page opens, not after scrolling down to them.
-      if (size === 'laptop' || size === 'desktop') expect.soft(start.bottom, label('the whole box is on the screen')).toBeLessThanOrEqual(Math.min(start.screen, viewport.height));
+      if (viewport.width > 1000) expect.soft(start.bottom, label('the whole box is on the screen')).toBeLessThanOrEqual(Math.min(start.screen, viewport.height));
       // Where the columns do not all fit, Available is under the leave name as well.
       const here = row(page, AL).getByTestId('leave-details-available-here');
       expect.soft(await here.isVisible(), label('Available under the name')).toBe(start.width < 1360);
@@ -213,6 +215,7 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
         const said = await panel.innerText();
         for (const w of words) expect.soft(said, label(name)).toMatch(w);
         expect.soft(said, label(name)).not.toMatch(/MISSING_MESSAGE|leaveDetails\.|RM ?\d/);
+        if (name === 'replacement') expect.soft(said, label('an expired credit is not leave taken')).not.toMatch(/Leave taken|Other deductions/);
         expect.soft(new URL(page.url()).searchParams.get('type')).toBe(id);
         if (name === 'annual' || name === 'replacement') {
           const sum = await panel.getByTestId('leave-details-sum').evaluate((el) => [...el.querySelectorAll<HTMLElement>('[data-term]')].map((x) => ({ term: x.dataset.term, days: Number(x.innerText.replace('−', '-').replace(/[^\d.-]/g, '')) })));
@@ -314,9 +317,11 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
       await zoomed.context().close();
     }
 
-    // ── The same page in the dark, and in the longest language, with its panel.
-    for (const [name, locale] of [['dark', 'en'], ['tamil', 'ta']] as const) {
-      const other = await open(thirty, { width: 1366, height: 768 }, 'monolith', '/leave/details', locale, name === 'dark');
+    // ── The app opens dark, so everything above is dark: the same page and panel in light, in both themes, and in the longest language.
+    for (const [name, locale, theme] of [['light-classic', 'en', 'classic'], ['light-monolith', 'en', 'monolith'], ['tamil', 'ta', 'monolith']] as const) {
+      const light = name !== 'tamil';
+      const other = await open(thirty, { width: 1366, height: 768 }, theme, '/leave/details', locale, light);
+      expect.soft(await other.evaluate(() => document.documentElement.classList.contains('dark')), name).toBe(!light);
       expect.soft(await sideways(other), name).toBe(true);
       expect.soft(await other.locator('main').innerText(), name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveDetails\./);
       expect.soft((await box(other)).solid, `${name}: nothing shows through the held parts`).toBe(true);

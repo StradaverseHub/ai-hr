@@ -249,7 +249,7 @@ export default async function LeaveDetailsPage({
           </p>
         ) : (
           <div
-            className="report-scroll max-h-[max(16rem,65dvh)] overflow-auto overscroll-x-contain lg:max-h-[max(22rem,min(65dvh,calc(100dvh-28.5rem)))] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            className="report-scroll max-h-[max(16rem,min(65dvh,calc(100dvh-22rem)))] overflow-auto overscroll-x-contain lg:max-h-[max(22rem,min(65dvh,calc(100dvh-28.5rem)))] monolith:lg:max-h-[max(22rem,min(65dvh,calc(100dvh-35rem)))] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             data-testid="leave-details-scroll"
             role="region"
             tabIndex={0}

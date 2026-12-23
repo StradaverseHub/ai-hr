@@ -131,7 +131,9 @@ export async function LeaveDetailsPanelBody({ panel, today, moreHref }: { panel:
 
   const sections = [
     replacement && replacement.credits.length > 0 && <Credits key="credits" replacement={replacement} shown={shown} today={today} more={more} table={table} headRow={headRow} />,
-    applications('taken', records.taken, replacement ? t('credit.takenWith') : t('taken'), borrower ? row.share ?? 0 : row.taken ?? 0, tStatus('approved')),
+    // The row's Taken also holds the credits that expired or were paid out. For Replacement Leave those have their own
+    // figure above, so this list is the leave alone.
+    applications('taken', records.taken, replacement ? t('credit.takenWith') : t('taken'), replacement ? records.taken.days : borrower ? row.share ?? 0 : row.taken ?? 0, tStatus('approved')),
     applications('pending', records.pending, t('pending'), records.pending.days, t('waiting')),
     adjustments.length > 0 && section('adjustments', `${t('adjustments')} · ${daysText(adjusted, formatSignedDays(adjusted))}`, table(
       headRow([[t('col.date')], [t('col.days'), true], [t('col.reason')]]),
