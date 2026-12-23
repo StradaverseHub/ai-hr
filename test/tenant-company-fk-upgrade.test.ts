@@ -574,6 +574,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13980,version:'7',when:1795495010580,tag:'10580_leave_resubmission',breakpoints:true},
  // 23 Dec 2026 (board cc6006e7 stage 3, 10590, PROVISIONAL) — toil_expiry_unit gains 'fixed_date'; toil_policy gains expiry_fixed_month and expiry_fixed_day and toil_accrual gains expiry_rule (all NULL on every existing row, one CHECK each); one owner-only insert trigger function. No company/tenant key, no policy, no backfill.
  {idx:13990,version:'7',when:1795495010590,tag:'10590_replacement_credit_fixed_expiry',breakpoints:true},
+ // 23 Dec 2026 (board cc6006e7 stage 2, 10610, PROVISIONAL) — the new toil_conversion_version table (tenant-keyed through the policy; no company key) holds each policy's conversion tables by start date, seeded once from the policy's own two minute columns; toil_accrual gains four nullable columns (NULL on every existing row, one CHECK, one tenant-keyed foreign key, one partial index); four owner-only trigger functions; the 0590 settlement guard is restated to accept two more rule names.
+ {idx:14010,version:'7',when:1795495010610,tag:'10610_replacement_credit_conversion',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2441,6 +2443,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10590 (board cc6006e7 stage 3): refuses a credit under a fixed calendar expiry date that does not name its rule, which is
    // how the earlier web version is stopped. A trigger function; no grant.
    {fn:'app.guard_toil_accrual_expiry_rule()',app:false},
+   // 10610 (board cc6006e7 stage 2): the shape of a conversion version, the first version of a new policy, the frozen minutes it
+   // came from, and the refusal of a credit the earlier web version would work out wrongly. Trigger functions; no grant.
+   {fn:'app.guard_toil_conversion_version()',app:false},
+   {fn:'app.seed_toil_conversion_version()',app:false},
+   {fn:'app.guard_toil_policy_conversion()',app:false},
+   {fn:'app.guard_toil_accrual_conversion()',app:false},{fn:'app.guard_toil_accrual_version()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3834,6 +3842,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'ai_own_team':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
    // 10570 (board cc6006e7): the employees ticked as the only ones who may ask for a replacement credit.
    'toil_request_member':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   // 10610 (board cc6006e7 stage 2): the conversion tables of a policy, by start date. Withdrawn, never deleted.
+   'toil_conversion_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -4320,6 +4330,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"toil_request_member",name:"toil_request_member_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND policy_id = ANY (ARRAY(SELECT p.id FROM public.toil_policy p WHERE p.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))"},
    {table:"toil_request_member",name:"toil_request_member_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND policy_id = ANY (ARRAY(SELECT p.id FROM public.toil_policy p WHERE p.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))",check:"tenant_id = (SELECT app.current_tenant_id()) AND policy_id = ANY (ARRAY(SELECT p.id FROM public.toil_policy p WHERE p.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))"},
    {table:"toil_request_member",name:"toil_request_member_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND policy_id = ANY (ARRAY(SELECT p.id FROM public.toil_policy p WHERE p.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))",check:null},
+   // 10610 (board cc6006e7 stage 2): the conversion tables. The tenant reads them; an administrator of the policy's company writes them.
+   {table:"toil_conversion_version",name:"toil_conversion_version_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id())",check:null},
+   {table:"toil_conversion_version",name:"toil_conversion_version_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND policy_id = ANY (ARRAY(SELECT p.id FROM public.toil_policy p WHERE p.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))"},
+   {table:"toil_conversion_version",name:"toil_conversion_version_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND policy_id = ANY (ARRAY(SELECT p.id FROM public.toil_policy p WHERE p.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))",check:"tenant_id = (SELECT app.current_tenant_id()) AND policy_id = ANY (ARRAY(SELECT p.id FROM public.toil_policy p WHERE p.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))"},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

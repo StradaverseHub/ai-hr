@@ -15,11 +15,12 @@ import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { LeaveCreditRequestTable, type LeaveCreditDayFacts, type LeaveCreditHrMode } from '../components/leave/leave-credit-request-table';
 import { attendanceClaimWindow } from '../lib/extended-hours';
+import { twoStepRules } from './helpers/credit-rules';
 
 const CATALOGUES = { en, ms, ta, th, vi, zh };
 type Locale = keyof typeof CATALOGUES;
 const LOCALES = Object.keys(CATALOGUES) as Locale[];
-const TIERS = { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 };
+const TIERS = twoStepRules();
 const facts = (kind: LeaveCreditDayFacts['kind'], actualClockIn: string | null, actualClockOut: string | null, over: Partial<LeaveCreditDayFacts> = {}): LeaveCreditDayFacts => ({
   kind, actualClockIn, actualClockOut, attendanceRecordPresent: actualClockIn !== null || actualClockOut !== null, measuredExtendedMinutes: 0, approvedOtPlan: null,
   shiftStart: kind === 'workday' ? '09:00:00' : null, shiftEnd: kind === 'workday' ? '18:00:00' : null, ...over,
@@ -148,7 +149,8 @@ describe('D5 · HR’s Add Replacement Credit', () => {
     const { container, review } = mount(facts('workday', '08:52:00', '20:05:00'), { hr: true });
     setDate(container, DATE);
     await waitFor(() => expect(screen.getByTestId('leave-credit-recorded-start')).toBeTruthy());
-    for (const recorded of ['08:52', '18:00']) expect(screen.getByTestId('leave-credit-recorded-start')).toHaveTextContent(recorded);
+    // The shift end joins once the row has taken the date's kind of day, one render after the times.
+    await waitFor(() => { for (const recorded of ['08:52', '18:00']) expect(screen.getByTestId('leave-credit-recorded-start')).toHaveTextContent(recorded); });
     expect(screen.getByTestId('leave-credit-recorded-end')).toHaveTextContent('20:05');
     const inputs = [cell('start'), cell('end')] as HTMLInputElement[];
     expect(inputs.map((input) => [input.type, input.disabled, input.value])).toEqual([['time', false, ''], ['time', false, '']]);

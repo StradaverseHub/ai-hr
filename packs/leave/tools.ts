@@ -418,7 +418,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'ownBenefitSchemeViewTx','pendingLeaveDecisionChoiceMetadataTx','planReplacementYearCloseTx','planToilExpiryTx',
   'prepareLeaveCreditRequestTx','prepareReplacementLeaveRequestTx','prepareReviewedLeaveDecisionTx',
   'prepareReviewedReplacementLeaveRequestTx','previewLeaveTeamMinimumTx','readEarnedAccrualRunInputsTx','readLeaveInquiryPickerTx',
-  'readOwnReplacementSubmissionTx','readReviewedLeaveDecisionReferenceTx','replacementExpiringSoonTx',
+  'readOwnReplacementSubmissionTx','readReviewedLeaveDecisionReferenceTx','replacementCreditRulesTx','replacementExpiringSoonTx',
   'resolveEligibilityFactsTx','resolveLeaveBfImportTx','resolveLeaveHistoryImportTx','resolveWorkedDayKindTx',
   'restoreReplacementLeaveTx','runToilExpiryBatchTx','setLeaveTeamMinimumTx','submitReviewedReplacementLeaveRequestTx',
   'updateEntitlementTemplateTx']},

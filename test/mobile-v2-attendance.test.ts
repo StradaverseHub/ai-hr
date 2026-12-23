@@ -412,7 +412,11 @@ describe('replacement leave (Leave Credit)', () => {
     const allowed = (await call(rl.GET, '/replacement-leave')).body;
     expect(allowed).toMatchObject({ allowed: true, reason: null });
     expect(allowed.leaveType).toMatchObject({ name: 'Replacement Leave' });
-    expect(allowed.tiers).not.toBeNull();
+    // cc6006e7 stage 2: the first conversion tables, 4 and 8 hours on every kind of day. The changed ones are proven in
+    // test/replacement-credit-conversion-versions-cc6006e7.test.ts.
+    const steps = [{ fromMinutes: 240, days: 0.5 }, { fromMinutes: 480, days: 1 }];
+    expect(allowed.tiers).toEqual({ halfDayMinutes: 240, fullDayMinutes: 480 });
+    expect(allowed.tables).toEqual([{ startsOn: null, workday: steps, off_day: steps, rest_day: steps, holiday: steps }]);
 
     caller = refreshed(outside.ctx);
     expect((await call(rl.GET, '/replacement-leave')).body).toMatchObject({ allowed: false, reason: 'not_eligible' });

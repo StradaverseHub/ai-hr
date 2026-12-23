@@ -242,13 +242,16 @@ describe('TOIL core (ADR-0033 33-3)', () => {
     expect(await replacementBalance(employmentId)).toBe(1);
   });
 
-  it('premium_equivalent banks the uplifted time (rest_day ×2)', async () => {
+  // cc6006e7 plan point 8, changed on purpose: the basis is kept as evidence and multiplies nothing (this was 2 days).
+  it('premium_equivalent banks what the rest day table gives, without an uplift', async () => {
     const ctx = await toilOnCtx();
     const { a, employmentId } = await hireWithWorkedRestDay(5000);
     await setToilPolicy(a, policy(b.companyId, { accrualBasis: 'premium_equivalent' }));
     const r = await accrueToil(ctx, { employmentId, workedDate: REST_DAY });
-    expect(r.daysCredited).toBe(2); // 480 / 480 × 2.0
-    expect(await replacementBalance(employmentId)).toBe(2);
+    expect(r.daysCredited).toBe(1); // 480 minutes reach the whole-day row
+    expect(await replacementBalance(employmentId)).toBe(1);
+    const [credit] = await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.id, r.accrualId));
+    expect(credit).toMatchObject({ accrualBasis: 'premium_equivalent', conversionBasis: 'table', conversionFromMinutes: 480, conversionMinutes: 480 });
   });
 
   it('refuses a second accrual for the same day', async () => {

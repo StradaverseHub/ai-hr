@@ -33,8 +33,10 @@ const TODAY = '2026-07-20';
 const HELD = '2026-07-04';
 const WAITING = '2026-07-11';
 
-/** The rollback the migration's header states, in its order. */
+/** The rollback the migration's header states, in its order. The conversion tables of the later migration 10610 refer to the key 10570
+ *  added, so that reference goes first. */
 const BACK = [
+  'alter table public.toil_conversion_version drop constraint if exists toil_conversion_version_policy_fk',
   'drop table public.toil_request_member',
   'drop index public.toil_policy_id_tenant_uq',
   'alter table public.toil_policy drop constraint toil_policy_request_selection_check',
