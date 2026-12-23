@@ -3085,11 +3085,12 @@ no team, no screen, no migration, no definer function and no new database privil
     who merely has a task on a joiner's case reads none;
   - a leaver is open while pending or submitted. Row security (`app.lc_v9_off_access(company)`) already limits leavers to
     the Offboarding members who administer that company;
-  - both are narrowed to the caller's own companies (`allowedCompaniesTx`), the narrowing the register page applies in
-    `app/lifecycle/v9/read-workspace.ts`. Without it a company-scoped HR administrator who is a joiner page reader would
+  - both are narrowed to the caller's own companies (`allowedCompaniesTx`), as the register page is
+    (`app/lifecycle/v9/read-workspace.ts`). Without it a company-scoped HR administrator who is a joiner page reader would
     see every company's joiners, because the joiner readers are group-wide;
-  - an HR administrator is narrowed further than that page, to the companies an administrator role covers
-    (`isRoleCovered`, board 3a58ec92). Someone who works at company A, or manages a team there, and is HR administrator
+  - an HR administrator is narrowed further, to the companies an administrator role covers
+    (`isRoleCovered`, board 3a58ec92). The page asks the same rule (`lifecycleRegisterCompanyIds`, owner 23 December
+    2026) and drops every other company's joiner on the server, so none reaches the browser. Someone who works at company A, or manages a team there, and is HR administrator
     of company B only reads none of A's cases. A member of a joiner viewing group holds no administrator role and reads
     the joiners of their own company, as the page shows them. The tool uses all the caller's companies,
     not the page's scope cookie.
