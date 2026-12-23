@@ -19101,6 +19101,64 @@
     },
     "drawer": {
       "close": "ปิด"
+    },
+    "stepProgress": {
+      "current": "คุณอยู่ที่ขั้นตอนนี้",
+      "finished": "เสร็จแล้ว",
+      "next": "ถัดไป",
+      "upcoming": "ยังไม่เริ่ม",
+      "position": "ขั้นตอนที่ {step} จาก {total}: {label}"
+    },
+    "criteriaFilter": {
+      "find": "ค้นหาตัวกรอง",
+      "findPlaceholder": "ค้นหาตัวกรอง เช่น สาขา",
+      "findNone": "ไม่พบตัวกรองที่ตรงกับ “{query}”",
+      "tagsLabel": "ตัวกรองที่ใช้อยู่",
+      "tag": "{field}: {value}",
+      "tagMany": "{field}: เลือกแล้ว {count} รายการ",
+      "remove": "นำ {filter} ออก",
+      "clearAll": "ล้างทั้งหมด",
+      "chosen": "เลือกแล้ว {count} รายการ",
+      "noneChosen": "ยังไม่ได้เลือก",
+      "any": "ใดก็ได้",
+      "selectedCount": "เลือกแล้ว {count} รายการ",
+      "allSelected": "เลือกทั้งหมดแล้ว",
+      "search": "ค้นหา…",
+      "noResults": "ไม่พบรายการที่ตรงกัน",
+      "selectAll": "เลือกทั้งหมด",
+      "deselectAll": "ยกเลิกเลือกทั้งหมด"
+    },
+    "pagedSearch": {
+      "range": "{from, number} ถึง {to, number} จาก {total, number}",
+      "rangeCapped": "{from, number} ถึง {to, number} จาก {total, number}+",
+      "loading": "กำลังโหลด…",
+      "none": "ไม่มีรายการที่จะแสดง",
+      "failed": "โหลดรายการไม่สำเร็จ",
+      "retry": "ลองอีกครั้ง",
+      "previous": "ก่อนหน้า",
+      "next": "ถัดไป"
+    },
+    "employeePicker": {
+      "chooseTitle": "เลือกพนักงาน",
+      "search": "ค้นหาพนักงาน",
+      "searchPlaceholder": "ชื่อหรือรหัสพนักงาน",
+      "addAll": "เลือกทุกคนที่ตรงกัน",
+      "addAllFailed": "เพิ่มพนักงานเหล่านี้ไม่สำเร็จ ลองอีกครั้ง",
+      "noMatch": "ไม่พบพนักงานที่ตรงกับ “{query}”",
+      "nobody": "ไม่มีพนักงานให้เลือก",
+      "selectedTitle": "พนักงานที่เลือก",
+      "selectedCount": "{count, number} คน",
+      "searchSelected": "ค้นหาในพนักงานที่เลือก",
+      "clear": "ล้างทั้งหมด",
+      "pasted": "วางแล้ว",
+      "remove": "นำ {name} ออก",
+      "nobodySelected": "ยังไม่ได้เลือกใคร",
+      "paste": "หรือวางรหัสพนักงาน",
+      "pasteHelp": "สำหรับรายชื่อที่คุณมีอยู่แล้ว คั่นรหัสพนักงานด้วยช่องว่าง จุลภาค หรือขึ้นบรรทัดใหม่ เช่น EMP-0008, EMP-0012",
+      "pasteReading": "กำลังอ่านรายการที่วาง…",
+      "pasteFailed": "อ่านรายการที่วางไม่สำเร็จ",
+      "pasteUnmatched": "ไม่รู้จักรายการต่อไปนี้ จึงจะไม่ตรงกับพนักงานคนใด: {list}",
+      "pasteRead": "พบพนักงาน {count, number} คนในรายการที่วาง"
     }
   },
   "kb": {

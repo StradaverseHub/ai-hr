@@ -19101,6 +19101,64 @@
     },
     "drawer": {
       "close": "Tutup"
+    },
+    "stepProgress": {
+      "current": "Anda di sini",
+      "finished": "Selesai",
+      "next": "Seterusnya",
+      "upcoming": "Belum bermula",
+      "position": "Langkah {step} daripada {total}: {label}"
+    },
+    "criteriaFilter": {
+      "find": "Cari penapis",
+      "findPlaceholder": "Cari penapis, contohnya Cawangan",
+      "findNone": "Tiada penapis sepadan dengan “{query}”.",
+      "tagsLabel": "Penapis yang digunakan",
+      "tag": "{field}: {value}",
+      "tagMany": "{field}: {count} dipilih",
+      "remove": "Buang {filter}",
+      "clearAll": "Kosongkan Semua",
+      "chosen": "{count} dipilih",
+      "noneChosen": "Tiada dipilih",
+      "any": "Mana-mana",
+      "selectedCount": "{count} dipilih",
+      "allSelected": "Semua dipilih",
+      "search": "Cari…",
+      "noResults": "Tiada padanan",
+      "selectAll": "Pilih semua",
+      "deselectAll": "Nyahpilih semua"
+    },
+    "pagedSearch": {
+      "range": "{from, number} hingga {to, number} daripada {total, number}",
+      "rangeCapped": "{from, number} hingga {to, number} daripada {total, number}+",
+      "loading": "Memuatkan…",
+      "none": "Tiada apa-apa untuk dipaparkan",
+      "failed": "Senarai tidak dapat dimuatkan.",
+      "retry": "Cuba lagi",
+      "previous": "Sebelumnya",
+      "next": "Seterusnya"
+    },
+    "employeePicker": {
+      "chooseTitle": "Pilih pekerja",
+      "search": "Cari pekerja",
+      "searchPlaceholder": "Nama atau ID Pekerja",
+      "addAll": "Pilih semua yang sepadan",
+      "addAllFailed": "Pekerja ini tidak dapat ditambah. Cuba lagi.",
+      "noMatch": "Tiada pekerja sepadan dengan “{query}”.",
+      "nobody": "Tiada pekerja untuk dipilih.",
+      "selectedTitle": "Pekerja dipilih",
+      "selectedCount": "{count, number} pekerja",
+      "searchSelected": "Cari dalam pekerja dipilih",
+      "clear": "Kosongkan Semua",
+      "pasted": "Ditampal",
+      "remove": "Buang {name}",
+      "nobodySelected": "Belum ada sesiapa dipilih.",
+      "paste": "Atau tampal ID Pekerja",
+      "pasteHelp": "Untuk senarai yang anda sudah ada. Pisahkan ID Pekerja dengan ruang, koma atau baris baharu, contohnya EMP-0008, EMP-0012.",
+      "pasteReading": "Membaca senarai yang ditampal…",
+      "pasteFailed": "Senarai yang ditampal tidak dapat dibaca.",
+      "pasteUnmatched": "Tidak dikenali, jadi ini tidak akan sepadan dengan sesiapa: {list}",
+      "pasteRead": "{count, number} pekerja ditemui dalam senarai yang ditampal."
     }
   },
   "kb": {

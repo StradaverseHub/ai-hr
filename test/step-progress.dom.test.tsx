@@ -1,0 +1,77 @@
+/** 864b2f2d / ae9af453: the step bar of a full-page flow (components/ui/step-progress.tsx), and the wide drawer. */
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
+import messages from '../messages/en.json';
+import { Drawer } from '../components/ui/drawer';
+import { StepProgress } from '../components/ui/step-progress';
+
+const steps = [
+  { key: 'type', label: 'Leave type', summary: 'Annual Leave' },
+  { key: 'who', label: 'Employees' },
+  { key: 'what', label: 'Details' },
+  { key: 'review', label: 'Review' },
+];
+const bar = (props: Partial<Parameters<typeof StepProgress>[0]> = {}) => {
+  const onSelect = vi.fn();
+  const ui = (p: typeof props) => (
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <StepProgress steps={steps} current="who" finished={['type']} onSelect={onSelect} ariaLabel="Adjustment steps" {...p} />
+    </NextIntlClientProvider>
+  );
+  const view = render(ui(props));
+  return { onSelect, again: (p: typeof props) => view.rerender(ui({ ...props, ...p })) };
+};
+const states = () => screen.getAllByRole('listitem').map((li) => li.getAttribute('data-state'));
+
+describe('step bar', () => {
+  it('says which step is finished, current and coming, in words as well as colour', () => {
+    bar();
+    expect(states()).toEqual(['finished', 'current', 'upcoming', 'upcoming']);
+    const nav = screen.getByRole('navigation', { name: 'Adjustment steps' });
+    const [first, second, third] = within(nav).getAllByRole('button');
+    expect(first).toHaveAccessibleName('Leave type: Finished, Annual Leave');
+    expect(second).toHaveAccessibleName('Employees: You are here');
+    expect(second).toHaveAttribute('aria-current', 'step');
+    expect(third).toHaveAccessibleName('Details: Not started');
+    expect(screen.getAllByRole('button').filter((b) => b.hasAttribute('aria-current'))).toHaveLength(1);
+  });
+
+  it('opens a finished step and never a coming one', async () => {
+    const user = userEvent.setup();
+    const { onSelect } = bar();
+    await user.click(screen.getByRole('button', { name: /^Leave type/ }));
+    expect(onSelect).toHaveBeenLastCalledWith('type');
+    expect(screen.getByRole('button', { name: /^Details/ })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /^Details/ }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens a coming step too when the screen allows it', async () => {
+    const user = userEvent.setup();
+    const { onSelect } = bar({ allowUpcoming: true });
+    await user.click(screen.getByRole('button', { name: /^Review/ }));
+    expect(onSelect).toHaveBeenLastCalledWith('review');
+  });
+
+  it('ticks what the screen says is finished, not what comes before the current step', () => {
+    const { again } = bar({ current: 'review', finished: ['type', 'what'] });
+    expect(states()).toEqual(['finished', 'upcoming', 'finished', 'current']);
+    again({ finished: ['type'] });
+    expect(states(), 'a step can lose its tick').toEqual(['finished', 'upcoming', 'upcoming', 'current']);
+  });
+});
+
+it('a wide drawer is two thirds of the window from lg up and full width below', () => {
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Drawer open onOpenChange={() => {}} title="Adjustment" width="wide">
+        <p>Rows</p>
+      </Drawer>
+    </NextIntlClientProvider>,
+  );
+  const classes = screen.getByRole('dialog', { name: 'Adjustment' }).className.split(/\s+/);
+  expect(classes).toContain('lg:w-2/3');
+  expect(classes).toContain('w-full');
+});

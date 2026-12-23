@@ -19101,6 +19101,64 @@
     },
     "drawer": {
       "close": "关闭"
+    },
+    "stepProgress": {
+      "current": "当前步骤",
+      "finished": "已完成",
+      "next": "下一步",
+      "upcoming": "未开始",
+      "position": "第 {step} 步，共 {total} 步：{label}"
+    },
+    "criteriaFilter": {
+      "find": "查找筛选条件",
+      "findPlaceholder": "查找筛选条件，例如分行",
+      "findNone": "没有筛选条件符合“{query}”。",
+      "tagsLabel": "使用中的筛选条件",
+      "tag": "{field}：{value}",
+      "tagMany": "{field}：已选择 {count} 个",
+      "remove": "移除 {filter}",
+      "clearAll": "全部清除",
+      "chosen": "已选择 {count} 个",
+      "noneChosen": "未选择",
+      "any": "任何",
+      "selectedCount": "已选择 {count} 个",
+      "allSelected": "已全选",
+      "search": "搜索…",
+      "noResults": "无匹配项",
+      "selectAll": "全选",
+      "deselectAll": "取消全选"
+    },
+    "pagedSearch": {
+      "range": "第 {from, number} 至 {to, number} 项，共 {total, number} 项",
+      "rangeCapped": "第 {from, number} 至 {to, number} 项，共 {total, number}+ 项",
+      "loading": "加载中…",
+      "none": "没有可显示的内容",
+      "failed": "无法加载列表。",
+      "retry": "重试",
+      "previous": "上一页",
+      "next": "下一页"
+    },
+    "employeePicker": {
+      "chooseTitle": "选择员工",
+      "search": "搜索员工",
+      "searchPlaceholder": "姓名或员工编号",
+      "addAll": "选择所有符合的员工",
+      "addAllFailed": "无法添加这些员工。请重试。",
+      "noMatch": "没有员工符合“{query}”。",
+      "nobody": "没有可选择的员工。",
+      "selectedTitle": "已选员工",
+      "selectedCount": "{count, number} 名员工",
+      "searchSelected": "在已选员工中搜索",
+      "clear": "全部清除",
+      "pasted": "已粘贴",
+      "remove": "移除 {name}",
+      "nobodySelected": "尚未选择任何人。",
+      "paste": "或粘贴员工编号",
+      "pasteHelp": "适用于您已有的名单。员工编号之间以空格、逗号或换行分隔，例如 EMP-0008, EMP-0012。",
+      "pasteReading": "正在读取粘贴的名单…",
+      "pasteFailed": "无法读取粘贴的名单。",
+      "pasteUnmatched": "无法识别，因此以下内容不会匹配到任何人：{list}",
+      "pasteRead": "在粘贴的名单中找到 {count, number} 名员工。"
     }
   },
   "kb": {

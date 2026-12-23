@@ -19101,6 +19101,64 @@
     },
     "drawer": {
       "close": "Close"
+    },
+    "stepProgress": {
+      "current": "You are here",
+      "finished": "Finished",
+      "next": "Next",
+      "upcoming": "Not started",
+      "position": "Step {step} of {total}: {label}"
+    },
+    "criteriaFilter": {
+      "find": "Find a filter",
+      "findPlaceholder": "Find a filter, for example Branch",
+      "findNone": "No filter matches “{query}”.",
+      "tagsLabel": "Filters in use",
+      "tag": "{field}: {value}",
+      "tagMany": "{field}: {count} chosen",
+      "remove": "Remove {filter}",
+      "clearAll": "Clear All",
+      "chosen": "{count} chosen",
+      "noneChosen": "None chosen",
+      "any": "Any",
+      "selectedCount": "{count} selected",
+      "allSelected": "All selected",
+      "search": "Search…",
+      "noResults": "No matches",
+      "selectAll": "Select all",
+      "deselectAll": "Deselect all"
+    },
+    "pagedSearch": {
+      "range": "{from, number} to {to, number} of {total, number}",
+      "rangeCapped": "{from, number} to {to, number} of {total, number}+",
+      "loading": "Loading…",
+      "none": "Nothing to show",
+      "failed": "The list could not be loaded.",
+      "retry": "Try again",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "employeePicker": {
+      "chooseTitle": "Choose employees",
+      "search": "Search employees",
+      "searchPlaceholder": "Name or Employee ID",
+      "addAll": "Select all matching",
+      "addAllFailed": "These employees could not be added. Try again.",
+      "noMatch": "No employee matches “{query}”.",
+      "nobody": "There are no employees to choose.",
+      "selectedTitle": "Selected employees",
+      "selectedCount": "{count, plural, one {# employee} other {# employees}}",
+      "searchSelected": "Search selected employees",
+      "clear": "Clear All",
+      "pasted": "Pasted",
+      "remove": "Remove {name}",
+      "nobodySelected": "Nobody is selected yet.",
+      "paste": "Or paste Employee IDs",
+      "pasteHelp": "For a list you already have. Separate the Employee IDs with spaces, commas or new lines, for example EMP-0008, EMP-0012.",
+      "pasteReading": "Reading the pasted list…",
+      "pasteFailed": "The pasted list could not be read.",
+      "pasteUnmatched": "Not recognised, so these will match nobody: {list}",
+      "pasteRead": "{count, plural, one {# employee} other {# employees}} found in the pasted list."
     }
   },
   "kb": {

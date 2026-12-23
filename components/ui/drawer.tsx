@@ -47,6 +47,8 @@ const WIDTHS = {
   default: 'lg:w-[clamp(36rem,40vw,48rem)]',
   /** Full screen below `lg`; a reading-width sheet from `lg` up. */
   narrow: 'lg:w-[28rem]',
+  /** Full screen below `lg`; two thirds of the window from `lg` up, for a table (864b2f2d, ae9af453). */
+  wide: 'lg:w-2/3',
 } as const;
 
 export type DrawerWidth = keyof typeof WIDTHS;

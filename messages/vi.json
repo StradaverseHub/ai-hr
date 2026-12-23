@@ -19101,6 +19101,64 @@
     },
     "drawer": {
       "close": "Đóng"
+    },
+    "stepProgress": {
+      "current": "Bạn đang ở đây",
+      "finished": "Đã xong",
+      "next": "Tiếp theo",
+      "upcoming": "Chưa bắt đầu",
+      "position": "Bước {step} trên {total}: {label}"
+    },
+    "criteriaFilter": {
+      "find": "Tìm bộ lọc",
+      "findPlaceholder": "Tìm bộ lọc, ví dụ Chi nhánh",
+      "findNone": "Không có bộ lọc nào khớp với “{query}”.",
+      "tagsLabel": "Bộ lọc đang dùng",
+      "tag": "{field}: {value}",
+      "tagMany": "{field}: đã chọn {count}",
+      "remove": "Xóa {filter}",
+      "clearAll": "Xóa tất cả",
+      "chosen": "Đã chọn {count}",
+      "noneChosen": "Chưa chọn",
+      "any": "Bất kỳ",
+      "selectedCount": "Đã chọn {count}",
+      "allSelected": "Đã chọn tất cả",
+      "search": "Tìm kiếm…",
+      "noResults": "Không có kết quả",
+      "selectAll": "Chọn tất cả",
+      "deselectAll": "Bỏ chọn tất cả"
+    },
+    "pagedSearch": {
+      "range": "{from, number} đến {to, number} trên {total, number}",
+      "rangeCapped": "{from, number} đến {to, number} trên {total, number}+",
+      "loading": "Đang tải…",
+      "none": "Không có gì để hiển thị",
+      "failed": "Không tải được danh sách.",
+      "retry": "Thử lại",
+      "previous": "Trước",
+      "next": "Tiếp"
+    },
+    "employeePicker": {
+      "chooseTitle": "Chọn nhân viên",
+      "search": "Tìm nhân viên",
+      "searchPlaceholder": "Tên hoặc Mã nhân viên",
+      "addAll": "Chọn tất cả kết quả khớp",
+      "addAllFailed": "Không thêm được các nhân viên này. Hãy thử lại.",
+      "noMatch": "Không có nhân viên nào khớp với “{query}”.",
+      "nobody": "Không có nhân viên nào để chọn.",
+      "selectedTitle": "Nhân viên đã chọn",
+      "selectedCount": "{count, number} nhân viên",
+      "searchSelected": "Tìm trong nhân viên đã chọn",
+      "clear": "Xóa tất cả",
+      "pasted": "Đã dán",
+      "remove": "Xóa {name}",
+      "nobodySelected": "Chưa chọn ai.",
+      "paste": "Hoặc dán Mã nhân viên",
+      "pasteHelp": "Dành cho danh sách bạn đã có. Phân tách các Mã nhân viên bằng dấu cách, dấu phẩy hoặc dòng mới, ví dụ EMP-0008, EMP-0012.",
+      "pasteReading": "Đang đọc danh sách đã dán…",
+      "pasteFailed": "Không đọc được danh sách đã dán.",
+      "pasteUnmatched": "Không nhận ra, nên những mục này sẽ không khớp với ai: {list}",
+      "pasteRead": "Tìm thấy {count, number} nhân viên trong danh sách đã dán."
     }
   },
   "kb": {
