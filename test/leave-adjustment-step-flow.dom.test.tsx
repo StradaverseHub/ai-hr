@@ -439,6 +439,7 @@ describe('Pick Individually', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(F.problem.pasteReading);
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(F.problem.pasteUnmatched));
     expect(form()).toHaveTextContent('EMP-999');
+    await within(matched()).findByText('1 employee chosen.');
     await next(user);
     expect(states()[1]).toBe('current');
     await user.clear(form().querySelector('textarea[name="employmentIdsRaw"]')!);
@@ -545,6 +546,24 @@ describe('Apply adjustment', () => {
     expect(toast.success).toHaveBeenCalledWith('Adjusted 7 of 7');
     expect(router.push).not.toHaveBeenCalled();
     expect(window.confirm).not.toHaveBeenCalled();
+  });
+
+  it('is not the Next button turned into another: pressing Next never applies, however fast', async () => {
+    // A browser decides what a press does after React has drawn the next step. While the two were one button, Next on step 3
+    // became a submit button under the press and applied the adjustment before the review was seen.
+    const user = mount();
+    await toDetails(user);
+    await user.type(field('days'), '2');
+    await user.type(field('reason'), 'Festive goodwill');
+    const pressed = actionRow().getByRole('button', { name: L.adjustmentsNext });
+    await user.click(pressed);
+    await waitFor(() => expect(apply()).toBeEnabled());
+    expect(pressed.isConnected).toBe(false);
+    // The second press of a double click on Next lands here.
+    fireEvent.click(apply(), { detail: 2 });
+    expect(actions.apply).not.toHaveBeenCalled();
+    await user.click(apply());
+    expect(actions.apply).toHaveBeenCalledTimes(1);
   });
 
   it('pressed twice, applies once', async () => {

@@ -399,7 +399,11 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     await still('today again', () => form.locator('input[name="effectiveOn"]').fill(today));
     await still('a reason', () => form.locator('input[name="reason"]').fill(reason));
     await shot(page, `16-details-${device}`, true);
-    await onwards('review');
+    // A double click: the second press lands where Apply adjustment now stands, and must not apply anything (asserted below).
+    await still('next, pressed twice, to review', async () => {
+      await next.dblclick();
+      await form.locator('[data-step="review"][data-state="current"]').waitFor();
+    }, STEPS);
 
     const balances = page.getByTestId('adjustment-balances');
     await balances.getByText('Fictional Person 22').first().waitFor();
@@ -411,6 +415,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     await shot(page, `17-review-${device}`, true);
     checks[`sideways ${device}`] = await sideways(page);
     expect(await batchOf(reason), 'nothing before Apply').toBeUndefined();
+    expect(new URL(page.url()).pathname, 'still on the form').toBe(ADJUSTMENTS_NEW_HREF);
     await form.getByRole('button', { name: L.adjustmentsSubmit, exact: true }).click();
     await page.waitForURL((url) => url.pathname === ADJUSTMENTS_HREF);
     await page.locator('tr[data-adjustment]').first().getByText(reason).waitFor();

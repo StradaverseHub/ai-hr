@@ -39,6 +39,7 @@ import { countOrgCriteriaTargets, resolveOrgCriteriaTargets, type OrgCriteria } 
 import { isReplacementLeaveType } from './ess-view';
 import { leaveCreditRegisterLive } from './leave-credit-live';
 import { lockLeaveDependenciesTx, lockLeaveDependencyReadConfigurationTx } from './leave-dependency-lock';
+import { SELECTION_UUID } from './employee-selection';
 import { hiddenFromReversalTx } from './leave-reversal-scope';
 
 export class LeaveAdjustmentError extends Error {
@@ -495,7 +496,8 @@ export async function previewLeaveAdjustmentBatch(
       })
       .from(employment)
       .innerJoin(person, eq(person.id, employment.personId))
-      .where(inArray(employment.id, asked));
+      // A pasted reference nobody has arrives as typed: it is not found, below, rather than an error.
+      .where(inArray(employment.id, asked.filter((id) => SELECTION_UUID.test(id))));
 
     // INDIVIDUAL mode only — see the header for why these two are silent in criteria mode.
     if (p.targetMode === 'individual') {

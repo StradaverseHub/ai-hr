@@ -117,6 +117,10 @@ describe('18103ba4 · the issues, and which mode each belongs to', () => {
     });
     expect(got.employees).toBe(1);
     expect(got.issues).toEqual([{ kind: 'not_found', count: 1 }]);
+    // 864b2f2d — a pasted Employee ID nobody has arrives as typed. It failed the whole count ("invalid input syntax for type
+    // uuid"); it is one more reference that was not recognised.
+    const typed = await preview({ leaveTypeIds: [t1], effectiveOn: '2026-06-01', targetMode: 'individual', employmentIds: [a, 'NOBODY-1', 'NOBODY-2'] });
+    expect(typed).toMatchObject({ employees: 1, targeted: 1, issues: [{ kind: 'not_found', count: 2 }] });
   });
 
   it('INDIVIDUAL: someone not employed on the effective date is flagged — and still adjusted', async () => {

@@ -400,7 +400,7 @@ export function AdjustmentForm({
                   ? t('adjustmentsMatchedPending')
                   : mode === 'criteria'
                     ? tForm.rich('matched', { count: preview.employees, date: formatDmy(effectiveOn), strong })
-                    : tForm.rich('picked', { count: pick.ids.length, strong })}
+                    : tForm.rich('picked', { count: pick.ids.length - pick.unmatched.length, strong })}
           </p>
           <Button type="button" variant="outline" size="sm" disabled={!askable} onClick={() => setViewing(true)}>
             {tForm('viewEmployees')}
@@ -532,12 +532,23 @@ export function AdjustmentForm({
               {t('adjustmentsBack')}
             </Button>
           ) : null}
+          {/* Next and Apply adjustment stand in the same place, and must be two buttons. One that turned from Next into
+              Apply adjustment while it was being pressed would send the form with that press, before anything was reviewed:
+              hence the keys. The second press of a double click on Next lands on Apply adjustment too, and does nothing. */}
           {step === 'review' ? (
-            <Button type="submit" aria-busy={applying} disabled={!canApply || leavingTo !== null}>
+            <Button
+              key="apply"
+              type="submit"
+              aria-busy={applying}
+              disabled={!canApply || leavingTo !== null}
+              onClick={(e) => {
+                if (e.detail > 1) e.preventDefault();
+              }}
+            >
               {t('adjustmentsSubmit')}
             </Button>
           ) : (
-            <Button type="button" onClick={() => void goTo(STEPS[at + 1])}>
+            <Button key="next" type="button" onClick={() => void goTo(STEPS[at + 1])}>
               {t('adjustmentsNext')}
             </Button>
           )}
