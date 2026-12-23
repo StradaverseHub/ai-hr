@@ -13,7 +13,7 @@
  * therefore no filter.
  */
 import { isCalendarDate } from './calendar-date';
-import { LEAVE_HISTORY_TABS, isLeaveHistoryTab, type LeaveHistoryTab } from './my-leave-history';
+import { LEAVE_HISTORY_TABS, isLeaveHistoryTab } from './my-leave-history';
 
 /** The Status choices, in order: every application, then each status. */
 export const LEAVE_LIST_STATUSES = ['all', ...LEAVE_HISTORY_TABS] as const;
