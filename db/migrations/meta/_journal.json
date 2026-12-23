@@ -9087,6 +9087,13 @@
       "when": 1795495010430,
       "tag": "10430_leave_stand_in_final_decision",
       "breakpoints": true
+    },
+    {
+      "idx": 13930,
+      "version": "7",
+      "when": 1795495010530,
+      "tag": "10530_leave_shared_group_description",
+      "breakpoints": true
     }
   ]
 }

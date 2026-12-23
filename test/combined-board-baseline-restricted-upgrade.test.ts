@@ -333,6 +333,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13820,version:'7',when:1795495010420,tag:'10420_leave_approver_turn_access',breakpoints:true},
  // 22 Dec 2026 (a stand-in's final leave decision and cancellations, 10430) — four functions (one granted to the application) and two restated 10420 readers. No policy, table, index, data or company/tenant key.
  {idx:13830,version:'7',when:1795495010430,tag:'10430_leave_stand_in_final_decision',breakpoints:true},
+ // 23 Dec 2026 (board 0fad018e, 10530) — leave_shared_group.description, nullable text: what a shared leave group is for. NULL on every existing group. No policy, grant, index or data.
+ {idx:13930,version:'7',when:1795495010530,tag:'10530_leave_shared_group_description',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

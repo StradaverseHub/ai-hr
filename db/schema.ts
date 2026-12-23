@@ -2511,6 +2511,9 @@ export const leaveSharedGroup = pgTable(
     id: id(),
     tenantId: tenantId(),
     name: text('name').notNull(),
+    // What the group is for, in HR's own words (0fad018e, migration 10530). NULL = none. Shown on the settings pages
+    // only, never on an employee screen; at most 500 characters, enforced by the service.
+    description: text('description'),
     // The shared annual allowance: the members' usage is summed across the leave year against this.
     totalLimitDays: numeric('total_limit_days', { precision: 6, scale: 2 }).notNull(),
     // The group's PER-APPLICATION day cap — "no single application may exceed N days, whichever member type

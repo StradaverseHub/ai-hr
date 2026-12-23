@@ -1,3 +1,16 @@
+# Leave: an optional description on a shared leave group (board 0fad018e), 23 December 2026
+
+Reserve `10530_leave_shared_group_description`, journal index `13930`, timestamp `1795495010530`, SQL SHA-256
+`bc89da90d37c5e41a01fb0d290339f4dd1028d94699e68c2f1f4296c02eb7141`. PROVISIONAL: the number was confirmed by the release
+coordinator (`10520_joiner_case_company_scope` is held by another branch, and 10440 to 10510 are claimed on the batch 28
+branch). Built on main `c57dac12c1`, whose journal ends at `10430_leave_stand_in_final_decision` (index `13830`). Every
+lower five-digit migration that ships must reach an installation before this one, since a lower number arriving after a
+higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner (the owner of `leave_shared_group`).
+
+Additive: one nullable column `leave_shared_group.description` (text), NULL on every existing group. No data script, grant,
+policy, constraint, function, trigger or index changes. This entry carries no deployment authority.
+
 # Leave: a stand-in gives the final decision and decides leave cancellations, 22 December 2026
 
 Reserve `10430_leave_stand_in_final_decision`, journal index `13830`, timestamp `1795495010430`, SQL SHA-256
