@@ -299,24 +299,26 @@ function OneTable({
         >
           <span className="truncate">{t('tableAdd')}</span>
         </button>
-        {/* A list that acts at once and goes back to its own name. Cancel undoes it like any other edit. It may be narrower than its
-            longest choice, or that choice would push the page wider than a phone. */}
-        <select
-          value=""
-          aria-label={t('tableCopyLabel', { table })}
-          onChange={(e) => {
-            const from = CONVERSION_DAY_TYPES.find((d) => d === e.target.value);
-            if (from) onChange(copiedRows(rowsOf(from)));
-          }}
-          className={cn(inputCls, 'min-w-0 max-w-72 flex-1')}
-        >
-          <option value="">{t('tableCopy')}</option>
-          {CONVERSION_DAY_TYPES.filter((d) => d !== day).map((d) => (
-            <option key={d} value={d}>
-              {text.days[d]}
-            </option>
-          ))}
-        </select>
+        {/* A list that acts at once and goes back to its own name. Cancel undoes it like any other edit. It may be narrower than its own
+            name, and Safari counts the part it cuts off as width of the page: the frame around it, with room for the focus ring, does not. */}
+        <span className="-m-1 flex min-w-0 max-w-74 flex-1 overflow-x-clip p-1">
+          <select
+            value=""
+            aria-label={t('tableCopyLabel', { table })}
+            onChange={(e) => {
+              const from = CONVERSION_DAY_TYPES.find((d) => d === e.target.value);
+              if (from) onChange(copiedRows(rowsOf(from)));
+            }}
+            className={cn(inputCls, 'min-w-0')}
+          >
+            <option value="">{t('tableCopy')}</option>
+            {CONVERSION_DAY_TYPES.filter((d) => d !== day).map((d) => (
+              <option key={d} value={d}>
+                {text.days[d]}
+              </option>
+            ))}
+          </select>
+        </span>
       </div>
     </section>
   );

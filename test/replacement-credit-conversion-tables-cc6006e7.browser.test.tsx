@@ -96,6 +96,21 @@ function outsideItsCell(root: HTMLElement): string[] {
   return out;
 }
 
+/** What makes the page scroll sideways, by name: the innermost elements without which it is less wide. */
+function widerThanThePage(main: HTMLElement): string[] {
+  const full = main.scrollWidth;
+  if (full <= main.clientWidth) return [];
+  const guilty = [...main.querySelectorAll<HTMLElement>('*')].filter((el) => {
+    const was = el.style.display;
+    el.style.display = 'none';
+    const narrower = main.scrollWidth < full;
+    el.style.display = was;
+    return narrower;
+  });
+  const innermost = guilty.filter((el) => !guilty.some((other) => other !== el && el.contains(other)));
+  return [`${full} px in ${main.clientWidth}`, ...innermost.map((el) => `${el.tagName} ${el.getAttribute('aria-label') ?? el.textContent}`)];
+}
+
 /** Where everything of the other tables, and the head and the foot of this one, stands. */
 const places = (except?: ConversionDayType) =>
   CONVERSION_DAY_TYPES.flatMap((day) => {
@@ -120,10 +135,7 @@ describe('the conversion tables on a phone', () => {
     type(box('holiday', 'hours', 1), '99');
     type(box('off_day', 'days', 0), '0.125');
     expect(outsideItsCell(main)).toEqual([]);
-    // What is wider than the page, by name, and not only that something is.
-    const edge = main.getBoundingClientRect().right - 16;
-    expect([...main.querySelectorAll<HTMLElement>('p, h3, input, button, select, label')].filter((el) => el.getBoundingClientRect().right > edge + 0.5).map((el) => `${el.tagName} ${el.getAttribute('aria-label') ?? el.textContent}`)).toEqual([]);
-    expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
+    expect(widerThanThePage(main)).toEqual([]);
     for (const row of screen.getAllByTestId('conversion-row')) expect(round(row.getBoundingClientRect().height), 'every row is as tall as the others').toBe(ROW);
   });
 
@@ -131,6 +143,9 @@ describe('the conversion tables on a phone', () => {
     const main = await mount(375, 'ta');
     for (const col of main.querySelectorAll<HTMLElement>('col:first-child')) col.style.width = '60px';
     expect(outsideItsCell(main).length).toBeGreaterThan(0);
+    expect(widerThanThePage(main)).toEqual([]);
+    main.querySelector('p')!.style.minWidth = '420px';
+    expect(widerThanThePage(main), 'and names what makes the page wider than the screen').toEqual([expect.stringContaining(' px in 375'), `P ${ta.admin.replacementCreditConfig.conversionUses}`]);
   });
 });
 
