@@ -26,6 +26,7 @@ import {
   Timer,
   ShieldCheck,
   Smartphone,
+  Cable,
   Target,
   UserRound,
   UserRoundPlus,
@@ -79,6 +80,8 @@ export const isCollapsible = (r: Row): r is CollapsibleGroupItem => 'collapsible
 // performance partner shares the administration rail but is redirected away from these.
 // Provider setup is tenant-wide: its page reads the configuration only for a group-wide administrator.
 export const AI_PROVIDER_HREF = '/control-tower/agents/provider';
+/** Board 4972accf — Settings › API Builder. Offered by "View API actions" (shell-resolver apiBuilderAccess), not a role. */
+export const API_BUILDER_HREF = '/admin/settings/api-builder';
 export const isAiAdministrationHref = (href: string) => href === '/admin/ai' || href === '/control-tower' || href.startsWith('/control-tower/');
 export type Group = {
   labelKey?: string; adminOnly?: boolean; managerUp?: boolean; items: Row[];
@@ -337,6 +340,10 @@ const SYSTEM_SETTINGS_NODE: CollapsibleGroupItem = {
     { href: '/admin/settings/login', labelKey: 'loginPresentation', icon: Settings2, adminOnly: true, loginPresentationOnly: true },
     { href: '/admin/settings/email', labelKey: 'identityEmail', icon: Mail, identityEmailOnly: true },
     { href: '/admin/settings/email-templates', labelKey: 'emailTemplates', icon: Mail, adminOnly: true },
+    // Board 4972accf — API Builder: sends employee data to another system after a second person approves. Offered to
+    // whoever holds "View API actions" in any company (an administrator or not; nobody at installation); the pages and
+    // every write check the permission again. Not adminOnly: the resolver decides it by API_BUILDER_HREF.
+    { href: '/admin/settings/api-builder', labelKey: 'apiBuilder', icon: Cable },
     // 3f44a539 / 4a8a4fff — existing destinations, relocated from the flat Administration menu.
     // Explicit child admin gates preserve their previous group-level audience: the installation email
     // operator can open this node, but may still see only the identityEmailOnly child above.

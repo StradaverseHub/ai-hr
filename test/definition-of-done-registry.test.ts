@@ -96,7 +96,7 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // page:/payroll/setup/transaction-submission and page:/payroll/transaction-submission (semantic, corpus; both guide gaps are closed
 // by admin-payroll-statutory). HR's review list was exempt while a named reviewer opened it; every payroll administrator does now:
 // 379/368/237/4/362.
-const CEILING={entries:379,semantic:368,guide:237,readiness:4,corpus:362} as const;
+const CEILING={entries:379,semantic:368,guide:236,readiness:4,corpus:362} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){
@@ -188,10 +188,14 @@ describe('private by design: no AI semantic surface',()=>{
  const names=(path:string)=>new RegExp('(?<![A-Za-z0-9/_-])'+path.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z0-9/_-])');
  it('keeps the private case pages linkable with explicit read boundaries',()=>{
   const casePages=['/admin/privacy/case-handlers','/cases','/me/cases','/me/cases/new'];
-  expect(pages.sort()).toEqual(casePages);
+  // Board 4972accf: API Builder holds integration settings and sign-in secrets; the assistant gets no read and no action.
+  const apiBuilderPages=['/admin/settings/api-builder','/admin/settings/api-builder/connections','/admin/settings/api-builder/connections/new',
+   '/admin/settings/api-builder/new','/admin/settings/api-builder/runs'];
+  expect([...pages].sort()).toEqual([...casePages,...apiBuilderPages].sort());
   const linkable=new Set(LINKABLE_PAGES.map(([path])=>path));
   for(const page of pages)expect(linkable.has(page),page).toBe(true);
   for(const page of casePages)expect(PRIVATE_BY_DESIGN[page]).toMatch(/^ADR-0173: /);
+  for(const page of apiBuilderPages)expect(PRIVATE_BY_DESIGN[page]).toMatch(/^API Builder \(board 4972accf\): /);
  });
  it('gives none of them a semantic entity, a declared action or a read',()=>{
   const entityPages=new Set(terasEntities().map(entity=>entity.page));

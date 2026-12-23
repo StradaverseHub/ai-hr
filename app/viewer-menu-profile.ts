@@ -78,7 +78,7 @@ export function viewerMenuProfile(session: SessionContext, version: Promise<stri
   return keyed('menu', session, '', version, async () => {
     let degraded = false;
     const [shellAccess, rewardDestinations, lifecycleNavigation, offboardingPostingsAccess] = await Promise.all([
-      readShellNavigationAccess(session, !isAdmin(session), isAdmin(session), isModuleEnabledOrFalse(session, 'support_tickets'), payrollSubmissionHint),
+      readShellNavigationAccess(session, !isAdmin(session), isAdmin(session), isModuleEnabledOrFalse(session, 'support_tickets'), payrollSubmissionHint, true),
       rewardsEnabled
         ? import('@/packs/rewards/service').then(({ rewardMenuDestinations }) => rewardMenuDestinations(session)).catch(() => { degraded = true; return []; })
         : Promise.resolve([]),

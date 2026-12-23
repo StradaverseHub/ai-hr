@@ -1,3 +1,28 @@
+# API Builder stage 1: connections, API actions, approval and Run now (board 4972accf), 23 December 2026
+
+Reserve `10600_api_builder`, journal index `14000`, timestamp `1795495010600`, SQL SHA-256
+`335e9a3fa3aba7f889e2b2c71882baffdff5097e61576d8b0e096f889c36e202`. PROVISIONAL: chosen by the builder on 23 December
+2026 above every number the open pull requests then claimed (highest `10570`) and main's journal (ends at
+`10510_ai_own_team_saved_asks`, index `13910`); the release coordinator confirms it at integration. Five-digit numbering.
+Every lower five-digit migration that ships must reach an installation before this one, since a lower number arriving
+after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
+
+Additive. Three company-scope permissions (`integration.api_view`, `integration.api_manage`, `integration.api_approve`)
+held by nobody: no grant row is written, and `app.access_install_defaults` is restated (its predecessor body is md5
+checked) so a customer whose access is set up later does not give them to its System Administrators either. Eight new
+tables, `api_connection`, `api_connection_version`, `api_connection_secret`, `api_action`, `api_action_version`,
+`api_approval`, `api_run` and `api_run_batch`, each with row security and explicit grants: a person reaches a row only
+with the permission in every company it lists, through `app.api_builder_company_ids(text)` (one InitPlan per statement);
+versions are insert-only; the application has no privilege on `api_connection_secret` and reaches it only through three
+SECURITY DEFINER functions. `api_approval` refuses a decision by its requester or by the version's author in a CHECK.
+Company-list guards on the new tables, a BEFORE DELETE guard on `company` that refuses deleting a company an API
+Builder connection or action still lists, `app.api_builder_company_in_use(uuid)`, the person-only agent guard on every
+new table, and the `api_delivery_run` background job kind (served by the new `integration` worker lane of
+`core/bulk-job-lanes.ts`). No existing row changes and no backfill;
+no data script. The import worker is upgraded in the same release (the new lane). This entry carries no deployment
+authority.
+
 # Payroll: Transaction Submission check before transfer (board 6e7d2d2f, plan revision 2, stage 2), 22 December 2026
 
 Reserve `10490_payroll_txn_submission_transfer_check`, journal index `13890`, timestamp `1795495010490`, SQL SHA-256

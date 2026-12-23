@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
@@ -200,5 +201,22 @@ describe('headers', () => {
   });
   it('a header given twice is refused', async () => {
     expect(await refusal(client().send({ url: url(), method: 'POST', headers: [['X-A', '1'], ['x-a', '2']], body: '{}' }))).toBe('header_refused');
+  });
+});
+
+/** Drift guard: API Builder reaches the network only through lib/outbound/egress.ts (address checks, pinned address,
+ * no redirects, size and time caps). No other API Builder source opens a socket, resolves a name or calls fetch. */
+describe('API Builder sends only through the egress client', () => {
+  const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
+    entry.isDirectory() ? files(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : []);
+  const NETWORK = /from\s+['"](?:node:)?(?:https?|http2|tls|net|dns|undici)['"]|require\(\s*['"](?:node:)?(?:https?|http2|tls|net|dns|undici)['"]|\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b/;
+  it('finds the network only in lib/outbound/egress.ts', () => {
+    const sources = ['core/api-builder', 'lib/outbound', 'app/admin/settings/api-builder'].flatMap(files);
+    expect(sources.length).toBeGreaterThan(20);
+    expect(sources.filter(file => NETWORK.test(readFileSync(file, 'utf8')))).toEqual(['lib/outbound/egress.ts']);
+  });
+  it('the guard sees a direct call', () => {
+    for (const source of ["import https from 'node:https';", "import { lookup } from 'dns';", 'await fetch(url);', "const net = require('node:net');"])
+      expect(NETWORK.test(source), source).toBe(true);
   });
 });

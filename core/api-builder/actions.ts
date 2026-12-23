@@ -31,7 +31,7 @@ export type ActionApproval = {
 };
 export type ActionSummary = {
   id: string; name: string; companyIds: string[]; currentVersion: ActionVersion; approvedVersionId: string | null;
-  approvedConnectionVersionId: string | null; pending: boolean; updatedAt: Date; connectionName: string;
+  approvedConnectionVersionId: string | null; pending: boolean; updatedAt: Date; connectionName: string; pausedAt: Date | null;
 };
 export type ActionDetail = ActionSummary & {
   versions: ActionVersion[]; approvals: ActionApproval[]; abilities: ApiBuilderAbilities;
@@ -198,19 +198,34 @@ export async function deleteAction(ctx: SessionContext, id: string): Promise<voi
   });
 }
 
+/** Pause stops Run now (and, from stage 2, the schedule) without touching the approval; Resume lifts it. A run already
+ * started finishes. Both are recorded. */
+export async function setActionPaused(ctx: SessionContext, id: string, paused: boolean): Promise<void> {
+  await withTenant(ctx, async tx => {
+    const [row] = await tx.execute<{ company_ids: string[]; deleted_at: Date | null; paused_at: Date | null }>(sql`
+      select company_ids, deleted_at, paused_at from api_action where id = ${id}::uuid for update`);
+    if (!row || row.deleted_at) throw new ApiBuilderError('not_found');
+    await assertApiPermissionTx(tx, ctx, 'integration.api_manage', row.company_ids);
+    if (Boolean(row.paused_at) === paused) return;
+    await tx.execute(sql`update api_action set paused_at = ${paused ? sql`now()` : sql`null`}, updated_at = now() where id = ${id}::uuid`);
+    await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'api-action', aggregateId: id, eventType: paused ? 'api-action.paused' : 'api-action.resumed', actor: actorOf(ctx), payload: {} });
+  });
+}
+
 const LIST_LIMIT = 200;
 
 export async function listActions(ctx: SessionContext): Promise<ActionSummary[]> {
   return withTenant(ctx, async tx => {
     const rows = await tx.execute<{ id: string; name: string; company_ids: string[]; approved_version_id: string | null; approved_connection_version_id: string | null;
-      updated_at: Date | string; pending: boolean; connection_name: string; v: VersionRow }>(sql`
-      select a.id, a.name, a.company_ids, a.approved_version_id, a.approved_connection_version_id, a.updated_at, c.name as connection_name,
+      updated_at: Date | string; paused_at: Date | string | null; pending: boolean; connection_name: string; v: VersionRow }>(sql`
+      select a.id, a.name, a.company_ids, a.approved_version_id, a.approved_connection_version_id, a.updated_at, a.paused_at, c.name as connection_name,
         exists (select from api_approval p where p.action_id = a.id and p.outcome = 'pending') as pending, to_jsonb(v) as v
       from api_action a join api_action_version v on v.id = a.current_version_id join api_connection c on c.id = v.connection_id
       where a.deleted_at is null order by a.updated_at desc, a.id desc limit ${LIST_LIMIT}`);
     return Array.from(rows).map(row => ({
       id: row.id, name: row.name, companyIds: row.company_ids, currentVersion: actionVersionOf(row.v), approvedVersionId: row.approved_version_id,
       approvedConnectionVersionId: row.approved_connection_version_id, pending: row.pending, updatedAt: new Date(row.updated_at), connectionName: row.connection_name,
+      pausedAt: row.paused_at === null ? null : new Date(row.paused_at),
     }));
   }, { readOnlySnapshot: true });
 }
@@ -228,18 +243,22 @@ export const approvalOf = (row: ApprovalRow): ActionApproval => ({
 export async function readAction(ctx: SessionContext, id: string): Promise<ActionDetail> {
   const detail = await withTenant(ctx, async tx => {
     const [row] = await tx.execute<{ id: string; name: string; company_ids: string[]; current_version_id: string; approved_version_id: string | null;
-      approved_connection_version_id: string | null; updated_at: Date | string; deleted_at: Date | null; connection_name: string }>(sql`
-      select a.id, a.name, a.company_ids, a.current_version_id, a.approved_version_id, a.approved_connection_version_id, a.updated_at, a.deleted_at, c.name as connection_name
+      approved_connection_version_id: string | null; updated_at: Date | string; paused_at: Date | string | null; deleted_at: Date | null; connection_name: string }>(sql`
+      select a.id, a.name, a.company_ids, a.current_version_id, a.approved_version_id, a.approved_connection_version_id, a.updated_at, a.paused_at, a.deleted_at, c.name as connection_name
       from api_action a join api_action_version v on v.id = a.current_version_id join api_connection c on c.id = v.connection_id where a.id = ${id}::uuid`);
     if (!row || row.deleted_at) throw new ApiBuilderError('not_found');
-    const versions = Array.from(await tx.execute<VersionRow>(sql`select * from api_action_version where action_id = ${id}::uuid order by version_no desc limit 50`)).map(actionVersionOf);
+    const versions = Array.from(await tx.execute<VersionRow>(sql`
+      select * from api_action_version where action_id = ${id}::uuid
+        and (version_no > (select max(version_no) - 50 from api_action_version where action_id = ${id}::uuid) or id = ${row.approved_version_id}::uuid)
+      order by version_no desc`)).map(actionVersionOf);
     const approvals = Array.from(await tx.execute<ApprovalRow>(sql`select * from api_approval where action_id = ${id}::uuid order by requested_at desc, id desc limit 50`)).map(approvalOf);
     const current = versions.find(version => version.id === row.current_version_id);
     if (!current) throw new ApiBuilderError('not_found');
     return {
       id: row.id, name: row.name, companyIds: row.company_ids, currentVersion: current, approvedVersionId: row.approved_version_id,
       approvedConnectionVersionId: row.approved_connection_version_id, pending: approvals.some(approval => approval.outcome === 'pending'),
-      updatedAt: new Date(row.updated_at), connectionName: row.connection_name, versions, approvals, abilities: await apiBuilderAbilitiesTx(tx, row.company_ids),
+      updatedAt: new Date(row.updated_at), connectionName: row.connection_name, pausedAt: row.paused_at === null ? null : new Date(row.paused_at),
+      versions, approvals, abilities: await apiBuilderAbilitiesTx(tx, row.company_ids),
     };
   }, { readOnlySnapshot: true });
   const unreadableFields = await unreadableApiFields(ctx, detail.currentVersion.companyIds, detail.currentVersion.fields, todayInKualaLumpur());

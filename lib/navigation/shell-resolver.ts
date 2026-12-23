@@ -4,7 +4,7 @@ import { navigationPlacement } from '@/lib/navigation-workspaces';
 import { isSecurityDestination, securityDestinationAllowed } from '@/lib/security-center-navigation';
 import { V9_AUTOMATION_NAVIGATION, V9_NAVIGATION, V9_SHARED_NAVIGATION, type V9NavigationPermissions } from '@/lib/lifecycle-v9-navigation';
 import {
-  ADDITIONAL_ROWS, OFFBOARDING_POSTINGS_NAVIGATION, AI_PROVIDER_HREF, AUTOMATION_NAVIGATION, GROUPS, MODULE_OF_HREF, MY_TEAM_ROW, ONBOARDING_NODE,
+  ADDITIONAL_ROWS, OFFBOARDING_POSTINGS_NAVIGATION, AI_PROVIDER_HREF, API_BUILDER_HREF, AUTOMATION_NAVIGATION, GROUPS, MODULE_OF_HREF, MY_TEAM_ROW, ONBOARDING_NODE,
   PERFORMANCE_ADMIN_ROW, RECRUITMENT_ROW, SCOPED_LIFECYCLE_NAVIGATION, isAiAdministrationHref, isCollapsible, type ChildItem,
 } from './shell-inventory';
 
@@ -72,6 +72,10 @@ export type ShellNavigationFacts = {
    * read in the shell's one navigation statement). Only then is the Support Desk row offered; absent (a caller that
    * does not read it) keeps the stage 1 rule, HR administrators. /support/desk refuses on its own either way. */
   supportDeskAccess?: boolean;
+  /** Board 4972accf — the viewer holds "View API actions" for at least one company (app.api_builder_company_ids, read in
+   * the shell's one navigation statement). Only then is Settings › API Builder offered, administrator or not; the
+   * pages refuse on their own. Nobody holds it at installation. */
+  apiBuilderAccess?: boolean;
   /** 6e7d2d2f: Payroll › Transaction Submission (HR review) is offered to payroll administrators (app/layout.tsx). */
   payrollSubmissionAccess?: boolean;
   /** 6e7d2d2f: Payroll › My Payroll Transaction Submission is offered to a login that may submit, coordinates a
@@ -130,6 +134,7 @@ export function resolveShellNavigation({
   privateCaseHandler = false,
   referralPortal = false,
   supportDeskAccess,
+  apiBuilderAccess = false,
   payrollSubmissionAccess = false,
   myPayrollSubmissionAccess = false,
 }: ShellNavigationFacts): ShellNavigationResolution {
@@ -152,17 +157,17 @@ export function resolveShellNavigation({
   // administrator (whose requireAdmin pages those are) keeps it without the Assistant grant or module; /assistant
   // then shows its unavailable home with the centre's tabs, and every page still checks for itself.
   const canSeeChild = (c: ChildItem) => (c.href === '/assistant' && canAdministerAi) ||
-    (!isSecurityDestination(c.href)||securityDestinationAllowed(c.href,securityAccess)) && moduleAllows(c.href) && (c.href !== '/lifecycle/v9'||onboardingV9Access) && (c.href !== '/assistant' || assistantAccess) && (c.href !== '/feedback' || feedbackAccess) && (c.href !== '/cases' || privateCaseHandler) && (c.href !== '/me/referrals' || referralPortal) && (c.href !== '/payroll/transaction-submission' || payrollSubmissionAccess) && (c.href !== '/payroll/my-transaction-submission' || myPayrollSubmissionAccess) && (!c.href.startsWith('/letters/')||letterDestinations.includes(c.href)) && (!c.href.startsWith('/lifecycle/onboarding')||onboardingAccess) && (c.href!=='/lifecycle/requisitions/onboarding'||onboardingRequisitionsAccess) && (c.href!=='/admin/lifecycle/onboarding'||onboardingAccess) && (c.href!=='/admin/lifecycle/onboarding/groups'||onboardingAccess||onboardingMaster) && (c.href!=='/admin/lifecycle/onboarding/access'||onboardingMaster) && (c.loginPresentationOnly ? canConfigureLoginPresentation : c.identityEmailOnly ? canPreviewIdentityEmail || canConfigureIdentityEmail : c.href === MY_TEAM_ROW.href ? canAccessTeam : c.href === PERFORMANCE_ADMIN_ROW.href ? canAdministerOnehr : c.href === RECRUITMENT_ROW.href ? canAdministerRecruitment : c.href === '/support/desk' ? (supportDeskAccess ?? isAdmin) : c.href === '/admin/personnel/profile-changes' ? canReviewProfileChanges : c.href === AI_PROVIDER_HREF ? canConfigureAiProvider : isAiAdministrationHref(c.href) ? canAdministerAi : c.adminOnly ? isAdmin : c.managerUp ? isAdmin || canApprove || c.href === '/approvals' && (hasAssignedAttendanceApproval||hasAssignedApproval) : true);
+    (!isSecurityDestination(c.href)||securityDestinationAllowed(c.href,securityAccess)) && moduleAllows(c.href) && (c.href !== '/lifecycle/v9'||onboardingV9Access) && (c.href !== '/assistant' || assistantAccess) && (c.href !== '/feedback' || feedbackAccess) && (c.href !== '/cases' || privateCaseHandler) && (c.href !== '/me/referrals' || referralPortal) && (c.href !== '/payroll/transaction-submission' || payrollSubmissionAccess) && (c.href !== '/payroll/my-transaction-submission' || myPayrollSubmissionAccess) && (!c.href.startsWith('/letters/')||letterDestinations.includes(c.href)) && (!c.href.startsWith('/lifecycle/onboarding')||onboardingAccess) && (c.href!=='/lifecycle/requisitions/onboarding'||onboardingRequisitionsAccess) && (c.href!=='/admin/lifecycle/onboarding'||onboardingAccess) && (c.href!=='/admin/lifecycle/onboarding/groups'||onboardingAccess||onboardingMaster) && (c.href!=='/admin/lifecycle/onboarding/access'||onboardingMaster) && (c.loginPresentationOnly ? canConfigureLoginPresentation : c.identityEmailOnly ? canPreviewIdentityEmail || canConfigureIdentityEmail : c.href === MY_TEAM_ROW.href ? canAccessTeam : c.href === PERFORMANCE_ADMIN_ROW.href ? canAdministerOnehr : c.href === RECRUITMENT_ROW.href ? canAdministerRecruitment : c.href === '/support/desk' ? (supportDeskAccess ?? isAdmin) : c.href === API_BUILDER_HREF ? apiBuilderAccess : c.href === '/admin/personnel/profile-changes' ? canReviewProfileChanges : c.href === AI_PROVIDER_HREF ? canConfigureAiProvider : isAiAdministrationHref(c.href) ? canAdministerAi : c.adminOnly ? isAdmin : c.managerUp ? isAdmin || canApprove || c.href === '/approvals' && (hasAssignedAttendanceApproval||hasAssignedApproval) : true);
   // The former audience inventory still supplies its original visibility boundaries.
   // Only authorized rows are handed to the workspace placement owner below.
   const authorizedGroups = GROUPS
     // Group-level flags still supported (the Admin group uses adminOnly).
-    .filter((g) => (g.adminOnly ? isAdmin || canConfigureAccess || canConfigureIdentityEmail || onboardingAccess || onboardingMaster : g.managerUp ? isAdmin || canApprove : true))
+    .filter((g) => (g.adminOnly ? isAdmin || canConfigureAccess || canConfigureIdentityEmail || onboardingAccess || onboardingMaster || apiBuilderAccess : g.managerUp ? isAdmin || canApprove : true))
     // 1b35f17b: filter per-row too, so a group (e.g. Manage) can mix all-employee rows
     // (Personnel) with manager-up rows (Approvals/Performance).
     .map((g) => ({
       ...g,
-      items: g.items.filter((r) => (!g.adminOnly || isAdmin || (!isCollapsible(r)&&isSecurityDestination(r.href)&&canSeeChild(r)) || (!isCollapsible(r)&&r.href.startsWith('/admin/lifecycle/onboarding')&&canSeeChild(r)) || (isCollapsible(r) ? r.children.some(c => c.identityEmailOnly && canSeeChild(c)) : r.identityEmailOnly)) && (isCollapsible(r) ? r.children.some(canSeeChild) : canSeeChild(r))),
+      items: g.items.filter((r) => (!g.adminOnly || isAdmin || (!isCollapsible(r)&&isSecurityDestination(r.href)&&canSeeChild(r)) || (!isCollapsible(r)&&r.href.startsWith('/admin/lifecycle/onboarding')&&canSeeChild(r)) || (isCollapsible(r) ? r.children.some(c => (c.identityEmailOnly || c.href === API_BUILDER_HREF) && canSeeChild(c)) : r.identityEmailOnly)) && (isCollapsible(r) ? r.children.some(canSeeChild) : canSeeChild(r))),
     }))
     // Drop a group that has become empty for this viewer (no stray divider in the collapsed rail).
     .filter((g) => g.items.length > 0);

@@ -162,8 +162,12 @@ export async function sendTest(ctx: SessionContext, actionId: string, client: Eg
 
 /** Runs still marked active long after their job must have ended are closed as abandoned (by any manager). */
 async function closeAbandonedRunsTx(tx: Tx, actionId: string) {
-  await tx.execute(sql`update api_run set state = 'failed', failed_step = coalesce(failed_step, 'data'), reason_code = 'abandoned', finished_at = now()
-    where action_id = ${actionId}::uuid and kind = 'run_now' and state in ('queued', 'running') and created_at < now() - make_interval(secs => ${STALE_RUN_MS / 1000})`);
+  const closed = await tx.execute<{ id: string }>(sql`update api_run set state = 'failed', failed_step = coalesce(failed_step, 'data'), reason_code = 'abandoned', finished_at = now()
+    where action_id = ${actionId}::uuid and kind = 'run_now' and state in ('queued', 'running') and created_at < now() - make_interval(secs => ${STALE_RUN_MS / 1000})
+    returning id`);
+  // Its held bodies go with it, as when a run ends normally.
+  if (closed.length) await tx.execute(sql`update api_run_batch set sealed_body = null, sealed_until = null
+    where run_id = any(${`{${Array.from(closed).map(row => row.id).join(',')}}`}::uuid[]) and sealed_body is not null`);
 }
 
 const isUniqueViolation = (error: unknown) => (error as { code?: string })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505';
@@ -322,7 +326,8 @@ async function sendNext(ctx: SessionContext, state: RunState, unit: Parameters<N
   const next = await withTenant(ctx, async tx => {
     await assertApiPermissionTx(tx, ctx, 'integration.api_manage', state.companyIds);
     const [batch] = await tx.execute<{ batch_no: number; delivery_id: string; sealed_body: string | null }>(sql`
-      select batch_no, delivery_id, sealed_body from api_run_batch where run_id = ${state.run.id}::uuid and state = 'pending' order by batch_no limit 1`);
+      select batch_no, delivery_id, case when sealed_until > now() then sealed_body end as sealed_body
+      from api_run_batch where run_id = ${state.run.id}::uuid and state = 'pending' order by batch_no limit 1`);
     if (!batch) return null;
     const action = await actionVersionTx(tx, state.run.actionVersionId), connection = await connectionVersionTx(tx, state.run.connectionVersionId);
     if (connection.archived) throw new RunStop('access', 'connection_archived');

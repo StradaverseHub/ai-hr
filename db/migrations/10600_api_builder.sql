@@ -1,8 +1,8 @@
 -- Board 4972accf (API Builder, stage 1: send chosen employee data to another system, on request). Number 10600 chosen by
 -- the builder on 23 December 2026 above the numbers other branches had claimed (10520-10550); journal index 14000,
 -- timestamp 1795495010600. The release coordinator re-checks it at integration. Applies as the restricted owner.
--- Additive: no existing table, policy or row changes; app.access_install_defaults is restated (point 1). Carries no
--- deployment authority.
+-- Additive: no existing row or policy changes; app.access_install_defaults is restated (point 1) and company gains a
+-- delete guard (point 5). Carries no deployment authority.
 --
 -- What it adds.
 --  1. Three permissions, company scope, held by nobody when this applies (plan: an administrator grants them in Roles):
@@ -23,7 +23,7 @@
 --      api_connection, api_connection_version      where to send and how to sign in; versions are immutable.
 --      api_connection_secret                        sign-in secrets, sealed by the application (AES-256-GCM, bound to
 --                                                   tenant, connection, slot and row). No application grant at all:
---                                                   written and read only through two definers that require
+--                                                   written and read only through definers that require
 --                                                   integration.api_manage in every company of the connection.
 --      api_action, api_action_version              what to send (companies, fields, path, body shape); immutable versions.
 --      api_approval                                 a request and its decision, bound to a digest of the action version

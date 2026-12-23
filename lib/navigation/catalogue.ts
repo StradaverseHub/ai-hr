@@ -78,6 +78,7 @@ export const REVIEWED_SHELL_BINDINGS:Readonly<Record<string,Binding>> = {
   "audience/admin/systemSettings/loginPresentation": {"id": "shell.loginPresentation", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:loginPresentation", "status": "declared"},
   "audience/admin/systemSettings/identityEmail": {"id": "shell.identityEmail", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:identityEmail", "status": "declared"},
   "audience/admin/systemSettings/emailTemplates": {"id": "shell.emailTemplates", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:emailTemplates", "status": "declared"},
+  "audience/admin/systemSettings/apiBuilder": {"id": "shell.apiBuilder", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:apiBuilder", "status": "declared"},
   "audience/admin/systemSettings/workflowEmail": {"id": "shell.workflowEmail", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:workflowEmail", "status": "declared"},
   "audience/admin/systemSettings/scheduledActions": {"id": "shell.scheduledActions", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:scheduledActions", "status": "declared"},
   "audience/admin/systemSettings/dataPrivacy": {"id": "shell.dataPrivacy", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:dataPrivacy", "status": "declared"},

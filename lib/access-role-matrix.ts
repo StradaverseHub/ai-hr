@@ -14,7 +14,7 @@ import {AccessPermissionError,type AccessCapability,type CapabilityGrant,type Co
 export const ROLE_ACTIONS=['view','add','edit','delete'] as const;
 export type RoleAction=(typeof ROLE_ACTIONS)[number];
 export type RoleMatrixCell={capabilityId:string;actions:readonly RoleAction[];requires:readonly string[]};
-export type RoleMatrixRow={key:string;module:'securityCenter'|'people'|'lifecycle'|'supportTickets'|'aiCentre';cells:readonly RoleMatrixCell[]};
+export type RoleMatrixRow={key:string;module:'securityCenter'|'people'|'lifecycle'|'supportTickets'|'aiCentre'|'integrations';cells:readonly RoleMatrixCell[]};
 
 export const ROLE_PERMISSION_MATRIX:readonly RoleMatrixRow[]=[
  {key:'securityPermissions',module:'securityCenter',cells:[{capabilityId:'access.configure',actions:['view','add','edit','delete'],requires:[]}]},
@@ -33,6 +33,14 @@ export const ROLE_PERMISSION_MATRIX:readonly RoleMatrixRow[]=[
  // none adds one, and changing it edits it, so the one cell covers View, Add and Edit: a cell's actions are always adjoining
  // columns, because the role editor draws each cell as one checkbox across them.
  {key:'workforceInsights',module:'aiCentre',cells:[{capabilityId:'ai.workforce_insights',actions:['view','add','edit'],requires:[]}]},
+ // Board 4972accf (10600): API Builder, per company scope, held by nobody until a System administrator grants it. View
+ // reads connections, actions and runs; one write cell sets them up and runs them; approving is its own row because the
+ // approver must be a second person. Both writes need View in the same scope: their records are read through View.
+ {key:'apiBuilder',module:'integrations',cells:[
+  {capabilityId:'integration.api_view',actions:['view'],requires:[]},
+  {capabilityId:'integration.api_manage',actions:['add','edit','delete'],requires:['integration.api_view']},
+ ]},
+ {key:'apiBuilderApproval',module:'integrations',cells:[{capabilityId:'integration.api_approve',actions:['edit'],requires:['integration.api_view']}]},
 ];
 
 /** The protected recovery authority is never a matrix cell; its holders come from the real role owner. */
