@@ -41,10 +41,11 @@ export type LeaveTypeControlData = {
 
 /**
  * The outline every action button of a leave type is drawn as: one height, one shape, the width of its column. No
- * `border-input` here: the Atelier theme restyles that class, and Delete would lose its red.
+ * `border-input` here: the Atelier theme restyles that class, and Delete would lose its red. `ui-control` gives Edit, which
+ * is a link, the height the app gives every button on a phone or a touch screen (app/globals.css).
  */
 export const LEAVE_TYPE_ACTION_CLS =
-  'h-9 w-full min-w-0 rounded-full border border-foreground/60 bg-transparent px-2 text-[13px] text-foreground hover:bg-accent pointer-coarse:h-11 monolith:px-2 monolith:pointer-coarse:h-11';
+  'ui-control h-9 w-full min-w-0 rounded-full border border-foreground/60 bg-transparent px-2 text-[13px] text-foreground hover:bg-accent monolith:px-2';
 const DELETE_CLS =
   'border-red-700 text-red-700 hover:bg-red-50 dark:border-red-400 dark:bg-transparent dark:text-red-400 dark:hover:bg-red-950/40';
 
