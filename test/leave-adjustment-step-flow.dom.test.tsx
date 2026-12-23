@@ -439,7 +439,9 @@ describe('Pick Individually', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(F.problem.pasteReading);
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(F.problem.pasteUnmatched));
     expect(form()).toHaveTextContent('EMP-999');
+    // Counted without it: the count of everybody else is not lost to one mistake.
     await within(matched()).findByText('1 employee chosen.');
+    await waitFor(() => expect(lastAsked().employmentIds).toEqual(['id-1']));
     await next(user);
     expect(states()[1]).toBe('current');
     await user.clear(form().querySelector('textarea[name="employmentIdsRaw"]')!);

@@ -110,18 +110,18 @@ describe('searching for employees to pick', () => {
     });
   });
 
-  it('… and, where that administrator also manages somebody elsewhere, that person too: what row security shows, no more', async () => {
-    const [{ personId }] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, id.devi));
+  it('… and, where that administrator also manages somebody in another company, that person too: what row security shows, no more', async () => {
+    const [{ personId }] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, id.aina));
     const ctx = await hrWho(personId, second.companyId);
     expect((await everyPick(ctx)).map((e) => e.id)).not.toContain(id.badrul);
     await owner.db.insert(schema.reportingLine).values({
-      tenantId: b.tenantId, managerEmploymentId: id.devi, subordinateEmploymentId: id.badrul, lineType: 'administrative', validFrom: '2020-01-01',
+      tenantId: b.tenantId, managerEmploymentId: id.aina, subordinateEmploymentId: id.badrul, lineType: 'administrative', validFrom: '2020-01-01',
     });
     const found = (await everyPick(ctx)).map((e) => e.id);
-    expect(found).toEqual(expect.arrayContaining([id.devi, id.elena, id.twinB, id.badrul]));
+    // Everybody of the company they administer, themselves, and whom they manage.
+    expect(found.sort()).toEqual([id.devi, id.elena, id.twinB, id.aina, id.badrul].sort());
     expect(found.sort()).toEqual((await listEmployeePickOptions(ctx)).map((e) => e.id).sort());
-    expect(found).not.toContain(id.aina);
-    expect((await resolvePastedEmployees(ctx, 'EMP-0011 EMP-0008')).employees.map((e) => e.id)).toEqual([id.badrul]);
+    expect((await resolvePastedEmployees(ctx, 'EMP-0011 EMP-0012')).employees.map((e) => e.id)).toEqual([id.badrul]);
   });
 
   it('another customer finds nobody', async () => {

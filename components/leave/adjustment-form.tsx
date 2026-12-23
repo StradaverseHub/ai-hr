@@ -157,14 +157,20 @@ export function AdjustmentForm({
   const shownProblem = (key: StepKey, field: ProblemField) => (checked.includes(key) ? problems[field] : undefined);
 
   // ── Who it covers: the count, asked for on every change ─────────────────────────────────────────────────────────────
+  // A pasted reference nobody has stops Next (above). Until it is corrected, the count is of everybody else.
+  const notRecognised = pick.unmatched.join('\n');
+  const people = useMemo(() => {
+    const unknown = new Set(notRecognised.split('\n'));
+    return pick.ids.filter((id) => !unknown.has(id));
+  }, [pick.ids, notRecognised]);
   const audience = useMemo<Audience>(
     () => ({
       effectiveOn,
       targetMode: mode,
       criteria: mode === 'criteria' ? criteria : {},
-      employmentIds: mode === 'individual' ? pick.ids : [],
+      employmentIds: mode === 'individual' ? people : [],
     }),
-    [effectiveOn, mode, criteria, pick.ids],
+    [effectiveOn, mode, criteria, people],
   );
   const { preview: askPreview, audience: askAudience, review: askReview } = actions;
   const question = useMemo(() => ({ ...audience, leaveTypeIds }), [audience, leaveTypeIds]);
@@ -400,7 +406,7 @@ export function AdjustmentForm({
                   ? t('adjustmentsMatchedPending')
                   : mode === 'criteria'
                     ? tForm.rich('matched', { count: preview.employees, date: formatDmy(effectiveOn), strong })
-                    : tForm.rich('picked', { count: pick.ids.length - new Set(pick.unmatched).size, strong })}
+                    : tForm.rich('picked', { count: people.length, strong })}
           </p>
           <Button type="button" variant="outline" size="sm" disabled={!askable} onClick={() => setViewing(true)}>
             {tForm('viewEmployees')}
