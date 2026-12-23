@@ -14,7 +14,8 @@ import type { SessionContext, Tx } from '../db/client';
 import { isAdmin } from '../lib/authz-model';
 
 export const ADMIN_DELETE_MESSAGE = 'Only an HR administrator can delete this.';
-/** saveShiftPay replaces a shift's overtime windows, deleting the old ones (A8). */
+/** A8: saving a shift's overtime windows (replaceShiftOtWindows) deletes the ones left out. The shift premium is saved apart from
+ *  them since cd72cebb (saveShiftPay) and keeps the same check. */
 export const SHIFT_PAY_ADMIN_MESSAGE = 'Only an HR administrator can change shift pay.';
 export const COMPANY_ADMIN_DELETE_MESSAGE = 'Only an HR administrator of this company can delete this.';
 

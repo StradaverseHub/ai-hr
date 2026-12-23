@@ -1,0 +1,520 @@
+/** Board 6e7d2d2f, plan revision 2, stage 1 — the Payroll Transaction Submission screens, RENDERED against a real database
+ * under each person's own session, with the English messages people read (app/payroll/my-transaction-submission,
+ * app/payroll/transaction-submission, app/payroll/setup/transaction-submission) and the real server actions between them.
+ *
+ * Journeys: a payroll administrator sets up a configuration; a submitter with two companies starts, fills and sends a
+ * submission; the Master Person follows it without an employee, amount, file, description or reason; HR reviews, confirms
+ * and transfers it. HR checks one with a problem row, transfers only the valid row and closes the rest (stage 2), and
+ * Individual Transaction names the submission a row came from. Then: every address and notice link from before revision 2 opens the reader's own view, the submitter's
+ * page stays readable after the access ends, and every action refuses a forged call from someone without the access, and
+ * everyone when the Payroll module is off.
+ *
+ * The reporter's 14 test scenarios are met by this file together with test/payroll-txn-submission-config-6e7d2d2f.test.ts
+ * (1, 2, 5, 6, 8, 9, 13), test/payroll-txn-submission-periods-6e7d2d2f.test.ts (10, 11, 12), and
+ * test/payroll-txn-submission-6e7d2d2f.test.ts (3, 4, 7, 14). Fictional people, companies and amounts only. */
+import { readFileSync } from 'node:fs';
+import { createElement, type ReactNode } from 'react';
+import { renderToReadableStream } from 'react-dom/server';
+import { sql } from 'drizzle-orm';
+import { createTranslator, NextIntlClientProvider } from 'next-intl';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fillOrganisationCatalog, ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
+
+const state = vi.hoisted(() => ({ session: undefined as unknown, messages: undefined as unknown }));
+vi.mock('../lib/session', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/session')>()), getSession: async () => state.session, getBrowserCommandSession: async () => state.session }));
+vi.mock('next-intl/server', () => ({
+  getLocale: async () => 'en',
+  getTranslations: async (ns?: string | { namespace?: string }) => createTranslator({ locale: 'en', messages: state.messages as never, namespace: (typeof ns === 'string' ? ns : ns?.namespace) as never }),
+}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {}, prefetch: () => {} }), usePathname: () => '/payroll/transaction-submission', useSearchParams: () => new URLSearchParams(),
+  redirect: (to: string) => { throw new Error(`NEXT_REDIRECT:${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); },
+}));
+vi.mock('next/cache', () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined, getAll: () => [], has: () => false }), headers: async () => new Headers() }));
+
+import MyPage from '../app/payroll/my-transaction-submission/page';
+import MyDetailPage from '../app/payroll/my-transaction-submission/[submissionId]/page';
+import ReviewPage from '../app/payroll/transaction-submission/page';
+import ReviewDetailPage from '../app/payroll/transaction-submission/[submissionId]/page';
+import OldReviewPage from '../app/payroll/transaction-submission/review/page';
+import OldSettingsPage from '../app/payroll/transaction-submission/settings/page';
+import SettingsPage from '../app/payroll/setup/transaction-submission/page';
+import { createSubmissionAction, submissionAttachmentAction, submissionEditAction, submissionLookupAction, submissionReviewAction, submissionSettingsAction } from '../app/payroll/transaction-submission/actions';
+import { fetchEmployeeTxnPanelAction } from '../app/payroll/transactions/individual/actions';
+import { addSubmissionLine, deleteIndividualTxn, getSubmission, payrollTxnSubmissionTransferJobHandler, setSubmissionConfigActive, startSubmissionTransfer } from '../packs/payroll/service';
+import { withTenant, type SessionContext } from '../db/client';
+import * as schema from '../db/schema';
+import { closeAll, migrateTestDb, owner, resetDb } from './harness';
+import { PERIOD, check, giveSubmissionAccess, lineOf, runTransfer, statusOf, submissionWorld, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
+
+const messages = fillOrganisationCatalog(JSON.parse(readFileSync('messages/en.json', 'utf8')), ORGANISATION_NAME_DEFAULTS.en);
+state.messages = messages;
+/** The group's own word for a company (board 0364a272), here the default English one. */
+const COMPANY_WORD = ORGANISATION_NAME_DEFAULTS.en['legalEntity.one'];
+
+type Search = Record<string, string>;
+const MINE = '/payroll/my-transaction-submission', REVIEW = '/payroll/transaction-submission', SETTINGS = '/payroll/setup/transaction-submission';
+/** The page an address serves, drawn for `who`; a redirect or a 404 rejects with it. */
+async function open(who: SessionContext, href: string): Promise<string> {
+  state.session = who;
+  const url = new URL(href, 'http://app.test'), searchParams = Promise.resolve(Object.fromEntries(url.searchParams) as Search);
+  const id = url.pathname.split('/')[3] ?? '';
+  const detail = { params: Promise.resolve({ submissionId: id }), searchParams };
+  const page: Promise<ReactNode> = url.pathname === MINE ? MyPage({ searchParams }) : url.pathname === REVIEW ? ReviewPage({ searchParams }) : url.pathname === SETTINGS ? SettingsPage({ searchParams })
+    : url.pathname === `${REVIEW}/review` ? OldReviewPage({ searchParams }) : url.pathname === `${REVIEW}/settings` ? OldSettingsPage({ searchParams })
+      : url.pathname.startsWith(`${MINE}/`) ? MyDetailPage(detail) : ReviewDetailPage(detail);
+  const errors: unknown[] = [];
+  const stream = await renderToReadableStream(createElement(NextIntlClientProvider, { locale: 'en', timeZone: 'Asia/Kuala_Lumpur', messages: messages as never, children: await page }), { onError: (e) => void errors.push(e) });
+  await stream.allReady;
+  const html = await new Response(stream).text();
+  expect(errors).toEqual([]);
+  return html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+}
+/** Where an address takes `who`, or 'page' when it serves one. Follows redirects, as a browser does. */
+async function follow(who: SessionContext, href: string): Promise<{ at: string; html: string }> {
+  for (let at = href, hops = 0; hops < 4; hops++) {
+    try { return { at, html: await open(who, at) }; } catch (e) {
+      const to = /^NEXT_REDIRECT:(.+)$/.exec((e as Error).message)?.[1];
+      if (!to) throw e;
+      at = to;
+    }
+  }
+  throw new Error(`${href} never settles`);
+}
+const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const headings = (html: string) => [...html.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => text(m[1])).filter(Boolean);
+const section = (html: string, marker: string, tag: string) => new RegExp(`<${tag}[^>]*${marker}[^>]*>[\\s\\S]*?</${tag}>`).exec(html)?.[0] ?? '';
+const bodyRows = (html: string) => [...(/<tbody[^>]*>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? '').matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => [...r[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => text(c[1])));
+const form = (values: Record<string, string | File>) => { const f = new FormData(); for (const [k, v] of Object.entries(values)) f.set(k, v); return f; };
+
+let w: SubmissionWorld;
+let companyB: string, nameA: string, comm: string, bonus: string;
+let adminA: SubmissionLogin, clerk: SubmissionLogin, master: SubmissionLogin, stranger: SubmissionLogin;
+let worker: { id: string; code: string; name: string };
+
+beforeAll(migrateTestDb);
+afterAll(closeAll);
+beforeEach(async () => {
+  await resetDb();
+  w = await submissionWorld();
+  nameA = 'Fictional Alpha Sdn Bhd';
+  await owner.client`update company set legal_name = ${nameA} where id = ${w.companyA}::uuid`;
+  companyB = await w.company('Fictional Beta Sdn Bhd');
+  await w.company('Fictional Gamma Sdn Bhd');
+  comm = await w.payItem('TC_COMM');
+  bonus = await w.payItem('TC_BONUS');
+  adminA = await w.login('Fictional Administrator Alpha', 'hr_admin', { scope: w.companyA });
+  clerk = await w.login('Fictional Clerk Two Companies');
+  master = await w.login('Fictional Coordinator');
+  stranger = await w.login('Fictional Stranger');
+  worker = await w.employee('Fictional Worker Alpha');
+});
+
+/** The clerk's submission of company A with one row, sent through the actions the screens call. */
+async function sent(): Promise<{ id: string; reference: string }> {
+  state.session = clerk;
+  const { navigate } = await createSubmissionAction(form({ companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: '', description: 'Fictional private note' })) as { navigate: string };
+  const id = navigate.split('/').pop()!;
+  expect(navigate).toBe(`${MINE}/${id}`);
+  expect(await submissionEditAction({ op: 'addLine', id, expectedVersion: await versionOf(id), line: lineOf(worker.id, comm, '1234.50', { remarks: 'Fictional remark' }) })).toMatchObject({ ok: true });
+  expect(await submissionAttachmentAction(form({ id, file: new File([new TextEncoder().encode('%PDF-1.4\n% fictional\n')], 'fictional-file.pdf', { type: 'application/pdf' }) }))).toEqual({ ok: true });
+  expect(await submissionEditAction({ op: 'submit', id, expectedVersion: await versionOf(id) })).toMatchObject({ ok: true });
+  return { id, reference: (await getSubmission(clerk, id))!.reference };
+}
+
+describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
+  it('takes a commission from the administrator\'s setup to Individual Transaction', async () => {
+    // 1. The administrator of both companies creates a configuration and finds it in the list.
+    expect(text(await open(w.admin, SETTINGS))).toContain('No configurations yet.');
+    const editor = await open(w.admin, `${SETTINGS}?config=new`);
+    expect(text(editor)).toMatch(/Master Persons[\s\S]*Authorised Submitters[\s\S]*Permitted Pay Item Codes/);
+    expect(editor).toContain('TC_COMM');
+    state.session = w.admin;
+    expect(await submissionSettingsAction({ op: 'saveConfig', name: 'Fictional site commissions', description: 'Fictional purpose', active: true, masterIds: [master.userId],
+      submitters: [{ appUserId: clerk.userId, companyIds: [w.companyA, companyB] }], componentIds: [comm] })).toMatchObject({ ok: true, navigate: SETTINGS });
+    const listed = await open(w.admin, SETTINGS);
+    expect(bodyRows(section(listed, 'data-config-table', 'table'))[0].slice(0, 6)).toEqual(['Fictional site commissions Fictional purpose', '1', '1', '2', '1', 'Active']);
+    expect(text(listed)).toContain('Nobody is chosen, so every payroll administrator');
+
+    // 2. The submitter with two companies has them, and only them, to choose from.
+    const landing = await open(clerk, MINE);
+    expect(landing).toContain(`href="${MINE}?create=1"`);
+    const creating = await open(clerk, `${MINE}?create=1`);
+    const select = section(creating, 'name="companyId"', 'select');
+    expect([...select.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1])).toEqual([nameA, 'Fictional Beta Sdn Bhd']);
+    expect(creating).not.toContain('Fictional Gamma');
+
+    // 3. The draft offers the permitted Pay Item, and no other.
+    state.session = clerk;
+    const { navigate } = await createSubmissionAction(form({ companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: '', description: '' })) as { navigate: string };
+    const draft = await open(clerk, navigate);
+    expect(draft).toContain('TC_COMM');
+    expect(draft).not.toContain('TC_BONUS');
+    expect(draft).toContain('data-row-editor="add"');
+    const id = navigate.split('/').pop()!;
+    state.session = clerk;
+    expect(await submissionEditAction({ op: 'addLine', id, expectedVersion: await versionOf(id), line: lineOf(worker.id, comm, '1234.50') })).toMatchObject({ ok: true });
+    const filled = await open(clerk, navigate);
+    expect(bodyRows(section(filled, 'data-submission-lines', 'table')).map((r) => r.slice(1, 10))).toEqual([['1', worker.code, worker.name, 'TC_COMM · Fictional TC_COMM', '10-Nov-2026', 'Amount', '—', '1,234.50', '—']]);
+    // The row opens in place for a change.
+    const [line] = (await getSubmission(clerk, id))!.lines;
+    expect(await open(clerk, `${navigate}?edit=${line.id}`)).toContain('data-row-editor="edit"');
+    state.session = clerk;
+    expect(await submissionEditAction({ op: 'submit', id, expectedVersion: await versionOf(id) })).toMatchObject({ ok: true });
+    const locked = await open(clerk, navigate);
+    expect(locked).not.toContain('data-row-editor');
+    expect(locked).toContain('data-withdraw="sent"');
+    expect(text(locked)).toContain('Submitted');
+
+    // 4. HR sees it in the review list with every column of the plan, and confirms and transfers it.
+    const queue = await open(adminA, REVIEW);
+    expect(headings(queue)).toEqual(['Reference', COMPANY_WORD, 'Payroll month', 'Payroll cycle', 'Submitted by', 'Submitted', 'Employees', 'Rows', 'Keyed total', 'Status']);
+    const [row] = bodyRows(queue);
+    expect(row.slice(1, 5)).toEqual([nameA, PERIOD, 'Regular payroll', clerk.name]);
+    expect(row.slice(6)).toEqual(['1', '1', '1,234.50', 'Submitted']);
+    const before = await open(adminA, `${REVIEW}/${id}`);
+    expect(text(before)).toContain('Start review');
+    expect(before).not.toContain('data-row-editor');
+    state.session = adminA;
+    for (const op of ['start', 'confirm'] as const) expect(await submissionReviewAction({ op, id, expectedVersion: await versionOf(id) })).toMatchObject({ ok: true });
+    // Stage 2: checked before it is sent; the page shows what would happen, then the transfer is chosen.
+    expect(text(await open(adminA, `${REVIEW}/${id}`))).toContain('Check before transfer');
+    state.session = adminA;
+    expect(await submissionReviewAction({ op: 'transfer', id, expectedVersion: await versionOf(id) })).toMatchObject({ ok: false });
+    const checking = await submissionReviewAction({ op: 'check', id, expectedVersion: await versionOf(id) }) as { ok: true; jobId: string };
+    expect(text(await open(adminA, `${REVIEW}/${id}`))).toContain('Checking 0 of 1 rows');
+    expect(await runTransfer(checking.jobId)).toMatchObject({ state: 'completed' });
+    const checked = await open(adminA, `${REVIEW}/${id}`);
+    expect(text(section(checked, 'data-check-summary', 'div'))).toContain('1 valid row (1,234.50).');
+    expect(checked).toContain('data-transfer="all"');
+    state.session = adminA;
+    const started = await submissionReviewAction({ op: 'transfer', id, expectedVersion: await versionOf(id), checkId: checking.jobId }) as { ok: true; jobId: string };
+    expect(started.ok).toBe(true);
+    expect(await runTransfer(started.jobId)).toMatchObject({ state: 'completed' });
+    const done = await open(adminA, `${REVIEW}/${id}`);
+    expect(text(done)).toContain('Transferred');
+    // Newest first, each with its date and time as DD-MMM-YYYY HH:MM.
+    const history = text(section(done, 'data-submission-history', 'ul'));
+    expect(history).toMatch(/\d{2}-[A-Z][a-z]{2}-\d{4} \d{2}:\d{2} · Transferred · Fictional Administrator Alpha[\s\S]*Submitted · Fictional Clerk Two Companies/);
+    expect(history).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect((await w.txns(worker.id)).map((x) => [x.amount, x.component_id])).toEqual([['1234.50', comm]]);
+    // It left the open list and is found under every status.
+    expect(text(await open(adminA, REVIEW))).not.toContain('1,234.50');
+    expect(text(await open(adminA, `${REVIEW}?status=all`))).toContain('1,234.50');
+  }, 120_000);
+
+  it('shows HR what a check found, transfers only the valid row when chosen, and closes the rest with a reason (stage 2)', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], masterIds: [master.userId], name: 'Fictional sites' });
+    const leaver = await w.employee('Fictional Worker Leaving');
+    const { id, reference } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '1000.00'), lineOf(leaver.id, comm, '500.00', { txnDate: `${PERIOD}-25` })] });
+    await w.confirm(adminA, id);
+    await owner.client`update employment set terminated_on = ${`${PERIOD}-15`}::date where id = ${leaver.id}::uuid`;
+    const review = async (input: Omit<Parameters<typeof submissionReviewAction>[0], 'id' | 'expectedVersion'>) => { state.session = adminA; return submissionReviewAction({ ...input, id, expectedVersion: await versionOf(id) }); };
+    const page = () => open(adminA, `${REVIEW}/${id}`);
+
+    const confirmed = await page();
+    expect(text(section(confirmed, 'data-transfer-panel', 'div'))).toContain('Send to Individual Transaction');
+    expect(confirmed).not.toContain('data-transfer="');
+    // A confirmed submission can still go back; the button needs a reason first.
+    expect(confirmed).toContain('data-return');
+    const checking = await review({ op: 'check' }) as { ok: true; jobId: string };
+    expect(await runTransfer(checking.jobId)).toMatchObject({ state: 'completed' });
+
+    // 1. What would happen: the counts and amounts, why a row cannot go, and that nothing was sent.
+    const checked = await page();
+    const facts = text(section(checked, 'data-check-facts', 'dl'));
+    for (const fact of [`${COMPANY_WORD} ${nameA}`, `Payroll month ${PERIOD}`, 'Payroll cycle Regular payroll', 'Employees 2', 'Rows 2', 'Total 1,500.00']) expect(facts, fact).toContain(fact);
+    const summary = text(section(checked, 'data-check-summary', 'div'));
+    expect(summary).toContain('1 valid row (1,000.00). 1 row with a problem (500.00). Nothing is sent until you choose. Payroll is not processed automatically.');
+    expect(summary).toContain("After the employee's last day: 1");
+    expect(text(checked)).toContain('Transfer the 1 valid row');
+    expect(checked).toContain('data-transfer="valid"');
+    expect(text(checked)).toMatch(/Checked by Fictional Administrator Alpha, \d{2}-[A-Z][a-z]{2}-\d{4} \d{2}:\d{2}/);
+    expect(checked).toContain('data-line-check="valid"');
+    expect(checked).toContain('data-line-check="afterLastDay"');
+    // The submitter's page says nothing of the check.
+    const theirs = await open(clerk, `${MINE}/${id}`);
+    for (const hidden of ['data-check-summary', 'data-line-check="valid"', 'data-transfer-panel', 'data-sent-under']) expect(theirs, hidden).not.toContain(hidden);
+
+    // Nor does a Master Person's, and the check's own records hold nothing for them or for the submitter.
+    const raw = await open(master, `${MINE}/${id}`), followed = text(raw);
+    expect(followed).toContain(reference);
+    for (const hidden of ['1,000.00', '1000.00', '500.00', '1,500.00', worker.name, worker.code, leaver.name, leaver.code, 'TC_COMM', "After the employee's last day", 'Checked by', 'data-check', 'data-line-check', 'data-transfer-panel']) {
+      expect(raw, hidden).not.toContain(hidden);
+      expect(followed, hidden).not.toContain(hidden);
+    }
+    for (const table of ['payroll_txn_submission_check', 'payroll_txn_submission_check_line', 'payroll_txn_submission_line']) {
+      const read = (who: SessionContext) => withTenant(who, (tx) => tx.execute(sql`select 1 from ${sql.identifier(table)}`));
+      expect(await read(master), table).toHaveLength(0);
+      if (table !== 'payroll_txn_submission_line') expect(await read(clerk), table).toHaveLength(0);
+      expect((await read(adminA)).length, table).toBeGreaterThan(0);
+    }
+
+    // 2. Every row was not chosen for them: the plain transfer is refused, the valid rows go when HR says so.
+    expect(await review({ op: 'transfer', checkId: checking.jobId })).toMatchObject({ ok: false, code: 'checkInvalid' });
+    const started = await review({ op: 'transfer', checkId: checking.jobId, validOnly: true }) as { ok: true; jobId: string };
+    expect(text(await page())).toContain('The transfer is running.');
+    expect(await runTransfer(started.jobId)).toMatchObject({ state: 'completed' });
+    const partly = await page();
+    expect(text(partly)).toContain('Partly transferred');
+    expect(partly).toContain('data-close-rest');
+    expect(partly).not.toContain('data-return');
+
+    // 3. The rest is closed: the page is finished, the list no longer waits for HR, and everyone sees the reason.
+    expect(await review({ op: 'closeRest' })).toMatchObject({ ok: false, code: 'reasonRequired' });
+    expect(await review({ op: 'closeRest', reason: 'Fictional: paid by cheque' })).toMatchObject({ ok: true });
+    const ended = await page();
+    expect(text(ended)).toContain('Remaining rows closed');
+    expect(text(ended)).toContain('Closed: Fictional: paid by cheque');
+    for (const gone of ['data-transfer-panel', 'data-close-rest', 'data-check="']) expect(ended, gone).not.toContain(gone);
+    expect(text(section(ended, 'data-sent-under', 'section'))).toContain('Fictional sites');
+    expect(text(section(ended, 'data-sent-under', 'section'))).toContain(`Master Persons: ${master.name}`);
+    expect(text(await open(clerk, `${MINE}/${id}`))).toContain('Closed: Fictional: paid by cheque');
+    expect(text(await open(adminA, REVIEW))).not.toContain(reference);
+    expect(await open(adminA, `${REVIEW}?status=all`)).toContain('data-rest-closed');
+
+    // 4. Individual Transaction names the submission the row came from, for its link.
+    state.session = adminA;
+    const panel = await fetchEmployeeTxnPanelAction({ employmentId: worker.id, companyId: w.companyA, payPeriod: PERIOD });
+    expect(panel.rows.map((r) => [r.amount, r.source, r.submission])).toEqual([['1000.00', 'submission', { id, reference }]]);
+  }, 120_000);
+
+  it('shows HR both amounts of a row typed differently from what Payroll calculates, and the submitter only the reason (stage 2)', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    // Paid RM120.00 a day: 3 days are RM360.00, and RM300.00 was typed.
+    await owner.db.insert(schema.compensation).values({ tenantId: w.base.tenantId, employmentId: worker.id, basicSalary: '3120.00', payMode: 'daily', rateAmount: '120.00', validFrom: '2024-01-01' });
+    const other = await w.employee('Fictional Worker Beta');
+    const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '300.00', { unit: 'days', quantity: '3' }), lineOf(other.id, comm, '10.00')] });
+    await w.confirm(adminA, id);
+    const why = 'The amount entered is not the amount calculated for this row';
+    const { jobId } = await check(adminA, id);
+    const [row] = bodyRows(await open(adminA, `${REVIEW}/${id}`));
+    expect(row.join(' | ')).toContain('300.00 Calculated: 360.00');
+    expect(row.join(' | ')).toContain(why);
+    state.session = adminA;
+    const started = await submissionReviewAction({ op: 'transfer', id, expectedVersion: await versionOf(id), checkId: jobId, validOnly: true }) as { ok: true; jobId: string };
+    await runTransfer(started.jobId);
+    const theirs = await open(clerk, `${MINE}/${id}`);
+    expect(text(theirs)).toContain(why);
+    expect(text(theirs)).toContain('300.00');
+    expect(theirs).not.toContain('360.00');
+
+    // A transaction HR deletes later is not called transferred any more, on either page.
+    const [{ id: txnId }] = await w.txns(other.id);
+    for (const html of [await open(adminA, `${REVIEW}/${id}`), theirs]) expect(html).not.toContain('data-line-removed');
+    await deleteIndividualTxn(adminA, { id: txnId });
+    for (const html of [await open(adminA, `${REVIEW}/${id}`), await open(clerk, `${MINE}/${id}`)]) expect(text(html)).toContain('Removed from Individual Transaction');
+  });
+
+  it('offers to record a transfer that wrote every row but stopped before saying so (stage 2)', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    const gone = await w.login('Fictional Administrator Leaving', 'hr_admin');
+    const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00')] });
+    await w.confirm(gone, id);
+    const { jobId: checkId } = await check(gone, id);
+    const { jobId } = await startSubmissionTransfer(gone, { id, expectedVersion: await versionOf(id), checkId });
+    const [job] = await owner.client`select * from bulk_job where id = ${jobId}::uuid`;
+    const [line] = (await getSubmission(gone, id))!.lines;
+    await withTenant(gone, (tx) => payrollTxnSubmissionTransferJobHandler.applyStepTx!(tx, gone, job as never, { payload: { lineId: line.id } } as never, new Map()));
+    await owner.client`delete from role_assignment where app_user_id = ${gone.userId}::uuid`;
+    await runTransfer(jobId);
+    // The payroll was closed meanwhile: recording what happened needs no open payroll.
+    await w.run({ status: 'closed' });
+    const page = await open(adminA, `${REVIEW}/${id}`);
+    expect(text(page)).toContain('Every row is in Individual Transaction, but the transfer stopped before its result was recorded.');
+    expect(/<button[^>]*data-check="record"[^>]*>/.exec(page)?.[0]).not.toContain('disabled=""');
+    for (const button of ['data-return', 'data-close-rest', 'data-transfer="']) expect(page, button).not.toContain(button);
+    state.session = adminA;
+    expect(await submissionReviewAction({ op: 'check', id, expectedVersion: await versionOf(id) })).toMatchObject({ ok: true });
+    expect(await statusOf(id)).toBe('transferred');
+    expect(await open(adminA, `${REVIEW}/${id}`)).not.toContain('data-transfer-panel');
+  });
+
+  it('shows a Master Person the header and nothing else', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], masterIds: [master.userId], name: 'Fictional sites' });
+    const x = await sent();
+    const list = await open(master, MINE);
+    expect(headings(list)).toEqual(['Reference', 'Submitted by', COMPANY_WORD, 'Payroll month', 'Payroll cycle', 'Submitted', 'Rows', 'Status']);
+    const [row] = bodyRows(list);
+    expect([...row.slice(0, 5), ...row.slice(6)]).toEqual([x.reference, clerk.name, nameA, PERIOD, 'Regular payroll', '1', 'Submitted']);
+    expect(list).not.toContain(`href="${MINE}?create=1"`);
+    const page = await open(master, `${MINE}/${x.id}`);
+    expect(text(section(page, 'data-master-submission', 'dl'))).toContain(clerk.name);
+    for (const html of [list, page]) {
+      for (const hidden of [worker.name, worker.code, '1,234.50', '1234.50', 'TC_COMM', 'Fictional private note', 'Fictional remark', 'fictional-file.pdf', 'data-row-editor', 'data-withdraw']) {
+        expect(html, hidden).not.toContain(hidden);
+      }
+    }
+    // Not a submitter, not HR: the review list and settings hold nothing for them.
+    expect((await follow(master, REVIEW)).at).toBe(MINE);
+    expect(text(await open(master, SETTINGS))).toContain('Only payroll administrators change these settings.');
+  });
+
+  it('keeps a configuration that holds another company read-only, with a count and no name', async () => {
+    const { id } = await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA, companyB], componentIds: [comm], name: 'Fictional shared sites' });
+    const list = await open(adminA, SETTINGS), page = await open(adminA, `${SETTINGS}?config=${id}`);
+    expect(text(list)).toContain('Includes 1 other');
+    expect(text(page)).toContain('so you can read it but not change it');
+    expect(list).not.toContain('data-config-toggle');
+    for (const html of [list, page]) expect(html).not.toContain('Fictional Beta');
+    // An administrator of the other company alone does not find a configuration of company A.
+    const own = await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], name: 'Fictional sites of Alpha' });
+    const adminB = await w.login('Fictional Administrator Beta', 'hr_admin', { companyId: companyB, scope: companyB });
+    expect(await open(adminB, SETTINGS)).not.toContain('Fictional sites of Alpha');
+    await expect(open(adminB, `${SETTINGS}?config=${own.id}`)).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('keeps the page readable after the access ends and says why nothing can be sent', async () => {
+    const access = await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    const x = await sent();
+    state.session = clerk;
+    const { navigate } = await createSubmissionAction(form({ companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: '', description: '' })) as { navigate: string };
+    await setSubmissionConfigActive(w.admin, { id: access.id, expectedVersion: access.version, active: false });
+    const list = await open(clerk, MINE);
+    expect(list).toContain('data-submit-access-ended');
+    expect(list).toContain(x.reference);
+    expect(list).not.toContain(`href="${MINE}?create=1"`);
+    const draft = await open(clerk, navigate);
+    expect(draft).toContain('data-access-ended');
+    expect(draft).not.toContain('data-row-editor');
+    expect(await open(adminA, `${REVIEW}/${x.id}`)).toContain('data-access-ended');
+    // Returned to someone who can no longer correct it: HR can reject it, and do nothing else with it.
+    expect(await open(adminA, `${REVIEW}/${x.id}`)).not.toContain('data-reject');
+    state.session = adminA;
+    await submissionReviewAction({ op: 'start', id: x.id, expectedVersion: await versionOf(x.id) });
+    expect(await submissionReviewAction({ op: 'return', id: x.id, expectedVersion: await versionOf(x.id), reason: 'Fictional' })).toMatchObject({ ok: true });
+    const returned = await open(adminA, `${REVIEW}/${x.id}`);
+    expect(returned).toContain('data-reject');
+    expect(returned).toContain('reject it with a reason so that someone else can key it again');
+    expect(returned).not.toMatch(/data-transfer-panel|>Confirm<|>Return for correction</);
+    expect(await submissionReviewAction({ op: 'reject', id: x.id, expectedVersion: await versionOf(x.id), reason: 'Fictional: keyed again' })).toMatchObject({ ok: true });
+    expect(await open(adminA, `${REVIEW}/${x.id}`)).not.toContain('data-review-panel');
+  });
+
+  it('shows a closed payroll to the submitter and to HR, with the reporter\'s message', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    const x = await sent();
+    await w.run({ status: 'closed' });
+    const message = 'This payroll period has already been closed. Transaction submission is not allowed for this payroll period. Please contact the Payroll Administrator.';
+    for (const [who, base] of [[clerk, MINE], [adminA, REVIEW]] as const) expect(text(await open(who, `${base}/${x.id}`))).toContain(message);
+    state.session = clerk;
+    expect(await createSubmissionAction(form({ companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: '', description: '' }))).toEqual({ navigate: `${MINE}?create=1&error=periodClosed` });
+    expect(text(await open(clerk, `${MINE}?create=1&error=periodClosed`))).toContain(message);
+  });
+
+  it('lists the regular payroll beside the company\'s other cycles until one of them is for it', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    const cycles = async () => [...section(await open(clerk, `${MINE}?create=1`), 'name="payrollCycleId"', 'select').matchAll(/<option[^>]*>([\s\S]*?)<\/option>/g)].map((m) => text(m[1]));
+    expect(await cycles()).toEqual(['Regular payroll']);
+    await w.cycle('Fictional Commission', 'bonus');
+    expect((await cycles()).slice(1)).toEqual(['Regular payroll', 'Fictional Commission']);
+    await w.cycle('Fictional Monthly', 'regular');
+    expect((await cycles()).slice(1).sort()).toEqual(['Fictional Commission', 'Fictional Monthly']);
+  });
+
+  it('tells a reviewer who sent it, or whose pay is in it, that someone else reviews it', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    const x = await sent();
+    const paid = await w.login('Fictional Administrator Paid', 'hr_admin', { scope: w.companyA });
+    await owner.client.begin(async (tx) => { await tx`set local session_replication_role = replica`; await tx`update payroll_txn_submission_line set employment_id = ${paid.employmentId}::uuid where submission_id = ${x.id}::uuid`; });
+    const refused = await open(paid, `${REVIEW}/${x.id}`);
+    expect(refused).toContain('data-review-refused');
+    expect(text(refused)).not.toContain('Start review');
+    expect(await open(adminA, `${REVIEW}/${x.id}`)).not.toContain('data-review-refused');
+    // The submitter's other login administers payroll: it reads the submission, is told why, and has no review button.
+    const again = await open(await w.secondLogin(clerk, 'hr_admin', w.companyA), `${REVIEW}/${x.id}`);
+    expect(text(again)).toContain('You sent this submission, so another payroll administrator must review it.');
+    expect(text(again)).not.toContain('Start review');
+    // An administrator who is also a submitter opens their own on the submitter's page, without a review button.
+    await giveSubmissionAccess(w.admin, { appUserId: adminA.userId, companyIds: [w.companyA], componentIds: [comm] });
+    const own = await w.send(adminA, { lines: [lineOf(worker.id, comm, '5.00')] });
+    const landed = await follow(adminA, `${REVIEW}/${own.id}`);
+    expect(landed.at).toBe(`${MINE}/${own.id}`);
+    expect(landed.html).toContain('data-own-submission');
+    expect(text(landed.html)).not.toContain('Start review');
+  });
+});
+
+describe('6e7d2d2f: addresses and notices from before plan revision 2', () => {
+  it('open the reader\'s own view', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], masterIds: [master.userId] });
+    const x = await sent();
+    const [line] = (await getSubmission(clerk, x.id))!.lines;
+    const cases: [string, SessionContext, string, string][] = [
+      ['the landing page, a submitter', clerk, REVIEW, MINE],
+      ['the landing page, HR', adminA, REVIEW, REVIEW],
+      ['the review list, HR', adminA, `${REVIEW}/review`, REVIEW],
+      ['the review list with its filters, HR', adminA, `${REVIEW}/review?status=submitted&month=${PERIOD}`, `${REVIEW}?status=submitted&month=${PERIOD}`],
+      ['the review list, a submitter', clerk, `${REVIEW}/review`, MINE],
+      ['a submission, HR', adminA, `${REVIEW}/${x.id}`, `${REVIEW}/${x.id}`],
+      ['a submission, its submitter', clerk, `${REVIEW}/${x.id}`, `${MINE}/${x.id}`],
+      ['a submission, its Master Person', master, `${REVIEW}/${x.id}`, `${MINE}/${x.id}`],
+      ['the submitter\'s address, HR', adminA, `${MINE}/${x.id}`, `${REVIEW}/${x.id}`],
+      ['a row, HR', adminA, `${REVIEW}/review?line=${line.id}`, `${REVIEW}/${x.id}`],
+      ['the settings, HR', adminA, `${REVIEW}/settings`, SETTINGS],
+      ['one company\'s settings, HR', adminA, `${REVIEW}/settings?company=${w.companyA}`, `${SETTINGS}?company=${w.companyA}`],
+    ];
+    for (const [label, who, from, to] of cases) expect((await follow(who, from)).at, label).toBe(to);
+    expect((await follow(clerk, `${REVIEW}/${x.id}`)).html).toContain(x.reference);
+    for (const href of [`${REVIEW}/${x.id}`, `${MINE}/${x.id}`]) await expect(open(stranger, href), href).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(text(await open(stranger, MINE))).toContain(text(messages.payroll.transactionSubmission.noAccess));
+    expect(text((await follow(stranger, REVIEW)).html)).not.toContain(x.reference);
+  });
+});
+
+describe('6e7d2d2f: forged calls', () => {
+  it('refuses every action to someone without the access, and to everyone when the module is off', async () => {
+    const { id: configId, version } = await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    const x = await sent();
+    const expectedVersion = await versionOf(x.id);
+    const calls: [string, () => Promise<unknown>][] = [
+      ['create', () => createSubmissionAction(form({ companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: '', description: '' }))],
+      ['employees', () => submissionLookupAction({ kind: 'employees', companyId: w.companyA, payPeriod: PERIOD, term: 'Fictional' })],
+      ['periods', () => submissionLookupAction({ kind: 'periods', companyId: w.companyA, payPeriod: PERIOD })],
+      ['people', () => submissionLookupAction({ kind: 'people', term: 'Fictional' })],
+      ['addLine', () => submissionEditAction({ op: 'addLine', id: x.id, expectedVersion, line: lineOf(worker.id, comm, '1.00') })],
+      ['header', () => submissionEditAction({ op: 'header', id: x.id, expectedVersion, payPeriod: '2026-12', payrollCycleId: null, description: '' })],
+      ['withdraw', () => submissionEditAction({ op: 'withdraw', id: x.id, expectedVersion })],
+      ['attach', () => submissionAttachmentAction(form({ id: x.id, file: new File([new TextEncoder().encode('%PDF-1.4\n')], 'forged.pdf', { type: 'application/pdf' }) }))],
+      ...(['start', 'return', 'reject', 'confirm', 'check', 'transfer', 'closeRest'] as const).map((op): [string, () => Promise<unknown>] => [op, () => submissionReviewAction({ op, id: x.id, expectedVersion, reason: 'Forged' })]),
+      ['saveConfig', () => submissionSettingsAction({ op: 'saveConfig', name: 'Forged', description: '', active: true, masterIds: [], submitters: [{ appUserId: stranger.userId, companyIds: [w.companyA] }], componentIds: [bonus] })],
+      ['saveConfig of another', () => submissionSettingsAction({ op: 'saveConfig', id: configId, expectedVersion: version, name: 'Forged', description: '', active: true, masterIds: [], submitters: [{ appUserId: stranger.userId, companyIds: [w.companyA] }], componentIds: [bonus] })],
+      ['setConfigActive', () => submissionSettingsAction({ op: 'setConfigActive', id: configId, expectedVersion: version, active: false })],
+      ['deleteConfig', () => submissionSettingsAction({ op: 'deleteConfig', id: configId, expectedVersion: version })],
+      ['addReviewer', () => submissionSettingsAction({ op: 'addReviewer', companyId: w.companyA, appUserId: stranger.userId })],
+      ['cutoff', () => submissionSettingsAction({ op: 'cutoff', companyId: w.companyA, cutoffDay: 1 })],
+    ];
+    const world = async () => (await owner.client`select (select count(*)::int from payroll_txn_submission) as submissions, (select count(*)::int from payroll_txn_submission_line) as lines,
+      (select count(*)::int from payroll_txn_submission_attachment) as files, (select count(*)::int from payroll_txn_submission_reviewer) as reviewers, (select count(*)::int from payroll_txn_submission_setting) as settings,
+      (select count(*)::int from bulk_job) as jobs, (select jsonb_agg(to_jsonb(c) order by c.id) from payroll_txn_submission_config c) as configs, (select jsonb_agg(to_jsonb(g) order by g.id) from payroll_txn_submitter_grant g) as grants`)[0];
+    const before = JSON.stringify(await world());
+    // Nothing is given away: a refusal, an empty search, or no payroll state at all.
+    const givesNothing = (r: unknown) => {
+      const o = r as { ok?: boolean; navigate?: string; employees?: unknown[]; people?: unknown[]; periods?: unknown };
+      return o.ok === false || (typeof o.navigate === 'string' && o.navigate.includes('error=')) || (o.ok === true && !(o.employees?.length || o.people?.length || o.periods));
+    };
+    for (const [label, call] of calls) { state.session = stranger; const r = await call(); expect(givesNothing(r), `${label}: ${JSON.stringify(r)}`).toBe(true); }
+    // The Master Person of nothing, and the submitter, take no review or settings action either.
+    for (const [label, call] of calls.slice(8)) { state.session = clerk; const r = await call(); expect(givesNothing(r), `submitter ${label}: ${JSON.stringify(r)}`).toBe(true); }
+    const off = (s: SubmissionLogin | SessionContext) => ({ ...s, entitlements: { ...s.entitlements!, enabledModules: s.entitlements!.enabledModules.filter((m) => m !== 'payroll') } }) as SessionContext;
+    for (const who of [off(clerk), off(w.admin)]) for (const [label, call] of calls) { state.session = who; const r = await call(); expect(givesNothing(r), `module off ${label}`).toBe(true); }
+    expect(JSON.stringify(await world())).toBe(before);
+    expect(await statusOf(x.id)).toBe('submitted');
+  });
+
+  it('refuses a row for a company or Pay Item outside the pairs, posted straight to the action', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [companyB], componentIds: [bonus] });
+    state.session = clerk;
+    const { navigate } = await createSubmissionAction(form({ companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: '', description: '' })) as { navigate: string };
+    const id = navigate.split('/').pop()!;
+    const elsewhere = await w.employee('Fictional Worker Beta', companyB);
+    expect(await submissionEditAction({ op: 'addLine', id, expectedVersion: await versionOf(id), line: lineOf(worker.id, bonus, '1.00') })).toMatchObject({ ok: false, code: 'lines' });
+    expect(await submissionEditAction({ op: 'addLine', id, expectedVersion: await versionOf(id), line: lineOf(elsewhere.id, comm, '1.00') })).toMatchObject({ ok: false, code: 'lines' });
+    expect((await getSubmission(clerk, id))!.lines).toHaveLength(0);
+    // The control: the permitted pair is taken.
+    await addSubmissionLine(clerk, { id, expectedVersion: await versionOf(id), line: lineOf(worker.id, comm, '1.00') });
+    expect((await getSubmission(clerk, id))!.lines).toHaveLength(1);
+  });
+});

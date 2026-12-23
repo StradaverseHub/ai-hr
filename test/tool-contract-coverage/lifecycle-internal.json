@@ -6,6 +6,7 @@
  "createResignationOffboardingTx",
  "issueAssetTx",
  "issuedToTx",
+ "lifecycleRegisterCompanyIds",
  "loadCompanyConfigTx",
  "loadCustomFieldsTx",
  "loadProvisionListTx",

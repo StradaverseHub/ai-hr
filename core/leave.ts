@@ -18,7 +18,7 @@ import {assertReadCompositionPrincipalTx} from './read-composition-principal';
 import { lockAccessConfigurationTx, lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { lockLeaveDependenciesTx, lockLeaveDependenciesWaitTx, lockLeaveDependencyReadConfigurationTx, LeaveDependencyUnavailable } from './leave-dependency-lock';
 import { appendEvent, actorOf, type Actor } from '../db/events';
-import { assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, decideByRoleForKnownSubject, decideSelfSql, isApprovalDecisionRefusal, isCallerOwnEmploymentSql, subjectPersonIdsTx } from './approvals';
+import { NO_ADMIN_STANDING, administersCompanySql, adminStandingTx, adminStandingsTx, assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, decideByRoleForKnownSubject, decideSelfSql, isApprovalDecisionRefusal, isCallerOwnEmploymentSql, subjectPersonIdsTx, type AdministersSql, type AdminStanding, type TaskCallerSql } from './approvals';
 import {assertMyTeamSubjectTx} from './my-team-scope';
 import type {MyTeamQuery} from '../lib/my-team-types';
 import { scopeOf } from '../lib/delegation-scope';
@@ -6058,12 +6058,11 @@ export async function getLeaveAttachment(
 /** r301 (83511d3b) — the two leave decisions an approval step can belong to, as delegation task types. */
 type LeaveDecisionTaskType = 'leave.application' | 'leave.cancellation';
 
-/** Only HR (hr_admin / super_admin) may clear an hr_admin step; an HR admin still cannot decide their
- *  own request (mirrors assertCanDecide's self-ban). */
-async function assertIsHrAdmin(tx: Tx, ctx: SessionContext, subjectEmploymentId: string, label: string) {
-  const roles = ctx.roles ?? [];
-  const isSuper = roles.includes('super_admin');
-  if (!(isSuper || roles.includes('hr_admin'))) throw new Error(`Only HR can decide this ${label}`);
+/** Only HR of the employee's company (hr_admin / super_admin, given for it or group-wide) may clear an hr_admin step; an
+ *  HR admin still cannot decide their own request (mirrors assertCanDecide's self-ban). */
+async function assertIsHrAdmin(tx: Tx, ctx: SessionContext, subjectEmploymentId: string, label: string, standing: AdminStanding) {
+  const isSuper = standing.superAdmin;
+  if (!standing.admin) throw new Error(`Only HR can decide this ${label}`);
   if (!isSuper && ctx.personId != null) {
     const [subj] = await tx
       .select({ personId: employment.personId })
@@ -6133,7 +6132,13 @@ async function assertCanDecideLeaveStep(
    * steps — the same scope a single-level cancellation has always been decided under.
    */
   taskType: LeaveDecisionTaskType = 'leave.application',
+  /** The caller's standing for this employee, when a list has read it already for all its rows. */
+  known?: AdminStanding,
 ) {
+  // An HR role clears a level only for the employees it was given for. Elsewhere the caller decides as what they are
+  // there: the superior, the stand-in or the approver the level names. One person's HR role for another company would
+  // otherwise clear this company's HR level, and then the last one too.
+  const standing = known ?? await adminStandingTx(tx, ctx, subjectEmploymentId);
   const alternates = sanitizeApprovalLevels(Array.isArray(approverAlternates) ? approverAlternates : []);
   const approvers: ApprovalApprover[] = [
     { kind: kind as ApprovalApprover['kind'], employmentId: approverEmploymentId ?? null },
@@ -6142,7 +6147,7 @@ async function assertCanDecideLeaveStep(
   const refusals: unknown[] = [];
   for (const approver of approvers) {
     try {
-      await assertCanDecideAsApprover(tx, ctx, subjectEmploymentId, approver.kind, label, approver.employmentId, taskType);
+      await assertCanDecideAsApprover(tx, ctx, subjectEmploymentId, approver.kind, label, approver.employmentId, taskType, standing);
       return;
     } catch (e) {
       const normalized=e instanceof Error && e.constructor===Error ? new Error(e.message.replaceAll(label,'leave request')) : e;
@@ -6161,7 +6166,7 @@ async function assertCanDecidePerDateTx(tx: Tx, ctx: SessionContext, req: { id: 
     .where(and(eq(leaveApprovalStep.leaveRequestId, req.id), eq(leaveApprovalStep.status, 'pending')))
     .orderBy(asc(leaveApprovalStep.stepIndex)).limit(1).for('update');
   if (!step) return assertCanDecide(tx, ctx, req.employmentId, 'leave request', scopeOf('leave.application'));
-  await assertCanDecideLeaveStep(tx, await chainStepDeciderTx(tx, ctx, req.employmentId), req.employmentId, step.approverKind, 'leave request', step.approverEmploymentId, step.approverAlternates);
+  await assertCanDecideLeaveStep(tx, ctx, req.employmentId, step.approverKind, 'leave request', step.approverEmploymentId, step.approverAlternates);
 }
 
 /** The gate for ONE approver of a step — the per-kind decider authority. Unchanged by phase 4 except
@@ -6172,18 +6177,18 @@ async function assertCanDecideAsApprover(
   subjectEmploymentId: string,
   kind: string,
   label: string,
-  approverEmploymentId?: string | null,
-  /** r301 — see assertCanDecideLeaveStep. Defaults to the leave-application scope every step had before. */
-  taskType: LeaveDecisionTaskType = 'leave.application',
+  approverEmploymentId: string | null | undefined,
+  /** r301 — see assertCanDecideLeaveStep. */
+  taskType: LeaveDecisionTaskType,
+  standing: AdminStanding,
 ) {
-  const roles = ctx.roles ?? [];
-  const isSuper = roles.includes('super_admin');
-  // HR admins hold full leave visibility + authority, so they can clear ANY step — this guarantees every
+  const isSuper = standing.superAdmin;
+  // The employee's own HR admins hold full leave visibility + authority, so they can clear ANY step — this guarantees every
   // chain completes even when the designated role-holder/head lacks RLS visibility to the request. The designated
   // decider still clears their own step when they DO have access (checked below): a named person, a department or
   // business-unit head, or a superior in another company gets it for their turn (10420, ./leave-outside-approver).
   // A payroll partner who does not see the employee still does not: HR clears that step.
-  const isAdminRole = isSuper || roles.includes('hr_admin');
+  const isAdminRole = standing.admin;
   // Shared self-approval ban (skipped for super_admin, like assertCanDecide / assertIsHrAdmin).
   const banSelf = async () => {
     if (isSuper || ctx.personId == null) return;
@@ -6198,7 +6203,7 @@ async function assertCanDecideAsApprover(
   switch (kind) {
     case 'direct_manager':
       // The direct-manager chain step is a leave APPLICATION decision — a scoped delegation must cover it.
-      return assertCanDecide(tx, ctx, subjectEmploymentId, label, scopeOf(taskType));
+      return assertCanDecide(tx, ctx, subjectEmploymentId, label, scopeOf(taskType), standing);
     case 'manager_manager': {
       // r293 phase 2 — THE SECOND HOP, and it mirrors direct_manager by RE-ASKING THE SAME QUESTION ONE
       // LEVEL UP rather than by re-implementing the reporting-line walk. `assertCanDecide` answers "may
@@ -6245,14 +6250,15 @@ async function assertCanDecideAsApprover(
       if (ctx.personId != null && mgrPerson?.personId === ctx.personId) {
         throw new Error(`Only the manager's manager or HR can decide this ${label}`);
       }
-      return assertCanDecide(tx, ctx, mgr.managerEmploymentId, label, scopeOf(taskType));
+      // The question is about the manager now, so an HR role for the MANAGER's company answers nothing about this employee.
+      return assertCanDecide(tx, ctx, mgr.managerEmploymentId, label, scopeOf(taskType), NO_ADMIN_STANDING);
     }
     // HR-tier / generic-admin gates. hr_manager and custom_role are cleared by HR/admins today; a distinct
     // ranked hr_manager role and a per-step bound custom role are documented follow-ups (ADR-0071 §i).
     case 'hr_admin':
     case 'hr_manager':
     case 'custom_role':
-      return assertIsHrAdmin(tx, ctx, subjectEmploymentId, label);
+      return assertIsHrAdmin(tx, ctx, subjectEmploymentId, label, standing);
     case 'payroll': {
       await banSelf();
       if (isAdminRole) return; // HR/super clears it (guaranteed visibility)
@@ -6702,20 +6708,6 @@ type ChainStepOutcome<S extends ChainStepRow> =
   | { outcome: 'advanced'; current: S; next: S }
   | { outcome: 'final'; current: S };
 
-/**
- * The caller as one level of a chain knows them. The HR Admin role clears a level only for the employees of the companies it
- * was given for. An HR Admin of ANOTHER company who manages somebody here, or stands in for their manager, would otherwise
- * clear this company's HR level, and could then give the last approval too: one person for both. For the other employees the
- * role is left out, and they decide as what they are here: the superior, the stand-in, or the approver named on the level.
- * One question per decision, asked of admin roles only.
- */
-async function chainStepDeciderTx(tx: Tx, ctx: SessionContext, subjectEmploymentId: string): Promise<SessionContext> {
-  const isAdminRole = (role: string) => role === 'hr_admin' || role === 'super_admin';
-  if (!(ctx.roles ?? []).some(isAdminRole)) return ctx;
-  const [row] = await tx.execute<{ administers: boolean }>(sql`select app.can_admin_employment(${subjectEmploymentId}::uuid) as administers`);
-  return row?.administers ? ctx : { ...ctx, roles: ctx.roles!.filter((role) => !isAdminRole(role)) };
-}
-
 async function decideCurrentChainStep<S extends ChainStepRow>(
   tx: Tx,
   ctx: SessionContext,
@@ -6741,7 +6733,7 @@ async function decideCurrentChainStep<S extends ChainStepRow>(
   if (!p.authorizedOnBehalf) {
     await assertCanDecideLeaveStep(
       tx,
-      await chainStepDeciderTx(tx, ctx, p.subjectEmploymentId),
+      ctx,
       p.subjectEmploymentId,
       current.approverKind,
       p.label,
@@ -8777,8 +8769,9 @@ async function applyLeaveCancellationApprovalTx(
  * not the employee) plus the display fields the employee notification needs.
  *
  * Deliberately NOT `assertCanDecide` (which admits managers) — immediate on-behalf cancellation is HR-only.
- * A manager keeps the existing decide paths. Company scope is free: the row is loaded under RLS, so a
- * company-scoped hr_admin can't see (⇒ can't cancel) another company's request.
+ * A manager keeps the existing decide paths. The company is asked, not inferred from RLS: a manager, or a stand-in, who
+ * is HR Admin of ANOTHER company does see this row, and a stand-in who cancelled it left the days uncredited because the
+ * ledger is hidden from them.
  */
 export async function adminCancelLeave(
   ctx: SessionContext,
@@ -8789,13 +8782,16 @@ export async function adminCancelLeave(
     if (!isAdmin(ctx)) {
       throw new LeaveCancellationNotAllowedError('only an HR administrator can cancel leave on behalf of an employee', 'admin_only');
     }
-    const isSuper = ctx.roles?.includes('super_admin') ?? false;
     await lockLeaveRequestDependenciesTx(tx, ctx, p.leaveRequestId);
 
     // r301 hand-fix — locked, in the same order as the employee's cancellation paths (leave row, then any
     // cancellation on it), so an HR cancellation and an employee's automatic one cannot both act on a stale row.
     const [req] = await tx.select().from(leaveRequest).where(eq(leaveRequest.id, p.leaveRequestId)).limit(1).for('update');
     if (!req) throw new Error('leave request not found (or not visible)');
+    const { admin: administers, superAdmin: isSuper } = await adminStandingTx(tx, ctx, req.employmentId);
+    if (!administers) {
+      throw new LeaveCancellationNotAllowedError("only an HR administrator of the employee's company can cancel leave on behalf of an employee", 'admin_only');
+    }
 
     // Self-ban: an HR admin's own leave goes through the normal employee flow, not this on-behalf power
     // (mirrors assertCanDecide's self-approval ban). super_admin keeps the sole-admin escape hatch.
@@ -13852,13 +13848,13 @@ export function actionableLeaveRequests(ctx:SessionContext,{employmentIds,reques
       tx.select({id:leaveRequestDate.id,requestId:leaveRequestDate.leaveRequestId,date:leaveRequestDate.leaveDate,
         days:leaveRequestDate.days,status:leaveRequestDate.status}).from(leaveRequestDate).where(inArray(leaveRequestDate.leaveRequestId,ids)),
     ]);
-    const result=[];
+    const standing=await adminStandingsTx(tx,ctx,requests.map(r=>r.request.employmentId)),result=[];
     for(const {request:req,leaveTypeName} of requests){
       const current=steps.find(s=>s.leaveRequestId===req.id&&s.status==='pending');
       if(steps.some(s=>s.leaveRequestId===req.id)&&!current)continue;
       try {
-        if(current)await assertCanDecideLeaveStep(tx,ctx,req.employmentId,current.approverKind,'leave request',current.approverEmploymentId,current.approverAlternates);
-        else await assertCanDecide(tx,ctx,req.employmentId,'leave request',scopeOf('leave.application'));
+        if(current)await assertCanDecideLeaveStep(tx,ctx,req.employmentId,current.approverKind,'leave request',current.approverEmploymentId,current.approverAlternates,'leave.application',standing(req.employmentId));
+        else await assertCanDecide(tx,ctx,req.employmentId,'leave request',scopeOf('leave.application'),standing(req.employmentId));
       }catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
       const requestedDates=dates.filter(d=>d.requestId===req.id);
       result.push({requestId:req.id,employmentId:req.employmentId,leaveTypeId:req.leaveTypeId,leaveType:leaveTypeName,startDate:req.startDate,
@@ -13969,9 +13965,9 @@ export async function allowanceLeaveTypesTx(tx:Tx,companyId:string,includeArchiv
 
 /** Shared canonical assignment gate for the inbox and the bounded Assistant chooser. Names or
  * private request bodies do not establish assignment; the CURRENT native step owner does. */
-async function assertPendingLeaveMetadataAssignmentTx(tx:Tx,ctx:SessionContext,employmentId:string,current:{kind:string;approverEmploymentId:string|null;alternates:unknown}|undefined){
- if(current)await assertCanDecideLeaveStep(tx,ctx,employmentId,current.kind,'leave request',current.approverEmploymentId,current.alternates);
- else await assertCanDecide(tx,ctx,employmentId,'leave request',scopeOf('leave.application'));
+async function assertPendingLeaveMetadataAssignmentTx(tx:Tx,ctx:SessionContext,employmentId:string,current:{kind:string;approverEmploymentId:string|null;alternates:unknown}|undefined,standing:AdminStanding){
+ if(current)await assertCanDecideLeaveStep(tx,ctx,employmentId,current.kind,'leave request',current.approverEmploymentId,current.alternates,'leave.application',standing);
+ else await assertCanDecide(tx,ctx,employmentId,'leave request',scopeOf('leave.application'),standing);
 }
 /** Bounded metadata-only chooser. At most1000 visible request nominations are examined and at most100
  * assigned choices returned. An unknown scan remainder REFUSES; only an additional permitted task
@@ -13984,11 +13980,12 @@ export async function pendingLeaveDecisionChoiceMetadataTx(tx:Tx,ctx:SessionCont
   .where(and(eq(leaveRequest.tenantId,ctx.tenantId),eq(leaveRequest.status,'pending'),sql`NOT app.is_self_person(approval_subject.person_id)`))
   .orderBy(desc(leaveRequest.createdAt),asc(leaveRequest.id)).limit(1001);
  const tasks:{leaveRequestId:string;currentStepId:string|null;stepIndex:number|null;applicantLabel:string|null;createdAt:Date}[]=[];if(nominations.length>1000)throw Error('Assigned choices unavailable');let truncated=false;
+ const standing=await adminStandingsTx(tx,ctx,nominations.map(row=>row.employmentId));
  for(const row of nominations.slice(0,1000)){
   const steps=await tx.select({id:leaveApprovalStep.id,status:leaveApprovalStep.status,stepIndex:leaveApprovalStep.stepIndex,kind:leaveApprovalStep.approverKind,approverEmploymentId:leaveApprovalStep.approverEmploymentId,alternates:leaveApprovalStep.approverAlternates})
    .from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId,row.id)).orderBy(asc(leaveApprovalStep.stepIndex),asc(leaveApprovalStep.id));
   const current=steps.find(step=>step.status==='pending');if(steps.length&&!current)continue;
-  try{await assertPendingLeaveMetadataAssignmentTx(tx,ctx,row.employmentId,current);}catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
+  try{await assertPendingLeaveMetadataAssignmentTx(tx,ctx,row.employmentId,current,standing(row.employmentId));}catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
   if(tasks.length>=100){truncated=true;break;}
   const [applicant]=await tx.execute<{name:string}>(sql`select employee as name from app.delegated_approval_subject(${row.employmentId}::uuid,'leave','leave.application')`);
   tasks.push({leaveRequestId:row.id,currentStepId:current?.id??null,stepIndex:current?.stepIndex??null,applicantLabel:applicant?.name??null,createdAt:row.createdAt});
@@ -14040,12 +14037,14 @@ export function pendingLeaveTaskMetadata(ctx:SessionContext,companyIds?:string[]
    // Review H4: a request with no step chain is decided by assertCanDecide, whose subject lookup is made here once
    // for the batch; its role rules then run without a statement per request. Everything else is unchanged.
    const subjects=await subjectPersonIdsTx(tx,batch.filter(row=>!row.outside&&!(chains.get(row.id)??[]).length).map(row=>row.employmentId));
+   // The caller's standing for every employee of the batch, in one read as well.
+   const standing=await adminStandingsTx(tx,ctx,batch.filter(row=>!row.outside).map(row=>row.employmentId));
    for(const {outside,...row} of batch){
     if(outside){result.push(row);continue;}
     const chain=chains.get(row.id)??[],current=chain.find(step=>step.status==='pending');if(chain.length&&!current)continue;
-    if(!current){const byRole=decideByRoleForKnownSubject(ctx,subjects.get(row.employmentId));if(byRole==='refused')continue;if(byRole==='allowed'){result.push(row);continue;}}
+    if(!current){const byRole=decideByRoleForKnownSubject(ctx,subjects.get(row.employmentId),standing(row.employmentId));if(byRole==='refused')continue;if(byRole==='allowed'){result.push(row);continue;}}
     try{
-     await assertPendingLeaveMetadataAssignmentTx(tx,ctx,row.employmentId,current);
+     await assertPendingLeaveMetadataAssignmentTx(tx,ctx,row.employmentId,current,standing(row.employmentId));
     }catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
     result.push(row);
    }
@@ -14055,13 +14054,17 @@ export function pendingLeaveTaskMetadata(ctx:SessionContext,companyIds?:string[]
 }
 
 
-/** The subject facts every approver of a step starts from, read once per candidate in its lateral row:
- * assertCanDecide's self ban (`self`) and assertCanDecide's whole answer for the subject in this task's scope (`can_decide`). */
-export function leaveSubjectFactsSql(ctx:SessionContext,subject:SQL,taskType:SQL,own?:SQL):SQL{
-  return sql`(select subject_self.self,${canDecideSql(ctx,subject,{module:'leave',taskType},sql`subject_self.self`,own)} as can_decide
-    from (select ${decideSelfSql(ctx,subject,own)} as self) subject_self)`;
+/** The subject facts every approver of a step starts from: assertCanDecide's self ban (`self`), whether the caller's HR
+ * role counts for the subject's company (`administers`, core/approvals.ts) and assertCanDecide's whole answer for the
+ * subject in this task's scope (`canDecide`). `lateral` reads them once per candidate, under `alias`. */
+export type LeaveSubjectFacts={self:SQL;administers:AdministersSql;canDecide:SQL};
+export function leaveSubjectFactsSql(ctx:SessionContext,alias:SQL,subject:SQL,company:SQL,taskType:SQL,caller?:TaskCallerSql):{lateral:SQL;facts:LeaveSubjectFacts}{
+  const administers=administersCompanySql(ctx,company,caller),constant=typeof administers==='boolean';
+  const inner:AdministersSql=constant?administers:sql`subject_self.administers`;
+  return {facts:{self:sql`${alias}.self`,administers:constant?administers:sql`${alias}.administers`,canDecide:sql`${alias}.can_decide`},
+    lateral:sql`(select subject_self.*,${canDecideSql(ctx,subject,inner,{module:'leave',taskType},sql`subject_self.self`,caller)} as can_decide
+    from (select ${decideSelfSql(ctx,subject,administers,caller)} as self${constant?sql``:sql`,${administers} as administers`}) subject_self) ${alias}`};
 }
-type LeaveSubjectFacts={self:SQL;canDecide:SQL};
 
 /** assertCanDecideAsApprover for ONE approver of a step, as SQL text, in assertCanDecideLeaveStep's terms: 'allow' where
  * the gate returns, 'refuse' where it throws one of isLeaveDecisionRefusal's refusals, 'error' where it throws anything
@@ -14069,25 +14072,24 @@ type LeaveSubjectFacts={self:SQL;canDecide:SQL};
  * among several rows (a manager's manager line, or the head of one of several current assignments) and those rows'
  * decisions disagree. Every candidate row is decided; when all agree the answer is exact whichever row the owner's
  * `limit 1` returns. Same branches, same order, the caller's own session. The subject's self ban and assertCanDecide
- * answer come from leaveSubjectFactsSql, and a role the session holds or lacks selects its branches when the text is
- * built (the TypeScript gate reads the same roles from ctx), so each table appears once per section. */
-export function leaveApproverDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,kind:SQL,approver:SQL,taskType:SQL,own?:SQL):SQL{
-  const roles=ctx.roles??[],isSuper=roles.includes('super_admin'),isAdmin=isSuper||roles.includes('hr_admin');
+ * answer come from leaveSubjectFactsSql, with whether an HR role given for named companies covers the subject; a group-wide
+ * role, or none, selects its branches when the text is built. So each table appears once per section. */
+export function leaveApproverDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,kind:SQL,approver:SQL,taskType:SQL,caller?:TaskCallerSql):SQL{
   // Both leave decision task types are the 'leave' module's (lib/delegation-scope.ts scopeOf).
-  const person=ctx.personId??null,scope={module:'leave',taskType},self=facts.self;
-  const personOf=(holder:SQL)=>isCallerOwnEmploymentSql(ctx,holder,own);
+  const person=ctx.personId??null,scope={module:'leave',taskType},self=facts.self,administers=facts.administers;
+  const personOf=(holder:SQL)=>isCallerOwnEmploymentSql(ctx,holder,caller);
   const grants=ctx.grants??[],payrollCompanies=grants.filter(g=>g.role==='payroll_partner'&&g.companyId!=null).map(g=>g.companyId as string);
   const payroll=grants.some(g=>g.role==='payroll_partner'&&g.companyId==null)?sql`true`:payrollCompanies.length
     ?sql`exists(select 1 from public.employment payroll_subject where payroll_subject.id=${subject} and payroll_subject.company_id::text=any(array[${sql.join(payrollCompanies.map(id=>sql`${id}::text`),sql`,`)}]::text[]))`:sql`false`;
   // assertIsHrAdmin: a non-admin is refused before the self ban.
-  const hr=isAdmin?sql`case when ${self} then 'refuse' else 'allow' end`:sql`'refuse'`;
+  const hr=administers===false?sql`'refuse'`:sql`case when ${administers===true?sql``:sql`not ${administers} or `}${self} then 'refuse' else 'allow' end`;
   // The line the owner's `limit 1` returns, decided for every line it could return: no line refuses; the manager
-  // themself refuses; otherwise assertCanDecide about that manager.
+  // themself refuses; otherwise assertCanDecide about that manager, for whom an HR role is no authority over the subject.
   const managerManager=sql`(select case when count(*)=0 then 'refuse'
      when bool_and(manager_line.outcome='allow') then 'allow' when bool_and(manager_line.outcome='refuse') then 'refuse' else 'ambiguous' end
     from (select case when line.manager_employment_id is null then 'refuse'
       when ${personOf(sql`line.manager_employment_id`)} then 'refuse'
-      when ${canDecideSql(ctx,sql`line.manager_employment_id`,scope,undefined,own)} then 'allow' else 'refuse' end as outcome
+      when ${canDecideSql(ctx,sql`line.manager_employment_id`,false,scope,undefined,caller)} then 'allow' else 'refuse' end as outcome
      from public.reporting_line line
      where line.subordinate_employment_id=${subject} and line.line_type='administrative' and line.superseded_at is null and line.valid_from<=current_date
       and (line.valid_to is null or line.valid_to>current_date)) manager_line)`;
@@ -14104,14 +14106,15 @@ export function leaveApproverDecisionSql(ctx:SessionContext,facts:LeaveSubjectFa
       where head_assignment.employment_id=${subject} and head_assignment.valid_to is null and head_assignment.superseded_at is null) subject_head)`;
   };
   // An admin clears every kind but a named step after its self ban (and after the named person); a non-admin reads on.
-  const afterSelf=(rest:SQL)=>isAdmin?sql`case when ${self} then 'refuse' else 'allow' end`:sql`case when ${self} then 'refuse' else ${rest} end`;
+  const afterSelf=(rest:SQL)=>administers===true?sql`case when ${self} then 'refuse' else 'allow' end`
+    :sql`case when ${self} then 'refuse' ${administers===false?sql``:sql`when ${administers} then 'allow' `}else ${rest} end`;
   return sql`case
     when ${kind}='direct_manager' then case when ${facts.canDecide} then 'allow' else 'refuse' end
     when ${kind}='manager_manager' then ${afterSelf(managerManager)}
     when ${kind} in ('hr_admin','hr_manager','custom_role') then ${hr}
     when ${kind}='payroll' then ${afterSelf(sql`case when ${payroll} then 'allow' else 'refuse' end`)}
     when ${kind}='specific_employee' then case when ${self} then 'refuse' when ${approver} is null then 'error'
-     when ${personOf(approver)} then 'allow' when ${isAdmin?sql`true`:sql`false`} then 'allow' else 'refuse' end
+     when ${personOf(approver)} then 'allow' when ${administers===true?sql`true`:administers===false?sql`false`:administers} then 'allow' else 'refuse' end
     when ${kind}='department_head' then ${afterSelf(head('department_head'))}
     when ${kind}='business_unit_head' then ${afterSelf(head('business_unit_head'))}
     else 'error' end`;
@@ -14147,7 +14150,7 @@ function leaveStepAlternatesSql(alternates:SQL):SQL{
  * when every way it can resolve gives one answer, which is when the first later approver that does not refuse allows;
  * otherwise the step is 'defer'. A 'defer' or 'error' step is never answered here: the owner reads and decides (or
  * throws) itself. */
-export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,step:{kind:SQL;approver:SQL;alternates:SQL},taskType:SQL,own?:SQL):SQL{
+export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,step:{kind:SQL;approver:SQL;alternates:SQL},taskType:SQL,caller?:TaskCallerSql):SQL{
   return sql`(select case
      when folded.ambiguous_ord is not null and (folded.definite_ord is null or folded.ambiguous_ord<folded.definite_ord)
       then case when folded.definite='allow' then 'allow' else 'defer' end
@@ -14157,7 +14160,7 @@ export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,
       (array_agg(outcome.decision order by outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')))[1] as definite,
       min(outcome.ord) filter(where outcome.decision='ambiguous') as ambiguous_ord
      from (select approver.ord,case when approver.unsupported then 'unsupported'
-       else ${leaveApproverDecisionSql(ctx,facts,subject,sql`approver.kind`,sql`approver.employment_id`,taskType,own)} end as decision
+       else ${leaveApproverDecisionSql(ctx,facts,subject,sql`approver.kind`,sql`approver.employment_id`,taskType,caller)} end as decision
       from (select 0::bigint as ord,${step.kind}::text as kind,${step.approver}::uuid as employment_id,false as unsupported
        union all ${leaveStepAlternatesSql(step.alternates)}) approver) outcome) folded)`;
 }
@@ -14172,16 +14175,16 @@ export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,
  * throws its own error). */
 /** pendingLeaveDecisionTasksBundleSql's decided candidates: `from` text yielding decision_candidate (section, id,
  * employment_id, person_id, employee, created_at, task_type, step kind) and decided.decision. */
-export function pendingLeaveDecisionCandidatesSql(tx:Tx,ctx:SessionContext,companyIds?:string[],own?:SQL):SQL{
+export function pendingLeaveDecisionCandidatesSql(tx:Tx,ctx:SessionContext,companyIds?:string[],caller?:TaskCallerSql):SQL{
   const candidate=sql`decision_candidate`,subject=sql`${candidate}.employment_id`;
-  const facts={self:sql`decision_subject.self`,canDecide:sql`decision_subject.can_decide`};
+  const {facts,lateral}=leaveSubjectFactsSql(ctx,sql`decision_subject`,subject,sql`${candidate}.company_id`,sql`${candidate}.task_type`,caller);
   const decision=sql`case
     when ${candidate}.outside then 'allow'
     when ${candidate}.step_id is null and ${candidate}.present then 'skip'
     when ${candidate}.step_id is null then case when ${facts.canDecide} then 'allow' else 'refuse' end
     else ${leaveStepDecisionSql(ctx,facts,subject,{kind:sql`${candidate}.approver_kind`,approver:sql`${candidate}.approver_employment_id`,
-      alternates:sql`${candidate}.approver_alternates`},sql`${candidate}.task_type`,own)} end`;
-  return sql`from (select 'leave'::text as section,pending_leave.id,pending_leave.employment_id,pending_leave.person_id,pending_leave.employee,pending_leave.created_at,pending_leave.outside,
+      alternates:sql`${candidate}.approver_alternates`},sql`${candidate}.task_type`,caller)} end`;
+  return sql`from (select 'leave'::text as section,pending_leave.id,pending_leave.employment_id,pending_leave.company_id,pending_leave.person_id,pending_leave.employee,pending_leave.created_at,pending_leave.outside,
       'leave.application'::text as task_type,leave_chain.present,leave_current.id as step_id,leave_current.approver_kind,leave_current.approver_employment_id,leave_current.approver_alternates
      from ${pendingLeaveCandidateSource(ctx)}
      cross join lateral (select exists(select 1 from public.leave_approval_step chain where chain.leave_request_id=pending_leave.id) as present) leave_chain
@@ -14190,24 +14193,24 @@ export function pendingLeaveDecisionCandidatesSql(tx:Tx,ctx:SessionContext,compa
      where not app.is_self_person(pending_leave.person_id)
       ${companyIds===undefined?sql``:sql`and (pending_leave.outside or pending_leave.company_id=ANY(${uuidArrayParam(companyIds)}))`}
     union all
-    select 'cancellations'::text,cancel_header.id,cancel_header.employment_id,cancel_header.person_id,cancel_header.employee,cancel_header.created_at,cancel_header.outside,
+    select 'cancellations'::text,cancel_header.id,cancel_header.employment_id,cancel_header.company_id,cancel_header.person_id,cancel_header.employee,cancel_header.created_at,cancel_header.outside,
       'leave.cancellation'::text,cancel_chain.present,cancel_current.id,cancel_current.approver_kind,cancel_current.approver_employment_id,cancel_current.approver_alternates
-     from (${pendingLeaveCancellationHeadersQuery(tx,ctx,companyIds).getSQL()}) as cancel_header(id,employment_id,person_id,employee,created_at,outside)
+     from (${pendingLeaveCancellationHeadersQuery(tx,ctx,companyIds).getSQL()}) as cancel_header(id,employment_id,person_id,employee,created_at,outside,company_id)
      cross join lateral (select exists(select 1 from public.leave_cancellation_step chain where chain.cancellation_request_id=cancel_header.id) as present) cancel_chain
      left join lateral (select step.id,step.approver_kind,step.approver_employment_id,step.approver_alternates from public.leave_cancellation_step step
        where step.cancellation_request_id=cancel_header.id and step.status='pending' order by step.step_index,step.id limit 1) cancel_current on true
    ) ${candidate}
-   cross join lateral ${leaveSubjectFactsSql(ctx,subject,sql`${candidate}.task_type`,own)} decision_subject
+   cross join lateral ${lateral}
    cross join lateral (select ${decision} as decision) decided`;
 }
-export function pendingLeaveDecisionTasksBundleSql(tx:Tx,ctx:SessionContext,companyIds?:string[],own?:SQL):SQL{
+export function pendingLeaveDecisionTasksBundleSql(tx:Tx,ctx:SessionContext,companyIds?:string[],caller?:TaskCallerSql):SQL{
   const candidate=sql`decision_candidate`;
   const owner=(section:'leave'|'cancellations')=>sql`jsonb_build_object('defer',coalesce(bool_or(decided.decision in ('defer','error')) filter(where ${candidate}.section=${section}),false),
     'rows',coalesce(jsonb_agg(jsonb_build_object('id',${candidate}.id,'employmentId',${candidate}.employment_id,'personId',${candidate}.person_id,
      'employee',${candidate}.employee,'createdAt',${candidate}.created_at) order by ${candidate}.created_at desc,${candidate}.id)
      filter(where ${candidate}.section=${section} and decided.decision='allow'),'[]'::jsonb))`;
   return sql`(select jsonb_build_object('leave',${owner('leave')},'cancellations',${owner('cancellations')})
-   ${pendingLeaveDecisionCandidatesSql(tx,ctx,companyIds,own)})`;
+   ${pendingLeaveDecisionCandidatesSql(tx,ctx,companyIds,caller)})`;
 }
 type BundleApprovalRow={id:string;employmentId:string;personId:string;employee:string|null;createdAt:string};
 /** The leave (or cancellation) section's owner result, or null when the owner must run itself. */
@@ -14221,7 +14224,7 @@ export function pendingLeaveTasksFromBundle(value:unknown):AssignedApprovalMetad
 function pendingLeaveCancellationHeadersQuery(tx:Tx,ctx:SessionContext,companyIds?:string[]){
   const id=sql<string>`pending_cancellation.id`,createdAt=sql<Date>`pending_cancellation.created_at`.mapWith(leaveCancellationRequest.createdAt);
   return tx.select({id,employmentId:sql<string>`pending_cancellation.employment_id`,personId:sql<string>`pending_cancellation.person_id`,
-   employee:sql<string>`pending_cancellation.employee`,createdAt,outside:sql<boolean>`pending_cancellation.outside`}).from(sql`(
+   employee:sql<string>`pending_cancellation.employee`,createdAt,outside:sql<boolean>`pending_cancellation.outside`,companyId:sql<string>`pending_cancellation.company_id`}).from(sql`(
     select q.id,q.employment_id,q.created_at,approval_subject.person_id,approval_subject.employee,approval_subject.company_id,false as outside
      from public.leave_cancellation_request q
      inner join lateral app.delegated_approval_subject(q.employment_id,'leave','leave.cancellation') as approval_subject on true
@@ -14242,7 +14245,7 @@ export async function pendingLeaveCancellationTaskMetadata(ctx:SessionContext,co
   return pendingLeaveCancellationHeadersQuery(tx,ctx,companyIds);
  });
  const allowed=new Set(await actionableLeaveCancellationIds(ctx,candidates.filter(row=>!row.outside).map(row=>row.id)));
- return candidates.filter(row=>row.outside||allowed.has(row.id)).map(({outside:_outside,...row})=>row);
+ return candidates.filter(row=>row.outside||allowed.has(row.id)).map(({outside:_outside,companyId:_companyId,...row})=>row);
 }
 
 
@@ -14258,12 +14261,13 @@ export function actionableLeaveCancellationIds(ctx:SessionContext,requestIds:rea
    if(!requests.length)continue;
    const steps=await tx.select({id:leaveCancellationStep.id,cancellationRequestId:leaveCancellationStep.cancellationRequestId,stepIndex:leaveCancellationStep.stepIndex,status:leaveCancellationStep.status,approverKind:leaveCancellationStep.approverKind,approverEmploymentId:leaveCancellationStep.approverEmploymentId,approverAlternates:leaveCancellationStep.approverAlternates}).from(leaveCancellationStep).where(inArray(leaveCancellationStep.cancellationRequestId,requests.map(row=>row.id)))
     .orderBy(asc(leaveCancellationStep.stepIndex),asc(leaveCancellationStep.id));
+   const standing=await adminStandingsTx(tx,ctx,requests.map(row=>row.employmentId));
    for(const row of requests){
     const chain=steps.filter(step=>step.cancellationRequestId===row.id),current=chain.find(step=>step.status==='pending');
     if(chain.length&&!current)continue;
     try{
-     if(current)await assertCanDecideLeaveStep(tx,ctx,row.employmentId,current.approverKind,'leave cancellation',current.approverEmploymentId,current.approverAlternates,'leave.cancellation');
-     else await assertCanDecide(tx,ctx,row.employmentId,'leave cancellation',scopeOf('leave.cancellation'));
+     if(current)await assertCanDecideLeaveStep(tx,ctx,row.employmentId,current.approverKind,'leave cancellation',current.approverEmploymentId,current.approverAlternates,'leave.cancellation',standing(row.employmentId));
+     else await assertCanDecide(tx,ctx,row.employmentId,'leave cancellation',scopeOf('leave.cancellation'),standing(row.employmentId));
      result.push(row.id);
     }catch(error){
      const normalized=error instanceof Error&&error.constructor===Error?new Error(error.message.replaceAll('leave cancellation','leave request')):error;

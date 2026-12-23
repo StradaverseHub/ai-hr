@@ -78,6 +78,8 @@ could see the request could decide it only on the phone.
     team. The question is `app.can_admin_employment`, not visibility, because a manager sees their own team; a direct call of
     the visibility function would also add to a list that only shrinks (test/read-cost-ratchets/access-primitive-sql.json).
     HR Admins of the employee's company and of the whole group are unaffected.
+    Extended to every other gate by `2026-12-22-hr-role-counts-in-its-own-companies.md`, where the shared
+    `adminStandingTx` (core/approvals.ts) replaces `chainStepDeciderTx`.
 
 ## Consequences
 

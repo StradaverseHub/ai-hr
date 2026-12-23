@@ -827,6 +827,20 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13820,when:1795495010420,tag:'10420_leave_approver_turn_access'},
  // 22 Dec 2026 (a stand-in's final leave decision and cancellations, 10430) — four functions (one granted to the application) and two restated 10420 readers. No policy, table, index, data or company/tenant key.
  {idx:13830,when:1795495010430,tag:'10430_leave_stand_in_final_decision'},
+ // 22 Dec 2026 (board 94b2edd0, 10440, PROVISIONAL) — overtime rules from Overtime Patterns: version-2 group settings, day-type aware equal priorities, the switch-over check and the switch. Six new tables, four restated guards, one evidence check.
+ {idx:13840,when:1795495010440,tag:'10440_overtime_rules_switch'},
+ // 22 Dec 2026 (board cd72cebb Stage 2, 10460, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date; attendance_correction_one_pending_uq is recreated for requests a person files, beside a new one for overtime requests.
+ {idx:13860,when:1795495010460,tag:'10460_shift_auto_overtime'},
+ // 22 Dec 2026 (board cd72cebb Stage 1, 10470, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (five tables, three trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
+ {idx:13870,when:1795495010470,tag:'10470_shift_ot_window_retirement'},
+ // 22 Dec 2026 (board 6e7d2d2f revision 2 stage 1, 10480, PROVISIONAL) — Transaction Submission configurations: four new tables with row security and grants, payroll_txn_submitter_grant.config_id (backfilled from each grant's own company and Pay Items, then NOT NULL), payroll_txn_submission.payroll_cycle_id (NULL), definers and restated guards.
+ {idx:13880,when:1795495010480,tag:'10480_payroll_txn_submission_config'},
+ // 22 Dec 2026 (board 6e7d2d2f revision 2 stage 2, 10490, PROVISIONAL) — Transaction Submission check before transfer: two new tables with row security and grants, status transfer_failed and three history actions, payroll_txn_submission.rest_closed_at and three payroll_txn_submission_line columns (NULL), one bulk_job_kind row, one definer and restated guards.
+ {idx:13890,when:1795495010490,tag:'10490_payroll_txn_submission_transfer_check'},
+ // 22 Dec 2026 (AI-native P4-3, 10500) — ai_own_team: a customer's own teams, built by a group administrator from AI Centre's loops. Additive.
+ {idx:13900,when:1795495010500,tag:'10500_ai_own_teams'},
+ // 22 Dec 2026 (AI-native P4-4, 10510) — ai_own_team.asks: a team's saved asks (an instruction and read tools), validated jsonb with a lock_timeout. Additive.
+ {idx:13910,when:1795495010510,tag:'10510_ai_own_team_saved_asks'},
  // 23 Dec 2026 (board a32e894e, the delete rule of a leave type, 10540) — two administrator-only answers (functions), a restrictive DELETE rule on leave_type, and a DELETE rule, grant and deferred guard on leave_approval_rule. No table, column, index, data or company/tenant key.
  {idx:13940,when:1795495010540,tag:'10540_leave_type_delete_rule'},
 ] as const;
@@ -973,6 +987,13 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10410_leave_half_day_both_edges':'09beabb71220d15aa1cd7766dc8b35ab9c0f7f24cf52a0a1e3d950211bae9be2',
  '10420_leave_approver_turn_access':'e602cff5102c3c736e198acdd2c10809ab56c718224f31fd4cdf3ce6fb9aa896',
  '10430_leave_stand_in_final_decision':'5a437804048ce6de6488ab618c661d5d4e9ffc388dbb46166473a1ada90e77f2',
+ '10440_overtime_rules_switch':'ea9b4667d02f8297c8d969e856b277493be7b48392283ed69edb6426ad8f9ce2',
+ '10460_shift_auto_overtime':'7bf5d61d302ad8d815e5b61f87376abc81db4711bd88434d7ca5620159904112',
+ '10470_shift_ot_window_retirement':'5eac0a782b4443db0c3dbfd105480104412f66b59e07c9fa134892ef4468f22d',
+ '10480_payroll_txn_submission_config':'5bf58b84228a686fa7ee41f206dddfbe3080458c15b14e9488e4bb9b52c996f5',
+ '10490_payroll_txn_submission_transfer_check':'b79fd837253fa9c541a638d0676452717fa0715155e80bd1cffaff4af94f2d81',
+ '10500_ai_own_teams':'6cf845495b0d476f81d386b37aed16b5bd751eeb0563edb5e9e54cd985794805',
+ '10510_ai_own_team_saved_asks':'a224a8f2c63c418321a23c39cd05bcbbb18bf1b65e2124fc356b8615d237596a',
  '10540_leave_type_delete_rule':'f13069e3e1e68b7374b18f417f6e14018cf050ec678b9dd4b2cabfd36a208ebc',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
@@ -1535,6 +1556,8 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'10300_leave_half_day_edge',table:'leave_request',columns:['half_day_edge']},
  // a32e894e (10370): no leave type that predates it reads carry forward from its tables or names an unpaid-leave pay item.
  {tag:'10370_entitlement_table_carry_and_unpaid_pay_item',table:'leave_type',columns:['unpaid_pay_item_id','carry_by_table_from_year','carry_by_table_confirmed_at','carry_by_table_confirmed_by']},
+ // cd72cebb (10460): every application that predates it was filed by a person.
+ {tag:'10460_shift_auto_overtime',table:'attendance_correction',columns:['auto_preplanned_shift_id']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

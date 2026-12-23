@@ -13,6 +13,7 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import { checkedAttendanceHistoryFilter, attendanceHistoryId, type AttendanceHistoryFilter } from '../lib/attendance-history-filter';
 import { hasGrantFor, withEffectiveGrants } from '../lib/authz-model';
 import { actorDisplayNamesTx } from './actor-display-names';
+import { planWithdrawalEffectTx } from './attendance';
 export type { AttendanceHistoryFilter } from '../lib/attendance-history-filter';
 export type AttendanceHistoryCounts = { pending:number; approved:number; rejected:number; cancelled:number; withdrawn:number; cancelledWithdrawn:number; all:number };
 export const EMPTY_ATTENDANCE_HISTORY_COUNTS: AttendanceHistoryCounts = { pending:0, approved:0, rejected:0, cancelled:0, withdrawn:0, cancelledWithdrawn:0, all:0 };
@@ -164,9 +165,10 @@ export async function attendanceApplicationDetail(ctx: SessionContext, companyId
         const canDecide = await attendanceApplicationCanDecideTx(tx, id, row.application.status, self, workflow);
         const review=await attendanceApplicationReviewTx(tx,{employmentId:row.application.employmentId,date:row.application.attendanceDate});
         const progress=await attendanceProgressTx(tx,workflow,row.application.status);
+        const planWithdrawal=await planWithdrawalEffectTx(tx,ctx,row.application);
         // 237c31e6: the same request-bound code reader as every employee surface (one code path, 5697).
         const approverCodes=workflow?(await attendanceApproverCodesForRequestsTx(tx,[id])).get(id)??{}:{};
-        return { ...row, applicationType: attendanceApplicationType(row.application), workflow, events, review, progress, approverCodes, canReassign: !self && row.application.status === 'pending' && (workflow?.routingVersion === 2 || (workflow?.routingVersion === 3 || workflow?.routingVersion === 4)) && workflow.currentStage < workflow.stages.length, canDecide, canCancel: !self && (row.application.status === 'pending' || row.application.status === 'approved') };
+        return { ...row, applicationType: attendanceApplicationType(row.application), workflow, events, review, progress, approverCodes, planWithdrawal, canReassign: !self && row.application.status === 'pending' && (workflow?.routingVersion === 2 || (workflow?.routingVersion === 3 || workflow?.routingVersion === 4)) && workflow.currentStage < workflow.stages.length, canDecide, canCancel: !self && (row.application.status === 'pending' || row.application.status === 'approved') };
     });
 }
 /** Application History's filter options. The option lists come from the workflow catalogue (one owner); the employee

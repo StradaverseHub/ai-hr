@@ -13,16 +13,19 @@ export function Segmented<T extends string>({
   options,
   onChange,
   disabled,
+  oneRow,
   label,
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
   disabled?: boolean;
+  /** From `sm` up, keep the options on one row of equal height; a long one wraps inside its own button. */
+  oneRow?: boolean;
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5" data-segmented>
+    <div role="radiogroup" aria-label={label} className={cn('flex flex-wrap gap-1.5', oneRow && 'sm:flex-nowrap')} data-segmented>
       {options.map((o) => {
         const on = value === o.value;
         return (
