@@ -26,7 +26,7 @@ export async function createProbationOffboardingTx(tx:import('../../db/client').
 }
 export {v9WorkflowNavigationAllowed} from './v9/navigation';
 /** AI-native P3-5: the registers' open cases (one bounded read) and the registers' menu row with its rule. */
-export {openLifecycleCases,LIFECYCLE_OPEN_CASES_MAX,LIFECYCLE_STAFF_ROW} from './v9/registers';
+export {openLifecycleCases,lifecycleRegisterCompanyIds,LIFECYCLE_OPEN_CASES_MAX,LIFECYCLE_STAFF_ROW} from './v9/registers';
 export type {LifecycleOpenCase,LifecycleOpenCases} from './v9/registers';
 
 export async function searchOnboardingRecipientUsers(...args: Parameters<typeof import('./v9/recipient-directory').searchOnboardingRecipientUsers>) {
