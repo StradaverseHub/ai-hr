@@ -15,7 +15,7 @@ export const TemplateFormContext = createContext<TemplateFormValue | null>(null)
 export const useTemplateForm = () => useContext(TemplateFormContext);
 
 const LockedBox = ({ fieldId, note }: { fieldId: string; note: string }) => (
-  <input {...personnelDisplay(fieldId)} data-template-locked className={`${inputCls} bg-muted/50`} value={note} readOnly disabled />
+  <input {...personnelDisplay(fieldId)} data-template-locked className={`${inputCls} bg-muted/50 text-muted-foreground`} value={note} readOnly disabled />
 );
 
 /** For a control that draws its own label: the grey box in its place on a template that cannot fill it in, else null. */

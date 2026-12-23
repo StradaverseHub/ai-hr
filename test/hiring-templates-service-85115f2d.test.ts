@@ -200,11 +200,11 @@ describe('creating an employee with a template', () => {
     // administrator lock a grade shared by all companies. That is so for every draft with one, template or not.
     const { employmentId } = await saveAndCompleteEmployeeDraft(group, { id: made.id, data: draft.data, currentStep: 4 });
     const [emp] = await owner.db.select().from(schema.employment).where(eq(schema.employment.id, employmentId));
-    expect(emp).toMatchObject({ employeeCode: made.employeeCode, companyId: A, hiredOn: '2027-01-04', orgBranch: BRANCH });
+    expect(emp).toMatchObject({ employeeCode: made.employeeCode, companyId: A, hiredOn: '2027-01-04', orgBranch: BRANCH, gradeId });
     const [who] = await owner.db.select().from(schema.person).where(eq(schema.person.id, emp.personId));
     expect(who).toMatchObject({ fullName: 'Fictional Templated Hire', primaryEmail: typed.primaryEmail, gender: 'female', nationality: 'Malaysian', permanentAddressLine1: SECRET.address });
     const [place] = await owner.db.select().from(schema.assignment).where(eq(schema.assignment.employmentId, employmentId));
-    expect(place).toMatchObject({ departmentId: b.deptA, positionId: b.positionId, gradeId });
+    expect(place).toMatchObject({ departmentId: b.deptA, positionId: b.positionId });
     const [pay] = await owner.db.execute<{ salaries: number; items: number; methods: number; skills: number; contacts: number }>(sql`select
       (select count(*)::int from compensation where employment_id = ${employmentId}::uuid and basic_salary = 4321.55) as salaries,
       (select count(*)::int from employment_pay_component where employment_id = ${employmentId}::uuid and component_id = ${allowanceId}::uuid) as items,

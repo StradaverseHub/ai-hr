@@ -125,7 +125,7 @@ it('the switch, the templates, Create New Employee and the draft: the journey wo
   const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   /** A press may come before the browser part has started: press again until the page shows it. */
   const until = async (press: () => Promise<unknown>, shown: () => Promise<boolean>, message: string) => {
-    await expect.poll(async () => { if (await shown()) return true; await press(); await page.waitForTimeout(500); return shown(); }, { timeout: 90000, intervals: [1000], message }).toBe(true);
+    await expect.poll(async () => { if (await shown()) return true; await press(); await page.waitForTimeout(500); return shown(); }, { timeout: 90000, interval: 1000, message }).toBe(true);
   };
 
   // ── The switch: Off to begin with, and it stays where it is ───────────────────────────────────────────────────────
