@@ -66,7 +66,8 @@ import { type SessionContext, type Tx } from '../db/client';
 // core/module-gate.ts.
 import { assertModuleGate, withAttendanceTenant as withTenant } from './module-gate';
 import { EntitlementError, isModuleEnabled } from './entitlements';
-import { actorOf, appendEvent, appendEvents } from '../db/events';
+import { actorOf, appendEvent, appendEvents, type AppendEventArgs } from '../db/events';
+import { runRowBlockTx } from '../db/row-write-batch';
 import { createHash, randomUUID } from 'node:crypto';
 import { filterDelegationOrgScopeTx, assertAssignedWorkPrincipalTx, administersCompanySql, decisionEmploymentAuthoritySql, type TaskCallerSql } from './approvals';
 import type {AssignedApprovalMetadata} from '../lib/assigned-work';
@@ -134,7 +135,7 @@ import {
 import { extendedMinutesAfterShiftEnd, findReplacementLeaveTypeIdTx, maybeAutoAccrueOnApprovalTx } from './toil';
 // r336 cbfa8b0b — the ONE double-claim predicate, shared with core/replacement-request.ts. See that file's
 // header for why a second copy of the rule here would have been the defect rather than the fix.
-import { assertAutoPlanMayBeApprovedTx, assertNoCreditClaimForDatesTx } from './credit-ot-overlap';
+import { assertAutoPlanMayBeApprovedTx, assertNoCreditClaimForDatesTx, bankedCreditDatesTx, liveCreditClaimDatesTx } from './credit-ot-overlap';
 import {
   assignment,
   attendance,
@@ -143,6 +144,7 @@ import {
   attendanceClockCapture,
   // 2166ef79 My Attendance stage one (migration 0434) — the optional supporting file on a request.
   attendanceCorrectionAttachment,
+  overtimeApplication,
   domainEvent,
   toilAccrual,
   attendancePolicy,
@@ -4551,6 +4553,75 @@ export async function requestAttendanceCorrection(ctx:SessionContext,p:Attendanc
 }
 
 /**
+ * 9f7e15ef, stage 2 — ONE OVERTIME APPLICATION FOR SEVERAL DATES, the three writes behind packs/attendance/overtime-application.ts.
+ * Every date is an ordinary overtime request through the insert owner below; what is new is that they share one transaction,
+ * one set of locks, one approval route and one header, so all of them are saved or none is.
+ *
+ * The transaction: the admission and the Access mode of a single request, taken once.
+ */
+export function withOvertimeDatesWrite<T>(ctx: SessionContext, write: (tx: Tx) => Promise<T>): Promise<T> {
+  const current = captureAttendanceContext(ctx);
+  return admitAttendanceWrite('submission', current.tenantId, () => withAttendanceAccessWrite(current, 'submission', write).catch(attendanceCorrectionSubmissionFailure));
+}
+/** The keys one overtime request takes after Access, in the same order, for all its dates in one go. After this returns, what
+ *  stands on the dates is final for this transaction: any other request, decision or credit of this employee waits. */
+export async function lockOvertimeDatesTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; dates: readonly string[] }): Promise<void> {
+  await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, [p.employmentId]);
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.tenantId + ':' + p.employmentId}, 0))`);
+  await lockAttendancePolicyImportTx(tx, ctx, p.dates.map((date) => ({ employmentId: p.employmentId, date })));
+}
+/**
+ * Files the dates. The caller holds the locks above and has just checked every date (overtimeDateStandingsTx); with one date the
+ * single request's own preparation is the check, so what it accepts or refuses does not differ from a request filed on its own.
+ * The header names who sent it; the dates carry its id. Their events, and the file, are written in the same transaction.
+ */
+export async function submitOvertimeDatesTx(tx: Tx, ctx: SessionContext, p: {
+  employmentId: string; from: string; to: string; dates: readonly { date: string; start: string; end: string }[];
+  reason: string; remark?: string | null; workflowFingerprint?: string; onBehalf: boolean; schedules: ScheduleMemo;
+  attachment?: { fileName: string; mimeType: string; content: Buffer } | null;
+}): Promise<{ applicationId: string; correctionIds: string[] }> {
+  const current = captureAttendanceContext(ctx);
+  assertModuleGate(current, 'attendance');
+  if (!current.userId || p.dates.length === 0) throw new Error('Choose at least one date.');
+  if (p.attachment) assertAttendanceAttachmentAccepted(p.attachment);
+  const requests = p.dates.map(({ date, start, end }): AttendanceCorrectionRequestInput => {
+    const requestedOtMinutes = plannedOvertimeMinutes(start, end);
+    if (requestedOtMinutes == null) throw new Error('Enter different valid start and end times.');
+    return { employmentId: p.employmentId, date, requestedOtMinutes, plannedStartTime: start, plannedEndTime: end, reason: p.reason, remark: p.remark, requestKind: 'self_overtime' };
+  });
+  const data: AttendanceCorrectionInsertInput[] = requests.length === 1
+    ? [await prepareAttendanceCorrectionInputTx(tx, current, requests[0], 'held')]
+    : requests.map((request) => {
+      const { p: own, checkIn, checkOut, clockChanges, requestedOtMinutes, reason, plannedStartTime, plannedEndTime, otReasonCategory, remark, requestKind } = normalizeAttendanceCorrectionRequest(request);
+      return { employmentId: own.employmentId, date: own.date, clockChanges, checkIn, checkOut, requestedOtMinutes, reason, plannedStartTime, plannedEndTime, otReasonCategory, remark, requestKind };
+    });
+  const applicationId = randomUUID();
+  await tx.insert(overtimeApplication).values({
+    id: applicationId, tenantId: current.tenantId, employmentId: p.employmentId, fromDate: p.from, toDate: p.to,
+    reason: data[0].reason, remark: data[0].remark, submittedByUserId: current.userId, onBehalf: p.onBehalf,
+  });
+  const shared: SharedSubmissionFacts = { schedules: p.schedules, workflow: await prepareAttendanceWorkflowSnapshotTx(tx, current, p.employmentId, 'self_overtime') };
+  const mark = { id: applicationId, dates: data.length, from: data[0].date, to: data[data.length - 1].date,
+    totalMinutes: data.reduce((sum, row) => sum + (row.requestedOtMinutes ?? 0), 0) };
+  const events: AppendEventArgs[][] = data.map(() => []), correctionIds: string[] = [];
+  await runRowBlockTx(tx, events, data.map((_, index) => index), async (index) => {
+    const saved = await insertAttendanceCorrectionRequestTx(tx, current, { ...data[index], overtimeApplication: { ...mark, index } }, { workflowFingerprint: p.workflowFingerprint, shared });
+    correctionIds.push(saved.correctionId);
+  });
+  if (p.attachment) {
+    const { fileName, mimeType, content } = p.attachment, sizeBytes = content.byteLength;
+    await tx.insert(attendanceCorrectionAttachment).values({
+      tenantId: current.tenantId, attendanceCorrectionId: correctionIds[0], overtimeApplicationId: applicationId, employmentId: p.employmentId,
+      content, fileName, mimeType, sizeBytes, uploadedByUserId: current.userId,
+    });
+    events[0].push({ tenantId: current.tenantId, aggregateType: 'attendance-correction', aggregateId: correctionIds[0], eventType: 'attendance-correction.document.attached',
+      actor: actorOf(current), subjectEmploymentId: p.employmentId, payload: { fileName, mimeType, sizeBytes } });
+  }
+  await appendEvents(tx, events.flat());
+  return { applicationId, correctionIds };
+}
+
+/**
  * 2166ef79 — attach ONE supporting file to an attendance request. Mirrors addLeaveAttachment (core/leave.ts)
  * and addResignationAttachment: the file is written to a bytea side table, never onto the request row.
  *
@@ -4570,10 +4641,7 @@ export const ATTENDANCE_ATTACHMENT_MIME_TYPES = [
   'application/pdf',
 ] as const;
 
-export async function addAttendanceCorrectionAttachment(
-  ctx: SessionContext,
-  p: { correctionId: string; fileName: string; mimeType: string; content: Buffer },
-): Promise<{ id: string }> {
+function assertAttendanceAttachmentAccepted(p: { mimeType: string; content: Buffer }): void {
   if (p.content.byteLength === 0) throw new Error('That file is empty.');
   if (p.content.byteLength > ATTENDANCE_ATTACHMENT_MAX_BYTES) {
     throw new Error('That file is larger than 5 MB.');
@@ -4581,6 +4649,13 @@ export async function addAttendanceCorrectionAttachment(
   if (!(ATTENDANCE_ATTACHMENT_MIME_TYPES as readonly string[]).includes(p.mimeType)) {
     throw new Error('That file type is not accepted — attach a photo or a PDF.');
   }
+}
+
+export async function addAttendanceCorrectionAttachment(
+  ctx: SessionContext,
+  p: { correctionId: string; fileName: string; mimeType: string; content: Buffer },
+): Promise<{ id: string }> {
+  assertAttendanceAttachmentAccepted(p);
   return withTenant(ctx, async (tx) => {
     const [req] = await tx
       .select({ employmentId: attendanceCorrection.employmentId, status: attendanceCorrection.status })
@@ -4626,7 +4701,13 @@ export function getAttendanceCorrectionAttachment(ctx: SessionContext, correctio
         mimeType: attendanceCorrectionAttachment.mimeType,
       })
       .from(attendanceCorrectionAttachment)
-      .where(eq(attendanceCorrectionAttachment.attendanceCorrectionId, correctionId))
+      // 9f7e15ef: the one file of an application for several dates opens from each date the reader may see. The request
+      // below is read under its own RLS, so an application id is found only through a visible date.
+      .where(or(
+        eq(attendanceCorrectionAttachment.attendanceCorrectionId, correctionId),
+        inArray(attendanceCorrectionAttachment.overtimeApplicationId, tx.select({ id: attendanceCorrection.overtimeApplicationId })
+          .from(attendanceCorrection).where(and(eq(attendanceCorrection.id, correctionId), isNotNull(attendanceCorrection.overtimeApplicationId)))),
+      ))
       .orderBy(desc(attendanceCorrectionAttachment.createdAt))
       .limit(1);
     return row ?? null;
@@ -5672,7 +5753,11 @@ export function listAttendanceCorrections(
         approvedOtMinutes: attendanceCorrection.approvedOtMinutes,
         otApprovalMethod: attendanceCorrection.otApprovalMethod,
         // The file stays behind the same RLS boundary; this list reads presence, never bytes.
-        hasAttachment: sql<boolean>`exists (select 1 from ${attendanceCorrectionAttachment} where ${attendanceCorrectionAttachment.attendanceCorrectionId} = ${attendanceCorrection.id})`,
+        // 9f7e15ef: an application for several dates keeps its one file on one of them.
+        hasAttachment: sql<boolean>`(exists (select 1 from ${attendanceCorrectionAttachment} where ${attendanceCorrectionAttachment.attendanceCorrectionId} = ${attendanceCorrection.id})
+          or (${attendanceCorrection.overtimeApplicationId} is not null and exists (select 1 from ${attendanceCorrectionAttachment} where ${attendanceCorrectionAttachment.overtimeApplicationId} = ${attendanceCorrection.overtimeApplicationId})))`,
+        /** 9f7e15ef: the application this date was filed in with others; null for an application of its own. */
+        overtimeApplicationId: attendanceCorrection.overtimeApplicationId,
         reason: attendanceCorrection.reason,
         rejectReason: attendanceCorrection.rejectReason,
         originalClockSnapshot: attendanceCorrection.originalClockSnapshot,
@@ -5813,6 +5898,8 @@ export type OvertimePlanRow = {
   autoPreplanned?: boolean;
   /** Why it was withdrawn or cancelled, when a reason was recorded (a machine code for an auto plan the job withdrew). */
   cancellationReason?: string | null;
+  /** 9f7e15ef: the application this date was filed in; null for a date filed on its own. */
+  overtimeApplicationId?: string | null;
 };
 
 /**
@@ -6142,7 +6229,11 @@ export function otPlanCalendarMonth(
   const [y, m] = [Number(month.slice(0, 4)), Number(month.slice(5, 7))];
   const from = `${month}-01`;
   const to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-  return withTenant(ctx, async (tx) => {
+  return withTenant(ctx, (tx) => otPlanCalendarRangeTx(tx, employmentId, from, to));
+}
+/** The same days for any range of dates, in the caller's transaction (9f7e15ef: one application for several dates). The
+ *  statements are the same however long the range is; the caller bounds it. */
+export async function otPlanCalendarRangeTx(tx: Tx, employmentId: string, from: string, to: string): Promise<OtPlanCalendarDay[]> {
     const pol = await policyFor(tx, employmentId);
     const workDays = unionWorkingDays(pol.workingDays, pol.halfWorkingDays);
 
@@ -6316,7 +6407,6 @@ export function otPlanCalendarMonth(
       });
     }
     return out;
-  });
 }
 
 /**
@@ -6576,6 +6666,7 @@ export function myOvertimePlans(
         decidedAt: attendanceCorrection.decidedAt,
         autoPreplanned: AUTO_PREPLANNED,
         cancellationReason: attendanceCorrection.cancellationReason,
+        overtimeApplicationId: attendanceCorrection.overtimeApplicationId,
       })
       .from(attendanceCorrection)
       .where(and(...window))
@@ -6723,6 +6814,12 @@ export function dayTypesForPairs(
 
 /** The approved, not-yet-landed OT plan for one (employment, date), if there is one. Tx-level so both the
  *  request guard and the application step ask the same question the same way. */
+const LIVE_OT_PLAN = and(
+  eq(attendanceCorrection.status, 'approved'),
+  isNull(attendanceCorrection.appliedAt),
+  isNull(attendanceCorrection.proposedCheckIn),
+  sql`${attendanceCorrection.requestedOtMinutes} is not null`,
+);
 async function liveOtPlanTx(tx: Tx, employmentId: string, date: string) {
   const [row] = await tx
     .select()
@@ -6731,10 +6828,7 @@ async function liveOtPlanTx(tx: Tx, employmentId: string, date: string) {
       and(
         eq(attendanceCorrection.employmentId, employmentId),
         eq(attendanceCorrection.attendanceDate, date),
-        eq(attendanceCorrection.status, 'approved'),
-        isNull(attendanceCorrection.appliedAt),
-        isNull(attendanceCorrection.proposedCheckIn),
-        sql`${attendanceCorrection.requestedOtMinutes} is not null`,
+        LIVE_OT_PLAN,
       ),
     )
     .orderBy(desc(attendanceCorrection.createdAt))
@@ -6775,6 +6869,11 @@ async function liveOtPlanTx(tx: Tx, employmentId: string, date: string) {
  * Drop the caller's gate instead of this condition and the refusal refuses the remedy its own message
  * recommends. Pinned both ways by test/plan-ot.test.ts §4: (b) is the correction route staying open.
  */
+const COUNTED_OT_PLAN = and(
+  eq(attendanceCorrection.status, 'approved'),
+  isNotNull(attendanceCorrection.appliedAt),
+  sql`${attendanceCorrection.requestedOtMinutes} is not null`,
+);
 async function countedOtPlanTx(tx: Tx, employmentId: string, date: string) {
   const [row] = await tx
     .select()
@@ -6783,14 +6882,93 @@ async function countedOtPlanTx(tx: Tx, employmentId: string, date: string) {
       and(
         eq(attendanceCorrection.employmentId, employmentId),
         eq(attendanceCorrection.attendanceDate, date),
-        eq(attendanceCorrection.status, 'approved'),
-        isNotNull(attendanceCorrection.appliedAt),
-        sql`${attendanceCorrection.requestedOtMinutes} is not null`,
+        COUNTED_OT_PLAN,
       ),
     )
     .orderBy(desc(attendanceCorrection.createdAt))
     .limit(1);
   return row ?? null;
+}
+
+/** 9f7e15ef — what already stands on one date for a new overtime application, by the rules the single request refuses with. */
+export type OvertimeDateStanding = {
+  /** An employer is recorded for the employee on the date; without one the request is refused. */
+  employed: boolean;
+  waiting: 'overtime' | 'other' | null;
+  approved: boolean;
+  counted: boolean;
+  creditRequested: boolean;
+  creditGiven: boolean;
+  /** Approved full-day leave. Shown, never refused. */
+  onLeave: boolean;
+  /** The Overtime Backdate Control limit, when the date is past it. */
+  tooLate: { limitDays: number; earliestDate: string } | null;
+  /** The windows waiting or approved for the date and not counted yet, earliest first. */
+  plans: { start: string | null; end: string | null }[];
+};
+/**
+ * The guards of prepareAttendanceCorrectionInputTx and the backdate check, answered for many dates of one employee with a
+ * number of statements that does not grow with the dates. Each question is asked through the same predicate or helper as
+ * the single request: LIVE_OT_PLAN, COUNTED_OT_PLAN, mayWaitSideBySide, core/credit-ot-overlap.ts, and today's Schedule
+ * Group revision for the backdate limit. A caller that is about to write holds the employee's keys first.
+ */
+export async function overtimeDateStandingsTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; dates: readonly string[]; schedules?: ScheduleMemo }): Promise<Map<string, OvertimeDateStanding>> {
+  const dates = [...new Set(p.dates)].sort(), out = new Map<string, OvertimeDateStanding>();
+  if (dates.length === 0) return out;
+  const from = dates[0], to = dates[dates.length - 1];
+  const [rows, creditRequested, creditGiven, leave, companies] = await Promise.all([
+    tx.select({
+      date: attendanceCorrection.attendanceDate, status: attendanceCorrection.status, minutes: attendanceCorrection.requestedOtMinutes,
+      autoShiftId: attendanceCorrection.autoPreplannedShiftId, start: attendanceCorrection.plannedStartTime, end: attendanceCorrection.plannedEndTime,
+      live: sql<boolean>`coalesce((${LIVE_OT_PLAN}), false)`, counted: sql<boolean>`coalesce((${COUNTED_OT_PLAN}), false)`,
+    }).from(attendanceCorrection)
+      .where(and(eq(attendanceCorrection.employmentId, p.employmentId), inArray(attendanceCorrection.attendanceDate, dates), inArray(attendanceCorrection.status, ['pending', 'approved'])))
+      .orderBy(asc(attendanceCorrection.plannedStartTime), asc(attendanceCorrection.createdAt), asc(attendanceCorrection.id)),
+    liveCreditClaimDatesTx(tx, p.employmentId, dates),
+    bankedCreditDatesTx(tx, p.employmentId, dates),
+    approvedLeaveDates(tx, [p.employmentId], from, to),
+    provenCompanyDatesTx(tx, dates.map((date) => ({ employmentId: p.employmentId, date }))),
+  ]);
+  const limits = await overtimeBackdateLimitsTx(tx, ctx, { employmentId: p.employmentId, dates, companies, schedules: p.schedules });
+  const hhmm = (time: string | null) => time?.slice(0, 5) ?? null;
+  for (const date of dates) {
+    const own = rows.filter((row) => row.date === date);
+    const refusing = own.filter((row) => row.status === 'pending'
+      && !mayWaitSideBySide({ auto: false, overtime: true }, { auto: row.autoShiftId !== null, overtime: row.minutes !== null }));
+    const company = companies.get(`${p.employmentId}|${date}`), limit = limits.get(date) ?? null;
+    out.set(date, {
+      employed: !!company?.companyId && !company.reason,
+      waiting: refusing.length === 0 ? null : refusing.some((row) => row.minutes !== null) ? 'overtime' : 'other',
+      approved: own.some((row) => row.live),
+      counted: own.some((row) => row.counted),
+      creditRequested: creditRequested.includes(date),
+      creditGiven: creditGiven.includes(date),
+      onLeave: leave.get(p.employmentId)?.has(date) ?? false,
+      tooLate: limit && date < limit.earliestDate ? limit : null,
+      plans: own.filter((row) => row.minutes !== null && !row.counted && row.start && row.end).map((row) => ({ start: hhmm(row.start), end: hhmm(row.end) })),
+    });
+  }
+  return out;
+}
+/** overtimeBackdateLimitTx for many dates: the group and employer that own each past date, and one limit per such pair. */
+async function overtimeBackdateLimitsTx(tx: Tx, ctx: SessionContext, p: {
+  employmentId: string; dates: readonly string[]; companies: Awaited<ReturnType<typeof provenCompanyDatesTx>>; schedules?: ScheduleMemo;
+}): Promise<Map<string, { limitDays: number; earliestDate: string }>> {
+  const today = todayInKualaLumpur(), past = p.dates.filter((date) => date < today), out = new Map<string, { limitDays: number; earliestDate: string }>();
+  if (past.length === 0) return out;
+  const schedules = p.schedules ?? await newScheduleMemo(tx, { employmentIds: [p.employmentId], from: past[0], to: past[past.length - 1] });
+  const byGroup = new Map<string, number | undefined>();
+  for (const date of past) {
+    const company = p.companies.get(`${p.employmentId}|${date}`);
+    if (!company?.companyId || company.reason) continue;
+    const ruleId = (await scheduleFor(tx, p.employmentId, date, schedules)).rule?.id;
+    if (!ruleId) continue;
+    const group = `${company.companyId}|${ruleId}`;
+    if (!byGroup.has(group)) byGroup.set(group, (await attendanceGroupPolicyOnTx(tx, ctx, { companyId: company.companyId, ruleId, date: today }))?.policy.overtime.backdateLimitDays);
+    const limitDays = byGroup.get(group);
+    if (limitDays !== undefined) out.set(date, { limitDays, earliestDate: overtimeBackdateEarliestDate(today, limitDays) });
+  }
+  return out;
 }
 
 /**
@@ -8492,7 +8670,14 @@ type AttendanceCorrectionInsertInput={
   remark:string|null;requestKind:AttendanceRequestKind;unclockedWork?:AttendancePolicyUnclockedWork;
   /** cd72cebb: set by fileAutoPreplannedOvertimeTx alone. No request input type carries it, so no form or API can post it. */
   autoPreplannedShiftId?:string;
+  /** 9f7e15ef: set by submitOvertimeDatesTx alone, for the same reason. The place of this date in its application. */
+  overtimeApplication?:OvertimeApplicationMark;
 };
+/** 9f7e15ef — carried by the `requested` event of each date: the approver gets one notice, from the first date. */
+export type OvertimeApplicationMark={id:string;index:number;dates:number;from:string;to:string;totalMinutes:number};
+/** 9f7e15ef — what several dates of one submission share: the caller already holds the policy import lock for every date, and
+ *  has the schedules of the range and the approval route the submission froze. Omitted: each is taken for the one date. */
+type SharedSubmissionFacts={schedules:ScheduleMemo;workflow:Awaited<ReturnType<typeof prepareAttendanceWorkflowSnapshotTx>>};
 /** 87bd9656 — Overtime Backdate Control, checked in the ONE submission owner below, so the employee's own web and
  * mobile requests, the AI assistant's reviewed requests, Request On Behalf and HR's day screens all meet the same
  * rule. There is no actor exemption. Today and later dates (planned overtime) always pass and read nothing more.
@@ -8532,15 +8717,15 @@ async function overtimeBackdateLimitTx(tx:Tx,ctx:SessionContext,p:{employmentId:
   if(limitDays===undefined)return null;
   return {limitDays,earliestDate:overtimeBackdateEarliestDate(today,limitDays)};
 }
-async function prepareAttendanceCorrectionInsertSourceTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput){
+async function prepareAttendanceCorrectionInsertSourceTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput,shared?:SharedSubmissionFacts){
   const {clockChanges,checkIn,checkOut,requestedOtMinutes}=p;
   // Freeze the server resolver's selected identity, never a form-supplied rule/revision. Use the
   // existing configuration barrier BEFORE selection and the DB submission owner records/checks
   // the immutable revision under the same transaction. This binding proves neither work nor pay.
   let executionPolicy:ReturnType<typeof attendancePolicyTraceBinding>=null;
   if(requestedOtMinutes!==null){
-    await lockAttendancePolicyImportTx(tx,ctx,[{employmentId:p.employmentId,date:p.date}]);
-    const context=await attendancePolicyExecutionContextTx(tx,ctx,{employmentId:p.employmentId,date:p.date});
+    if(!shared)await lockAttendancePolicyImportTx(tx,ctx,[{employmentId:p.employmentId,date:p.date}]);
+    const context=await attendancePolicyExecutionContextTx(tx,ctx,{employmentId:p.employmentId,date:p.date,schedules:shared?.schedules});
     if(context.state==='unavailable')throw Error('The submitted Attendance policy is unavailable.');
     await assertOvertimeBackdateAllowedTx(tx,ctx,p,context);
     if(p.unclockedWork&&(context.state!=='policy'||!context.selected.policy.overtime.enabled
@@ -8557,11 +8742,11 @@ async function prepareAttendanceCorrectionInsertSourceTx(tx:Tx,ctx:SessionContex
     }).from(attendance).where(and(eq(attendance.employmentId, p.employmentId), eq(attendance.attendanceDate, p.date))).limit(1) : [];
  return {executionPolicy,original:original??null};
 }
-async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput,options:{returnEventId:true;workflowFingerprint?:string}):Promise<{correctionId:string;eventId:string}>;
-async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput,options?:{returnEventId?:false;workflowFingerprint?:string}):Promise<{correctionId:string}>;
-async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput,options?:{returnEventId?:boolean;workflowFingerprint?:string}){
+async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput,options:{returnEventId:true;workflowFingerprint?:string;shared?:SharedSubmissionFacts}):Promise<{correctionId:string;eventId:string}>;
+async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput,options?:{returnEventId?:false;workflowFingerprint?:string;shared?:SharedSubmissionFacts}):Promise<{correctionId:string}>;
+async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput,options?:{returnEventId?:boolean;workflowFingerprint?:string;shared?:SharedSubmissionFacts}){
  const {clockChanges,checkIn,checkOut,requestedOtMinutes,reason,plannedStartTime,plannedEndTime,otReasonCategory,remark,requestKind}=p;
- const {executionPolicy,original}=await prepareAttendanceCorrectionInsertSourceTx(tx,ctx,p);
+ const {executionPolicy,original}=await prepareAttendanceCorrectionInsertSourceTx(tx,ctx,p,options?.shared);
     const originalClockSnapshot = clockChanges || checkIn || checkOut || executionPolicy ? {
       version: 1 as const, attendanceId: original?.id ?? null,
       originalCheckIn: original?.checkIn ?? null, originalCheckOut: original?.checkOut ?? null,
@@ -8589,9 +8774,10 @@ async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:At
         originalClockSnapshot,
         clockChanges,
         ...(p.autoPreplannedShiftId?{autoPreplannedShiftId:p.autoPreplannedShiftId}:{}),
+        ...(p.overtimeApplication?{overtimeApplicationId:p.overtimeApplication.id}:{}),
       })
       .returning({ id: attendanceCorrection.id });
-    await snapshotAttendanceWorkflowTx(tx, ctx, row.id, p.employmentId, attendanceApplicationType({ requestKind, proposedCheckIn: checkIn, proposedCheckOut: checkOut, clockChanges, requestedOtMinutes }), options?.workflowFingerprint);
+    await snapshotAttendanceWorkflowTx(tx, ctx, row.id, p.employmentId, attendanceApplicationType({ requestKind, proposedCheckIn: checkIn, proposedCheckOut: checkOut, clockChanges, requestedOtMinutes }), options?.workflowFingerprint, options?.shared?.workflow);
     const eventId=await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'attendance-correction',
@@ -8614,6 +8800,7 @@ async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:At
         originalClockSnapshot,
         clockChanges,
         ...(p.autoPreplannedShiftId?{autoPreplannedShiftId:p.autoPreplannedShiftId}:{}),
+        ...(p.overtimeApplication?{overtimeApplication:p.overtimeApplication}:{}),
       },
     },{returnId:!!options?.returnEventId});
     if(options?.returnEventId){if(!eventId)throw Error('Attendance event reference unavailable.');return {correctionId:row.id,eventId};}
