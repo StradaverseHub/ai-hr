@@ -57,6 +57,7 @@ export async function ownCreditGrantsTx(tx: Tx, ctx: SessionContext, narrow: { e
       dayType: toilAccrual.dayType,
       source: toilAccrual.source,
       otMinutes: toilAccrual.otMinutes,
+      conversionMinutes: toilAccrual.conversionMinutes,
       daysCredited: toilAccrual.daysCredited,
       approvedOn: toilAccrual.approvedOn,
       createdAt: toilAccrual.createdAt,
@@ -98,12 +99,15 @@ export async function ownCreditGrantsTx(tx: Tx, ctx: SessionContext, narrow: { e
   return lots.map((lot): OwnCreditGrant => {
     const kind = lot.workedDayKind ?? lot.dayType;
     const granted = lot.approvedOn ?? lot.createdAt;
+    // The minutes the days came from, as HR's details show them (core/replacement-credit-details.ts). `ot_minutes` is the
+    // day's whole overtime on a roster or automatic credit for one rest day or holiday, and the counted minutes on any other.
+    const countedMinutes = lot.conversionMinutes ?? lot.otMinutes;
     return {
       accrualId: lot.id,
       workedDate: lot.workedDate,
       dayType: kind && (CREDIT_DAY_TYPES as readonly string[]).includes(kind) ? (kind as CreditDayType) : null,
       source: (lot.source && SOURCE_OF_ACCRUAL[lot.source]) || 'other',
-      hours: lot.otMinutes > 0 ? lot.otMinutes / 60 : null,
+      hours: countedMinutes > 0 ? countedMinutes / 60 : null,
       approvedDays: Number(lot.daysCredited),
       approvedOn: todayInKualaLumpur(granted),
       approvedTime: timeInKualaLumpur(granted),
