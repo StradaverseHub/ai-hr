@@ -378,7 +378,7 @@ describe('§4 the lists around it', () => {
       () => { throw new Error('the action did not redirect'); },
       (e: unknown) => { if (e instanceof RedirectError) return new URL(e.path, 'https://hr.example.com'); throw e; },
     );
-    expect([saved.pathname, saved.searchParams.get('error'), saved.searchParams.get('toast')]).toEqual(['/leave', null, 'leaveUpdated']);
+    expect([saved.pathname, saved.searchParams.get('error'), saved.searchParams.get('toast')]).toEqual(['/leave', null, 'Leave request updated.']);
     expect(await requests()).toMatchObject([{ id: leaveRequestId, leaveTypeId: own, status: 'pending', startDate: DAY, endDate: DAY }]);
   });
 
