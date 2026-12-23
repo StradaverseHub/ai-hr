@@ -15,6 +15,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import * as s from '../db/schema';
 import { setCompensation } from '../core/comp';
+import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { decideReplacementLeaveRequest, submitReplacementLeaveRequest } from '../core/replacement-request';
 import { setRestDay } from '../core/roster';
 import { grantLeaveCredit, reverseLeaveCredit, setToilPolicy } from '../core/toil';
@@ -86,6 +87,7 @@ it('lists, filters and explains every record at four widths and in both themes, 
   const E = f.nurul.employmentId;
   await setCompensation(admin, { employmentId: E, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
   await setToilPolicy(admin, { companyId: f.b.companyId, enabled: true, accrualBasis: 'hours_worked', expiryDays: 90, onExpiry: 'lapse', allowFirstScheduleEligible: false, autoAccrueOnApproval: false, carryForwardAtYearEnd: false, employeeRequestEnabled: true });
+  await setLeaveApprovalPolicy(admin, { companyId: f.b.companyId, levels: ['direct_manager'] });
   await owner.db.update(s.appUser).set({ onboardedAt: new Date() }).where(eq(s.appUser.id, f.nurul.ctx.userId!));
   const [code] = await owner.db.update(s.employment).set({ employeeCode: 'FX-0110' }).where(eq(s.employment.id, E)).returning({ code: s.employment.employeeCode });
 
@@ -97,11 +99,9 @@ it('lists, filters and explains every record at four widths and in both themes, 
   };
   const pending = await ask([day(-6), day(-7)]), approved = await ask([day(-12)]);
   await decideReplacementLeaveRequest(manager, { requestId: approved, decision: 'approved', note: 'Thank you' });
-  // HR added two, and took one back. Their days are set as a finer conversion would store them.
-  const kept = await grantLeaveCredit(hr, { employmentId: E, workedDate: day(-20), days: 1, reason: 'Fire drill marshal', expiresOn: day(60), today: TODAY });
-  const wrong = await grantLeaveCredit(hr, { employmentId: E, workedDate: day(-27), days: 1, reason: 'Stocktake', expiresOn: day(60), today: TODAY });
-  await owner.db.update(s.toilAccrual).set({ daysCredited: '1.25' }).where(eq(s.toilAccrual.id, kept.accrualId));
-  await owner.db.update(s.toilAccrual).set({ daysCredited: '0.37' }).where(eq(s.toilAccrual.id, wrong.accrualId));
+  // HR added two, and took one back.
+  const kept = await grantLeaveCredit(hr, { employmentId: E, workedDate: day(-20), days: 1.25, reason: 'Fire drill marshal', expiresOn: day(60), today: TODAY });
+  const wrong = await grantLeaveCredit(hr, { employmentId: E, workedDate: day(-27), days: 0.37, reason: 'Stocktake', expiresOn: day(60), today: TODAY });
   await reverseLeaveCredit(hr, { accrualId: wrong.accrualId, reason: 'Entered for the wrong date', today: TODAY });
   const [lot] = await owner.db.select({ leaveTypeId: s.leaveLedger.leaveTypeId }).from(s.leaveLedger).innerJoin(s.toilAccrual, eq(s.toilAccrual.ledgerEntryId, s.leaveLedger.id)).where(eq(s.toilAccrual.id, kept.accrualId));
   await owner.db.insert(s.leaveLedger).values({ tenantId: f.b.tenantId, employmentId: E, leaveTypeId: lot!.leaveTypeId, entryType: 'adjustment', days: '-2.00', effectiveOn: '2025-02-03', reason: 'Counted twice in the old system' });
