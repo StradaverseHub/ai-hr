@@ -19,7 +19,7 @@
 --
 -- Read cost (ADR 0181): the company set and the reader answers are InitPlans; app.is_admin_for leaves both case policies and the
 -- revision read; no per-row authority call is added. test/joiner-case-company-scope-10520-timing.test.ts times old and new text.
--- Rollback: restore the replaced texts below and the five bodies from 0564, 0713 and 2600. Applies as the restricted owner.
+-- Rollback: restore the replaced texts below and the five bodies from 0564, 0713 (the save as 5090 left it) and 2600. Applies as the restricted owner.
 DO $joiner_scope_predecessor$
 DECLARE r record;installed_q text;installed_c text;expected_q text;expected_c text;rel regclass;body text;
 BEGIN
@@ -28,7 +28,7 @@ BEGIN
   ('app.onboarding_case_labels(uuid)','85f65e296311c8fd3408ed50a87873f8'),
   ('app.onboarding_current_personnel(uuid,date)','330ec3d9f1863cc1e8240ed439a454f6'),
   ('app.onboarding_v9_case_values(uuid)','1ce9ec11ad3ad606a5645c51bf934120'),
-  ('app.onboarding_v9_save_case_values(uuid,integer,jsonb)','cdf96987ec4e3b1acadd07093f3a002a')) v(sig,md5) LOOP
+  ('app.onboarding_v9_save_case_values(uuid,integer,jsonb)','1b96d47d7585d34ed5f4f33904a7290d')) v(sig,md5) LOOP
   SELECT p.prosrc INTO body FROM pg_catalog.pg_proc p WHERE p.oid=pg_catalog.to_regprocedure(r.sig);
   IF body IS NULL OR pg_catalog.md5(body) IS DISTINCT FROM r.md5 THEN
    RAISE EXCEPTION 'Function % differs from its reviewed body; review before restating it',r.sig USING ERRCODE='55000';
@@ -176,7 +176,6 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE c lc_onboarding_case%ROWTYPE; prior jsonb; cfg jsonb; answers jsonb;
 BEGIN
  IF app.current_user_id() IS NULL OR app.login_blocked(app.current_user_id()) OR NOT app.onboarding_v9_case_actor() OR app.onboarding_v9_sections()->>'case'<>'view' THEN RAISE EXCEPTION 'Onboarding case actions are required'; END IF;
- PERFORM pg_advisory_xact_lock(hashtext('audit-chain:'||app.current_tenant_id()::text));
  PERFORM pg_advisory_xact_lock(hashtextextended(app.current_tenant_id()::text||':onboarding',0));
  SELECT * INTO c FROM lc_onboarding_case WHERE id=p_case AND tenant_id=app.current_tenant_id() FOR UPDATE;
  IF FOUND AND NOT (c.company_id=ANY(app.onboarding_company_ids())) THEN RAISE EXCEPTION 'Onboarding case actions are required'; END IF;

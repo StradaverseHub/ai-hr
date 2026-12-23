@@ -1,8 +1,8 @@
 # Joiner cases follow each person's companies (AI-native P3-5 follow-up), 23 December 2026
 
 Reserve `10520_joiner_case_company_scope`, journal index `13920`, timestamp `1795495010520`, SQL SHA-256
-`75f8f164a30c66b3cb0e89a5d3420567beedb8db4ea77b245dcaaa07597ae070`. PROVISIONAL: the number is to be confirmed by the
-release coordinator. Built on the batch 28 branch, whose journal ends at `10510_ai_own_team_saved_asks` (index `13910`),
+`f6f28b61959ae81fc3f9975454afce7b011bdb4f491cc58206b73548e96113b0`. Allocated by the release coordinator on
+23 December 2026. Built on the batch 28 branch, whose journal ends at `10510_ai_own_team_saved_asks` (index `13910`),
 and never installed before it. Applies as the restricted owner.
 
 New `app.onboarding_company_ids()` and `app.onboarding_open_work_elsewhere(text[],text[],boolean)` (PUBLIC revoked,
