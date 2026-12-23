@@ -22982,7 +22982,7 @@
       "belowThreshold": "Dưới {minutes} phút. Không đủ điều kiện nhận tín dụng."
     },
     "table": {
-      "help": "Nhập ngày và giờ làm việc. Xem hiển thị chấm công. Kiểm tra thời lượng và quy tắc [[legalEntity.oneLower]] bên dưới; giới hạn công thức đã ghi nhận áp dụng khi được hiển thị. Chưa có ghi có cho đến khi quản lý phê duyệt.",
+      "help": "Chọn từng ngày làm việc. Giờ được lấy từ hồ sơ chấm công của bạn. Nếu sai, hãy yêu cầu điều chỉnh chấm công trước. Kiểm tra thời lượng bên dưới; giới hạn công thức đã ghi nhận áp dụng khi được hiển thị. Chưa có ghi có cho đến khi quản lý phê duyệt.",
       "dayTypeChoose": "Choose a day type",
       "rosterMismatch": "Lịch trực của bạn ghi {roster} cho ngày này.",
       "windowNotClaimed": "Ngày làm việc bình thường không thể nhận tín dụng tại [[legalEntity.oneLower]] này.",
@@ -23011,6 +23011,10 @@
       "attendanceNothingRecorded": "Không ghi nhận gì",
       "attendanceNoRecordNote": "Không có giờ vào hoặc giờ ra được ghi nhận. Kiểm tra thời lượng trước khi gửi.",
       "attendanceReferenceOnly": "Chi tiết chấm công để tham khảo. Giới hạn thời lượng công thức đã ghi nhận vẫn áp dụng.",
+      "attendanceIsClaimed": "Giờ bắt đầu và giờ kết thúc được lấy từ hồ sơ này và được đọc lại khi quản lý của bạn phê duyệt. Giới hạn thời lượng công thức đã ghi nhận vẫn áp dụng.",
+      "fromAttendance": "Từ hồ sơ chấm công của bạn",
+      "noClocking": "Không có giờ vào hoặc giờ ra được ghi nhận cho ngày này. Hãy yêu cầu điều chỉnh chấm công trước, sau đó mới yêu cầu tín dụng.",
+      "noShiftEnd": "Không có giờ kết thúc ca được ghi nhận cho ngày này nên không thể tính số giờ làm thêm. Hãy nhờ HR thêm tín dụng.",
       "attendanceOtPlan": "Kế hoạch tăng ca đã duyệt",
       "attendanceOtPlanNone": "Không có cho ngày này",
       "attendanceOtPlanApproved": "Đã duyệt cho ngày này",

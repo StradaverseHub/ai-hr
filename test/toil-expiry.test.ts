@@ -20,6 +20,7 @@ import {
   setModule,
   type Base,
 } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { checkIn, checkOut } from '../core/attendance';
@@ -329,6 +330,7 @@ describe('Expiry of a self-declared credit (296fc027)', () => {
     // BELOW the ceiling — the case where a fabricated day type would have produced a wrong statutory figure.
     await setCompensation(a, { employmentId: e.employmentId, basicSalary: 2000, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
     await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true, employeeRequestEnabled: true }));
+    await recordWorkedHours(a, e.employmentId, [{ workedDate: REST_DAY, days: 1 }]);
     const { requestId } = await submitReplacementLeaveRequest(a, {
       employmentId: e.employmentId,
       unit: 'day',

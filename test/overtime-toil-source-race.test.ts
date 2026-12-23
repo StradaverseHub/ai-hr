@@ -3,6 +3,7 @@ import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {eq,sql} from 'drizzle-orm';
 import {randomUUID} from 'node:crypto';
 import {migrateTestDb,closeAll,resetDb,seedBase,setModule,entitledCtx,owner,type Base} from './harness';
+import {insertRequestSentBeforeAttendanceTimes} from './helpers/replacement-credit-claims';
 import {withTenant,type Tx} from '../db/client';
 import * as s from '../db/schema';
 import {hireEmployee} from '../core/org';
@@ -12,6 +13,7 @@ import {setToilPolicy,bankToilCreditTx,accrueToil,leaveCreditClaimReview} from '
 import {checkIn,checkOut,setAttendancePolicy,saveOvertimePatternDraft,validateOvertimePatternActivation,activateOvertimePattern,saveOvertimePatternAssignment,createOvertimeCalculationOwner,canonicalOvertimeInputTx,readOvertimeCalculationTx,resolveOvertimeToilDurationTx,readOvertimeSettlementForDayTx} from '../packs/attendance/service';
 import {createPayComponent} from '../packs/payroll/service';
 import {submitLeaveCreditRequest,listPendingReplacementLeaveRequests,decideReplacementLeaveRequest} from '../packs/leave/service';
+import {replacementLeaveDayV2} from '../core/mobile-attendance';
 import {requirePackFor} from '../localization/registry';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import type {OvertimePattern} from '../lib/overtime-pattern-model';
@@ -56,9 +58,11 @@ describe('duration-only Leave Credit review uses the same formula source and kee
   expect(subset).toMatchObject({basis:'formula',status:'ready',boundMinutes:60,eligibleMinutes:60,creditDays:0.5});
   expect(await owner.db.select().from(s.toilAccrual).where(eq(s.toilAccrual.employmentId,f.employmentId))).toEqual([]);
  });
- it('explains the existing employee pending claim to an approver while unchanged banking refuses it atomically',async()=>{
+ // 29246f3d Point 2 — a typed window wider than the recorded overtime now exists only on a request sent before the change.
+ it('explains a typed window from before attendance times to an approver while unchanged banking refuses it atomically',async()=>{
   const f=await fixture('rest_day','60');
-  const submitted=await submitLeaveCreditRequest(f.ctx,{employmentId:f.employmentId,rows:[{workedDate:f.date,dayType:'rest_day',claimStart:'09:00',claimEnd:'19:01'}],reason:'Fictional employee window for review',today:f.date});
+  const submitted={requestId:await insertRequestSentBeforeAttendanceTimes({tenantId:b.tenantId,employmentId:f.employmentId,submittedOn:f.date,
+   lines:[{workedDate:f.date,sourceType:'non_working_day',workedDayKind:'rest_day',fromTime:'09:00',toTime:'19:01',days:1,minutes:601,actualClockOut:'11:00'}]})};
   const requests=await listPendingReplacementLeaveRequests(f.ctx),request=requests.find(row=>row.id===submitted.requestId);
   expect(request?.dates[0].claimReview).toMatchObject({basis:'formula',status:'refused',reason:'exceedsBound',claimedMinutes:601,boundMinutes:60,creditDays:null});
   expect(request?.totalDays).toBe(1); // stored original claim remains evidence, never silently capped
@@ -66,13 +70,31 @@ describe('duration-only Leave Credit review uses the same formula source and kee
   expect((await owner.db.select().from(s.replacementLeaveRequest).where(eq(s.replacementLeaveRequest.id,submitted.requestId)))[0].status).toBe('pending');
   expect(await owner.db.select().from(s.toilAccrual).where(eq(s.toilAccrual.employmentId,f.employmentId))).toEqual([]);
  });
+ // 29246f3d Point 2 — clocked 09:00 to 11:00 with 60 minutes proven: the employee cannot narrow the window to fit, so the
+ // credit is counted on the 60 proven minutes. The queue shows it and the approval banks it.
+ it('counts an attendance-timed claim on the proven minutes when the clocks span more, at submission, in the queue and at approval',async()=>{
+  const f=await fixture('rest_day','60');
+  expect(await leaveCreditClaimReview(f.ctx,{employmentId:f.employmentId,workedDate:f.date,timesFrom:'attendance'}))
+   .toMatchObject({basis:'formula',status:'ready',reason:null,claimedMinutes:120,boundMinutes:60,eligibleMinutes:60,creditDays:0.5});
+  // The phone still sends two times with the date. The credit it is shown is the one the request below stores.
+  expect(await replacementLeaveDayV2(f.ctx,f.employmentId,{date:f.date,start:'09:00',end:'19:01'}))
+   .toMatchObject({outcome:'found',day:{review:{state:'ready',reason:null,eligibleMinutes:60,creditDays:0.5,crossesMidnight:false}}});
+  const submitted=await submitLeaveCreditRequest(f.ctx,{employmentId:f.employmentId,rows:[{workedDate:f.date,dayType:'rest_day',claimStart:'09:00',claimEnd:'19:01'}],reason:'Fictional employee window for review',today:f.date});
+  expect(submitted.totalDays).toBe(0.5);
+  const request=(await listPendingReplacementLeaveRequests(f.ctx)).find(row=>row.id===submitted.requestId);
+  expect(request).toMatchObject({totalDays:0.5,totalHours:1});
+  expect(request?.dates[0]).toMatchObject({days:0.5,eligibleMinutes:60,claimReview:{basis:'formula',status:'ready',creditDays:0.5}});
+  expect(await decideReplacementLeaveRequest(f.ctx,{requestId:submitted.requestId,decision:'approved'})).toMatchObject({granted:1,daysCredited:0.5});
+  const [credit]=await owner.db.select().from(s.toilAccrual).where(eq(s.toilAccrual.employmentId,f.employmentId));
+  expect(credit).toMatchObject({otMinutes:60,daysCredited:'0.50'});
+ });
  it('retains pending formula requests as unavailable after canonical TOIL module removal and fresh context',async()=>{
   const f=await fixture('rest_day','60');
   const submitted=await submitLeaveCreditRequest(f.ctx,{employmentId:f.employmentId,rows:[{workedDate:f.date,dayType:'rest_day',claimStart:'09:00',claimEnd:'19:01'}],reason:'Fictional retained pending review',today:f.date});
   await setModule(b.tenantId,'toil','disabled');
   const fresh=await entitledCtx(b);
   const requests=await listPendingReplacementLeaveRequests(fresh),request=requests.find(row=>row.id===submitted.requestId);
-  expect(request).toBeDefined();expect(request?.totalDays).toBe(1);
+  expect(request).toBeDefined();expect(request?.totalDays).toBe(0.5);
   expect(request?.dates[0].claimReview).toEqual({basis:'unavailable',reason:'unavailable'});
   expect((await owner.db.select().from(s.replacementLeaveRequest).where(eq(s.replacementLeaveRequest.id,submitted.requestId)))[0].status).toBe('pending');
   expect(await owner.db.select().from(s.toilAccrual).where(eq(s.toilAccrual.employmentId,f.employmentId))).toEqual([]);

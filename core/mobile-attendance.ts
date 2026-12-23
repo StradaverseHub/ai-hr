@@ -415,7 +415,11 @@ export async function replacementLeaveDayV2(ctx: SessionContext, employmentId: s
   let day: Awaited<ReturnType<typeof leave.extendedHoursDayForEmployment>>;
   try { day = await leave.extendedHoursDayForEmployment(ctx, employmentId, q.date); }
   catch (e) { if (leave.leaveCreditDayFactsUnavailable(e)) return { outcome: 'refused', code: 'unavailable' }; throw e; }
-  const review = q.start && q.end ? reviewOf(await leave.leaveCreditClaimReview(ctx, { employmentId, workedDate: q.date, claimStart: q.start, claimEnd: q.end }), q.start, q.end) : null;
+  // 29246f3d Point 2: the phone still sends two times, and a request no longer uses them. The credit reviewed here is the
+  // one a request would store, from the date's attendance, so the phone never shows a figure the submission will not give.
+  const window = day.claim.state === 'ready' ? { start: day.claim.claimStart, end: day.claim.claimEnd } : { start: q.start, end: q.end };
+  const review = q.start && q.end && window.start && window.end
+    ? reviewOf(await leave.leaveCreditClaimReview(ctx, { employmentId, workedDate: q.date, timesFrom: 'attendance' }), window.start, window.end) : null;
   return {
     outcome: 'found', timeZone: HR_LOCAL_TZ,
     day: {

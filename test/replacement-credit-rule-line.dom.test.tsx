@@ -19,7 +19,8 @@ import type { ExtendedHoursTiers } from '../lib/extended-hours';
 const CATALOGUES = { en, ms, ta, th, vi: viMessages, zh };
 const TIERS: ExtendedHoursTiers = { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 };
 /** A rest day with 8 h 30 min on the clock. */
-const facts = { kind: 'rest_day' as const, shiftStart: null, shiftEnd: null, actualClockIn: '08:00', actualClockOut: '16:30', measuredExtendedMinutes: 0, approvedOtPlan: null };
+const facts = { kind: 'rest_day' as const, shiftStart: null, shiftEnd: null, actualClockIn: '08:00', actualClockOut: '16:30', measuredExtendedMinutes: 0, approvedOtPlan: null,
+  claim: { state: 'ready' as const, claimStart: '08:00', claimEnd: '16:30', startFrom: 'clockIn' as const } };
 function mount(tiers: ExtendedHoursTiers | null, locale: keyof typeof CATALOGUES = 'en') {
   return render(
     <NextIntlClientProvider locale={locale} messages={CATALOGUES[locale]}>
@@ -31,9 +32,6 @@ function mount(tiers: ExtendedHoursTiers | null, locale: keyof typeof CATALOGUES
 async function claimWholeDay(container: HTMLElement) {
   fireEvent.change(container.querySelector('input[type="date"]')!, { target: { value: '2026-10-10' } });
   await waitFor(() => expect(screen.getByTestId('leave-credit-row')).toHaveTextContent(en.replacementRequest.dayKind.restDay));
-  const times = container.querySelectorAll('input[type="time"]');
-  fireEvent.change(times[0], { target: { value: '08:00' } });
-  fireEvent.change(times[1], { target: { value: '16:30' } });
 }
 afterEach(cleanup);
 

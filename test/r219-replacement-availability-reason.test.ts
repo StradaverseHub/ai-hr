@@ -35,6 +35,7 @@ import { resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import type { SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
@@ -384,6 +385,7 @@ describe('r219: nothing about this workflow is hardcoded (the plan promised the 
     // 3. THE EXPIRY PERIOD is each company's own, counted from the SAME approval date, and asserted END TO
     //    END rather than through the resolver in isolation — c1b14600's version never approved anything in
     //    company B, so "B's row is the one read for B's employee" was the half it could not see.
+    for (const employmentId of [inA, inB]) await recordWorkedHours(ctx, employmentId, [{ workedDate: WORKED, days: 1 }]);
     const reqA = await submitReplacementLeaveRequest(ctx, {
       employmentId: inA,
       unit: 'day',

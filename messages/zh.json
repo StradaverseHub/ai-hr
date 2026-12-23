@@ -22982,7 +22982,7 @@
       "belowThreshold": "少于 {minutes} 分钟，不符合额度资格。"
     },
     "table": {
-      "help": "填写工作日期及时间。查看可显示考勤。请核查下方时长及[[legalEntity.oneLower]]规则；若显示已记录的公式上限，该上限适用。经理批准后才会记入额度。",
+      "help": "选择每个工作日期。时间取自您的考勤记录；如有错误，请先申请考勤更正。请核查下方时长；若显示已记录的公式上限，该上限适用。经理批准后才会记入额度。",
       "dayTypeChoose": "Choose a day type",
       "rosterMismatch": "您的排班将此日期设为{roster}。",
       "windowNotClaimed": "在本[[legalEntity.oneLower]]，普通工作日无法获得积分。",
@@ -23011,6 +23011,10 @@
       "attendanceNothingRecorded": "没有任何记录",
       "attendanceNoRecordNote": "没有上班或下班打卡记录。提交前请核查时长。",
       "attendanceReferenceOnly": "考勤详情供参考。已记录的公式时长上限仍然适用。",
+      "attendanceIsClaimed": "开始时间和结束时间取自此记录，并在经理批准时重新读取。已记录的公式时长上限仍然适用。",
+      "fromAttendance": "来自您的考勤记录",
+      "noClocking": "此日期没有打卡上班或打卡下班记录。请先申请考勤更正，然后再申请额度。",
+      "noShiftEnd": "此日期没有排定下班时间，因此无法计算额外工时。请联系 HR 添加额度。",
       "attendanceOtPlan": "已批准的加班计划",
       "attendanceOtPlanNone": "此日期没有",
       "attendanceOtPlanApproved": "此日期已批准",

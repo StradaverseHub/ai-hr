@@ -40,6 +40,7 @@ import { requestCurrentProfileChange } from './helpers/profile-requests';
 import { observeStatements } from './helpers/statement-observer';
 import { closeAll, harnessSnapshot, ledgerBalance, migrateTestDb, owner, resetDb, setModule } from './harness';
 import { addDays, MON, outsideApproverFixture, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 
 const NOW = todayInKualaLumpur();
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF');
@@ -191,6 +192,8 @@ const CASES = {
     const worked = addDays(NOW, -3), subject = await signIn(scene.subject);
     await setCompensation(f.hr, { employmentId: subject.employmentId, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
     await setRestDay(f.hr, { employmentId: subject.employmentId, shiftDate: worked });
+    // A request takes its times from attendance (ADR-0033 section 10), so the day needs a clock-in and a clock-out.
+    await recordWorkedHours(f.hr, subject.employmentId, [{ workedDate: worked, days: 1 }]);
     const { requestId } = await submitReplacementLeaveRequest(subject.ctx, { employmentId: subject.employmentId, unit: 'day', lines: [{ workedDate: worked, days: 1 }], reason: 'Fictional support', today: NOW });
     return { task: requestId, act: (who) => decideReplacementLeaveRequest(who.ctx, { requestId, decision: 'rejected', note: 'Fictional refusal' }),
       facts: async () => (await owner.db.select({ s: schema.replacementLeaveRequest.status }).from(schema.replacementLeaveRequest).where(eq(schema.replacementLeaveRequest.id, requestId)))[0]?.s };

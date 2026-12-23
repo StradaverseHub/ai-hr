@@ -27,6 +27,7 @@ import { setToilPolicy, type ToilPolicyInput } from '../core/toil';
 import { listReplacementLeaveRequests, submitReplacementLeaveRequest } from '../core/replacement-request';
 import { LeaveCreditDayTypeMismatchError, submitLeaveCreditRequest } from '../core/leave-credit-request';
 import { adminCtx, closeAll, createAppUser, entitledCtx, harnessSnapshot, migrateTestDb, resetDb, seedBase, setModule, owner, type Base } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 
 let b: Base;
 beforeAll(migrateTestDb);
@@ -97,6 +98,7 @@ describe('Leave Credit submission', () => {
     await setCompensation(ctx, { employmentId: e.employmentId, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
     await setToilPolicy(ctx, policy());
     const input = { employmentId: e.employmentId, unit: 'day' as const, lines: [{ workedDate: SATURDAY, days: 1 }], today: '2026-07-20' };
+    await recordWorkedHours(ctx, e.employmentId, input.lines);
     await expect(withTenant(ctx, async (tx) => { await submitReplacementLeaveRequest(ctx, input, tx); throw new Error(ROLLBACK); })).rejects.toThrow(ROLLBACK);
     expect(await listReplacementLeaveRequests(ctx, e.employmentId), 'rolled back with the caller').toEqual([]);
     const inTx = await withTenant(ctx, (tx) => submitReplacementLeaveRequest(ctx, input, tx));

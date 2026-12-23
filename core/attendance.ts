@@ -6381,6 +6381,9 @@ export type ExtendedHoursDayView = {
   shiftStart: string | null;
   /** The resolved schedule's shift end (HH:MM:SS), or null on the company-policy branch. */
   shiftEnd: string | null;
+  /** 29246f3d Point 2 · the company's standard end of work, only on that branch: there it is the end an employee's extra
+   *  hours are counted from. Null when the day has no scheduled end at all (a full flexi shift). */
+  scheduledEnd?: string | null;
   /** The attendance row's clock-IN (HH:MM:SS), or null when the day has no row or no clock-in. Display only. */
   actualClockIn: string | null;
   /** The attendance row's clock-out (HH:MM:SS), or null when the day has no row or no clock-out. */
@@ -6412,6 +6415,7 @@ export async function extendedHoursDayForTx(tx: Tx, employmentId: string, date: 
     kind,
     shiftStart: s.shiftStart ?? null,
     shiftEnd: s.shiftEnd ?? null,
+    ...(s.shiftEnd ? {} : { scheduledEnd: s.scheduledEnd ?? null }),
     actualClockIn: row?.checkInAt ?? null,
     actualClockOut: row?.checkOutAt ?? null,
     measuredExtendedMinutes: row ? extendedMinutesAfterShiftEnd({ otMinutes: row.otMinutes, calcTrace: row.calcTrace }) : 0,

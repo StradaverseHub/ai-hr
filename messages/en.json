@@ -22982,7 +22982,7 @@
       "belowThreshold": "Under {minutes} minutes. Not eligible for credit."
     },
     "table": {
-      "help": "Enter each date and time worked. View shows attendance. Check the duration review and [[legalEntity.oneLower]] rule below; recorded formula limits apply where shown. Nothing is credited until your manager approves.",
+      "help": "Choose each date worked. The times come from your attendance record. If they are wrong, ask for an attendance correction first. Check the duration review below; recorded formula limits apply where shown. Nothing is credited until your manager approves.",
       "dayTypeChoose": "Choose a day type",
       "rosterMismatch": "Your roster has {roster} for this date.",
       "windowNotClaimed": "An ordinary working day cannot earn a credit at this [[legalEntity.oneLower]].",
@@ -23011,6 +23011,10 @@
       "attendanceNothingRecorded": "Nothing recorded",
       "attendanceNoRecordNote": "No clock-in or clock-out was recorded. Check the duration review before submitting.",
       "attendanceReferenceOnly": "Attendance details are for reference. Recorded formula duration limits still apply.",
+      "attendanceIsClaimed": "Start and End Time are taken from this record, and read again when your manager approves. Recorded formula duration limits still apply.",
+      "fromAttendance": "From your attendance record",
+      "noClocking": "No clock-in or clock-out is on record for this date. Ask for an attendance correction first, then claim it.",
+      "noShiftEnd": "No shift end is on record for this date, so the extra hours cannot be counted. Ask HR to add the credit.",
       "attendanceOtPlan": "Approved OT plan",
       "attendanceOtPlanNone": "None for this date",
       "attendanceOtPlanApproved": "Approved for this date",

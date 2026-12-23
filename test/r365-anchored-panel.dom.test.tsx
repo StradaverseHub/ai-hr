@@ -27,6 +27,7 @@ import { NextIntlClientProvider } from 'next-intl';
 
 import en from '../messages/en.json';
 import { AttendanceFigureCells } from '../components/attendance-figure-cells';
+import { attendanceClaimWindow } from '../lib/extended-hours';
 import { LeaveCreditRequestTable, type LeaveCreditDayFacts } from '../components/leave/leave-credit-request-table';
 import type { AttendanceExplanation } from '../core/attendance-explain';
 
@@ -168,7 +169,7 @@ const mountCredit = () =>
         submitAction={() => {}}
         today="2026-09-24"
         claimReviewAction={async()=>({basis:'legacy'})}
-        dayFactsAction={vi.fn(async () => WORKING_DAY)}
+        dayFactsAction={vi.fn(async () => ({ ...WORKING_DAY, claim: attendanceClaimWindow(WORKING_DAY) }))}
         tiers={TIERS}
         ordinaryDayAllowed
       />
@@ -201,7 +202,8 @@ describe('r378 · Leave Credit attendance details stay inline at wide and phone 
     expect(detailsButton().type).toBe('button');
     expect(detailsButton().name).toBe('');
     expect(screen.getByTestId('leave-credit-attendance-footnote').textContent).toBe(
-      en.replacementRequest.table.attendanceReferenceOnly,
+      // 29246f3d Point 2 — on the employee's form these times are what is claimed, not a reference beside a typed claim.
+      en.replacementRequest.table.attendanceIsClaimed,
     );
     expect(panel.textContent).toContain('2026-09-16');
     expect(panel.textContent).toContain('08:52');
