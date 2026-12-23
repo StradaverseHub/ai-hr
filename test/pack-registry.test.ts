@@ -52,11 +52,16 @@ describe('ADR-0080 D8: pack registry rung-1 wiring', () => {
     ] as const) {
       expect(pack[key], `CountryPack.${key} missing`).toBeDefined();
     }
-    expect(pack.payroll.pcbExemptionTables.pcb).toBeDefined();
-    expect(pack.payroll.pcbExemptionTables.lp).toBeDefined();
     expect(pack.payroll.pcbRemunerationTypes.length).toBeGreaterThan(0);
-    // 07fa93d7 — the figures a tax agency re-issues each year are asked for by year; there is no static copy.
-    expect(pack.payroll.taxYearFigures('2026').taxReliefCategoryCaps).toBeDefined();
+    // 07fa93d7 — the figures and forms a tax agency re-issues each year are asked for by year; there is no static copy.
+    for (const year of ['2026', '2027']) {
+      const figures = pack.payroll.taxYearFigures(year);
+      expect(figures.taxReliefCategoryCaps).toBeDefined();
+      expect(figures.pcbExemptionTables.pcb).toBeDefined();
+      expect(figures.pcbExemptionTables.lp).toBeDefined();
+      expect([figures.taxReliefCatalogue.form, figures.tp3Catalogue.form]).toEqual([`tp1-${year}`, `tp3-${year}`]);
+    }
+    for (const key of ['pcbExemptionTables', 'taxReliefCatalogue', 'tp3Catalogue']) expect(pack.payroll, key).not.toHaveProperty(key);
     expect(pack.statutory.normalizeIC('900101-01-9999')).toBe('900101019999');
     expect(pack.statutory.dobFromIC('900101019999')).toBe('1990-01-01');
   });

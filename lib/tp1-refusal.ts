@@ -19,7 +19,7 @@ import { Tp1LimitError, Tp1ChangedError, Tp1OtherFormError } from '@/packs/payro
  * reader learns not to trust either.
  *
  * ⚠️ EVERY RINGGIT FIGURE IS INTERPOLATED, NEVER WRITTEN INTO A CATALOGUE. The annual limits are the
- * country pack's (`payroll.taxReliefCatalogue`); a statutory number restated in six message files is six
+ * country pack's (`payroll.taxYearFigures`); a statutory number restated in six message files is six
  * copies that do not move when the law does, which is the mistake the legacy "RM 9,000" help text made
  * and test/tp1-2026-form.test.ts now fails the build over.
  *

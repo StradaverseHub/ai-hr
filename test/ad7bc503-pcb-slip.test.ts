@@ -49,16 +49,15 @@ import {
   type PcbSlipSide,
 } from '../core/pcb-explain';
 import {
-  TP1_ITEMS,
-  TP1_REBATES,
   approveTp1ForPerson,
   getTp1ByIdForPerson,
   submitTp1ForPerson,
+  tp1CatalogueFor,
   tp1CountForYear,
   TP1_COUNTABLE_COLUMNS,
   tp1CountableWhere,
 } from '../core/tax-relief';
-import { TP3_SECTION_D, saveTp3 } from '../core/tp3';
+import { saveTp3, tp3CatalogueFor } from '../core/tp3';
 import { MY_RELIEFS } from '../localization/my/statutory-tables';
 import { hireEmployee } from '../core/org';
 import { setStatutoryProfileMY, setTaxProfileMY } from '../localization/my/statutory';
@@ -88,8 +87,8 @@ const CURRENT: PcbReliefBreakdown = {
   individual: 9000, spouse: 0, children: 6000, disabledIndividual: 0, disabledSpouse: 0, lp: 0, total: 15000,
 };
 
-const CATALOGUE = TP1_ITEMS as readonly PcbSlipCatalogueItem[];
-const REBATES = TP1_REBATES as readonly PcbSlipCatalogueItem[];
+const CATALOGUE: readonly PcbSlipCatalogueItem[] = tp1CatalogueFor(2026).items;
+const REBATES: readonly PcbSlipCatalogueItem[] = tp1CatalogueFor(2026).rebates;
 
 /** A month with every limb of the working alive, so no two figures under test share one zero. */
 function richRun() {
@@ -1029,8 +1028,7 @@ describe('ad7bc503 — the relief schedule against real stored declarations', ()
       data,
       sections: pcbSlipSections(richRun(), {
         profile: data.profile,
-        catalogue: CATALOGUE,
-        rebateCatalogue: REBATES,
+        ...data.schedule,
         currentDeduction: data.currentDeduction,
         accumulatedDeduction: data.accumulatedDeduction,
         previousDeduction: data.previousDeduction,
@@ -1121,7 +1119,7 @@ describe('ad7bc503 — the relief schedule against real stored declarations', ()
 
   it('…and neither does the PREVIOUS employer schedule, for a really-saved TP3 Section D', async () => {
     // The other writer, the other reporter section, the same contract. `core/tp3.ts` `readGroup` is dense
-    // over TP3_SECTION_D in exactly the same way, so section 4 had the identical defect.
+    // over the form's Section D in exactly the same way, so section 4 had the identical defect.
     const e = await hire('Dense TP3');
     await setStatutoryProfileMY(adminCtx(b), { personId: e.personId, icNumber: '900101015440', taxCategory: 1 });
     await saveTp3(adminCtx(b), {
@@ -1138,7 +1136,7 @@ describe('ad7bc503 — the relief schedule against real stored declarations', ()
     expect(byCaption(sec, 'items.c1.label')!.first).toEqual({ kind: 'money', amount: 0 });
     expect(byCaption(sec, 'items.c1.sub.a')!.first).toEqual({ kind: 'money', amount: 0 });
     // TP3's Section D is keyed by the SAME codes, which is why one builder reads both sides.
-    expect(TP3_SECTION_D.map((d) => d.code).sort()).toEqual(CATALOGUE.map((d) => d.code).sort());
+    expect(tp3CatalogueFor(YEAR).sectionD.map((d) => d.code).sort()).toEqual(CATALOGUE.map((d) => d.code).sort());
   });
 
   it('and an employee with NO declaration still gets absences, not a column of zeroes', async () => {

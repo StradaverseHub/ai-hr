@@ -49,13 +49,13 @@ import {
   rejectTp1ForPerson,
   submitTp1ForPerson,
   TaxReliefError,
-  TP1_ITEMS,
-  TP1_REBATES,
+  tp1CatalogueFor,
 } from '../core/tax-relief';
 import { readTp1FormInput } from '../lib/tp1-form-input';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 const YEAR = 2026;
+const { items: TP1_ITEMS, rebates: TP1_REBATES } = tp1CatalogueFor(YEAR);
 const ROOT = path.resolve(__dirname, '..');
 
 /**
@@ -212,8 +212,9 @@ describe('LHDN TP1 (1/2026) — the full e-form', () => {
     it('states no ringgit limit in any message catalogue', () => {
       for (const loc of ['en', 'ms', 'ta', 'th', 'vi', 'zh']) {
         const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'messages', `${loc}.json`), 'utf8'));
-        const text = JSON.stringify([m.taxRelief.items, m.taxRelief.rebates]);
-        // House PRICE bands (C16 a/b) are eligibility criteria, not the relief limit, and the form states
+        const text = JSON.stringify([m.taxRelief.items, m.taxRelief.items2027, m.taxRelief.rebates]);
+        expect(Object.keys(m.taxRelief.items2027), `${loc} has the 2027 items`).toHaveLength(16);
+        // House PRICE bands (2026 C16, 2027 C15) are eligibility criteria, not the relief limit, and the form states
         // them in the description itself — they are the one legitimate RM figure in these strings.
         const offenders = text.match(/RM\s?[\d,]+/g)?.filter((v) => !/RM\s?(500,000|750,000)/.test(v)) ?? [];
         expect(offenders, `${loc} restates a statutory limit in prose`).toEqual([]);
@@ -362,7 +363,7 @@ describe('LHDN TP1 (1/2026) — the full e-form', () => {
     // 1,500 — the two deductions. NOT 2,600. A rebate reduces the tax, not the chargeable income the PCB
     // kernel projects from, so folding it in here would silently move this employee's monthly MTD.
     expect(row.tp1Amount).toBe(1500);
-    const cats = row.categories as schema.Tp1Categories2026;
+    const cats = row.categories as schema.Tp1FormCategories;
     expect(cats.rebates!.d1.subItems).toEqual({ a: 800, b: 300 });
   });
 
@@ -645,7 +646,7 @@ describe('LHDN TP1 (1/2026) — the full e-form', () => {
     });
     const row = (await getTp1ByIdForPerson(admin, { personId: e.personId, id }))!;
     expect(row.tp1Amount).toBe(9500);
-    expect(schema.isTp1Categories2026(row.categories), 'a legacy row is NOT the 2026 shape').toBe(false);
+    expect(schema.isTp1FormCategories(row.categories), 'a legacy row names no form').toBe(false);
     expect((row.categories as schema.Tp1LegacyCategories).individual).toBe(9000);
     expect(row.deductionMonth, 'a month is never invented for a whole-year declaration').toBeNull();
 

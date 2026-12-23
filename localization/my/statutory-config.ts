@@ -141,7 +141,7 @@ function suppliesPcb(effectiveFrom: string, pcb: StatutoryRuleset['pcb'] | null 
  *
  * PCB FOLLOWS THE TAX YEAR (07fa93d7): when the head may not supply PCB for this date (`suppliesPcb`), the PCB body and
  * its yearly pay-code limits come from the next source in the same order that may, else from the built-in set of the
- * year; everything else stays the head's. The version then names both, `2027.1+<head version>`, because two different
+ * year; everything else stays the head's. The version then names both, `2027.2+<head version>`, because two different
  * tables must never share a version string and the payslip has to say which PCB table it was paid under.
  *
  * Pure: the caller loads the rows once and may resolve any number of dates from them.
