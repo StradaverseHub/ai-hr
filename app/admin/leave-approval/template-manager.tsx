@@ -113,7 +113,7 @@ export type TemplateManagerLabels = StepListLabels & {
   unassign: string;
   unassignConfirm: string;
   rolesGatedNote: string;
-  /** r304 — the template drawer's Save: the plain common "Save", not the escalation editor's "Save chain". */
+  /** r304 — the plain common "Save". */
   save: string;
   cancel: string;
 };
@@ -150,9 +150,10 @@ const nameOf = (opts: Option[], id: string | null) => (id ? (opts.find((o) => o.
  *
  * r79 0322 — the AssignForm's multi-step-off warning and its enable-multi-approval button are GONE with
  * the per-company switch: an assignment now fires on its own, so there is no "this will not take effect"
- * state left to warn about. `escalation` is the slot the Approval Escalation Settings moved INTO — the
- * settings are per-company but they describe what happens to an assigned chain that stalls, so they now
- * sit beside the assignment criteria rather than in a company section of their own.
+ * state left to warn about.
+ *
+ * d8f83691 — the `escalation` slot is GONE with the Approval Escalation Settings. The page mounts this card
+ * only while the tenant has not converted to the leave types' priority rules and still has an assignment.
  */
 export function ApprovalAssignmentManager({
   templates,
@@ -161,7 +162,6 @@ export function ApprovalAssignmentManager({
   leaveTypes,
   grades,
   eligibilityRules,
-  escalation,
   actions,
   labels,
 }: {
@@ -174,10 +174,6 @@ export function ApprovalAssignmentManager({
   /** 22de47c4 — the named populations that are the employee-scope criteria panel of the Assign Template
    *  row. Entitlement eligibility rules since 6e9a126e release three. */
   eligibilityRules: EligibilityRuleOption[];
-  /** r79 0322 — the relocated Approval Escalation Settings, rendered by the page (server) and slotted in
-   *  here. A slot, not a re-implementation: the editor component and its server action are untouched, so
-   *  the settings the nightly sweep reads stay readable through the move. */
-  escalation?: React.ReactNode;
   actions: AssignmentActions;
   labels: TemplateManagerLabels;
 }) {
@@ -314,9 +310,6 @@ export function ApprovalAssignmentManager({
           />
         )}
       </div>
-
-      {/* r79 0322 — Approval Escalation Settings, relocated here from the per-company section. */}
-      {escalation}
     </div>
   );
 }

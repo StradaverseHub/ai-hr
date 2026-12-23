@@ -10,7 +10,6 @@ import type { SaveTemplateResult } from './template-manager';
 // widely elsewhere under app/admin — nothing was removed from _redirects itself.
 // 706d34e8 — the rule create/update/archive imports went with the per-rule actions (see the block below).
 // The core functions still exist and are still exercised; this FILE simply no longer reaches for them.
-import { setLeaveEscalationPolicy } from '@/core/leave-approval-policy';
 import { previewApprovalTemplate, type ApprovalTemplatePreview } from '@/core/leave';
 import { requireAdmin } from '@/lib/authz';
 import { sanitizeApprovalLevels } from '@/lib/leave-approval-kinds';
@@ -30,24 +29,9 @@ import {
 // redirects land there (the old /admin/leave-approval route 308-redirects here too).
 const PAGE = '/admin/leave/approval';
 
-/** R51 722904dc — save a company's Approval Escalation Settings (enable + working-day threshold +
- *  recipient rule). Auth guard stays the page's scopedSession/getSession posture like every other action
- *  here — deliberately NOT requireAdmin(). */
-export async function saveLeaveEscalationPolicyAction(formData: FormData) {
-  const s = await getSession();
-  const companyId = String(formData.get('companyId') ?? '');
-  const enabled = String(formData.get('enabled') ?? '0') === '1';
-  const escalateAfterDays = numOrNull(formData.get('escalateAfterDays'));
-  const target = String(formData.get('target') ?? 'next_level');
-  const targetRole = str(formData.get('targetRole'));
-  const reason = str(formData.get('reason')); // 4ec5a940 — optional "why" for the audit trail
-  try {
-    await setLeaveEscalationPolicy(s, { companyId, enabled, escalateAfterDays, target, targetRole, reason });
-  } catch (e) {
-    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(e))}`);
-  }
-  redirect(`${PAGE}?toast=${encodeURIComponent('Escalation settings saved')}`);
-}
+// d8f83691 — THE SAVE ACTION FOR A COMPANY'S APPROVAL ESCALATION SETTINGS STOOD HERE and is gone with its editor:
+// leave escalation can no longer be switched on, from a screen or by posting to an action. Not spelled here, for the
+// reason given at the end of the next block. The service setLeaveEscalationPolicy stays and only switches off.
 
 // ─── 706d34e8 (r155): THE PER-RULE WRITE PATH IS GONE FROM THIS FILE. Third and last removal here. ───
 //
