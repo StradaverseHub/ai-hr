@@ -208,11 +208,8 @@ describe('one notice for the application and level',()=>{
   expect(await owner.db.select({id:s.notification.id}).from(s.notification).where(eq(s.notification.recipientEmploymentId,hr.employmentId))).toHaveLength(1);
  },90_000);
 
- it('for an overdue reminder: one notice for the application, and the reminders of other requests are not touched',async()=>{
-  const {me,boss,kit}=await twoLevels(),other=await worker(b,'Fictional second applicant',kit.day.id),dates=[day(10),day(11),day(12)];
-  await reports(b,other,boss);
-  await saveAttendanceWorkflow(adminCtx(b),overtimeWorkflow(b,[other],[level([superior(1)])]));
-  await applied(me,dates[0],dates[2],dates);await applied(other,dates[0],dates[0],[dates[0]]);await applied(other,dates[1],dates[1],[dates[1]]);
+ /** Ten days pass, and the reminders of overdue approvals are written. */
+ async function remind(){
   await owner.client.begin(async tx=>{await tx`set local session_replication_role = replica`;
    await tx`update attendance_correction set created_at=created_at-interval '10 days'`;await tx`update attendance_workflow_request set stage_reached_at=stage_reached_at-interval '10 days'`;});
   const key='notifications.approval_chasers_enabled';
@@ -220,7 +217,27 @@ describe('one notice for the application and level',()=>{
   await setSetting(b.tenantId,key,true);
   const principal=await ensureAgentPrincipal(owner.db,b.tenantId),entitlements=await owner.db.transaction(tx=>resolveEntitlementsTx(tx,b.tenantId)),bare=agentContext(b.tenantId,principal,entitlements);
   const agent=agentContext(b.tenantId,principal,entitlements,attributedEnablements(await withTenant(bare,tx=>agentSwitchStatesTx(tx,bare))));
-  expect((await runApprovalChasers(agent,{calendar:engineWorkingDayCalendar(adminCtx(b))})).byAction['approvals.attendance.chase']).toMatchObject({sent:5});
+  return(await runApprovalChasers(agent,{calendar:engineWorkingDayCalendar(adminCtx(b))})).byAction['approvals.attendance.chase'];
+ }
+ it('an overdue reminder leaves nobody out: two people must approve, and each has approved another date',async()=>{
+  const kit=await shifts(b),me=await worker(b,'Fictional applicant',kit.day.id),one=await actor(b,'Fictional first approver'),two=await actor(b,'Fictional second approver');
+  await saveAttendanceWorkflow(adminCtx(b),overtimeWorkflow(b,[me],[level([named(one,two)],{mode:'all_required'})]));
+  const dates=[day(10),day(11)],{correctionIds}=await applied(me,dates[0],dates[1],dates);
+  const slots=(await workflowRequestOf(correctionIds[0])).stages[0].approvers as {slot:string;employmentId:string}[],slotOf=(who:Actor)=>slots.find(a=>a.employmentId===who.employmentId)!.slot;
+  await decideAttendanceCorrection(one.ctx,{correctionId:correctionIds[0],decision:'approved',expectedStageIndex:0,expectedParticipantSlot:slotOf(one)});
+  await decideAttendanceCorrection(two.ctx,{correctionId:correctionIds[1],decision:'approved',expectedStageIndex:0,expectedParticipantSlot:slotOf(two)});
+  expect((await corrections(me.employmentId)).map(row=>row.status)).toEqual(['pending','pending']);
+  expect(await remind()).toMatchObject({sent:2});
+  await dispatchNotifications(adminCtx(b),{});
+  // The first date waits for the second person and the second date for the first: each is told once.
+  for(const who of [one,two])expect(await notices(who,['attendance.approval-overdue']),who.name).toHaveLength(1);
+ },90_000);
+ it('for an overdue reminder: one notice for the application, and the reminders of other requests are not touched',async()=>{
+  const {me,boss,kit}=await twoLevels(),other=await worker(b,'Fictional second applicant',kit.day.id),dates=[day(10),day(11),day(12)];
+  await reports(b,other,boss);
+  await saveAttendanceWorkflow(adminCtx(b),overtimeWorkflow(b,[other],[level([superior(1)])]));
+  await applied(me,dates[0],dates[2],dates);await applied(other,dates[0],dates[0],[dates[0]]);await applied(other,dates[1],dates[1],[dates[1]]);
+  expect(await remind()).toMatchObject({sent:5});
   await dispatchNotifications(adminCtx(b),{});
   // One for the application of three dates, one for each of the two applications with one date.
   expect(await notices(boss,['attendance.approval-overdue'])).toHaveLength(3);

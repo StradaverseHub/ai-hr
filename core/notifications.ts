@@ -104,7 +104,8 @@ export async function hrAdminsForCompany(tx: Tx, employmentId: string): Promise<
 
 /** 9f7e15ef — one notice per overtime application and level. An escalation or an overdue reminder is written per date; this one
  *  is left out when an earlier one of the same kind belongs to another date of the same application that still waits at the
- *  same level. When that other date has been decided, this date's own notice goes out. */
+ *  same level, for everybody this date waits for. When that other date has been decided, or somebody is awaited on this date
+ *  only (two people must approve and each has approved another date), this date's own notice goes out. */
 async function toldForAnotherDateTx(tx: Tx, ev: EventRef): Promise<boolean> {
   if (!ev.id) return false;
   const [row] = await tx.execute<{ told: boolean }>(sql`select exists(select 1
@@ -118,7 +119,9 @@ async function toldForAnotherDateTx(tx: Tx, ev: EventRef): Promise<boolean> {
       and (earlier.payload->>'toStageIndex') is not distinct from (me.payload->>'toStageIndex')
       and (earlier.payload->>'stage') is not distinct from (me.payload->>'stage')
       and (earlier.payload->>'chaseNumber') is not distinct from (me.payload->>'chaseNumber')
-    where me.id=${ev.id}::uuid and theirs.current_stage is not distinct from mine.current_stage) as told`);
+    where me.id=${ev.id}::uuid and theirs.current_stage is not distinct from mine.current_stage
+      and not exists(select x.participant_kind,x.participant_employment_id from app.attendance_chase_outstanding(c.id) x
+        except select y.participant_kind,y.participant_employment_id from app.attendance_chase_outstanding(o.id) y)) as told`);
   return row?.told === true;
 }
 
