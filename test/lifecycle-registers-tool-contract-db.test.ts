@@ -15,7 +15,9 @@
  *     with no lock. At most fifty, soonest first, with whether there are more and how many.
  *  5. The tool session: offered exactly to the logins the shell shows New Joiners or Leavers (onboardingNavigation), asked
  *     in the session's one statement; a login not offered it is answered as if the tool did not exist; it takes no input;
- *     a tenant without the V9 set-up and a switched-off module are offered nothing. */
+ *     a tenant without the V9 set-up and a switched-off module are offered nothing.
+ *  6. The register page itself (app/lifecycle/v9/read-workspace.ts) keeps the same companies, and what the server hands
+ *     the browser holds no joiner of any other company: narrowing on the screen alone would still send them. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {sql} from 'drizzle-orm';
@@ -33,6 +35,12 @@ import {LIFECYCLE_OPEN_CASES_MAX,onboardingContext,onboardingNavigation,onboardi
 import {openCasesOf} from '../packs/lifecycle/tools';
 import {observeStatements} from './helpers/statement-observer';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+
+/** The page reads the header's company pick from a cookie; there is no request here, so the test holds it. */
+const header=vi.hoisted(()=>({companies:undefined as string|undefined}));
+vi.mock('next/headers',()=>({cookies:async()=>({get:(name:string)=>name==='company_scope'&&header.companies!==undefined?{value:header.companies}:undefined})}));
+vi.mock('../lib/session',()=>({getSession:vi.fn()}));
+vi.mock('../lib/authz',()=>({requireAdmin:vi.fn()}));
 
 type Role='employee'|'hr_admin';
 type Login={employmentId:string;personId:string;userId:string;ctx:SessionContext};
@@ -116,6 +124,7 @@ async function insertJoiners(rows:readonly NativeCase[]){
 beforeAll(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-lifecycle-registers-storage-passphrase-12345');await migrateTestDb();},120_000);
 afterAll(async()=>{vi.unstubAllEnvs();await closeAll();});
 beforeEach(async()=>{
+ header.companies=undefined;
  await resetDb();
  b=await seedBase();
  await setModule(b.tenantId,'assistant','active');
@@ -202,6 +211,23 @@ const never=()=>[...Object.values(PRIVATE),JOINER_CLOSED,JOINER_CANCELLED,...WOR
 const held=()=>[LEAVER_A,LEAVER_B,JOINER_A,JOINER_B,JOINER_PRIVATE,JOINER_REQUISITION,nameA,COMPANY_B,
  ...[-3,-2,-1,10,15,20].map(days=>addHrDays(today,days))];
 
+/** Employed at company A, HR administrator of company B only, and in On/Off Boarding's access: as that alone, and as a
+ * group-wide manager too. */
+async function administratorElsewhere(){
+ const elsewhere=await login(b,'Fictional Register Administrator Elsewhere');
+ await owner.client`insert into role_assignment(tenant_id,app_user_id,role,company_id)
+  values(${b.tenantId}::uuid,${elsewhere.userId}::uuid,'hr_admin',${companyB}::uuid),(${b.tenantId}::uuid,${elsewhere.userId}::uuid,'manager',null)`;
+ const context=await onboardingContext(admin);
+ context.config.access.onboarding=[...context.config.access.onboarding,elsewhere.userId];
+ context.config.access.offboarding=[...context.config.access.offboarding,elsewhere.userId];
+ await onboardingSaveConfig(admin,context.revision,context.config);
+ const asAdministrator={...elsewhere.ctx,roles:['employee','hr_admin'],
+  grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:companyB}]} as SessionContext;
+ const asManagerToo={...asAdministrator,roles:['employee','manager','hr_admin'],
+  grants:[...asAdministrator.grants!,{role:'manager',companyId:null}]} as SessionContext;
+ return {asAdministrator,asManagerToo};
+}
+
 describe('the registers\' open cases',()=>{
  it('reads every open joiner and leaver for a group administrator, soonest date first, with nothing personal read or unheld',async()=>{
   const {product,sent}=await read(admin);
@@ -240,18 +266,7 @@ describe('the registers\' open cases',()=>{
  });
 
  it('reads no joiner of a company an HR administrator only works at, nor of one where they are only a manager',async()=>{
-  // Employed at company A, HR administrator of company B only, and in On/Off Boarding's access.
-  const elsewhere=await login(b,'Fictional Register Administrator Elsewhere');
-  await owner.client`insert into role_assignment(tenant_id,app_user_id,role,company_id)
-   values(${b.tenantId}::uuid,${elsewhere.userId}::uuid,'hr_admin',${companyB}::uuid),(${b.tenantId}::uuid,${elsewhere.userId}::uuid,'manager',null)`;
-  const context=await onboardingContext(admin);
-  context.config.access.onboarding=[...context.config.access.onboarding,elsewhere.userId];
-  context.config.access.offboarding=[...context.config.access.offboarding,elsewhere.userId];
-  await onboardingSaveConfig(admin,context.revision,context.config);
-  const asAdministrator={...elsewhere.ctx,roles:['employee','hr_admin'],
-   grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:companyB}]} as SessionContext;
-  const asManagerToo={...asAdministrator,roles:['employee','manager','hr_admin'],
-   grants:[...asAdministrator.grants!,{role:'manager',companyId:null}]} as SessionContext;
+  const {asAdministrator,asManagerToo}=await administratorElsewhere();
   for(const ctx of [asAdministrator,asManagerToo]){
    // Not vacuous: row security alone does show this login company A's joiners, because the joiner readers are group-wide.
    const visible=await withTenant(ctx,tx=>tx.execute<{n:number}>(sql`select count(*)::int as n from lc_onboarding_case where company_id=${companyA}::uuid`));
@@ -303,6 +318,53 @@ describe('the registers\' open cases',()=>{
   const owned=await openLifecycleCases(admin);
   expect(owned.cases).toHaveLength(LIFECYCLE_OPEN_CASES_MAX+1);
   expect(owned.total).toBe(58);
+ });
+});
+
+describe('the New Joiners page',()=>{
+ /** What the server hands the browser, whole, and the joiners in it. */
+ async function page(ctx:SessionContext){
+  const {readV9Workspace}=await import('../app/lifecycle/v9/read-workspace');
+  const workspace=await readV9Workspace(ctx);
+  return {companies:[...workspace.companyScope].sort(),sent:JSON.stringify(workspace),
+   joiners:(workspace.joiners?.rows??[]).map(row=>row.case.source.fullName as string).sort()};
+ }
+ const OF_A=[JOINER_A,JOINER_CANCELLED,JOINER_CLOSED,JOINER_PRIVATE,JOINER_REQUISITION].sort();
+
+ it('sends an HR administrator no joiner of a company they only work at, nor of one where they are only a manager',async()=>{
+  const {asAdministrator,asManagerToo}=await administratorElsewhere();
+  for(const ctx of [asAdministrator,asManagerToo]){
+   // Not vacuous: row security alone does show this login company A's joiners.
+   const visible=await withTenant(ctx,tx=>tx.execute<{n:number}>(sql`select count(*)::int as n from lc_onboarding_case where company_id=${companyA}::uuid`));
+   expect(Number(visible[0].n)).toBe(OF_A.length);
+   // Nor when the header's pick is the company they only work at: that pick counts for nothing here.
+   for(const pick of [undefined,companyA,companyA+','+companyB]){
+    header.companies=pick;
+    const {companies,joiners,sent}=await page(ctx);
+    expect(companies).toEqual([companyB]);
+    expect(joiners).toEqual([JOINER_B]);
+    for(const name of OF_A)expect(sent,name).not.toContain(name);
+   }
+  }
+ });
+
+ it('sends a company administrator and a joiner viewer only their own company\'s joiners, in the page\'s data too',async()=>{
+  for(const who of [scoped,viewer]){
+   const {companies,joiners,sent}=await page(who.ctx);
+   expect(companies).toEqual([companyA]);
+   expect(joiners).toEqual(OF_A);
+   expect(sent).not.toContain(JOINER_B);
+  }
+ });
+
+ it('still sends a group administrator every company\'s joiners, or those of the company picked in the header',async()=>{
+  const everything=await page(admin);
+  expect(everything.companies).toEqual(expect.arrayContaining([companyA,companyB]));
+  expect(everything.joiners).toEqual([...OF_A,JOINER_B].sort());
+  header.companies=companyB;
+  const picked=await page(admin);
+  expect(picked.companies).toEqual([companyB]);
+  expect(picked.joiners).toEqual([JOINER_B]);
  });
 });
 
