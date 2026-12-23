@@ -279,6 +279,12 @@ export async function applyLeaveAdjustmentBatchTx(
  *
  * The reversal rows carry the same batch id ON PURPOSE: "what did this action do, and what undid it" is
  * one question, and answering it should not require joining two batches.
+ *
+ * ALL OR NOTHING. The batch row is readable across the whole tenant while its ledger rows are limited to the
+ * employees a session may see, so an HR administrator of one company finds a group adjustment here and reads
+ * only part of it. Reversing that part would stamp the batch reversed for everyone and leave the other
+ * companies' days in place with no way to undo them. The batch records how many rows it wrote, so a session
+ * that can read fewer is refused before anything is written.
  */
 export async function reverseLeaveAdjustmentBatch(
   ctx: SessionContext,
@@ -303,6 +309,11 @@ export async function reverseLeaveAdjustmentBatch(
             reversedAt: leaveAdjustmentBatch.reversedAt,
             reason: leaveAdjustmentBatch.reason,
             effectiveOn: leaveAdjustmentBatch.effectiveOn,
+            writtenCount: leaveAdjustmentBatch.writtenCount,
+            // An administrator of every company has nothing hidden from them. For that session a missing row was
+            // REMOVED (an operator reset deletes by leave type), and what is left can still be reversed.
+            seesEveryCompany: sql<boolean>`exists(select 1 from app.current_grants() g
+              where g.role in ('hr_admin', 'super_admin') and g.company_id is null)`,
           })
           .from(leaveAdjustmentBatch)
           .where(eq(leaveAdjustmentBatch.id, batchId))
@@ -337,6 +348,11 @@ export async function reverseLeaveAdjustmentBatch(
     if (original.some(row => !protectedSubjects.has(row.employmentId))) {
       // Never acquire a newly discovered subject after taking the batch row: refuse and re-review.
       throw new LeaveAdjustmentError('That adjustment changed; review it again.');
+    }
+    if (original.length < batch.writtenCount && !batch.seesEveryCompany) {
+      throw new LeaveAdjustmentError(
+        'This adjustment includes employees you do not have access to, so nothing was reversed. Ask a group HR administrator to reverse it.',
+      );
     }
 
     const reversedOn = requestedReversedOn && /^\d{4}-\d{2}-\d{2}$/.test(requestedReversedOn) ? requestedReversedOn : batch.effectiveOn;
