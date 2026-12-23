@@ -614,7 +614,7 @@ function useDraftTabLabels(): Record<DraftTabKey, string> {
 /**
  * Board 85115f2d — which template filled this draft in, and what it could not fill in. The second line is here only when
  * something was still open as the draft was opened, and every field on it keeps its place: one that HR chooses gets a tick,
- * so nothing on the page moves while the list gets shorter.
+ * whose space is kept from the start, so nothing on the page moves while the list gets shorter.
  */
 function FilledFromTemplate({ template, initialData, data, tabLabel, openTab }: {
   template: { name: string; unfilled: string[] };
@@ -642,7 +642,7 @@ function FilledFromTemplate({ template, initialData, data, tabLabel, openTab }: 
               return (
                 <li key={id} className="flex items-baseline gap-2">
                   <button type="button" className="text-left underline underline-offset-2" onClick={() => openTab(tab)}>{tabLabel[tab]} — {key && tRoot.has(key) ? tRoot(key) : id}</button>
-                  <span className="text-xs">{open.has(id) ? '' : `✓ ${t('template.nowFilled')}`}</span>
+                  <span className={`shrink-0 text-xs ${open.has(id) ? 'invisible' : ''}`} aria-hidden={open.has(id) || undefined} data-now-filled={!open.has(id)}>✓ {t('template.nowFilled')}</span>
                 </li>
               );
             })}

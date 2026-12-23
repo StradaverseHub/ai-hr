@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { useDatabaseErrorText } from '@/components/database-error-text';
 import { rowActionCls, rowActionMutedCls, rowActionsCls } from '@/components/settings-list';
 import { Button } from '@/components/ui';
+import { SameSpace } from '@/components/ui/same-space';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import type { HiringTemplateActionResult } from './actions';
 import { editHiringTemplateHref, viewHiringTemplateHref } from './navigation';
@@ -69,7 +70,9 @@ export function HiringTemplateRowActions({ template, setActive, remove }: {
         <>
           <Link href={editHiringTemplateHref(template.id)} aria-label={`${t('edit')}: ${template.name}`} className={rowActionCls}>{t('edit')}</Link>
           <button type="button" aria-label={`${t(template.active ? 'deactivate' : 'activate')}: ${template.name}`} disabled={pending} onClick={() => changeActive(!template.active)}
-            className={`${rowActionMutedCls} disabled:opacity-60`}>{t(template.active ? 'deactivate' : 'activate')}</button>
+            className={`${rowActionMutedCls} disabled:opacity-60`}>
+            <SameSpace show={template.active ? 'deactivate' : 'activate'} options={[{ key: 'deactivate', text: t('deactivate') }, { key: 'activate', text: t('activate') }]} />
+          </button>
           <button ref={deleteRef} type="button" aria-label={`${t('delete')}: ${template.name}`} disabled={pending} onClick={() => setAsking(true)}
             className="text-xs font-medium text-destructive hover:underline disabled:opacity-60">{t('delete')}</button>
         </>

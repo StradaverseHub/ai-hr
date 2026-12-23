@@ -20,6 +20,7 @@ import { newRowKey } from '@/app/admin/personnel/new/draft-register';
 import { useDatabaseErrorText } from '@/components/database-error-text';
 import { Button, Card, Field, buttonVariants, inputCls } from '@/components/ui';
 import { ChoiceSelect } from '@/components/ui/choice-select';
+import { SameSpace } from '@/components/ui/same-space';
 import { useUnsavedBackGuard, useUnsavedChangesGuard } from '@/components/ui/unsaved-changes';
 import { draftActivationFieldLabels } from '@/lib/draft-activation-presentation';
 import type { DraftTabKey, EmployeeDraftData } from '@/lib/employee-draft-schema';
@@ -220,9 +221,11 @@ export function HiringTemplateForm({
               <ChoiceSelect name="templateFor" className={inputCls} value={nextFor ?? companyId ?? ALL} disabled={busy} onChange={changeFor}
                 options={[...(owners.allCompanies ? [{ value: ALL, label: allLabel }] : []), ...owners.companies.map((c) => ({ value: c.id, label: c.label }))]} />
             )}
-            {/* Two lines are kept for the longest of these, so nothing below moves when the choice changes. */}
             <p aria-live="polite" className={`mt-1 min-h-10 text-xs leading-5 ${forError ? 'text-destructive' : 'text-muted-foreground'}`}>
-              {forError ?? (nextFor !== null ? t('loadingChoices') : companyId === null ? t('forAllHint') : fixedOwner ? t('forFixedHint') : t('forHint'))}
+              {forError ?? (fixedOwner ? t(companyId === null ? 'forAllHint' : 'forFixedHint') : (
+                <SameSpace show={nextFor !== null ? 'loading' : companyId === null ? 'all' : 'company'}
+                  options={[{ key: 'loading', text: t('loadingChoices') }, { key: 'all', text: t('forAllHint') }, { key: 'company', text: t('forHint') }]} />
+              ))}
             </p>
           </Field>
         </div>

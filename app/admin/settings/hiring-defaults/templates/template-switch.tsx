@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { useDatabaseErrorText } from '@/components/database-error-text';
+import { SameSpace } from '@/components/ui/same-space';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import type { HiringTemplateActionResult } from './actions';
 
 /**
  * Board 85115f2d: the one switch for Hiring Default Templates. It saves when it is pressed and then the page below the app
  * frame is drawn again, which shows or hides the template list. An administrator for some companies sees how it is set and
- * who can change it. The sentence under the title keeps two lines whatever it says, so the switch never moves.
+ * who can change it. Both words and both sentences keep the space of the longer one, so nothing moves when it is pressed.
  */
 export function HiringTemplateSwitch({ on, canChange, setEnabled }: {
   on: boolean;
@@ -51,11 +52,12 @@ export function HiringTemplateSwitch({ on, canChange, setEnabled }: {
       <div className="min-w-0 space-y-1">
         <h2 id="hiring-template-switch" className="text-sm font-semibold">{t('switchTitle')}</h2>
         <p id="hiring-template-switch-hint" className="min-h-10 text-sm leading-5 text-muted-foreground">
-          {t(shown ? 'switchOnHint' : 'switchOffHint')}{!canChange && ` ${t('switchGroupOnly')}`}
+          <SameSpace show={shown ? 'on' : 'off'} options={[{ key: 'on', text: t('switchOnHint') }, { key: 'off', text: t('switchOffHint') }]} />
+          {!canChange && <span className="block">{t('switchGroupOnly')}</span>}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <span aria-hidden="true" className="min-w-8 text-right text-sm font-medium">{t(shown ? 'switchOn' : 'switchOff')}</span>
+        <span aria-hidden="true" className="text-sm font-medium"><SameSpace show={shown ? 'on' : 'off'} options={[{ key: 'on', text: t('switchOn') }, { key: 'off', text: t('switchOff') }]} /></span>
         <button type="button" role="switch" aria-checked={shown} aria-labelledby="hiring-template-switch" aria-describedby="hiring-template-switch-hint"
           aria-busy={pending} disabled={!canChange} onClick={press}
           className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-muted-foreground/50 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 aria-checked:bg-primary">

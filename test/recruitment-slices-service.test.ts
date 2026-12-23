@@ -10,7 +10,8 @@ import { withTenant, type SessionContext } from '../db/client';
 import { appUser, company, employment, jobGrade, person, roleAssignment } from '../db/schema';
 import { pgSqlState } from '../lib/db-error';
 import { ModuleNotEnabledError } from '../core/entitlements';
-import { createEmployeeDraftWithReservedCode } from '../core/employee-draft';
+import { createEmployeeDraftWithReservedCode, getEmployeeDraft } from '../core/employee-draft';
+import { createHiringTemplate, HIRING_TEMPLATES_SETTING } from '../core/hiring-templates';
 import {
   addApplication, addJobMember, addPoolCandidateToJob, applicationInterviews, applicationOffer, associateJob, candidateBoard, changeRequisitionStatus,
   createJob, createRequisition, decideOffer, decideRequisition, getRequisition, getScorecard, hireHandoffPrefill, interviewSchedule, linkHireDraft,
@@ -401,6 +402,24 @@ describe('case 16 — Start new hire', () => {
     expect(await code(linkHireDraft(admin, t.appY, otherDraft.id))).toBe('23514');
     expect(await code(rows(t.recruiter, sql`insert into recruitment_hire_handoff (tenant_id, company_id, job_id, application_id, employee_draft_id, linked_by_user_id)
       select tenant_id, company_id, job_id, id, ${draft.id}::uuid, ${t.recruiter.userId}::uuid from recruitment_application where id = ${t.appY}::uuid`))).toMatch(/42501|23514/);
+  });
+});
+
+describe('case 16 — Start new hire with a Hiring Default Template (board 85115f2d)', () => {
+  it('the template fills in the rest, the name and e-mail of the application win, and the link is made', async () => {
+    const t = await hiringTeam();
+    await moveTo(t.recruiter, t.appX, 'Onboarding');
+    const on: SessionContext = { ...admin, entitlements: { ...admin.entitlements!, settings: { ...admin.entitlements!.settings, [HIRING_TEMPLATES_SETTING]: true } } };
+    const template = await createHiringTemplate(on, { name: 'Fictional analysts', companyId: base.companyId, data: {
+      profile: { gender: 'female', fullName: 'Fictional Copied Person', primaryEmail: 'copied@example.test' }, employment: { employmentType: 'contract' }, payroll: { basicSalary: '4100' } } });
+    const prefill = await hireHandoffPrefill(on, t.appX);
+    const draft = await createEmployeeDraftWithReservedCode(on, { companyId: prefill.companyId, fullName: prefill.fullName, primaryEmail: prefill.email, employeeIdMode: 'manual', employeeCode: 'RC0003', hiringTemplateId: template.id });
+    await linkHireDraft(on, t.appX, draft.id, draft.employeeCode);
+    const saved = (await getEmployeeDraft(on, draft.id))!;
+    expect(saved.hiringTemplate).toEqual({ name: 'Fictional analysts', unfilled: [] });
+    expect(saved.data).toMatchObject({ profile: { fullName: 'Fictional Candidate X', primaryEmail: 'x@example.test', gender: 'female' }, employment: { companyId: base.companyId, employmentType: 'contract' }, payroll: { basicSalary: '4100' } });
+    expect(await rows(on, sql`select employee_draft_id, reserved_employee_code from recruitment_hire_handoff where application_id = ${t.appX}::uuid`))
+      .toEqual([{ employee_draft_id: draft.id, reserved_employee_code: 'RC0003' }]);
   });
 });
 

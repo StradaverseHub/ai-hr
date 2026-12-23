@@ -40,6 +40,7 @@ import { useTranslations } from 'next-intl';
 import { Button, Card, Field, inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
 import { ChoiceSelect } from '@/components/ui/choice-select';
+import { SameSpace } from '@/components/ui/same-space';
 import { personnelInput, personnelControl, personnelDisplay } from '@/lib/personnel-form-contract';
 import { missingToCreate } from '@/lib/employee-draft-schema';
 import { resolveEmployeeIdMode, type EmployeeIdRule } from '@/lib/employee-id-mode';
@@ -198,14 +199,19 @@ export function CreateEmployeeFields({
       </PersonnelField>
 
       {/* Board 85115f2d — optional, and only while Hiring Default Templates are On. It chooses what the draft starts from;
-          it is not a fact about the employee, so it binds to no Personnel field. Two lines are kept under it for the
-          warning, so nothing below moves when a template or a company is chosen. */}
+          it is not a fact about the employee, so it binds to no Personnel field. The line under it keeps the space of the
+          longest sentence, so nothing below moves when a template or a company is chosen. */}
       {templates && (
         <Field label={t('template.label')}>
-          <ChoiceSelect name="hiringTemplate" className={inputCls} value={templateId} onChange={setTemplateId} disabled={!companyId}
+          {/* One list per company: a list decides once, when it is drawn, whether it needs a search box. */}
+          <ChoiceSelect key={companyId} name="hiringTemplate" className={inputCls} value={templateId} onChange={setTemplateId} disabled={!companyId}
             blank={t('template.none')} options={templateOptions} />
           <p aria-live="polite" data-template-hint className={`mt-1 min-h-10 text-xs leading-5 ${joinDatePassed ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}>
-            {joinDatePassed ? t('template.joinDatePassed', { date: formatDmy(templateJoinDate) }) : companyId ? t('template.hint') : t('template.chooseCompanyFirst')}
+            <SameSpace show={joinDatePassed ? 'passed' : companyId ? 'hint' : 'company'} options={[
+              { key: 'passed', text: t('template.joinDatePassed', { date: formatDmy(joinDatePassed ? templateJoinDate : templates.today) }) },
+              { key: 'hint', text: t('template.hint') },
+              { key: 'company', text: t('template.chooseCompanyFirst') },
+            ]} />
           </p>
         </Field>
       )}

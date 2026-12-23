@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { Pager, type PagerHrefOver } from '@/components/pager';
 import { SettingsSearch, SettingsStatusFilter, SettingsToolbar, parseSettingsStatus, type SettingsStatus } from '@/components/settings-list';
 import { Badge, Card, SectionHeader, btnPrimary, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
+import { SameSpace } from '@/components/ui/same-space';
 import { listHiringTemplates } from '@/core/hiring-templates';
 import type { SessionContext } from '@/db/client';
 import { hiringTemplateFieldLabelKey } from '@/lib/hiring-template-schema';
@@ -57,6 +58,12 @@ export async function HiringTemplatesCard({ s, scopeIds, params, others }: {
     const text = usp.toString();
     return text ? `${hiringDefaultsHref}?${text}` : hiringDefaultsHref;
   };
+  // One size for every status, so the columns stay where they are when a template changes.
+  const statusWords = [
+    { key: 'active', text: <Badge variant="success">{tRoot('hiringDefaults.statusActive')}</Badge> },
+    { key: 'attention', text: <Badge variant="warning">{t('statusAttention')}</Badge> },
+    { key: 'inactive', text: <Badge>{tRoot('hiringDefaults.statusInactive')}</Badge> },
+  ] as const;
   const fieldName = (id: string) => { const key = hiringTemplateFieldLabelKey(id); return key && tRoot.has(key) ? tRoot(key) : id; };
 
   return (
@@ -90,7 +97,7 @@ export async function HiringTemplatesCard({ s, scopeIds, params, others }: {
           </thead>
           <tbody className={tbodyCls}>
             {read.rows.map((row) => {
-              const attention = row.active && row.attention.length > 0;
+              const shown = !row.active ? 'inactive' : row.attention.length > 0 ? 'attention' : 'active';
               return (
                 <tr key={row.id} data-hiring-template={row.id}>
                   <td className="px-3 py-2 font-medium [overflow-wrap:anywhere]">
@@ -99,9 +106,7 @@ export async function HiringTemplatesCard({ s, scopeIds, params, others }: {
                   </td>
                   <td className="px-3 py-2">{row.companyId === null ? t('allCompanies') : row.company}</td>
                   <td className="px-3 py-2">
-                    <Badge variant={attention ? 'warning' : row.active ? 'success' : 'default'}>
-                      {attention ? t('statusAttention') : tRoot(row.active ? 'hiringDefaults.statusActive' : 'hiringDefaults.statusInactive')}
-                    </Badge>
+                    <SameSpace show={shown} options={statusWords} />
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">{row.used}</td>
                   <td className="px-3 py-2">
