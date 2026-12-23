@@ -15,7 +15,7 @@ const { isWorkplaceSetupLink, readWorkplaceSetupLink, workplaceSetupLinks } = wo
 
 const pair=generateKeyPairSync('ed25519'),trust=[{keyId:'test',publicKey:pair.publicKey.export({format:'jwk'}).x!}];
 function setup(name='Private customer',origin='https://private.example.test',organization?:string) {const now=Math.floor(Date.now()/1000);const bytes=Buffer.from(JSON.stringify({connectionVersion:1,apiVersion:'v1',authProvider:organization?'internal':'keycloak',id:name.replace(/\W/g,'-'),name,hosting:'on-premise',apiOrigin:origin,issuer:origin+(organization?'/auth':'/identity/realms/ai-hr'),clientId:'aihr-mobile',audience:'aihr-api',notBefore:now-60,expiresAt:now+86400,...(organization?{organization}:{})}));return {keyId:'test',payload:bytes.toString('base64url'),signature:sign(null,bytes,pair.privateKey).toString('base64url')};}
-function fixture(storeRelease?: { workplaceTrust: typeof trust; privacyUrl: string }) {
+function fixture(storeRelease?: { workplaceTrust: typeof trust; privacyUrl: string; deletionUrl?: string }) {
  const files=new Map<string,string>(),deleted:string[]=[];let applied:unknown=null,authOwner=0;
  class File {key:string;constructor(dir:string,name?:string){this.key=name?dir+'/'+name:dir;}get exists(){return files.has(this.key);}get size(){return files.get(this.key)?.length??0;}async text(){if(!files.has(this.key))throw new Error('No such file');return files.get(this.key)!;}write(v:string){files.set(this.key,v);}delete(){deleted.push(this.key);files.delete(this.key);}}
  class Directory {key:string;constructor(dir:string,name:string){this.key=dir+'/'+name;}get exists(){return this.key==='cache/aihr-journeys';}delete(){deleted.push(this.key);}}
@@ -85,6 +85,23 @@ describe('shipped company setup screen',()=>{
   render(<f.PrivacyPolicyLink showAccountRequest />);
   await userEvent.click(screen.getByRole('button', { name: 'Request account or data deletion' }));
   expect(screen.getByText(/Contact your workplace HR team/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Open the deletion request page' })).toBeNull();
+ });
+ it('opens the public deletion page from the request instructions, and says when it cannot', async () => {
+  const deletionUrl = 'https://example.test/delete-account';
+  const f = fixture({ workplaceTrust: trust, privacyUrl: 'https://example.test/privacy', deletionUrl });
+  const user = userEvent.setup();
+  render(<f.PrivacyPolicyLink showAccountRequest />);
+  expect(screen.queryByRole('button', { name: 'Open the deletion request page' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Request account or data deletion' }));
+  const open = screen.getByRole('button', { name: 'Open the deletion request page' });
+  await user.click(open);
+  expect(f.openURL).toHaveBeenCalledExactlyOnceWith(deletionUrl);
+  expect(screen.queryByText('Could not open the deletion request page.')).toBeNull();
+  f.openURL.mockRejectedValueOnce(new Error('No browser'));
+  await user.click(open);
+  expect(await screen.findByText('Could not open the deletion request page.')).toBeVisible();
+  expect(screen.queryByText('Could not open the privacy policy.')).toBeNull();
  });
  it('reviews the approved server before saving, and restores on restart',async()=>{const f=fixture(),user=userEvent.setup();let view=render(<f.Provider><f.PrivateView/></f.Provider>);await user.click(await screen.findByRole('button',{name:/Test cloud/}));expect(screen.getByText('Check your company connection')).toBeInTheDocument();expect(screen.getAllByText('https://cloud.example.test')).toHaveLength(1);expect(f.files.has('doc/aihr-company-v1.json')).toBe(false);await user.click(screen.getByRole('button',{name:'Use this company'}));await screen.findByText('Signed-out connection: Test cloud');expect(f.clear).toHaveBeenCalledTimes(1);expect(f.deleted).toContain('cache/aihr-journeys');expect(f.files.has('doc/aihr-company-v1.json')).toBe(true);view.unmount();view=render(<f.Provider><f.PrivateView/></f.Provider>);await screen.findByText('Signed-out connection: Test cloud');expect(f.clear).toHaveBeenCalledTimes(1);});
  it('reviews a cold-launch workplace link before saving the signed organization',async()=>{
