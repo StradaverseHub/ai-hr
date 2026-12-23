@@ -68,9 +68,11 @@ export async function groupShift(f:FixtureScope,ruleId:string,offOn?:string){
  const off=offOn?new Date(offOn+'T00:00:00Z').getUTCDay()||7:0,index=++shiftNumber;
  return (await createShift(f.ctx,{code:'LIMIT_'+index,name:'Fictional limit shift '+index,startTime:'09:00',endTime:'18:00',breakMinutes:0,weeklyPattern:[1,2,3,4,5,6,7].filter(n=>n!==off),...(off?{offPattern:[off]}:{}),ruleId})).id;
 }
-/** Gives an employee a shift with a weekly Off Day on this date. */
-export async function weeklyOffDay(f:FixtureScope,ruleId:string,employmentId:string,date:string){
- await companyDay(f);await assignDefaultShift(f.ctx,{employmentId,shiftId:await groupShift(f,ruleId,date)});
+/** Gives an employee a shift with a weekly Off Day on this date. In the group in their own right, the group's setting works that day
+ * out; in it through their shift only, their own pattern does, because a day off has no shift to bring the group with it. */
+export async function weeklyOffDay(f:FixtureScope,ruleId:string,employmentId:string,date:string,inGroup:'ownRight'|'throughShift'){
+ await companyDay(f);if(inGroup==='ownRight')await setEmploymentScheduleGroup(f.ctx,{employmentId,attendanceRuleId:ruleId});
+ await assignDefaultShift(f.ctx,{employmentId,shiftId:await groupShift(f,ruleId,date)});
 }
 /** Days on the shift of a group that has no Overtime Setting: their overtime is worked out by the employee's own pattern. On
  * `offOn`, one of them, HR marks an Off Day. Payroll keeps three days from the start of such a day apart from days under a setting

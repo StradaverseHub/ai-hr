@@ -120,7 +120,8 @@ describe('e51a0471 · which overtime counts',()=>{
 
  it('an off day, a public holiday and a replacement holiday are paid as they are and use none of the maximum',async()=>{
   const ruleId=await limitGroup(f,{name:'Fictional holiday group',limit:limitOf(5,excess)}),worker=await limitWorker(f,{ruleId,versionId,name:'Fictional holiday worker'});
-  await weeklyOffDay(f,ruleId,worker,period.on(3));
+  const colleague=await limitWorker(f,{ruleId,versionId,name:'Fictional shift worker'});
+  await weeklyOffDay(f,ruleId,worker,period.on(3),'ownRight');await weeklyOffDay(f,ruleId,colleague,period.on(3),'throughShift');
   const [holiday]=await owner.db.insert(s.holiday).values({tenantId:b.tenantId,country:'MY',companyId:b.companyId,holidayDate:period.on(1),name:'Fictional public holiday'}).returning();
   const [policy]=await owner.db.insert(s.replacementHolidayPolicy).values({tenantId:b.tenantId,companyId:b.companyId,effectiveFrom:day(1),regime:'MY_EA_60D',confirmed:true,restMode:'scheduled_rest',searchDays:30,
    reason:'Fictional replacement policy',createdBy:'fixture'}).returning();
@@ -129,7 +130,9 @@ describe('e51a0471 · which overtime counts',()=>{
   const run=await openRun(ctx,b.companyId,period.period);
   await overtimeDay(f,worker,period.on(0),240);await evening(f,worker,period.on(1),3);await evening(f,worker,period.on(2),4);await evening(f,worker,period.on(3),2);await overtimeDay(f,worker,period.on(4),120);
   expect(await recordedAs(worker,period.on(3))).toEqual({kind:'attendanceGroupPolicy',day:'workday',source:'default-shift-rest'});
-  await sendDays(ctx,run,worker,[0,1,2,3,4].map(period.on));
+  await overtimeDay(f,colleague,period.on(0),240);await evening(f,colleague,period.on(3),2);await overtimeDay(f,colleague,period.on(6),120);
+  expect(await recordedAs(colleague,period.on(3))).toEqual({kind:'assignedPattern',day:'workday',source:'default-shift-rest'});
+  await sendDays(ctx,run,worker,[0,1,2,3,4].map(period.on));await sendDays(ctx,run,colleague,[0,3,6].map(period.on));
   await generatePayslips(ctx,{batchId:run});
   const slip=await payslipOf(run,worker),limit=payslipOvertimeMonthlyLimit(slip.statutory)!;
   // 4 working-day hours, then 2: one of them is above 5. Between them 3, 4 and 2 hours that are only listed.
@@ -137,6 +140,10 @@ describe('e51a0471 · which overtime counts',()=>{
   expect(limit.notCounted.map(row=>[row.dayClass,overtimeLimitHoursText(row.minutes)])).toEqual([['off','2.00'],['publicHoliday','3.00'],['replacementHoliday','4.00']]);
   // (5 + 2 + 3 + 4) x 40.00 = 560.00 and 1 x 25.00 = 25.00.
   expect(overtimeItems(slip.statutory)).toEqual({OTN:{qty:14,unit:'hours',amount:'560.00',lines:5},OTX:{qty:1,unit:'hours',amount:'25.00',lines:1}});
+  // The colleague: 4 and 2 hours count the same, and the 2 of the Off Day do not. (5 + 2) x 40.00 = 280.00 and 25.00.
+  const other=await payslipOf(run,colleague),theirs=payslipOvertimeMonthlyLimit(other.statutory)!;
+  expect(hours(theirs)).toEqual(['6.00','5.00','1.00']);expect(theirs.notCounted.map(row=>[row.dayClass,overtimeLimitHoursText(row.minutes)])).toEqual([['off','2.00']]);
+  expect(overtimeItems(other.statutory)).toEqual({OTN:{qty:7,unit:'hours',amount:'280.00',lines:3},OTX:{qty:1,unit:'hours',amount:'25.00',lines:1}});
  },240_000);
 
  it('days on the shift of a group without a setting: their working day counts, their Off Day does not',async()=>{
