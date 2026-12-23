@@ -76,10 +76,16 @@ const measure = (page: Page): Promise<RowBoxes[]> =>
         word: box(label.querySelector('[data-testid="leave-type-status-word"]')!, at),
         switchBox: box(label, at),
         buttons: buttons.map((b) => box(b, at)),
-        cut: buttons.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent ?? ''),
+        cut: buttons.filter((b) => {
+          const words = document.createRange();
+          words.selectNodeContents(b);
+          return words.getBoundingClientRect().width > b.clientWidth - 4;
+        }).map((b) => b.textContent ?? ''),
       };
     });
   });
+/** The preview is a development server: an answer may take some seconds. */
+const soon = { timeout: 30000 };
 const spread = (values: number[]) => Math.max(...values) - Math.min(...values);
 
 /** The claims of point 3 (and of COMMON's "forms hold still") for one drawing of the list. */
@@ -236,13 +242,13 @@ it('one list, one screen per leave type, and controls that stay where they are',
   await page.getByRole('heading', { name: words.inactiveTitle.replace('{name}', 'Fictional Study Leave') }).waitFor();
   await page.screenshot({ path: join(evidence, 'a32e894e-make-inactive.png') });
   await page.getByRole('button', { name: en.admin.leave.cancel, exact: true }).click();
-  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe(`leave-type-status-${study}`);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid')), soon).toBe(`leave-type-status-${study}`);
   expect(await statusSwitch.isChecked()).toBe(true);
   await press();
   await page.getByRole('button', { name: words.makeInactive, exact: true }).click();
-  await expect.poll(() => statusSwitch.isChecked()).toBe(false);
-  await expect.poll(async () => (await owner.db.select().from(s.leaveType).where(eq(s.leaveType.id, study)))[0].archivedAt).not.toBeNull();
-  await page.waitForLoadState('networkidle');
+  await expect.poll(() => statusSwitch.isChecked(), soon).toBe(false);
+  await expect.poll(async () => (await owner.db.select().from(s.leaveType).where(eq(s.leaveType.id, study)))[0].archivedAt, soon).not.toBeNull();
+  await page.waitForTimeout(2000);
   const after = await measure(page);
   expect(after.map((r) => ({ ...r, active: true })), 'no row, switch or button moved').toEqual(before.map((r) => ({ ...r, active: true })));
   expect(path(), 'the list stays').toBe(LIST);
@@ -253,7 +259,7 @@ it('one list, one screen per leave type, and controls that stay where they are',
   expect(await page.getByRole('alertdialog').or(page.getByRole('dialog')).innerText()).toContain(words.reason.recordsInactive);
   await page.screenshot({ path: join(evidence, 'a32e894e-delete-refused.png') });
   await page.getByRole('button', { name: words.close, exact: true }).click();
-  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe(`leave-type-delete-${used}`);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid')), soon).toBe(`leave-type-delete-${used}`);
   await page.getByTestId(`leave-type-delete-${old}`).click();
   const question = page.getByRole('alertdialog').or(page.getByRole('dialog'));
   await question.waitFor();
@@ -321,6 +327,7 @@ it('one list, one screen per leave type, and controls that stay where they are',
   await page.getByTestId('leave-type-header').waitFor();
   const nameBox = page.locator('main input[name="name"]').first();
   await expect.poll(async () => {
+    await nameBox.fill('Fictional');
     await nameBox.fill('Fictional Changed Name');
     return page.evaluate(() => JSON.stringify(window.history.state ?? {}).includes('__aihrLeaveTypeUnsaved'));
   }, { timeout: 60000 }).toBe(true);
