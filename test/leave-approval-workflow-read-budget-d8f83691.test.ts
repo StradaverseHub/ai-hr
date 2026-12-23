@@ -49,11 +49,12 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 type State='assignments'|'converted';
 type Persona='group'|'multi'|'single';
 const PERSONAS:Persona[]=['group','multi','single'];
-/** Budgets only go down; raising one needs an ADR note (ADR 0181). First values are ceilings, to be pinned to the
- * values the CI runner prints. */
+/** Budgets only go down; raising one needs an ADR note (ADR 0181). The CI runner measured 18 transactions and 37
+ * statements before the conversion, 10 and 21 after it, the same for all three administrators; the statements carry a
+ * margin of three. */
 const BUDGETS:Record<State,{transactions:number;statements:number}>={
- assignments:{transactions:24,statements:70},
- converted:{transactions:18,statements:50},
+ assignments:{transactions:18,statements:40},
+ converted:{transactions:10,statements:24},
 };
 let b:Base,fixture:ScaleFixture;
 const measured:Record<string,{transactions:number;statements:number}>={};
