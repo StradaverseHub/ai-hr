@@ -4,7 +4,7 @@
  * may open it, HR of the company, a stand-in, an approver from outside the reporting line (during their turn, before it
  * and after it), and somebody with no part in it. All names are invented.
  */
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
@@ -104,6 +104,8 @@ describe('the earlier application, to the person who decides the new one', () =>
     const id = await again(await rejected());
     const colleague = await f.hire('Cody Colleague'), other = await f.hire('Olga Other', 'manager'), report = await f.hire('Rina Report');
     await f.line(report, other);
+    // A person with reports already opens everybody of their own department, so this manager works in another one.
+    await owner.db.update(schema.assignment).set({ departmentId: f.b.deptB }).where(inArray(schema.assignment.employmentId, [other.employmentId, report.employmentId]));
     for (const who of [colleague, other, f.daniel]) expect((await leaveResubmissionNotes(who.ctx, [id])).size).toBe(0);
     // Moved under a new manager, the employee's applications move with them: both are open to that manager, as today.
     await owner.db.update(schema.reportingLine).set({ managerEmploymentId: other.employmentId }).where(eq(schema.reportingLine.subordinateEmploymentId, f.nurul.employmentId));

@@ -6,6 +6,7 @@ import { Field, inputCls } from './ui';
 // 4a1abc4a: the per-date preview quotes a fraction of a day ("Yes (0.5)"); the ledger row it becomes reads
 // "0.50", so the preview says it the same way.
 import { DAY_DASH, formatDays } from '@/lib/day-format';
+import { LeaveFiguresStrip } from './leave/leave-figures-strip';
 import {
   HalfDayEndField,
   NO_HALF_DAY_ENDS,
@@ -835,12 +836,6 @@ export function LeaveDurationFields({
     // (core/leave.ts previewLeaveDeduction, availableAfter); a figure HR hides stays hidden in both places.
     const unpaid = preview?.unpaidDays ?? preview?.overrides?.find((o) => o.action === 'split_unpaid')?.unpaidDays ?? 0;
     const left = preview && summary?.available != null ? Math.round((summary.available - (preview.days - unpaid)) * 100) / 100 : null;
-    const figure = (label: string, value: number | null | undefined) => (
-      <div className="flex min-w-0 flex-col justify-between">
-        <dt className="text-xs text-muted-foreground">{label}</dt>
-        <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums text-foreground">{daysValue(value)}</dd>
-      </div>
-    );
     return arrange({
       leaveType: leaveTypeField,
       duration: durationField,
@@ -868,16 +863,12 @@ export function LeaveDurationFields({
         </div>
       ) : null,
       figures: (
-        <dl
-          data-testid="resubmit-figures"
-          aria-live="polite"
-          aria-busy={isUpdating || isSummarizing}
-          className="grid grid-cols-3 gap-3 rounded-lg bg-muted/50 px-3 py-2.5"
-        >
-          {figure(t('breakdown.field.available'), summary?.available)}
-          {figure(t('resubmit.thisApplication'), preview?.days)}
-          {figure(t('resubmit.leftAfter'), left)}
-        </dl>
+        <LeaveFiguresStrip
+          available={summary?.available}
+          thisApplication={preview?.days}
+          left={left}
+          busy={isUpdating || isSummarizing}
+        />
       ),
       typeDetails: <>{applyNotice}{eventQuotaFields}{maternityFields}</>,
       notices: (

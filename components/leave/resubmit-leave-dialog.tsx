@@ -17,6 +17,7 @@ import { type ComponentProps, type ReactNode, useRef, useState, useTransition } 
 import * as Dialog from '@radix-ui/react-dialog';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useActionFeedbackLabels, usePendingAction } from '../action-feedback';
 import { LeaveDurationFields, type LeaveFormOpening, type LeaveTypeOption } from '../leave-duration-fields';
 import { useActionFeedbackToast } from '../ui/toast-trigger';
 import { Button, Field, inputCls } from '../ui';
@@ -72,11 +73,15 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
   const [pending, startSubmit] = useTransition();
   const [refusal, setRefusal] = useState({ text: '', attempt: 0 });
   const [zeroDays, setZeroDays] = useState(false);
+  // While it is sent the button says so in the width it had, so Cancel beside it does not move.
+  const [sendWidth, setSendWidth] = useState<string>();
   const button = useRef<HTMLButtonElement>(null);
+  const sendButton = useRef<HTMLButtonElement>(null);
   const message = useRef<HTMLParagraphElement>(null);
   // A second press before the first is answered does nothing; the database is what makes a second one impossible.
   const sending = useRef(false);
   const listIsOld = useRef(false);
+  usePendingAction(loading, useActionFeedbackLabels().loading, false);
 
   const openForm = () => {
     if (loading || open) return;
@@ -111,6 +116,7 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
   const send = (data: FormData) => {
     if (sending.current || zeroDays) return;
     sending.current = true;
+    if (sendButton.current) setSendWidth(getComputedStyle(sendButton.current).width);
     startSubmit(async () => {
       try {
         const answer = await submitAction(data);
@@ -148,9 +154,9 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
         ref={button}
         type="button"
         size="sm"
-        // Not `disabled` while it reads: the button keeps the focus the closing form gives back.
+        // Not `disabled` or `aria-busy` while it reads: the shared button would drop the focus and grow by its spinner.
+        // The reader hears it from usePendingAction above.
         aria-disabled={loading}
-        aria-busy={loading}
         aria-haspopup="dialog"
         className={loading ? 'cursor-progress opacity-70' : undefined}
         onClick={openForm}
@@ -230,12 +236,8 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
                     )}
                     <div className="flex items-center justify-end gap-3">
                       <Button type="button" variant="outline" onClick={close}>{t('resubmit.cancel')}</Button>
-                      <Button type="submit" disabled={pending || zeroDays}>
-                        {/* Both wordings hold the width, so Cancel does not move while it is sent. */}
-                        <span className="grid">
-                          <span aria-hidden={pending} className={pending ? 'invisible [grid-area:1/1]' : '[grid-area:1/1]'}>{t('resubmit.submit')}</span>
-                          <span aria-hidden={!pending} className={pending ? '[grid-area:1/1]' : 'invisible [grid-area:1/1]'}>{t('submittingRequest')}</span>
-                        </span>
+                      <Button ref={sendButton} type="submit" disabled={pending || zeroDays} aria-busy={pending} pendingLabel={t('submittingRequest')} style={{ width: sendWidth }}>
+                        {t('resubmit.submit')}
                       </Button>
                     </div>
                   </div>

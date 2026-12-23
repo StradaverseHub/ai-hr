@@ -77,10 +77,11 @@ it('opens filled in and holds still at every width, keeps still while it is chan
   await f.levels(['direct_manager', 'hr_admin']);
   const annual = f.b.annualLeaveTypeId, year = TODAY.slice(0, 4);
   const from = addDays(TODAY, -3).startsWith(year) ? addDays(TODAY, -3) : TODAY;
-  await owner.db.update(s.appUser).set({ onboardedAt: new Date() }).where(inArray(s.appUser.id, [f.nurul.ctx.userId, f.manager.ctx.userId]));
+  await owner.db.update(s.appUser).set({ onboardedAt: new Date() }).where(inArray(s.appUser.id, [f.nurul.ctx.userId!, f.manager.ctx.userId!]));
   await owner.db.update(s.leaveType).set({ durations: ['full_day', 'half_day_am', 'half_day_pm'] }).where(eq(s.leaveType.id, annual));
   await owner.db.insert(s.leaveLedger).values({ tenantId: f.b.tenantId, employmentId: f.nurul.employmentId, leaveTypeId: annual, entryType: 'accrual', days: '20.00', effectiveOn: `${year}-01-01` });
   const [study] = await owner.db.insert(s.leaveType).values({ tenantId: f.b.tenantId, code: 'FIC_STUDY', name: 'Fictional Study Leave', paid: true, counting: 'calendar_days' }).returning({ id: s.leaveType.id });
+  await owner.db.insert(s.leaveLedger).values({ tenantId: f.b.tenantId, employmentId: f.nurul.employmentId, leaveTypeId: study!.id, entryType: 'accrual', days: '20.00', effectiveOn: `${year}-01-01` });
   const rejected = async (leaveTypeId: string) => {
     const { leaveRequestId } = await requestLeave(f.nurul.ctx, { employmentId: f.nurul.employmentId, leaveTypeId, startDate: from, endDate: TODAY, reason: 'Family trip', employeeRemark: 'Flights are booked', today: TODAY,
       document: { fileName: 'travel-booking.pdf', mimeType: 'application/pdf', content: Buffer.from('%PDF-1.4 fictional booking') } });
@@ -96,7 +97,7 @@ it('opens filled in and holds still at every width, keeps still while it is chan
   await preview.start();
   const as = async (who: Person, viewport: { width: number; height: number }) => {
     const context = await browser!.newContext({ viewport });
-    await context.addCookies([{ name: 'dev_user', value: who.ctx.userId, url: origin }, { name: LOCALE_COOKIE, value: 'en', url: origin }]);
+    await context.addCookies([{ name: 'dev_user', value: who.ctx.userId!, url: origin }, { name: LOCALE_COOKIE, value: 'en', url: origin }]);
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
     return page;

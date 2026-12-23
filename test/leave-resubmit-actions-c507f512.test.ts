@@ -45,7 +45,7 @@ import { observeStatements } from './helpers/statement-observer';
 
 /** Recorded on the first measurement plus a little room; budgets only go down. Neither grows with the number of employees,
  *  applications or leave types. */
-const BUDGETS = { form: { transactions: 14, statements: 70 }, submit: { transactions: 6, statements: 110 } } as const;
+const BUDGETS = { form: { transactions: 5, statements: 36 }, submit: { transactions: 1, statements: 45 } } as const;
 
 const FILE = { fileName: 'clinic letter.pdf', mimeType: 'application/pdf', content: Buffer.from('%PDF-1.4 fictional clinic letter: tonsillitis') };
 let f: OutsideApproverFixture;
@@ -109,7 +109,7 @@ describe('what the form opens with', () => {
     state.locale = 'en';
     await setType({ archivedAt: null, eligibility: { gender: 'female' } as never });
     expect((await opened(id)).notes.type).toBe('Annual Leave is no longer offered to you. Choose another leave type.');
-    await setType({ eligibility: null, minAdvanceDays: 90, allowedMimeTypes: ['image/png'], maxDocBytes: null });
+    await setType({ eligibility: null, minAdvanceDays: 90, allowedMimeTypes: ['image/png'] });
     const late = await opened(id);
     expect(late.values.startDate, 'the earlier dates stay in the form').toBe(MON);
     expect(late.notes.dates).toMatch(/^The earlier dates can no longer be used\. .+/);

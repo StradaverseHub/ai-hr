@@ -215,7 +215,7 @@ describe('sending it', () => {
     await waitFor(() => expect(document.activeElement).toBe(message));
     expect([field('reason').value, field('endDate').value]).toEqual(['A family wedding', '2026-12-30']);
     expect([toasts.error.mock.calls.length, router.replace.mock.calls.length]).toEqual([0, 0]);
-    fireEvent.click(screen.getByRole('button', { name: 'Resubmit for approval' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Resubmit for approval' }));
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
   });
 
@@ -226,6 +226,7 @@ describe('sending it', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Resubmit for approval' }));
       await screen.findByRole('alert');
       expect(router.replace).not.toHaveBeenCalled();
+      await screen.findByRole('button', { name: 'Resubmit for approval' }); // it can be pressed again
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       expect(router.replace).toHaveBeenCalledTimes(1);
       cleanup();
@@ -239,7 +240,7 @@ describe('sending it', () => {
     fireEvent.change(field('reason'), { target: { value: 'Something else' } });
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('resubmit-form')).toBeNull());
-    expect(document.activeElement).toBe(openButton());
+    await waitFor(() => expect(document.activeElement).toBe(openButton()));
     expect(router.replace).not.toHaveBeenCalled();
     await openForm();
     expect(field('reason').value).toBe('Family trip');
@@ -278,7 +279,7 @@ describe('the panel and the approver’s line', () => {
   it('the approver reads the reference, and how it ended only when that was read for them', () => {
     const line = (locale: Locale, outcome?: React.ComponentProps<typeof LeaveResubmissionLine>['outcome']) => {
       const { container, unmount } = render(within_(locale, <LeaveResubmissionLine reference="3F9A1C2B" outcome={outcome} />));
-      const text = [...container.querySelectorAll('span, div > div > div')].map((x) => x.textContent);
+      const text = [...container.querySelectorAll('[data-resubmission-of] > *')].map((x) => x.textContent);
       unmount();
       return text;
     };
