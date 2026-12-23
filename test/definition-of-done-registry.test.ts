@@ -91,9 +91,14 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // corpus; its guide gap is closed by admin-ai-payroll-loops), beside the other AI Centre pages: 376/365/238/4/359.
 // AI-native P1-7, Efficiency (owner decision, 21 Dec 2026, "List like siblings"): +1 entry, page:/control-tower/teams/efficiency
 // (semantic, corpus; its guide gap is closed by admin-ai-payroll-loops), beside Teams: 377/366/238/4/360.
+// Board 94b2edd0 part 3 closes one guide gap: admin-attendance-engine links page:/admin/attendance/schedule: 377/366/237/4/360.
+// Board 6e7d2d2f (owner standing staging approval 2 Dec 2026, a new page listed beside its siblings): +2 entries,
+// page:/payroll/setup/transaction-submission and page:/payroll/transaction-submission (semantic, corpus; both guide gaps are closed
+// by admin-payroll-statutory). HR's review list was exempt while a named reviewer opened it; every payroll administrator does now:
+// 379/368/237/4/362.
 // Board 0fad018e (owner's standing "List like siblings", applied 23 Dec 2026): +1 entry, page:/admin/leave-config/shared-groups/new
-// (semantic, corpus; its guide gap is closed by admin-leave-attendance), beside the other /new pages: 378/367/238/4/361.
-const CEILING={entries:378,semantic:367,guide:238,readiness:4,corpus:361} as const;
+// (semantic, corpus; its guide gap is closed by admin-leave-attendance), beside the other /new pages: 380/369/237/4/363.
+const CEILING={entries:380,semantic:369,guide:237,readiness:4,corpus:363} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

@@ -2,16 +2,19 @@ import {attendancePolicyManualDurationInput,type PolicyRawEffectSource,type Poli
 /** Compose the canonical source projections through the one duration owner. This is arithmetic
  * preparation, not final-effect approval, a payable calculation or a cash/TOIL capability. */
 import type {AttendancePolicyExecutionContext} from '../../core/attendance';
-import type {AttendancePolicyDayClass} from '../../lib/attendance-group-policy';
+import {attendanceGroupPolicyV2From,attendancePolicyPatternVersionOn,type AttendancePolicyDayClass} from '../../lib/attendance-group-policy';
 import {attendancePolicyPlanInput,attendancePolicyPlanNotRequested,type PolicyPlanInput} from './policy-plan-input';
 import type {PolicyApprovalInput} from './policy-approval-input';
 import {attendancePolicyIntervalMinutes,intersectAttendancePolicyIntervals} from '../../lib/attendance-policy-intervals';
+import {overtimePatternRanges} from '../../lib/overtime-pattern-ranges';
 import type {PolicyWorkInput} from './policy-work-input';
 import type {PolicyFormulaInput,PolicyDurationFormulaInput} from './policy-formula-input';
-import {deriveAttendancePolicyDurationProposal,selectAttendancePolicyCandidate,type PolicyDurationProposal} from './policy-duration';
+import {deriveAttendancePolicyDurationProposal,selectAttendancePolicyCandidate,type PolicyDurationProposal,type PolicyDurationProposalInput,type PolicyDurationRanges} from './policy-duration';
 
 export type PolicyExecutionProposal=
- |{state:'unavailable';authority:'proposalOnly';reason:'contextUnavailable'|'activationUnavailable'|'workUnavailable'|'approvalReceiptRequired'|'plannedProofRequired'|'formulaUnavailable'|'formulaBindingMismatch'}
+ |{state:'unavailable';authority:'proposalOnly';reason:'contextUnavailable'|'activationUnavailable'|'workUnavailable'|'approvalReceiptRequired'|'plannedProofRequired'|'formulaUnavailable'|'formulaBindingMismatch'
+   /** 94b2edd0 — rules come from an Overtime Pattern and none could be resolved for the day; never old or default rules. */
+   |'patternRulesUnavailable'}
  |{state:'proposed';authority:'proposalOnly';policyRevisionId:string;duration:PolicyDurationProposal;
    /** Exact existing formula identities; no assignment is synthesized for these derived parts. */
    formulaParts:{date:string;dayClass:AttendancePolicyDayClass;versionId:string;definitionDigest:string}[];
@@ -52,6 +55,7 @@ function composeAttendancePolicyDuration(context:AttendancePolicyExecutionContex
  if(context?.state!=='policy')return unavailable('contextUnavailable');
  const {selected}=context;
  if(!Number.isSafeInteger(selected.activation.epoch)||selected.activation.epoch<1)return unavailable('activationUnavailable');
+ if(selected.pattern?.state==='unavailable')return unavailable('patternRulesUnavailable');
  if(work?.state!=='known')return unavailable('workUnavailable');
  // Manual still needs its frozen method and complete current-effect consumption. Auto planned
  // methods additionally require the newly owner-issued dated plan set, never scalar/audit labels.
@@ -70,28 +74,33 @@ function composeAttendancePolicyDuration(context:AttendancePolicyExecutionContex
  // worked coverage nor an OT window; breaks and measured late offset remain the duration owner's.
  const plannedIntervals=planned?.state==='known'&&context.placement.state==='known'
   ?intersectAttendancePolicyIntervals(planned.intervals,context.placement.eligibilityWindows,work.periodMinutes):null;
- const allocationByClass:Partial<Record<AttendancePolicyDayClass,'earliest'|'latest'>>={};
+ const allocationByClass:Partial<Record<AttendancePolicyDayClass,'earliest'|'latest'>>={},rangesByDate:PolicyDurationRanges={};
  if(selected.policy.overtime.enabled&&formulas?.state!=='known')return unavailable('formulaUnavailable');
  if(formulas?.state==='known')for(const reference of formulas.references){
   if(reference.state!=='known')continue;
-  if(selected.policy.overtime.days[reference.dayClass].patternVersionId!==reference.versionId)return unavailable('formulaBindingMismatch');
+  if(attendancePolicyPatternVersionOn(selected,reference.date,reference.dayClass)!==reference.versionId)return unavailable('formulaBindingMismatch');
   const direction='definition' in reference?reference.definition.durationAllocation:reference.durationAllocation;
   const previous=allocationByClass[reference.dayClass];
   if(previous!==undefined&&previous!==direction)return unavailable('formulaBindingMismatch');
   allocationByClass[reference.dayClass]=direction;
+  // Each date's minutes choose among the ranges of that date's own pattern; the duration owner reads them for version 2 only.
+  const ranges='definition' in reference?overtimePatternRanges(reference.definition):reference.ranges;
+  if(ranges)rangesByDate[reference.date]=ranges;
  }
- const duration=deriveAttendancePolicyDurationProposal({sourceDate:context.date,companyId:context.companyId,periodMinutes:work.periodMinutes,
-  policy:selected.policy,workedIntervals:work.workedIntervals,eligibleActualIntervals:work.eligibleActualIntervals,
+ const input:Omit<PolicyDurationProposalInput,'policy'|'patternRules'>={sourceDate:context.date,companyId:context.companyId,periodMinutes:work.periodMinutes,workedIntervals:work.workedIntervals,eligibleActualIntervals:work.eligibleActualIntervals,
   eligiblePlannedIntervals:plannedIntervals,unpaidIntervals:work.unpaidIntervals,lateOffsetIntervals:work.lateOffsetIntervals,
   calendar:context.calendar,method,approval:manual?.state==='known'?'approved':'policyAuto',allocationByClass,
-  ...(manual?.state==='known'?{manualApprovedIntervals:manual.intervals}:{})});
+  ...(manual?.state==='known'?{manualApprovedIntervals:manual.intervals}:{})};
+ const duration=selected.pattern?.state==='known'
+  ?deriveAttendancePolicyDurationProposal({...input,policy:attendanceGroupPolicyV2From(selected.policy),patternRules:{rules:selected.pattern.rules},rangesByDate})
+  :deriveAttendancePolicyDurationProposal({...input,policy:selected.policy});
  const formulaParts:Extract<PolicyExecutionProposal,{state:'proposed'}>['formulaParts']=[];
  if(duration.status==='calculated')for(const part of duration.parts){
   const references=formulas?.state==='known'?formulas.references.filter(row=>row.date===part.date):[];
   const reference=references[0];
   if(references.length!==1||reference?.state!=='known')return unavailable('formulaUnavailable');
   if(reference.dayClass!==part.dayClass||reference.moneyDay!==part.moneyDay
-   ||reference.versionId!==selected.policy.overtime.days[part.dayClass].patternVersionId)return unavailable('formulaBindingMismatch');
+   ||reference.versionId!==attendancePolicyPatternVersionOn(selected,part.date,part.dayClass))return unavailable('formulaBindingMismatch');
   formulaParts.push({date:part.date,dayClass:part.dayClass,versionId:reference.versionId,definitionDigest:reference.definitionDigest});
  }
  return {state:'proposed',authority:'proposalOnly',policyRevisionId:selected.id,duration,formulaParts,...(planned?.state==='known'?{planEvidence:planned}:{}),...(manual?.state==='known'?{manualEvidence:manual}:{})};

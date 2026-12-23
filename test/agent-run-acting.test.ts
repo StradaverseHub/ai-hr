@@ -371,9 +371,9 @@ describe('decision and control tables refuse an acting session (the triggers the
  });
  it('lists the control tables, the approval routing and acknowledgements, and the legacy own-leave store, and refuses every write to them',async()=>{
   const rels=(await guards()).filter(row=>row.guard==='a_ai_agent_person_only');
-  expect(rels.map(row=>row.rel).sort()).toEqual(['ai_team_member','ai_team_setting','ai_team_standard_time','ai_control_policy','app.ai_agent','app.ai_centre_read_control','app.ai_spend_budget',
+  expect(rels.map(row=>row.rel).sort()).toEqual(['ai_own_team','ai_team_member','ai_team_setting','ai_team_standard_time','ai_control_policy','app.ai_agent','app.ai_centre_read_control','app.ai_spend_budget',
    'app.assistant_own_leave_review','leave_approval_policy','leave_approval_rule','leave_approval_rule_cutover','leave_approval_template',
-   'notice_acknowledgement','payroll_check_acknowledgement','probation_delegate','reporting_line','reward_access_review','role_assignment',
+   'notice_acknowledgement','overtime_rules_comparison_acceptance','overtime_rules_comparison_group_acceptance','overtime_rules_switch','payroll_check_acknowledgement','probation_delegate','reporting_line','reward_access_review','role_assignment',
    'teras_mandate','teras_mandate_control','teras_mandate_job_type_enablement'].sort());
   for(const {rel} of rels)
    expect(await underActing(`insert into ${rel} default values`),rel).toMatchObject({code:'42501',message:expect.stringMatching(/Only a person does this/)});

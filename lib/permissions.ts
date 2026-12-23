@@ -204,12 +204,13 @@ export const SCREENS: readonly ScreenEntry[] = [
   // 5857), and only their own referrals. Referring grants no other Recruitment access.
   {screenKey:'myReferrals',href:'/me/referrals',labelKey:'nav.myReferrals',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,
     routes:['/me/referrals','/me/referrals/jobs/[jobId]','/me/referrals/mine']},
-  // 6e7d2d2f — Payroll › Transaction Submission. Every signed-in person with the Payroll module reaches the address; the pages
-  // show their content only to a login a payroll administrator granted for a company (a submitter: own submissions, the
-  // granted Pay Items only), a reviewer named for a company (that company's submissions) and payroll administrators
-  // (settings; transfer to Individual Transaction). Row security (10180) and the service refuse independently.
+  // 6e7d2d2f — Payroll › Transaction Submission. Every signed-in person with the Payroll module reaches the addresses; the
+  // pages show their content only to a login a payroll administrator named in a configuration (a submitter: own submissions,
+  // for the companies ticked and the Pay Items permitted there; a Master Person: header columns of submissions sent under
+  // it) and to the company's payroll administrators (settings, review, transfer to Individual Transaction). Row security
+  // (10180, 10480) and the service refuse independently.
   {screenKey:'payrollTransactionSubmission',href:'/payroll/transaction-submission',labelKey:'nav.payrollTransactionSubmission',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,
-    routes:['/payroll/transaction-submission','/payroll/transaction-submission/[submissionId]','/payroll/transaction-submission/review','/payroll/transaction-submission/settings']},
+    routes:['/payroll/my-transaction-submission','/payroll/my-transaction-submission/[submissionId]','/payroll/transaction-submission','/payroll/transaction-submission/[submissionId]','/payroll/transaction-submission/review','/payroll/transaction-submission/settings','/payroll/setup/transaction-submission']},
   {screenKey:'recruitment',href:'/recruitment',labelKey:'nav.recruitment',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,routes:[
     '/recruitment','/recruitment/positions','/recruitment/positions/new','/recruitment/positions/[id]','/recruitment/candidates','/recruitment/settings',
     '/recruitment/applications/[id]','/recruitment/interviews','/recruitment/interviews/[id]/feedback','/recruitment/scorecards/[id]',
@@ -1102,6 +1103,8 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/admin/attendance/schedule-assignment/bulk',
       '/admin/attendance/schedule-assignment/[employmentId]',
       '/admin/attendance/[shiftId]',
+      // cd72cebb — a shift's overtime windows: the check of the closed months and the date they stop applying.
+      '/admin/attendance/[shiftId]/overtime-windows',
       '/attendance/import',
       '/roster/import',
       '/roster/edit/[employmentId]',

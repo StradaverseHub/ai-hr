@@ -4,9 +4,9 @@ vi.mock('server-only',()=>({}));
 vi.mock('next/headers',()=>({cookies:async()=>({get:()=>state.cookie===undefined?undefined:{value:state.cookie}})}));
 vi.mock('../lib/session',()=>({getSession:vi.fn()}));
 vi.mock('../lib/authz',()=>({requireAdmin:vi.fn()}));
-vi.mock('../core/read',()=>({allowedCompanies:async()=>state.allowed}));
+vi.mock('../core/read',()=>({allowedCompanies:vi.fn(),listCompanies:vi.fn()}));
 vi.mock('../lib/viewer',()=>({viewerIdentity:async()=>({name:'Fictional HR'})}));
-vi.mock('../packs/lifecycle/service',()=>({v9Workspace:async()=>({config:null}),onboardingContext:async()=>({revision:0}),onboardingList:vi.fn(),onboardingOptions:vi.fn()}));
+vi.mock('../packs/lifecycle/service',()=>({v9Workspace:async()=>({config:null}),onboardingContext:async()=>({revision:0}),onboardingList:vi.fn(),onboardingOptions:vi.fn(),lifecycleRegisterCompanyIds:async()=>state.allowed.map(company=>company.id)}));
 import {readV9Workspace} from '../app/lifecycle/v9/read-workspace';
 import type {SessionContext} from '../db/client';
 it('derives V9 presentation scope from the same allowed/cookie intersection as the AIHR header',async()=>{

@@ -564,6 +564,7 @@ const messages: Record<MessageKey, string> = {
   attKindIncomplete: "Thiếu lượt chấm công",
   attKindAbsent: "Vắng mặt",
   attKindOvertime: "Tăng ca",
+  attSourceAuto: "Tự động lên kế hoạch trước",
   attKindCorrection: "Điều chỉnh",
   attKindClockData: "Dữ liệu chấm công",
   attAskedTimes: "Vào {in} · Ra {out}",

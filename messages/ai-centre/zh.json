@@ -2506,7 +2506,7 @@
         },
         "coordinator": {
           "name": "协调员",
-          "role": "汇总入职和离职员工案例中等待其所服务之人处理的未完成任务和物品归还，按最早到期排序，并核对新入职员工的文件。它不更改任何内容。"
+          "role": "为 On/Off Boarding 工作人员列出 HR 登记册中未结的新入职员工和离职员工。汇总入职和离职员工案例中等待其所服务之人处理的未完成任务和物品归还，按最早到期排序，并核对新入职员工的文件。它不更改任何内容。"
         }
       },
       "loop": {
@@ -2549,10 +2549,12 @@
         "checkDocuments": "核对文件",
         "followUp": "跟进",
         "recordOutcome": "记录结果",
+        "reviewOpenJoiners": "查看未结的新入职员工",
         "gatherJoinerWork": "汇总新员工的工作",
         "checkJoinerDocuments": "核对新员工的文件",
         "doJoinerTasks": "完成任务",
         "approveJoinerCase": "批准案例",
+        "reviewOpenLeavers": "查看未结的离职员工",
         "gatherLeaverWork": "汇总离职员工的工作",
         "confirmLastDay": "确认最后工作日",
         "trackReturns": "跟踪物品归还",
@@ -2638,6 +2640,41 @@
           "access": "只有集团管理员可以更改此项。",
           "invalid": "请选择拥有有效登录账号的人员。",
           "full": "该团队已有 20 名成员。",
+          "unavailable": "无法保存。请重试。"
+        }
+      },
+      "own": {
+        "new": "新建团队",
+        "editTitle": "编辑{name}",
+        "name": "名称",
+        "job": "职能",
+        "jobHelp": "用几句话说明团队的用途。",
+        "loops": "循环",
+        "loopsHelp": "至少选择一个 AI Centre 循环。每个循环保留其原有步骤。",
+        "dialHelp": "随团队保存，供其循环运行时使用。目前不会改变任何内容。",
+        "save": "保存团队",
+        "cancel": "取消",
+        "edit": "编辑",
+        "editNamed": "编辑{name}",
+        "archive": "归档",
+        "archiveNamed": "归档{name}",
+        "archiveConfirm": "归档{name}？归档后不再在此显示。其循环及记录不会改变。",
+        "archiveYes": "归档团队",
+        "created": "团队已创建。",
+        "note": "由贵集团使用 AI Centre 自有的循环组建。它目前不运行任何内容，加入该团队也不会获得新的权限。",
+        "loopFrom": "来自{team}",
+        "membersOf": "{name}的成员",
+        "refused": {
+          "access": "只有集团管理员可以更改自建团队。",
+          "off": "此处尚未启用自建团队。",
+          "full": "贵集团已有 20 个自建团队。请先归档一个。",
+          "duplicate": "已有其他团队使用此名称。",
+          "notFound": "该团队已被归档或更改。请重新加载页面。",
+          "name": "请为团队取一个不超过 80 个字符的名称。",
+          "job": "请用不超过 200 个字符说明团队的职能。",
+          "loops": "请至少选择一个循环。",
+          "members": "最多选择 20 名拥有有效登录账号的成员，每人每项职责只能出现一次。",
+          "dial": "请选择关闭、建议或先询问。",
           "unavailable": "无法保存。请重试。"
         }
       },
@@ -2733,6 +2770,118 @@
           "group": "人员按整体计数。此处不会点名、评分或排名任何人。",
           "decide": "本页面提供建议，由人员决定。它从不说某个具名人员不再需要。",
           "access": "成为团队成员不会获得新的权限。"
+        }
+      },
+      "asks": {
+        "title": "已保存的提问",
+        "help": "AI Centre 只用为其选定的工具来回答的指令。点击“运行”后，以点击者的身份回答，且只使用此人本来就能使用的工具。已保存的提问不会更改任何内容。",
+        "none": "尚无已保存的提问。",
+        "listOf": "{name}的已保存提问",
+        "add": "添加已保存的提问",
+        "added": "已添加已保存的提问。",
+        "full": "该团队已有 10 个已保存的提问，已达上限。",
+        "newTitle": "新建已保存的提问",
+        "editTitle": "编辑已保存的提问",
+        "instruction": "指令",
+        "instructionHelp": "AI Centre 应回答的内容，不超过 500 个字符。",
+        "tools": "工具",
+        "toolsHelp": "最多选择 10 个。仅提供读取类工具。",
+        "toolsList": "工具：{tools}",
+        "save": "保存提问",
+        "cancel": "取消",
+        "edit": "编辑",
+        "editNamed": "编辑已保存的提问：{instruction}",
+        "remove": "删除",
+        "removeNamed": "删除已保存的提问：{instruction}",
+        "removeConfirm": "从{team}中删除此已保存的提问？",
+        "removeYes": "删除已保存的提问",
+        "runNamed": "运行已保存的提问：{instruction}",
+        "chat": {
+          "title": "您所在团队的已保存提问",
+          "help": "AI Centre 只用您本来就能使用的工具回答每一个提问。"
+        },
+        "run": {
+          "label": "运行",
+          "running": "AI Centre 正在回答…",
+          "failed": "AI Centre 无法回答。请重试。",
+          "access": "请重新登录以运行此已保存的提问。",
+          "notAvailable": "此处尚不能运行已保存的提问。",
+          "notFound": "此已保存的提问已被删除，或您不是其团队成员。",
+          "noTools": "此提问的工具均未向您开放。"
+        },
+        "refused": {
+          "access": "只有集团管理员可以更改已保存的提问。",
+          "off": "此处尚未启用自建团队。",
+          "full": "该团队已有 10 个已保存的提问。请先删除一个。",
+          "notFound": "此已保存的提问或其团队已被删除或更改。请重新加载页面。",
+          "instruction": "请写一条不超过 500 个字符的指令。",
+          "tools": "请选择 1 到 10 个工具。",
+          "unavailable": "无法保存。请重试。"
+        },
+        "pack": {
+          "attendance": "考勤",
+          "claims": "报销",
+          "employees": "员工",
+          "leave": "休假",
+          "lifecycle": "入职与离职",
+          "payroll": "薪资",
+          "performance": "绩效",
+          "recruitment": "招聘",
+          "rewards": "奖励"
+        },
+        "tool": {
+          "attendance": {
+            "applications": "考勤与加班申请",
+            "month_summary": "月度考勤汇总",
+            "own_requests": "我的考勤申请",
+            "team_today": "我的团队今日情况"
+          },
+          "claims": {
+            "own_limits": "我的报销限额",
+            "own_statuses": "我的报销",
+            "requests_to_decide": "待审批的报销"
+          },
+          "employees": {
+            "compliance_deadlines": "试用期与护照期限",
+            "documents": "员工文件",
+            "own_profile_gaps": "我的资料缺漏",
+            "own_profile_requests": "我的资料变更申请",
+            "profile_requests_to_decide": "待审批的资料变更"
+          },
+          "leave": {
+            "balance": "假期余额",
+            "own_credit_history": "我的补休申请",
+            "requests_to_decide": "待审批的休假",
+            "team_away": "谁在休假",
+            "team_minimums": "最少在岗人数",
+            "team_presence_for_request": "某项休假申请的团队在岗情况"
+          },
+          "lifecycle": {
+            "my_work": "我的入职与离职事项",
+            "open_cases": "未结的入职与离职个案"
+          },
+          "payroll": {
+            "draft_checks": "草稿薪资批次检查",
+            "own_next_payday": "我的下一个发薪日",
+            "readiness": "薪资准备情况",
+            "run_gaps": "等待重新计算的批次",
+            "runs": "薪资批次",
+            "skipped_employees": "批次遗漏的员工",
+            "tax_holds": "所得税暂扣",
+            "unpaid_transactions": "尚未支付的薪资交易"
+          },
+          "performance": {
+            "own_check_ins": "我的一对一面谈",
+            "own_goals": "我的目标"
+          },
+          "recruitment": {
+            "my_approvals": "招聘审批",
+            "own_referrals": "我的推荐",
+            "referral_jobs": "开放推荐的职位"
+          },
+          "rewards": {
+            "reviews_waiting": "待审批的奖励评审"
+          }
         }
       }
     }

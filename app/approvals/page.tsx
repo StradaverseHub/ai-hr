@@ -22,7 +22,7 @@ import {parseAssignedApprovalFocus,assignedApprovalCategory,type AssignedApprova
 import {isCurrentAssignedApproval} from '@/core/assigned-approval-focus';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
-import { isAdmin } from '@/lib/authz';
+import { isAdmin, isGroupAdmin } from '@/lib/authz';
 import { listLeaveRequests, listPendingLeaveCancellations, leaveRequestDateBreakdowns } from '@/core/read';
 // 1e9145d4 adds dayTypesForPairs to this EXISTING direct import. app/approvals/page.tsx is already an
 // audited kernel-contract entry on the attendance pack's drift allowlist (the approvals inbox is
@@ -189,6 +189,8 @@ export default async function ApprovalsPage({
 }) {
   const { s, scopeIds } = await scopedSession();
   const admin=isAdmin(s),manager=(s.roles??[]).includes('manager');
+  // An HR role decides only for the companies it was given for, so only a group-wide one decides every row on this page.
+  const decidesAll=isGroupAdmin(s);
   const attendanceOn=isModuleEnabledOrFalse(s,'attendance'),claimsOn=isModuleEnabledOrFalse(s,'claims');
   const {error,sort:sortParam,category:categoryParam,claimsPage,claimsSize,resignationPage,resignationSize,contractPage,contractSize,task,requestId,leaveFilter}=await searchParams;
 
@@ -270,7 +272,7 @@ export default async function ApprovalsPage({
   // `listTravelRequests` in the Promise.all below. My Travel was removed completely: no form can create a
   // travel request any more, so there is no queue to decide. The travel_request rows are kept for audit.
   // 10420 — beside the two leave lists: the leave requests and cancellations that wait for this viewer while the employee
-  // is outside their reporting line, and (for a manager, whose list also shows their team's requests that wait for
+  // is outside their reporting line, and (for a manager or a company's HR, whose list also shows requests that wait for
   // somebody else) which requests are theirs to decide now. One statement. An employee without either role is read only
   // when their own task list has leave work in it.
   const leaveFocus = focus?.kind === 'leave' ? { task: 'leave.application' as const, id: focus.id }
@@ -299,8 +301,8 @@ export default async function ApprovalsPage({
         ? listPendingClaims(s,{requestId:focusedId('claim')}).then(rows=>({rows,page:pageState(parsePageQuery(),rows.length,rows.length)}))
         : listPendingClaimsPage(s,{page:claimsPage,size:claimsSize,sort})
       : Promise.resolve({rows:[],page:pageState(parsePageQuery(),0,0)}),
-    admin&&include('resignation') ? listResignationRequests(s, { status: 'pending',requestId:focusedId('resignation') }) : Promise.resolve([]),
-    readsLeaveTurn ? approvalsLeaveTurn(s, { decisions: manager && !admin && !focus, only: leaveFocus }) : Promise.resolve(null),
+    admin&&include('resignation') ? listResignationRequests(s, { status: 'pending',requestId:focusedId('resignation'),asHr:true }) : Promise.resolve([]),
+    readsLeaveTurn ? approvalsLeaveTurn(s, { decisions: (manager || admin) && !decidesAll && !focus, only: leaveFocus }) : Promise.resolve(null),
   ]);
   const claims=claimResult.rows;
   const corrections = attendanceOnly&&!focus ? loadedCorrections.filter(row => (row.workflow?.routingVersion === 3 || row.workflow?.routingVersion === 4) && row.canDecide && row.personId !== s.personId) : loadedCorrections;
@@ -330,7 +332,7 @@ export default async function ApprovalsPage({
   const own=!focus&&!attendanceOnly&&s.personId?await myOwnEmploymentSubjects(s,{profileEdit:true}):[];
   const [managerReviews,hrReviews]=await Promise.all([
     focus?.kind==='managerReview'?listReviews(s,{status:'pending_manager',requestId:focus.id}):Promise.all(own.map(subject=>pendingManagerReviewsFor(s,subject.employmentId))).then(rows=>[...new Map(rows.flat().map(row=>[row.id,row])).values()]),
-    admin&&include('hrReview')?listReviews(s,{status:'pending_hr',requestId:focusedId('hrReview')}):Promise.resolve([]),
+    admin&&include('hrReview')?listReviews(s,{status:'pending_hr',requestId:focusedId('hrReview'),asHr:true}):Promise.resolve([]),
   ]);
 
   // A request that waits for the viewer as an outside approver is shown once, with the fields approved for that. (A
@@ -377,10 +379,10 @@ export default async function ApprovalsPage({
   }
   // Whose turn it is. A leave request or cancellation shows its decide controls to the person who decides it now,
   // answered by the owner of the task list (the current step's approver, its alternates, the stand-in rules and the
-  // self-approval ban), as the phone does; never guessed from the step's kind. An administrator may clear any step
-  // but their own request. The focused task and an employee's own task list already carry that answer; a manager's
-  // came with the lists above.
-  const leaveTurn = admin ? null
+  // self-approval ban), as the phone does; never guessed from the step's kind. A group-wide administrator may clear any
+  // step but their own request. The focused task and an employee's own task list already carry that answer; a manager's
+  // and a company HR Admin's came with the lists above.
+  const leaveTurn = decidesAll ? null
     : focus ? { leave: new Set([focus.id]), cancellations: new Set([focus.id]) }
       : leaveTurnRead?.decides
         ?? { leave: new Set(assignedTasks.filter((task) => task.kind === 'leave').map((task) => task.id)),

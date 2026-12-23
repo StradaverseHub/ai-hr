@@ -11,7 +11,7 @@ import { AttendanceWorkflowProgress } from '@/components/attendance-workflow-pro
 import { paginateRows, parsePageQuery } from '@/lib/pagination';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { myCancelAttendanceRequest } from '@/app/me/actions';
-import { KIND_LABEL, Pill, REQUEST_STATUSES, askedFor, requestStatusFilterLabel, statusLabel } from '../request-ui';
+import { KIND_LABEL, OvertimeSource, Pill, REQUEST_STATUSES, askedFor, requestStatusFilterLabel, statusLabel } from '../request-ui';
 import { parseRequestStatus, parseSubmittedWindow, requestRowsProbeLimit, requestStatusQuery, resolveRequestRows, submittedWindowRead } from './rows';
 
 /**
@@ -305,7 +305,7 @@ export default async function MyRequestStatusPage({
                     <tr key={r.id}>
                       <td className="px-3 py-2.5 tabular-nums">{submittedOn(r)}</td>
                       <td className="px-3 py-2.5 tabular-nums text-muted-foreground">{r.attendanceDate}</td>
-                      <td className="px-3 py-2.5">{t(kindKey(r))}</td>
+                      <td className="px-3 py-2.5">{t(kindKey(r))}{r.autoPreplanned && <div className="mt-1"><OvertimeSource autoPreplanned t={t} /></div>}</td>
                       <td className="px-3 py-2.5 text-muted-foreground">
                         <div className="tabular-nums">{askedFor(r, t)}</div>
                         {r.reason && <div className="text-[11px]">{r.reason}</div>}
@@ -350,6 +350,7 @@ export default async function MyRequestStatusPage({
                   </div>
                   <p className="text-sm">
                     <span>{t(kindKey(r))}</span>
+                    {r.autoPreplanned && <span className="ml-2"><OvertimeSource autoPreplanned t={t} /></span>}
                     <span className="ml-2 text-muted-foreground">
                       {t('maColAttendanceDate')} <span className="tabular-nums">{r.attendanceDate}</span>
                     </span>

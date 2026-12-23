@@ -1,7 +1,7 @@
 import {isDeepStrictEqual} from 'node:util';
 import {attendancePolicyPlanDates} from '../../lib/attendance-policy-plan-dates';
 import {attendancePolicyTraceBinding} from './policy-trace-binding';
-import {validateAttendanceGroupPolicy} from '../../lib/attendance-group-policy';
+import {effectiveAttendanceGroupPolicy} from '../../lib/attendance-group-policy';
 /** Source-only replay of the complete existing Auto approved-plan set. Submission
  * and withdrawal retain their own actor/action guards. The versioned final workflow
  * and current financial owners still own approval, work, count and settlement. */
@@ -87,7 +87,8 @@ export async function retainedAttendancePolicyPlanCancellationTx(tx:Tx,ctx:Sessi
  const [revision]=await tx.select().from(attendanceGroupPolicyRevision).where(and(eq(attendanceGroupPolicyRevision.tenantId,ctx.tenantId),
   eq(attendanceGroupPolicyRevision.id,binding.revisionId))).limit(1);
  if(!revision)throw Error('The original approved-plan policy is unavailable.');
- const policy=validateAttendanceGroupPolicy(revision.policy,4320);
+ // Only the group's own approval fields matter here; a version-2 revision needs no resolved pattern for them.
+ const {policy}=effectiveAttendanceGroupPolicy(revision.policy,4320);
  if(!policy.overtime.enabled||policy.overtime.approval!=='auto'||policy.overtime.autoMethod==='actual')return null;
  const [principal]=await tx.execute(sql`select app.attendance_policy_principal_current() as allowed`) as unknown as {allowed:boolean}[];
  if(!principal?.allowed)throw Error('Current Attendance principal required.');

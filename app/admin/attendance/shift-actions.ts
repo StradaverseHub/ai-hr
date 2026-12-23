@@ -13,7 +13,6 @@ import {
   saveShiftPay,
   unarchiveShift,
   updateShift,
-  type ShiftOtWindowInput,
 } from '@/core/roster';
 
 /**
@@ -94,35 +93,6 @@ const parseBreakPeriods = (raw: string): PostedBreak[] | null => {
       // core/roster.ts if it is not fixable.
       .filter((row) => !(row.start === '' && row.end === ''));
     return out.length > 0 ? out : null;
-  } catch {
-    return null;
-  }
-};
-
-/**
- * cf21e554 stage 2 — the Overtime Schedule grid posts as one JSON array. An ABSENT field and an EMPTY array
- * are deliberately different: absent means "this form did not carry the tab, leave the windows alone", an
- * empty array means "the operator deleted the last row". Returning null vs [] is what keeps those apart.
- */
-const parseOtWindows = (raw: string): ShiftOtWindowInput[] | null => {
-  if (!raw) return null;
-  try {
-    const arr: unknown = JSON.parse(raw);
-    if (!Array.isArray(arr)) return null;
-    const num = (v: unknown): number | null => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-    return arr
-      .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && 'startTime' in x && 'endTime' in x)
-      .map((x) => ({
-        id:x.id==null?undefined:String(x.id),
-        label: x.label == null ? null : String(x.label),
-        startTime: norm(String(x.startTime)),
-        endTime: norm(String(x.endTime)),
-        endNextDay: x.endNextDay === true,
-        minMinutes: num(x.minMinutes),
-        maxMinutes: num(x.maxMinutes),
-        adjustAfterMinutes: num(x.adjustAfterMinutes),
-        adjustDeltaMinutes: num(x.adjustDeltaMinutes),
-      }));
   } catch {
     return null;
   }
@@ -282,15 +252,14 @@ export async function deleteShiftAction(formData: FormData) {
 
 export async function saveShiftPayAction(formData: FormData) {
   const s = await requireAdmin();
-  // a7d320fa — the editor is section 4 of the shift's own page. The posted id only ever becomes one path segment.
+  // cd72cebb — section 4 of the shift's own page: the shift premium and nothing else (an old form's overtime windows are
+  // ignored). The posted id only ever becomes one path segment.
   const target = `${BASE}/${encodeURIComponent(String(formData.get('shiftId') ?? ''))}`;
   try {
     const kind = String(formData.get('differentialKind') ?? '');
     const raw = String(formData.get('differentialValue') ?? '').trim();
     if (kind && (!DIFF_KINDS.includes(kind as typeof DIFF_KINDS[number]) || raw === '')) throw new Error('Choose a valid shift premium and enter its value.');
-    const windows = parseOtWindows(String(formData.get('otWindows') ?? ''));
-    if (!windows) throw new Error('The overtime windows could not be read. Reopen the editor.');
-    await saveShiftPay(s, {shiftId:String(formData.get('shiftId')??''),windows,
+    await saveShiftPay(s, {shiftId:String(formData.get('shiftId')??''),
       differential:kind ? {kind:kind as typeof DIFF_KINDS[number],value:Number(raw)} : null,
       confirmClear:formData.get('confirmClear')==='1'});
   } catch(e) { redirect(errTarget(e,target)); }

@@ -10,6 +10,8 @@ import {overtimeDate,overtimeUuid} from '../../lib/overtime-pattern-schema';
 import {OVERTIME_LIMITS, type OvertimeInput, type OvertimeEvaluation, type OvertimeDurationEvaluation} from '../../lib/overtime-pattern-model';
 import {parseRecordedOvertimeEvaluation, parseRecordedOvertimeDurationEvaluation} from '../../lib/overtime-pattern-result';
 import {canonicalOvertimeInputTx} from './overtime-input';
+import {provenCompanyDatesTx} from '../../core/employment-company';
+import {recordedAttendanceGroupPolicyTx} from './policy-selection';
 import {createOvertimeCalculationOwner, readOvertimeCalculationTx, readOvertimeRefreshDayTx, OvertimeOwnerError, type OvertimeRecordOutcome} from './overtime-patterns';
 
 const calculationOwner = createOvertimeCalculationOwner(canonicalOvertimeInputTx);
@@ -81,6 +83,34 @@ export async function refreshOvertimePatternDayTx(tx: Tx, ctx: SessionContext, p
   }
   await storeResultMarkerTx(tx,day.id,result);
   return result;
+}
+/** cd72cebb — whether a day that has attendance is counted again once one of its overtime requests is withdrawn or rejected, and
+ * what it was counted by until then:
+ *  - 'olderCalculation'  the request was filed before the first dated setting and is what kept the day there;
+ *  - 'datedSetting'      its overtime follows a dated setting or a formula, whatever setting the request was filed under. For a
+ *                        request that still waited (`approved` false) only when the day's overtime was refused: that is what a
+ *                        waiting request does to it, and a day already counted without the request stays as it is.
+ * Null for any other day, and for a day first counted for another employer: that source never changes (0551), so counting it
+ * again is refused, and ending the request must not be. */
+export async function endedRequestRecountsDayTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string;approved:boolean}):Promise<'datedSetting'|'olderCalculation'|null>{
+ const day=await readOvertimeRefreshDayTx(tx,ctx,p);
+ if(!day)return null;
+ const employers=await overtimeDayEmployersTx(tx,ctx,p);
+ if(employers.recorded!==employers.proven)return null;
+ if((await recordedAttendanceGroupPolicyTx(tx,ctx,p)).state==='legacyApplication')return 'olderCalculation';
+ if(!day.hasPattern)return null;
+ if(p.approved)return 'datedSetting';
+ const [recorded]=await tx.select({refused:sql<boolean>`coalesce(${attendance.calcTrace}->'overtimePattern'->>'status'='refused',false)`}).from(attendance).where(eq(attendance.id,day.id)).limit(1);
+ return recorded?.refused===true?'datedSetting':null;
+}
+/** cd72cebb — the employer a day's overtime was recorded under, and the one proven for the date now; null where there is none. They
+ * differ after a transfer entered later with an earlier date. The record keeps its employer for good (0551), so nothing counts
+ * such a day again while they differ. */
+export async function overtimeDayEmployersTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string}):Promise<{recorded:string|null;proven:string|null}>{
+ const [source]=await tx.select({companyId:attendanceOvertimeSource.companyId}).from(attendanceOvertimeSource)
+  .where(and(eq(attendanceOvertimeSource.tenantId,ctx.tenantId),eq(attendanceOvertimeSource.employmentId,p.employmentId),eq(attendanceOvertimeSource.attendanceDate,p.date))).limit(1);
+ if(!source)return {recorded:null,proven:null};
+ return {recorded:source.companyId,proven:(await provenCompanyDatesTx(tx,[{employmentId:p.employmentId,date:p.date}])).get(`${p.employmentId}|${p.date}`)?.companyId??null};
 }
 /** A batch may omit only a proven legacy no-op. No decision/calculation is memoized: any
  * recorded marker/source, attested work, policy revision or formula candidate uses the exact

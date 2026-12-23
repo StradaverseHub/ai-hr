@@ -25,20 +25,22 @@ export function halfDayEdgeOf(ends: HalfDayEnds): HalfDayEdge | undefined {
   return ends.start ? (ends.end ? 'both' : 'first') : ends.end ? 'last' : undefined;
 }
 
-/** Which ends the form offers a half day on: only a full-day span over more than one date, the start when the leave
- *  type has Second Half ticked and the end when it has First Half. None for Maternity Leave or the Emergency Leave
- *  decomposition, as the service refuses both. */
-export function halfDayEndsOffered(
-  type: { durations?: readonly string[] | null; code?: string | null; borrowsBalance?: boolean | null } | null | undefined,
-  duration: string,
-  start: string,
-  end: string,
-): HalfDayEnds {
-  if (!type || duration !== 'full_day' || !start || !end || !(end > start)) return NO_HALF_DAY_ENDS;
+type HalfDayType = { durations?: readonly string[] | null; code?: string | null; borrowsBalance?: boolean | null } | null | undefined;
+
+/** Which ends of a full-day leave this leave type allows a half day on: the start when it has Second Half ticked and
+ *  the end when it has First Half. None for Maternity Leave or the Emergency Leave decomposition, as the service
+ *  refuses both. The form shows a choice for each of these, whatever the dates are, so nothing moves with the dates. */
+export function halfDayEndsAllowed(type: HalfDayType, duration: string): HalfDayEnds {
+  if (!type || duration !== 'full_day') return NO_HALF_DAY_ENDS;
   const code = (type.code ?? '').toUpperCase();
   if (code === 'MATERNITY' || (code === 'EMERGENCY' && !type.borrowsBalance)) return NO_HALF_DAY_ENDS;
   const durations = new Set(type.durations ?? []);
   return { start: durations.has('half_day_pm'), end: durations.has('half_day_am') };
+}
+
+/** Which of those can be chosen for these dates: only when the leave runs over more than one date. */
+export function halfDayEndsOffered(type: HalfDayType, duration: string, start: string, end: string): HalfDayEnds {
+  return start && end && end > start ? halfDayEndsAllowed(type, duration) : NO_HALF_DAY_ENDS;
 }
 
 /** The half days the form actually posts: the chosen ends that are on offer. */
@@ -46,14 +48,17 @@ export function effectiveHalfDayEnds(offered: HalfDayEnds, chosen: HalfDayEnds):
   return { start: offered.start && chosen.start, end: offered.end && chosen.end };
 }
 
-/** One end's choice, placed under its own date in the two-column date grid. */
+/** One end's choice, placed under its own date in the two-column date grid. It is there whenever the leave type allows
+ *  that half and greyed out until the end date is later, so clicking a date or a session moves nothing (revision 3). */
 export function HalfDayEndField({
   side,
+  allowed,
   offered,
   chosen,
   onChange,
 }: {
   side: 'start' | 'end';
+  allowed: HalfDayEnds;
   offered: HalfDayEnds;
   chosen: HalfDayEnds;
   onChange: (next: HalfDayEnds) => void;
@@ -61,9 +66,10 @@ export function HalfDayEndField({
   const t = useTranslations('leave');
   const half = effectiveHalfDayEnds(offered, chosen)[side];
   const start = side === 'start';
-  // Always posted, so an edit that hides the choice (single date, another type) clears the half day explicitly.
+  // Always posted, so an edit that closes the choice (single date, another type) clears the half day explicitly.
   const posted = <input type="hidden" name={start ? 'startHalf' : 'endHalf'} value={half ? (start ? 'pm' : 'am') : ''} />;
-  if (!offered[side]) return posted;
+  if (!allowed[side]) return posted;
+  const hint = !offered[side] ? 'needsLaterEnd' : !half ? 'wholeDayHint' : start ? 'startPmHint' : 'endAmHint';
   const label = t(start ? 'halfDayEdge.startLabel' : 'halfDayEdge.endLabel');
   return (
     <div className={start ? 'col-start-1 flex flex-col gap-1.5' : 'col-start-2 flex flex-col gap-1.5'} data-half-day-end={side}>
@@ -71,6 +77,8 @@ export function HalfDayEndField({
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <Segmented
         label={label}
+        oneRow
+        disabled={!offered[side]}
         value={half ? 'half' : 'full'}
         options={[
           { value: 'full', label: t('halfDayEdge.fullDay') },
@@ -78,9 +86,14 @@ export function HalfDayEndField({
         ]}
         onChange={(next) => onChange({ ...chosen, [side]: next === 'half' })}
       />
-      {half && (
-        <p className="text-xs text-muted-foreground">{t(start ? 'halfDayEdge.startPmHint' : 'halfDayEdge.endAmHint')}</p>
-      )}
+      {/* Every wording shares one place, so the line is as tall as the longest of them in this language. */}
+      <p className="grid text-xs text-muted-foreground">
+        {(['needsLaterEnd', 'wholeDayHint', start ? 'startPmHint' : 'endAmHint'] as const).map((key) => (
+          <span key={key} aria-hidden={key !== hint} className={key === hint ? '[grid-area:1/1]' : 'invisible [grid-area:1/1]'}>
+            {t(`halfDayEdge.${key}`)}
+          </span>
+        ))}
+      </p>
     </div>
   );
 }

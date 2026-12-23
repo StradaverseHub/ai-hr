@@ -29,10 +29,11 @@ export function OvertimeGroupPolicyReview({companies,groups,companyId,groupId,re
   ['skipIncomplete',yes(p.clock.skipLatenessIfIncomplete)],
  ]:[];
  const overtimeRows=p?[
-  ['enabled',yes(p.overtime.enabled)],['beforeShift',yes(p.overtime.beforeShift)],['afterShift',yes(p.overtime.afterShift)],
-  ['unclocked',yes(p.overtime.allowBackdatedWithoutClock)],['midnight',yes(p.overtime.splitAtMidnight)],['lateOffset',yes(p.overtime.offsetLateness)],
+  // 94b2edd0 — a version-2 setting holds no calculation rules: they come from the Overtime Pattern matched on the day.
+  ['enabled',yes(p.overtime.enabled)],...(p.version===2?[['calculationRules',t('fromPatterns')]]:[['beforeShift',yes(p.overtime.beforeShift)],['afterShift',yes(p.overtime.afterShift)]]),
+  ['unclocked',yes(p.overtime.allowBackdatedWithoutClock)],...(p.version===2?[]:[['midnight',yes(p.overtime.splitAtMidnight)],['lateOffset',yes(p.overtime.offsetLateness)]]),
   ['approval',t(`approvals.${p.overtime.approval}`)],['autoMethod',t(`methods.${p.overtime.autoMethod}`)],
-  ['rounding',p.overtime.rounding.mode==='none'?t('roundings.none'):t('roundingStep',{mode:t(`roundings.${p.overtime.rounding.mode}`),count:p.overtime.rounding.step!})],
+  ...(p.version===2?[]:[['rounding',p.overtime.rounding.mode==='none'?t('roundings.none'):t('roundingStep',{mode:t(`roundings.${p.overtime.rounding.mode}`),count:p.overtime.rounding.step!})]]),
   // 87bd9656 — absent means the Overtime Backdate Control is off.
   ['backdate',p.overtime.backdateLimitDays===undefined?t('off'):t('backdateDays',{count:p.overtime.backdateLimitDays})],
  ]:[];
@@ -56,8 +57,8 @@ export function OvertimeGroupPolicyReview({companies,groups,companyId,groupId,re
     <section className="space-y-3" aria-label={t('clock')}><h4 className="text-sm font-semibold">{t('clock')}</h4>{details(clockRows)}<p className="text-xs text-muted-foreground">{t('graceHelp')}</p></section>
     <section className="space-y-3" aria-label={t('overtime')}><h4 className="text-sm font-semibold">{t('overtime')}</h4>{details(overtimeRows)}{!p!.overtime.enabled?<p className="text-sm text-muted-foreground">{t('disabledHelp')}</p>:null}{p!.overtime.approval==='manual'?<p className="text-xs text-muted-foreground">{t('manualHelp')}</p>:null}</section>
     <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="pb-3 text-left font-semibold">{t('bindings')}</caption><thead><tr className="border-b border-border">{['day','minimum','maximum','pattern'].map(key=><th key={key} scope="col" className="px-3 py-3">{t(key)}</th>)}</tr></thead><tbody>{ATTENDANCE_POLICY_DAY_CLASSES.map(key=>{
-     const day=p!.overtime.days[key],pattern=review.patterns.find(row=>row.versionId===day.patternVersionId);
-     return <tr key={key} className="border-b border-border/60"><th scope="row" className="whitespace-nowrap px-3 py-3 font-medium">{t(`days.${key}`)}</th><td className="whitespace-nowrap px-3 py-3">{t('minutes',{count:day.minimumMinutes})}</td><td className="whitespace-nowrap px-3 py-3">{day.maximumMinutes===null?t('uncapped'):t('minutes',{count:day.maximumMinutes})}</td><td className="px-3 py-3">{pattern?<Link className="inline-flex min-h-11 items-center text-primary hover:underline" href={`${PAGE}?pattern=${pattern.patternId}&version=${pattern.versionId}`}>{t('patternVersion',{name:pattern.name,count:pattern.ordinal})}</Link>:day.patternVersionId?t('bindingUnavailable'):t('unassigned')}</td></tr>;
+     const day=p!.overtime.days[key],bound=p!.version===1?p!.overtime.days[key].patternVersionId:null,pattern=review.patterns.find(row=>row.versionId===bound);
+     return <tr key={key} className="border-b border-border/60"><th scope="row" className="whitespace-nowrap px-3 py-3 font-medium">{t(`days.${key}`)}</th><td className="whitespace-nowrap px-3 py-3">{t('minutes',{count:day.minimumMinutes})}</td><td className="whitespace-nowrap px-3 py-3">{day.maximumMinutes===null?t('uncapped'):t('minutes',{count:day.maximumMinutes})}</td><td className="px-3 py-3">{pattern?<Link className="inline-flex min-h-11 items-center text-primary hover:underline" href={`${PAGE}?pattern=${pattern.patternId}&version=${pattern.versionId}`}>{t('patternVersion',{name:pattern.name,count:pattern.ordinal})}</Link>:bound?t('bindingUnavailable'):p!.version===2&&p!.overtime.enabled?t('fromPatterns'):t('unassigned')}</td></tr>;
     })}</tbody></table></div>
    </Card>}
  </section>;
