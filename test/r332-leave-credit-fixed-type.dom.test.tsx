@@ -33,6 +33,7 @@ import zh from '../messages/zh.json';
 
 import { ReplacementLeaveRequestDialog } from '../components/leave/replacement-leave-request-dialog';
 import { LeaveDurationFields, type LeaveTypeOption } from '../components/leave-duration-fields';
+import { twoStepRules } from './helpers/credit-rules';
 
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof CATALOGUES;
@@ -57,7 +58,7 @@ function openDialog(locale: Locale) {
         // r358 — `extendedHoursTiers={null}` used to mean BOTH "no tier ladder" and "an ordinary
         // day earns nothing here". Those are two facts now: the ladder applies to every day type,
         // and the switch governs the ordinary one alone.
-        tiers={{ extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 }}
+        tiers={twoStepRules()}
         ordinaryDayAllowed={false}
       />
     </NextIntlClientProvider>,
@@ -176,7 +177,7 @@ describe('2a237f5f: the Leave Credit request names one leave type and offers no 
           // r358 — `extendedHoursTiers={null}` used to mean BOTH "no tier ladder" and "an ordinary
           // day earns nothing here". Those are two facts now: the ladder applies to every day type,
           // and the switch governs the ordinary one alone.
-          tiers={{ extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 }}
+          tiers={twoStepRules()}
           ordinaryDayAllowed={false}
         />
       </NextIntlClientProvider>,

@@ -114,9 +114,11 @@ division or a grade without saying so.
 
 21. **Each credit keeps where its days came from.** `toil_accrual` gains the version, the step and the minutes it was read at, and
     `conversion_basis`: `table`, `dated` (each date's version and step are in the dated evidence) or `declared` (a person gave the
-    days, or the request was in hours). Credits granted before have none of the four and are not touched. `ot_minutes` keeps its
-    meaning: on a roster or automatic credit it is the day's whole overtime, because a protected employee's unused credit is paid
-    from it.
+    days, or the request was in hours). Credits granted before have none of the four and are not touched. `ot_minutes` keeps the
+    meaning it has on each route. On a roster or automatic credit for one rest day or holiday it is the day's whole overtime,
+    because a protected employee's unused credit is paid from it. On a request, on HR's Add and on a dated credit it is the counted
+    minutes, and on a declared one the minutes behind the figure. The limit of 1.00 is per worked date: a dated credit can add up
+    to more, and a declared one has no such limit.
 
 22. **`accrual_basis` is evidence only.** It stays on the policy and is still copied to each credit; nothing computes from it, so
     its choice left the page. The two minute columns are frozen: they made the first version. A save that sends other figures is
@@ -124,7 +126,11 @@ division or a grade without saying so.
 
 23. **A credit below the first step is refused, not banked as zero.** The refusal names the day, what it counted and where its own
     table starts to earn, or that no hours on such a day earn a credit. On the automatic route the attendance approval goes on and
-    the overtime stays payable.
+    the overtime stays payable. One credit settles a whole attendance record, so on work over midnight a rest day or holiday below
+    its first step, beside a date that earns, would be neither credited nor paid. The old calculation gave it a fraction. The
+    roster and automatic credit is therefore refused as a whole and all of that overtime stays payable. The plan does not name
+    this case; it is reported to the owner. A normal working day below its first step beside a date that earns, and a request or an
+    Add, are settled as they were before.
 
 24. **The event says which table.** `toil.accrued` records `conversionRule` with `v: 2`: the version, its start date, the kind of day,
     the step, break and grace. The details panel reads version 1 as it did and names nothing for an event it does not know. In the

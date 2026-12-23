@@ -81,6 +81,7 @@ import { attendanceClaimWindow } from '../lib/extended-hours';
 // r364 c36e1ae6 — the dash is asserted, so it is read from where the component reads it: a literal '—'
 // here would pass if the component started printing a hyphen-minus.
 import { DAY_DASH } from '../lib/day-format';
+import { twoStepRules } from './helpers/credit-rules';
 
 const CATALOGUES = { en, ms, ta, th, vi, zh } as const;
 type Locale = keyof typeof CATALOGUES;
@@ -92,7 +93,7 @@ const looksUnresolved = (text: string) => /MISSING_MESSAGE/.test(text) || /repla
 
 // r365 cbfa8b0b — `shiftStart`, `actualClockIn` and `approvedOtPlan` joined LeaveCreditDayFacts for the
 // Attendance panel behind the row's View button. None of the three is an input to any figure.
-const TIERS = { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 };
+const TIERS = twoStepRules();
 
 /** A working day with eight hours measured past an 18:00 shift end. */
 const WORKING_DAY: LeaveCreditDayFacts = { kind: 'workday', shiftStart: '09:00:00', shiftEnd: '18:00:00', actualClockIn: '08:52:00', actualClockOut: '02:00:00', measuredExtendedMinutes: 480, approvedOtPlan: null };

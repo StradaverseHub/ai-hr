@@ -30,6 +30,7 @@ const actions = vi.hoisted(() => ({
 vi.mock('../app/admin/leave-config/leave-credit/rules/actions', () => actions);
 
 import { ReplacementCreditConfiguration, type ReplacementCreditConfigurationProps } from '../app/admin/leave-config/leave-credit/rules/configuration';
+import { firstConversionTables, type ConversionTables, type ConversionVersion } from '../lib/replacement-credit-conversion';
 import { REPLACEMENT_CREDIT_SETTING_NAMES, type ReplacementCreditSettings } from '../lib/replacement-credit-settings';
 import { REQUEST_SELECTION_AXES } from '../lib/replacement-request-selection';
 
@@ -37,10 +38,13 @@ const words = en.admin.replacementCreditConfig;
 const COMPANY = '00000000-0000-4000-8000-0000000000c1';
 const OPS = '00000000-0000-4000-8000-0000000000d1';
 const STORED: ReplacementCreditSettings = {
-  accrualBasis: 'hours_worked', extendedHoursEnabled: true, extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 30, extendedGraceMinutes: 10,
+  extendedHoursEnabled: true, extendedBreakMinutes: 30, extendedGraceMinutes: 10,
   allowFirstScheduleEligible: false, expiryBasis: 'approval_date', expiryUnit: 'days', expiryDays: 90, expiryMonths: 3, expiryFixedDay: null, expiryFixedMonth: null, onExpiry: 'convert_to_pay',
   carryForwardAtYearEnd: true, employeeRequestEnabled: true,
 };
+/** Stage 2: the company's first conversion tables, 4 and 8 hours on every kind of day. */
+const TODAY = '2026-08-12';
+const FIRST: ConversionVersion = { id: 'first', startsOn: null, tables: firstConversionTables() };
 const FIELDS = REQUEST_SELECTION_AXES.map((name) => ({ name, label: name === 'departmentIds' ? 'Department' : name, options: name === 'departmentIds' ? [{ value: OPS, label: 'Operations' }] : [{ value: `${name}-1`, label: `${name} one` }] }));
 type Requests = NonNullable<ReplacementCreditConfigurationProps['requests']>;
 const REQUESTS: Requests = {
@@ -51,7 +55,7 @@ const propsOf = (over: Partial<ReplacementCreditConfigurationProps> = {}): Repla
   title: 'Replacement Credit Configuration', description: null, map: null,
   company: { id: COMPANY, name: 'Fictional Trading' },
   companyOptions: [{ value: COMPANY, label: 'Fictional Trading', href: '/x?company=1' }, { value: 'second', label: 'Fictional Services', href: '/x?company=2' }],
-  inUse: true, settings: STORED, version: 'v1', requests: REQUESTS, filterFields: FIELDS, ...over,
+  inUse: true, settings: STORED, conversion: { versions: [FIRST], today: TODAY }, version: 'v1', requests: REQUESTS, filterFields: FIELDS, ...over,
 });
 const tree = (over: Partial<ReplacementCreditConfigurationProps> = {}) => (
   <NextIntlClientProvider locale="en" timeZone="Asia/Kuala_Lumpur" messages={en as never}>
@@ -66,13 +70,13 @@ const status = () => screen.getByTestId('replacement-credit-status').textContent
 const isOpen = (section: string) => !screen.getByTestId(`replacement-credit-section-${section}`).querySelector<HTMLElement>('[id$="' + section + '"]')!.hidden;
 const summary = (section: string) => screen.getByTestId(`replacement-credit-summary-${section}`).textContent;
 /** What the last Save sent. */
-const sent = () => actions.saveReplacementCreditSettingsAction.mock.calls.at(-1)![0] as { companyId: string; version: string; settings: ReplacementCreditSettings };
+const sent = () => actions.saveReplacementCreditSettingsAction.mock.calls.at(-1)![0] as { companyId: string; version: string; settings: ReplacementCreditSettings; conversion: { startsOn: string | null; tables: ConversionTables } };
 
 beforeEach(() => {
   for (const f of Object.values(actions)) f.mockReset();
   for (const f of Object.values(router)) f.mockReset();
   let n = 1;
-  actions.saveReplacementCreditSettingsAction.mockImplementation(async () => ({ ok: true, version: `v${++n}`, warning: null }));
+  actions.saveReplacementCreditSettingsAction.mockImplementation(async () => ({ ok: true, version: `v${++n}` }));
   actions.setReplacementCreditInUseAction.mockResolvedValue({ ok: true });
   actions.saveReplacementRequestSelectionAction.mockResolvedValue({ ok: true });
   actions.searchReplacementRequestSelectionAction.mockResolvedValue({ ok: true, value: { rows: [], more: false, matching: 18, matchingCapped: false, selected: 18 } });
@@ -105,7 +109,7 @@ describe('four sections, one Save', () => {
     expect(summary('carryForward')).toBe(words.summaryCarryNo);
     expect(status()).toBe('1 unsaved change.');
     await press(button('Save'));
-    expect(sent()).toEqual({ companyId: COMPANY, version: 'v1', settings: { ...STORED, carryForwardAtYearEnd: false } });
+    expect(sent()).toEqual({ companyId: COMPANY, version: 'v1', settings: { ...STORED, carryForwardAtYearEnd: false }, conversion: { startsOn: null, tables: firstConversionTables() } });
     expect(Object.keys(sent().settings).sort()).toEqual([...REPLACEMENT_CREDIT_SETTING_NAMES].sort());
     expect(status()).toBe(words.saved);
     // The page below the frame is drawn again; the frame is not.
@@ -115,7 +119,7 @@ describe('four sections, one Save', () => {
 
   it('every box reaches its own setting and no other', async () => {
     const edits: Partial<Record<keyof ReplacementCreditSettings, string | boolean>> = {
-      accrualBasis: 'premium_equivalent', extendedHoursEnabled: false, extendedHalfDayMinutes: '200', extendedFullDayMinutes: '500', extendedBreakMinutes: '45',
+      extendedHoursEnabled: false, extendedBreakMinutes: '45',
       extendedGraceMinutes: '0', allowFirstScheduleEligible: true, expiryBasis: 'applied_date', expiryDays: '120', onExpiry: 'lapse', carryForwardAtYearEnd: false, employeeRequestEnabled: false,
     };
     render(tree());
@@ -237,22 +241,22 @@ describe('Credit Expiry: a fixed calendar date (stage 3)', () => {
 describe('a save that is refused', () => {
   it('a number out of range is refused in the page: the closed section opens at its box, and nothing typed is lost', async () => {
     render(tree());
-    type('extendedFullDayMinutes', '240');
+    type('extendedBreakMinutes', '1441');
     fireEvent.click(box('carryForwardAtYearEnd'));
     await press(button('Save'));
     expect(actions.saveReplacementCreditSettingsAction).not.toHaveBeenCalled();
     expect(isOpen('conversion')).toBe(true);
-    await waitFor(() => expect(document.activeElement).toBe(box('extendedFullDayMinutes')));
-    expect(box('extendedFullDayMinutes').getAttribute('aria-invalid')).toBe('true');
-    const limits = document.getElementById(box('extendedFullDayMinutes').getAttribute('aria-describedby')!)!;
-    expect(limits.textContent).toBe(words.limitsOrder);
+    await waitFor(() => expect(document.activeElement).toBe(box('extendedBreakMinutes')));
+    expect(box('extendedBreakMinutes').getAttribute('aria-invalid')).toBe('true');
+    const limits = document.getElementById(box('extendedBreakMinutes').getAttribute('aria-describedby')!)!;
+    expect(limits.className).toContain('text-destructive');
     expect(within(screen.getByTestId('replacement-credit-note')).getByText(words.errorCheckBoxes)).toBeTruthy();
-    expect([box('extendedFullDayMinutes').value, box('carryForwardAtYearEnd').checked, status()]).toEqual(['240', false, '2 unsaved changes.']);
+    expect([box('extendedBreakMinutes').value, box('carryForwardAtYearEnd').checked, status()]).toEqual(['1441', false, '2 unsaved changes.']);
     // Correcting the box takes its message away; the other edit is still there and both are saved.
-    type('extendedFullDayMinutes', '241');
-    expect([limits.textContent, screen.queryByTestId('replacement-credit-note')]).toEqual(['From 1 to 1440', null]);
+    type('extendedBreakMinutes', '241');
+    expect([limits.textContent, limits.className.includes('text-destructive'), screen.queryByTestId('replacement-credit-note')]).toEqual(['From 0 to 1440', false, null]);
     await press(button('Save'));
-    expect(sent().settings).toMatchObject({ extendedFullDayMinutes: 241, carryForwardAtYearEnd: false });
+    expect(sent().settings).toMatchObject({ extendedBreakMinutes: 241, carryForwardAtYearEnd: false });
   });
 
   it('the server refuses: its words are shown, the edits stay, and the note closes', async () => {
@@ -265,17 +269,6 @@ describe('a save that is refused', () => {
     expect(router.replace).not.toHaveBeenCalled();
     await press(screen.getByRole('button', { name: words.closeNote }));
     expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('a warning with an accepted save stays until it is closed', async () => {
-    actions.saveReplacementCreditSettingsAction.mockResolvedValue({ ok: true, version: 'v2', warning: 'Check the conversion with your adviser.' });
-    render(tree());
-    fireEvent.change(box<HTMLSelectElement>('accrualBasis'), { target: { value: 'premium_equivalent' } });
-    await press(button('Save'));
-    expect(within(screen.getByTestId('replacement-credit-note')).getByText('Check the conversion with your adviser.')).toBeTruthy();
-    expect(status()).toBe(words.saved);
-    await press(screen.getByRole('button', { name: words.closeNote }));
-    expect(screen.queryByTestId('replacement-credit-note')).toBeNull();
   });
 });
 
@@ -311,7 +304,7 @@ describe('the settings change while the page is open', () => {
     expect([status(), button('Save').disabled]).toEqual([words.saving, true]);
     type('extendedGraceMinutes', '25');
     expect(button('Save').disabled, 'a second save on the same version would be refused').toBe(true);
-    await act(async () => { finish({ ok: true, version: 'v2', warning: null }); });
+    await act(async () => { finish({ ok: true, version: 'v2' }); });
     expect([box('expiryDays').value, box('extendedGraceMinutes').value, status()]).toEqual(['60', '25', '1 unsaved change.']);
   });
 
@@ -473,5 +466,167 @@ describe('Change history', () => {
     await waitFor(() => expect(within(drawer).getAllByRole('heading')).toHaveLength(3));
     expect(rows().at(-1)).toEqual([label.expiryUnit, words.notRecorded, label.expiryUnitMonths]);
     expect(drawer.textContent).toContain(`by ${words.historySystem}`);
+  });
+});
+
+describe('stage 2: the four conversion tables', () => {
+  const DAYS = ['workday', 'off_day', 'rest_day', 'holiday'] as const;
+  type Day = (typeof DAYS)[number];
+  const table = (day: Day) => screen.getByTestId(`conversion-table-${day}`);
+  const cell = (day: Day, row: number, part: 'hours' | 'minutes' | 'days') => table(day).querySelectorAll<HTMLInputElement>(`[name="conversion-${day}-${part}"]`)[row - 1];
+  const put = (day: Day, row: number, part: 'hours' | 'minutes' | 'days', value: string) => fireEvent.change(cell(day, row, part), { target: { value } });
+  const rows = (day: Day) => [...table(day).querySelectorAll('[data-testid="conversion-row"]')].map((r) => [...r.querySelectorAll('input')].map((x) => x.value).join(' '));
+  const ends = (day: Day) => [...table(day).querySelectorAll('[data-testid="conversion-up-to"]')].map((x) => x.textContent);
+  const badge = (day: Day) => within(table(day)).getByTestId('conversion-badge').textContent;
+  const note = (day: Day) => within(table(day)).getByTestId('conversion-note').textContent;
+  const hint = () => [...screen.getByTestId('conversion-date-hint').children].filter((x) => x.getAttribute('aria-hidden') === 'false').map((x) => x.textContent);
+  const add = (day: Day) => press(within(table(day)).getByRole('button', { name: words.tableAdd }));
+  const remove = (day: Day, name: string, row: number) => press(within(table(day)).getByRole('button', { name: `${name}: remove row ${row}` }));
+  const starts = (iso: string) => fireEvent.change(box('conversionStartsOn'), { target: { value: iso } });
+  const same = firstConversionTables();
+  const LATER = '2026-09-01';
+  /** The page with section 1 open: a closed section is not there for a screen reader, nor for these queries by role. */
+  const opened = async (over: Partial<ReplacementCreditConfigurationProps> = {}) => {
+    const view = render(tree(over));
+    await press(within(screen.getByTestId('replacement-credit-section-conversion')).getByRole('button', { name: /Credit Conversion Rules/ }));
+    expect(isOpen('conversion')).toBe(true);
+    return view;
+  };
+
+  it('open on the rules of today, one table for each day type, with "up to" worked out', async () => {
+    await opened();
+    expect(DAYS.map((d) => within(table(d)).getByRole('heading').textContent)).toEqual(['Normal Working Day', 'Off Day', 'Rest Day', 'Public Holiday']);
+    for (const d of DAYS) {
+      expect(rows(d), d).toEqual(['4 00 0.50', '8 00 1.00']);
+      expect(ends(d), d).toEqual(['less than 8h 00m', words.tableOpen]);
+      expect([badge(d), note(d)], d).toEqual([words.tableSame, '']);
+      // The first line is fixed: below the first start there is no credit.
+      expect(within(table(d)).getAllByRole('row')[1].textContent, d).toBe('0h 00mless than 4h 00mNo credit');
+    }
+    expect([box('conversionStartsOn').value, box('conversionStartsOn').getAttribute('min'), hint()]).toEqual(['', TODAY, [words.conversionDateHint]]);
+    // No type of day is chosen by the name of a weekday, and the page says so.
+    expect(document.body.textContent).toContain('never from the name of the weekday');
+  });
+
+  it('a changed table needs a start date, from today on, and is sent in order with the other three as they are', async () => {
+    await opened();
+    put('rest_day', 1, 'hours', '9');
+    put('rest_day', 1, 'minutes', '30');
+    put('rest_day', 1, 'days', '1');
+    put('rest_day', 2, 'days', '0,75');
+    expect([rows('rest_day'), ends('rest_day')], 'a row stays where HR put it').toEqual([['9 30 1', '8 00 0,75'], [words.tableOpen, 'less than 9h 30m']]);
+    expect([badge('rest_day'), note('rest_day'), status()]).toEqual([words.tableChanged, 'Today: 4h 00m = 0.50, 8h 00m = 1.00', '1 unsaved change.']);
+    await press(button('Save'));
+    expect(actions.saveReplacementCreditSettingsAction).not.toHaveBeenCalled();
+    expect([hint(), box('conversionStartsOn').getAttribute('aria-invalid')]).toEqual([[words.conversionDateMissing], 'true']);
+    await waitFor(() => expect(document.activeElement).toBe(box('conversionStartsOn')));
+    starts('2026-08-11');
+    await press(button('Save'));
+    expect(hint()).toEqual(['Choose 12-Aug-2026 or later.']);
+    expect(actions.saveReplacementCreditSettingsAction).not.toHaveBeenCalled();
+    starts(LATER);
+    expect([hint(), summary('conversion'), status()]).toEqual([[words.conversionDateHint], 'Rules from 01-Sep-2026', '2 unsaved changes.']);
+    await press(button('Save'));
+    expect(sent().conversion).toEqual({ startsOn: LATER, tables: { ...same, rest_day: [{ from: 480, days: 0.75 }, { from: 570, days: 1 }] } });
+    expect(sent().settings, 'the other settings as they are stored').toEqual(STORED);
+    expect([rows('rest_day'), status()], 'in order after the save, written the usual way').toEqual([['8 00 0.75', '9 30 1.00'], words.saved]);
+  });
+
+  it.each([
+    ['no time', 'hours', 'x', 'Enter a start from 0h 01m to 24h 00m.'],
+    ['past one day', 'hours', '25', 'Enter a start from 0h 01m to 24h 00m.'],
+    ['sixty minutes', 'minutes', '60', 'Enter a start from 0h 01m to 24h 00m.'],
+    ['the start of another row', 'hours', '8', 'Two rows start at 8h 00m. Change or remove one.'],
+    ['more than a day', 'days', '1.5', 'Enter a credit from 0 to 1.00, with at most two decimals.'],
+    ['three decimals', 'days', '0.125', 'Enter a credit from 0 to 1.00, with at most two decimals.'],
+    ['nothing', 'days', '', 'Enter a credit from 0 to 1.00, with at most two decimals.'],
+  ] as const)('a problem is named under its table and at the bar, and nothing can be saved: %s', async (_name, part, value, said) => {
+    await opened();
+    starts(LATER);
+    put('holiday', 1, part, value);
+    expect([badge('holiday'), note('holiday'), status(), button('Save').disabled]).toEqual(['1 problem', said, 'Fix 1 problem before saving: Public Holiday.', true]);
+    expect(table('holiday').querySelectorAll('[aria-invalid="true"]').length).toBeGreaterThan(0);
+    fireEvent.submit(box('conversionStartsOn').form!);
+    expect(actions.saveReplacementCreditSettingsAction).not.toHaveBeenCalled();
+    expect(DAYS.filter((d) => d !== 'holiday').map(badge), 'only its own table').toEqual([words.tableSame, words.tableSame, words.tableSame]);
+    await press(button('Cancel'));
+    expect([rows('holiday'), badge('holiday'), box('conversionStartsOn').value, status()]).toEqual([['4 00 0.50', '8 00 1.00'], words.tableSame, '', words.noChanges]);
+  });
+
+  it('rows are added, removed and copied; the copy is its own table afterwards', async () => {
+    await opened();
+    await add('off_day');
+    expect([rows('off_day'), ends('off_day')]).toEqual([['4 00 0.50', '8 00 1.00', '9 00 1.00'], ['less than 8h 00m', 'less than 9h 00m', words.tableOpen]]);
+    put('off_day', 3, 'hours', '6');
+    put('off_day', 3, 'days', '0.8');
+    await remove('off_day', 'Off Day', 1);
+    expect(rows('off_day')).toEqual(['8 00 1.00', '6 00 0.8']);
+    expect(document.activeElement?.textContent, 'the keyboard stays in the table').toBe(words.tableAdd);
+    const copy = within(table('rest_day')).getByRole<HTMLSelectElement>('combobox', { name: 'Rest Day: copy from another day type' });
+    expect([...copy.options].map((o) => o.textContent)).toEqual([words.tableCopy, 'Normal Working Day', 'Off Day', 'Public Holiday']);
+    fireEvent.change(copy, { target: { value: 'off_day' } });
+    expect([rows('rest_day'), copy.value]).toEqual([['8 00 1.00', '6 00 0.8'], '']);
+    put('rest_day', 2, 'days', '0.9');
+    expect([rows('rest_day')[1], rows('off_day')[1]]).toEqual(['6 00 0.9', '6 00 0.8']);
+    // A day type may earn nothing at all: a table without a row.
+    await remove('workday', 'Normal Working Day', 2);
+    await remove('workday', 'Normal Working Day', 1);
+    expect([rows('workday'), badge('workday')]).toEqual([[], words.tableChanged]);
+    expect(within(table('workday')).getAllByRole('row')[1].textContent).toBe(`0h 00m${words.tableOpen}No credit`);
+    starts(LATER);
+    await press(button('Save'));
+    expect(sent().conversion).toEqual({ startsOn: LATER, tables: { ...same, workday: [], off_day: [{ from: 360, days: 0.8 }, { from: 480, days: 1 }], rest_day: [{ from: 360, days: 0.9 }, { from: 480, days: 1 }] } });
+  });
+
+  it('a table has at most 24 rows', async () => {
+    const many = Array.from({ length: 23 }, (_, i) => ({ from: (i + 1) * 30, days: 0.01 * (i + 1) }));
+    await opened({ conversion: { versions: [{ ...FIRST, tables: { ...same, holiday: many } }], today: TODAY } });
+    const button24 = within(table('holiday')).getByRole<HTMLButtonElement>('button', { name: words.tableAdd });
+    await add('holiday');
+    expect([rows('holiday').length, button24.disabled]).toEqual([24, true]);
+  });
+
+  it('a change that waits is shown with its date; saving the rules of today takes it back without a date', async () => {
+    const waiting: ConversionVersion = { id: 'next', startsOn: LATER, tables: { ...same, rest_day: [{ from: 60, days: 0.25 }] } };
+    await opened({ conversion: { versions: [FIRST, waiting], today: TODAY } });
+    expect([rows('rest_day'), badge('rest_day'), box('conversionStartsOn').value, summary('conversion'), status()])
+      .toEqual([['1 00 0.25'], words.tableChanged, LATER, 'Rules from 01-Sep-2026', words.noChanges]);
+    fireEvent.change(within(table('rest_day')).getByRole('combobox'), { target: { value: 'holiday' } });
+    expect([badge('rest_day'), hint(), status()]).toEqual([words.tableSame, [words.conversionDateUnneeded], '2 unsaved changes.']);
+    await press(button('Save'));
+    expect(sent().conversion).toEqual({ startsOn: null, tables: same });
+    expect([box('conversionStartsOn').value, status()]).toEqual(['', words.saved]);
+  });
+
+  it('rules that started today are in use: the first date offered is tomorrow, and the summary follows the rules in force', async () => {
+    const own: ConversionVersion = { id: 'own', startsOn: TODAY, tables: { ...same, holiday: [{ from: 1, days: 1 }] } };
+    const view = await opened({ conversion: { versions: [FIRST, own], today: TODAY } });
+    expect([box('conversionStartsOn').getAttribute('min'), box('conversionStartsOn').value, badge('holiday'), summary('conversion')]).toEqual(['2026-08-13', '', words.tableSame, 'Rules from 12-Aug-2026']);
+    view.unmount();
+    await opened({ conversion: { versions: [{ ...FIRST, tables: { ...same, holiday: [] } }], today: TODAY } });
+    expect(summary('conversion')).toBe(words.summaryOwnTables);
+  });
+
+  it('newer tables from someone else arrive under HR\'s own change of another table', async () => {
+    const view = await opened();
+    put('rest_day', 1, 'hours', '5');
+    const newer: ConversionVersion = { id: 'next', startsOn: LATER, tables: { ...same, holiday: [{ from: 120, days: 1 }] } };
+    view.rerender(tree({ conversion: { versions: [FIRST, newer], today: TODAY }, version: 'v9' }));
+    expect([rows('rest_day'), rows('holiday'), box('conversionStartsOn').value]).toEqual([['5 00 0.50', '8 00 1.00'], ['2 00 1.00'], LATER]);
+    await press(button('Save'));
+    expect(sent()).toMatchObject({ version: 'v9', conversion: { startsOn: LATER, tables: { ...same, rest_day: [{ from: 300, days: 0.5 }, { from: 480, days: 1 }], holiday: [{ from: 120, days: 1 }] } } });
+  });
+
+  it('Change history shows the tables before and after, with their start date', async () => {
+    actions.listReplacementCreditHistoryAction.mockResolvedValue({ ok: true, value: { more: false, entries: [
+      { id: '1', sequence: 1, at: '2026-08-12T02:30:00.000Z', by: 'Fictional Administrator', kind: 'settings', previousRecorded: true, selection: null, changes: [], conversion: { from: null, to: { startsOn: LATER, tables: { ...same, workday: [] } } } },
+    ] } });
+    await opened();
+    await press(screen.getByTestId('replacement-credit-history-open'));
+    const drawer = await screen.findByTestId('replacement-credit-history');
+    const row = await waitFor(() => within(drawer).getAllByRole('row').find((r) => r.textContent!.startsWith(words.fieldConversion))!);
+    const [, from, to] = [...row.children].map((c) => c.textContent);
+    expect(from).toBe(words.historyTablesNone);
+    expect(to).toBe(['New rules for days worked from 01-Sep-2026', 'Normal Working Day: No credit', ...['Off Day', 'Rest Day', 'Public Holiday'].map((d) => `${d}: 4h 00m = 0.50, 8h 00m = 1.00`)].join(''));
   });
 });

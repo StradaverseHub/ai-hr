@@ -29,6 +29,7 @@ import {
   saveReplacementRequestSelection,
   setReplacementCreditInUse,
 } from '../core/replacement-credit-settings';
+import { firstConversionTables } from '../lib/replacement-credit-conversion';
 import { ReplacementRequestDisabledError, decideReplacementLeaveRequest, submitReplacementLeaveRequest } from '../core/replacement-request';
 import { setRestDay } from '../core/roster';
 import { ToilDisabledError, ToilPolicyStaleError, accrueToil, grantLeaveCreditRows, listToilPolicies, setToilPolicy, type ToilPolicyInput } from '../core/toil';
@@ -332,16 +333,17 @@ describe('the details of one credit', () => {
     const e = await hire('Credit Holder');
     await setToilPolicy(ctx, input(b.companyId, { extendedBreakMinutes: 60 }));
     const { rows: [added] } = await hrAdds(e.employmentId, HELD, hr);
-    const steps = { halfDayMinutes: 240, fullDayMinutes: 480, breakMinutes: 60, graceMinutes: 0 };
     expect(await replacementCreditDetails(ctx, { accrualId: added.accrualId })).toMatchObject({
       employeeName: 'Credit Holder', workedDate: HELD, workedDayKind: 'rest_day', countedMinutes: 480, daysCredited: 1, source: 'hr_manual_grant',
-      rule: { kind: 'steps', ...steps }, grantedBy: 'Bala Fictional', grantedOn: TODAY, request: null, hrReason: 'Stock take',
+      rule: { kind: 'table', breakMinutes: 60, graceMinutes: 0, dayType: 'rest_day', startsOn: null, fromMinutes: 480, countedMinutes: 480, days: 1 }, grantedBy: 'Bala Fictional', grantedOn: TODAY, request: null, hrReason: 'Stock take',
     });
     await workedRestDay(e.employmentId, SECOND);
     const roster = await accrueToil(hr, { employmentId: e.employmentId, workedDate: SECOND, approvedOn: APPROVED_ON });
     const [lot] = await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.id, roster.accrualId));
     expect(await replacementCreditDetails(ctx, { accrualId: roster.accrualId })).toMatchObject({
-      countedMinutes: Number(lot.otMinutes), daysCredited: Number(lot.daysCredited), expiresOn: lot.expiresOn, source: 'roster', rule: { kind: 'measured', accrualBasis: 'hours_worked' }, grantedBy: 'Bala Fictional', request: null, hrReason: null,
+      countedMinutes: 420, daysCredited: 0.5, expiresOn: lot.expiresOn, source: 'roster', grantedBy: 'Bala Fictional', request: null, hrReason: null,
+      // Stage 2: the roster reads the same table as everybody else, after the same break.
+      rule: { kind: 'table', breakMinutes: 60, graceMinutes: 0, dayType: 'rest_day', startsOn: null, fromMinutes: 240, countedMinutes: 420, days: 0.5 },
     });
     await workedRestDay(e.employmentId, THIRD);
     const { requestId } = await ask(e.employmentId, THIRD, 'Covered the stock take');
@@ -357,7 +359,9 @@ describe('the details of one credit', () => {
     await setToilPolicy(ctx, input(b.companyId));
     const { rows: [{ accrualId }] } = await hrAdds(e.employmentId, HELD);
     const before = await replacementCreditDetails(ctx, { accrualId });
-    await save({ extendedHalfDayMinutes: 100, extendedFullDayMinutes: 200, extendedBreakMinutes: 45, expiryDays: 5 });
+    await save({ extendedBreakMinutes: 45, expiryDays: 5 });
+    // Stage 2: and when the conversion tables change, on whatever date.
+    await setToilPolicy(ctx, input(b.companyId, { today: HELD, conversion: { startsOn: HELD, tables: firstConversionTables(100, 200) } }));
     expect(await replacementCreditDetails(ctx, { accrualId })).toEqual(before);
     // As a credit granted before the rule was recorded.
     await owner.db.execute(sql`update domain_event set payload = payload - 'conversionRule' where aggregate_id = ${accrualId}::uuid and event_type = 'toil.accrued'`);

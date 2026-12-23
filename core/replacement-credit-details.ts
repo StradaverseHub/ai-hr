@@ -203,8 +203,10 @@ export async function replacementCreditDetails(ctx: SessionContext, p: { accrual
       .limit(1);
     const by = request?.decidedBy ?? granted?.actorId ?? null;
     const names = await actorDisplayNamesTx(tx, [by]);
-    // Since stage 2 the counted minutes are on the credit itself; `ot_minutes` stays the whole of the day's overtime, which is
-    // what a credit that must turn into pay is paid on. An older credit has only the one figure.
+    // The minutes the days came from. Since stage 2 a credit read from one table has them in `conversion_minutes`, and one over
+    // several dates in its dated evidence. Every other credit, and every older one, has only `ot_minutes`. That column is the
+    // day's whole overtime ONLY on a roster or automatic credit for one rest day or holiday (an unused one may be paid on it); on
+    // a request, HR's Add and a dated credit it is the counted minutes, and on a declared credit the minutes behind the figure.
     const credit = { countedMinutes: Number((lot.conversionBasis === 'dated' ? lot.datedCredit?.countedMinutes : lot.conversionMinutes) ?? lot.otMinutes), daysCredited: Number(lot.daysCredited) };
     return {
       accrualId: lot.id,

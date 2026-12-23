@@ -5884,7 +5884,6 @@ export const toilConversionVersion = pgTable(
       columns: [t.policyId, t.tenantId],
       foreignColumns: [toilPolicy.id, toilPolicy.tenantId],
     }).onDelete('cascade'),
-    uniqueIndex('toil_conversion_version_id_tenant_uq').on(t.id, t.tenantId),
     uniqueIndex('toil_conversion_version_first_uq').on(t.policyId).where(sql`${t.validFrom} is null`),
     uniqueIndex('toil_conversion_version_start_uq').on(t.policyId, t.validFrom).where(sql`${t.withdrawnAt} is null`),
   ],
@@ -5983,10 +5982,12 @@ export const toilAccrual = pgTable(
     policyId: uuid('policy_id').references((): AnyPgColumn => toilPolicy.id),
     // cc6006e7 stage 2 (migration 10610) — where the days came from. All NULL on every credit granted before it, never filled in.
     //  • 'table'     read from a conversion table: the version, the step that matched ("from" minutes) and the minutes it was
-    //                read at, after break and grace. On a roster or automatic credit those are fewer than `otMinutes`, which stays the
-    //                full overtime because the statutory value on expiry is worked out from it.
-    //  • 'dated'     work over several dates: each date's version and step are on its part in `datedCredit`.
-    //  • 'declared'  the days were given (a request in hours, a typed figure), not read from a table.
+    //                read at, after break and grace. `otMinutes` is the same figure on a request and on HR's Add. Only on a
+    //                roster or automatic credit for one rest day or holiday is it the day's full overtime, which can be more,
+    //                because the statutory value on expiry is worked out from it.
+    //  • 'dated'     work over several dates: each date's version and step are on its part in `datedCredit`. The days can add up to
+    //                more than 1.00 (the limit is per date), and `otMinutes` is the counted minutes of all dates.
+    //  • 'declared'  the days were given (a request in hours, a typed figure), not read from a table. No limit of 1.00 applies.
     // Written by every grant. A credit without it is refused where the earlier web version would have got it wrong.
     conversionBasis: text('conversion_basis').$type<'table' | 'dated' | 'declared' | null>(),
     conversionVersionId: uuid('conversion_version_id'),
@@ -6005,11 +6006,8 @@ export const toilAccrual = pgTable(
       .on(t.tenantId, t.employmentId, t.workedDate)
       .where(sql`${t.status} <> 'reversed'`),
     index('toil_accrual_expiry_idx').on(t.tenantId, t.status, t.expiresOn),
-    foreignKey({
-      name: 'toil_accrual_conversion_version_fk',
-      columns: [t.conversionVersionId, t.tenantId],
-      foreignColumns: [toilConversionVersion.id, toilConversionVersion.tenantId],
-    }),
+    // No foreign key on purpose: the trigger toil_accrual_version_guard checks more (its own policy, and that it applies on the
+    // worked date), and a version goes with its policy when an unused company is deleted (core/company-refs.ts).
     index('toil_accrual_conversion_version_idx').on(t.conversionVersionId).where(sql`${t.conversionVersionId} is not null`),
   ],
 );

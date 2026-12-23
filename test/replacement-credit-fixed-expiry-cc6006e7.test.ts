@@ -301,12 +301,13 @@ describe('the web version before this one', () => {
     insert into toil_policy (tenant_id, company_id, enabled, accrual_basis, expiry_days, on_expiry, expiry_unit, expiry_months, expiry_basis)
     values (${b.tenantId}::uuid, ${b.companyId}::uuid, true, 'hours_worked', 60, 'convert_to_pay', ${expiryUnit}::toil_expiry_unit, 3, 'approval_date')
     on conflict (company_id) do update set enabled = true, accrual_basis = 'hours_worked', expiry_days = 60, on_expiry = 'convert_to_pay', expiry_unit = ${expiryUnit}::toil_expiry_unit, expiry_months = 3`));
-  /** Its credit: every column it writes, with the date it would work out by reading the unknown unit as days. */
+  /** Its credit: every column it writes, with the date it would work out by reading the unknown unit as days. A day HR added: a roster
+   *  credit of that version on a rest day is refused for another reason since stage 2 (migration 10610). */
   const earlierCredit = async (employmentId: string) => {
     const { id } = await policyRow();
     return withTenant(ctx, (tx) => tx.execute(sql`
-      insert into toil_accrual (tenant_id, employment_id, worked_date, day_type, ot_minutes, days_credited, accrual_basis, requested_on, approved_on, expires_on, status, expiry_action, source, policy_id)
-      values (${b.tenantId}::uuid, ${employmentId}::uuid, ${WORKED}::date, 'rest_day', 480, 1, 'hours_worked', ${WORKED}::date, ${APPROVED_ON.toISOString()}::timestamptz, '2026-10-23'::date, 'active', 'convert_to_pay', 'roster', ${id}::uuid)`));
+      insert into toil_accrual (tenant_id, employment_id, worked_date, worked_day_kind, ot_minutes, days_credited, accrual_basis, requested_on, approved_on, expires_on, status, expiry_action, source, policy_id)
+      values (${b.tenantId}::uuid, ${employmentId}::uuid, ${WORKED}::date, 'rest_day', 480, 1, 'hours_worked', ${WORKED}::date, ${APPROVED_ON.toISOString()}::timestamptz, '2026-10-23'::date, 'active', 'convert_to_pay', 'hr_manual_grant', ${id}::uuid)`));
   };
 
   it('is refused by the database for a company on a fixed date: no settings changed, no credit with a wrong date', async () => {

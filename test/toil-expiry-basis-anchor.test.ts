@@ -163,7 +163,7 @@ describe('a fixed calendar date (cc6006e7 stage 3): the next one on or after the
 
 describe('the settings as the page and its save read them (cc6006e7 stage 3)', () => {
   const STORED: ReplacementCreditSettings = {
-    accrualBasis: 'hours_worked', extendedHoursEnabled: false, extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0,
+    extendedHoursEnabled: false, extendedBreakMinutes: 0, extendedGraceMinutes: 0,
     allowFirstScheduleEligible: false, expiryBasis: 'approval_date', expiryUnit: 'days', expiryDays: 90, expiryMonths: 3, expiryFixedDay: null, expiryFixedMonth: null,
     onExpiry: 'convert_to_pay', carryForwardAtYearEnd: false, employeeRequestEnabled: false,
   };

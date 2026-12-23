@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import {remainingDatedToilCredit,calculateDatedToilCredit,datedCreditShortfall,TOIL_STANDARD_DAY_MINUTES,type DatedToilCreditEvidence} from '../lib/toil-dated-credit';
+import {remainingDatedToilCredit,calculateDatedToilCredit,datedCreditShortfall,unsettledRosterDates,TOIL_STANDARD_DAY_MINUTES,type DatedToilCreditEvidence} from '../lib/toil-dated-credit';
 /**
  * Leave-in-lieu (TOIL) — ADR-0033. A contractual replacement-leave engine: elected+approved rest-day /
  * holiday / OT work becomes a REPLACEMENT-type leave credit, mutually exclusive with OT pay. Gated by
@@ -193,8 +193,8 @@ export class ToilOrdinaryWorkingDayError extends ToilNotEligibleError {
  */
 export class ToilExtendedHoursBelowThresholdError extends ToilNotEligibleError {
   readonly days: readonly CreditShortfall[];
-  constructor(days: readonly CreditShortfall[]) {
-    super(days.map(shortfallSentence).join(' '));
+  constructor(days: readonly CreditShortfall[], over: { otherDatesEarn?: boolean } = {}) {
+    super([...days.map(shortfallSentence), ...(over.otherDatesEarn ? ['One credit covers all the dates of this work, so these hours would be neither credited nor paid. No credit is given and all of the overtime stays payable.'] : [])].join(' '));
     this.name = 'ToilExtendedHoursBelowThresholdError';
     this.days = days.map((d) => ({ ...d }));
   }
@@ -1447,6 +1447,8 @@ export async function bankToilCreditTx(
     throw new ToilNotEligibleError('Off-day roster TOIL is unavailable under the existing credit rule.');
   const assessed=dated?calculateDatedToilCredit(dated.parts,rules,p.datedPolicyElection!):null;
   if(assessed&&assessed.days<=0)throw new ToilExtendedHoursBelowThresholdError(datedCreditShortfall(assessed.parts,rules));
+  const unsettled=assessed?unsettledRosterDates(assessed.parts):[];
+  if(unsettled.length)throw new ToilExtendedHoursBelowThresholdError(datedCreditShortfall(unsettled,rules),{otherDatesEarn:true});
   const datedCredit:DatedToilCreditEvidence|null=dated&&assessed?{v:1,sourceDate:p.workedDate,calculationId:dated.calculationId,
     sourceRevision:dated.sourceRevision,durationDigest:dated.durationDigest,path:p.datedPolicyElection!,...(p.datedPolicyElection==='claim'?{claimWindow:{...p.formulaClaimWindow!}}:{}),consumptionOrder:'earliestDateFirst',sourceMinutes:dated.minutes,
     countedMinutes:assessed.countedMinutes,days:assessed.days,parts:assessed.parts}:null;

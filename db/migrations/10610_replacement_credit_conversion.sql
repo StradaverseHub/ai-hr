@@ -27,6 +27,12 @@
 -- Everything else it banks equals the first version, because the two columns cannot move. Its settings page can save every
 -- other setting; a change of the two minute boxes is refused. The trigger's WHEN is false for this version's credits.
 --
+-- A credit's version is checked by the trigger toil_accrual_version_guard, not by a foreign key: it must belong to the credit's own
+-- policy, not be withdrawn and have started by the worked date, which a foreign key cannot say. Versions go with their policy
+-- when a company nobody used is deleted (core/company-refs.ts lets nothing hang off such a table); a policy with a credit cannot be
+-- deleted (toil_accrual.policy_id) and the web role cannot delete a version, so a named version stays. What a credit records of its
+-- conversion is never changed afterwards (toil_accrual_conversion_kept).
+--
 -- app.guard_attendance_policy_settlement_stage (0590) checks the rule named on each part of a credit that runs over several
 -- dates. It is restated here with one difference: a rest day part may also be named tableRestDay and a holiday part
 -- tableHoliday, the names this stage writes. The names of existing credits stay accepted. Same signature, owner, grants and
@@ -38,7 +44,7 @@
 --
 -- Locks: the new table's foreign key takes a SHARE ROW EXCLUSIVE lock on toil_policy, held until commit, so no policy can
 -- be inserted between the seed and the trigger that seeds later ones. toil_accrual gains nullable columns without a default
--- (no rewrite); its CHECK, foreign key and partial index read it once, one row per credit. lock_timeout bounds the wait.
+-- (no rewrite); its CHECK and partial index read it once, one row per credit. lock_timeout bounds the wait.
 -- Applies as the restricted owner, which owns every table and function named here. toil_policy's row security is enabled,
 -- not forced, so the seed reads every tenant's policies.
 --
@@ -63,8 +69,6 @@ CREATE TABLE public.toil_conversion_version (
     REFERENCES public.toil_policy (id, tenant_id) ON DELETE CASCADE,
   CONSTRAINT toil_conversion_version_first_stays CHECK (valid_from IS NOT NULL OR withdrawn_at IS NULL)
 );
---> statement-breakpoint
-CREATE UNIQUE INDEX toil_conversion_version_id_tenant_uq ON public.toil_conversion_version (id, tenant_id);
 --> statement-breakpoint
 CREATE UNIQUE INDEX toil_conversion_version_first_uq ON public.toil_conversion_version (policy_id) WHERE valid_from IS NULL;
 --> statement-breakpoint
@@ -104,9 +108,6 @@ ALTER TABLE public.toil_accrual ADD CONSTRAINT toil_accrual_conversion_check CHE
   ELSE (conversion_basis IS NULL OR conversion_basis IN ('dated', 'declared'))
     AND conversion_version_id IS NULL AND conversion_from_minutes IS NULL AND conversion_minutes IS NULL END
 );
---> statement-breakpoint
-ALTER TABLE public.toil_accrual ADD CONSTRAINT toil_accrual_conversion_version_fk
-  FOREIGN KEY (conversion_version_id, tenant_id) REFERENCES public.toil_conversion_version (id, tenant_id);
 --> statement-breakpoint
 CREATE INDEX toil_accrual_conversion_version_idx ON public.toil_accrual (conversion_version_id) WHERE conversion_version_id IS NOT NULL;
 --> statement-breakpoint
@@ -216,6 +217,33 @@ REVOKE ALL ON FUNCTION app.guard_toil_accrual_conversion() FROM PUBLIC, ai_hr_ap
 CREATE TRIGGER toil_accrual_conversion_guard BEFORE INSERT ON public.toil_accrual FOR EACH ROW
   WHEN (NEW.conversion_basis IS NULL AND NEW.policy_id IS NOT NULL)
   EXECUTE FUNCTION app.guard_toil_accrual_conversion();
+--> statement-breakpoint
+-- This version's credits: the version named is one of the credit's own policy that applies on its worked date. And whatever a credit
+-- records of its conversion stays as it was granted.
+CREATE FUNCTION app.guard_toil_accrual_version() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' THEN RAISE EXCEPTION 'The conversion recorded on a credit cannot be changed'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.toil_conversion_version v
+    WHERE v.id = NEW.conversion_version_id AND v.policy_id = NEW.policy_id AND v.tenant_id = NEW.tenant_id
+      AND v.withdrawn_at IS NULL AND (v.valid_from IS NULL OR v.valid_from <= NEW.worked_date)) THEN
+    RAISE EXCEPTION 'A credit must name a version of its own company''s conversion tables that applies on its worked date';
+  END IF;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.guard_toil_accrual_version() FROM PUBLIC, ai_hr_app;
+--> statement-breakpoint
+CREATE TRIGGER toil_accrual_version_guard BEFORE INSERT ON public.toil_accrual FOR EACH ROW
+  WHEN (NEW.conversion_version_id IS NOT NULL)
+  EXECUTE FUNCTION app.guard_toil_accrual_version();
+--> statement-breakpoint
+CREATE TRIGGER toil_accrual_conversion_kept BEFORE UPDATE ON public.toil_accrual FOR EACH ROW
+  WHEN (NEW.conversion_basis IS DISTINCT FROM OLD.conversion_basis
+    OR NEW.conversion_version_id IS DISTINCT FROM OLD.conversion_version_id
+    OR NEW.conversion_from_minutes IS DISTINCT FROM OLD.conversion_from_minutes
+    OR NEW.conversion_minutes IS DISTINCT FROM OLD.conversion_minutes)
+  EXECUTE FUNCTION app.guard_toil_accrual_version();
 --> statement-breakpoint
 -- 0590's body, unchanged except for the rule names of a rest day and a holiday part.
 CREATE OR REPLACE FUNCTION app.guard_attendance_policy_settlement_stage() RETURNS trigger

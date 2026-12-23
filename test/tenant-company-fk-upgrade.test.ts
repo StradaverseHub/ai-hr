@@ -2448,7 +2448,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.guard_toil_conversion_version()',app:false},
    {fn:'app.seed_toil_conversion_version()',app:false},
    {fn:'app.guard_toil_policy_conversion()',app:false},
-   {fn:'app.guard_toil_accrual_conversion()',app:false},
+   {fn:'app.guard_toil_accrual_conversion()',app:false},{fn:'app.guard_toil_accrual_version()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

@@ -15,11 +15,12 @@ import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { LeaveCreditRequestTable, type LeaveCreditDayFacts, type LeaveCreditHrMode } from '../components/leave/leave-credit-request-table';
 import { attendanceClaimWindow } from '../lib/extended-hours';
+import { twoStepRules } from './helpers/credit-rules';
 
 const CATALOGUES = { en, ms, ta, th, vi, zh };
 type Locale = keyof typeof CATALOGUES;
 const LOCALES = Object.keys(CATALOGUES) as Locale[];
-const TIERS = { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 };
+const TIERS = twoStepRules();
 const facts = (kind: LeaveCreditDayFacts['kind'], actualClockIn: string | null, actualClockOut: string | null, over: Partial<LeaveCreditDayFacts> = {}): LeaveCreditDayFacts => ({
   kind, actualClockIn, actualClockOut, attendanceRecordPresent: actualClockIn !== null || actualClockOut !== null, measuredExtendedMinutes: 0, approvedOtPlan: null,
   shiftStart: kind === 'workday' ? '09:00:00' : null, shiftEnd: kind === 'workday' ? '18:00:00' : null, ...over,

@@ -17,6 +17,7 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import { leaveCreditWindowCredit } from '../lib/extended-hours';
 import { extendedHoursPolicyForCompanyTx, setToilPolicy } from '../core/toil';
 import { withTenant } from '../db/client';
+import { twoStepRules } from './helpers/credit-rules';
 import { submitLeaveCreditRequest } from '../core/leave-credit-request';
 import { decideReplacementLeaveRequest, extendedHoursDayForEmployment, leaveCreditOfferForEmployment } from '../core/replacement-request';
 
@@ -38,6 +39,8 @@ const weekdayOf = (isoWeekday: number, nth = 1) => {
 const WORKDAY = weekdayOf(3), OFF_DAY = weekdayOf(6), REST_DAY = weekdayOf(7);
 /** Half from 3 h 20 min, full from 7 h, after a 30 minute break and 10 minutes of grace. */
 const TIERS = { extendedHalfDayMinutes: 200, extendedFullDayMinutes: 420, extendedBreakMinutes: 30, extendedGraceMinutes: 10 };
+/** cc6006e7 stage 2: those two lengths are the company's first conversion tables, with the id the database gave the version. */
+const RULES = { ...twoStepRules(200, 420, 30, 10), versions: [{ ...twoStepRules(200, 420).versions[0], id: expect.any(String) }] };
 
 beforeAll(async () => { await migrateTestDb(); });
 afterAll(async () => { await closeAll(); });
@@ -81,14 +84,14 @@ describe('the figure on the form and the figure banked', () => {
 
     // What the form is handed, and the one function it derives each row with.
     const offer = (await leaveCreditOfferForEmployment(ctx, employmentId))!;
-    expect(offer.tiers).toEqual(TIERS);
-    expect(await withTenant(ctx, (tx) => extendedHoursPolicyForCompanyTx(tx, b.companyId))).toMatchObject(TIERS);
+    expect(offer.tiers).toEqual(RULES);
+    expect(await withTenant(ctx, (tx) => extendedHoursPolicyForCompanyTx(tx, b.companyId))).toMatchObject(RULES);
     const onForm = new Map<string, number>();
     for (const day of worked) {
       const facts = await extendedHoursDayForEmployment(ctx, employmentId, day.workedDate);
       expect(facts.kind).toBe(day.dayType);
       onForm.set(day.workedDate, leaveCreditWindowCredit({
-        ordinaryWorkingDay: facts.kind === 'workday', claimStart: day.claimStart, claimEnd: day.claimEnd,
+        workedDate: day.workedDate, dayType: facts.kind, claimStart: day.claimStart, claimEnd: day.claimEnd,
         shiftEnd: facts.shiftEnd, actualClockOut: facts.actualClockOut, tiers: offer.tiers,
       }).days);
     }

@@ -51,6 +51,13 @@ export function calculateDatedToilCredit(rows:readonly DatedToilCreditInput[],po
 export const datedCreditShortfall=(parts:readonly Pick<DatedToilCredit,'date'|'dayClass'|'countedMinutes'>[],rules:ReplacementCreditRules)=>
  parts.map(part=>creditShortfall(rules,{workedDate:part.date,dayType:DAY_CLASS_TABLE[part.dayClass],countedMinutes:part.countedMinutes}));
 
+/** The rest days and holidays of a roster or automatic credit that earn nothing while another date of the same work does. One
+ * credit settles the whole attendance record, so those hours would be neither credited nor paid. The old proportional calculation
+ * gave every one of them something, so this arises only with the tables: the owner refuses the credit and all of it stays payable.
+ * A normal working day's minutes below its table, and every request or Add, are settled as they were before the tables. */
+export const unsettledRosterDates=<P extends Pick<DatedToilCredit,'rule'|'sourceMinutes'|'days'>>(parts:readonly P[]):P[]=>
+ parts.filter(part=>['tableRestDay','tableHoliday'].includes(part.rule)&&part.sourceMinutes>0&&part.days<=0);
+
 /** Frozen banking/expiry basis, never a caller-supplied grant or current duration capability. */
 export type DatedToilCreditEvidence={v:1;sourceDate:string;calculationId:string;sourceRevision:number;durationDigest:string;
  path:'roster'|'claim';claimWindow?:{start:string;end:string};consumptionOrder:'earliestDateFirst';sourceMinutes:number;countedMinutes:number;days:number;parts:DatedToilCredit[]};

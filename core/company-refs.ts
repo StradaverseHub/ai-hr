@@ -630,7 +630,6 @@ export const COMPANY_CONFIG_DEPENDENTS: readonly CompanyConfigDependent[] = [
   { table: 'roster_assignment', column: 'shift_id', references: 'shift', effect: 'blocks', note: 'A rostered day on our shift.' },
   { table: 'toil_request_member', column: 'policy_id', references: 'toil_policy', effect: 'part', note: 'cc6006e7: the employees ticked as the only ones who may ask for a credit under our policy. ON DELETE CASCADE.' },
   { table: 'toil_conversion_version', column: 'policy_id', references: 'toil_policy', effect: 'part', note: 'cc6006e7: the conversion tables of our policy, by start date. ON DELETE CASCADE.' },
-  { table: 'toil_accrual', column: 'conversion_version_id', references: 'toil_conversion_version', effect: 'blocks', note: 'cc6006e7: a credit read from our conversion tables: leave somebody earned.' },
   { table: 'toil_accrual', column: 'policy_id', references: 'toil_policy', effect: 'blocks', note: 'TOIL accrued under our policy: leave somebody earned.' },
   { table: 'payroll_batch', column: 'payroll_cycle_id', references: 'payroll_cycle', effect: 'blocks', note: 'A payroll run on our cycle. Our own runs refuse as payroll first.' },
   { table: 'payroll_individual_txn', column: 'intended_cycle_id', references: 'payroll_cycle', effect: 'blocks', note: 'A transaction aimed at our cycle.' },
