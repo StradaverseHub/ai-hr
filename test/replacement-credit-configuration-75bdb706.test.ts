@@ -253,7 +253,7 @@ describe('the wording on the screen', () => {
     const { document } = await configurationPage();
     expect(document.querySelector('select[name="onExpiry"] option[value="lapse"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="replacement-credit-section-conversion"] input[name="allowFirstScheduleEligible"]')).not.toBeNull();
-    expect([...document.querySelectorAll('[data-testid^="replacement-credit-section-"] h2')].map((h) => h.querySelector('button > span > span')!.textContent)).toEqual([
+    expect([...document.querySelectorAll('[data-testid^="replacement-credit-section-"] h2')].map((h) => h.querySelector('button > span > span > span')!.textContent)).toEqual([
       '1 · Credit Conversion Rules', '2 · Credit Expiry', '3 · Carry Forward', '4 · Employee Request Permission',
     ]);
     // Closed sections are drawn, so every setting is on the page once, whichever sections are open.

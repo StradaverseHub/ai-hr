@@ -147,9 +147,12 @@ describe('A line manager grants a credit from the roster', () => {
 
 describe('A line manager approves a credit request', () => {
   /** Sent while HR could still accept it, so that what the manager's own approval does is what is measured. */
-  const submit = (employmentId: string, firstScheduleConsent?: boolean) => submitReplacementLeaveRequest(hr, {
-    employmentId, unit: 'day', lines: [{ workedDate: REST_DAY, days: 1 }], today: TODAY, firstScheduleConsent,
-  });
+  const submit = async (employmentId: string, firstScheduleConsent?: boolean) => {
+    await workRestDay(employmentId);
+    return submitReplacementLeaveRequest(hr, {
+      employmentId, unit: 'day', lines: [{ workedDate: REST_DAY, days: 1 }], today: TODAY, firstScheduleConsent,
+    });
+  };
   const approve = (requestId: string) => decideReplacementLeaveRequest(manager, { requestId, decision: 'approved', decidedAt: DECIDED_AT });
 
   it('is refused for a protected employee once the company setting is off', async () => {

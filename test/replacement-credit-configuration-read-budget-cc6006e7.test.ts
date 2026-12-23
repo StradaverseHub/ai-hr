@@ -73,7 +73,7 @@ type Key = 'page' | 'save' | 'inUse' | 'search' | 'saveSelection' | 'viewList' |
 const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
   page: { transactions: 9, statements: 21 },
   save: { transactions: 2, statements: 10 },
-  inUse: { transactions: 1, statements: 20 },
+  inUse: { transactions: 1, statements: 10 },
   search: { transactions: 1, statements: 5 },
   saveSelection: { transactions: 1, statements: 11 },
   viewList: { transactions: 1, statements: 4 },
