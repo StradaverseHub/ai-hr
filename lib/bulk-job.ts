@@ -76,11 +76,19 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  // 87757bca (8630) — a Group structure publication finished updating employees.
  company_organisation_publication:{messages:'companyOrganisationPublication',linkPath:'/admin/organization/organisation-tagging'},
  // 6e7d2d2f (10180) — a Payroll Transaction Submission's transfer into Individual Transaction finished.
- payroll_txn_submission_transfer:{messages:'payrollTxnSubmissionTransfer',linkPath:'/payroll/transaction-submission/review'},
+ payroll_txn_submission_transfer:{messages:'payrollTxnSubmissionTransfer',linkPath:'/payroll/transaction-submission'},
  // 6e7d2d2f (10210) — a large Transaction Submission file finished loading into its draft.
- payroll_txn_submission_import:{messages:'payrollTxnSubmissionImport',linkPath:'/payroll/transaction-submission'},
+ payroll_txn_submission_import:{messages:'payrollTxnSubmissionImport',linkPath:'/payroll/my-transaction-submission'},
+ // 6e7d2d2f (10490) — the check before a transfer finished (only a large one notifies: quietNotice).
+ payroll_txn_submission_check:{messages:'payrollTxnSubmissionCheck',linkPath:'/payroll/transaction-submission'},
  // 0c726f32 (10220) — a Malaysia public holiday load finished: the Holidays page shows what it added, skipped and clashed.
  holiday_pack_load:{messages:'holidayPackLoad',linkPath:'/admin/holidays'},
+ // 94b2edd0 (10440) — the overtime rules switch-over check finished: Schedule › Overtime shows its report.
+ overtime_rules_comparison:{messages:'overtimeRulesComparison',linkPath:'/admin/attendance/schedule'},
+ // cd72cebb (10460) — Auto Pre-Planned Overtime. A nightly run without a refusal is quiet (quietNotice).
+ auto_preplanned_overtime:{messages:'autoPreplannedOvertime',linkPath:'/admin/attendance'},
+ // cd72cebb (10470) — the check before a shift's overtime time windows end.
+ shift_ot_window_comparison:{messages:'shiftWindowComparison',linkPath:'/admin/attendance'},
 };
 export function bulkJobNoticeKeys(kind:string,outcome:string){
  const notice=BULK_JOB_NOTICES[kind];

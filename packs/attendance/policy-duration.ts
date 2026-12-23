@@ -9,6 +9,7 @@ import {partitionAttendancePolicyWork,type AttendancePolicyPart,type PolicyCalen
 import {attendancePolicyClockSecondEvidence,type PolicyClockSecond,type PolicyClockSecondEvidence} from '../../lib/attendance-policy-clocks';
 import {overtimeDate,overtimeUuid} from '../../lib/overtime-pattern-schema';
 import {finalizePolicyOvertimeDuration,type PolicyOvertimeDurationStep} from '../../core/attendance-calc';
+import type {OvertimePatternRange,OvertimeSelectedRange} from '../../lib/overtime-pattern-ranges';
 
 export type PolicyDurationMethod='actual'|'preApproved'|'intersect';
 /** Board 24f1f0c9 — the Overtime Pattern resolved for the source day (the day the work starts, HR question 1) through
@@ -31,8 +32,11 @@ export type PolicyDurationProposalInput={
  method:PolicyDurationMethod;approval:'approved'|'policyAuto'|'pending'|'rejected'|'unknown';
  allocationByClass:Partial<Record<AttendancePolicyDayClass,'earliest'|'latest'>>;
 };
-/** Board 24f1f0c9: a version-2 revision ("rules from pattern"). No Stage 1 owner loads or writes one; Stage 2 will. */
-export type PolicyDurationProposalInputV2=Omit<PolicyDurationProposalInput,'policy'>&{policy:AttendanceGroupPolicyV2};
+/** Board 94b2edd0 — the range table of the pattern that applies to each calendar date, for the dates whose pattern has ranges.
+ * Only a version-2 revision reads it: a version-1 setting still refuses such a pattern when the day is priced. */
+export type PolicyDurationRanges=Partial<Record<string,readonly OvertimePatternRange[]>>;
+/** A version-2 revision ("rules from pattern"): policy-execution-proposal.ts passes the group's own fields and the resolved pattern. */
+export type PolicyDurationProposalInputV2=Omit<PolicyDurationProposalInput,'policy'>&{policy:AttendanceGroupPolicyV2;rangesByDate?:PolicyDurationRanges};
 export type PolicyDurationSelectionStep=
  |{kind:'disabled';before:number;after:0}
  |{kind:'breaks';basis:'actual'|'approvedPlan';before:number;after:number}
@@ -44,7 +48,9 @@ export type PolicyDurationSelectionStep=
 export type PolicyRoundingCountAttribution={kind:'roundingCount';minutes:number;direction:'earliest'|'latest';
  partSequence:number;calendarDate:string;dayClass:AttendancePolicyDayClass;anchor:AttendancePolicyInterval};
 export type PolicyDurationProposal=
- |{status:'unavailable';reason:'workedEvidenceUnavailable'|'eligibleEvidenceUnavailable'|'approvalUnavailable'|'plannedEvidenceUnavailable'|'lateEvidenceUnavailable'|'calendarUnavailable'|'holidayDesignationUnavailable'|'durationLimitExceeded'|'formulaAllocationUnavailable'|'patternRulesUnavailable';date?:string;authority:'proposalOnly'}
+ |{status:'unavailable';reason:'workedEvidenceUnavailable'|'eligibleEvidenceUnavailable'|'approvalUnavailable'|'plannedEvidenceUnavailable'|'lateEvidenceUnavailable'|'calendarUnavailable'|'holidayDesignationUnavailable'|'durationLimitExceeded'|'formulaAllocationUnavailable'|'patternRulesUnavailable'
+   /** 94b2edd0: the minutes lie in no range of the day's pattern, so neither minutes nor money are guessed. */
+   |'rangeNotCovered';date?:string;authority:'proposalOnly'}
  |{status:'calculated';authority:'proposalOnly';intervalBasis:'actual'|'approvedPlan';lateOffsetMinutes:number;selectionSteps:PolicyDurationSelectionStep[];
    parts:(AttendancePolicyPart&{allocatedPayableMinutes:number;allocations:AttendancePolicyInterval[]})[];
    classes:{dayClass:AttendancePolicyDayClass;
@@ -53,6 +59,9 @@ export type PolicyDurationProposal=
      calendarDate?:string;eligibleMinutes:number;payableMinutes:number;
      /** Explicit count with no fabricated clock/date placement; pricing needs a separate bound contract. */
      unplacedPayableMinutes:number;steps:PolicyOvertimeDurationStep[];
+     /** 94b2edd0: present only when the date's pattern has ranges under a version-2 setting and the date has minutes. Payroll
+      * prices this range; it is never chosen again from the rounded minutes. */
+     range?:OvertimeSelectedRange;
      /** Present only for a positive rounding remainder; physical allocations stay unchanged. */
      roundingCountAttribution?:PolicyRoundingCountAttribution}[];payableMinutes:number};
 
@@ -149,8 +158,12 @@ export function deriveAttendancePolicyDurationProposal(input:PolicyDurationPropo
   const indexes=parts.map((part,index)=>({part,index})).filter(row=>row.part.dayClass===dayClass&&row.part.date===date);
   const eligibleMinutes=indexes.reduce((sum,row)=>sum+row.part.minutes,0);
   const plannedLimit=plannedParts?.status==='ready'?plannedParts.parts.filter(part=>part.dayClass===dayClass&&part.date===date).reduce((sum,part)=>sum+part.minutes,0):null;
-  const finalized=finalizePolicyOvertimeDuration({policy:policy.overtime,dayClass,approvedEligibleMinutes:eligibleMinutes,preApprovedLimitMinutes:plannedLimit,periodMinutes:bound});
-  if(finalized.status!=='known')throw Error('Known selected intervals must produce a known duration.');
+  const ranges=rules.source==='pattern'&&'rangesByDate' in input?input.rangesByDate?.[date]:undefined;
+  const finalized=finalizePolicyOvertimeDuration({policy:policy.overtime,dayClass,approvedEligibleMinutes:eligibleMinutes,preApprovedLimitMinutes:plannedLimit,periodMinutes:bound,ranges});
+  if(finalized.status!=='known'){
+   if(finalized.reason==='rangeNotCovered')return {status:'unavailable',authority:'proposalOnly',date,reason:'rangeNotCovered'};
+   throw Error('Known selected intervals must produce a known duration.');
+  }
   const slots=indexes.flatMap(({part,index})=>part.intervals.map(interval=>({index,interval}))).sort((a,b)=>a.interval.from-b.interval.from||a.interval.to-b.interval.to);
   if(direction==='latest')slots.reverse();
   let remaining=finalized.minutes;
@@ -167,6 +180,7 @@ export function deriveAttendancePolicyDurationProposal(input:PolicyDurationPropo
   if(remaining>0&&(!anchor||!finalized.steps.some(step=>step.kind==='rounding'&&step.after>step.before)))
    return refuse('formulaAllocationUnavailable');
   classes.push({dayClass,calendarDate:date,eligibleMinutes,payableMinutes:finalized.minutes,unplacedPayableMinutes:remaining,steps:finalized.steps,
+   ...(finalized.range?{range:finalized.range}:{}),
    ...(remaining>0?{roundingCountAttribution:{kind:'roundingCount' as const,minutes:remaining,direction,
     partSequence:anchor.index,calendarDate:parts[anchor.index].date,dayClass,anchor:{...anchor.interval}}}:{})});
  }

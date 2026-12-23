@@ -1,24 +1,34 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { redrawPageKeepingFrame } from '@/lib/action-navigation';
-import { ATTACHMENT_ACCEPT, SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES, type PayItemEntry } from '@/lib/payroll-txn-submission-model';
+import { inAppHref, redrawPageKeepingFrame } from '@/lib/action-navigation';
+import { formatDmyTime } from '@/lib/date-display';
+import { ATTACHMENT_ACCEPT, PAY_PERIOD_RE, REGULAR_PAYROLL, SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES, type PayItemEntry } from '@/lib/payroll-txn-submission-model';
+import { ActionNavigateForm } from '@/components/action-navigate-form';
 import { inputCls } from '@/components/ui';
 import { Button } from '@/components/ui/button';
-import { submissionAttachmentAction, submissionEditAction, submissionLookupAction, submissionReviewAction, submissionSettingsAction,
+import { createSubmissionAction, submissionAttachmentAction, submissionEditAction, submissionLookupAction, submissionReviewAction,
   type SubmissionActionResult } from './actions';
 
 /**
- * Board 6e7d2d2f — the islands of Payroll › Transaction Submission. They hold no figures of their own: every row is
- * validated and stored by the server (core/payroll-txn-submission.ts), and after each change the page below the app
- * frame is drawn again (redrawPageKeepingFrame) so the table shows what the server saved.
+ * Board 6e7d2d2f — the islands of Payroll > My Payroll Transaction Submission (create, edit, submit) and Payroll >
+ * Transaction Submission (review). They hold no figures of their own: every row is validated and stored by the server
+ * (core/payroll-txn-submission.ts), and after each change the page below the app frame is drawn again
+ * (redrawPageKeepingFrame) so the table shows what the server saved.
  */
 type PayItem = { id: string; code: string; name: string; entry: PayItemEntry };
 type Employee = { employmentId: string; employeeCode: string | null; name: string; employedInPeriod: boolean };
+type PeriodState = 'open' | 'processed' | 'processing' | 'closed';
+export type PeriodChoices = { cycles: { id: string; name: string; state: PeriodState }[]; regular: PeriodState; offersRegular: boolean };
+/** A saved row as its editor opens it. */
+export type EditedLine = { id: string; lineNo: number; employmentId: string; employeeCode: string | null; employeeName: string; componentId: string; txnDate: string;
+  unit: string | null; quantity: string | null; amount: string | null; remarks: string | null };
+const accepts = (state: PeriodState | undefined) => state === 'open' || state === 'processed';
 
-function useRefusal() {
+/** A refusal in words: its code, then the rows' problems and the file's missing columns when it has them. */
+export function useRefusal() {
   const t = useTranslations('payroll.transactionSubmission');
   return (r: SubmissionActionResult | { ok: false; code: string }) => {
     if (r.ok) return null;
@@ -28,10 +38,232 @@ function useRefusal() {
   };
 }
 
-/** The submitter's editor of a draft or returned submission: add a row, import the template, attach files, Submit. */
-export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, lineIds, canRemoveAttachments, attachments, importing = false, importErrors: jobErrors = [] }: {
-  id: string; version: number; companyId: string; payPeriod: string; payItems: PayItem[]; lineIds: string[];
+/** The payroll cycles of a company and month, asked again when either changes. */
+function usePeriodChoices(companyId: string, payPeriod: string, initial: PeriodChoices | null) {
+  const [choices, setChoices] = useState<PeriodChoices | null>(initial);
+  const [loading, start] = useTransition();
+  const shown = useRef(initial ? `${companyId}|${payPeriod}` : '');
+  useEffect(() => {
+    const wanted = `${companyId}|${payPeriod}`;
+    if (shown.current === wanted) return;
+    shown.current = wanted;
+    if (!companyId || !PAY_PERIOD_RE.test(payPeriod)) { setChoices(null); return; }
+    start(async () => {
+      const r = await submissionLookupAction({ kind: 'periods', companyId, payPeriod });
+      if (shown.current === wanted) setChoices(r.ok ? r.periods ?? null : null);
+    });
+  }, [companyId, payPeriod]);
+  return { choices, loading };
+}
+
+/** Payroll cycle, with whether that payroll still takes transactions said below it. */
+function CycleField({ choices, loading, value, onChange }: { choices: PeriodChoices | null; loading: boolean; value: string; onChange: (id: string) => void }) {
+  const t = useTranslations('payroll.transactionSubmission');
+  const options = cycleOptions(choices, t('regularPayroll'));
+  const state = stateOf(choices, value);
+  return (
+    <div className="space-y-1 text-sm">
+      <label className="block space-y-1">
+        <span>{t('payCycle')}</span>
+        {choices && !choices.cycles.length
+          ? <select name="payrollCycleId" className={inputCls} value="" disabled><option value="">{t('regularPayroll')}</option></select>
+          : (
+            <select name="payrollCycleId" className={inputCls} value={options.some((c) => c.id === value) ? value : ''} required disabled={loading || !choices} onChange={(e) => onChange(e.target.value)}>
+              <option value="">{t('choose')}</option>
+              {options.map((c) => <option key={c.id} value={c.id}>{accepts(c.state) ? c.name : `${c.name} (${t(`period.${c.state}` as never)})`}</option>)}
+            </select>
+          )}
+      </label>
+      {state && (accepts(state)
+        ? <p className="text-xs text-muted-foreground" data-period-state={state}>{t('periodAccepts')}</p>
+        : <p role="alert" className="text-xs text-destructive" data-period-state={state}>{t('error.periodClosed')}</p>)}
+    </div>
+  );
+}
+/** What can be chosen: the company's cycles, led by its regular payroll when it has cycles but none for that. */
+const cycleOptions = (choices: PeriodChoices | null, regular = ''): PeriodChoices['cycles'] => (!choices?.cycles.length ? []
+  : [...(choices.offersRegular ? [{ id: REGULAR_PAYROLL, name: regular, state: choices.regular }] : []), ...choices.cycles]);
+const stateOf = (choices: PeriodChoices | null, cycleId: string): PeriodState | undefined =>
+  (choices && !choices.cycles.length ? choices.regular : cycleOptions(choices).find((c) => c.id === cycleId)?.state);
+/** The cycle a form shows: the one picked while it can be chosen, else the only one there is. */
+const cycleShown = (choices: PeriodChoices | null, picked: string): string => {
+  const options = cycleOptions(choices);
+  return options.some((c) => c.id === picked) ? picked : options.length === 1 ? options[0].id : '';
+};
+const canUse = (choices: PeriodChoices | null, cycleId: string) => accepts(stateOf(choices, cycleId));
+
+/** Create submission: one company, payroll month and payroll cycle, and what it is for. Opens the new draft. */
+export function NewSubmissionForm({ companies, payPeriod: firstPeriod, choices: firstChoices }: {
+  companies: { id: string; name: string }[]; payPeriod: string; choices: PeriodChoices | null;
+}) {
+  const t = useTranslations('payroll.transactionSubmission');
+  const [companyId, setCompanyId] = useState(companies[0]?.id ?? '');
+  const [payPeriod, setPayPeriod] = useState(firstPeriod);
+  const [picked, setPicked] = useState('');
+  const { choices, loading } = usePeriodChoices(companyId, payPeriod, firstChoices);
+  const cycleId = cycleShown(choices, picked);
+  return (
+    <ActionNavigateForm action={createSubmissionAction} className="grid gap-3 md:grid-cols-4" data-new-submission>
+      <label className="space-y-1 text-sm">
+        <span>{t('company')}</span>
+        <select name="companyId" className={inputCls} required value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+          {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </label>
+      <label className="space-y-1 text-sm">
+        <span>{t('payMonth')}</span>
+        <input type="month" name="payPeriod" className={inputCls} required value={payPeriod} onChange={(e) => setPayPeriod(e.target.value)} />
+      </label>
+      <CycleField choices={choices} loading={loading} value={cycleId} onChange={setPicked} />
+      <label className="space-y-1 text-sm">
+        <span>{t('descriptionLabel')}</span>
+        <input name="description" className={inputCls} maxLength={500} />
+      </label>
+      <div className="md:col-span-4"><Button type="submit" disabled={loading || !canUse(choices, cycleId)}>{t('createDraft')}</Button></div>
+    </ActionNavigateForm>
+  );
+}
+
+/** The draft's payroll month, cycle and description. Its rows stay as they are and are checked again when it is sent. */
+export function HeaderEditor({ id, version, company, companyId, payPeriod: savedPeriod, cycleId: savedCycle, description: savedDescription, choices: firstChoices, importing }: {
+  id: string; version: number; company: string; companyId: string; payPeriod: string; cycleId: string | null; description: string | null; choices: PeriodChoices | null; importing: boolean;
+}) {
+  const t = useTranslations('payroll.transactionSubmission');
+  const router = useRouter();
+  const refusal = useRefusal();
+  const [pending, start] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+  const [payPeriod, setPayPeriod] = useState(savedPeriod);
+  const [picked, setPicked] = useState(savedCycle ?? REGULAR_PAYROLL);
+  const [description, setDescription] = useState(savedDescription ?? '');
+  const { choices, loading } = usePeriodChoices(companyId, payPeriod, firstChoices);
+  const cycleId = cycleShown(choices, picked);
+  const changed = payPeriod !== savedPeriod || (cycleId || REGULAR_PAYROLL) !== (savedCycle ?? REGULAR_PAYROLL) || description !== (savedDescription ?? '');
+  return (
+    <fieldset className="grid gap-3 md:grid-cols-4" disabled={pending || importing} data-header-editor>
+      <label className="space-y-1 text-sm"><span>{t('company')}</span><input className={inputCls} value={company} readOnly disabled /></label>
+      <label className="space-y-1 text-sm"><span>{t('payMonth')}</span>
+        <input type="month" className={inputCls} required value={payPeriod} onChange={(e) => setPayPeriod(e.target.value)} /></label>
+      <CycleField choices={choices} loading={loading} value={cycleId} onChange={setPicked} />
+      <label className="space-y-1 text-sm"><span>{t('descriptionLabel')}</span>
+        <input className={inputCls} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+      <div className="flex flex-wrap items-center gap-3 md:col-span-4">
+        <Button type="button" variant="outline" disabled={!changed || loading || !canUse(choices, cycleId)} onClick={() => start(async () => {
+          const r = await submissionEditAction({ op: 'header', id, expectedVersion: version, payPeriod, payrollCycleId: cycleId || null, description });
+          const refused = refusal(r);
+          setMessage(refused ?? t('saved'));
+          if (!refused) redrawPageKeepingFrame(router);
+        })}>{t('saveHeader')}</Button>
+        {message && <span role="status" className="text-sm">{message}</span>}
+      </div>
+    </fieldset>
+  );
+}
+
+/** One row: the employee, the Pay Item and what it takes. Adds a row, or saves the one being edited. */
+function RowForm({ id, version, companyId, payPeriod, payItems, line, doneHref, onMessage }: {
+  id: string; version: number; companyId: string; payPeriod: string; payItems: PayItem[]; line: EditedLine | null; doneHref: string; onMessage: (m: string | null) => void;
+}) {
+  const t = useTranslations('payroll.transactionSubmission');
+  const router = useRouter();
+  const refusal = useRefusal();
+  const [pending, start] = useTransition();
+  const [term, setTerm] = useState('');
+  const saved: Employee | null = line ? { employmentId: line.employmentId, employeeCode: line.employeeCode, name: line.employeeName, employedInPeriod: true } : null;
+  const [found, setFound] = useState<Employee[]>(saved ? [saved] : []);
+  const [employee, setEmployee] = useState<Employee | null>(saved);
+  const [componentId, setComponentId] = useState(line ? (payItems.some((p) => p.id === line.componentId) ? line.componentId : '') : payItems[0]?.id ?? '');
+  const [txnDate, setTxnDate] = useState(line?.txnDate ?? `${payPeriod}-01`);
+  const [quantity, setQuantity] = useState(line?.quantity ?? '');
+  const [amount, setAmount] = useState(line?.amount ?? '');
+  const [remarks, setRemarks] = useState(line?.remarks ?? '');
+  const item = payItems.find((p) => p.id === componentId);
+  const search = () => start(async () => {
+    if (term.trim().length < 2) return;
+    const r = await submissionLookupAction({ kind: 'employees', companyId, payPeriod, term });
+    setFound(r.ok ? r.employees ?? [] : []);
+    if (!r.ok) onMessage(t(`error.${r.code}` as never));
+    else if (!r.employees?.length) onMessage(t('noEmployeeFound'));
+  });
+  const save = () => start(async () => {
+    if (!employee) { onMessage(t('problem.employee')); return; }
+    if (!item) { onMessage(t('problem.payItem')); return; }
+    const values = { employmentId: employee.employmentId, componentId, txnDate,
+      unit: item.entry.mode === 'quantity' ? item.entry.unit : item.entry.mode === 'amount' && quantity ? line?.unit ?? 'qty' : null,
+      quantity: item.entry.mode === 'none' ? null : quantity || null, amount: item.entry.mode === 'amount' ? amount || null : null, remarks: remarks || null };
+    const r = line ? await submissionEditAction({ op: 'updateLine', id, expectedVersion: version, lineId: line.id, line: values })
+      : await submissionEditAction({ op: 'addLine', id, expectedVersion: version, line: values });
+    const refused = refusal(r);
+    const dup = r.ok && r.duplicates ? ` ${t('duplicatesFound', { count: r.duplicates })}` : '';
+    onMessage(refused ?? `${t(line ? 'rowSaved' : 'lineAdded')}${dup}`);
+    if (refused) return;
+    if (line) { router.replace(doneHref, { scroll: false }); return; }
+    setQuantity(''); setAmount(''); setRemarks('');
+    redrawPageKeepingFrame(router);
+  });
+  return (
+    <fieldset id="row-editor" className="grid scroll-mt-24 gap-3 rounded-md border border-border p-3 md:grid-cols-3" disabled={pending} data-row-editor={line ? 'edit' : 'add'}>
+      <legend className="px-1 text-sm font-medium">{line ? t('editRowTitle', { row: line.lineNo }) : t('addLine')}</legend>
+      <label className="space-y-1 text-sm md:col-span-3">
+        <span>{t('employee')}</span>
+        <span className="flex gap-2">
+          <input className={inputCls} value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t('employeeSearch')} maxLength={100}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } }} />
+          <Button type="button" variant="outline" onClick={search}>{t('search')}</Button>
+        </span>
+        <span className="block text-xs text-muted-foreground">{t('employeeHelp')}</span>
+        {found.length > 0 && (
+          <select className={inputCls} aria-label={t('employee')} value={employee?.employmentId ?? ''} onChange={(e) => setEmployee(found.find((f) => f.employmentId === e.target.value) ?? null)}>
+            <option value="">{t('choose')}</option>
+            {found.map((f) => <option key={f.employmentId} value={f.employmentId} disabled={!f.employedInPeriod}>
+              {f.employeeCode ?? '—'} · {f.name}{f.employedInPeriod ? '' : ` (${t('problem.employeeNotEmployed')})`}</option>)}
+          </select>
+        )}
+      </label>
+      <label className="space-y-1 text-sm">
+        <span>{t('payItem')}</span>
+        <select className={inputCls} value={componentId} onChange={(e) => setComponentId(e.target.value)}>
+          {!item && <option value="">{t('choose')}</option>}
+          {payItems.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
+        </select>
+      </label>
+      <label className="space-y-1 text-sm">
+        <span>{t('effectiveDate')}</span>
+        <input type="date" className={inputCls} value={txnDate} onChange={(e) => setTxnDate(e.target.value)} />
+      </label>
+      {item && item.entry.mode !== 'none' && (
+        <label className="space-y-1 text-sm">
+          <span>{item.entry.mode === 'quantity' ? t(`unit.${item.entry.unit}` as never) : t('quantityOptional')}</span>
+          <input inputMode="decimal" className={inputCls} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+        </label>
+      )}
+      {item?.entry.mode === 'amount' && (
+        <label className="space-y-1 text-sm">
+          <span>{t('amount')}</span>
+          <input inputMode="decimal" className={inputCls} value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+      )}
+      {item && item.entry.mode !== 'amount' && <p className="text-xs text-muted-foreground md:col-span-3">{t('pricedByPayItem')}</p>}
+      <label className="space-y-1 text-sm md:col-span-2">
+        <span>{t('remarks')}</span>
+        <input className={inputCls} value={remarks} onChange={(e) => setRemarks(e.target.value)} maxLength={500} />
+      </label>
+      <div className="flex items-end gap-2">
+        <Button type="button" onClick={save}>{t(line ? 'saveRow' : 'add')}</Button>
+        {line && <Button type="button" variant="outline" onClick={() => router.replace(doneHref, { scroll: false })}>{t('cancel')}</Button>}
+      </div>
+    </fieldset>
+  );
+}
+
+/** The submitter's editor of a draft or returned submission: add or change a row, import the template, attach files, Submit. */
+export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, hasRows, canRemoveAttachments, attachments, editing = null, viewHref, canSubmit = true, importing = false, importErrors: jobErrors = [] }: {
+  id: string; version: number; companyId: string; payPeriod: string; payItems: PayItem[]; hasRows: boolean;
   canRemoveAttachments: boolean; attachments: { id: string; fileName: string }[];
+  /** The row being changed (?edit=), and the page's address without it. */
+  editing?: EditedLine | null; viewHref: string;
+  /** False when it cannot be sent as it stands (the payroll takes no more, or a Pay Item is no longer permitted). */
+  canSubmit?: boolean;
   /** A background import of a large file is running (the page follows it); its refused rows once it finished. */
   importing?: boolean; importErrors?: { rowNumber: number; employeeCode: string; payItem: string; problems: string[] }[];
 }) {
@@ -40,39 +272,14 @@ export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, 
   const refusal = useRefusal();
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
-  const [term, setTerm] = useState('');
-  const [found, setFound] = useState<Employee[]>([]);
-  const [employee, setEmployee] = useState<Employee | null>(null);
-  const [componentId, setComponentId] = useState(payItems[0]?.id ?? '');
-  const [txnDate, setTxnDate] = useState(`${payPeriod}-01`);
-  const [quantity, setQuantity] = useState('');
-  const [amount, setAmount] = useState('');
-  const [remarks, setRemarks] = useState('');
   const [ownErrors, setImportErrors] = useState<{ rowNumber: number; employeeCode: string; payItem: string; problems: string[] }[] | null>(null);
   const importErrors = ownErrors ?? jobErrors;
-  const item = payItems.find((p) => p.id === componentId);
   const done = (r: SubmissionActionResult, ok?: string) => {
     const refused = refusal(r);
     setMessage(refused ?? ok ?? null);
     if (!refused) redrawPageKeepingFrame(router);
     return !refused;
   };
-
-  const search = () => start(async () => {
-    if (term.trim().length < 2) return;
-    const r = await submissionLookupAction({ kind: 'employees', companyId, payPeriod, term });
-    setFound(r.ok ? r.employees ?? [] : []);
-    if (!r.ok) setMessage(t(`error.${r.code}` as never));
-  });
-  const addLine = () => start(async () => {
-    if (!employee || !item) { setMessage(t('problem.employee')); return; }
-    const r = await submissionEditAction({ op: 'addLine', id, expectedVersion: version, line: {
-      employmentId: employee.employmentId, componentId, txnDate,
-      unit: item.entry.mode === 'quantity' ? item.entry.unit : quantity ? 'qty' : null,
-      quantity: item.entry.mode === 'none' ? null : quantity || null, amount: item.entry.mode === 'amount' ? amount || null : null, remarks: remarks || null } });
-    const dup = r.ok && r.duplicates ? ` ${t('duplicatesFound', { count: r.duplicates })}` : '';
-    if (done(r, `${t('lineAdded')}${dup}`)) { setQuantity(''); setAmount(''); setRemarks(''); }
-  });
   const importFile = (file: File) => start(async () => {
     const { workbookToCsvText } = await import('@/lib/spreadsheet');
     const csvText = await workbookToCsvText(await file.arrayBuffer());
@@ -101,52 +308,7 @@ export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, 
   return (
     <div className="space-y-4" data-submission-editor>
       {message && <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">{message}</p>}
-      <fieldset className="grid gap-3 rounded-md border border-border p-3 md:grid-cols-3" disabled={pending}>
-        <legend className="px-1 text-sm font-medium">{t('addLine')}</legend>
-        <label className="space-y-1 text-sm md:col-span-3">
-          <span>{t('employee')}</span>
-          <span className="flex gap-2">
-            <input className={inputCls} value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t('employeeSearch')} maxLength={100}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } }} />
-            <Button type="button" variant="outline" onClick={search}>{t('search')}</Button>
-          </span>
-          {found.length > 0 && (
-            <select className={inputCls} value={employee?.employmentId ?? ''} onChange={(e) => setEmployee(found.find((f) => f.employmentId === e.target.value) ?? null)}>
-              <option value="">{t('choose')}</option>
-              {found.map((f) => <option key={f.employmentId} value={f.employmentId} disabled={!f.employedInPeriod}>
-                {f.employeeCode ?? '—'} · {f.name}{f.employedInPeriod ? '' : ` (${t('problem.employeeNotEmployed')})`}</option>)}
-            </select>
-          )}
-        </label>
-        <label className="space-y-1 text-sm">
-          <span>{t('payItem')}</span>
-          <select className={inputCls} value={componentId} onChange={(e) => setComponentId(e.target.value)}>
-            {payItems.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-          </select>
-        </label>
-        <label className="space-y-1 text-sm">
-          <span>{t('effectiveDate')}</span>
-          <input type="date" className={inputCls} value={txnDate} onChange={(e) => setTxnDate(e.target.value)} />
-        </label>
-        {item?.entry.mode !== 'none' && (
-          <label className="space-y-1 text-sm">
-            <span>{item?.entry.mode === 'quantity' ? t(`unit.${item.entry.unit}` as never) : t('quantityOptional')}</span>
-            <input inputMode="decimal" className={inputCls} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-          </label>
-        )}
-        {item?.entry.mode === 'amount' && (
-          <label className="space-y-1 text-sm">
-            <span>{t('amount')}</span>
-            <input inputMode="decimal" className={inputCls} value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </label>
-        )}
-        {item && item.entry.mode !== 'amount' && <p className="text-xs text-muted-foreground md:col-span-3">{t('pricedByPayItem')}</p>}
-        <label className="space-y-1 text-sm md:col-span-2">
-          <span>{t('remarks')}</span>
-          <input className={inputCls} value={remarks} onChange={(e) => setRemarks(e.target.value)} maxLength={500} />
-        </label>
-        <div className="flex items-end"><Button type="button" onClick={addLine}>{t('add')}</Button></div>
-      </fieldset>
+      <RowForm key={editing?.id ?? `add-${payPeriod}`} id={id} version={version} companyId={companyId} payPeriod={payPeriod} payItems={payItems} line={editing} doneHref={viewHref} onMessage={setMessage} />
 
       <fieldset className="space-y-2 rounded-md border border-border p-3" disabled={pending || importing}>
         <legend className="px-1 text-sm font-medium">{t('importTitle')}</legend>
@@ -157,7 +319,7 @@ export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, 
             onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ''; }} />
         </div>
         {importErrors.length > 0 && (
-          <div className="space-y-2">
+          <div className="space-y-2" data-import-errors>
             <p className="text-sm">{t('importErrors', { count: importErrors.length })}</p>
             <Button type="button" variant="outline" onClick={downloadErrors}>{t('downloadErrors')}</Button>
             <ul className="max-h-48 overflow-auto text-xs">
@@ -182,10 +344,10 @@ export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, 
       </fieldset>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={pending || importing} onClick={() => start(async () => { done(await submissionEditAction({ op: 'submit', id, expectedVersion: version }), t('submitted')); })}>
+        <Button type="button" disabled={pending || importing || !canSubmit} onClick={() => start(async () => { done(await submissionEditAction({ op: 'submit', id, expectedVersion: version }), t('submitted')); })}>
           {t('submit')}
         </Button>
-        {lineIds.length > 0 && (
+        {hasRows && (
           <Button type="button" variant="outline" disabled={pending || importing}
             onClick={() => start(async () => {
               const checked = [...document.querySelectorAll<HTMLInputElement>('input[data-line-select]:checked')].map((i) => i.value);
@@ -200,8 +362,28 @@ export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, 
   );
 }
 
-/** Withdraw, for the submitter before review starts. */
-export function WithdrawButton({ id, version }: { id: string; version: number }) {
+/** Remove one row of a draft or returned submission. */
+export function RemoveRowButton({ id, version, lineId, lineNo }: { id: string; version: number; lineId: string; lineNo: number }) {
+  const t = useTranslations('payroll.transactionSubmission');
+  const router = useRouter();
+  const refusal = useRefusal();
+  const [pending, start] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+  return (
+    <>
+      <button type="button" className="text-primary hover:underline disabled:opacity-50" disabled={pending} aria-label={t('removeRowLabel', { row: lineNo })}
+        onClick={() => start(async () => {
+          const refused = refusal(await submissionEditAction({ op: 'removeLines', id, expectedVersion: version, lineIds: [lineId] }));
+          setMessage(refused);
+          if (!refused) redrawPageKeepingFrame(router);
+        })}>{t('removeRow')}</button>
+      {message && <span role="status" className="ml-1 text-destructive">{message}</span>}
+    </>
+  );
+}
+
+/** For the submitter: discard a draft, or withdraw what was sent before review starts. Back to the submitter's list. */
+export function WithdrawButton({ id, version, draft }: { id: string; version: number; draft: boolean }) {
   const t = useTranslations('payroll.transactionSubmission');
   const router = useRouter();
   const refusal = useRefusal();
@@ -209,31 +391,31 @@ export function WithdrawButton({ id, version }: { id: string; version: number })
   const [message, setMessage] = useState<string | null>(null);
   return (
     <span className="inline-flex items-center gap-2">
-      <Button type="button" variant="outline" disabled={pending} onClick={() => {
-        if (!window.confirm(t('withdrawConfirm'))) return;
+      <Button type="button" variant="outline" disabled={pending} data-withdraw={draft ? 'draft' : 'sent'} onClick={() => {
+        if (!window.confirm(t(draft ? 'discardConfirm' : 'withdrawConfirm'))) return;
         start(async () => {
           const r = await submissionEditAction({ op: 'withdraw', id, expectedVersion: version });
           const refused = refusal(r);
           setMessage(refused);
-          if (!refused) redrawPageKeepingFrame(router);
+          const next = r.ok ? inAppHref(r.navigate) : null;
+          if (next) router.push(next);
         });
-      }}>{t('withdraw')}</Button>
+      }}>{t(draft ? 'discardDraft' : 'withdraw')}</Button>
       {message && <span role="status" className="text-sm">{message}</span>}
     </span>
   );
 }
 
-/** A reviewer's decisions on one submission. */
-export function ReviewPanel({ id, version, status, canConfirm, canTransfer }: {
-  id: string; version: number; status: string; canConfirm: boolean; canTransfer: boolean;
-}) {
+/** A payroll administrator's decisions on one submission. Confirm only while its payroll takes transactions. One that is with
+ *  its submitter for correction can only be rejected (the submitter may have left). */
+export function ReviewPanel({ id, version, status, periodOpen }: { id: string; version: number; status: string; periodOpen: boolean }) {
   const t = useTranslations('payroll.transactionSubmission');
   const router = useRouter();
   const refusal = useRefusal();
   const [pending, start] = useTransition();
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState<string | null>(null);
-  const act = (op: 'start' | 'return' | 'reject' | 'confirm' | 'transfer', ok: string) => start(async () => {
+  const act = (op: 'start' | 'return' | 'reject' | 'confirm', ok: string) => start(async () => {
     const r = await submissionReviewAction({ op, id, expectedVersion: version, reason: reason || undefined });
     const refused = refusal(r);
     setMessage(refused ?? ok);
@@ -243,142 +425,102 @@ export function ReviewPanel({ id, version, status, canConfirm, canTransfer }: {
     <div className="space-y-3" data-review-panel>
       {message && <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">{message}</p>}
       {(status === 'submitted' || status === 'resubmitted') && <Button type="button" disabled={pending} onClick={() => act('start', t('reviewStarted'))}>{t('startReview')}</Button>}
-      {status === 'in_review' && (
+      {status === 'returned' && <p className="text-sm text-muted-foreground">{t('returnedHint')}</p>}
+      {(status === 'in_review' || status === 'returned') && (
         <div className="space-y-2">
           <label className="block space-y-1 text-sm">
             <span>{t('reason')}</span>
             <textarea className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={3} />
           </label>
           <div className="flex flex-wrap gap-2">
-            {canConfirm && <Button type="button" disabled={pending} onClick={() => act('confirm', t('confirmed'))}>{t('confirm')}</Button>}
-            <Button type="button" variant="outline" disabled={pending || !reason.trim()} onClick={() => act('return', t('returned'))}>{t('return')}</Button>
-            <Button type="button" variant="outline" disabled={pending || !reason.trim()} onClick={() => { if (window.confirm(t('rejectConfirm'))) act('reject', t('rejected')); }}>{t('reject')}</Button>
+            {status === 'in_review' && <>
+              <Button type="button" disabled={pending || !periodOpen} onClick={() => act('confirm', t('confirmed'))}>{t('confirm')}</Button>
+              <Button type="button" variant="outline" disabled={pending || !reason.trim()} onClick={() => act('return', t('returned'))}>{t('return')}</Button>
+            </>}
+            <Button type="button" variant="outline" disabled={pending || !reason.trim()} data-reject onClick={() => { if (window.confirm(t('rejectConfirm'))) act('reject', t('rejected')); }}>{t('reject')}</Button>
           </div>
-          {!canConfirm && <p className="text-xs text-muted-foreground">{t('selfConfirmHint')}</p>}
         </div>
-      )}
-      {(status === 'confirmed' || status === 'partly_transferred') && (
-        canTransfer
-          ? <Button type="button" disabled={pending} onClick={() => { if (window.confirm(t('transferConfirm'))) act('transfer', t('transferStarted')); }}>{t('transfer')}</Button>
-          : <p className="text-sm text-muted-foreground">{t('transferNeedsPayrollAdmin')}</p>
       )}
     </div>
   );
 }
 
-/** Settings: one company's submitters (with Pay Items) and reviewers. */
-export function SettingsEditor({ companyId, payItems, grants, reviewers }: {
-  companyId: string; payItems: { id: string; code: string; name: string }[];
-  grants: { appUserId: string; name: string; employeeCode: string | null; active: boolean; payItemIds: string[] }[];
-  reviewers: { id: string; name: string; employeeCode: string | null }[];
+/** What the check found, as the server read it (SubmissionCheck). */
+type CheckView = { id: string; finished: boolean; checkedBy: string | null; checkedAt: string | null; rows: number; employees: number; total: string; valid: { rows: number; employees: number; total: string };
+  invalid: { rows: number; total: string }; problems: { problem: string; rows: number }[]; same: number };
+
+/** Send to Individual Transaction: every row is checked first and what was found is shown; then a payroll administrator
+ *  transfers all the rows, or knowingly only the valid ones. Nothing transferred yet: it can still be returned. Some rows
+ *  transferred: the rest can be closed with a reason. */
+export function TransferPanel({ id, version, periodOpen, company, payMonth, cycle, check, checkRunning, transferRunning, openRows, transferredRows }: {
+  id: string; version: number; periodOpen: boolean; company: string; payMonth: string; cycle: string | null; check: CheckView | null; checkRunning: boolean; transferRunning: boolean;
+  openRows: number; transferredRows: number;
 }) {
   const t = useTranslations('payroll.transactionSubmission');
   const router = useRouter();
   const refusal = useRefusal();
   const [pending, start] = useTransition();
+  const [reason, setReason] = useState('');
   const [message, setMessage] = useState<string | null>(null);
-  const [term, setTerm] = useState('');
-  const [logins, setLogins] = useState<{ appUserId: string; name: string; employeeCode: string | null }[]>([]);
-  const [picked, setPicked] = useState('');
-  const [items, setItems] = useState<string[]>([]);
-  const done = (r: SubmissionActionResult) => { const refused = refusal(r); setMessage(refused ?? t('saved')); if (!refused) redrawPageKeepingFrame(router); };
-  const search = () => start(async () => {
-    const r = await submissionLookupAction({ kind: 'logins', companyId, term });
-    setLogins(r.ok ? r.logins ?? [] : []);
+  const act = (input: { op: 'check' | 'return' | 'closeRest' } | { op: 'transfer'; checkId: string; validOnly: boolean }, ok: string | null) => start(async () => {
+    const r = await submissionReviewAction({ ...input, id, expectedVersion: version, reason: reason.trim() || undefined });
+    const refused = refusal(r);
+    setMessage(refused ?? ok);
+    if (!refused) { setReason(''); redrawPageKeepingFrame(router); }
   });
-  const toggle = (id: string) => setItems((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const money = (v: string) => Number(v).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const busy = checkRunning || transferRunning;
+  // Every row went through, but the transfer stopped before that was recorded: the next press records it.
+  const unrecorded = !busy && openRows === 0 && transferredRows > 0;
+  const found = !busy && check?.finished ? check : null;
+  const facts = found ? [['company', company], ['payMonth', payMonth], ['payCycle', cycle ?? t('regularPayroll')], ['employees', String(found.employees)], ['rows', String(found.rows)],
+    ['total', money(found.total)]] as const : [];
   return (
-    <div className="space-y-6" data-settings-editor>
+    <div className="space-y-4" data-transfer-panel>
+      <h2 className="text-base font-semibold">{t('sendTitle')}</h2>
       {message && <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">{message}</p>}
-      <fieldset className="space-y-3 rounded-md border border-border p-3" disabled={pending}>
-        <legend className="px-1 text-sm font-medium">{t('settings.pickLogin')}</legend>
-        <span className="flex gap-2">
-          <input className={inputCls} value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t('employeeSearch')} maxLength={100} />
-          <Button type="button" variant="outline" onClick={search}>{t('search')}</Button>
-        </span>
-        {logins.length > 0 && (
-          <select className={inputCls} value={picked} onChange={(e) => {
-            setPicked(e.target.value);
-            setItems(grants.find((g) => g.appUserId === e.target.value)?.payItemIds ?? []);
-          }}>
-            <option value="">{t('choose')}</option>
-            {logins.map((l) => <option key={l.appUserId} value={l.appUserId}>{l.employeeCode ?? '—'} · {l.name}</option>)}
-          </select>
-        )}
-        <div className="grid gap-1 md:grid-cols-2">
-          {payItems.map((p) => (
-            <label key={p.id} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={items.includes(p.id)} onChange={() => toggle(p.id)} /> {p.code} · {p.name}
-            </label>
-          ))}
+      {checkRunning && <p role="status" className="text-sm" data-check-running>{t('checkProgress', { done: check?.rows ?? 0, total: openRows })}</p>}
+      {transferRunning && <p role="status" className="text-sm" data-transfer-running>{t('transferProgress')}</p>}
+      {!busy && !found && <p className="text-sm text-muted-foreground">{t(unrecorded ? 'outcomeMissing' : check ? 'checkUnfinished' : 'checkIntro')}</p>}
+      {found && (
+        <div className="space-y-3" data-check-result>
+          <dl className="grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6" data-check-facts>
+            {facts.map(([key, value]) => <div key={key}><dt className="text-xs text-muted-foreground">{t(key)}</dt><dd className="font-medium tabular-nums">{value}</dd></div>)}
+          </dl>
+          <div role="status" data-check-summary className={`rounded-md border px-3 py-2 text-sm ${found.invalid.rows ? 'border-amber-300' : 'border-border'}`}>
+            <p>{t('checkValid', { count: found.valid.rows, total: money(found.valid.total) })}
+              {found.invalid.rows > 0 && <> {t('checkInvalid', { count: found.invalid.rows, total: money(found.invalid.total) })}</>} {t('checkNothingSent')}</p>
+            {found.problems.length > 0 && <ul className="mt-1 list-disc ps-5" data-check-problems>
+              {found.problems.map((p) => <li key={p.problem}>{t(`transferError.${p.problem}` as never)}: {p.rows}</li>)}
+            </ul>}
+            {found.same > 0 && <p className="mt-1" data-check-same>{t('checkSame', { count: found.same })}</p>}
+          </div>
+          {found.checkedBy && found.checkedAt && <p className="text-xs text-muted-foreground">{t('checkedBy', { name: found.checkedBy, at: formatDmyTime(found.checkedAt) })}</p>}
         </div>
-        {payItems.length === 0 && <p className="text-sm text-muted-foreground">{t('settings.noPayItems')}</p>}
+      )}
+      {!busy && (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" disabled={!picked} onClick={() => start(async () => done(await submissionSettingsAction({ op: 'grant', companyId, appUserId: picked, active: true, componentIds: items })))}>
-            {t('settings.saveSubmitter')}
-          </Button>
-          <Button type="button" variant="outline" disabled={!picked} onClick={() => start(async () => done(await submissionSettingsAction({ op: 'addReviewer', companyId, appUserId: picked })))}>
-            {t('settings.addReviewer')}
-          </Button>
+          {found && found.valid.rows > 0 && (
+            <Button type="button" disabled={pending || !periodOpen} data-transfer={found.invalid.rows ? 'valid' : 'all'} onClick={() => {
+              if (window.confirm(t(found.invalid.rows ? 'transferValidConfirm' : 'transferConfirm', { left: found.invalid.rows }))) act({ op: 'transfer', checkId: found.id, validOnly: found.invalid.rows > 0 }, null);
+            }}>{t(found.invalid.rows ? 'transferValid' : 'transferAll', { count: found.valid.rows })}</Button>
+          )}
+          <Button type="button" variant={found ? 'outline' : undefined} disabled={pending || !(periodOpen || unrecorded)} data-check={unrecorded ? 'record' : 'check'} onClick={() => act({ op: 'check' }, null)}>
+            {t(unrecorded ? 'recordOutcome' : found ? 'checkAgain' : 'checkBefore')}</Button>
         </div>
-      </fieldset>
-      <div className="space-y-2">
-        <h3 className="text-sm font-medium">{t('settings.submitters')}</h3>
-        {grants.length === 0 && <p className="text-sm text-muted-foreground">{t('settings.none')}</p>}
-        <ul className="space-y-1 text-sm">
-          {grants.map((g) => (
-            <li key={g.appUserId} className="flex flex-wrap items-center gap-2">
-              <span>{g.employeeCode ?? '—'} · {g.name} — {g.active ? t('settings.active') : t('settings.inactive')} · {t('settings.payItemCount', { count: g.payItemIds.length })}</span>
-              <Button type="button" size="sm" variant="outline" disabled={pending}
-                onClick={() => start(async () => done(await submissionSettingsAction({ op: 'grant', companyId, appUserId: g.appUserId, active: !g.active, componentIds: g.payItemIds })))}>
-                {g.active ? t('settings.deactivate') : t('settings.activate')}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="space-y-2">
-        <h3 className="text-sm font-medium">{t('settings.reviewers')}</h3>
-        {reviewers.length === 0 && <p className="text-sm text-muted-foreground">{t('settings.none')}</p>}
-        <ul className="space-y-1 text-sm">
-          {reviewers.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-2">
-              <span>{r.employeeCode ?? '—'} · {r.name}</span>
-              <Button type="button" size="sm" variant="outline" disabled={pending}
-                onClick={() => start(async () => done(await submissionSettingsAction({ op: 'removeReviewer', reviewerId: r.id })))}>{t('settings.remove')}</Button>
-            </li>
-          ))}
-        </ul>
-      </div>
+      )}
+      {!busy && !unrecorded && (
+        <div className="space-y-2 border-t border-border pt-3">
+          <label className="block space-y-1 text-sm">
+            <span>{t(transferredRows ? 'closeReason' : 'returnReason')}</span>
+            <textarea className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={2} />
+          </label>
+          {transferredRows > 0
+            ? <Button type="button" variant="outline" disabled={pending || !reason.trim()} data-close-rest onClick={() => {
+                if (window.confirm(t('closeRestConfirm', { count: openRows }))) act({ op: 'closeRest' }, t('restClosedDone')); }}>{t('closeRest', { count: openRows })}</Button>
+            : <Button type="button" variant="outline" disabled={pending || !reason.trim()} data-return onClick={() => act({ op: 'return' }, t('returned'))}>{t('return')}</Button>}
+        </div>
+      )}
     </div>
-  );
-}
-
-/** Settings: the company's optional monthly cut-off day (owner, 19 Dec 2026). Later submissions are accepted, marked Late. */
-export function CutoffEditor({ companyId, cutoffDay }: { companyId: string; cutoffDay: number | null }) {
-  const t = useTranslations('payroll.transactionSubmission');
-  const router = useRouter();
-  const refusal = useRefusal();
-  const [pending, start] = useTransition();
-  const [day, setDay] = useState(cutoffDay == null ? '' : String(cutoffDay));
-  const [message, setMessage] = useState<string | null>(null);
-  return (
-    <fieldset className="space-y-2 rounded-md border border-border p-3" disabled={pending} data-cutoff-editor>
-      <legend className="px-1 text-sm font-medium">{t('settings.cutoffTitle')}</legend>
-      <p className="text-sm text-muted-foreground">{t('settings.cutoffHelp')}</p>
-      {message && <p role="status" className="text-sm">{message}</p>}
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="space-y-1 text-sm">
-          <span>{t('settings.cutoffDay')}</span>
-          <input type="number" min={1} max={31} step={1} inputMode="numeric" className={inputCls} value={day} onChange={(e) => setDay(e.target.value)} />
-        </label>
-        <Button type="button" onClick={() => start(async () => {
-          const r = await submissionSettingsAction({ op: 'cutoff', companyId, cutoffDay: day.trim() === '' ? null : Number(day) });
-          const refused = refusal(r);
-          setMessage(refused ?? t('saved'));
-          if (!refused) redrawPageKeepingFrame(router);
-        })}>{t('settings.saveCutoff')}</Button>
-      </div>
-    </fieldset>
   );
 }

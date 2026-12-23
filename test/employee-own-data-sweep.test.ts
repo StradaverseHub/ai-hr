@@ -70,7 +70,7 @@ import {rewardActivity,rewardApprovalsV42} from '../packs/rewards/team-review';
 import {rewardActivityFilter} from '../packs/rewards/team-review-model';
 import {rewardHistoryUploadCompanies} from '../packs/rewards/person-history-upload';
 import {referralPortal} from '../packs/recruitment/referrals';
-import {listSubmissions,submissionAccess} from '../core/payroll-txn-submission';
+import {listMasterSubmissions,listSubmissions,submissionAccess} from '../core/payroll-txn-submission';
 import {recruitmentOverview} from '../packs/recruitment/data';
 import {rewardDataCentre} from '../packs/rewards/data-check';
 import {rewardMatricesView} from '../packs/rewards/libraries';
@@ -402,6 +402,7 @@ const SCREEN_PROBES:Record<string,Probe>={
  payrollTransactionSubmission:async f=>{
   await probe('payrollTransactionSubmission','submissionAccess',f.foreign,()=>submissionAccess(A.ctx));
   await probe('payrollTransactionSubmission','listSubmissions(mine)',f.foreign,()=>listSubmissions(A.ctx,{scope:'mine',payPeriod:month(),q:'',statuses:null,page:page()}));
+  await probe('payrollTransactionSubmission','listMasterSubmissions',f.foreign,()=>listMasterSubmissions(A.ctx,{payPeriod:month(),q:'',statuses:null,page:page()}));
  },
  recruitment:async f=>{await probe('recruitment','recruitmentOverview',f.foreign,()=>recruitmentOverview(A.ctx,f.scope));},
  rewardsDataCentre:async f=>{await probe('rewardsDataCentre','rewardDataCentre',f.foreign,()=>rewardDataCentre(A.ctx));},

@@ -12,7 +12,8 @@ import {hireEmployee} from '../core/org';
  *   B. the engine really reads the windows (checkIn/checkOut, so it is the REAL path, not a helper call);
  *   C. the ordering the plan is explicit about — the windows decide WHICH minutes count, and the
  *      attendance rule's band rounding still runs AFTER them and still owns rounding;
- *   D. the write path: validation, the no-overlap rule, and the RLS/GRANT reality of a brand-new table.
+ *   D. the write path: validation, the no-overlap rule, which shifts may still be edited (cd72cebb), and the RLS/GRANT
+ *      reality of the table.
  *
  * A shift with NO windows must be byte-identical to before, and that is asserted too — it is the state
  * every one of the 11 production shift rows is in.
@@ -24,7 +25,9 @@ import * as schema from '../db/schema';
 import { checkIn, checkOut } from '../core/attendance';
 import { createAttendanceRule } from '../core/attendance-rule';
 import { otMinutesFromWindows } from '../core/shift-ot-window';
-import { assignDefaultShift, createShift, listShiftOtWindows, replaceShiftOtWindows } from '../core/roster';
+import { assignDefaultShift, createShift, replaceShiftOtWindows } from '../core/roster';
+import { listShiftWindows } from '../core/shift-ot-window-retirement';
+import { seedShiftOtWindows } from './helpers/shift-ot-windows';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base, harnessSnapshot } from './harness';
 import { withTenant, type SessionContext } from '../db/client';
 
@@ -156,13 +159,10 @@ describe('cf21e554 B — the engine derives workday OT from the shift’s own wi
   it('with windows, only the minutes inside them count — including the pre-shift window', async () => {
     const a = adminCtx(b);
     const s = await mb28('WIN1');
-    await replaceShiftOtWindows(a, {
-      shiftId: s.id,
-      windows: [
-        { label: 'Before', startTime: '05:00', endTime: '08:00' },
-        { label: 'Evening', startTime: '17:00', endTime: '23:59' },
-      ],
-    });
+    await seedShiftOtWindows(b.tenantId, s.id, [
+      { label: 'Before', startTime: '05:00', endTime: '08:00' },
+      { label: 'Evening', startTime: '17:00', endTime: '23:59' },
+    ]);
     // 07:00 → 19:00: an hour before the shift + two hours after it. Without the windows the pre-shift
     // hour would earn NOTHING (the rule's applyToEarlyOt is off by default), so this figure could not be
     // produced by the old path — which is what makes it proof the windows ran.
@@ -172,10 +172,7 @@ describe('cf21e554 B — the engine derives workday OT from the shift’s own wi
   it('the window minimum and the adjustment both reach the stored ot_minutes', async () => {
     const a = adminCtx(b);
     const s = await mb28('WIN2');
-    await replaceShiftOtWindows(a, {
-      shiftId: s.id,
-      windows: [{ label: 'Evening', startTime: '17:00', endTime: '23:59', minMinutes: 27, adjustAfterMinutes: 90, adjustDeltaMinutes: -30 }],
-    });
+    await seedShiftOtWindows(b.tenantId, s.id, [{ label: 'Evening', startTime: '17:00', endTime: '23:59', minMinutes: 27, adjustAfterMinutes: 90, adjustDeltaMinutes: -30 }]);
     expect(await day(s.id, '08:00:00', '17:20:00')).toMatchObject({ ot: 0 }); // 20m < the 27m minimum
     expect(await day(s.id, '08:00:00', '18:00:00')).toMatchObject({ ot: 60 }); // 60m, under the threshold
     expect(await day(s.id, '08:00:00', '19:00:00')).toMatchObject({ ot: 90 }); // 120m − 30m adjustment
@@ -199,10 +196,7 @@ describe('cf21e554 B — the engine derives workday OT from the shift’s own wi
       otRows: [{ fromMinutes: 1, toMinutes: 600, ratePattern: 'flat', rate: 1.5, roundingMode: 'down', roundToMinutes: 30 }],
     });
     const s = await mb28('WIN3', { ruleId: rule.id });
-    await replaceShiftOtWindows(a, {
-      shiftId: s.id,
-      windows: [{ label: 'Evening', startTime: '17:00', endTime: '23:59', adjustAfterMinutes: 90, adjustDeltaMinutes: -30 }],
-    });
+    await seedShiftOtWindows(b.tenantId, s.id, [{ label: 'Evening', startTime: '17:00', endTime: '23:59', adjustAfterMinutes: 90, adjustDeltaMinutes: -30 }]);
     // 17:00 → 18:40 = 100 window minutes. The adjustment fires (≥90) ⇒ 70. THEN the band rounds 70 to the
     // nearest 30 ⇒ 60. If the windows had rounded, or had run after the band, the answer would be 90 or 70.
     expect(await day(s.id, '08:00:00', '18:40:00')).toMatchObject({ ot: 60 });
@@ -213,7 +207,7 @@ describe('cf21e554 B — the engine derives workday OT from the shift’s own wi
     // Sunday 2026-07-05 is outside the Mon–Fri pattern ⇒ the rest-day branch, where every worked minute
     // is overtime. The windows must not reach it.
     const s = await mb28('WIN4');
-    await replaceShiftOtWindows(a, { shiftId: s.id, windows: [{ startTime: '17:00', endTime: '23:59' }] });
+    await seedShiftOtWindows(b.tenantId, s.id, [{ startTime: '17:00', endTime: '23:59' }]);
     const empId = await makeEmp();
     await assignDefaultShift(a, { employmentId: empId, shiftId: s.id });
     await checkIn(a, { employmentId: empId, date: '2026-07-05', time: '09:00:00' });
@@ -224,44 +218,52 @@ describe('cf21e554 B — the engine derives workday OT from the shift’s own wi
 
 // ── D. the write path ─────────────────────────────────────────────────────────────────────────────────
 
+// cd72cebb — only a shift that already has windows, without an end date, is edited; so each case starts from stored rows. How the
+// windows end: test/shift-ot-window-retirement-cd72cebb.test.ts.
 describe('cf21e554 D — replaceShiftOtWindows', () => {
-  it('stores the grid in order and replaces it wholesale; an empty array clears it', async () => {
+  const withWindow = async (code: string) => {
+    const s = await mb28(code);
+    await seedShiftOtWindows(b.tenantId, s.id, [{ label: 'Evening', startTime: '17:00', endTime: '23:59' }]);
+    return s;
+  };
+
+  it('stores the grid in order and replaces it wholesale, keeping the identity of a window that stays', async () => {
     const a = adminCtx(b);
-    const s = await mb28('WR1');
+    const s = await withWindow('WR0');
+    const [first] = await listShiftWindows(a, s.id);
     await replaceShiftOtWindows(a, {
       shiftId: s.id,
       windows: [
+        { id: first.id, label: 'Evening', startTime: '17:00', endTime: '22:00', adjustAfterMinutes: 90, adjustDeltaMinutes: -30 },
         { label: 'Before', startTime: '05:00', endTime: '08:00', minMinutes: 27 },
-        { label: 'Evening', startTime: '17:00', endTime: '23:59', adjustAfterMinutes: 90, adjustDeltaMinutes: -30 },
       ],
     });
-    const rows = await listShiftOtWindows(a, s.id);
+    const rows = await listShiftWindows(a, s.id);
     expect(rows.map((r) => [r.sortOrder, r.label, r.startTime, r.endTime])).toEqual([
-      [0, 'Before', '05:00:00', '08:00:00'],
-      [1, 'Evening', '17:00:00', '23:59:00'],
+      [0, 'Evening', '17:00:00', '22:00:00'],
+      [1, 'Before', '05:00:00', '08:00:00'],
     ]);
-    expect(rows[0].minMinutes).toBe(27);
-    expect(rows[1].adjustAfterMinutes).toBe(90);
-    expect(rows[1].adjustDeltaMinutes).toBe(-30);
+    expect(rows[0]).toMatchObject({ id: first.id, adjustAfterMinutes: 90, adjustDeltaMinutes: -30, retiredFrom: null });
+    expect(rows[1].minMinutes).toBe(27);
 
-    await replaceShiftOtWindows(a, { shiftId: s.id, windows: [] });
-    expect(await listShiftOtWindows(a, s.id)).toHaveLength(0);
+    await replaceShiftOtWindows(a, { shiftId: s.id, windows: [{ id: rows[1].id, label: 'Before', startTime: '05:00', endTime: '08:00', minMinutes: 27 }] });
+    expect((await listShiftWindows(a, s.id)).map((r) => [r.id, r.sortOrder, r.label])).toEqual([[rows[1].id, 0, 'Before']]);
   });
 
   it('refuses a window that ends before it starts unless the next-day marker is ticked', async () => {
     const a = adminCtx(b);
-    const s = await mb28('WR2');
+    const s = await withWindow('WR2');
     await expect(
       replaceShiftOtWindows(a, { shiftId: s.id, windows: [{ startTime: '22:00', endTime: '02:00' }] }),
     ).rejects.toThrow(/must start before it ends/i);
     // With the marker it is a legitimate four-hour overnight window.
     await replaceShiftOtWindows(a, { shiftId: s.id, windows: [{ startTime: '22:00', endTime: '02:00', endNextDay: true }] });
-    expect(await listShiftOtWindows(a, s.id)).toHaveLength(1);
+    expect(await listShiftWindows(a, s.id)).toMatchObject([{ startTime: '22:00:00', endTime: '02:00:00', endNextDay: true }]);
   });
 
   it('refuses OVERLAPPING windows — the engine sums them, so an overlap would pay twice', async () => {
     const a = adminCtx(b);
-    const s = await mb28('WR3');
+    const s = await withWindow('WR3');
     await expect(
       replaceShiftOtWindows(a, {
         shiftId: s.id,
@@ -280,12 +282,12 @@ describe('cf21e554 D — replaceShiftOtWindows', () => {
         { startTime: '20:00', endTime: '22:00' },
       ],
     });
-    expect(await listShiftOtWindows(a, s.id)).toHaveLength(2);
+    expect(await listShiftWindows(a, s.id)).toHaveLength(2);
   });
 
   it('refuses a half-set adjustment, and a minimum above the maximum', async () => {
     const a = adminCtx(b);
-    const s = await mb28('WR4');
+    const s = await withWindow('WR4');
     await expect(
       replaceShiftOtWindows(a, { shiftId: s.id, windows: [{ startTime: '17:00', endTime: '20:00', adjustAfterMinutes: 90 }] }),
     ).rejects.toThrow(/both a threshold and an amount/i);
@@ -297,13 +299,44 @@ describe('cf21e554 D — replaceShiftOtWindows', () => {
     ).rejects.toThrow(/minimum must not exceed its maximum/i);
   });
 
+  it('gives a shift without windows none, never removes the last one, and leaves windows with an end date alone', async () => {
+    const a = adminCtx(b);
+    const window = { startTime: '17:00', endTime: '20:00' };
+    const plain = await mb28('WR6');
+    await expect(replaceShiftOtWindows(a, { shiftId: plain.id, windows: [window] })).rejects.toMatchObject({ code: 'noWindows' });
+    expect(await listShiftWindows(a, plain.id)).toEqual([]);
+    const open = await withWindow('WR7');
+    const before = await listShiftWindows(a, open.id);
+    await expect(replaceShiftOtWindows(a, { shiftId: open.id, windows: [] })).rejects.toMatchObject({ code: 'lastWindow' });
+    expect(await listShiftWindows(a, open.id)).toEqual(before);
+    const dated = await mb28('WR8');
+    await seedShiftOtWindows(b.tenantId, dated.id, [{ ...window, retiredFrom: '2026-07-09' }]);
+    await expect(replaceShiftOtWindows(a, { shiftId: dated.id, windows: [{ ...window, endTime: '21:00' }] })).rejects.toMatchObject({ code: 'alreadyEnded' });
+    expect(await listShiftWindows(a, dated.id)).toMatchObject([{ endTime: '20:00:00', retiredFrom: '2026-07-09' }]);
+  });
+
+  it('are read in grid order with their limits', async () => {
+    const s = await mb28('WR1');
+    await seedShiftOtWindows(b.tenantId, s.id, [
+      { label: 'Before', startTime: '05:00', endTime: '08:00', minMinutes: 27 },
+      { label: 'Evening', startTime: '17:00', endTime: '23:59', adjustAfterMinutes: 90, adjustDeltaMinutes: -30 },
+    ]);
+    const rows = await listShiftWindows(adminCtx(b), s.id);
+    expect(rows.map((r) => [r.sortOrder, r.label, r.startTime, r.endTime, r.retiredFrom])).toEqual([
+      [0, 'Before', '05:00:00', '08:00:00', null],
+      [1, 'Evening', '17:00:00', '23:59:00', null],
+    ]);
+    expect(rows[0].minMinutes).toBe(27);
+    expect(rows[1].adjustAfterMinutes).toBe(90);
+    expect(rows[1].adjustDeltaMinutes).toBe(-30);
+  });
+
   it('RLS + GRANT: a non-admin cannot write a window but can read the shared library’s', async () => {
-    // A brand-new table's GRANT is the thing production's ALTER DEFAULT PRIVILEGES hides. This asserts
-    // BOTH halves: the admin write works at all (proving the GRANT reached ai_hr_app) and the employee
-    // write is refused (proving the RLS policy is the tenant-admin one migration 0197 uses for `shift`).
+    // Both halves: the admin write works at all (proving the GRANT reached ai_hr_app) and the
+    // employee write is refused (proving the RLS policy is the tenant-admin one migration 0197 uses for `shift`).
     const a = adminCtx(b);
     const s = await mb28('WR5');
-    await replaceShiftOtWindows(a, { shiftId: s.id, windows: [{ startTime: '17:00', endTime: '20:00' }] });
+    await withTenant(a, (tx) => tx.insert(schema.shiftOtWindow).values({ tenantId: b.tenantId, shiftId: s.id, startTime: '17:00', endTime: '20:00' }));
 
     const [p] = await owner.db
       .insert(schema.person)
@@ -321,6 +354,6 @@ describe('cf21e554 D — replaceShiftOtWindows', () => {
       ),
     ).rejects.toThrow();
     // …but the read is tenant-wide, exactly like `shift` itself (the engine resolves for any employee).
-    expect(await listShiftOtWindows(empCtx, s.id)).toHaveLength(1);
+    expect(await listShiftWindows(empCtx, s.id)).toHaveLength(1);
   });
 });

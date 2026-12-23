@@ -3,12 +3,13 @@
  * shipping catalogues with next-intl's onError collected so a missing key fails here.
  *
  *  - Start date: Full Day or Second Half (PM). End date: Full Day or First Half (AM). Both start as Full Day.
- *  - Shown only for a full-day span over more than one date, each only when the leave type offers that half; never for
- *    Maternity or Emergency Leave. A single-date application keeps its own duration choice.
+ *  - Shown for a full-day leave, each only when the leave type offers that half; never for Maternity or Emergency Leave.
+ *    Greyed out until the end date is later than the start date (revision 3). A single-date application keeps its own
+ *    duration choice.
  *  - What is posted is `startHalf` / `endHalf`, always present, so an edit that hides a choice clears it.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 
@@ -72,6 +73,12 @@ function mountApply(types: LeaveTypeOption[], over: { locale?: Locale; start?: s
 }
 const startChoice = () => screen.queryByRole('radiogroup', { name: 'Start date session' });
 const endChoice = () => screen.queryByRole('radiogroup', { name: 'End date session' });
+/** The one line a reader sees under each date; the other wordings only hold its height. */
+const hints = () => [...document.querySelectorAll('[data-half-day-end] p')].map((p) => {
+  const seen = [...p.querySelectorAll('span')].filter((s) => s.getAttribute('aria-hidden') === 'false' && !s.className.includes('invisible'));
+  expect(seen).toHaveLength(1);
+  return seen[0].textContent;
+});
 const labels = (group: HTMLElement | null) => within(group!).getAllByRole('radio').map((r) => [r.textContent, r.getAttribute('aria-checked')]);
 
 describe('the apply form', () => {
@@ -94,10 +101,10 @@ describe('the apply form', () => {
     const { errors, action, posted, view } = mountApply([ANNUAL]);
     await user.click(within(startChoice()!).getByRole('radio', { name: 'Second Half (PM)' }));
     expect(halfDayEdgeFromForm(posted())).toBe('first');
-    expect(screen.getByText('On leave for the afternoon only; works the morning.')).toBeInTheDocument();
+    expect(hints()).toEqual(['On leave for the afternoon only; works the morning.', 'Whole day on leave.']);
     await user.click(within(endChoice()!).getByRole('radio', { name: 'First Half (AM)' }));
     expect(halfDayEdgeFromForm(posted())).toBe('both');
-    expect(screen.getByText('On leave for the morning only; back for the afternoon.')).toBeInTheDocument();
+    expect(hints()).toEqual(['On leave for the afternoon only; works the morning.', 'On leave for the morning only; back for the afternoon.']);
     await waitFor(() => expect(action).toHaveBeenLastCalledWith(expect.objectContaining({ halfDayEdge: 'both', startDate: START, endDate: END })));
     await waitFor(() => expect(view.container.textContent).toContain('Total: 5 day(s)'));
     const applied = [...view.container.querySelectorAll('details tbody tr')].map((row) => row.lastElementChild!.textContent);
@@ -108,13 +115,14 @@ describe('the apply form', () => {
     expect(errors).toEqual([]);
   });
 
-  it('hides both choices, and posts neither half, when the two dates are the same', async () => {
+  it('greys out both choices, and posts neither half, when the two dates are the same', async () => {
     const user = userEvent.setup();
     const { posted, view } = mountApply([ANNUAL]);
     await user.click(within(startChoice()!).getByRole('radio', { name: 'Second Half (PM)' }));
     fireEvent.change(view.container.querySelector('input[name="endDate"]')!, { target: { value: START } });
-    expect(startChoice()).toBeNull();
-    expect(endChoice()).toBeNull();
+    expect(labels(startChoice())).toEqual([['Full Day', 'true'], ['Second Half (PM)', 'false']]);
+    for (const group of [startChoice(), endChoice()]) for (const r of within(group!).getAllByRole('radio')) expect(r).toBeDisabled();
+    expect(hints()).toEqual(['Needs a later end date.', 'Needs a later end date.']);
     expect([posted().get('startHalf'), posted().get('endHalf')]).toEqual(['', '']);
     // The single-date duration choice is what it was.
     const duration = view.container.querySelector('select[name="durationType"]') as HTMLSelectElement;
@@ -160,6 +168,108 @@ describe('the apply form', () => {
     await user.click(within(screen.getByRole('radiogroup', { name: words.endLabel })).getByRole('radio', { name: words.endAm }));
     expect(halfDayEdgeFromForm(posted())).toBe('both');
     expect(errors).toEqual([]);
+  });
+});
+
+/**
+ * b19e17cd (revision 3) — "remove the bouncy effect when clicking the date input / start session". jsdom has no layout, so
+ * these hold the causes: every part that used to come and go stays on screen while the days are counted again, and a
+ * figure or a consent box that no longer matches the choices is never shown.
+ */
+describe('the form keeps still while the days are counted again', () => {
+  const total = () => screen.getByTestId('leave-total');
+  type Reply = LeavePreview | null | Error;
+  /** Answers only when told to, so the time between a click and its answer can be looked at. */
+  function mountHeld(types: LeaveTypeOption[] = [ANNUAL], over: { start?: string; end?: string; onZero?: (z: boolean) => void } = {}) {
+    const waiting: ((r?: Reply) => void)[] = [];
+    const action = vi.fn((input: PreviewInput) => new Promise<LeavePreview | null>((resolve, reject) => {
+      waiting.push((r = previewOf(input)) => (r instanceof Error ? reject(r) : resolve(r)));
+    }));
+    const view = render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <form>
+          <LeaveDurationFields types={types} ownEmploymentId="emp-1" startDefault={over.start ?? START} endDefault={over.end ?? END}
+            action={action} summaryAction={async () => null} onZeroDaysChange={over.onZero} />
+        </form>
+      </NextIntlClientProvider>,
+    );
+    const answer = async (n: number, r?: Reply) => {
+      await waitFor(() => expect(waiting).toHaveLength(n));
+      await act(async () => waiting[n - 1](r));
+    };
+    const pick = (name: string, value: string) => fireEvent.change(view.container.querySelector(`[name="${name}"]`)!, { target: { value } });
+    const details = () => view.container.querySelector('details');
+    return { view, answer, pick, details };
+  }
+
+  it('keeps the total box and the day list while a half day is counted, and never shows the old total', async () => {
+    const user = userEvent.setup();
+    const { answer, details } = mountHeld();
+    const box = total();
+    expect(box).toHaveTextContent(/^Updating…$/);
+    await answer(1);
+    expect(box).toHaveTextContent('Total: 6 day(s)');
+    expect(box).toHaveAttribute('aria-busy', 'false');
+    const list = details()!;
+
+    await user.click(within(startChoice()!).getByRole('radio', { name: 'Second Half (PM)' }));
+    expect(box).toHaveTextContent(/^Updating…$/);
+    expect(box).toHaveAttribute('aria-busy', 'true');
+    // The same elements, not ones that were removed and drawn again; the rows still say what they were counted for.
+    expect([total(), details()]).toEqual([box, list]);
+    expect(list.querySelector('tbody tr td:last-child')).toHaveTextContent(/^Yes$/);
+    expect(list).not.toHaveTextContent('Total:');
+
+    await answer(2);
+    expect(box).toHaveTextContent('Total: 5.5 day(s)');
+    expect([total(), details()]).toEqual([box, list]);
+    expect(list.querySelector('tbody tr td:last-child')).toHaveTextContent('Yes (0.50) · Second Half (PM)');
+  });
+
+  it('keeps them while a date is counted, and reads a dash when no answer comes', async () => {
+    const { answer, pick, details } = mountHeld();
+    await answer(1);
+    const list = details();
+    pick('endDate', '2027-01-21');
+    expect(total()).toHaveTextContent(/^Updating…$/);
+    expect(details()).toBe(list);
+    await answer(2, new Error('network'));
+    expect(total()).toHaveTextContent(/^—$/);
+    expect(total()).toHaveAttribute('aria-busy', 'false');
+    expect(details()).toBeNull();
+    pick('endDate', END);
+    await answer(3, null);
+    expect(total()).toHaveTextContent(/^—$/);
+  });
+
+  it('drops the day list for another leave type and for dates that make no leave', async () => {
+    const { answer, pick, details } = mountHeld([ANNUAL, WHOLE_DAYS]);
+    await answer(1);
+    pick('leaveTypeId', WHOLE_DAYS.id);
+    expect(details()).toBeNull();
+    await answer(2);
+    expect(details()).not.toBeNull();
+    pick('endDate', '2027-01-01');
+    expect(details()).toBeNull();
+    expect(total()).toHaveTextContent(/^—$/);
+  });
+
+  it('decides on a current answer only: a consent tick and the zero-day block go at once when a date changes', async () => {
+    const onZero = vi.fn();
+    const { view, answer, pick } = mountHeld([ANNUAL], { onZero });
+    await answer(1, { ...previewOf({ startDate: START, endDate: END }), days: 0,
+      overrides: [{ action: 'split_unpaid', consentToken: 'token-1', needsConsent: true, paidDays: 4, unpaidDays: 2 }] } as unknown as LeavePreview);
+    expect(onZero).toHaveBeenLastCalledWith(true);
+    expect(view.container.querySelector('input[name="overrideConsent"]')).not.toBeNull();
+    pick('endDate', '2027-01-21');
+    expect(onZero).toHaveBeenLastCalledWith(false);
+    expect(view.container.querySelector('input[name="overrideConsent"]')).toBeNull();
+  });
+
+  it('has every part in place before any date is chosen', () => {
+    mountHeld([ANNUAL], { start: '', end: '' });
+    expect(total()).toHaveTextContent(/^—$/);
+    expect(hints()).toEqual(['Needs a later end date.', 'Needs a later end date.']);
   });
 });
 

@@ -19,14 +19,20 @@
 import type { DayType } from './attendance';
 import type { ResolvedAttendanceRule, ResolvedOtRow } from './attendance-rule';
 import {ATTENDANCE_POLICY_ROUNDING_STEPS,type AttendanceGroupPolicy,type AttendancePolicyDayClass} from '../lib/attendance-group-policy';
+import {overtimeRangeOf,overtimeRangeRounded,type OvertimePatternRange,type OvertimeSelectedRange} from '../lib/overtime-pattern-ranges';
 
 export type PolicyOvertimeDurationStep={kind:'disabled'|'belowMinimum'|'maximum'|'rounding'|'preApprovedLimit'|'periodLimit';before:number;after:number};
 /** The canonical day owner calls this ONCE per business-day classification after evidenced breaks,
  * late offset and approval-method selection. This is duration arithmetic, never an approval or cash
- * proof. New policies bypass legacy band rounding; central patterns retain separate money rounding. */
+ * proof. New policies bypass legacy band rounding; central patterns retain separate money rounding.
+ *
+ * Board 94b2edd0 (owner, 22 December 2026): `ranges` is the range table of the Overtime Pattern that applies to these minutes,
+ * given only when the setting takes its rules from Overtime Patterns. The order is approved limit, minimum, maximum, range, one
+ * rounding. The minutes left after the limits choose exactly one range, once. A range with its own rounding rounds them and the
+ * general Overtime Rounding is skipped; a range with No Rounding leaves them to the general rounding. */
 export function finalizePolicyOvertimeDuration(input:{policy:AttendanceGroupPolicy['overtime'];dayClass:AttendancePolicyDayClass;
- approvedEligibleMinutes:number|null;preApprovedLimitMinutes:number|null;periodMinutes:number}):
- {status:'known';minutes:number;steps:PolicyOvertimeDurationStep[]}|{status:'unavailable';reason:'durationUnknown'}{
+ approvedEligibleMinutes:number|null;preApprovedLimitMinutes:number|null;periodMinutes:number;ranges?:readonly OvertimePatternRange[]|null}):
+ {status:'known';minutes:number;steps:PolicyOvertimeDurationStep[];range?:OvertimeSelectedRange}|{status:'unavailable';reason:'durationUnknown'|'rangeNotCovered'}{
  const {policy,dayClass,approvedEligibleMinutes:raw,preApprovedLimitMinutes:bound,periodMinutes}=input;
  if(!Number.isSafeInteger(periodMinutes)||periodMinutes<1||periodMinutes>4320)throw Error('Invalid canonical attendance period.');
  const valid=(value:number)=>Number.isSafeInteger(value)&&value>=0&&value<=periodMinutes;
@@ -44,7 +50,14 @@ export function finalizePolicyOvertimeDuration(input:{policy:AttendanceGroupPoli
  if(bound!==null&&minutes>bound)apply('preApprovedLimit',bound);
  if(minutes<day.minimumMinutes){apply('belowMinimum',0);return {status:'known',minutes,steps};}
  if(day.maximumMinutes!==null&&minutes>day.maximumMinutes)apply('maximum',day.maximumMinutes);
- if(mode!=='none'){
+ let range:OvertimeSelectedRange|undefined;
+ if(input.ranges&&minutes>0){
+  const chosen=overtimeRangeOf(input.ranges,minutes);
+  if(!chosen)return {status:'unavailable',reason:'rangeNotCovered'};
+  range={tierId:chosen.tierId,from:chosen.from,to:chosen.to,minutes,roundedBy:chosen.rounding?'range':'calculationRules'};
+  if(chosen.rounding)apply('rounding',overtimeRangeRounded(chosen.rounding,minutes));
+ }
+ if(mode!=='none'&&range?.roundedBy!=='range'){
   const whole=Math.floor(minutes/step!),remainder=minutes%step!;
   const roundUp=mode==='up'&&remainder>0||mode==='nearest'&&2*remainder>=step!;
   const rounded=(whole+(roundUp?1:0))*step!;
@@ -53,7 +66,7 @@ export function finalizePolicyOvertimeDuration(input:{policy:AttendanceGroupPoli
  if(day.maximumMinutes!==null&&minutes>day.maximumMinutes)apply('maximum',day.maximumMinutes);
  if(bound!==null&&minutes>bound)apply('preApprovedLimit',bound);
  if(minutes>periodMinutes)apply('periodLimit',periodMinutes);
- return {status:'known',minutes,steps};
+ return {status:'known',minutes,steps,...(range?{range}:{})};
 }
 
 /** The per-rate overtime buckets stored on the attendance row. OVERTIME ONLY — the "OT 1.0" COLUMN on the

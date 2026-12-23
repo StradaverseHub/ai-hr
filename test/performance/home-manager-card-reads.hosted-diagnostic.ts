@@ -1528,7 +1528,7 @@ it('completes every manager Home card and Today section read without a handled f
     decisions[label]=await withTenant(actor.ctx,async tx=>[...await tx.execute(sql`with ${bundles.accountTaskCallerSql(actor.ctx)}
       select decision_candidate.section,decision_candidate.approver_kind as kind,(select users.index from (values ${sql.join(actors.map(a=>sql`(${a.employmentId}::uuid,${a.index}::int)`),sql`,`)}) users(id,index)
        where users.id=decision_candidate.employment_id) as subject,decided.decision
-      ${leaveService.pendingLeaveDecisionCandidatesSql(tx,actor.ctx,undefined,sql`cast((select task_caller.own_ids from task_caller) as uuid[])`)}
+      ${leaveService.pendingLeaveDecisionCandidatesSql(tx,actor.ctx,undefined,bundles.accountTaskCaller(actor.ctx))}
       where decided.decision in ('defer','error') order by 1,3,2`)],{readOnlySnapshot:true}).catch(error=>errorFact(error));
    }
    print('task-owner-leave-decisions',decisions);

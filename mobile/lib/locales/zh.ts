@@ -564,6 +564,7 @@ const messages: Record<MessageKey, string> = {
   attKindIncomplete: "打卡不完整",
   attKindAbsent: "缺勤",
   attKindOvertime: "加班",
+  attSourceAuto: "自动预排",
   attKindCorrection: "更正",
   attKindClockData: "打卡数据",
   attAskedTimes: "上班 {in} · 下班 {out}",
