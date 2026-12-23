@@ -296,9 +296,11 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
     const userId = await createAppUser(b.tenantId, people[name].personId, 'employee');
     await owner.db.update(s.appUser).set({ onboardedAt: new Date() }).where(eq(s.appUser.id, userId));
     const own = await session(userId);
-    await open(own.page, `${origin}/leave`);
+    // The request is made on My Leave > Replacement Credit Request, no longer on /leave (c507f512).
+    await open(own.page, `${origin}/leave/credit`);
+    await own.page.getByTestId('lch-filter-form').waitFor();
     employees[name] = await own.page.getByRole('button', { name: REQUEST_BUTTON, exact: true }).count();
-    await shot(`07-my-leave-${name.toLowerCase()}`, own.page);
+    await shot(`07-credit-request-${name.toLowerCase()}`, own.page);
     await own.context.close();
   }
   expect(employees, 'the button is there for the one who may ask only').toEqual({ Eddy: 1, Farah: 0 });
