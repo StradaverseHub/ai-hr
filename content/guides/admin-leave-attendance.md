@@ -27,7 +27,7 @@ The Earning Method is Monthly Accrual, Daily Accrual or Yearly Accrual. Monthly 
 
 ## Requests, corrections and replacement credit
 
-Employees apply from [My Leave](/leave). Review the deduction preview, duration and any unpaid portion before submission. Half-day or hourly choices depend on the selected type and rules. Approval, rejection, withdrawal and cancellation are separate states. Cancelling an approved request may require approval and can cover selected dates; use the action offered by that record.
+Employees apply from [Leave Request](/leave). Review the deduction preview, duration and any unpaid portion before submission. Half-day or hourly choices depend on the selected type and rules. Approval, rejection, withdrawal and cancellation are separate states. Cancelling an approved request may require approval and can cover selected dates; use the action offered by that record.
 
 Use [Adjustments](/admin/leave-config/adjustments) for an authorized balance correction with a reason. Do not invent a leave request to correct an opening balance. [Replacement credit](/admin/leave-config/leave-credit) and employees' replacement-leave requests follow their own eligibility and approval rules; working extra hours is not automatically a credited balance.
 

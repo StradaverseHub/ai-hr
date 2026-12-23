@@ -40,6 +40,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { LEAVE_HISTORY_STATUS_BADGE } from '../components/leave/leave-history-cards';
 import { canAdminCancelLeave, LEAVE_STATUS_PILL, LEAVE_STATUS_PILL_DEFAULT } from '../lib/leave-status';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -49,7 +50,6 @@ const recordsPage = read('app/leave/employee-records/page.tsx');
 const recordsExport = read('app/leave/employee-records/export/route.ts');
 const leavePage = read('app/leave/page.tsx');
 const ownHistory = read('components/leave/own-leave-history.tsx');
-const historyPage = read('app/leave/history/page.tsx');
 const leaveActionsSrc = read('app/leave/actions.ts');
 const cancelDialog = read('components/leave/admin-cancel-leave-dialog.tsx');
 
@@ -108,10 +108,14 @@ describe('§1 the Cancel Leave action now lives on Employee Leave Records', () =
 
   it('the status pill palette has ONE definition, shared by both tables', () => {
     // Two screens describing the same records must not disagree about what "approved" looks like.
-    expect(leavePage).toContain('const REQ_STATUS = LEAVE_STATUS_PILL;');
-    expect(leavePage).toContain("from '@/lib/leave-status'");
+    // c507f512: the employee's own list is drawn on /leave itself now, so its badges are compared by value.
+    expect(ownHistory).toContain('<LeaveHistoryCards entries={entries}');
     expect(recordsPage).toContain('LEAVE_STATUS_PILL');
-    for (const s of ['pending', 'approved', 'rejected']) expect(LEAVE_STATUS_PILL[s]).toBeTruthy();
+    for (const s of ['pending', 'approved', 'rejected', 'partial']) {
+      expect(LEAVE_STATUS_PILL[s]).toBeTruthy();
+      expect(LEAVE_HISTORY_STATUS_BADGE[s], s).toBe(LEAVE_STATUS_PILL[s]);
+    }
+    expect(LEAVE_HISTORY_STATUS_BADGE.cancelled).toBe(LEAVE_STATUS_PILL_DEFAULT);
     // `cancelled` deliberately has no colour of its own and falls through to the muted default.
     expect(LEAVE_STATUS_PILL.cancelled).toBeUndefined();
     expect(LEAVE_STATUS_PILL_DEFAULT).toContain('muted');
@@ -223,13 +227,15 @@ describe('§3 the Requests subsection is REMOVED — where each of its six capab
     expect(projection).toContain('scope = authorizedScope(ctx, scope, query)');
     expect(projection).toContain('if (!scope.companyIds.length) return { rows: [], total: 0 }');
     expect(projection).toContain('companyIds: scope.companyIds, employmentIds: scope.selected ? [scope.selected.employmentId] : undefined');
-    // My Leave History remains a subject-only projection: unfiltered rows, tab counts and active rows.
-    const calls = ownHistory.match(/(?:listLeaveRequestsPage|countLeaveRequestsByStatus)\(session, \{[\s\S]*?\n\s*\}\)/g) ?? [];
-    expect(calls).toHaveLength(3);
-    for (const call of calls) {
-      expect(call).toContain('employmentIds:');
-      expect(call).not.toContain('companyIds:');
-    }
+    // The Leave Application History remains a subject-only projection. c507f512: its reads are core/own-leave-screens.ts,
+    // every one narrowed to the viewer's own employments.
+    const ownRead = read('core/own-leave-screens.ts');
+    const listRead = ownRead.slice(ownRead.indexOf('export function ownLeaveRequestList('));
+    expect(listRead).toContain('const filter = { employmentIds, leaveTypeIds:');
+    expect(listRead).toMatch(/listLeaveRequestsKeysetPageTx\(\s*tx, ctx,\s*\{ \.\.\.filter,/);
+    expect(listRead).toContain('countLeaveRequestsByStatusTx(tx, { ...filter,');
+    expect(listRead).toContain('listLeaveRequestsPageTx(tx, ctx, { employmentIds, ids: [q.openId],');
+    expect(listRead).not.toContain('companyIds');
   });
 
   it('2. editing your OWN pending request is the one real loss for an admin', () => {
@@ -239,19 +245,17 @@ describe('§3 the Requests subsection is REMOVED — where each of its six capab
     // and it is now an early return at the top of the page, so an administrator renders none of the
     // self-service surface at all. Employee Leave Records cannot stand in because an admin there is never
     // the subject. Withdraw-and-reapply is the workaround; disclosed in the approved plan.
-    const from = ownHistory.indexOf('const historyEntries');
-    const to = ownHistory.indexOf('const historyTypeOptions',from);
+    const from = ownHistory.indexOf('const entryOf');
+    const to = ownHistory.indexOf('const entries = ',from);
     expect(from).toBeGreaterThan(-1);
     expect(to).toBeGreaterThan(from);
     expect(ownHistory.slice(from,to)).toContain('<EditLeaveDialog');
     expect(leavePage).toContain('if (me == null || admin) {');
-    // 5f2e20fb moved the newest-first ordering into SQL (sort 'start', dir 'desc'), so the JS re-sort it
-    // used to need is gone. `selfHistory` is still the viewer's own rows and still what EditLeaveDialog is
-    // built from, which is the property this case is about.
-    expect(ownHistory).toContain('const selfHistory = historyShown.rows;');
-    // The early return really does precede the dialog it fences off.
-    const guard = historyPage.indexOf('if (!me || isAdmin(session))');
-    const load = historyPage.indexOf('await loadOwnLeaveHistory(');
+    // What EditLeaveDialog is built from is still the viewer's own rows.
+    expect(ownHistory).toContain('const entries = list.rows.map(entryOf);');
+    // The early return really does precede the read it fences off.
+    const guard = leavePage.indexOf('if (me == null || admin) {');
+    const load = leavePage.indexOf('loadOwnLeaveHistory({');
     expect(guard).toBeGreaterThan(-1);
     expect(load).toBeGreaterThan(guard);
     expect(recordsPage.includes('<EditLeaveDialog')).toBe(false);

@@ -18,13 +18,14 @@ vi.mock('next-intl/server', async () => {
     return createTranslator({locale:'en',messages});
   }};
 });
+vi.mock('next/navigation',()=>({useRouter:()=>({push:vi.fn()}),useSearchParams:()=>new URLSearchParams()}));
 vi.mock('../app/leave/actions',()=>({requestLeaveCancellationAction:vi.fn(),editLeaveAction:vi.fn(),cancelOwnLeaveAction:vi.fn()}));
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { decideLeave, decideLeaveCancellation, requestLeave, requestLeaveCancellation } from '../core/leave';
-import { leaveRequestsFor, listLeaveRequests, plannedAbsences, myEmployment, listLeaveTypes } from '../core/read';
-import { loadOwnLeaveHistory } from '../components/leave/own-leave-history';
+import { leaveRequestsFor, listLeaveRequests, plannedAbsences, listLeaveTypes } from '../core/read';
+import { loadOwnLeaveHistory, OwnLeaveHistory } from '../components/leave/own-leave-history';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase } from './harness';
@@ -119,11 +120,12 @@ describe('calendar-counted partial cancellation preserves the actual charged dat
       expect(personal.find(item => item.id === row.id)?.isEmergencyGroup).toBe(false);
     }
     if (offset === 2) {
-      const me=await myEmployment(employee);if(!me)throw Error('Expected the authenticated fixture employment');
       const leaveTypes=await listLeaveTypes(employee);
-      const projected=await loadOwnLeaveHistory({session:employee,me,sp:{hTab:'approved'},locale:'en',leaveTypes,eligibleTypeIds:new Set(leaveTypes.map(type=>type.id))});
+      const data=loadOwnLeaveHistory({session:employee,sp:{hStatus:'approved'},locale:'en'});
+      expect((await data).list.rows.map(row=>row.id).sort()).toEqual(approved.map(row=>row.id).sort());
+      const history=await OwnLeaveHistory({data,session:employee,locale:'en',leaveTypes,eligibleTypeIds:new Set(leaveTypes.map(type=>type.id)),leaveReasons:null,keep:[]});
       const messages=JSON.parse(readFileSync('messages/en.json','utf8')) as AbstractIntlMessages;
-      const html=renderToStaticMarkup(createElement(NextIntlClientProvider,{locale:'en',timeZone:'Asia/Kuala_Lumpur',messages,children:projected.history}));
+      const html=renderToStaticMarkup(createElement(NextIntlClientProvider,{locale:'en',timeZone:'Asia/Kuala_Lumpur',messages,children:history}));
       const actualType=leaveTypes.find(type=>type.id===leaveTypeId);if(!actualType)throw Error('Expected the actual maternity fixture type');
       expect(html).toContain(actualType.name);
       expect(html).not.toContain('Emergency Leave');

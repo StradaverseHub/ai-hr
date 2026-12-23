@@ -486,9 +486,7 @@
     "leaveDataImport": "Import Sejarah Cuti",
     "myLeave": "Cuti Saya",
     "leaveOverview": "Permohonan Cuti",
-    "leaveHistory": "Status Permohonan Cuti",
-    "leaveCreditHistory": "Status Kredit Ganti",
-    "leaveCreditDetails": "Butiran Kredit Ganti",
+    "leaveCreditHistory": "Permohonan Kredit Ganti",
     "leaveDetails": "Butiran Cuti",
     "myTeam": "Pasukan Saya",
     "lifecycle": "Orientasi & IT",
@@ -4277,10 +4275,10 @@
     }
   },
   "leave": {
-    "myAbsenceTitle": "Cuti Saya",
+    "myAbsenceTitle": "Permohonan Cuti",
     "inquiryMovedToTracker": "Butiran Pekerja, Baki Cuti Pekerja dan Rekod Cuti Pekerja kini dibuka dari Penjejak Cuti Pasukan; halaman ini menunjukkan cuti anda sendiri sahaja.",
     "title": "Cuti",
-    "description": "Semak baki cuti anda, mohon cuti, dan jejaki permohonan anda.",
+    "description": "Permohonan cuti anda, statusnya dan kemajuan kelulusan.",
     "chipRequested": "Dimohon",
     "chipApproved": "Diluluskan",
     "chipPending": "Tertangguh",
@@ -4325,7 +4323,6 @@
     "reasonNone": "Tiada sebab",
     "reasonKept": "{reason} (dikekalkan)",
     "submitRequest": "Hantar permohonan",
-    "historyCount": "Sejarah cuti saya ({count})",
     "viewDetails": "Lihat butiran",
     "durationLine": "Tempoh: {cat, select, other {{v} hari}}",
     "details": {
@@ -4877,14 +4874,8 @@
       "upcomingTitle": "Cuti Akan Datang",
       "upcomingEmpty": "Anda tiada cuti akan datang.",
       "daysValue": "{cat, select, other {{v} hari}}",
-      "historyTabsLabel": "Permohonan cuti mengikut status",
       "colLeaveType": "Jenis cuti",
-      "colDates": "Tarikh cuti",
-      "colDays": "Hari",
-      "colApplied": "Dimohon",
       "colStatus": "Status",
-      "colApprover": "Pelulus",
-      "view": "Lihat",
       "reason": "Sebab",
       "submitted": "Dihantar",
       "rejectionReason": "Sebab penolakan",
@@ -4926,10 +4917,37 @@
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
     },
-    "historyHeading": "Status Permohonan Cuti",
+    "historyHeading": "Sejarah Permohonan Cuti",
     "submittingRequest": "Sedang menghantar…",
     "submitUnconfirmed": "Keputusan tidak dapat disahkan. Semak status permohonan sebelum mencuba lagi.",
-    "zeroDaysHint": "Pilihan ini tidak menolak cuti. Pilih tarikh bekerja sebelum menghantar."
+    "zeroDaysHint": "Pilihan ini tidak menolak cuti. Pilih tarikh bekerja sebelum menghantar.",
+    "applications": {
+      "from": "Tarikh Dari",
+      "to": "Tarikh Hingga",
+      "leaveType": "Jenis Cuti",
+      "status": "Status",
+      "all": "Semua",
+      "apply": "Guna tapisan",
+      "clear": "Kosongkan",
+      "sort": "Isih",
+      "latestFirst": "Terkini dahulu",
+      "oldestFirst": "Terawal dahulu",
+      "startDate": "Tarikh Mula",
+      "endDate": "Tarikh Tamat",
+      "duration": "Tempoh",
+      "submitted": "Dihantar",
+      "applicationId": "ID Permohonan",
+      "viewDetails": "Lihat Butiran",
+      "onlyStatus": "Menunjukkan {status} sahaja.",
+      "alsoHave": "Anda juga ada {list}.",
+      "countPending": "{count} tertangguh",
+      "countApproved": "{count} diluluskan",
+      "countRejected": "{count} ditolak",
+      "countCancelled": "{count} dibatalkan",
+      "showAll": "Tunjukkan semua",
+      "datesReversed": "Tarikh Hingga mesti pada atau selepas Tarikh Dari.",
+      "separatedOn": "Diasingkan pada {date}, apabila sebahagian hari dipulangkan"
+    }
   },
   "leaveTracker": {
     "title": "Penjejak Cuti Pasukan",
@@ -22392,7 +22410,7 @@
         "ordinaryDisabled": "[[legalEntity.one]] sumber belum mengaktifkan Kredit Ganti hari biasa."
       }
     },
-    "trigger": "Permohonan Kredit Ganti",
+    "trigger": "Permohonan Kredit",
     "title": "Permohonan Kredit Ganti",
     "description": "Mohon kredit bagi hari rehat, hari cuti atau cuti umum yang anda bekerja, atau bagi jam lanjutan selepas syif anda pada hari bekerja. Tiada kredit diberikan sehingga pengurus anda meluluskannya.",
     "leaveType": "Jenis cuti",
@@ -22516,36 +22534,29 @@
     }
   },
   "leaveCreditHistory": {
-    "title": "Status Kredit Ganti",
-    "description": "Setiap Kredit Ganti yang anda mohon, dan apa yang telah berlaku kepada setiap kredit sejak itu.",
+    "title": "Permohonan Kredit Ganti",
+    "description": "Permohonan kredit ganti anda dan apa yang telah diluluskan.",
     "export": "Eksport",
-    "approvalStatus": "Status Kelulusan",
-    "tabAll": "Semua",
     "filters": {
-      "toggle": "Tapis",
-      "summary": "Status Kredit · Jenis Hari · Tahun · Tarikh",
-      "creditStatus": "Status Kredit",
-      "dayType": "Jenis Hari",
-      "year": "Tahun",
       "from": "Tarikh Bekerja Dari",
-      "to": "Hingga",
+      "to": "Tarikh Bekerja Hingga",
       "all": "Semua",
       "apply": "Guna",
-      "clear": "Kosongkan"
+      "clear": "Kosongkan",
+      "status": "Status",
+      "datesReversed": "Tarikh Bekerja Hingga mesti pada atau selepas Tarikh Bekerja Dari."
     },
     "col": {
       "dateWorked": "Tarikh Bekerja",
       "dayType": "Jenis Hari",
       "extendedHours": "Waktu Lanjutan",
-      "creditDays": "Hari Kredit",
       "expiryDate": "Tarikh Luput",
-      "appliedOn": "Dimohon Pada",
-      "approvalStatus": "Status Kelulusan",
-      "creditStatus": "Status Kredit",
-      "action": "Tindakan"
+      "submittedDate": "Tarikh Dihantar",
+      "approvedDate": "Tarikh Diluluskan",
+      "approvedCredit": "Kredit Diluluskan",
+      "status": "Status"
     },
     "hoursValue": "{from} – {to} · {hours} jam",
-    "daysLeft": "{count, plural, =0 {Luput hari ini} other {# hari lagi}}",
     "view": "Lihat",
     "viewAria": "Lihat permohonan Kredit Ganti bagi {date}",
     "cancel": "Batal",
@@ -22554,9 +22565,8 @@
     "cancelConfirm": "Batalkan permohonan",
     "cancelledToast": "Permohonan Kredit Ganti anda telah dibatalkan.",
     "cancelNotPending": "Hanya permohonan Kredit Ganti yang belum diputuskan boleh dibatalkan. Permohonan ini telah diputuskan atau dibatalkan.",
-    "empty": "Anda belum membuat sebarang permohonan Kredit Ganti.",
+    "empty": "Anda belum mempunyai rekod kredit ganti.",
     "emptyFiltered": "Tiada permohonan Kredit Ganti yang sepadan dengan penapis ini.",
-    "emptyTab": "Tiada permohonan Kredit Ganti dalam tab ini.",
     "drawer": {
       "kicker": "Permohonan Kredit Ganti · Permohonan {ref}",
       "request": "Permohonan",
@@ -22575,17 +22585,14 @@
       "cancelled": "Dibatalkan oleh anda · {date} {time}",
       "cancelledUndated": "Dibatalkan oleh anda",
       "remarks": "Catatan",
-      "creditUsage": "Penggunaan Kredit",
-      "used": "Digunakan",
-      "remaining": "Berbaki",
-      "usedBy": "Digunakan oleh permohonan cuti",
-      "notUsed": "Tiada permohonan cuti yang menggunakan kredit ini.",
-      "usageLine": "{days} · {dates} · {leaveType}",
-      "forfeited": "Dilucutkan: {days}. Kredit telah luput dan diselesaikan pada {date}.",
-      "paidOut": "Dibayar sebagai ganti diambil: {days}. Kredit telah luput dan diselesaikan pada {date}.",
-      "reversed": "Dibatalkan oleh HR pada {date}. Kredit ini tidak boleh digunakan lagi.",
-      "noCredit": "Kredit hanya diwujudkan apabila permohonan diluluskan.",
-      "close": "Tutup"
+      "close": "Tutup",
+      "credit": "Kredit Ganti"
+    },
+    "reversed": "Dibatalkan oleh HR pada {date}. Kredit ini tidak boleh digunakan lagi.",
+    "source": {
+      "hr": "Ditambah oleh HR",
+      "roster": "Jadual Kerja",
+      "attendance": "Kehadiran"
     }
   },
   "leaveDetails": {
@@ -33542,15 +33549,6 @@
     "restoring": "Memulihkan halaman…",
     "failed": "Halaman tidak dapat dimuatkan sepenuhnya. Semak sambungan anda dan cuba lagi.",
     "reload": "Muat semula halaman"
-  },
-  "leaveCreditDetails": {
-    "title": "Butiran Kredit Ganti",
-    "subtitle": "Sejarah kredit ganti anda — kredit diperoleh, digunakan untuk Cuti Gantian dan baki yang masih tersedia.",
-    "empty": "Anda belum mempunyai rekod kredit ganti.",
-    "invalid": "Penapis tidak sah. Halaman ini hanya menunjukkan kredit anda sendiri.",
-    "truncatedHint": "Pilih bilangan baris setiap halaman untuk melihat baki kredit.",
-    "emptyFiltered": "Tiada kredit ganti diperoleh yang sepadan dengan penapis ini.",
-    "emptyPage": "Tiada rekod kredit ganti pada halaman ini. Pilih Sebelumnya atau Pertama."
   },
   "labelExcelRoundTrip": {
     "blank": "Muat turun templat kosong",

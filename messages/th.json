@@ -486,9 +486,7 @@
     "leaveDataImport": "นำเข้าประวัติการลา",
     "myLeave": "การลาของฉัน",
     "leaveOverview": "คำขอลา",
-    "leaveHistory": "สถานะคำขอลา",
-    "leaveCreditHistory": "สถานะเครดิตทดแทน",
-    "leaveCreditDetails": "รายละเอียดเครดิตทดแทน",
+    "leaveCreditHistory": "คำขอเครดิตทดแทน",
     "leaveDetails": "รายละเอียดวันลา",
     "myTeam": "ทีมของฉัน",
     "lifecycle": "ปฐมนิเทศและไอที",
@@ -4277,10 +4275,10 @@
     }
   },
   "leave": {
-    "myAbsenceTitle": "การลาของฉัน",
+    "myAbsenceTitle": "คำขอลา",
     "inquiryMovedToTracker": "รายละเอียดพนักงาน ยอดวันลาของพนักงาน และบันทึกการลาของพนักงาน เปิดจากตัวติดตามการลาของทีมแล้ว หน้านี้แสดงเฉพาะการลาของคุณเอง",
     "title": "การลา",
-    "description": "ตรวจสอบยอดวันลา ยื่นลา และติดตามคำขอของคุณ",
+    "description": "คำขอลาของคุณ สถานะ และความคืบหน้าการอนุมัติ",
     "chipRequested": "ขอแล้ว",
     "chipApproved": "อนุมัติแล้ว",
     "chipPending": "รออนุมัติ",
@@ -4325,7 +4323,6 @@
     "reasonNone": "ไม่ระบุเหตุผล",
     "reasonKept": "{reason} (คงไว้)",
     "submitRequest": "ส่งคำขอ",
-    "historyCount": "ประวัติการลาของฉัน ({count})",
     "viewDetails": "ดูรายละเอียด",
     "durationLine": "ระยะเวลา: {cat, select, other {{v} วัน}}",
     "details": {
@@ -4877,14 +4874,8 @@
       "upcomingTitle": "การลาที่กำลังจะมาถึง",
       "upcomingEmpty": "คุณไม่มีการลาที่กำลังจะมาถึง",
       "daysValue": "{cat, select, other {{v} วัน}}",
-      "historyTabsLabel": "คำขอลาตามสถานะ",
       "colLeaveType": "ประเภทการลา",
-      "colDates": "วันที่ลา",
-      "colDays": "วัน",
-      "colApplied": "วันที่ยื่น",
       "colStatus": "สถานะ",
-      "colApprover": "ผู้อนุมัติ",
-      "view": "ดู",
       "reason": "เหตุผล",
       "submitted": "ยื่นเมื่อ",
       "rejectionReason": "เหตุผลที่ปฏิเสธ",
@@ -4926,10 +4917,37 @@
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
     },
-    "historyHeading": "สถานะคำขอลา",
+    "historyHeading": "ประวัติคำขอลา",
     "submittingRequest": "กำลังส่ง…",
     "submitUnconfirmed": "ไม่สามารถยืนยันผลได้ โปรดตรวจสอบสถานะคำขอก่อนลองอีกครั้ง",
-    "zeroDaysHint": "รายการที่เลือกนี้ไม่หักวันลา โปรดเลือกวันทำงานก่อนส่ง"
+    "zeroDaysHint": "รายการที่เลือกนี้ไม่หักวันลา โปรดเลือกวันทำงานก่อนส่ง",
+    "applications": {
+      "from": "ตั้งแต่วันที่",
+      "to": "ถึงวันที่",
+      "leaveType": "ประเภทการลา",
+      "status": "สถานะ",
+      "all": "ทั้งหมด",
+      "apply": "ใช้ตัวกรอง",
+      "clear": "ล้าง",
+      "sort": "เรียงลำดับ",
+      "latestFirst": "ล่าสุดก่อน",
+      "oldestFirst": "เก่าสุดก่อน",
+      "startDate": "วันที่เริ่ม",
+      "endDate": "วันที่สิ้นสุด",
+      "duration": "ระยะเวลา",
+      "submitted": "วันที่ยื่น",
+      "applicationId": "เลขที่คำขอ",
+      "viewDetails": "ดูรายละเอียด",
+      "onlyStatus": "แสดงเฉพาะ{status}",
+      "alsoHave": "คุณยังมี{list}",
+      "countPending": "รออนุมัติ {count} รายการ",
+      "countApproved": "อนุมัติแล้ว {count} รายการ",
+      "countRejected": "ปฏิเสธแล้ว {count} รายการ",
+      "countCancelled": "ยกเลิกแล้ว {count} รายการ",
+      "showAll": "แสดงทั้งหมด",
+      "datesReversed": "“ถึงวันที่” ต้องไม่อยู่ก่อน “ตั้งแต่วันที่”",
+      "separatedOn": "แยกรายการเมื่อ {date} เมื่อมีการคืนวันลาบางส่วน"
+    }
   },
   "leaveTracker": {
     "title": "ตัวติดตามการลาของทีม",
@@ -22392,7 +22410,7 @@
         "ordinaryDisabled": "[[legalEntity.oneLower]]ต้นทางไม่ได้เปิดใช้เครดิตทดแทนสำหรับวันทำงานปกติ"
       }
     },
-    "trigger": "คำขอเครดิตทดแทน",
+    "trigger": "คำขอเครดิต",
     "title": "คำขอเครดิตทดแทน",
     "description": "ขอเครดิตสำหรับวันหยุดประจำสัปดาห์ วันหยุด หรือวันหยุดนักขัตฤกษ์ที่คุณมาทำงาน หรือสำหรับชั่วโมงที่ทำงานต่อหลังเลิกกะในวันทำงาน จะยังไม่มีการเพิ่มเครดิตจนกว่าผู้จัดการของคุณจะอนุมัติ",
     "leaveType": "ประเภทการลา",
@@ -22516,36 +22534,29 @@
     }
   },
   "leaveCreditHistory": {
-    "title": "สถานะเครดิตทดแทน",
-    "description": "เครดิตทดแทนทุกรายการที่คุณขอ และสิ่งที่เกิดขึ้นกับเครดิตแต่ละรายการนับจากนั้น",
+    "title": "คำขอเครดิตทดแทน",
+    "description": "คำขอเครดิตทดแทนของคุณและรายการที่ได้รับอนุมัติ",
     "export": "ส่งออก",
-    "approvalStatus": "สถานะการอนุมัติ",
-    "tabAll": "ทั้งหมด",
     "filters": {
-      "toggle": "ตัวกรอง",
-      "summary": "สถานะเครดิต · ประเภทวัน · ปี · วันที่",
-      "creditStatus": "สถานะเครดิต",
-      "dayType": "ประเภทวัน",
-      "year": "ปี",
       "from": "วันที่ทำงานตั้งแต่",
-      "to": "ถึง",
+      "to": "วันที่ทำงานถึง",
       "all": "ทั้งหมด",
       "apply": "ใช้",
-      "clear": "ล้าง"
+      "clear": "ล้าง",
+      "status": "สถานะ",
+      "datesReversed": "“วันที่ทำงานถึง” ต้องไม่อยู่ก่อน “วันที่ทำงานตั้งแต่”"
     },
     "col": {
       "dateWorked": "วันที่ทำงาน",
       "dayType": "ประเภทวัน",
       "extendedHours": "ชั่วโมงที่ทำเพิ่ม",
-      "creditDays": "วันเครดิต",
       "expiryDate": "วันหมดอายุ",
-      "appliedOn": "วันที่ยื่น",
-      "approvalStatus": "สถานะการอนุมัติ",
-      "creditStatus": "สถานะเครดิต",
-      "action": "การดำเนินการ"
+      "submittedDate": "วันที่ยื่น",
+      "approvedDate": "วันที่อนุมัติ",
+      "approvedCredit": "เครดิตที่อนุมัติ",
+      "status": "สถานะ"
     },
     "hoursValue": "{from} – {to} · {hours} ชม.",
-    "daysLeft": "{count, plural, =0 {หมดอายุวันนี้} other {เหลืออีก # วัน}}",
     "view": "ดู",
     "viewAria": "ดูคำขอเครดิตทดแทนของวันที่ {date}",
     "cancel": "ยกเลิก",
@@ -22554,9 +22565,8 @@
     "cancelConfirm": "ยกเลิกคำขอ",
     "cancelledToast": "ยกเลิกคำขอเครดิตทดแทนของคุณแล้ว",
     "cancelNotPending": "ยกเลิกได้เฉพาะคำขอเครดิตทดแทนที่รอการอนุมัติเท่านั้น คำขอนี้ได้รับการพิจารณาหรือถูกยกเลิกไปแล้ว",
-    "empty": "คุณยังไม่เคยยื่นคำขอเครดิตทดแทน",
+    "empty": "คุณยังไม่มีประวัติเครดิตทดแทน",
     "emptyFiltered": "ไม่มีคำขอเครดิตทดแทนที่ตรงกับตัวกรองเหล่านี้",
-    "emptyTab": "ไม่มีคำขอเครดิตทดแทนในแท็บนี้",
     "drawer": {
       "kicker": "คำขอเครดิตทดแทน · คำขอ {ref}",
       "request": "คำขอ",
@@ -22575,17 +22585,14 @@
       "cancelled": "คุณยกเลิกแล้ว · {date} {time}",
       "cancelledUndated": "คุณยกเลิกแล้ว",
       "remarks": "หมายเหตุ",
-      "creditUsage": "การใช้เครดิต",
-      "used": "ใช้แล้ว",
-      "remaining": "คงเหลือ",
-      "usedBy": "ใบลาที่ใช้เครดิตนี้",
-      "notUsed": "ยังไม่มีใบลาใดใช้เครดิตนี้",
-      "usageLine": "{days} · {dates} · {leaveType}",
-      "forfeited": "สูญสิทธิ์: {days} เครดิตหมดอายุและได้รับการปิดยอดเมื่อวันที่ {date}",
-      "paidOut": "จ่ายเป็นเงินแทนการลา: {days} เครดิตหมดอายุและได้รับการปิดยอดเมื่อวันที่ {date}",
-      "reversed": "HR ยกเลิกรายการเมื่อวันที่ {date} เครดิตนี้ใช้ไม่ได้อีกต่อไป",
-      "noCredit": "เครดิตจะถูกสร้างขึ้นเมื่อคำขอได้รับการอนุมัติเท่านั้น",
-      "close": "ปิด"
+      "close": "ปิด",
+      "credit": "เครดิตทดแทน"
+    },
+    "reversed": "HR ยกเลิกรายการเมื่อวันที่ {date} เครดิตนี้ใช้ไม่ได้อีกต่อไป",
+    "source": {
+      "hr": "เพิ่มโดย HR",
+      "roster": "ตารางงาน",
+      "attendance": "การลงเวลา"
     }
   },
   "leaveDetails": {
@@ -33542,15 +33549,6 @@
     "restoring": "กำลังกู้คืนหน้า…",
     "failed": "โหลดหน้าไม่ครบถ้วน โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
     "reload": "โหลดหน้าใหม่"
-  },
-  "leaveCreditDetails": {
-    "title": "รายละเอียดเครดิตทดแทน",
-    "subtitle": "ประวัติเครดิตทดแทนของคุณ — เครดิตที่ได้รับ ใช้สำหรับวันลาชดเชย และยอดคงเหลือ",
-    "empty": "คุณยังไม่มีประวัติเครดิตทดแทน",
-    "invalid": "ตัวกรองไม่ถูกต้อง หน้านี้แสดงเฉพาะเครดิตของคุณเอง",
-    "truncatedHint": "เลือกจำนวนแถวต่อหน้าเพื่อดูเครดิตที่เหลือ",
-    "emptyFiltered": "ไม่พบเครดิตทดแทนที่ตรงกับตัวกรองนี้",
-    "emptyPage": "ไม่มีประวัติเครดิตทดแทนในหน้านี้ โปรดเลือกหน้าก่อนหน้าหรือหน้าแรก"
   },
   "labelExcelRoundTrip": {
     "blank": "ดาวน์โหลดเทมเพลตเปล่า",

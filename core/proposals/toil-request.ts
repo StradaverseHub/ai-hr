@@ -36,8 +36,8 @@ export const TOIL_REQUEST_ACTION=OWN_TOIL_REPLACEMENT_ACTION;
 const CONTRACT_VERSION=1 as const;
 /** The existing TOIL review page (app/assistant/toil/page.tsx), the registry's review route. */
 export const TOIL_REVIEW_ROUTE='/assistant/toil' as const;
-/** Edit opens the Leave Credit request dialog on My Leave (app/leave/page.tsx, lib/leave-credit-prefill.ts). */
-export const LEAVE_CREDIT_FORM_ROUTE='/leave' as const;
+/** Edit opens the request form on Replacement Credit Request (app/leave/credit/page.tsx, lib/leave-credit-prefill.ts). */
+export const LEAVE_CREDIT_FORM_ROUTE='/leave/credit' as const;
 /** The selector that says the person's own First Schedule agreement is asked for on the card. Never the agreement. */
 export const FIRST_SCHEDULE_AGREEMENT_SELECTOR='firstScheduleAgreement' as const;
 

@@ -486,9 +486,7 @@
     "leaveDataImport": "Import Leave History",
     "myLeave": "My Leave",
     "leaveOverview": "Leave Request",
-    "leaveHistory": "Leave Request Status",
-    "leaveCreditHistory": "Replacement Credit Status",
-    "leaveCreditDetails": "Replacement Credit Details",
+    "leaveCreditHistory": "Replacement Credit Request",
     "leaveDetails": "Leave Details",
     "myTeam": "My Team",
     "lifecycle": "Onboarding & IT",
@@ -4277,10 +4275,10 @@
     }
   },
   "leave": {
-    "myAbsenceTitle": "My Leave",
+    "myAbsenceTitle": "Leave Request",
     "inquiryMovedToTracker": "Employee Details, Employee Balances and Employee Leave Record now open from Team Leave Tracker; this page shows your own leave only.",
     "title": "Leave",
-    "description": "Check your balance, apply for leave, and track your requests.",
+    "description": "Your leave applications, their status and approval progress.",
     "chipRequested": "Requested",
     "chipApproved": "Approved",
     "chipPending": "Pending",
@@ -4314,7 +4312,7 @@
     "requestsEmpty": "No requests.",
     "requestsEmptyFiltered": "No {status} requests.",
     "requestLeaveToggle": "+ Request leave",
-    "requestLeave": "Request leave",
+    "requestLeave": "Apply for Leave",
     "submittedToast": "Leave request submitted successfully.",
     "fieldEmployee": "Employee",
     "fieldLeaveType": "Leave type",
@@ -4325,7 +4323,6 @@
     "reasonNone": "No reason",
     "reasonKept": "{reason} (kept)",
     "submitRequest": "Submit request",
-    "historyCount": "My leave history ({count})",
     "viewDetails": "View details",
     "durationLine": "Duration: {cat, select, one {{v} day} other {{v} days}}",
     "details": {
@@ -4877,14 +4874,8 @@
       "upcomingTitle": "Upcoming Leave",
       "upcomingEmpty": "You have no upcoming leave.",
       "daysValue": "{cat, select, one {{v} day} other {{v} days}}",
-      "historyTabsLabel": "Leave requests by status",
       "colLeaveType": "Leave type",
-      "colDates": "Leave date",
-      "colDays": "Days",
-      "colApplied": "Applied",
       "colStatus": "Status",
-      "colApprover": "Approver",
-      "view": "View",
       "reason": "Reason",
       "submitted": "Submitted",
       "rejectionReason": "Reason for rejection",
@@ -4926,10 +4917,37 @@
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
     },
-    "historyHeading": "Leave Request Status",
+    "historyHeading": "Leave Application History",
     "submittingRequest": "Submitting…",
     "submitUnconfirmed": "The result could not be confirmed. Check request status before trying again.",
-    "zeroDaysHint": "This selection deducts no leave. Choose a working date before submitting."
+    "zeroDaysHint": "This selection deducts no leave. Choose a working date before submitting.",
+    "applications": {
+      "from": "From Date",
+      "to": "To Date",
+      "leaveType": "Leave Type",
+      "status": "Status",
+      "all": "All",
+      "apply": "Apply filter",
+      "clear": "Clear",
+      "sort": "Sort",
+      "latestFirst": "Latest first",
+      "oldestFirst": "Oldest first",
+      "startDate": "Start Date",
+      "endDate": "End Date",
+      "duration": "Duration",
+      "submitted": "Submitted",
+      "applicationId": "Application ID",
+      "viewDetails": "View Details",
+      "onlyStatus": "Showing {status} only.",
+      "alsoHave": "You also have {list}.",
+      "countPending": "{count} pending",
+      "countApproved": "{count} approved",
+      "countRejected": "{count} rejected",
+      "countCancelled": "{count} cancelled",
+      "showAll": "Show all",
+      "datesReversed": "To Date must be on or after From Date.",
+      "separatedOn": "Separated on {date}, when some days were given back"
+    }
   },
   "leaveTracker": {
     "title": "Team Leave Tracker",
@@ -22392,7 +22410,7 @@
         "ordinaryDisabled": "The source [[legalEntity.oneLower]] has not enabled ordinary-day Replacement Credit."
       }
     },
-    "trigger": "Replacement Credit request",
+    "trigger": "Credit Request",
     "title": "Replacement Credit request",
     "description": "Claim a credit for a rest day, off day or public holiday you worked, or for extended hours after your shift on a working day. Nothing is credited until your manager approves.",
     "leaveType": "Leave type",
@@ -22516,36 +22534,29 @@
     }
   },
   "leaveCreditHistory": {
-    "title": "Replacement Credit Status",
-    "description": "Every Replacement Credit you have requested, and what has happened to each credit since.",
+    "title": "Replacement Credit Request",
+    "description": "Your replacement credit requests and what was approved.",
     "export": "Export",
-    "approvalStatus": "Approval Status",
-    "tabAll": "All",
     "filters": {
-      "toggle": "Filters",
-      "summary": "Credit Status · Day Type · Year · Dates",
-      "creditStatus": "Credit Status",
-      "dayType": "Day Type",
-      "year": "Year",
       "from": "Date Worked From",
-      "to": "To",
+      "to": "Date Worked To",
       "all": "All",
       "apply": "Apply",
-      "clear": "Clear"
+      "clear": "Clear",
+      "status": "Status",
+      "datesReversed": "Date Worked To must be on or after Date Worked From."
     },
     "col": {
       "dateWorked": "Date Worked",
       "dayType": "Day Type",
       "extendedHours": "Extended Hours",
-      "creditDays": "Credit Days",
       "expiryDate": "Expiry Date",
-      "appliedOn": "Applied On",
-      "approvalStatus": "Approval Status",
-      "creditStatus": "Credit Status",
-      "action": "Action"
+      "submittedDate": "Submitted Date",
+      "approvedDate": "Approved Date",
+      "approvedCredit": "Approved Credit",
+      "status": "Status"
     },
     "hoursValue": "{from} – {to} · {hours}h",
-    "daysLeft": "{count, plural, =0 {Expires today} one {# day left} other {# days left}}",
     "view": "View",
     "viewAria": "View the Replacement Credit request for {date}",
     "cancel": "Cancel",
@@ -22554,9 +22565,8 @@
     "cancelConfirm": "Cancel request",
     "cancelledToast": "Your Replacement Credit request has been cancelled.",
     "cancelNotPending": "Only a pending Replacement Credit request can be cancelled. This one has already been decided or cancelled.",
-    "empty": "You have not made any Replacement Credit request yet.",
+    "empty": "You have no replacement credit records yet.",
     "emptyFiltered": "No Replacement Credit request matches these filters.",
-    "emptyTab": "No Replacement Credit request in this tab.",
     "drawer": {
       "kicker": "Replacement Credit request · Request {ref}",
       "request": "Request",
@@ -22575,17 +22585,14 @@
       "cancelled": "Cancelled by you · {date} {time}",
       "cancelledUndated": "Cancelled by you",
       "remarks": "Remarks",
-      "creditUsage": "Credit Usage",
-      "used": "Used",
-      "remaining": "Remaining",
-      "usedBy": "Used by leave applications",
-      "notUsed": "No leave application has used this credit.",
-      "usageLine": "{days} · {dates} · {leaveType}",
-      "forfeited": "Forfeited: {days}. The credit expired and was settled on {date}.",
-      "paidOut": "Paid out instead of taken: {days}. The credit expired and was settled on {date}.",
-      "reversed": "Reversed by HR on {date}. This credit can no longer be used.",
-      "noCredit": "A credit is created only when the request is approved.",
-      "close": "Close"
+      "close": "Close",
+      "credit": "Replacement credit"
+    },
+    "reversed": "Reversed by HR on {date}. This credit can no longer be used.",
+    "source": {
+      "hr": "Added by HR",
+      "roster": "Roster",
+      "attendance": "Attendance"
     }
   },
   "leaveDetails": {
@@ -33542,15 +33549,6 @@
     "restoring": "Restoring the page…",
     "failed": "The page could not load completely. Check your connection and try again.",
     "reload": "Reload page"
-  },
-  "leaveCreditDetails": {
-    "title": "Replacement Credit Details",
-    "subtitle": "Your replacement credit history — credits you earned, how much has been used for Replacement Leave, and what is still available.",
-    "empty": "You have no replacement credit records yet.",
-    "invalid": "The filters are invalid. This page can show only your own credits.",
-    "truncatedHint": "Choose a numbered page size to see the remaining credits.",
-    "emptyFiltered": "No earned replacement credits match these filters.",
-    "emptyPage": "No replacement credit records on this page. Choose Previous or First."
   },
   "labelExcelRoundTrip": {
     "blank": "Download blank template",

@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CalendarClock, CalendarDays, ClipboardList, CalendarRange, History, SlidersHorizontal, UserSearch } from 'lucide-react';
+import { CalendarClock, CalendarDays, ClipboardList, CalendarRange, SlidersHorizontal, UserSearch } from 'lucide-react';
 import { leavePack } from '../packs/leave';
 import { listPacks, modulePackById, packById } from '../packs/registry';
 import * as facade from '../packs/leave/service';
@@ -143,11 +143,11 @@ describe('ADR-0080 rung 6: nav parity with the pre-retrofit sidebar', () => {
     });
   });
 
-  // r389 (bc3e203d) — UPDATED, NOT LOOSENED: the exact set gained Leave Credit History, third, at the address
-  // the old form-plus-list page held. The parent node stays ungated; the new ROW is gated on the `toil` module
-  // in components/sidebar.tsx (test/r299-leave-credit-screens.test.ts pins that mapping), which is a module
+  // c507f512 — UPDATED, NOT LOOSENED: Leave Request Status is on Leave Request and Replacement Credit Details is on
+  // Replacement Credit Request, so the exact set is three. The parent node stays ungated; the credit ROW is gated on
+  // the `toil` module in the sidebar (test/r299-leave-credit-screens.test.ts pins that mapping), which is a module
   // gate, not a role flag — so the "no adminOnly / managerUp" loop still holds for all self-service rows.
-  it('declares the exact approved five self-service destinations under the ungated My Leave flyout', () => {
+  it('declares the exact approved three self-service destinations under the ungated My Leave flyout', () => {
     const self = leavePack.navNodes!.filter(n => n.group === 'main');
     expect(self).toHaveLength(1);
     expect(self[0].labelKey).toBe('myLeave');
@@ -155,11 +155,9 @@ describe('ADR-0080 rung 6: nav parity with the pre-retrofit sidebar', () => {
     expect(self[0].defaultHref, 'parent opens its flyout rather than navigating immediately').toBeUndefined();
     expect(self[0].activeMatch).toBe('children');
     expect(self[0].children.map(c => [c.href,c.labelKey,c.exactHref,c.icon])).toEqual([
-      ['/leave','leaveOverview',true,CalendarDays], ['/leave/history','leaveHistory',true,History],
+      ['/leave','leaveOverview',true,CalendarDays],
       ['/leave/credit','leaveCreditHistory',true,CalendarClock],
-      // 2634fa7a: earned-credit Details follows request Status; labels/routes remain distinct.
-      ['/leave/credit-details','leaveCreditDetails',true,CalendarClock],
-      // r404 (42e55e2b) — core Leave Details stays last, after the two credit destinations.
+      // r404 (42e55e2b) — core Leave Details stays last, after the credit destination.
       ['/leave/details','leaveDetails',true,ClipboardList],
     ]);
     expect(self[0]).not.toHaveProperty('adminOnly');

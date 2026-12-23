@@ -570,7 +570,7 @@ it('seals the separate development route union only with exact route, hidden and
  const rows=nativePreflightRoutePlan().map(row=>({...row,status:200,accountObserved:true,elapsedMs:10,failureCount:0,
   readiness:nativePreflightReadiness(row.witness)}));
  // Each actor's own plan rows: Group HR 77 and Company HR 74 since /control-tower/teams joined both HR pools (AI-native P1-4).
- const primary=[{actorIndex:0,documents:77},{actorIndex:1,documents:74},{actorIndex:2,documents:16},{actorIndex:4,documents:30}]
+ const primary=[{actorIndex:0,documents:77},{actorIndex:1,documents:74},{actorIndex:2,documents:16},{actorIndex:4,documents:28}]
   .map(({actorIndex,documents})=>({actorIndex,admitted:documents,retired:documents,refusals:0,finalBlank:true,pageFailures:0,
    markerDocuments:{busy:0,unavailable:0,alerts:0}}));
  const tiles=[{phase:'baseline',role:'groupHR',open:2,pending:1},{phase:'baseline',role:'companyHR',open:1,pending:1}];
@@ -590,7 +590,7 @@ it('seals the separate development route union only with exact route, hidden and
   expect(seal).toEqual({sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length});
   const actual=JSON.parse(bytes.toString('utf8'));
   expect(actual).toMatchObject({kind:'DEVELOPMENT_RENDERED_ROUTE_UNION_V1',complete:true,releaseEligible:false,protectedNative:false,
-   dynamicNavigationComplete:false,counts:{total:197,urls:96,usable:17,scopedDenials:1,renderedOnly:179},hiddenShell:{count:4,retiredDocuments:8},
+   dynamicNavigationComplete:false,counts:{total:195,urls:94,usable:17,scopedDenials:1,renderedOnly:177},hiddenShell:{count:4,retiredDocuments:8},
    candidateSha:source.sha,controllerSha:source.sha,runId:123,runAttempt:1});
   expect(actual.observations).toEqual(rows);expect(actual.primaryRetirement).toEqual(primary);
   expect(()=>writeDevelopmentRenderedRouteUnion(output,baseline,rows,hidden,primary,tiles)).toThrow(/EEXIST/);

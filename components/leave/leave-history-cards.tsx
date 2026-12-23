@@ -1,16 +1,12 @@
 'use client';
 
 /**
- * Self-service My Leave History — tabs, one row per request, and a slide-out View panel.
+ * The Leave Application History on Leave Request — one row per application, and the slide-out details.
  *
- * r302 (board 6c9802c9) reshaped this island to the approved plan: "My Leave History gets four tabs: Pending,
- * Approved, Rejected and Cancelled. Each row shows the leave type, dates, days, the date applied, the status, the
- * approver, and a View button." The tabs are LINKS (server-filtered through the history read's own statuses
- * filter — no client-side filtering of a capped page), built by the page and handed in; the rows are the tab's
- * records. It was compact cards before (feedback 657962ec); the side-sheet those cards opened is the same one,
- * extended with what the plan asks View to show: reason, date submitted, the approval progress step by step with
- * each approver's name and decision time (current step highlighted), a rejection's reason and a cancellation's
- * who and when.
+ * c507f512: the plan's columns (Leave Type, Start Date, End Date, Duration, Submitted, Application ID, Status, View
+ * Details), with who the application waits for, or who decided it, as a small line under its status. Below `lg` each
+ * row is stacked and every value carries its column's name. Filtering, sorting, counting and paging are the server's
+ * (components/leave/own-leave-history.tsx); nothing is filtered here.
  *
  * DB-free client island: every record arrives as a plain PRE-TRANSLATED entry from the RSC. The action dialogs
  * (EditLeaveDialog / CancelLeaveDialog / CancelDatesDialog) and the LeaveDateOutcome breakdown are RSC-rendered
@@ -20,11 +16,12 @@
  *
  * Substrate: read-only presentation → NO DomainEvent. // substrate: read-only, no event
  */
-import { type ReactNode, useState } from 'react';
-import Link from 'next/link';
-import * as Dialog from '@radix-ui/react-dialog';
+import { type ReactNode, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { X } from 'lucide-react';
+import { Drawer } from '@/components/ui/drawer';
+import { formatDmy } from '@/lib/date-display';
+import { leaveVisual, type LeaveVisualInput } from '@/lib/leave-visual';
 // 4a1abc4a: the paid/unpaid split lines are day figures off the same ledger, so they print like every
 // other day figure rather than however JavaScript happened to stringify the number.
 import { dayPluralCategory, formatDays } from '@/lib/day-format';
@@ -56,26 +53,24 @@ export type LeaveProgressStep = {
   state: 'done' | 'current' | 'upcoming' | 'rejected';
 };
 
-export type LeaveHistoryTabLink = {
-  key: string;
-  label: string;
-  count: number;
-  href: string;
-  active: boolean;
-};
-
 export type LeaveHistoryEntry = {
   id: string;
+  /** What HR and the employee quote: the first eight characters, or an imported application's own reference. */
+  applicationId: string;
   leaveType: string;
+  /** The leave type's configured look, for the round icon beside its name. */
+  typeVisual: LeaveVisualInput;
   /** Emergency-Leave child tag (0106) — pre-translated; null for ordinary requests. */
   groupLabel: string | null;
-  /** ISO yyyy-mm-dd bounds — formatted per locale client-side. */
+  /** ISO yyyy-mm-dd bounds. */
   startDate: string;
   endDate: string;
   days: number;
-  /** r302 — the date the request was submitted, tenant-local ISO yyyy-mm-dd. */
-  /** Null when the submission date is not known (a split made before r299 recorded its lineage). */
+  /** r302 — the date the request was submitted, tenant-local ISO yyyy-mm-dd. Null when it is not known (a split made
+   *  before r299 recorded its lineage). */
   appliedOn: string | null;
+  /** c507f512 — pre-translated; when some of the application's days were given back, this row was made that day. */
+  separatedLine: string | null;
   /** r302 — the employee's own reason, as submitted. */
   reason: string | null;
   /** fef49b9a — the paid/unpaid breakdown, PRE-TRANSLATED and pre-split by lib/leave-split.ts on the
@@ -91,9 +86,9 @@ export type LeaveHistoryEntry = {
   /** Pre-translated status text (incl. "Partially approved"). */
   statusLabel: string;
   /**
-   * r302 — the row's Approver cell, pre-translated: "Waiting for Marcus Manager · Level 2 of 2" on a pending
+   * r302 — the small line under the row's status, pre-translated: "Waiting for Marcus Manager · Level 2 of 2" on a pending
    * request, "Approved by …" / "Rejected by …" on a decided one. Names come from migration 0472's read of the
-   * caller's OWN requests; a role level (HR, Payroll) is named by its label, never by a person. null ⇒ "—".
+   * caller's OWN requests; a role level (HR, Payroll) is named by its label, never by a person. null ⇒ no line.
    */
   approverLine: string | null;
   /**
@@ -105,7 +100,7 @@ export type LeaveHistoryEntry = {
   rejectionReason: string | null;
   /**
    * r302 fix pass (verifier defect 7) — a PER-DATE rejection: each rejected date (ISO yyyy-mm-dd, formatted here
-   * in the viewer's locale like every other date in the history) with its own reason. Replaces the audit string
+   * like every other date in the history) with its own reason. Replaces the audit string
    * of raw ISO dates the event also carries. Absent or null for a whole-request rejection.
    */
   rejectedDates?: { date: string; reason: string | null }[] | null;
@@ -134,49 +129,44 @@ export type LeaveHistoryEntry = {
 
 export function LeaveHistoryCards({
   entries,
+  openEntry = null,
   locale,
-  tabs,
-  emptyLabel,
 }: {
   entries: LeaveHistoryEntry[];
+  /** The application `?request=` names, on this page of the list or not. Always one of the viewer's own. */
+  openEntry?: LeaveHistoryEntry | null;
   locale: string;
-  /** r302 — the Pending / Approved / Rejected / Cancelled tab links, built by the page. Omitted ⇒ no tab bar. */
-  tabs?: LeaveHistoryTabLink[];
-  /** r302 — pre-translated sentence for a tab with no records. */
-  emptyLabel?: string;
 }) {
   const t = useTranslations('leave');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
 
-  if (entries.length === 0 && !tabs) return null;
-
-  const selected = entries.find((e) => e.id === selectedId) ?? null;
-
-  const fmtDate = (iso: string) => {
-    try {
-      return new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', year: 'numeric' }).format(
-        new Date(`${iso}T00:00:00`),
-      );
-    } catch {
-      return iso;
-    }
-  };
-  const range = (e: LeaveHistoryEntry) =>
-    e.startDate === e.endDate ? fmtDate(e.startDate) : `${fmtDate(e.startDate)} – ${fmtDate(e.endDate)}`;
-  const badgeCls = (key: string) => LEAVE_HISTORY_STATUS_BADGE[key] ?? 'bg-muted text-muted-foreground';
-  // 4a1abc4a: the duration is the request's day count — the same figure the Days column and the ledger row
-  // carry — so it prints at 2dp like them. `cat` SELECTS, `v` PRINTS — see dayPluralCategory for why.
-  const durationLine = (e: LeaveHistoryEntry) =>
-    `${t('durationLine', { v: formatDays(e.days), cat: dayPluralCategory(e.days, locale) })}${e.sessionSuffix ? ` · ${e.sessionSuffix}` : ''}`;
-  /** r302 — the row's Days cell: the day figure (and session), without the panel's "Duration:" prefix. */
-  const daysCell = (e: LeaveHistoryEntry) =>
-    `${t('myLeave.daysValue', { v: formatDays(e.days), cat: dayPluralCategory(e.days, locale) })}${e.sessionSuffix ? ` · ${e.sessionSuffix}` : ''}`;
-
-  const openDetails = (id: string) => {
-    setSelectedId(id);
+  // A link to one application opens its details; closing them takes the name out of the address, so a reload or a
+  // later save does not open them again.
+  const requested = useSearchParams()?.get('request')?.toLowerCase() ?? null;
+  const openId = openEntry && openEntry.id === requested ? openEntry.id : null;
+  useEffect(() => {
+    if (!openId) return;
+    setSelectedId(openId);
     setOpen(true);
+  }, [openId]);
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next || !openId) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('request');
+    window.history.replaceState(null, '', url);
   };
+
+  const selected = entries.find((e) => e.id === selectedId) ?? (openEntry?.id === selectedId ? openEntry : null);
+
+  const badgeCls = (key: string) => LEAVE_HISTORY_STATUS_BADGE[key] ?? 'bg-muted text-muted-foreground';
+  const range = (e: LeaveHistoryEntry) =>
+    e.startDate === e.endDate ? formatDmy(e.startDate) : `${formatDmy(e.startDate)} – ${formatDmy(e.endDate)}`;
+  // 4a1abc4a: the duration is the request's day count — the same figure the ledger row carries — so it prints
+  // at 2dp like it. `cat` SELECTS, `v` PRINTS — see dayPluralCategory for why.
+  const duration = (e: LeaveHistoryEntry, key: 'durationLine' | 'myLeave.daysValue') =>
+    `${t(key, { v: formatDays(e.days), cat: dayPluralCategory(e.days, locale) })}${e.sessionSuffix ? ` · ${e.sessionSuffix}` : ''}`;
 
   /** One labelled row of the detail view. */
   const field = (label: string, value: ReactNode) => (
@@ -186,10 +176,18 @@ export function LeaveHistoryCards({
     </div>
   );
 
-  /** A header cell that doubles as the mobile label of the value beside it. */
+  /** A header cell that doubles as the narrow layout's label of the value beside it. */
   const cellLabel = (label: string) => (
-    <span className="mr-2 text-xs font-medium text-muted-foreground md:hidden">{label}</span>
+    <span className="mr-2 text-xs font-medium text-muted-foreground lg:hidden">{label}</span>
   );
+  const typeIcon = (visual: LeaveVisualInput) => {
+    const { Icon, chipClass } = leaveVisual(visual);
+    return (
+      <span aria-hidden className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full ${chipClass || 'bg-muted text-foreground'}`}>
+        <Icon className="size-4" />
+      </span>
+    );
+  };
 
   const splitLine = (rows: NonNullable<LeaveHistoryEntry['splitRows']>) =>
     rows.map((row, i) => (
@@ -201,90 +199,76 @@ export function LeaveHistoryCards({
       </span>
     ));
 
+  const COLUMNS = ['leaveType', 'startDate', 'endDate', 'duration', 'submitted', 'applicationId', 'status'] as const;
+  const cell = 'block py-0.5 lg:table-cell lg:py-2.5 lg:pr-3 lg:align-top';
+
   return (
     <>
-      {/* ── Tabs (links; the page filters by status on the server) ─────────────────────────────────── */}
-      {tabs && (
-        <nav aria-label={t('myLeave.historyTabsLabel')} className="flex flex-wrap gap-1.5">
-          {tabs.map((tab) => (
-            <Link
-              key={tab.key}
-              href={tab.href}
-              aria-current={tab.active ? 'page' : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors ${
-                tab.active
-                  ? 'border-primary/40 bg-primary/10 font-semibold text-foreground'
-                  : 'border-border text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {tab.label}
-              <span className="rounded-full bg-muted px-1.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
-                {tab.count}
-              </span>
-            </Link>
-          ))}
-        </nav>
-      )}
-
-      {/* ── Card list: one row per request (essentials only — no actions, no document link, no outcomes) ── */}
-      {entries.length === 0 ? (
-        emptyLabel ? <p className="mt-3 text-sm text-muted-foreground">{emptyLabel}</p> : null
-      ) : (
-        <div className="mt-3 overflow-x-auto">
+      {entries.length > 0 && (
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
-            <thead className="hidden md:table-header-group">
+            <thead className="hidden lg:table-header-group">
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th scope="col" className="py-2 pr-3 font-medium">{t('myLeave.colLeaveType')}</th>
-                <th scope="col" className="py-2 pr-3 font-medium">{t('myLeave.colDates')}</th>
-                <th scope="col" className="py-2 pr-3 font-medium">{t('myLeave.colDays')}</th>
-                <th scope="col" className="py-2 pr-3 font-medium">{t('myLeave.colApplied')}</th>
-                <th scope="col" className="py-2 pr-3 font-medium">{t('myLeave.colStatus')}</th>
-                <th scope="col" className="py-2 pr-3 font-medium">{t('myLeave.colApprover')}</th>
-                <th scope="col" className="py-2 font-medium"><span className="sr-only">{t('myLeave.view')}</span></th>
+                {COLUMNS.map((c) => <th key={c} scope="col" className="py-2 pr-3 font-medium">{t(`applications.${c}`)}</th>)}
+                <th scope="col" className="py-2 font-medium"><span className="sr-only">{t('applications.viewDetails')}</span></th>
               </tr>
             </thead>
             <tbody>
               {entries.map((e) => (
-                <tr key={e.id} className="block border-b border-border py-2.5 md:table-row md:py-0" data-testid="leave-history-row">
-                  <td className="block py-0.5 font-medium md:table-cell md:py-2.5 md:pr-3">
-                    {e.leaveType}
-                    {e.groupLabel && (
-                      <span className="ml-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                        {e.groupLabel}
+                <tr key={e.id} className="block border-b border-border py-2.5 lg:table-row lg:py-0" data-testid="leave-history-row">
+                  <td className={`${cell} font-medium`}>
+                    <span className="flex items-center gap-2.5">
+                      {typeIcon(e.typeVisual)}
+                      <span>
+                        {e.leaveType}
+                        {e.groupLabel && (
+                          <span className="ml-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                            {e.groupLabel}
+                          </span>
+                        )}
+                        {/* fef49b9a — the breakdown, when the balance did not cover the whole application. */}
+                        {e.splitRows && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{splitLine(e.splitRows)}</span>}
                       </span>
-                    )}
-                    {/* fef49b9a — the breakdown, when the balance did not cover the whole application. */}
-                    {e.splitRows && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{splitLine(e.splitRows)}</span>}
+                    </span>
                   </td>
-                  <td className="block py-0.5 tabular-nums text-muted-foreground md:table-cell md:py-2.5 md:pr-3">
-                    {cellLabel(t('myLeave.colDates'))}
-                    {range(e)}
+                  <td className={`${cell} whitespace-nowrap tabular-nums`}>
+                    {cellLabel(t('applications.startDate'))}
+                    {formatDmy(e.startDate)}
                   </td>
-                  <td className="block py-0.5 tabular-nums text-muted-foreground md:table-cell md:py-2.5 md:pr-3">
-                    {cellLabel(t('myLeave.colDays'))}
-                    {daysCell(e)}
+                  <td className={`${cell} whitespace-nowrap tabular-nums`}>
+                    {cellLabel(t('applications.endDate'))}
+                    {formatDmy(e.endDate)}
                   </td>
-                  <td className="block py-0.5 tabular-nums text-muted-foreground md:table-cell md:py-2.5 md:pr-3">
-                    {cellLabel(t('myLeave.colApplied'))}
-                    {e.appliedOn ? fmtDate(e.appliedOn) : '—'}
+                  <td className={`${cell} tabular-nums`}>
+                    {cellLabel(t('applications.duration'))}
+                    {duration(e, 'myLeave.daysValue')}
                   </td>
-                  <td className="block py-0.5 md:table-cell md:py-2.5 md:pr-3">
+                  <td className={`${cell} tabular-nums`}>
+                    {cellLabel(t('applications.submitted'))}
+                    <span className="whitespace-nowrap">{formatDmy(e.appliedOn)}</span>
+                    {e.separatedLine && <span className="block max-w-52 text-xs text-muted-foreground">{e.separatedLine}</span>}
+                  </td>
+                  <td className={`${cell} break-all`}>
+                    {cellLabel(t('applications.applicationId'))}
+                    <span className="font-mono text-xs">{e.applicationId}</span>
+                  </td>
+                  <td className={cell}>
                     <span className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${badgeCls(e.statusKey)}`}>
                       {e.statusLabel}
                     </span>
+                    {e.approverLine && <span className="mt-1 block text-xs text-muted-foreground">{e.approverLine}</span>}
                   </td>
-                  <td className="block py-0.5 text-xs text-muted-foreground md:table-cell md:py-2.5 md:pr-3">
-                    {cellLabel(t('myLeave.colApprover'))}
-                    {e.approverLine ?? '—'}
-                  </td>
-                  <td className="block py-0.5 md:table-cell md:py-2.5 md:text-right">
+                  <td className="block py-0.5 lg:table-cell lg:py-2.5 lg:text-right lg:align-top">
                     <button
                       type="button"
-                      onClick={() => openDetails(e.id)}
-                      aria-label={t('viewDetails')}
-                      className="text-xs font-semibold text-primary underline-offset-2 hover:underline"
+                      onClick={() => {
+                        setSelectedId(e.id);
+                        setOpen(true);
+                      }}
+                      aria-label={`${t('applications.viewDetails')} ${e.applicationId}`}
+                      className="whitespace-nowrap text-xs font-semibold text-primary underline-offset-2 hover:underline"
                     >
-                      {t('myLeave.view')}
+                      {t('applications.viewDetails')}
                     </button>
                   </td>
                 </tr>
@@ -294,181 +278,165 @@ export function LeaveHistoryCards({
         </div>
       )}
 
-      {/* ── Slide-out detail panel (LeaveDetailsPanel pattern: controlled right side-sheet) ─────────── */}
+      {/* The shared drawer: focus held inside, Escape and the backdrop close it, the actions stay in view. Keyed per
+          record, so what is open in one application's dialogs never carries into another's. */}
       {selected && (
-        <Dialog.Root open={open} onOpenChange={setOpen}>
-          <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-            <Dialog.Content
-              className="fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-border bg-popover text-popover-foreground shadow-lg"
-              aria-describedby={undefined}
-            >
-              {/* Keyed per record so nested dialog state never bleeds across selections. */}
-              <div key={selected.id} className="flex min-h-0 flex-1 flex-col">
-                <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-border bg-popover px-5 py-4">
-                  <div className="min-w-0">
-                    <Dialog.Title className="text-base font-semibold">{t('details.title')}</Dialog.Title>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{selected.leaveType}</p>
-                  </div>
-                  <Dialog.Close asChild>
-                    <button
-                      type="button"
-                      aria-label={t('breakdown.close')}
-                      className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground dark:hover:bg-muted/40"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </Dialog.Close>
-                </div>
-
-                <dl className="space-y-4 px-5 py-4">
-                  {field(
-                    t('details.leaveType'),
-                    <>
-                      {selected.leaveType}
-                      {selected.groupLabel && (
-                        <span className="ml-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                          {selected.groupLabel}
-                        </span>
-                      )}
-                      {/* fef49b9a — how much of it was actually paid. */}
-                      {selected.splitRows && (
-                        <span className="mt-1 block text-xs text-muted-foreground">{splitLine(selected.splitRows)}</span>
-                      )}
-                    </>,
+        <Drawer
+          key={selected.id}
+          open={open}
+          onOpenChange={onOpenChange}
+          title={t('details.title')}
+          description={selected.leaveType}
+          // Actions live HERE, not on the row: Edit + Cancel Leave (pending) or Cancel dates (approved give-back).
+          // Each is its own portal-based dialog posting its own form.
+          footer={selected.actions ? <div className="flex flex-wrap gap-2">{selected.actions}</div> : undefined}
+        >
+          <div className="space-y-4">
+            <dl className="space-y-4">
+              {field(t('applications.applicationId'), <span className="break-all font-mono">{selected.applicationId}</span>)}
+              {field(
+                t('details.leaveType'),
+                <>
+                  {selected.leaveType}
+                  {selected.groupLabel && (
+                    <span className="ml-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {selected.groupLabel}
+                    </span>
                   )}
-                  {field(
-                    t('details.duration'),
-                    <>
-                      <span className="tabular-nums">{range(selected)}</span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">{durationLine(selected)}</span>
-                    </>,
+                  {/* fef49b9a — how much of it was actually paid. */}
+                  {selected.splitRows && (
+                    <span className="mt-1 block text-xs text-muted-foreground">{splitLine(selected.splitRows)}</span>
                   )}
-                  {field(t('details.session'), selected.sessionLabel)}
-                  {field(t('myLeave.reason'), selected.reason?.trim() ? selected.reason : '—')}
-                  {field(t('myLeave.submitted'), <span className="tabular-nums">{selected.appliedOn ? fmtDate(selected.appliedOn) : '—'}</span>)}
-                  {field(
-                    t('details.status'),
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${badgeCls(selected.statusKey)}`}>
-                        {selected.statusLabel}
-                      </span>
-                      {/* r301: the status badge already reads "Pending Cancellation" — the pill would repeat it. */}
-                      {selected.cancelPendingLabel && selected.statusKey !== 'pendingCancellation' && (
-                        <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
-                          {selected.cancelPendingLabel}
-                        </span>
-                      )}
-                    </span>,
+                </>,
+              )}
+              {field(
+                t('details.duration'),
+                <>
+                  <span className="tabular-nums">{range(selected)}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{duration(selected, 'durationLine')}</span>
+                </>,
+              )}
+              {field(t('details.session'), selected.sessionLabel)}
+              {field(t('myLeave.reason'), selected.reason?.trim() ? selected.reason : '—')}
+              {field(
+                t('myLeave.submitted'),
+                <>
+                  <span className="tabular-nums">{formatDmy(selected.appliedOn)}</span>
+                  {selected.separatedLine && <span className="mt-0.5 block text-xs text-muted-foreground">{selected.separatedLine}</span>}
+                </>,
+              )}
+              {field(
+                t('details.status'),
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${badgeCls(selected.statusKey)}`}>
+                    {selected.statusLabel}
+                  </span>
+                  {/* r301: the status badge already reads "Pending Cancellation" — the pill would repeat it. */}
+                  {selected.cancelPendingLabel && selected.statusKey !== 'pendingCancellation' && (
+                    <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
+                      {selected.cancelPendingLabel}
+                    </span>
                   )}
-                  {field(
-                    t('details.attachment'),
-                    selected.documentHref ? (
-                      <a
-                        href={selected.documentHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-sm font-medium text-primary underline-offset-2 hover:underline"
-                      >
-                        {selected.documentLabel}
-                      </a>
-                    ) : (
-                      '—'
-                    ),
-                  )}
-                  {(selected.rejectionReason || (selected.rejectedDates?.length ?? 0) > 0) &&
-                    field(
-                      t('myLeave.rejectionReason'),
-                      <>
-                        {selected.rejectionReason && <span className="block">{selected.rejectionReason}</span>}
-                        {selected.rejectedDates && selected.rejectedDates.length > 0 && (
-                          <ul className="space-y-0.5">
-                            {selected.rejectedDates.map((d) => (
-                              <li key={d.date}>
-                                <span className="tabular-nums">{fmtDate(d.date)}</span>
-                                {d.reason ? ` · ${d.reason}` : null}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </>,
-                    )}
-                  {selected.cancellation &&
-                    field(
-                      t('myLeave.cancellation'),
-                      <>
-                        {selected.cancellation.lines.map((line) => (
-                          <span key={line} className="block">
-                            {line}
-                          </span>
+                </span>,
+              )}
+              {field(
+                t('details.attachment'),
+                selected.documentHref ? (
+                  <a
+                    href={selected.documentHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+                  >
+                    {selected.documentLabel}
+                  </a>
+                ) : (
+                  '—'
+                ),
+              )}
+              {(selected.rejectionReason || (selected.rejectedDates?.length ?? 0) > 0) &&
+                field(
+                  t('myLeave.rejectionReason'),
+                  <>
+                    {selected.rejectionReason && <span className="block">{selected.rejectionReason}</span>}
+                    {selected.rejectedDates && selected.rejectedDates.length > 0 && (
+                      <ul className="space-y-0.5">
+                        {selected.rejectedDates.map((d) => (
+                          <li key={d.date}>
+                            <span className="tabular-nums">{formatDmy(d.date)}</span>
+                            {d.reason ? ` · ${d.reason}` : null}
+                          </li>
                         ))}
-                        {selected.cancellation.reason && (
-                          <span className="mt-1 block text-xs text-muted-foreground">
-                            {t('myLeave.cancellationReason', { reason: selected.cancellation.reason })}
-                          </span>
-                        )}
-                      </>,
+                      </ul>
                     )}
-                </dl>
-
-                {/* r302 — the approval progress, step by step, the current level highlighted. */}
-                {selected.approvalProgress && selected.approvalProgress.length > 0 && (
-                  <div className="px-5 pb-4" data-testid="approval-progress">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('myLeave.approvalProgress')}</p>
-                    <ol className="mt-2 space-y-2.5">
-                      {selected.approvalProgress.map((step, i) => (
-                        <li
-                          key={i}
-                          aria-current={step.state === 'current' ? 'step' : undefined}
-                          className={`flex items-start gap-2.5 text-sm ${step.state === 'current' ? 'font-semibold text-foreground' : step.state === 'upcoming' ? 'text-muted-foreground' : 'text-foreground'}`}
-                        >
-                          <span aria-hidden className={`mt-1.5 inline-block size-2.5 shrink-0 rounded-full ${PROGRESS_DOT[step.state]}`} />
-                          <span>
-                            {step.label}
-                            {step.detail && <span className="block text-xs font-normal text-muted-foreground">{step.detail}</span>}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
+                  </>,
                 )}
-
-                {/* r301 (83511d3b) — Pending Cancellation progress: the same levels, in the same order, as the
-                    original request, and nothing about who holds each one. */}
-                {selected.cancelProgress && (
-                  <div className="px-5 pb-4">
-                    <p className="text-xs text-muted-foreground">{selected.cancelProgress.dates}</p>
-                    <ol className="mt-2 space-y-2">
-                      {selected.cancelProgress.steps.map((step, i) => (
-                        <li
-                          key={i}
-                          className={`flex items-center gap-2.5 text-sm ${step.state === 'current' ? 'font-medium text-foreground' : step.state === 'upcoming' ? 'text-muted-foreground' : 'text-foreground'}`}
-                        >
-                          <span aria-hidden className={`inline-block size-2.5 shrink-0 rounded-full ${PROGRESS_DOT[step.state]}`} />
-                          {step.label}
-                        </li>
-                      ))}
-                    </ol>
-                    {selected.cancelProgress.note && (
-                      <p className="mt-2 text-xs text-muted-foreground">{selected.cancelProgress.note}</p>
+              {selected.cancellation &&
+                field(
+                  t('myLeave.cancellation'),
+                  <>
+                    {selected.cancellation.lines.map((line) => (
+                      <span key={line} className="block">
+                        {line}
+                      </span>
+                    ))}
+                    {selected.cancellation.reason && (
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {t('myLeave.cancellationReason', { reason: selected.cancellation.reason })}
+                      </span>
                     )}
-                  </div>
+                  </>,
                 )}
+            </dl>
 
-                {/* Per-date outcome breakdown for a partially-approved record (R17 600be8ac ask #6). */}
-                {selected.dateOutcome && <div className="px-5 pb-4">{selected.dateOutcome}</div>}
+            {/* r302 — the approval progress, step by step, the current level highlighted. */}
+            {selected.approvalProgress && selected.approvalProgress.length > 0 && (
+              <div data-testid="approval-progress">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('myLeave.approvalProgress')}</p>
+                <ol className="mt-2 space-y-2.5">
+                  {selected.approvalProgress.map((step, i) => (
+                    <li
+                      key={i}
+                      aria-current={step.state === 'current' ? 'step' : undefined}
+                      className={`flex items-start gap-2.5 text-sm ${step.state === 'current' ? 'font-semibold text-foreground' : step.state === 'upcoming' ? 'text-muted-foreground' : 'text-foreground'}`}
+                    >
+                      <span aria-hidden className={`mt-1.5 inline-block size-2.5 shrink-0 rounded-full ${PROGRESS_DOT[step.state]}`} />
+                      <span>
+                        {step.label}
+                        {step.detail && <span className="block text-xs font-normal text-muted-foreground">{step.detail}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
 
-                {/* Actions live HERE, not on the row: Edit + Cancel Leave (pending) or Cancel dates
-                    (approved give-back). Each is its own portal-based dialog posting its own form. */}
-                {selected.actions && (
-                  <div className="mt-auto border-t border-border px-5 py-4">
-                    <div className="flex flex-wrap gap-2">{selected.actions}</div>
-                  </div>
+            {/* r301 (83511d3b) — Pending Cancellation progress: the same levels, in the same order, as the
+                original request, and nothing about who holds each one. */}
+            {selected.cancelProgress && (
+              <div>
+                <p className="text-xs text-muted-foreground">{selected.cancelProgress.dates}</p>
+                <ol className="mt-2 space-y-2">
+                  {selected.cancelProgress.steps.map((step, i) => (
+                    <li
+                      key={i}
+                      className={`flex items-center gap-2.5 text-sm ${step.state === 'current' ? 'font-medium text-foreground' : step.state === 'upcoming' ? 'text-muted-foreground' : 'text-foreground'}`}
+                    >
+                      <span aria-hidden className={`inline-block size-2.5 shrink-0 rounded-full ${PROGRESS_DOT[step.state]}`} />
+                      {step.label}
+                    </li>
+                  ))}
+                </ol>
+                {selected.cancelProgress.note && (
+                  <p className="mt-2 text-xs text-muted-foreground">{selected.cancelProgress.note}</p>
                 )}
               </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+            )}
+
+            {/* Per-date outcome breakdown for a partially-approved record (R17 600be8ac ask #6). */}
+            {selected.dateOutcome}
+          </div>
+        </Drawer>
       )}
     </>
   );

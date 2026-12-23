@@ -30,7 +30,6 @@ const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
 const leavePage = read('app/leave/page.tsx');
 const ownHistory = read('components/leave/own-leave-history.tsx');
-const historyRoute = read('app/leave/history/page.tsx');
 const groupsCmp = read('components/leave/secondary-leave-groups.tsx');
 const section = read('components/collapsible-card-section.tsx');
 const historyCmp = read('components/leave/leave-history-cards.tsx');
@@ -49,19 +48,18 @@ const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
  * the wrong branch. So the boundary is now the comment that closes the self-service pairing, and the
  * marker's presence is asserted before anything is sliced with it.
  */
-// r378: the own-history projection moved intact to its dedicated route.
+// r378 moved the own history to a page of its own; c507f512 brought it back to /leave, as a component the page draws
+// in its own boundary. Its markup is the last return of components/leave/own-leave-history.tsx.
 const selfBranch = () => {
-  const from = ownHistory.indexOf('const history = (');
-  const to = ownHistory.indexOf('return {', from);
+  const from = ownHistory.indexOf('<Card className="space-y-4 p-4" data-tour="leave-requests">');
   expect(from).toBeGreaterThan(-1);
-  expect(to).toBeGreaterThan(from);
-  expect(historyRoute).toContain('{history}');
+  expect(leavePage).toContain('<OwnLeaveHistory');
   expect(leavePage).not.toContain('data-tour="leave-requests"');
-  return ownHistory.slice(from, to);
+  return ownHistory.slice(from);
 };
 const entriesBuilder = () => {
-  const from = ownHistory.indexOf('const historyEntries');
-  const to = ownHistory.indexOf('const historyTypeOptions', from);
+  const from = ownHistory.indexOf('const entryOf');
+  const to = ownHistory.indexOf('const entries = ', from);
   expect(from).toBeGreaterThan(-1);
   expect(to).toBeGreaterThan(from);
   return ownHistory.slice(from, to);
@@ -183,18 +181,18 @@ describe('56a0deb9 §2: the secondary-type "Other leave" breakdown section is re
 });
 
 describe('56a0deb9 §3: breakdown + history side by side for self-service; admin keeps the table', () => {
-  it('r302: the history runs across the FULL width, after the dashboard and Upcoming Leave — no pairing grid', () => {
+  it('the history runs across the FULL width, before the dashboard and Upcoming Leave (c507f512) — no pairing grid', () => {
     const self = selfBranch();
     expect(self).not.toContain('lg:grid-cols-2');
     expect(self).not.toContain('secondaryBreakdownCard');
     expect(self).toContain('data-tour="leave-requests"');
-    // One page, top to bottom: dashboard → Upcoming Leave → My Leave History.
+    // One page, top to bottom: Leave Application History → dashboard → Upcoming Leave.
+    const historyAt = leavePage.indexOf('<OwnLeaveHistory\n');
     const dashAt = leavePage.indexOf('data-tour="me-leave"');
     const upcomingAt = leavePage.indexOf("{t('myLeave.upcomingTitle')}");
-    const historyAt = leavePage.indexOf("t('historyHeading')");
-    expect(dashAt).toBeGreaterThan(-1);
+    expect(historyAt).toBeGreaterThan(-1);
+    expect(dashAt).toBeGreaterThan(historyAt);
     expect(upcomingAt).toBeGreaterThan(dashAt);
-    expect(historyAt).toBeGreaterThan(upcomingAt);
   });
 
   it('the self-service history keeps every ported affordance — now via the card entries builder', () => {
@@ -203,8 +201,8 @@ describe('56a0deb9 §3: breakdown + history side by side for self-service; admin
       "tMe('leaveStatus.partiallyApproved')", // partial badge
       // r302 — the pending stage line ("Manager review" / "HR review" for every other kind) is replaced by the
       // approver line (who, and at which level) and the step-by-step progress, labelled by the step's KIND.
-      'approverLine: approverLineFor(r)',
-      'approvalProgress: approvalProgressFor(r)',
+      'approverLine(r, trail, cancellations.get(r.id), lineDeps)',
+      'approvalProgress: approvalProgress(r, trail, cancellations.get(r.id), lineDeps)',
       "tMe('viewDocument')", // own attachment link
       "t('cancelPendingBadge')", // ADR-0065 give-back pill
       '<EditLeaveDialog',
@@ -214,7 +212,8 @@ describe('56a0deb9 §3: breakdown + history side by side for self-service; admin
     ]) {
       expect(builder.includes(kept), kept).toBe(true);
     }
-    expect(selfBranch().includes("t('requestsEmpty')")).toBe(true);
+    expect(ownHistory).toContain("t('requestsEmpty')");
+    expect(selfBranch()).toContain('{emptyText}');
   });
 
   it('the admin path is a heading and one sentence now — this page means your own leave again', () => {
@@ -278,66 +277,62 @@ describe('56a0deb9 §3: breakdown + history side by side for self-service; admin
     // to a centred card — a ~3.5s dead pause.
     expect(ownHistory.split('data-tour="leave-requests"').length - 1).toBe(1);
     expect(leavePage).not.toContain('data-tour="leave-requests"');
-    expect(historyRoute.indexOf('if (!me || isAdmin(session))')).toBeLessThan(historyRoute.indexOf('await loadOwnLeaveHistory('));
+    expect(leavePage.indexOf('if (me == null || admin) {')).toBeLessThan(leavePage.indexOf('loadOwnLeaveHistory({'));
     const tours = JSON.parse(read('lib/module-tours.json')) as { leave: { steps: { id: string }[] } };
     expect(tours.leave.steps.map((s) => s.id)).not.toContain('requests');
   });
 });
 
-describe('657962ec §1: the self-service history renders as compact cards, newest first, with a count heading', () => {
+describe('657962ec §1, as c507f512 leaves it: one row per application, by submission, twenty at a time', () => {
   it('replaces the dense list with the LeaveHistoryCards island fed by pre-built entries', () => {
     const self = selfBranch();
-    // r302: the island now also receives the four tab links and the empty-tab sentence.
-    expect(self).toMatch(/<LeaveHistoryCards\s+entries=\{historyEntries\}\s+locale=\{locale\}\s+tabs=\{historyTabs\}/);
-    // The count heading ("My leave history (N)") — i18n with {count}.
-    expect(self).toContain("t('historyCount', { count: total })");
+    // c507f512: no tabs and no count heading — the Status box carries the counts — and the entry a link opens.
+    expect(self).toContain('<LeaveHistoryCards entries={entries} openEntry={openEntry} locale={locale} />');
+    expect(self).toContain("{t('historyHeading')}");
+    expect(ownHistory).toContain('const entries = list.rows.map(entryOf);');
     // The old heading pair is gone.
     expect(leavePage.includes("t('myRequestsTitle')")).toBe(false);
   });
 
-  it('orders cards newest first by leave START date, explicitly (not the read’s createdAt order)', () => {
-    // The `admin ? [] :` arm went with the admin branch (388e53c2) — an administrator never reaches this
-    // line now, the short page returns above it. The ORDERING is the claim, and it is unchanged.
-    //
-    // UPDATED BY 5f2e20fb (AGENTS rule 18): newest-first BY LEAVE START DATE is still the claim and is
-    // still asserted — it moved from a JavaScript re-sort into the read itself, because the history is now
-    // filtered in SQL and re-sorting a filtered page in JS would only re-order the page. Pinning the JS
-    // sort would have pinned a second ordering the same round deliberately removed as redundant.
-    expect(ownHistory).toContain("sort: 'start',");
-    expect(ownHistory).toContain("dir: 'desc',");
-    expect(ownHistory).toContain('const selfHistory = historyShown.rows;');
-    expect(ownHistory).not.toMatch(/\[\.\.\.history\]\.sort\(/);
-    // The per-date outcome window follows the card order (5 newest by start date).
-    expect(ownHistory).toMatch(/selfHistory\.slice\(0, 5\)\.map/);
-    // UPDATED BY ADR-0181 1.4: the 5-row window is read by ONE set call (no per-row read); the window and its
-    // card order are still what this pins.
-    expect(ownHistory.includes('leaveRequestDateBreakdowns(session, selfHistory.slice(0, 5).map((r) => r.id))')).toBe(true);
-    expect(ownHistory.includes('leaveRequestDateBreakdown(session, r.id)')).toBe(false);
+  it('orders by SUBMISSION in the read itself, and reads the details of the shown rows as sets', () => {
+    // UPDATED BY c507f512: the plan sorts by submission date, latest first, with Oldest First beside it, and pages by
+    // twenty. The order is still made in SQL and nothing re-sorts a page in JavaScript.
+    const read20 = read('core/own-leave-screens.ts');
+    expect(read20).toContain("sort: 'applied', dir: q.oldestFirst ? 'asc' : 'desc'");
+    expect(read20).toContain('export const OWN_LEAVE_PAGE_ROWS = 20;');
+    expect(ownHistory).not.toMatch(/\.sort\(/);
+    // ADR-0181 1.4: one set read for the rows on the page, never one per row. It was the five newest; the plan asks
+    // for every row shown.
+    expect(ownHistory).toContain('leaveRequestDateBreakdowns(session, ids(shown))');
+    expect(ownHistory).not.toContain('leaveRequestDateBreakdown(session, r.id)');
   });
 
   it('the card face carries ONLY the essentials — actions, document link and outcomes are panel-only', () => {
-    const cardPart = historyCmp.slice(
-      historyCmp.indexOf('── Card list'),
-      historyCmp.indexOf('── Slide-out detail panel'),
-    );
-    expect(cardPart).toContain("t('viewDetails')");
+    const from = historyCmp.indexOf('data-testid="leave-history-row"');
+    const to = historyCmp.indexOf('<Drawer', from);
+    expect(from).toBeGreaterThan(-1);
+    expect(to).toBeGreaterThan(from);
+    const cardPart = historyCmp.slice(from, to);
+    expect(cardPart).toContain("t('applications.viewDetails')");
     expect(cardPart).toContain('statusLabel'); // status badge
-    // r302: the row's Days column prints the day figure without the panel's "Duration:" prefix (daysCell, the
-    // same formatter + plural category); and the Approver column is new on the row.
-    expect(cardPart).toContain('daysCell(e)');
+    // The Duration column prints the day figure without the panel's "Duration:" prefix, and who it waits for is a
+    // small line under the status (c507f512; it was a column of its own).
+    expect(cardPart).toContain("duration(e, 'myLeave.daysValue')");
     expect(cardPart).toContain('e.approverLine');
+    expect(cardPart).toContain('e.applicationId');
     for (const absent of ['.actions', '.dateOutcome', '.documentHref', '.stageLabel', '.cancelPendingLabel']) {
       expect(cardPart.includes(absent), `on card face: ${absent}`).toBe(false);
     }
   });
 
   it('the detail panel is a slide-out side-sheet carrying the full record + the relocated actions', () => {
-    const panelPart = historyCmp.slice(historyCmp.indexOf('── Slide-out detail panel'));
-    // LeaveDetailsPanel pattern: right-anchored Radix side sheet.
-    expect(panelPart).toContain('inset-y-0 right-0');
-    expect(panelPart).toContain('<Dialog.Portal>');
+    const panelPart = historyCmp.slice(historyCmp.indexOf('<Drawer'));
+    // c507f512 — the shared, wider drawer (components/ui/drawer.tsx) instead of a private copy of the sheet.
+    expect(historyCmp).toContain("import { Drawer } from '@/components/ui/drawer';");
+    expect(historyCmp).not.toContain('@radix-ui/react-dialog');
     for (const kept of [
       "t('details.title')",
+      "t('applications.applicationId')",
       "t('details.leaveType')",
       "t('details.duration')",
       "t('details.session')",
@@ -368,14 +363,16 @@ describe('657962ec §1: the self-service history renders as compact cards, newes
     // The cap existed to keep two side-by-side columns level; with the pairing gone it would only clip the
     // history. The table scrolls sideways on its own at narrow widths instead (leave-history-cards.tsx).
     expect(leavePage).not.toContain('COLUMN_CAP');
-    expect(selfBranch()).toContain('<Card className="flex flex-col" data-tour="leave-requests">');
+    expect(selfBranch()).not.toContain('max-h-');
     expect(historyCmp).toContain('overflow-x-auto');
   });
 
   it('ships the card + detail-view keys in every locale', () => {
     for (const loc of LOCALES) {
       const leave = (JSON.parse(read(`messages/${loc}.json`)) as { leave: Record<string, unknown> }).leave;
-      expect(leave.historyCount, `${loc} leave.historyCount`).toContain('{count}');
+      // c507f512 — the count heading went with the tabs; the counts are in the Status box.
+      expect(leave.historyCount, `${loc} leave.historyCount removed`).toBeUndefined();
+      expect(leave.historyHeading, `${loc} leave.historyHeading`).toBeTruthy();
       expect(leave.viewDetails, `${loc} leave.viewDetails`).toBeTruthy();
       // 4a1abc4a — the duration line no longer formats its own number. It takes `{v}` (the shared day
       // formatter's output) and, where the language distinguishes them, a `{cat}` plural category computed
@@ -385,7 +382,7 @@ describe('657962ec §1: the self-service history renders as compact cards, newes
       for (const k of ['title', 'leaveType', 'duration', 'session', 'status', 'attachment']) {
         expect(details?.[k], `${loc} leave.details.${k}`).toBeTruthy();
       }
-      // The superseded heading key is gone everywhere (replaced by historyCount).
+      // The superseded heading key is gone everywhere.
       expect(leave.myRequestsTitle, `${loc} leave.myRequestsTitle removed`).toBeUndefined();
     }
   });

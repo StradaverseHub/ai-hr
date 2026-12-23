@@ -34,7 +34,7 @@ const catalogue = (dir: string, locale: string) => flat(JSON.parse(read(`${dir}/
 /** The renamed keys, by catalogue. */
 const RENAMED: Record<string, readonly string[]> = {
   messages: [
-    'nav.leaveCredit', 'nav.leaveCreditHistory', 'nav.leaveCreditDetails',
+    'nav.leaveCredit', 'nav.leaveCreditHistory',
     'leave.breakdown.replacement.empty', 'leave.breakdown.explain.creditItem', 'leave.breakdown.explain.takenOtherItem',
     'admin.replacementLeave.extendedEnabledHint', 'admin.entitlementTemplates.healthReplacementLeaveHasEntitlementTable',
     'admin.leaveCredit.addButton', 'admin.leaveCredit.moduleOffTitle', 'admin.leaveCredit.moduleOffBody', 'admin.leaveCredit.windDown',
@@ -45,16 +45,15 @@ const RENAMED: Record<string, readonly string[]> = {
     'admin.leaveManagement.details.deduction_credit_paid_out', 'admin.leaveManagement.details.deduction_credit_reversed',
     'admin.leaveManagement.details.src_leave_credit',
     'replacementRequest.formulaReview.subjectToApproval', 'replacementRequest.formulaReview.errors.fractional',
-    'replacementRequest.formulaReview.errors.ordinaryDisabled', 'replacementRequest.trigger', 'replacementRequest.title', 'replacementRequest.submittedToast',
+    'replacementRequest.formulaReview.errors.ordinaryDisabled', 'replacementRequest.title', 'replacementRequest.submittedToast',
     'leaveCreditHistory.title', 'leaveCreditHistory.description', 'leaveCreditHistory.viewAria', 'leaveCreditHistory.cancelTitle',
     'leaveCreditHistory.cancelledToast', 'leaveCreditHistory.cancelNotPending', 'leaveCreditHistory.empty', 'leaveCreditHistory.emptyFiltered',
-    'leaveCreditHistory.emptyTab', 'leaveCreditHistory.drawer.kicker',
+    'leaveCreditHistory.drawer.kicker',
     'assistant.workspace.specialistFindings.credit_recorded_not_new_eligibility', 'assistant.workspace.jobs.module_toil',
     'assistant.workspace.decisionActions.toil.consequence', 'assistant.workspace.nativeOutcomes.action_toil_credit_grant',
     'assistant.workspace.hrActions.creditFlow', 'assistant.workspace.hrActions.credit.title', 'assistant.workspace.hrActions.credit.description',
     'assistant.workspace.hrActions.credit.intro', 'assistant.workspace.hrActions.credit.consequence', 'assistant.workspace.hrActions.creditDays',
     'assistant.workspace.hrActions.doneCredit', 'attendanceHistory.cancellationHelp',
-    'leaveCreditDetails.title', 'leaveCreditDetails.subtitle', 'leaveCreditDetails.empty', 'leaveCreditDetails.emptyFiltered', 'leaveCreditDetails.emptyPage',
     'bulkJobs.notification.toilSweep.completed.body',
   ],
   'messages/ai-centre': [
@@ -117,12 +116,15 @@ describe('29246f3d — Replacement Credit in every catalogue', () => {
   it('the renamed English labels read as approved', () => {
     const en = catalogue('messages', 'en');
     expect(en['nav.leaveCredit']).toBe('Replacement Credit');
-    expect(en['nav.leaveCreditHistory']).toBe('Replacement Credit Status');
-    expect(en['nav.leaveCreditDetails']).toBe('Replacement Credit Details');
+    // c507f512 — the employee's one screen, and the short button on it, as its approved plan names them.
+    expect(en['nav.leaveCreditHistory']).toBe('Replacement Credit Request');
+    expect(en['leaveCreditHistory.title']).toBe('Replacement Credit Request');
+    expect(en['nav.leaveCreditDetails']).toBeUndefined();
     expect(en['admin.leaveCredit.addButton']).toBe('+ Add Replacement Credit');
-    expect(en['replacementRequest.trigger']).toBe('Replacement Credit request');
+    expect(en['replacementRequest.trigger']).toBe('Credit Request');
+    expect(en['replacementRequest.title']).toBe('Replacement Credit request');
     // Mid-sentence lower case stays lower case.
-    expect(en['leaveCreditDetails.empty']).toBe('You have no replacement credit records yet.');
+    expect(en['leaveCreditHistory.empty']).toBe('You have no replacement credit records yet.');
     expect(en['admin.replacementLeave.footnote']).toMatch(/^Replacement credits are granted /);
   });
 
@@ -139,10 +141,11 @@ describe('29246f3d — Replacement Credit in every catalogue', () => {
 });
 
 describe('29246f3d — help guides', () => {
+  // c507f512: the employee's own screen is named Replacement Credit Request now, still at /leave/credit.
   const guides = {
     'content/guides/admin-leave-attendance.md': ['## Requests, corrections and replacement credit', '[Replacement credit](/admin/leave-config/leave-credit)'],
-    'content/guides/employee-leave.md': ['## Replacement credit and details', '[Replacement credit](/leave/credit)', 'a replacement-credit award'],
-    'content/guides/employee-overview.md': ['| Review requests and replacement credit |', '[Replacement credit](/leave/credit)'],
+    'content/guides/employee-leave.md': ['## Replacement credit and details', '[Replacement Credit Request](/leave/credit)', 'a replacement-credit award'],
+    'content/guides/employee-overview.md': ['| Review requests and replacement credit |', '[Replacement Credit Request](/leave/credit)'],
   } as const;
   for (const [file, lines] of Object.entries(guides)) {
     it(`${file} uses the new name and keeps its links`, () => {

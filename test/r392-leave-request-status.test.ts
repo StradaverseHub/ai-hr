@@ -1,7 +1,7 @@
 /**
- * r392 · e6712304 — My Leave › "Leave History" is renamed "Leave Request Status". A label change only:
- * the keys stay (tests, saved role configs and the mobile preview name keys, as with r389's
- * leaveOverview), the route stays, and the admin "Leave History Data Import" screen keeps its name.
+ * c507f512 — "Leave Request Status" (r392 · e6712304) is not a screen of its own any more: the list is on Leave ›
+ * Mine › Leave Request under the heading Leave Application History, its menu row is gone, and the phone keeps its own
+ * screen and name for the list.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,33 +10,34 @@ import { leavePack } from '@/packs/leave';
 
 const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 const cat = (l: string) => JSON.parse(fs.readFileSync(path.join(process.cwd(), 'messages', `${l}.json`), 'utf8'));
-const NOW: Record<string, string> = {
+const HEADING: Record<string, string> = {
+  en: 'Leave Application History', ms: 'Sejarah Permohonan Cuti', ta: 'விடுப்பு விண்ணப்ப வரலாறு',
+  th: 'ประวัติคำขอลา', vi: 'Lịch sử đơn xin nghỉ phép', zh: '休假申请记录',
+};
+const PHONE: Record<string, string> = {
   en: 'Leave Request Status', ms: 'Status Permohonan Cuti', ta: 'விடுப்பு கோரிக்கை நிலை',
   th: 'สถานะคำขอลา', vi: 'Trạng thái đơn xin nghỉ phép', zh: '休假申请状态',
 };
-const WAS: Record<string, string> = {
-  en: 'Leave History', ms: 'Sejarah Cuti', ta: 'விடுப்பு வரலாறு', th: 'ประวัติการลา', vi: 'Lịch sử nghỉ phép', zh: '休假记录',
-};
 
-describe('r392 · Leave Request Status', () => {
-  it('the menu row, the page heading and the mobile preview read the new name in six locales', () => {
+describe('c507f512 · the application list on Leave Request', () => {
+  it('has its own heading in six locales; the menu row and its name are gone; the phone preview keeps its name', () => {
     for (const l of LOCALES) {
       const m = cat(l);
-      expect(m.nav.leaveHistory, l).toBe(NOW[l]);
-      expect(m.nav.leaveHistory, `${l} changed`).not.toBe(WAS[l]);
-      expect(m.leave.historyHeading, `${l} heading follows the menu`).toBe(m.nav.leaveHistory);
-      expect(m.mobilePreview.leave.history, `${l} mobile preview follows the menu`).toBe(m.nav.leaveHistory);
+      expect(m.leave.historyHeading, l).toBe(HEADING[l]);
+      expect(m.nav.leaveHistory, `${l} menu label`).toBeUndefined();
+      expect(m.nav.leaveCreditDetails, `${l} menu label`).toBeUndefined();
+      expect(m.mobilePreview.leave.history, `${l} phone`).toBe(PHONE[l]);
     }
   });
 
-  it('only the label moved: same key, same route, and the import screen keeps its name', () => {
+  it('the menu has one row for leave requests, and the import screen keeps its name', () => {
     const self = leavePack.navNodes!.find((n) => n.group === 'main')!;
-    expect(self.children.find((c) => c.labelKey === 'leaveHistory')?.href).toBe('/leave/history');
+    expect(self.children.map((c) => c.href)).toEqual(['/leave', '/leave/credit', '/leave/details']);
     const en = cat('en');
-    // 91a2a986 — the admin import screen is now "Import Leave History" (its own rename); it stays distinct
-    // from the employee's Leave Request Status row.
+    expect(en.nav.leaveOverview).toBe('Leave Request');
+    expect(en.nav.leaveCreditHistory).toBe('Replacement Credit Request');
+    // 91a2a986 — the admin import screen is "Import Leave History"; it stays distinct from the employee's list.
     expect(en.nav.leaveHistoryImport).toBe('Import Leave History');
     expect(en.admin.leaveDataImport.history).toBe('Import Leave History');
-    expect(en.nav.leaveHistoryImport).not.toBe(en.nav.leaveHistory);
   });
 });

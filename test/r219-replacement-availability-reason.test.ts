@@ -274,21 +274,22 @@ describe('r219: no reason can reach a screen without a sentence', () => {
 
 // ── 3. Both surfaces mount it, and neither one re-words a reason itself ──────────────────────────────
 describe('r219: the employee and the admin looking that employee up are told the same cause', () => {
-  const EMPLOYEE_PAGE = 'app/leave/page.tsx';
+  const EMPLOYEE_PAGE = 'app/leave/credit/page.tsx'; // c507f512 — the request form and its notice left app/leave/page.tsx
   const ADMIN_PAGE = 'app/leave/employee-balances/page.tsx';
 
   it('the employee page renders the notice for the SELF audience', () => {
     const src = read(EMPLOYEE_PAGE);
-    expect(src).toContain('<ReplacementAvailabilityNotice availability={replacementRequest} audience="self" />');
+    expect(src).toContain('<ReplacementAvailabilityNotice availability={notice} audience="self" />');
+    expect(read('app/leave/page.tsx')).not.toContain('ReplacementAvailabilityNotice');
     // …and the button gate is untouched: this item ADDED an explanation, it did not change who may submit.
     //
-    // UPDATED BY 2a237f5f (AGENTS rule 18). `replacementRequest.allowed` — the half r219 is about, and the
+    // UPDATED BY 2a237f5f (AGENTS rule 18). `availability.allowed` — the half r219 is about, and the
     // only half that decides who may SUBMIT — is unchanged and still asserted here. What moved is the
     // second conjunct: it was "the employee is eligible for at least one leave type", because the dialog
     // offered a <select> over those types; the leave type is fixed now, so it is "this tenant HAS a
     // Replacement Leave type". That is r219's own model of such a tenant, applied to the button as well as
     // to the notice — see the page comment at the guard.
-    expect(src).toContain('{ess && replacementRequest.allowed && replacementLeaveType != null && (');
+    expect(src).toContain('{ess && request?.availability.allowed && replacementType != null && (');
   });
 
   it("the admin's Employee Balances page renders it for the ADMIN audience, about the selected employee", () => {

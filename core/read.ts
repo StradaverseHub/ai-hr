@@ -125,7 +125,6 @@ import {
   serviceYearsAt,
   // 6e9a126e RELEASE TWO — the entitlement TEMPLATE overlay, for the balance breakdown's past-date read.
   policyForDatedReader,
-  countedDatesForSpan,
   countedDatesForSpans,
   // r301 (83511d3b) — Cancel Approved Leave: the leave type's rule and THE button predicate, so the Team Leave
   // Tracker (plannedAbsences) and /leave (employeeCancelOffers) offer exactly what the service accepts.
@@ -2636,9 +2635,14 @@ const leaveRequestSelection = {
  *  counted dates (calendar or roster/inclusion aware, the SAME frame requestLeaveCancellation validates against)
  *  so the Leave page offers exactly the cancellable candidates — not a Mon–Fri heuristic. Only resolved for
  *  approved full-day rows that are either a plain request (parentGroupId null) or a cancellation-split
- *  survivor; others get []. Runs bounded to the passed page of rows (≤ page size). */
+ *  survivor; others get []. Runs bounded to the passed page of rows (≤ page size).
+ *
+ *  c507f512 — ONE resolution per EMPLOYMENT on the page, not one per row: the schedule and the holidays are read once
+ *  over the rows' own union range (countedDatesForSpans, as the planned-absences read does), each row keeping its own
+ *  type's counting rule. A page of one person's applications therefore costs the same for 1 approved row as for 20. */
 async function resolveLeaveWorkingDates<
   T extends {
+    id: string;
     status: string;
     durationType: string;
     parentGroupId: string | null;
@@ -2650,18 +2654,27 @@ async function resolveLeaveWorkingDates<
     endDate: string;
   },
 >(tx: Tx, rows: T[]): Promise<(T & { workingDates: string[] })[]> {
-  return Promise.all(
-    rows.map(async (r) => {
-      const eligibleShape =
-        r.status === 'approved' &&
-        r.durationType === 'full_day' &&
-        (r.parentGroupId == null || r.isCancellationSplit);
-      const workingDates = eligibleShape
-        ? await countedDatesForSpan(tx, r.employmentId, r.startDate, r.endDate, r.leaveCounting, r.leaveDayTypeInclusion)
-        : [];
-      return { ...r, workingDates };
+  const byEmployment = new Map<string, T[]>();
+  for (const r of rows) {
+    const eligibleShape =
+      r.status === 'approved' &&
+      r.durationType === 'full_day' &&
+      (r.parentGroupId == null || r.isCancellationSplit);
+    if (!eligibleShape) continue;
+    const group = byEmployment.get(r.employmentId);
+    if (group) group.push(r);
+    else byEmployment.set(r.employmentId, [r]);
+  }
+  const resolved = new Map<string, string[]>();
+  await Promise.all(
+    [...byEmployment].map(async ([employmentId, group]) => {
+      const dates = await countedDatesForSpans(tx, employmentId, group.map((r) => ({
+        key: r.id, start: r.startDate, end: r.endDate, counting: r.leaveCounting, dayTypeInclusion: r.leaveDayTypeInclusion,
+      })));
+      for (const [id, days] of dates) resolved.set(id, days);
     }),
   );
+  return rows.map((r) => ({ ...r, workingDates: resolved.get(r.id) ?? [] }));
 }
 
 /** Every leave request in scope (RLS additionally trims to what the viewer may see:
@@ -2820,21 +2833,24 @@ function leaveRequestPageWhere(p: LeaveRequestPageFilter) {
  * per tab — four transactions, each a row read plus a count (and a working-day resolution for that row) —
  * on every navigation to the page. `statuses` in `p` still narrows; a status with no rows is absent (0).
  */
-export function countLeaveRequestsByStatus(ctx: SessionContext, p: Omit<LeaveRequestPageFilter, 'limit' | 'offset' | 'sort' | 'dir'>): Promise<Record<string, number>> {
-  return withTenant(ctx, async (tx) => {
-    const { where, currentAssignment } = leaveRequestPageWhere({ ...p, limit: 0, offset: 0 });
-    const rows = await tx
-      .select({ status: leaveRequest.status, count: sql<number>`count(distinct ${leaveRequest.id})::int` })
-      .from(leaveRequest)
-      .innerJoin(employment, eq(employment.id, leaveRequest.employmentId))
-      .innerJoin(person, eq(person.id, employment.personId))
-      .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
-      .leftJoin(assignment, currentAssignment)
-      .leftJoin(department, eq(department.id, assignment.departmentId))
-      .where(where)
-      .groupBy(leaveRequest.status);
-    return Object.fromEntries(rows.map((r) => [r.status, Number(r.count)]));
-  });
+export function countLeaveRequestsByStatus(ctx: SessionContext, p: LeaveRequestCountFilter): Promise<Record<string, number>> {
+  return withTenant(ctx, (tx) => countLeaveRequestsByStatusTx(tx, p));
+}
+type LeaveRequestCountFilter = Omit<LeaveRequestPageFilter, 'limit' | 'offset' | 'sort' | 'dir'>;
+/** The same count inside the caller's transaction. */
+export async function countLeaveRequestsByStatusTx(tx: Tx, p: LeaveRequestCountFilter): Promise<Record<string, number>> {
+  const { where, currentAssignment } = leaveRequestPageWhere({ ...p, limit: 0, offset: 0 });
+  const rows = await tx
+    .select({ status: leaveRequest.status, count: sql<number>`count(distinct ${leaveRequest.id})::int` })
+    .from(leaveRequest)
+    .innerJoin(employment, eq(employment.id, leaveRequest.employmentId))
+    .innerJoin(person, eq(person.id, employment.personId))
+    .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
+    .leftJoin(assignment, currentAssignment)
+    .leftJoin(department, eq(department.id, assignment.departmentId))
+    .where(where)
+    .groupBy(leaveRequest.status);
+  return Object.fromEntries(rows.map((r) => [r.status, Number(r.count)]));
 }
 
 export type LeaveRequestPageOptions = {

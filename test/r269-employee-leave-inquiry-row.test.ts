@@ -285,7 +285,7 @@ describe('5ca446db — the sidebar lights the new row on both inquiry screens, a
     // one lights" trivially true.
     expect(ALL_ROWS.length).toBeGreaterThan(10);
     // r389 — `leave:leaveCreditHistory` joined the names: the My Leave node's third row, at /leave/credit.
-    for (const key of ['leave:employeeLeaveInquiry', 'leave:teamLeaveTracker', 'leave:leaveOverview', 'leave:leaveHistory', 'leave:leaveCreditHistory', 'leave:leaveDetails', 'leave:leaveSettings'])
+    for (const key of ['leave:employeeLeaveInquiry', 'leave:teamLeaveTracker', 'leave:leaveOverview', 'leave:leaveCreditHistory', 'leave:leaveDetails', 'leave:leaveSettings'])
       expect(ALL_ROWS.map((r) => r.key), key).toContain(key);
   });
 
@@ -298,7 +298,6 @@ describe('5ca446db — the sidebar lights the new row on both inquiry screens, a
     // each have exactly one child row in the grouped self-service node.
     [TRACKER_HREF, 'leave:teamLeaveTracker'],
     ['/leave', 'leave:leaveOverview'],
-    ['/leave/history', 'leave:leaveHistory'],
     // r389 (bc3e203d) — Leave Credit History lights alone on its own address. `/leave` is exactHref, so
     // Leave Request does not light here by prefix; and the HR row Leave Config › Leave Credit (another
     // address entirely) does not either.

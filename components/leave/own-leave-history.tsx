@@ -1,61 +1,33 @@
-/** Shared own-history projection; reads and action owners are unchanged. */
+/**
+ * The signed-in person's own leave on Leave Request (/leave): the Leave Application History (c507f512) and the rows
+ * of Upcoming Leave (r302). Reads and action owners are unchanged; what the address asks for is lib/own-leave-list.ts.
+ */
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
-import { leaveRequestDateBreakdowns, myEmployment, myEmploymentIdsAll, listLeaveTypes, listLeaveRequestsPage, countLeaveRequestsByStatus, employeeCancelOffers, pendingCancellationProgress } from '@/core/read';
-import { FilterChips, FilterPanel, type FilterField } from '@/components/filter-panel';
+import { leaveRequestDateBreakdowns, myEmployment, myEmploymentIdsAll, listLeaveTypes, employeeCancelOffers, pendingCancellationProgress } from '@/core/read';
 import { listActiveLeaveReasons, todayInKualaLumpur } from '@/packs/leave/service';
 import { myUpcomingLeave, ownLeaveApprovalTrails, ownLeaveCancellations, ownLeaveRejections } from '@/core/my-leave';
+import { ownLeaveRequestList, type OwnLeaveRow } from '@/core/own-leave-screens';
 import { type UpcomingLeaveRow } from '@/components/leave/upcoming-leave';
-import { LEAVE_HISTORY_TABS, applicationDateOutcomeRows, approvalProgress, approverKindLabelKey, approverLine, cancellationLines, isPartiallyApproved, ownLeaveWithdrawable, resolveHistoryTab, type HistoryLineDeps, type LeaveHistoryTab } from '@/lib/my-leave-history';
-import { HR_LOCAL_TZ } from '@/lib/hr-date';
-import { Card } from '@/components/ui';
+import { LEAVE_HISTORY_TABS, applicationDateOutcomeRows, approvalProgress, approverKindLabelKey, approverLine, cancellationLines, isPartiallyApproved, ownLeaveWithdrawable, type HistoryLineDeps, type LeaveHistoryTab } from '@/lib/my-leave-history';
+import { LEAVE_LIST_STATUSES, ownLeaveDatesReversed, ownLeaveNarrowed, ownLeaveParams, ownLeaveView, type OwnLeaveFilter, type OwnLeaveSearch } from '@/lib/own-leave-list';
+import { formatDmy, formatDmyTime } from '@/lib/date-display';
+import { requestRefOf } from '@/lib/leave-credit-history';
+import { Card, pagerStepCls, pagerStepMutedCls } from '@/components/ui';
 import { CancelDatesDialog } from '@/components/leave/cancel-dates-dialog';
 import { EditLeaveDialog } from '@/components/leave/edit-leave-dialog';
 import { CancelLeaveDialog } from '@/components/leave/cancel-leave-dialog';
 import { LeaveDateOutcome } from '@/components/leave/leave-date-outcome';
 import { LeaveHistoryCards, type LeaveHistoryEntry } from '@/components/leave/leave-history-cards';
+import { OwnListFilter, OwnListSort } from '@/components/leave/own-list-filter';
 import { durationLabel } from '@/lib/leave-duration';
 import { leaveDisplaySplit } from '@/lib/leave-split';
 import { requestLeaveCancellationAction, editLeaveAction, cancelOwnLeaveAction } from '@/app/leave/actions';
 
-export type HistorySearch = { warnHoliday?: string; hTab?: string; hType?: string | string[]; hFrom?: string; hTo?: string; leaveYear?: string; year?: string; state?: string; loaded?: string };
-
 type OwnSession = Awaited<ReturnType<typeof scopedSession>>['s'];
 type OwnMe = Pick<NonNullable<Awaited<ReturnType<typeof myEmployment>>>,'employmentId'>;
 type OwnRequestRow = Awaited<ReturnType<typeof myUpcomingLeave>>[number];
-
-/**
- * r397 — the history filter, shape-checked. MOVED VERBATIM out of loadOwnLeaveHistory (which calls it) so the
- * My Leave page can carry the same filter params without running the history reads it never renders.
- */
-function ownHistoryFilter(sp: HistorySearch) {
-  const hArr = (v?: string | string[]): string[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
-  // SHAPE-CHECKED BEFORE THEY REACH SQL, because these three go straight into typed predicates in
-  // core/read.ts — `from`/`to` into lte/gte against `date` columns, `hType` into an inArray against a
-  // `uuid` column — and Postgres rejects a malformed literal with 22007 / 22P02 rather than returning
-  // nothing. There is no error.tsx anywhere under app/, so that throw is an unhandled 500 that ANY
-  // logged-in employee can reach by hand-editing the query string. A bad filter must degrade to "no
-  // filter", never to a crash. This is also just the convention this page already follows (startDefault at the
-  // Request Leave trigger; r302's `leaveYear` is narrowed the same way in core/my-leave.ts).
-  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const hTypeIds = hArr(sp.hType).filter((v) => UUID.test(v));
-  const hFrom = sp.hFrom && ISO_DATE.test(sp.hFrom) ? sp.hFrom : undefined;
-  const hTo = sp.hTo && ISO_DATE.test(sp.hTo) ? sp.hTo : undefined;
-  const historyFiltered = hTypeIds.length > 0 || hFrom != null || hTo != null;
-  // The SYMMETRIC carrier. The filter panel carries `leaveYear` so applying a filter cannot reset the year
-  // (r302 — it carried `asOf` until the As-at form went); this is the same courtesy the other way round — the
-  // Year form posts only `leaveYear`, so without these hidden inputs choosing a year would silently clear the
-  // employee's history filter. `hType` REPEATS, which is why this takes an array rather than a single string.
-  const historyFilterParams: Record<string, string | string[]> = {
-    ...(hTypeIds.length > 0 ? { hType: hTypeIds } : {}),
-    ...(hFrom ? { hFrom } : {}),
-    ...(hTo ? { hTo } : {}),
-    ...(sp.hTab ? { hTab: sp.hTab } : {}),
-  };
-  return { hTypeIds, hFrom, hTo, historyFiltered, historyFilterParams };
-}
 
 /** r397 — WHOSE records: moved verbatim out of loadOwnLeaveHistory, which calls it. */
 async function ownHistoryEmploymentIds(session: OwnSession, me: OwnMe): Promise<string[]> {
@@ -121,135 +93,109 @@ async function ownUpcomingView(
 }
 
 /**
- * r397 — WHAT THE MY LEAVE PAGE (app/leave/page.tsx) USES of loadOwnLeaveHistory, and only that: the Upcoming
- * Leave rows and the history filter it carries on the Year form. The page has always discarded `history`
- * (the card is on /leave/history), yet paid for every read behind it on each visit — the unfiltered list and
- * its count, the grouped tab counts, the shown list and its count, five date breakdowns, the cancel offers,
- * the cancellation progress, the cancellations and the rejections, eight sequential steps.
- *
- * SAME OUTPUT BY CONSTRUCTION: the same three helpers loadOwnLeaveHistory calls (ownHistoryFilter,
- * ownHistoryEmploymentIds, ownUpcomingView), the same myUpcomingLeave read, and the approval trails asked for
- * the Upcoming rows alone — the only rows `upcoming` reads a trail for. test/r397-my-leave-equivalence.test.ts
- * compares this against loadOwnLeaveHistory's own `upcoming` and `historyFilterParams`.
+ * r397 — Upcoming Leave, and only that: the approved and pending rows from today onwards, and the approval trails of
+ * those rows alone (a split survivor is "Partially approved" by its application's outcome).
  */
-export async function loadOwnUpcomingLeave({ session, me, sp }: { session: OwnSession; me: OwnMe; sp: HistorySearch }) {
+export async function loadOwnUpcomingLeave({ session, me }: { session: OwnSession; me: OwnMe }) {
   const today = todayInKualaLumpur();
-  const { historyFilterParams } = ownHistoryFilter(sp);
   const historyEmploymentIds = await ownHistoryEmploymentIds(session, me);
   const upcomingRows = await myUpcomingLeave(session, historyEmploymentIds, today);
   // No rows ⇒ no trail can be read for any of them; ownLeaveApprovalTrails answers an empty Map for an empty list.
   const approvalTrails = upcomingRows.length > 0 ? await ownLeaveApprovalTrails(session, upcomingRows.map((r) => r.id)) : new Map();
-  const upcoming = await ownUpcomingView(upcomingRows, approvalTrails);
-  return { upcoming, historyFilterParams };
+  return ownUpcomingView(upcomingRows, approvalTrails);
 }
 
-/** One server-owned projection for the unchanged history and upcoming consumers. */
-export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, eligibleTypeIds}: {
-  session: Awaited<ReturnType<typeof scopedSession>>['s'];
-  me: NonNullable<Awaited<ReturnType<typeof myEmployment>>>;
-  sp: HistorySearch;
+/**
+ * c507f512 — every read behind the Leave Application History, for the rows it shows and no others.
+ *
+ * The page of 20 comes first, in one transaction with the counts per status, the leave types to choose from and the
+ * application `?request=` names (core/own-leave-screens.ts, where the own-person rule is). Then, for those rows only
+ * and each as ONE read of the set: who decides them and the days inside them; and, only when such a row is on the
+ * page, the dates that can be given back, the cancellations waiting, who cancelled and why something was rejected.
+ */
+export async function loadOwnLeaveHistory({ session, sp, locale }: { session: OwnSession; sp: OwnLeaveSearch; locale: string }) {
+  const today = todayInKualaLumpur();
+  const view = ownLeaveView(sp);
+  const list = await ownLeaveRequestList(session, {
+    status: view.status === 'all' ? null : view.status,
+    leaveTypeIds: view.leaveTypeIds,
+    from: view.from,
+    to: view.to,
+    oldestFirst: view.oldestFirst,
+    after: view.after,
+    before: view.before,
+    openId: view.openId,
+    locale,
+  });
+  const shown = [...list.rows, ...(list.opened && !list.rows.includes(list.opened) ? [list.opened] : [])];
+  const ids = (rows: OwnLeaveRow[]) => rows.map((r) => r.id);
+  const withStatus = (status: LeaveHistoryTab) => shown.filter((r) => r.status === status);
+  const [approved, cancelled, rejected] = [withStatus('approved'), withStatus('cancelled'), withStatus('rejected')];
+  const waiting = shown.flatMap((r) => (r.pendingCancellationId ? [r.pendingCancellationId] : []));
+  const [approvalTrails, dateBreakdowns, cancellations, rejections] = await Promise.all([
+    // r302 (6c9802c9) — WHO: the names of the people who decide the viewer's OWN requests (migration 0472; person RLS
+    // hides them from an employee, and it is not widened). An id that is not the viewer's simply comes back absent.
+    shown.length > 0 ? ownLeaveApprovalTrails(session, ids(shown)) : new Map() as Awaited<ReturnType<typeof ownLeaveApprovalTrails>>,
+    shown.length > 0 ? leaveRequestDateBreakdowns(session, ids(shown)) : new Map() as Awaited<ReturnType<typeof leaveRequestDateBreakdowns>>,
+    cancelled.length > 0 ? ownLeaveCancellations(session, ids(cancelled)) : new Map() as Awaited<ReturnType<typeof ownLeaveCancellations>>,
+    rejected.length > 0 ? ownLeaveRejections(session, ids(rejected)) : new Map() as Awaited<ReturnType<typeof ownLeaveRejections>>,
+  ]);
+  const [cancelOffers, cancelProgress] = await Promise.all([
+    // r301 (83511d3b) — Cancel Approved Leave: the offer per approved row (null ⇒ no button), and where each pending
+    // cancellation stands in its copied approval chain.
+    approved.length > 0 ? employeeCancelOffers(session, approved, today) : new Map() as Awaited<ReturnType<typeof employeeCancelOffers>>,
+    waiting.length > 0 ? pendingCancellationProgress(session, waiting) : new Map() as Awaited<ReturnType<typeof pendingCancellationProgress>>,
+  ]);
+  return { view, list, shown, approvalTrails, dateBreakdowns, cancellations, rejections, cancelOffers, cancelProgress };
+}
+export type OwnLeaveHistoryData = Awaited<ReturnType<typeof loadOwnLeaveHistory>>;
+
+/** A row split off by a partial cancellation that carries the day of the split, not the day it was applied for. */
+function standsBySplit(r: OwnLeaveRow, trail: { lineage: 'own' | 'root' | 'unrecorded'; submittedAt: Date | null }): boolean {
+  if (trail.lineage === 'own') return false;
+  return trail.submittedAt == null || todayInKualaLumpur(trail.submittedAt) !== todayInKualaLumpur(new Date(r.appliedOn));
+}
+
+/** What stands in the list's place while it is read, so the balances below it start near where they will stay. */
+export function OwnLeaveHistoryLoading() {
+  return (
+    <Card className="space-y-4 p-4" aria-busy="true" data-testid="leave-history-loading">
+      <div aria-hidden className="h-14 animate-pulse rounded-md bg-muted/50 motion-reduce:animate-none" />
+      <div aria-hidden className="h-5 w-56 animate-pulse rounded-md bg-muted/50 motion-reduce:animate-none" />
+      <div aria-hidden className="h-40 animate-pulse rounded-md bg-muted/40 motion-reduce:animate-none" />
+    </Card>
+  );
+}
+
+/**
+ * c507f512 — the filter row, the list and its pager. Streamed in its own boundary: `data` is started by the page
+ * beside its other reads and awaited here, so a slow list never holds the balances back.
+ *
+ * Every link and form here writes the whole view (lib/own-leave-list.ts) plus `keep`, the page's own state, so
+ * filtering, sorting and paging never reset the leave year or the chosen employment.
+ */
+export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligibleTypeIds, leaveReasons, keep }: {
+  data: Promise<OwnLeaveHistoryData>;
+  session: OwnSession;
   locale: string;
+  /** The whole catalogue, inactive types too, and what this person may apply for: the Edit form offers what they may
+   *  apply for, plus the row's own type. */
   leaveTypes: Awaited<ReturnType<typeof listLeaveTypes>>;
-  eligibleTypeIds: Set<string>;
+  eligibleTypeIds: ReadonlySet<string>;
+  /** Reasons the page already read for its apply form; null when it did not. */
+  leaveReasons: Awaited<ReturnType<typeof listActiveLeaveReasons>> | null;
+  keep: [string, string][];
 }) {
+  const { view, list, shown, approvalTrails, dateBreakdowns, cancellations, rejections, cancelOffers, cancelProgress } = await data;
   const t = await getTranslations('leave');
   const tMe = await getTranslations('me');
-  const today = todayInKualaLumpur();
+  const tPage = await getTranslations('pagination');
+  const typeById = new Map(list.leaveTypes.map((lt) => [lt.id, lt]));
   const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID' && lt.archivedAt == null)?.name;
-  const historyEmploymentIds = await ownHistoryEmploymentIds(session, me);
-  const { hTypeIds, hFrom, hTo, historyFiltered, historyFilterParams } = ownHistoryFilter(sp);
-  // Call A is UNFILTERED and is what the tick-list is built from — options taken from the filtered set would
-  // vanish the moment a filter was applied. It also supplies the "of 14" half of the header count.
-  // Call B is the rendered rows. `from`/`to` are OVERLAP semantics inside the read (startDate <= to AND
-  // endDate >= from), which is exactly the reporter's three date cases and also catches leave spanning a
-  // month boundary. Skipped entirely when nothing is filtered — then the two lists are the same list.
-  const historyAll = await listLeaveRequestsPage(session, {
-    employmentIds: historyEmploymentIds,
-    sort: 'start',
-    dir: 'desc',
-    limit: 200,
-    offset: 0,
-  });
-  // r302 (6c9802c9) — THE FOUR TABS: Pending, Approved, Rejected, Cancelled. Each is one status, narrowed IN
-  // SQL through the read's own `statuses` filter (validated against the enum there), together with the same
-  // type/date filter — so a tab's count and its rows can never disagree, and the 200-row cap is per tab rather
-  // than a page of mixed statuses filtered afterwards. The count reads ask for one row and keep the total.
-  // r394: ONE grouped count with the list's own filter (countLeaveRequestsByStatus shares
-  // leaveRequestPageWhere with listLeaveRequestsPage), not one list read per tab — that was four
-  // transactions on every visit. A tab with no rows is absent from the result and reads 0.
-  const byStatus = await countLeaveRequestsByStatus(session, {
-    employmentIds: historyEmploymentIds,
-    statuses: [...LEAVE_HISTORY_TABS],
-    leaveTypeIds: hTypeIds.length > 0 ? hTypeIds : undefined,
-    from: hFrom,
-    to: hTo,
-  });
-  const tabCounts = Object.fromEntries(LEAVE_HISTORY_TABS.map((tab) => [tab, byStatus[tab] ?? 0])) as Record<LeaveHistoryTab, number>;
-  const historyTab = resolveHistoryTab(sp.hTab, tabCounts);
-  const historyShown = await listLeaveRequestsPage(session, {
-    employmentIds: historyEmploymentIds,
-    statuses: [historyTab],
-    leaveTypeIds: hTypeIds.length > 0 ? hTypeIds : undefined,
-    from: hFrom,
-    to: hTo,
-    sort: 'start',
-    dir: 'desc',
-    limit: 200,
-    offset: 0,
-  });
-  const total = historyAll.total;
-  const filteredTotal = LEAVE_HISTORY_TABS.reduce((n, tab) => n + tabCounts[tab], 0);
-  // Self-service history ordering (feedback 657962ec): cards render newest first BY LEAVE START DATE. SQL
-  // now produces exactly that order (sort 'start', dir 'desc'), so the JS re-sort that used to correct the
-  // read's createdAt-desc default is gone rather than duplicated.
-  const selfHistory = historyShown.rows;
-  // f03e1456 — the Edit form's reason choices, read once and only when a row on this tab can be edited.
-  const leaveReasons = selfHistory.some(ownLeaveWithdrawable) ? await listActiveLeaveReasons(session) : [];
-
-  // Per-date outcome rows for the viewer's OWN recent requests (My Absence merge · a7cbd895): the same
-  // 5-most-recent window the /me Leave tab resolved (R17 600be8ac ask #6), so the employee still sees the
-  // date-by-date approved/rejected breakdown after the tab moved here — now inside the detail panel
-  // (657962ec). The window follows the card order (5 newest by start date).
-  // RLS self-branch admits the subject to their rows. ADR-0181 1.4: one set read for the window, not one per row.
-  const requestDateBreakdowns = await leaveRequestDateBreakdowns(session, selfHistory.slice(0, 5).map((r) => r.id));
-
-  // r301 (83511d3b) — Cancel Approved Leave, both read ONCE for the page: the offer per row (null ⇒ no button)
-  // and where each pending cancellation stands in its copied approval chain.
-  const cancelOffers = await employeeCancelOffers(session, selfHistory, today);
-  const cancelProgress = await pendingCancellationProgress(
-    session,
-    selfHistory.flatMap((r) => (r.pendingCancellationId ? [r.pendingCancellationId] : [])),
-  );
-
-  // r302 (6c9802c9) — WHO: the names of the people who decide the viewer's OWN requests (migration 0472; person
-  // RLS hides them from an employee, and it is not widened), who cancelled a cancelled one, and a rejection's
-  // reason (the rejected event, read under RLS). Every id asked about here is the viewer's own; an id that is
-  // not simply comes back absent.
-  // Upcoming Leave: approved + pending from today onwards, soonest first (the history read's own filters).
-  const upcomingRows = await myUpcomingLeave(session, historyEmploymentIds, today);
-  const [approvalTrails, cancellations, rejections] = await Promise.all([
-    // r302 fix pass — Upcoming rows too: a split survivor there is "Partially approved" by its application's
-    // outcome (defects 3/4: a split row reads its ROOT request's trail and per-date outcome).
-    ownLeaveApprovalTrails(session, [...selfHistory.map((r) => r.id), ...upcomingRows.map((r) => r.id)]),
-    ownLeaveCancellations(session, selfHistory.filter((r) => r.status === 'cancelled').map((r) => r.id)),
-    ownLeaveRejections(session, selfHistory.filter((r) => r.status === 'rejected').map((r) => r.id)),
-  ]);
+  // f03e1456 — the Edit form's reason choices, only when a row here can be edited.
+  const editReasons = shown.some(ownLeaveWithdrawable) ? (leaveReasons ?? (await listActiveLeaveReasons(session))) : [];
   const tApproval = await getTranslations('leaveApproval');
-  const fmtInstant = (d: Date | null | undefined): string | null => {
-    if (!d) return null;
-    try {
-      return new Intl.DateTimeFormat(locale, {
-        timeZone: HR_LOCAL_TZ,
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(d);
-    } catch {
-      return d.toISOString();
-    }
-  };
+  const fmtInstant = (d: Date | null | undefined): string | null => (d ? formatDmyTime(d) : null);
   const listNames = (names: string[]): string => {
     try {
       return new Intl.ListFormat(locale, { type: 'disjunction' }).format(names);
@@ -266,20 +212,14 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
   // The row's Approver cell, the View panel's approval progress and a cancellation's who/when — pure functions
   // in lib/my-leave-history.ts over this request's translator, so they are tested against the six catalogues.
   const lineDeps: HistoryLineDeps = { t: (key, values) => t(key, values), kindLabel, fmtInstant, listNames };
-  const approverLineFor = (r: (typeof selfHistory)[number]) =>
-    approverLine(r, approvalTrails.get(r.id), cancellations.get(r.id), lineDeps);
-  const approvalProgressFor = (r: (typeof selfHistory)[number]) =>
-    approvalProgress(r, approvalTrails.get(r.id), cancellations.get(r.id), lineDeps);
-  const cancellationFor = (r: (typeof selfHistory)[number]) => cancellationLines(r, cancellations.get(r.id), lineDeps);
-
-  // ── Self-service history cards (feedback 657962ec) ───────────────────────────────────────────────────
-  // Each of the viewer's OWN records becomes a plain, pre-translated entry for the LeaveHistoryCards client
-  // island: the card shows type / dates / duration / status only, while the slide-out detail panel carries
-  // the session, stage, per-date outcomes, document link and the SAME action dialogs the old list rendered
-  // inline — same gates (item c9a19e34 edit/cancel-by-status, ADR-0065 cancel-dates), same server actions,
-  // services still re-assert subject/status authoritatively. Presentation-only: no data or permission change.
-  const returnContext = new URLSearchParams(Object.entries(sp).flatMap(([key, value]) => (Array.isArray(value) ? value : value ? [value] : []).map((one) => [key, one]))).toString();
-  const historyEntries: LeaveHistoryEntry[] = selfHistory.map((r) => {
+  // Each of the viewer's OWN records becomes a plain, pre-translated entry for the LeaveHistoryCards client island:
+  // the row shows the plan's columns, and the slide-out panel carries the session, the approval progress, per-date
+  // outcomes, the document link and the action dialogs — same gates (item c9a19e34 edit/cancel by status, ADR-0065
+  // cancel dates), same server actions; the services re-assert subject and status. Presentation only.
+  const returnContext = new URLSearchParams([...ownLeaveParams(view, view), ...keep]).toString();
+  const entryOf = (r: OwnLeaveRow): LeaveHistoryEntry => {
+    const type = typeById.get(r.leaveTypeId);
+    const leaveTypeName = type?.name ?? r.leaveType;
     // "Partially approved" display badge (R17 600be8ac ask #4): display-derived; DB status stays 'approved'.
     // r302 fix pass (verifier defect 4): also when the APPLICATION's approval rejected a date — a row split off by
     // a partial cancellation no longer holds the rejected date's own record, so it reads its root's outcome.
@@ -287,7 +227,8 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
     const isPartial = isPartiallyApproved(r, trail);
     const rejection = r.status === 'rejected' ? rejections.get(r.id) : undefined;
     const applicationOutcome = trail?.perDateOutcome ?? null;
-    const dateRows = applicationOutcome ? applicationDateOutcomeRows(applicationOutcome) : (requestDateBreakdowns.get(r.id) ?? []);
+    const dateRows = applicationOutcome ? applicationDateOutcomeRows(applicationOutcome) : (dateBreakdowns.get(r.id) ?? []);
+    const cancellation = cancellationLines(r, cancellations.get(r.id), lineDeps);
     // Session labelling: half-day/hourly rows get the ADR-0048 duration label (hourly shows its stored
     // hours + 0129 time window, slice-guarded for the Postgres seconds); full-day rows read "Full day".
     const sessionSuffix = durationLabel(t, r.durationType, r.hours, r.halfDayEdge);
@@ -295,8 +236,6 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
       r.durationType === 'hourly' && r.fromTime && r.toTime
         ? ` (${r.fromTime.slice(0, 5)}–${r.toTime.slice(0, 5)})`
         : '';
-    // Edit/cancel-by-status (item c9a19e34) + Cancel-dates (R5 Build #2): the same gates the old inline
-    // list applied — every row here is the viewer's OWN (see the `mine` filter above).
     const actions =
       ownLeaveWithdrawable(r) ? (
         <>
@@ -334,7 +273,7 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
             }}
             submitAction={editLeaveAction}
             returnContext={returnContext}
-            reasons={leaveReasons}
+            reasons={editReasons}
           />
           <CancelLeaveDialog leaveRequestId={r.id} submitAction={cancelOwnLeaveAction} returnContext={returnContext} />
         </>
@@ -356,7 +295,10 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
     const firstWaiting = pendingCancellation?.levels.find((l) => l.status === 'pending')?.stepIndex ?? null;
     return {
       id: r.id,
-      leaveType: r.leaveType,
+      // An application brought in from another system keeps the reference it had there.
+      applicationId: list.references.get(r.id) ?? requestRefOf(r.id),
+      leaveType: leaveTypeName,
+      typeVisual: { color: type?.color ?? null, icon: type?.icon ?? null, code: type?.code ?? null },
       // The recorded EL submission proves origin; cancellation survivors also carry a group ID.
       groupLabel: r.isEmergencyGroup ? t('emergency.groupLabel') : null,
       startDate: r.startDate,
@@ -368,6 +310,10 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
       // r302 hand-fix (second verification, defect 4): a split whose lineage was not recorded (before r299) was
       // CREATED by the split, so its own creation is not when the application was submitted — no date, not a wrong one.
       appliedOn: trail?.lineage === 'unrecorded' ? null : todayInKualaLumpur(trail?.submittedAt ?? new Date(r.appliedOn)),
+      // c507f512 — the list is ordered by when each record was made. A row a split makes keeps its application's time
+      // and stands with it (core/leave.ts, since October 2026). An older one stands by the split's own date, which is
+      // not its Submitted date, so it says so.
+      separatedLine: trail && standsBySplit(r, trail) ? t('applications.separatedOn', { date: formatDmy(new Date(r.appliedOn)) }) : null,
       reason: r.reason ?? null,
       // fef49b9a — the paid/unpaid breakdown, derived ONCE by lib/leave-split.ts and pre-translated here
       // because LeaveHistoryCards is a client island that translates nothing. `unpaidTypeName` comes from
@@ -375,7 +321,7 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
       // that renamed it sees its own name; the fallback is a translated label.
       splitRows: (() => {
         const rows = leaveDisplaySplit({
-          leaveTypeName: r.leaveType,
+          leaveTypeName,
           days: r.days,
           unpaidDays: r.unpaidDays,
           unpaidTypeName,
@@ -396,7 +342,7 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
             steps: [
               {
                 label: t('cancelProgress.requested', {
-                  date: todayInKualaLumpur(new Date(pendingCancellation.requestedAt)),
+                  date: formatDmy(new Date(pendingCancellation.requestedAt)),
                 }),
                 state: 'done' as const,
               },
@@ -418,7 +364,7 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
                   }))),
               { label: t('cancelProgress.cancelled'), state: 'upcoming' as const },
             ],
-            dates: t('cancelProgress.dates', { dates: pendingCancellation.cancelDates.join(', ') }),
+            dates: t('cancelProgress.dates', { dates: pendingCancellation.cancelDates.map((d) => formatDmy(d)).join(', ') }),
             note: pendingCancellation.levels.length > 0 ? t('cancelProgress.sameChainNote') : null,
           }
         : null,
@@ -427,13 +373,14 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
       // and when. This replaces 567333b7's stage line, which labelled every step that was not the direct
       // manager's "HR review" and could name nobody to an employee (the name read came back null through
       // person RLS — test/r302-my-leave-approver-names.test.ts). Names now come from migration 0472.
-      approverLine: approverLineFor(r),
-      approvalProgress: approvalProgressFor(r),
+      // c507f512 — a cancelled row says when as well as who.
+      approverLine: (cancellations.get(r.id)?.cancelledAt ? cancellation?.lines[0] : null) ?? approverLine(r, trail, cancellations.get(r.id), lineDeps),
+      approvalProgress: approvalProgress(r, trail, cancellations.get(r.id), lineDeps),
       rejectionReason: rejection?.reason ?? null,
-      // r302 fix pass (verifier defect 7): a per-date rejection's dates and reasons, formatted in the viewer's
-      // locale by the island — never the event's audit string of raw ISO dates.
+      // r302 fix pass (verifier defect 7): a per-date rejection's dates and reasons, formatted by the island —
+      // never the event's audit string of raw ISO dates.
       rejectedDates: rejection && rejection.dates.length > 0 ? rejection.dates : null,
-      cancellation: cancellationFor(r),
+      cancellation,
       // Partial Leave Cancellation (ADR-0065): a pending give-back request shows a pill in the panel.
       cancelPendingLabel: r.pendingCancellationId ? t('cancelPendingBadge') : null,
       documentHref: r.hasDocument ? `/me/leave/attachment/${r.id}?inline=1` : null,
@@ -455,145 +402,111 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
           />
         ) : null,
     };
-  });
-
-
-  // ── My Leave History filter (5f2e20fb) ───────────────────────────────────────────────────────────────
-  // Assembly, not invention: components/filter-panel.tsx is the control three HR leave screens already use,
-  // and every string it needs already exists in all six catalogs under `leave.filters`. NO new i18n key.
-  //
-  // The tick-list offers only the types this employee actually HAS records for, taken from the UNFILTERED
-  // call above — so nobody ticks a type and gets a blank list, and the options do not shrink as filters are
-  // applied. Sorted by name for the same reason the type dropdown is.
-  const historyTypeOptions = [
-    ...new Map(historyAll.rows.map((r) => [r.leaveTypeId, r.leaveType])).entries(),
-  ]
-    .map(([value, label]) => ({ value, label }))
-    .sort((a, b) => a.label.localeCompare(b.label, locale, { sensitivity: 'base' }));
-  const historyFilterFields: FilterField[] = [
-    {
-      kind: 'multi',
-      name: 'hType',
-      label: t('filters.leaveType'),
-      ariaLabel: t('filters.leaveType'),
-      options: historyTypeOptions,
-      removeAriaLabel: t('filters.removeFilter', { label: t('filters.leaveType') }),
-    },
-    {
-      kind: 'date',
-      name: 'hFrom',
-      label: t('filters.dateFrom'),
-      ariaLabel: t('filters.dateFrom'),
-      removeAriaLabel: t('filters.removeFilter', { label: t('filters.dateFrom') }),
-    },
-    {
-      kind: 'date',
-      name: 'hTo',
-      label: t('filters.dateTo'),
-      ariaLabel: t('filters.dateTo'),
-      removeAriaLabel: t('filters.removeFilter', { label: t('filters.dateTo') }),
-    },
-  ];
-  const historyFilterValues = { hType: hTypeIds, hFrom, hTo };
-  const historyFilterLabels = {
-    filter: t('filters.filter'),
-    apply: t('filters.apply'),
-    clearAll: t('filters.clearAll'),
-    activeCount: t('filters.activeCount', {
-      count: (hTypeIds.length > 0 ? 1 : 0) + (hFrom ? 1 : 0) + (hTo ? 1 : 0),
-    }),
-    selectAll: t('filters.selectAll'),
-    deselectAll: t('filters.deselectAll'),
   };
-  // The panel posts a GET form carrying only its OWN fields, so every foreign param this page reads has to
-  // ride along as a hidden input — otherwise applying a history filter would silently reset the leave year
-  // (r302; the as-at date until then), switch the history tab, and drop the holiday warning banner mid-read.
-  const historyHiddenParams: [string, string][] = (
-    [
-      ['leaveYear', sp.leaveYear],
-      ['hTab', sp.hTab],
-      ['year', sp.year],
-      ['state', sp.state],
-      ['loaded', sp.loaded],
-    ] as [string, string | undefined][]
-  ).flatMap(([k, v]) => (v ? [[k, v] as [string, string]] : []));
-  const historyClearHref =
-    historyHiddenParams.length > 0 ? `/leave/history?${new URLSearchParams(historyHiddenParams).toString()}` : '/leave/history';
+  const entries = list.rows.map(entryOf);
+  const opened = list.opened;
+  const openEntry = opened ? (entries.find((e) => e.id === opened.id) ?? entryOf(opened)) : null;
 
-  // r302 — the tab links. Each keeps every other param this page reads (the year, the type/date filter, the
-  // banner) and sets only `hTab`, so switching tabs never resets anything else.
-  const historyTabs = LEAVE_HISTORY_TABS.map((tab) => {
-    const q = new URLSearchParams(historyHiddenParams.filter(([k]) => k !== 'hTab'));
-    for (const id of hTypeIds) q.append('hType', id);
-    if (hFrom) q.set('hFrom', hFrom);
-    if (hTo) q.set('hTo', hTo);
-    q.set('hTab', tab);
-    return { key: tab, label: t(`status.${tab}`), count: tabCounts[tab], href: `/leave/history?${q.toString()}`, active: tab === historyTab };
-  });
-  const HISTORY_EMPTY: Record<LeaveHistoryTab, string> = {
+  // ── The filter row ──────────────────────────────────────────────────────────────────────────────────────────
+  // The counts follow the dates and the leave type and ignore the status, so each one is what choosing it would show.
+  const address = (over: Partial<OwnLeaveFilter>, page: { after?: string; before?: string } = {}) => {
+    const q = new URLSearchParams([...ownLeaveParams({ ...view, ...over }, page), ...keep]);
+    return q.size ? `/leave?${q}` : '/leave';
+  };
+  const every = LEAVE_HISTORY_TABS.reduce((n, status) => n + list.counts[status], 0);
+  const statusText = (status: (typeof LEAVE_LIST_STATUSES)[number]) => (status === 'all' ? t('applications.all') : t(`status.${status}`));
+  const typeOptions = [
+    { value: '', label: t('applications.all') },
+    ...list.leaveTypes.map((lt) => ({ value: lt.id, label: lt.name })),
+  ];
+  // An older link may name several types at once, or one never applied for: the box says what the list is showing.
+  const typeValue = view.leaveTypeIds.join(',');
+  if (!typeOptions.some((o) => o.value === typeValue)) {
+    typeOptions.push({
+      value: typeValue,
+      label: view.leaveTypeIds.map((id) => typeById.get(id)?.name ?? leaveTypes.find((lt) => lt.id === id)?.name ?? '—').join(', '),
+    });
+  }
+  const reversed = ownLeaveDatesReversed(view);
+
+  // ── What the status leaves out ──────────────────────────────────────────────────────────────────────────────
+  const COUNT_KEY = { pending: 'countPending', approved: 'countApproved', rejected: 'countRejected', cancelled: 'countCancelled' } as const;
+  const others = LEAVE_HISTORY_TABS.filter((status) => status !== view.status && list.counts[status] > 0)
+    .map((status) => t(`applications.${COUNT_KEY[status]}`, { count: list.counts[status] }));
+  const EMPTY: Record<LeaveHistoryTab, string> = {
     pending: t('myLeave.emptyPending'),
     approved: t('myLeave.emptyApproved'),
     rejected: t('myLeave.emptyRejected'),
     cancelled: t('myLeave.emptyCancelled'),
   };
+  const emptyText = ownLeaveNarrowed(view) ? t('filters.emptyFiltered') : every === 0 || view.status === 'all' ? t('requestsEmpty') : EMPTY[view.status];
 
-  const upcoming = await ownUpcomingView(upcomingRows, approvalTrails);
+  const step = (label: string, href: string | null) => (href ? <Link href={href} className={pagerStepCls}>{label}</Link> : <span className={pagerStepMutedCls}>{label}</span>);
 
-  const history = (
-<Card className="flex flex-col" data-tour="leave-requests">
-          {/* 5f2e20fb LAYOUT TRAP: FilterPanel's popover is an absolutely positioned div rather than a portal,
-              so no ancestor of it may clip — the table scrolls sideways in its own wrapper instead. */}
-          <div className="shrink-0 space-y-2 border-b border-border px-4 py-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">
-                {t('historyHeading')} · 
-                {historyFiltered
-                  ? t('filters.showingOf', { shown: filteredTotal, total })
-                  : t('historyCount', { count: total })}
-              </h2>
-              <FilterPanel
-                action="/leave/history"
-                fields={historyFilterFields}
-                values={historyFilterValues}
-                labels={historyFilterLabels}
-                hidden={historyHiddenParams}
-              />
-            </div>
-            {/* Removable chips under the top row: it is always visible WHY the list is short, and one
-                click puts it back. */}
-            <FilterChips
-              action="/leave/history"
-              fields={historyFilterFields}
-              values={historyFilterValues}
-              labels={historyFilterLabels}
-              hidden={historyHiddenParams}
-            />
-          </div>
-          <div className="p-4">
-            {total === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('requestsEmpty')}</p>
-            ) : historyFiltered && filteredTotal === 0 ? (
-              // NOT `requestsEmpty` — that sentence means "you have no leave records at all", which is a
-              // different and, here, untrue statement.
-              <div className="space-y-2">
-                <p className="text-sm text-muted-foreground">{t('filters.emptyFiltered')}</p>
-                <Link
-                  href={historyClearHref}
-                  className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                >
-                  {t('filters.clearAll')}
-                </Link>
-              </div>
-            ) : (
-              <LeaveHistoryCards
-                entries={historyEntries}
-                locale={locale}
-                tabs={historyTabs}
-                emptyLabel={HISTORY_EMPTY[historyTab]}
-              />
-            )}
-          </div>
-        </Card>
+  return (
+    <Card className="space-y-4 p-4" data-tour="leave-requests">
+      <OwnListFilter
+        action="/leave"
+        fields={[
+          { kind: 'date', name: 'hFrom', label: t('applications.from'), value: view.from ?? null },
+          { kind: 'date', name: 'hTo', label: t('applications.to'), value: view.to ?? null },
+          {
+            kind: 'select',
+            name: 'hStatus',
+            label: t('applications.status'),
+            value: view.status === 'pending' ? '' : view.status,
+            options: LEAVE_LIST_STATUSES.map((status) => ({
+              value: status === 'pending' ? '' : status,
+              label: `${statusText(status)} (${status === 'all' ? every : list.counts[status]})`,
+            })),
+          },
+          { kind: 'select', name: 'hType', label: t('applications.leaveType'), value: typeValue, options: typeOptions },
+        ]}
+        hidden={[...(view.oldestFirst ? [['hSort', 'oldest'] as [string, string]] : []), ...keep]}
+        clearHref={address({ status: 'pending', leaveTypeIds: [], from: undefined, to: undefined })}
+        applyLabel={t('applications.apply')}
+        clearLabel={t('applications.clear')}
+        testId="leave-history-filter"
+      />
+      {reversed && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400" data-testid="leave-history-dates-reversed">
+          {t('applications.datesReversed')}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">{t('historyHeading')}</h2>
+        <OwnListSort
+          label={t('applications.sort')}
+          value={view.oldestFirst ? 'oldest' : 'latest'}
+          options={[
+            { value: 'latest', label: t('applications.latestFirst'), href: address({ oldestFirst: false }) },
+            { value: 'oldest', label: t('applications.oldestFirst'), href: address({ oldestFirst: true }) },
+          ]}
+          testId="leave-history-sort"
+        />
+      </div>
+
+      <LeaveHistoryCards entries={entries} openEntry={openEntry} locale={locale} />
+      {entries.length === 0 && !reversed && (
+        <p className="text-sm text-muted-foreground" data-testid="leave-history-empty">{emptyText}</p>
+      )}
+
+      {view.status !== 'all' && others.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm text-muted-foreground" data-testid="leave-history-others">
+          <span>{t('applications.onlyStatus', { status: statusText(view.status) })}</span>
+          <span>{t('applications.alsoHave', { list: new Intl.ListFormat(locale, { type: 'conjunction' }).format(others) })}</span>
+          <Link href={address({ status: 'all' })} scroll={false} className="font-medium text-primary underline-offset-2 hover:underline">{t('applications.showAll')}</Link>
+        </p>
+      )}
+
+      {(list.hasPrev || list.hasNext) && (
+        <div className="flex items-center justify-end gap-3 text-sm" data-testid="leave-history-pager">
+          {step(tPage('first'), list.hasPrev ? address({}) : null)}
+          {step(tPage('previous'), list.hasPrev && list.rows.length > 0 ? address({}, { before: list.rows[0].id }) : null)}
+          {step(tPage('next'), list.hasNext && list.rows.length > 0 ? address({}, { after: list.rows[list.rows.length - 1].id }) : null)}
+        </div>
+      )}
+    </Card>
   );
-  return { history, upcoming, historyFilterParams };
 }

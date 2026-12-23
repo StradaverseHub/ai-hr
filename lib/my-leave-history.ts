@@ -1,26 +1,18 @@
 /**
- * r302 (board 6c9802c9) — My Leave History: the tab vocabulary and the "who is it waiting for" line.
+ * r302 (board 6c9802c9) · c507f512 — the Leave Application History: its four statuses and the "who is it waiting for"
+ * line. What the list's address asks for is lib/own-leave-list.ts.
  *
  * A CLIENT-SAFE LEAF (no db, no core imports), because the page (server) and the history island (client) both
  * read it — the same reason lib/leave-approval-kinds.ts exists. Pure data and pure functions only.
  */
 import type { LeaveLevelKind } from './leave-approval-kinds';
 
-/** The four tabs, in the plan's order. Each is exactly one leave_request status. */
+/** The four statuses, in the plan's order. Each is exactly one leave_request status. */
 export const LEAVE_HISTORY_TABS = ['pending', 'approved', 'rejected', 'cancelled'] as const;
 export type LeaveHistoryTab = (typeof LEAVE_HISTORY_TABS)[number];
 
 export function isLeaveHistoryTab(v: unknown): v is LeaveHistoryTab {
   return typeof v === 'string' && (LEAVE_HISTORY_TABS as readonly string[]).includes(v);
-}
-
-/**
- * The tab to open. An explicit, valid `?hTab=` wins. Otherwise Pending when anything is pending — the question
- * an employee most often comes with — else the first tab that has any records, else Pending.
- */
-export function resolveHistoryTab(raw: string | undefined, counts: Record<LeaveHistoryTab, number>): LeaveHistoryTab {
-  if (isLeaveHistoryTab(raw)) return raw;
-  return LEAVE_HISTORY_TABS.find((tab) => counts[tab] > 0) ?? 'pending';
 }
 
 /**
@@ -358,7 +350,7 @@ export function ownLeaveStatusKey(
 /**
  * The Withdraw (and Edit) gate on the employee's OWN row: a plain PENDING request, not grouped, not an Emergency or
  * Replacement application. The service (cancelOwnLeave) re-asserts subject and status; this decides only whether
- * the action is offered — on /leave/history and in the native detail (M07), from one place.
+ * the action is offered — on Leave Request (/leave) and in the native detail (M07), from one place.
  */
 export function ownLeaveWithdrawable(row: { status: string; parentGroupId: string | null; typeCode: string | null }): boolean {
   return row.status === 'pending' && row.parentGroupId == null && row.typeCode !== 'EMERGENCY' && row.typeCode !== 'REPLACEMENT';

@@ -396,7 +396,6 @@ describe('r343 · the employee has ONE Leave Credit surface, and it is the singl
     expect(leavePack).toContain("{href:'/leave/credit', labelKey:'leaveCreditHistory', icon:CalendarClock, exactHref:true}");
   });
   const DIALOG_TSX = 'components/leave/replacement-leave-request-dialog.tsx';
-  const MY_LEAVE = 'app/leave/page.tsx';
   const CREDIT_PAGE = 'app/leave/credit/page.tsx';
 
   it('the My Absence dialog’s BODY is the single table — r336’s two sections are gone from it', () => {
@@ -423,14 +422,16 @@ describe('r343 · the employee has ONE Leave Credit surface, and it is the singl
     const dialog = read(DIALOG_TSX);
     expect(dialog).toContain('data-tour="replacement-leave-request"');
     expect(dialog).toContain("{t('trigger')}");
-    const myLeave = read(MY_LEAVE);
-    expect(myLeave).toContain('<ReplacementLeaveRequestDialog');
+    // c507f512 — the button moved from Leave Request to Replacement Credit Request; it is mounted once.
+    expect(read('app/leave/page.tsx')).not.toContain('ReplacementLeaveRequestDialog');
+    const creditPage = read(CREDIT_PAGE);
+    expect(creditPage.match(/<ReplacementLeaveRequestDialog/g)).toHaveLength(1);
     // …and it posts through the SINGLE-TABLE action, not r336's two-section one.
-    expect(myLeave).toContain('submitAction={submitLeaveCreditRequestAction}');
-    expect(myLeave).toContain('dayFactsAction={leaveCreditDayFactsAction}');
-    expect(myLeave).not.toContain('submitAction={submitReplacementLeaveRequestAction}');
-    expect(myLeave).not.toContain('dayKindAction=');
-    expect(myLeave).not.toContain('extendedHoursAction=');
+    expect(creditPage).toContain('submitAction={submitLeaveCreditRequestAction}');
+    expect(creditPage).toContain('dayFactsAction={leaveCreditDayFactsAction}');
+    expect(creditPage).not.toContain('submitAction={submitReplacementLeaveRequestAction}');
+    expect(creditPage).not.toContain('dayKindAction=');
+    expect(creditPage).not.toContain('extendedHoursAction=');
   });
 
   // ⚠️ r389 (ba039150) — REVERSED. This case read "the /leave/credit screen renders the SAME component,
@@ -440,12 +441,12 @@ describe('r343 · the employee has ONE Leave Credit surface, and it is the singl
   // Leave Credit History now. What is pinned instead: the page mounts NO form (neither the component nor a
   // posted field of it), the dialog is the component's ONLY mount in the product, and exactly one file still
   // DEFINES it — the r343 property ("one form component") at its new, stricter strength.
-  it('r389 · /leave/credit mounts no request form; the dialog is the only mount; one file defines it', () => {
+  // c507f512 — the page mounts the DIALOG now (the case above); it still has no copy of the form of its own.
+  it('r389 · /leave/credit has no copy of the request form; the dialog is the only mount; one file defines it', () => {
     const page = read(CREDIT_PAGE);
     expect(page.length).toBeGreaterThan(2_000);
     expect(page, 'the duplicate form is gone from the page').not.toContain('LeaveCreditRequestTable');
     expect(page).not.toContain('leave-credit-request-table');
-    expect(page).not.toContain('submitLeaveCreditRequestAction');
     expect(page).not.toContain('name="workedDate"');
     // Every mount of the component in the product, found by walking app/ and components/.
     const walk = (dir: string): string[] =>
@@ -462,7 +463,6 @@ describe('r343 · the employee has ONE Leave Credit surface, and it is the singl
     // Exactly one file in the product defines this form.
     const defining = files.filter((f) => read(f).includes('export function LeaveCreditRequestTable'));
     expect(defining).toEqual(['components/leave/leave-credit-request-table.tsx']);
-    void MY_LEAVE;
   });
 });
 
@@ -866,7 +866,7 @@ describe('r365 · the Attendance column, the shared panel, and what was retired 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('r343 · the translated keys are translated, and the English ones are named and counted', () => {
   // r389 (ba039150 + bc3e203d) — `app/leave/credit/page.tsx` LEFT THIS SURFACE, and not to hide anything:
-  // it no longer renders the request form or any `replacementRequest` key (it is Leave Credit History, whose
+  // it renders no `replacementRequest` key itself (it mounts the dialog, which is on this list; the page's
   // own keys live under `leaveCreditHistory` and are pinned translated-in-six by
   // test/r389-leave-credit-history.test.ts). Left here, its `t('title')` / `t('description')` — read against
   // the WRONG namespace by `renderedKeys()` — would have been counted as this screen's keys.

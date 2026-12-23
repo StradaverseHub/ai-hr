@@ -81,9 +81,9 @@ describe('r394 · per-status counts in one query equal the list totals', () => {
     expect(all).toEqual({ pending: 3, approved: 2, rejected: 1 });
   });
 
-  it('My Leave reads its tab counts with one grouped call, not a list read per tab', () => {
-    const src = fs.readFileSync(path.join(process.cwd(), 'components/leave/own-leave-history.tsx'), 'utf8');
-    expect(src).toContain('await countLeaveRequestsByStatus(session, {');
-    expect(src).not.toMatch(/LEAVE_HISTORY_TABS\.map\(\s*async/);
+  it('Leave Request reads its counts with one grouped read, not a list read per status', () => {
+    const src = fs.readFileSync(path.join(process.cwd(), 'core/own-leave-screens.ts'), 'utf8');
+    expect(src.match(/countLeaveRequestsByStatusTx\(/g)).toHaveLength(1);
+    expect(src).not.toMatch(/\.map\(\s*async/);
   });
 });
