@@ -5,8 +5,11 @@
  * under row security with JIT off, this EXPLAIN ANALYZEs each read under the old (0564 / 0713, with the old participant body)
  * and the new (installed) rules, for the group administrator, the administrator granted all 71 companies one by one, a
  * one-company administrator, a viewing group member and an employee with one task on another company's case. Every read has an
- * absolute ceiling, and the new rules may not cost much more than the old ones, except for the one-company administrator, whose
- * old reads were cheap only through the arm that showed every company. Counts are the fixture's own. Every measurement is
+ * absolute ceiling. The new rules may not cost much more than the old ones, with one known exception: a one-company reader
+ * (administrator or viewing group member) counting a WHOLE table. Their old read was cheap only through the arm that showed
+ * every company; now each case of another company is asked whether they have work on it (app.onboarding_participant, about a
+ * third of a millisecond), as every ordinary employee's read already was. The list and the menu count name
+ * the caller's companies in the statement ('own companies'), which must stay as cheap as before. Counts are the fixture's own. Every measurement is
  * printed as one POLICY_TIMING_10520 line. Fictional data only. */
 import {readFileSync} from 'node:fs';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -29,6 +32,8 @@ const OLD=[
 ];
 const STATEMENTS=[
  ['cases','select count(*)::int as n from lc_onboarding_case'],
+ // What the list and the menu count ask (onboardingCompanyCases, packs/lifecycle/onboarding/navigation-count.ts).
+ ['own companies','select count(*)::int as n from lc_onboarding_case where company_id = any((select app.onboarding_company_ids())::uuid[])'],
  ['one case',"select count(*)::int as n from lc_onboarding_case where id='$CASE'"],
  ['history','select count(*)::int as n from lc_onboarding_case_revision'],
  ['notes','select count(*)::int as n from lc_onboarding_note'],
@@ -99,11 +104,11 @@ describe('10520 old vs new joiner rules at group scale (71 companies, 1,200 case
   const round=(n:number)=>Math.round(n*100)/100;
   // [old, new] rows of a whole-table read. Notes had no case arm for a worker without a mention; history never opened to viewers.
   const rows:Record<Persona,Record<string,readonly [number,number]>>={
-   group:{cases:[CASES,CASES],'one case':[1,1],history:[CASES,CASES],notes:[CASES,CASES],notices:[CASES,CASES]},
-   multi:{cases:[CASES,CASES],'one case':[1,1],history:[CASES,CASES],notes:[CASES,CASES],notices:[CASES,CASES]},
-   single:{cases:[CASES,own],'one case':[1,1],history:[CASES,own],notes:[CASES,own],notices:[CASES,own]},
-   viewer:{cases:[CASES,own],'one case':[1,1],history:[0,0],notes:[CASES,own],notices:[0,0]},
-   worker:{cases:[1,1],'one case':[0,0],history:[1,1],notes:[1,1],notices:[1,1]},
+   group:{cases:[CASES,CASES],'own companies':[CASES,CASES],'one case':[1,1],history:[CASES,CASES],notes:[CASES,CASES],notices:[CASES,CASES]},
+   multi:{cases:[CASES,CASES],'own companies':[CASES,CASES],'one case':[1,1],history:[CASES,CASES],notes:[CASES,CASES],notices:[CASES,CASES]},
+   single:{cases:[CASES,own],'own companies':[own,own],'one case':[1,1],history:[CASES,own],notes:[CASES,own],notices:[CASES,own]},
+   viewer:{cases:[CASES,own],'own companies':[own,own],'one case':[1,1],history:[0,0],notes:[CASES,own],notices:[0,0]},
+   worker:{cases:[1,1],'own companies':[0,0],'one case':[0,0],history:[1,1],notes:[1,1],notices:[1,1]},
   };
   for(const persona of ['group','multi','single','viewer','worker'] as const)for(const [label,statement] of STATEMENTS){
    const before=await timed(ctx[persona],'old',statement),after=await timed(ctx[persona],'new',statement);
@@ -112,7 +117,8 @@ describe('10520 old vs new joiner rules at group scale (71 companies, 1,200 case
    expect([before.n,after.n],`${persona} ${label}: rows`).toEqual(rows[persona][label]);
    expect(after.executionMs,`${persona} ${label}: execution ms`).toBeLessThanOrEqual(LIMITS.executionMs);
    expect(after.planningMs,`${persona} ${label}: planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
-   if(persona!=='single')expect(after.executionMs,`${persona} ${label}: the new rules cost no more than the old`).toBeLessThanOrEqual(before.executionMs*1.5+25);
+   const wholeTable=(persona==='single'||persona==='viewer')&&label!=='own companies'&&label!=='one case';
+   if(!wholeTable)expect(after.executionMs,`${persona} ${label}: the new rules cost no more than the old`).toBeLessThanOrEqual(before.executionMs*1.5+25);
   }
  },CASE_TIMEOUT);
 });

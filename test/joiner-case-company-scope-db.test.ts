@@ -193,6 +193,10 @@ describe('work on another company\'s joiner',()=>{
 
 describe('shared set-up',()=>{
  it('refuses to delete a group that another company\'s open joiner work still uses, and changes nothing',async()=>{
+  // Only the Master Admin changes module access, and a stored viewing group reads as a change of it, so none is kept here.
+  const clear=await onboardingContext(admin);
+  clear.config.access={onboarding:clear.config.access.onboarding,offboarding:clear.config.access.offboarding};
+  await onboardingSaveConfig(admin,clear.revision,clear.config);
   const context=await onboardingContext(elsewhere),without=(id:string)=>({...structuredClone(context.config),groups:context.config.groups.filter(group=>group.id!==id)});
   await expect(onboardingSaveConfig(elsewhere,context.revision,without('scope-crew'))).rejects.toMatchObject({code:'forbidden',message:expect.stringContaining('companies your role does not cover')});
   expect((await onboardingContext(admin)).revision).toBe(context.revision);

@@ -41,6 +41,10 @@ group, a retired item, a changed checklist) is refused, with a message to ask a 
 - Unchanged: the supervisor picker still lists supervisors of the whole group to On/Off Boarding's members, and workload
   counts still cover the group. Neither shows a joiner.
 
+- Cost: a one-company reader who reads every case without naming a company (the task queue, requisitions) is asked, for each
+  other company's case, whether they have work on it, as ordinary employees always were: about 0.4 s for 1,200 cases on the
+  CI runner. The list, the menu count and the case page name the company and do not pay it.
+
 ## Evidence
 
 `test/joiner-case-company-scope-db.test.ts` (service and SQL, both gaps, kept work, settings) and
