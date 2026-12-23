@@ -530,10 +530,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'list, change history) and the details panel on HR > Replacement Credit. No Leave tool reads this configuration, and a contract '
   +'for these is the owner\'s decision, not the build\'s. Classified by the cc6006e7 build (23 December 2026).',
   names:['listReplacementCreditHistory','listReplacementRequestEmployees','replacementCreditDetails','replacementRequestOverview','searchReplacementRequestSelection']},
- {reason:'The writes behind Replacement Credit Configuration (board cc6006e7): Start or Stop using Replacement Credit in a company, '
-  +'and Save Selection for who may ask. Each is configuration a person confirms on the screen (its server actions are on the '
+ {reason:'The writes behind Replacement Credit Configuration (board cc6006e7): the page\'s Save, Start or Stop using Replacement '
+  +'Credit in a company, and Save Selection for who may ask. Each is configuration a person confirms on the screen (its server actions are on the '
   +'backlog in lib/ai/agent-capability-inventory.ts). A contract is the owner\'s decision, not the build\'s. Classified by the '
-  +'cc6006e7 build (23 December 2026).',names:['saveReplacementRequestSelection','setReplacementCreditInUse']},
+  +'cc6006e7 build (23 December 2026).',names:['saveReplacementCreditSettings','saveReplacementRequestSelection','setReplacementCreditInUse']},
  {reason:'The same reads inside a transaction or a statement their caller already holds (migration 10420), and the shaping of the '
   +'row they return: no tool call can run them on their own.',
   names:['outsideLeaveCancellationTx','outsideLeaveFromJson','outsideLeaveRequestTx','outsideLeaveWaitingJsonSql']},

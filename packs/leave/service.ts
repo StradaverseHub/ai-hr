@@ -82,6 +82,7 @@ export {
   listReplacementCreditHistory,
   listReplacementRequestEmployees,
   replacementRequestOverview,
+  saveReplacementCreditSettings,
   saveReplacementRequestSelection,
   searchReplacementRequestSelection,
   setReplacementCreditInUse,

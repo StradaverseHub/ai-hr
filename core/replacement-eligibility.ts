@@ -41,12 +41,10 @@ export type { ReplacementRequestEligibility };
  *   - 'employment'  — a column on `employment`, true regardless of date;
  *   - 'assignment'  — a column on the effective-dated `assignment` row valid AS OF the question's date;
  *   - 'identity'    — the employment itself (the named-individual escape hatch).
- * `labelKey` is the i18n key under `admin.replacementLeave` for the picker's caption.
  */
 export type ReplacementEligibilityCriterion = {
   key: keyof ReplacementRequestEligibility;
   source: 'employment' | 'assignment' | 'identity';
-  labelKey: string;
 };
 
 /**
@@ -65,14 +63,14 @@ export const REPLACEMENT_ELIGIBILITY_CRITERIA = [
   // evaluated honestly rather than silently ignored — a criterion the form accepts and the resolver
   // discards would be worse than one that behaves predictably. If the policy grain ever widens beyond a
   // company, this becomes load-bearing without any change here.
-  { key: 'companyIds', source: 'employment', labelKey: 'critCompany' },
-  { key: 'employmentTypes', source: 'assignment', labelKey: 'critEmploymentType' },
-  { key: 'departmentIds', source: 'assignment', labelKey: 'critDepartment' },
-  { key: 'divisions', source: 'employment', labelKey: 'critDivision' },
-  { key: 'positionIds', source: 'assignment', labelKey: 'critPosition' },
-  { key: 'gradeIds', source: 'employment', labelKey: 'critGrade' },
-  { key: 'employmentCategories', source: 'employment', labelKey: 'critEmployeeCategory' },
-  { key: 'employmentIds', source: 'identity', labelKey: 'critEmployee' },
+  { key: 'companyIds', source: 'employment' },
+  { key: 'employmentTypes', source: 'assignment' },
+  { key: 'departmentIds', source: 'assignment' },
+  { key: 'divisions', source: 'employment' },
+  { key: 'positionIds', source: 'assignment' },
+  { key: 'gradeIds', source: 'employment' },
+  { key: 'employmentCategories', source: 'employment' },
+  { key: 'employmentIds', source: 'identity' },
 ] as const satisfies readonly ReplacementEligibilityCriterion[];
 
 export type ReplacementEligibilityKey = (typeof REPLACEMENT_ELIGIBILITY_CRITERIA)[number]['key'];

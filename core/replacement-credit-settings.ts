@@ -1,9 +1,9 @@
 /**
  * cc6006e7 stage 1 · REPLACEMENT CREDIT CONFIGURATION, ONE COMPANY AT A TIME.
  *
- * What the configuration page does beside its ordinary Save (`setToilPolicy`, core/toil.ts, still the one writer of the
- * settings themselves): start or stop a company, choose who may ask with the shared Select Eligible Employees panel, count
- * and list them, and read the change history.
+ * What the configuration page does: save the settings (through `setToilPolicy`, core/toil.ts, still their one writer), start
+ * or stop a company, choose who may ask with the shared Select Eligible Employees panel, count and list them, and read the
+ * change history.
  *
  * WHO. Every function asks for an HR administrator AND for a company that administrator manages, here in the service:
  * hiding a button is not a control. The company list is `adminCompaniesTx` (core/read.ts), the one the page's own company
@@ -23,6 +23,7 @@ import { domainEvent, employment, person, toilPolicy, type ReplacementRequestEli
 import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { PERSONNEL_EMPLOYMENT_TYPES } from '../lib/personnel-choice-vocabulary';
+import { readReplacementCreditDraft, type ReplacementCreditSettings } from '../lib/replacement-credit-settings';
 import {
   REQUEST_SELECTION_AXES,
   REQUEST_SELECTION_ID_AXES,
@@ -54,7 +55,7 @@ import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import type { OrgCriteria } from './org-criteria';
 import { adminCompaniesTx } from './read';
 import { asEligibilityList, mayAskCondition, savedRequestMembersCondition, type ReplacementRequestChoice } from './replacement-eligibility';
-import { ToilSweepForbiddenError, ensureReplacementLeaveTypeForSweepTx } from './toil';
+import { ToilSweepForbiddenError, ensureReplacementLeaveTypeForSweepTx, setToilPolicy } from './toil';
 
 // ── Authority ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -117,6 +118,32 @@ export async function setReplacementCreditInUse(ctx: SessionContext, p: { compan
     });
     return { changed: true };
   });
+}
+
+// ── The page's Save ────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * SAVE THE SETTINGS OF ONE COMPANY: the four sections, every setting at once, whichever section HR changed.
+ *
+ * `setToilPolicy` stays the one writer and checks every value again. What this adds is the page's own rules: the company
+ * must be one the administrator manages and must use Replacement Credit, and the save must be of the settings the page was
+ * drawn from (`expectedVersion`, compared under the writer's lock). `enabled`, automatic credits and who may ask are not
+ * part of the page's Save, so they are left out here whatever the caller sent, and the writer keeps the stored values.
+ */
+export async function saveReplacementCreditSettings(
+  ctx: SessionContext,
+  p: { companyId: string; settings: ReplacementCreditSettings; expectedVersion: string },
+): Promise<{ version: string; premiumEquivalentWarning?: string }> {
+  const own = administrator(ctx);
+  const read = readReplacementCreditDraft(p.settings);
+  if (!read.ok) throw new Error('Some of these settings are missing or out of range, so nothing was saved. Reload the page and try again.');
+  const companyId = await withTenant(own, async (tx) => {
+    const { id } = await assertCompanyTx(tx, p.companyId);
+    if (!(await policyOfTx(tx, id))?.enabled) throw new Error('This company does not use Replacement Credit. Start using it first.');
+    return id;
+  });
+  const saved = await setToilPolicy(own, { companyId, ...read.settings, expectedVersion: String(p.expectedVersion) });
+  return { version: saved.version, premiumEquivalentWarning: saved.premiumEquivalentWarning };
 }
 
 // ── The choice of who may ask ──────────────────────────────────────────────────────────────────────────────────────
@@ -405,7 +432,8 @@ const HISTORY_NAMES = 5;
 export type HistoryChoice =
   | { mode: 'criteria'; criteria: RequestSelectionCriteria }
   | { mode: 'named'; count: number }
-  | { mode: 'earlier'; criteria: RequestSelectionCriteria; namedCount: number };
+  /** `otherCompanyOnly`: its filters named only other companies, so they matched nobody here. */
+  | { mode: 'earlier'; criteria: RequestSelectionCriteria; namedCount: number; otherCompanyOnly: boolean };
 
 export type ReplacementCreditHistoryEntry = {
   id: string;
@@ -441,7 +469,7 @@ function choiceOf(v: Json, companyId: string): HistoryChoice | null {
   if (v.mode === 'named') return { mode: 'named', count: Number(v.memberCount ?? 0) };
   if (!('requestEligibility' in v)) return null;
   const earlier = legacyRequestChoiceView(v.requestEligibility as ReplacementRequestEligibility | null, companyId);
-  return { mode: 'earlier', criteria: earlier.criteria, namedCount: earlier.namedCount };
+  return { mode: 'earlier', criteria: earlier.criteria, namedCount: earlier.namedCount, otherCompanyOnly: earlier.otherCompanyOnly };
 }
 
 /**

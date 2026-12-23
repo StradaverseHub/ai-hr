@@ -669,7 +669,7 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
           extendedGraceMinutes,
         },
       })
-      .returning({ id: toilPolicy.id });
+      .returning();
     if (enabled) await ensureReplacementLeaveType(tx, ctx.tenantId);
     // Phase-B #14: premium_equivalent banking combined with allowing First-Schedule staff can over/under-bank
     // vs the exact s.60(3) split-rule cash — surface a warning at policy save so the risk is visible (the
@@ -692,7 +692,8 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
         ...(premiumEquivalentWarning ? { premiumEquivalentWarning: true } : {}),
       },
     });
-    return { ...row, premiumEquivalentWarning };
+    // cc6006e7: `version` is what the next save of the same screen sends back.
+    return { id: row.id, version: toilPolicyVersion(row), premiumEquivalentWarning };
   });
 }
 

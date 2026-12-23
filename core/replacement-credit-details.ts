@@ -29,7 +29,7 @@ export type ReplacementCreditRule =
   /** The company's hour steps, after break and grace. */
   | ({ kind: 'steps' } & Tiers)
   /** Work that ran over several days, each day by its own rule. */
-  | ({ kind: 'dated'; accrualBasis: string; parts: Pick<DatedToilCredit, 'date' | 'dayClass' | 'countedMinutes' | 'days'>[] } & Tiers)
+  | ({ kind: 'dated'; accrualBasis: string; parts: Pick<DatedToilCredit, 'date' | 'dayClass' | 'rule' | 'countedMinutes' | 'days'>[] } & Tiers)
   /** The days were given as they are: the hour steps would not have produced this figure. */
   | { kind: 'entered' };
 
@@ -78,7 +78,7 @@ export function recordedCreditRule(payload: unknown, credit: { countedMinutes: n
       kind: 'dated',
       accrualBasis,
       ...tiers,
-      parts: (dated.parts ?? []).map((p) => ({ date: p.date, dayClass: p.dayClass, countedMinutes: p.countedMinutes, days: p.days })),
+      parts: (dated.parts ?? []).map((p) => ({ date: p.date, dayClass: p.dayClass, rule: p.rule, countedMinutes: p.countedMinutes, days: p.days })),
     };
   }
   // 'given': the caller supplied the days. They are the hour steps' answer exactly when the counted minutes earn that figure
