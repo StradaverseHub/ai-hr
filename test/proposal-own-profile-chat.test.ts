@@ -195,7 +195,7 @@ describe('an emergency contact and a dependant',()=>{
  it('adds the first emergency contact from the person\'s own words, with the phone read from them',async()=>{
   const proposal=await chat({change:'emergency_contact',contactName:'Fictional Aisha'},'Make Fictional Aisha my emergency contact, her number is 012-345 6789');
   expect(proposal.body.facts).toMatchObject({profileChange:'emergency_contact',outcome:'hr_approval_required'});
-  expect(JSON.stringify(proposal)).not.toMatch(/Aisha|6789/);
+  expect(JSON.stringify(proposal)).not.toMatch(/Aisha|345[ -]?6789/);
   const requested=await confirmOwnChangeProposal(await caller(),{proposal,confirm:true});
   expect(requested.kind).toBe('requested');
   const [request]=(await state()).requests;

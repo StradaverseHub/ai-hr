@@ -22,6 +22,7 @@ import {
 } from '@/packs/leave/service';
 import type { SessionContext } from '@/db/client';
 import { createLeaveRecalcJob } from '@/core/leave-cohort-job';
+import { tableCarryFromForm } from '@/core/leave-table-carry';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 
 /**
@@ -58,6 +59,15 @@ function bandsFrom(fd: FormData): ServiceBand[] {
     parsed = [];
   }
   return Array.isArray(parsed) ? (parsed as ServiceBand[]) : [];
+}
+
+/** a32e894e Stage 2 — the table's own Carry Forward, when the form carried that section (else the table keeps its
+ *  carry, or a new one starts from its leave type's). Read by the pure reader the service's validator pairs with. */
+function carryFrom(fd: FormData) {
+  return tableCarryFromForm((name) => {
+    const v = fd.get(name);
+    return v == null ? null : String(v);
+  });
 }
 
 /**
@@ -234,6 +244,7 @@ export async function createEntitlementTemplateAction(formData: FormData) {
       name: String(formData.get('name') ?? ''),
       serviceBands: bandsFrom(formData),
       validFrom: String(formData.get('validFrom') ?? ''),
+      carry: carryFrom(formData),
     });
   } catch (e) {
     refused(formData, e);
@@ -273,6 +284,7 @@ export async function updateEntitlementTemplateAction(formData: FormData) {
       name: String(formData.get('name') ?? ''),
       serviceBands: bandsFrom(formData),
       validFrom: String(formData.get('validFrom') ?? ''),
+      carry: carryFrom(formData),
     });
   } catch (e) {
     refused(formData, e);

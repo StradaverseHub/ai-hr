@@ -54,7 +54,7 @@ import {isOwnPersonTx,ownPersonPredicate} from './own-person';
 import {scopeOf} from '../lib/delegation-scope';
 import {withDelegatedRequestEffectTx} from './delegated-request-effect';
 import { actorOf, appendEvent } from '../db/events';
-import { assertCanDecide,assertAssignedWorkPrincipalTx,decisionEmploymentAuthorityTx,decisionEmploymentAuthoritySql } from './approvals';
+import { assertCanDecide,assertAssignedWorkPrincipalTx,administersCompanySql,decisionEmploymentAuthorityTx,decisionEmploymentAuthoritySql,type TaskCallerSql } from './approvals';
 import {
   attendance,
   company,
@@ -93,6 +93,7 @@ import {
 import {
   approvedOvertimeForDateTx,
   assertNoOvertimeClaimForDatesTx,
+  assertNoUndecidedAutoPlanForDatesTx,
   type ApprovedOvertimeOnDate,
 } from './credit-ot-overlap';
 // r219 — the reason union lives in lib/ so the service and the screens that EXPLAIN it share one list. A
@@ -946,6 +947,8 @@ export async function decideReplacementLeaveRequestTx(
         .orderBy(replacementLeaveRequestDate.workedDate)
         .for('update', { of: replacementLeaveRequestDate, noWait: true });
     } catch { throw new LeaveDependencyUnavailable(); }
+    // cd72cebb: the claim may have waited beside an auto pre-planned overtime plan; the plan is decided first.
+    await assertNoUndecidedAutoPlanForDatesTx(tx, req.employmentId, lines.map((line) => line.workedDate));
 
     let granted = 0;
     let daysCredited = 0;
@@ -1314,7 +1317,7 @@ function pendingReplacementLeaveCandidatesSql(ctx:SessionContext,opts:{companyId
       and ${opts.companyIds===undefined?sql`true`:sql`label.company_id=ANY(ARRAY[${sql.join(opts.companyIds.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[])`}
    )
    select headers.id,headers.employment_id as "employmentId",labels.person_id as "personId",
-    labels.employee,headers.created_at as "createdAt"
+    labels.employee,headers.created_at as "createdAt",labels.company_id as "companyId"
    from headers join labels using(employment_id)
    order by headers.created_at desc,headers.id
   `;
@@ -1334,13 +1337,13 @@ export function listPendingReplacementLeaveTasks(ctx:SessionContext,opts:{compan
 
 /** listPendingReplacementLeaveTasks(ctx, {companyIds}) in one statement (core/account-task-bundle.ts): the same
  * candidates in the same order, kept where decisionEmploymentAuthorityTx would allow their subject. */
-/** `own`: the account task statement's caller-own employments (core/approvals.ts callerOwnEmploymentIdsSql), so the
- * decision test reads them once for every section instead of re-reading the subject's employment row. */
-export function pendingReplacementLeaveTaskBundleSql(ctx:SessionContext,companyIds?:string[],own?:SQL){
+/** `caller`: what the account task statement reads once about its caller (core/approvals.ts TaskCallerSql), so the
+ * decision test does not re-read the subject's employment row. */
+export function pendingReplacementLeaveTaskBundleSql(ctx:SessionContext,companyIds?:string[],caller?:TaskCallerSql){
   return sql`(select coalesce(jsonb_agg(jsonb_build_object('id',candidate.id,'personId',candidate."personId",'employee',candidate.employee,
     'createdAt',candidate."createdAt") order by candidate."createdAt" desc,candidate.id),'[]'::jsonb)
    from (${pendingReplacementLeaveCandidatesSql(ctx,{companyIds})}) candidate
-   where ${decisionEmploymentAuthoritySql(ctx,sql`candidate."employmentId"`,scopeOf('leave.replacement'),own)})`;
+   where ${decisionEmploymentAuthoritySql(ctx,sql`candidate."employmentId"`,administersCompanySql(ctx,sql`candidate."companyId"`,caller),scopeOf('leave.replacement'),caller)})`;
 }
 export function pendingReplacementLeaveTasksFromBundle(value:unknown):{id:string;personId:string;employee:string|null;createdAt:Date}[]{
   return (value as {id:string;personId:string;employee:string|null;createdAt:string}[]).map(({id,personId,employee,createdAt})=>{

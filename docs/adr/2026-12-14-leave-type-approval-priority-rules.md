@@ -20,7 +20,8 @@ same criteria picker Attendance approval workflows use, plus Grade Group. The fi
    next version. Nothing is ever deleted. It owns routing once the tenant has a `leave_approval_rule_cutover` row.
    Before that, `leave_approval_policy` routes exactly as before, and tab 5 shows the old read-out with the conversion
    card. After the cutover, every old assignment writer refuses (`refuseOldAssignmentWriteTx`). The assignment manager
-   and the scope list leave the Approval Workflow screen; only escalation stays there.
+   and the scope list leave the Approval Workflow screen; only escalation stays there (amended by the addendum of
+   23 December 2026: escalation is gone too).
 2. **First match by priority.** Only rules that name the request's company are checked, from the lowest priority up.
    A rule fits when the employee matches one of its OR groups and the day count is inside its range. An empty group
    list means everyone in its companies. A rule with a day range never fits an unknown day count. When no rule fits,
@@ -99,3 +100,87 @@ same criteria picker Attendance approval workflows use, plus Grade Group. The fi
 - `test/leave-approval-rules-read-budget-d2736b4c.test.ts` measures the four actions at group scale.
 - `test/d2736b4c-leave-approval-rules.dom.test.tsx` covers the rendered tab 5 editor and the conversion card.
 - `test/leave-approval-rules-8990-policy-timing.test.ts` times the 8990 policies.
+
+## Addendum, 23 December 2026 (board d8f83691): escalation leaves the screen, Assignment Template goes when it decides nothing
+
+Built on branch `claude/leave-approval-screen-d8f83691`. No migration. The approved plan (revision 2) on item d8f83691
+is the requirement. This addendum amends decision 1, which ended "only escalation stays there". It grants no deployment
+authority.
+
+### What changed
+
+1. **Approval Escalation Settings is gone for every company**, on the Approval Workflow screen and in the read-out of
+   each leave type's "Who approves it", before and after the conversion. Its form, its action
+   (`saveLeaveEscalationPolicyAction`) and its messages are removed.
+2. **Leave escalation cannot be switched on.** `setLeaveEscalationPolicy` accepts only `enabled: false` and refuses
+   anything else before it reads or writes. Switching off still works and still writes its audit event.
+3. **The columns, the nightly sweep and past history stay.** `company.escalation_*`, `core/leave-escalation.ts`, the
+   `leave-request.escalation-due` notification and the "Escalated" line of old approval histories are unchanged. A
+   company that still has escalation on would therefore keep sending alerts that no screen shows. That is why step 1
+   of the release counts them first.
+4. **Assignment Template shows only while assignments decide.** The condition is: the tenant is not converted, and at
+   least one active template assignment exists anywhere in the tenant. It counts the whole tenant, not the companies in
+   view. `leave_approval_policy` is readable tenant-wide, so a company-scoped administrator with none of their own
+   still sees the section, empty, and no other company's row reaches their page.
+5. **"Rules with their own scope or chain" keeps its own condition** (not converted). A rule with its own steps and no
+   template was never listed or editable in Assignment Template, so such a rule alone does not show the section. It is
+   still listed read-only and becomes a priority rule at the conversion.
+6. **The texts name a place that can change the answer.** The sentence above the templates points to the leave type's
+   "Who approves it". The read-out and the read-only list point to Assignment Template while it is shown, and to the
+   move to priority rules when it is not.
+7. The page and the read-out no longer read each company's escalation settings in a transaction of its own, so the
+   Approval Workflow page costs a group no more statements than one company. It has a read budget now
+   (`test/leave-approval-workflow-read-budget-d8f83691.test.ts`).
+
+### Release steps
+
+Every count is read-only. Reading production needs the owner's permission, and so does installing there.
+
+1. **Count, before the release is installed.** On the target database, as the owner role:
+
+   ```sql
+   begin transaction read only;
+   -- a. Companies that still have leave escalation on. Must be 0 rows before installing.
+   select tenant_id, id, legal_name, escalate_after_days, escalation_target, escalation_target_role
+     from company where escalation_enabled order by tenant_id, legal_name;
+   -- b. Per tenant: converted or not, active template assignments, and active rules with their own steps.
+   select t.id as tenant_id, c.converted_at,
+          count(p.id) filter (where p.template_id is not null) as template_assignments,
+          count(p.id) filter (where p.template_id is null) as own_step_rules
+     from tenant t
+     left join leave_approval_rule_cutover c on c.tenant_id = t.id
+     left join leave_approval_policy p on p.tenant_id = t.id and p.active
+    group by t.id, c.converted_at order by t.id;
+   rollback;
+   ```
+
+2. **If (a) returns any company, stop.** An HR administrator of that company switches it off on the screen that is
+   installed today: Leave > Settings > Approval Workflow > Approval Escalation Settings. Then count again. Do not
+   install while (a) returns a row: this release removes the only screen that can switch it off.
+3. **Install.** Nothing converts by itself. A tenant with template assignments keeps Assignment Template.
+4. **Check the conversion.** For each tenant that (b) shows as not converted and with assignments, an HR administrator
+   **of every company** opens any leave type, goes to "Who approves it" and presses "Check the conversion". It writes
+   nothing. It replays every current employee, leave type and length of leave through the old assignments and the new
+   rules.
+5. **Convert now**, only when the check says nobody's approver changes. The same administrator presses it once. It
+   covers every leave type of the tenant and **cannot be undone or run twice**. If the check finds a difference, nothing
+   converts, Assignment Template stays and keeps deciding, and the differences go to HR to correct first. The known
+   cause is an employee whose own business unit is not their department's (see the open points above).
+6. **Confirm the screen.** Approval Workflow shows the templates, their preview and nothing below. Each leave type's
+   "Who approves it" shows the priority rules, and "Test an employee" gives the expected approvers for a few employees.
+   Count (b) again: the tenant has a `converted_at` and no active assignment.
+
+After the conversion a leave type that has ever had an approval rule can be archived but not deleted (decision 7).
+
+### Later clean-up, a separate item
+
+When every installation has converted: remove the assignment manager, its two actions and the old assignment writers.
+Once no company has escalation on, remove the nightly sweep and the `company.escalation_*` columns. Past history stays.
+
+### Evidence
+
+- `test/leave-approval-workflow-sections-d8f83691.test.ts` renders the page and the leave type with the real English
+  words, in every state, with companies that still have escalation on. It compares approvers and copies before and after
+  the conversion for every employee, company, leave type and length, and in the requests they file.
+- `test/leave-approval-escalation.test.ts` covers the refusal to switch on, switching off, and the unchanged sweep.
+- `test/leave-approval-workflow-read-budget-d8f83691.test.ts` measures the page at 71 companies.

@@ -30,11 +30,11 @@ async function readTx(tx:Tx,ctx:SessionContext,employmentId:string,date:string) 
     attendanceDayCalculationTx(tx,ctx,employmentId,date),
     tx.select().from(s.attendanceCorrection).where(and(eq(s.attendanceCorrection.employmentId,employmentId),eq(s.attendanceCorrection.attendanceDate,date)))
       .orderBy(asc(s.attendanceCorrection.createdAt),asc(s.attendanceCorrection.id)),
-    // b19e17cd Stage 2: on the edge date of a half-day-edge request the leave is that half (first → the afternoon off,
-    // half_day_pm; last → the morning off, half_day_am); every other date is the request's own duration.
+    // b19e17cd Stage 2: on an edge date of a half-day-edge request the leave is that half (the start date → the afternoon
+    // off, half_day_pm; the end date → the morning off, half_day_am); every other date is the request's own duration.
     tx.select({id:s.leaveRequest.id,name:s.leaveType.name,code:s.leaveType.code,duration:sql<string>`CASE
-       WHEN ${s.leaveRequest.halfDayEdge}='first' AND ${s.leaveRequest.startDate}=${date}::date THEN 'half_day_pm'
-       WHEN ${s.leaveRequest.halfDayEdge}='last' AND ${s.leaveRequest.endDate}=${date}::date THEN 'half_day_am'
+       WHEN ${s.leaveRequest.halfDayEdge} IN ('first','both') AND ${s.leaveRequest.startDate}=${date}::date THEN 'half_day_pm'
+       WHEN ${s.leaveRequest.halfDayEdge} IN ('last','both') AND ${s.leaveRequest.endDate}=${date}::date THEN 'half_day_am'
        ELSE ${s.leaveRequest.durationType} END`})
       .from(s.leaveRequest).innerJoin(s.leaveType,eq(s.leaveType.id,s.leaveRequest.leaveTypeId)).where(and(eq(s.leaveRequest.employmentId,employmentId),
         eq(s.leaveRequest.status,'approved'),lte(s.leaveRequest.startDate,date),gte(s.leaveRequest.endDate,date))).orderBy(asc(s.leaveRequest.id)),

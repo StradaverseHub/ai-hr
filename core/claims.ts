@@ -1,4 +1,5 @@
 import {parsePageQuery, pageState} from '../lib/pagination';
+import { assertAdminDelete } from './admin-delete-guard';
 import {type ApprovalSort} from '../lib/approvals-sort';
 import {assertClaimsProviderSourceTx} from './claims-provider-source';
 import {createHash} from 'node:crypto';
@@ -44,7 +45,7 @@ import {
 
 export type { ClaimMileageStamp, ClaimRateConfig };
 import { toCsv } from '../lib/csv';
-import { assertCanDecide, filterDelegationOrgScopeTx,decisionEmploymentAuthorityTx,decisionEmploymentAuthoritySql,assertAssignedWorkPrincipalTx } from './approvals';
+import { administersCompanySql,administersEveryCompany,adminStandingTx,assertCanDecide, filterDelegationOrgScopeTx,decisionEmploymentAuthorityTx,decisionEmploymentAuthoritySql,assertAssignedWorkPrincipalTx,type TaskCallerSql } from './approvals';
 import { scopeOf } from '../lib/delegation-scope';
 import { resolveBatchScopeFilter, resolveBatchCutOffWindow, type BatchScope } from './payroll';
 import { calendarWindowFor } from './payroll-policy-config';
@@ -841,6 +842,7 @@ export async function getMileageClaimType(ctx: SessionContext): Promise<ClaimTyp
  * has claim history must be Archived instead (soft-delete), so money records are never orphaned. (ccbd0508)
  */
 export async function deleteClaimType(ctx: SessionContext, id: string): Promise<void> {
+  assertAdminDelete(ctx);
   await withTenant(ctx, async (tx) => {
     const [ct] = await tx.select({ id: claimType.id, code: claimType.code }).from(claimType).where(eq(claimType.id, id)).limit(1);
     if (!ct) return;
@@ -2782,9 +2784,9 @@ export async function cancelClaimTx(tx: Tx, ctx: SessionContext, claimRequestId:
       .limit(1);
     if (!claim) throw new ClaimError('Claim not found');
     if (claim.status !== 'pending') throw new ClaimError('Only a pending claim can be cancelled');
-    const isAdmin = (ctx.roles ?? []).some((r) => r === 'hr_admin' || r === 'super_admin');
     const isOwner = ctx.personId != null && claim.personId === ctx.personId;
-    if (!isAdmin && !isOwner) throw new ClaimError('Only the claimant or an admin can cancel this claim');
+    // An HR role counts in the companies it was given for: a manager who is HR of another company decides the claim instead.
+    if (!isOwner && !(await adminStandingTx(tx, ctx, claim.employmentId)).admin) throw new ClaimError('Only the claimant or an admin can cancel this claim');
     await tx.update(claimRequest).set({ status: 'cancelled' }).where(eq(claimRequest.id, claim.id));
     const eventId = await appendEvent(tx, {
       tenantId: ctx.tenantId,
@@ -3627,12 +3629,12 @@ export async function listPendingClaims(ctx: SessionContext,opts:{requestId?:str
  * The former shape ran the scalar subject function once per pending claim row and sorted and paged the
  * whole queue in memory (34 s per page at 34,000 pending claims). */
 function pendingClaimQueueSql(ctx:SessionContext){
-  // filterDelegationOrgScopeTx's rule: administrators keep every subject; anyone else only the subjects they
-  // can see in their own right or may decide by delegation (any module). As in the batched subject owner
+  // filterDelegationOrgScopeTx's rule: group-wide administrators keep every subject; anyone else only the subjects they
+  // can see in their own right (an HR role sees its own companies') or may decide by delegation (any module). As in the batched subject owner
   // (migration 2141), membership of the native visible set answers "can see" once for the whole batch; only a
   // subject outside it pays the scalar visibility and delegation readers. Per subject, the scalar
   // can_see_employment walks the caller's whole downline again.
-  const roles=ctx.roles??[],everySubject=roles.includes('hr_admin')||roles.includes('super_admin');
+  const everySubject=administersEveryCompany(ctx);
   const trim=everySubject?sql`true`:sql`case when approval_subject.employment_id in (select visible.employment_id from queue_visible visible) then true
      else app.can_see_employment(approval_subject.employment_id) or app.can_decide_via_delegation(approval_subject.employment_id,NULL,NULL) end`;
   return sql`with queue_request as materialized (
@@ -4189,12 +4191,13 @@ async function pendingClaimSubjectsTx(tx:Tx,ctx:SessionContext,companyIds:string
   if(companyIds?.length===0)return [];
   // Preserve the native visibility/delegation candidate owners and actual Claim RLS.
   // Probe pending existence before projecting labels, then keep each native call bounded.
-  const subjects=await tx.execute<{employmentId:string;personId:string;employee:string}>(pendingClaimSubjectsSql(ctx,companyIds));
+  const subjects=await tx.execute<{employmentId:string;personId:string;employee:string;companyId:string}>(pendingClaimSubjectsSql(ctx,companyIds));
 
   // Same delegate org-scope trim as the scalar owner (pendingClaimTaskMetadata), so the counted
   // preview and the full task list are one set by construction, not by reasoning about the labels.
   // The independent decisionEmploymentAuthorityTx below then applies the decision rules.
-  return filterDelegationOrgScopeTx(tx,ctx,Array.from(subjects),row=>row.employmentId);
+  // The company is the one-statement read's fact for its decision test, not a field of a task.
+  return filterDelegationOrgScopeTx(tx,ctx,Array.from(subjects,({companyId:_,...subject})=>subject),row=>row.employmentId);
 }
 
 /** pendingClaimSubjectsTx's statement, shared with the one-statement Home task read. */
@@ -4212,7 +4215,8 @@ function pendingClaimSubjectsSql(ctx:SessionContext,companyIds:string[]|undefine
    ), subject_batches as (
     select array_agg(employment_id order by employment_id) as ids from numbered_subjects group by bucket
    )
-   select approval_subject.employment_id as "employmentId",approval_subject.person_id as "personId",approval_subject.employee
+   select approval_subject.employment_id as "employmentId",approval_subject.person_id as "personId",approval_subject.employee,
+    approval_subject.company_id as "companyId"
    from subject_batches batch
    cross join lateral app.delegated_approval_subjects(batch.ids,'claims','claims.claim') approval_subject
    where not app.is_self_person(approval_subject.person_id)
@@ -4224,18 +4228,19 @@ function pendingClaimSubjectsSql(ctx:SessionContext,companyIds:string[]|undefine
  * decisionEmploymentAuthorityTx allows them, the exact count of their pending requests and the same bounded preview
  * in the same order. jsonb {snapshot, total, items}; `snapshot` false means the owner's
  * repeatable-read guard would refuse, and the owner then runs itself. */
-/** `own`: the account task statement's caller-own employments (core/approvals.ts callerOwnEmploymentIdsSql), read once
- * for every section instead of re-reading the subject's employment row in the decision test. */
-export function pendingClaimTaskPreviewBundleSql(ctx:SessionContext,limit:number,companyIds?:string[],own?:SQL){
+/** `caller`: what the account task statement reads once about its caller (core/approvals.ts TaskCallerSql), so the decision
+ * test does not re-read the subject's employment row. */
+export function pendingClaimTaskPreviewBundleSql(ctx:SessionContext,limit:number,companyIds?:string[],caller?:TaskCallerSql){
   if(!Number.isSafeInteger(limit)||limit<1||limit>200)throw new Error('Invalid claim task preview limit');
   // pendingClaimSubjectsTx's delegate org-scope trim (filterDelegationOrgScopeTx), by the same rule and in the same
-  // snapshot: administrators keep every subject, anyone else only those they can see or may decide by delegation.
-  const roles=ctx.roles??[],everySubject=roles.includes('hr_admin')||roles.includes('super_admin');
+  // snapshot: administrators keep the subjects their role covers, anyone else only those they can see or may decide by delegation.
+  const administers=(company:SQL)=>administersCompanySql(ctx,company,caller),covered=administers(sql`candidate."companyId"`);
+  const canSee=sql`app.can_see_employment(candidate."employmentId") or app.can_decide_via_delegation(candidate."employmentId",NULL,NULL)`;
   return sql`(with claim_candidates as materialized (${pendingClaimSubjectsSql(ctx,companyIds)}),
    claim_subjects as materialized (select candidate.* from claim_candidates candidate
-    where ${everySubject?sql`true`:sql`(app.can_see_employment(candidate."employmentId") or app.can_decide_via_delegation(candidate."employmentId",NULL,NULL))`}),
+    where ${covered===true?sql`true`:covered===false?sql`(${canSee})`:sql`case when ${covered} then true else ${canSee} end`}),
    claim_allowed as materialized (select subject.* from claim_subjects subject
-    where ${decisionEmploymentAuthoritySql(ctx,sql`subject."employmentId"`,scopeOf('claims.claim'),own)}),
+    where ${decisionEmploymentAuthoritySql(ctx,sql`subject."employmentId"`,administers(sql`subject."companyId"`),scopeOf('claims.claim'),caller)}),
    claim_preview as (select header.id,header.employment_id,header.created_at from claim_allowed allowed
     cross join lateral (select request.id,request.employment_id,request.created_at from public.claim_request request
      where request.tenant_id=${ctx.tenantId}::uuid and request.status='pending' and request.employment_id=allowed."employmentId"

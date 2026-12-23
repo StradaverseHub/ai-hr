@@ -11,7 +11,8 @@ import { TeamPanel } from '../../lib/team-panel';
  * other tenant gets the branded home: the hero (greeting, inbox, profile and today's clock card, which OPENS the Clock
  * tab), what needs me, one grid of quick actions for every employee journey, leave balances, who is away and the latest
  * payslip. Each card reads the endpoint its own screen reads; Home records nothing. "Needs you" stays truthful (M14):
- * never "nothing needs you" while a count is loading or failed.
+ * never "nothing needs you" while a count is loading or failed. AI-native P2-8: the grid ends with Ask AI Centre (the Ask
+ * stack screen, mobile/app/ask.tsx) only when the Home summary's `ask` part is on.
  */
 import { useApi } from '../../lib/api';
 import { t } from '../../lib/i18n';
@@ -32,6 +33,8 @@ function BrandedHome() {
   const needs = homeNeedsView(summary);
   const reloadAll = () => { reloadDesign(); me.reload(); setRefreshToken((n) => n + 1); };
   const payroll = me.data?.modules.payroll !== false;
+  // AI-native P2-8: Ask AI Centre, only while the server says the Ask path covers this person's company.
+  const ask = summary.data?.ask?.status === 'ok' && summary.data.ask.enabled;
   const actions: QuickAction[] = [
     { key: 'leave', icon: 'leave', label: 'qaApplyLeave', href: '/leave' },
     { key: 'ot', icon: 'overtime', label: 'qaOtPlan', href: '/attendance/ot-plan' },
@@ -41,6 +44,7 @@ function BrandedHome() {
     { key: 'calendar', icon: 'teamCalendar', label: 'qaTeamCalendar', href: '/team-calendar' },
     { key: 'directory', icon: 'directory', label: 'qaDirectory', href: '/directory' },
     payroll ? { key: 'profile', icon: 'profile', label: 'qaProfile', href: '/profile' } : { key: 'settings', icon: 'settings', label: 'qaSettings', href: '/settings' },
+    ...(ask ? [{ key: 'ask', icon: 'sparkle', label: 'qaAsk', href: '/ask' } as const] : []),
   ];
   const unread = typeof needs.inbox === 'number' ? needs.inbox : 0;
 

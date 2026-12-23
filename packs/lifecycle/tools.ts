@@ -18,8 +18,13 @@
  * contents. Names of tasks, documents and items are company wording, held for the sensitive-label screen; every date and
  * every person's name is held (`minimum`).
  *
- * The HR registers (New Joiners, Leavers: v9Workspace, onboardingList) stay pending: their menu rows are shown by
- * module access, which no menu area here can express yet, and the workspace read loads the whole configuration.
+ * P3-5: lifecycle.open_cases, the open cases on HR's registers (New Joiners and Leavers, /lifecycle/v9), through
+ * `openLifecycleCases`, a bounded read of its own: the registers' page loaders (v9Workspace, onboardingList) read every case,
+ * the configuration and the staff list, and check signers company by company, so they stay pending. It sits on the
+ * registers' staff row (`module_staff`, LIFECYCLE_STAFF_ROW), which the menu shows only to a login On/Off Boarding gives
+ * one of the registers; the session's one statement asks that. Per case it sends whether it is a joiner or a leaver,
+ * where it stands and three counts; the date and the person's name are held (`minimum`), and the company's name is held
+ * and screened. No identity number, contact detail, pay, bank, reason, document, note, case number or record id.
  *
  * Server-only, like `./service`; packs/register-tools.ts is the one importer.
  */
@@ -27,7 +32,7 @@ import {z} from 'zod';
 import {defineTool,registerPackTools,type ToolContract,type ToolField,type ToolInternalRule} from '../../core/tool-contract';
 import type {DisclosureClass,FieldType} from '../../core/semantic-model/types';
 import {todayInKualaLumpur} from '../../lib/hr-date';
-import {v9OwnWork,type LifecycleV9OwnCase} from './service';
+import {LIFECYCLE_OPEN_CASES_MAX,LIFECYCLE_STAFF_ROW,openLifecycleCases,v9OwnWork,type LifecycleOpenCases,type LifecycleV9OwnCase} from './service';
 
 const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,extra:Partial<Pick<ToolField,'values'|'of'|'screen'>>={}):ToolField=>
  ({name,type,disclosure,meaning,...extra});
@@ -145,7 +150,38 @@ const myWork=defineTool({
   f('moreAssigned','boolean','full','Whether more cases have work assigned to the caller than are listed.')]},
 });
 
-export const LIFECYCLE_TOOLS:readonly ToolContract[]=Object.freeze([myWork]);
+export const OPEN_CASE_KINDS=Object.freeze(['joiner','leaver'] as const);
+export const OPEN_CASE_STAGES=Object.freeze(['pending','submitted'] as const);
+
+/** The owner's open cases as lifecycle.open_cases describes them, in the owner's order (soonest date first), at most
+ * LIFECYCLE_OPEN_CASES_MAX, with whether there are more and how many there are in all. */
+export function openCasesOf(answer:LifecycleOpenCases){
+ return {cases:answer.cases.slice(0,LIFECYCLE_OPEN_CASES_MAX).map(c=>({kind:c.kind,stage:c.stage,date:dateOf(c.date),openTasks:c.openTasks,
+  overdueTasks:c.overdueTasks,itemsNotReturned:c.itemsNotReturned,name:textOf(c.name),company:textOf(c.company)})),
+  more:answer.cases.length>LIFECYCLE_OPEN_CASES_MAX||answer.total>LIFECYCLE_OPEN_CASES_MAX,total:answer.total};
+}
+
+const openCases=defineTool({
+ name:'lifecycle.open_cases',pack:'lifecycle',effect:'read',
+ purpose:'The open cases on the New Joiners and Leavers registers, soonest start date or last working day first, at most fifty: joiner or leaver, stage, date, open and overdue tasks, items not returned, person and company. No IC, contact detail, pay, reason, note or number.',
+ owner:'packs/lifecycle/service.ts#openLifecycleCases',ownerFunction:openLifecycleCases,
+ input:z.strictObject({}),
+ call:async(owner,ctx)=>openCasesOf(await owner(ctx)),
+ output:{shape:'object',audience:'visible_scope',fields:[
+  f('cases','list','full','The open joiners and leavers, soonest start date or last working day first, at most fifty.',{of:[
+   f('kind','enum','full','Whether the case is a joiner (onboarding) or a leaver (offboarding).',{values:OPEN_CASE_KINDS}),
+   f('stage','enum','full','Where the case stands: being prepared, or submitted and in progress.',{values:OPEN_CASE_STAGES}),
+   f('date','date','minimum','The joiner\'s start date or the leaver\'s last working day.'),
+   f('openTasks','integer','full','How many of the case\'s tasks are not done yet.'),
+   f('overdueTasks','integer','full','How many of those open tasks are past their due date, by the HR date.'),
+   f('itemsNotReturned','integer','full','For a leaver, how many company items are not back: still to be returned, or recorded as not returned.'),
+   f('name','name','minimum','Who the case is about.'),
+   f('company','label','minimum','The company of the case.',{screen:'sensitive_label'})]}),
+  f('more','boolean','full','Whether more cases are open than are listed.'),
+  f('total','integer','full','How many cases are open on the registers in all.')]},
+});
+
+export const LIFECYCLE_TOOLS:readonly ToolContract[]=Object.freeze([myWork,openCases]);
 
 /** Facade functions that are not tools, by name with the reason (see LEAVE_TOOL_INTERNAL): there is no pattern form. */
 export const LIFECYCLE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
@@ -161,6 +197,7 @@ export const LIFECYCLE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'synchronizeResignationOffboardingLastDayTx','tickStepTx','undoStepTx','v9CreateOffboardingTx','v9LockSharedContractOffboardingTx']},
  {reason:'A query fragment or its reader for the shared task bundle (core/account-task-bundle.ts); it is not a read on its own.',names:[
   'onboardingAssignedTasksBundleSql','onboardingAssignedTasksFromBundle','onboardingMyAcknowledgementsBundleSql','onboardingMyAcknowledgementsFromBundle']},
+ {reason:'The register page\'s company ids, which narrow what that page shows; lifecycle.open_cases already applies the same rule.',names:['lifecycleRegisterCompanyIds']},
 ]);
 
-registerPackTools({pack:'lifecycle',contracts:LIFECYCLE_TOOLS,internal:LIFECYCLE_TOOL_INTERNAL});
+registerPackTools({pack:'lifecycle',contracts:LIFECYCLE_TOOLS,internal:LIFECYCLE_TOOL_INTERNAL,staffRow:LIFECYCLE_STAFF_ROW});

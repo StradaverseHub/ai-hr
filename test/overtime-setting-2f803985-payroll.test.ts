@@ -2,9 +2,10 @@
  * 2f803985 (round 2) — the Schedule Group Overtime Setting, saved through its own writer and received by
  * Payroll and TOIL, with fictional fixtures in a 71-company group.
  *
- *  · The writer: "All companies" writes one future-dated, append-only revision per company in one
- *    transaction, reopens exactly as saved, refuses stale or backdated saves, and refuses Auto when the chosen
- *    Overtime Pattern is not active for every chosen company.
+ *  · The writer: one save writes one append-only revision per company that uses the group, starting tomorrow, in one
+ *    transaction, reopens exactly as saved and refuses stale saves (94b2edd0; more in overtime-setting-save-94b2edd0-db.test.ts).
+ *  · Each Payroll and TOIL journey runs twice (94b2edd0): with the rules saved in the group, as a company that is not
+ *    switched over holds them, and with the same rules in the matched Overtime Pattern. Minutes and money are the same.
  *  · Payroll: Auto + Actual Hours with Split Overtime at Midnight, 10:00 PM to 2:00 AM, reaches the draft run
  *    as 2 hours on each date and the payslip carries exactly that money; the same parent cannot also bank TOIL.
  *  · TOIL: the same setting banks the 4 hours as TOIL under the existing credit owner.
@@ -25,12 +26,14 @@ import { setStatutoryProfileMY } from '../localization/my/statutory';
 import { requirePackFor } from '../localization/registry';
 import { prepareOvertimeStarter } from '../lib/overtime-pattern-starters';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { ATTENDANCE_POLICY_DAY_CLASSES } from '../lib/attendance-group-policy';
+import type { AttendanceGroupPolicy } from '../lib/attendance-group-policy';
+import type { OvertimePatternCalculationRules } from '../lib/overtime-pattern-calculation-rules';
+import { PLAIN_RULES, versionOne } from './helpers/overtime-rules-fixture';
 import { defaultScheduleOvertimeSetting, type ScheduleOvertimeSetting } from '../lib/schedule-overtime-setting';
 import { readPayrollOvertimeCoverageTx } from '../core/payroll-overtime-pattern';
 import { accrueToil, setToilPolicy } from '../core/toil';
 import { createBatch, createPayComponent, generatePayslips, readPayrollOvertimePatternCashTx, transferOvertimePatternToPayroll } from '../packs/payroll/service';
-import { activateOvertimePattern, checkInTx, checkOutTx, ensureStandardRule, getScheduleRotation, readOvertimeCalculationTx, saveOvertimePatternDraft,
+import { activateOvertimePattern, checkInTx, checkOutTx, ensureStandardRule, getScheduleRotation, readOvertimeCalculationTx, saveOvertimePatternAssignment, saveOvertimePatternDraft,
   saveScheduleGroupOvertimeSetting, saveScheduleRotation, scheduleGroupOvertimeSetting, validateOvertimePatternActivation } from '../packs/attendance/service';
 import { adminCtx, closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
 
@@ -54,8 +57,8 @@ async function clock(employmentId: string, date: string, direction: 'in' | 'out'
     requestId: randomUUID(), commandDigest: 'a'.repeat(64), serverRecordedAt: new Date(Date.parse(captureDate + 'T' + time + '+08:00')) }).returning();
   return (direction === 'in' ? checkInTx : checkOutTx)(ctx, { employmentId, date, time, clockCaptureId: capture.id, preciseOrder: true });
 }
-/** An activated, fixed-rate (RM 12/hour × 1.5) fictional Overtime Pattern bound to `companyIds`. */
-async function formula(companyIds: string[]) {
+/** An activated, fixed-rate (RM 12/hour × 1.5) fictional Overtime Pattern bound to `companyIds`, with its Calculation Rules when given. */
+async function formula(companyIds: string[], rules?: OvertimePatternCalculationRules) {
   const pack = requirePackFor('MY'), seed = pack.payComponents.defaults.find(row => row.code === pack.payComponents.backfillCodes.overtime)!;
   const earning = await createPayComponent(ctx, { ...seed, code: 'SETTING_OT', name: 'Fictional setting overtime', label: 'Fictional setting overtime' });
   const definition = prepareOvertimeStarter('ot15', 'day', 'earliest'); definition.currency = { code: 'MYR', minorScale: 2 };
@@ -63,13 +66,39 @@ async function formula(companyIds: string[]) {
   const tier = definition.rates[0].tiers[0]; tier.mapping = { earningItemId: earning.id, currency: 'MYR' };
   if (tier.payment.method !== 'hourly') throw Error('Retain the standard fixture formula');
   tier.payment.rate = { id: 'fictional_hourly', unit: 'moneyPerHour', type: 'literal', value: '12', currency: 'MYR' };
+  if (rules) definition.calculationRules = rules;
   const draft = await saveOvertimePatternDraft(ctx, { draft: { code: 'SETTING_' + randomUUID().slice(0, 8), name: 'Fictional setting pattern', creationCompanyId: b.companyId, companyIds, definition } });
   const validation = await validateOvertimePatternActivation(ctx, { versionId: draft.versionId, expectedRevision: draft.revision });
   expect(validation.issues).toEqual([]);
   await activateOvertimePattern(ctx, { versionId: draft.versionId, expectedRevision: draft.revision, validationDigest: validation.validationDigest!, effectiveFrom: day(1) });
   return draft.versionId;
 }
-const everyDay = (versionId: string | null) => Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key => [key, versionId])) as ScheduleOvertimeSetting['patternVersionIds'];
+/** Eligibility for every employee of the pattern's companies: Auto is saved only where an active pattern can work overtime out. */
+const everyone = (versionId: string) => saveOvertimePatternAssignment(ctx, { versionId, target: { type: 'group', condition: { id: 'everyone', type: 'constant', value: true } }, priority: 100, from: day(1), to: null });
+type Holder = 'the group' | 'the pattern';
+const HOLDERS: Holder[] = ['the group', 'the pattern'];
+/** Auto · Actual Hours for every listed company from tomorrow, with `rules` held by the group (version 1, as stored before the
+ * switch-over) or by the Overtime Pattern (version 2, through the genuine writer). */
+async function autoSetting(holder: Holder, ruleId: string, companyIds: string[], rules: OvertimePatternCalculationRules) {
+  const versionId = await formula(companyIds, holder === 'the pattern' ? rules : undefined);
+  if (holder === 'the group') {
+    const policy: AttendanceGroupPolicy = versionOne(versionId, { ...rules });
+    const rows = await withTenant(ctx, tx => tx.insert(s.attendanceGroupPolicyRevision).values(companyIds.map(companyId => ({ tenantId: b.tenantId, companyId, ruleId, ordinal: 1,
+      effectiveFrom: day(1), policy, reason: REASON, createdByUserId: ctx.userId! }))).returning({ id: s.attendanceGroupPolicyRevision.id }));
+    expect(rows).toHaveLength(companyIds.length);
+  } else {
+    await everyone(versionId);
+    await saveSetting(ruleId, { ...defaultScheduleOvertimeSetting('auto'), autoMethod: 'actual' }, companyIds.length);
+  }
+  return { versionId, hire: () => worker(ruleId) };
+}
+async function saveSetting(ruleId: string, setting: ScheduleOvertimeSetting, companies: number) {
+  const view = await scheduleGroupOvertimeSetting(ctx, { ruleId });
+  const saved = await saveScheduleGroupOvertimeSetting(ctx, { ruleId, setting, expectedToken: view.token, reason: REASON });
+  expect(saved).toMatchObject({ effectiveFrom: day(1), scheduled: [] });
+  expect(saved.revisions).toHaveLength(companies);
+  return saved;
+}
 async function worker(ruleId: string) {
   const hired = await hireEmployee(ctx, { person: { fullName: 'Fictional overtime worker', primaryEmail: randomUUID() + '@fixture.invalid' }, companyId: b.companyId,
     departmentId: b.deptA, employmentType: 'full_time', hiredOn: day(-10) });
@@ -86,56 +115,37 @@ async function financialModules() {
   await setSetting(b.tenantId, 'payroll.individual_txn_pay_enabled', false); ctx = await entitledCtx(b);
 }
 
-describe('Overtime Setting writer — All companies in a 71-company group', () => {
-  it('writes one dated, append-only revision per company in one save, reopens exactly as saved, and refuses stale, backdated or unbound saves', async () => {
+describe('Overtime Setting writer — a 71-company group', () => {
+  it('writes one dated, append-only revision per company in one save, reopens exactly as saved, and refuses stale saves', async () => {
     const ids = await group71();
     const rule = await createAttendanceRule(ctx, { name: 'Fictional Warehouse', description: null, status: 'active', lateGracePeriodMinutes: 4, lateAfterMinutes: 0,
       lateDeductMinutes: 0, includeGraceInLateness: false, earlyGracePeriodMinutes: 2, earlyAfterMinutes: 0, earlyDeductMinutes: 0, includeGraceInEarlyOut: false,
       applyToEarlyOt: false, applyDeductions: false, otRows: [] } as never);
     const opened = await scheduleGroupOvertimeSetting(ctx, { ruleId: rule.id });
-    expect(opened.companies.map(row => row.id).sort()).toEqual([...ids].sort());
-    expect(opened.saved).toBeNull();
-    expect(opened.minimumDate).toBe(day(1));
-    const manual: ScheduleOvertimeSetting = { ...defaultScheduleOvertimeSetting(null), approval: 'manual', beforeShift: true, splitAtMidnight: true,
-      offsetLateness: true, showLatenessExceptionAfterOffset: true, roundingMode: 'up', roundingStep: 45 };
-    const saved = await saveScheduleGroupOvertimeSetting(ctx, { ruleId: rule.id, scope: { kind: 'all' }, effectiveFrom: day(1), setting: manual, expectedToken: opened.token, reason: REASON });
+    expect(opened.companies.map(row => row.id).sort(), 'nobody uses the group yet: every administered company').toEqual([...ids].sort());
+    expect(opened).toMatchObject({ saved: null, startsOn: day(1), scheduled: [], own: [] });
+    const base = defaultScheduleOvertimeSetting('manual');
+    const setting: ScheduleOvertimeSetting = { ...base, allowBackdatedWithoutClock: true, backdateControl: true, backdateDays: 5,
+      days: { ...base.days, rest: { minimumMinutes: 30, maximumMinutes: 240 } } };
+    const saved = await saveScheduleGroupOvertimeSetting(ctx, { ruleId: rule.id, setting, expectedToken: opened.token, reason: REASON });
+    expect(saved).toMatchObject({ effectiveFrom: day(1), scheduled: [] });
     expect(saved.revisions).toHaveLength(ids.length);
     const rows = await owner.db.select().from(s.attendanceGroupPolicyRevision).where(eq(s.attendanceGroupPolicyRevision.ruleId, rule.id));
     expect(rows).toHaveLength(ids.length);
     expect(new Set(rows.map(row => row.companyId)).size).toBe(ids.length);
     expect(rows.every(row => row.ordinal === 1 && row.effectiveFrom === day(1) && row.activationEpoch > 0)).toBe(true);
-    expect(rows[0].policy.overtime).toMatchObject({ enabled: false, approval: 'manual', beforeShift: true, splitAtMidnight: true, offsetLateness: true,
-      showLatenessExceptionAfterOffset: true, rounding: { mode: 'up', step: 45 } });
-    expect(rows[0].policy.clock, 'clock grace starts from the group').toMatchObject({ lateGraceMinutes: 4, earlyGraceMinutes: 2 });
+    expect(rows[0].policy).toEqual({ version: 2, clock: { pairing: 'auto', minimumIntervalMinutes: 0, lateGraceMinutes: 4, earlyGraceMinutes: 2, skipLatenessIfIncomplete: false },
+      overtime: { enabled: false, allowBackdatedWithoutClock: true, approval: 'manual', autoMethod: 'actual', backdateLimitDays: 5, days: setting.days } });
     const events = await owner.db.select().from(s.domainEvent).where(and(eq(s.domainEvent.tenantId, b.tenantId), eq(s.domainEvent.eventType, 'attendance-rule.policy.scheduled')));
     expect(events).toHaveLength(ids.length);
 
     const reopened = await scheduleGroupOvertimeSetting(ctx, { ruleId: rule.id });
-    expect(reopened.saved).toMatchObject({ setting: manual, effectiveFrom: day(1), differingCompanyIds: [], unsupportedRounding: false });
-    expect(reopened.minimumDate).toBe(day(2));
-    // The page opened before the save is now stale; a start on or before the saved one is refused.
-    await expect(saveScheduleGroupOvertimeSetting(ctx, { ruleId: rule.id, scope: { kind: 'all' }, effectiveFrom: day(3), setting: manual, expectedToken: opened.token, reason: REASON }))
-      .rejects.toThrow('changed since this page opened');
-    await expect(saveScheduleGroupOvertimeSetting(ctx, { ruleId: rule.id, scope: { kind: 'all' }, effectiveFrom: day(1), setting: manual, expectedToken: reopened.token, reason: REASON }))
-      .rejects.toThrow('start date after');
-    await expect(saveScheduleGroupOvertimeSetting(ctx, { ruleId: rule.id, scope: { kind: 'all' }, effectiveFrom: day(0), setting: manual, expectedToken: reopened.token, reason: REASON }))
-      .rejects.toThrow('future');
-
-    // Auto needs a pattern active for EVERY chosen company: bound to one company only, All companies refuses
-    // and nothing is written; that one company alone succeeds, append-only, as ordinal 2.
-    const versionId = await formula([b.companyId]);
-    const auto: ScheduleOvertimeSetting = { ...defaultScheduleOvertimeSetting(versionId), approval: 'auto', autoMethod: 'intersect' };
-    const before = await scheduleGroupOvertimeSetting(ctx, { ruleId: rule.id });
-    expect(before.patterns.find(row => row.versionId === versionId)?.companyIds).toEqual([b.companyId]);
-    await expect(saveScheduleGroupOvertimeSetting(ctx, { ruleId: rule.id, scope: { kind: 'all' }, effectiveFrom: day(5), setting: auto, expectedToken: before.token, reason: REASON }))
-      .rejects.toThrow('not active for every chosen company');
-    expect(await owner.db.select().from(s.attendanceGroupPolicyRevision).where(eq(s.attendanceGroupPolicyRevision.ruleId, rule.id))).toHaveLength(ids.length);
-    await saveScheduleGroupOvertimeSetting(ctx, { ruleId: rule.id, scope: { kind: 'companies', companyIds: [b.companyId] }, effectiveFrom: day(5), setting: auto, expectedToken: before.token, reason: REASON });
-    const history = await owner.db.select().from(s.attendanceGroupPolicyRevision).where(and(eq(s.attendanceGroupPolicyRevision.ruleId, rule.id), eq(s.attendanceGroupPolicyRevision.companyId, b.companyId)));
-    expect(history.map(row => [row.ordinal, row.effectiveFrom, row.policy.overtime.approval]).sort()).toEqual([[1, day(1), 'manual'], [2, day(5), 'auto']]);
-    const mixed = await scheduleGroupOvertimeSetting(ctx, { ruleId: rule.id });
-    expect(mixed.saved?.setting.approval).toBe('auto');
-    expect(mixed.saved?.differingCompanyIds.length, 'the other 70 companies keep Manual').toBe(ids.length - 1);
+    expect(reopened.saved).toMatchObject({ setting, effectiveFrom: day(1), differingCompanyIds: [] });
+    expect(reopened.scheduled, 'the saved change is now the scheduled one').toHaveLength(ids.length);
+    // The page opened before the save is stale; a fresh one cannot replace the change that starts tomorrow.
+    await expect(saveScheduleGroupOvertimeSetting(ctx, { ruleId: rule.id, setting: base, expectedToken: opened.token, reason: REASON })).rejects.toThrow('changed since this page opened');
+    await expect(saveScheduleGroupOvertimeSetting(ctx, { ruleId: rule.id, setting: base, expectedToken: reopened.token, reason: REASON })).rejects.toThrow('already scheduled');
+    expect(await owner.db.select().from(s.attendanceGroupPolicyRevision).where(eq(s.attendanceGroupPolicyRevision.ruleId, rule.id))).toEqual(rows);
   }, 120_000);
 
   it('turns a legacy group\'s week into a dated pattern only when saved, without rewriting earlier days', async () => {
@@ -157,21 +167,13 @@ describe('Overtime Setting writer — All companies in a 71-company group', () =
 });
 
 describe('Overtime Setting → Payroll and TOIL (fictional fixtures, 71 companies)', () => {
-  async function autoSplitSetting() {
+  async function autoSplitSetting(holder: Holder) {
     const ids = await group71();
     await financialModules();
-    const ruleId = (await ensureStandardRule(ctx)).id;
-    const versionId = await formula(ids);
-    const view = await scheduleGroupOvertimeSetting(ctx, { ruleId });
-    const setting: ScheduleOvertimeSetting = { ...defaultScheduleOvertimeSetting(versionId), approval: 'auto', autoMethod: 'actual', afterShift: true,
-      splitAtMidnight: true, roundingMode: 'down', roundingStep: 15, patternVersionIds: everyDay(versionId) };
-    const saved = await saveScheduleGroupOvertimeSetting(ctx, { ruleId, scope: { kind: 'all' }, effectiveFrom: day(1), setting, expectedToken: view.token, reason: REASON });
-    expect(saved.revisions).toHaveLength(ids.length);
-    return { ruleId, versionId };
+    return autoSetting(holder, (await ensureStandardRule(ctx)).id, ids, { ...PLAIN_RULES, splitAtMidnight: true, rounding: { mode: 'down', step: 15 } });
   }
-  it('Auto · Actual Hours · Split at Midnight: 10:00 PM–2:00 AM reaches the draft run as 2 hours on each date and the payslip pays exactly that', async () => {
-    const { ruleId } = await autoSplitSetting();
-    const w = await worker(ruleId), date = sourceDate(), p = { employmentId: w.employmentId, date };
+  it.each(HOLDERS)('rules in %s · Auto · Actual Hours · Split at Midnight: 10:00 PM–2:00 AM reaches the draft run as 2 hours on each date and the payslip pays exactly that', async holder => {
+    const w = await (await autoSplitSetting(holder)).hire(), date = sourceDate(), p = { employmentId: w.employmentId, date };
     await clock(w.employmentId, date, 'in', '22:00:00');
     await clock(w.employmentId, date, 'out', '02:00:00', next(date));
     const read = await withTenant(ctx, tx => readOvertimeCalculationTx(tx, ctx, p));
@@ -197,18 +199,10 @@ describe('Overtime Setting → Payroll and TOIL (fictional fixtures, 71 companie
     expect(punches).toHaveLength(2);
   }, 180_000);
 
-  it('87bd9656 · Overtime Rounding Method None: 31 eligible minutes reach Payroll as exactly 31 minutes, not rounded', async () => {
+  it.each(HOLDERS)('rules in %s · 87bd9656 · Overtime Rounding Method None: 31 eligible minutes reach Payroll as exactly 31 minutes, not rounded', async holder => {
     await financialModules();
-    const ruleId = (await ensureStandardRule(ctx)).id;
-    const versionId = await formula([b.companyId]);
-    const view = await scheduleGroupOvertimeSetting(ctx, { ruleId });
-    const setting: ScheduleOvertimeSetting = { ...defaultScheduleOvertimeSetting(versionId), approval: 'auto', autoMethod: 'actual', afterShift: true,
-      roundingMode: 'none', roundingStep: null, patternVersionIds: everyDay(versionId) };
-    await saveScheduleGroupOvertimeSetting(ctx, { ruleId, scope: { kind: 'companies', companyIds: [b.companyId] }, effectiveFrom: day(1), setting, expectedToken: view.token, reason: REASON });
-    const [stored] = await owner.db.select().from(s.attendanceGroupPolicyRevision).where(and(eq(s.attendanceGroupPolicyRevision.ruleId, ruleId), eq(s.attendanceGroupPolicyRevision.companyId, b.companyId)));
-    expect(stored.policy.overtime.rounding).toEqual({ mode: 'none', step: null });
-    expect((await scheduleGroupOvertimeSetting(ctx, { ruleId })).saved).toMatchObject({ setting, unsupportedRounding: false });
-    const w = await worker(ruleId), date = sourceDate(), p = { employmentId: w.employmentId, date };
+    const setting = await autoSetting(holder, (await ensureStandardRule(ctx)).id, [b.companyId], PLAIN_RULES);
+    const w = await setting.hire(), date = sourceDate(), p = { employmentId: w.employmentId, date };
     // 09:00–18:31 on a 09:00–18:00 shift: 31 eligible after-shift minutes.
     await clock(w.employmentId, date, 'in', '09:00:00');
     await clock(w.employmentId, date, 'out', '18:31:00');
@@ -228,12 +222,12 @@ describe('Overtime Setting → Payroll and TOIL (fictional fixtures, 71 companie
     expect(slip.overtimePay).toBe('9.30');
   }, 180_000);
 
-  it('banks the same setting\'s 4 hours as TOIL under the existing credit owner instead of cash', async () => {
-    const { ruleId } = await autoSplitSetting();
+  it.each(HOLDERS)('rules in %s · banks the same setting\'s 4 hours as TOIL under the existing credit owner instead of cash', async holder => {
+    const setting = await autoSplitSetting(holder);
     await setToilPolicy(ctx, { companyId: b.companyId, enabled: true, accrualBasis: 'hours_worked', expiryDays: 90, onExpiry: 'convert_to_pay',
       allowFirstScheduleEligible: false, autoAccrueOnApproval: false, carryForwardAtYearEnd: false, employeeRequestEnabled: true,
       extendedHoursEnabled: true, extendedHalfDayMinutes: 60, extendedFullDayMinutes: 120 });
-    const w = await worker(ruleId), date = sourceDate();
+    const w = await setting.hire(), date = sourceDate();
     await clock(w.employmentId, date, 'in', '22:00:00');
     await clock(w.employmentId, date, 'out', '02:00:00', next(date));
     await accrueToil(ctx, { employmentId: w.employmentId, workedDate: date });
@@ -248,9 +242,7 @@ describe('Overtime Setting → Payroll and TOIL (fictional fixtures, 71 companie
     const ids = await group71();
     await financialModules();
     const ruleId = (await ensureStandardRule(ctx)).id;
-    const view = await scheduleGroupOvertimeSetting(ctx, { ruleId });
-    await saveScheduleGroupOvertimeSetting(ctx, { ruleId, scope: { kind: 'all' }, effectiveFrom: day(1), expectedToken: view.token, reason: REASON,
-      setting: { ...defaultScheduleOvertimeSetting(null), approval: 'manual', splitAtMidnight: true } });
+    await saveSetting(ruleId, defaultScheduleOvertimeSetting('manual'), ids.length);
     expect(await owner.db.select().from(s.attendanceGroupPolicyRevision).where(eq(s.attendanceGroupPolicyRevision.ruleId, ruleId))).toHaveLength(ids.length);
     const w = await worker(ruleId), date = sourceDate();
     await clock(w.employmentId, date, 'in', '09:00:00');
@@ -275,10 +267,8 @@ describe('Overtime Setting → Payroll and TOIL (fictional fixtures, 71 companie
     const ids = await group71();
     await financialModules();
     const ruleId = (await ensureStandardRule(ctx)).id;
-    const versionId = await formula(ids);
-    const view = await scheduleGroupOvertimeSetting(ctx, { ruleId });
-    await saveScheduleGroupOvertimeSetting(ctx, { ruleId, scope: { kind: 'all' }, effectiveFrom: day(1), expectedToken: view.token, reason: REASON,
-      setting: { ...defaultScheduleOvertimeSetting(versionId), approval: 'auto', autoMethod: 'intersect' } });
+    await everyone(await formula(ids, PLAIN_RULES));
+    await saveSetting(ruleId, { ...defaultScheduleOvertimeSetting('auto'), autoMethod: 'intersect' }, ids.length);
     const w = await worker(ruleId), date = sourceDate();
     await clock(w.employmentId, date, 'in', '09:00:00');
     await clock(w.employmentId, date, 'out', '20:00:00');

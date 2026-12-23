@@ -11,8 +11,9 @@ import {workforceNavigationAllowedSql} from './workforce-access';
  * Board 132ddc4b: `includeSupportDesk` (the support_tickets module is on) adds whether the viewer holds "Answer support
  * tickets" for any company (app.support_desk_company_ids, migration 10150, the function the desk page reads) to the
  * same statement, so the Support Desk row follows the permission, not a role name.
- * 6e7d2d2f: `includePayrollSubmission` adds the Payroll › Transaction Submission hint (an active submitter grant or a
- * reviewer row, through the 10180 caller-set definers) to the SAME statement, so the frame costs no extra read. */
+ * 6e7d2d2f: `includePayrollSubmission` (the payroll module is on) adds whether Payroll › My Payroll Transaction Submission
+ * has anything for the viewer (app.payroll_txn_my_page_available, migration 10480: access to submit, a configuration they
+ * coordinate, or submissions of their own) to the SAME statement, so the frame costs no extra read. */
 export function readShellNavigationAccess(ctx:SessionContext,includeWorkforce:boolean,includePeopleGeneral=false,includeSupportDesk=false,includePayrollSubmission=false){
  if(!ctx.userId)throw new AuthRequiredError();
  return withTenant(ctx,async tx=>{
@@ -22,14 +23,14 @@ export function readShellNavigationAccess(ctx:SessionContext,includeWorkforce:bo
    app.onboarding_status() as onboarded,
    ${includePeopleGeneral?sql`app.people_general_can_configure()`:sql`false`} as people_general,
    ${includeSupportDesk?sql`(app.principal_snapshot_current() and cardinality(app.support_desk_company_ids())>0)`:sql`false`} as support_desk,
-   ${includePayrollSubmission?sql`(cardinality((select app.payroll_txn_submit_company_ids()))>0 or cardinality((select app.payroll_txn_review_company_ids()))>0)`:sql`false`} as payroll_submission`);
+   ${includePayrollSubmission?sql`app.payroll_txn_my_page_available()`:sql`false`} as payroll_submission`);
   return {
    accessConfigurationAvailable:row?.access_configuration===true,
    workforceAvailable:row?.workforce===true,
    onboarded:row?.onboarded===true,
    ...(includePeopleGeneral?{peopleGeneralConfigurable:row?.people_general===true}:{}),
    ...(includeSupportDesk?{supportDeskAvailable:row?.support_desk===true}:{}),
-   ...(includePayrollSubmission?{payrollSubmissionAvailable:row?.payroll_submission===true}:{}),
+   ...(includePayrollSubmission?{myPayrollSubmissionAvailable:row?.payroll_submission===true}:{}),
   };
  });
 }

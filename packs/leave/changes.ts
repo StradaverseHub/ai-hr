@@ -164,7 +164,7 @@ const DECIDE='leave.decide_request';
  * SQL (leaveSubjectFactsSql, leaveStepDecisionSql) for one request. No lock: prepare holds Access shared only. */
 async function decideFacts(tx:Tx,ctx:SessionContext,leaveRequestId:string):Promise<DecideRow|undefined>{
  const subject=sql`decide_request.employment_id`,task=sql`'leave.application'::text`;
- const facts={self:sql`decide_subject.self`,canDecide:sql`decide_subject.can_decide`};
+ const {facts,lateral}=leaveSubjectFactsSql(ctx,sql`decide_subject`,subject,sql`decide_owner.company_id`,task);
  const step=leaveStepDecisionSql(ctx,facts,subject,{kind:sql`decide_current.approver_kind`,approver:sql`decide_current.approver_employment_id`,
   alternates:sql`decide_current.approver_alternates`},task);
  const rows=await tx.execute(sql`select decide_request.id::text as "leaveRequestId",decide_request.employment_id::text as "employmentId",
@@ -184,7 +184,7 @@ async function decideFacts(tx:Tx,ctx:SessionContext,leaveRequestId:string):Promi
   left join lateral (select current_step.id,current_step.approver_kind,current_step.approver_employment_id,current_step.approver_alternates
     from public.leave_approval_step current_step where current_step.leave_request_id=decide_request.id and current_step.status='pending'
     order by current_step.step_index,current_step.id limit 1) decide_current on true
-  cross join lateral ${leaveSubjectFactsSql(ctx,subject,task)} decide_subject
+  cross join lateral ${lateral}
   where decide_request.id=${leaveRequestId}::uuid and decide_request.tenant_id=${ctx.tenantId}::uuid`);
  return rowsOf<DecideRow>(rows)[0];
 }
@@ -236,7 +236,7 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
 // ── leave.apply ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 type ApplyInput={employmentId:string;leaveTypeId:string;startDate:string;endDate:string;durationType?:'full_day'|'half_day_am'|'half_day_pm';
- halfDayEdge?:'first'|'last';reason?:string;employeeRemark?:string};
+ halfDayEdge?:'first'|'last'|'both';reason?:string;employeeRemark?:string};
 type ApplyRow={companyId:string;self:boolean;typeFound:boolean;paid:boolean;requiresDocument:boolean;remarkRequired:boolean;leaveTypeName:string|null;archived:boolean;
  essViewConfig:Record<string,boolean>|null};
 /** Apply for leave on the caller's own employment (requestLeave in the checkpoint's transaction). */
@@ -260,7 +260,7 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
   if(!row.typeFound||row.archived)return refused('leave_type_unavailable',row.companyId,subject);
   if(row.requiresDocument)return refused('use_leave_page',row.companyId,subject);
   const durationType=input.durationType??'full_day',today=todayInKualaLumpur();
-  // b19e17cd: the half day on the first or last date, when the step proposes one. requestLeave decides at confirm; an
+  // b19e17cd: the half days on the first and last dates, when the step proposes any. requestLeave decides at confirm; an
   // absent one keeps the card, its review and its digest exactly as before.
   const edge=input.halfDayEdge?{halfDayEdge:input.halfDayEdge}:{};
   // requestLeave refuses an ordinary employee a later leave year than today's (LeaveYearNotOpenError, core/leave.ts), so
@@ -270,7 +270,7 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
    durationType,...edge,today,includeAvailableBalance:true,includeHolidayWarnings:true},tx);
   if(!Number.isFinite(preview.days)||preview.days<=0)return refused('no_days_in_range',row.companyId,subject);
   // A half day on a date this type does not count is refused at submission (D2); the Leave form explains it.
-  if(preview.halfDayEdgeNotWorkingDay)return refused('use_leave_page',row.companyId,subject);
+  if(preview.halfDayEdgeNotWorkingDay?.length)return refused('use_leave_page',row.companyId,subject);
   // Splits, unpaid portions and application rules are the Leave form's to explain; a card cannot show them faithfully.
   if(preview.isEmergencySplit||(preview.unpaidDays??0)>0||(preview.overrides?.length??0)>0)return refused('use_leave_page',row.companyId,subject);
   // Days the available balance does not cover are the Leave form's to explain, as the old candidate sent them there.

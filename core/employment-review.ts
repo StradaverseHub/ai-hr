@@ -30,7 +30,7 @@ import {
 } from '../db/schema';
 
 type EmploymentType = (typeof employmentTypeEnum.enumValues)[number];
-import { assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, isApprovalDecisionRefusal, isCallerOwnEmploymentSql } from './approvals';
+import { administersCompanySql, administersCompanyWhere, adminStandingTx, adminStandingsTx, assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, isApprovalDecisionRefusal, isCallerOwnEmploymentSql, type AdminStanding, type TaskCallerSql } from './approvals';
 import { currentAdminManager } from './performance';
 
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -299,7 +299,7 @@ export async function submitManagerEvaluation(
 
     // Guard: the assigned manager's person, OR admin. Admin fallback covers the no-manager and
     // manager-is-subject deadlocks (§2.7). Never the subject unless admin.
-    await assertManagerReviewAuthorityTx(tx,ctx,rev.managerEmploymentId);
+    await assertManagerReviewAuthorityTx(tx,ctx,rev.managerEmploymentId,await adminStandingTx(tx,ctx,rev.employmentId));
 
     await tx
       .update(employmentReview)
@@ -448,10 +448,10 @@ export type ReviewListRow = {
   createdAt: Date;
 };
 
-/** HR inbox — RLS-scoped, recent-first (mirror listResignationRequests). */
+/** HR inbox — RLS-scoped, recent-first (mirror listResignationRequests, `asHr` included). */
 export function listReviews(
   ctx: SessionContext,
-  opts: { status?: 'pending_manager' | 'pending_hr' | 'completed' | 'cancelled';requestId?:string } = {},
+  opts: { status?: 'pending_manager' | 'pending_hr' | 'completed' | 'cancelled';requestId?:string;asHr?:boolean } = {},
 ): Promise<ReviewListRow[]> {
   return withTenant(ctx, (tx) =>
     tx
@@ -476,7 +476,8 @@ export function listReviews(
       .from(employmentReview)
       .innerJoin(employment, eq(employment.id, employmentReview.employmentId))
       .innerJoin(person, eq(person.id, employmentReview.personId))
-      .where(and(opts.status ? eq(employmentReview.status, opts.status) : undefined,opts.requestId?eq(employmentReview.id,opts.requestId):undefined))
+      .where(and(opts.status ? eq(employmentReview.status, opts.status) : undefined,opts.requestId?eq(employmentReview.id,opts.requestId):undefined,
+        opts.asHr?administersCompanyWhere(ctx,sql`${employment.companyId}`):undefined))
       .orderBy(desc(employmentReview.createdAt))
       .limit(200),
   ) as Promise<ReviewListRow[]>;
@@ -1079,6 +1080,7 @@ export async function uploadReviewDocument(
       .limit(1)
       .for('update');
     if (!rev) throw new ReviewError('Review not found (or not visible).');
+    if (!(await adminStandingTx(tx, ctx, rev.employmentId)).admin) throw new ReviewError('Only an admin can manage review documents.');
     await assertLegacyReviewOwnerTx(tx,rev);
     if (rev.status !== 'completed') throw new ReviewError('Documents can only be added once the review is completed.');
     if (p.kind === 'system_letter') {
@@ -1170,7 +1172,7 @@ export function getReviewDocument(
 
 function pendingReviewHeadersQuery(tx:Tx,ctx:SessionContext,stage:'manager'|'hr',companyIds?:string[]){
   return tx.select({id:employmentReview.id,employmentId:employmentReview.employmentId,personId:employmentReview.personId,
-      employee:person.fullName,createdAt:employmentReview.createdAt,dueDate:employmentReview.dueDate,managerEmploymentId:employmentReview.managerEmploymentId})
+      employee:person.fullName,createdAt:employmentReview.createdAt,dueDate:employmentReview.dueDate,managerEmploymentId:employmentReview.managerEmploymentId,companyId:employment.companyId})
       .from(employmentReview)
       .innerJoin(employment,and(eq(employment.id,employmentReview.employmentId),eq(employment.tenantId,employmentReview.tenantId)))
       .leftJoin(person,and(eq(person.id,employmentReview.personId),eq(person.tenantId,employmentReview.tenantId)))
@@ -1186,23 +1188,24 @@ export function pendingReviewCandidatesExistSql(tx:Tx,ctx:SessionContext,stage:'
 }
 /** pendingReviewTaskMetadata(ctx, stage, companyIds) in one statement for the account task read
  * (core/account-task-bundle.ts): the owner's header query unchanged, kept where the stage's authority check returns. A
- * manager review: an admin role, or the stored manager employment is the caller's own person (isPersonOfEmployment, the
- * same row under the same RLS). An HR review: assertCanDecide (canDecideSql, no task scope), then an admin role. Every
+ * manager review: an admin role that covers the employee, or the stored manager employment is the caller's own person
+ * (isPersonOfEmployment, the same row under the same RLS). An HR review: that role, then assertCanDecide (canDecideSql). Every
  * throw of both checks is a refusal the owner skips, so each header is decided exactly here. jsonb array of the owner's
  * rows (with the due date, without the manager) in its order. */
-export function pendingReviewTaskBundleSql(tx:Tx,ctx:SessionContext,stage:'manager'|'hr',companyIds?:string[],own?:SQL):SQL{
+export function pendingReviewTaskBundleSql(tx:Tx,ctx:SessionContext,stage:'manager'|'hr',companyIds?:string[],caller?:TaskCallerSql):SQL{
   const roles=ctx.roles??[],admin=roles.includes('super_admin')||roles.includes('hr_admin'),person=ctx.personId??null;
   // A caller who can decide no header of this stage gets the empty array the aggregate below would return (every row
   // filtered out), without reading the headers: the HR stage for a non-administrator, and the manager stage for a
   // non-administrator with no person (ADR 0181 queues addendum Q0).
   if(!admin&&(stage==='hr'||person==null))return sql`'[]'::jsonb`;
-  const allowed=stage==='manager'
-    ?admin?sql`true`:person!=null?sql`(review_header.manager_employment_id is not null and ${isCallerOwnEmploymentSql(ctx,sql`review_header.manager_employment_id`,own)})`:sql`false`
-    :admin?canDecideSql(ctx,sql`review_header.employment_id`,undefined,undefined,own):sql`false`;
+  const administers=administersCompanySql(ctx,sql`review_header.company_id`,caller);
+  const assigned=person!=null?sql`(review_header.manager_employment_id is not null and ${isCallerOwnEmploymentSql(ctx,sql`review_header.manager_employment_id`,caller)})`:sql`false`;
+  const allowed=stage==='manager'?administers===true?sql`true`:administers===false?assigned:sql`(${administers} or ${assigned})`
+    :administers===false?sql`false`:sql`(${administers===true?sql``:sql`${administers} and `}${canDecideSql(ctx,sql`review_header.employment_id`,administers,undefined,undefined,caller)})`;
   return sql`(select coalesce(jsonb_agg(jsonb_build_object('id',review_header.id,'employmentId',review_header.employment_id,
      'personId',review_header.person_id,'employee',review_header.employee,'createdAt',review_header.created_at,'dueDate',review_header.due_date)
      order by review_header.created_at desc,review_header.id) filter(where decided.allowed),'[]'::jsonb)
-   from (${pendingReviewHeadersQuery(tx,ctx,stage,companyIds).getSQL()}) as review_header(id,employment_id,person_id,employee,created_at,due_date,manager_employment_id)
+   from (${pendingReviewHeadersQuery(tx,ctx,stage,companyIds).getSQL()}) as review_header(id,employment_id,person_id,employee,created_at,due_date,manager_employment_id,company_id)
    cross join lateral (select ${allowed} as allowed) decided)`;
 }
 type BundleReviewRow={id:string;employmentId:string;personId:string;employee:string|null;createdAt:string;dueDate:string};
@@ -1215,12 +1218,12 @@ export function pendingReviewTaskMetadata(ctx:SessionContext,stage:'manager'|'hr
   return withTenant(ctx,async tx=>{
     await assertAssignedWorkPrincipalTx(tx,ctx);
     const rows=await pendingReviewHeadersQuery(tx,ctx,stage,companyIds);
-    const result:AssignedApprovalMetadata[]=[];
+    const standing=await adminStandingsTx(tx,ctx,rows.map(row=>row.employmentId)),result:AssignedApprovalMetadata[]=[];
     for(const row of rows){
       try{
-        if(stage==='manager')await assertManagerReviewAuthorityTx(tx,ctx,row.managerEmploymentId);
-        else await assertHrReviewAuthorityTx(tx,ctx,row.employmentId);
-        const {managerEmploymentId:_,...metadata}=row;
+        if(stage==='manager')await assertManagerReviewAuthorityTx(tx,ctx,row.managerEmploymentId,standing(row.employmentId));
+        else await assertHrReviewAuthorityTx(tx,ctx,row.employmentId,standing(row.employmentId));
+        const {managerEmploymentId:_,companyId:_company,...metadata}=row;
         result.push(metadata);
       }catch(error){
         if(isApprovalDecisionRefusal(error,'review'))continue;
@@ -1233,16 +1236,15 @@ export function pendingReviewTaskMetadata(ctx:SessionContext,stage:'manager'|'hr
 }
 
 
-async function assertManagerReviewAuthorityTx(tx:Tx,ctx:SessionContext,managerEmploymentId:string|null){
-  const roles=ctx.roles??[];
-  const admin=roles.includes('super_admin')||roles.includes('hr_admin');
+/** `standing`: the caller's for the employee under review (an HR role counts only in the companies it was given for). */
+async function assertManagerReviewAuthorityTx(tx:Tx,ctx:SessionContext,managerEmploymentId:string|null,standing:AdminStanding){
   const assigned=managerEmploymentId!=null&&ctx.personId!=null&&await isPersonOfEmployment(tx,managerEmploymentId,ctx.personId);
-  if(!admin&&!assigned)throw new ReviewError('Only the assigned manager or an admin can submit this evaluation.');
+  if(!standing.admin&&!assigned)throw new ReviewError('Only the assigned manager or an admin can submit this evaluation.');
 }
 
 
-async function assertHrReviewAuthorityTx(tx:Tx,ctx:SessionContext,employmentId:string){
-  await assertCanDecide(tx,ctx,employmentId,'review');
-  const roles=ctx.roles??[];
-  if(!(roles.includes('super_admin')||roles.includes('hr_admin')))throw new ReviewError('Only an admin can decide a review.');
+async function assertHrReviewAuthorityTx(tx:Tx,ctx:SessionContext,employmentId:string,known?:AdminStanding){
+  const standing=known??await adminStandingTx(tx,ctx,employmentId);
+  await assertCanDecide(tx,ctx,employmentId,'review',undefined,standing);
+  if(!standing.admin)throw new ReviewError('Only an admin can decide a review.');
 }

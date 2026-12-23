@@ -35,7 +35,7 @@ import {
   lockPayrollPeriodsTx, lockPayrollBatchPeriodTx, lockNativePayrollPeriodsTx,
   lockNativePayrollBatchPeriodTx, tryLockNativePayrollClosePeriodTx, PayrollPeriodOwnershipUnavailable, withRunPayPeriod,
 } from './payroll-period-lock';
-import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
+import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, assertNoHeldOvertimeDaysTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
 import { overtimePostedQuantityDisplay } from './overtime-pattern-pay-item';
 import { releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
@@ -191,6 +191,7 @@ import {
 import { defaultCategoryOfBucket, resolveDisplayCategory, type PayDisplayCategory } from './pay-display-category';
 import { resolveAssignedPolicy, resolveAssignedPoliciesTx } from './payroll-policy';
 import { buildStatutoryTraceLines, readEarlierRunLiability } from './statutory-trace';
+import { unpaidLeavePayItemParts } from './payslip-absence-lines';
 import {
   applyOvertimeCaps,
   applyOvertimeCapsDetailed,
@@ -1170,6 +1171,54 @@ export async function markHistoryAffectedPayrollTx(tx:Tx,ctx:SessionContext,targ
 }
 
 /**
+ * 22 Dec 2026 — take off the recalculation mark the employees whose result on the run an active history import replaces.
+ *
+ * WHY. An import over an open run sets the run's own payslip aside: the import's figures are the month's. The Reprocess
+ * page lists only results that count, so it cannot show those employees, and a mark naming them could be cleared by
+ * nobody while Close refused the run for it. They owe the run nothing until the import is reverted; the revert then marks
+ * the run again (markHistoryAffectedPayrollTx), when they are back on it and can be reprocessed.
+ *
+ * WHO. Exactly the marked employees who have a physical payslip on the run (`nativePayrollPayslip`) and no effective one.
+ * An employee with no payslip on the run at all is left to the New / Pending list, and everyone else keeps their mark.
+ *
+ * One read for all the runs, locked in id order, then one update; only processed runs, and only runs this session may
+ * update (row security). The probes run per distinct marked employee through the run and employment index, the effective
+ * one first, as payrollRunOutstandingCounts does. Audited: `payroll-batch.recalc-cleared` when the mark empties (what
+ * clearBatchRecalc writes), `payroll-batch.recalc-released` when others are still waiting; both name who and why.
+ * Returns the runs it changed.
+ */
+export async function settleImportHeldRecalcTx(tx:Tx,ctx:SessionContext,batchIds:readonly string[]):Promise<string[]>{
+ const ids=[...new Set(batchIds)];if(!ids.length)return[];
+ const rows=await tx.execute<{id:string;ids:unknown;held:string[]}>(sql`with run as materialized(
+   select b.id,b.recalc_employment_ids as ids from ${payrollBatch} b
+   where b.id in(select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)) and b.status='processed' and b.needs_recalc_at is not null
+   order by b.id for update),
+  marked as materialized(select distinct r.id as batch_id,(elem #>> '{}')::uuid as emp from run r
+   cross join lateral jsonb_array_elements(case when jsonb_typeof(r.ids)='array' then r.ids else '[]'::jsonb end) elem
+   where jsonb_typeof(elem)='string' and elem #>> '{}' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
+  counted as materialized(select m.batch_id,m.emp,exists(select 1 from ${payslip} p where p.batch_id=m.batch_id and p.employment_id=m.emp) as counts from marked m),
+  held as materialized(select c.batch_id,c.emp,exists(select 1 from ${nativePayrollPayslip} n where n.batch_id=c.batch_id and n.employment_id=c.emp) as set_aside from counted c where not c.counts)
+  select r.id,r.ids,array_agg(h.emp::text order by h.emp::text) as held from run r join held h on h.batch_id=r.id and h.set_aside group by r.id,r.ids order by r.id`);
+ if(!rows.length)return[];
+ const changes=rows.map(row=>{const held=new Set(row.held),remaining=asIdArray(row.ids).filter(id=>!held.has(id.toLowerCase()));return{id:row.id,held:row.held,remaining};});
+ await tx.execute(sql`update payroll_batch b set needs_recalc_at=case when jsonb_array_length(u.ids)=0 then null else b.needs_recalc_at end,recalc_employment_ids=case when jsonb_array_length(u.ids)=0 then null else u.ids end
+  from jsonb_to_recordset(${JSON.stringify(changes.map(row=>({id:row.id,ids:row.remaining})))}::jsonb) u(id uuid,ids jsonb) where b.id=u.id and b.tenant_id=${ctx.tenantId}::uuid`);
+ await appendEvents(tx,changes.map(row=>({tenantId:ctx.tenantId,aggregateType:'payroll-batch',aggregateId:row.id,eventType:row.remaining.length?'payroll-batch.recalc-released':'payroll-batch.recalc-cleared',actor:actorOf(ctx),
+  payload:{reason:'held_by_history_import',releasedEmploymentIds:row.held,...(row.remaining.length?{employmentIds:row.remaining}:{})}})));
+ return changes.map(row=>row.id);
+}
+/** settleImportHeldRecalcTx after a history change: the marked AIHR runs of the changed months and of the later months of
+ * the same year, which is what markHistoryAffectedPayrollTx marks (a later month may be held by its own import). */
+export async function settleImportHeldMonthsTx(tx:Tx,ctx:SessionContext,months:readonly {companyId:string;period:string}[]):Promise<string[]>{
+ if(!months.length)return[];
+ const selected=JSON.stringify([...new Map(months.map(row=>[row.companyId+':'+row.period,{companyId:row.companyId,period:row.period}])).values()]);
+ const runs=await tx.execute<{id:string}>(sql`select b.id from jsonb_to_recordset(${selected}::jsonb) s("companyId" uuid,period text)
+  join ${payrollBatch} b on b.company_id=s."companyId" and b.pay_period>=s.period and left(b.pay_period,4)=left(s.period,4) and b.tenant_id=${ctx.tenantId}::uuid
+  where b.status='processed' and b.needs_recalc_at is not null and b.history_import_attempt_id is null`);
+ return settleImportHeldRecalcTx(tx,ctx,runs.map(row=>row.id));
+}
+
+/**
  * 3244584c — WHAT KIND OF EMPLOYEE CHANGE made a processed run stale. Carried on the existing
  * `payroll-batch.recalc-required` event (no column, no migration) and read back by
  * `listRecalcChangeCategories` for the run screen.
@@ -1940,6 +1989,13 @@ export async function resolveEmploymentOvertimeWindowTx(tx: Tx, p: { companyId: 
   const sched = await loadBatchCutOffSchedule(tx, p.companyId);
   return employmentTypeWindow(tx, sched, new Map(), p.employmentId, 'overtime', p.payPeriod);
 }
+/** The same window for many employments (board cd72cebb): the company schedule once and every assigned policy in one bulk
+ *  read, instead of both per held day. */
+export async function resolveEmploymentOvertimeWindowsTx(tx: Tx, p: { companyId: string; employmentIds: readonly string[]; payPeriod: string }) {
+  const sched = await loadBatchCutOffSchedule(tx, p.companyId);
+  const policies = await resolveAssignedPoliciesTx(tx, p.employmentIds);
+  return new Map([...policies].map(([id, policy]) => [id, cutOffWindowFor('overtime', policy?.config ?? null, sched.companyCfg, p.payPeriod)] as const));
+}
 
 /**
  * 1c1b321a (Recompute Attendance) — which ALREADY-PROCESSED runs of a company own a given set of
@@ -2115,6 +2171,11 @@ export async function unpaidDaysByEmployment(
   // unpaidTimeOffDivisor values with its own formula. The batch loop queries this subset only for employments
   // whose config sets a distinct time-off divisor, so the default path issues no extra query.
   timeOffOnly = false,
+  // a32e894e Stage 3 — when given, collects the employments whose counted rows include a leave type that names an
+  // unpaid-leave pay item (leave_type.unpaid_pay_item_id). Read off the SAME statement as an extra aggregate, so the
+  // default path issues no further query and the day totals are the identical figures; only when this set is
+  // non-empty does the caller ask `unpaidDaysByPayItem` for the per-item split (a label, never an amount rule).
+  itemisedOut?: Set<string>,
 ): Promise<Map<string, number>> {
   // ADR-0068 §4A: for a per-date-approval request, deduct only the APPROVED dates, not the raw request span —
   // reading leave_request.days would count a mid-span rejected date as unpaid leave. We keep the current
@@ -2139,6 +2200,7 @@ export async function unpaidDaysByEmployment(
     .select({
       employmentId: leaveRequest.employmentId,
       days: sql<string>`coalesce(sum(${unpaidDaysExpr}), 0)`,
+      itemised: sql<boolean>`coalesce(bool_or(${leaveType.unpaidPayItemId} is not null), false)`,
     })
     .from(leaveRequest)
     .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
@@ -2188,8 +2250,76 @@ export async function unpaidDaysByEmployment(
       ),
     )
     .groupBy(leaveRequest.employmentId);
+  if (itemisedOut) for (const r of rows) if (r.itemised === true) itemisedOut.add(r.employmentId);
   return new Map(rows.map((r) => [r.employmentId, Number(r.days)]));
 }
+
+/**
+ * a32e894e Stage 3 — THE UNPAID-LEAVE DAYS EACH NAMED PAY ITEM COVERS, by employment, for the same window and the
+ * same rows `unpaidDaysByEmployment` counts (the identical predicate, restated through `unpaidLeaveRowsWhere`), limited
+ * to leave types whose Payroll Impact tab names a deduction pay item. The item's code and name are read here, as they
+ * are now, and recorded on the payslip so a later rename never rewrites an issued slip.
+ *
+ * A LABEL, NEVER AN AMOUNT: the caller shares the unpaid-leave amount it already computed across these days; nothing
+ * here feeds `unpaidDeduction`, the statutory bases or net pay. Asked only for employments `unpaidDaysByEmployment`
+ * reported as itemised, so a tenant that names no item never issues this query.
+ */
+async function unpaidDaysByPayItem(
+  tx: Tx,
+  periodStart: string,
+  periodEnd: string,
+  employmentIds: string[],
+): Promise<Map<string, Array<{ payItemId: string; code: string; name: string; days: number }>>> {
+  const out = new Map<string, Array<{ payItemId: string; code: string; name: string; days: number }>>();
+  if (employmentIds.length === 0) return out;
+  const perDateDays = sql<string>`coalesce(
+    (select sum(lrd.days) from leave_request_date lrd
+      where lrd.leave_request_id = ${leaveRequest.id} and lrd.status = 'approved'),
+    ${leaveRequest.days}
+  )`;
+  const unpaidDaysExpr = sql<string>`case
+    when ${leaveType.paid} = false or ${leaveRequest.allowanceEligible} = false then ${perDateDays}
+    else coalesce(${leaveRequest.unpaidDays}, 0)
+  end`;
+  const rows = await tx
+    .select({
+      employmentId: leaveRequest.employmentId,
+      payItemId: payComponent.id,
+      code: payComponent.code,
+      name: payComponent.name,
+      days: sql<string>`coalesce(sum(${unpaidDaysExpr}), 0)`,
+    })
+    .from(leaveRequest)
+    .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
+    .innerJoin(payComponent, eq(payComponent.id, leaveType.unpaidPayItemId))
+    .where(
+      and(
+        eq(leaveRequest.status, 'approved'),
+        or(
+          eq(leaveType.paid, false),
+          eq(leaveRequest.allowanceEligible, false),
+          sql`${leaveRequest.unpaidDays} > 0`,
+        ),
+        leaveDaysAreThisSystems(),
+        gte(leaveRequest.startDate, periodStart),
+        lte(leaveRequest.startDate, periodEnd),
+        inArray(leaveRequest.employmentId, employmentIds),
+        // The item is a deduction of this tenant (RLS) — the write refuses any other, and this read agrees.
+        eq(payComponent.kind, 'deduction'),
+      ),
+    )
+    .groupBy(leaveRequest.employmentId, payComponent.id, payComponent.code, payComponent.name)
+    .orderBy(leaveRequest.employmentId, payComponent.code, payComponent.id);
+  for (const r of rows) {
+    const days = Number(r.days);
+    if (!(days > 0)) continue;
+    const list = out.get(r.employmentId) ?? [];
+    list.push({ payItemId: r.payItemId, code: r.code, name: r.name, days });
+    out.set(r.employmentId, list);
+  }
+  return out;
+}
+
 
 /** ADR-0068 §4A / §8 test #6 — the unpaid-leave days payroll would deduct for a period, by employment. A thin
  *  session wrapper around unpaidDaysByEmployment so the span-consumer correctness test can assert a per-date
@@ -4611,8 +4741,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const rules = resolved.ruleset;
     // #6 (ADR-0037): per-body provenance to stamp on each payslip — but ONLY when a component override
     // is actually in effect, so a tenant with no overrides keeps a byte-identical statutory snapshot.
-    const anyComponentOverride = Object.values(resolved.components).some((c) => c.source === 'component');
-    const componentVersions = anyComponentOverride
+    // 07fa93d7: and when PCB follows the tax year while the other bodies stay with an older source, because the
+    // payslip then carries two tables and `version` alone cannot say which body came from which.
+    const perBodyVersions = Object.values(resolved.components).some((c) => c.source === 'component' || c.version !== resolved.version);
+    const componentVersions = perBodyVersions
       ? (Object.fromEntries(Object.entries(resolved.components).map(([b, c]) => [b, c.version])) as Record<string, string>)
       : null;
     const statutoryProvenance =
@@ -5003,11 +5135,15 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       const planWindow = await unionTypeWindow(tx, planSchedule, batch.companyId, 'overtime', payPeriod);
       // The full generation's coverage question over the whole run, asked in groups (the reader bounds one call).
       let prefillOvertime = false;
+      // cd72cebb — held days are collected over every group and refused together, so the refusal names the whole run's days.
+      const heldOvertime: { employmentId: string; date: string }[] = [];
       for (let i = 0; i < employmentIds.length; i += PAYROLL_PROCESSING_COVERAGE_GROUP) {
         const coverage = await readPayrollOvertimeCoverageTx(tx, ctx, { companyId: batch.companyId, from: planWindow.start, to: planWindow.end,
-          employmentIds: employmentIds.slice(i, i + PAYROLL_PROCESSING_COVERAGE_GROUP), refuseUnresolved: true, payPeriod });
+          employmentIds: employmentIds.slice(i, i + PAYROLL_PROCESSING_COVERAGE_GROUP), refuseUnresolved: 'collect', payPeriod });
         if (coverage.keys.size) prefillOvertime = true;
+        heldOvertime.push(...coverage.held);
       }
+      await assertNoHeldOvertimeDaysTx(tx, ctx, heldOvertime);
       await assertNoPendingPayComponentsTx(tx, { batchId: p.batchId, employmentIds, periodStart, periodEnd });
       const plan: PayrollProcessingPlan = { employmentIds, prefillOvertime };
       return { processingPlan: plan };
@@ -5214,6 +5350,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // queried after it. Absent/calendar config ⇒ one group == [M-01 … M-end] (byte-identical to the legacy query).
     const leaveWindowByEmp = new Map<string, { start: string; end: string }>();
     const unpaidByEmp = new Map<string, number>();
+    // a32e894e Stage 3 — the unpaid days each named deduction pay item covers, by employment (empty unless a leave
+    // type's Payroll Impact tab names one). A LABEL for the payslip: it never reaches an amount.
+    const unpaidPayItemDaysByEmp = new Map<string, Array<{ payItemId: string; code: string; name: string; days: number }>>();
     // f3148da1 Step 5 (R17 gap-fix reinstatement) — the PARTIAL-DAY (time-off) subset of unpaidByEmp, populated
     // ONLY for employments whose policy configures a distinct unpaidTimeOffDivisor (see the group query below).
     const unpaidTimeOffByEmp = new Map<string, number>();
@@ -5344,10 +5483,21 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         if (arr) arr.push(e.employmentId);
         else groups.set(key, [e.employmentId]);
       }
+      // a32e894e Stage 3 — employments whose counted unpaid days include a leave type naming an unpaid-leave pay
+      // item, read off the same statement; only they (and only then) get the per-item split below.
+      const itemisedEmp = new Set<string>();
       for (const [key, ids] of groups) {
         const [start, end] = key.split('|');
-        const part = await unpaidDaysByEmployment(tx, start, end, ids);
+        const part = await unpaidDaysByEmployment(tx, start, end, ids, false, itemisedEmp);
         for (const [k, v] of part) unpaidByEmp.set(k, v);
+      }
+      if (itemisedEmp.size > 0) {
+        for (const [key, ids] of groups) {
+          const scoped = ids.filter((id) => itemisedEmp.has(id));
+          if (scoped.length === 0) continue;
+          const [start, end] = key.split('|');
+          for (const [k, v] of await unpaidDaysByPayItem(tx, start, end, scoped)) unpaidPayItemDaysByEmp.set(k, v);
+        }
       }
       // f3148da1 Step 5 (R17 gap-fix reinstatement) — UNPAID TIME OFF: for employments whose policy configures
       // a DISTINCT unpaidTimeOffDivisor, also count the PARTIAL-DAY unpaid subset (half-day / hourly requests)
@@ -5620,7 +5770,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // payslips per employment, in period order, applying the cumulative EPF relief cap — the
     // payslip history is the ledger; no mutable accumulator state. TP3 / opening balances on the
     // statutory profile seed the replay for mid-year joiners or mid-year system adoption.
-    const EPF_RELIEF_CAP = pack.payroll.epfReliefCap; // pack-owned: cap math always matches the calculator
+    const yearFigures = pack.payroll.taxYearFigures(payPeriod); // the PAY MONTH's tax year, whenever the run is made
+    const EPF_RELIEF_CAP = yearFigures.epfReliefCap; // pack-owned: cap math always matches the calculator
     type Acc = {
       netRemuneration: number;
       epfClaimed: number;
@@ -6452,7 +6603,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // pack/override predating 2026.5 omits them and falls back to the verified built-ins, mirroring hrdf).
     // Rung 5a (ADR-0080 D6 — the corrected R55 shape): the built-in fallback tables come from the batch's
     // resolved country pack, not a direct MY import.
-    const exemptionTables = rules.pcbExemptions ?? pack.payroll.pcbExemptionTables;
+    const exemptionTables = rules.pcbExemptions ?? yearFigures.pcbExemptionTables;
 
     /** Per-employee earnings, from the typed components (flag on) or the legacy comp+input (flag off).
      *  Returns the exact variables the loop already used so the rest of the kernel is unchanged.
@@ -7876,6 +8027,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // reduced wage) — the treatment a `kind='deduction'` pay code could never have, because a pay code is
       // applied after the statutory calculation. See the item's build note.
       const unpaidDeduction = round2(unpaidLeaveAmount + absentAmount + txnUnpaid);
+      // a32e894e Stage 3 — which named pay item each ringgit of `unpaidLeaveAmount` prints under. Computed AFTER
+      // `unpaidDeduction`, from it and nothing else, so no amount can depend on it.
+      const unpaidParts = unpaidLeavePayItemParts(unpaidLeaveAmount, unpaidDaysAll, unpaidPayItemDaysByEmp.get(e.employmentId) ?? []);
       const normalWage = round2(basic + allowance + overtime); // regular monthly remuneration
       // r382: resolve CASH after the same wage reductions the saved result uses, before any
       // statutory probe. Post-tax deductions do not decide whether an earning exists. Reimbursements
@@ -8515,7 +8669,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         ...(otConvertAmount > 0 && otConvertComp
           ? { otConvert: { code: otConvertComp.code, name: otConvertComp.name, amount: otConvertAmount } }
           : {}),
-        // #6 (ADR-0037): per-body version map, present only when a component override is in effect.
+        // #6 (ADR-0037): per-body version map, present only when the bodies do not all share one version.
         ...(componentVersions ? { componentVersions } : {}),
         // ADR-0025 §5 (Option A): non-payable, non-taxable components recorded for the payslip only — they
         // do NOT affect gross/net (key present only when there is at least one, to preserve byte-identical
@@ -9189,8 +9343,22 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           // is also its own record (payslipAbsenceLines reads THIS blob, never today's policy), so a slip
           // stamped now keeps its named lines for ever even if the switch is later turned off — which is
           // correct, and another reason not to stamp before the employer has asked for it.
-          ...(deductAbsentDays && !isAdditionalRun && unpaidLeaveAmount > 0
-            ? { unpaidLeave: { days: unpaidDaysAll, amount: unpaidLeaveAmount } }
+          // a32e894e Stage 3 — AND WHEN HR HAS NAMED A DEDUCTION PAY ITEM for a leave type's unpaid leave (its
+          // Payroll Impact tab), that is the employer asking for the line, so it is stamped whether or not the
+          // absence switch is on, with `parts` naming the share each item covers (shared by days, never more than
+          // the line). The amount is `unpaidLeaveAmount`, already inside `unpaidDeduction` above: the statutory
+          // bases, net pay and every total are exactly what they are without the item. No item ⇒ `unpaidParts` is
+          // empty and this is the e2632276 stamp, byte for byte.
+          ...(!isAdditionalRun && unpaidLeaveAmount > 0 && (deductAbsentDays || unpaidParts.length > 0)
+            ? {
+                // `labelOnly`: stamped ONLY because a pay item is named (the absence switch is off, so without the
+                // item there would be no stamp at all). Readers that classify the payslip rather than print it —
+                // payroll learning's part-month test (core/payroll-learning/history.ts isPartMonth) — skip such a
+                // stamp, so the item changes the label and grouping and nothing else (owner decision, 21 Dec 2026).
+                unpaidLeave: unpaidParts.length > 0
+                  ? { days: unpaidDaysAll, amount: unpaidLeaveAmount, parts: unpaidParts, ...(deductAbsentDays ? {} : { labelOnly: true as const }) }
+                  : { days: unpaidDaysAll, amount: unpaidLeaveAmount },
+              }
             : {}),
           ...(deductAbsentDays && !isAdditionalRun && absentAmount > 0
             ? { absent: { days: absentDays, amount: absentAmount } }
@@ -9952,7 +10120,12 @@ async function preparePayrollCloseTx(tx:Tx,ctx:SessionContext,p:{batchId:string}
     // is the one outcome the post-processing editing window must not be able to produce. Thrown BEFORE any
     // write, so a refused close changes nothing.
     if (batch.needsRecalcAt != null) {
-      throw new BatchNeedsRecalculationError(asIdArray(batch.recalcEmploymentIds));
+      // 22 Dec 2026 — employees whose result here an active history import replaces owe this run no recalculation, and
+      // nobody can select them for one. Anyone else still marked refuses the close (which rolls this back with it).
+      const settled = await settleImportHeldRecalcTx(tx, ctx, [p.batchId]);
+      const [left] = settled.length === 0 ? [batch] : await tx.select({ needsRecalcAt: payrollBatch.needsRecalcAt, recalcEmploymentIds: payrollBatch.recalcEmploymentIds })
+        .from(payrollBatch).where(eq(payrollBatch.id, p.batchId)).limit(1);
+      if (left.needsRecalcAt != null) throw new BatchNeedsRecalculationError(asIdArray(left.recalcEmploymentIds));
     }
     // Fixed CLOSE-only scope returns just the native cutoff/release inputs. Payroll partners must
     // not silently fall back to immediate release/default windows because config RLS is HR-admin-only.

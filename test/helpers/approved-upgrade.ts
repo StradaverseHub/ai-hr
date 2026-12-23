@@ -813,6 +813,36 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13740,when:1795495010340,tag:'10340_attendance_sequential_sources'},
  // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
  {idx:13760,when:1795495010360,tag:'10360_person_statutory_admin_scope'},
+ // 21 Dec 2026 (board a32e894e Stages 2-3, 10370, allocated by the release coordinator 22 Dec 2026) — entitlement_template gains its own carry forward (seven nullable columns, CHECKs NOT VALID then validated, seeded set-based from each leave type's current setting); leave_type gains the carry switch and the unpaid-leave pay item (four nullable columns, all NULL; FK to pay_component ON DELETE SET NULL). No table, grant or policy change.
+ {idx:13770,when:1795495010370,tag:'10370_entitlement_table_carry_and_unpaid_pay_item'},
+ // 22 Dec 2026 (board 0bf0b3f9 follow-up, 10380, PROVISIONAL; after 10360 and a32e894e's 10370) — the other admin-only and person/employment rules (TP3, TP1, family, contacts, photo, overtime members, result history, PII keys) and the WITH CHECK of person_rls / employee_statutory_my_rls follow the HR administrator's companies.
+ {idx:13780,when:1795495010380,tag:'10380_admin_scope_followup'},
+ // 22 Dec 2026 (board 0bf0b3f9, owner "Narrow them (b)", 10390, PROVISIONAL; after 10380) — domain_event_read: a company-scoped HR administrator no longer reads events about other companies' employees; the 8040 Audit Trail anchors re-pinned; app.catalogue_codes_in_history for the termination-reason / movement-type delete checks.
+ {idx:13790,when:1795495010390,tag:'10390_domain_event_admin_scope'},
+ // 22 Dec 2026 (10400, PROVISIONAL) — a fully reverted payroll history import returns the employee to their AIHR run: owner-only app.payroll_history_native_return, one revision trigger, two history filter bodies. No company/tenant key.
+ {idx:13800,when:1795495010400,tag:'10400_payroll_history_revert_returns_to_run'},
+ // 22 Dec 2026 (board b19e17cd revision 2, 10410, PROVISIONAL) — leave_request_half_day_edge_check also admits 'both' (dropped and re-added in one statement, then validated). No table, column, data or company/tenant key.
+ {idx:13810,when:1795495010410,tag:'10410_leave_half_day_both_edges'},
+ // 22 Dec 2026 (named leave approvers outside the reporting line, 10420) — app.leave_decision_window (owner only), its functions and readers, nine lookup indexes, and two restated functions (the 5144 window hook, 7290's history events). No company/tenant key, no data.
+ {idx:13820,when:1795495010420,tag:'10420_leave_approver_turn_access'},
+ // 22 Dec 2026 (a stand-in's final leave decision and cancellations, 10430) — four functions (one granted to the application) and two restated 10420 readers. No policy, table, index, data or company/tenant key.
+ {idx:13830,when:1795495010430,tag:'10430_leave_stand_in_final_decision'},
+ // 22 Dec 2026 (board 94b2edd0, 10440, PROVISIONAL) — overtime rules from Overtime Patterns: version-2 group settings, day-type aware equal priorities, the switch-over check and the switch. Six new tables, four restated guards, one evidence check.
+ {idx:13840,when:1795495010440,tag:'10440_overtime_rules_switch'},
+ // 22 Dec 2026 (board cd72cebb Stage 2, 10460, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date; attendance_correction_one_pending_uq is recreated for requests a person files, beside a new one for overtime requests.
+ {idx:13860,when:1795495010460,tag:'10460_shift_auto_overtime'},
+ // 22 Dec 2026 (board cd72cebb Stage 1, 10470, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (five tables, three trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
+ {idx:13870,when:1795495010470,tag:'10470_shift_ot_window_retirement'},
+ // 22 Dec 2026 (board 6e7d2d2f revision 2 stage 1, 10480, PROVISIONAL) — Transaction Submission configurations: four new tables with row security and grants, payroll_txn_submitter_grant.config_id (backfilled from each grant's own company and Pay Items, then NOT NULL), payroll_txn_submission.payroll_cycle_id (NULL), definers and restated guards.
+ {idx:13880,when:1795495010480,tag:'10480_payroll_txn_submission_config'},
+ // 22 Dec 2026 (board 6e7d2d2f revision 2 stage 2, 10490, PROVISIONAL) — Transaction Submission check before transfer: two new tables with row security and grants, status transfer_failed and three history actions, payroll_txn_submission.rest_closed_at and three payroll_txn_submission_line columns (NULL), one bulk_job_kind row, one definer and restated guards.
+ {idx:13890,when:1795495010490,tag:'10490_payroll_txn_submission_transfer_check'},
+ // 22 Dec 2026 (AI-native P4-3, 10500) — ai_own_team: a customer's own teams, built by a group administrator from AI Centre's loops. Additive.
+ {idx:13900,when:1795495010500,tag:'10500_ai_own_teams'},
+ // 22 Dec 2026 (AI-native P4-4, 10510) — ai_own_team.asks: a team's saved asks (an instruction and read tools), validated jsonb with a lock_timeout. Additive.
+ {idx:13910,when:1795495010510,tag:'10510_ai_own_team_saved_asks'},
+ // 23 Dec 2026 (AI-native P3-5 follow-up, 10520) — joiner cases follow each person's companies: ten policies and five functions restated, two policies dropped, two functions added. No table or data.
+ {idx:13920,when:1795495010520,tag:'10520_joiner_case_company_scope'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -950,6 +980,21 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10310_toil_expiry_basis':'8a4b84bd164dc97ffc9d96e9edd4aac547782b3cae7d197438f7db402d5b922b',
  '10340_attendance_sequential_sources':'00e26d201a83032e2f748b2e0296095cf58e2219c816ce533b2c76910a034306',
  '10360_person_statutory_admin_scope':'690ca93dbcf201f6071425bfeedf3322080376ab8a67440bb7e0232223867a31',
+ '10370_entitlement_table_carry_and_unpaid_pay_item':'3bf8c42b135a415bb3da656c5ccd42a9ebe791d1bbd1a5d005705b631ca9d77b',
+ '10380_admin_scope_followup':'4215181b39d0e8c44f426c80bcad4cb1daa6664e360c6970bbb6f04c804def49',
+ '10390_domain_event_admin_scope':'374e1691fb7e796b1706302582310316e3d40cd88291e996c2b3f93516b7a9ac',
+ '10400_payroll_history_revert_returns_to_run':'4d5836f60db6cd68ee5c45d45991c7223022009b553bc93d3c8858abd133a21f',
+ '10410_leave_half_day_both_edges':'09beabb71220d15aa1cd7766dc8b35ab9c0f7f24cf52a0a1e3d950211bae9be2',
+ '10420_leave_approver_turn_access':'e602cff5102c3c736e198acdd2c10809ab56c718224f31fd4cdf3ce6fb9aa896',
+ '10430_leave_stand_in_final_decision':'5a437804048ce6de6488ab618c661d5d4e9ffc388dbb46166473a1ada90e77f2',
+ '10440_overtime_rules_switch':'ea9b4667d02f8297c8d969e856b277493be7b48392283ed69edb6426ad8f9ce2',
+ '10460_shift_auto_overtime':'7bf5d61d302ad8d815e5b61f87376abc81db4711bd88434d7ca5620159904112',
+ '10470_shift_ot_window_retirement':'5eac0a782b4443db0c3dbfd105480104412f66b59e07c9fa134892ef4468f22d',
+ '10480_payroll_txn_submission_config':'5bf58b84228a686fa7ee41f206dddfbe3080458c15b14e9488e4bb9b52c996f5',
+ '10490_payroll_txn_submission_transfer_check':'b79fd837253fa9c541a638d0676452717fa0715155e80bd1cffaff4af94f2d81',
+ '10500_ai_own_teams':'6cf845495b0d476f81d386b37aed16b5bd751eeb0563edb5e9e54cd985794805',
+ '10510_ai_own_team_saved_asks':'a224a8f2c63c418321a23c39cd05bcbbb18bf1b65e2124fc356b8615d237596a',
+ '10520_joiner_case_company_scope':'f6f28b61959ae81fc3f9975454afce7b011bdb4f491cc58206b73548e96113b0',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1509,6 +1554,10 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'10190_leave_reason',table:'leave_request',columns:['leave_reason_id']},
  // b19e17cd (10300): no application that predates it has a half day on its first or last date.
  {tag:'10300_leave_half_day_edge',table:'leave_request',columns:['half_day_edge']},
+ // a32e894e (10370): no leave type that predates it reads carry forward from its tables or names an unpaid-leave pay item.
+ {tag:'10370_entitlement_table_carry_and_unpaid_pay_item',table:'leave_type',columns:['unpaid_pay_item_id','carry_by_table_from_year','carry_by_table_confirmed_at','carry_by_table_confirmed_by']},
+ // cd72cebb (10460): every application that predates it was filed by a person.
+ {tag:'10460_shift_auto_overtime',table:'attendance_correction',columns:['auto_preplanned_shift_id']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

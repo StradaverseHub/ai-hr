@@ -28,16 +28,17 @@
  */
 import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
-import { withTenant } from '../db/client';
+import { withTenant, type SessionContext } from '../db/client';
 import { lockLeaveDependenciesTx } from '../core/leave-dependency-lock';
 import { createLeaveType } from '../core/admin';
 import {
   LEAVE_BF_ENTRY_TYPE,
   LEAVE_BF_REASON_DEFAULT,
   LEAVE_BF_REVERSAL_REASON_PREFIX,
+  LeaveBfImportFailure,
   commitLeaveBfImport,
   listLeaveBfImportRuns,
   reverseLeaveBfImportRun,
@@ -49,6 +50,7 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import {
   adminCtx,
   closeAll,
+  createAppUser,
   eventTypesFor,
   migrateTestDb,
   owner,
@@ -56,6 +58,12 @@ import {
   seedBase,
   type Base,
 } from './harness';
+import { reverseLeaveBfImportAction } from '../app/admin/leave-config/bf-import/actions';
+
+/** The session the server action under test runs as; every other case calls the service directly. */
+const signedIn = vi.hoisted(() => ({ session: null as unknown }));
+vi.mock('../lib/authz', () => ({ requireAdmin: async () => signedIn.session }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 let b: Base;
 let emp: { employmentId: string; code: string };
@@ -809,5 +817,139 @@ describe('participating B/F reversal run ownership — authored acceptance', () 
     expect(reversed.reduce((total, row) => total + Number(row.days), 0)).toBe(0);
     await expect(reverseLeaveBfImportRun(ctx, { runId: imported.runId })).rejects.toThrow('already been rolled back');
     expect(await rowsForRun()).toEqual(reversed);
+  });
+});
+
+describe('rolling back an import that covers more employees than this HR administrator can see', () => {
+  let secondCompanyId: string;
+  let second: { employmentId: string; code: string };
+  beforeEach(async () => {
+    const [company] = await owner.db.insert(schema.company)
+      .values({ tenantId: b.tenantId, legalName: 'Fictional Second Sdn Bhd' }).returning({ id: schema.company.id });
+    secondCompanyId = company.id;
+    const [dept] = await owner.db.insert(schema.department)
+      .values({ tenantId: b.tenantId, companyId: secondCompanyId, name: 'Second Operations' })
+      .returning({ id: schema.department.id });
+    second = await hireInto(secondCompanyId, dept.id, 'Fictional BF Second');
+  });
+
+  async function hireInto(companyId: string, departmentId: string, fullName: string) {
+    const { employmentId } = await hireEmployee(adminCtx(b), {
+      person: { fullName, primaryEmail: `bfi_${randomUUID().slice(0, 8)}@t.local` },
+      companyId, departmentId, employmentType: 'full_time', hiredOn: addDays(TODAY, -1200),
+      grantLeaveTypes: [{ id: b.annualLeaveTypeId, code: 'ANNUAL' }],
+    });
+    const [row] = await owner.db.select({ code: schema.employment.employeeCode })
+      .from(schema.employment).where(eq(schema.employment.id, employmentId));
+    return { employmentId, code: row.code! };
+  }
+
+  /** A separate login whose HR administrator role was given for exactly these companies. */
+  async function hrOf(...companyIds: string[]): Promise<SessionContext> {
+    const userId = await createAppUser(b.tenantId, null, 'hr_admin');
+    await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId, userId));
+    await owner.db.insert(schema.roleAssignment).values(companyIds.map((companyId) => (
+      { tenantId: b.tenantId, appUserId: userId, companyId, role: 'hr_admin' as const })));
+    return { ...adminCtx(b), userId, grants: companyIds.map((companyId) => ({ role: 'hr_admin', companyId })) };
+  }
+
+  /** What every import has left on this employee: the days brought forward, less anything rolled back. */
+  async function importedDays(employmentId: string): Promise<number> {
+    const [row] = await owner.db.select({ days: sql<string>`coalesce(sum(${schema.leaveLedger.days}), 0)` })
+      .from(schema.leaveLedger)
+      .where(and(eq(schema.leaveLedger.employmentId, employmentId), sql`${schema.leaveLedger.bfImportRunId} is not null`));
+    return Number(row.days);
+  }
+  const isRolledBack = async (runId: string) => {
+    const [row] = await owner.db.select({ at: schema.leaveBfImportRun.reversedAt, by: schema.leaveBfImportRun.reversedByUserId })
+      .from(schema.leaveBfImportRun).where(eq(schema.leaveBfImportRun.id, runId));
+    return row.at !== null || row.by !== null;
+  };
+  /** The refusal is returned, not thrown, so the test reports the state left behind before the message. */
+  const attempt = (ctx: SessionContext, runId: string) =>
+    reverseLeaveBfImportRun(ctx, { runId }).then((r) => r, (e: unknown) => e);
+
+  it('refuses HR of one company, changes nothing, and leaves it for a group HR administrator to roll back', async () => {
+    const run = await commitLeaveBfImport(adminCtx(b), { records: recs([good(), good({ employee_id: second.code, bf_days: '2' })]) });
+    expect(run.imported).toBe(2);
+
+    const outcome = await attempt(await hrOf(b.companyId), run.runId);
+    expect({
+      first: await importedDays(emp.employmentId), second: await importedDays(second.employmentId),
+      rolledBack: await isRolledBack(run.runId),
+    }).toEqual({ first: 3.5, second: 2, rolledBack: false });
+    expect(outcome).toBeInstanceOf(LeaveBfImportFailure);
+    expect((outcome as Error).message).toMatch(/employees you do not have access to/);
+    expect(await eventTypesFor(b.tenantId, run.runId)).toEqual(['leave-bf-import.completed']);
+
+    expect(await reverseLeaveBfImportRun(adminCtx(b), { runId: run.runId })).toEqual({ reversed: 2 });
+    expect([await importedDays(emp.employmentId), await importedDays(second.employmentId)]).toEqual([0, 0]);
+    expect(await isRolledBack(run.runId)).toBe(true);
+  });
+
+  it('refuses HR of a company that has nobody in the import, rather than marking it rolled back', async () => {
+    const run = await commitLeaveBfImport(adminCtx(b), { records: recs([good({ employee_id: second.code })]) });
+
+    const outcome = await attempt(await hrOf(b.companyId), run.runId);
+    expect({ second: await importedDays(second.employmentId), rolledBack: await isRolledBack(run.runId) })
+      .toEqual({ second: 3.5, rolledBack: false });
+    expect(outcome).toBeInstanceOf(LeaveBfImportFailure);
+  });
+
+  it('refuses when one of their own employees has since moved to another company', async () => {
+    const mover = await hireInto(b.companyId, b.deptA, 'Fictional BF Mover');
+    const run = await commitLeaveBfImport(await hrOf(b.companyId), { records: recs([good(), good({ employee_id: mover.code })]) });
+    expect(run.imported).toBe(2);
+    await owner.db.update(schema.employment).set({ companyId: secondCompanyId })
+      .where(eq(schema.employment.id, mover.employmentId));
+
+    const outcome = await attempt(await hrOf(b.companyId), run.runId);
+    expect({
+      stayer: await importedDays(emp.employmentId), mover: await importedDays(mover.employmentId),
+      rolledBack: await isRolledBack(run.runId),
+    }).toEqual({ stayer: 3.5, mover: 3.5, rolledBack: false });
+    expect(outcome).toBeInstanceOf(LeaveBfImportFailure);
+  });
+
+  it('still lets HR roll back an import made only for companies they manage', async () => {
+    const own = await commitLeaveBfImport(adminCtx(b), { records: recs([good()]) });
+    expect(await reverseLeaveBfImportRun(await hrOf(b.companyId), { runId: own.runId })).toEqual({ reversed: 1 });
+    expect(await importedDays(emp.employmentId)).toBe(0);
+
+    const both = await commitLeaveBfImport(adminCtx(b), { records: recs([good(), good({ employee_id: second.code })]) });
+    expect(await reverseLeaveBfImportRun(await hrOf(b.companyId, secondCompanyId), { runId: both.runId })).toEqual({ reversed: 2 });
+    expect([await importedDays(emp.employmentId), await importedDays(second.employmentId)]).toEqual([0, 0]);
+  });
+
+  it('counts the rows a run WROTE, not the lines in its file: a Replace writes two and a rejected line writes none', async () => {
+    const hr = await hrOf(b.companyId);
+    await commitLeaveBfImport(hr, { records: recs([good({ bf_days: '3.5' })]) });
+    const replaced = await commitLeaveBfImport(hr, {
+      // The second line belongs to a company this administrator does not manage, so it is refused on import.
+      records: recs([good({ bf_days: '2' }), good({ employee_id: second.code })]), mode: 'replace',
+    });
+    expect([replaced.total, replaced.imported]).toEqual([2, 1]);
+    expect(await importedDays(emp.employmentId)).toBe(2);
+
+    expect(await reverseLeaveBfImportRun(hr, { runId: replaced.runId })).toEqual({ reversed: 2 });
+    expect(await importedDays(emp.employmentId)).toBe(3.5);
+  });
+
+  it('a group HR administrator can still roll back what is left after an operator correction removed a row', async () => {
+    const run = await commitLeaveBfImport(adminCtx(b), { records: recs([good(), good({ employee_id: second.code })]) });
+    await owner.db.delete(schema.leaveLedger)
+      .where(and(eq(schema.leaveLedger.bfImportRunId, run.runId), eq(schema.leaveLedger.employmentId, second.employmentId)));
+    expect(await reverseLeaveBfImportRun(adminCtx(b), { runId: run.runId })).toEqual({ reversed: 1 });
+    expect([await importedDays(emp.employmentId), await importedDays(second.employmentId)]).toEqual([0, 0]);
+  });
+
+  it('the screen’s action RETURNS the refusal: a thrown message never reaches the browser of a production build', async () => {
+    const run = await commitLeaveBfImport(adminCtx(b), { records: recs([good(), good({ employee_id: second.code })]) });
+    signedIn.session = await hrOf(b.companyId);
+    expect(await reverseLeaveBfImportAction(run.runId)).toEqual({
+      error: 'This import includes employees you do not have access to, so nothing was rolled back. Ask a group HR administrator to roll it back.',
+    });
+    signedIn.session = adminCtx(b);
+    expect(await reverseLeaveBfImportAction(run.runId)).toEqual({ reversed: 2 });
   });
 });

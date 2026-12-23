@@ -4,6 +4,7 @@ import { listEmployeePickOptions, listEmployees, listLeaveTypes } from '@/core/r
 import { deriveEmploymentStatus } from '@/core/employment-status';
 import type { ApprovalTemplate } from '@/core/leave-approval-template';
 import type { LeaveLevelKind } from '@/lib/leave-approval-kinds';
+import { levelInWords, type LevelWords } from './level-words';
 
 /**
  * d2736b4c — the reads the Approval Workflow pages share.
@@ -28,17 +29,15 @@ export async function loadTemplateEmployees(s: SessionContext, companyIds: strin
   return { employees, endedEmploymentIds };
 }
 
-/** "Direct Superior → HR Admin"; any-one levels read "A or B". */
+/** "Direct Superior → HR"; a level with several approvers also says how they decide (level-words.ts). */
 export function levelsSummary(
   template: Pick<ApprovalTemplate, 'levels'>,
   kindLabels: Record<LeaveLevelKind, string>,
-  orLabel: string,
+  words: LevelWords,
   nameOf: (employmentId: string) => string | null,
 ): string {
-  const approver = (kind: LeaveLevelKind, employmentId: string | null) =>
-    employmentId ? (nameOf(employmentId) ?? kindLabels[kind]) : kindLabels[kind];
   return template.levels
-    .map((l) => [approver(l.kind, l.employmentId), ...l.alternates.map((a) => approver(a.kind, a.employmentId))].join(` ${orLabel} `))
+    .map((l) => levelInWords(l, words, kindLabels, nameOf))
     .join(' → ');
 }
 

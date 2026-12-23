@@ -8,7 +8,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import viMessages from '../messages/vi.json';
 import zh from '../messages/zh.json';
-import {ATTENDANCE_POLICY_DAY_CLASSES,type AttendanceGroupPolicy} from '../lib/attendance-group-policy';
+import {ATTENDANCE_POLICY_DAY_CLASSES,attendanceGroupPolicyV2From,type AttendanceGroupPolicy} from '../lib/attendance-group-policy';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import type {AttendanceGroupPolicyReview} from '../packs/attendance/service';
 import {OvertimeGroupPolicyReview,type OvertimeGroupPolicyReviewProps} from '../components/overtime-patterns/group-policy-review';
@@ -36,12 +36,24 @@ describe('central review of canonical dated group settings',()=>{
  it.each(Object.keys(catalogues) as (keyof typeof catalogues)[])('shows every saved control and five day classifications in %s',locale=>{
   const before=props(),snapshot=structuredClone(before),errors=show(before,locale),words=catalogues[locale].overtimePatterns.policyReview;
   expect(screen.getByRole('heading',{name:words.title})).toBeVisible();
-  for(const label of Object.values(words.fields))expect(screen.getByText(label)).toBeVisible();
+  const {calculationRules,...fields}=words.fields;
+  for(const label of Object.values(fields))expect(screen.getByText(label)).toBeVisible();
+  expect(screen.queryByText(calculationRules),'a version-1 setting shows its own rules').toBeNull();
   for(const label of Object.values(words.days))expect(screen.getByRole('rowheader',{name:label})).toBeVisible();
   expect(screen.getByText(words.disabledHelp)).toBeVisible();expect(screen.getByText(words.manualHelp)).toBeVisible();
   expect(screen.getByRole('link',{name:/Fictional OT/})).toHaveAttribute('href',`/admin/attendance/settings/overtime-patterns?pattern=${id(5)}&version=${id(4)}`);
   expect(screen.getByText(words.bindingUnavailable)).toBeVisible();expect(screen.getAllByText(words.unassigned)).toHaveLength(3);
   expect(errors).toEqual([]);expect(before).toEqual(snapshot);
+ });
+ // 94b2edd0 — a version-2 setting holds no calculation rule and no pattern choice.
+ it.each(Object.keys(catalogues) as (keyof typeof catalogues)[])('names the Overtime Pattern as the source of a version-2 setting in %s',locale=>{
+  const p=props(),words=catalogues[locale].overtimePatterns.policyReview,review=p.review!;
+  const history=review.history.map(row=>{const policy=attendanceGroupPolicyV2From(row.policy as AttendanceGroupPolicy);return {...row,policy:{...policy,overtime:{...policy.overtime,enabled:true}}};});
+  expect(show({...p,review:{...review,history,patterns:[]}},locale)).toEqual([]);
+  expect(screen.getByText(words.fields.calculationRules)).toBeVisible();
+  for(const moved of ['beforeShift','afterShift','midnight','lateOffset','rounding'] as const)expect(screen.queryByText(words.fields[moved]),moved).toBeNull();
+  // The rules' row and each of the five day classifications.
+  expect(screen.getAllByText(words.fromPatterns)).toHaveLength(6);expect(screen.queryByText(words.unassigned)).toBeNull();
  });
  it('separates saved zero maximum from no maximum and selects the current version before a scheduled version',()=>{
   show();

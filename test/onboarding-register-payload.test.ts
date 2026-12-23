@@ -24,7 +24,7 @@ it('serializes the same visible projected joiners without retired cases or unnee
   await onboardingSetup(admin);
   const start = await onboardingRegisterContext(admin);
   const memberId = await createAppUser(b.tenantId, null, 'employee');
-  const member: SessionContext = { ...await entitledCtx(b, ['employee']), userId: memberId, personId: null, roles: ['employee'], grants: [{ role: 'employee', companyId: null }] };
+  const member: SessionContext = { ...await entitledCtx(b, ['employee']), userId: memberId, personId: null, roles: ['employee'], grants: [{ role: 'employee', companyId: b.companyId }] };
   const config = structuredClone(start.config);
   config.recentActiveDays = 14;
   config.groups.push({ id: 'register-view', name: 'Fictional register viewers', members: [memberId], limit: 0 });

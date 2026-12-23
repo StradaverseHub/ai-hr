@@ -45,7 +45,17 @@ export type PayslipAbsenceLine = {
   days: number;
   /** Ringgit amount, already rounded once to 2dp by the kernel. */
   amount: number;
+  /**
+   * a32e894e Stage 3 — the part of the unpaid-leave line HR named on a leave type's Payroll Impact tab, by deduction
+   * pay item (code and name as they were when the payslip was computed). Present only on a slip that recorded it:
+   * every other slip, and the absence line, has no `parts`. The parts never exceed the line; what they leave is the
+   * unnamed "Unpaid leave" row (`unpaidLeaveRows`).
+   */
+  parts?: PayslipUnpaidLeavePart[];
 };
+
+/** One named part of the unpaid-leave deduction (a32e894e Stage 3). A LABEL: the amount is a share of the line. */
+export type PayslipUnpaidLeavePart = { payItemId: string; code: string; name: string; days: number; amount: number };
 
 export type PayslipAbsenceLines = {
   /** The approved-unpaid-leave half of the old lump, or null when this slip carries no stamp / a zero. */
@@ -90,13 +100,50 @@ const r2 = (x: number): number => Math.round(x * 100) / 100;
 
 const lineOf = (raw: unknown): PayslipAbsenceLine | null => {
   if (!raw || typeof raw !== 'object') return null;
-  const o = raw as { days?: unknown; amount?: unknown };
+  const o = raw as { days?: unknown; amount?: unknown; parts?: unknown };
   const amount = r2(n(o.amount));
   // Only a POSITIVE amount is a line. A stamp that somehow recorded zero has nothing to say, and a row
   // reading "Absent · 0 days · RM0.00" is noise.
   if (amount <= 0) return null;
-  return { days: n(o.days), amount };
+  const parts = partsOf(o.parts, amount);
+  return parts ? { days: n(o.days), amount, parts } : { days: n(o.days), amount };
 };
+
+/** a32e894e — the named parts, defensively: well-formed rows with a positive amount, and never more than the line
+ *  (a stamp whose parts would exceed it names nothing, and the line prints whole, as before). */
+function partsOf(raw: unknown, lineAmount: number): PayslipUnpaidLeavePart[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: PayslipUnpaidLeavePart[] = [];
+  for (const p of raw) {
+    if (!p || typeof p !== 'object') continue;
+    const o = p as Record<string, unknown>;
+    const amount = r2(n(o.amount));
+    if (amount <= 0 || typeof o.code !== 'string' || typeof o.name !== 'string') continue;
+    out.push({ payItemId: typeof o.payItemId === 'string' ? o.payItemId : '', code: o.code, name: o.name, days: n(o.days), amount });
+  }
+  if (out.length === 0) return null;
+  const named = r2(out.reduce((a, p) => a + p.amount, 0));
+  return named > lineAmount + 0.005 ? null : out;
+}
+
+/**
+ * a32e894e Stage 3 — THE ROWS ONE UNPAID-LEAVE LINE PRINTS AS, for every surface (admin payslip, the employee's own
+ * payslip, the PDF, the history table). A line without parts is one unnamed row, exactly as before. A line with parts
+ * prints one row per pay item ("CODE Name · 2 days") and the unnamed remainder, if any; the rows add up to the line,
+ * so nothing about the section's total changes.
+ */
+export function unpaidLeaveRows(line: PayslipAbsenceLine): Array<{ payItem: { code: string; name: string } | null; days: number; amount: number }> {
+  if (!line.parts || line.parts.length === 0) return [{ payItem: null, days: line.days, amount: line.amount }];
+  const rows: Array<{ payItem: { code: string; name: string } | null; days: number; amount: number }> = line.parts.map((p) => ({
+    payItem: { code: p.code, name: p.name },
+    days: p.days,
+    amount: p.amount,
+  }));
+  const restAmount = r2(line.amount - line.parts.reduce((a, p) => a + p.amount, 0));
+  const restDays = r2(line.days - line.parts.reduce((a, p) => a + p.days, 0));
+  if (restAmount > 0) rows.push({ payItem: null, days: Math.max(0, restDays), amount: restAmount });
+  return rows;
+}
 
 /**
  * Split one payslip's "Other deductions" figure into its named absence lines plus the residual.
@@ -153,4 +200,34 @@ export function payslipAbsenceLines(statutory: unknown, otherDeductions: unknown
   }
   const residual = Math.max(0, r2(other - named - cp38Carved));
   return { unpaidLeave, absent, cp38: cp38Row, residual, showResidual: residual > 0, any: true };
+}
+
+/**
+ * a32e894e Stage 3 — SHARE an unpaid-leave amount across the named pay items by days. Pure. Each part is the amount
+ * times its days over all the unpaid days, rounded to the cent; the parts never exceed the amount (the last one is
+ * trimmed if rounding would overshoot), and what they leave stays on the unnamed "Unpaid leave" row. The total, the
+ * statutory bases and net pay are never touched by this: it only decides which label each ringgit prints under.
+ */
+export function unpaidLeavePayItemParts(
+  amount: number,
+  totalDays: number,
+  items: ReadonlyArray<{ payItemId: string; code: string; name: string; days: number }>,
+): Array<{ payItemId: string; code: string; name: string; days: number; amount: number }> {
+  if (!(amount > 0) || !(totalDays > 0) || items.length === 0) return [];
+  const parts: Array<{ payItemId: string; code: string; name: string; days: number; amount: number }> = [];
+  let used = 0;
+  let usedDays = 0;
+  for (const it of items) {
+    const days = Math.min(it.days, Math.max(0, r2(totalDays - usedDays)));
+    if (!(days > 0)) continue;
+    // The part that takes the last of the days takes the last of the amount, so all-named sums to the line exactly.
+    const share = r2(usedDays + days) >= totalDays
+      ? r2(amount - used)
+      : Math.min(r2((amount * days) / totalDays), r2(amount - used));
+    if (!(share > 0)) continue;
+    parts.push({ payItemId: it.payItemId, code: it.code, name: it.name, days, amount: share });
+    used = r2(used + share);
+    usedDays = r2(usedDays + days);
+  }
+  return parts;
 }

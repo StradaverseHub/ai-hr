@@ -1,0 +1,24 @@
+{
+ "kind": "EXACT_REVIEWED_R395_10390_ADMIN_SCOPE_DELTA_NOT_RELEASE",
+ "baseCommit": "42d18c2ffed7ed9ec8e82311eed2eb9f8892a418",
+ "reviewedCommit": "66207c1868ae390645d6c95d31d9332ad30bcec5",
+ "releaseAuthorized": false,
+ "note": "Migration 10390 (board 0bf0b3f9, owner \"Narrow them (b)\") scoped domain_event_read's administrator arm to the group administrator, or any HR administrator for an event with no subject employment. liveOldQual() applies the same narrowing to the old text so the live swap compares like with like. Applied after the 10380 delta.",
+ "files": {
+  "org": {
+   "path": "test/r395-org.ts",
+   "baselineSha256": "b4c33ee7b5d6447a9c2970535a9833f86b8fc20686eeff57d20c6059145177dc",
+   "reviewedSha256": "49efdf8f52531e1ed317d1a38bc1f3957703890cdf6aa9682ea5e102bbc16c0d",
+   "edits": [
+    {
+     "before": " if(`${p.table}.${p.policy}`!=='person.person_rls')return p.oldQual;\n",
+     "after": " if(`${p.table}.${p.policy}`==='domain_event.domain_event_read')return domainEvent10390OldQual(p);\n if(`${p.table}.${p.policy}`!=='person.person_rls')return p.oldQual;\n"
+    },
+    {
+     "before": "}\nexport const ACCOUNT_FEEDBACK:{tenantId:string;userId:string;reportId:string;attachmentId:string}[]=[];\n",
+     "after": "}\n/** 10390 (board 0bf0b3f9, \"Narrow them (b)\") scoped domain_event_read's administrator arm: the group administrator,\n * or any HR administrator for an event with no subject employment (a company-scoped administrator's own companies'\n * employee events pass the visible-employment arm). Applied to the old per-row text the same way. */\nfunction domainEvent10390OldQual(p:Policy):string{\n if(p.oldQual.split('app.is_admin()').length!==2)throw new Error('domain_event_read old text changed');\n return p.oldQual.replace('app.is_admin()','(app.is_group_admin() OR (app.is_admin() AND (subject_employment_id IS NULL)))');\n}\nexport const ACCOUNT_FEEDBACK:{tenantId:string;userId:string;reportId:string;attachmentId:string}[]=[];\n"
+    }
+   ]
+  }
+ }
+}

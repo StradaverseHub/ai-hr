@@ -33,7 +33,7 @@ import {
   payslip,
   person,
 } from '../../db/schema';
-import { MY_STATUTORY_VERSION } from './statutory-tables';
+import { myStatutoryVersionAt } from './statutory-tables';
 import type { StatutoryPaymentFile } from '../country-pack';
 
 export type Cp39Row = {
@@ -441,7 +441,7 @@ export function cp39FileForBatch(
     // ADR-0020: stamp the version(s) the payslips were ACTUALLY computed with (the snapshot in each
     // payslip's `statutory` blob), not the code constant — so the file filed to LHDN reports the real figures.
     const versions = [...versionSet].sort();
-    return { ...file, statutoryVersion: versions.length ? versions.join(',') : MY_STATUTORY_VERSION };
+    return { ...file, statutoryVersion: versions.length ? versions.join(',') : myStatutoryVersionAt(p.periodKey) };
   });
 }
 

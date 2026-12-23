@@ -2931,6 +2931,7 @@ export function TxnWorkspace({
                                               in without this view being rebuilt. */}
                                           <td className="whitespace-nowrap px-2 py-1 text-muted-foreground">
                                             {t(`sourceValue.${r.source}` as never)}
+                                            {r.submission && <>{' · '}<SubmissionLink of={r.submission} /></>}
                                           </td>
                                           <td className="max-w-[18rem] truncate px-2 py-1 text-muted-foreground">
                                             {r.notes ?? '—'}
@@ -3001,6 +3002,7 @@ export function TxnWorkspace({
                         </td>
                         <td className="max-w-[16rem] truncate px-3 py-2 text-muted-foreground">
                           {r.componentName ?? '—'}
+                          {r.submission && <div className="text-xs">{t('sourceValue.submission')} · <SubmissionLink of={r.submission} /></div>}
                         </td>
                         <td className="px-3 py-2 tabular-nums text-muted-foreground">
                           {r.quantity != null ? `${Number(r.quantity)}${r.unit ? ` ${t(`unitLabel.${r.unit}` as never)}` : ''}` : '—'}
@@ -3103,6 +3105,7 @@ export function TxnWorkspace({
             <Detail label={t('colStatus')} value={statusLabel(viewRow)} />
             <Detail label={t('createdOn')} value={viewRow.createdOn} />
             <Detail label={t('createdBy')} value={viewRow.createdBy ?? '—'} />
+            <Detail label={t('sourceLabel')} value={<>{t(`sourceValue.${viewRow.source}` as never)}{viewRow.submission && <>{' · '}<SubmissionLink of={viewRow.submission} /></>}</>} />
             <div className="col-span-2 sm:col-span-4">
               <Detail label={t('colRemarks')} value={viewRow.notes ?? '—'} />
             </div>
@@ -3441,7 +3444,12 @@ function EmployeeDailyRateBasis({
   );
 }
 
-function Detail({ label, value }: { label: string; value: string }) {
+/** 6e7d2d2f — the Transaction Submission a row was transferred from, opened on HR's review page. */
+function SubmissionLink({ of }: { of: { id: string; reference: string } }) {
+  return <Link prefetch={false} className="text-primary hover:underline" href={`/payroll/transaction-submission/${of.id}`} data-txn-submission={of.id}>{of.reference}</Link>;
+}
+
+function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
       <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</dt>

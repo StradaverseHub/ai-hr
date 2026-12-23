@@ -1,6 +1,8 @@
 {
  "10180_payroll_txn_submission.sql": "test/payroll-txn-submission-10180-timing.test.ts",
  "10210_payroll_txn_submission_answers.sql": "test/payroll-txn-submission-10180-timing.test.ts",
+ "10480_payroll_txn_submission_config.sql": "test/payroll-txn-submission-10180-timing.test.ts",
+ "10490_payroll_txn_submission_transfer_check.sql": "test/payroll-txn-submission-10180-timing.test.ts",
  "7360_audit_trail_company_scope.sql": "test/leave-approval-cc-8970-policy-timing.test.ts",
  "7450_payroll_run_outstanding.sql": "test/payroll-run-outstanding-7450-policy-timing.test.ts",
  "7460_payroll_read_access_switch.sql": "test/payroll-read-policy-timing.test.ts",
@@ -45,5 +47,12 @@
  "10270_ai_team_settings.sql": "test/team-settings-10270-timing.test.ts",
  "10280_ai_team_efficiency.sql": "test/team-efficiency-10280-scale.test.ts",
  "10330_benefit_period_snapshot.sql": "test/benefit-period-snapshot-10330-timing.test.ts",
- "10360_person_statutory_admin_scope.sql": "test/person-statutory-admin-scope-10360-timing.test.ts"
+ "10360_person_statutory_admin_scope.sql": "test/person-statutory-admin-scope-10360-timing.test.ts",
+ "10380_admin_scope_followup.sql": "test/admin-scope-followup-10380-timing.test.ts",
+ "10390_domain_event_admin_scope.sql": "test/domain-event-admin-scope-10390-timing.test.ts",
+ "10440_overtime_rules_switch.sql": "test/overtime-rules-switch-10440-timing.test.ts",
+ "10460_shift_auto_overtime.sql": "test/shift-auto-overtime-10460-timing.test.ts",
+ "10470_shift_ot_window_retirement.sql": "test/shift-ot-window-retirement-10470-timing.test.ts",
+ "10500_ai_own_teams.sql": "test/own-teams-10500-timing.test.ts",
+ "10520_joiner_case_company_scope.sql": "test/joiner-case-company-scope-10520-timing.test.ts"
 }

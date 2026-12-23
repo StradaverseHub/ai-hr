@@ -32,7 +32,7 @@ export const AGENT_PLANNER_FEATURE='agent_skill_planning' as const;
 // agent-planner-spec:start
 export const AGENT_PLANNER_SPEC=freeze({
  kind:'agent.planner-spec',
- version:2,
+ version:3,
  contract:'agent_planner_step_v1',
  feature:'agent_skill_planning',
  system:'You plan the next step of one Leave skill run for the person who granted it. The user message is the run so far, as JSON data: '
@@ -46,7 +46,7 @@ export const AGENT_PLANNER_SPEC=freeze({
   tools:['read','preview','run','finish'],
   inputKeys:['employmentId','leaveTypeId','leaveRequestId','startDate','endDate','durationType','halfDayEdge'],
   durationTypes:['full_day','half_day_am','half_day_pm'],
-  halfDayEdges:['first','last'],
+  halfDayEdges:['first','last','both'],
   fields:{
    tool:'read, preview or run an offered contract, or finish.',
    name:'The offered contract to use; null to finish.',
@@ -57,7 +57,7 @@ export const AGENT_PLANNER_SPEC=freeze({
    startDate:'The first day, YYYY-MM-DD.',
    endDate:'The last day, YYYY-MM-DD.',
    durationType:'full_day, half_day_am or half_day_pm.',
-   halfDayEdge:'For full days over several dates: first (the first day afternoon off) or last (the last day morning off).',
+   halfDayEdge:'For full days over several dates: first (the first day afternoon off), last (the last day morning off) or both.',
   },
  },
  limits:{messageBytes:8192,text:60,offer:8,steps:32,rows:64,issues:20,warnings:16,number:1_000_000,inputValue:64},
@@ -79,6 +79,8 @@ export const AGENT_PLANNER_SPEC_DIGESTS:Readonly<Record<number,string>>=Object.f
  1:'9943ff2ca76f9a15d4a07884bf69a99e0b1078740a5cf460270345b2b39485a9',
  // b19e17cd Stage 2: the optional halfDayEdge input (first/last) and the goal's half day.
  2:'b4652fd6c42cf1d9291814bf135862f09306c32cb1ee33087933e97e125ec1c4',
+ // b19e17cd revision 2: halfDayEdge also accepts both.
+ 3:'3feb022fd95278ce6952a309217d7cd5adeff4e6563155c26b714f799156be2c',
 });
 
 // ── The capture: a closed schema ─────────────────────────────────────────────────────────────────────────────

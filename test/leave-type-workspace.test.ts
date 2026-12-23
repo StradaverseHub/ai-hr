@@ -211,21 +211,16 @@ describe('c979aa8b · hash deep-link still selects the type', () => {
   });
 });
 
-describe('c979aa8b · step bar: numbered 1–4, category labels, one section at a time', () => {
-  it('renders the four steps in walk order with a numeric 1-based badge', () => {
-    // ⚠️ a6fe37fc ROUND 5 — FOUR STEPS BECAME FIVE TABS, and this case is re-pointed rather than
-    // deleted because what c979aa8b actually pinned is the NUMBERING CONTRACT: one map over one ordered
-    // key list, so the badge a reader sees is the position in that list and the walk order cannot drift
-    // from the labels. That is unchanged; only the list is new, and it is new because grouping by how the
-    // code grew is the defect this whole item was raised about (IA §1.2).
+describe('c979aa8b · 69d66f90 · section labels: one ordered key list, no numbered step bar', () => {
+  it('names each section by its own message key, in one ordered key list, with no step numbers', () => {
+    // 69d66f90 Stage 1 (owner-approved plan) — THE NUMBERED STEP BUTTONS ARE GONE: each tab is one page whose sections
+    // are headed by their names. What c979aa8b pinned survives as far as it still applies: one ordered key list, each
+    // label the key's own message key, so a new section cannot ship unlabelled and no retired key is rendered.
     expect(panelSrc).toContain(
       "export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const",
     );
-    // The visible number is the 1-based index of the map — tab 1 The leave type … tab 5 Who approves it.
-    expect(panelSrc).toContain('{i + 1}');
-    // Each label is the tab key's own message key, one namespace, so a new tab cannot ship unlabelled.
-    expect(panelSrc).toContain('tTabs(`tab.${key}`)');
-    // The four retired STEP keys survive ONLY in the hydration remap — never as a rendered label.
+    expect(panelSrc).not.toContain('{i + 1}');
+    expect(panelSrc).toContain("{tTabs('tab.identity')}");
     expect(panelSrc.includes("general: 'categoryGeneral'")).toBe(false);
     expect(panelSrc.includes("eligibility: 'categoryEligibilityEntitlement'")).toBe(false);
   });

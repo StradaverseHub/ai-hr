@@ -29,7 +29,7 @@ it('keeps register setup/label authority exact without loading case history or t
   await onboardingSetup(admin);
   const startContext = await onboardingRegisterContext(admin);
   const userId = await createAppUser(b.tenantId, null, 'employee');
-  const member: SessionContext = { ...await entitledCtx(b, ['employee']), userId, personId: null, roles: ['employee'], grants: [{ role: 'employee', companyId: null }] };
+  const member: SessionContext = { ...await entitledCtx(b, ['employee']), userId, personId: null, roles: ['employee'], grants: [{ role: 'employee', companyId: b.companyId }] };
   const config = structuredClone(startContext.config);
   config.access.onboarding.push(userId);
   await onboardingSaveConfig(admin, startContext.revision, config);

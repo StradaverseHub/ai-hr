@@ -74,6 +74,11 @@
   "routed": true,
   "reason": "Routed: employeeByCode is an EmployeeCodeIndex resolved undated (newest period); componentByCode is PAY COMPONENT codes."
  },
+ "core/payroll-txn-submission.ts": {
+  "sites": 1,
+  "routed": true,
+  "reason": "Routed: validateLinesTx resolves each row's Employee ID with an EmployeeCodeIndex on the row's date, or chooseEmployeeCodePeriodForRange over the pay month when undated; ambiguous is refused. The one site is not a lookup: updateSubmissionLine's SET writes the resolved employee's own Employee ID onto a saved row found by its id."
+ },
  "core/payroll.ts": {
   "sites": 2,
   "routed": false,

@@ -822,7 +822,7 @@ export type LeaveEscalationPolicy = {
   targetRole: LeaveLevelKind | null;
 };
 
-/** A company's approval-escalation settings, for the admin editor and the nightly sweep. */
+/** A company's stored approval-escalation settings. No screen shows them since d8f83691. */
 export async function getLeaveEscalationPolicy(
   ctx: SessionContext,
   companyId: string,
@@ -852,31 +852,27 @@ export async function getLeaveEscalationPolicy(
   });
 }
 
-/** Save a company's approval-escalation settings. NOT part of the rule matrix — escalation is one number
- *  + one target per company, and ADR-0071's matrix is deliberately not its home. r79 0322 relocated the
- *  FORM into the Assign Template card; this function, its columns and the nightly sweep are unchanged.
- *  Sets escalation_updated_at = now() on EVERY save: the sweep grandfathers any request whose waiting clock
- *  started before that stamp, so turning escalation on (or shortening the days) never fires a day-one burst
- *  for requests that were already old. Admin-only (company RLS). */
+/** d8f83691 — what a request to switch leave escalation on is answered with. */
+export const LEAVE_ESCALATION_RETIRED_MESSAGE = 'Leave escalation can no longer be switched on';
+
+/** Switch a company's approval escalation OFF. d8f83691 (owner-approved plan, 23 Dec 2026): no screen shows leave
+ *  escalation any more, so switching it on is refused here, before anything is read or written — an alert nobody can
+ *  see or stop must not start. Switching off stays, for a company that still has it on. Its columns and the nightly
+ *  sweep are unchanged. Sets escalation_updated_at = now() on every save. Admin-only (company RLS). */
 export async function setLeaveEscalationPolicy(
   ctx: SessionContext,
   p: {
     companyId: string;
     enabled: boolean;
-    escalateAfterDays?: number | null;
     target?: string | null;
     targetRole?: string | null;
     reason?: string | null;
   },
 ) {
   p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
+  // Anything but an explicit `false` is refused, so an untyped caller cannot switch it on with a truthy value.
+  if (p.enabled !== false) throw new Error(LEAVE_ESCALATION_RETIRED_MESSAGE);
   const target: LeaveEscalationTarget = p.target === 'specific_role' ? 'specific_role' : 'next_level';
-  const days = p.escalateAfterDays ?? null;
-  if (p.enabled) {
-    if (days == null || !Number.isInteger(days) || days < 1 || days > 90) {
-      throw new Error('Escalation needs a working-day threshold between 1 and 90');
-    }
-  }
   let targetRole: LeaveLevelKind | null = null;
   if (target === 'specific_role') {
     if (!(LEVEL_KINDS as readonly string[]).includes(p.targetRole ?? '')) {
@@ -901,8 +897,8 @@ export async function setLeaveEscalationPolicy(
     await tx
       .update(company)
       .set({
-        escalationEnabled: p.enabled,
-        escalateAfterDays: p.enabled ? days : null,
+        escalationEnabled: false,
+        escalateAfterDays: null,
         escalationTarget: target,
         escalationTargetRole: targetRole,
         escalationUpdatedAt: sql`now()`,
@@ -924,7 +920,7 @@ export async function setLeaveEscalationPolicy(
               targetRole: before.targetRole,
             }
           : null,
-        after: { enabled: p.enabled, escalateAfterDays: p.enabled ? days : null, target, targetRole },
+        after: { enabled: false, escalateAfterDays: null, target, targetRole },
         ...(reason ? { reason } : {}),
       },
     });

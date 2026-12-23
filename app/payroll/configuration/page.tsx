@@ -9,6 +9,7 @@ import { STATUTORY_BODIES, type StatutoryBody } from '@/localization/my/statutor
 import { latestAvailablePackVersion } from '@/lib/statutory-pack-available';
 import { archiveStatutoryAction } from './actions';
 import { requireConfigSection } from './guard';
+import { pcbYearChoice } from './pcb/tax-year';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
@@ -49,6 +50,9 @@ export default async function StatutoryConfigPage({
   // bookmarks and the "edit everything at once" flow. The per-body tabs add SCOPED entry points into the
   // same form (sections=[...]); they don't remove this full editor.
   if (edit) {
+    // 07fa93d7 — the whole-ruleset form shows the PCB of today's tax year, so its date stays in that year. Another year's
+    // PCB is edited on the PCB tab.
+    const pcbToday = pcbYearChoice(pack.statutoryConfig.taxYears, undefined, todayInKualaLumpur());
     return (
       <div className="mx-auto max-w-5xl space-y-6">
         <PageHeader
@@ -71,7 +75,12 @@ export default async function StatutoryConfigPage({
           {t('safetyNote')}
         </Card>
         <p className="text-sm text-muted-foreground">{t('editIntro')}</p>
-        <StatutoryConfigForm ruleset={ruleset} defaultVersion={ruleset.version} epfScheduleFallback={pack.payroll.epfThirdSchedule} />
+        <StatutoryConfigForm
+          ruleset={ruleset}
+          defaultVersion={ruleset.version}
+          epfScheduleFallback={pack.payroll.epfThirdSchedule}
+          pcbYear={{ taxYear: pcbToday.year.taxYear, from: pcbToday.year.effectiveFrom, until: pcbToday.year.until, defaultDate: pcbToday.asOf }}
+        />
       </div>
     );
   }

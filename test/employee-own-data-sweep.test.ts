@@ -70,7 +70,7 @@ import {rewardActivity,rewardApprovalsV42} from '../packs/rewards/team-review';
 import {rewardActivityFilter} from '../packs/rewards/team-review-model';
 import {rewardHistoryUploadCompanies} from '../packs/rewards/person-history-upload';
 import {referralPortal} from '../packs/recruitment/referrals';
-import {listSubmissions,submissionAccess} from '../core/payroll-txn-submission';
+import {listMasterSubmissions,listSubmissions,submissionAccess} from '../core/payroll-txn-submission';
 import {recruitmentOverview} from '../packs/recruitment/data';
 import {rewardDataCentre} from '../packs/rewards/data-check';
 import {rewardMatricesView} from '../packs/rewards/libraries';
@@ -173,6 +173,26 @@ async function paidMonth(b:Base,companyId:string){
  for(const who of [A,B,M,H,D,Z].filter(Boolean))for(const row of rows)if(row.employmentId===who.employmentId&&!seeds.get(who.name)!.payslips.includes(row.id))seeds.get(who.name)!.payslips.push(row.id);
 }
 
+/** 10380 (board 0bf0b3f9 follow-up): D (an employee of C2) gets a row in each table whose administrator arm 10380 scoped,
+ * so layer 1 proves the C1-scoped HR administrator H reads none of them (no acknowledgement covers them). */
+const SCOPED_10380_KEYS=['employee_tp3.person_id','tp1_relief.person_id','employee_dependent.person_id','person_emergency_contact.person_id',
+ 'person_photo.person_id','payroll_employee_result_history.employment_id','pii_key.subject_employment_id'];
+async function seedScopedRows10380(b:Base,who:Login){
+ await seed(`${who.name} 10380 rows`,async()=>{
+  const tenantId=b.tenantId,personId=who.personId,employmentId=who.employmentId;
+  await owner.db.insert(schema.employeeTp3).values({tenantId,personId,assessmentYear:2026});
+  await owner.db.insert(schema.tp1Relief).values({tenantId,personId,assessmentYear:2025,status:'approved',tp1Amount:'120.00',deductionMonth:1,approvedMonth:1});
+  await owner.db.insert(schema.employeeDependent).values({tenantId,personId,fullName:'Fictional sweep family member',relationship:'child'});
+  await owner.db.insert(schema.personEmergencyContact).values({tenantId,personId,fullName:'Fictional sweep contact',mobilePhone:'0188888888',priority:'secondary'});
+  const png=Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,1,2,3,4]);
+  await owner.db.insert(schema.personPhoto).values({tenantId,personId,content:png,fileName:'fictional.png',mimeType:'image/png',sizeBytes:png.byteLength}).onConflictDoNothing();
+  const [batch]=await owner.db.select({id:schema.payslip.batchId}).from(schema.payslip).where(eq(schema.payslip.employmentId,employmentId)).limit(1);
+  if(!batch)throw new Error(`no payslip batch for ${who.name}`);
+  await owner.db.insert(schema.payrollEmployeeResultHistory).values({tenantId,batchId:batch.id,employmentId,action:'reprocess',actorType:'user',actorId:null});
+  await owner.db.insert(schema.piiKey).values({tenantId,subjectEmploymentId:employmentId,kid:`fictional-sweep-${randomUUID().slice(0,8)}`,wrappedDek:'fictional-wrapped-key'});
+ });
+}
+
 // ── Leak detection ─────────────────────────────────────────────────────────────────────────────────────────────────
 type Finding={surface:string;probe:string;detail:string};
 const leaks:Finding[]=[],ownMissing:Finding[]=[],probed=new Map<string,number>(),refusals=new Map<string,string[]>();
@@ -220,6 +240,7 @@ beforeAll(async()=>{
  await setReportingLine(group(t1),{subordinateEmploymentId:B.employmentId,managerEmploymentId:M.employmentId,lineType:'administrative',validFrom:HIRED});
  for(const [b,who,company] of [[t1,A,t1.companyId],[t1,B,t1.companyId],[t1,M,t1.companyId],[t1,H,t1.companyId],[t1,D,c2],[t2,Z,t2.companyId]] as const)await seedRecords(b,who,company);
  await paidMonth(t1,t1.companyId);await paidMonth(t1,c2);await paidMonth(t2,t2.companyId);
+ await seedScopedRows10380(t1,D);
 },900_000);
 afterAll(async()=>{vi.unstubAllEnvs();await closeAll();});
 
@@ -230,7 +251,9 @@ async function readableColumns():Promise<Column[]>{
   join pg_class t on t.relname=c.table_name and t.relnamespace='public'::regnamespace and t.relkind in ('r','p','v')
   where c.table_schema='public' and c.column_name in ('employment_id','person_id')
    and has_column_privilege('ai_hr_app',t.oid,c.column_name,'SELECT')
-  union all select 'employment','id' union all select 'person','id' order by 1,2`;
+  union all select 'employment','id' union all select 'person','id'
+  -- 10380: PII key custody names its employment as subject_employment_id.
+  union all select 'pii_key','subject_employment_id' where has_column_privilege('ai_hr_app','public.pii_key','subject_employment_id','SELECT') order by 1,2`;
 }
 /** Visibility that is by design and therefore not a leak; each entry names its owner. Anything else the row layer
  * finds fails the sweep. Keep this list short: a new entry needs an owner decision, not a test edit. */
@@ -245,7 +268,7 @@ function acknowledgedVisibility(who:Login,key:string,person:string):string|null{
 }
 
 /** Counts, per table, the rows `who` can read that belong to the given employments/persons; errors count as refused. */
-const employmentKeyed=(c:Column)=>c.column==='employment_id'||c.table==='employment'&&c.column==='id';
+const employmentKeyed=(c:Column)=>c.column==='employment_id'||c.column==='subject_employment_id'||c.table==='employment'&&c.column==='id';
 async function visibleForeignRows(who:SessionContext,columns:Column[],people:Login[]){
  const seen=new Map<string,number>(),errors:string[]=[],whose=new Map<string,string[]>();
  await withTenant(who,async tx=>{
@@ -280,6 +303,8 @@ describe('employee own-data sweep (0bf0b3f9): rows the database lets each actor 
    if(row.n>0)held.push(`${table}.${column}`);
   }
   expect(held.length,held.join(', ')).toBeGreaterThanOrEqual(10);
+  // 10380: D's rows in every rule 10380 scoped are present, so H's empty finding below covers them.
+  expect(held).toEqual(expect.arrayContaining(SCOPED_10380_KEYS));
   const report:Record<string,unknown>={held};
   const cases:[string,Login,Login[]][]=[['A (employee)',A,[B,M,H,D,Z]],['M (line manager of B)',M,[A,H,D,Z]],['H (HR scoped to C1)',H,[D,Z]],['Z (other tenant)',Z,[A,B,M,H,D]],['D (other company)',D,[A,B,M,H,Z]]];
   const found:Record<string,string[]>={},acknowledged:Record<string,string[]>={};
@@ -377,6 +402,7 @@ const SCREEN_PROBES:Record<string,Probe>={
  payrollTransactionSubmission:async f=>{
   await probe('payrollTransactionSubmission','submissionAccess',f.foreign,()=>submissionAccess(A.ctx));
   await probe('payrollTransactionSubmission','listSubmissions(mine)',f.foreign,()=>listSubmissions(A.ctx,{scope:'mine',payPeriod:month(),q:'',statuses:null,page:page()}));
+  await probe('payrollTransactionSubmission','listMasterSubmissions',f.foreign,()=>listMasterSubmissions(A.ctx,{payPeriod:month(),q:'',statuses:null,page:page()}));
  },
  recruitment:async f=>{await probe('recruitment','recruitmentOverview',f.foreign,()=>recruitmentOverview(A.ctx,f.scope));},
  rewardsDataCentre:async f=>{await probe('rewardsDataCentre','rewardDataCentre',f.foreign,()=>rewardDataCentre(A.ctx));},

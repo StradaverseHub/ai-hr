@@ -24,6 +24,7 @@ import {claimDecisionReviews,attendanceDecisionReviews,toilDecisionReviews,readC
 import {readCompletedNativeOutcomeTx} from '../core/assistant-actions/completed-outcome-readers';
 import {ASSIGNED_CLAIM_DECISION_ACTION,ASSIGNED_ATTENDANCE_DECISION_ACTION,ASSIGNED_TOIL_DECISION_ACTION} from '../lib/assistant-actions/assigned-decision-contract';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {observeStatements} from './helpers/statement-observer';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {recordWorkedHours} from './helpers/replacement-credit-claims';
 
@@ -118,6 +119,17 @@ describe.each(['claim','attendance','toil'] as const)('ADR-0151 assigned %s deci
   });
   expect(await native(k(),id)).toEqual(before);expect(await custody(r.actionId)).toMatchObject({state:'awaiting_confirmation',bodies:1});
   expect((await confirm(r,mgr)).kind).toBe('completed');expect((await native(k(),id)).status).toBe('approved');
+ });
+
+ // An HR role given for named companies is asked for the companies it covers once per list, never once per waiting request
+ // (docs/adr/2026-12-22-hr-role-counts-in-its-own-companies.md). The observer reads the driver, so savepoints count too.
+ it('offers an HR Admin of the company every request with one question about the role',async()=>{
+  const ids=[await k().create(),await k().create()].sort();
+  await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:stranger.userId!,companyId:b.companyId,role:'hr_admin'});
+  const companyHR:SessionContext={...stranger,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:b.companyId}]};
+  const {result,statements}=await observeStatements(()=>k().choices(companyHR)),asked=(name:string)=>statements.filter(row=>row.sql.includes(name)).length;
+  expect((result as {items:{subjectId:string}[]}).items.map(item=>item.subjectId).sort()).toEqual(ids);
+  expect({perRequest:asked('can_admin_employment'),perList:asked('employment_admin_maps')}).toEqual({perRequest:0,perList:1});
  });
 
  it.each(['approved','rejected'] as const)('decides %s exactly once across duplicate deliveries and completes with that event',async decision=>{

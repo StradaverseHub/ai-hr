@@ -24,6 +24,8 @@ import { closeAll, owner } from './harness';
 import { VISIBILITY_7240, deparsedUsing } from './helpers/reviewed-visibility';
 import { assertTestingFeedbackPolicyGraph,testingFeedbackHistoricalKeys } from './r395-current-feedback-policies';
 import {assertCurrentProfilePolicyGraph,profileHistoricalPolicyKey} from './r395-current-profile-policies';
+import {deparsedRule,rule10380} from './helpers/admin-scope-10380';
+import {NEW_USING_10390} from './helpers/domain-event-scope-10390';
 
 type Policy = { table: string; policy: string; cmd: string; calls: number; oldQual: string; newQual: string; withCheck: string | null };
 const FIXTURE = JSON.parse(readFileSync('test/fixtures/r395-policy-quals.json', 'utf8')) as { policies: Policy[] };
@@ -135,6 +137,18 @@ describe('r395 — per-row visibility functions are gone from every policy USING
     const PERSON_ADMIN_10360 = '((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (NOT (id IN (SELECT unnest((SELECT app.employed_person_ids())))))))';
     expect(VISIBILITY_7240.personBefore.split('(SELECT app.is_admin())')).toHaveLength(2);
     const person7240 = await deparsedUsing(client, 'person', VISIBILITY_7240.personBefore.replace('(SELECT app.is_admin())', PERSON_ADMIN_10360));
+    // 10380 (board 0bf0b3f9 follow-up) restated the five person-keyed rules: the administrator arm of USING is scoped to the
+    // group administrator or a company-scoped administrator for employment-less persons (their own people pass the
+    // visible-person set), and WITH CHECK to the administrator's companies. Pinned to the migration's own texts.
+    const scoped10380 = new Map<string, { qual: string | null; with_check: string | null }>();
+    for (const t of ['employee_tp3', 'tp1_relief', 'employee_dependent', 'person_emergency_contact', 'person_photo']) {
+      const r = rule10380(t, `${t}_rls`);
+      scoped10380.set(key(t, `${t}_rls`), await deparsedRule(owner.client as never, t, 'ALL', r.using, r.check));
+    }
+    // 10380 also scoped person_rls's WITH CHECK (its USING is 10360's, compared above through person7240).
+    const personCheck10380 = (await deparsedRule(owner.client as never, 'person', 'ALL', null, rule10380('person', 'person_rls').check)).with_check;
+    // 10390 (board 0bf0b3f9, "Narrow them (b)") restated domain_event_read's administrator arm; pinned to the migration's text.
+    const domainEvent10390 = (await deparsedRule(owner.client as never, 'domain_event', 'SELECT', NEW_USING_10390, null)).qual;
     const reconciledFeedbackKeys = new Set<string>();
     for (const p of FIXTURE.policies) {
       // These historical invariants still apply to all 57 fixture entries, including the five 0560/0561 cases.
@@ -152,9 +166,15 @@ describe('r395 — per-row visibility functions are gone from every policy USING
         const r = live.get(historicalKey);
         expect(r, `${historicalKey} exists`).toBeTruthy();
         const attachment=p.table==='performance_attachment'&&p.policy==='performance_attachment_rls';
-        const expectedQual=attachment?assessmentAttachment.qual:historicalKey==='employment.employment_rls'?employment7240:historicalKey==='person.person_rls'?person7240:delegatedLeave.has(historicalKey)?delegated7280(p.newQual):historicalKey==='claim_request.claim_request_rls'?claimMembershipQual:historicalKey==='assignment.assignment_rls'?assignmentInitPlanQual(p.newQual):importVoidNarrowed.has(historicalKey)?voidNarrowedQual(p.newQual):p.newQual;
+        const scoped=scoped10380.get(historicalKey);
+        if(scoped){
+          expect(p.newQual,`${historicalKey} 0515 text`).toContain('( SELECT app.is_admin() AS is_admin) OR (person_id = ANY');
+          expect({qual:r!.qual,with_check:r!.with_check ?? null},`${historicalKey} 10380`).toEqual(scoped);
+          continue;
+        }
+        const expectedQual=attachment?assessmentAttachment.qual:historicalKey==='domain_event.domain_event_read'?domainEvent10390:historicalKey==='employment.employment_rls'?employment7240:historicalKey==='person.person_rls'?person7240:delegatedLeave.has(historicalKey)?delegated7280(p.newQual):historicalKey==='claim_request.claim_request_rls'?claimMembershipQual:historicalKey==='assignment.assignment_rls'?assignmentInitPlanQual(p.newQual):importVoidNarrowed.has(historicalKey)?voidNarrowedQual(p.newQual):p.newQual;
         expect(r!.qual, `${historicalKey} USING`).toBe(expectedQual);
-        expect(r!.with_check ?? null, `${historicalKey} WITH CHECK`).toBe(attachment?assessmentAttachment.withCheck:p.withCheck);
+        expect(r!.with_check ?? null, `${historicalKey} WITH CHECK`).toBe(attachment?assessmentAttachment.withCheck:historicalKey==='person.person_rls'?personCheck10380:p.withCheck);
       }
     }
     expect(FIXTURE.policies.filter((p)=>importVoidNarrowed.has(key(p.table,p.policy))).length,'both 0676 void-narrowed policies are fixture entries').toBe(2);
@@ -229,8 +249,13 @@ describe('0558 — board policies retain every read arm and statement-scoped vis
     expect(live.cmd).toBe('SELECT');
     expect(live.with_check).toBeNull();
     expect([...p.oldQual.matchAll(/app\.can_see_employment\(([a-z_.]+)\)/g)]).toHaveLength(p.table==='attendance_group_policy_revision'?2:1);
-    const expected = p.oldQual.replace(/app\.can_see_employment\(([a-z_.]+)\)/g,
+    const visibility = p.oldQual.replace(/app\.can_see_employment\(([a-z_.]+)\)/g,
       '$1=ANY((SELECT app.visible_employment_ids())::uuid[])');
+    // 10380 (board 0bf0b3f9 follow-up) then replaced the overtime members rule's bare administrator arm with the group
+    // administrator; a company-scoped administrator's own companies' members already pass the visible-employment set.
+    const overtime = p.table === 'overtime_pattern_assignment_employment';
+    if (overtime) expect(visibility.split('app.is_admin()')).toHaveLength(2);
+    const expected = overtime ? visibility.replace('app.is_admin()', '(SELECT app.is_group_admin())') : visibility;
     // Let PostgreSQL normalize both expressions. Compare the complete qual, including the tenant
     // fence, correlated workflow EXISTS, workflow-v2 exception and separate payroll/admin arms.
     // The transaction always rolls back; a failed assertion cannot leave a test-mutated policy.
