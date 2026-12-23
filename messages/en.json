@@ -16974,13 +16974,13 @@
         "invalid": "Nothing was saved. Reload the page and try again.",
         "notFound": "This leave type no longer exists. Nothing was saved.",
         "unexpected": "We could not save because of an unexpected problem. Nothing was saved. Please try again.",
-        "discardConfirmTitle": "Discard your changes to this step?",
-        "discardConfirmDescription": "The changes you made on this step will be lost and the saved settings shown again.",
+        "discardConfirmTitle": "Discard your changes on this tab?",
+        "discardConfirmDescription": "The changes you made on this tab will be lost and the saved settings shown again.",
         "discardConfirmKeep": "Keep editing"
       },
       "employeeAccessNote": "Employees see and can apply for this leave type when they are eligible for it. Set this on Who is eligible.",
-      "stepUnsaved": "Unsaved changes on this step",
-      "stepFailed": "The last save on this step failed",
+      "stepUnsaved": "Unsaved changes in this section",
+      "stepFailed": "The last save failed in this section",
       "step1Rules": {
         "limitsTitle": "Application Limits",
         "limitsHint": "How short and how long one application of this leave type may be.",
@@ -17040,7 +17040,7 @@
         "review": "Review & Activate"
       },
       "policyTabHint": {
-        "entitlement": "Earning, proration and rounding, and balance. The leave cycle and carry forward are set in Step 1 of the Leave Type tab: use Edit in Step 1. The tables are set on the Entitlement Table tab, and who gets which table on Employee Assignment."
+        "entitlement": "The leave cycle, how days are earned and rounded, carry forward and the balance rules. The tables are set on the Entitlement Table tab, and who gets which table on Employee Assignment."
       },
       "status": {
         "label": "Status",
