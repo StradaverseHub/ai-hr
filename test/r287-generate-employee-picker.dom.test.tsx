@@ -1,341 +1,129 @@
 /**
  * r287 (ff1c935f) — "FIX THE PICK INDIVIDUALLY EMPLOYEE SELECTION", RENDERED AND DRIVEN.
  *
- * ── WHAT WAS ACTUALLY WRONG, because the plan's own diagnosis was half right ──────────────────────────
- * The reporter picked "Pick individually", typed a name, and the screen sat on "Working it out…" with no
- * result. The plan said the box was matching typed text against employee REFERENCES and finding none.
- * It is not. `core/org-criteria.ts` `resolveOrgCriteriaTargets` puts the contents of `employmentIdsRaw`
- * straight into `employment.id IN (…)`, and `employment.id` is a **uuid** column:
+ * The reporter picked "Pick individually", typed a name, and the screen sat on "Working it out…" with no result: the typed text
+ * reached `employment.id IN (…)`, a uuid column, the statement was REJECTED, and the failure was drawn as still pending. The
+ * screen has a picker since r287, and since ae9af453 it is the shared one (components/employee-picker.tsx): the SERVER searches
+ * and reads a pasted list, so no name ever reaches that column.
  *
- *     ai_hr_dev=# select count(*) from employment where id in ('Irwin');
- *     ERROR:  invalid input syntax for type uuid: "Irwin"
- *
- * So a typed name does not resolve to nothing — the statement is REJECTED, `previewLeaveGenerationAction`
- * rejects with it, and `GenerateForm`'s catch set `preview` back to null. Null was rendered as the PENDING
- * sentence, which is why "Working it out…" stayed on screen forever instead of ever becoming an answer.
- * That is two defects wearing one symptom, and both are pinned below (§A and §D).
- *
- * ── WHY THIS FILE IS A DOM TEST AND NOT A SOURCE SCAN ─────────────────────────────────────────────────
- * Every claim here is about what an operator SEES after typing and clicking: which rows are offered, what
- * is said when none are, whether the search box survives a pick, whether Next is reachable. A source scan
- * can assert the strings exist; only a render can assert they appear at the right moment. Four vacuous
- * guards were found in this session's earlier rounds and every one of them was a scan that matched code
- * the defect had left intact.
- *
- * Scope note (inherited from client-pager.dom.test.tsx): jsdom applies no CSS and computes no layout, so
- * a row the popover is FILTERING OUT is asserted as the `hidden` class the component sets, not as computed
- * visibility. `optionsOffered` below encodes that once.
+ * What the picker itself does (its pages, its late answers, what it posts) is in test/employee-picker.dom.test.tsx, and the rule
+ * that turns a pasted list into employees in test/employee-pick.test.ts and test/r287-employment-selection.test.ts. Pinned here:
+ * the three endings a search can have on THIS screen, that nobody chosen stops HR from going on, and that both ways in give the
+ * rehearsal ONE list. A rehearsal that fails says so: test/30c294cc-generate-live-count.dom.test.tsx.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { NextIntlClientProvider } from 'next-intl';
-import messages from '../messages/en.json';
-import { GenerateForm } from '../components/leave/generate-form';
-import type { CriteriaSection } from '../core/org-criteria-form';
-import type { LeaveGenerationResult } from '../core/leave-generation';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import {
+  DANIEL, IRWIN, L, NADIA, PICKER, answerOf, hidden, mountGenerate, nextButton, openStep, pasteBox, person, pickMethod, settled, stubServer,
+  type StubServer,
+} from './helpers/generate-form';
 
-const L = messages.admin.leave as unknown as Record<string, string>;
-
-/** Real-shaped employment ids: the field holds uuids, and a fixture that pretends otherwise proves less. */
-const IRWIN = '11111111-1111-4111-8111-111111111111';
-const NADIA = '22222222-2222-4222-8222-222222222222';
-const DANIEL = '33333333-3333-4333-8333-333333333333';
-
-const employees = [
-  // Ordered by full name, as `listEmployees` returns them — the picker must not re-sort.
-  { id: DANIEL, name: 'Daniel Tan', employeeCode: 'EMP-0005' },
-  { id: IRWIN, name: 'Irwin Tan', employeeCode: 'EMP-0008' },
-  { id: NADIA, name: 'Nadia Rahim', employeeCode: null },
-];
-
-const criteriaSections: CriteriaSection[] = [
-  {
-    key: 'company',
-    title: 'Company Information',
-    fields: [{ name: 'companyIds', label: 'Company', kind: 'multi', options: [{ value: 'c1', label: 'Acme' }] }],
-  },
-];
-
-const emptyResult = (ids: string[]): LeaveGenerationResult => ({
-  year: 2026,
-  employeesSelected: ids.length,
-  employeesReached: ids.length,
-  employeesPassed: ids.length,
-  employeesFailed: 0,
-  granted: ids.length,
-  skipped: 0,
-  forfeits: 0,
-  lines: [],
-  decidedBy: [],
-  // r301 (e5018593) — no earned line in this fixture, so no earned Annual Leave half.
-  accrual: null,
-  // 9e2b2778 (revision 2) — the service names every chosen employee; here, everyone asked about is granted.
-  employees: ids.map((id) => ({ employmentId: id, name: id, employeeCode: null, status: 'granted' as const, days: 1, notIncluded: null })),
-  employeesNotIncluded: 0,
-});
-
-/** Every payload the component has asked the server about, in order. */
-let payloads: Parameters<Parameters<typeof GenerateForm>[0]['previewAction']>[0][] = [];
-const preview = vi.fn(async (p: (typeof payloads)[number]) => {
-  payloads.push(p);
-  return emptyResult(p.employmentIds);
-});
-
-function mount() {
-  return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
-      <GenerateForm
-        action={() => {}}
-        previewAction={preview}
-        years={[2025, 2026]}
-        defaultYear={2026}
-        leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave' }]}
-        criteriaSections={criteriaSections}
-        employees={employees}
-      />
-    </NextIntlClientProvider>,
-  );
-}
-
+let server: StubServer;
 beforeEach(() => {
   window.localStorage.clear();
-  preview.mockClear();
-  payloads = [];
+  server = stubServer((question) => answerOf(question.employmentIds.map((id, i) => person(i, 'granted', { employmentId: id }))));
 });
 
-/** Walk to step ③ and switch to Pick individually — the branch this whole round is about. */
-async function openPickIndividually(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: L.generateStepWho }));
-  await user.click(screen.getByRole('radio', { name: L.adjustmentsByIndividual }));
+async function openPick() {
+  const view = mountGenerate(server);
+  await openStep(view.user, 'employees');
+  await pickMethod(view.user, 'individual');
+  await screen.findByRole('checkbox', { name: /Irwin Tan/ });
+  return view;
 }
+const choosing = () => within(screen.getByRole('region', { name: PICKER.chooseTitle }));
+const searchBox = () => choosing().getByRole<HTMLInputElement>('searchbox');
+const offered = () => choosing().queryAllByRole('checkbox').map((box) => box.closest('label')!.querySelector('span > span')?.textContent);
 
-/** The picker (9e2b2778 revision 2: the left pane's tick-box list), reached through its own search box. */
-const searchBox = () => screen.getByPlaceholderText(L.generateEmployeeSearchPlaceholder) as HTMLInputElement;
-const panel = () => searchBox().parentElement!;
-
-/**
- * The option rows the picker is currently OFFERING. Since 9e2b2778 revision 2 the checklist renders only
- * the matching rows; the `hidden` filter is kept so this helper also reads a picker that hides rather than
- * unmounts.
- */
-const optionsOffered = (): string[] =>
-  [...panel().querySelectorAll('label')]
-    .filter((el) => !el.className.includes('hidden'))
-    .map((el) => el.textContent?.trim() ?? '');
-
-/**
- * The paste box, by its POSTED NAME rather than by its accessible name.
- *
- * REASON, so a later reader does not read this as laziness: <Field> renders a <label> wrapping the caption,
- * the control AND the help paragraph, so the computed accessible name of this textarea is the caption plus
- * the whole of `generatePasteAlternativeHelp`. Matching on that would be a test of the help text's wording.
- * The field is separately asserted to BE labelled, once, in §C.
- */
-const pasteBox = (): HTMLTextAreaElement =>
-  document.querySelector('textarea[name="employmentIdsRaw"]') as HTMLTextAreaElement;
-
-/** What the form would POST for the picker: one hidden `employmentIds` input per picked id (the popover's contract, kept). */
-const postedIds = (container: HTMLElement): string[] =>
-  [...container.querySelectorAll('input[type="hidden"][name="employmentIds"]')].map(
-    (el) => (el as HTMLInputElement).value,
-  );
-
-const lastPayload = () => payloads[payloads.length - 1];
-
-describe('r287 §A · the three terminal states — the whole of the complaint', () => {
-  it('① A SEARCH WITH MATCHES offers exactly the matching rows, and no empty-state line', async () => {
-    const user = userEvent.setup();
-    mount();
-    await openPickIndividually(user);
-
-    // Unfiltered, the picker offers everyone the page read — this is the "scalable selection experience"
-    // half of the request and it is also the control case for the two states below.
-    expect(optionsOffered()).toHaveLength(3);
-
+describe('r287 §A · how a search can end', () => {
+  it('1. with matches: exactly the matching employees, by name or by Employee ID however it is written', async () => {
+    const { user } = await openPick();
+    expect(offered()).toEqual(['Daniel Tan', 'Irwin Tan', 'Nadia Rahim']);
     await user.type(searchBox(), 'Irwin');
-    expect(optionsOffered()).toEqual(['Irwin Tan · EMP-0008']);
-    // THE STATE THE OLD BOX COULD NEVER REACH: a name typed into it produced a database error, not a row.
-    expect(panel().textContent).not.toContain('No employee matches');
-
-    // Searching by Employee ID, folded, is the house rule (lib/employee-search.ts) — a picker that prints
-    // "EMP-0008" on the row and then cannot find it when typed is the same broken promise one layer down.
+    await waitFor(() => expect(offered()).toEqual(['Irwin Tan']));
     await user.clear(searchBox());
+    await waitFor(() => expect(offered()).toHaveLength(3));
     await user.type(searchBox(), 'emp0008');
-    expect(optionsOffered()).toEqual(['Irwin Tan · EMP-0008']);
+    await waitFor(() => expect(offered()).toEqual(['Irwin Tan']));
   });
 
-  it('② A SEARCH WITH NO MATCHES says so, and NAMES WHAT WAS SEARCHED', async () => {
-    const user = userEvent.setup();
-    mount();
-    await openPickIndividually(user);
+  it('2. with none: it says so, and names what was searched', async () => {
+    const { user } = await openPick();
     await user.type(searchBox(), 'Zoltan');
-
-    expect(optionsOffered()).toEqual([]);
-    const text = panel().textContent ?? '';
-    // Naming the query is the requirement, not the sentence: "nothing found" leaves an operator wondering
-    // whether the screen heard them at all. An empty box asserts nothing (CLAUDE.md §8).
-    expect(text).toContain('Zoltan');
-    expect(text).toContain(L.generateEmployeeNoMatch.replace('{query}', 'Zoltan'));
-    // And never the raw key or an unsubstituted placeholder — next-intl renders both silently.
-    expect(text).not.toContain('generateEmployeeNoMatch');
-    expect(text).not.toContain('{query}');
+    expect(await choosing().findByText('No employee matches “Zoltan”.')).toBeTruthy();
+    expect(offered()).toEqual([]);
   });
 
-  it('③ ZERO SELECTED disables Next, and says why; one pick re-enables it', async () => {
-    const user = userEvent.setup();
-    mount();
-    await openPickIndividually(user);
+  it('3. nobody chosen: Next is off and the reason is beside it; one pick, or one pasted Employee ID, turns it on', async () => {
+    const { user } = await openPick();
+    const foot = within(screen.getByTestId('generate-footer'));
+    expect(nextButton()!.disabled).toBe(true);
+    expect(foot.getByText(L.generateEmployeeNonePicked)).toBeTruthy();
 
-    const next = () => screen.getByRole('button', { name: L.adjustmentsNext }) as HTMLButtonElement;
-    expect(next().disabled, 'Pick individually with nobody chosen must not walk on').toBe(true);
-    expect(screen.getAllByText(L.generateEmployeeNonePicked).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('checkbox', { name: /Nadia Rahim/ }));
+    expect(nextButton()!.disabled).toBe(false);
+    expect(foot.queryByText(L.generateEmployeeNonePicked)).toBeNull();
 
-    await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim' }));
-    expect(next().disabled).toBe(false);
-
-    // A PASTED list counts too — it is the second door and it must unlock the same button.
-    await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim' })); // untick
-    expect(next().disabled).toBe(true);
+    await user.click(screen.getByRole('checkbox', { name: /Nadia Rahim/ }));
+    expect(nextButton()!.disabled).toBe(true);
     await user.type(pasteBox(), IRWIN);
-    expect(next().disabled).toBe(false);
+    await waitFor(() => expect(nextButton()!.disabled).toBe(false), { timeout: 5000 });
   });
 
-  it('BY CRITERIA is NOT blocked — an empty criteria set legitimately means everyone', async () => {
-    const user = userEvent.setup();
-    mount();
-    await user.click(screen.getByRole('button', { name: L.generateStepWho }));
-    // Still on "By criteria", nothing filled. Blocking here would break the behaviour the plain Generate
-    // button this screen replaces has always had, and `generateEveryoneWarning` is what covers it instead.
-    expect((screen.getByRole('button', { name: L.adjustmentsNext }) as HTMLButtonElement).disabled).toBe(false);
+  it('BY CRITERIA is NOT stopped: no filter means everyone, and the warning covers it', async () => {
+    const { user } = mountGenerate(server);
+    await openStep(user, 'employees');
+    expect(nextButton()!.disabled).toBe(false);
     expect(screen.getByText(L.generateEveryoneWarning)).toBeTruthy();
   });
 });
 
-describe('r287 §B · pick, keep typing, remove — without leaving the screen', () => {
-  it('the search box stays ACTIVE after a pick, so a second person needs no reopening', async () => {
-    const user = userEvent.setup();
-    mount();
-    await openPickIndividually(user);
-
+describe('r287 §B · pick, keep typing, remove, without leaving the screen', () => {
+  it('the search stays after a pick, so a second person needs no reopening', async () => {
+    const { user } = await openPick();
     await user.type(searchBox(), 'Tan');
-    expect(optionsOffered()).toEqual(['Daniel Tan · EMP-0005', 'Irwin Tan · EMP-0008']);
-    await user.click(screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }));
-
-    // THE REPORTER'S WORDS: "without requiring the HR user to repeatedly leave or reload the page". The
-    // panel is still open, the filter is still applied, and the box still holds what was typed.
+    await waitFor(() => expect(offered()).toEqual(['Daniel Tan', 'Irwin Tan']));
+    await user.click(screen.getByRole('checkbox', { name: /Irwin Tan/ }));
     expect(searchBox().value).toBe('Tan');
-    expect(optionsOffered()).toEqual(['Daniel Tan · EMP-0005', 'Irwin Tan · EMP-0008']);
-    // …and the second pick lands with no reopening.
-    await user.click(screen.getByRole('checkbox', { name: 'Daniel Tan · EMP-0005' }));
-    expect(postedIds(document.body as HTMLElement).sort()).toEqual([IRWIN, DANIEL].sort());
+    expect(offered()).toEqual(['Daniel Tan', 'Irwin Tan']);
+    await user.click(screen.getByRole('checkbox', { name: /Daniel Tan/ }));
+    expect(hidden('employmentIds')).toEqual([IRWIN, DANIEL]);
   });
 
-  it('a chip per chosen employee, carrying the NAME and the EMPLOYEE ID, removable with one click', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await openPickIndividually(user);
-    await user.click(screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim' }));
-
-    const remove = (name: string) => screen.getByRole('button', { name: `Remove ${name}` });
-    expect(remove('Irwin Tan · EMP-0008')).toBeTruthy();
-    // Nadia has no Employee ID (the column is nullable) — her chip is her name, not "Nadia Rahim · null".
-    expect(remove('Nadia Rahim')).toBeTruthy();
-    expect(container.textContent).not.toContain('null');
-
-    await user.click(remove('Irwin Tan · EMP-0008'));
-    expect(postedIds(container)).toEqual([NADIA]);
-    // 9e2b2778 revision 2: the × is on the right pane's row. Removing it there and unticking the row on the
-    // left are ONE operation over ONE set, so the two panes cannot disagree about who the run will cover.
-    expect((screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }) as HTMLInputElement).checked).toBe(false);
-    expect((screen.getByRole('checkbox', { name: 'Nadia Rahim' }) as HTMLInputElement).checked).toBe(true);
-  });
-
-  it('THE SAME PERSON CANNOT BE ADDED TWICE — by either door, or by both at once', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await openPickIndividually(user);
-    await user.click(screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }));
-
-    // The picker itself: a second click on a picked row un-picks, it never appends a duplicate.
-    expect(postedIds(container)).toEqual([IRWIN]);
-    await user.click(screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }));
-    expect(postedIds(container)).toEqual([]);
-    await user.click(screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }));
-    expect(postedIds(container)).toEqual([IRWIN]);
-
-    // ACROSS THE TWO DOORS, which is the case a picker-only test would miss: the same person picked AND
-    // pasted must reach the engine once. The merge is `lib/employment-selection.ts` and both the live
-    // preview and `openLeaveYearAction` call it (§C).
+  it('THE SAME PERSON CANNOT BE ADDED TWICE, by either way in or by both at once', async () => {
+    const { user } = await openPick();
+    await user.click(screen.getByRole('checkbox', { name: /Irwin Tan/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Irwin Tan/ }));
+    expect(hidden('employmentIds')).toEqual([]);
+    await user.click(screen.getByRole('checkbox', { name: /Irwin Tan/ }));
+    expect(hidden('employmentIds')).toEqual([IRWIN]);
     await user.type(pasteBox(), `${IRWIN}, ${NADIA}`);
-    await waitFor(() => expect(lastPayload()?.employmentIds).toEqual([IRWIN, NADIA]));
+    await settled();
+    expect(server.last().employmentIds).toEqual([IRWIN, NADIA]);
   });
 });
 
 describe('r287 §C · two ways in, ONE list out', () => {
-  /**
-   * THE ASSERTION THE PLAN ASKED FOR: for the SAME people, the picker and the paste box resolve to the
-   * SAME employment-id list. Pinned on the payload the component sends to `previewLeaveGeneration`, which
-   * is the same list `openLeaveYearAction` builds from the same two fields through the same function —
-   * the identity of the RESOLVED population against a real database is pinned next door, in
-   * test/r287-employment-selection.test.ts, which can run the engine.
-   */
-  it('picking two people and pasting the same two produce an IDENTICAL list', async () => {
-    const user = userEvent.setup();
-    const picked = mount();
-    await openPickIndividually(user);
-    await user.click(screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim' }));
-    await waitFor(() => expect(lastPayload()?.employmentIds).toHaveLength(2));
-    const fromPicker = lastPayload()!.employmentIds;
+  it('picking two people and pasting the same two rehearse an IDENTICAL list', async () => {
+    const picked = await openPick();
+    await picked.user.click(screen.getByRole('checkbox', { name: /Irwin Tan/ }));
+    await picked.user.click(screen.getByRole('checkbox', { name: /Nadia Rahim/ }));
+    await settled();
+    const fromPicker = server.last().employmentIds;
+    expect(fromPicker).toEqual([IRWIN, NADIA]);
     picked.unmount();
 
-    payloads = [];
-    mount();
-    await openPickIndividually(user);
-    // Whitespace, commas and new lines — the three separators the box has always accepted.
+    const { user } = await openPick();
     await user.type(pasteBox(), `${IRWIN},  ${NADIA}`);
-    await waitFor(() => expect(lastPayload()?.employmentIds).toHaveLength(2));
-
-    expect(lastPayload()!.employmentIds).toEqual(fromPicker);
+    await settled();
+    expect(server.last().employmentIds).toEqual(fromPicker);
   });
 
-  it('the paste path is NOT removed — the field, its name and its parsing are intact', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await openPickIndividually(user);
-    // Deleting this affordance would be an unrequested regression: it is how a bulk run is set up today.
-    const box = container.querySelector('textarea[name="employmentIdsRaw"]');
-    expect(box, 'the reference-paste field must survive the picker').toBeTruthy();
-    // …and it is LABELLED, which is the half a `querySelector` everywhere else would stop checking.
-    expect(screen.getByRole('textbox', { name: new RegExp(L.generatePasteAlternative) })).toBe(box);
-    await user.type(box as HTMLTextAreaElement, `${IRWIN}\n${NADIA} ${DANIEL}`);
-    await waitFor(() => expect(lastPayload()?.employmentIds).toEqual([IRWIN, NADIA, DANIEL]));
-  });
-
-  it('CRITERIA mode sends no employment ids at all — the two modes are alternatives', async () => {
-    const user = userEvent.setup();
-    mount();
-    await user.click(screen.getByRole('button', { name: L.generateStepWho }));
-    await waitFor(() => expect(lastPayload()).toBeTruthy());
-    expect(lastPayload()!.targetMode).toBe('criteria');
-    expect(lastPayload()!.employmentIds).toEqual([]);
-  });
-});
-
-describe('r287 §D · "Working it out…" is a PENDING state, not an answer', () => {
-  it('a preview that FAILS prints a terminal sentence instead of pretending to still be working', async () => {
-    const user = userEvent.setup();
-    // The real failure this reproduces: `employment.id IN ('Irwin')` is rejected by Postgres
-    // (`invalid input syntax for type uuid`), so the action REJECTS — it does not return an empty result.
-    preview.mockRejectedValue(new Error('invalid input syntax for type uuid: "Irwin"'));
-    mount();
-    await user.click(screen.getByRole('button', { name: L.generateStepWho }));
-
-    await waitFor(() => expect(screen.getAllByText(L.generateMatchedUnknown).length).toBeGreaterThan(0));
-    // THE DEFECT ITSELF: before this round the same state printed the PENDING sentence, forever.
-    expect(screen.queryByText(L.adjustmentsMatchedPending)).toBeNull();
-    preview.mockReset();
+  it('CRITERIA mode sends no employment ids at all: the two methods are alternatives', async () => {
+    const { user } = await openPick();
+    await user.click(screen.getByRole('checkbox', { name: /Irwin Tan/ }));
+    await pickMethod(user, 'criteria');
+    await settled();
+    expect(server.last()).toMatchObject({ targetMode: 'criteria', employmentIds: [] });
   });
 });
