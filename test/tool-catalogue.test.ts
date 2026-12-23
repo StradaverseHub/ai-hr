@@ -18,6 +18,7 @@ import {readFileSync} from 'node:fs';
 import {afterEach,describe,expect,it} from 'vitest';
 import {z} from 'zod';
 import {ADDITIONAL_ROWS,GROUPS,MODULE_OF_HREF,RECRUITMENT_ROW,isCollapsible} from '../lib/navigation/shell-inventory';
+import {V9_NAVIGATION} from '../lib/lifecycle-v9-navigation';
 import {FIND_LIMIT,FIXED_TOOLS,FIXED_TOOL_NAMES,TOOL_MENU_AREAS,TOOL_MENU_ENTRIES,TOOL_MODULES,ToolCatalogueError,ToolSessionError,callFixedTool,callerToolCandidates,catalogueEntry,
  describeTool,findTool,inputJsonSchema,menuOffer,menuOffers,openToolSession,packInMenu,previewTool,readTool,runTool,searchCatalogue,toolCatalogue,type MenuArea,
  type ToolSession} from '../core/tool-catalogue';
@@ -72,6 +73,10 @@ const EMPLOYEES_NO_PERSON=sorted(EMPLOYEES_APPROVALS,EMPLOYEES_ADMIN);
 // billable On/Off Boarding module is active. The owner shows each person only their own case and the work assigned to them.
 const LIFECYCLE_OWN=['lifecycle.my_work'];
 const LIFECYCLE={enabledModules:['lifecycle']};
+// Lifecycle (phase 3, P3-5): the open cases on HR's registers sit on the registers' staff row, /lifecycle/v9 (New Joiners,
+// the page Leavers is a view of). The menu shows it only to a login On/Off Boarding's access gives one of the registers,
+// which no grant alone decides: every login is left to the session's one statement (test/lifecycle-registers-tool-contract-db.test.ts).
+const LIFECYCLE_STAFF=['lifecycle.open_cases'];
 // Performance (phase 4, P4-1): the two reads sit on My Performance, the person's own page, reached from Performance &
 // Talent and offered only where the billable Performance module is active. The owners read the person's own records only.
 const PERFORMANCE_OWN=['performance.own_check_ins','performance.own_goals'];
@@ -121,7 +126,7 @@ describe('the catalogue',()=>{
  });
 
  it('matches the pinned Attendance, Claims, Employees and Payroll catalogues, byte for byte',()=>{
-  for(const [pack,count] of [['attendance',7],['claims',6],['employees',9],['lifecycle',1],['payroll',9],['performance',2],['recruitment',3],['rewards',1]] as const){
+  for(const [pack,count] of [['attendance',7],['claims',6],['employees',9],['lifecycle',2],['payroll',9],['performance',2],['recruitment',3],['rewards',1]] as const){
    const pinned=readFileSync(new URL('./tool-catalogue/'+pack+'-catalogue.json',import.meta.url),'utf8');
    expect(JSON.stringify(toolCatalogue(pack),null,1)+'\n',pack).toBe(pinned);
    expect(JSON.parse(pinned),pack).toHaveLength(count);
@@ -133,7 +138,7 @@ describe('the catalogue',()=>{
   expect(again).toBe(first);
   const all=toolCatalogue();
   expect(toolPacks()).toEqual(['attendance','claims','employees','leave','lifecycle','payroll','performance','recruitment','rewards']);
-  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_EMPLOYEES,ALL_LEAVE,LIFECYCLE_OWN,ALL_PAYROLL,PERFORMANCE_OWN,RECRUITMENT_OWN,RECRUITMENT_STAFF,REWARDS_APPROVALS));
+  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_EMPLOYEES,ALL_LEAVE,LIFECYCLE_OWN,LIFECYCLE_STAFF,ALL_PAYROLL,PERFORMANCE_OWN,RECRUITMENT_OWN,RECRUITMENT_STAFF,REWARDS_APPROVALS));
   expect(all.map(entry=>entry.name)).toEqual(listTools().map(contract=>contract.name));
   for(const entry of all){
    expect(Object.isFrozen(entry)).toBe(true);
@@ -354,7 +359,7 @@ describe('the caller filter, before its query',()=>{
 
  it('places a staff-row tool on its pack\'s staff row, the module row the shell gates by the pack\'s own rule',()=>{
   const staff=listTools().filter(contract=>TOOL_MENU_AREAS[contract.name]==='module_staff');
-  expect(staff.map(contract=>contract.name)).toEqual(RECRUITMENT_STAFF);
+  expect(staff.map(contract=>contract.name)).toEqual(sorted(LIFECYCLE_STAFF,RECRUITMENT_STAFF));
   for(const contract of staff){
    const row=packTools(contract.pack)?.staffRow;
    expect(row,contract.name).toBeDefined();
@@ -364,8 +369,35 @@ describe('the caller filter, before its query',()=>{
   }
   // Recruitment's is the pack's own navLink, the row lib/navigation/shell-resolver.ts shows by canAdministerRecruitment.
   expect(packTools('recruitment')?.staffRow?.href).toBe(RECRUITMENT_ROW.href);
-  // Only Recruitment hands one over so far.
-  expect(toolPacks().filter(pack=>packTools(pack)?.staffRow!==undefined)).toEqual(['recruitment']);
+  // Lifecycle's is New Joiners (/lifecycle/v9), the V9 hierarchy's own row, the page both registers are views of.
+  expect(packTools('lifecycle')?.staffRow?.href).toBe('/lifecycle/v9');
+  expect(V9_NAVIGATION.find(item=>item.view==='joiners')?.href).toBe('/lifecycle/v9');
+  // Recruitment and Lifecycle hand one over so far.
+  expect(toolPacks().filter(pack=>packTools(pack)?.staffRow!==undefined)).toEqual(['lifecycle','recruitment']);
+ });
+
+ it('offers the registers\' open cases to nobody by grant alone, leaving every login to the session\'s statement',()=>{
+  const staff=(ctx:Ctx)=>names(ctx).filter(name=>LIFECYCLE_STAFF.includes(name));
+  // Whatever the role, the registers need a place in On/Off Boarding's access, which only the database knows: hidden
+  // before the session's statement (fail closed), with the pack's one presence expression to ask.
+  for(const role of ['employee','manager','hr_admin','super_admin']){
+   const ctx=caller([role],{snapshot:LIFECYCLE});
+   expect(staff(ctx),role).toEqual([]);
+   expect(menuOffers(ctx,'lifecycle.open_cases'),role).toBe(false);
+   const offer=menuOffer(ctx,toolByName('lifecycle.open_cases') as ToolContract);
+   expect(offer.offer,role).toBe('presence');
+   expect(offer.offer==='presence'&&offer.pack,role).toBe('lifecycle');
+  }
+  // A login with no person record is asked too: the registers are module access, not the person's own page.
+  expect(menuOffer(caller(['hr_admin'],{personId:undefined,snapshot:LIFECYCLE}),toolByName('lifecycle.open_cases') as ToolContract).offer).toBe('presence');
+  // No login: no presence to ask, so nothing.
+  expect(menuOffer(caller(['hr_admin'],{userId:undefined,snapshot:LIFECYCLE}),toolByName('lifecycle.open_cases') as ToolContract)).toEqual({offer:'no'});
+  // Not bought, bought for one company only, or switched off: the pack is not in the menu, so nothing is asked.
+  expect(packInMenu(caller(['hr_admin'],{snapshot:LIFECYCLE}),'lifecycle',COMPANY)).toBe(true);
+  expect(packInMenu(caller(['hr_admin']),'lifecycle',COMPANY)).toBe(false);
+  expect(packInMenu(caller(['hr_admin'],{snapshot:{scopedModules:{lifecycle:[COMPANY]}}}),'lifecycle',COMPANY)).toBe(false);
+  process.env.MODULE_KILL='lifecycle';
+  expect(packInMenu(caller(['hr_admin'],{snapshot:LIFECYCLE}),'lifecycle',COMPANY)).toBe(false);
  });
 
  it('offers Recruitment › Approvals to a Recruitment administrator with no query, and leaves anyone else to the session\'s statement',()=>{

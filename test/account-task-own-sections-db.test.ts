@@ -10,7 +10,7 @@ import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {hireEmployee} from '../core/org';
-import {accountTaskCallerSql,ACCOUNT_TASK_CLAIM_PREVIEW} from '../core/account-task-bundle';
+import {accountTaskCaller,accountTaskCallerSql,ACCOUNT_TASK_CLAIM_PREVIEW} from '../core/account-task-bundle';
 import {pendingReplacementLeaveTaskBundleSql} from '../core/replacement-request';
 import {pendingClaimTaskPreviewBundleSql} from '../core/claims';
 import {pendingReviewTaskBundleSql,pendingReviewTaskMetadata} from '../core/employment-review';
@@ -18,7 +18,6 @@ import * as claims from '../packs/claims/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,entitledCtx,harnessSnapshot,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
-const OWN=sql`cast((select task_caller.own_ids from task_caller) as uuid[])`;
 let b:Base;
 beforeAll(migrateTestDb);afterAll(closeAll);beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'claims','active');});
 const date=(offset:number)=>new Date(Date.parse(todayInKualaLumpur()+'T12:00:00Z')+offset*86400000).toISOString().slice(0,10);
@@ -28,12 +27,12 @@ async function employee(name:string,manager?:string){
  return {...hired,ctx};
 }
 async function sections(ctx:SessionContext,companyIds:string[]|undefined){
- const pair=(own:SQL,plain:SQL)=>sql`jsonb_build_array(${own},${plain})`;
+ const caller=accountTaskCaller(ctx),pair=(own:SQL,plain:SQL)=>sql`jsonb_build_array(${own},${plain})`;
  return withTenant(ctx,async tx=>{
   const [row]=await tx.execute<{replacement:[unknown,unknown];claims:[unknown,unknown]}>(sql`with ${accountTaskCallerSql(ctx)} select
-   ${pair(pendingReplacementLeaveTaskBundleSql(ctx,companyIds,OWN),pendingReplacementLeaveTaskBundleSql(ctx,companyIds))} as replacement,
-   ${pair(pendingClaimTaskPreviewBundleSql(ctx,ACCOUNT_TASK_CLAIM_PREVIEW,companyIds,OWN),pendingClaimTaskPreviewBundleSql(ctx,ACCOUNT_TASK_CLAIM_PREVIEW,companyIds))} as claims,
-   ${pendingReviewTaskBundleSql(tx,ctx,'hr',companyIds,OWN)} as hr_reviews,${pendingReviewTaskBundleSql(tx,ctx,'manager',companyIds,OWN)} as manager_reviews`);
+   ${pair(pendingReplacementLeaveTaskBundleSql(ctx,companyIds,caller),pendingReplacementLeaveTaskBundleSql(ctx,companyIds))} as replacement,
+   ${pair(pendingClaimTaskPreviewBundleSql(ctx,ACCOUNT_TASK_CLAIM_PREVIEW,companyIds,caller),pendingClaimTaskPreviewBundleSql(ctx,ACCOUNT_TASK_CLAIM_PREVIEW,companyIds))} as claims,
+   ${pendingReviewTaskBundleSql(tx,ctx,'hr',companyIds,caller)} as hr_reviews,${pendingReviewTaskBundleSql(tx,ctx,'manager',companyIds,caller)} as manager_reviews`);
   return row as typeof row&{hr_reviews:unknown[];manager_reviews:unknown[]};
  });
 }

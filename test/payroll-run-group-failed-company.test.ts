@@ -301,6 +301,110 @@ describe('a company job that fails inside a wizard run group renders as its reas
     } finally {spy.mockRestore();}
   });
 
+  it('cd72cebb: a run held by overtime days names the first ten employees and dates of the whole run, and how many more', async () => {
+    const a = groupAdmin();
+    // More employees than one coverage read takes (200), every one with a day Payroll cannot use yet.
+    const EMPLOYEES = 205;
+    await owner.client`with people as (
+      insert into person(tenant_id,full_name,primary_email)
+      select ${base.tenantId}::uuid,'Held Employee '||lpad(n::text,3,'0'),'held-'||n||'@fixture.invalid' from generate_series(1,${EMPLOYEES}::int) n returning id,full_name
+    ), hired as (
+      insert into employment(tenant_id,person_id,company_id,employee_code,hired_on)
+      select ${base.tenantId}::uuid,id,${companyB}::uuid,'HELD'||right(full_name,3),'2026-01-01'::date from people returning id
+    ), salaried as (
+      insert into compensation(tenant_id,employment_id,basic_salary,valid_from) select ${base.tenantId}::uuid,id,4000,'2026-01-01'::date from hired returning employment_id
+    ) insert into attendance(tenant_id,employment_id,attendance_date,status,calc_trace)
+      select ${base.tenantId}::uuid,employment_id,'2026-05-12'::date,'present','{"overtimePattern":{"status":"refused","reason":"sourceUnavailable"}}'::jsonb from salaried`;
+    const { groupId } = await startMultiCompanyPayroll(a, { companyIds: [companyB], payPeriod: '2026-05', payrollCycleId: await regularCycleId(companyB), employmentIds: [] });
+    const result = await drainRunGroup(groupId);
+    expect(result.perCompany[0]).toMatchObject({ status: 'failed', reason: 'OVERTIME_HELD', overtimeHeld: { more: EMPLOYEES - 10 } });
+    expect(result.perCompany[0].overtimeHeld!.days).toEqual(Array.from({ length: 10 }, (_, i) => {
+      const n = String(i + 1).padStart(3, '0');
+      return { employeeName: `Held Employee ${n}`, employeeCode: `HELD${n}`, date: '2026-05-12', remedies: ['clock'] };
+    }));
+    expect((await jobOf(companyB)).status).toBe('draft');
+    const row = rowOf(await renderResult(groupId), 'Beta Sdn Bhd');
+    expect(row).toContain('Held Employee 001 (HELD001) 12-May-2026');
+    expect(row).toContain('Held Employee 010 (HELD010) 12-May-2026');
+    expect(row).not.toContain('Held Employee 011');
+    // The remedy that fits the days shown, and every remedy for the days that are not.
+    expect(row).toContain('clock:');
+    expect(row).toContain('moreDays');
+    expect(row).not.toContain('reason.');
+    // The names are the company's payroll administrators' only.
+    expect((await readRunGroup(await reviewer(companyB), groupId))?.result?.perCompany[0].overtimeHeld?.more).toBe(EMPLOYEES - 10);
+    expect(await readRunGroup(await reviewer(base.companyId), groupId)).toBeNull();
+  }, 180_000);
+
+  it('cd72cebb: a payroll administrator of one company reads that company\'s held employees only, while the run still processes and after it settles', async () => {
+    const a = groupAdmin();
+    /** Employees with a day Payroll cannot use yet. No employee code: the stored day keeps the empty field. */
+    const held = (companyId: string, prefix: string, count: number) => owner.client`with people as (
+      insert into person(tenant_id,full_name,primary_email)
+      select ${base.tenantId}::uuid,${prefix}||' '||lpad(n::text,2,'0'),gen_random_uuid()||'@fixture.invalid' from generate_series(1,${count}::int) n returning id
+    ), hired as (
+      insert into employment(tenant_id,person_id,company_id,hired_on) select ${base.tenantId}::uuid,id,${companyId}::uuid,'2026-01-01'::date from people returning id
+    ), salaried as (
+      insert into compensation(tenant_id,employment_id,basic_salary,valid_from) select ${base.tenantId}::uuid,id,4000,'2026-01-01'::date from hired returning employment_id
+    ) insert into attendance(tenant_id,employment_id,attendance_date,status,calc_trace)
+      select ${base.tenantId}::uuid,employment_id,'2026-05-12'::date,'present','{"overtimePattern":{"status":"refused","reason":"sourceUnavailable"}}'::jsonb from salaried`;
+    await held(base.companyId, 'Alpha Held', 12);
+    await held(companyB, 'Beta Held', 3);
+    const days = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => ({ employeeName: `${prefix} ${String(i + 1).padStart(2, '0')}`, employeeCode: null, date: '2026-05-12', remedies: ['clock'] }));
+    const [adminA, adminB, noPayroll] = [await reviewer(base.companyId), await reviewer(companyB), await reviewer(base.companyId, 'employee')];
+    const { groupId } = await startMultiCompanyPayroll(a, { companyIds: [base.companyId, companyB], payPeriod: '2026-05', payrollCycleId: await regularCycleId(base.companyId), employmentIds: [] });
+    const [jobA, jobB] = [(await jobOf(base.companyId)).job!, (await jobOf(companyB)).job!];
+    const stateOf = async (id: string) => (await owner.client<{ state: string }[]>`select state from bulk_job where id=${id}::uuid`)[0].state;
+    const renderAs = async (reader: SessionContext) => { scope.s = reader; try { return await renderResult(groupId); } finally { scope.s = a; } };
+    const rawAs = (reader: SessionContext) => withTenant(reader, (tx) => tx.execute<{ outcome: Record<string, unknown>; job: { plan: Record<string, unknown> } | null }>(sql`select outcome,job from app.payroll_run_review(${groupId}::uuid)`));
+
+    // Way 1: company A's job has ended, company B's still waits, so nothing is saved on the run yet and A's outcome comes from its job.
+    await owner.client`update bulk_job set not_before=now()+interval '1 hour' where id=${jobB}::uuid`;
+    for (let i = 0; i < 4000 && (await stateOf(jobA)) !== 'failed'; i++) if (!(await tick())) await new Promise((r) => setTimeout(r, 20));
+    expect([await stateOf(jobA), await stateOf(jobB)]).toEqual(['failed', 'queued']);
+    expect((await owner.client<{ open: boolean }[]>`select ended_at is null and result is null as open from payroll_run_group where id=${groupId}::uuid`)[0].open).toBe(true);
+    const processing = await rawAs(adminA);
+    expect(processing).toHaveLength(1);
+    expect(processing[0].outcome).not.toHaveProperty('overtimeHeld');
+    expect(processing[0].job!.plan).toEqual({ failureReason: 'OVERTIME_HELD', overtimeHeld: { days: days('Alpha Held', 10), more: 2 } });
+    const early = await readRunGroup(adminA, groupId);
+    expect(early).toMatchObject({ done: true, companies: [{ companyId: base.companyId }] });
+    expect(early!.result!.perCompany).toMatchObject([{ companyId: base.companyId, status: 'failed', reason: 'OVERTIME_HELD', overtimeHeld: { days: days('Alpha Held', 10), more: 2 } }]);
+    const earlyPage = await renderAs(adminA);
+    expect(earlyPage).toContain('Alpha Held 10 12-May-2026');
+    for (const seen of [JSON.stringify(processing), JSON.stringify(early), earlyPage]) { expect(seen).not.toContain('Alpha Held 11'); expect(seen).not.toContain('Beta'); }
+    const waiting = await readRunGroup(adminB, groupId);
+    expect(waiting).toMatchObject({ done: false, result: null, companies: [{ companyId: companyB }] });
+    for (const seen of [JSON.stringify(waiting), JSON.stringify(await rawAs(adminB))]) expect(seen).not.toContain('Alpha Held');
+
+    // Way 2: both have ended and the run's result is saved.
+    await owner.client`update bulk_job set not_before=null where id=${jobB}::uuid`;
+    const saved = await drainRunGroup(groupId);
+    expect(saved.perCompany.map((c) => c.overtimeHeld)).toEqual([{ days: days('Alpha Held', 10), more: 2 }, { days: days('Beta Held', 3), more: 0 }]);
+    const settled = await rawAs(adminA);
+    expect(settled).toHaveLength(1);
+    expect(settled[0].outcome.overtimeHeld).toEqual({ days: days('Alpha Held', 10), more: 2 });
+    const late = await readRunGroup(adminA, groupId);
+    expect(late!.result).toMatchObject({ totalCompanies: 1, companiesFailed: 1, perCompany: [{ companyId: base.companyId, overtimeHeld: { more: 2 } }] });
+    const latePage = await renderAs(adminA);
+    expect(latePage).toContain('Alpha Held 01 12-May-2026');
+    for (const seen of [JSON.stringify(settled), JSON.stringify(late), latePage]) { expect(seen).not.toContain('Alpha Held 11'); expect(seen).not.toContain('Beta'); }
+    const pageB = await renderAs(adminB);
+    expect(pageB).toContain('Beta Held 03 12-May-2026');
+    expect(pageB).not.toContain('Alpha Held');
+    const pageBoth = await renderAs(a);
+    for (const name of ['Alpha Held 01', 'Beta Held 01']) expect(pageBoth).toContain(name);
+    // Someone of company A without payroll authority reads nothing.
+    expect(await rawAs(noPayroll)).toHaveLength(0);
+    expect(await readRunGroup(noPayroll, groupId)).toBeNull();
+
+    // A run saved without the names (older runs, and older code during a release) shows the reason's own sentence.
+    await owner.client`update payroll_run_group set result=result #- '{perCompany,0,overtimeHeld}' #- '{perCompany,1,overtimeHeld}' where id=${groupId}::uuid`;
+    const older = await renderAs(a);
+    expect(rowOf(older, 'Beta Sdn Bhd')).toContain('reason.OVERTIME_HELD');
+    expect(older).not.toContain('Held 0');
+  }, 180_000);
+
   it('recomputes visible totals and order across 70 companies and 1,000 employments', async () => {
     const a = groupAdmin();
     const others = await owner.client<{id:string;legal_name:string}[]>`

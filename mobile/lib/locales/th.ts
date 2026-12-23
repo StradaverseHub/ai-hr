@@ -564,6 +564,7 @@ const messages: Record<MessageKey, string> = {
   attKindIncomplete: "ลงเวลาไม่ครบ",
   attKindAbsent: "ขาดงาน",
   attKindOvertime: "ล่วงเวลา",
+  attSourceAuto: "วางแผนล่วงหน้าอัตโนมัติ",
   attKindCorrection: "การแก้ไข",
   attKindClockData: "ข้อมูลการลงเวลา",
   attAskedTimes: "เข้า {in} · ออก {out}",

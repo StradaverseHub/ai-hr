@@ -21,7 +21,7 @@ import { failScheduleGroup, okScheduleGroup } from '../_redirects';
 import { withTenant } from '@/db/client';
 import { lockAccessConfigurationWriteTx } from '@/core/access-configuration-lock';
 import { getScheduleRotation, lockAttendanceClockPolicyConfigurationTx, saveScheduleGroupClockPolicy, saveScheduleGroupOvertimeSetting, saveScheduleRotation } from '@/packs/attendance/service';
-import { readScheduleOvertimeSettingFields } from '../attendance/schedule/overtime-setting-fields';
+import { overtimeCompanyNames, overtimeSettingSaveError, readScheduleOvertimeSettingFields } from '../attendance/schedule/overtime-setting-fields';
 import { readScheduleClockPolicyFields } from '../attendance/schedule/clock-policy-fields';
 import { parseOtRows } from '../attendance/schedule/overtime-fields';
 import type { RotationCycle } from '@/core/week-pattern';
@@ -121,6 +121,7 @@ function allowedShiftIds(fd: FormData): string[] | null {
 export async function createAttendanceRuleAction(fd: FormData) {
   const s = await getSession();
   let created: { id: string };
+  let notCovered: { name: string }[] = [];
   let section: 'general' | 'attendance' | 'overtime' = 'general';
   try {
     section='attendance';
@@ -160,19 +161,20 @@ export async function createAttendanceRuleAction(fd: FormData) {
         // Same transaction as the group: the Overtime Setting is saved with it or not at all.
         section = 'overtime';
         const reason = (await getTranslations('scheduleOvertimeSetting'))('systemReason');
-        await saveScheduleGroupOvertimeSetting(s, {ruleId: result.id, scope: overtime.scope, effectiveFrom: overtime.effectiveFrom,
-          setting: overtime.setting, expectedToken: overtime.token, reason}, tx);
+        ({notCovered} = await saveScheduleGroupOvertimeSetting(s, {ruleId: result.id, setting: overtime.setting, expectedToken: overtime.token, reason}, tx));
       }
       return result;
     });
   } catch (e) {
-    const query = new URLSearchParams({error: publicErrorMessage(e)});
+    const query = new URLSearchParams({error: publicErrorMessage(await overtimeSettingSaveError(e))});
     if(section!=='general')query.set('section',section);
     redirect(`${scheduleGroupNewPath()}?${query}${section!=='general'?`#section-${section}`:''}`);
   }
   revalidatePath(LIST);
   const t = await getTranslations('admin.scheduleConfig');
-  okScheduleGroup(created.id, t('createdToast'), 'general');
+  // 94b2edd0 — companies left out of an Auto setting are named, never dropped in silence.
+  const left = notCovered.length ? (await getTranslations('scheduleOvertimeSetting'))('createdNotCovered', { names: await overtimeCompanyNames(notCovered) }) : '';
+  okScheduleGroup(created.id, left ? `${t('createdToast')} ${left}` : t('createdToast'), 'general');
 }
 
 /** General on the sectioned Schedule Group page owns identity/ladder only. Wage Deductions is written by

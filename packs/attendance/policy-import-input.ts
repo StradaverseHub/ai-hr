@@ -4,7 +4,7 @@ import type {SessionContext,Tx} from '../../db/client';
 import {attendanceCorrection,attendancePolicyRequestContract,employment} from '../../db/schema';
 import {assertModuleGate} from '../../core/module-gate';
 import {provenCompanyDatesTx} from '../../core/employment-company';
-import {validateAttendanceGroupPolicy} from '../../lib/attendance-group-policy';
+import {validateStoredAttendanceGroupPolicy} from '../../lib/attendance-group-policy';
 import {legacyAttendancePolicyAdmissionSql} from './policy-selection';
 
 /** Called before creating the ScheduleMemo or reading policy inputs. The checked DB barrier
@@ -63,7 +63,7 @@ export async function attendancePolicyImportRoutesTx(tx:Tx,ctx:SessionContext,po
   for(const p of requested){
    const key=p.employmentId+'|'+p.date,row=byPoint.get(key);
    if(!row)throw Error('Canonical import policy selection is incomplete.');
-   if(row.policyId)validateAttendanceGroupPolicy(row.policy,4320);
+   if(row.policyId)validateStoredAttendanceGroupPolicy(row.policy,4320);
    out.set(key,!row.policyId||row.legacyApplication?'legacy':'policy');
   }
  }

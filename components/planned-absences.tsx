@@ -95,6 +95,8 @@ export async function PlannedAbsences({
   // HR Admin Leave Cancellation on behalf of an employee (feedback 22e68ff0): when the viewer is an HR admin,
   // adminCancelAction is the SAME action the Leave page posts. Both optional — absent ⇒ no admin affordance.
   viewerIsAdmin,
+  // The people whose HR the viewer is, when their HR role was given for named companies. Null or absent ⇒ everyone.
+  adminCancelPersonIds,
   adminCancelAction,
   // Edit/cancel-by-status (item c9a19e34): the SAME cancelOwnLeaveAction the Leave page posts, for the viewer's
   // OWN PENDING leave (an immediate self-withdraw, no dates picker). Optional — absent ⇒ no affordance.
@@ -116,6 +118,7 @@ export async function PlannedAbsences({
   viewerPersonId?: string | null;
   cancelAction?: (fd: FormData) => void | Promise<void>;
   viewerIsAdmin?: boolean;
+  adminCancelPersonIds?: readonly string[] | null;
   adminCancelAction?: (fd: FormData) => void | Promise<void>;
   selfCancelAction?: (fd: FormData) => void | Promise<void>;
   viewerCanApprove?: boolean;
@@ -164,6 +167,7 @@ export async function PlannedAbsences({
   const canOfferAdminCancel = !!adminCancelAction && !!viewerIsAdmin;
   const adminCancelEligible = (personId: string, l: Leave): boolean =>
     canOfferAdminCancel &&
+    (adminCancelPersonIds == null || adminCancelPersonIds.includes(personId)) &&
     (viewerPersonId == null || personId !== viewerPersonId) &&
     (l.status === 'pending' || l.status === 'approved') &&
     !(l.status === 'approved' && l.typeCode === 'REPLACEMENT');

@@ -70,6 +70,7 @@ const SIDEBAR:readonly (readonly [string,string,DestinationAudience,string|null]
  ['/me/cases','myPrivateCases','everyone',null],['/cases','privateCases','admin',null],
  ['/admin/personnel','personnelAdmin','admin','employees'],['/admin/job-descriptions','jobDescriptions','admin',null],
  ['/admin/personnel/profile-changes','profileChanges','admin','employees'],['/admin/claims/reimbursements','reimbursementsDue','admin','claims'],
+ ['/payroll/transaction-submission','payrollTransactionSubmission','admin','payroll'],
  ['/admin/organization','organization','admin',null],['/admin/notice-board','noticeBoard','admin',null],['/analytics','analytics','admin',null],
  ['/admin/audit','auditTrail','admin',null],['/reports','reports','admin',null],
  // AI Centre restructure (owner decisions 26–29, 4 Nov 2026): Operations opens on Loops, and the removed pages (the
@@ -163,7 +164,9 @@ export const FORWARD_STUBS:ReadonlySet<string>=new Set(['/control-tower','/contr
  // Board a7d320fa: removed; its overtime rates are /payroll/configuration/ot, its shift pay is on each shift's page.
  '/admin/attendance/settings/work-schedule-overtime',
  // Board 7288d2cc: the Security Center overview is removed; its address forwards to the first Security Center page.
- '/admin/security-center']);
+ '/admin/security-center',
+ // Board 6e7d2d2f revision 2: the review list is /payroll/transaction-submission, the settings /payroll/setup/transaction-submission.
+ '/payroll/transaction-submission/review','/payroll/transaction-submission/settings']);
 /** Native workflow grants and an active View As session cannot be inferred from a coarse role or module. */
 export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // Resignation postings use configured/current-or-pending group membership plus company/workforce authority.
@@ -250,11 +253,10 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // (app.recruitment_referral_eligible); no role or tenant-wide module says who that is.
  '/me/referrals',
  '/me/referrals/mine',
- // 6e7d2d2f — Payroll › Transaction Submission admits a login by its own submitter grant or reviewer row for a company
- // (app.payroll_txn_submit_company_ids / app.payroll_txn_review_company_ids, 10180); no role or tenant-wide module says who.
- '/payroll/transaction-submission',
- '/payroll/transaction-submission/review',
- '/payroll/transaction-submission/settings',
+ // 6e7d2d2f — Payroll › My Payroll Transaction Submission admits a login by the configurations it is named in
+ // (app.payroll_txn_my_page_available, 10480); no role or tenant-wide module says who. HR's review list and the settings
+ // are ordinary payroll administration since revision 2, so they are linkable below.
+ '/payroll/my-transaction-submission',
 ]);
 export function classifyPage(route:string,source:string):Readonly<{audience:DestinationAudience;module:string|null}>|null{
  if(NOT_LINKABLE.some(area=>under(route,area))||FORWARD_STUBS.has(route)||NATIVE_SCOPE_ONLY_PAGES.has(route))return null;
@@ -360,14 +362,14 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/payroll/income-tax-recalculation','admin','payroll'],['/payroll/individual-payslip','admin','payroll'],
  ['/payroll/multi-cycle-worksheet','admin','payroll'],['/payroll/payment-submission','admin','payroll'],
  ['/payroll/payslip-information','admin','payroll'],['/payroll/pcb-detail','admin','payroll'],['/payroll/process','admin','payroll'],
- ['/payroll/process/result','admin','payroll'],['/payroll/reconciliation','admin','payroll'],['/payroll/setup','admin','payroll'],['/payroll/setup/correction-controls','admin','payroll'],
+ ['/payroll/process/result','admin','payroll'],['/payroll/reconciliation','admin','payroll'],['/payroll/setup','admin','payroll'],['/payroll/setup/correction-controls','admin','payroll'],['/payroll/setup/transaction-submission','admin','payroll'],
  ['/payroll/sip-2/listing','admin','payroll'],['/payroll/sip-2/preview','admin','payroll'],['/payroll/sip-2a/listing','admin','payroll'],
  ['/payroll/sip-2a/preview','admin','payroll'],['/payroll/sip-contribution/listing','admin','payroll'],['/payroll/sip-contribution/preview','admin','payroll'],['/payroll/statutory-adjustment','admin','payroll'],
  ['/payroll/statutory-detail','admin','payroll'],['/payroll/statutory-forms','admin','payroll'],['/payroll/statutory-forms/ea','admin','payroll'],
  ['/payroll/statutory-forms/ea/view','admin','payroll'],['/payroll/statutory-forms/event','admin','payroll'],
  ['/payroll/statutory-forms/open','admin','payroll'],['/payroll/statutory-forms/pcb2ii','admin','payroll'],
  ['/payroll/statutory-forms/pcb2ii/receipts','admin','payroll'],['/payroll/statutory-forms/pcb2ii/view','admin','payroll'],
- ['/payroll/transaction-view','admin','payroll'],['/payroll/transactions','admin','payroll'],['/payroll/transactions/adjustments','admin','payroll'],
+ ['/payroll/transaction-submission','admin','payroll'],['/payroll/transaction-view','admin','payroll'],['/payroll/transactions','admin','payroll'],['/payroll/transactions/adjustments','admin','payroll'],
  ['/payroll/transactions/cp38','admin','payroll'],['/payroll/transactions/fixed','admin','payroll'],['/payroll/transactions/import-components','admin','payroll'],
  ['/payroll/transactions/individual','admin','payroll'],['/payroll/transactions/individual/imports','admin','payroll'],
  ['/payroll/transactions/tp1','admin','payroll'],['/payroll/transactions/tp1/new','admin','payroll'],['/payroll/transactions/tp3','admin','payroll'],

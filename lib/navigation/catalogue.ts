@@ -139,6 +139,7 @@ export const REVIEWED_SHELL_BINDINGS:Readonly<Record<string,Binding>> = {
   "additional/profileChanges": {"id": "shell.profileChanges", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:profileChanges", "status": "declared"},
   "additional/myPayslips": {"id": "shell.myPayslips", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:myPayslips", "status": "declared"},
   "additional/myLetters": {"id": "shell.myLetters", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:myLetters", "status": "declared"},
+  "additional/myPayrollTransactionSubmission": {"id": "shell.myPayrollTransactionSubmission", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:myPayrollTransactionSubmission", "status": "declared"},
   "additional/payrollTransactionSubmission": {"id": "shell.payrollTransactionSubmission", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:payrollTransactionSubmission", "status": "declared"},
   "additional/taxRelief": {"id": "shell.taxRelief", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:taxRelief", "status": "declared"},
   "additional/myTp3": {"id": "shell.myTp3", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:myTp3", "status": "declared"},

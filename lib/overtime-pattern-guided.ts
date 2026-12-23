@@ -25,6 +25,11 @@ export function overtimeDayTypes(condition:OvertimeCondition):string[]|null {
  }
  return null;
 }
+/** 94b2edd0 — whether two patterns' Day Types Included can both apply on one day. Null (every day, or a condition whose day
+ * types cannot be read) overlaps with everything: a conflict is reported rather than missed. */
+export function overtimeDayTypesOverlap(a:readonly string[]|null,b:readonly string[]|null):boolean {
+ return a===null||b===null||a.some(value=>b.includes(value));
+}
 export function withOvertimeDayTypes(pattern:OvertimePattern,values:string[]):OvertimePattern {
  const old=pattern.eligibility;
  if(old.type==='selection'&&old.field==='dayType'&&old.operator==='in')return {...pattern,eligibility:{...old,values}};
