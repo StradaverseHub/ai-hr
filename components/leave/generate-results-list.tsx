@@ -133,7 +133,8 @@ export function GenerateResultsList({
         <PagedSearchBox list={list} label={tGenerate('search')} placeholder={tGenerate('search')} className="w-full sm:w-72" />
       </div>
       <div className={cn(tableWrapCls, '@container')}>
-        <table aria-labelledby={`${id}-title`} className="w-full min-w-[56rem] table-fixed text-sm">
+        {/* The padding of an employee's line holds in every theme, so two rows of words are never taller than ROW_HEIGHT. */}
+        <table aria-labelledby={`${id}-title`} className="w-full min-w-[56rem] table-fixed text-sm [&_tr[data-employee]>td]:py-1!">
           <colgroup>
             <col className="w-64" />
             <col className="w-36" />

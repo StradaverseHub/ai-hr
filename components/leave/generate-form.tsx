@@ -208,12 +208,18 @@ export function GenerateForm({
 
   const typeName = (id: string) => leaveTypes.find((o) => o.value === id)?.label ?? id;
 
-  const heads: Record<StepKey, { title: string; intro: string }> = {
+  // The two dates the engine checks the filters on: 1 January, and today or, for another year, 31 December.
+  const introByMethod = {
+    criteria: t('generateAsAtNote', { year, latest: Number(year) === defaultYear ? 'today' : 'yearEnd' }),
+    individual: tGenerate('who.introPick'),
+  };
+  /** `spare` is what the same place says after a choice in this step: it has room for both, so the choice moves nothing. */
+  const heads: Record<StepKey, { title: string; intro: string; spare?: string }> = {
     types: { title: tGenerate('types.title'), intro: t('generateHelp') },
     employees: {
       title: tGenerate('who.title'),
-      // The two dates the engine checks the filters on: 1 January, and today or, for another year, 31 December.
-      intro: mode === 'individual' ? tGenerate('who.introPick') : t('generateAsAtNote', { year, latest: Number(year) === defaultYear ? 'today' : 'yearEnd' }),
+      intro: introByMethod[mode],
+      spare: introByMethod[mode === 'criteria' ? 'individual' : 'criteria'],
     },
     validate: { title: tGenerate('check.title'), intro: t('generateValidationHelp') },
     process: { title: tGenerate('confirm.title'), intro: tGenerate('confirm.intro') },
@@ -260,7 +266,10 @@ export function GenerateForm({
       <Card className="space-y-5 p-4 sm:p-5 monolith:px-0">
         <div>
           <h2 ref={introRef} tabIndex={-1} className="text-base font-semibold outline-none">{heads[step].title}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{heads[step].intro}</p>
+          <div className="mt-1 grid text-sm text-muted-foreground">
+            <p className="col-start-1 row-start-1">{heads[step].intro}</p>
+            {heads[step].spare ? <p aria-hidden className="invisible col-start-1 row-start-1">{heads[step].spare}</p> : null}
+          </div>
         </div>
 
         {/* 1 Leave Selection */}

@@ -8,7 +8,7 @@
  * THE FOUR STEPS ABOVE KEEP THEIR PLACE. A page of records is a link that leaves the scroll and the form alone, and View Results
  * writes the run into the address without reading the page again: a link opens it, and Back closes it.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -28,6 +28,7 @@ type ReadRun = (input: { runId: string }) => Promise<SearchAnswer<LeaveGeneratio
 const ROW_HEIGHT = 64;
 /** Employees on a page of View Results. */
 const RESULTS_PAGE = 20;
+const amountHead = cn(thCls, 'w-19 min-w-19 text-right');
 const linkCls = 'whitespace-nowrap font-medium text-primary underline underline-offset-4 hover:no-underline';
 
 /** The words of a run, the same in the table and in its panel. */
@@ -108,39 +109,49 @@ export function GenerateRecords({
     <Card data-testid="generate-records">
       <SectionHeader title={t('generateRunsTitle')} />
       <div className="overflow-x-auto">
-        <table aria-label={t('generateRunsTitle')} className="w-full min-w-[72rem] text-sm">
+        {/* Twelve columns: narrow enough that View Results, in the last, is in view beside the menu on a 1440 px screen. Each has
+            the same width on every page of records (Leave types takes what is left), and the padding holds in every theme, so a
+            line of two rows of words is never taller than ROW_HEIGHT. */}
+        <table
+          aria-label={t('generateRunsTitle')}
+          data-wrap-headings=""
+          className="w-full text-sm [&_th]:px-2! [&_td]:px-2! [&_td]:py-1! [&_td]:[overflow-wrap:anywhere]"
+        >
           <thead className={theadCls}>
             <tr>
-              <th scope="col" className={thCls}>{tRecords('madeAt')}</th>
-              <th scope="col" className={thCls}>{tRecords('runBy')}</th>
-              <th scope="col" className={thCls}>{tGenerate('year')}</th>
-              <th scope="col" className={thCls}>{tGenerate('types.label')}</th>
-              <th scope="col" className={thCls}>{t('adjustmentsSelectionMethod')}</th>
-              <th scope="col" className={cn(thCls, 'text-right')}>{tRecords('selected')}</th>
-              <th scope="col" className={cn(thCls, 'text-right')}>{t('generateResultStatus_granted_plain')}</th>
-              <th scope="col" className={cn(thCls, 'text-right')}>{t('generateValidationNotGranted')}</th>
-              <th scope="col" className={cn(thCls, 'text-right')}>{t('generateValidationNotIncluded')}</th>
-              <th scope="col" className={cn(thCls, 'text-right')}>{tRecords('records')}</th>
-              <th scope="col" className={cn(thCls, 'text-right')}>{tRecords('forfeits')}</th>
-              <th scope="col" className={thCls}><span className="sr-only">{tRecords('actions')}</span></th>
+              <th scope="col" className={cn(thCls, 'w-31 min-w-31')}>{tRecords('madeAt')}</th>
+              <th scope="col" className={cn(thCls, 'w-26 min-w-26')}>{tRecords('runBy')}</th>
+              <th scope="col" className={cn(thCls, 'w-16 min-w-16')}>{tGenerate('year')}</th>
+              <th scope="col" className={cn(thCls, 'min-w-32')}>{tGenerate('types.label')}</th>
+              <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{t('adjustmentsSelectionMethod')}</th>
+              <th scope="col" className={amountHead}>{tRecords('selected')}</th>
+              <th scope="col" className={amountHead}>{t('generateResultStatus_granted_plain')}</th>
+              <th scope="col" className={amountHead}>{t('generateValidationNotGranted')}</th>
+              <th scope="col" className={amountHead}>{t('generateValidationNotIncluded')}</th>
+              <th scope="col" className={amountHead}>{tRecords('records')}</th>
+              <th scope="col" className={amountHead}>{tRecords('forfeits')}</th>
+              <th scope="col" className={cn(thCls, 'w-24')}><span className="sr-only">{tRecords('actions')}</span></th>
             </tr>
           </thead>
           <tbody className={tbodyCls}>
             {rows.map((run) => (
               <tr key={run.id} data-run={run.id} style={{ height: ROW_HEIGHT }} className={run.id === openId ? 'bg-muted' : undefined}>
-                <td className={cn('px-3 py-1', tableDateCls)}>{formatDmyTime(run.createdAt)}</td>
-                <td className="min-w-32 px-3 py-1">{run.runBy ?? '—'}</td>
-                <td className="px-3 py-1 tabular-nums">{run.leaveYear}</td>
-                <td className="min-w-40 px-3 py-1"><span className="line-clamp-2" title={words.types(run)}>{words.types(run)}</span></td>
-                <td className="whitespace-nowrap px-3 py-1">{words.method(run)}</td>
-                <td className={cn('px-3 py-1', tableAmountCls)}>{run.employeesSelected}</td>
-                <td className={cn('px-3 py-1', tableAmountCls)}>{run.employeesPassed}</td>
-                <td className={cn('px-3 py-1', tableAmountCls)}>{run.employeesFailed}</td>
-                <td className={cn('px-3 py-1', tableAmountCls)}>{run.employeesNotIncluded}</td>
-                <td className={cn('px-3 py-1', tableAmountCls)}>{run.granted}</td>
-                <td className={cn('px-3 py-1', tableAmountCls)}>{run.forfeits}</td>
-                <td className="px-3 py-1">
-                  <div className="flex flex-col items-start gap-1">
+                <td>
+                  {/* The time goes under the date, and neither is broken in two. */}
+                  {formatDmyTime(run.createdAt).split(' ').map((part) => <Fragment key={part}><span className={tableDateCls}>{part}</span>{' '}</Fragment>)}
+                </td>
+                <td><span className="line-clamp-2" title={run.runBy ?? undefined}>{run.runBy ?? '—'}</span></td>
+                <td className="tabular-nums">{run.leaveYear}</td>
+                <td><span className="line-clamp-2" title={words.types(run)}>{words.types(run)}</span></td>
+                <td><span className="line-clamp-2" title={words.method(run)}>{words.method(run)}</span></td>
+                <td className={tableAmountCls}>{run.employeesSelected}</td>
+                <td className={tableAmountCls}>{run.employeesPassed}</td>
+                <td className={tableAmountCls}>{run.employeesFailed}</td>
+                <td className={tableAmountCls}>{run.employeesNotIncluded}</td>
+                <td className={tableAmountCls}>{run.granted}</td>
+                <td className={tableAmountCls}>{run.forfeits}</td>
+                <td>
+                  <div className="flex flex-col items-start">
                     <button
                       type="button"
                       aria-label={`${t('generateRunsViewResults')}: ${words.title(run)}`}
@@ -156,7 +167,7 @@ export function GenerateRecords({
             ))}
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={12} className="px-3 py-6 text-center text-muted-foreground">{t('generateRunsNone')}</td>
+                <td colSpan={12} className="h-16 text-center text-muted-foreground">{t('generateRunsNone')}</td>
               </tr>
             ) : null}
             {spare > 0 ? (
