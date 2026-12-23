@@ -333,8 +333,8 @@ export function LeaveTypeTabs({
    *  resolves it through the map, so nothing here names an address. */
   accrualPointer?: ReactNode;
   /**
-   * a6fe37fc ROUND 4 — tab 5's READ-ONLY chain read-out: which chain reaches THIS leave type, its
-   * ordered steps and the escalation, per company. Server-composed for the same reason
+   * a6fe37fc ROUND 4 — tab 5's READ-ONLY chain read-out: which chain reaches THIS leave type and
+   * its ordered steps, per company. Server-composed for the same reason
    * `entitlementTablesSection` is: it resolves through `decideApproval` — THE matcher — over a rule set
    * this page reads ONCE, and a client-side copy of that ranking is the drift IA §2.3 forbids.
    * READ-ONLY by design (IA §2.2): `e4238594` removed a per-leave-type Approval Workflow EDITOR from
@@ -813,8 +813,8 @@ export function LeaveTypeTabs({
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.approvers')}</p>
               {/* a6fe37fc ROUND 4 — THE READ-OUT ROUND 2 DEFERRED, and the reason this tab can answer
                   its own title. Server-composed above (app/admin/leave-config/approval-readout.tsx):
-                  which chain reaches this leave type, where it came from, its ordered steps, the
-                  escalation, and how many other rules can route a particular employee elsewhere.
+                  which chain reaches this leave type, where it came from, its ordered steps, and
+                  how many other rules can route a particular employee elsewhere.
                   READ-ONLY — every control that CHANGES a chain is on Approval chains, which it links
                   to. It sits FIRST because it is the question the tab is named after; the per-date
                   switch below is a property of the leave type, not of the chain. */}

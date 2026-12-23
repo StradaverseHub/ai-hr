@@ -286,8 +286,8 @@ export default async function LeaveConfigTypesPage({
     </div>
   );
   /**
-   * a6fe37fc ROUND 4 — TAB 5's READ-OUT. `loadLeaveTypeApprovalReadout` reads the tenant's active approval rules and
-   * templates in ONE `loadApprovalRuleSet` call plus one escalation read per company; the leave type's answer is then
+   * a6fe37fc ROUND 4 — TAB 5's READ-OUT. `loadLeaveTypeApprovalReadout` (../approval-readout.tsx owns what it reads)
+   * takes the tenant's active approval rules in ONE `loadApprovalRuleSet` call; the leave type's answer is then
    * `decideApproval` over that set, in memory (core/leave-approval-policy.ts's `ApprovalRuleSet` note).
    */
   // 9fc1a7ab — "Who approves it" is a Leave Type tab step; the Leave Policy tab does not read the approval rules.
