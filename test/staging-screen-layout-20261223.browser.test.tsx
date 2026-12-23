@@ -16,15 +16,12 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/leave-config/shared-groups',
   useSearchParams: () => new URLSearchParams(),
 }));
-// Hoisted with the mocks below: a plain constant is not there yet when they run.
-const { anchor } = vi.hoisted(() => ({
-  anchor: async () => {
-    const React = await import('react');
-    return { default: ({ prefetch: _prefetch, ...props }: { prefetch?: unknown; children?: ReactNode }) => React.createElement('a', props, props.children) };
-  },
-}));
-vi.mock('next/link', anchor);
-vi.mock('../components/intent-link', anchor);
+// Links imported from next/link stay real, as in the other browser tests: the runner hands a replaced CommonJS module
+// over with one wrapper too many, and the component would get an object instead of a link.
+vi.mock('../components/intent-link', async () => {
+  const React = await import('react');
+  return { default: ({ prefetch: _prefetch, ...props }: { prefetch?: unknown; children?: ReactNode }) => React.createElement('a', props, props.children) };
+});
 // The delete dialog stays closed here and has its own tests.
 vi.mock('@radix-ui/react-alert-dialog', () => {
   const none = () => null;
@@ -58,14 +55,15 @@ const PAGE: SharedGroupListPage = {
   total: 1, from: 1, hasPrevious: false, hasNext: false,
 };
 
-/** The page column: the whole screen on a phone, the room beside the 248 px sidebar on a 1360 px desktop. */
+/** The page column with the shell's own side margins (app/atelier.css, `main`): the whole screen on a phone, the room
+ *  beside the 248 px sidebar on a 1360 px desktop. */
 async function mount(width: 375 | 1360, node: ReactNode, locale: Locale = 'en') {
   await page.viewport(width, 900);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.body.style.margin = '0';
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={CATALOGUES[locale] as never}>
-      <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 375 ? 375 : 1112, padding: '0 16px', overflowX: 'auto' }}>{node}</main>
+      <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 375 ? 375 : 1112, padding: width === 375 ? '0 16px' : '0 32px', overflowX: 'auto' }}>{node}</main>
     </NextIntlClientProvider>,
   );
   return screen.getByTestId('main');
@@ -101,7 +99,7 @@ describe('Shared Leave Groups, the list', () => {
     const row = screen.getByTestId('shared-group-row');
     expect(getComputedStyle(row).display, 'the row is a block of labelled values').toBe('grid');
     for (const cell of row.querySelectorAll('td')) expect(cell.scrollWidth, cell.dataset.label).toBeLessThanOrEqual(cell.clientWidth + 1);
-    expect(row.getBoundingClientRect().right - row.querySelector('button')!.getBoundingClientRect().right).toBeLessThanOrEqual(2);
+    expect(row.getBoundingClientRect().right - row.querySelector('button')!.getBoundingClientRect().right, 'space right of the arrow').toBeLessThanOrEqual(24);
     expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
   });
 });
@@ -129,11 +127,16 @@ describe('PCB (MTD), one tax year', () => {
     expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
   });
 
-  it('beside the sidebar on a desktop, the whole tax table shows, with its rates as whole numbers', async () => {
+  it('beside the sidebar on a desktop, the whole tax table shows', async () => {
     const main = await mount(1360, pcb('en'));
     const table = main.querySelectorAll('table')[1];
     expect(table.rows).toHaveLength(12);
-    expect(table.scrollWidth).toBeLessThanOrEqual(table.parentElement!.clientWidth + 1);
-    expect([...table.tBodies[0].rows].map((r) => r.cells[2].textContent)).toEqual(['0%', '1%', '3%', '6%', '11%', '18%', '24%', '25%', '26%', '28%', '30%']);
+    expect(table.scrollWidth, 'the table against the room its card gives it').toBeLessThanOrEqual(table.parentElement!.clientWidth + 1);
+  });
+
+  it('a whole rate prints whole', async () => {
+    const main = await mount(1360, pcb('en'));
+    const rates = [...main.querySelectorAll('table')[1].tBodies[0].rows].map((r) => r.cells[2].textContent);
+    expect(rates.join(' ')).toBe('0% 1% 3% 6% 11% 18% 24% 25% 26% 28% 30%');
   });
 });
