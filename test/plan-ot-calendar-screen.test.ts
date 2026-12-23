@@ -290,7 +290,7 @@ describe('E · the two right-hand panels, and what happened to their keys', () =
     expect(APPLY).toContain("t('otApplySubmitHelp')");
     expect(MESSAGES.en.me.otApplySubmitHelp.includes('the moment')).toBe(false);
     expect(MESSAGES.en.me.otApplySubmitHelp).toContain('when it arrives');
-    expect(APPLY).toContain("onBehalfOf ? '' : ` ${t('otApplyThenList')}`");
+    expect(APPLY).toContain("behalfEmploymentId ? '' : ` ${t('otApplyThenList')}`");
     expect(code(APPLY)).not.toContain('otStaysOnCalendarHelp');
     keyEverywhere('otStaysOnCalendarHelp');
   });
