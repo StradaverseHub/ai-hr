@@ -224,7 +224,7 @@ async function Credits({ replacement, shown, today, more, table, headRow }: {
   const t = await getTranslations('leaveDetails.panel');
   const tCol = await getTranslations('leaveCreditHistory.col');
   const tDay = await getTranslations('replacementRequest');
-  const tStatus = await getTranslations('leave.breakdown.replacement');
+  const tCredit = await getTranslations('leave.breakdown.replacement');
   const rows = replacement.credits.slice(0, shown);
   return (
     <section className="space-y-1.5" data-testid="leave-details-credits">
@@ -245,7 +245,7 @@ async function Credits({ replacement, shown, today, more, table, headRow }: {
             <td className={cn(td, 'whitespace-nowrap')}>{spacedDate(c.expiresOn)}</td>
             <td className={td}>
               <span className={cn('inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', CREDIT_BADGE[c.status] ?? 'bg-muted text-muted-foreground')}>
-                {tStatus(CREDIT_STATUS_LABEL_KEY[c.status])}
+                {tCredit(CREDIT_STATUS_LABEL_KEY[c.status])}
               </span>
             </td>
           </tr>

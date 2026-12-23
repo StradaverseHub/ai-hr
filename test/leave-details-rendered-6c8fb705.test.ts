@@ -235,9 +235,14 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
       }
 
       // ── The fields hold still while a year and a date are chosen, and after Apply.
-      await region.evaluate((el) => el.scrollTo({ left: 0, top: 0 }));
-      await page.evaluate(() => { document.querySelectorAll('*').forEach((x) => { if (x.scrollTop) x.scrollTop = 0; }); });
-      await page.waitForTimeout(200);
+      // Every field is brought into view first: a browser scrolls to a field it cannot see, which is not the page moving.
+      const apply = page.locator('[data-testid="leave-details-form"] button[type="submit"]');
+      const allInView = async () => {
+        await page.evaluate(() => { document.querySelectorAll('*').forEach((x) => { if (x.scrollTop || x.scrollLeft) x.scrollTo(0, 0); }); });
+        await apply.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(200);
+      };
+      await allInView();
       const year = page.getByTestId('leave-details-year'), date = page.locator('[data-testid="leave-details-form"] input[name="asOf"]');
       await watchPlaces(page, FRAME);
       await page.waitForTimeout(100);
@@ -252,7 +257,7 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
       save();
       expect(Object.keys(using).length).toBeGreaterThan(20);
       expect(moved(using), label('nothing moves while a year and a date are chosen')).toEqual([]);
-      await page.locator('[data-testid="leave-details-form"] button[type="submit"]').focus();
+      await apply.focus();
       await page.keyboard.press('Enter');
       await page.waitForURL((url) => url.searchParams.get('asOf') === `${Y - 1}-12-31`);
       await settle(page);
@@ -260,6 +265,7 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
       expect([await year.inputValue(), await date.inputValue()]).toEqual([String(Y - 1), `${Y - 1}-12-31`]);
       expect(await row(page, AL).getByTestId('leave-details-period').innerText()).toMatch(new RegExp(`01 Jan ${Y - 1} – 31 Dec ${Y - 1}`));
       const fields = 'main h1, [data-testid="leave-details-form"] :is(label, select, input, button), [data-testid="leave-details-as-at"]';
+      await allInView();
       await watchPlaces(page, fields);
       await page.waitForTimeout(150);
       const after = await placesSeen(page);

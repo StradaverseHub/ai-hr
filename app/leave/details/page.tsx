@@ -8,14 +8,14 @@ import { Field } from '@/components/monolith';
 import { MONO_LABEL, MONO_NUM } from '@/components/monolith/classes';
 import { InquiryNote } from '@/components/leave/inquiry-note';
 import { EntitlementBreakdown } from '@/components/leave/EntitlementBreakdown';
-import { LeaveDetailsDrawer, LeaveYearAndDate, ViewDetailsLink, leaveDetailsButtonId } from '@/components/leave/leave-details-client';
+import { LeaveDetailsDrawer, LeaveYearAndDate, ViewDetailsLink } from '@/components/leave/leave-details-client';
 import { dayPluralCategory, formatDays, formatSignedDays } from '@/lib/day-format';
 import {
   ENTITLEMENT_STATUS_LABEL_KEY,
   ENTITLEMENT_STATUS_TIP_KEY,
   entitlementStatusNeedsNotice,
 } from '@/lib/entitlement-status';
-import { spacedDate, spacedRange } from '@/lib/leave-details';
+import { leaveDetailsButtonId, spacedDate, spacedRange } from '@/lib/leave-details';
 import { isPoolBorrower, otherContributors, poolBadges, pooledEntitlementCaption } from '@/lib/shared-leave-balance';
 import { cn } from '@/lib/utils';
 import type { SelfBalanceRow } from '../employee-balances/rows';

@@ -11,6 +11,7 @@ import { Field } from '@/components/monolith';
 import { MONO_UNDERLINE_FIELD } from '@/components/monolith/classes';
 import { Input } from '@/components/ui';
 import { Drawer } from '@/components/ui/drawer';
+import { leaveDetailsButtonId } from '@/lib/leave-details';
 import { cn } from '@/lib/utils';
 import { useAddressDrawer } from './address-drawer';
 
@@ -58,8 +59,6 @@ export function LeaveYearAndDate({ asOf, today, years, yearLabel, currentLabel, 
     </>
   );
 }
-
-export const leaveDetailsButtonId = (leaveTypeId: string) => `leave-details-view-${leaveTypeId}`;
 
 /** Dimmed, never resized, while the panel is on its way. */
 function LinkText({ children }: { children: ReactNode }) {

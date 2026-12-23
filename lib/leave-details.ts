@@ -125,6 +125,9 @@ export function byUsefulness(a: Sortable, b: Sortable): number {
   return order || a.accrualId.localeCompare(b.accrualId);
 }
 
+/** The id of a row's View Details button: the server draws it, and the panel gives the focus back to it. */
+export const leaveDetailsButtonId = (leaveTypeId: string) => `leave-details-view-${leaveTypeId}`;
+
 // ── The list lengths ─────────────────────────────────────────────────────────────────────────────────────
 
 /** Records a list shows at first, and how many more each "Show more" adds. */

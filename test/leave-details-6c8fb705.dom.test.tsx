@@ -17,7 +17,8 @@ vi.mock('next/link', () => ({
   useLinkStatus: () => ({ pending: link.pending }),
 }));
 
-import { LeaveDetailsDrawer, LeaveYearAndDate, ShowMoreLink, ViewDetailsLink, leaveDetailsButtonId } from '../components/leave/leave-details-client';
+import { LeaveDetailsDrawer, LeaveYearAndDate, ShowMoreLink, ViewDetailsLink } from '../components/leave/leave-details-client';
+import { leaveDetailsButtonId } from '../lib/leave-details';
 
 const intl = ({ children }: { children: ReactNode }) => <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">{children}</NextIntlClientProvider>;
 const render = (ui: ReactNode) => rtlRender(<>{ui}</>, { wrapper: intl });
