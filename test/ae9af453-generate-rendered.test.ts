@@ -1,0 +1,526 @@
+/**
+ * Board ae9af453: Generate Entitlement RENDERED in a real browser against the real page (Turbopack preview, test database,
+ * fictional company). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
+ *
+ * MEASURED HERE, NOT JUDGED:
+ *  - Enter in any box of the four steps starts nothing, and the button on step 4 starts one run with what the form holds;
+ *  - the form holds still: every box, button and heading is where it was before HR chose, searched, picked, pasted or turned a
+ *    page, at desktop and phone width, in every frame drawn on the way;
+ *  - View Results is two thirds of a desktop window and all of a tablet's or a phone's; the page behind it does not move, in
+ *    every theme, light and dark; Escape closes it and gives the focus back; the four steps keep what HR entered;
+ *  - the figures on the screen are the ones the service's own rehearsal returns;
+ *  - the 14 columns scroll sideways while the leave type and the employee stay in view;
+ *  - in all six languages every step draws, with no missing words, nothing wider than the window and no words out of their box.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { eq } from 'drizzle-orm';
+import { chromium, type Browser, type Locator, type Page } from 'playwright';
+import { afterAll, expect, it } from 'vitest';
+import { hireEmployee } from '../core/org';
+import { previewLeaveGeneration, runLeaveGeneration } from '../core/leave-generation';
+import * as s from '../db/schema';
+import { LOCALE_COOKIE, locales } from '../i18n/config';
+import { formatDmyTime } from '../lib/date-display';
+import { GENERATE_HREF, GENERATION_RUN_PARAM, generationFigures } from '../lib/leave-generation-results';
+import { UI_THEME_COOKIE, UI_THEMES } from '../lib/ui-theme';
+import en from '../messages/en.json';
+import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, seedEntitlement } from './harness';
+import { OwnedVisualPreview } from './helpers/owned-visual-preview';
+
+const G = en.admin.leaveGenerate;
+const L = en.admin.leave;
+const PICKER = en.components.employeePicker;
+const PAGED = en.components.pagedSearch;
+let preview: OwnedVisualPreview | undefined;
+let browser: Browser | undefined;
+afterAll(async () => {
+  const results = await Promise.allSettled([browser?.close(), preview?.close()]);
+  await closeAll();
+  const failures = results.flatMap((r) => (r.status === 'rejected' ? [r.reason] : []));
+  if (failures.length) throw new AggregateError(failures, 'ae9af453 rendered cleanup failed');
+}, 30_000);
+
+type Watch = { root: string; within: boolean; leaveOut: string };
+type Rects = Record<string, [number, number, number, number]>;
+type Watched = Window & { __rects: (w: Watch) => Rects; __watch?: { base: Rects; worst: Record<string, number>; on: boolean } };
+
+/**
+ * Installed in every page. `__rects` is where everything HR can see or press is, each ELEMENT under a name of its own, so a
+ * list that opens over the form adds names and changes none. Measured in the window, or (`within`) from the corner of the
+ * root, for a form the window may scroll. The count of selected employees is left out: its own words are what changed.
+ */
+function installRects() {
+  const names = new WeakMap<Element, string>();
+  let n = 0;
+  (window as unknown as Watched).__rects = ({ root, within, leaveOut }) => {
+    const out: Record<string, [number, number, number, number]> = {};
+    const from = within ? document.querySelector(root)?.getBoundingClientRect() : undefined;
+    for (const el of document.querySelectorAll<HTMLElement>(`${root} :is([data-testid], [data-step], input, select, textarea, button, summary, nav, ul, th, legend, label, h1, h2, h3)`)) {
+      const r = el.getBoundingClientRect();
+      if ((r.width === 0 && r.height === 0) || el.matches('[data-testid="employee-picker-count"], [data-testid="generate-records-range"]') || (leaveOut && el.closest(leaveOut))) continue;
+      if (!names.has(el)) names.set(el, `${el.tagName.toLowerCase()} ${el.dataset.testid ?? el.getAttribute('name') ?? el.getAttribute('aria-label') ?? (el.textContent ?? '').trim().slice(0, 40)} #${++n}`);
+      out[names.get(el)!] = [r.left - (from?.left ?? 0), r.top - (from?.top ?? 0), r.width, r.height];
+    }
+    return out;
+  };
+}
+/** Two drawn frames and the end of every animation that ends. */
+async function atRest(page: Page) {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+}
+async function positions(page: Page, watch: Watch): Promise<Rects> {
+  await atRest(page);
+  return page.evaluate((w) => (window as unknown as Watched).__rects(w), watch);
+}
+/** What is still there and moved or changed size by more than half a pixel. */
+const moved = (before: Rects, after: Rects): string[] =>
+  Object.entries(before).flatMap(([key, a]) => {
+    const b = after[key];
+    return b && a.some((v, i) => Math.abs(v - b[i]) > 0.5) ? [`${key} ${a.map(Math.round).join(',')} -> ${b.map(Math.round).join(',')}`] : [];
+  });
+/** Runs one thing HR does and returns what moved: at the end, and in ANY frame drawn while it ran (a jump that comes back). */
+async function movement(page: Page, act: () => Promise<unknown>, watch: Watch): Promise<string[]> {
+  const before = await positions(page, watch);
+  expect(Object.keys(before).length, `something to watch in ${watch.root}`).toBeGreaterThan(2);
+  await page.evaluate((w) => {
+    const win = window as unknown as Watched;
+    const seen = (win.__watch = { base: win.__rects(w), worst: {} as Record<string, number>, on: true });
+    const frame = () => {
+      if (!seen.on) return;
+      const now = win.__rects(w);
+      for (const [key, a] of Object.entries(seen.base)) {
+        const b = now[key];
+        const by = b ? Math.max(...a.map((v, i) => Math.abs(v - b[i]))) : 0;
+        if (by > 0.5) seen.worst[key] = Math.max(seen.worst[key] ?? 0, by);
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }, watch);
+  await act();
+  const after = await positions(page, watch);
+  expect(Object.keys(before).filter((k) => k in after).length, `something stayed in ${watch.root}`).toBeGreaterThan(2);
+  const during = await page.evaluate(() => {
+    const seen = (window as unknown as Watched).__watch!;
+    seen.on = false;
+    return seen.worst;
+  });
+  const end = moved(before, after);
+  return [...end, ...Object.entries(during).filter(([key]) => !end.some((m) => m.startsWith(`${key} `))).map(([key, by]) => `${key} by ${by.toFixed(1)} and back`)];
+}
+/** Words that come out of the box they are in: headings, cells and buttons of the page on screen. */
+const outOfTheirBox = (page: Page, root: string) =>
+  page.evaluate((at) => [...document.querySelectorAll<HTMLElement>(`${at} :is(h2, h3, th, td, button, summary, dt, dd, label)`)]
+    .filter((el) => el.clientWidth > 1 && !el.closest('.sr-only') && getComputedStyle(el).overflowX === 'visible' && el.scrollWidth - el.clientWidth > 1)
+    .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 50)}" by ${el.scrollWidth - el.clientWidth}`), root);
+
+const FORM: Watch = { root: '[data-testid="generate-form"]', within: true, leaveOut: '' };
+/** The rows of a list are the answer and may change; everything around them may not. */
+const LISTS: Watch = { ...FORM, leaveOut: 'li, tbody' };
+const STEPS: Watch = { root: '[data-testid="step-progress"]', within: true, leaveOut: '' };
+/** The choice of method changes what is under it, and never where it is itself. */
+const METHOD: Watch = { ...FORM, leaveOut: 'fieldset, input[type="search"], [data-testid="generate-employee-count"], [data-testid="generate-matched"], [data-testid="generate-footer"]' };
+/** Another result card has another number of rows, so only what is above them must stay. */
+const ABOVE_ROWS: Watch = { ...FORM, leaveOut: '[data-testid="generate-results"], [data-testid="generate-decided-by"], [data-testid="generate-footer"]' };
+/** The whole page, in the window. */
+const PAGE: Watch = { root: 'main', within: false, leaveOut: 'tbody' };
+const DRAWER: Watch = { root: '[role="dialog"]', within: true, leaveOut: 'tbody' };
+
+it('the four steps, the records and View Results, holding still on a desktop, a tablet and a phone', async ({ signal }) => {
+  const database = new URL(process.env.TEST_DATABASE_URL!);
+  expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
+  expect(database.pathname).toMatch(/test/);
+  const evidence = resolve(process.env.AIHR_FOCUSED_EVIDENCE_DIR ?? '/tmp/aihr-ae9af453-evidence');
+  mkdirSync(evidence, { recursive: true });
+  await migrateTestDb();
+  await resetDb();
+  const b = await seedBase();
+  const ctx = await entitledCtx(b);
+  const [second] = await owner.db.insert(s.company).values({ tenantId: b.tenantId, legalName: 'Fictional Services Sdn Bhd' }).returning({ id: s.company.id });
+  const [secondDept] = await owner.db.insert(s.department).values({ tenantId: b.tenantId, companyId: second.id, name: 'Fictional Services' }).returning({ id: s.department.id });
+  const people: { employmentId: string; personId: string }[] = [];
+  for (let i = 1; i <= 30; i++) {
+    const inSecond = i > 27;
+    people.push(await hireEmployee(ctx, {
+      person: { fullName: `Fictional Person ${String(i).padStart(2, '0')}`, primaryEmail: `person${i}@fixture.invalid` },
+      companyId: inSecond ? second.id : b.companyId, departmentId: inSecond ? secondDept.id : b.deptA, positionId: inSecond ? undefined : b.positionId,
+      employmentType: 'full_time', hiredOn: '2024-01-01',
+    }));
+  }
+  await owner.db.update(s.appUser).set({ personId: people[0].personId, onboardedAt: new Date() }).where(eq(s.appUser.id, b.adminUserId));
+  const NAMES = ['Fictional Annual Leave', 'Fictional Study Leave', 'Fictional Compassionate Leave', 'Fictional Hospitalisation Leave', 'Fictional Marriage Leave'];
+  const types = (await owner.db.insert(s.leaveType).values(NAMES.map((name, i) => ({ tenantId: b.tenantId, code: `FICT${i}`, name, paid: true }))).returning({ id: s.leaveType.id })).map((r) => r.id);
+  const [annual, study] = types;
+  // Only the first company has this table, so the three of the second company are not granted; five hold it already.
+  await seedEntitlement(ctx, { leaveTypeId: annual, annualDays: 12, companyId: b.companyId, validFrom: '2020-01-01' });
+  const YEAR = new Date().getUTCFullYear();
+  await runLeaveGeneration(ctx, { year: YEAR, leaveTypeIds: [annual], targetMode: 'individual', employmentIds: people.slice(0, 5).map((p) => p.employmentId) });
+  // 23 runs in all: three pages. The second one names 26 employees it did not grant.
+  const made = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+  await owner.db.insert(s.leaveGenerationRun).values(Array.from({ length: 21 }, (_, i) => ({
+    tenantId: b.tenantId, actorUserId: i % 3 ? b.adminUserId : null, leaveYear: YEAR - (i % 2), leaveTypeIds: i % 4 ? types.slice(0, i % 4) : [], targetMode: i % 2 ? 'criteria' : 'individual',
+    employeesSelected: 1000 + i, employeesPassed: 900 + i, employeesFailed: 60, granted: 12_345 + i, forfeits: i, createdAt: made(30 + i * 31),
+  })));
+  const [target] = await owner.db.insert(s.leaveGenerationRun)
+    .values({ tenantId: b.tenantId, actorUserId: b.adminUserId, leaveYear: YEAR, leaveTypeIds: types, targetMode: 'criteria', employeesSelected: 30, employeesPassed: 2, employeesFailed: 26, granted: 2, createdAt: made(2) })
+    .returning();
+  await owner.db.insert(s.leaveGenerationRunItem).values(people.slice(4).flatMap((p) => [annual, study].map((leaveTypeId) => ({
+    tenantId: b.tenantId, runId: target.id, employmentId: p.employmentId, leaveTypeId, outcome: leaveTypeId === annual ? 'not_eligible' : 'no_entitlement' }))));
+  const codes = (await owner.db.select({ id: s.employment.id, code: s.employment.employeeCode }).from(s.employment))
+    .filter((e) => people.slice(1, 3).some((p) => p.employmentId === e.id)).map((e) => e.code!);
+  expect(codes).toHaveLength(2);
+  /** What the service itself says of one leave type for everybody. */
+  const expected = generationFigures((await previewLeaveGeneration(ctx, { year: YEAR, leaveTypeIds: [annual], targetMode: 'criteria', criteria: {} })).employees);
+  expect(expected).toMatchObject({ matched: 30, granted: 22, alreadyGranted: 5, notGranted: 3, notIncluded: 0 });
+  const jobs = () => owner.db.select({ kind: s.bulkJob.kind, input: s.bulkJob.input }).from(s.bulkJob);
+  const runs = async () => (await owner.db.select({ id: s.leaveGenerationRun.id }).from(s.leaveGenerationRun)).length;
+  expect(await runs()).toBe(23);
+
+  const checks: Record<string, number> = {};
+  const spills: Record<string, string[]> = {};
+  const movements: Record<string, string[]> = {};
+  const browserErrors: string[] = [];
+  const origin = 'http://127.0.0.1:3196';
+  preview = new OwnedVisualPreview(origin, join(evidence, 'ae9af453-preview.log'), signal, evidence);
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  await preview.start();
+  const session = async (width: number, height: number) => {
+    const context = await browser!.newContext({ viewport: { width, height } });
+    const cookie = (name: string, value: string) => context.addCookies([{ name, value, url: origin }]);
+    await cookie('dev_user', b.adminUserId);
+    await cookie(LOCALE_COOKIE, 'en');
+    await context.addInitScript(installRects);
+    const page = await context.newPage();
+    page.setDefaultTimeout(60_000);
+    page.on('console', (m) => { if (m.type() === 'error') browserErrors.push(m.text().slice(0, 8000)); });
+    page.on('pageerror', (e) => browserErrors.push(String(e).slice(0, 400)));
+    return { context, cookie, page };
+  };
+  const shot = async (page: Page, name: string, fullPage = false) => {
+    await atRest(page);
+    await page.screenshot({ path: join(evidence, `ae9af453-${name}.png`), fullPage, caret: 'initial' });
+  };
+  const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const drawerOf = (page: Page) => page.getByRole('dialog');
+  const centre = (el: Locator) => el.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  const focused = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
+  /** The rehearsal has answered what the form holds. */
+  const answered = async (page: Page) => {
+    await page.waitForFunction(() => document.querySelector('[data-testid="generate-form"]')?.getAttribute('aria-busy') === 'false');
+  };
+  const open = async (page: Page, path = GENERATE_HREF) => {
+    expect((await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status(), path).toBe(200);
+    // Every island is running before anything is pressed.
+    await page.waitForLoadState('networkidle');
+    expect(await page.locator('main').innerText(), path).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|\[\[/);
+  };
+  const step = (page: Page, key: string) => page.locator(`[data-step="${key}"]`);
+  const goTo = async (page: Page, key: string) => {
+    await step(page, key).locator('button').click();
+    await page.locator(`[data-step="${key}"][data-state="current"]`).waitFor();
+  };
+  const sectionOf = (page: Page, key: string) => page.locator(`section[data-generate-step="${key}"]`);
+  /** Opens one list of choices, ticks, and closes it again. */
+  const tick = async (page: Page, trigger: Locator, field: Locator, ...names: string[]) => {
+    await trigger.click();
+    for (const name of names) await field.getByRole('checkbox', { name, exact: true }).click();
+    await page.keyboard.press('Escape');
+  };
+  const typeField = (page: Page) => sectionOf(page, 'types').getByRole('button', { name: G.types.label, exact: true });
+  const company = (page: Page) => page.locator('[data-criteria-field="companyIds"]');
+  const matched = async (page: Page, n: number) => {
+    await expect.poll(() => page.getByTestId('generate-employee-count').locator('[data-figure="matched"]').innerText(), { timeout: 60_000 }).toBe(String(n));
+    await answered(page);
+  };
+  const countIn = (page: Page, figure: string) => page.getByTestId('generate-employee-count').locator(`[data-figure="${figure}"]`).innerText();
+
+  // ── The four steps, start to finish, at two widths ───────────────────────────────────────────────────────────────────
+  for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 844]] as const) {
+    const { context, page } = await session(width, height);
+    const still = async (label: string, act: () => Promise<unknown>, watch = FORM) => { movements[`${device}: ${label}`] = await movement(page, act, watch); };
+    const footer = page.getByTestId('generate-footer');
+    const next = footer.getByRole('button', { name: L.adjustmentsNext, exact: true });
+    await open(page);
+    await answered(page);
+    await shot(page, `01-step1-${device}`, true);
+
+    const typesStep = sectionOf(page, 'types');
+    await still('another leave year', async () => { await typesStep.locator('select[name="year"]').selectOption(String(YEAR + 1)); await answered(page); });
+    await still('back to this year', async () => { await typesStep.locator('select[name="year"]').selectOption(String(YEAR)); await answered(page); });
+    await still('choose five leave types', async () => { await tick(page, typeField(page), typesStep, ...NAMES); await answered(page); }, LISTS);
+    await shot(page, `02-step1-chosen-${device}`, true);
+    await still('remove one by its tag', () => typesStep.getByRole('button', { name: L.chipRemoveAria.replace('{name}', NAMES[4]), exact: true }).click(), LISTS);
+    await still('clear them', async () => { await typesStep.getByRole('button', { name: L.generateClearPicked, exact: true }).click(); await answered(page); }, LISTS);
+    await still('choose one', async () => { await tick(page, typeField(page), typesStep, NAMES[0]); await answered(page); }, LISTS);
+    await still('next, to step 2', async () => { await next.click(); await page.locator('[data-step="employees"][data-state="current"]').waitFor(); }, STEPS);
+
+    // Step 2: everyone, until a filter says otherwise.
+    await matched(page, 30);
+    expect(await page.getByTestId('criteria-everyone').isVisible(), 'the warning').toBe(true);
+    expect([await countIn(page, 'granted'), await countIn(page, 'already'), await countIn(page, 'review')], 'the figures add up to everyone matched')
+      .toEqual([expected.granted, expected.alreadyGranted, expected.toReview].map(String));
+    await shot(page, `03-step2-everyone-${device}`, true);
+    await still('choose a company', async () => {
+      await tick(page, company(page).locator('button').first(), company(page), 'Fictional Services Sdn Bhd');
+      await matched(page, 3);
+    }, LISTS);
+    expect(await page.getByTestId('criteria-everyone').isVisible(), 'no warning while a filter is in use').toBe(false);
+    await shot(page, `04-step2-company-${device}`, true);
+    await still('remove the filter by its tag', async () => {
+      await sectionOf(page, 'employees').getByRole('list', { name: en.components.criteriaFilter.tagsLabel }).getByRole('button').first().click();
+      await matched(page, 30);
+    }, LISTS);
+    expect(await page.getByTestId('criteria-everyone').isVisible(), 'the warning is back with the last filter gone').toBe(true);
+    const list = page.getByTestId('generate-matched');
+    await still('search the matched employees', async () => { await list.getByRole('searchbox').fill('Person 2'); await list.getByText(/1 to 10 of 10/).waitFor(); }, LISTS);
+    await still('and clear it', async () => { await list.getByRole('searchbox').fill(''); await list.getByText(/1 to 25 of 30/).waitFor(); }, LISTS);
+    await still('the next page of them', async () => { await list.getByRole('button', { name: PAGED.next, exact: true }).click(); await list.getByText(/26 to 30 of 30/).waitFor(); }, LISTS);
+
+    // One by one, and a pasted list with a mistake in it. The filter survives the way there and back.
+    await tick(page, company(page).locator('button').first(), company(page), 'Acme Sdn Bhd');
+    await matched(page, 27);
+    const method = (name: string) => page.getByRole('radiogroup', { name: L.adjustmentsSelectionMethod }).getByText(name, { exact: true });
+    await still('pick individually', async () => { await method(L.adjustmentsByIndividual).click(); await answered(page); }, METHOD);
+    const picker = page.getByTestId('employee-picker');
+    const choices = picker.getByRole('list', { name: PICKER.chooseTitle });
+    await choices.getByRole('checkbox').first().waitFor();
+    expect(await next.isDisabled(), 'nobody is chosen yet').toBe(true);
+    await shot(page, `05-step2-pick-${device}`, true);
+    await still('tick a person', async () => { await choices.getByRole('checkbox').first().click(); await matched(page, 1); }, LISTS);
+    await still('search for a person', async () => {
+      await picker.getByRole('searchbox', { name: PICKER.search, exact: true }).fill('Person 29');
+      await expect.poll(() => choices.getByRole('checkbox').count(), { timeout: 30_000 }).toBe(1);
+    }, LISTS);
+    await still('and tick them', async () => { await choices.getByRole('checkbox').first().click(); await matched(page, 2); }, LISTS);
+    await still('paste three, one wrong', async () => {
+      await picker.locator('textarea').fill(`${codes.join(', ')}, NOBODY-1`);
+      await picker.getByText(PICKER.pasteUnmatched.replace('{list}', 'NOBODY-1')).waitFor();
+      await matched(page, 4);
+    }, LISTS);
+    await shot(page, `06-step2-picked-${device}`, true);
+    await still('back to the filters', async () => { await method(L.adjustmentsByCriteria).click(); await matched(page, 27); }, METHOD);
+    await tick(page, company(page).locator('button').first(), company(page), 'Acme Sdn Bhd');
+    await matched(page, 30);
+    await still('next, to step 3', async () => { await next.click(); await page.locator('[data-step="validate"][data-state="current"]').waitFor(); }, STEPS);
+
+    // Step 3: the cards, one line for each employee, and an employee's calculation under the line.
+    const cards = page.getByTestId('generate-cards');
+    const results = page.getByTestId('generate-results').last();
+    const rows = results.locator('tr[data-employee]');
+    expect(await Promise.all(['all', 'granted', 'not_granted', 'not_included'].map((k) => cards.locator(`[data-figure="${k}"]`).innerText())), 'the four cards')
+      .toEqual([expected.matched, expected.granted + expected.alreadyGranted, expected.notGranted, expected.notIncluded].map(String));
+    expect(await rows.count()).toBe(25);
+    await shot(page, `07-step3-${device}`, true);
+    await still('the not granted card', async () => { await cards.locator('[data-filter="not_granted"]').click(); await expect.poll(() => rows.count()).toBe(3); }, ABOVE_ROWS);
+    await shot(page, `08-step3-not-granted-${device}`, true);
+    await still('and all of them again', async () => { await cards.locator('[data-filter="all"]').click(); await expect.poll(() => rows.count()).toBe(25); }, ABOVE_ROWS);
+    await still('search the results', async () => { await results.getByRole('searchbox').fill('Person 10'); await expect.poll(() => rows.count()).toBe(1); }, LISTS);
+    await still('and clear it', async () => { await results.getByRole('searchbox').fill(''); await expect.poll(() => rows.count()).toBe(25); }, LISTS);
+    await still('the next page of results', async () => { await results.getByRole('button', { name: PAGED.next, exact: true }).click(); await results.getByText(/26 to 30 of 30/).waitFor(); }, LISTS);
+    expect(await rows.count()).toBe(5);
+    const last = rows.last();
+    const name = (await last.locator('td').first().locator('span').first().innerText()).trim();
+    await last.getByRole('button', { name: G.results.showDetailsOf.replace('{name}', name), exact: true }).click();
+    const details = results.locator('tr[data-details]');
+    await details.waitFor();
+    await centre(details);
+    const scrolled = await details.evaluate((row) => {
+      const box = row.querySelector<HTMLElement>('div[tabindex="0"]')!;
+      const type = box.querySelector<HTMLElement>('tbody th')!;
+      const who = row.querySelector<HTMLElement>('p span')!;
+      const at = () => ({ type: Math.round(type.getBoundingClientRect().left), who: Math.round(who.getBoundingClientRect().left) });
+      const before = at();
+      const room = box.scrollWidth - box.clientWidth;
+      box.scrollLeft = room;
+      const lastCell = box.querySelector<HTMLElement>('tbody td:last-child')!.getBoundingClientRect();
+      const frame = box.getBoundingClientRect();
+      return { columns: box.querySelectorAll('thead th').length, room, before, after: at(), lastInView: lastCell.right <= frame.right + 1, frameInWindow: frame.left >= 0 && frame.right <= window.innerWidth, who: who.textContent };
+    });
+    expect(scrolled.columns, 'the fourteen columns').toBe(14);
+    expect(scrolled.room, 'more than fits, so it scrolls').toBeGreaterThan(0);
+    expect(scrolled.after, 'the leave type and the employee stay in view').toEqual(scrolled.before);
+    expect(scrolled).toMatchObject({ lastInView: true, frameInWindow: true });
+    expect(scrolled.who).toContain(name);
+    await shot(page, `09-step3-details-${device}`);
+    checks[`sideways ${device} step 3`] = await sideways(page);
+    await still('next, to step 4', async () => { await next.click(); await page.locator('[data-step="process"][data-state="current"]').waitFor(); }, STEPS);
+
+    // Step 4: the summary, and "Show them".
+    await expect.poll(() => footer.getByRole('button', { name: L.generateButton, exact: true }).isEnabled()).toBe(true);
+    await shot(page, `10-step4-${device}`, true);
+    await page.getByTestId('generate-process-not-granted').getByRole('button', { name: G.confirm.showThem, exact: true }).click();
+    await expect.poll(() => rows.count()).toBe(3);
+    expect(await focused(page), 'the reader is brought to the results').toBe(L.generateResultsTitle);
+    await shot(page, `11-show-them-${device}`);
+
+    // Enter in every box, in a real browser. Nothing is started and nobody is sent anywhere.
+    const address = page.url();
+    const enterIn = async (field: Locator, typed?: string) => {
+      if (typed !== undefined) await field.fill(typed);
+      else await field.focus();
+      await page.keyboard.press('Enter');
+    };
+    await enterIn(results.getByRole('searchbox'), 'Person');
+    await goTo(page, 'types');
+    await enterIn(typesStep.locator('select[name="year"]'));
+    await page.keyboard.press('Escape');
+    await typeField(page).click();
+    await enterIn(typesStep.getByRole('textbox').or(typesStep.getByRole('searchbox')).first(), 'Study');
+    await page.keyboard.press('Escape');
+    await goTo(page, 'employees');
+    const criteria = page.getByTestId('criteria-filter');
+    await enterIn(list.getByRole('searchbox'), 'Person');
+    await enterIn(page.getByRole('searchbox', { name: en.components.criteriaFilter.find }), 'date');
+    for (const box of await criteria.locator('input[type="date"]:visible, input[type="number"]:visible').all()) await enterIn(box);
+    await page.getByRole('searchbox', { name: en.components.criteriaFilter.find }).fill('');
+    await method(L.adjustmentsByIndividual).click();
+    await enterIn(picker.getByRole('searchbox', { name: PICKER.search, exact: true }), 'Person');
+    await enterIn(picker.getByRole('searchbox', { name: PICKER.searchSelected, exact: true }), 'Person');
+    await answered(page);
+    expect(page.url(), `${device}: Enter goes nowhere`).toBe(address);
+    expect(await jobs(), `${device}: Enter starts no run`).toEqual([]);
+    expect(await runs()).toBe(23);
+    await context.close();
+  }
+
+  // ── The records and View Results, at three widths ────────────────────────────────────────────────────────────────────
+  const targetTitle = `${L.generateRunsHeading.replace('{year}', String(YEAR))} · ${formatDmyTime(target.createdAt.toISOString())}`;
+  const viewButton = (page: Page) => page.locator(`tr[data-run="${target.id}"]`).getByRole('button', { name: `${L.generateRunsViewResults}: ${targetTitle}`, exact: true });
+  const loaded = (page: Page) => drawerOf(page).locator('tr[data-employee]').first().waitFor();
+  for (const [device, width, height] of [['desktop', 1440, 900], ['tablet', 820, 1180], ['phone', 390, 844]] as const) {
+    const { context, page } = await session(width, height);
+    const still = async (label: string, act: () => Promise<unknown>, watch = PAGE) => { movements[`${device} records: ${label}`] = await movement(page, act, watch); };
+    await open(page);
+    // Something entered in step 1, to be kept whatever is done below.
+    await sectionOf(page, 'types').locator('select[name="year"]').selectOption(String(YEAR + 1));
+    await tick(page, typeField(page), sectionOf(page, 'types'), NAMES[1]);
+    await answered(page);
+    const records = page.getByTestId('generate-records');
+    await centre(records.locator('nav'));
+    const range = page.getByTestId('generate-records-range');
+    for (const [direction, says] of [['next', '11–20 of 23'], ['next', '21–23 of 23'], ['previous', '11–20 of 23'], ['previous', '1–10 of 23']] as const) {
+      await still(`${direction}, to ${says}`, async () => {
+        await records.getByRole('link', { name: en.pagination[direction], exact: true }).click();
+        await expect.poll(() => range.innerText(), { timeout: 60_000 }).toBe(says);
+      });
+    }
+    const button = viewButton(page);
+    await centre(button);
+    await still('open View Results with the keyboard', async () => { await button.focus(); await page.keyboard.press('Enter'); await loaded(page); });
+    const panel = (await drawerOf(page).boundingBox())!;
+    expect([panel.x, panel.y, panel.width, panel.height].map(Math.round), `${device}: the panel`).toEqual(width >= 1024 ? [width / 3, 0, (width * 2) / 3, height] : [0, 0, width, height]);
+    expect(new URL(page.url()).searchParams.get(GENERATION_RUN_PARAM)).toBe(target.id);
+    expect(await drawerOf(page).locator('tr[data-employee]').count()).toBe(20);
+    await shot(page, `20-view-results-${device}`);
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))), 'the keyboard stays in the panel').toBe(true);
+    }
+    const panelRows = drawerOf(page).locator('tr[data-employee]');
+    await still('search its employees', async () => { await drawerOf(page).getByRole('searchbox').fill('Person 07'); await expect.poll(() => panelRows.count()).toBe(1); }, DRAWER);
+    await still('and clear it', async () => { await drawerOf(page).getByRole('searchbox').fill(''); await expect.poll(() => panelRows.count()).toBe(20); }, DRAWER);
+    await still('the next page of them', async () => { await drawerOf(page).getByRole('button', { name: PAGED.next, exact: true }).click(); await expect.poll(() => panelRows.count()).toBe(6); }, DRAWER);
+    await still('close it with Escape', async () => { await page.keyboard.press('Escape'); await drawerOf(page).waitFor({ state: 'detached' }); });
+    expect(await focused(page), `${device}: the focus`).toBe(`${L.generateRunsViewResults}: ${targetTitle}`);
+    expect(new URL(page.url()).search).not.toContain(GENERATION_RUN_PARAM);
+    // The four steps are where HR left them.
+    expect(await page.locator('select[name="year"]').inputValue()).toBe(String(YEAR + 1));
+    expect(await page.locator('input[name="leaveTypeIds"]').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual([study]);
+    checks[`sideways ${device} records`] = await sideways(page);
+    await context.close();
+  }
+
+  // ── Every theme, light and dark ──────────────────────────────────────────────────────────────────────────────────────
+  {
+    const { context, cookie, page } = await session(1440, 900);
+    for (const theme of UI_THEMES) {
+      await cookie(UI_THEME_COOKIE, theme);
+      await open(page);
+      for (const dark of [false, true]) {
+        const where = `${theme}-${dark ? 'dark' : 'light'}`;
+        await page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark);
+        for (const key of ['types', 'employees', 'validate', 'process']) {
+          await goTo(page, key);
+          await answered(page);
+          await shot(page, `30-${where}-${key}`, true);
+          spills[`${where} ${key}`] = await outOfTheirBox(page, 'main');
+        }
+        // Every button of a run is in view without scrolling the table sideways.
+        const table = page.getByTestId('generate-records').locator('table');
+        checks[`records at 1440 px, ${where}`] = await table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);
+        const button = viewButton(page);
+        await centre(button);
+        movements[`${where}: open View Results`] = await movement(page, async () => { await button.click(); await loaded(page); }, PAGE);
+        await shot(page, `31-${where}-view-results`);
+        movements[`${where}: close it`] = await movement(page, async () => { await page.keyboard.press('Escape'); await drawerOf(page).waitFor({ state: 'detached' }); }, PAGE);
+      }
+    }
+    await context.close();
+  }
+
+  // ── Every language, at desktop and phone width ───────────────────────────────────────────────────────────────────────
+  for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 844]] as const) {
+    const { context, cookie, page } = await session(width, height);
+    for (const locale of locales) {
+      await cookie(LOCALE_COOKIE, locale);
+      const words = (JSON.parse(readFileSync(resolve(`messages/${locale}.json`), 'utf8')) as typeof en).admin.leaveGenerate;
+      await open(page);
+      for (const [key, title] of [['types', words.types.title], ['employees', words.who.title], ['validate', words.check.title], ['process', words.confirm.title]] as const) {
+        await goTo(page, key);
+        await answered(page);
+        expect(await page.getByTestId('generate-form').locator('h2').innerText(), `${locale} ${key}`).toBe(title);
+        expect(await page.locator('main').innerText(), `${locale} ${key}`).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
+        checks[`sideways ${device} ${locale} ${key}`] = await sideways(page);
+        spills[`${device} ${locale} ${key}`] = await outOfTheirBox(page, 'main');
+        await shot(page, `40-${device}-${locale}-${key}`, true);
+      }
+      await open(page, `${GENERATE_HREF}?${GENERATION_RUN_PARAM}=${target.id}`);
+      await loaded(page);
+      expect(await drawerOf(page).innerText(), locale).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
+      spills[`${device} ${locale} View Results`] = await outOfTheirBox(page, '[role="dialog"]');
+      await shot(page, `41-${device}-${locale}-view-results`);
+    }
+    await context.close();
+  }
+
+  // ── The button on step 4 starts the run, once, with what the form holds ──────────────────────────────────────────────
+  {
+    const { context, page } = await session(1440, 900);
+    await open(page);
+    await tick(page, typeField(page), sectionOf(page, 'types'), NAMES[0]);
+    await goTo(page, 'employees');
+    await tick(page, company(page).locator('button').first(), company(page), 'Fictional Services Sdn Bhd', 'Acme Sdn Bhd');
+    await matched(page, 30);
+    await goTo(page, 'process');
+    await answered(page);
+    await page.getByTestId('generate-footer').getByRole('button', { name: L.generateButton, exact: true }).click();
+    await page.waitForURL((url) => url.searchParams.has('job'));
+    await page.waitForLoadState('networkidle');
+    await shot(page, '50-started', true);
+    const started = await jobs();
+    expect(started).toHaveLength(1);
+    expect(started[0]).toMatchObject({ kind: 'leave_generation', input: { year: YEAR, leaveTypeIds: [annual], targetMode: 'criteria' } });
+    expect([...(started[0].input as { criteria: { companyIds: string[] } }).criteria.companyIds].sort()).toEqual([b.companyId, second.id].sort());
+    await context.close();
+  }
+  await preview.stop();
+
+  const seen = <T,>(all: Record<string, T[]>) => Object.fromEntries(Object.entries(all).filter(([, found]) => found.length));
+  writeFileSync(join(evidence, 'ae9af453-rendered-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks, spills, movements, browserErrors }, null, 2));
+  console.log('AE9AF453_MOVEMENT ' + JSON.stringify(seen(movements)));
+  console.log('AE9AF453_CHECKS ' + JSON.stringify(Object.fromEntries(Object.entries(checks).filter(([, v]) => v > 0))));
+  console.log('AE9AF453_SPILLS ' + JSON.stringify(seen(spills)));
+  expect.soft(seen(movements), 'nothing moved').toEqual({});
+  expect(Object.keys(movements).length).toBeGreaterThan(80);
+  expect.soft(Object.entries(checks).filter(([, v]) => v > 0), 'nothing wider than its place').toEqual([]);
+  expect.soft(seen(spills), 'no words out of their box').toEqual({});
+  // A dialog hides the app frame behind it (aria-hidden). When that reaches the frame's status line before React has started
+  // it, the development build reports the attribute it did not draw. That is the frame's, on every page with a dialog.
+  const ofTheFrame = (m: string) => {
+    const differences = m.split('\n').filter((line) => /^[-+]\s{4,}\S/.test(line));
+    return /hydrat/.test(m) && m.includes('action-navigation-feedback') && differences.length > 0 && differences.every((line) => /aria-hidden=/.test(line));
+  };
+  expect(browserErrors.filter((m) => !m.startsWith('Failed to load resource') && !ofTheFrame(m)), 'no error in the browser').toEqual([]);
+}, 1_100_000);
