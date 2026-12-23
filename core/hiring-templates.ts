@@ -19,7 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
-import { company, hiringDefaultTemplate } from '../db/schema';
+import { company, employeeDraftHiringTemplate, hiringDefaultTemplate } from '../db/schema';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { isAdmin, isGroupAdmin } from '../lib/authz-model';
 import { pgErrorDetail, pgSqlState } from '../lib/db-error';
@@ -51,7 +51,7 @@ export const HIRING_TEMPLATES_SETTING = 'people.hiring_templates_enabled';
 export type HiringTemplateProblem =
   | 'admin_required' | 'off' | 'not_found' | 'inactive' | 'other_company'
   | 'group_admin_required' | 'name_required' | 'name_too_long' | 'name_taken'
-  | 'stale' | 'wrong_values' | 'unavailable_values' | 'too_large' | 'drafts_not_yours';
+  | 'stale' | 'wrong_values' | 'unavailable_values' | 'too_large';
 
 const SENTENCE: Record<HiringTemplateProblem, string> = {
   admin_required: 'Only an HR administrator can manage hiring default templates.',
@@ -67,7 +67,6 @@ const SENTENCE: Record<HiringTemplateProblem, string> = {
   wrong_values: 'Some fields on the template are not valid.',
   unavailable_values: 'Some choices on the template are not available.',
   too_large: 'This template holds too much information.',
-  drafts_not_yours: 'This template was used by draft employees you cannot change.',
 };
 
 /** Every refusal of this module. `issues` names fields, never their values. */
@@ -144,7 +143,7 @@ async function unusableChoicesTx(tx: Tx, ctx: SessionContext, choices: readonly 
   if (asked.length) {
     const rows = asked.map(([, c], n) => {
       const kind = kindOf(c.id);
-      return { n, kind: kind ?? 'label', category: kind ? null : HIRING_TEMPLATE_LABEL_CATEGORY[c.id as keyof typeof HIRING_TEMPLATE_LABEL_CATEGORY], company_id: c.companyId, id: kind ? c.value : null, value: kind ? null : c.value };
+      return { n, kind: kind ?? ('label' as const), category: kind ? null : HIRING_TEMPLATE_LABEL_CATEGORY[c.id as keyof typeof HIRING_TEMPLATE_LABEL_CATEGORY], company_id: c.companyId, id: kind ? c.value : null, value: kind ? null : c.value };
     });
     const parts = [...new Set(rows.map((r) => r.kind))].map((kind) => USABLE[kind]);
     const usable = new Set(Array.from(await tx.execute<{ n: number }>(sql`with wanted as materialized (
@@ -390,18 +389,14 @@ export async function setHiringTemplateActive(ctx: SessionContext, p: { id: stri
   });
 }
 
-/** Delete a template, used or not. Drafts keep their values and the template's name; their link is emptied by the
- *  database (10630, ON DELETE SET NULL), and employees were never linked. The one refusal: a draft of a company whose
- *  records this group administrator may not maintain, because emptying its link is a change to that draft (0579). */
+/** Delete a template, used or not. Its drafts are not written: their values stay, and in the row beside each (10630) the
+ *  template's name stays and the database empties the link. Employees were never linked. */
 export async function deleteHiringTemplate(ctx: SessionContext, p: { id: string }): Promise<{ name: string }> {
   assertOn(ctx);
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationTx(tx, ctx.tenantId);
     const row = await rowToChangeTx(tx, ctx, p.id);
-    await tx.delete(hiringDefaultTemplate).where(eq(hiringDefaultTemplate.id, row.id)).catch((e) => {
-      if (pgSqlState(e) === '42501') throw new HiringTemplateError('drafts_not_yours');
-      throw e;
-    });
+    await tx.delete(hiringDefaultTemplate).where(eq(hiringDefaultTemplate.id, row.id));
     await event(tx, ctx, 'deleted', row.id, { name: row.name, companyId: row.companyId });
     return { name: row.name };
   });
@@ -441,6 +436,18 @@ export async function applyHiringTemplateTx(tx: Tx, ctx: SessionContext, p: { te
   return { id: row.id, name: row.name, data: mergeHiringTemplate(withFreshRowKeys(kept.data, randomUUID), p.typed), unfilled: kept.unfilled };
 }
 
-/** Recorded with the draft, so the list can say how many employees were created with a template after the drafts are gone. */
-export const recordHiringTemplateUseTx = (tx: Tx, ctx: SessionContext, p: { templateId: string; companyId: string; draftId: string }) =>
-  event(tx, ctx, 'used', p.templateId, { companyId: p.companyId, draftId: p.draftId });
+/**
+ * Said beside the new draft (its name today and what it could not fill), and recorded, so the list can count the employees
+ * created with a template after the drafts are gone.
+ */
+export async function recordHiringTemplateUseTx(tx: Tx, ctx: SessionContext, p: { template: AppliedHiringTemplate; companyId: string; draftId: string }): Promise<void> {
+  await tx.insert(employeeDraftHiringTemplate)
+    .values({ draftId: p.draftId, tenantId: ctx.tenantId, hiringTemplateId: p.template.id, templateName: p.template.name, unfilled: p.template.unfilled })
+    .catch((e) => {
+      // The draft is this transaction's own, so it is the template that went away while this ran: gone (row security) or
+      // going (its key). The whole create rolls back, the Employee ID with it.
+      if (pgSqlState(e) === '42501' || pgSqlState(e) === '23503') throw new HiringTemplateError('not_found');
+      throw e;
+    });
+  await event(tx, ctx, 'used', p.template.id, { companyId: p.companyId, draftId: p.draftId });
+}

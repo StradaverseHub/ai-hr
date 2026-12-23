@@ -43,7 +43,10 @@ afterAll(async () => {
 /** The preview is a development server: an answer may take some seconds. */
 const soon = { timeout: 30000 };
 type Places = Record<string, [number, number, number, number]>;
-/** Where every control, label, heading and button inside `selector` is, relative to the top of the page content. */
+/**
+ * Where every control, label, heading and button inside `selector` is, relative to the top of the page content. A table that
+ * is wider than a phone scrolls sideways by itself when a button in it is pressed: the place is the one in the table.
+ */
 const places = (page: Page, selector: string): Promise<Places> =>
   page.evaluate((within) => {
     const root = document.querySelector(within)!;
@@ -56,7 +59,9 @@ const places = (page: Page, selector: string): Promise<Places> =>
       // A paragraph is named by its order: its words are allowed to change, its box is not.
       const name = el.tagName + '|' + (el.getAttribute('data-personnel-field') ?? el.getAttribute('name') ?? el.getAttribute('aria-label') ?? (el.matches('p,select,input') ? '' : (el.textContent ?? '').slice(0, 40)));
       seen[name] = (seen[name] ?? 0) + 1;
-      out[`${name}#${seen[name]}`] = [r.x - from.x, r.y - from.y, r.width, r.height].map((n) => Math.round(n)) as [number, number, number, number];
+      let scrolled = 0;
+      for (let box = el.parentElement; box && box !== root.parentElement; box = box.parentElement) scrolled += box.scrollLeft;
+      out[`${name}#${seen[name]}`] = [r.x - from.x + scrolled, r.y - from.y, r.width, r.height].map((n) => Math.round(n)) as [number, number, number, number];
     }
     return out;
   }, selector);
@@ -353,7 +358,8 @@ it('the switch, the templates, Create New Employee and the draft: the journey wo
   expect(await field('profile.personal_details.fullname').inputValue()).toBe('Fictional Popup Hire');
   await shot('draft-filled');
   const [draft] = await owner.db.select().from(s.employeeDraft).where(eq(s.employeeDraft.label, 'Fictional Popup Hire'));
-  expect(draft).toMatchObject({ hiringTemplateId: made.id, data: { profile: { gender: 'female', fullName: 'Fictional Popup Hire' }, employment: { companyId: b.companyId, departmentId: b.deptA }, payroll: { basicSalary: '2750' } } });
+  expect((await owner.db.select().from(s.employeeDraftHiringTemplate).where(eq(s.employeeDraftHiringTemplate.draftId, draft.id)))[0]).toMatchObject({ hiringTemplateId: made.id, templateName: 'Fictional rendered clerks', unfilled: [] });
+  expect(draft).toMatchObject({ data: { profile: { gender: 'female', fullName: 'Fictional Popup Hire' }, employment: { companyId: b.companyId, departmentId: b.deptA }, payroll: { basicSalary: '2750' } } });
 
   await page.close();
   await context.close();

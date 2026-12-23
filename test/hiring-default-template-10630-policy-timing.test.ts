@@ -1,14 +1,18 @@
 /**
  * ADR 0181 access-rule timing evidence for migration 10630 (db/migrations/10630_hiring_default_template.sql, board
- * 85115f2d): the rules of the new table hiring_default_template, timed with EXPLAIN (ANALYZE, BUFFERS) on the fictional
+ * 85115f2d): the rules of its two new tables, timed with EXPLAIN (ANALYZE, BUFFERS) on the fictional
  * 71-company group fixture (buildScaleFixture, test/helpers/ai-centre-scale-fixture.ts).
  *
- * THE RULES (the table is new, so there is no old text). Every one asks `tenant_id = (SELECT app.current_tenant_id())` and:
+ * THE RULES OF hiring_default_template (the table is new, so there is no old text). Every one asks `tenant_id = (SELECT app.current_tenant_id())` and:
  *  - read:   the row's company is in `(SELECT app.admin_company_ids())`, or the row is for all companies and
  *    `(SELECT app.is_admin())`;
  *  - insert, update, delete: no agent, and the row's company is in `(SELECT app.admin_company_ids())`, or the row is for all
  *    companies and `(SELECT app.is_group_admin())`.
  * No answer takes a column of the row, so each runs once per statement as an InitPlan, never once per template.
+ *
+ * THE RULES OF employee_draft_hiring_template (new as well): the line is seen where its draft is, and written for a template of
+ * the draft's company or of all. Both look up one draft, and one template, by key: the application only ever reads or writes
+ * the line of ONE draft.
  *
  * THE CONFIGURATION: 10 templates in each of the 71 companies and 40 for all companies, every one with choices to check. The
  * statements timed are the ones the services run, captured with observeStatements under each session's own identity statement
@@ -16,7 +20,8 @@
  *  1. one page of the list (listHiringTemplates);
  *  2. the create form's dropdown, every active template in scope (listHiringTemplateChoices);
  *  3. one template (getHiringTemplate);
- *  4. a save's insert and update (createHiringTemplate, updateHiringTemplate).
+ *  4. a save's insert and update (createHiringTemplate, updateHiringTemplate);
+ *  5. a draft with its line (getEmployeeDraft) and the line written by Create, among 3,000 drafts that have one.
  *
  * ACCESS CONFIGURATION, as test/entitlement-selection-10040-policy-timing.test.ts explains it: the access steps staging runs
  * are pinned before anything is timed and put back afterwards, so the numbers are those of an installation.
@@ -25,6 +30,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { client, withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
+import { createEmployeeDraftWithReservedCode, getEmployeeDraft } from '../core/employee-draft';
 import { createHiringTemplate, getHiringTemplate, HIRING_TEMPLATES_SETTING, listHiringTemplateChoices, listHiringTemplates, updateHiringTemplate } from '../core/hiring-templates';
 import { publishWorkforceCapabilities } from '../deploy/access/publish-workforce-capabilities';
 import { parseKeysetPageQuery } from '../lib/pagination';
@@ -36,6 +42,7 @@ const MIGRATION = '10630_hiring_default_template.sql';
 const TABLE = 'hiring_default_template';
 const PER_COMPANY = 10;
 const FOR_ALL = 40;
+const DRAFTS = 3000;
 /** Ceilings per statement on the CI runner, EXPLAIN ANALYZE overhead included; buffers are of the whole statement. */
 const PLAN_LIMITS = {
   list: { executionMs: 300, planningMs: 300, buffers: 20_000 },
@@ -59,7 +66,13 @@ beforeAll(async () => {
     ...Array.from({ length: FOR_ALL }, (_, i) => ({ tenantId: b.tenantId, companyId: null, name: `Fictional group template ${String(i).padStart(2, '0')}`, data })),
   ]);
   await pinAccess();
-  await owner.client.unsafe('analyze public.hiring_default_template, public.company, public.employment, public.domain_event');
+  // Drafts across every company, each filled in from a template of its company.
+  await owner.db.execute(sql`with t as (select id, company_id, name, row_number() over (order by company_id, name) - 1 as n from hiring_default_template where company_id is not null),
+    d as (insert into employee_draft (tenant_id, company_id, label, data) select ${b.tenantId}::uuid, t.company_id, 'Fictional draft ' || i, '{}'::jsonb
+      from generate_series(0, ${DRAFTS - 1}::int) i join t on t.n = i % ${fixture.companyIds.length * PER_COMPANY}::int returning id, tenant_id, company_id)
+    insert into employee_draft_hiring_template (draft_id, tenant_id, hiring_template_id, template_name)
+      select d.id, d.tenant_id, x.id, x.name from d cross join lateral (select t.id, t.name from t where t.company_id = d.company_id order by t.name limit 1) x`);
+  await owner.client.unsafe('analyze public.hiring_default_template, public.employee_draft, public.employee_draft_hiring_template, public.company, public.employment, public.domain_event');
 }, 600_000);
 afterAll(async () => {
   try { await restoreAccess(); } finally { await closeAll(); }
@@ -170,7 +183,7 @@ const personas = (): [string, SessionContext, number, string][] => [
 const firstPage = parseKeysetPageQuery({});
 
 describe(`${MIGRATION}: the rules of ${TABLE} at group scale (71 companies, 750 templates)`, () => {
-  it('the table: grants to the application only, row security on and forced, four rules, and no earlier draft with a template', async () => {
+  it('the table: grants to the application only, row security on and forced, four rules', async () => {
     const [shape] = Array.from(await owner.db.execute<Record<string, unknown>>(sql`select
       c.relrowsecurity as rls, c.relforcerowsecurity as forced,
       has_table_privilege('ai_hr_app','public.hiring_default_template','select, insert, update, delete') as granted,
@@ -216,6 +229,45 @@ describe(`${MIGRATION}: the rules of ${TABLE} at group scale (71 companies, 750 
       expectBounded(`update | ${label}`, 'write', await explainWarm(update.identity, update.statement));
       await owner.db.delete(schema.hiringDefaultTemplate).where(eq(schema.hiringDefaultTemplate.id, id));
       expectBounded(`insert | ${label}`, 'write', await explainWarm(insert.identity, insert.statement));
+    }
+  }, 300_000);
+
+  it('the line beside a draft: read with its draft and written by Create, by key among 3,000', async () => {
+    const LINE = 'employee_draft_hiring_template';
+    const [shape] = Array.from(await owner.db.execute<Record<string, unknown>>(sql`select
+      c.relrowsecurity as rls, c.relforcerowsecurity as forced,
+      has_table_privilege('ai_hr_app','public.employee_draft_hiring_template','select') and has_table_privilege('ai_hr_app','public.employee_draft_hiring_template','insert') as granted,
+      has_table_privilege('ai_hr_app','public.employee_draft_hiring_template','update, delete, truncate') or has_any_column_privilege('ai_hr_app','public.employee_draft_hiring_template','update') as "changes",
+      (select count(*)::int from information_schema.role_table_grants g where g.table_schema='public' and g.table_name='employee_draft_hiring_template' and g.grantee='PUBLIC') as public_grants,
+      (select count(*)::int from pg_policies where schemaname='public' and tablename='employee_draft_hiring_template') as policies
+      from pg_class c where c.oid='public.employee_draft_hiring_template'::regclass`));
+    expect(shape).toEqual({ rls: true, forced: true, granted: true, changes: false, public_grants: 0, policies: 2 });
+    expect(await owner.db.$count(schema.employeeDraftHiringTemplate)).toBe(DRAFTS);
+
+    const timed = (label: string, explained: Explained) => {
+      expect(explained.profile, `${label} runs as the application role under row security`).toEqual({ role: 'ai_hr_app', bypass: false, rowSecurity: 'on', jit: 'off' });
+      const all = nodes(explained.plan);
+      const buffers = (explained.plan['Shared Hit Blocks'] ?? 0) + (explained.plan['Shared Read Blocks'] ?? 0);
+      const read = all.filter((n) => ['employee_draft', LINE, TABLE].includes(n['Relation Name'] ?? '') && /Scan/.test(n['Node Type']));
+      console.log('POLICY_TIMING_10630 ' + JSON.stringify({ label, executionMs: explained.executionMs, planningMs: explained.planningMs, buffers, scans: read.map((n) => `${n['Node Type']} ${n['Relation Name']} rows ${n['Actual Rows']} loops ${n['Actual Loops']}`) }));
+      expect(read.length, `${label}: it looks the draft up`).toBeGreaterThan(0);
+      for (const n of read) expect((n['Actual Rows'] ?? 0) * (n['Actual Loops'] ?? 0), `${label}: ${n['Relation Name']} by key, never the whole table`).toBeLessThanOrEqual(2);
+      expect(explained.executionMs, `${label}: execution ms`).toBeLessThanOrEqual(PLAN_LIMITS.one.executionMs);
+      expect(explained.planningMs, `${label}: planning ms`).toBeLessThanOrEqual(PLAN_LIMITS.one.planningMs);
+      expect(buffers, `${label}: shared buffers`).toBeLessThanOrEqual(PLAN_LIMITS.one.buffers);
+    };
+    for (const [n, [label, ctx, , companyId]] of personas().entries()) {
+      const [template] = await owner.db.select({ id: schema.hiringDefaultTemplate.id, name: schema.hiringDefaultTemplate.name }).from(schema.hiringDefaultTemplate).where(eq(schema.hiringDefaultTemplate.companyId, companyId)).limit(1);
+      const made = await observeStatements(() => createEmployeeDraftWithReservedCode(ctx, { companyId, fullName: 'Fictional Timed Hire', primaryEmail: `timed.${n}@fixture.invalid`, employeeIdMode: 'manual', employeeCode: `TIMED${n}`, hiringTemplateId: template.id }));
+      const id = made.result.id;
+      const read = await observeStatements(() => getEmployeeDraft(ctx, id));
+      expect(read.result?.hiringTemplate?.name).toBe(template.name);
+      const one = statementOf(read, /left join "employee_draft_hiring_template"/i);
+      timed(`draft with its line | ${label}`, await explainWarm(one.identity, one.statement));
+      const insert = statementOf(made, /insert into "employee_draft_hiring_template"/i);
+      await owner.db.delete(schema.employeeDraftHiringTemplate).where(eq(schema.employeeDraftHiringTemplate.draftId, id));
+      timed(`line written | ${label}`, await explainWarm(insert.identity, insert.statement));
+      await owner.db.delete(schema.employeeDraft).where(eq(schema.employeeDraft.id, id));
     }
   }, 300_000);
 

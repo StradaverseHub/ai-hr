@@ -280,11 +280,11 @@ describe('the row actions', () => {
   });
   it('a refusal is said inside the box, which stays open', async () => {
     const { remove } = draw();
-    remove.mockImplementation(async () => ({ ok: false, message: T.problem.drafts_not_yours }));
+    remove.mockImplementation(async () => ({ ok: false, message: T.problem.not_found }));
     await userEvent.click(button(T.delete));
     const dialog = await screen.findByRole('alertdialog');
     await userEvent.click(within(dialog).getByRole('button', { name: T.delete }));
-    expect((await within(dialog).findByRole('alert')).textContent).toBe(T.problem.drafts_not_yours);
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(T.problem.not_found);
   });
   it('one they may only use has View alone', () => {
     draw({ editable: false });

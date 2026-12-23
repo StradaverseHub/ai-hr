@@ -11,6 +11,7 @@ import { rowActionCls, rowActionMutedCls, rowActionsCls } from '@/components/set
 import { Button } from '@/components/ui';
 import { SameSpace } from '@/components/ui/same-space';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
+import { cn } from '@/lib/utils';
 import type { HiringTemplateActionResult } from './actions';
 import { editHiringTemplateHref, viewHiringTemplateHref } from './navigation';
 
@@ -64,7 +65,7 @@ export function HiringTemplateRowActions({ template, setActive, remove }: {
   const close = () => { if (!inFlight.current) { setAsking(false); setError(null); } };
 
   return (
-    <div className={`${rowActionsCls} whitespace-nowrap sm:flex-nowrap`}>
+    <div className={cn(rowActionsCls, 'flex-nowrap whitespace-nowrap')}>
       <Link href={viewHiringTemplateHref(template.id)} aria-label={`${t('view')}: ${template.name}`} className={rowActionCls}>{t('view')}</Link>
       {template.editable && (
         <>

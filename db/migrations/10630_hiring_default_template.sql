@@ -8,23 +8,26 @@
 --   hiring_default_template          company_id NULL = for all companies. `data` holds only what the template sets, in the
 --                                    draft's own shape (lib/employee-draft-schema.ts), cleaned by lib/hiring-template-schema.ts
 --                                    on save and again when it is used: a value that belongs to one person is never kept.
---   employee_draft.hiring_template_id, hiring_template_name, hiring_template_unfilled
---                                    which template filled in the draft, its name on that day (kept if the template is
---                                    deleted), and the fields it could not fill in. NULL on every existing draft.
+--   employee_draft_hiring_template   one row for a draft that a template filled in: which one, its name on that day (kept if
+--                                    the template is deleted), and the fields it could not fill in. It goes with the draft.
+--                                    A table of its own, like employee_draft_photo (7610): the assistant's discard custody
+--                                    (0859) knows employee_draft by its exact columns and refuses every discard when one is
+--                                    added, and a deleted template must be able to empty the link without writing a draft.
 --
 -- Who: an administrator of the company reads and writes its templates; every administrator of the tenant reads an
 -- all-companies template; only a group administrator writes one. Never an agent. An employee or a manager reads nothing.
 -- The caller's companies and authority are answered once per statement (InitPlans); no function takes a column of the row.
 --
--- Writers of employee_draft reviewed: only core/employee-draft.ts createEmployeeDraftWithReservedCode writes the three new
--- columns; saveEmployeeDraft, the import assistant and Onboarding leave them alone, and the earlier web version ignores them.
+-- The draft's row is visible exactly where its draft is, is written once by Create (core/employee-draft.ts
+-- createEmployeeDraftWithReservedCode), and only for a template the writer may read that is for the draft's company or for all.
+-- The application may neither change nor delete it: the two foreign keys do that.
 --
--- Additive: one new table with forced row security, four rules and grants; three nullable columns, one foreign key and one
--- partial index on employee_draft. No backfill and no existing row changes. Applies as the restricted owner. lock_timeout
--- bounds the wait for employee_draft and for the tables the new foreign keys name. Carries no deployment authority.
+-- Additive: two new tables with forced row security, their rules and grants. employee_draft gets no column, rule or trigger of
+-- ours. No backfill and no existing row changes. Applies as the restricted owner. lock_timeout bounds the wait for the tables
+-- the new foreign keys name. Carries no deployment authority.
 --
--- Rollback: the previous web code ignores the table and the columns. To remove them, drop the three columns, then the table;
--- drafts and employees keep the values that were copied.
+-- Rollback: the previous web code ignores both tables. To remove them, drop employee_draft_hiring_template, then
+-- hiring_default_template; drafts and employees keep the values that were copied.
 
 SET LOCAL lock_timeout = '5s';
 --> statement-breakpoint
@@ -78,12 +81,39 @@ CREATE POLICY hiring_default_template_delete ON public.hiring_default_template F
   USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL
     AND (company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) OR (company_id IS NULL AND (SELECT app.is_group_admin()))));
 --> statement-breakpoint
-ALTER TABLE public.employee_draft ADD COLUMN hiring_template_id uuid, ADD COLUMN hiring_template_name text, ADD COLUMN hiring_template_unfilled text[];
+CREATE TABLE public.employee_draft_hiring_template (
+  draft_id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES public.tenant(id),
+  hiring_template_id uuid,
+  template_name text NOT NULL,
+  unfilled text[] NOT NULL DEFAULT '{}'::text[],
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT employee_draft_hiring_template_draft_fk FOREIGN KEY (draft_id) REFERENCES public.employee_draft (id) ON DELETE CASCADE,
+  -- Deleting a template empties this one column; the draft, its values and this row's name stay.
+  CONSTRAINT employee_draft_hiring_template_template_fk FOREIGN KEY (hiring_template_id, tenant_id)
+    REFERENCES public.hiring_default_template (id, tenant_id) ON DELETE SET NULL (hiring_template_id)
+);
 --> statement-breakpoint
--- Deleting a template empties this one column; the draft and its values stay.
-ALTER TABLE public.employee_draft ADD CONSTRAINT employee_draft_hiring_template_fk FOREIGN KEY (hiring_template_id, tenant_id)
-  REFERENCES public.hiring_default_template (id, tenant_id) ON DELETE SET NULL (hiring_template_id);
+CREATE INDEX employee_draft_hiring_template_template_idx ON public.employee_draft_hiring_template (hiring_template_id, tenant_id) WHERE hiring_template_id IS NOT NULL;
 --> statement-breakpoint
-CREATE INDEX employee_draft_hiring_template_idx ON public.employee_draft (hiring_template_id, tenant_id) WHERE hiring_template_id IS NOT NULL;
+REVOKE ALL ON public.employee_draft_hiring_template FROM PUBLIC, ai_hr_app;
+--> statement-breakpoint
+GRANT SELECT, INSERT ON public.employee_draft_hiring_template TO ai_hr_app;
+--> statement-breakpoint
+ALTER TABLE public.employee_draft_hiring_template ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.employee_draft_hiring_template FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+-- The EXISTS reads the draft, and below the template, under the caller's own row security.
+CREATE POLICY employee_draft_hiring_template_read ON public.employee_draft_hiring_template FOR SELECT
+  USING (tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.employee_draft d
+    WHERE d.id = employee_draft_hiring_template.draft_id AND d.tenant_id = employee_draft_hiring_template.tenant_id));
+--> statement-breakpoint
+CREATE POLICY employee_draft_hiring_template_insert ON public.employee_draft_hiring_template FOR INSERT
+  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL
+    AND EXISTS (SELECT 1 FROM public.employee_draft d
+      JOIN public.hiring_default_template t ON t.tenant_id = d.tenant_id AND (t.company_id IS NULL OR t.company_id = d.company_id)
+      WHERE d.id = employee_draft_hiring_template.draft_id AND d.tenant_id = employee_draft_hiring_template.tenant_id
+        AND t.id = employee_draft_hiring_template.hiring_template_id));
 --> statement-breakpoint
 SET LOCAL lock_timeout TO DEFAULT;

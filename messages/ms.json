@@ -22932,8 +22932,7 @@
         "stale": "Orang lain telah mengubah templat ini selepas anda membukanya, jadi tiada apa-apa disimpan. Buka semula untuk melihat perubahan itu.",
         "wrong_values": "Tiada apa-apa disimpan. Semak medan ini:",
         "unavailable_values": "Tiada apa-apa disimpan. Pilihan ini tidak tersedia. Pilih yang lain atau kosongkannya:",
-        "too_large": "Templat ini mengandungi terlalu banyak maklumat. Buang beberapa baris dan simpan semula.",
-        "drafts_not_yours": "Templat ini digunakan untuk draf pekerja yang tidak boleh anda ubah, jadi ia tidak boleh dipadam. Nyahaktifkannya sahaja."
+        "too_large": "Templat ini mengandungi terlalu banyak maklumat. Buang beberapa baris dan simpan semula."
       }
     },
     "templateForm": {

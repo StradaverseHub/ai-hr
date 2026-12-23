@@ -60,17 +60,18 @@ import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
 
 type Key = 'listPage' | 'newPage' | 'viewPage' | 'editPage' | 'enable' | 'create' | 'edit' | 'active' | 'delete' | 'catalogs' | 'createDraft';
 const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
-  listPage: { transactions: 40, statements: 40 },
-  newPage: { transactions: 40, statements: 40 },
-  viewPage: { transactions: 40, statements: 40 },
-  editPage: { transactions: 40, statements: 40 },
-  enable: { transactions: 40, statements: 40 },
-  create: { transactions: 40, statements: 40 },
-  edit: { transactions: 40, statements: 40 },
-  active: { transactions: 40, statements: 40 },
-  delete: { transactions: 40, statements: 40 },
-  catalogs: { transactions: 40, statements: 40 },
-  createDraft: { transactions: 40, statements: 60 },
+  listPage: { transactions: 4, statements: 10 },
+  newPage: { transactions: 12, statements: 25 },
+  viewPage: { transactions: 11, statements: 29 },
+  editPage: { transactions: 11, statements: 29 },
+  enable: { transactions: 1, statements: 8 },
+  create: { transactions: 1, statements: 6 },
+  edit: { transactions: 1, statements: 8 },
+  active: { transactions: 1, statements: 8 },
+  delete: { transactions: 1, statements: 8 },
+  catalogs: { transactions: 11, statements: 23 },
+  // One more than measured before 10630 kept the template's line in its own row.
+  createDraft: { transactions: 2, statements: 13 },
 };
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: readonly Persona[] = ['group', 'multi', 'single'];
@@ -196,7 +197,8 @@ describe('Hiring Default Templates at group scale (71 companies, 750 templates)'
       if (!('id' in made)) throw new Error('the draft was refused');
       expect(made.employeeCode).toBe(typed.employeeCode);
       const [draft] = await owner.db.select().from(schema.employeeDraft).where(eq(schema.employeeDraft.id, made.id));
-      expect(draft).toMatchObject({ hiringTemplateId: one, hiringTemplateName: 'Fictional template 00', data: { profile: { fullName: typed.fullName, gender: 'female' }, payroll: { basicSalary: SALARY } } });
+      expect((await owner.db.select().from(schema.employeeDraftHiringTemplate).where(eq(schema.employeeDraftHiringTemplate.draftId, made.id)))[0]).toMatchObject({ hiringTemplateId: one, templateName: 'Fictional template 00', unfilled: [] });
+      expect(draft).toMatchObject({ data: { profile: { fullName: typed.fullName, gender: 'female' }, payroll: { basicSalary: SALARY } } });
     }
   }, 120_000);
 

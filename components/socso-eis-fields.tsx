@@ -195,7 +195,7 @@ export function SocsoEisFields(
       </PersonnelField>
 
       {prApplicable && template && props.mode === 'controlled' ? (
-        <TemplateYesNoField fieldId={PERMANENT_RESIDENT} value={current.socsoEisPermanentResident ?? undefined}
+        <TemplateYesNoField fieldId={PERMANENT_RESIDENT} value={typeof current.socsoEisPermanentResident === 'string' ? current.socsoEisPermanentResident : undefined}
           onChange={(v) => props.onChange({ socsoEisPermanentResident: v })} hint={t('socsoEisPermanentResidentHint')} />
       ) : prApplicable ? (
         <div className="flex flex-col gap-1.5">

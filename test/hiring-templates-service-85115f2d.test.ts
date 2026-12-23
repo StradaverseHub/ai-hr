@@ -23,7 +23,7 @@ import { createEmployeeDraftWithReservedCode, discardEmployeeDraft, getEmployeeD
 import { createConfig } from '../core/employee-id-config';
 import {
   createHiringTemplate, deleteHiringTemplate, getHiringTemplate, HiringTemplateError, HIRING_TEMPLATES_SETTING, hiringTemplateOwners,
-  listHiringTemplateChoices, listHiringTemplates, setHiringTemplateActive, updateHiringTemplate, type HiringTemplateProblem,
+  listHiringTemplateChoices, listHiringTemplates, recordHiringTemplateUseTx, setHiringTemplateActive, updateHiringTemplate, type HiringTemplateProblem,
 } from '../core/hiring-templates';
 import { settingEnabledOrDefault } from '../core/entitlements';
 import { hireEmployee } from '../core/org';
@@ -86,6 +86,8 @@ async function problemOf(work: Promise<unknown>): Promise<HiringTemplateProblem 
   return 'nothing was refused';
 }
 const stored = async (id: string) => (await owner.db.select().from(schema.hiringDefaultTemplate).where(eq(schema.hiringDefaultTemplate.id, id)))[0];
+/** What is kept beside a draft about the template that filled it in. */
+const lineOf = async (draftId: string) => (await owner.db.select().from(schema.employeeDraftHiringTemplate).where(eq(schema.employeeDraftHiringTemplate.draftId, draftId)))[0];
 const draftsOf = async () => (await owner.db.select({ id: schema.employeeDraft.id }).from(schema.employeeDraft).where(eq(schema.employeeDraft.tenantId, b.tenantId))).length;
 /** The last number issued by company A's Employee ID setup. */
 const counter = async () => (await owner.db.execute<{ n: number }>(sql`select current_running_number::int as n from employee_id_config where tenant_id = ${b.tenantId}::uuid and company_id = ${A}::uuid`))[0].n;
@@ -141,7 +143,7 @@ describe('the switch', () => {
     const [row] = await owner.db.select().from(schema.employeeDraft).where(eq(schema.employeeDraft.id, made.id));
     expect(row.data).toEqual({ creationDefaultsVersion: 1, employment: { companyId: A }, statutory: { subjectToSkbbk: 'yes' },
       profile: { fullName: 'Fictional Plain Hire', primaryEmail: 'plain@fixture.invalid', employeeCode: made.employeeCode } });
-    expect([row.hiringTemplateId, row.hiringTemplateName, row.hiringTemplateUnfilled]).toEqual([null, null, null]);
+    expect(await lineOf(made.id), 'no line beside it').toBeUndefined();
     const [event] = await events(made.id);
     expect(event.type).toBe('employee-draft.created');
     expect(Object.keys(event.payload).sort()).toEqual(['companyId', 'hasLabel', 'mode', 'reservedEmployeeCode']);
@@ -198,17 +200,19 @@ describe('creating an employee with a template', () => {
     // administrator lock a grade shared by all companies. That is so for every draft with one, template or not.
     const { employmentId } = await saveAndCompleteEmployeeDraft(group, { id: made.id, data: draft.data, currentStep: 4 });
     const [emp] = await owner.db.select().from(schema.employment).where(eq(schema.employment.id, employmentId));
-    expect(emp).toMatchObject({ employeeCode: made.employeeCode, companyId: A, hiredOn: '2027-01-04', orgBranch: BRANCH, paymentMethod: 'cash' });
+    expect(emp).toMatchObject({ employeeCode: made.employeeCode, companyId: A, hiredOn: '2027-01-04', orgBranch: BRANCH });
     const [who] = await owner.db.select().from(schema.person).where(eq(schema.person.id, emp.personId));
     expect(who).toMatchObject({ fullName: 'Fictional Templated Hire', primaryEmail: typed.primaryEmail, gender: 'female', nationality: 'Malaysian', permanentAddressLine1: SECRET.address });
     const [place] = await owner.db.select().from(schema.assignment).where(eq(schema.assignment.employmentId, employmentId));
     expect(place).toMatchObject({ departmentId: b.deptA, positionId: b.positionId, gradeId });
-    const [pay] = await owner.db.execute<{ salaries: number; items: number; skills: number; contacts: number }>(sql`select
+    const [pay] = await owner.db.execute<{ salaries: number; items: number; methods: number; skills: number; contacts: number }>(sql`select
       (select count(*)::int from compensation where employment_id = ${employmentId}::uuid and basic_salary = 4321.55) as salaries,
       (select count(*)::int from employment_pay_component where employment_id = ${employmentId}::uuid and component_id = ${allowanceId}::uuid) as items,
+      (select count(*)::int from employment_payment_method_history where employment_id = ${employmentId}::uuid and effective_on = '2027-01-04' and payment_method = 'cash' and superseded_at is null) as methods,
       (select count(*)::int from employee_qualification where tenant_id = ${b.tenantId}::uuid and institute = 'Fictional College') as skills,
       (select count(*)::int from person_emergency_contact where person_id = ${emp.personId}::uuid) as contacts`);
-    expect(pay).toEqual({ salaries: 1, items: 1, skills: 1, contacts: 1 });
+    // The payment method starts on the join date, as for every employee (the employment row shows it from that day on).
+    expect(pay).toEqual({ salaries: 1, items: 1, methods: 1, skills: 1, contacts: 1 });
     // The draft is gone; the list still counts the employee.
     expect((await listHiringTemplates(group, { page })).rows.find((r) => r.id === id)?.used).toBe(1);
   }, 90_000);
@@ -236,7 +240,9 @@ describe('creating an employee with a template', () => {
     expect((await listHiringTemplates(group, { page })).rows[0].attention).toEqual([]);
 
     await owner.db.update(schema.department).set({ archivedAt: new Date() }).where(eq(schema.department.id, gone));
-    await owner.db.execute(sql`update label_company_assignment set company_id = ${B}::uuid where tenant_id = ${b.tenantId}::uuid and label_kind = 'position' and label_id = ${moved}::uuid`);
+    // The position now belongs to company B alone: an assignment is replaced, never pointed at another company (0550).
+    await owner.db.execute(sql`insert into label_company_assignment (tenant_id, label_kind, label_id, company_id) values (${b.tenantId}::uuid, 'position', ${moved}::uuid, ${B}::uuid)`);
+    await owner.db.execute(sql`delete from label_company_assignment where tenant_id = ${b.tenantId}::uuid and label_kind = 'position' and label_id = ${moved}::uuid and company_id = ${A}::uuid`);
     await owner.db.update(schema.employment).set({ terminatedOn: '2024-01-31' }).where(eq(schema.employment.id, leaver.employmentId));
     await owner.db.update(schema.profileOption).set({ isActive: false }).where(eq(schema.profileOption.id, option.id));
     const fields = ['employment.departmentId', 'employment.positionId', 'employment.reportingManagerEmploymentId', 'employment.orgBranch'];
@@ -391,45 +397,57 @@ describe('saving a template', () => {
     expect([after.data.profile?.gender, after.data.profile?.maritalStatus, after.hiringTemplate?.name]).toEqual(['male', undefined, 'Fictional linked']);
     expect(await deleteHiringTemplate(group, { id })).toEqual({ name: 'Fictional renamed' });
     expect(await getEmployeeDraft(group, made.id)).toEqual(after);
-    const [row] = await owner.db.select().from(schema.employeeDraft).where(eq(schema.employeeDraft.id, made.id));
-    expect([row.hiringTemplateId, row.hiringTemplateName, row.companyId]).toEqual([null, 'Fictional linked', A]);
+    expect(await lineOf(made.id)).toMatchObject({ hiringTemplateId: null, templateName: 'Fictional linked' });
   });
 
-  // The one exception to "a template can always be deleted" (the ADR's Consequences): emptying the link is a change to the
-  // draft, and the draft table refuses it to an administrator who may not maintain that company's employee records.
-  it('a used all-companies template is kept when one of its drafts is of a company this administrator may not change', async () => {
+  it('a used template is deleted whoever may change its drafts, and no draft is written', async () => {
     const id = await template({ profile: { gender: 'female' }, payroll: { basicSalary: SECRET.salary } }, null, 'Fictional shared');
     const made = await create(group, id, { companyId: B });
+    // Another group administrator, who is refused the employee records of company B.
     const userId = await createAppUser(b.tenantId, null, 'hr_admin');
     const refused: SessionContext = { ...group, userId };
-    const draftRow = async () => (await owner.db.select().from(schema.employeeDraft).where(eq(schema.employeeDraft.id, made.id)))[0];
-    const deleted = async () => (await events(id)).filter((e) => e.type === 'hiring-template.deleted').length;
-    // The permission as an installation that uses it has it, then a refusal for this one person in company B.
+    const draftRow = async () => (await owner.db.execute<Record<string, unknown>>(sql`select xmin::text as "writtenBy", d.* from employee_draft d where id = ${made.id}::uuid`))[0];
     await owner.db.execute(sql`update access_capability set supported = true, bindings = '[{"owner":"hiring-template-fixture","operation":"read-write"}]'::jsonb where id in ('workforce.view', 'workforce.maintain')`);
     try {
       const current = await withTenant(group, (tx) => accessConfigurationStore.loadCurrent(tx, group));
       const input = { expectedRevision: current.snapshot.revision, command: { kind: 'setOverride' as const, userId, capabilityId: 'workforce.maintain', companyId: B, effect: 'deny' as const } };
       const preview = await previewAccessConfiguration(group, input, accessConfigurationStore);
       await saveAccessConfiguration(group, { ...input, previewFingerprint: preview.fingerprint }, accessConfigurationStore);
+      const draft = (await getEmployeeDraft(group, made.id))!;
+      expect(await problemOf(saveEmployeeDraft(refused, { id: made.id, data: draft.data, currentStep: 1 })), 'the refusal is real: this administrator cannot save the draft').not.toBe('nothing was refused');
 
-      const before = { template: await stored(id), draft: await draftRow() };
-      expect(before.draft).toMatchObject({ hiringTemplateId: id, companyId: B });
-      expect(await problemOf(deleteHiringTemplate(refused, { id }))).toBe('drafts_not_yours');
-      expect({ template: await stored(id), draft: await draftRow() }, 'nothing changed').toEqual(before);
-      expect(await deleted()).toBe(0);
-      // It is that draft and nothing else: the same administrator deletes one used only in company A.
-      const other = await template({ profile: { gender: 'male' } }, null, 'Fictional shared elsewhere');
-      await create(group, other, { companyId: A });
-      expect(await deleteHiringTemplate(refused, { id: other })).toEqual({ name: 'Fictional shared elsewhere' });
-
-      expect(await deleteHiringTemplate(group, { id })).toEqual({ name: 'Fictional shared' });
+      const before = await draftRow(), line = await lineOf(made.id);
+      expect(line).toMatchObject({ hiringTemplateId: id, templateName: 'Fictional shared', unfilled: [] });
+      expect(await deleteHiringTemplate(refused, { id })).toEqual({ name: 'Fictional shared' });
       expect(await stored(id)).toBeUndefined();
-      expect(await draftRow(), 'only the link is emptied').toEqual({ ...before.draft, hiringTemplateId: null });
-      expect(before.draft).toMatchObject({ hiringTemplateName: 'Fictional shared', data: { profile: { gender: 'female' }, payroll: { basicSalary: SECRET.salary } } });
-      expect(await deleted()).toBe(1);
+      expect(await draftRow(), 'the draft is not even written').toEqual(before);
+      expect(await lineOf(made.id), 'only the link is emptied').toEqual({ ...line, hiringTemplateId: null });
+      expect((await events(id)).map((e) => e.type)).toEqual(['hiring-template.created', 'hiring-template.used', 'hiring-template.deleted']);
     } finally {
       await owner.db.execute(sql`update access_capability set supported = false, bindings = '[]'::jsonb where id in ('workforce.view', 'workforce.maintain')`);
     }
+    expect((await getEmployeeDraft(group, made.id))!).toMatchObject({ hiringTemplate: { name: 'Fictional shared', unfilled: [] }, data: { profile: { gender: 'female' }, payroll: { basicSalary: SECRET.salary } } });
+  });
+
+  it('the line beside a draft is seen where the draft is, names only a template of its company or of all, and is never changed', async () => {
+    const L = schema.employeeDraftHiringTemplate;
+    const inA = await template({}, A), inB = await template({}, B);
+    const filled = await create(group, inB, { companyId: B }), plain = await create(group);
+    const seen = (ctx: SessionContext) => withTenant(ctx, async (tx) => (await tx.select({ id: L.draftId }).from(L)).map((r) => r.id));
+    expect([await seen(adminB), await seen(adminA), await seen(employee)]).toEqual([[filled.id], [], []]);
+    const write = (ctx: SessionContext, draftId: string, hiringTemplateId: string | null) => withTenant(ctx, (tx) => tx.insert(L).values({ draftId, tenantId: b.tenantId, hiringTemplateId, templateName: 'Fictional forged' }));
+    expect(await problemOf(write(adminA, plain.id, inB)), "another company's template").toBe('42501');
+    expect(await problemOf(write(group, plain.id, inB)), 'not of this draft\'s company, whoever writes').toBe('42501');
+    expect(await problemOf(write(adminA, plain.id, null)), 'a line without a template').toBe('42501');
+    expect(await problemOf(write(adminA, filled.id, inA)), "another company's draft").toBe('42501');
+    expect(await problemOf(withTenant(adminB, (tx) => tx.update(L).set({ templateName: 'Fictional forged' }).where(eq(L.draftId, filled.id))))).toBe('42501');
+    expect(await problemOf(withTenant(adminB, (tx) => tx.delete(L).where(eq(L.draftId, filled.id))))).toBe('42501');
+    // A template that goes away between the reading and the writing: the sentence, not a database error.
+    const vanished = { id: randomUUID(), name: 'Fictional vanished', data: {}, unfilled: [] };
+    expect(await problemOf(withTenant(group, (tx) => recordHiringTemplateUseTx(tx, group, { template: vanished, companyId: A, draftId: plain.id })))).toBe('not_found');
+    expect(await lineOf(plain.id)).toBeUndefined();
+    await discardEmployeeDraft(adminB, filled.id);
+    expect(await lineOf(filled.id), 'it goes with its draft').toBeUndefined();
   });
 
   it('events say what happened and never a value; the dropdown carries no value but the join date', async () => {

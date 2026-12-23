@@ -22,9 +22,13 @@ choices, so a template that simply stored "a draft" would store one person's det
    into a draft.
 
 2. **It is copied once.** Creating the draft merges the template under what HR typed; what HR typed wins, and an empty
-   template field writes nothing. The draft keeps the template's name and the fields that could not be filled in, for the
-   lines at the top of the draft. Those are notes: nothing reads the template through them. `hiring_template_id` on the
-   draft is emptied when the template is deleted.
+   template field writes nothing. The template's name and the fields that could not be filled in are kept beside the draft,
+   for the lines at the top of it. Those are notes: nothing reads the template through them, and the application can
+   neither change nor delete them.
+
+   They are a row of their own, `employee_draft_hiring_template`, not columns on `employee_draft`. The discard custody
+   (0859) compares that table's exact columns and refuses every discard by the assistant once one is added. It also means
+   that deleting a template writes no draft. The row goes with its draft.
 
 3. **One form.** The template page is the Draft Employee form in a second mode. Its panels moved out of the wizard first,
    in a commit of their own with no change in behaviour. One person's fields show grey there and keep their place.
@@ -53,13 +57,9 @@ choices, so a template that simply stored "a draft" would store one person's det
 
 ## Consequences
 
-- **A template can be deleted even after it was used, with one exception.** Emptying the link is a change to the draft, and
-  the draft table (0579) refuses every change by somebody who may not maintain that company's employee records. A
-  template for one company is only ever used in that company, so whoever may delete it may change its drafts. An
-  all-companies template can have drafts in a company where this group administrator is refused `workforce.maintain`: by a
-  refusal for that person, or because their access group does not hold it there. Then nothing is deleted or changed, and
-  the page says to deactivate the template instead, or another administrator deletes it. We keep the refusal: the
-  alternative is a write to a draft that the person may not change.
+- **A template can always be deleted, even after it was used.** No draft is written when that happens, so it does not
+  matter whether the person who deletes it may change the drafts: the row beside each draft keeps the template's name and
+  the database empties its link.
 - Imports do not use templates. Zakat is not on a template.
 - An all-companies template can hold a salary, and every company's HR administrators can see it. The form says so.
 - A new field on the Draft Employee form needs a class in `lib/hiring-template-schema.ts` and, if it is a control on a tab,

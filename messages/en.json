@@ -22932,8 +22932,7 @@
         "stale": "Someone else changed this template after you opened it, so nothing was saved. Open it again to see their change.",
         "wrong_values": "Nothing was saved. Check these fields:",
         "unavailable_values": "Nothing was saved. These choices are not available. Choose another or clear them:",
-        "too_large": "This template holds too much information. Remove some rows and save again.",
-        "drafts_not_yours": "This template was used for draft employees you cannot change, so it cannot be deleted. Deactivate it instead."
+        "too_large": "This template holds too much information. Remove some rows and save again."
       }
     },
     "templateForm": {

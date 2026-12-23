@@ -1,5 +1,5 @@
 import {setTimeout as delay} from 'node:timers/promises';
-import {pgErrorDetail,pgSqlState} from '../lib/db-error';
+import {pgSqlState} from '../lib/db-error';
 import {boundNativeOutcomeTransactionTx} from './module-native-outcome-bounds';
 import {lockAccessConfigurationTx,lockAccessConfigurationWriteTx,tryLockAccessConfigurationTx} from './access-configuration-lock';
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
@@ -45,7 +45,7 @@ import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { onboardingSyncDraftTx,onboardingDraftActivationContextTx } from '../packs/lifecycle/service';
 import { withTenant, withTenantWriteWork, type SessionContext, type Tx } from '../db/client';
 import {
-  company, employeeDraft, employeeIdConfig, person, tenantCounter, department, position,
+  company, employeeDraft, employeeDraftHiringTemplate, employeeIdConfig, person, tenantCounter, department, position,
   costCenter, jobGrade, employment, employmentTypeEnum,
 } from '../db/schema';
 import { appendEvent, actorOf } from '../db/events';
@@ -63,7 +63,7 @@ import {
   updatePerson,
 } from './org';
 import { isModuleEnabled } from './entitlements';
-import { applyHiringTemplateTx, HiringTemplateError, recordHiringTemplateUseTx } from './hiring-templates';
+import { applyHiringTemplateTx, recordHiringTemplateUseTx } from './hiring-templates';
 import { bankTransferLacksBank, isPaymentMethod } from '../lib/payment-methods';
 // r393 (685d2380 step 3a) — the custom payment holder rule and its typed refusal are CLIENT-SAFE lib code
 // (the pack's `setBank` re-exports the same class), so this file judges a holder without reaching into
@@ -454,10 +454,11 @@ export function getEmployeeDraft(ctx: SessionContext, id: string): Promise<Emplo
         currentStep: employeeDraft.currentStep,
         companyId: employeeDraft.companyId,
         reservedEmployeeCode: employeeDraft.reservedEmployeeCode,
-        hiringTemplateName: employeeDraft.hiringTemplateName,
-        hiringTemplateUnfilled: employeeDraft.hiringTemplateUnfilled,
+        hiringTemplateName: employeeDraftHiringTemplate.templateName,
+        hiringTemplateUnfilled: employeeDraftHiringTemplate.unfilled,
       })
       .from(employeeDraft)
+      .leftJoin(employeeDraftHiringTemplate, eq(employeeDraftHiringTemplate.draftId, employeeDraft.id))
       .where(eq(employeeDraft.id, id))
       .limit(1);
     return row
@@ -754,15 +755,12 @@ export async function createEmployeeDraftWithReservedCode(
           reservedAt: new Date(),
           reservedConfigId: configId,
           reservedNumber: number,
-          ...(template ? { hiringTemplateId: template.id, hiringTemplateName: template.name, hiringTemplateUnfilled: template.unfilled } : {}),
         })
         .returning({ id: employeeDraft.id });
     } catch (e) {
       if (isReservedCodeUniqueViolation(e)) {
         throw new Error(`Employee ID "${code}" is reserved by a draft employee record`);
       }
-      // The template was deleted while this ran: the whole create rolls back, the Employee ID with it.
-      if (template && pgSqlState(e) === '23503' && pgErrorDetail(e).constraint === 'employee_draft_hiring_template_fk') throw new HiringTemplateError('not_found');
       throw e;
     }
 
@@ -776,7 +774,7 @@ export async function createEmployeeDraftWithReservedCode(
       // exists but belongs to nobody yet is exactly the thing somebody will later have to account for.
       payload: { companyId, reservedEmployeeCode: code, mode: decision.mode, hasLabel: true, ...(template ? { templateId: template.id } : {}) },
     });
-    if (template) await recordHiringTemplateUseTx(tx, ctx, { templateId: template.id, companyId, draftId: row.id });
+    if (template) await recordHiringTemplateUseTx(tx, ctx, { template, companyId, draftId: row.id });
     await onboardingSyncDraftTx(ctx,tx,row.id,'save');
     return { id: row.id, employeeCode: code };
   });

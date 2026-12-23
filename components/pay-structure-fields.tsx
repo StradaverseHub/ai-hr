@@ -94,7 +94,7 @@ export function PayStructureFields(props: PayStructureFieldsProps) {
   const template = !!useTemplateForm();
   const unset = (value: string | undefined) => template && !(value ?? '').trim();
   const stored = props.mode === 'controlled' ? props.stored : undefined;
-  const star = props.markRequired && !template ? (
+  const star = template ? null : props.markRequired ? (
     <span className="ml-0.5 text-destructive" aria-label={props.requiredAriaLabel}>
       *
     </span>

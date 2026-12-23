@@ -22932,8 +22932,7 @@
         "stale": "Người khác đã thay đổi mẫu này sau khi bạn mở, nên chưa có gì được lưu. Hãy mở lại để xem thay đổi đó.",
         "wrong_values": "Chưa có gì được lưu. Hãy kiểm tra các trường sau:",
         "unavailable_values": "Chưa có gì được lưu. Các lựa chọn sau không dùng được. Hãy chọn lại hoặc để trống:",
-        "too_large": "Mẫu này chứa quá nhiều thông tin. Hãy bỏ bớt vài dòng rồi lưu lại.",
-        "drafts_not_yours": "Mẫu này đã dùng cho nhân viên nháp mà bạn không thể thay đổi, nên không thể xóa. Hãy ngưng dùng mẫu."
+        "too_large": "Mẫu này chứa quá nhiều thông tin. Hãy bỏ bớt vài dòng rồi lưu lại."
       }
     },
     "templateForm": {

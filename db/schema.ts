@@ -10780,25 +10780,10 @@ export const employeeDraft = pgTable(
     }),
     /** The number that was issued. Rolling back is only safe when this is still the counter's tip. */
     reservedNumber: integer('reserved_number'),
-    // ── The Hiring Default Template it was filled in from (board 85115f2d, migration 10630) ─────────
-    // Written once, by Create. They say where the values came from; they never link the draft to the template:
-    // no save writes them, and a later change to the template never reaches this row. NULL = no template.
-    hiringTemplateId: uuid('hiring_template_id'),
-    /** Its name on the day of Create, kept when the template is renamed or deleted. */
-    hiringTemplateName: text('hiring_template_name'),
-    /** Field ids the template set but this company can no longer use. The form names each one while it is still empty. */
-    hiringTemplateUnfilled: text('hiring_template_unfilled').array(),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    foreignKey({
-      // ON DELETE SET NULL (hiring_template_id) in the database: the tenant column stays (Drizzle cannot name the column).
-      name: 'employee_draft_hiring_template_fk',
-      columns: [t.hiringTemplateId, t.tenantId],
-      foreignColumns: [hiringDefaultTemplate.id, hiringDefaultTemplate.tenantId],
-    }).onDelete('set null'),
-    index('employee_draft_hiring_template_idx').on(t.hiringTemplateId, t.tenantId).where(sql`hiring_template_id is not null`),
     index('employee_draft_tenant_updated_idx').on(t.tenantId, t.updatedAt),
     index('employee_draft_author_idx').on(t.tenantId, t.createdByPersonId),
     // THE ACTUAL RESERVATION. Two administrators pressing Create in the same second serialize here; the
@@ -10844,6 +10829,36 @@ export const hiringDefaultTemplate = pgTable(
     check('hiring_default_template_name_check', sql`char_length(${t.name}) between 1 and 120 and ${t.name} = btrim(${t.name})`),
     check('hiring_default_template_data_check', sql`jsonb_typeof(${t.data}) = 'object' and octet_length(${t.data}::text) <= 65536`),
     check('hiring_default_template_version_check', sql`${t.version} >= 1`),
+  ],
+);
+
+/**
+ * employee_draft_hiring_template = the Hiring Default Template a draft was filled in from (board 85115f2d, migration 10630).
+ * Written once, by Create; the application can neither change nor delete a row. It says where the values came from and never
+ * links the draft to the template: a later change to the template never reaches the draft. No row = no template. Kept apart
+ * from employee_draft, whose exact columns the assistant's discard custody (0859) checks.
+ */
+export const employeeDraftHiringTemplate = pgTable(
+  'employee_draft_hiring_template',
+  {
+    draftId: uuid('draft_id').primaryKey().references(() => employeeDraft.id, { onDelete: 'cascade' }),
+    tenantId: tenantId(),
+    /** Emptied when the template is deleted. */
+    hiringTemplateId: uuid('hiring_template_id'),
+    /** Its name on the day of Create, kept when the template is renamed or deleted. */
+    templateName: text('template_name').notNull(),
+    /** Field ids the template set but this company can no longer use. The form names each one while it is still empty. */
+    unfilled: text('unfilled').array().notNull().default(sql`'{}'::text[]`),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      // ON DELETE SET NULL (hiring_template_id) in the database: the tenant column stays (Drizzle cannot name the column).
+      name: 'employee_draft_hiring_template_template_fk',
+      columns: [t.hiringTemplateId, t.tenantId],
+      foreignColumns: [hiringDefaultTemplate.id, hiringDefaultTemplate.tenantId],
+    }).onDelete('set null'),
+    index('employee_draft_hiring_template_template_idx').on(t.hiringTemplateId, t.tenantId).where(sql`hiring_template_id is not null`),
   ],
 );
 
