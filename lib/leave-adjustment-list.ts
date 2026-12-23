@@ -56,11 +56,6 @@ export function adjustmentFilterParams(filters: LeaveAdjustmentFilters): Record<
   );
 }
 
-export function adjustmentDetailsOf(values: Values): string | null {
-  const v = values[ADJUSTMENT_DETAILS_PARAM];
-  return typeof v === 'string' && v ? v : null;
-}
-
 /** The filters the list reads with: the recent list starts 12 months ago until a date is chosen; View History never does. */
 export function adjustmentFiltersInForce(filters: LeaveAdjustmentFilters, view: 'recent' | 'history', today: string): LeaveAdjustmentFilters {
   return view === 'history' || filters.from || filters.to ? filters : { ...filters, from: addCalendarMonths(today, -RECENT_ADJUSTMENT_MONTHS) };
