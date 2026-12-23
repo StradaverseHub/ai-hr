@@ -272,9 +272,11 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
         await drawer.getByText(says).waitFor();
       }, DRAWER);
     }
+    const nextPage = drawer.getByRole('button', { name: en.components.pagedSearch.next, exact: true });
+    await centre(nextPage); // Under twenty lines: getting there scrolls, pressing it may not.
     for (const says of [/21 to 40 of 52/, /41 to 52 of 52/]) {
       movements[`${device}: details page ${says.source}`] = await movement(page, async () => {
-        await drawer.getByRole('button', { name: en.components.pagedSearch.next, exact: true }).click();
+        await nextPage.click();
         await drawer.getByText(says).waitFor();
       }, DRAWER);
     }
