@@ -139,12 +139,9 @@ import {
   deleteGradeGroup,
 } from '@/core/benefit-scheme';
 import { inviteUser, revokeInvitation, setAppUserArchived } from '@/core/auth';
-import { setToilPolicy } from '@/core/toil';
 import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_RUNNING } from '@/core/toil-sweep-job';
-import { REPLACEMENT_ELIGIBILITY_CRITERIA, type ReplacementRequestEligibility } from '@/core/replacement-eligibility';
 import { setEncashmentPolicy } from '@/core/leave-encashment';
 import { LeaveTeamMinimumError, OverlappingEntitlementSelectionError, setLeaveTeamMinimum } from '@/packs/leave/service';
-import type { ToilAccrualBasis, ToilExpiryAction, ToilExpiryBasis, ToilExpiryUnit, ToilReplacementLeaveFrom } from '@/db/schema';
 import { upsertCompanyBankProfile, removeCompanyBankProfile, type DisbursementBank } from '@/core/bank-profile';
 import { isMyBankKey, myBankLabel } from '@/lib/my-banks';
 import { accountLast4 } from '@/lib/bank-account-last4';
@@ -321,18 +318,8 @@ const SCHEDULE_TAB = '/admin/attendance/settings/company-policy';
 // entitlement lapses with credits outstanding), the policy on its Rules tab. /admin/toil is a redirect stub.
 // The constant keeps its name so the two sweep actions below read as they always did.
 const TOIL_POLICY = '/admin/leave-config/leave-credit';
-// a6fe37fc ROUND 5 (cutover) — REPOINTED at Company rules, and this is the line that turns three
-// banners on that screen from dead markup into live UI. `setToilPolicyAction` returns through here with
-// `?saved=`, `?warning=` or `?error=`, and the `warning=` one carries the Phase-B #14 premium-equivalent
-// BANKING-RISK warning — produced on every qualifying save for months and silently dropped, because the
-// screen it landed on never read the param. Company rules was built reading all three precisely so this
-// repoint could not set that up to happen a second time.
-//
-// 3fb1a611 (r299) — REPOINTED AGAIN, at Leave Credit's Rules tab. The replacement-leave policy left Company
-// rules entirely (not re-gated there); the three banners moved with the form, so `?saved=` / `?warning=` /
-// `?error=` land on the screen the change was made on.
-// 75bdb706 — the same address is Leave › Settings › Replacement Credit Configuration now (it left the HR row's tabs).
-const LEAVE_REPLACEMENT = '/admin/leave-config/leave-credit/rules';
+// The policy itself is saved by app/admin/leave-config/leave-credit/rules/actions.ts (cc6006e7), which answers the page
+// with a value and redirects nowhere.
 // 639bf4a5 (r336) — `/admin/locations` is a guarded redirect stub; read from the shared contract so the
 // actions cannot land on the old address. rev 2 (r338): the register is Attendance › Locations again and
 // the ADDRESS is deliberately unchanged, so this line is too. It is the FALLBACK every whitelisted
@@ -2661,89 +2648,8 @@ export async function closeReplacementLeaveYearAction() {
   redirect(`${TOIL_POLICY}?job=${job!.id}`);
 }
 
-// ADR-0033 33-5 — upsert one company's TOIL (leave-in-lieu) policy. Checkboxes ⇒ presence test.
-//
-// 296fc027: the form this serves MOVED to /admin/leave/replacement, so every redirect target moved with
-// it. The action itself did not move — it stays here beside the two sweep actions it is related to, and
-// beside `fail`/`ok`, which is what the plan asked for ("move the policy editor form and its
-// setToilPolicyAction TARGET"). Redirecting to the old page would have landed the admin on a screen that
-// no longer shows the form they just submitted, with their validation error invisible.
-//
-// 20e759a0 — THE PAGE IS NOW FILTERED TO ONE COMPANY (`?company=`), so every return path out of this
-// action has to carry that selection back. It did not, and all three targets dropped it: `saved=1`, the
-// premium-equivalent `warning=`, and `fail(LEAVE_REPLACEMENT, e)` on the error path. The consequence is
-// worst on the error path — the admin is thrown onto the DEFAULT company's form, where the `?error=`
-// banner describes a validation failure in a form that is no longer on screen.
-//
-// The id comes off the FormData, from the hidden `companyId` input the form already posts, so there is
-// nothing new for the page to send. Saving from the "All companies" view therefore lands on the company
-// whose Save was pressed rather than back on the stacked list — that is the company being edited, and it
-// is where the saved/error banner belongs.
-//
-// `fail()` cannot be used any more: it appends `?error=` to whatever path it is given, so passing it a
-// path that already carries `?company=` would produce two `?`. The redirect is built here instead.
-export async function setToilPolicyAction(fd: FormData) {
-  const s = await getSession();
-  const companyId = String(fd.get('companyId') ?? '');
-  const back = (params: string) =>
-    `${LEAVE_REPLACEMENT}?${params}${companyId ? `&company=${encodeURIComponent(companyId)}` : ''}`;
-  let warning: string | undefined;
-  try {
-    // 296fc027 — the eligibility criteria, read the way every other multi-select criteria form in this
-    // codebase is read: one repeated hidden input per selected value, under the criterion's own key,
-    // pulled back with getAll. No JSON round-trip. The key IS the stored JSONB key by construction
-    // (core/replacement-eligibility.ts), so this loop needs no per-field wiring and cannot drift from the
-    // picker. `setToilPolicy` normalises the result (dedupe, drop blanks, all-empty ⇒ NULL).
-    const requestEligibility: ReplacementRequestEligibility = {};
-    for (const c of REPLACEMENT_ELIGIBILITY_CRITERIA) {
-      requestEligibility[c.key] = fd.getAll(c.key).map(String);
-    }
-    // Phase-B #14: premium_equivalent + allowing First-Schedule staff returns a banking-risk warning.
-    const r = await setToilPolicy(s, {
-      companyId,
-      enabled: fd.get('enabled') === 'on',
-      accrualBasis: String(fd.get('accrualBasis') ?? 'hours_worked') as ToilAccrualBasis,
-      expiryDays: Number(fd.get('expiryDays') ?? 90),
-      onExpiry: String(fd.get('onExpiry') ?? 'convert_to_pay') as ToilExpiryAction,
-      allowFirstScheduleEligible: fd.get('allowFirstScheduleEligible') === 'on',
-      autoAccrueOnApproval: fd.get('autoAccrueOnApproval') === 'on',
-      carryForwardAtYearEnd: fd.get('carryForwardAtYearEnd') === 'on',
-      // Both counts are posted on every save regardless of which unit is selected, so flipping the unit
-      // and flipping back does not lose the other count — see the two-column note in migration 0380.
-      expiryUnit: String(fd.get('expiryUnit') ?? 'days') as ToilExpiryUnit,
-      expiryMonths: Number(fd.get('expiryMonths') ?? 3),
-      // 29246f3d stage 2 — Expiry Date Basis. Read by PRESENCE like replacementLeaveFrom: a form that does not post
-      // it leaves the stored basis alone (setToilPolicy validates the value).
-      expiryBasis: fd.has('expiryBasis') ? (String(fd.get('expiryBasis')) as ToilExpiryBasis) : undefined,
-      employeeRequestEnabled: fd.get('employeeRequestEnabled') === 'on',
-      // 3fb1a611 (r299) — NOT POSTED ANY MORE: the Rules tab dropped "Replacement leave from" (nothing reads
-      // it), so an absent field is passed as undefined and setToilPolicy keeps the stored value rather than
-      // resetting it to the default on every save. A form that still posts it still sets it.
-      replacementLeaveFrom: fd.has('replacementLeaveFrom')
-        ? (String(fd.get('replacementLeaveFrom')) as ToilReplacementLeaveFrom)
-        : undefined,
-      requestEligibility,
-      // r334 928f0454 — the extended-hours block. A checkbox is read by PRESENCE (the form posts nothing when
-      // it is off), and the four numbers are read with the same defaults `setToilPolicy` and the column
-      // defaults use, so a caller that somehow omits them writes the pre-r334 policy rather than NaN.
-      extendedHoursEnabled: fd.get('extendedHoursEnabled') === 'on',
-      extendedHalfDayMinutes: Number(fd.get('extendedHalfDayMinutes') ?? 240),
-      extendedFullDayMinutes: Number(fd.get('extendedFullDayMinutes') ?? 480),
-      extendedBreakMinutes: Number(fd.get('extendedBreakMinutes') ?? 0),
-      extendedGraceMinutes: Number(fd.get('extendedGraceMinutes') ?? 0),
-    });
-    warning = r.premiumEquivalentWarning;
-  } catch (e) {
-    redirect(back(`error=${encodeURIComponent(publicErrorMessage(e))}`));
-  }
-  revalidatePath(LEAVE_REPLACEMENT);
-  // The warning has been produced since Phase-B #14 but the old target never read the param, so it was
-  // dropped on every save. The new page renders it.
-  redirect(warning ? back(`warning=${encodeURIComponent(warning)}`) : back('saved=1'));
-}
-
 // ADR-0069 — upsert one company's leave encashment policy (Company Leave Settings -> Encashment Policy).
-// Checkboxes ⇒ presence test (mirrors setToilPolicyAction).
+// Checkboxes ⇒ presence test.
 export async function setLeaveEncashmentPolicyAction(fd: FormData) {
   const s = await getSession();
   try {

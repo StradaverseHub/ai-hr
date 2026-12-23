@@ -172,7 +172,7 @@ describe('a6fe37fc R4 · the route is registered, and it is registered on the RI
     expect(page).not.toContain('<LeaveConfigPreviewNote');
     // ⚠️ STATED RATHER THAN GLOSSED: `app/admin/leave-approval/actions.ts` keeps its own private
     // `PAGE = '/admin/leave/approval'` literal. The migration order's Round 5 names the redirect
-    // constants it moves (app/admin/_redirects.ts's five, and app/admin/actions.ts's LEAVE_REPLACEMENT)
+    // constants it moves (app/admin/_redirects.ts's five, and app/admin/actions.ts's own at the time)
     // and this one is not among them, so it was left alone deliberately. A save still ARRIVES here: the
     // old address is a stub that forwards the query string, so the ?toast= / ?error= reaches this screen
     // through one extra hop. Asserted so the hop is a known, written-down cost rather than a discovery.

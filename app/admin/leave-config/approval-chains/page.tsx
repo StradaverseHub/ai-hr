@@ -101,7 +101,7 @@ import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref, 
  * signature EXCEPT `saveApprovalTemplateAction`, which r304 (board 85875e4b) made RETURN its outcome
  * instead of redirecting, so the template form can keep a refused save's edits on screen. The constant was
  * left where it is deliberately — the migration order's Round 5 names the redirect constants it moves
- * (app/admin/_redirects.ts's five, and app/admin/actions.ts's LEAVE_REPLACEMENT) and this private one is
+ * (app/admin/_redirects.ts's five, and app/admin/actions.ts's own at the time) and this private one is
  * not among them. So the hop is real and its whole cost is that the stub must forward the query string,
  * or every remaining `?toast=` / `?error=` return (14 since r304) lands here blank. test/leave-config-round4.test.ts pins the
  * forwarding loop by name rather than by token. (Before the cutover this was said out loud on the page

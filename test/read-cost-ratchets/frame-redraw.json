@@ -1,6 +1,6 @@
 {
  "app/admin/_redirects.ts | page revalidatePath": 11,
- "app/admin/actions.ts | page revalidatePath": 15,
+ "app/admin/actions.ts | page revalidatePath": 14,
  "app/admin/attendance-allowance/actions.ts | page revalidatePath": 6,
  "app/admin/attendance-policy/device-actions.ts | page revalidatePath": 1,
  "app/admin/attendance-policy/offline-clocking-actions.ts | page revalidatePath": 1,

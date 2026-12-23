@@ -22,11 +22,12 @@ import { Card, EmployeeName, ErrorBanner, PageHeader, btnGhost, btnPrimary, inpu
 import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
 import { LeaveCreditGrantDialog } from '@/components/leave/leave-credit-grant-dialog';
 import { LeaveCreditReverseDialog } from '@/components/leave/leave-credit-reverse-dialog';
+import { ReplacementCreditDetailsButton } from '@/components/leave/replacement-credit-details';
 import { closeReplacementLeaveYearAction, runToilExpiryAction } from '../../actions';
 import { ToilSweepJobPanel } from '@/components/leave/toil-sweep-job-panel';
 import { activeToilSweepJob, readToilSweepJob } from '@/core/toil-sweep-job';
 import { TOIL_SWEEP_JOB_KINDS, type ToilSweepJobProgress } from '@/lib/toil-sweep-job';
-import { leaveCreditGrantClaimReviewAction, grantLeaveCreditRowsAction, leaveCreditGrantContextAction, leaveCreditGrantDayFactsAction, reverseLeaveCreditAction } from './actions';
+import { leaveCreditGrantClaimReviewAction, grantLeaveCreditRowsAction, leaveCreditGrantContextAction, leaveCreditGrantDayFactsAction, readReplacementCreditDetailsAction, reverseLeaveCreditAction } from './actions';
 
 /** Not exported: Next refuses unknown exports from a page module. */
 const PAGE = '/admin/leave-config/leave-credit';
@@ -331,7 +332,7 @@ export default async function LeaveConfigLeaveCreditPage({
                 </tr></thead>
                 <tbody className={tbodyCls}>{register!.rows.length===0?<tr><td colSpan={10} className="px-3 py-6 text-center text-muted-foreground">{t('empty')}</td></tr>:register!.rows.map(row=><tr key={row.accrualId} className="align-top">
                   <EarnedCreditCells row={row} includeEmployee/>
-                  <td className="px-3 py-2">{row.reversible&&<LeaveCreditReverseDialog accrualId={row.accrualId} action={reverseLeaveCreditAction}/>}</td>
+                  <td className="px-3 py-2"><div className="flex flex-col items-start gap-1.5"><ReplacementCreditDetailsButton accrualId={row.accrualId} read={readReplacementCreditDetailsAction}/>{row.reversible&&<LeaveCreditReverseDialog accrualId={row.accrualId} action={reverseLeaveCreditAction}/>}</div></td>
                 </tr>)}</tbody>
               </table>
             </div>

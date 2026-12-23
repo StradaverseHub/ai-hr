@@ -7,9 +7,9 @@ import { redirect } from 'next/navigation';
  *
  * The page that stood here (645e67c4 → 296fc027) was the per-company replacement-leave policy editor:
  * what a credit is earned from, how long it lasts, what happens when it expires, and the eligibility
- * criteria for who may submit a request at all. Every one of those controls is on Company rules, posting
- * the SAME `setToilPolicyAction` with the same absolute-set form and the same `?company=` filter — which
- * is forwarded below, so a link to ONE company's policy still opens on that company.
+ * criteria for who may submit a request at all. All of it is on Replacement Credit Configuration now, one company at a
+ * time (cc6006e7), with the same `?company=` address — which is forwarded below, so a link to ONE company's policy still
+ * opens on that company.
  *
  * ⚠️ IT DID NOT MOVE BECAUSE SOMEBODY PREFERRED THE NEW ADDRESS. A replacement-leave policy is a COMPANY
  * rule, not a property of any one leave type, and IA §2.0.3 groups the four settings that are company- or
@@ -28,10 +28,7 @@ import { redirect } from 'next/navigation';
  * deliberately NOT a function-access column and `/admin/leave/replacement` left lib/permissions.ts's
  * leaveConfig `routes` in the SAME commit that emptied this page.
  *
- * ⚠️ THE QUERY STRING IS FORWARDED, AND FOR THIS SCREEN THAT IS LOAD-BEARING RATHER THAN TIDY.
- * `setToilPolicyAction` returned here with `?saved=`, `?warning=` or `?error=`, and `warning=` carries the
- * Phase-B #14 premium-equivalent BANKING-RISK warning. The redirect constant moved in this same commit so
- * it now arrives at Company rules directly; forwarding is what covers a request already in flight.
+ * ⚠️ THE QUERY STRING IS FORWARDED: `?company=` in a saved link opens that company's settings.
  */
 export default async function ReplacementLeaveConfigRedirect({
   searchParams,

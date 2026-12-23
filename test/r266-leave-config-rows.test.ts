@@ -679,7 +679,7 @@ describe('§D · the moves, and what deliberately did not move', () => {
     // 3fb1a611 (r299) — UPDATED, NOT LOOSENED: the replacement-leave policy (F38) left too, for Leave Config ›
     // Leave Credit's Rules tab (test/leave-replacement-config.test.ts follows the editor there). Asserted
     // ABSENT, so a copy left behind — two editors for one policy — fails here.
-    expect(companyRules).not.toContain('setToilPolicyAction');
+    expect(companyRules).not.toContain('ReplacementCreditConfiguration');
   });
 
   it('the submenu row stays lit on its tabs: the two rows own exactly their other tabs (plus the named sub-screen)', () => {

@@ -19,11 +19,14 @@ export function CompanyFilterSelect({
   label,
   value,
   options,
+  confirmMessage,
 }: {
   id: string;
   label: string;
   value: string;
   options: { value: string; label: string; href: string }[];
+  /** cc6006e7: asked before leaving, while the page holds unsaved changes. Omitted: the choice opens at once. */
+  confirmMessage?: string;
 }) {
   const router = useRouter();
 
@@ -37,7 +40,7 @@ export function CompanyFilterSelect({
         value={value}
         onChange={(e) => {
           const next = options.find((o) => o.value === e.target.value);
-          if (next) router.push(next.href, { scroll: false });
+          if (next && (!confirmMessage || window.confirm(confirmMessage))) router.push(next.href, { scroll: false });
         }}
         className="h-8 max-w-[16rem] rounded-lg border border-border bg-card px-2 text-sm text-foreground outline-none transition-colors focus-visible:border-ring"
       >

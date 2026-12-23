@@ -37,6 +37,8 @@ import { describe, expect, it } from 'vitest';
 import { leavePack, LEAVE_SETTINGS_DESTINATIONS } from '../packs/leave';
 
 import { REGISTERED_ROUTES } from '../lib/permissions';
+import { REPLACEMENT_CREDIT_SETTING_NAMES } from '../lib/replacement-credit-settings';
+import { REQUEST_SELECTION_AXES } from '../lib/replacement-request-selection';
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -53,13 +55,17 @@ const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
  * Every property this file guards is about the editor or the sweeps, not the address, so it follows them.
  * What 296fc027 bought by splitting the screens — configuration gated on the module, settlement not — is
  * preserved on ONE screen: the Rules tab and Add require `toil`; the sweeps stay reachable in a wind-down view.
+ *
+ * cc6006e7 — RE-POINTED, NOT DELETED: the editor is four sections for one company (`rules/configuration.tsx`, mounted by the
+ * same page), who may submit is the shared Select Eligible Employees panel, and the saves are `rules/actions.ts`.
  */
-const PAGE_REL = 'app/admin/leave-config/leave-credit/rules-tab.tsx';
+const PAGE_REL = 'app/admin/leave-config/leave-credit/rules/configuration.tsx';
+const ACTIONS_REL = 'app/admin/leave-config/leave-credit/rules/actions.ts';
+const SELECTION_REL = 'app/admin/leave-config/leave-credit/rules/request-selection.tsx';
 const RULES_PAGE_REL = 'app/admin/leave-config/leave-credit/rules/page.tsx';
 const CREDIT_PAGE_REL = 'app/admin/leave-config/leave-credit/page.tsx';
 const COMPANY_RULES_REL = 'app/admin/leave-config/company-rules/page.tsx';
 const TOIL_REL = 'app/admin/toil/page.tsx';
-const PICKER_REL = 'components/replacement-eligibility-picker.tsx';
 const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 
 type Dict = Record<string, unknown>;
@@ -72,7 +78,11 @@ describe('296fc027 · Replacement Leave configuration page', () => {
   it('is still guarded by requireAdmin and still registered in the permission map', () => {
     // 3fb1a611 — the form is a component; the Rules tab's PAGE mounts it and carries the guard and the route.
     expect(read(RULES_PAGE_REL)).toContain('requireAdmin()');
-    expect(read(RULES_PAGE_REL)).toContain('<LeaveCreditRulesTab');
+    // cc6006e7 — every action of the page asks for itself: one is a POST away from being called directly.
+    const actions = read(ACTIONS_REL);
+    expect(actions.match(/^export async function /gm)).toHaveLength(6);
+    expect(actions.match(/const s = await requireAdmin\(\);/g)).toHaveLength(6);
+    expect(read(RULES_PAGE_REL)).toContain('<ReplacementCreditConfiguration');
     expect(REGISTERED_ROUTES.has('/admin/leave-config/leave-credit/rules')).toBe(true);
     expect(REGISTERED_ROUTES.has('/admin/leave-config/leave-credit')).toBe(true);
     // The old address is a stub with no guard, which is why it left the registry with its page.
@@ -90,7 +100,7 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     expect(REGISTERED_ROUTES.has('/admin/leave-config/leave-credit')).toBe(true);
     expect(REGISTERED_ROUTES.has('/admin/leave-config/leave-credit/rules')).toBe(true);
     expect(REGISTERED_ROUTES.has('/admin/toil'), '/admin/toil is a redirect stub now').toBe(false);
-    expect(read(RULES_PAGE_REL)).toContain('{moduleOn ? (');
+    expect(read(RULES_PAGE_REL)).toContain("if (!isModuleEnabledOrFalse(s, 'toil'))");
     expect(read(CREDIT_PAGE_REL)).toContain('const windDown = !moduleOn && summary.activeAccruals > 0;');
   });
 
@@ -134,18 +144,17 @@ describe('296fc027 · Replacement Leave configuration page', () => {
   });
 
   // ── The guarantee that INVERTS: it is no longer a placeholder ──────────────────────────────────────
-  it('is NO LONGER a placeholder — it carries the policy form and posts to setToilPolicyAction', () => {
-    const src = read(PAGE_REL);
-    expect(src).toContain('<form action={setToilPolicyAction}');
-    expect(src).toContain('listToilPolicies');
+  it('is NO LONGER a placeholder — it carries the settings and saves them', () => {
+    expect(read(PAGE_REL)).toContain('saveReplacementCreditSettingsAction(');
+    expect(read(RULES_PAGE_REL)).toContain('listToilPolicies');
   });
 
   it('3fb1a611 — Company rules carries NONE of it any more (moved, not re-gated)', () => {
     // The setting the reporter asked to remove from Company rules (8a494721) stays removed from Company rules.
     // Checked against CODE with comments stripped: the page's header explains where the section went, by name.
     const src = read(COMPANY_RULES_REL).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-    expect(src).not.toContain('setToilPolicyAction');
-    expect(src).not.toContain('<ReplacementEligibilityPicker');
+    expect(src).not.toContain('ReplacementCreditConfiguration');
+    expect(src).not.toContain('ReplacementCreditSettingsAction');
     expect(src).not.toContain('listToilPolicies');
     expect(src).not.toContain('accrualLive');
   });
@@ -153,21 +162,17 @@ describe('296fc027 · Replacement Leave configuration page', () => {
   it('carries every one of the four new settings the request names', () => {
     const src = read(PAGE_REL);
     // The employee-request switch.
-    expect(src).toContain('name="employeeRequestEnabled"');
-    // The expiry period as a number PLUS a unit — all three fields must post, or a saved months policy
-    // would silently lose its day count (see the two-column note in migration 0380).
-    // 29246f3d (revision 2) — one box and a unit choice, in a client island: the box is named by the unit and the other
-    // count leaves in a hidden input. What the rendered form really posts is driven in
-    // test/replacement-credit-configuration-75bdb706.test.ts.
-    expect(src).toContain('<ReplacementCreditExpiryField');
-    const expiry = read('components/leave/replacement-credit-expiry-field.tsx');
-    expect(expiry).toContain('name="expiryUnit"');
-    expect(expiry).toContain("name: 'expiryDays'");
-    expect(expiry).toContain("name: 'expiryMonths'");
-    // 3fb1a611 — Replacement Leave From is NOT on the Rules tab (see the next case for why that is safe).
-    expect(src).not.toContain('name="replacementLeaveFrom"');
-    // The eligibility picker.
-    expect(src).toContain('<ReplacementEligibilityPicker');
+    expect(src).toContain("checkbox('employeeRequestEnabled'");
+    // The expiry period as a number PLUS a unit. Every setting is sent on every save from one list (lib/
+    // replacement-credit-settings.ts), so the count that is not on screen is sent as stored; what the page really sends is
+    // driven in test/replacement-credit-configuration-cc6006e7.dom.test.tsx.
+    expect(src).toContain("select('expiryUnit'");
+    expect(REPLACEMENT_CREDIT_SETTING_NAMES).toEqual(expect.arrayContaining(['expiryUnit', 'expiryDays', 'expiryMonths']));
+    // 3fb1a611 — Replacement Leave From is not on the page (see the next case for why that is safe).
+    expect(src).not.toContain("'replacementLeaveFrom'");
+    // Who may submit: the shared panel.
+    expect(src).toContain('<RequestSelectionButtons');
+    expect(read(SELECTION_REL)).toContain('<EmployeeSelectionDrawer');
   });
 
   // 3fb1a611 (r299) — `SAYS ON SCREEN that Replacement Leave From is recorded only` STOOD HERE. The screen said
@@ -175,10 +180,8 @@ describe('296fc027 · Replacement Leave configuration page', () => {
   // it. UPDATED, NOT DELETED: the property that mattered — an administrator is never misled by this setting,
   // and a stored value is never silently changed — is asserted in its new form.
   it('3fb1a611 — Replacement Leave From is off the screen, and a save no longer resets what is stored', () => {
-    expect(read(PAGE_REL)).not.toContain("tr('leaveFromRecordedOnly')");
-    expect(read(PAGE_REL)).not.toContain('name="replacementLeaveFrom"');
-    // Absent from the form ⇒ undefined in the action ⇒ not written by setToilPolicy's upsert.
-    expect(read('app/admin/actions.ts')).toContain("replacementLeaveFrom: fd.has('replacementLeaveFrom')");
+    // Absent from the page's list of settings ⇒ never sent ⇒ not written by setToilPolicy's upsert.
+    expect(REPLACEMENT_CREDIT_SETTING_NAMES).not.toContain('replacementLeaveFrom');
     expect(read('core/toil.ts')).toContain(
       '...(p.replacementLeaveFrom !== undefined ? { replacementLeaveFrom: p.replacementLeaveFrom } : {}),',
     );
@@ -199,19 +202,18 @@ describe('296fc027 · Replacement Leave configuration page', () => {
   //
   // THREE HALVES, ASSERTED SEPARATELY, because each can be undone on its own:
   it('r281 — the whole replacement section is gated on the entitlement, not just a banner above it', () => {
-    // 3fb1a611 — RE-POINTED. The section is the Rules tab of Leave Credit now; its PAGE reads the entitlement
-    // and only mounts the form when the module is on. The service refuses too (setToilPolicy is gated again).
+    // 3fb1a611 — RE-POINTED. The PAGE reads the entitlement and returns its notice before it reads or draws anything
+    // else (cc6006e7). The service refuses too (setToilPolicy is gated again).
     const page = read(RULES_PAGE_REL);
-    expect(page, 'the entitlement must still be read').toContain("isModuleEnabledOrFalse(s, 'toil')");
-    expect(page, 'the form is mounted only with the module').toMatch(
-      /\{moduleOn \? \(\s*<LeaveCreditRulesTab/,
-    );
+    const gate = page.indexOf("if (!isModuleEnabledOrFalse(s, 'toil'))");
+    expect(gate, 'the entitlement must still be read').toBeGreaterThan(-1);
+    expect(page.indexOf('<ReplacementCreditConfiguration'), 'the settings are drawn only with the module').toBeGreaterThan(gate);
     expect(read('core/toil.ts')).toContain("assertModuleEnabled(ctx, 'toil');");
     // Nothing is DISABLED, which is 1cf5b37c's surviving half: for the tenant that HAS the module the
     // screen is fully editable, exactly as that round made it. Gated is not disabled.
     const src = read(PAGE_REL);
     expect(src, 'no control may be disabled by the entitlement').not.toContain('disabled={!');
-    expect(src, 'Save renders unconditionally within the section').not.toContain('&& <button className={btnPrimary}>');
+    expect(src, 'Save renders unconditionally within the section').toContain('<button type="submit" className={btnPrimary}');
   });
 
   it('r281 — the "set it up here anyway" notice is gone, and its key with it', () => {
@@ -249,8 +251,8 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     // …and the configuration surface is GATED, not deleted: every control is still in this file, ready
     // for the tenant that has the module.
     const src = read(PAGE_REL);
-    expect(src).toContain('<ReplacementEligibilityPicker');
-    expect(src).toContain('setToilPolicyAction');
+    expect(src).toContain('<RequestSelectionButtons');
+    expect(src).toContain('saveReplacementCreditSettingsAction(');
   });
 
   it('no longer cross-links to the legacy Time Off In Lieu page', () => {
@@ -273,9 +275,9 @@ describe('296fc027 · Replacement Leave configuration page', () => {
   it('neither the Leave Credit page body nor the /admin/toil stub carries the policy editor itself', () => {
     for (const rel of [TOIL_REL, CREDIT_PAGE_REL]) {
       const src = read(rel);
-      expect(src).not.toContain('setToilPolicyAction');
-      expect(src).not.toContain('name="accrualBasis"');
-      expect(src).not.toContain('name="allowFirstScheduleEligible"');
+      expect(src).not.toContain('ReplacementCreditSettingsAction');
+      expect(src).not.toContain("'accrualBasis'");
+      expect(src).not.toContain("'allowFirstScheduleEligible'");
     }
   });
 
@@ -313,7 +315,6 @@ describe('296fc027 · Replacement Leave configuration page', () => {
   // and the save round-trip). These two are source assertions because what they guard is a swap a tidy-up
   // would make on sight, and neither swap changes a type, breaks a build, or fails any behavioural test.
   it('narrows this page WITHOUT touching the global company-scope cookie', () => {
-    // 3fb1a611 — the filter is in the Rules tab; the outer bound (`getScopeIds`) is read by the page.
     const src = read(PAGE_REL) + read(RULES_PAGE_REL);
     // The selection is a URL parameter. `getScopeIds` is still read — it stays the OUTER bound — but the
     // page must never WRITE `company_scope`, which would silently re-scope Roster, Payroll and the rest.
@@ -328,32 +329,34 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     );
   });
 
-  it('the companyIds ELIGIBILITY criterion still offers the FULL in-scope list, not the filtered one', () => {
-    // "Who may SUBMIT a request" is a different question from "which company am I configuring". Narrowing
-    // this one with the page filter would delete the ability to name another in-scope company as eligible
-    // — and, because the picker posts what it holds, would drop it from the criterion on the next save.
-    const src = read(PAGE_REL);
-    const opts = src.slice(src.indexOf('const eligibilityOptions'));
-    const companyLine = opts.slice(opts.indexOf('companyIds:'), opts.indexOf('employmentTypes:'));
-    expect(companyLine).toContain('visible.map(');
-    expect(companyLine, 'the page-level filter must not narrow who may submit').not.toContain('shown.map(');
+  // cc6006e7 — the case that stood here kept OTHER companies on offer in "who may submit". The approved plan (point 5) takes
+  // Company out of that choice: the settings are one company's, and naming another one only shut everybody out. A value of
+  // that kind saved earlier stays in force until HR saves a new choice, with a note (REPLACEMENT_REQUEST legacy cases in
+  // test/replacement-credit-eligibility-cc6006e7.test.ts).
+  it('who may submit offers no Company filter, and the panel is given only this company', () => {
+    expect(REQUEST_SELECTION_AXES).not.toContain('companyIds');
+    expect(REQUEST_SELECTION_AXES).toEqual([
+      'businessUnitIds', 'departmentIds', 'orgDivision', 'orgSection', 'gradeIds', 'positionIds',
+      'employmentTypes', 'employmentCategory', 'employmentStatuses', 'orgRegion', 'workLocationIds',
+    ]);
+    expect(read(RULES_PAGE_REL)).toContain('const companyIds = [companyId];');
   });
 
   // ── The boundary that took a page down three rounds ago ────────────────────────────────────────────
-  it('the eligibility picker receives only SERIALISABLE props from the server page', () => {
-    // test/server-client-boundary.test.ts is the general guard; this is the specific one, because this is
-    // the newest server→client hand-off in the tree and the failure mode (a `t` closure) throws at RENDER
-    // where neither tsc nor next build nor any other test can see it.
-    const page = read(PAGE_REL);
-    const jsx = page.slice(page.indexOf('<ReplacementEligibilityPicker'));
-    const el = jsx.slice(0, jsx.indexOf('/>') + 2);
+  it('the configuration receives only SERIALISABLE props from the server page', () => {
+    // test/server-client-boundary.test.ts is the general guard; this is the specific one: the failure mode (a `t` closure)
+    // throws at RENDER where neither tsc nor next build can see it.
+    const page = read(RULES_PAGE_REL);
+    const jsx = page.slice(page.indexOf('<ReplacementCreditConfiguration'));
+    const el = jsx.slice(0, jsx.indexOf('\n  );'));
+    expect(el.length).toBeGreaterThan(200);
     expect(el).not.toMatch(/=\{\s*\(/); // no arrow-function prop
     expect(el).not.toMatch(/=\{\s*function/);
-    expect(el).not.toContain('={tr}');
-    expect(el).not.toContain('={t}');
-    // And the picker must not import the leave-pack boundary module into the client bundle — the
-    // descriptor is handed to it as data instead (drizzle in a client bundle, plus ADR-0080 drift).
-    expect(read(PICKER_REL)).not.toContain("from '@/core/replacement-eligibility'");
+    expect(el).not.toMatch(/=\{t[A-Z]?[a-zA-Z]*\}/);
+    // And no browser file pulls a service into the client bundle: types only (drizzle in a client bundle, ADR-0080 drift).
+    for (const rel of [PAGE_REL, SELECTION_REL, 'components/employee-selection-drawer.tsx']) {
+      expect(read(rel), rel).not.toMatch(/^import \{[^}]*\} from '@\/(core|packs)\//m);
+    }
   });
 
   // ── Copy ───────────────────────────────────────────────────────────────────────────────────────────
@@ -368,31 +371,22 @@ describe('296fc027 · Replacement Leave configuration page', () => {
       'admin.leaveCredit.windDown',
       'admin.replacementLeave.enabledLabel',
       'admin.replacementLeave.employeeRequestLabel',
-      'admin.replacementLeave.employeeRequestHint',
       'admin.replacementLeave.eligibilityTitle',
-      'admin.replacementLeave.eligibilityHint',
       'admin.replacementLeave.expiryTitle',
       'admin.replacementLeave.expiryUnitDays',
       'admin.replacementLeave.expiryUnitMonths',
       'admin.replacementLeave.expiryHint',
       'admin.replacementLeave.leaveFrom',
-      'admin.replacementLeave.leaveFromRecordedOnly',
+      'admin.replacementCreditConfig.requestsTitle',
+      'admin.replacementCreditConfig.requestsSwitch',
+      'admin.replacementCreditConfig.requestsSwitchHint',
+      'admin.replacementCreditConfig.selectButton',
+      'admin.replacementCreditConfig.stopBody',
       // 1cf5b37c — ledgerMovedNote / ledgerMovedLink are GONE. They keyed the cross-link from this
       // screen to the legacy /admin/toil page, and the reporter asked for this submenu to be
       // self-contained. The link on /admin/toil pointing HERE stays (admin.toilPolicy.configMoved*
       // below), because an admin who lands on the legacy page still needs to be told where
       // configuration went — the removal was one-directional on purpose.
-      'admin.replacementLeave.pickerSearch',
-      'admin.replacementLeave.pickerSelectAll',
-      'admin.replacementLeave.pickerClearAll',
-      'admin.replacementLeave.critCompany',
-      'admin.replacementLeave.critEmploymentType',
-      'admin.replacementLeave.critDepartment',
-      'admin.replacementLeave.critDivision',
-      'admin.replacementLeave.critPosition',
-      'admin.replacementLeave.critGrade',
-      'admin.replacementLeave.critEmployeeCategory',
-      'admin.replacementLeave.critEmployee',
       'admin.toilPolicy.configMovedTitle',
       'admin.toilPolicy.configMovedHint',
       'admin.toilPolicy.configMovedLink',
@@ -411,32 +405,7 @@ describe('296fc027 · Replacement Leave configuration page', () => {
   it('the employee-request switch copy states the OFF behaviour, which is the enforced one', () => {
     // "When this is off, employees do not see the button AND cannot submit" is a promise about the
     // SERVER, not the UI. If the copy weakens to "the button is hidden", the guarantee has drifted.
-    const hint = String(getPath(load('en'), 'admin.replacementLeave.employeeRequestHint'));
-    expect(hint).toMatch(/cannot submit/i);
-  });
-
-  it('the picker count template keeps its placeholder — the client substitutes the live count', () => {
-    // Resolved server-side to a plain string, so the placeholder must survive translation or the count
-    // silently renders as literal text.
-    for (const loc of LOCALES) {
-      expect(String(getPath(load(loc), 'admin.replacementLeave.pickerSelectedCount'))).toContain('{count}');
-    }
-  });
-
-  it('the count template is read with .raw — plain t() THROWS on the unprovided ICU variable', () => {
-    // A regression this suite could not otherwise see, and render-verify only caught because the dev log
-    // was read: next-intl refuses to format a message whose `{count}` was not supplied, so
-    // `tr('pickerSelectedCount')` throws FORMATTING_ERROR at render while the page still returns 200.
-    // The template is being handed to a client component that substitutes the count itself, so `.raw` is
-    // the only correct read. Pinned by name so an "unnecessary .raw" cleanup fails here instead of in
-    // production.
-    // Matched against CODE with comments stripped. The page explains this trap in a comment that names
-    // `tr('pickerSelectedCount')` as the wrong call — a naive negative match hits that prose and forces
-    // the next author to delete the warning to make the test pass, which is precisely backwards.
-    const code = read(PAGE_REL).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-    expect(code).toContain("tr.raw('pickerSelectedCount')");
-    expect(code, 'the plain t() form throws FORMATTING_ERROR at render').not.toMatch(
-      /[^.]\btr\('pickerSelectedCount'\)/,
-    );
+    const hint = String(getPath(load('en'), 'admin.replacementCreditConfig.requestsSwitchHint'));
+    expect(hint).toMatch(/cannot send a request/i);
   });
 });
