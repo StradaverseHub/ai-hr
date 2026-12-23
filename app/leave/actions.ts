@@ -299,7 +299,6 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
     ));
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   // Success confirmation (feedback 45c781e2) — until now a successful submission was SILENT: the dialog
   // closed and the page refreshed, which is indistinguishable from having dismissed it. It rides the
   // redirect rather than being raised in the client, so it fires only on CONFIRMED success — this line is
@@ -339,7 +338,6 @@ export async function requestLeaveCancellationAction(formData: FormData) {
     redirect(leaveSelfReturnUrl(formData, 'error', await localizeLeaveError(e)));
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   revalidatePath('/approvals');
   revalidatePath('/'); // the dashboard's Team Away Today count
   revalidatePath('/leave/tracker'); // a00c4f64 — the calendar itself lives here now
@@ -379,7 +377,6 @@ export async function adminCancelLeaveAction(formData: FormData) {
     redirect(withParam(`error=${encodeURIComponent(await localizeLeaveError(e))}`));
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   revalidatePath('/leave/employee-records');
   revalidatePath('/approvals');
   revalidatePath('/'); // the dashboard's Team Away Today count
@@ -388,7 +385,7 @@ export async function adminCancelLeaveAction(formData: FormData) {
 }
 
 // Edit / cancel own leave by status (item c9a19e34): an employee edits or withdraws their OWN PENDING leave
-// from the /leave history table. Both re-run every gate server-side (subject-only + status='pending'). The
+// from the Leave Application History on /leave. Both re-run every gate server-side (subject-only + status='pending'). The
 // listLeaveTypes lookup supplies the localized type name for any validation error message.
 export async function editLeaveAction(formData: FormData) {
   const session = await getSession();
@@ -419,7 +416,6 @@ export async function editLeaveAction(formData: FormData) {
     redirect(leaveSelfReturnUrl(formData, 'error', await localizeLeaveError(e, selected?.name)));
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   redirect(leaveSelfReturnUrl(formData, 'toast', 'leaveUpdated'));
 }
 
@@ -432,7 +428,6 @@ export async function cancelOwnLeaveAction(formData: FormData) {
     redirect(leaveSelfReturnUrl(formData, 'error', await localizeLeaveError(e)));
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   revalidatePath('/approvals');
   revalidatePath('/leave/tracker'); // a00c4f64 — this action is also posted from the calendar's pills
   redirect(leaveSelfReturnUrl(formData, 'toast', 'leaveCancelled'));
@@ -562,12 +557,11 @@ export async function submitReplacementLeaveRequestAction(formData: FormData) {
       today: todayInKualaLumpur(),
     });
   } catch (e) {
-    redirect(`/leave?error=${encodeURIComponent(publicErrorMessage(e))}`);
+    redirect(`/leave/credit?error=${encodeURIComponent(publicErrorMessage(e))}`);
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   const t = await getTranslations('replacementRequest');
-  redirect(`/leave?toast=${encodeURIComponent(t('submittedToast'))}`);
+  redirect(`/leave/credit?toast=${encodeURIComponent(t('submittedToast'))}`);
 }
 
 /**
@@ -619,7 +613,6 @@ export async function decideReplacementLeaveRequestAction(formData: FormData) {
   }
   // The employee's own My Leave card shows the pending figure, so it goes stale on every decision too.
   revalidatePath('/leave');
-  revalidatePath('/leave/history');
   if (toApprovals) {
     // Same shell refresh the other decide actions do (836118c4): the nav badge and the bell's Task count
     // are computed in the ROOT layout, so a page-only revalidate leaves both stale until a hard reload.

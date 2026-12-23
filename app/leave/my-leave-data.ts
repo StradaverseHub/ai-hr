@@ -13,13 +13,12 @@
  *   catalogue = listEmployees ∥ listLeaveTypes ∥ listEligibleLeaveTypesFor     (already concurrent before r397)
  *     ├─ employees → myCompanyId → canApplyLeaveOnBehalf(myCompanyId)
  *     └─ leaveTypes, eligibleTypeIds → (the page's pure derivations only)
- *   replacementRequestAvailability(today) → .allowed → leaveCreditOfferForEmployment      (only when allowed)
  *   myLeaveDashboard(leaveYear)
  *     ├─ .cards has a Replacement Leave card → replacementLeaveLedger ∥ listReplacementLeaveRequests
  *     └─ .selectedYear → leaveYearAsOf → sharedLeaveGroupBalances(asOf)   (see SPECULATION below)
- *   loadOwnUpcomingLeave(sp)                                               (no input from any read above)
+ *   loadOwnUpcomingLeave()                                                 (no input from any read above)
  *
- * Four independent chains, started together; inside each, the edges above are kept. Each read keeps its OWN
+ * Three independent chains, started together; inside each, the edges above are kept. Each read keeps its OWN
  * transaction — no two are merged — so what each one sees, and its RLS context, is exactly what it was.
  *
  * ── SPECULATION, AND WHY IT CANNOT CHANGE A FIGURE ─────────────────────────────────────────────────────────────
@@ -32,8 +31,10 @@
  * with the dashboard's asOf, exactly as before. A visit that picked an earlier year waits for the dashboard.
  *
  * ── FAN-OUT ───────────────────────────────────────────────────────────────────────────────────────────────────
- * At most six transactions start at once from here (the three catalogue reads, availability, the dashboard, the
- * shared-group read) plus the Upcoming chain; the app pool is 10 (db/client.ts). The dashboard's own per-type
+ * At most five transactions start at once from here (the three catalogue reads, the dashboard, the shared-group read)
+ * plus the Upcoming chain; the app pool is 10 (db/client.ts). The page starts the Leave Application History beside
+ * them (c507f512), in the place of the replacement-leave availability read that moved to /leave/credit, and streams
+ * it in its own boundary: this loader does not wait for it. The dashboard's own per-type
  * work is batched inside its read (core/my-leave.ts), so it no longer opens a transaction per leave type. That
  * includes the rows dated after the leave year (`ledgerAfterCycles`): one read for every card that itemises them,
  * shared by a type that borrows another's balance. Until 15 Dec 2026 it was one transaction per card.
@@ -43,8 +44,8 @@ import { listEmployees, listLeaveTypes, listEligibleLeaveTypesFor, replacementLe
 import { canApplyLeaveOnBehalf } from '@/core/leave';
 import { myLeaveDashboard } from '@/core/my-leave';
 import { sharedLeaveGroupBalances } from '@/core/leave-shared-group';
-import { leaveCreditOfferForEmployment, listReplacementLeaveRequests, replacementRequestAvailability } from '@/packs/leave/service';
-import { loadOwnUpcomingLeave, type HistorySearch } from '@/components/leave/own-leave-history';
+import { listReplacementLeaveRequests } from '@/packs/leave/service';
+import { loadOwnUpcomingLeave } from '@/components/leave/own-leave-history';
 import { isReplacementLeaveType } from '@/core/ess-view';
 
 type Me = Pick<NonNullable<Awaited<ReturnType<typeof myEmployment>>>,'employmentId'>;
@@ -69,7 +70,7 @@ export async function loadMyLeave(p: {
   session: SessionContext;
   scopeIds: string[] | undefined;
   me: Me;
-  sp: HistorySearch & { leaveYear?: string };
+  sp: { leaveYear?: string };
   locale: string;
   today: string;
 }) {
@@ -84,7 +85,7 @@ export async function loadMyLeave(p: {
     // outside English. Admin master screens deliberately keep passing no locale (they edit the English name).
     //
     // ad965821 — THE FULL CATALOGUE IS STILL READ, and deliberately: two consumers on this page need it and
-    // would break silently on the narrowed list. (1) `unpaidTypeName` just below, which supplies the
+    // would break silently on the narrowed list. (1) `unpaidTypeName` (components/leave/own-leave-history.tsx), which supplies the
     // tenant's own name for unpaid leave to the fef49b9a balance split — UNPAID is a plausible hidden or
     // not-can-apply type, so filtering it away would drop that name from the breakdown. (2) the
     // EditLeaveDialog list, which must keep a request's OWN type selectable even when the employee no
@@ -93,8 +94,7 @@ export async function loadMyLeave(p: {
     // ec991c2a — `includeArchived: false` written out, and it is already `listLeaveTypes`' default
     // (core/read.ts: `.where(opts.includeArchived ? undefined : isNull(leaveType.archivedAt))`). The item's
     // build notes read this call as the one deciding the apply list; it is NOT — see the line below. It
-    // feeds `unpaidTypeName`, the EditLeaveDialog list and the replacement-leave notice, all of which want
-    // the live catalogue. Stated explicitly so the next reader does not have to go and check the default.
+    // feeds `unpaidTypeName` and the EditLeaveDialog list, which both want the live catalogue. Stated explicitly so the next reader does not have to go and check the default.
     listLeaveTypes(session, { locale, includeArchived: false }),
     // …which now comes from HERE: the types this employee actually qualifies for, resolved through the ONE
     // gate in core/read.ts (conditions + employee_can_apply + hidden placement). An ineligible type is
@@ -114,13 +114,7 @@ export async function loadMyLeave(p: {
     return canApplyLeaveOnBehalf(session, myCompanyId);
   });
 
-  // Chain 2 — may this employee ask for replacement leave, then (only if so) the Leave Credit offer.
-  const replacementRequestP = replacementRequestAvailability(session, me.employmentId, today);
-  const leaveCreditOfferP = replacementRequestP.then((r) =>
-    r.allowed ? leaveCreditOfferForEmployment(session, me.employmentId) : null,
-  );
-
-  // Chain 3 — the dashboard, then what its cards and its selected year decide.
+  // Chain 2 — the dashboard, then what its cards and its selected year decide.
   const dashboardP = myLeaveDashboard(session, me.employmentId, { today, year: sp.leaveYear, locale });
   const replacementP = dashboardP.then(async (dashboard) => {
     const replacementCard = dashboard.cards.find((c) => isReplacementLeaveType(c));
@@ -143,15 +137,13 @@ export async function loadMyLeave(p: {
     return earlySharedP != null && asOf === knownAsOf ? earlySharedP : sharedFor(asOf);
   });
 
-  // Chain 4 — Upcoming Leave and the history filter the Year form carries (no input from the chains above).
-  const upcomingP = loadOwnUpcomingLeave({ session, me, sp });
+  // Chain 3 — Upcoming Leave (no input from the chains above).
+  const upcomingP = loadOwnUpcomingLeave({ session, me });
 
-  const [catalogue, canApplyOnBehalf, replacementRequest, leaveCreditOffer, dashboard, replacement, sharedGroupBalances, own] =
+  const [catalogue, canApplyOnBehalf, dashboard, replacement, sharedGroupBalances, upcoming] =
     await Promise.all([
       catalogueP,
       canApplyOnBehalfP,
-      replacementRequestP,
-      leaveCreditOfferP,
       dashboardP,
       replacementP,
       sharedP,
@@ -162,14 +154,11 @@ export async function loadMyLeave(p: {
     leaveTypes: catalogue.leaveTypes,
     eligibleLeaveTypes: catalogue.eligibleLeaveTypes,
     canApplyOnBehalf,
-    replacementRequest,
-    leaveCreditOffer,
     dashboard,
     leaveYearAsOf: leaveYearAsOfFor(dashboard, today),
     replacementLedger: replacement.replacementLedger,
     replacementRequests: replacement.replacementRequests,
     sharedGroupBalances,
-    upcoming: own.upcoming,
-    historyFilterParams: own.historyFilterParams,
+    upcoming,
   };
 }
