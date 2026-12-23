@@ -2436,3 +2436,5 @@ Staging batch28: PR 667 steady half-day leave form (0557a59bdb; owner "Approve r
 Same day, PR 669 (board d8f83691, Leave Approval Workflow screen) added to batch29: provider-data digest re-bound f4a90bad -> 9526701f, digest only; agent source manifest regenerated because one capability was removed (saveLeaveEscalationPolicyAction). Nothing added; no outbound field, transform, purpose or transport change.
 
 2026-12-23 batch30 (PR 673 PCB 2027 Stage 1 + main f1112f8966 / PR 668 mobile deletion link, on batch29 c1c6ff6fc4): provider-data digest re-bound 9526701f -> bd3735ed and agent source manifest regenerated, digest only; payroll and message files changed. No outbound field, transform, purpose or transport change.
+
+2026-12-23 batch31, rebuilt with fixed heads (674 42721c47e9, 671 b53034dcc4; 672 d883f42cf4; 676 6cc58beb55; on batch30 aba2838a55): provider-data digest re-bound bd3735ed -> 8cb4f38c and agent source manifest regenerated, digest only. Covered files grew 2035 -> 2037 (lib/clocking-place.ts, lib/leave-shared-group-rules.ts). No outbound field, transform, purpose or transport change.
