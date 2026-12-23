@@ -3,8 +3,9 @@ import { lockOvertimeDayForAttendanceWriteTx } from '../packs/attendance/service
 import { actorOf, appendEvent } from '../db/events';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { type Tx, type SessionContext } from '../db/client';
+import { anyUuid } from '../db/sql-arrays';
 import { companyPayrollConfig, payrollBatch } from '../db/schema';
-import { resolveAssignedPolicy } from './payroll-policy';
+import { resolveAssignedPoliciesTx } from './payroll-policy';
 import { anchorWindowFor, calendarWindowFor, cutOffWindowFor, type CompanyCutOffConfig, type PayrollPolicyConfig } from './payroll-policy-config';
 
 /**
@@ -17,10 +18,15 @@ import { anchorWindowFor, calendarWindowFor, cutOffWindowFor, type CompanyCutOff
  * by the r415 EA guard, and only the company cut-off DAYS are needed here (the attendance window reads the
  * employment's assigned policy, then those days), so the private loadBatchCutOffSchedule is not required.
  * `entries` names the exact (employment, date) pairs each run owns, because the import refuses per DAY.
+ *
+ * 94b2edd0 — `cutOff` says which of the customer's two cut-offs places a day in a pay month. The default is the
+ * attendance cut-off, as every caller above needs it. Overtime is paid by its own cut-off (core/payroll.ts
+ * resolveEmploymentOvertimeWindowTx), so a caller that asks which overtime a closed month paid passes 'overtime'.
+ * Only the payslips and policies of the employees asked about are read, in one statement each.
  */
 export async function closedBatchesCoveringAttendanceDates(
   tx: Tx,
-  p: { companyId: string; entries: { employmentId: string; date: string }[] },
+  p: { companyId: string; entries: { employmentId: string; date: string }[]; cutOff?: 'attendance' | 'overtime' },
 ): Promise<{ batchId: string; payPeriod: string; batchDate: string; employmentIds: string[]; entries: { employmentId: string; date: string }[] }[]> {
   if (p.entries.length === 0) return [];
   const closedBatches = await tx
@@ -44,7 +50,9 @@ export async function closedBatchesCoveringAttendanceDates(
   const slips = await tx
     .select({ batchId: nativePayrollPayslip.batchId, employmentId: nativePayrollPayslip.employmentId })
     .from(nativePayrollPayslip)
-    .where(inArray(nativePayrollPayslip.batchId, batches.map((b) => b.id)));
+    .where(and(inArray(nativePayrollPayslip.batchId, batches.map((b) => b.id)),
+      anyUuid(nativePayrollPayslip.employmentId, [...new Set(p.entries.map((e) => e.employmentId))])));
+  if (slips.length === 0) return [];
   const onRun = new Set(slips.map((s) => `${s.batchId}|${s.employmentId}`));
   const [cpc] = await tx
     .select({
@@ -58,13 +66,13 @@ export async function closedBatchesCoveringAttendanceDates(
     .where(eq(companyPayrollConfig.companyId, p.companyId))
     .limit(1);
   const companyCfg: CompanyCutOffConfig | null = cpc ?? null;
+  const policies = await resolveAssignedPoliciesTx(tx, slips.map((s) => s.employmentId));
   const windows = new Map<string, { start: string; end: string }>();
-  const windowFor = async (employmentId: string, payPeriod: string) => {
+  const windowFor = (employmentId: string, payPeriod: string) => {
     const key = `${employmentId}|${payPeriod}`;
     const hit = windows.get(key);
     if (hit) return hit;
-    const cfg = (await resolveAssignedPolicy(tx, employmentId))?.config ?? null;
-    const w = cutOffWindowFor('attendance', cfg, companyCfg, payPeriod);
+    const w = cutOffWindowFor(p.cutOff ?? 'attendance', policies.get(employmentId)?.config ?? null, companyCfg, payPeriod);
     windows.set(key, w);
     return w;
   };
@@ -74,7 +82,7 @@ export async function closedBatchesCoveringAttendanceDates(
     const entries: { employmentId: string; date: string }[] = [];
     for (const e of p.entries) {
       if (!onRun.has(`${b.id}|${e.employmentId}`)) continue;
-      const w = await windowFor(e.employmentId, b.payPeriod);
+      const w = windowFor(e.employmentId, b.payPeriod);
       if (e.date >= w.start && e.date <= w.end) {
         hit.add(e.employmentId);
         entries.push(e);

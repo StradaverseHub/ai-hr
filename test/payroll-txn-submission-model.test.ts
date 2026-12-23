@@ -1,6 +1,7 @@
 /** Board 6e7d2d2f — the Transaction Submission rules that need no database (lib/payroll-txn-submission-model.ts):
  * the state machine (mirrored by migration 10180's guard), the row checks, the template reader and attachment
  * sniffing. Expected values are literals. */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   SUBMISSION_STATUSES, SUBMISSION_TEMPLATE_HEADERS, attachmentType, canTransition, importedDate, importedMonth, importedRows, importedUnit,
@@ -10,7 +11,7 @@ import {
 describe('6e7d2d2f: submission states', () => {
   it('lets the submitter edit only drafts and returned work, and moves forward only by the allowed steps', () => {
     expect(SUBMISSION_STATUSES.filter(isEditableBySubmitter)).toEqual(['draft', 'returned']);
-    expect(SUBMISSION_STATUSES.filter(isTransferable)).toEqual(['confirmed', 'partly_transferred']);
+    expect(SUBMISSION_STATUSES.filter(isTransferable)).toEqual(['confirmed', 'transfer_failed', 'partly_transferred']);
     expect(canTransition('submitter', 'draft', 'submitted')).toBe(true);
     expect(canTransition('submitter', 'returned', 'resubmitted')).toBe(true);
     expect(canTransition('submitter', 'in_review', 'withdrawn')).toBe(false);
@@ -19,6 +20,14 @@ describe('6e7d2d2f: submission states', () => {
     expect(canTransition('reviewer', 'in_review', 'confirmed')).toBe(true);
     expect(canTransition('reviewer', 'transferred', 'partly_transferred')).toBe(false);
     expect(canTransition('reviewer', 'rejected', 'in_review')).toBe(false);
+  });
+  it('lets HR return a confirmed or failed one, and never one with rows already transferred (stage 2)', () => {
+    expect(SUBMISSION_STATUSES.filter((from) => canTransition('reviewer', from, 'returned'))).toEqual(['in_review', 'confirmed', 'transfer_failed']);
+    expect(SUBMISSION_STATUSES.filter((to) => canTransition('reviewer', 'transfer_failed', to))).toEqual(['returned', 'transfer_failed', 'partly_transferred', 'transferred']);
+    expect(SUBMISSION_STATUSES.filter((to) => canTransition('submitter', 'transfer_failed', to) || canTransition('submitter', 'confirmed', to))).toEqual([]);
+  });
+  it('lets HR reject one that is back with its submitter, and nothing else', () => {
+    expect(SUBMISSION_STATUSES.filter((to) => canTransition('reviewer', 'returned', to))).toEqual(['rejected']);
   });
   it('numbers references TS-year-five digits', () => {
     expect(submissionReference(2026, 7)).toBe('TS-2026-00007');
@@ -126,5 +135,30 @@ describe('6e7d2d2f owner answers (19 Dec 2026): cut-off day and import limits', 
     const big = importedRows(rows(2001), SUBMISSION_IMPORT_JOB_MAX_ROWS);
     expect('rows' in big && big.rows.length).toBe(2001);
     expect(importedRows(rows(20_001), SUBMISSION_IMPORT_JOB_MAX_ROWS)).toEqual({ problem: 'tooManyRows' });
+  });
+});
+
+describe('6e7d2d2f: a time read from the database', () => {
+  it('becomes ISO text the date formatter reads, whichever way the driver answered it', async () => {
+    const { isoInstant } = await import('../lib/payroll-txn-submission-model');
+    const { formatDmyTime } = await import('../lib/date-display');
+    expect(isoInstant('2026-12-22 17:36:18.726386+08')).toBe('2026-12-22T09:36:18.726Z');
+    expect(isoInstant('2026-12-22 09:36:18+00')).toBe('2026-12-22T09:36:18.000Z');
+    expect(isoInstant('2026-12-22 15:06:18.5+05:30')).toBe('2026-12-22T09:36:18.500Z');
+    expect(isoInstant(new Date('2026-12-22T09:36:18.726Z'))).toBe('2026-12-22T09:36:18.726Z');
+    expect(formatDmyTime(isoInstant('2026-12-22 17:36:18.726386+08'))).toBe('22-Dec-2026 17:36');
+    // A calendar date is not a time, and nothing is nothing.
+    expect(isoInstant('2026-12-22')).toBe('2026-12-22');
+    expect(isoInstant(null)).toBeNull();
+  });
+});
+
+describe('6e7d2d2f: a row Individual Transaction refused', () => {
+  it('says why in words, in every language, for every reason a row can carry', async () => {
+    const { TRANSFER_PROBLEMS } = await import('../lib/payroll-txn-submission-model');
+    for (const locale of ['en', 'ms', 'zh', 'ta', 'th', 'vi']) {
+      const words = JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8')).payroll.transactionSubmission.transferError as Record<string, string>;
+      expect(Object.keys(words).sort(), locale).toEqual([...TRANSFER_PROBLEMS].sort());
+    }
   });
 });

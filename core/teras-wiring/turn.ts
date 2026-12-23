@@ -26,7 +26,15 @@ import {stopSignals} from './stop-signal';
  * AI-native P2-7, Ask on every page (web): a floating-chat turn (`page` posted) whose company is switched on (./ask-page.ts)
  * runs on the five fixed tools (./fixed-tools.ts, loaded only then) under spec v35's fixedTools instructions, and its
  * model calls are prepared under ask_page_turn_v1. Until that contract is approved, the turn runs exactly as before and
- * carries `askPage: 'unavailable'`, which the reply shows as a plain note. Every other turn is unchanged. */
+ * carries `askPage: 'unavailable'`, which the reply shows as a plain note. Every other turn is unchanged.
+ *
+ * AI-native P4-4, saved asks (owner D2, 22 December 2026): Run on a saved ask is one such turn (`tools` posted: the ask's
+ * chosen read tools; its instruction is the question). It takes the fixed tools or nothing: unless the company is switched
+ * on and ask_page_turn_v1 is approved it is refused (SavedAskRefused 'not_available') before anything is admitted. Its
+ * session is opened first, as the caller, holding only the chosen tools their own catalogue offers (./fixed-tools.ts
+ * openSavedAskSession, the turn's one session statement); when that leaves none it is refused ('no_tools') with no
+ * allowance reserved, no spend bound, no permit used and no model call. Otherwise it runs exactly as a floating-chat turn
+ * with no page area, on that session: the same instructions, contract, disclosure, trace and accounting. */
 import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
@@ -56,6 +64,9 @@ import {askPageRoute} from './ask-page';
 
 export type ConversationErrorCode='invalid_question'|'continuation_invalid'|'not_configured'|'provider_not_compliant'|'budget_daily'|'budget_monthly'|'ai_control'|'protected_input'|'provider_error';
 export class ConversationTurnError extends Error{constructor(readonly code:ConversationErrorCode){super('conversation:'+code);this.name='ConversationTurnError';}}
+/** P4-4: a saved ask's turn refused before admission, with nothing reserved or sent. 'not_available': the company is not
+ * switched on for Ask on every page or its contract is not approved; 'no_tools': none of the ask's tools is open to the caller. */
+export class SavedAskRefused extends Error{constructor(readonly code:'not_available'|'no_tools'){super('saved ask:'+code);this.name='SavedAskRefused';}}
 
 const MAX_QUESTION_CHARS=2000;
 
@@ -110,7 +121,10 @@ type TurnInput=Readonly<{question:unknown;continuation?:unknown;companyId:string
  importFile?:ChatImportFile;
  /** AI-native P2-7: posted by the floating chat only. `area` is the open page's menu area (lib/ai/page-menu-area.ts); only
   * a closed key is kept, anything else is none. It orders find's results and is never sent or stored. */
- page?:Readonly<{area:unknown}>}>;
+ page?:Readonly<{area:unknown}>;
+ /** AI-native P4-4: a saved ask's chosen tools (catalogue names). The turn runs only on those its caller's own catalogue
+  * offers; never sent or stored as such. */
+ tools?:readonly string[]}>;
 export async function runConversationTurn(supplied:SessionContext,route:TurnRoute,input:TurnInput,stream?:ConversationStream):Promise<ConversationTurn>{
  // Preserve the server-issued permit identity while capturing the posted turn. The stream is the route's own writer.
  const ctx=structuredClone(supplied),captured={...route},posted=structuredClone(input);
@@ -132,6 +146,8 @@ async function runConversationTurnActivity(supplied:SessionContext,route:TurnRou
  let conversation;
  try{conversation=input.continuation===undefined?newConversation():verifyConversationContinuation(ctx,input.continuation);}
  catch(error){if(error instanceof ContinuationRefused)throw new ConversationTurnError('continuation_invalid');throw error;}
+ // P4-4: a saved ask's session, before anything is admitted, so a turn with none of its tools open costs nothing.
+ const saved=input.tools===undefined?null:await savedAskSession(ctx,input);
 
  const admitted=await withTenant(ctx,async tx=>{
   const cfg=await resolveActiveAiConfig(tx,ctx,'hr_assistant');
@@ -149,7 +165,7 @@ async function runConversationTurnActivity(supplied:SessionContext,route:TurnRou
 
  const totals:ModelClientTotals={calls:0,inputTokens:0,outputTokens:0,cachedInputTokens:0,costUsd:0};
  // P2-7: decided before the turn runs (its permit is single use, so there is no second try after a refusal). No read.
- const askPage=askPageRoute(input.companyId,input.importFile===undefined&&input.page!==undefined&&input.page!==null&&typeof input.page==='object');
+ const askPage=saved?'fixed':askPageRoute(input.companyId,input.importFile===undefined&&input.page!==undefined&&input.page!==null&&typeof input.page==='object');
  let result:TurnResult|undefined,failure:ConversationErrorCode|null=null;
  const surface=streamed?streamSurface(ctx,streamed.stream):null;
  try{
@@ -157,9 +173,9 @@ async function runConversationTurnActivity(supplied:SessionContext,route:TurnRou
    scope:{companyId:input.companyId,locale:input.locale,...(input.importFile?{importFile:input.importFile}:{})},memory:new PostgresTaskMemoryStore(ctx),
    caseRouteAvailable:()=>privateCaseRouteAvailable(ctx,input.companyId),...(surface?{stream:surface.turn}:{})};
   // P2-7: the fixed tools, their instructions and their contract, only for a switched-on company with an approved contract.
-  const fixed=askPage==='fixed'?await import('./fixed-tools'):null,area=input.page?.area;
+  const fixed=saved?.fixed??(askPage==='fixed'?await import('./fixed-tools'):null),area=saved?null:input.page?.area;
   result=fixed?await runTurn({...shared,model:gatewayModelClient(admitted.configuration,totals,'ask_page'),
-   tools:fixed.fixedToolProvider({area:isPageMenuArea(area)?area:null}),fixedTools:true})
+   tools:fixed.fixedToolProvider({area:isPageMenuArea(area)?area:null,...(saved?{session:saved.session}:{})}),fixedTools:true})
    :await runTurn({...shared,model:gatewayModelClient(admitted.configuration,totals),tools:conversationTools(route.explainers)});
   // S5: the surface's first event and the moment the card is ready join the trace's timing before it is recorded.
   if(streamed&&surface)result={...result,trace:streamedTrace(result.trace,streamed.firstEventMs,surface.halt(),surface.stopChecks(),Math.max(0,Date.now()-streamed.stream.origin))};
@@ -180,6 +196,15 @@ async function runConversationTurnActivity(supplied:SessionContext,route:TurnRou
   sensitive:isSensitiveReason(reason),refused:reason==='workplace_harm',crisis:reason==='sensitive_crisis',fallback:result.trace.outcome.fallback,
   caseRoute:result.caseRoute&&isSensitiveReason(reason)?PRIVATE_CASE_START_PATH:null,
   continuation:issueConversationContinuation(ctx,conversation.conversationId,[...conversation.history,...result.modelTurn])});
+}
+
+/** P4-4: the fixed tools and a saved ask's session, or the refusal. Never a file: a saved ask attaches none. */
+async function savedAskSession(ctx:SessionContext,input:TurnInput){
+ if(input.importFile!==undefined||askPageRoute(input.companyId,true)!=='fixed')throw new SavedAskRefused('not_available');
+ const fixed=await import('./fixed-tools');
+ const session=await fixed.openSavedAskSession(ctx,input.companyId,Array.isArray(input.tools)?input.tools.filter((name):name is string=>typeof name==='string'):[]);
+ if(!session)throw new SavedAskRefused('no_tools');
+ return {fixed,session};
 }
 
 /** The stop reads every open stream of a tenant in this process shares: one per tenant per STOP_RECHECK_MS. */

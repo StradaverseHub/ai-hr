@@ -924,10 +924,13 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
         : { severity: 'info', title: 'Background job finished', body: 'Open the page where you started it to see the outcome.', linkPath: '/' };
     },
   },
-  // 6e7d2d2f plan point 7 (core/payroll-txn-submission.ts, core/payroll-txn-submission-transfer.ts): a company's
-  // reviewers hear of a Submitted or Resubmitted submission; the submitter hears it was Returned, Rejected, Transferred
-  // or Partly transferred. Recipients come from app.payroll_txn_submission_notice_recipients (migration 10180): reviewer
-  // rows of the submission's company, or the submitter's own login, each at its current employment. A transfer notifies
+  // 6e7d2d2f plan point 7 (core/payroll-txn-submission.ts, core/payroll-txn-submission-transfer.ts): a Submitted or
+  // Resubmitted submission is told to the payroll administrators chosen for the company's notices, or to all of the
+  // company's payroll administrators when none is chosen or can be told; the submitter and the Master Persons of the
+  // configurations it was sent under hear it was Returned, Rejected, Transferred or Partly transferred. Recipients come
+  // from app.payroll_txn_submission_notice_recipients (migration 10480), each at its current employment. The first two
+  // open HR's review, the others the reader's own page; an earlier notice's address still opens the reader's own view
+  // (app/payroll/transaction-submission/[submissionId]/page.tsx). A transfer notifies
   // only when it changed the status (payload notify), so a retry that moves nothing new is silent. Stored as a message
   // KEY title and a "reference · pay month · company" body (owner, 19 Dec 2026: the company named); no amount, count,
   // employee or reason. In-app only (no email category).
@@ -940,7 +943,7 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     render: (p:NotificationPayload,ev:EventRef):Rendered => {
       const text=submissionNoticeText(eventType,p);
       return { severity: eventType.endsWith('submitted')?'action':'info', title: text?.title ?? 'Transaction submission updated',
-        body: text?.body ?? '', linkPath: `/payroll/transaction-submission/${ev.aggregateId}` };
+        body: text?.body ?? '', linkPath: `/payroll/${eventType.endsWith('submitted')?'transaction-submission':'my-transaction-submission'}/${ev.aggregateId}` };
     },
   }])),
 };

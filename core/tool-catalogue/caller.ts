@@ -32,7 +32,12 @@
  * READ BUDGET). test/tool-catalogue-db.test.ts counts them.
  *
  * The session is bound to the caller who opened it: the fixed tools take the session, never a context, and always
- * run as that caller. A tool outside the session answers exactly as a name that does not exist. */
+ * run as that caller. A tool outside the session answers exactly as a name that does not exist.
+ *
+ * AI-native P4-4 (saved asks): `only`, when given, is one more step that can only hide. After steps 1 and 2 it keeps just
+ * the tools it names, so the session holds the intersection of those names and the caller's own catalogue; a name the
+ * caller's menu does not offer stays out, as before. An empty or malformed list leaves nothing, and then no query is
+ * sent. Without `only` nothing changes. */
 import {randomUUID} from 'node:crypto';
 import {sql,type SQL} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
@@ -49,7 +54,8 @@ import {menuOffer,toolModule} from './menu';
  * its own, from step 0. Outside text fails closed: the run counts as having read some unless the runner says
  * `outsideText: false` for a run it names. */
 export type ToolSessionRun=Readonly<{runId:string;firstStep?:number;outsideText?:boolean}>;
-export type ToolSessionScope=Readonly<{companyId:string;run?:ToolSessionRun}>;
+/** `only` (P4-4): the tool names a saved ask chose; the session keeps only those the caller's catalogue also offers. */
+export type ToolSessionScope=Readonly<{companyId:string;run?:ToolSessionRun;only?:readonly string[]}>;
 /** What one caller may see this turn. `companyId` is null when the company or the login could not be confirmed;
  * the session then lists nothing.
  *
@@ -90,6 +96,13 @@ function candidatesOf(ctx:SessionContext,companyId:string):readonly Candidate[]{
  });
 }
 
+/** P4-4: the candidates `only` names (all of them without it). Anything but a list of names names none. */
+function restricted(candidates:readonly Candidate[],only:unknown):readonly Candidate[]{
+ if(only===undefined)return candidates;
+ const names=new Set(Array.isArray(only)?only.filter((name):name is string=>typeof name==='string'):[]);
+ return candidates.filter(candidate=>names.has(candidate.entry.name));
+}
+
 /** Steps 1 and 2 only: the entries this caller's entitlements and roles leave in sight, with no query. A session
  * (openToolSession) adds step 3; nothing may offer these to a model without it. A staff-row tool that only its presence
  * expression would show is not here: that needs step 3's answer (fail closed). */
@@ -115,7 +128,7 @@ function bind(ctx:SessionContext,companyId:string|null,tools:readonly CatalogueE
 export async function openToolSession(ctx:SessionContext,scope:ToolSessionScope):Promise<ToolSession>{
  const companyId=typeof scope?.companyId==='string'&&GUID.test(scope.companyId)?scope.companyId.toLowerCase():null;
  if(companyId===null)return bind(ctx,null,[]);
- const candidates=candidatesOf(ctx,companyId);
+ const candidates=restricted(candidatesOf(ctx,companyId),scope.only);
  const proof=aiPresentationPrincipalSql(ctx);
  if(!candidates.length||proof===null)return bind(ctx,null,[]);
  // Each pack's staff-row presence expression, once per pack, in the listing's order: one more column each.

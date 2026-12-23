@@ -29,7 +29,7 @@ import {executePrepared,genericPlanSettingsStatement} from '../db/prepared-read'
 import {aiCentreActivity} from '../lib/ai/centre-activity';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {assertModuleGate} from './module-gate';
-import {callerOwnEmploymentIdsSql} from './approvals';
+import {callerAdministeredCompaniesSql,callerOwnEmploymentIdsSql,type TaskCallerSql} from './approvals';
 import {outsideLeaveFromJson,outsideLeaveWaitingJsonSql,pendingLeaveCancellationTaskMetadata,pendingLeaveDecisionTasksBundleSql,pendingLeaveTaskMetadata,
  pendingLeaveTasksFromBundle,pendingReplacementLeaveTaskBundleSql,pendingReplacementLeaveTasksFromBundle,type OutsideLeaveTask,type OutsideLeaveWaiting} from '../packs/leave/service';
 import {pendingClaimTaskPreviewBundleSql,pendingClaimTaskPreviewFromBundle} from '../packs/claims/service';
@@ -90,22 +90,22 @@ const gateOpen=(ctx:SessionContext,code:string)=>{try{assertModuleGate(ctx,code)
 /** The account task statement's sections for one read: [name, sub-select] pairs, in the statement's order. A module
  * the caller did not enable, or whose gate or AI Centre check refuses, contributes no sub-select. */
 export function accountTaskStatementSections(tx:Tx,ctx:SessionContext,modules:AccountTaskModules,read:AccountTaskRead=HOME_ACCOUNT_TASK_READ,
- own:SQL|undefined=ACCOUNT_TASK_OWN):[string,SQL][]{
+ caller:TaskCallerSql|undefined=accountTaskCaller(ctx)):[string,SQL][]{
  const companyIds=read.companyIds===undefined?undefined:[...read.companyIds],personal=read.personal;
  const {performance,rewards,lifecycle}=sectionGates(ctx);
  const none=sql`null::jsonb`,today=todayInKualaLumpur();
  return [
-  ['leave_decisions',pendingLeaveDecisionTasksBundleSql(tx,ctx,companyIds,own)],
-  ['resignations',pendingResignationTaskBundleSql(tx,ctx,companyIds,own)],
-  ['manager_reviews',pendingReviewTaskBundleSql(tx,ctx,'manager',companyIds,own)],
-  ['hr_reviews',pendingReviewTaskBundleSql(tx,ctx,'hr',companyIds,own)],
-  ['replacement',pendingReplacementLeaveTaskBundleSql(ctx,companyIds,own)],
-  ['attendance',modules.attendance?pendingAttendanceTaskBundleSql(ctx,companyIds,own):none],
+  ['leave_decisions',pendingLeaveDecisionTasksBundleSql(tx,ctx,companyIds,caller)],
+  ['resignations',pendingResignationTaskBundleSql(tx,ctx,companyIds,caller)],
+  ['manager_reviews',pendingReviewTaskBundleSql(tx,ctx,'manager',companyIds,caller)],
+  ['hr_reviews',pendingReviewTaskBundleSql(tx,ctx,'hr',companyIds,caller)],
+  ['replacement',pendingReplacementLeaveTaskBundleSql(ctx,companyIds,caller)],
+  ['attendance',modules.attendance?pendingAttendanceTaskBundleSql(ctx,companyIds,caller):none],
   ['profile',pendingProfileTaskBundleSql(tx,ctx,companyIds)],
   ['notices',read.notices?pendingNoticeAcknowledgementTaskBundleSql(ctx,today):none],
-  ['performance',modules.performance&&performance?pendingPerformanceTasksBundleSql(ctx,own):none],
+  ['performance',modules.performance&&performance?pendingPerformanceTasksBundleSql(ctx,caller):none],
   ['rewards',modules.rewards&&rewards?pendingRewardTasksBundleSql(companyIds):none],
-  ['claims',modules.claims?pendingClaimTaskPreviewBundleSql(ctx,ACCOUNT_TASK_CLAIM_PREVIEW,companyIds,own):none],
+  ['claims',modules.claims?pendingClaimTaskPreviewBundleSql(ctx,ACCOUNT_TASK_CLAIM_PREVIEW,companyIds,caller):none],
   ['standard_feedback',personal&&modules.performance?pendingStandardFeedbackTaskBundleSql(ctx):none],
   ['onehr_feedback',personal&&modules.performance&&performance?pendingOnehrFeedbackTaskBundleSql(ctx):none],
   ['onboarding',personal&&modules.lifecycle&&lifecycle?onboardingAssignedTasksBundleSql(ctx):none],
@@ -115,7 +115,14 @@ export function accountTaskStatementSections(tx:Tx,ctx:SessionContext,modules:Ac
  * employment against the caller's person. */
 // A cast, not `= any(sub-select)`: the sub-select's one row is the array itself.
 const ACCOUNT_TASK_OWN=sql`cast((select task_caller.own_ids from task_caller) as uuid[])`;
-export const accountTaskCallerSql=(ctx:SessionContext)=>sql`task_caller as materialized (select ${callerOwnEmploymentIdsSql(ctx)} as own_ids)`;
+/** The statement's opening CTE, and what each section reads from it (accountTaskCaller). An HR role given for named
+ * companies adds the companies it covers, read once: a section compares the company of the row's employee with them. */
+export const accountTaskCallerSql=(ctx:SessionContext)=>{
+ const companies=callerAdministeredCompaniesSql(ctx);
+ return sql`task_caller as materialized (select ${callerOwnEmploymentIdsSql(ctx)} as own_ids${companies?sql`,${companies} as company_ids`:sql``})`;
+};
+export const accountTaskCaller=(ctx:SessionContext):TaskCallerSql=>({own:ACCOUNT_TASK_OWN,
+ ...(callerAdministeredCompaniesSql(ctx)?{companies:sql`cast((select task_caller.company_ids from task_caller) as uuid[])`}:{})});
 /** The statement itself: the assigned-work principal proof, then every section. */
 export function accountTaskStatement(sections:readonly [string,SQL][],ctx:SessionContext):SQL{
  const person=ctx.personId??null;
@@ -137,8 +144,12 @@ export async function readAccountTaskBundle(ctx:SessionContext,modules:AccountTa
    // The Claims and Attendance owners scope this setting to their read for the same reason: JIT compile time. With it,
    // the statement's generic plan from its first call (db/prepared-read.ts genericPlanSettingsStatement).
    await tx.execute(sql.raw(genericPlanSettingsStatement()));
-   // A named prepared statement (db/prepared-read.ts): it planned in 106-269 ms on every call on staging.
-   const [result]=await executePrepared<Record<string,unknown>>(tx,accountTaskStatement(accountTaskStatementSections(tx,ctx,modules,read),ctx),'account-tasks');
+   const statement=accountTaskStatement(accountTaskStatementSections(tx,ctx,modules,read),ctx);
+   // A named prepared statement (db/prepared-read.ts): it planned in 106-269 ms on every call on staging. A process keeps
+   // only its first two texts (PREPARED_READ_TEXT_LIMITS), so the text of an HR role given for named companies, which few
+   // people send, is sent unnamed: it must not take the place of an employee's or a group administrator's.
+   const [result]=callerAdministeredCompaniesSql(ctx)?await tx.execute<Record<string,unknown>>(statement)
+    :await executePrepared<Record<string,unknown>>(tx,statement,'account-tasks');
    return result;
   },{readOnlySnapshot:true});
  }catch{
@@ -189,7 +200,7 @@ export async function approvalsLeaveTurn(ctx:SessionContext,read:{decisions:bool
  decides:{leave:ReadonlySet<string>;cancellations:ReadonlySet<string>}|null;outside:OutsideLeaveWaiting}>{
  const row=await withTenant(ctx,async tx=>{
   const sections:[string,SQL][]=[['outside_leave',outsideLeaveWaitingJsonSql(read.only)]];
-  if(read.decisions)sections.push(['leave_decisions',pendingLeaveDecisionTasksBundleSql(tx,ctx,undefined,ACCOUNT_TASK_OWN)]);
+  if(read.decisions)sections.push(['leave_decisions',pendingLeaveDecisionTasksBundleSql(tx,ctx,undefined,accountTaskCaller(ctx))]);
   const [found]=await tx.execute<Record<string,unknown>>(accountTaskStatement(sections,ctx));
   return found;
  });

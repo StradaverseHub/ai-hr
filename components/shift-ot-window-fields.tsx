@@ -28,16 +28,15 @@ const blank = (): OtWindowRow => ({
 });
 
 /**
- * cf21e554 STAGE 2 — the shift's Overtime Schedule grid (table shift_ot_window, migration 0418).
+ * cf21e554 STAGE 2 — the shift's Overtime Schedule grid (table shift_ot_window, migration 0418). Board cd72cebb retires the
+ * windows: only a shift that has windows without an end date still shows this grid
+ * (app/admin/attendance/shift-overtime-windows.tsx), and the service keeps at least one of them.
  *
  * Overtime BY CLOCK TIME, which is how the reporter's reference screen states it: one window before the
  * shift (05:00–08:00) and one after it (17:00–23:59), each with its own shortest and longest length, and
  * the adjustment their shift name refers to ("WITH 0.5 OT HOUR ADJ" = once overtime reaches 1h30, deduct
  * 30 minutes). Rows post as one JSON `otWindows` field, the same shape the break rows use, because the tab
- * is edited as a grid and a per-row update path would need row identity this form does not have.
- *
- * A shift with NO rows here keeps today's behaviour exactly: workday overtime is the time worked past the
- * shift's end. The engine only switches to the windows when at least one exists.
+ * is edited as a grid.
  */
 export function ShiftOtWindowFields({ defaultRows = [] }: { defaultRows?: OtWindowRow[] }) {
   const t = useTranslations('admin.attendancePolicy');
@@ -45,19 +44,18 @@ export function ShiftOtWindowFields({ defaultRows = [] }: { defaultRows?: OtWind
 
   const set = (i: number, patch: Partial<OtWindowRow>) => setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
-  // Only rows with both clock faces are posted; a half-filled row is an in-progress edit, not an instruction.
-  const posted = rows
-    .filter((r) => r.startTime && r.endTime)
-    .map((r) => ({
-      label: r.label.trim() || null,
-      startTime: r.startTime,
-      endTime: r.endTime,
-      endNextDay: r.endNextDay,
-      minMinutes: r.minMinutes.trim() === '' ? null : Number(r.minMinutes),
-      maxMinutes: r.maxMinutes.trim() === '' ? null : Number(r.maxMinutes),
-      adjustAfterMinutes: r.adjustAfterMinutes.trim() === '' ? null : Number(r.adjustAfterMinutes),
-      adjustDeltaMinutes: r.adjustDeltaMinutes.trim() === '' ? null : Number(r.adjustDeltaMinutes),
-    }));
+  // Every row is posted. The browser asks for both clock times first, so a half-filled row is never dropped without a word.
+  const posted = rows.map((r) => ({
+    id: r.id,
+    label: r.label.trim() || null,
+    startTime: r.startTime,
+    endTime: r.endTime,
+    endNextDay: r.endNextDay,
+    minMinutes: r.minMinutes.trim() === '' ? null : Number(r.minMinutes),
+    maxMinutes: r.maxMinutes.trim() === '' ? null : Number(r.maxMinutes),
+    adjustAfterMinutes: r.adjustAfterMinutes.trim() === '' ? null : Number(r.adjustAfterMinutes),
+    adjustDeltaMinutes: r.adjustDeltaMinutes.trim() === '' ? null : Number(r.adjustDeltaMinutes),
+  }));
 
   return (
     <div className="w-full space-y-2">
@@ -86,13 +84,16 @@ export function ShiftOtWindowFields({ defaultRows = [] }: { defaultRows?: OtWind
                     <input value={r.label} onChange={(e) => set(i, { label: e.target.value })} className={`${inputCls} w-28`} aria-label={t('otWindowLabel')} />
                   </td>
                   <td className="py-1 pr-2">
-                    <input type="time" value={r.startTime} onChange={(e) => set(i, { startTime: e.target.value })} className={inputCls} aria-label={t('otWindowStart')} />
+                    <input type="time" required value={r.startTime} onChange={(e) => set(i, { startTime: e.target.value })} className={inputCls} aria-label={t('otWindowStart')} />
                   </td>
                   <td className="py-1 pr-2">
-                    <input type="time" value={r.endTime} onChange={(e) => set(i, { endTime: e.target.value })} className={inputCls} aria-label={t('otWindowEnd')} />
+                    <input type="time" required value={r.endTime} onChange={(e) => set(i, { endTime: e.target.value })} className={inputCls} aria-label={t('otWindowEnd')} />
                   </td>
                   <td className="py-1 pr-2">
+                    {/* React resets a form after its action, and that reset puts a controlled checkbox back to how it was first
+                        drawn, so its default follows the state (as in components/shift-auto-overtime-form.tsx). */}
                     <input
+                      ref={(box) => { if (box) box.defaultChecked = r.endNextDay; }}
                       type="checkbox"
                       checked={r.endNextDay}
                       onChange={(e) => set(i, { endNextDay: e.target.checked })}
@@ -141,14 +142,16 @@ export function ShiftOtWindowFields({ defaultRows = [] }: { defaultRows?: OtWind
                     />
                   </td>
                   <td className="py-1">
-                    <button
-                      type="button"
-                      onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}
-                      className="text-rose-600 hover:text-rose-700 dark:text-rose-400"
-                      aria-label={t('otWindowRemove')}
-                    >
-                      ×
-                    </button>
+                    {rows.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}
+                        className="text-rose-600 hover:text-rose-700 dark:text-rose-400"
+                        aria-label={t('otWindowRemove')}
+                      >
+                        ×
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -163,7 +166,6 @@ export function ShiftOtWindowFields({ defaultRows = [] }: { defaultRows?: OtWind
       >
         {t('otWindowAdd')}
       </button>
-      {/* Always posted, including as an empty array — that is how the last window is deleted. */}
       <input type="hidden" name="otWindows" value={JSON.stringify(posted)} />
       <p className="text-xs text-muted-foreground">{t('otScheduleHint')}</p>
       <p className="text-xs text-muted-foreground">{t('otScheduleNotInRound')}</p>

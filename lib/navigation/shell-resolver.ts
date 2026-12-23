@@ -72,9 +72,11 @@ export type ShellNavigationFacts = {
    * read in the shell's one navigation statement). Only then is the Support Desk row offered; absent (a caller that
    * does not read it) keeps the stage 1 rule, HR administrators. /support/desk refuses on its own either way. */
   supportDeskAccess?: boolean;
-  /** 6e7d2d2f: Payroll › Transaction Submission is offered to payroll administrators and to a login with an active
-   * submitter grant or a reviewer row (app/layout.tsx, core/shell-navigation-access.ts). */
+  /** 6e7d2d2f: Payroll › Transaction Submission (HR review) is offered to payroll administrators (app/layout.tsx). */
   payrollSubmissionAccess?: boolean;
+  /** 6e7d2d2f: Payroll › My Payroll Transaction Submission is offered to a login that may submit, coordinates a
+   * configuration or has submissions of its own (app/layout.tsx, core/shell-navigation-access.ts). */
+  myPayrollSubmissionAccess?: boolean;
   probationAccess?: {page:boolean;configure:boolean;intake?:boolean;access?:boolean};
   contractStaffAccess?: {page:boolean;configure:boolean;intake?:boolean;automation?:boolean;postings?:boolean};
   offboardingPostingsAccess?:boolean;
@@ -129,6 +131,7 @@ export function resolveShellNavigation({
   referralPortal = false,
   supportDeskAccess,
   payrollSubmissionAccess = false,
+  myPayrollSubmissionAccess = false,
 }: ShellNavigationFacts): ShellNavigationResolution {
   /**
    * Is this row's owning module on the tenant's plan? (ADR-0077 slice 4.)
@@ -149,7 +152,7 @@ export function resolveShellNavigation({
   // administrator (whose requireAdmin pages those are) keeps it without the Assistant grant or module; /assistant
   // then shows its unavailable home with the centre's tabs, and every page still checks for itself.
   const canSeeChild = (c: ChildItem) => (c.href === '/assistant' && canAdministerAi) ||
-    (!isSecurityDestination(c.href)||securityDestinationAllowed(c.href,securityAccess)) && moduleAllows(c.href) && (c.href !== '/lifecycle/v9'||onboardingV9Access) && (c.href !== '/assistant' || assistantAccess) && (c.href !== '/feedback' || feedbackAccess) && (c.href !== '/cases' || privateCaseHandler) && (c.href !== '/me/referrals' || referralPortal) && (c.href !== '/payroll/transaction-submission' || payrollSubmissionAccess) && (!c.href.startsWith('/letters/')||letterDestinations.includes(c.href)) && (!c.href.startsWith('/lifecycle/onboarding')||onboardingAccess) && (c.href!=='/lifecycle/requisitions/onboarding'||onboardingRequisitionsAccess) && (c.href!=='/admin/lifecycle/onboarding'||onboardingAccess) && (c.href!=='/admin/lifecycle/onboarding/groups'||onboardingAccess||onboardingMaster) && (c.href!=='/admin/lifecycle/onboarding/access'||onboardingMaster) && (c.loginPresentationOnly ? canConfigureLoginPresentation : c.identityEmailOnly ? canPreviewIdentityEmail || canConfigureIdentityEmail : c.href === MY_TEAM_ROW.href ? canAccessTeam : c.href === PERFORMANCE_ADMIN_ROW.href ? canAdministerOnehr : c.href === RECRUITMENT_ROW.href ? canAdministerRecruitment : c.href === '/support/desk' ? (supportDeskAccess ?? isAdmin) : c.href === '/admin/personnel/profile-changes' ? canReviewProfileChanges : c.href === AI_PROVIDER_HREF ? canConfigureAiProvider : isAiAdministrationHref(c.href) ? canAdministerAi : c.adminOnly ? isAdmin : c.managerUp ? isAdmin || canApprove || c.href === '/approvals' && (hasAssignedAttendanceApproval||hasAssignedApproval) : true);
+    (!isSecurityDestination(c.href)||securityDestinationAllowed(c.href,securityAccess)) && moduleAllows(c.href) && (c.href !== '/lifecycle/v9'||onboardingV9Access) && (c.href !== '/assistant' || assistantAccess) && (c.href !== '/feedback' || feedbackAccess) && (c.href !== '/cases' || privateCaseHandler) && (c.href !== '/me/referrals' || referralPortal) && (c.href !== '/payroll/transaction-submission' || payrollSubmissionAccess) && (c.href !== '/payroll/my-transaction-submission' || myPayrollSubmissionAccess) && (!c.href.startsWith('/letters/')||letterDestinations.includes(c.href)) && (!c.href.startsWith('/lifecycle/onboarding')||onboardingAccess) && (c.href!=='/lifecycle/requisitions/onboarding'||onboardingRequisitionsAccess) && (c.href!=='/admin/lifecycle/onboarding'||onboardingAccess) && (c.href!=='/admin/lifecycle/onboarding/groups'||onboardingAccess||onboardingMaster) && (c.href!=='/admin/lifecycle/onboarding/access'||onboardingMaster) && (c.loginPresentationOnly ? canConfigureLoginPresentation : c.identityEmailOnly ? canPreviewIdentityEmail || canConfigureIdentityEmail : c.href === MY_TEAM_ROW.href ? canAccessTeam : c.href === PERFORMANCE_ADMIN_ROW.href ? canAdministerOnehr : c.href === RECRUITMENT_ROW.href ? canAdministerRecruitment : c.href === '/support/desk' ? (supportDeskAccess ?? isAdmin) : c.href === '/admin/personnel/profile-changes' ? canReviewProfileChanges : c.href === AI_PROVIDER_HREF ? canConfigureAiProvider : isAiAdministrationHref(c.href) ? canAdministerAi : c.adminOnly ? isAdmin : c.managerUp ? isAdmin || canApprove || c.href === '/approvals' && (hasAssignedAttendanceApproval||hasAssignedApproval) : true);
   // The former audience inventory still supplies its original visibility boundaries.
   // Only authorized rows are handed to the workspace placement owner below.
   const authorizedGroups = GROUPS

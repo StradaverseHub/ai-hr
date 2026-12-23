@@ -4,9 +4,9 @@ import type {ToolInternalRule} from '../../core/tool-contract';
 
 export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'A composition variant: it runs only inside a transaction its caller already holds, so no tool call can run it on its own.',names:[
-  'applyLeavePayrollEffectsTx','applySubmissionImportChunkTx','assertNoExcludedOvertimeCashTx','assertNoPendingPayComponentsTx',
+  'applyLeavePayrollEffectsTx','applySubmissionImportChunkTx','assertNoExcludedOvertimeCashTx','assertNoHeldOvertimeDaysTx','assertNoPendingPayComponentsTx',
   'assertOvertimeCashInsideTenureTx','assertPayFormulaDraftAuthorTx','assertReviewedPayrollScopeCompanyTx','assertTxnDatesWithinEmploymentTx',
-  'bindPayFormulaRuleTx','capturePayrollProcessingInputsTx','captureSelectiveReprocessInputsTx','closeReviewedPayrollBatchTx',
+  'bindPayFormulaRuleTx','capturePayrollProcessingInputsTx','captureSelectiveReprocessInputsTx','checkIndividualTxnRowsTx','closeReviewedPayrollBatchTx',
   'completeFullGenerationTx','completePayrollProcessingTx','confirmPayrollHistoryUploadTx','consumeClosedRunChangesTx','consumeRecalcPendingTx',
   'createAdditionalRunTx','createIndividualTxnsBulkTx','createPayComponentTx','createReviewedAdditionalRunTx','createReviewedPayComponentTx',
   'deleteImportedIndividualTxnsTx','deleteIndividualTxnTx','deriveIndividualTxnAmountTx','employeeDailyRateBasisTx','employeeDailyRateFactsTx',
@@ -31,7 +31,7 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'recordPayrollHistoryFailureTx','refreshDuplicatesTx','refreshRunOutstandingTx','releaseStagedPayrollHistoryConfirmTx',
   'releaseStagedPayrollHistoryRevertTx','removeEmployeePayrollTx','reopenReviewedPayrollBatchTx','replayChangedPayrollHistoryTx',
   'reprocessEmployeeGroupTx','reprocessEmployeeTx','resetProcessedBatchTx','resetReviewedPayrollBatchTx','resolveAssignedPoliciesTx',
-  'resolveEmploymentOvertimeWindowTx','resolvePayrollPermissionsTx','reviewedAdditionalPayrollCycleChoicesTx',
+  'resolveEmploymentOvertimeWindowTx','resolveEmploymentOvertimeWindowsTx','resolvePayrollPermissionsTx','reviewedAdditionalPayrollCycleChoicesTx',
   'reviewedPayComponentReferenceChoicesTx','reviewedPayrollCloseChoiceMetadataTx','reviewedPayrollReopenChoiceMetadataTx',
   'reviewedPayrollResetChoiceMetadataTx','runOutstandingTx','runPayrollProcessingUnitTx','saveImportedTp3Tx','saveTaxBasisPreviewTx','settleImportHeldMonthsTx','settleImportHeldRecalcTx',
   'simulatePayFormulaTx','stageHistoryBatchTx','stageHistoryRevertTx','stageHistoryRowTx','tryLockPayrollHistoryReadTx','unlockClosedBatchTx',
@@ -67,4 +67,8 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'transactionFailureForPayrollError','transferErrorCode','txnSourceOf','unpaidTimeOffDailyRate','unsupportedTaxableReason','usesWorkingDayProration',
   'validatePayComponentCreateSettings','validatePayRule','validatePayRuleAgainstCatalog','validateStatutoryClassification','valuesIdentical',
   'weightedMonthlyBasic','workingDayRoster']},
+ {reason:'A Transaction Submission screen function (board 6e7d2d2f): who may key payroll transactions, and what they key, is that person\'s own work on the screen, and the approved plan adds no tool for it.',names:[
+  'closeRemainingLines','deleteSubmissionConfig','finishSubmissionCheck','listMasterSubmissions','masterSubmission','reviewFilters','saveSubmissionConfig',
+  'saveSubmissionHeader','searchSubmissionPeople','setSubmissionConfigActive','startSubmissionCheck','submissionCompanySettings','submissionConfig',
+  'submissionConfigChoices','submissionConfigs','submissionPeriodChoices','submissionsOfTxns','updateSubmissionLine','writeTransferOutcomeTx']},
 ]);

@@ -30,14 +30,24 @@
  * (the ticket's point 4); it needs `EXCLUDE_TOIL_BANKED_DAYS` to learn about minutes first, and this round
  * deliberately does not weaken it.
  *
+ * ── AN UNDECIDED AUTO PRE-PLANNED PLAN IS NOT A CLAIM (cd72cebb) ────────────────────────────────────────
+ * The background job files it, not the employee, so it must not stop them claiming a credit for the day. The two
+ * may WAIT side by side; they may not both be approved. Whichever is approved first settles the day:
+ *  - approving the plan is refused while a credit is claimed or banked for its date (`assertAutoPlanMayBeApprovedTx`);
+ *  - approving the credit is refused until the plan is decided (`assertNoUndecidedAutoPlanForDatesTx`). It cannot
+ *    simply be left waiting: banking a day with recorded overtime reserves that day for time in lieu, and the
+ *    database then refuses every change to an overtime request on it, a rejection included.
+ * An APPROVED plan blocks a claim as before, and the job files no plan on a date that already carries one.
+ *
  * ── WHAT THIS IS NOT ────────────────────────────────────────────────────────────────────────────────────
  * It is NOT the double-BANK guard. `toil_accrual`'s unique index, re-checked inside `bankToilCreditTx`,
  * still owns "this date already has a credit". This owns "this date already has a live claim on the other
  * side of the cash/time-in-lieu choice", which is a different question with a different answer set.
  */
-import { and, asc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import { attendanceCorrection, replacementLeaveRequest, replacementLeaveRequestDate, toilAccrual } from '../db/schema';
+import { formatDmy } from '../lib/date-display';
 
 /**
  * The two statuses that block, for BOTH record types. `replacement_leave_request_status` and
@@ -80,6 +90,7 @@ export async function liveOvertimeClaimDatesTx(
   employmentId: string,
   dates: string[],
   statuses: readonly (typeof BLOCKING_STATUSES)[number][] = BLOCKING_STATUSES,
+  opts: { besideAutoPlans?: boolean } = {},
 ): Promise<string[]> {
   if (dates.length === 0) return [];
   const rows = await tx
@@ -94,6 +105,7 @@ export async function liveOvertimeClaimDatesTx(
         // A zero-minute OT figure is a request for no overtime and blocks nothing. Written as a SQL
         // comparison rather than filtered in JS so the index can still be used.
         sql`${attendanceCorrection.requestedOtMinutes} > 0`,
+        opts.besideAutoPlans ? or(ne(attendanceCorrection.status, 'pending'), isNull(attendanceCorrection.autoPreplannedShiftId)) : undefined,
       ),
     );
   return [...new Set(rows.map((r) => r.date))].sort();
@@ -130,11 +142,33 @@ export async function liveCreditClaimDatesTx(
 
 /**
  * Direction 1, as the credit path calls it: refuse a Leave Credit claim whose dates already carry live
- * overtime.
+ * overtime. An undecided auto pre-planned plan is not a claim and is left out (see the header).
  */
 export async function assertNoOvertimeClaimForDatesTx(tx: Tx, employmentId: string, dates: string[]): Promise<void> {
-  const clash = await liveOvertimeClaimDatesTx(tx, employmentId, dates);
+  const clash = await liveOvertimeClaimDatesTx(tx, employmentId, dates, BLOCKING_STATUSES, { besideAutoPlans: true });
   if (clash.length > 0) throw new ClaimOverlapError(OT_BLOCKS_CREDIT_MESSAGE(clash), clash);
+}
+
+/** cd72cebb — approving a credit whose date still holds an undecided auto pre-planned plan. */
+export const AUTO_PLAN_BLOCKS_CREDIT_APPROVAL_MESSAGE = (dates: string[]) =>
+  `Decide the auto pre-planned overtime plan for ${dates.map(formatDmy).join(', ')} first. It is still waiting for approval. To approve this Replacement Credit, reject that plan. To pay the overtime instead, reject this request and approve the plan.`;
+
+export async function assertNoUndecidedAutoPlanForDatesTx(tx: Tx, employmentId: string, dates: string[]): Promise<void> {
+  if (dates.length === 0) return;
+  const rows = await tx.select({ date: attendanceCorrection.attendanceDate }).from(attendanceCorrection).where(and(
+    eq(attendanceCorrection.employmentId, employmentId), inArray(attendanceCorrection.attendanceDate, dates),
+    eq(attendanceCorrection.status, 'pending'), isNotNull(attendanceCorrection.autoPreplannedShiftId)));
+  const waiting = [...new Set(rows.map((row) => row.date))].sort();
+  if (waiting.length > 0) throw new ClaimOverlapError(AUTO_PLAN_BLOCKS_CREDIT_APPROVAL_MESSAGE(waiting), waiting);
+}
+
+/** cd72cebb — approving an auto pre-planned plan whose date is claimed or banked as a credit. */
+export const CREDIT_BLOCKS_AUTO_PLAN_MESSAGE = (dates: string[]) =>
+  `A Replacement Credit is claimed or already credited for ${dates.map(formatDmy).join(', ')}. The same hours cannot be both banked and paid as overtime, so this plan cannot be approved. Reject the plan, or reject the Replacement Credit request first.`;
+
+export async function assertAutoPlanMayBeApprovedTx(tx: Tx, employmentId: string, date: string): Promise<void> {
+  const clash = [...await liveCreditClaimDatesTx(tx, employmentId, [date]), ...await bankedCreditDatesTx(tx, employmentId, [date])];
+  if (clash.length > 0) throw new ClaimOverlapError(CREDIT_BLOCKS_AUTO_PLAN_MESSAGE([date]), [date]);
 }
 
 /**

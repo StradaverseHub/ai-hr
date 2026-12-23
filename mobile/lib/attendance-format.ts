@@ -75,7 +75,8 @@ export const APPLICATION_STATUS: Record<AttendanceApplicationDisplay, MessageKey
 };
 
 /** The kind the employee filed it as (the web's KIND_LABEL), or what it is when no kind was recorded. */
-export function applicationKindText(a: Pick<AttendanceApplicationSummaryV2, 'requestKind' | 'application'>): string {
+export function applicationKindText(a: Pick<AttendanceApplicationSummaryV2, 'requestKind' | 'application' | 'autoPreplanned'>): string {
+  if (a.autoPreplanned) return `${t('attKindOvertime')} · ${t('attSourceAuto')}`;
   switch (a.requestKind) {
     case 'short_hours': return t('attKindShort');
     case 'incomplete_entry': return t('attKindIncomplete');

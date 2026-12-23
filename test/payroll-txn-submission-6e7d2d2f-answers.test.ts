@@ -29,9 +29,11 @@ import { dispatchNotifications } from '../core/notifications';
 import { sweepPayrollTxnSubmissionRetention, submissionRetentionCutoff } from '../core/payroll-txn-submission-retention';
 import {
   SubmissionError, addSubmissionAttachment, addSubmissionLine, addSubmissionReviewer, createSubmission, decideSubmission, getSubmission, importSubmissionLines,
-  listSubmissions, payrollTxnSubmissionImportJobHandler, payrollTxnSubmissionTransferJobHandler, saveSubmissionCutoff, saveSubmitterGrant, startSubmissionTransfer,
-  submissionSettings, submitSubmission, withdrawSubmission,
+  listSubmissions, payrollTxnSubmissionCheckJobHandler, payrollTxnSubmissionImportJobHandler, payrollTxnSubmissionTransferJobHandler, saveSubmissionCutoff, startSubmissionCheck,
+  startSubmissionTransfer,
+  submissionCompanySettings, submitSubmission, withdrawSubmission,
 } from '../packs/payroll/service';
+import { giveSubmissionAccess } from './helpers/payroll-submission-config';
 import { closeAll, entitledCtx, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
 
 const PERIOD = '2026-11';
@@ -100,7 +102,7 @@ beforeEach(async () => {
   allowanceId = c.id;
   submitter = await login('Fictional Site Clerk');
   reviewer = await login('Fictional Payroll Reviewer', 'hr_admin');
-  await saveSubmitterGrant(admin, { companyId: base.companyId, appUserId: submitter.userId, active: true, componentIds: [allowanceId] });
+  await giveSubmissionAccess(admin, { companyIds: [base.companyId], appUserId: submitter.userId, componentIds: [allowanceId] });
   await addSubmissionReviewer(admin, { companyId: base.companyId, appUserId: reviewer.userId });
 });
 
@@ -111,7 +113,7 @@ describe('6e7d2d2f answers A: the company cut-off day', () => {
     expect(await codeOf(saveSubmissionCutoff(admin, { companyId: base.companyId, cutoffDay: 0 }))).toBe('invalid');
     expect(await codeOf(saveSubmissionCutoff(admin, { companyId: base.companyId, cutoffDay: 32 }))).toBe('invalid');
     await saveSubmissionCutoff(admin, { companyId: base.companyId, cutoffDay: 15 });
-    expect((await submissionSettings(admin, base.companyId)).cutoffDay).toBe(15);
+    expect((await submissionCompanySettings(admin, base.companyId)).cutoffDay).toBe(15);
 
     // On the cut-off day: not late.
     const onTime = await draftWith([{ employmentId: worker.id, amount: '10.00' }]);
@@ -205,9 +207,13 @@ describe('6e7d2d2f answers D: seven-year retention', () => {
     await sent(old.id);
     const recent = await draftWith([{ employmentId: worker.id, amount: '34.00' }]);
     await sent(recent.id);
-    // Back-date the first one to 2018 (fixture write as the owner, guards off).
+    // Back-date the first one to 2018 (fixture write as the owner, guards off). It had been checked before a transfer (10490).
     await owner.client.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
+      await tx`insert into payroll_txn_submission_check (submission_id, tenant_id, company_id, submitter_user_id, submission_version, job_id, checked_by, checked_by_name, finished_at)
+        select x.id, x.tenant_id, x.company_id, x.submitted_by, x.version, gen_random_uuid(), ${reviewer.userId!}::uuid, 'Fictional Reviewer', now() from payroll_txn_submission x where x.id = ${old.id}::uuid`;
+      await tx`insert into payroll_txn_submission_check_line (line_id, submission_id, tenant_id, company_id, job_id, amount)
+        select l.id, l.submission_id, l.tenant_id, l.company_id, gen_random_uuid(), l.amount from payroll_txn_submission_line l where l.submission_id = ${old.id}::uuid`;
       await tx`update payroll_txn_submission set pay_period = '2018-11', updated_at = '2018-12-01', description = 'Fictional old claims' where id = ${old.id}::uuid`;
     });
     const today = '2026-12-19';
@@ -222,7 +228,7 @@ describe('6e7d2d2f answers D: seven-year retention', () => {
     const count = async (table: string, id: string) => (await owner.client.unsafe<{ n: number }[]>(
       `select count(*)::int as n from ${table} where submission_id = $1::uuid`, [id]))[0].n;
     expect([await count('payroll_txn_submission_line', old.id), await count('payroll_txn_submission_line_version', old.id),
-      await count('payroll_txn_submission_attachment', old.id)]).toEqual([0, 0, 0]);
+      await count('payroll_txn_submission_attachment', old.id), await count('payroll_txn_submission_check', old.id), await count('payroll_txn_submission_check_line', old.id)]).toEqual([0, 0, 0, 0, 0]);
     expect([await count('payroll_txn_submission_line', recent.id), await count('payroll_txn_submission_line_version', recent.id)]).toEqual([1, 1]);
     const [header] = await owner.client<{ reference: string; status: string; description: string | null; submitter_name: string | null; purged: boolean }[]>`
       select reference, status, description, submitter_name, purged_at is not null as purged from payroll_txn_submission where id = ${old.id}::uuid`;
@@ -239,7 +245,7 @@ describe('6e7d2d2f answers E: imports above 2,000 rows', () => {
   it('registers the import kind in the default lane with a notice and a bounded kind row', async () => {
     expect(BULK_JOB_HANDLERS.filter((h) => h.kind === 'payroll_txn_submission_import')).toHaveLength(1);
     expect(bulkJobLaneOf('payroll_txn_submission_import')).toBe('default');
-    expect(BULK_JOB_NOTICES.payroll_txn_submission_import).toEqual({ messages: 'payrollTxnSubmissionImport', linkPath: '/payroll/transaction-submission' });
+    expect(BULK_JOB_NOTICES.payroll_txn_submission_import).toEqual({ messages: 'payrollTxnSubmissionImport', linkPath: '/payroll/my-transaction-submission' });
     const [kind] = await owner.client<{ exclusive: string; input_max_bytes: number; finalize_owner: boolean }[]>`
       select exclusive, input_max_bytes, finalize_owner from bulk_job_kind where kind = 'payroll_txn_submission_import'`;
     expect(kind).toEqual({ exclusive: 'creator', input_max_bytes: 1024, finalize_owner: false });
@@ -304,7 +310,9 @@ describe('6e7d2d2f answers F: notices name the company', () => {
     await sent(id);
     await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'start' });
     await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'confirm' });
-    const job = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    const { jobId: checkJob } = await startSubmissionCheck(reviewer, { id, expectedVersion: await versionOf(id) });
+    expect((await runJob(checkJob, [payrollTxnSubmissionCheckJobHandler])).state).toBe('completed');
+    const job = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: checkJob });
     expect((await runJob(job.jobId, [payrollTxnSubmissionTransferJobHandler])).state).toBe('completed');
     const ctx = await entitledCtx(base);
     await dispatchNotifications(ctx, {});
