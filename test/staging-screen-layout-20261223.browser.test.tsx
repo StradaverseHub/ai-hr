@@ -94,13 +94,24 @@ describe('Shared Leave Groups, the list', () => {
     expect(boxes()).toEqual(closed);
   });
 
-  it.each(LOCALES)('%s: on a phone every column name stays inside its own half, and the arrow stands at the right edge', async (locale) => {
+  it.each(LOCALES)('%s: on a phone every column name stays inside its own half', async (locale) => {
     const main = await mount(375, groups, locale);
     const row = screen.getByTestId('shared-group-row');
     expect(getComputedStyle(row).display, 'the row is a block of labelled values').toBe('grid');
-    for (const cell of row.querySelectorAll('td')) expect(cell.scrollWidth, cell.dataset.label).toBeLessThanOrEqual(cell.clientWidth + 1);
-    expect(row.getBoundingClientRect().right - row.querySelector('button')!.getBoundingClientRect().right, 'space right of the arrow').toBeLessThanOrEqual(24);
+    // The cells that print a column name before their value; the arrow and the actions print none.
+    const named = [...row.querySelectorAll('td')].filter((cell) => !cell.querySelector('button, a'));
+    expect(named.length).toBeGreaterThanOrEqual(4);
+    const tooWide = named.filter((cell) => cell.scrollWidth > cell.clientWidth + 1).map((cell) => `${cell.dataset.label}: ${cell.scrollWidth} in ${cell.clientWidth}`);
+    expect(tooWide).toEqual([]);
     expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
+  });
+
+  it('on a phone the arrow fits its cell and stands at the right edge', async () => {
+    await mount(375, groups);
+    const row = screen.getByTestId('shared-group-row');
+    const arrow = row.querySelector('button')!;
+    expect(arrow.closest('td')!.scrollWidth).toBeLessThanOrEqual(arrow.closest('td')!.clientWidth + 1);
+    expect(row.getBoundingClientRect().right - arrow.getBoundingClientRect().right, 'space right of the arrow').toBeLessThanOrEqual(24);
   });
 });
 
@@ -127,8 +138,8 @@ describe('PCB (MTD), one tax year', () => {
     expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
   });
 
-  it('beside the sidebar on a desktop, the whole tax table shows', async () => {
-    const main = await mount(1360, pcb('en'));
+  it.each(LOCALES)('%s: beside the sidebar on a desktop, the whole tax table shows', async (locale) => {
+    const main = await mount(1360, pcb(locale), locale);
     const table = main.querySelectorAll('table')[1];
     expect(table.rows).toHaveLength(12);
     expect(table.scrollWidth, 'the table against the room its card gives it').toBeLessThanOrEqual(table.parentElement!.clientWidth + 1);
