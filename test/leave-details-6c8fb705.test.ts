@@ -290,7 +290,7 @@ describe('3 · Replacement Leave', () => {
 
     const page = await render(who, { asOf: addDays(monday, 7), type: RL });
     expect(page.one('leave-details-sum')).toBe('6.12 approved− 2.00 used− 0.37 expired− 1.25 paid out− 0.50 reversed by HR+ 1.00 adjustment= 3.00');
-    expect(rowOf(await open(who, { asOf: addDays(monday, 7) }), RL).taken, 'as on HR’s row, Taken also has what expired and was paid out').toBe(3.62);
+    expect(rowOf(await open(who, { asOf: addDays(monday, 7) }), RL).taken, 'as on HR’s row, Taken also has what expired, was paid out and was taken back: 2 + 0.37 + 1.25 + 0.5').toBe(4.12);
     expect(page.one('leave-details-taken')).toContain('Leave taken with these credits · 2.00 days');
     expect(page.one('leave-details-taken'), 'an expired credit is not leave taken').not.toContain('Other deductions');
     expect(page.one('leave-details-waiting')).toBe('2 requests are waiting for approval and are not counted here. Open Replacement Credit Request');
