@@ -46,7 +46,7 @@ const edge = vi.hoisted(() => ({
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => edge.router, usePathname: () => '/admin/leave-config/types', useSearchParams: () => new URLSearchParams() }));
 vi.mock('@/app/admin/actions', () => ({ archiveLeaveTypeAction: edge.archive, deleteLeaveTypeAction: edge.remove, duplicateLeaveTypeAction: edge.duplicate }));
-vi.mock('../app/admin/leave-config/types/leave-type-check-actions', () => ({ leaveTypeInactiveCheckAction: edge.inactiveCheck, leaveTypeDeleteCheckAction: edge.deleteCheck }));
+vi.mock('../app/admin/leave-config/types/leave-type-check-actions', () => ({ checkLeaveTypeInactiveAction: edge.inactiveCheck, checkLeaveTypeDeleteAction: edge.deleteCheck }));
 vi.mock('sonner', () => ({ toast: { success: edge.toast, error: vi.fn() } }));
 
 /** Off `process.cwd()`: the jsdom project rewrites `import.meta.url` to an http URL. */

@@ -113,7 +113,8 @@ describe('§1 ee6b7c69 · one definition of the tables, two mount points', () =>
     // …and the filter it does carry is read from the URL, so the default render is still every type. A prop
     // spelling a literal id here would be the hardcoded filter wearing a different name.
     expect(standaloneProps, 'the filter is a URL parameter, not a constant').toContain('typeFilter={sp.leaveType}');
-    expect(entitlementsCode).toContain('leaveTypeId={leaveTypeId}');
+    // a32e894e revision 4 — the page draws one leave type, so the filter is that row's own id.
+    expect(entitlementsCode).toContain('leaveTypeId={lt.id}');
     // The step must NOT also carry the operator filter: its type is a host decision, and a filter inside a
     // tab already about one leave type could only contradict its own heading.
     const stepMount = entitlementsCode.slice(entitlementsCode.indexOf('<EntitlementTablesBlock'));
@@ -204,7 +205,9 @@ describe('§3 ee6b7c69 · the Open Entitlement tables link is gone from the step
     const entitlements = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!;
     expect(entitlements.items.map((i) => i.id)).toContain('entitlementTables');
     expect(entitlements.items.find((i) => i.id === 'entitlementTables')!.href).toBe('/admin/leave-config/entitlement-tables');
-    expect(entitlementsCode).toContain('<LeaveConfigMap current="leaveTypes" />');
+    // a32e894e revision 4 — the row of tabs is drawn by the leave type's one header, which this page mounts.
+    expect(entitlementsCode).toContain('<LeaveTypeScreenHeader');
+    expect(stripComments(read('/app/admin/leave-config/types/leave-type-screen-header.tsx'))).toContain('LeaveConfigMap({ current, leaveTypeId: type.id })');
     expect(entitlementsCode).not.toContain("leaveConfigScreenHref('entitlementTables')");
   });
 

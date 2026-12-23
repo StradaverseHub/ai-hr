@@ -148,7 +148,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/admin/leave-config/types/carry-and-payroll-actions.ts":{"cancelTableCarryAction":"backlog:approve","confirmTableCarryAction":"backlog:approve","setLeaveTypeUnpaidPayItemAction":"backlog:approve"},
  // Board a32e894e revision 4: what the leave type's two prompts ask before a person makes it inactive or deletes it.
  // Read-only checks of one leave type (Automatic); the change itself is app/admin/actions.ts's own action.
- "app/admin/leave-config/types/leave-type-check-actions.ts":{"leaveTypeDeleteCheckAction":"backlog:automatic","leaveTypeInactiveCheckAction":"backlog:automatic"},
+ "app/admin/leave-config/types/leave-type-check-actions.ts":{"checkLeaveTypeDeleteAction":"backlog:automatic","checkLeaveTypeInactiveAction":"backlog:automatic"},
  // Board 16282297 phase B: the new leave type set-up's Complete. It re-reads the Review and refuses an unfinished set-up;
  // it writes nothing, and it is the last press of a walk a person makes, like creating the type (Confirm).
  "app/admin/leave-config/types/setup/actions.ts":{"completeLeaveTypeSetupAction":"backlog:confirm"},

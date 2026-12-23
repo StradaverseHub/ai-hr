@@ -41,7 +41,7 @@ vi.mock('next-intl/server', () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale: edge.locale, messages: CATALOGUES[edge.locale as Locale], namespace: namespace as never }),
 }));
 vi.mock('@/app/admin/actions', () => ({ archiveLeaveTypeAction: edge.archive, deleteLeaveTypeAction: edge.remove, duplicateLeaveTypeAction: edge.duplicate }));
-vi.mock('../app/admin/leave-config/types/leave-type-check-actions', () => ({ leaveTypeInactiveCheckAction: edge.inactiveCheck, leaveTypeDeleteCheckAction: edge.deleteCheck }));
+vi.mock('../app/admin/leave-config/types/leave-type-check-actions', () => ({ checkLeaveTypeInactiveAction: edge.inactiveCheck, checkLeaveTypeDeleteAction: edge.deleteCheck }));
 /** The engine's own rule, which pulls the database in; its answer is pinned in test/leave-configuration-9fc1a7ab.test.ts. */
 vi.mock('@/core/leave-policy-review', () => ({ duplicateDropsEarnedMethod: () => false }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

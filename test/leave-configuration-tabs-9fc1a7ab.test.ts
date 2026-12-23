@@ -389,7 +389,9 @@ describe('9fc1a7ab follow-up · Review & Activate and the Minimum days per appli
 
   it('the page takes the highest yearly days from the tables it already read, and Leave Policy edits the minimum', () => {
     const page = read('app/admin/leave-config/types/page.tsx');
-    expect(page).toContain('highestTableDays: highestTableDaysFor(lt.id),');
+    // a32e894e revision 4 — computed for the one leave type the page draws, from the same tables read.
+    expect(page).toContain('highestTableDays: bandDays.length ? Math.max(...bandDays) : null,');
+    expect(page).toContain('const bandDays = inForce.flatMap(');
     expect(page).toContain('allowUnpaidLeave: lt.allowUnpaidLeave ?? null,');
     expect(page).toContain('balanceSourceTypeId: lt.balanceSourceTypeId ?? null,');
     expect(page).toContain('overrideRules: lt.overrideRules ?? null,');

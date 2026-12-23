@@ -2,7 +2,7 @@
  * cost"; docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3):
  *  - app/admin/leave-config/types/page.tsx, as the list of leave types (no leave type in the address) and as one leave
  *    type's screen on its Basic Information, Leave Policy and Payroll Impact tabs;
- *  - leaveTypeInactiveCheckAction and leaveTypeDeleteCheckAction (app/admin/leave-config/types/leave-type-check-actions.ts),
+ *  - checkLeaveTypeInactiveAction and checkLeaveTypeDeleteAction (app/admin/leave-config/types/leave-type-check-actions.ts),
  *    what the two prompts ask for one leave type when they open;
  *  - archiveLeaveTypeAction and deleteLeaveTypeAction (app/admin/actions.ts), the switch and Delete.
  *
@@ -46,7 +46,7 @@ import * as schema from '../db/schema';
 import LeaveConfigTypesPage,{generateMetadata} from '../app/admin/leave-config/types/page';
 import {LeaveTypeListScreen} from '../app/admin/leave-config/types/leave-type-list-screen';
 import {LEAVE_POLICY_VIEW} from '../app/admin/leave-config/types/leave-configuration-view';
-import {leaveTypeDeleteCheckAction,leaveTypeInactiveCheckAction} from '../app/admin/leave-config/types/leave-type-check-actions';
+import {checkLeaveTypeDeleteAction,checkLeaveTypeInactiveAction} from '../app/admin/leave-config/types/leave-type-check-actions';
 import {archiveLeaveTypeAction,deleteLeaveTypeAction} from '../app/admin/actions';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
@@ -206,18 +206,18 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   const id=await newType('Fictional Prompt Leave');
   const cost:Record<'inactiveCheck'|'deleteCheck',Record<Persona,number>>={inactiveCheck:{} as never,deleteCheck:{} as never};
   for(const persona of PERSONAS){
-   const inactive=await measure('inactiveCheck','no application waits',persona,()=>leaveTypeInactiveCheckAction(id));
+   const inactive=await measure('inactiveCheck','no application waits',persona,()=>checkLeaveTypeInactiveAction(id));
    expect(inactive.result,persona).toEqual({ok:true,pendingApplications:0});
    cost.inactiveCheck[persona]=inactive.row.statements;
-   const used=await measure('deleteCheck','with records',persona,()=>leaveTypeDeleteCheckAction(b.annualLeaveTypeId));
+   const used=await measure('deleteCheck','with records',persona,()=>checkLeaveTypeDeleteAction(b.annualLeaveTypeId));
    expect(used.result,persona).toMatchObject({allowed:false,reason:expect.stringMatching(/^admin\.leaveTypeList\.reason\./)});
    cost.deleteCheck[persona]=used.row.statements;
   }
   for(const key of ['inactiveCheck','deleteCheck'] as const)expect(cost[key].group,`${key}: 71 companies cost no more than one`).toBeLessThanOrEqual(cost[key].single);
   state.session=personaCtx('group');
   for(const none of [randomUUID(),'not-an-id','']){
-   expect(await leaveTypeInactiveCheckAction(none)).toEqual({ok:false,error:'admin.leaveTypeList.reason.gone'});
-   expect(await leaveTypeDeleteCheckAction(none)).toEqual({allowed:false,reason:'admin.leaveTypeList.reason.gone'});
+   expect(await checkLeaveTypeInactiveAction(none)).toEqual({ok:false,error:'admin.leaveTypeList.reason.gone'});
+   expect(await checkLeaveTypeDeleteAction(none)).toEqual({allowed:false,reason:'admin.leaveTypeList.reason.gone'});
   }
  },300_000);
 
@@ -255,8 +255,8 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
    ['the list',()=>draw({})],
    ['one leave type',()=>draw({leaveType:id})],
    ['the browser title',()=>generateMetadata({searchParams:Promise.resolve({leaveType:id})})],
-   ['leaveTypeInactiveCheckAction',()=>leaveTypeInactiveCheckAction(id)],
-   ['leaveTypeDeleteCheckAction',()=>leaveTypeDeleteCheckAction(id)],
+   ['checkLeaveTypeInactiveAction',()=>checkLeaveTypeInactiveAction(id)],
+   ['checkLeaveTypeDeleteAction',()=>checkLeaveTypeDeleteAction(id)],
    ['archiveLeaveTypeAction',()=>archiveLeaveTypeAction(fd({id,archived:'true'}))],
    ['deleteLeaveTypeAction',()=>deleteLeaveTypeAction(fd({id}))],
   ];

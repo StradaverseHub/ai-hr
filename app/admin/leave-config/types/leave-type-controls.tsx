@@ -25,7 +25,7 @@ import { useAskBeforeLeavingLeaveType } from '@/components/leave-type-unsaved';
 import { isHandledActionRedirect } from '@/lib/action-feedback-result';
 import { inAppHref, redrawPageKeepingFrame, splitActionFeedback } from '@/lib/action-navigation';
 import { cn } from '@/lib/utils';
-import { leaveTypeDeleteCheckAction, leaveTypeInactiveCheckAction } from './leave-type-check-actions';
+import { checkLeaveTypeDeleteAction, checkLeaveTypeInactiveAction } from './leave-type-check-actions';
 
 /** One leave type as its controls need it. Plain data: the pages hand it across the boundary. */
 export type LeaveTypeControlData = {
@@ -108,7 +108,7 @@ export function LeaveTypeStatusSwitch({ type }: { type: LeaveTypeControlData }) 
     redrawPageKeepingFrame(router);
   });
   const askToSwitchOff = () => run(async () => {
-    const check = await leaveTypeInactiveCheckAction(type.id);
+    const check = await checkLeaveTypeInactiveAction(type.id);
     setPrompt(check.ok ? { kind: 'confirm', pending: check.pendingApplications } : { kind: 'refused', reason: check.error });
   });
 
@@ -174,7 +174,7 @@ export function LeaveTypeDeleteButton({ type, onDeleted }: { type: LeaveTypeCont
   const { busy, run } = useOneAtATime(() => setPrompt({ kind: 'refused', reason: t('checkFailed') }));
 
   const ask = () => run(async () => {
-    const check = await leaveTypeDeleteCheckAction(type.id);
+    const check = await checkLeaveTypeDeleteAction(type.id);
     setPrompt(check.allowed ? { kind: 'confirm' } : { kind: 'refused', reason: check.reason });
   });
   const remove = () => run(async () => {

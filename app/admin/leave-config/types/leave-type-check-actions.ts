@@ -16,7 +16,7 @@ import { leaveTypeIdFrom } from '@/lib/leave-configuration-tabs';
 import { leaveTypeDeleteReason } from './leave-type-refusals';
 
 /** "Make {name} inactive?": how many applications still wait for a decision. */
-export async function leaveTypeInactiveCheckAction(
+export async function checkLeaveTypeInactiveAction(
   leaveTypeId: string,
 ): Promise<{ ok: true; pendingApplications: number } | { ok: false; error: string }> {
   const s = await requireAdmin();
@@ -27,7 +27,7 @@ export async function leaveTypeInactiveCheckAction(
 }
 
 /** "Delete {name}?": the one reason it cannot be deleted, or none. */
-export async function leaveTypeDeleteCheckAction(leaveTypeId: string): Promise<{ allowed: true } | { allowed: false; reason: string }> {
+export async function checkLeaveTypeDeleteAction(leaveTypeId: string): Promise<{ allowed: true } | { allowed: false; reason: string }> {
   const s = await requireAdmin();
   const id = leaveTypeIdFrom(leaveTypeId);
   const verdict = id ? await leaveTypeDeleteCheck(s, { leaveTypeId: id }) : null;

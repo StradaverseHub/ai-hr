@@ -50,8 +50,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
 import type { SessionContext } from '../db/client';
-import { adminCtx, closeAll, migrateTestDb, resetDb, seedBase, type Base } from './harness';
+import * as schema from '../db/schema';
+import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let ADMIN: SessionContext;
 let SCOPE_IDS: string[] = [];
@@ -312,7 +314,8 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
     expect(block.indexOf('!showConfigHealth ? null')).toBeLessThan(block.indexOf('<LeaveConfigHealthNotice'));
     // The leave type tab still mounts the block SCOPED, so the notice it draws is that type's own.
     const types = read(TYPES_PAGE);
-    expect(types).toContain('leaveTypeId={leaveTypeId}');
+    // a32e894e revision 4 — the page draws one leave type, so the scope is that row's own id.
+    expect(types).toContain('leaveTypeId={lt.id}');
     expect(types).not.toContain('showConfigHealth={false}');
     // …and the derivation the reporter was promised would not change is not touched by this round.
     expect(read('lib/leave-config-health.ts')).toContain('export function leaveConfigHealthAll(');
@@ -431,10 +434,20 @@ describe('r279 §C — the table is on the new page, in the real markup', () => 
 });
 
 describe('r279 §C — and it is GONE from the Leave types tab, which still renders', () => {
-  it('the Leave types tab renders without the card, keeping its heading, tabs and workspace', async () => {
+  // a32e894e revision 4 — UPDATED ON PURPOSE: the address is the list of leave types without a leave type, and a leave
+  // type's own screen (its name for a heading, the five tabs) with one. The card is on neither.
+  it('the list of leave types renders without the card, keeping its heading and its rows', async () => {
     const html = visible(toMarkup(await settle(await LeaveTypesPage({ searchParams: Promise.resolve({}) }))));
-    // The page is really the Leave types screen, not an error boundary that happens to lack a card.
     expect(html).toContain(`<h1 class="text-xl font-semibold tracking-tight">${str('en', 'nav.leaveEntitlements')}</h1>`);
+    expect(html, 'the list must really be drawn').toContain(`data-testid="leave-type-open-${b.annualLeaveTypeId}"`);
+    for (const key of CARD_ONLY) expect(html, `${key} is on the list of leave types`).not.toContain(et(key));
+  });
+
+  it("a leave type's screen renders without the card, keeping its heading, tabs and sections", async () => {
+    const [annual] = await owner.db.select({ name: schema.leaveType.name }).from(schema.leaveType).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+    const html = visible(toMarkup(await settle(await LeaveTypesPage({ searchParams: Promise.resolve({ leaveType: b.annualLeaveTypeId }) }))));
+    // The page is really the leave type's screen, not an error boundary that happens to lack a card.
+    expect(/<h1 [^>]*>([^<]*)<\/h1>/.exec(html)?.[1]).toBe(annual.name);
     expect(html).toContain(str('en', 'admin.leaveConfigMap.item.leaveTypes'));
     expect(html).toContain(str('en', 'admin.leaveConfigMap.item.entitlementTables'));
     // THE ASSERTION THIS BLOCK EXISTS FOR, on rendered markup rather than on source: every string only
@@ -442,9 +455,9 @@ describe('r279 §C — and it is GONE from the Leave types tab, which still rend
     // because the notice was deleted too — the next assertion proves the notice is still there.
     for (const key of CARD_ONLY)
       expect(html, `${key} is still on the Leave types tab`).not.toContain(et(key));
-    // …and the page really rendered its CONTENT, not just a header: the workspace section is here, so
+    // …and the page really rendered its CONTENT, not just a header: the leave type's own form is here, so
     // "the card is absent" is a statement about a page that drew everything else.
-    expect(html, 'the leave-type workspace must still render').toContain(str('en', 'admin.leave.typesSectionTitle'));
+    expect(html, "the leave type's sections must still render").toContain('name="code"');
     //
     // ⚠️ THE PER-TYPE NOTICE IS PINNED IN §A, NOT HERE, AND THAT IS A LIMIT OF THIS HARNESS RATHER THAN A
     // gap in the claim. The notice is drawn by the shared tables block inside each leave type's tab 3,
