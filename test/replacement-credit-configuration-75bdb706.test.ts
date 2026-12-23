@@ -58,7 +58,7 @@ import type { SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { listToilPolicies, setToilPolicy, type ToilPolicyInput } from '../core/toil';
 import { saveReplacementCreditSettings } from '../core/replacement-credit-settings';
-import { REPLACEMENT_CREDIT_SETTING_NAMES, isReplacementCreditNumber, replacementCreditDraft, type ReplacementCreditDraft } from '../lib/replacement-credit-settings';
+import { REPLACEMENT_CREDIT_FIXED_DATE, REPLACEMENT_CREDIT_SETTING_NAMES, isReplacementCreditNumber, replacementCreditDraft, type ReplacementCreditDraft } from '../lib/replacement-credit-settings';
 import { saveReplacementCreditSettingsAction } from '../app/admin/leave-config/leave-credit/rules/actions';
 import type { ReplacementCreditConfigurationProps } from '../app/admin/leave-config/leave-credit/rules/configuration';
 import LeaveSettingsPage from '../app/admin/leave-config/settings/page';
@@ -146,6 +146,34 @@ describe('saving changes nothing that was not edited', () => {
     expect(await storedPolicy()).toEqual(before);
   });
 
+  it('cc6006e7: a company on a fixed calendar date keeps every setting, both counts included, and shows two lists in place of the count', async () => {
+    await setToilPolicy(ctx, EVERY_SETTING(b.companyId, { expiryUnit: 'fixed_date', expiryFixedMonth: 2, expiryFixedDay: 29 }));
+    const before = await storedPolicy();
+    expect(before).toMatchObject({ expiryUnit: 'fixed_date', expiryFixedMonth: 2, expiryFixedDay: 29, expiryDays: 45, expiryMonths: 7 });
+    const form = await openedForm();
+    expect(Object.keys(form.settings).sort()).toEqual([...REPLACEMENT_CREDIT_SETTING_NAMES].sort());
+    expect(await save(form)).toMatchObject({ ok: true });
+    expect(await storedPolicy()).toEqual(before);
+
+    const { document } = await configurationPage();
+    const section = document.querySelector('[data-testid="replacement-credit-section-expiry"]')!;
+    expect(section.querySelectorAll('input')).toHaveLength(0);
+    expect([...section.querySelectorAll('select')].map((x) => [x.name, x.value])).toEqual([['expiryBasis', 'applied_date'], ['expiryUnit', 'fixed_date'], ['expiryFixedDay', '29'], ['expiryFixedMonth', '2'], ['onExpiry', 'lapse']]);
+    expect([...section.querySelectorAll<HTMLSelectElement>('select[name="expiryFixedDay"], select[name="expiryFixedMonth"]')].map((x) => x.options.length)).toEqual([31, 12]);
+    // In words beside the choice: how short a credit's life can be, and what 29 February means in another year.
+    expect(section.querySelector('[data-testid="replacement-credit-life"]')!.textContent).toBe(
+      'Shortest life: a credit with Submitted Date 29 February expires that same day, and one from the day before lasts one day. If approval comes after that date, no credit is given, because it has already expired. In a year without 29 February, the credit expires on 28 February.',
+    );
+    expect(document.querySelector('[data-testid="replacement-credit-summary-expiry"]')!.textContent).toBe('Next 29 February from Submitted Date, then lapses');
+
+    // An impossible day is refused at its own box, and nothing is written.
+    for (const [expiryFixedMonth, expiryFixedDay] of [[2, 30], [4, 31], [null, 31], [12, null], [13, 1], ['12', '31']])
+      expect(await save({ ...form, settings: { ...form.settings, expiryFixedMonth, expiryFixedDay } }), `${expiryFixedDay}/${expiryFixedMonth}`).toMatchObject({ ok: false, problems: [{ field: 'expiryFixedDay', code: 'date' }] });
+    expect(await storedPolicy()).toEqual(before);
+    expect(await save({ ...form, settings: { ...form.settings, expiryFixedMonth: 12, expiryFixedDay: 31 } })).toMatchObject({ ok: true });
+    expect(await storedPolicy()).toEqual({ ...before, expiryFixedMonth: 12, expiryFixedDay: 31 });
+  });
+
   it.each([
     { unit: 'days', count: 'expiryDays', max: 730, label: 'Number of days' },
     { unit: 'months', count: 'expiryMonths', max: 24, label: 'Number of months' },
@@ -179,7 +207,8 @@ describe('saving changes nothing that was not edited', () => {
     await setToilPolicy(ctx, EVERY_SETTING(b.companyId));
     const before = await storedPolicy();
     const form = await openedForm();
-    for (const name of REPLACEMENT_CREDIT_SETTING_NAMES) {
+    // The day and the month belong to a fixed calendar date only; this company is on days.
+    for (const name of REPLACEMENT_CREDIT_SETTING_NAMES.filter((n) => !(REPLACEMENT_CREDIT_FIXED_DATE as readonly string[]).includes(n))) {
       const { [name]: _dropped, ...rest } = form.settings;
       const res = await save({ ...form, settings: rest });
       expect(res.ok ? null : res.problems, name).toContainEqual({ field: name, code: isReplacementCreditNumber(name) ? 'range' : 'choice' });
@@ -259,7 +288,8 @@ describe('the wording on the screen', () => {
     // Closed sections are drawn, so every setting is on the page once, whichever sections are open.
     const names = [...document.querySelectorAll('form [name]')].map((x) => x.getAttribute('name'));
     expect(new Set(names).size).toBe(names.length);
-    expect(names.sort()).toEqual(REPLACEMENT_CREDIT_SETTING_NAMES.filter((n) => n !== 'expiryMonths').sort());
+    const otherUnits = ['expiryMonths', ...REPLACEMENT_CREDIT_FIXED_DATE] as string[];
+    expect(names.sort()).toEqual(REPLACEMENT_CREDIT_SETTING_NAMES.filter((n) => !otherUnits.includes(n)).sort());
   });
 
   it('a company that does not use it shows no settings and no filter lists, only Start', async () => {
