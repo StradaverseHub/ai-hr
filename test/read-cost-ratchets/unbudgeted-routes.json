@@ -815,7 +815,6 @@
  "app/attendance/clock/actions.ts#clockInAction",
  "app/attendance/clock/actions.ts#clockOutAction",
  "app/attendance/clock/actions.ts#requestClockRemovalAction",
- "app/attendance/clock/page.tsx",
  "app/attendance/daily/page.tsx",
  "app/attendance/import/actions.ts#commitClockingImportAction",
  "app/attendance/import/actions.ts#validateClockingImportAction",
