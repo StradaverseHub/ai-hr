@@ -1,12 +1,12 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Badge, Button, inputCls, pagerStepCls, pagerStepMutedCls } from '@/components/ui';
-import Link from '@/components/intent-link';
 import { NoSearchResults } from '@/components/ui/no-search-results';
 import { SortHeader, rowActionCls, rowActionsCls } from '@/components/settings-list';
 import { StackedBody, StackedHead, StackedRow, StackedTable, StackedTd, StackedTh } from '@/components/ui/stacked-table';
@@ -25,7 +25,8 @@ import { SHARED_GROUPS_PAGE_SIZE } from '@/lib/leave-shared-group-rules';
  * page (app/admin/leave-config/shared-groups/group-form.tsx), so the list never mixes with a form.
  *
  * Search, sort and page are in the address and answered by the server (leaveSharedGroupsPage). The arrow on a row opens its
- * leave types and description in place, from what the page already read.
+ * leave types and description in place, from what the page already read. The links are plain ones, not the app's prefetch on
+ * intent: that keeps a read page for 30 seconds, and an Edit page opened again right after a save must show what was saved.
  *
  * DELETE asks first. The service refuses it while pending or approved leave of this year or later counts towards the group;
  * the same dialog then says how many applications that is, and there is nothing left to confirm.

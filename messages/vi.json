@@ -13997,7 +13997,6 @@
         "applicationsNote": "{count, plural, other {# đơn đang chờ duyệt hoặc đã duyệt}} được tính vào nhóm này, trong năm nay hoặc sau đó. Nếu bạn thay đổi hạn mức, mức tối đa hoặc loại nghỉ phép, phép đã duyệt không được tính lại. Đơn đang chờ duyệt, gồm cả đơn của loại nghỉ phép bạn thêm vào, sẽ được kiểm tra theo giới hạn mới khi duyệt.",
         "save": "Lưu nhóm",
         "saving": "Đang lưu…",
-        "required": "bắt buộc",
         "unsaved": "Có thay đổi chưa lưu.",
         "leaveUnsaved": "Bạn có thay đổi chưa lưu. Rời trang này mà không lưu?",
         "checkFields": "Chưa lưu. Hãy kiểm tra các ô được đánh dấu.",

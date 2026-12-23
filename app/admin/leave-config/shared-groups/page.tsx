@@ -1,9 +1,9 @@
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 
 import { requireAdmin } from '@/lib/authz';
 import { leaveSharedGroupName, leaveSharedGroupsPage, SHARED_GROUP_SORTS } from '@/core/leave-shared-group';
 import { ErrorBanner, PageHeader, btnPrimary } from '@/components/ui';
-import Link from '@/components/intent-link';
 import { LeaveSharedGroupConfig } from '@/components/leave-shared-group-config';
 import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
 import { deleteLeaveSharedGroupAction } from './actions';

@@ -379,10 +379,12 @@ const POSTED_FROM: Record<string, string> = {
   // 3fb1a611 (r299) — off Company rules, onto Leave Credit's Rules tab.
   setToilPolicyAction: RULES_TAB,
   // 50d9b809 — off the leave type screen, onto the Shared Leave Groups page.
-  createLeaveSharedGroupAction: 'app/admin/leave-config/shared-groups/page.tsx',
-  updateLeaveSharedGroupAction: 'app/admin/leave-config/shared-groups/page.tsx',
+  // 0fad018e — create and edit are one save, posted from the form pages; the list posts the delete. Both actions live in
+  // the page's own file (SHARED_GROUP_ACTIONS) and answer with a value instead of redirecting.
+  saveLeaveSharedGroupAction: 'app/admin/leave-config/shared-groups/form-page.tsx',
   deleteLeaveSharedGroupAction: 'app/admin/leave-config/shared-groups/page.tsx',
 };
+const SHARED_GROUP_ACTIONS = 'app/admin/leave-config/shared-groups/actions.ts';
 
 describe('a6fe37fc R3 · a flow that is not changing is MOUNTED, not re-implemented (IA §2.3)', () => {
   it.each(MOUNTS)('%s is mounted on the new page', (_fn, key, mount) => {
@@ -427,7 +429,8 @@ describe('a6fe37fc R3 · a flow that is not changing is MOUNTED, not re-implemen
     // unchanged and is Round 2's rule 2: the action already exists, its signature is untouched, and the
     // page that posts it declares none of its own.
     for (const [action, file] of Object.entries(POSTED_FROM)) {
-      expect(actionsSrc).toContain(`export async function ${action}(`);
+      const source = action.includes('SharedGroup') ? read(SHARED_GROUP_ACTIONS) : actionsSrc;
+      expect(source).toContain(`export async function ${action}(`);
       expect(read(file), `${action} is not posted from ${file}`).toContain(action);
     }
   });
@@ -641,13 +644,15 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
   });
 
   it('the shared-group manager carries its own five fields, so mounting it carries the whole editor', () => {
-    // F3's fields live inside the client component both screens mount, which is exactly the property
+    // F3's fields live inside the one client form both pages mount, which is exactly the property
     // that makes "one component, two mount points" safe. `maxDaysPerApplication` is NOT tri-state: the
     // update action reads it every time, so a form that dropped the input would clear the cap on save.
-    const group = read('components/leave-shared-group-config.tsx');
-    for (const field of ['name', 'totalLimitDays', 'maxDaysPerApplication', 'essPlacement', 'leaveTypeIds']) {
-      expect(group).toContain(`name="${field}"`);
-      expect(actionsSrc).toMatch(new RegExp(`\\.get(?:All)?\\('${field}'\\)`));
+    // 0fad018e — Create and Edit are pages now and the form builds its own FormData, so the field is what it sets; the
+    // optional description joined the five.
+    const group = read('app/admin/leave-config/shared-groups/group-form.tsx');
+    for (const field of ['name', 'description', 'totalLimitDays', 'maxDaysPerApplication', 'essPlacement', 'leaveTypeIds']) {
+      expect(group).toMatch(new RegExp(`fd\\.(?:set|append)\\('${field}',`));
+      expect(read(SHARED_GROUP_ACTIONS)).toMatch(new RegExp(`\\.get(?:All)?\\('${field}'\\)`));
     }
   });
 
@@ -668,7 +673,8 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
       // the per-type workspace, so the mount POINT — not the screen — is what changed on the way back.
       // 50d9b809 — then off Leave types to its own page under Leave Settings, where it is drawn inline
       // instead of as a pop-up. Asserted absent from every other module page below, Leave types included.
-      'listLeaveSharedGroups(': 'app/admin/leave-config/shared-groups/page.tsx',
+      // 0fad018e — the page reads one searched, sorted page of the groups.
+      'leaveSharedGroupsPage(': 'app/admin/leave-config/shared-groups/page.tsx',
       // F38, from Replacement leave → Company rules → Leave Config › Leave Credit's Rules tab (3fb1a611, r299).
       setToilPolicyAction: RULES_TAB,
     };

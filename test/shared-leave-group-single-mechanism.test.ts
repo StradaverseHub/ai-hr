@@ -48,6 +48,10 @@ const read = (p: string) => readFileSync(resolve(here, p), 'utf8');
 const schemaSrc = read('../db/schema.ts');
 const computeSrc = read('../core/leave-compute.ts');
 const groupConfigSrc = read('../components/leave-shared-group-config.tsx');
+// 0fad018e — the list stays in groupConfigSrc; Create and Edit are one form on a page of its own, with its checklist.
+const groupFormSrc = read('../app/admin/leave-config/shared-groups/group-form.tsx');
+const groupPickerSrc = read('../app/admin/leave-config/shared-groups/type-picker.tsx');
+const groupFormPageSrc = read('../app/admin/leave-config/shared-groups/form-page.tsx');
 
 const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
 
@@ -303,24 +307,35 @@ describe('1ef1cf95 · the group is configured at LEAVE TYPE level, from one labe
   // ones r82a established and they are unchanged: a labelled way in, and exactly ONE of it.
 
   it('the group is named, capped and given its members from ONE labelled form', () => {
-    expect(groupConfigSrc).toContain("t('nameLabel')");
-    expect(groupConfigSrc).toContain("t('membersLabel')");
-    expect(groupConfigSrc).toContain("t('maxPerApplicationLabel')");
+    expect(groupFormSrc).toContain("t('nameLabel')");
+    expect(groupPickerSrc).toContain("t('membersLabel')");
+    expect(groupFormSrc).toContain("t('maxPerApplicationLabel')");
   });
 
   it('there is exactly ONE create path, and it is a labelled control rather than a discovered gesture', () => {
     // The reporter originally reported this feature as missing because the only way to reach it was to
     // DRAG one row onto another, with nothing on screen saying so. A labelled form is the fix. Exactly
-    // one create action may be posted: a second creation path is a second mechanism, and the one that is
+    // one save action may be posted: a second creation path is a second mechanism, and the one that is
     // not exercised is the one that silently rots.
-    expect(groupConfigSrc).toContain("t('createTitle')");
-    expect(groupConfigSrc.match(/action=\{actions\.create\}/g) ?? []).toHaveLength(1);
+    // 0fad018e — the form left the list for a page of its own. Still one: the Create and Edit pages both render
+    // SharedGroupFormPage, which mounts the one form with the one save action, and the list opens it by a labelled link.
+    expect(groupFormSrc).toContain("t('createTitle')");
+    expect(groupFormPageSrc.match(/<SharedGroupForm\b/g) ?? []).toHaveLength(1);
+    expect(groupFormPageSrc.match(/saveAction=\{saveLeaveSharedGroupAction\}/g) ?? []).toHaveLength(1);
+    const list = read('../app/admin/leave-config/shared-groups/page.tsx');
+    expect(list).toContain('<LeaveSharedGroupConfig');
+    expect(list).toContain('href={newSharedGroupHref}');
+    expect(list).toContain("{t('create')}");
+    for (const other of [list, groupConfigSrc]) expect(other, 'the list creates nothing itself').not.toContain('saveLeaveSharedGroupAction');
+    for (const page of ['new/page.tsx', '[id]/edit/page.tsx'])
+      expect(read(`../app/admin/leave-config/shared-groups/${page}`).match(/<SharedGroupFormPage /g) ?? []).toHaveLength(1);
     // …and the drag-to-group gesture really is gone, not merely unused.
-    expect(groupConfigSrc).not.toMatch(/onDrop|dragStart|draggable/i);
-    // 50d9b809 — and the control is ON A PAGE, not behind a pop-up: the Radix Dialog shell that hid the
-    // whole editor behind a button on Entitlements is gone. Still one create form, still one mechanism.
-    expect(groupConfigSrc).not.toContain("from '@radix-ui/react-dialog'");
-    expect(read('../app/admin/leave-config/shared-groups/page.tsx')).toContain('<LeaveSharedGroupConfig');
+    for (const src of [groupConfigSrc, groupFormSrc, groupPickerSrc]) {
+      expect(src).not.toMatch(/onDrop|dragStart|draggable/i);
+      // 50d9b809 — and the control is ON A PAGE, not behind a pop-up: the Radix Dialog shell that hid the
+      // whole editor behind a button on Entitlements is gone. Still one create form, still one mechanism.
+      expect(src).not.toContain("from '@radix-ui/react-dialog'");
+    }
   });
 
   it('every locale carries the three shared-group strings', () => {

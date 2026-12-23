@@ -13997,7 +13997,6 @@
         "applicationsNote": "{count, plural, one {# pending or approved application counts} other {# pending or approved applications count}} towards this group, this year or later. If you change the allowance, the maximum or the leave types, approved leave is not calculated again. Pending applications, including those of a leave type you add, are checked against the new limits when they are approved.",
         "save": "Save group",
         "saving": "Saving…",
-        "required": "required",
         "unsaved": "Unsaved changes.",
         "leaveUnsaved": "You have unsaved changes. Leave this page without saving?",
         "checkFields": "Not saved. Check the marked fields.",

@@ -106,8 +106,23 @@ const TEMPLATE_SUB_SCREENS = [
   'app/admin/leave-config/approval-chains/[id]/page.tsx',
   'app/admin/leave-config/approval-chains/[id]/edit/page.tsx',
 ];
+/**
+ * 0fad018e — the Shared Leave Groups row's Create and Edit pages, sub-screens in the same shape: reached from the list, a
+ * heading and a back link of their own, no tab row. On the screen's key (guarded pages) and on no row.
+ */
+const SHARED_GROUP_SUB_SCREENS = [
+  'app/admin/leave-config/shared-groups/new/page.tsx',
+  'app/admin/leave-config/shared-groups/[id]/edit/page.tsx',
+];
+const routeOf = (file: string) => file.replace(/^app/, '').replace(/\/page\.tsx$/, '');
 const PAGES = pages().filter(
-  (p) => p !== SETTINGS_HUB && p !== SUB_SCREEN && !STUBS.includes(p) && !(p in IMPORT_ALIASES) && !TEMPLATE_SUB_SCREENS.includes(p),
+  (p) =>
+    p !== SETTINGS_HUB &&
+    p !== SUB_SCREEN &&
+    !STUBS.includes(p) &&
+    !(p in IMPORT_ALIASES) &&
+    !TEMPLATE_SUB_SCREENS.includes(p) &&
+    !SHARED_GROUP_SUB_SCREENS.includes(p),
 );
 const MAP_SRC = read('components/leave-config-map.tsx');
 const MAP_CODE = stripComments(MAP_SRC);
@@ -211,8 +226,10 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // r279 (3fbf7a02) — STILL ONE named exception. Balance Health took a map group, so it is on exactly
     // one row like every other route, and this loop needed no second exemption.
     expect(LEAVE_CONFIG_RECORDS_HREF).toBe('/admin/leave-config/records');
+    const subScreenRoutes = SHARED_GROUP_SUB_SCREENS.map(routeOf);
+    for (const r of subScreenRoutes) expect(leaveConfig.routes, `${r} is on the screen key`).toContain(r);
     for (const r of leaveConfig.routes) {
-      expect(onMap.filter((h) => h === r), r).toHaveLength(r === '/admin/leave-config/settings' || r === LEAVE_CONFIG_RECORDS_HREF || Object.keys(IMPORT_ALIASES).some((p) => p.replace(/^app/, '').replace(/\/page\.tsx$/, '') === r) ? 0 : 1);
+      expect(onMap.filter((h) => h === r), r).toHaveLength(r === '/admin/leave-config/settings' || r === LEAVE_CONFIG_RECORDS_HREF || subScreenRoutes.includes(r) || Object.keys(IMPORT_ALIASES).some((p) => p.replace(/^app/, '').replace(/\/page\.tsx$/, '') === r) ? 0 : 1);
     }
     expect(leaveConfig.routes).toContain(LEAVE_CONFIG_RECORDS_HREF);
     expect(read('app/admin/leave-config/adjustments/page.tsx')).toContain('<Link href={LEAVE_CONFIG_RECORDS_HREF}');
@@ -280,6 +297,14 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       expect(src.includes('back={{') || src.includes('<TemplateFormPage'), `${rel} has a back link`).toBe(true);
     }
     expect(read('app/admin/leave-config/approval-chains/form-page.tsx')).toContain("back={{ href: editing ? templateHref(editing.id) : approvalTemplatesRoot");
+    // 0fad018e — Shared Leave Groups' Create and Edit: the same guard as the list, through one form-page.tsx.
+    for (const rel of SHARED_GROUP_SUB_SCREENS) {
+      const src = read(rel);
+      expect(src, `${rel} keeps the screen's guard`).toContain('await requireAdmin()');
+      expect(src).not.toContain('<LeaveConfigMap');
+      expect(src).toContain('<SharedGroupFormPage');
+    }
+    expect(read('app/admin/leave-config/shared-groups/form-page.tsx')).toContain("back={{ href: sharedGroupsRoot, label: t('back') }}");
     for (const rel of STUBS) {
       const s = read(rel);
       expect(s, `${rel} is a redirect stub`).toContain('redirect(`/admin/leave-config/records${qs ? `?${qs}` : \'\'}`)');
@@ -612,9 +637,10 @@ describe('§D · the moves, and what deliberately did not move', () => {
     // never sit INSIDE the per-type workspace is satisfied a fortiori: it is not on that screen at all.
     const sharedGroupsPage = read('app/admin/leave-config/shared-groups/page.tsx');
     expect(sharedGroupsPage).toContain('<LeaveSharedGroupConfig');
-    expect(sharedGroupsPage).toContain('listLeaveSharedGroups(s)');
+    // 0fad018e — the list reads one searched, sorted page of the groups; the form has pages of its own beside it.
+    expect(sharedGroupsPage).toContain('leaveSharedGroupsPage(s,');
     const types = read('app/admin/leave-config/types/page.tsx');
-    for (const gone of ['<LeaveSharedGroupConfig', 'listLeaveSharedGroups(', 'SharedGroupAction', "getTranslations('admin.leave.sharedGroup')"]) {
+    for (const gone of ['<LeaveSharedGroupConfig', 'listLeaveSharedGroups(', 'leaveSharedGroupsPage(', '<SharedGroupForm', 'SharedGroupAction', "getTranslations('admin.leave.sharedGroup')"]) {
       expect(types, `${gone} must have left the Entitlements screen with the pop-up`).not.toContain(gone);
     }
     // …and it is not handed into the workspace as a slot either, which would be the same defect by prop.
