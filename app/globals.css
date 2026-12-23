@@ -296,10 +296,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* While a dialog or a side panel is open, the dialog library locks the page and sets the body's padding to 0, which moved
-   the whole page 16px up and to the left behind it (Classic, where the body has the gap around the shell). This outranks
-   the library's own `body[data-scroll-locked]` and hands the padding back to the body's own classes. Not !important, so
-   Monolith's `p-0!` and the print rule below still win. test/dialog-page-shift.test.ts measures it. */
+/* While a dialog or a side panel is open, the dialog library locks the page and sets the body's top and side padding to 0,
+   which moved the whole page 16px up and to the left behind it (Classic, where the body has the gap around the shell). This
+   outranks the library's own `body[data-scroll-locked]` and hands the padding back to the body's own classes. Not !important
+   and no stronger than it must be, so Monolith's `p-0!`, Atelier's own rule (app/atelier.css) and the print rule below still
+   win. test/dialog-page-shift.test.ts measures it. */
 html body[data-scroll-locked] {
   padding: revert-layer;
 }
