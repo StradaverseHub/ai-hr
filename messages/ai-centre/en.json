@@ -2850,7 +2850,7 @@
           },
           "leave": {
             "balance": "Leave balance",
-            "own_credit_history": "My Leave Credit requests",
+            "own_credit_history": "My Replacement Credit requests",
             "requests_to_decide": "Leave to approve",
             "team_away": "Who is away",
             "team_minimums": "Minimum people present",

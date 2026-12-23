@@ -108,7 +108,7 @@ describe('the form',()=>{
   expect(packs.map(pack=>pack.querySelector('legend')?.textContent)).toEqual(['Attendance','Claims','Employees','Leave','Joiners and leavers','Payroll','Performance','Recruitment','Rewards']);
   expect(f.getAllByRole('checkbox').map(box=>(box as HTMLInputElement).value)).toEqual([...SAVED_ASK_TOOLS]);
   expect(within(packs[3]).getAllByRole('checkbox').map(box=>(box.closest('label') as HTMLElement).textContent))
-   .toEqual(['Leave balance','My Leave Credit requests','Leave to approve','Who is away','Minimum people present','Team presence for a leave request']);
+   .toEqual(['Leave balance','My Replacement Credit requests','Leave to approve','Who is away','Minimum people present','Team presence for a leave request']);
   fireEvent.click(f.getByRole('button',{name:'Save ask'}));
   expect(await f.findByRole('alert')).toHaveTextContent('Write an instruction of up to 500 characters.');
   fireEvent.change(f.getByLabelText('Instruction'),{target:{value:INSTRUCTION}});
