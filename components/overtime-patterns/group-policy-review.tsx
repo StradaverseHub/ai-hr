@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {useFormatter,useTranslations} from 'next-intl';
 import {Card,btnPrimary,inputCls} from '@/components/ui';
 import {ATTENDANCE_POLICY_DAY_CLASSES} from '@/lib/attendance-group-policy';
+import {scheduleOvertimeLimitHours} from '@/lib/schedule-overtime-setting';
 import type {AttendanceGroupPolicyReview} from '@/packs/attendance/service';
 
 const PAGE='/admin/attendance/settings/overtime-patterns';
@@ -36,6 +37,8 @@ export function OvertimeGroupPolicyReview({companies,groups,companyId,groupId,re
   ...(p.version===2?[]:[['rounding',p.overtime.rounding.mode==='none'?t('roundings.none'):t('roundingStep',{mode:t(`roundings.${p.overtime.rounding.mode}`),count:p.overtime.rounding.step!})]]),
   // 87bd9656 — absent means the Overtime Backdate Control is off.
   ['backdate',p.overtime.backdateLimitDays===undefined?t('off'):t('backdateDays',{count:p.overtime.backdateLimitDays})],
+  // e51a0471 — absent means no monthly maximum.
+  ['monthlyLimit',p.overtime.monthlyLimit===undefined?t('off'):t('monthlyLimitValue',{hours:scheduleOvertimeLimitHours(p.overtime.monthlyLimit.maximumMinutes),item:review?.payItems?.find(row=>row.id===p.overtime.monthlyLimit!.excessPayItemId)?.name??t('payItemUnavailable')})],
  ]:[];
  const details=(rows:string[][])=><dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">{rows.map(([key,value])=><div key={key}><dt className="text-sm text-muted-foreground">{t(`fields.${key}`)}</dt><dd className="mt-1 text-sm font-medium">{value}</dd></div>)}</dl>;
  return <section id="group-policy-review" aria-labelledby="group-policy-review-title" className="space-y-4 scroll-mt-6">

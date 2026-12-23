@@ -121,6 +121,9 @@ export {lockOvertimePayrollBatchContextTx} from './overtime-patterns';
 
 export {attendancePolicyStoredPartCount} from './policy-count-attribution';
 
+// Board e51a0471 — Limitation of Overtime Work: what Attendance knows about a cut-off period, for the payroll posting.
+export {hasOvertimeMonthlyLimitTx,offDayOvertimeSourcesTx,overtimeMonthlyLimitRulesTx,postedWorkingDayOvertimeTx,type OvertimeLimitPeriod,type OvertimeMonthlyLimitRule} from './overtime-monthly-limit';
+
 export {attendancePolicyUnclockedWorkComparison} from './policy-work-input';
 
 export {canSubmitUnclockedAttendanceWork} from './unclocked-work-setup';

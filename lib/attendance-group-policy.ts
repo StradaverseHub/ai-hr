@@ -22,9 +22,26 @@ export type AttendanceGroupPolicy={
    * may be dated. Optional so every policy stored before it keeps validating byte-identically: absent means
    * off. Never stored as null or 0. Enforced at submission (core/attendance.ts), read from the revision in
    * force on the submission date. */
-  backdateLimitDays?:number};
+  backdateLimitDays?:number;
+  /** e51a0471 — Limitation of Overtime Work: how much working-day overtime one employee is paid at its own pay item in one
+   * overtime cut-off period, and the pay item the time above it is paid under. Optional exactly like the backdate limit:
+   * absent means off. It never changes a recorded minute or amount; Payroll reads it from the revision in force on the
+   * first day of the employee's cut-off period (core/payroll-overtime-limit.ts). */
+  monthlyLimit?:AttendancePolicyMonthlyLimit};
 };
+/** `maximumMinutes` is the limit in minutes. The setting is typed in hours with two decimals, so a tenth of a minute can
+ * occur (104.33 hours is 6,259.8 minutes) and is kept exactly. */
+export type AttendancePolicyMonthlyLimit={maximumMinutes:number;excessPayItemId:string};
 export const ATTENDANCE_POLICY_BACKDATE_LIMIT_MAX_DAYS=365;
+/** The minutes in 31 days: no overtime cut-off period can hold more. */
+export const ATTENDANCE_POLICY_MONTHLY_LIMIT_MAX_MINUTES=44_640;
+function monthlyLimitOf(raw:unknown,path:string):AttendancePolicyMonthlyLimit{
+ const row=overtimeObject(raw,path);overtimeKeys(row,['maximumMinutes','excessPayItemId'],path);
+ const minutes=row.maximumMinutes;
+ if(typeof minutes!=='number'||!(minutes>0&&minutes<=ATTENDANCE_POLICY_MONTHLY_LIMIT_MAX_MINUTES)||Math.round(minutes*10)/10!==minutes)
+  overtimeRefuse('invalid',path+'.maximumMinutes','The monthly overtime limit must be more than zero and at most the hours in 31 days.');
+ return {maximumMinutes:minutes,excessPayItemId:overtimeUuid(row.excessPayItemId,path+'.excessPayItemId').toLowerCase()};
+}
 function flag(value:unknown,path:string):boolean{
  if(typeof value!=='boolean')overtimeRefuse('invalid',path,'Choose an explicit on or off value.');return value;
 }
@@ -40,7 +57,7 @@ export function validateAttendanceGroupPolicy(raw:unknown,maxPeriodMinutes:numbe
  const clock=overtimeObject(root.clock,'policy.clock');
  overtimeKeys(clock,['pairing','minimumIntervalMinutes','lateGraceMinutes','earlyGraceMinutes','skipLatenessIfIncomplete'],'policy.clock');
  const ot=overtimeObject(root.overtime,'policy.overtime');
- overtimeKeys(ot,['enabled','beforeShift','afterShift','allowBackdatedWithoutClock','splitAtMidnight','offsetLateness','showLatenessExceptionAfterOffset','approval','autoMethod','rounding','days','backdateLimitDays'],'policy.overtime');
+ overtimeKeys(ot,['enabled','beforeShift','afterShift','allowBackdatedWithoutClock','splitAtMidnight','offsetLateness','showLatenessExceptionAfterOffset','approval','autoMethod','rounding','days','backdateLimitDays','monthlyLimit'],'policy.overtime');
  const enabled=flag(ot.enabled,'policy.overtime.enabled'),rounding=overtimeObject(ot.rounding,'policy.overtime.rounding');
  overtimeKeys(rounding,['mode','step'],'policy.overtime.rounding');
  const mode=choice(rounding.mode,['none','down','up','nearest'] as const,'policy.overtime.rounding.mode');
@@ -61,6 +78,7 @@ export function validateAttendanceGroupPolicy(raw:unknown,maxPeriodMinutes:numbe
  }
  const backdateLimitDays=Object.hasOwn(ot,'backdateLimitDays')
   ?overtimeInteger(ot.backdateLimitDays,1,ATTENDANCE_POLICY_BACKDATE_LIMIT_MAX_DAYS,'policy.overtime.backdateLimitDays'):undefined;
+ const monthlyLimit=Object.hasOwn(ot,'monthlyLimit')?monthlyLimitOf(ot.monthlyLimit,'policy.overtime.monthlyLimit'):undefined;
  return {version:1,clock:{pairing:choice(clock.pairing,['auto','firstInLastOut'] as const,'policy.clock.pairing'),
   minimumIntervalMinutes:overtimeInteger(clock.minimumIntervalMinutes,0,max,'policy.clock.minimumIntervalMinutes'),
   lateGraceMinutes:overtimeInteger(clock.lateGraceMinutes,0,max,'policy.clock.lateGraceMinutes'),earlyGraceMinutes:overtimeInteger(clock.earlyGraceMinutes,0,max,'policy.clock.earlyGraceMinutes'),
@@ -70,11 +88,11 @@ export function validateAttendanceGroupPolicy(raw:unknown,maxPeriodMinutes:numbe
    ...(showException===undefined?{}:{showLatenessExceptionAfterOffset:showException}),
    approval:choice(ot.approval,['manual','auto'] as const,'policy.overtime.approval'),autoMethod:choice(ot.autoMethod,['actual','preApproved','intersect'] as const,'policy.overtime.autoMethod'),
    rounding:{mode,step:rounding.step as AttendanceGroupPolicy['overtime']['rounding']['step']},days,
-   ...(backdateLimitDays===undefined?{}:{backdateLimitDays})}};
+   ...(backdateLimitDays===undefined?{}:{backdateLimitDays}),...(monthlyLimit===undefined?{}:{monthlyLimit})}};
 }
 /** Version 2: "calculation rules from the Overtime Pattern" (board 24f1f0c9 Stage 1 contract, 94b2edd0 in use).
  * The group keeps approval (Manual/Auto and the Auto method), the unclocked-request permission, Overtime Backdate
- * Control and the per-day-type minimum and maximum minutes (HR question 5: they stay with the Schedule Group). Before/After
+ * Control, the monthly limit (e51a0471) and the per-day-type minimum and maximum minutes (HR question 5: they stay with the Schedule Group). Before/After
  * Shift, Split at Midnight, the lateness offset (and its exception) and Overtime Rounding come from the pattern resolved
  * for the day through its Eligibility and Day Types Included; there is no per-day-type pattern choice.
  *
@@ -84,7 +102,7 @@ export const ATTENDANCE_GROUP_POLICY_RULE_KEYS=['beforeShift','afterShift','spli
 export type AttendanceGroupPolicyV2={
  version:2;
  clock:AttendanceGroupPolicy['clock'];
- overtime:Pick<AttendanceGroupPolicy['overtime'],'enabled'|'allowBackdatedWithoutClock'|'approval'|'autoMethod'|'backdateLimitDays'>&{
+ overtime:Pick<AttendanceGroupPolicy['overtime'],'enabled'|'allowBackdatedWithoutClock'|'approval'|'autoMethod'|'backdateLimitDays'|'monthlyLimit'>&{
   days:Record<AttendancePolicyDayClass,{minimumMinutes:number;maximumMinutes:number|null}>};
 };
 export type StoredAttendanceGroupPolicy=AttendanceGroupPolicy|AttendanceGroupPolicyV2;
@@ -93,7 +111,7 @@ export function validateAttendanceGroupPolicyV2(raw:unknown,maxPeriodMinutes:num
  const root=overtimeObject(raw,'policy');overtimeKeys(root,['version','clock','overtime'],'policy');
  if(root.version!==2)overtimeRefuse('invalid','policy.version','Unsupported attendance policy version.');
  const ot=overtimeObject(root.overtime,'policy.overtime');
- overtimeKeys(ot,['enabled','allowBackdatedWithoutClock','approval','autoMethod','days','backdateLimitDays'],'policy.overtime');
+ overtimeKeys(ot,['enabled','allowBackdatedWithoutClock','approval','autoMethod','days','backdateLimitDays','monthlyLimit'],'policy.overtime');
  const rawDays=overtimeObject(ot.days,'policy.overtime.days');overtimeKeys(rawDays,[...ATTENDANCE_POLICY_DAY_CLASSES],'policy.overtime.days');
  const days={} as AttendanceGroupPolicyV2['overtime']['days'];
  for(const key of ATTENDANCE_POLICY_DAY_CLASSES){
@@ -106,9 +124,9 @@ export function validateAttendanceGroupPolicyV2(raw:unknown,maxPeriodMinutes:num
  const neutral={beforeShift:false,afterShift:false,splitAtMidnight:false,offsetLateness:false,rounding:{mode:'none',step:null},
   days:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,{...days[key],patternVersionId:null}]))};
  const v1=validateAttendanceGroupPolicy({version:1,clock:root.clock,overtime:{...ot,...neutral,enabled:false}},max);
- const backdateLimitDays=v1.overtime.backdateLimitDays;
+ const {backdateLimitDays,monthlyLimit}=v1.overtime;
  return {version:2,clock:v1.clock,overtime:{enabled:flag(ot.enabled,'policy.overtime.enabled'),allowBackdatedWithoutClock:v1.overtime.allowBackdatedWithoutClock,
-  approval:v1.overtime.approval,autoMethod:v1.overtime.autoMethod,days,...(backdateLimitDays===undefined?{}:{backdateLimitDays})}};
+  approval:v1.overtime.approval,autoMethod:v1.overtime.autoMethod,days,...(backdateLimitDays===undefined?{}:{backdateLimitDays}),...(monthlyLimit===undefined?{}:{monthlyLimit})}};
 }
 /** Any stored revision, whichever version its dates use. */
 export function validateStoredAttendanceGroupPolicy(raw:unknown,maxPeriodMinutes:number):StoredAttendanceGroupPolicy{
@@ -121,7 +139,7 @@ export function attendanceGroupPolicyV2From(policy:AttendanceGroupPolicy):Attend
  const ot=policy.overtime;
  return {version:2,clock:{...policy.clock},overtime:{enabled:ot.enabled,allowBackdatedWithoutClock:ot.allowBackdatedWithoutClock,approval:ot.approval,autoMethod:ot.autoMethod,
   days:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,{minimumMinutes:ot.days[key].minimumMinutes,maximumMinutes:ot.days[key].maximumMinutes}])) as AttendanceGroupPolicyV2['overtime']['days'],
-  ...(ot.backdateLimitDays===undefined?{}:{backdateLimitDays:ot.backdateLimitDays})}};
+  ...(ot.backdateLimitDays===undefined?{}:{backdateLimitDays:ot.backdateLimitDays}),...(ot.monthlyLimit===undefined?{}:{monthlyLimit:{...ot.monthlyLimit}})}};
 }
 /** 94b2edd0 — where a version-2 revision's rules came from for one attendance day. Present ONLY on a resolved version-2
  * policy, so version-1 evidence keeps its exact fields. `dates` names the pattern pricing each calendar date of the
@@ -212,7 +230,7 @@ export function attendancePolicyRules(policy:StoredAttendanceGroupPolicy,maxPeri
   approval:ot.approval,autoMethod:ot.autoMethod,
   rounding:rules?{mode:rules.rounding.mode,step:rules.rounding.step}:{mode:'none',step:null},
   days:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,{...ot.days[key],patternVersionId:ids[key]??null}])) as AttendanceGroupPolicy['overtime']['days'],
-  ...(ot.backdateLimitDays===undefined?{}:{backdateLimitDays:ot.backdateLimitDays})}}};
+  ...(ot.backdateLimitDays===undefined?{}:{backdateLimitDays:ot.backdateLimitDays}),...(ot.monthlyLimit===undefined?{}:{monthlyLimit:{...ot.monthlyLimit}})}}};
 }
 /** Activation is explicit and future-dated. Caller resolves today using the canonical HR timezone. */
 export function attendanceGroupPolicyActivationDate(value:unknown,today:string){

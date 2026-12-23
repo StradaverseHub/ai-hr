@@ -9631,7 +9631,8 @@
         "MISSING_SALARY": "Thiếu thông tin lương",
         "EMPTY_SELECTION": "Không có nhân viên được chọn cụ thể nào thuộc [[legalEntity.oneLower]] này trong kỳ đã chọn. Không tạo đợt lương cho toàn [[legalEntity.oneLower]].",
         "INVALID_SELECTION": "Lựa chọn nhân viên đã cũ hoặc nằm ngoài các [[legalEntity.otherLower]] và kỳ đã chọn. Hãy kiểm tra lựa chọn; chưa tạo đợt lương.",
-        "DRAFT_REQUIRES_REGULAR": "Lưu bản nháp yêu cầu kỳ lương Thông thường đang hoạt động."
+        "DRAFT_REQUIRES_REGULAR": "Lưu bản nháp yêu cầu kỳ lương Thông thường đang hoạt động.",
+        "OVERTIME_LIMIT": "Không thể trả giờ làm thêm vượt giới hạn tháng theo cài đặt hiện tại"
       },
       "resumeStep1Note": "Bạn đang xem lại bản nháp quy trình tính lương. [[legalEntity.one]], tháng lương và chu kỳ lương của bản nháp này đã được cố định — hãy tiếp tục để xem lại hoặc điều chỉnh danh sách nhân viên. Để thay đổi tháng hoặc [[legalEntity.oneLower]], hãy xóa bản nháp này khỏi danh sách Quy trình tính lương và tạo một lần chạy mới.",
       "stepValidation": "Xác thực bảng lương",
@@ -12935,6 +12936,42 @@
       "sentUnder": "Sent under",
       "sentUnderHelp": "The configuration, Master Persons and Pay Items that applied when it was sent.",
       "sentUnderRound": "Round {round}"
+    },
+    "overtimeLimit": {
+      "title": "Làm thêm giờ, {from} đến {to}",
+      "overtime": "Làm thêm giờ",
+      "hours": "Giờ",
+      "payItem": "Khoản mục lương",
+      "within": "Ngày làm việc, trong giới hạn",
+      "above": "Ngày làm việc, vượt giới hạn",
+      "worked": "Giờ làm thêm ngày làm việc đã làm",
+      "notCounted": "Không tính",
+      "day": {
+        "off": "Ngày nghỉ không làm việc",
+        "rest": "Ngày nghỉ hằng tuần",
+        "publicHoliday": "Ngày lễ",
+        "replacementHoliday": "Ngày nghỉ bù",
+        "holiday": "Ngày lễ, nghỉ"
+      },
+      "earlier": "{hours} giờ của kỳ này đã được một kỳ lương trước lấy ({periods}). Số giờ đó được tính trước.",
+      "countedFrom": "Tính từ {date}, ngày đầu tiên của nhân viên tại [[legalEntity.oneLower]] này trong kỳ.",
+      "howSplit": "Cách chia số giờ",
+      "date": "Ngày",
+      "dayWorked": "Đã làm",
+      "runningTotal": "Lũy kế",
+      "dayWithin": "Trong giới hạn",
+      "dayAbove": "Vượt giới hạn",
+      "crossing": "Ngày vượt qua {limit} giờ được chia ra. Mỗi giờ chỉ được trả một lần. Bản ghi chấm công vẫn hiển thị {hours} giờ cho {date}.",
+      "eachOnce": "Mỗi giờ chỉ được trả một lần. Bản ghi chấm công không thay đổi.",
+      "summary": "Giới hạn làm thêm: {within} giờ trong mức, {above} giờ vượt mức",
+      "draftTitle": "Giờ làm thêm vượt giới hạn tháng",
+      "draftHint": "Số giờ vượt giới hạn được trả theo một khoản mục lương khác. Mở một nhân viên để xem cách chia theo từng ngày.",
+      "refusal": {
+        "item": "Giờ làm thêm vượt giới hạn tháng được trả theo {item}, nhưng khoản mục lương đó đã được lưu trữ, không còn tính tiền theo giờ làm thêm, hoặc không còn cài đặt EPF, SOCSO và PCB của làm thêm giờ. Hãy sửa khoản mục lương rồi thử lại.",
+        "dayLength": "Giờ làm thêm vượt giới hạn tháng được trả theo {item}, khoản mục này tính tiền theo ngày, nhưng Mẫu làm thêm giờ không cho biết một ngày làm việc có bao nhiêu phút. Hãy đặt mức theo giờ cho khoản mục lương, hoặc hoàn thiện Mẫu làm thêm giờ và tính lại chấm công, rồi thử lại.",
+        "floor": "Giờ làm thêm của {employee} ngày {date} thấp hơn mức tối thiểu theo luật: một phần vượt giới hạn tháng và {item} trả quá thấp cho phần đó. Hãy kiểm tra mức của khoản mục lương đó rồi thử lại.",
+        "changed": "Số giờ vượt giới hạn làm thêm tháng đã thay đổi sau khi kỳ lương này được xử lý, cho {n} nhân viên: {names}. Hãy xử lý lại những người này, sau đó đóng lại."
+      }
     }
   },
   "admin": {
@@ -19821,7 +19858,8 @@
         "down": "Làm tròn xuống",
         "nearest": "Ringgit gần nhất"
       },
-      "roundingHint": "Việc làm tròn đóng góp theo luật luôn tuân theo quy định pháp luật riêng và không bị ảnh hưởng."
+      "roundingHint": "Việc làm tròn đóng góp theo luật luôn tuân theo quy định pháp luật riêng và không bị ảnh hưởng.",
+      "otScheduleLimitHint": "Số giờ làm thêm tối đa chỉ được kiểm tra cho nhân viên có giờ làm thêm được tính bằng Mẫu làm thêm giờ. Giới hạn này không áp dụng khi Nhóm lịch của họ giới hạn làm thêm ngày làm việc (Chấm công > Cài đặt > Lịch > Làm thêm giờ): giới hạn đó được dùng thay thế, và các cài đặt khác ở đây vẫn áp dụng."
     },
     "createNewPolicy": "Tạo chính sách mới",
     "fieldCode": "Mã chính sách",
@@ -34551,7 +34589,8 @@
         "autoMethod": "Phương thức phê duyệt tự động",
         "rounding": "Làm tròn thời lượng",
         "backdate": "Giới hạn đăng ký làm thêm hồi tố",
-        "calculationRules": "Quy tắc tính"
+        "calculationRules": "Quy tắc tính",
+        "monthlyLimit": "Giới hạn làm thêm ngày làm việc"
       },
       "days": {
         "normal": "Ngày thường",
@@ -34561,7 +34600,9 @@
         "replacementHoliday": "Ngày nghỉ lễ bù"
       },
       "backdateDays": "{count, plural, other {# ngày}}",
-      "fromPatterns": "Từ mẫu làm thêm giờ phù hợp"
+      "fromPatterns": "Từ mẫu làm thêm giờ phù hợp",
+      "monthlyLimitValue": "{hours} giờ, sau đó là {item}",
+      "payItemUnavailable": "khoản mục lương không khả dụng"
     },
     "positionSearch": "Tìm chức danh",
     "loadMorePositions": "Tải thêm chức danh",
@@ -47086,7 +47127,23 @@
     "savedExcept": "Đã lưu. Bắt đầu từ {date}. {n, plural, other {# [[legalEntity.oneLower]]}} giữ thay đổi đã được lên lịch.",
     "savedNotCovered": "Đã lưu. Bắt đầu từ {date}. Không áp dụng, vì ở đó không có Mẫu làm thêm giờ đang hoạt động kèm Quy tắc tính: {names}.",
     "createdNotCovered": "Cài đặt làm thêm giờ không áp dụng cho: {names}. Ở đó không có Mẫu làm thêm giờ đang hoạt động kèm Quy tắc tính.",
-    "namesMore": "{names} và {n} nơi khác"
+    "namesMore": "{names} và {n} nơi khác",
+    "limitTitle": "Giới hạn làm thêm giờ",
+    "limitEnable": "Giới hạn làm thêm vào ngày làm việc",
+    "limitEnableHint": "Không tính làm thêm vào ngày nghỉ hằng tuần, ngày nghỉ không làm việc và ngày lễ.",
+    "limitHours": "Tối đa <hours></hours> giờ làm thêm cho mỗi nhân viên trong một tháng bất kỳ.",
+    "limitHoursLabel": "Số giờ làm thêm tối đa trong một tháng",
+    "limitHoursHint": "Tính theo kỳ chốt làm thêm giờ của [[legalEntity.oneLower]], ví dụ 26-Nov-2026 đến 25-Dec-2026.",
+    "limitItem": "Nếu vượt mức tối đa, chuyển giờ làm thêm thành",
+    "limitItemChoose": "Chọn khoản mục lương",
+    "limitItemHint": "Liệt kê các khoản mục lương có thể tính tiền theo giờ làm thêm. Phải chọn một khoản mục trước khi lưu. Khoản mục có Mã công thức nhận tổng số giờ vượt mức tối đa một lần cho mỗi nhân viên.",
+    "limitItemUnfit": "{item} (không thể chọn ở đây)",
+    "limitItemUnavailable": "Khoản mục lương không khả dụng",
+    "limitItemStopped": "{item} không còn nhận được giờ làm thêm vượt mức tối đa cho mọi [[legalEntity.oneLower]] ở đây. Hãy sửa khoản mục lương hoặc chọn khoản mục khác. Cho đến lúc đó, Bảng lương sẽ dừng khi nhân viên vượt mức tối đa.",
+    "limitManual": "Giới hạn này chỉ hoạt động với Tự động. Với Thủ công, giờ làm thêm được nhập tay trong Bảng lương và không bị giới hạn.",
+    "limitStarts": "Giới hạn đã lưu bắt đầu từ kỳ chốt làm thêm giờ đầu tiên bắt đầu sau khi bạn lưu. Các kỳ đang chạy và bảng lương đã đóng giữ nguyên quy tắc ban đầu.",
+    "limitItemRefused": "{item} không thể nhận giờ làm thêm vượt mức tối đa cho: {names}. Khoản mục lương phải tính tiền theo giờ hoặc ngày, hoặc là khoản mục Làm thêm giờ có Mã công thức, và có cùng cài đặt EPF, SOCSO và PCB như làm thêm giờ.",
+    "limitItemDayLength": "{item} tính tiền theo ngày, nhưng một Mẫu làm thêm giờ đang hoạt động không cho biết một ngày làm việc có bao nhiêu phút, cho: {names}. Hãy chọn khoản mục lương tính theo giờ, hoặc hoàn thiện Mẫu làm thêm giờ trước."
   },
   "attendanceOnBehalf": {
     "requestTitle": "Gửi yêu cầu thay",

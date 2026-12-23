@@ -50,6 +50,16 @@ export function overtimePayItemQuantityUnit(item:OvertimePayItemFacts):'hours'|'
 export function overtimePayItemFits(item:OvertimePayItemFacts,companyIds:readonly string[]):boolean {
  return overtimePayItemPricing(item)!==null&&companyIds.every(id=>payComponentAppliesToCompany(item,id));
 }
+/** The statutory settings of a Pay Item, and of the country's own overtime item, that decide which contributions its money
+ * counts for. */
+export type OvertimeStatutoryTreatment={kind:string|null;isNonPayable:boolean;includedInEpf:boolean;includedInSocsoEis:boolean;includedInPcb:boolean;includedInHrdfBase:boolean};
+/** THE owner of "is this item taxed and contributed on exactly as overtime": the posting check every overtime earning item
+ * has always had (core/payroll-overtime-pattern.ts), shared with the monthly limit's list and save (e51a0471). */
+export function overtimePayItemTreatmentMatches(item:OvertimeStatutoryTreatment&{epfBonus2012?:boolean|null;pcbExemptionCode?:string|null;pcbRemunerationType?:string|null},overtime:OvertimeStatutoryTreatment):boolean {
+ return item.kind===overtime.kind&&item.isNonPayable===overtime.isNonPayable&&item.includedInEpf===overtime.includedInEpf&&item.includedInSocsoEis===overtime.includedInSocsoEis
+  &&item.includedInPcb===overtime.includedInPcb&&item.includedInHrdfBase===overtime.includedInHrdfBase&&!item.epfBonus2012
+  &&!item.pcbExemptionCode&&item.pcbRemunerationType!=='optional_deduction'&&item.pcbRemunerationType!=='normal';
+}
 /** c6abbfa9 — one boolean column for a reader's existing Pay Item statement (no extra statement): the item is a Formula ID
  * item whose saved formula exists, is not deleted and was saved for the current evaluator and registry (the conditions
  * `loadSavedFormulaProgramTx` refuses on). Evaluated only for Formula ID rows. */

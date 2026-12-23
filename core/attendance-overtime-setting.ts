@@ -12,7 +12,11 @@
  *
  * Auto is saved only where an Overtime Pattern can work the overtime out (one with Calculation Rules, active on the start
  * date): without one, every day of that company would be held. A company that uses the group and has none refuses the whole
- * save; a group nobody uses yet is prepared for the companies that have one, and the others are named. */
+ * save; a group nobody uses yet is prepared for the companies that have one, and the others are named.
+ *
+ * e51a0471 — Limitation of Overtime Work: the setting may hold a monthly maximum of working-day overtime and the Pay Item that
+ * takes the hours above it. The item is checked here for every company the save writes, by the owner Payroll posts with
+ * (packs/payroll/overtime-excess-pay-items.ts); the split itself is Payroll's (packs/payroll/overtime-limit.ts). */
 import {createHash} from 'node:crypto';
 import {and,asc,desc,eq,inArray,isNull,sql} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../db/client';
@@ -25,6 +29,7 @@ import {ATTENDANCE_POLICY_DAY_CLASSES,validateStoredAttendanceGroupPolicy,type A
 import {scheduleOvertimeOwnRules,scheduleOvertimeSettingFromPolicy,scheduleOvertimeSettingPolicy,type ScheduleOvertimeSetting} from '../lib/schedule-overtime-setting';
 import type {OvertimePatternCalculationRules} from '../lib/overtime-pattern-calculation-rules';
 import {overtimeUuid} from '../lib/overtime-pattern-schema';
+import {overtimeExcessPayItemsTx} from '../packs/payroll/service';
 
 const MAX_COMPANIES=500;
 export type ScheduleOvertimeCompany={id:string;name:string};
@@ -32,6 +37,7 @@ export type ScheduleOvertimeScheduled=ScheduleOvertimeCompany&{effectiveFrom:str
 /** A setting that still holds its own calculation rules, as saved, with the companies that share it. Read-only. */
 export type ScheduleOvertimeOwnSetting={setting:ScheduleOvertimeSetting;rules:OvertimePatternCalculationRules;
  patternNames:Record<AttendancePolicyDayClass,string|null>;companies:ScheduleOvertimeScheduled[]};
+export type ScheduleOvertimeExcessPayItem={id:string;code:string;name:string;fits:boolean};
 export type ScheduleOvertimeSettingView={
  /** The administrator's companies that use the group and keep their setting in this form: switched over, or none saved yet. */
  companies:ScheduleOvertimeCompany[];
@@ -50,6 +56,9 @@ export type ScheduleOvertimeSettingView={
  used:boolean;
  /** Companies not switched over yet, one entry per distinct setting. */
  own:ScheduleOvertimeOwnSetting[];
+ /** The Pay Items that may take the overtime above a monthly maximum, by code. `fits` is false for one that is not set up for
+  * every company the save writes, and for the saved one when it stopped fitting: shown, never selectable. */
+ excessPayItems:ScheduleOvertimeExcessPayItem[];
  /** Optimistic concurrency over the companies a save covers and every company's latest ordinal for this group. */
  token:string;
 };
@@ -100,18 +109,19 @@ async function employingCompaniesTx(tx:Tx,ctx:SessionContext,ruleId:string,compa
 }
 /** Of the listed companies, those with a pattern that could work out overtime on the date: active, assigned and with its
  * Calculation Rules saved. Whether it reaches an employee is decided by its Eligibility on the day. One statement, in steps: the
- * access rules of these tables look through every company of a pattern, so each pattern is asked once and not once per company. */
-async function companiesWithRulesTx(tx:Tx,ctx:SessionContext,companyIds:readonly string[],date:string):Promise<Set<string>>{
- if(!companyIds.length)return new Set();
- const rows=await tx.execute<{id:string}>(sql`with co as materialized (select c.version_id,c.company_id from overtime_pattern_version_company c where c.tenant_id=${ctx.tenantId}::uuid
+ * access rules of these tables look through every company of a pattern, so each pattern is asked once and not once per company.
+ * The value says whether each of those patterns also states the minutes of one day (e51a0471: an item priced by the day needs it). */
+async function companiesWithRulesTx(tx:Tx,ctx:SessionContext,companyIds:readonly string[],date:string):Promise<Map<string,{dayLength:boolean}>>{
+ if(!companyIds.length)return new Map();
+ const rows=await tx.execute<{id:string;dayLength:boolean}>(sql`with co as materialized (select c.version_id,c.company_id from overtime_pattern_version_company c where c.tenant_id=${ctx.tenantId}::uuid
     and c.company_id=any(array(select value::uuid from jsonb_array_elements_text(${JSON.stringify(companyIds)}::jsonb)))),
-  named as materialized (select v.id,v.pattern_id from overtime_pattern_version v where v.tenant_id=${ctx.tenantId}::uuid and v.id=any(array(select distinct version_id from co))
+  named as materialized (select v.id,v.pattern_id,v.definition ? 'dayMinutes' as day_length from overtime_pattern_version v where v.tenant_id=${ctx.tenantId}::uuid and v.id=any(array(select distinct version_id from co))
     and v.kind='formula' and v.activated_at is not null and v.definition ? 'calculationRules'),
-  live as materialized (select n.id from named n where exists(select 1 from overtime_pattern p where p.id=n.pattern_id and p.archived_at is null)
+  live as materialized (select n.id,n.day_length from named n where exists(select 1 from overtime_pattern p where p.id=n.pattern_id and p.archived_at is null)
     and exists(select 1 from overtime_pattern_assignment a where a.version_id=n.id and a.superseded_at is null and a.valid_from<=${date}::date and (a.valid_to is null or a.valid_to>${date}::date))
     and (select st.state from overtime_pattern_version_state st where st.version_id=n.id and st.effective_from<=${date}::date order by st.effective_from desc,st.sequence desc limit 1)='active')
-  select distinct co.company_id::text as id from co join live on live.id=co.version_id`);
- return new Set(Array.from(rows,row=>row.id));
+  select co.company_id::text as id,bool_and(live.day_length) as "dayLength" from co join live on live.id=co.version_id group by co.company_id`);
+ return new Map(Array.from(rows,row=>[row.id,{dayLength:row.dayLength}]));
 }
 /** The companies a save covers, and what each of the others is waiting for. */
 type Coverage={used:boolean;latest:Latest[];byCompany:Map<string,Latest>;own:Latest[];companies:ScheduleOvertimeCompany[];scheduled:ScheduleOvertimeScheduled[];token:string};
@@ -135,7 +145,11 @@ export async function scheduleGroupOvertimeSettingTx(tx:Tx,ctx:SessionContext,p:
  const shown=mine.reduce<Latest|null>((a,b)=>!a||b.createdAt>a.createdAt?b:a,null);
  const same=(a:Latest,b:Latest)=>JSON.stringify(scheduleOvertimeSettingFromPolicy(a.policy))===JSON.stringify(scheduleOvertimeSettingFromPolicy(b.policy));
  const matching=shown?mine.filter(row=>same(row,shown)).map(row=>row.companyId):[];
+ const savedItem=shown?.policy.overtime.monthlyLimit?.excessPayItemId,written=covered.filter(id=>!later.has(id)),asked=written.length?written:covered;
+ const items=await overtimeExcessPayItemsTx(tx,ctx,{companyIds:asked,itemIds:savedItem?[savedItem]:[],offered:true});
  return {companies:coverage.companies,startsOn,scheduled:coverage.scheduled,used:coverage.used,withoutPattern:coverage.companies.filter(row=>!later.has(row.id)&&!ready.has(row.id)),token:coverage.token,
+  // An item that prices no overtime anywhere is not a choice; one that fits only some of the companies is, for a reader who wonders where it is.
+  excessPayItems:items.filter(item=>item.id===savedItem||item.unfitCompanyIds.length<asked.length).map(item=>({id:item.id,code:item.code,name:item.name,fits:item.unfitCompanyIds.length===0})),
   saved:shown?{setting:scheduleOvertimeSettingFromPolicy(shown.policy),effectiveFrom:shown.effectiveFrom,companyIds:matching,differingCompanyIds:covered.filter(id=>!matching.includes(id))}:null,
   own:await ownSettingsTx(tx,ctx,coverage.own,names)};
 }
@@ -168,6 +182,12 @@ export class ScheduleOvertimePatternMissing extends Error{
  constructor(readonly companies:ScheduleOvertimeCompany[]){
   super('Auto needs an active Overtime Pattern with Calculation Rules. Missing for: '+companies.map(row=>row.name).join(', '));this.name='ScheduleOvertimePatternMissing';}
 }
+/** The Pay Item chosen for the overtime above the monthly maximum cannot take it for these companies. `dayLength`: it is priced
+ * by the day, and an Overtime Pattern of theirs does not say how many minutes one day has. */
+export class ScheduleOvertimeExcessItemUnfit extends Error{
+ constructor(readonly item:{code:string;name:string}|null,readonly companies:ScheduleOvertimeCompany[],readonly dayLength=false){
+  super(`The pay item for overtime above the monthly maximum${item?` (${item.code} ${item.name})`:''} cannot be used${companies.length?' for: '+companies.map(row=>row.name).join(', '):''}.`);this.name='ScheduleOvertimeExcessItemUnfit';}
+}
 /** Writes the Overtime Setting of one Schedule Group for every company of the administrator that uses it, from tomorrow.
  * A caller-owned transaction (Add Schedule Group) composes this after creating the group. */
 export async function saveScheduleGroupOvertimeSetting(ctx:SessionContext,p:{ruleId:string;setting:ScheduleOvertimeSetting;expectedToken:string;reason:string},existingTx?:Tx):Promise<ScheduleOvertimeSettingSaveResult>{
@@ -193,9 +213,17 @@ export async function saveScheduleGroupOvertimeSetting(ctx:SessionContext,p:{rul
   if(!companies.length)throw new Error('Switch a company over before changing its Overtime Setting. Its saved setting still holds its own calculation rules.');
   const later=new Set(scheduled.map(row=>row.id)),open=companies.filter(row=>!later.has(row.id));
   if(!open.length)throw new Error('A change of the Overtime Setting is already scheduled. Save the next change once it has started.');
-  const ready=p.setting.approval==='auto'?await companiesWithRulesTx(tx,ctx,open.map(row=>row.id),effectiveFrom):null;
+  const limit=p.setting.monthlyLimit,[excess]=limit?await overtimeExcessPayItemsTx(tx,ctx,{companyIds:open.map(row=>row.id),itemIds:[limit.excessPayItemId]}):[];
+  const byDay=excess?.pricing?.kind==='rate'&&excess.pricing.unit==='days';
+  const withRules=p.setting.approval==='auto'||byDay?await companiesWithRulesTx(tx,ctx,open.map(row=>row.id),effectiveFrom):null,ready=p.setting.approval==='auto'?withRules:null;
   const notCovered=ready?open.filter(row=>!ready.has(row.id)):[],targets=open.filter(row=>!notCovered.includes(row));
   if(notCovered.length&&(used||!targets.length))throw new ScheduleOvertimePatternMissing(notCovered);
+  if(limit){
+   const unfit=targets.filter(row=>!excess||excess.unfitCompanyIds.includes(row.id));
+   if(unfit.length)throw new ScheduleOvertimeExcessItemUnfit(excess??null,unfit);
+   const noLength=byDay?targets.filter(row=>withRules!.get(row.id)?.dayLength===false):[];
+   if(noLength.length)throw new ScheduleOvertimeExcessItemUnfit(excess,noLength,true);
+  }
   const rows=targets.map(({id:companyId})=>{const previous=byCompany.get(companyId)??null;
    return {tenantId:ctx.tenantId,companyId,ruleId,ordinal:(previous?.ordinal??0)+1,effectiveFrom,reason,createdByUserId:ctx.userId!,
     policy:scheduleOvertimeSettingPolicy(p.setting,{previous:previous?.policy??null,lateGraceMinutes:rule.late,earlyGraceMinutes:rule.early}) as StoredAttendanceGroupPolicy};});

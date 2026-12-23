@@ -20,8 +20,9 @@ import {formatDmy} from '../lib/date-display';
 const catalogues={en,ms,ta,th,vi:viMessages,zh},LOCALES=Object.keys(catalogues) as (keyof typeof catalogues)[];
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const alpha={id:id(1),name:'Fictional Alpha Sdn Bhd'},beta={id:id(2),name:'Fictional Beta Sdn Bhd'},gamma={id:id(3),name:'Fictional Gamma Sdn Bhd'};
+const excessPayItems=[{id:id(21),code:'OTX',name:'Fictional excess allowance',fits:true},{id:id(22),code:'OTY',name:'Fictional Alpha only allowance',fits:false}];
 function props(over:Partial<ScheduleOvertimeSettingIslandProps>={}):ScheduleOvertimeSettingIslandProps{
- return {editing:true,initial:defaultScheduleOvertimeSetting('manual'),companies:[alpha,beta],startsOn:'2030-01-02',token:'f'.repeat(64),saved:null,scheduled:[],withoutPattern:[],used:true,...over};
+ return {editing:true,initial:defaultScheduleOvertimeSetting('manual'),companies:[alpha,beta],startsOn:'2030-01-02',token:'f'.repeat(64),saved:null,scheduled:[],withoutPattern:[],used:true,excessPayItems,...over};
 }
 const own=(over:Partial<ScheduleOvertimeOwnSettingProps>={}):ScheduleOvertimeOwnSettingProps=>{
  const setting=defaultScheduleOvertimeSetting('auto');
@@ -42,12 +43,13 @@ const names=(form:HTMLFormElement)=>[...form.querySelectorAll<HTMLInputElement>(
 afterEach(cleanup);
 
 describe('94b2edd0 · the section of a company whose rules come from Overtime Patterns',()=>{
- it('draws only the kept controls, in the three sections of the approved picture',()=>{
+ it('draws only the kept controls, in the sections of the approved pictures',()=>{
   const {errors,form}=fields(props({initial:{...defaultScheduleOvertimeSetting('auto'),backdateControl:true,backdateDays:30}}));
   expect(errors).toEqual([]);
-  expect([...form.querySelectorAll<HTMLElement>('section[data-ot-section]')].map(row=>row.getAttribute('aria-label'))).toEqual([words.requestsTitle,words.approvalTitle,words.backdateTitle]);
+  expect([...form.querySelectorAll<HTMLElement>('section[data-ot-section]')].map(row=>row.getAttribute('aria-label'))).toEqual([words.requestsTitle,words.approvalTitle,words.limitTitle,words.backdateTitle]);
   const days=['normal','off','rest','publicHoliday','replacementHoliday'];
   expect(names(form).sort()).toEqual(['otSettingEditor','otSettingToken','otAllowBackdated','otApproval','otAutoMethod','otBackdateControl','otBackdateDays',
+   'otMonthlyLimit','otMonthlyLimitHours','otExcessPayItem',
    ...days.map(day=>`otMinimum_${day}`),...days.map(day=>`otMaximum_${day}`)].sort());
   expect(names(form).filter(name=>MOVED.test(name)),'no moved control').toEqual([]);
   // Where the rules went, with the way there.
@@ -118,6 +120,67 @@ describe('94b2edd0 · the section of a company whose rules come from Overtime Pa
  });
 });
 
+describe('e51a0471 · Limitation of Overtime Work',()=>{
+ const limit={maximumMinutes:6240,excessPayItemId:excessPayItems[0].id};
+ const controls=(form:HTMLFormElement)=>({box:form.querySelector<HTMLInputElement>('input[name="otMonthlyLimit"]')!,hours:form.querySelector<HTMLInputElement>('input[name="otMonthlyLimitHours"]')!,
+  item:form.querySelector<HTMLSelectElement>('select[name="otExcessPayItem"]')!});
+ const posted=(form:HTMLFormElement)=>{const data=new FormData(form);return [data.get('otMonthlyLimit'),data.get('otMonthlyLimitHours'),data.get('otExcessPayItem')];};
+ it('is off until it is ticked: the hours and the pay item keep their place, disabled and not posted',()=>{
+  const {errors,form}=fields();
+  const section=within(screen.getByRole('region',{name:'Limitation of Overtime Work'})),{box,hours,item}=controls(form);
+  expect(errors).toEqual([]);
+  for(const line of ['Limit working-day overtime','Rest day, off day and public holiday overtime is not counted.',words.limitItem,words.limitItemHint,words.limitStarts])expect(section.getByText(line)).toBeVisible();
+  expect(form.textContent).toContain('hours of overtime per employee in any one month.');
+  expect([box.checked,hours.disabled,item.disabled]).toEqual([false,true,true]);
+  expect(hours.value,'the usual 104 hours are ready').toBe('104');
+  expect(posted(form)).toEqual([null,null,null]);
+  const children=()=>[...form.querySelectorAll('[data-ot-section="monthlyLimit"] *')].map(node=>node.tagName);
+  const before=children();
+  fireEvent.click(box);
+  expect(children(),'ticking adds, removes and moves nothing').toEqual(before);
+  expect([hours.disabled,item.disabled]).toEqual([false,false]);
+  expect({required:hours.required,min:hours.min,max:hours.max,step:hours.step}).toEqual({required:true,min:'0.01',max:'744',step:'0.01'});
+  expect(posted(form)).toEqual(['on','104','']);
+  // The browser holds the save until an item is chosen; the server refuses it as well (overtime-limit-setting tests).
+  expect(item.required).toBe(true);expect(form.checkValidity()).toBe(false);
+  fireEvent.change(item,{target:{value:excessPayItems[0].id}});
+  expect(form.checkValidity()).toBe(true);
+  expect(posted(form)).toEqual(['on','104',excessPayItems[0].id]);
+  fireEvent.click(box);
+  expect(posted(form),'unticked again: nothing stale is posted').toEqual([null,null,null]);
+ });
+ it('lists the pay items that fit; one that does not fit every company is shown and cannot be chosen',()=>{
+  const {form}=fields(props({initial:{...defaultScheduleOvertimeSetting('auto'),monthlyLimit:{...limit,maximumMinutes:6259.8}}}));
+  const {box,hours,item}=controls(form);
+  expect([box.checked,hours.value,item.value]).toEqual([true,'104.33',excessPayItems[0].id]);
+  expect([...item.options].map(option=>[option.textContent,option.disabled])).toEqual([['Choose a pay item',false],['OTX · Fictional excess allowance',false],['OTY · Fictional Alpha only allowance (cannot be chosen here)',true]]);
+  expect(form.querySelector('[data-ot-setting="limitItemUnfit"]')).toBeNull();
+ });
+ it('says when the saved pay item stopped fitting, and when it is gone',()=>{
+  const {form}=fields(props({initial:{...defaultScheduleOvertimeSetting('auto'),monthlyLimit:{...limit,excessPayItemId:excessPayItems[1].id}}}));
+  expect(form.querySelector('[data-ot-setting="limitItemUnfit"]')).toHaveTextContent('OTY · Fictional Alpha only allowance can no longer take overtime above the maximum');
+  cleanup();
+  const gone=fields(props({editing:false,initial:{...defaultScheduleOvertimeSetting('auto'),monthlyLimit:{...limit,excessPayItemId:id(99)}}}));
+  expect(gone.form.querySelector('[data-ot-setting="limitItemUnfit"]')).toHaveTextContent(words.limitItemUnavailable);
+ });
+ it('says that Manual is not limited, and only then',()=>{
+  const {form}=fields();
+  expect(form.querySelector('[data-ot-setting="limitManual"]')).toHaveTextContent(words.limitManual);
+  fireEvent.change(form.querySelector('select[name="otApproval"]')!,{target:{value:'auto'}});
+  expect(form.querySelector('[data-ot-setting="limitManual"]')).toBeNull();
+ });
+ it('is read-only on View: the hours and the pay item as saved, or Off',()=>{
+  const {form}=fields(props({editing:false,initial:{...defaultScheduleOvertimeSetting('auto'),monthlyLimit:limit}}));
+  expect(names(form)).toEqual([]);
+  const section=within(screen.getByRole('region',{name:words.limitTitle}));
+  expect(section.getByText(words.on)).toBeVisible();expect(section.getByText('104')).toBeVisible();expect(section.getByText('OTX · Fictional excess allowance')).toBeVisible();
+  cleanup();
+  fields(props({editing:false}));
+  const off=within(screen.getByRole('region',{name:words.limitTitle}));
+  expect(off.getByText(words.off)).toBeVisible();expect(off.queryByText(words.limitItem)).toBeNull();
+ });
+});
+
 describe('94b2edd0 · a company that is not switched over',()=>{
  it('shows every saved value read-only, with a Switch over link for each company',()=>{
   const {errors,form}=show(<ScheduleOvertimeOwnSettings own={[own()]}/>);
@@ -144,12 +207,15 @@ describe('94b2edd0 · six languages',()=>{
   const {errors,form}=fields(props({withoutPattern:[beta],scheduled:[{...beta,effectiveFrom:'2030-03-01'}],saved:{effectiveFrom:'2029-12-01',differingCount:2}}),locale);
   fireEvent.change(form.querySelector('select[name="otApproval"]')!,{target:{value:'auto'}});
   fireEvent.click(form.querySelector('input[name="otBackdateControl"]')!);
+  fireEvent.click(form.querySelector('input[name="otMonthlyLimit"]')!);
   expect(errors).toEqual([]);
   const local=catalogues[locale].scheduleOvertimeSetting;
-  for(const label of [local.requestsTitle,local.approvalTitle,local.backdateTitle,local.limitsTitle,local.rulesMoved,local.backdateDays])expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+  for(const label of [local.limitTitle,local.limitEnable,local.limitItem,local.limitStarts,local.requestsTitle,local.approvalTitle,local.backdateTitle,local.limitsTitle,local.rulesMoved,local.backdateDays])expect(screen.getAllByText(label).length).toBeGreaterThan(0);
   cleanup();
   const second=show(<ScheduleOvertimeOwnSettings own={[own()]}/>,locale);
   expect(second.errors).toEqual([]);expect(screen.getByText(local.ownTitle)).toBeVisible();
-  if(locale!=='en')for(const key of ['title','intro','startsNote','scheduledNote','rulesMoved','ownIntro','switchOver','limitsHint','backdateRefused','autoRefused','autoNotCovered','savedNotCovered','createdNotCovered','namesMore'] as const)expect(local[key],key).not.toBe(words[key]);
+  if(locale!=='en')for(const key of ['title','intro','startsNote','scheduledNote','rulesMoved','ownIntro','switchOver','limitsHint','backdateRefused','autoRefused','autoNotCovered','savedNotCovered','createdNotCovered','namesMore',
+   'limitTitle','limitEnable','limitEnableHint','limitHours','limitHoursLabel','limitHoursHint','limitItem','limitItemChoose','limitItemHint','limitItemUnfit','limitItemUnavailable','limitItemStopped','limitManual','limitStarts',
+   'limitItemRefused','limitItemDayLength'] as const)expect(local[key],key).not.toBe(words[key]);
  });
 });

@@ -9631,7 +9631,8 @@
         "MISSING_SALARY": "Maklumat gaji tiada",
         "EMPTY_SELECTION": "Tiada pekerja dalam pilihan khusus tergolong dalam [[legalEntity.oneLower]] ini bagi tempoh yang dipilih. Proses seluruh [[legalEntity.oneLower]] tidak dicipta.",
         "INVALID_SELECTION": "Pilihan pekerja sudah lapuk atau di luar [[legalEntity.otherLower]] dan tempoh yang dipilih. Semak pilihan; tiada proses dicipta.",
-        "DRAFT_REQUIRES_REGULAR": "Simpan sebagai draf memerlukan kitaran gaji Biasa yang aktif."
+        "DRAFT_REQUIRES_REGULAR": "Simpan sebagai draf memerlukan kitaran gaji Biasa yang aktif.",
+        "OVERTIME_LIMIT": "Kerja lebih masa melebihi had bulanan tidak boleh dibayar mengikut tetapan semasa"
       },
       "resumeStep1Note": "Anda sedang menyemak draf proses gaji. [[legalEntity.one]], bulan gaji dan kitaran gaji adalah tetap untuk draf ini — teruskan untuk menyemak atau meminda pemilihan pekerja. Untuk menukar bulan atau [[legalEntity.oneLower]], padam draf ini daripada senarai Proses Gaji dan cipta larian baharu.",
       "stepValidation": "Pengesahan Gaji",
@@ -12935,6 +12936,42 @@
       "sentUnder": "Sent under",
       "sentUnderHelp": "The configuration, Master Persons and Pay Items that applied when it was sent.",
       "sentUnderRound": "Round {round}"
+    },
+    "overtimeLimit": {
+      "title": "Kerja lebih masa, {from} hingga {to}",
+      "overtime": "Kerja lebih masa",
+      "hours": "Jam",
+      "payItem": "Item gaji",
+      "within": "Hari bekerja, dalam had",
+      "above": "Hari bekerja, melebihi had",
+      "worked": "Kerja lebih masa hari bekerja yang dibuat",
+      "notCounted": "Tidak dikira",
+      "day": {
+        "off": "Hari tidak bekerja",
+        "rest": "Hari rehat",
+        "publicHoliday": "Cuti umum",
+        "replacementHoliday": "Cuti gantian",
+        "holiday": "Cuti"
+      },
+      "earlier": "{hours} jam dalam tempoh ini telah diambil oleh proses gaji terdahulu ({periods}). Jam itu dikira dahulu.",
+      "countedFrom": "Dikira dari {date}, hari pertama pekerja dengan [[legalEntity.oneLower]] ini dalam tempoh tersebut.",
+      "howSplit": "Cara jam dibahagikan",
+      "date": "Tarikh",
+      "dayWorked": "Dibuat",
+      "runningTotal": "Jumlah terkumpul",
+      "dayWithin": "Dalam had",
+      "dayAbove": "Melebihi had",
+      "crossing": "Hari yang melepasi {limit} jam dibahagikan. Setiap jam dibayar sekali. Rekod kehadiran masih menunjukkan {hours} jam bagi {date}.",
+      "eachOnce": "Setiap jam dibayar sekali. Rekod kehadiran tidak diubah.",
+      "summary": "Had kerja lebih masa: {within} jam dalam had, {above} jam melebihi had",
+      "draftTitle": "Kerja lebih masa melebihi had bulanan",
+      "draftHint": "Jam yang melebihi had dibayar di bawah item gaji lain. Buka pekerja untuk melihat pembahagian hari demi hari.",
+      "refusal": {
+        "item": "Kerja lebih masa melebihi had bulanan dibayar di bawah {item}, tetapi item gaji itu telah diarkibkan, tidak lagi mengira harga jam kerja lebih masa, atau tidak lagi mempunyai tetapan KWSP, PERKESO dan PCB bagi kerja lebih masa. Betulkan item gaji itu, kemudian cuba lagi.",
+        "dayLength": "Kerja lebih masa melebihi had bulanan dibayar di bawah {item}, yang dikira mengikut hari, tetapi Corak Kerja Lebih Masa tidak menyatakan berapa minit dalam satu hari bekerja. Berikan item gaji itu kadar sejam, atau lengkapkan Corak Kerja Lebih Masa dan kira semula kehadiran, kemudian cuba lagi.",
+        "floor": "Kerja lebih masa {employee} pada {date} kurang daripada minimum undang-undang: sebahagiannya melebihi had bulanan dan {item} membayar terlalu rendah untuknya. Semak kadar item gaji itu, kemudian cuba lagi.",
+        "changed": "Jam yang melebihi had kerja lebih masa bulanan berubah selepas proses ini dijalankan, bagi {n} pekerja: {names}. Proses semula mereka, kemudian tutup semula."
+      }
     }
   },
   "admin": {
@@ -19821,7 +19858,8 @@
         "down": "Bundar ke bawah",
         "nearest": "Ringgit terdekat"
       },
-      "roundingHint": "Pembundaran caruman berkanun sentiasa mengikut peraturan perundangannya sendiri dan tidak terjejas."
+      "roundingHint": "Pembundaran caruman berkanun sentiasa mengikut peraturan perundangannya sendiri dan tidak terjejas.",
+      "otScheduleLimitHint": "Jam kerja lebih masa maksimum disemak hanya bagi pekerja yang kerja lebih masanya dikira oleh Corak Kerja Lebih Masa. Ia tidak digunakan jika Kumpulan Jadual mereka menghadkan kerja lebih masa hari bekerja (Kehadiran > Tetapan > Jadual > Kerja Lebih Masa): had itu digunakan sebagai ganti, dan tetapan lain di sini masih terpakai."
     },
     "createNewPolicy": "Cipta dasar baharu",
     "fieldCode": "Kod dasar",
@@ -34551,7 +34589,8 @@
         "autoMethod": "Kaedah kelulusan Auto",
         "rounding": "Pembundaran tempoh",
         "backdate": "Had tarikh terdahulu kerja lebih masa",
-        "calculationRules": "Peraturan Pengiraan"
+        "calculationRules": "Peraturan Pengiraan",
+        "monthlyLimit": "Had kerja lebih masa hari bekerja"
       },
       "days": {
         "normal": "Hari biasa",
@@ -34561,7 +34600,9 @@
         "replacementHoliday": "Cuti umum gantian"
       },
       "backdateDays": "{count, plural, other {# hari}}",
-      "fromPatterns": "Daripada Corak Kerja Lebih Masa yang sepadan"
+      "fromPatterns": "Daripada Corak Kerja Lebih Masa yang sepadan",
+      "monthlyLimitValue": "{hours} jam, kemudian {item}",
+      "payItemUnavailable": "item gaji yang tidak tersedia"
     },
     "positionSearch": "Cari jawatan",
     "loadMorePositions": "Muatkan lebih banyak jawatan",
@@ -47086,7 +47127,23 @@
     "savedExcept": "Disimpan. Ia bermula pada {date}. {n, plural, other {# [[legalEntity.oneLower]]}} mengekalkan perubahan yang sudah dijadualkan.",
     "savedNotCovered": "Disimpan. Ia bermula pada {date}. Tidak diliputi kerana tiada Corak Kerja Lebih Masa aktif dengan Peraturan Pengiraan di situ: {names}.",
     "createdNotCovered": "Tetapan Kerja Lebih Masa tidak meliputi: {names}. Tiada Corak Kerja Lebih Masa aktif dengan Peraturan Pengiraan di situ.",
-    "namesMore": "{names} dan {n} lagi"
+    "namesMore": "{names} dan {n} lagi",
+    "limitTitle": "Had Kerja Lebih Masa",
+    "limitEnable": "Hadkan kerja lebih masa hari bekerja",
+    "limitEnableHint": "Kerja lebih masa pada hari rehat, hari tidak bekerja dan cuti umum tidak dikira.",
+    "limitHours": "Maksimum ialah <hours></hours> jam kerja lebih masa bagi setiap pekerja dalam mana-mana satu bulan.",
+    "limitHoursLabel": "Jam kerja lebih masa maksimum dalam satu bulan",
+    "limitHoursHint": "Dikira sepanjang tempoh tutup kira kerja lebih masa [[legalEntity.oneLower]], contohnya 26-Nov-2026 hingga 25-Dec-2026.",
+    "limitItem": "Jika melebihi maksimum, tukarkan kerja lebih masa kepada",
+    "limitItemChoose": "Pilih item gaji",
+    "limitItemHint": "Menyenaraikan item gaji yang boleh mengira harga jam kerja lebih masa. Satu mesti dipilih sebelum anda boleh menyimpan. Item gaji dengan ID Formula menerima jumlah jam yang melebihi maksimum sekali bagi setiap pekerja.",
+    "limitItemUnfit": "{item} (tidak boleh dipilih di sini)",
+    "limitItemUnavailable": "Item gaji tidak tersedia",
+    "limitItemStopped": "{item} tidak lagi boleh menerima kerja lebih masa melebihi maksimum bagi setiap [[legalEntity.oneLower]] di sini. Betulkan item gaji itu atau pilih yang lain. Sehingga itu, Gaji berhenti apabila pekerja melebihi maksimum.",
+    "limitManual": "Had ini hanya berfungsi dengan Auto. Dengan Manual, kerja lebih masa dimasukkan secara manual dalam Gaji dan tidak dihadkan.",
+    "limitStarts": "Had yang disimpan bermula dengan tempoh tutup kira kerja lebih masa pertama yang bermula selepas anda menyimpan. Tempoh yang sedang berjalan, dan gaji yang telah ditutup, mengekalkan peraturan asalnya.",
+    "limitItemRefused": "{item} tidak boleh menerima kerja lebih masa melebihi maksimum bagi: {names}. Item gaji itu mesti mengira jam atau hari, atau menjadi item Kerja Lebih Masa dengan ID Formula, dan mempunyai tetapan KWSP, PERKESO dan PCB yang sama seperti kerja lebih masa.",
+    "limitItemDayLength": "{item} dikira mengikut hari, tetapi Corak Kerja Lebih Masa yang aktif tidak menyatakan berapa minit dalam satu hari bekerja, bagi: {names}. Pilih item gaji yang dikira mengikut jam, atau lengkapkan Corak Kerja Lebih Masa dahulu."
   },
   "attendanceOnBehalf": {
     "requestTitle": "Mohon Bagi Pihak",
