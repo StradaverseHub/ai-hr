@@ -12,6 +12,9 @@
  * c507f512 took two of them off the page, so they are gone from both sides of the comparison: whether the employee may
  * request a replacement credit (asked on /leave/credit now) and the history of applications (a different list now).
  *
+ * a32e894e — `listLeaveTypes` is asked for inactive types too, on both sides: the Edit form of a waiting application must
+ * still offer the application's own type after HR makes that type inactive.
+ *
  * Any kernel function r397 rewrote is copied below in its pre-r397 form (the `before*` functions) and
  * called from here instead of the live one, so the comparison is old CODE against new CODE, not the
  * new code against itself.
@@ -46,7 +49,7 @@ export async function loadMyLeaveBefore(p: {
   const ess = true; // past the page's short-page return `admin` is necessarily false
   const [employees, leaveTypes, eligibleLeaveTypes] = await Promise.all([
     listEmployees(session, scopeIds),
-    listLeaveTypes(session, { locale, includeArchived: false }),
+    listLeaveTypes(session, { locale, includeArchived: true }),
     listEligibleLeaveTypesFor(session, me.employmentId, locale),
   ]);
   const byName = (a: { name: string }, b: { name: string }) =>

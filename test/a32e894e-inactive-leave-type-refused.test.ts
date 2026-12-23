@@ -10,8 +10,9 @@
  *  §2 the Leave page's action, the /me action, the phone route and the assistant's leave.apply step;
  *  §3 what an inactive type does NOT stop: a waiting application is still edited in its own type, approved, rejected
  *     and withdrawn. It cannot be moved INTO another inactive type.
- *  §4 the My Leave edit dialog still offers the request's own inactive type (and no other), and HR's records filter
- *     lists inactive types after the active ones.
+ *  §4 the Leave Request page (/leave), rendered for the employee: the Edit form of a waiting application still offers
+ *     its own inactive type and no other, saving it unchanged keeps the type, and the apply form and the balances leave
+ *     inactive types out. HR's records filter lists inactive types after the active ones.
  *
  * Fictional data only. Days come from the HR date owner (test/helpers/leave-year-days.ts), never from a fixed date.
  */
@@ -59,8 +60,12 @@ import { hireEmployee } from '../core/org';
 import { leaveRequestsFor, listLeaveTypes } from '../core/read';
 import { requestLeaveAction } from '../app/leave/actions';
 import { myRequestLeave } from '../app/me/actions';
-import LeaveHistoryPage from '../app/leave/history/page';
-import { EditLeaveDialog } from '../components/leave/edit-leave-dialog';
+import LeavePage from '../app/leave/page';
+import { EditLeaveDialog, type EditLeaveTypeOption } from '../components/leave/edit-leave-dialog';
+import { MyLeaveDashboard } from '../components/leave/my-leave-dashboard';
+import { OwnLeaveHistory } from '../components/leave/own-leave-history';
+import { OwnListFilter } from '../components/leave/own-list-filter';
+import { RequestLeaveDialog } from '../components/leave/request-leave-dialog';
 import { APPLY_STEPS } from '../packs/leave/changes';
 import { recordsLeaveTypeOptions } from '../lib/leave-type-options';
 import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
@@ -308,20 +313,73 @@ describe('§4 the lists around it', () => {
     return [...own, ...inside.flatMap((v) => propsOf(v, type, seen))];
   }
 
-  it('the edit dialog keeps the request’s own inactive type selectable, and offers no other inactive type', async () => {
+  /** The Leave Request page as the signed-in employee gets it, and the history it draws with what it hands it. */
+  async function leavePage() {
+    const page = await LeavePage({ searchParams: Promise.resolve({}) });
+    const [history, ...rest] = propsOf(page, OwnLeaveHistory);
+    expect(rest, 'the page draws one history').toEqual([]);
+    return { page, history: await OwnLeaveHistory(history as Parameters<typeof OwnLeaveHistory>[0]) };
+  }
+  const only = (found: Record<string, unknown>[]) => {
+    expect(found).toHaveLength(1);
+    return found[0];
+  };
+  type EditProps = {
+    leaveRequestId: string;
+    types: EditLeaveTypeOption[];
+    current: { leaveTypeId: string; durationType: string; startDate: string; endDate: string; reason?: string | null };
+    submitAction: (fd: FormData) => Promise<void>;
+    returnContext: string;
+  };
+  /**
+   * What the Edit form posts when nothing in it was touched. A select whose value is not among its options shows, and
+   * posts, the first one (test/a32e894e-inactive-leave-type-edit-form.dom.test.tsx renders the form and reads both).
+   */
+  const untouched = (p: EditProps) => {
+    const f = new FormData();
+    const shown = p.types.some((o) => o.id === p.current.leaveTypeId) ? p.current.leaveTypeId : p.types[0].id;
+    const fields = {
+      leaveRequestId: p.leaveRequestId, leaveOrigin: 'history', leaveContext: p.returnContext, leaveTypeId: shown,
+      durationType: p.current.durationType, startDate: p.current.startDate, endDate: p.current.endDate, reason: p.current.reason ?? '', employeeRemark: '',
+    };
+    for (const [k, v] of Object.entries(fields)) f.set(k, v);
+    return f;
+  };
+
+  it('the Edit form on /leave offers the application’s own inactive type and no other, and saving it unchanged keeps it', async () => {
     const own = await leaveType({ name: 'Fictional Own' });
     const other = await leaveType({ name: 'Fictional Other' });
-    const active = await leaveType({ name: 'Fictional Active' });
+    // Sorts before the application's own type, so it is what a form without that type would fall back to.
+    const active = await leaveType({ name: 'Aaa Fictional Active' });
     const { leaveRequestId } = await apply(employee.ctx, own);
     await makeInactive(own);
     await makeInactive(other);
 
-    const [dialog, ...rest] = propsOf(await LeaveHistoryPage({ searchParams: Promise.resolve({}) }), EditLeaveDialog);
-    expect(rest).toEqual([]);
+    const { page, history } = await leavePage();
+    const dialog = only(propsOf(history, EditLeaveDialog)) as unknown as EditProps;
     expect(dialog).toMatchObject({ leaveRequestId, current: { leaveTypeId: own } });
-    const offered = (dialog.types as { id: string }[]).map((o) => o.id);
-    expect(offered).toEqual(expect.arrayContaining([own, active]));
+    const offered = dialog.types.map((o) => o.id);
+    expect(offered[0], 'the first option is an active type').toBe(active);
+    expect(offered).toEqual(expect.arrayContaining([own, active, b.annualLeaveTypeId]));
     expect(offered).not.toContain(other);
+
+    // The Leave Type filter lists what this employee applied for, inactive or not, and nothing else.
+    const filter = only(propsOf(history, OwnListFilter)) as { fields: { name: string; options?: { value: string; label: string }[] }[] };
+    expect(filter.fields.find((f) => f.name === 'hType')!.options!.slice(1)).toEqual([{ value: own, label: 'Fictional Own' }]);
+
+    // What an employee chooses from, and what they see a balance of, has neither inactive type.
+    const applyFor = (only(propsOf(page, RequestLeaveDialog)).types as { id: string }[]).map((o) => o.id);
+    expect(applyFor).toEqual(expect.arrayContaining([active, b.annualLeaveTypeId]));
+    const cards = (only(propsOf(page, MyLeaveDashboard)).cards as { leaveTypeId: string }[]).map((c) => c.leaveTypeId);
+    expect(cards).toContain(b.annualLeaveTypeId);
+    for (const id of [own, other]) for (const list of [applyFor, cards]) expect(list).not.toContain(id);
+
+    const saved = await dialog.submitAction(untouched(dialog)).then(
+      () => { throw new Error('the action did not redirect'); },
+      (e: unknown) => { if (e instanceof RedirectError) return new URL(e.path, 'https://hr.example.com'); throw e; },
+    );
+    expect([saved.pathname, saved.searchParams.get('error'), saved.searchParams.get('toast')]).toEqual(['/leave', null, 'leaveUpdated']);
+    expect(await requests()).toMatchObject([{ id: leaveRequestId, leaveTypeId: own, status: 'pending', startDate: DAY, endDate: DAY }]);
   });
 
   it('HR’s records filter lists the active types first, then the inactive ones, marked', async () => {

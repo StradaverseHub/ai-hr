@@ -91,11 +91,12 @@ export async function loadMyLeave(p: {
     // EditLeaveDialog list, which must keep a request's OWN type selectable even when the employee no
     // longer qualifies for it. What it no longer feeds is the apply dropdown.
     //
-    // ec991c2a — `includeArchived: false` written out, and it is already `listLeaveTypes`' default
-    // (core/read.ts: `.where(opts.includeArchived ? undefined : isNull(leaveType.archivedAt))`). The item's
-    // build notes read this call as the one deciding the apply list; it is NOT — see the line below. It
-    // feeds `unpaidTypeName` and the EditLeaveDialog list, which both want the live catalogue. Stated explicitly so the next reader does not have to go and check the default.
-    listLeaveTypes(session, { locale, includeArchived: false }),
+    // a32e894e — INACTIVE TYPES INCLUDED, in the same one read, for the history alone: a waiting application stays in
+    // its own type after HR makes that type inactive, and its Edit form must still offer it (own-leave-history.tsx
+    // offers the eligible types plus the row's own one, and takes the unpaid name from active types only). Nothing a
+    // person chooses from or sees a balance of comes from this list: the apply menu is the line below, the balances
+    // are the dashboard's own reads, and both leave inactive types out (ec991c2a).
+    listLeaveTypes(session, { locale, includeArchived: true }),
     // …which now comes from HERE: the types this employee actually qualifies for, resolved through the ONE
     // gate in core/read.ts (conditions + employee_can_apply + hidden placement). An ineligible type is
     // ABSENT — no message, no greyed row, no badge, no count. requestLeave still refuses the submission.

@@ -306,7 +306,7 @@ export default async function LeavePage({
     // controls once EL has been pointed at another type's balance — see LeaveTypeOption.borrowsBalance.
     borrowsBalance: lt.balanceSourceTypeId != null,
     // 2e1666ba Part 3 — an Event / Lifetime Quota type asks for the event's date and states its quota. Read off the
-    // live catalogue this page already holds (`leaveTypes`), so the apply menu's own read is unchanged.
+    // catalogue this page already holds (`leaveTypes`), so the apply menu's own read is unchanged.
     eventQuota: eventQuotaOptionFor(leaveTypeById.get(lt.id)),
   }));
   // ── The leave balance dashboard (r302 · 6c9802c9) ─────────────────────────────────────────────────────

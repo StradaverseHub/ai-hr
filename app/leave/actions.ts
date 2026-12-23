@@ -413,7 +413,8 @@ export async function editLeaveAction(formData: FormData) {
     });
   } catch (e) {
     const locale = await getLocale();
-    const types = await listLeaveTypes(session, { locale });
+    // a32e894e — inactive types too: an application of one can still be changed, and a refusal must name its type.
+    const types = await listLeaveTypes(session, { locale, includeArchived: true });
     const selected = types.find((t) => t.id === leaveTypeId);
     redirect(leaveSelfReturnUrl(formData, 'error', await localizeLeaveError(e, selected?.name)));
   }
