@@ -493,6 +493,17 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
           return empty > 0 ? full - empty : 999;
         }, text);
       }
+      // Every step, not only the one on screen: no word runs out of its box in the longer languages.
+      checks[`${device} ${locale}: widest step past the form by`] = await page.getByTestId('adjustment-form').evaluate((form) => {
+        const past = [...form.querySelectorAll<HTMLElement>('section[data-adjustment-step]')].map((step) => {
+          const was = step.hidden;
+          step.hidden = false;
+          const by = step.scrollWidth - step.clientWidth;
+          step.hidden = was;
+          return by;
+        });
+        return past.length === 3 ? Math.max(...past) : 999;
+      });
       await shot(page, `20-new-${device}-${locale}`, true);
       await open(page, `${ADJUSTMENTS_HREF}?details=${everyone.batchId}`);
       await loaded(page);
