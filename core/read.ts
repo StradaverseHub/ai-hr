@@ -6132,8 +6132,10 @@ export type ReplacementLeaveLedger = {
     requestedOn: string | null;
     /** The instant a line manager's approval banked it, ISO-8601. NULL for the same reason. */
     approvedOn: string | null;
-    /** The raw overtime minutes behind `daysCredited` — what the Number column shows when the type's unit
-     *  is 'hour' (otMinutes / 60), rather than re-deriving hours from a rounded day figure. */
+    /** The minutes behind `daysCredited` — what the Number column shows when the type's unit is 'hour'
+     *  (otMinutes / 60), rather than re-deriving hours from a rounded day figure. The minutes read on the
+     *  conversion table where the credit names them (cc6006e7), and the stored overtime otherwise: the
+     *  stored overtime of a rest day or holiday credit is the whole day's, before break and grace. */
     otMinutes: number;
   }[];
 };
@@ -6155,6 +6157,7 @@ export function replacementLeaveLedger(ctx: SessionContext, employmentId: string
         requestedOn: toilAccrual.requestedOn,
         approvedOn: toilAccrual.approvedOn,
         otMinutes: toilAccrual.otMinutes,
+        conversionMinutes: toilAccrual.conversionMinutes,
       })
       .from(toilAccrual)
       .where(eq(toilAccrual.employmentId, employmentId))
@@ -6211,7 +6214,7 @@ export function replacementLeaveLedger(ctx: SessionContext, employmentId: string
         remaining,
         requestedOn: r.requestedOn ?? null,
         approvedOn: r.approvedOn ? r.approvedOn.toISOString() : null,
-        otMinutes: r.otMinutes ?? 0,
+        otMinutes: r.conversionMinutes ?? r.otMinutes ?? 0,
       });
     }
     return { active, taken, expired, convertedToPay, soonestExpiry, leaveUnit, rows: out };
