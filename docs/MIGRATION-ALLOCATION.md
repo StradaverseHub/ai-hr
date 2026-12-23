@@ -1,7 +1,7 @@
 # Replacement Credit Configuration: who may ask for a credit (board cc6006e7, plan revision 3, stage 1), 23 December 2026
 
 Reserve `10570_replacement_request_selection`, journal index `13970`, timestamp `1795495010570`, SQL SHA-256
-`4eaf8fc05fa1fc67d092bc93d4719cf2d08fb8c139fadaaef9cf2c15c483c000`. PROVISIONAL: the number was given by the release
+`315693d2908022419dd198233eb68803072ca541ec9381b86109373563456c62`. PROVISIONAL: the number was given by the release
 coordinator. Built on the protection fix's branch, whose journal ends at `10550_replacement_credit_protection_check` (index
 `13950`). Numbers 10520 to 10560 belong to other branches, so the gap is deliberate. It needs none of them except that every
 lower five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher

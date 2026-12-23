@@ -9,9 +9,10 @@
 --   request_selection_mode 'named'     the employees in toil_request_member for this policy, and nobody else.
 -- NO BACKFILL. request_eligibility is kept as it is, also after a new choice is saved: the previous web code reads it.
 --
--- Writers of toil_policy reviewed before the CHECK below: core/toil.ts setToilPolicy and core/module-activation.ts, neither
--- of which writes the two new columns, so their rows stay (NULL, NULL); and core/replacement-credit-settings.ts (new), which
--- writes only the shapes the CHECK allows.
+-- Writers of toil_policy reviewed before the CHECK below. core/module-activation.ts does not write the two new columns, so
+-- its rows stay (NULL, NULL). core/toil.ts setToilPolicy leaves them alone, except that a caller which passes the earlier
+-- request_eligibility value replaces the choice and sets both to NULL. core/replacement-credit-settings.ts (new) writes only
+-- the shapes the CHECK allows.
 --
 -- The member table is read by every session of the tenant, like the policy it belongs to: an employee's own availability and
 -- submission run the check as that employee. It holds identifiers only, exactly what request_eligibility.employmentIds

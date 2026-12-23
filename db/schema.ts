@@ -5760,8 +5760,9 @@ export const toilPolicy = pgTable(
     //   NULL        no new choice yet: `requestEligibility` above decides, exactly as before.
     //   'criteria'  everyone matching `requestCriteria` on the day the request is sent (later joiners included).
     //   'named'     the employees in `toilRequestMember` for this policy, nobody else.
-    // `requestEligibility` is kept, unread, once a mode is saved. Written only by core/replacement-credit-settings.ts;
-    // answered only by core/replacement-eligibility.ts `mayAskForReplacementCreditTx`.
+    // `requestEligibility` is kept, unread, once a mode is saved. Saved by core/replacement-credit-settings.ts; set back to
+    // NULL by core/toil.ts `setToilPolicy` only when a caller passes the older value. Answered only by
+    // core/replacement-eligibility.ts `mayAskForReplacementCreditTx`.
     requestSelectionMode: text('request_selection_mode').$type<'criteria' | 'named' | null>(),
     /** core/org-criteria.ts `OrgCriteria`, set only with mode 'criteria'. Typed structurally: this file imports nothing
      *  from core/. An empty object means every employee of the company. */
