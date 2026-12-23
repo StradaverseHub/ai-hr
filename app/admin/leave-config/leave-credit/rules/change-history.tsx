@@ -6,10 +6,11 @@
  * new values and says "Not recorded" for the old ones; none is guessed.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Drawer } from '@/components/ui/drawer';
 import { selectionBtn, type SelectionFilterField } from '@/components/employee-selection-drawer';
 import { formatDmyTime } from '@/lib/date-display';
+import { formatDayAndMonth } from '@/lib/hr-date';
 import type { ReplacementCreditHistoryEntry } from '@/packs/leave/service';
 import { listReplacementCreditHistoryAction } from './actions';
 import { useChoiceText } from './choice-text';
@@ -88,7 +89,7 @@ function HistoryEntry({ entry, filterFields }: { entry: ReplacementCreditHistory
     selection: t('historySelection'),
     other: t('historyOther'),
   }[entry.kind];
-  const rows = entry.changes.map((c) => ({ key: c.field, label: label(c.field), from: value(c.from), to: value(c.to) }));
+  const rows = entry.changes.map((c) => ({ key: c.field, label: label(c.field), from: value(c.field, c.from), to: value(c.field, c.to) }));
   if (entry.selection)
     rows.push({
       key: 'selection',
@@ -145,6 +146,7 @@ function useFieldLabel() {
     expiryUnit: tf('expiryUnit'),
     expiryMonths: tf('expiryMonths'),
     expiryDays: tf('expiryDays'),
+    expiryFixedDate: tf('expiryUnitFixed'),
     onExpiry: tf('onExpiry'),
     carryForwardAtYearEnd: tf('carryForwardLabel'),
     employeeRequestEnabled: tf('employeeRequestLabel'),
@@ -157,6 +159,7 @@ function useFieldLabel() {
 
 function useFieldValue() {
   const tf = useTranslations('admin.replacementLeave');
+  const locale = useLocale();
   const words: Record<string, string> = {
     hours_worked: tf('basisHoursWorked'),
     premium_equivalent: tf('basisPremiumEquivalent'),
@@ -165,6 +168,7 @@ function useFieldValue() {
     applied_date: tf('expiryBasisApplied'),
     days: tf('expiryUnitDays'),
     months: tf('expiryUnitMonths'),
+    fixed_date: tf('expiryUnitFixed'),
     convert_to_pay: tf('expiryConvertToPay'),
     lapse: tf('expiryLapse'),
     working_hours: tf('leaveFromWorkingHours'),
@@ -173,6 +177,12 @@ function useFieldValue() {
     on: tf('on'),
     off: tf('off'),
   };
-  return (v: Value) =>
-    typeof v === 'boolean' ? words[v ? 'on' : 'off'] : v === null || v === undefined || v === '' ? '—' : typeof v === 'number' ? String(v) : (words[v] ?? v);
+  return (field: string, v: Value) => {
+    if (typeof v === 'boolean') return words[v ? 'on' : 'off'];
+    if (v === null || v === undefined || v === '') return '—';
+    if (typeof v === 'number') return String(v);
+    // The fixed calendar date arrives as one value, "12-31" (core/replacement-credit-settings.ts).
+    const [month, day] = field === 'expiryFixedDate' ? v.split('-').map(Number) : [];
+    return month && day ? formatDayAndMonth(month, day, locale) : (words[v] ?? v);
+  };
 }

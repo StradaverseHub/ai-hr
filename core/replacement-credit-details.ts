@@ -12,9 +12,10 @@
  */
 import { and, asc, eq } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
-import { domainEvent, employment, person, replacementLeaveRequest, replacementLeaveRequestDate, toilAccrual } from '../db/schema';
+import { domainEvent, employment, person, replacementLeaveRequest, replacementLeaveRequestDate, toilAccrual, type ToilExpiryBasis } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { TOIL_EXPIRY_BASES, isRealMonthDay, type RecordedExpiryRule } from '../lib/replacement-credit-expiry';
 import type { DatedToilCredit } from '../lib/toil-dated-credit';
 import { actorDisplayNamesTx } from './actor-display-names';
 import { adminCompaniesTx } from './read';
@@ -33,6 +34,11 @@ export type ReplacementCreditRule =
   /** The days were given as they are: the hour steps would not have produced this figure. */
   | { kind: 'entered' };
 
+/** What gave a credit its expiry date, as recorded on its event: the company's rule and the day it was counted from, or HR. */
+export type ReplacementCreditExpiry =
+  | ({ basis: ToilExpiryBasis; from: string } & RecordedExpiryRule)
+  | { unit: 'typed' };
+
 export type ReplacementCreditDetails = {
   accrualId: string;
   employeeName: string;
@@ -42,6 +48,8 @@ export type ReplacementCreditDetails = {
   countedMinutes: number;
   daysCredited: number;
   expiresOn: string;
+  /** Null: granted before the expiry rule was recorded. */
+  expiry: ReplacementCreditExpiry | null;
   /** Null: granted before the rule was recorded. */
   rule: ReplacementCreditRule | null;
   /** 'roster', 'auto_approval', 'employee_request', 'hr_manual_grant', or null when an old credit does not say. */
@@ -85,6 +93,19 @@ export function recordedCreditRule(payload: unknown, credit: { countedMinutes: n
   // (the minutes on the credit already have break and grace taken off); anything else was entered by a person.
   const steps = credit.countedMinutes >= tiers.fullDayMinutes ? 1 : credit.countedMinutes >= tiers.halfDayMinutes ? 0.5 : 0;
   return steps > 0 && steps === credit.daysCredited ? { kind: 'steps', ...tiers } : { kind: 'entered' };
+}
+
+/** The recorded expiry rule. Null when the event carries none, or one this version does not know: never today's settings. */
+export function recordedCreditExpiry(payload: unknown): ReplacementCreditExpiry | null {
+  const v = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+  if (v.expiresOnTypedByHr === true) return { unit: 'typed' };
+  const r = v.expiryRule && typeof v.expiryRule === 'object' ? (v.expiryRule as Record<string, unknown>) : null;
+  const basis = TOIL_EXPIRY_BASES.find((b) => b === v.expiryBasis);
+  if (!r || !basis || typeof v.expiryAnchorOn !== 'string') return null;
+  const counted = { basis, from: v.expiryAnchorOn };
+  if ((r.unit === 'days' || r.unit === 'months') && typeof r.count === 'number') return { ...counted, unit: r.unit, count: r.count };
+  if (r.unit === 'fixed_date' && isRealMonthDay(r.month, r.day)) return { ...counted, unit: r.unit, month: r.month as number, day: r.day as number };
+  return null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -142,6 +163,7 @@ export async function replacementCreditDetails(ctx: SessionContext, p: { accrual
       workedDayKind: lot.workedDayKind ?? lot.dayType ?? null,
       ...credit,
       expiresOn: lot.expiresOn,
+      expiry: recordedCreditExpiry(granted?.payload),
       rule: recordedCreditRule(granted?.payload, credit),
       source: lot.source ?? null,
       grantedBy: (by && names.get(by.toLowerCase())) || null,

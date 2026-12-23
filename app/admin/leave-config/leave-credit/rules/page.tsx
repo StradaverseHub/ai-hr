@@ -96,6 +96,8 @@ export default async function ReplacementCreditConfigurationPage({ searchParams 
         expiryUnit: policy.expiryUnit,
         expiryDays: policy.expiryDays,
         expiryMonths: policy.expiryMonths,
+        expiryFixedDay: policy.expiryFixedDay,
+        expiryFixedMonth: policy.expiryFixedMonth,
         onExpiry: policy.onExpiry,
         carryForwardAtYearEnd: policy.carryForwardAtYearEnd,
         employeeRequestEnabled: policy.employeeRequestEnabled,

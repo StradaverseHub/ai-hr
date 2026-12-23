@@ -6,12 +6,13 @@
  * figure is the one kept on the credit, and what an older credit did not record is said to be not recorded.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Drawer } from '@/components/ui/drawer';
 import { formatDmy } from '@/lib/date-display';
 import { formatDays } from '@/lib/day-format';
+import { formatDayAndMonth } from '@/lib/hr-date';
 import { hoursAndMinutes } from '@/lib/replacement-credit-settings';
-import type { ReplacementCreditDetails, ReplacementCreditRule } from '@/packs/leave/service';
+import type { ReplacementCreditDetails, ReplacementCreditExpiry, ReplacementCreditRule } from '@/packs/leave/service';
 
 export type ReadReplacementCreditDetails = (input: { accrualId: string }) => Promise<{ ok: true; value: ReplacementCreditDetails } | { ok: false; error: string }>;
 
@@ -95,6 +96,9 @@ function Details({ credit }: { credit: ReplacementCreditDetails }) {
         {credit.grantedOn ? t('grantedByOn', { name: credit.grantedBy ?? t('system'), date: formatDmy(credit.grantedOn) }) : (credit.grantedBy ?? t('notRecorded'))}
       </Row>
       <Row label={t('expires')}>{formatDmy(credit.expiresOn)}</Row>
+      <Row label={t('expiryRule')}>
+        <ExpiryRule expiry={credit.expiry} />
+      </Row>
       {request ? (
         <>
           <Row label={t('submitted')}>
@@ -120,6 +124,21 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <dd className="mt-0.5 whitespace-pre-line text-foreground [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
+}
+
+/** cc6006e7 stage 3 · why the credit expires on that day: the company's rule when it was granted, never today's settings. */
+function ExpiryRule({ expiry }: { expiry: ReplacementCreditExpiry | null }) {
+  const t = useTranslations('admin.leaveCredit.details');
+  const tf = useTranslations('admin.replacementLeave');
+  const locale = useLocale();
+  if (!expiry) return t('notRecorded');
+  if (expiry.unit === 'typed') return t('ruleEntered');
+  const counted = {
+    basis: { approval_date: tf('expiryBasisApproval'), worked_date: tf('expiryBasisWorked'), applied_date: tf('expiryBasisApplied') }[expiry.basis],
+    from: formatDmy(expiry.from),
+  };
+  if (expiry.unit === 'fixed_date') return t('expiryRuleFixed', { ...counted, date: formatDayAndMonth(expiry.month, expiry.day, locale) });
+  return expiry.unit === 'months' ? t('expiryRuleMonths', { ...counted, count: expiry.count }) : t('expiryRuleDays', { ...counted, count: expiry.count });
 }
 
 function RuleUsed({ rule }: { rule: ReplacementCreditRule | null }) {

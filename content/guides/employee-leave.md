@@ -22,7 +22,7 @@ An application can be resubmitted once. If the new one is also rejected or cance
 
 ## Replacement credit and details
 
-Use [Replacement Credit Request](/leave/credit) to request eligible replacement credit with the Credit Request button, and to follow each date worked: when it was approved, the days credited and when they expire. How many of those days are left is on the Replacement Leave card on [Leave Request](/leave). Actual work, an overtime plan and a replacement-credit award are different records; submitting one does not automatically create the others.
+Use [Replacement Credit Request](/leave/credit) to request eligible replacement credit with the Credit Request button, and to follow each date worked: when it was approved, the days credited and when they expire. How many of those days are left is on the Replacement Leave card on [Leave Request](/leave). Actual work, an overtime plan and a replacement-credit award are different records; submitting one does not automatically create the others. Each credit has its own expiry date, set when it was granted; use it on or before that date.
 
 [Leave details](/leave/details) explains your balance movements. Pending usage, approved usage, accrual, brought-forward amounts and adjustments have different meanings. Masked or unavailable figures may reflect the leave type or shared pool rather than a fault.
 

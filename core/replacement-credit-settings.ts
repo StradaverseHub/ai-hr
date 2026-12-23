@@ -451,10 +451,11 @@ export type ReplacementCreditHistoryEntry = {
   selection: { from: HistoryChoice | null; to: HistoryChoice; added: string[]; addedCount: number; removed: string[]; removedCount: number } | null;
 };
 
-/** The settings an entry can show, in the page's own order. A payload field not listed here is not shown. */
+/** The settings an entry can show, in the page's own order. A payload field not listed here is not shown. 'expiryFixedDate'
+ *  is the month and the day of a fixed calendar expiry date as one value, "12-31": half of it changed is a changed date. */
 export const HISTORY_SETTING_FIELDS = [
   'accrualBasis', 'extendedHoursEnabled', 'extendedHalfDayMinutes', 'extendedFullDayMinutes', 'extendedBreakMinutes', 'extendedGraceMinutes',
-  'allowFirstScheduleEligible', 'expiryBasis', 'expiryUnit', 'expiryMonths', 'expiryDays', 'onExpiry', 'carryForwardAtYearEnd',
+  'allowFirstScheduleEligible', 'expiryBasis', 'expiryUnit', 'expiryMonths', 'expiryDays', 'expiryFixedDate', 'onExpiry', 'carryForwardAtYearEnd',
   'employeeRequestEnabled', 'enabled', 'autoAccrueOnApproval', 'replacementLeaveFrom',
 ] as const;
 
@@ -463,6 +464,9 @@ const objectOf = (v: unknown): Json => (v && typeof v === 'object' && !Array.isA
 const idsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && UUID.test(x)) : []);
 const plain = (v: unknown): string | number | boolean | null =>
   typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : null;
+/** A payload with its fixed calendar date as the one value the history shows. Nothing is added where none was recorded. */
+const withFixedDate = (v: Json): Json =>
+  'expiryFixedMonth' in v ? { ...v, expiryFixedDate: v.expiryFixedMonth && v.expiryFixedDay ? `${v.expiryFixedMonth}-${v.expiryFixedDay}` : null } : v;
 
 function choiceOf(v: Json, companyId: string): HistoryChoice | null {
   if (v.mode === 'criteria') return { mode: 'criteria', criteria: objectOf(v.criteria) as RequestSelectionCriteria };
@@ -522,19 +526,19 @@ export async function listReplacementCreditHistory(
     return {
       more: rows.length > HISTORY_PAGE,
       entries: page.map((r): ReplacementCreditHistoryEntry => {
-        const v = objectOf(r.payload);
+        const v = withFixedDate(objectOf(r.payload));
         const previousRecorded = v.previous !== undefined && v.previous !== null;
-        const previous = objectOf(v.previous);
+        const previous = withFixedDate(objectOf(v.previous));
         const kind = ({
           'toil-policy.started': 'started',
           'toil-policy.stopped': 'stopped',
           'toil-policy.updated': 'settings',
           'toil-policy.request-selection-saved': 'selection',
         } as const)[r.type] ?? 'other';
-        const changes = kind !== 'settings' ? [] : HISTORY_SETTING_FIELDS.flatMap((field) => {
+        const changes = kind !== 'settings' ? [] : HISTORY_SETTING_FIELDS.flatMap((field): ReplacementCreditHistoryEntry['changes'] => {
           if (v[field] === undefined) return [];
           const to = plain(v[field]);
-          if (!previousRecorded) return [{ field, to }];
+          if (!previousRecorded) return to === null ? [] : [{ field, to }];
           const from = plain(previous[field]);
           return from === to ? [] : [{ field, from, to }];
         });

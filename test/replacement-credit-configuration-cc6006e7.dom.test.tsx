@@ -38,7 +38,7 @@ const COMPANY = '00000000-0000-4000-8000-0000000000c1';
 const OPS = '00000000-0000-4000-8000-0000000000d1';
 const STORED: ReplacementCreditSettings = {
   accrualBasis: 'hours_worked', extendedHoursEnabled: true, extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 30, extendedGraceMinutes: 10,
-  allowFirstScheduleEligible: false, expiryBasis: 'approval_date', expiryUnit: 'days', expiryDays: 90, expiryMonths: 3, onExpiry: 'convert_to_pay',
+  allowFirstScheduleEligible: false, expiryBasis: 'approval_date', expiryUnit: 'days', expiryDays: 90, expiryMonths: 3, expiryFixedDay: null, expiryFixedMonth: null, onExpiry: 'convert_to_pay',
   carryForwardAtYearEnd: true, employeeRequestEnabled: true,
 };
 const FIELDS = REQUEST_SELECTION_AXES.map((name) => ({ name, label: name === 'departmentIds' ? 'Department' : name, options: name === 'departmentIds' ? [{ value: OPS, label: 'Operations' }] : [{ value: `${name}-1`, label: `${name} one` }] }));
@@ -166,6 +166,71 @@ describe('Credit Expiry: one count box, named by its unit (29246f3d)', () => {
     expect(status()).toBe('1 unsaved change.');
     await press(button('Save'));
     expect(sent().settings).toMatchObject({ expiryUnit: 'months', expiryDays: 90, expiryMonths: 3 });
+  });
+});
+
+describe('Credit Expiry: a fixed calendar date (stage 3)', () => {
+  const unit = (value: string) => fireEvent.change(box<HTMLSelectElement>('expiryUnit'), { target: { value } });
+  const life = () => screen.getByTestId('replacement-credit-life').textContent;
+  const note = () => document.getElementById(box('expiryFixedDay').getAttribute('aria-describedby')!)!;
+
+  it('is the third choice, starts from 31 December, and says how short a credit\'s life can be', async () => {
+    render(tree());
+    expect([...box<HTMLSelectElement>('expiryUnit').options].map((o) => [o.value, o.textContent])).toEqual([['days', 'Days'], ['months', 'Months'], ['fixed_date', 'Fixed calendar date']]);
+    expect(life()).toBe('Every credit lasts equally long, counted from its Approval Date.');
+    unit('fixed_date');
+    expect([box('expiryDays'), box('expiryMonths')]).toEqual([null, null]);
+    expect([screen.getByLabelText('Day'), screen.getByLabelText('Month')]).toEqual([box('expiryFixedDay'), box('expiryFixedMonth')]);
+    expect([box('expiryFixedDay').value, box('expiryFixedMonth').value, note().textContent]).toEqual(['31', '12', words.fixedDateHint]);
+    expect(summary('expiry')).toBe('Next 31 December from Approval Date, then paid out');
+    expect(life()).toBe('Shortest life: a credit with Approval Date 31 December expires that same day, and one from the day before lasts one day.');
+    expect(status(), 'the day and the month come with the choice').toBe('1 unsaved change.');
+    await press(button('Save'));
+    expect(sent().settings).toEqual({ ...STORED, expiryUnit: 'fixed_date', expiryFixedDay: 31, expiryFixedMonth: 12 });
+  });
+
+  it('says what happens to a credit approved too late, and to 29 February in another year', () => {
+    render(tree());
+    unit('fixed_date');
+    type('expiryBasis', 'worked_date');
+    type('onExpiry', 'lapse');
+    expect(summary('expiry')).toBe('Next 31 December from Overtime Date, then lapses');
+    expect(life()).toBe('Shortest life: a credit with Overtime Date 31 December expires that same day, and one from the day before lasts one day. If approval comes after that date, no credit is given, because it has already expired.');
+    type('expiryBasis', 'approval_date');
+    type('expiryFixedMonth', '2');
+    type('expiryFixedDay', '29');
+    expect(life()).toBe('Shortest life: a credit with Approval Date 29 February expires that same day, and one from the day before lasts one day. In a year without 29 February, the credit expires on 28 February.');
+  });
+
+  it('a day the month does not have is said at once, and Save sends nothing until it is corrected', async () => {
+    render(tree());
+    unit('fixed_date');
+    type('expiryFixedMonth', '4');
+    expect([note().textContent, box('expiryFixedDay').getAttribute('aria-invalid'), life(), summary('expiry')]).toEqual([words.fixedDateBad, 'true', '', 'Next — from Approval Date, then paid out']);
+    await press(button('Save'));
+    expect(actions.saveReplacementCreditSettingsAction).not.toHaveBeenCalled();
+    expect(isOpen('expiry')).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(box('expiryFixedDay')));
+    expect(within(screen.getByTestId('replacement-credit-note')).getByText(words.errorCheckBoxes)).toBeTruthy();
+    type('expiryFixedDay', '30');
+    expect([note().textContent, box('expiryFixedDay').getAttribute('aria-invalid'), screen.queryByTestId('replacement-credit-note')]).toEqual([words.fixedDateHint, null, null]);
+    await press(button('Save'));
+    expect(sent().settings).toMatchObject({ expiryUnit: 'fixed_date', expiryFixedDay: 30, expiryFixedMonth: 4 });
+  });
+
+  it('left for another unit it is not sent, keeps its day while the page is open, and Cancel puts back what is stored', async () => {
+    render(tree({ settings: { ...STORED, expiryUnit: 'fixed_date', expiryFixedDay: 15, expiryFixedMonth: 6 } }));
+    expect(summary('expiry')).toBe('Next 15 June from Approval Date, then paid out');
+    type('expiryFixedDay', '16');
+    expect(status()).toBe('1 unsaved change.');
+    unit('days');
+    expect(status()).toBe('1 unsaved change.');
+    await press(button('Save'));
+    expect(sent().settings).toEqual({ ...STORED, expiryUnit: 'days' });
+    unit('fixed_date');
+    expect([box('expiryFixedDay').value, box('expiryFixedMonth').value]).toEqual(['16', '6']);
+    await press(button('Cancel'));
+    expect([box<HTMLSelectElement>('expiryUnit').value, status()]).toEqual(['days', words.noChanges]);
   });
 });
 

@@ -124,3 +124,11 @@ export function formatCalendarDayLong(day: string, locale: string): string {
     new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)))),
   );
 }
+
+/**
+ * cc6006e7 — a day and a month that come round every year, in words in the reader's locale: "31 December", "31 Disember".
+ * Same rule and same English order as `formatCalendarDayLong`. The synthetic year is a leap year, so 29 February has a name.
+ */
+export function formatDayAndMonth(month: number, day: number, locale: string): string {
+  return dateTimeFormatter(locale === 'en' ? 'en-GB' : locale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, month - 1, day)));
+}

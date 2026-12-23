@@ -102,7 +102,10 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Combined in batch31 (23 Dec 2026): 07fa93d7 closes one guide gap (236) and 0fad018e adds one entry with no guide gap: 380/369/236/4/363.
 // Its second stage links page:/payroll/transactions/tp1 and page:/payroll/transactions/tp3 as well: 379/368/234/4/362.
 // Combined in batch32 (23 Dec 2026): 07fa93d7 stage 2 closes two more guide gaps on top of batch31: 380/369/234/4/363.
-const CEILING={entries:380,semantic:369,guide:234,readiness:4,corpus:363} as const;
+// Board cc6006e7 stage 3 closes one guide gap: admin-leave-attendance links page:/admin/leave-config/leave-credit/rules:
+// 379/368/236/4/362.
+// Combined in batch32 with cc6006e7 stage 3 (one more guide gap closed): 380/369/233/4/363.
+const CEILING={entries:380,semantic:369,guide:233,readiness:4,corpus:363} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

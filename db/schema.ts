@@ -5692,7 +5692,9 @@ export const toilAccrualStatusEnum = pgEnum('toil_accrual_status', ['active', 't
 // 296fc027 (migration 0380): the expiry PERIOD gains a unit. `days` reproduces today's behaviour exactly
 // and is the default every existing row lands on; `months` is calendar-month addition (see addMonths in
 // core/toil.ts), never 30-day arithmetic.
-export const toilExpiryUnitEnum = pgEnum('toil_expiry_unit', ['days', 'months']);
+// cc6006e7 stage 3 (migration 10590): 'fixed_date' is a day and a month (toil_policy.expiry_fixed_*), the next one on or after
+// the basis date. lib/replacement-credit-expiry.ts `resolveExpiry` is the one reader and refuses a unit it does not know.
+export const toilExpiryUnitEnum = pgEnum('toil_expiry_unit', ['days', 'months', 'fixed_date']);
 // 29246f3d stage 2 (migration 10310): the date a credit's expiry period is counted FROM. 'approval_date' is the
 // 00307068 rule and the default every existing row lands on; 'worked_date' is the day the overtime was worked;
 // 'applied_date' is the day the employee applied (requested_on, which is the worked date where nobody applied).
@@ -5752,10 +5754,15 @@ export const toilPolicy = pgTable(
     // TWO COUNTS, ONE UNIT, and no overloading of `expiryDays`. `expiryDays` keeps its exact current
     // meaning (the stored day count, authoritative when expiryUnit is 'days'), so every existing row is
     // untouched; `expiryMonths` is authoritative when the unit is 'months'. Both are always populated, so
-    // flipping the unit on the form and back is lossless. `resolveExpiry` in core/toil.ts is the single
-    // reader of the trio — nothing else may do the arithmetic.
+    // flipping the unit on the form and back is lossless. `resolveExpiry` in lib/replacement-credit-expiry.ts is
+    // the single reader of the rule — nothing else may do the arithmetic.
     expiryUnit: toilExpiryUnitEnum('expiry_unit').notNull().default('days'),
     expiryMonths: integer('expiry_months').notNull().default(3),
+    // cc6006e7 stage 3 (migration 10590): the month and the day of a 'fixed_date' rule. Set exactly when the unit is
+    // 'fixed_date', and always a real day of that month (29 February included): its CHECK refuses anything else, which
+    // also stops the earlier web version from saving 'days' over a fixed date it does not know.
+    expiryFixedMonth: integer('expiry_fixed_month'),
+    expiryFixedDay: integer('expiry_fixed_day'),
     // 29246f3d stage 2 (migration 10310): which date the period above is counted from. Default 'approval_date'
     // reproduces every existing expiry exactly. Read only when a credit is granted; never re-applied to a credit
     // already held (expires_on is frozen at grant).
@@ -5903,6 +5910,11 @@ export const toilAccrual = pgTable(
     requestedOn: date('requested_on'),
     approvedOn: timestamp('approved_on', { withTimezone: true }),
     expiresOn: date('expires_on').notNull(),
+    // cc6006e7 stage 3 (migration 10590): which rule gave `expiresOn`: the company's unit when the credit was granted, or
+    // 'typed' when HR entered the date. NULL on every credit granted before it, never filled in. Written by every grant:
+    // without it the database refuses a credit under a fixed calendar date, which is how the earlier web version, that would
+    // work such a date out as days, is stopped.
+    expiryRule: text('expiry_rule').$type<ToilExpiryUnit | 'typed' | null>(),
     status: toilAccrualStatusEnum('status').notNull().default('active'),
     // 0113: the policy's carryForwardAtYearEnd copied at accrual time (mirrors expiryAction's freeze). The
     // year-end close sweep reads THIS per-accrual flag, not the live policy.
