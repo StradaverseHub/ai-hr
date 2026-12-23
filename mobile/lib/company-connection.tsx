@@ -17,6 +17,7 @@ import { company as taCompany } from './locales/ta';
 import { company as thCompany } from './locales/th';
 import { company as viCompany } from './locales/vi';
 import { Button, colors } from './ui';
+import { useTenantDesign } from './design';
 import previewTrust from '../connections/trust.json';
 import previewCatalogue from '../connections/profiles.json';
 import { isWorkplaceSetupLink, readWorkplaceSetupLink, workplaceSetupLinkPayload, WorkplaceSetupLinkError } from '../../lib/mobile-workplace-setup';
@@ -249,6 +250,7 @@ function PublicPageButton({ title, url, unavailable }: { title: string; url: str
 
 export function PrivacyPolicyLink({ showAccountRequest = false }: { showAccountRequest?: boolean }) {
   const [showInstructions, setShowInstructions] = useState(false);
+  const { palette } = useTenantDesign();
   if (!privacyUrl) return null;
   const copy = privacyCopy[appLocale()];
   return <>
@@ -256,7 +258,8 @@ export function PrivacyPolicyLink({ showAccountRequest = false }: { showAccountR
     {showAccountRequest && <>
       <Button title={copy.accountTitle} kind="quiet" onPress={() => setShowInstructions(open => !open)} />
       {showInstructions && <>
-        <Text accessibilityLiveRegion="polite" style={styles.body}>{copy.accountBody}</Text>
+        {/* Settings follows the app theme, unlike the setup screen's fixed light colours. */}
+        <Text accessibilityLiveRegion="polite" style={[styles.body, { color: palette.muted }]}>{copy.accountBody}</Text>
         {deletionUrl && <PublicPageButton title={copy.accountPage} url={deletionUrl} unavailable={copy.accountPageUnavailable} />}
       </>}
     </>}
