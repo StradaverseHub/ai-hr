@@ -126,11 +126,12 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
   const b = await seedBase();
   const ctx = await entitledCtx(b);
   const [second] = await owner.db.insert(s.company).values({ tenantId: b.tenantId, legalName: 'Fictional Services Sdn Bhd' }).returning({ id: s.company.id });
+  const [secondDept] = await owner.db.insert(s.department).values({ tenantId: b.tenantId, companyId: second.id, name: 'Fictional Services' }).returning({ id: s.department.id });
   const people: { employmentId: string; personId: string }[] = [];
   for (let i = 1; i <= 26; i++) {
     people.push(await hireEmployee(ctx, {
       person: { fullName: `Fictional Person ${String(i).padStart(2, '0')}`, primaryEmail: `person${i}@fixture.invalid` },
-      companyId: i > 21 ? second.id : b.companyId, departmentId: i > 21 ? undefined : b.deptA, employmentType: 'full_time', hiredOn: '2024-01-01',
+      companyId: i > 21 ? second.id : b.companyId, departmentId: i > 21 ? secondDept.id : b.deptA, employmentType: 'full_time', hiredOn: '2024-01-01',
     }));
   }
   await owner.db.update(s.appUser).set({ personId: people[0].personId, onboardedAt: new Date() }).where(eq(s.appUser.id, b.adminUserId));
