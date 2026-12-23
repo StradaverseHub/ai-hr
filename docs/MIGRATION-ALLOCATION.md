@@ -10,9 +10,10 @@ the restricted owner.
 New table `toil_conversion_version` (row security and grants): one row per company settings row and version, holding the four
 tables. One row is written for every existing `toil_policy` row, from its own half-day and full-day minutes, and a trigger writes it
 for every later one. `toil_accrual` gains four columns, NULL on every existing credit and never filled in, with a CHECK and a
-partial index, which read the table once. Triggers: a version cannot be changed, only withdrawn before it is used; the version a credit
-names must be one of its own company's that applies on its worked date, and what a credit records of its conversion never changes; the two minute columns of `toil_policy` cannot change; a credit that does not name its basis is refused where the web version
-before this one would have got it wrong. `app.guard_attendance_policy_settlement_stage()` (0590) is stated again with two more rule
+partial index, which read the table once. Triggers: a version cannot be changed, only withdrawn before it is used; the version a
+credit names must be one of its own company's that applies on its worked date, and what a credit records of its conversion never
+changes; the two minute columns of `toil_policy` cannot change; a credit that does not name its basis is refused where the web
+version before this one would have got it wrong. `app.guard_attendance_policy_settlement_stage()` (0590) is stated again with two more rule
 names and is otherwise the same text. Decisions, coexistence and rollback:
 docs/adr/2026-12-23-replacement-credit-configuration.md, points 16 to 26. Source reservation only; it carries no deployment
 authority.

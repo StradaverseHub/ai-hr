@@ -857,7 +857,7 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13980,when:1795495010580,tag:'10580_leave_resubmission'},
  // 23 Dec 2026 (board cc6006e7 stage 3, 10590, PROVISIONAL) — toil_expiry_unit gains 'fixed_date'; toil_policy gains expiry_fixed_month and expiry_fixed_day and toil_accrual gains expiry_rule (all NULL on every existing row, one CHECK each); one owner-only insert trigger function. No company/tenant key, no policy, no backfill.
  {idx:13990,when:1795495010590,tag:'10590_replacement_credit_fixed_expiry'},
- // 23 Dec 2026 (board cc6006e7 stage 2, 10610, PROVISIONAL) — the new toil_conversion_version table (tenant-keyed through the policy; no company key) holds each policy's conversion tables by start date, seeded once from the policy's own two minute columns; toil_accrual gains four nullable columns (NULL on every existing row, one CHECK, one tenant-keyed foreign key, one partial index); four owner-only trigger functions; the 0590 settlement guard is restated to accept two more rule names.
+ // 23 Dec 2026 (board cc6006e7 stage 2, 10610, PROVISIONAL) — the new toil_conversion_version table (tenant-keyed through the policy; no company key) holds each policy's conversion tables by start date, seeded once from the policy's own two minute columns; toil_accrual gains four nullable columns (NULL on every existing row, one CHECK, one partial index); five owner-only trigger functions, one of which checks the version a credit names; the 0590 settlement guard is restated to accept two more rule names.
  {idx:14010,when:1795495010610,tag:'10610_replacement_credit_conversion'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
