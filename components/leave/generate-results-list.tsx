@@ -1,96 +1,99 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+/**
+ * GENERATE ENTITLEMENT, RESULTS BY EMPLOYEE (board 9e2b2778 revision 2; one line per employee since ae9af453).
+ *
+ * One line for each employee: their result and, where a leave type did not pass, the reason in words with a link to where it is
+ * fixed. "Show details" opens that employee's calculation under the line. Mounted twice: step 3 (from the rehearsal) and View
+ * Results of a past run (from its stored log, which holds no figures).
+ *
+ * IT DECIDES NOTHING. The status is the generation service's own, the reasons are `generationLineReason` over the engine's own
+ * verdicts (lib/leave-generation-results.ts), and the 14 columns of the calculation (a4c7243d) print the engine's own values.
+ *
+ * IT HOLDS STILL. Every line has one height, and the table keeps the height of its first page while HR searches or turns the
+ * pages, so nothing around it moves.
+ */
+import { Fragment, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-
-import { cn } from '@/lib/utils';
+import { codeAndPosition } from '@/components/leave/generate-employee-panes';
+import { usePagedRows } from '@/components/leave/generate-rows';
+import { PagedSearchBox, PagedSearchPager } from '@/components/paged-search';
+import { Badge, tableAmountCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
+import type { LeaveGenerationEmployee, LeaveYearGrantWarning } from '@/core/leave-generation';
 import { formatDmy } from '@/lib/date-display';
+import { formatDays } from '@/lib/day-format';
+import { matchesEmployeeSearch } from '@/lib/employee-search';
 import {
   GENERATION_FIX_LINKS,
-  GENERATION_RESULT_FILTERS,
-  generationStatusInFilter,
   sortGenerationEmployees,
   tierLabelParts,
   type GenerationFigureLine,
   type GenerationReason,
-  type GenerationResultFilter,
   type GenerationResultRow,
 } from '@/lib/leave-generation-results';
-import type { LeaveGenerationEmployee, LeaveYearGrantWarning } from '@/core/leave-generation';
+import { cn } from '@/lib/utils';
 
-/**
- * 9e2b2778 (revision 2) — GENERATE ENTITLEMENT, RESULTS BY EMPLOYEE.
- *
- * One row per chosen employee: their result (will be granted, already granted, not granted, not included) and,
- * for every leave type that did not pass, the reason in words with a link to where it is fixed. Mounted twice:
- * step ③ Validation & Preview (from the dry run) and the run history's "View results" (from the stored log).
- *
- * IT DECIDES NOTHING. Every row arrives built: the status from the generation service's own per-employee
- * result, the reasons from `generationLineReason` over the engine's own verdicts (lib/leave-generation-results.ts).
- * This file only filters, orders and prints.
- *
- * ⚠️ MERGE NOTE (board a4c7243d stage 3 adds per-line columns on another branch): the per-leave-type reason line
- * is `ReasonLine` below and the row shape is `GenerationResultRow.reasons` (lib/leave-generation-results.ts).
- * Extra per-line figures belong on that line; nothing else in this file needs to change for them.
- *
- * a4c7243d stage 3 — THE FIGURES. Where the engine worked figures out for an employee (the preview; the run
- * history stores none), their leave types are printed as one row each in `FigureTable` — the engine's own
- * values, formatted, never recomputed — with the reason (if it did not pass) and any warning in the last
- * column. A wide table, so it scrolls sideways like the sibling tables on this screen. Reasons for leave types
- * with no figures (not eligible, already granted, …) stay as `ReasonLine`s beneath it, so each type is said once.
- */
 export type { GenerationResultRow };
-/** Rows printed at most; the filter narrows the rest. Keeps a "select everyone" preview of thousands responsive. */
-const ROW_LIMIT = 300;
 
-const STATUS_CLS: Record<LeaveGenerationEmployee['status'], string> = {
-  granted: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-  already_granted: 'bg-muted text-muted-foreground',
-  not_granted: 'bg-destructive/10 text-destructive',
-  not_included: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
+const ROW_HEIGHT = 64;
+
+const STATUS_LOOK: Record<LeaveGenerationEmployee['status'], 'success' | 'default' | 'danger' | 'warning'> = {
+  granted: 'success',
+  already_granted: 'default',
+  not_granted: 'danger',
+  not_included: 'warning',
+};
+
+const WARNING_KEY: Record<LeaveYearGrantWarning, string> = {
+  below_statutory_floor: 'generateFigureWarn_below_statutory_floor',
+  carry_forfeited: 'generateFigureWarn_carry_forfeited',
+  max_balance_capped_carry: 'generateFigureWarn_max_balance_capped_carry',
+  max_balance_capped_grant: 'generateFigureWarn_max_balance_capped_grant',
+  prorated_first_year: 'generateFigureWarn_prorated_first_year',
 };
 
 export function GenerateResultsList({
   rows,
   year,
-  showFilter = true,
-  ariaLabel,
+  title,
+  size,
+  newDays = false,
+  onTitle,
 }: {
-  rows: GenerationResultRow[];
+  /** Keep its identity while the results are the same ones: another list opens on its first page. */
+  rows: readonly GenerationResultRow[];
   year: number;
-  showFilter?: boolean;
-  ariaLabel: string;
+  title: string;
+  /** Employees on a page. */
+  size: number;
+  /** The New days column. A stored log holds no days, so View Results leaves it out. */
+  newDays?: boolean;
+  /** Takes the heading, so the screen can bring the reader to it. */
+  onTitle?: (el: HTMLHeadingElement | null) => void;
 }) {
   const t = useTranslations('admin.leave');
-  const [filter, setFilter] = useState<GenerationResultFilter>('all');
-  const counts = useMemo(() => {
-    const out = {} as Record<GenerationResultFilter, number>;
-    for (const f of GENERATION_RESULT_FILTERS) out[f] = rows.filter((r) => generationStatusInFilter(r.status, f)).length;
-    return out;
-  }, [rows]);
-  const shownRows = useMemo(
-    () => sortGenerationEmployees(rows.filter((r) => generationStatusInFilter(r.status, filter))),
-    [rows, filter],
-  );
+  const tGenerate = useTranslations('admin.leaveGenerate');
+  const tResults = useTranslations('admin.leaveGenerate.results');
+  const id = useId();
+  const sorted = useMemo(() => sortGenerationEmployees(rows), [rows]);
+  const { list, shown } = usePagedRows(sorted, size, matchesEmployeeSearch);
+  /** The employees whose details are open. */
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = (employmentId: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(employmentId)) next.add(employmentId);
+      return next;
+    });
 
-  const filterLabel = (f: GenerationResultFilter) => {
-    const count = counts[f];
-    switch (f) {
-      case 'all':
-        return t('generateResultsFilter_all', { count });
+  // The key is the engine verdict's own label; test/9e2b2778-generate-reasons.test.ts checks every value it can take, in every
+  // language.
+  const reasonText = (reason: GenerationReason) => t(reason.key as Parameters<typeof t>[0]);
+  const statusLabel = (status: GenerationResultRow['status']) => {
+    switch (status) {
       case 'granted':
-        return t('generateResultsFilter_granted', { count });
-      case 'not_granted':
-        return t('generateResultsFilter_not_granted', { count });
-      case 'not_included':
-        return t('generateResultsFilter_not_included', { count });
-    }
-  };
-  const statusLabel = (r: GenerationResultRow) => {
-    switch (r.status) {
-      case 'granted':
-        return r.days == null ? t('generateResultStatus_granted_plain') : t('generateResultStatus_granted', { days: r.days });
+        return t('generateResultStatus_granted_plain');
       case 'already_granted':
         return t('generateResultStatus_already_granted');
       case 'not_granted':
@@ -118,174 +121,216 @@ export function GenerateResultsList({
     }
   };
 
+  const columns = newDays ? 5 : 4;
+  const query = list.search.trim();
+  const empty = shown.length === 0;
+  const spare = Math.max(0, Math.min(size, rows.length) - shown.length - (empty ? 1 : 0));
+
   return (
-    <div className="space-y-2">
-      {showFilter && (
-        <div role="group" aria-label={t('generateResultsFilterAria')} className="flex flex-wrap gap-1.5">
-          {GENERATION_RESULT_FILTERS.map((f) => (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={filter === f}
-              onClick={() => setFilter(f)}
-              className={cn(
-                'rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors',
-                filter === f
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-border text-muted-foreground hover:bg-muted',
-              )}
-            >
-              {filterLabel(f)}
-            </button>
-          ))}
-        </div>
-      )}
-      {shownRows.length === 0 ? (
-        <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">{t('generateResultsNone')}</p>
-      ) : (
-        <ul aria-label={ariaLabel} className="divide-y divide-border rounded-lg border border-border">
-          {shownRows.slice(0, ROW_LIMIT).map((r) => (
-            <li key={r.employmentId} data-status={r.status} className="space-y-1 px-3 py-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="min-w-0 text-xs font-medium text-foreground">
-                  {r.name}
-                  {r.employeeCode && <span className="font-normal text-muted-foreground"> · {r.employeeCode}</span>}
-                </span>
-                <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', STATUS_CLS[r.status])}>
-                  {statusLabel(r)}
-                </span>
-              </div>
-              {r.notIncluded && <p className="text-[11px] text-muted-foreground">{notIncludedText(r.notIncluded)}</p>}
-              {r.lines && r.lines.length > 0 && <FigureTable lines={r.lines} employeeName={r.name} />}
-              {(() => {
-                const withFigures = new Set((r.lines ?? []).map((x) => x.leaveTypeId));
-                const rest = r.reasons.filter((x) => !withFigures.has(x.leaveTypeId));
-                return (
-                  rest.length > 0 && (
-                    <ul className="space-y-0.5">
-                      {rest.map((x) => (
-                        <ReasonLine key={x.leaveTypeId} leaveTypeName={x.leaveTypeName} reason={x.reason} />
-                      ))}
-                    </ul>
-                  )
-                );
-              })()}
-            </li>
-          ))}
-        </ul>
-      )}
-      {shownRows.length > ROW_LIMIT && (
-        <p className="text-[11px] text-muted-foreground">
-          {t('generateResultsMore', { shown: ROW_LIMIT, total: shownRows.length })}
-        </p>
-      )}
-    </div>
+    <section aria-labelledby={`${id}-title`} className="min-w-0 space-y-3" data-testid="generate-results">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 id={`${id}-title`} ref={onTitle} tabIndex={-1} className="text-sm font-semibold outline-none">{title}</h3>
+        <PagedSearchBox list={list} label={tGenerate('search')} placeholder={tGenerate('search')} className="w-full sm:w-72" />
+      </div>
+      <div className={cn(tableWrapCls, '@container')}>
+        <table aria-labelledby={`${id}-title`} className="w-full min-w-[56rem] table-fixed text-sm">
+          <colgroup>
+            <col className="w-64" />
+            <col className="w-36" />
+            {newDays ? <col className="w-24" /> : null}
+            <col />
+            <col className="w-36" />
+          </colgroup>
+          <thead className={theadCls}>
+            <tr>
+              <th scope="col" className={thCls}>{t('generateIssuesEmployee')}</th>
+              <th scope="col" className={thCls}>{tResults('status')}</th>
+              {newDays ? <th scope="col" className={cn(thCls, 'text-right')}>{tResults('newDays')}</th> : null}
+              <th scope="col" className={thCls}>{t('generateIssuesReason')}</th>
+              <th scope="col" className={thCls}><span className="sr-only">{tResults('showDetails')}</span></th>
+            </tr>
+          </thead>
+          <tbody className={tbodyCls}>
+            {shown.map((r) => {
+              const lines = r.lines ?? [];
+              const warnings = lines.flatMap((l) => l.figures.warnings);
+              const [first, ...others] = r.reasons;
+              // One reason fits on the line, with its link. Everything else is in the details.
+              const said = r.notIncluded
+                ? notIncludedText(r.notIncluded)
+                : first
+                  ? `${first.leaveTypeName}: ${reasonText(first.reason)}`
+                  : warnings.length
+                    ? t(WARNING_KEY[warnings[0]] as Parameters<typeof t>[0])
+                    : null;
+              const hasDetails = lines.length > 0 || r.reasons.length > 0;
+              const isOpen = hasDetails && open.has(r.employmentId);
+              const panel = `${id}-${r.employmentId}`;
+              const who = [r.name, r.employeeCode].filter(Boolean).join(' · ');
+              return (
+                <Fragment key={r.employmentId}>
+                  <tr data-employee={r.employmentId} data-status={r.status} style={{ height: ROW_HEIGHT }}>
+                    <td className="px-3 py-1">
+                      <span className="block truncate" title={r.name}>{r.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground" title={codeAndPosition(r)}>{codeAndPosition(r)}</span>
+                    </td>
+                    <td className="px-3 py-1"><Badge variant={STATUS_LOOK[r.status]}>{statusLabel(r.status)}</Badge></td>
+                    {newDays ? <td className={cn('px-3 py-1', tableAmountCls)}>{formatDays(r.days)}</td> : null}
+                    <td className="px-3 py-1">
+                      <div className="flex min-w-0 items-center gap-2">
+                        {warnings.length ? <Badge variant="warning" className="shrink-0">{tResults('warnings', { count: warnings.length })}</Badge> : null}
+                        {said ? <span className="line-clamp-2 min-w-0" title={said}>{said}</span> : null}
+                        {!r.notIncluded && first?.reason.fix ? <FixLink to={first.reason.fix} /> : null}
+                        {others.length ? <span className="shrink-0 text-xs text-muted-foreground">{t('generateReviewMore', { count: others.length })}</span> : null}
+                      </div>
+                    </td>
+                    <td className="px-3 py-1 text-right">
+                      {hasDetails ? (
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          aria-controls={isOpen ? panel : undefined}
+                          aria-label={isOpen ? tResults('hideDetailsOf', { name: r.name }) : tResults('showDetailsOf', { name: r.name })}
+                          onClick={() => toggle(r.employmentId)}
+                          className="font-medium text-primary underline underline-offset-4 hover:no-underline"
+                        >
+                          {isOpen ? tResults('hideDetails') : tResults('showDetails')}
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                  {isOpen ? (
+                    <tr id={panel} data-details={r.employmentId}>
+                      <td colSpan={columns} className="p-0">
+                        {/* As wide as the part of the table on screen, and staying there when the table is scrolled sideways. */}
+                        <div className="sticky left-0 w-[100cqw] space-y-3 bg-muted/40 p-4">
+                          <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+                            <span className="font-semibold">{lines.length ? tResults('calculationFor', { name: who }) : who}</span>
+                            {lines.length ? <span className="text-xs text-muted-foreground">{tResults('scrollHint')}</span> : null}
+                          </p>
+                          {lines.length ? <FigureTable lines={lines} employeeName={r.name} /> : null}
+                          <OtherReasons row={r} />
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
+            {empty ? (
+              <tr style={{ height: ROW_HEIGHT }}>
+                <td colSpan={columns} className="px-3 py-1 text-muted-foreground">
+                  {query ? t('generateEmployeeNoMatch', { query }) : t('generateResultsNone')}
+                </td>
+              </tr>
+            ) : null}
+            {spare > 0 ? (
+              <tr aria-hidden>
+                <td colSpan={columns} style={{ height: spare * ROW_HEIGHT }} />
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+      <PagedSearchPager list={list} />
+    </section>
   );
 }
 
-/** One leave type's reason, and where to fix it. */
-function ReasonLine({ leaveTypeName, reason }: { leaveTypeName: string; reason: GenerationReason }) {
+/** The leave types the engine worked no figures out for (not eligible, already granted), one line each. */
+function OtherReasons({ row }: { row: GenerationResultRow }) {
   const t = useTranslations('admin.leave');
+  const withFigures = new Set((row.lines ?? []).map((l) => l.leaveTypeId));
+  const rest = row.reasons.filter((x) => !withFigures.has(x.leaveTypeId));
+  if (rest.length === 0) return null;
   return (
-    <li className="text-[11px] text-muted-foreground">
-      <span className="font-medium text-foreground">{leaveTypeName}</span>
-      {': '}
-      {/* The key is the engine verdict's own label (generationLineReason); every value it can take is in the
-          catalogue (test/9e2b2778-generate-reasons.test.ts checks all of them in every locale). */}
-      {t(reason.key as Parameters<typeof t>[0])}
-      {reason.fix && (
-        <>
-          {' '}
-          <Link href={GENERATION_FIX_LINKS[reason.fix]} className="font-medium text-primary underline underline-offset-2">
-            {t('generateResultFix')}
-          </Link>
-        </>
-      )}
-    </li>
+    <ul className="space-y-1 text-sm">
+      {rest.map((x) => (
+        <li key={x.leaveTypeId}>
+          <span className="font-medium">{x.leaveTypeName}</span>
+          {': '}
+          {t(x.reason.key as Parameters<typeof t>[0])} {x.reason.fix ? <FixLink to={x.reason.fix} /> : null}
+        </li>
+      ))}
+    </ul>
   );
 }
 
-/** Days as the engine holds them (2 decimals); a dash where the engine did not reach that step. */
-const fmtDays = (n: number | null | undefined) => (n == null ? '—' : n.toFixed(2));
-
-const WARNING_KEY: Record<LeaveYearGrantWarning, string> = {
-  below_statutory_floor: 'generateFigureWarn_below_statutory_floor',
-  carry_forfeited: 'generateFigureWarn_carry_forfeited',
-  max_balance_capped_carry: 'generateFigureWarn_max_balance_capped_carry',
-  max_balance_capped_grant: 'generateFigureWarn_max_balance_capped_grant',
-  prorated_first_year: 'generateFigureWarn_prorated_first_year',
-};
-
-/** a4c7243d stage 3 — one employee's leave types with the engine's figures, one row each. */
-function FigureTable({ lines, employeeName }: { lines: GenerationFigureLine[]; employeeName: string }) {
+function FixLink({ to }: { to: keyof typeof GENERATION_FIX_LINKS }) {
   const t = useTranslations('admin.leave');
-  const cell = 'px-2 py-1 text-right tabular-nums whitespace-nowrap';
-  const head = 'px-2 py-1 text-right font-medium whitespace-nowrap';
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
-      <table aria-label={t('generateFiguresAria', { name: employeeName })} className="w-full text-left text-[11px]">
-        <thead className="bg-muted/60 text-muted-foreground">
+    <Link href={GENERATION_FIX_LINKS[to]} className="shrink-0 font-medium text-primary underline underline-offset-4 hover:no-underline">
+      {t('generateResultFix')}
+    </Link>
+  );
+}
+
+/** a4c7243d stage 3 — one employee's leave types with the engine's figures, one row each. The leave type stays in view. */
+function FigureTable({ lines, employeeName }: { lines: readonly GenerationFigureLine[]; employeeName: string }) {
+  const t = useTranslations('admin.leave');
+  const words = 'px-3 py-2 whitespace-nowrap';
+  const cell = cn(words, 'text-right tabular-nums');
+  const head = cn(words, 'font-medium');
+  const amountHead = cn(head, 'text-right');
+  const frozen = 'sticky left-0 z-10 border-r border-border';
+  return (
+    // It scrolls sideways, so the keyboard must be able to reach it.
+    <div tabIndex={0} className="overflow-x-auto rounded-md border border-border bg-card">
+      <table aria-label={t('generateFiguresAria', { name: employeeName })} className="w-full text-left text-xs">
+        <thead className="bg-muted text-muted-foreground">
           <tr>
-            <th className="px-2 py-1 font-medium whitespace-nowrap">{t('generateIssuesType')}</th>
-            <th className="px-2 py-1 font-medium whitespace-nowrap">{t('generateFigureCol_table')}</th>
-            <th className={head}>{t('generateFigureCol_service')}</th>
-            <th className="px-2 py-1 font-medium whitespace-nowrap">{t('generateFigureCol_tier')}</th>
-            <th className={head}>{t('generateFigureCol_annual')}</th>
-            <th className={head}>{t('generateFigureCol_serviceDays')}</th>
-            <th className={head}>{t('generateFigureCol_earned')}</th>
-            <th className={head}>{t('generateFigureCol_carryDays')}</th>
-            <th className={head}>{t('generateFigureCol_actualCarry')}</th>
-            <th className={head}>{t('generateFigureCol_maxBalance')}</th>
-            <th className={head}>{t('generateFigureCol_existing')}</th>
-            <th className={head}>{t('generateFigureCol_calculated')}</th>
-            <th className={head}>{t('generateFigureCol_final')}</th>
-            <th className="px-2 py-1 font-medium">{t('generateFigureCol_warning')}</th>
+            <th scope="col" className={cn(head, frozen, 'bg-muted')}>{t('generateIssuesType')}</th>
+            <th scope="col" className={head}>{t('generateFigureCol_table')}</th>
+            <th scope="col" className={amountHead}>{t('generateFigureCol_service')}</th>
+            <th scope="col" className={head}>{t('generateFigureCol_tier')}</th>
+            <th scope="col" className={amountHead}>{t('generateFigureCol_annual')}</th>
+            <th scope="col" className={amountHead}>{t('generateFigureCol_serviceDays')}</th>
+            <th scope="col" className={amountHead}>{t('generateFigureCol_earned')}</th>
+            <th scope="col" className={amountHead}>{t('generateFigureCol_carryDays')}</th>
+            <th scope="col" className={amountHead}>{t('generateFigureCol_actualCarry')}</th>
+            <th scope="col" className={amountHead}>{t('generateFigureCol_maxBalance')}</th>
+            <th scope="col" className={amountHead}>{t('generateFigureCol_existing')}</th>
+            <th scope="col" className={amountHead}>{t('generateFigureCol_calculated')}</th>
+            <th scope="col" className={amountHead}>{t('generateFigureCol_final')}</th>
+            <th scope="col" className="px-3 py-2 font-medium">{t('generateFigureCol_warning')}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-border text-muted-foreground">
+        <tbody className="divide-y divide-border">
           {lines.map(({ leaveTypeId, leaveTypeName, reason, figures: f }) => {
             const tier = f.tier ? tierLabelParts(f.tier) : null;
             return (
               <tr key={leaveTypeId} data-leave-type={leaveTypeId}>
-                <th scope="row" className="px-2 py-1 font-medium whitespace-nowrap text-foreground">{leaveTypeName}</th>
-                <td className="px-2 py-1 whitespace-nowrap">{f.entitlementTable ?? '—'}</td>
+                <th scope="row" className={cn(head, frozen, 'bg-card')}>{leaveTypeName}</th>
+                <td className={words}>{f.entitlementTable ?? '—'}</td>
                 <td className={cell}>{t('generateFigureYears', { count: f.serviceYears })}</td>
-                <td className="px-2 py-1 whitespace-nowrap">
+                <td className={words}>
                   {tier == null
                     ? '—'
                     : tier.key === 'generateFigureTierOpen'
                       ? t('generateFigureTierOpen', tier.values)
                       : t('generateFigureTierRange', tier.values)}
                 </td>
-                <td className={cell}>{fmtDays(f.annualEntitlement)}</td>
+                <td className={cell}>{formatDays(f.annualEntitlement)}</td>
                 <td className={cell}>{f.eligibleServiceDays}</td>
-                <td className={cell}>{fmtDays(f.earnedToDate)}</td>
+                <td className={cell}>{formatDays(f.earnedToDate)}</td>
                 <td className={cell}>
                   {f.carryForwardDays == null
                     ? '—'
                     : f.carryForwardPercent != null
                       ? f.carryForwardDays > 0
-                        ? t('generateFigureCarryPercent', { percent: f.carryForwardPercent, days: fmtDays(f.carryForwardDays) })
+                        ? t('generateFigureCarryPercent', { percent: f.carryForwardPercent, days: formatDays(f.carryForwardDays) })
                         : t('generateFigureCarryPercentOnly', { percent: f.carryForwardPercent })
-                      : fmtDays(f.carryForwardDays)}
+                      : formatDays(f.carryForwardDays)}
                 </td>
-                <td className={cell}>{fmtDays(f.actualCarryForward)}</td>
-                <td className={cell}>{f.maximumBalance == null ? t('generateFigureNoLimit') : fmtDays(f.maximumBalance)}</td>
-                <td className={cell}>{fmtDays(f.existingBalance)}</td>
-                <td className={cell}>{fmtDays(f.calculatedEntitlement)}</td>
-                <td className={cn(cell, 'font-medium text-foreground')}>{fmtDays(f.finalBalance)}</td>
-                <td className="min-w-48 px-2 py-1">
+                <td className={cell}>{formatDays(f.actualCarryForward)}</td>
+                <td className={cell}>{f.maximumBalance == null ? t('generateFigureNoLimit') : formatDays(f.maximumBalance)}</td>
+                <td className={cell}>{formatDays(f.existingBalance)}</td>
+                <td className={cell}>{formatDays(f.calculatedEntitlement)}</td>
+                <td className={cn(cell, 'font-semibold')}>{formatDays(f.finalBalance)}</td>
+                <td className="min-w-64 px-3 py-2">
                   {reason && (
                     <span className="block">
-                      {t(reason.key as Parameters<typeof t>[0])}
-                      {reason.fix && (
-                        <>
-                          {' '}
-                          <Link href={GENERATION_FIX_LINKS[reason.fix]} className="font-medium text-primary underline underline-offset-2">
-                            {t('generateResultFix')}
-                          </Link>
-                        </>
-                      )}
+                      {t(reason.key as Parameters<typeof t>[0])} {reason.fix ? <FixLink to={reason.fix} /> : null}
                     </span>
                   )}
                   {f.warnings.map((w) => (
