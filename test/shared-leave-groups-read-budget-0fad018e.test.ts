@@ -77,7 +77,7 @@ beforeAll(async()=>{
  fixture=await buildScaleFixture(b,{employments:3000,events:200});
  const two=(i:number)=>String(i).padStart(2,'0');
  const addTypes=(names:string[])=>owner.db.insert(schema.leaveType)
-  .values(names.map(name=>({tenantId:b.tenantId,code:`B${randomUUID().slice(0,8)}`,name,paid:true,counting:'calendar_days' as const})))
+  .values(names.map(name=>({tenantId:b.tenantId,code:`B${randomUUID().slice(0,8).toUpperCase()}`,name,paid:true,counting:'calendar_days' as const})))
   .returning({id:schema.leaveType.id,name:schema.leaveType.name});
  groups=await owner.db.insert(schema.leaveSharedGroup).values(Array.from({length:45},(_,i)=>({tenantId:b.tenantId,name:`Fictional pool ${two(i)}`,
   description:i%2?null:'Fictional purpose',totalLimitDays:'10',maxDaysPerApplication:i%3?'3':null}))).returning({id:schema.leaveSharedGroup.id,name:schema.leaveSharedGroup.name});

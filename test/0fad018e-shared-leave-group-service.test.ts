@@ -323,7 +323,7 @@ describe('§4 the list', () => {
     const pairs = Array.from({ length: 45 }, (_, i) => String(i).padStart(2, '0'));
     const members = await owner.db
       .insert(schema.leaveType)
-      .values(pairs.flatMap((n) => ['A', 'B'].map((side) => ({ tenantId: b.tenantId, code: `M${n}${side}${randomUUID().slice(0, 4)}`, name: `Fictional ${n}${side}`, paid: true, counting: 'calendar_days' as const }))))
+      .values(pairs.flatMap((n) => ['A', 'B'].map((side) => ({ tenantId: b.tenantId, code: `SLGM${n}${side}`, name: `Fictional ${n}${side}`, paid: true, counting: 'calendar_days' as const }))))
       .returning({ id: schema.leaveType.id, name: schema.leaveType.name });
     const groups = await owner.db
       .insert(schema.leaveSharedGroup)

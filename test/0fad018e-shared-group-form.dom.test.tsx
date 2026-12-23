@@ -352,10 +352,16 @@ describe('§E — leaving with unsaved changes asks first', () => {
     link.remove();
   });
 
+  // Counted by a listener that is there before the form's own: the form stops the event it answers, so one added later
+  // would never hear of it.
+  let moves = 0;
+  const countMove = () => { moves += 1; };
+  beforeEach(() => { moves = 0; window.addEventListener('popstate', countMove, true); });
+  afterEach(() => window.removeEventListener('popstate', countMove, true));
   const back = async () => {
-    const moved = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true, capture: true }));
+    const before = moves;
     window.history.back();
-    await moved;
+    await waitFor(() => expect(moves).toBeGreaterThan(before));
   };
 
   it("asks on the browser's Back button: staying keeps the form, leaving goes to the page before it", async () => {
