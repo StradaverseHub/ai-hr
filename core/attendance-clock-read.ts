@@ -1,14 +1,15 @@
 import { clockFingerprint, punchesForCorrectionTx } from './attendance-punch-change';
 /** Own live clock read model. This never writes or derives payable payroll figures. */
 import { and, asc, desc, eq, gte, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
-import { attendance, attendancePunch, attendanceClockCapture, attendanceCorrection, clockingLocation, employment } from '../db/schema';
+import { attendance, attendancePunch, attendanceClockCapture, attendanceCorrection, clockingLocation, clockingLocationCompany, employment } from '../db/schema';
 import type { SessionContext, Tx } from '../db/client';
 import { assertModuleGate, withAttendanceTenant as withTenant } from './module-gate';
 import {resolveOwnClockEmployment,OwnClockEmploymentUnavailableError} from './attendance-clock-subject';
-import { clockScheduleForTx, workedDayKindForTx, resolveGeofence,OutsideGeofenceError,GeofenceQualityError,
+import { clockScheduleForTx, workedDayKindForTx, resolveGeofence,haversineMetres,OutsideGeofenceError,GeofenceQualityError,
   decodeOwnClockSchedule, ownClockScheduleMemo, type OwnClockScheduleJson, type ScheduleMemo } from './attendance';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { clockCommandContext } from '../lib/clock-command-context';
+import { clockingPlace, nameableClockingPosition, MAX_NAMED_CLOCKING_LOCATIONS, type ClockingPlace, type ClockingSite } from '../lib/clocking-place';
 import { anchorAttendanceClockMinute } from './attendance-timeline';
 import { clockCaptureInstantTx } from './attendance-clock';
 import { isOwnProfileEditEmploymentTx } from './read';
@@ -165,6 +166,17 @@ export async function liveClockStateTx(tx:Tx,employmentId:string){
  return {date,clockedIn:summary.clockedIn,openSince:summary.openSince===null?null:Date.parse(summary.openSince)};
 }
 
+/** 73490540: the active clocking locations open to the employee's own company, for NAMING positions on this page only.
+ *  One bounded read under the caller's RLS. Always joined through the company table, so a location that is not open to
+ *  this company is never named. One row over the cap is read so that "too many" is told apart from "exactly the cap". */
+async function namedClockingSitesTx(tx:Tx,employmentId:string):Promise<ClockingSite[]>{
+  return tx.select({id:clockingLocation.id,name:clockingLocation.name,lat:clockingLocation.lat,lng:clockingLocation.lng,radiusM:clockingLocation.radiusM})
+    .from(employment)
+    .innerJoin(clockingLocationCompany,and(eq(clockingLocationCompany.companyId,employment.companyId),eq(clockingLocationCompany.tenantId,employment.tenantId)))
+    .innerJoin(clockingLocation,and(eq(clockingLocation.id,clockingLocationCompany.clockingLocationId),isNull(clockingLocation.archivedAt)))
+    .where(eq(employment.id,employmentId)).orderBy(asc(clockingLocation.id)).limit(MAX_NAMED_CLOCKING_LOCATIONS+1);
+}
+
 // r430 — deviceToken is GONE (Web Clocking no longer registers or presents a device).
 export async function ownClockToday(ctx: SessionContext, geo?: { lat: number; lng: number; accuracy: number }, selectedEmploymentId?: string) {
   const me=await resolveOwnClockEmployment(ctx,selectedEmploymentId);
@@ -179,7 +191,13 @@ export async function ownClockToday(ctx: SessionContext, geo?: { lat: number; ln
     const captures = await tx.select({ deviceId:attendanceClockCapture.deviceId,lat:attendanceClockCapture.lat,lng:attendanceClockCapture.lng,accuracyM:attendanceClockCapture.accuracyM,locationStatus:attendanceClockCapture.locationCaptureStatus,geofencingRequired:attendanceClockCapture.geofencingRequired,id: attendanceClockCapture.id, direction: attendanceClockCapture.direction, requestId: attendanceClockCapture.requestId, recordedAt: captureInstant, purgedAt: attendanceClockCapture.photoPurgedAt, photoDigest: attendanceClockCapture.photoDigest, locationName: clockingLocation.name }).from(attendanceClockCapture).leftJoin(clockingLocation,eq(clockingLocation.id,attendanceClockCapture.clockingLocationId)).where(and(eq(attendanceClockCapture.employmentId,me.employmentId),eq(attendanceClockCapture.attendanceDate,date))).orderBy(asc(captureInstant),asc(attendanceClockCapture.id));
     const allPunches=await punchesForCorrectionTx(tx,me.employmentId,date);
     const [pendingRemoval]=await tx.select({id:attendanceCorrection.id,punchId:attendanceCorrection.removalPunchId}).from(attendanceCorrection).where(and(eq(attendanceCorrection.employmentId,me.employmentId),eq(attendanceCorrection.attendanceDate,date),eq(attendanceCorrection.status,'pending'))).limit(1);
-    return { removalBaseline:clockFingerprint(allPunches),clockContext:clockCommandContext(ctx.tenantId,ctx.userId,me.employmentId),...summary,captures:captures.filter(c=>live.some(p=>p.captureId===c.id)).map(c=>({...c,date,punchId:allPunches.find(p=>p.clockCaptureId===c.id&&!p.voidedAt)?.id??null,removalRequested:pendingRemoval?.punchId===allPunches.find(p=>p.clockCaptureId===c.id)?.id,removalBlocked:!!pendingRemoval||c.deviceId!=null||allPunches.some(p=>p.clockCaptureId===c.id&&p.method==='mobile_offline'),recordedAt:c.recordedAt.toISOString(),photoAvailable:c.purgedAt==null&&c.photoDigest!=null,purgedAt:undefined,photoDigest:undefined})),legacy:live.filter(p=>!p.captureId).map(p=>({direction:p.direction,time:p.time})) };
+    // 73490540: names are derived here for display and never stored; locationValid above was decided without them. A
+    // capture the geofence matched keeps that location's name; every other position is matched in memory.
+    const shown=captures.filter(c=>live.some(p=>p.captureId===c.id));
+    const here={lat:geo?.lat??null,lng:geo?.lng??null,accuracyM:geo?.accuracy??null};
+    const sites=[here,...shown.filter(c=>c.locationName===null)].some(nameableClockingPosition)?await namedClockingSitesTx(tx,me.employmentId):[];
+    const placeOf=(p:typeof here,matched:string|null=null):ClockingPlace=>matched===null?clockingPlace(p,sites,haversineMetres):{kind:'inside',name:matched};
+    return { removalBaseline:clockFingerprint(allPunches),clockContext:clockCommandContext(ctx.tenantId,ctx.userId,me.employmentId),...summary,currentPlace:placeOf(here),captures:shown.map(c=>({...c,date,place:placeOf(c,c.locationName),punchId:allPunches.find(p=>p.clockCaptureId===c.id&&!p.voidedAt)?.id??null,removalRequested:pendingRemoval?.punchId===allPunches.find(p=>p.clockCaptureId===c.id)?.id,removalBlocked:!!pendingRemoval||c.deviceId!=null||allPunches.some(p=>p.clockCaptureId===c.id&&p.method==='mobile_offline'),recordedAt:c.recordedAt.toISOString(),photoAvailable:c.purgedAt==null&&c.photoDigest!=null,purgedAt:undefined,photoDigest:undefined})),legacy:live.filter(p=>!p.captureId).map(p=>({direction:p.direction,time:p.time})) };
   });
 }
 

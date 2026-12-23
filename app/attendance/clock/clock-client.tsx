@@ -1,22 +1,32 @@
 'use client';
 import * as Dialog from '@radix-ui/react-dialog';
 import { requestClockRemovalAction } from './actions';
-import { fmtCoord, osmPointHref } from '@/components/attendance-format';
 import type { LocationCaptureStatus } from '@/lib/attendance-removal';
 import * as React from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { Camera, LogIn, LogOut } from 'lucide-react';
+import { LogIn, LogOut } from 'lucide-react';
 import { Card, Button } from '@/components/ui';
 import { formatMinutesToHM } from '@/lib/overtime-duration';
 import {liveClockSeconds} from '@/lib/clock-elapsed';
+import {cameraBlockedByDocument,forgetCameraReload,readCameraPreference,reloadForCamera,saveCameraPreference} from '@/lib/clock-camera';
 import type { ownClockToday } from '@/core/attendance-clock-read';
+import {CameraCard,type CameraPause,type CameraProblem,type CameraView} from './camera-card';
+import {LocationBox,type LocationFailure,type LocationView} from './location-box';
+import {TodayLog,type LoggedCapture} from './today-log';
 export type PunchEvent = { time:string; direction:'in'|'out' };
 type Today=Awaited<ReturnType<typeof ownClockToday>>;
 export type ClockingConfirmation={recordedAt:string;direction:'in'|'out'};
 type ClockViewProps={initial:Today;shiftName:string|null;employmentId?:string;embedded?:boolean;initialAction?:'in'|'out';
   onSaved?:(receipt:ClockingConfirmation)=>void;onBusyChange?:(busy:boolean)=>void};
 type Geo={lat:number;lng:number;accuracy:number};
+/** A moment on both clocks: this page's own and, once known, the server's. */
+type Stamp={mono:number;server:number|null};
+/** A photo older than this is taken again; an open camera nobody uses for this long is closed. */
+const PHOTO_LIFETIME_MS=120_000;
+/** Without geofencing, a position this recent stands in when the read at the moment of clocking fails. */
+const RECENT_POSITION_MS=60_000;
+const LOCATION_FAILURES:Record<string,LocationFailure>={locationDenied:'denied',locationUnavailable:'unavailable',locationTimeout:'timeout',locationUnsupported:'unsupported'};
 const locate=(timeout=12000)=>new Promise<Geo>((resolve,reject)=>{
   if (!navigator.geolocation) { reject(new Error('locationUnsupported')); return; }
   navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy}),e=>reject(new Error(e.code===1?'locationDenied':e.code===3?'locationTimeout':'locationUnavailable')),{enableHighAccuracy:true,timeout,maximumAge:0});
@@ -30,18 +40,17 @@ function newRequestId() {
 }
 
 /**
- * r430 (board item b8ca6efe) — Web Clocking redesigned:
- *  - The Switch link and shiftOptions are GONE. Current Shift is always the read-only value already
- *    resolved server-side (today.shift / shiftName) — nothing on this screen can change it.
- *  - Clock In and Clock Out are both ALWAYS clickable (`blocked` no longer depends on clock state), in any
- *    order; the server (core/attendance.ts) now accepts and stores an out-first day instead of refusing it.
- *  - The registered-device badge, the Register card, and every device-token plumbing (lib/device-token.ts,
- *    registerDeviceAction) are GONE from this screen. components/attendance-clock-button.tsx (the separate
- *    "/me" quick-clock card) is UNTOUCHED and still registers/presents a device there.
- *  - The camera step is now conditional on the employee's own attendancePhotoSetting (read server-side,
- *    never decided by this component): 'required' keeps the old always-open-camera behaviour; 'optional'
- *    opens the camera immediately and retains Skip Photo; 'not_required' submits
- *    directly with no camera UI and the Attendance Photo card is not rendered at all.
+ * r430 (board item b8ca6efe) — Current Shift is always the read-only value resolved server-side; Clock In and Clock Out
+ * are both offered in any order; no device is registered or presented here.
+ *
+ * 73490540 — what happens before the button is pressed is on the page:
+ *  - The location box fills in by itself (location-box.tsx). The place name is for reading; whether a clocking is
+ *    allowed is still the server's geofence answer, and the server decides again when it saves.
+ *  - The camera is chosen first (camera-card.tsx). Optional: an On/Off switch that starts Off and remembers the last
+ *    choice on this device. Required: on, and it cannot be switched off. Not Required: no photo card. With the camera
+ *    on, the clock buttons open once a photo is ready, so the photo is not tied to In or Out.
+ *  - The camera is closed after a clocking is saved, after two minutes without use, when the page is hidden and when it
+ *    is left. The setting is read server-side and enforced there (AttendancePhotoRequiredError), never by this page.
  */
 export function ClockPageClient(props:ClockViewProps){
   return <ClockFlow key={props.employmentId??'legacy'} {...props}/>;
@@ -49,7 +58,7 @@ export function ClockPageClient(props:ClockViewProps){
 function ClockFlow({initial,shiftName,employmentId,embedded=false,initialAction,onSaved,onBusyChange}:ClockViewProps) {
   const t=useTranslations('attendance.clock'), locale=useLocale();
   const [today,setToday]=React.useState(initial), [now,setNow]=React.useState<number|null>(null), [synced,setSynced]=React.useState(false);
-  const [removing,setRemoving]=React.useState<Today['captures'][number]|null>(null),[removalReason,setRemovalReason]=React.useState(''),[removalError,setRemovalError]=React.useState(''),[removalBusy,setRemovalBusy]=React.useState(false);
+  const [removing,setRemoving]=React.useState<LoggedCapture|null>(null),[removalReason,setRemovalReason]=React.useState(''),[removalError,setRemovalError]=React.useState(''),[removalBusy,setRemovalBusy]=React.useState(false);
   const removalSnapshot=React.useRef({baseline:initial.removalBaseline,clockContext:initial.clockContext});
   const removalCommand=React.useRef<{punchId:string;requestId:string;baseline:string;reason:string;clockContext:string;employmentId?:string}|null>(null),removalFlight=React.useRef(false),removalTrigger=React.useRef<HTMLButtonElement|null>(null);
   async function removeClock(){
@@ -61,23 +70,38 @@ function ClockFlow({initial,shiftName,employmentId,embedded=false,initialAction,
     finally{removalFlight.current=false;setRemovalBusy(false);}
   }
   const base=React.useRef({server:0,mono:0});
+  const serverClock=()=>base.current.server?base.current.server+performance.now()-base.current.mono:null;
+  const stamp=():Stamp=>({mono:performance.now(),server:serverClock()});
+  // A device that slept can stop this page's own clock; the server's is corrected at the next read. The larger age counts.
+  const ageOf=(at:Stamp)=>{const server=serverClock();return Math.max(performance.now()-at.mono,at.server!==null&&server!==null?server-at.server:0);};
   const refreshSequence=React.useRef(0);
-  const [geo,setGeo]=React.useState<Geo|null>(null), [busy,setBusy]=React.useState(false);
-  const [action,setAction]=React.useState<'in'|'out'|null>(null), [camera,setCamera]=React.useState(false), [photo,setPhoto]=React.useState<Blob|null>(null), [photoUrl,setPhotoUrl]=React.useState<string|null>(null);
+  const [busy,setBusy]=React.useState(false);
+  /** The message key of the last problem, or empty. Location and camera problems are shown in their own boxes. */
   const [error,setError]=React.useState(''), [success,setSuccess]=React.useState('');
-  const [cameraProblem,setCameraProblem]=React.useState(false);
-  const video=React.useRef<HTMLVideoElement>(null), stream=React.useRef<MediaStream|null>(null), epoch=React.useRef(0), photoDialog=React.useRef<HTMLDialogElement>(null);
-  const [enlarged,setEnlarged]=React.useState<string|null>(null);
+  const [enlarged,setEnlarged]=React.useState<string|null>(null),photoDialog=React.useRef<HTMLDialogElement>(null);
   const command=React.useRef<{body:FormData;requestId:string;direction:'in'|'out'}|null>(null);
   const inFlight=React.useRef(false);
   const [pending,setPending]=React.useState(false);
   const [initialLocationReady,setInitialLocationReady]=React.useState(false),autoStarted=React.useRef(false);
   React.useEffect(()=>{onBusyChange?.(busy||pending);},[busy,pending,onBusyChange]);
   React.useEffect(()=>{if(!pending)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[pending]);
-  const stop=React.useCallback(()=>{stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;},[]);
+
+  // ── Location ────────────────────────────────────────────────────────────────────────────────────────────────────
+  const [location,setLocation]=React.useState<LocationView>({state:'checking'});
+  /** `position` is what the page shows and sends with each read; a failed check clears it. `lastFix` outlives that
+   *  failure, for the clocking of the next minute only. */
+  const position=React.useRef<{geo:Geo;at:Stamp}|null>(null),lastFix=React.useRef<{geo:Geo;at:Stamp}|null>(null);
+  const checking=React.useRef(false),locationTurn=React.useRef(0);
+  function showPosition(value:Today|null){
+    const shown=position.current;if(!shown)return;
+    // The time of the check itself, fixed once the server's clock is known; later reads only refresh the name and rule.
+    shown.at.server??=base.current.server?base.current.server+shown.at.mono-base.current.mono:value?Date.parse(value.serverNow):null;
+    setLocation({state:'detected',...shown.geo,checkedAt:shown.at.server,place:value?.currentPlace??null,allowed:value?.locationValid??todayRef.current.locationValid});
+  }
+  function showLocationFailure(state:LocationFailure){position.current=null;setLocation({state});}
   const refresh=React.useCallback(async(nextGeo?:Geo|null)=>{
     const sequence=++refreshSequence.current;
-    const point=nextGeo===undefined?geo:nextGeo;
+    const point=nextGeo===undefined?position.current?.geo??null:nextGeo;
     const query=new URLSearchParams(point?{lat:String(point.lat),lng:String(point.lng),accuracy:String(point.accuracy)}:{});
     if(employmentId!==undefined)query.set('employmentId',employmentId);
     const params=query.size?'?'+query.toString():'';
@@ -88,57 +112,122 @@ function ClockFlow({initial,shiftName,employmentId,embedded=false,initialAction,
     const clock=await fetch('/api/time',{cache:'no-store'});if(!clock.ok)throw new Error('sync');
     const clockValue=await clock.json(),end=performance.now();
     if(sequence!==refreshSequence.current)return value;
-    base.current={server:Date.parse(clockValue.serverNow)+(end-clockStart)/2,mono:end};setNow(base.current.server);setToday(value);setSynced(true);return value;
-  },[geo,employmentId]);
+    base.current={server:Date.parse(clockValue.serverNow)+(end-clockStart)/2,mono:end};setNow(base.current.server);setToday(value);setSynced(true);
+    // The page is reading again, so an earlier "could not be synchronized" is over.
+    setError(current=>current==='syncFailed'?'':current);
+    if(point&&!checking.current&&point===position.current?.geo)showPositionRef.current(value);
+    return value;
+  },[employmentId]);
   const refreshRef=React.useRef(refresh);refreshRef.current=refresh;
+  const showPositionRef=React.useRef(showPosition);showPositionRef.current=showPosition;
   const todayRef=React.useRef(today);todayRef.current=today;
+  const readProblem=(error:unknown)=>(error as Error).message==='authentication'?'authentication':'syncFailed';
+  /** Reads the position and shows the result. Runs when the page opens, on Check again, and when the browser reports
+   *  that location was allowed. A newer check, or the page closing, makes this one's result count for nothing. */
+  async function checkLocation(timeout=12000){
+    const turn=++locationTurn.current;checking.current=true;setLocation({state:'checking'});
+    let point:Geo|null=null,failure:LocationFailure='unavailable';
+    try{point=await locate(timeout);}catch(error){failure=LOCATION_FAILURES[(error as Error).message]??'unavailable';}
+    if(turn!==locationTurn.current)return;
+    checking.current=false;
+    if(point)position.current=lastFix.current={geo:point,at:stamp()};else showLocationFailure(failure);
+    try{const value=await refreshRef.current(point);if(point&&turn===locationTurn.current)showPosition(value);}
+    catch(error){if(turn!==locationTurn.current)return;if(point)showPosition(null);setError(readProblem(error));}
+  }
+  const checkLocationRef=React.useRef(checkLocation);checkLocationRef.current=checkLocation;
   React.useEffect(()=>{
     let live=true;
-    locate(embedded&&!todayRef.current.geofencingRequired?2000:12000).then(point=>{if(live){setGeo(point);return refreshRef.current(point);}}).catch(error=>{if(!live)return;if(todayRef.current.geofencingRequired || error.message==='authentication')setError(t(['locationDenied','locationUnavailable','locationTimeout','locationUnsupported','authentication'].includes(error.message)?error.message:'syncFailed'));else{setGeo(null);void refreshRef.current(null).catch(()=>setError(t('syncFailed')));}}).finally(()=>{if(live)setInitialLocationReady(true);});
-    const sync=()=>{setSynced(false);refreshRef.current().catch(error=>setError(t(error.message==='authentication'?'authentication':'syncFailed')));};sync();
+    void checkLocationRef.current(embedded&&!todayRef.current.geofencingRequired?2000:12000).finally(()=>{if(live)setInitialLocationReady(true);});
+    const sync=()=>{setSynced(false);refreshRef.current().catch(error=>{if(live)setError(readProblem(error));});};sync();
     const focus=()=>{if(document.visibilityState==='visible')sync();};
-    const hide=()=>{epoch.current++;if(stream.current)setAction(null);stop();setCamera(false);};
     const tick=setInterval(()=>{if(base.current.server)setNow(base.current.server+performance.now()-base.current.mono);},1000);
     const poll=setInterval(sync,60000);
-    window.addEventListener('focus',sync);window.addEventListener('online',sync);document.addEventListener('visibilitychange',focus);window.addEventListener('pagehide',hide);
-    return()=>{live=false;epoch.current++;stop();clearInterval(tick);clearInterval(poll);window.removeEventListener('focus',sync);window.removeEventListener('online',sync);document.removeEventListener('visibilitychange',focus);window.removeEventListener('pagehide',hide);};
-  },[stop,t,employmentId,embedded]);
-  React.useEffect(()=>{if(camera&&video.current&&stream.current){video.current.srcObject=stream.current;void video.current.play().catch(()=>{stop();setCamera(false);setCameraProblem(true);setError(t('cameraFailed'));});}},[camera,t,stop]);
-  React.useEffect(()=>{if(!photo){setPhotoUrl(null);return;}const url=URL.createObjectURL(photo);setPhotoUrl(url);return()=>URL.revokeObjectURL(url);},[photo]);
-  async function openCamera(direction:'in'|'out') {
+    window.addEventListener('focus',sync);window.addEventListener('online',sync);document.addEventListener('visibilitychange',focus);
+    return()=>{live=false;locationTurn.current++;checking.current=false;clearInterval(tick);clearInterval(poll);window.removeEventListener('focus',sync);window.removeEventListener('online',sync);document.removeEventListener('visibilitychange',focus);};
+  },[employmentId,embedded]);
+  React.useEffect(()=>{
+    let live=true,permission:PermissionStatus|null=null;
+    const changed=()=>{if(permission?.state==='granted'&&!checking.current&&!inFlight.current&&!command.current)void checkLocationRef.current();};
+    void (async()=>{
+      try{const found=await navigator.permissions?.query({name:'geolocation'});if(!live||!found)return;permission=found;found.addEventListener('change',changed);}
+      catch{/* This browser cannot report the change; Check again still works. */}
+    })();
+    return()=>{live=false;permission?.removeEventListener('change',changed);};
+  },[]);
+
+  // ── Camera ──────────────────────────────────────────────────────────────────────────────────────────────────────
+  const setting=today.attendancePhotoSetting,showPhotoCard=setting!=='not_required';
+  const [wanted,setWanted]=React.useState(false),[visible,setVisible]=React.useState(true);
+  const cameraOn=setting==='required'||setting==='optional'&&wanted;
+  const [camera,setCamera]=React.useState<CameraView>({state:'off'}),cameraRef=React.useRef(camera);cameraRef.current=camera;
+  const [photo,setPhoto]=React.useState<Blob|null>(null),[photoUrl,setPhotoUrl]=React.useState<string|null>(null),photoAt=React.useRef<Stamp|null>(null);
+  const video=React.useRef<HTMLVideoElement>(null), stream=React.useRef<MediaStream|null>(null), epoch=React.useRef(0);
+  const stop=React.useCallback(()=>{stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;},[]);
+  /** Every way out of the camera. The new epoch makes a permission answer or a frame that arrives late count for nothing. */
+  const closeCamera=React.useCallback((next:CameraView)=>{epoch.current++;stop();setPhoto(null);photoAt.current=null;setCamera(next);},[stop]);
+  const pauseCamera=React.useCallback((why:CameraPause)=>closeCamera({state:'paused',why}),[closeCamera]);
+  const cameraProblem=React.useCallback((why:CameraProblem)=>closeCamera({state:'problem',why}),[closeCamera]);
+  const startCamera=React.useCallback(async()=>{
     if(command.current || inFlight.current)return;
-    if(!window.isSecureContext){setAction(direction);setCameraProblem(true);setError(t('cameraContext'));return;}
-    if(!navigator.mediaDevices?.getUserMedia){setAction(direction);setCameraProblem(true);setError(t('cameraUnavailable'));return;}
-    const version=++epoch.current;setCameraProblem(false);setError('');setSuccess('');setBusy(true);setAction(direction);setPhoto(null);command.current=null;
-    try {const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});if(version!==epoch.current){next.getTracks().forEach(track=>track.stop());return;}stream.current=next;setCamera(true);}catch(error){if(version!==epoch.current)return;setCameraProblem(true);const name=(error as DOMException).name;setError(t(name==='NotAllowedError'?'cameraDenied':name==='NotReadableError'?'cameraBusy':'cameraUnavailable'));}finally{if(version===epoch.current)setBusy(false);}
-  }
-  function cancel(){if(command.current || inFlight.current)return;epoch.current++;setBusy(false);stop();setCamera(false);setPhoto(null);setAction(null);command.current=null;setCameraProblem(false);setError('');}
-  function skipPhoto(){
-    if(!action||command.current||inFlight.current)return;
-    // Invalidate an unresolved permission prompt; a late stream is stopped by openCamera.
-    epoch.current++;stop();setCamera(false);setPhoto(null);setCameraProblem(false);
-    void confirm(action);
+    closeCamera({state:'starting'});
+    if(cameraBlockedByDocument()){if(embedded||!reloadForCamera())cameraProblem('blocked');return;}
+    forgetCameraReload();
+    if(!window.isSecureContext){cameraProblem('cameraContext');return;}
+    if(!navigator.mediaDevices?.getUserMedia){cameraProblem('cameraUnavailable');return;}
+    const version=epoch.current;
+    try {const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});if(version!==epoch.current){next.getTracks().forEach(track=>track.stop());return;}stream.current=next;setCamera({state:'live'});}
+    catch(error){if(version!==epoch.current)return;const name=(error as DOMException).name;cameraProblem(name==='NotAllowedError'?'cameraDenied':name==='NotReadableError'?'cameraBusy':'cameraUnavailable');}
+  },[closeCamera,cameraProblem,embedded]);
+  React.useEffect(()=>{setWanted(readCameraPreference(initial.clockContext));},[initial.clockContext]);
+  // The switch and the company's setting decide; this opens the camera for On and closes it for Off or Not Required.
+  React.useEffect(()=>{
+    if(busy||pending)return;
+    if(!cameraOn){if(camera.state!=='off')closeCamera({state:'off'});}
+    else if(camera.state==='off'&&visible&&document.visibilityState!=='hidden')void startCamera();
+  },[busy,pending,cameraOn,camera.state,visible,startCamera,closeCamera]);
+  React.useEffect(()=>{
+    const hide=()=>{if(stream.current||cameraRef.current.state==='starting')pauseCamera('hidden');};
+    const seen=()=>{const hidden=document.visibilityState==='hidden';setVisible(!hidden);if(hidden)hide();};
+    seen();document.addEventListener('visibilitychange',seen);window.addEventListener('pagehide',hide);
+    return()=>{document.removeEventListener('visibilitychange',seen);window.removeEventListener('pagehide',hide);epoch.current++;stop();};
+  },[pauseCamera,stop]);
+  React.useEffect(()=>{if(camera.state==='live'&&video.current&&stream.current){video.current.srcObject=stream.current;const version=epoch.current;void video.current.play().catch(()=>{if(version===epoch.current)cameraProblem('cameraFailed');});}},[camera.state,cameraProblem]);
+  const ageRef=React.useRef(ageOf);ageRef.current=ageOf;
+  React.useEffect(()=>{
+    if(camera.state!=='live'&&camera.state!=='ready')return;
+    const since=camera.state==='ready'&&photoAt.current||{mono:performance.now(),server:null};
+    const timer=setInterval(()=>{if(!inFlight.current&&!command.current&&ageRef.current(since)>PHOTO_LIFETIME_MS)pauseCamera(camera.state==='live'?'idle':'stale');},1000);
+    return()=>clearInterval(timer);
+  },[camera,pauseCamera]);
+  React.useEffect(()=>{if(!photo){setPhotoUrl(null);return;}const url=URL.createObjectURL(photo);setPhotoUrl(url);return()=>URL.revokeObjectURL(url);},[photo]);
+  function switchCamera(on:boolean){
+    if(command.current || inFlight.current)return;
+    saveCameraPreference(initial.clockContext,on);setWanted(on);
+    // Switching off on Home leaves the choice to the buttons: a switch must never send a clocking by itself.
+    if(!on){autoStarted.current=true;closeCamera({state:'off'});}
   }
   function capture(){
-    const source=video.current;if(!source?.videoWidth||!source.videoHeight){setCameraProblem(true);setError(t('cameraFailed'));return;}
+    // No stream means a frame is already being saved from an earlier press.
+    if(!stream.current)return;
+    const source=video.current;if(!source?.videoWidth||!source.videoHeight){cameraProblem('cameraFailed');return;}
     const canvas=document.createElement('canvas'),scale=Math.min(1,640/source.videoWidth);canvas.width=Math.round(source.videoWidth*scale);canvas.height=Math.round(source.videoHeight*scale);
     canvas.getContext('2d')?.drawImage(source,0,0,canvas.width,canvas.height);
-    stop();setCamera(false);
-    const version=epoch.current;
-    canvas.toBlob(blob=>{if(version!==epoch.current)return;if(!blob){setCameraProblem(true);setError(t('cameraFailed'));return;}setPhoto(blob);stop();setCamera(false);},'image/jpeg',.8);
+    stop();
+    const version=epoch.current,taken=stamp();
+    canvas.toBlob(blob=>{if(version!==epoch.current)return;if(!blob){cameraProblem('cameraFailed');return;}photoAt.current=taken;setPhoto(blob);setCamera({state:'ready'});},'image/jpeg',.8);
   }
-  /** r430 — takes the direction explicitly rather than reading `action` state, so the not_required
-   *  direct-submit path (setAction + confirm in the same tick) never races a stale closure. The photo
-   *  FormData field is set only when one exists — required/optional-with-photo send it, optional-skip and
-   *  not_required never do; the SERVER decides whether that is fatal (AttendancePhotoRequiredError), never
-   *  this component. */
+  const photoFresh=()=>!!photo&&!!photoAt.current&&ageOf(photoAt.current)<=PHOTO_LIFETIME_MS;
+
+  // ── Clocking ────────────────────────────────────────────────────────────────────────────────────────────────────
+  /** The photo FormData field is set only when one exists; the SERVER decides whether that is fatal
+   *  (AttendancePhotoRequiredError), never this component. A retained uncertain command is sent again unchanged. */
   async function confirm(direction:'in'|'out'){
     if(inFlight.current)return;
     // Tell an embedding dialog synchronously, before any async command work. It must not close
     // between a command starting and React delivering the busy-state effect.
     onBusyChange?.(true);
     const recovering=command.current!=null;
-    inFlight.current=true;setBusy(true);setAction(direction);setError('');stop();
+    inFlight.current=true;setBusy(true);setError('');stop();
     try {
       let receipt: {recordedAt:string;direction:'in'|'out'} | undefined;
       // A transport failure may follow a committed clocking. Check its own receipt before retrying.
@@ -154,15 +243,28 @@ function ClockFlow({initial,shiftName,employmentId,embedded=false,initialAction,
         if(!command.current){
           // Read current policy first. Optional location has a bounded best-effort read and can be
           // explicitly absent; a retained uncertain command never enters this branch or changes bytes.
-          let value=await refresh(null),point:Geo|null=null,locationStatus:LocationCaptureStatus='recorded';
+          let value=await refresh(),point:Geo|null=null,locationStatus:LocationCaptureStatus='recorded';
           // Home offers a single next action. A stale card must not repeat a clock-in/out that
           // another accepted record has already completed. Receipt recovery above remains first.
           if(embedded&&((direction==='in'&&value.clockedIn)||(direction==='out'&&!value.clockedIn)))throw new Error('conflict');
-          try{point=await locate(value.geofencingRequired?12000:2000);}catch(error){if(value.geofencingRequired)throw error;locationStatus=({locationDenied:'denied',locationTimeout:'timeout',locationUnsupported:'unsupported'} as const)[(error as Error).message as 'locationDenied']??'unavailable';}
-          setGeo(point);
+          // The read above has corrected the clock, so a photo from before the device slept is seen as old here.
+          if(cameraOn&&!photoFresh())throw new Error('photoStale');
+          let fresh=false;
+          try{point=await locate(value.geofencingRequired?12000:2000);fresh=true;}
+          catch(error){
+            if(value.geofencingRequired)throw error;
+            const failure=LOCATION_FAILURES[(error as Error).message]??'unavailable',recent=lastFix.current;
+            // Geofencing off: the second read is often just slow, so a position from the last minute is used. Not after
+            // a refusal: an employee who has just switched location off is recorded as having done so.
+            if(failure!=='denied'&&recent&&ageOf(recent.at)<=RECENT_POSITION_MS)point=recent.geo;
+            else{locationStatus=failure;if(!checking.current)showLocationFailure(failure);}
+          }
+          if(point&&fresh){locationTurn.current++;checking.current=false;position.current=lastFix.current={geo:point,at:stamp()};}
           if(point)value=await refresh(point);
+          if(point&&fresh)showPosition(value);
           if(!value.locationValid)throw new Error('outsideGeofence');
           if(!value.clockContext)throw new Error('sync');
+          if(cameraOn&&!photoFresh())throw new Error('photoStale');
           const requestId=newRequestId(),body=new FormData();
           body.set('clockContext',value.clockContext);body.set('locationStatus',locationStatus);
           if(employmentId!==undefined)body.set('employmentId',employmentId);
@@ -188,34 +290,32 @@ function ClockFlow({initial,shiftName,employmentId,embedded=false,initialAction,
       if(!receipt?.recordedAt || !['in','out'].includes(receipt.direction))throw new Error('unconfirmed');
       const recorded=new Intl.DateTimeFormat(locale,{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(receipt.recordedAt));
       setSuccess(t(receipt.direction==='in'?'savedIn':'savedOut',{time:recorded}));
-      setPhoto(null);setAction(null);command.current=null;setPending(false);
-      await refresh().catch(()=>{setSynced(false);setError(t('syncFailed'));});
+      if(cameraRef.current.state!=='off')pauseCamera('saved');
+      command.current=null;setPending(false);
+      await refresh().catch(()=>{setSynced(false);setError('syncFailed');});
       onSaved?.({recordedAt:receipt.recordedAt,direction:receipt.direction});
     }catch(error){
       const code=(error as Error).message;
-      if(!command.current && today.attendancePhotoSetting==='not_required')setAction(null);
-      const known=['integrityRequired','outsideGeofence','photoInvalid','photoRequired','conflict','correctedDay','locationRequired','locationDenied','locationUnavailable','locationTimeout','locationUnsupported','authentication','accountChanged','origin','invalid','sync'];
-      setError(t(code==='sync'?'syncFailed':known.includes(code)?code:'retryFailed'));
+      // The photo card and the location box each say what to do about their own problem.
+      if(code==='photoStale'){pauseCamera('stale');return;}
+      if(LOCATION_FAILURES[code]){showLocationFailure(LOCATION_FAILURES[code]);return;}
+      const known=['integrityRequired','outsideGeofence','photoInvalid','photoRequired','conflict','correctedDay','locationRequired','authentication','accountChanged','origin','invalid','sync'];
+      setError(code==='sync'?'syncFailed':known.includes(code)?code:'retryFailed');
     }finally{inFlight.current=false;setBusy(false);}
   }
-  async function retryLocation(){setBusy(true);try{const point=await locate();setGeo(point);await refresh(point);setError('');}catch(error){const code=(error as Error).message;if(!todayRef.current.geofencingRequired&&['locationDenied','locationUnavailable','locationTimeout','locationUnsupported'].includes(code)){setGeo(null);try{await refresh(null);setError('');}catch{setError(t('syncFailed'));}}else setError(t(['locationDenied','locationUnavailable','locationTimeout','locationUnsupported','authentication'].includes(code)?code:'syncFailed'));}finally{setBusy(false);}}
-  /** r430 — Clock In / Clock Out entry point. BOTH buttons are always enabled (see `blocked`) and route to
-   *  one of three flows purely from the employee's own attendancePhotoSetting: required opens the camera
-   *  immediately; optional also opens the camera and keeps Skip Photo available;
-   *  not_required submits straight away with no camera UI at all. */
+  /** Clock In / Clock Out entry point. BOTH buttons are always offered (see `blocked`), in any order. */
   function startClock(direction:'in'|'out'){
     if(command.current || inFlight.current)return;
-    const setting=today.attendancePhotoSetting;
-    if(setting==='required'||setting==='optional'){void openCamera(direction);return;}
-    setError('');setSuccess('');setPhoto(null);command.current=null;
-    if(setting==='not_required'){void confirm(direction);return;}
-    setAction(direction);
+    if(cameraOn&&!photoFresh()){pauseCamera('stale');return;}
+    setError('');setSuccess('');
+    void confirm(direction);
   }
-  // r430 — deviceValid dropped from `blocked` entirely (there is no device to be valid or not); the GPS
-  // precondition (!today.locationValid) is unrelated to this ticket and stays. `today.clockedIn` no longer
-  // gates either button — both are always clickable, in any order (the reporter's own requirement).
-  const blocked=!!removing||busy||pending||camera||!!action||!synced||!today.locationValid;
+  // `today.clockedIn` never gates either button. With the camera on, a photo must be ready; with it off, or with no photo
+  // setting at all, nothing about the camera holds a clocking back. With geofencing on, a position must be on the page and
+  // allowed; without it, a missing position never holds a clocking back.
+  const blocked=!!removing||busy||pending||!synced||!today.locationValid||(today.geofencingRequired&&location.state!=='detected')||(cameraOn&&!(camera.state==='ready'&&photo));
   const startRef=React.useRef(startClock);startRef.current=startClock;
+  // Home opens this with the direction already chosen: it is sent at once with the camera off, or once the photo is ready.
   React.useEffect(()=>{
     if(!initialAction||!synced||!initialLocationReady||blocked||autoStarted.current)return;
     autoStarted.current=true;startRef.current(initialAction);
@@ -223,29 +323,27 @@ function ClockFlow({initial,shiftName,employmentId,embedded=false,initialAction,
   const time=now==null?'--:--:--':new Intl.DateTimeFormat(locale,{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);
   const worked=liveClockSeconds(today,now??Date.parse(today.serverNow));
   const currentIn=today.openSince;
-  const showPhotoCard=today.attendancePhotoSetting!=='not_required';
+  const clockActions=<>
+    <div className="grid grid-cols-2 gap-3"><button disabled={blocked} onClick={()=>startClock('in')} className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-[#12795A] px-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-[.35]"><LogIn className="shrink-0" size={20}/><span className="min-w-0 break-words">{t('clockIn')}</span></button><button disabled={blocked} onClick={()=>startClock('out')} className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-[#B3402A] px-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-[.35]"><LogOut className="shrink-0" size={20}/><span className="min-w-0 break-words">{t('clockOut')}</span></button></div>
+    <p role="status" className={`min-h-5 text-sm ${success?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}`}>{success||t(setting==='required'?'photoHelper':'serverTimeNote')}</p>
+  </>;
   return <>
     {!embedded&&<header><p className="text-xs text-muted-foreground">{t('breadcrumb')}</p><h1 className="text-2xl font-semibold">{t('webTitle')}</h1></header>}
     {pending&&<div className="flex flex-wrap items-center gap-3 rounded-lg border p-3"><p className="text-sm">{t('pendingCommand')}</p><Button aria-busy={busy} disabled={busy} onClick={()=>{if(command.current)void confirm(command.current.direction);}}>{t('checkSubmission')}</Button></div>}
-    {(error===t('authentication')||error===t('accountChanged'))&&<Link href="/login" target="_blank" rel="noopener noreferrer" className="text-sm underline">{t('signInAgain')}</Link>}
-    {error&&<p role="alert" className="rounded-lg border border-destructive p-3 text-sm text-destructive">{error}</p>}
+    {(error==='authentication'||error==='accountChanged')&&<Link href="/login" target="_blank" rel="noopener noreferrer" className="text-sm underline">{t('signInAgain')}</Link>}
+    {error&&<p role="alert" className="rounded-lg border border-destructive p-3 text-sm text-destructive">{t(error)}</p>}
+    <LocationBox view={location} geofencingRequired={today.geofencingRequired} disabled={busy||pending} onCheckAgain={()=>{setError('');void checkLocation();}}/>
     <div className={`grid gap-5 ${showPhotoCard?'md:grid-cols-2':''}`}>
-      <Card className="space-y-5 p-5"><p>{new Intl.DateTimeFormat(locale,{timeZone:'Asia/Kuala_Lumpur',weekday:'long',day:'2-digit',month:'long',year:'numeric'}).format(new Date(today.date+'T12:00:00+08:00'))}</p><div className="flex flex-wrap items-center justify-between gap-2"><span className={`rounded-full px-3 py-1 text-sm ${today.locationValid?'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200':'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200'}`}>{t(today.locationValid?(today.geofencingRequired?'withinLocation':today.locationAvailable?'locationRecordedNoGeofence':'locationUnavailableAllowed'):geo?'outsideLocation':'locationCheckNeeded')}</span><Button aria-busy={busy} className="min-h-11" onClick={retryLocation} disabled={busy}>{t('checkLocation')}</Button></div>
-        {/* r430 — the Switch link and its shiftOptions cycling are GONE: this is always the employee's
-            actually-assigned shift, read-only. */}
+      <Card className="space-y-5 p-5"><p>{new Intl.DateTimeFormat(locale,{timeZone:'Asia/Kuala_Lumpur',weekday:'long',day:'2-digit',month:'long',year:'numeric'}).format(new Date(today.date+'T12:00:00+08:00'))}</p>
         <div className="rounded-lg bg-muted/50 p-3"><div className="flex flex-wrap justify-between gap-2"><span className="font-medium">{t('currentShift')}</span><span className="text-sm">{today.clockedIn?'● '+(currentIn?t('clockedInAt',{time:new Intl.DateTimeFormat(locale,{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(currentIn))}):t('punchIn')):'○ '+t('statusNotClockedIn')}</span></div><p className="mt-1 text-sm">{(today.shift.code===initial.shift.code?shiftName:today.shift.code)??t('noShiftAssigned')} · {today.shift.start??'—'} → {today.shift.end??'—'}</p></div>
         <div className="text-center"><p className="text-xs font-semibold tracking-widest text-muted-foreground">{t('serverTimeLabel')}</p><p className="my-2 font-mono text-4xl tabular-nums sm:text-5xl">{time}</p><p className="text-sm">{t('elapsedToday',{time:formatMinutesToHM(Math.floor(worked/60))})}</p><p className="mt-1 text-xs text-muted-foreground">{t('elapsedHelp')}</p></div>
-        {/* r430 — both buttons are ALWAYS enabled (subject only to the technical `blocked` reasons above):
-            clocking out with no clock-in first, or clocking in again after a clock-out, are both allowed
-            and saved. There is no greyed-out button and no order to follow. */}
-        <div className="grid grid-cols-2 gap-3"><button disabled={blocked} onClick={()=>startClock('in')} className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-[#12795A] px-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-[.35]"><LogIn className="shrink-0" size={20}/><span className="min-w-0 break-words">{t('clockIn')}</span></button><button disabled={blocked} onClick={()=>startClock('out')} className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-[#B3402A] px-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-[.35]"><LogOut className="shrink-0" size={20}/><span className="min-w-0 break-words">{t('clockOut')}</span></button></div>
-        <p role="status" className={`text-sm ${success?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}`}>{success||t(today.attendancePhotoSetting==='required'?'photoHelper':'serverTimeNote')}</p>
+        {!showPhotoCard&&clockActions}
       </Card>
-      {showPhotoCard&&<Card className="flex flex-col gap-4 p-5"><h2 className="font-semibold">{t('photoHeading')}</h2><div className="relative flex min-h-72 flex-1 items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-border bg-muted/30">
-        {camera?<><video ref={video} autoPlay playsInline muted className="max-h-96 w-full object-contain"/><div className="pointer-events-none absolute h-3/4 w-1/2 rounded-[50%] border-2 border-white/80"/><span className="absolute left-3 top-3 rounded bg-black/60 px-2 py-1 text-xs text-white">{t('liveFront')}</span></>:photoUrl?<><img src={photoUrl} alt={t('photoReview')} className="max-h-96 w-full object-contain"/><p className="absolute bottom-0 w-full bg-black/70 p-2 text-center text-xs text-white">{today.date} · {time} · {t(today.locationValid?(today.geofencingRequired?'withinLocation':today.locationAvailable?'locationRecordedNoGeofence':'locationUnavailableAllowed'):geo?'outsideLocation':'locationCheckNeeded')}</p></>:action&&today.attendancePhotoSetting==='optional'?<div className="max-w-xs p-5 text-center"><Camera className="mx-auto mb-3 h-10 w-10 text-muted-foreground"/><p className="font-medium">{t('photoOptionalPrompt')}</p></div>:<div className="max-w-xs p-5 text-center"><Camera className="mx-auto mb-3 h-10 w-10 text-muted-foreground"/><p className="font-medium">{t('cameraOff')}</p><p className="mt-2 text-sm text-muted-foreground">{t('cameraHint')}</p></div>}
-      </div>{camera?<><p className="text-center text-sm">{t('faceGuide')} · {t(action==='in'?'clockIn':'clockOut')}</p><div className="grid grid-cols-2 gap-3"><Button className="min-h-11" onClick={cancel}>{t('cancelPhoto')}</Button><Button className="min-h-11" onClick={capture}>{t('takePhoto')}</Button>{today.attendancePhotoSetting==='optional'&&<Button aria-busy={pending} className="min-h-11 col-span-2" disabled={pending||inFlight.current} onClick={skipPhoto}>{t('skipPhoto')}</Button>}</div></>:photo?<div className="grid grid-cols-2 gap-3"><Button aria-busy={busy} className="min-h-11" disabled={busy||command.current!=null} onClick={()=>{if(action)void openCamera(action);}}>{t('retakePhoto')}</Button><Button aria-busy={busy} className={`min-h-11 whitespace-normal ${action==='in'?'bg-[#12795A] hover:bg-[#12795A]/90':'bg-[#B3402A] hover:bg-[#B3402A]/90'} text-white`} disabled={busy} onClick={()=>{if(action)void confirm(action);}}>{t(action==='in'?'confirmIn':'confirmOut')}</Button><Button aria-busy={busy} className="min-h-11" disabled={busy||command.current!=null} onClick={cancel}>{t('cancelPhoto')}</Button></div>:action&&today.attendancePhotoSetting==='optional'?<div className="grid grid-cols-3 gap-3"><Button aria-busy={pending} className="min-h-11" disabled={pending||inFlight.current} onClick={cancel}>{t('cancelPhoto')}</Button><Button aria-busy={busy || pending} className="min-h-11" disabled={busy||pending} onClick={()=>{if(action)void openCamera(action);}}>{t(cameraProblem?'retryCamera':'takePhoto')}</Button><Button aria-busy={pending} className="min-h-11 whitespace-normal" disabled={pending||inFlight.current} onClick={skipPhoto}>{t('skipPhoto')}</Button></div>:action&&today.attendancePhotoSetting==='required'?<div className="grid grid-cols-2 gap-3"><Button aria-busy={pending} disabled={pending||inFlight.current} onClick={cancel}>{t('cancelPhoto')}</Button><Button aria-busy={busy || pending} disabled={busy||pending} onClick={()=>{if(action)void openCamera(action);}}>{t(cameraProblem?'retryCamera':'takePhoto')}</Button></div>:null}</Card>}
+      {showPhotoCard&&<CameraCard required={setting==='required'} on={cameraOn} view={cameraOn&&camera.state==='off'?{state:'starting'}:camera} locked={busy||pending||!!removing} video={video} photoUrl={photoUrl}
+        webClockingHref={'/attendance/clock'+(employmentId!==undefined?'?'+new URLSearchParams({employmentId}):'')} onSwitch={switchCamera} onStart={()=>{void startCamera();}} onCapture={capture}>{clockActions}</CameraCard>}
     </div>
-    {!embedded&&<Card className="overflow-hidden"><div className="flex flex-wrap justify-between gap-2 border-b p-4"><h2 className="font-semibold">{t('todayLog')}</h2><Link className="text-sm text-primary" href={employmentId?'/attendance/my-records?'+new URLSearchParams({employmentId}):'/attendance/my-records'}>{t('viewOverview')}</Link></div>{!today.captures.length&&!today.legacy.length?<p className="p-5 text-sm text-muted-foreground">{t('noPunches')}</p>:<ul className="divide-y">{today.captures.map(c=><li key={c.id} className="grid grid-cols-[48px_1fr] gap-3 p-3 sm:grid-cols-[48px_1fr_1fr_1fr]"><button className="h-12 w-12 overflow-hidden rounded" disabled={!c.photoAvailable} aria-label={t(c.photoAvailable?'openPhoto':'photoUnavailable')} onClick={()=>{setEnlarged(c.id);photoDialog.current?.showModal();}}>{c.photoAvailable?<img src={'/api/attendance/photo/'+c.id+'?thumbnail=1'} alt="" className="h-12 w-12 object-cover"/>:<Camera aria-hidden className="m-auto"/>}</button><span className="self-center text-sm font-medium">{t(c.direction==='in'?'punchIn':'punchOut')} · {new Intl.DateTimeFormat(locale,{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(c.recordedAt))}</span><span className="col-start-2 text-sm text-muted-foreground sm:col-start-auto">{c.locationName&&<span className="block">{c.locationName}</span>}{c.lat!=null&&c.lng!=null?<a className="underline" target="_blank" rel="noopener noreferrer" href={osmPointHref(c.lat,c.lng)}>{fmtCoord(c.lat)}, {fmtCoord(c.lng)}{c.accuracyM!=null?` · ±${Math.round(c.accuracyM)} m`:''}</a>:t(`captureLocation.${c.locationStatus&&c.locationStatus!=='recorded'?c.locationStatus:'unknown'}`)}{c.geofencingRequired!=null&&<span className="block text-xs">{t(c.geofencingRequired?'geofenceEnforced':'geofencingNotRequired')}</span>}</span><span className="col-start-2 text-xs text-muted-foreground sm:col-start-auto">{t(c.photoAvailable?'photoSaved':'photoUnavailable')}{c.removalRequested?<span className="mt-2 block">{t('removalRequested')}</span>:c.punchId&&!c.removalBlocked&&<Button aria-busy={busy || pending} type="button" size="sm" variant="outline" className="mt-2 block" disabled={busy||pending||!!action} onClick={e=>{removalTrigger.current=e.currentTarget;removalSnapshot.current={baseline:today.removalBaseline,clockContext:today.clockContext};setRemoving(c);setRemovalReason('');setRemovalError('');removalCommand.current=null;}}>{t('remove')}</Button>}</span></li>)}{today.legacy.map((c,i)=><li key={'legacy'+i} className="flex flex-wrap gap-3 p-3 text-sm"><Camera aria-hidden size={18}/><span>{t(c.direction==='in'?'punchIn':'punchOut')} · {c.time}</span><span className="text-muted-foreground">{t('noHistoricalPhoto')}</span></li>)}</ul>}</Card>}
+    {!embedded&&<TodayLog today={today} employmentId={employmentId} removeDisabled={busy||pending} onOpenPhoto={id=>{setEnlarged(id);photoDialog.current?.showModal();}}
+      onRemove={(row,trigger)=>{removalTrigger.current=trigger;removalSnapshot.current={baseline:today.removalBaseline,clockContext:today.clockContext};setRemoving(row);setRemovalReason('');setRemovalError('');removalCommand.current=null;}}/>}
     <Dialog.Root open={!!removing} onOpenChange={open=>{if(!open&&!removalBusy&&!removalCommand.current)setRemoving(null);}}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/50"/><Dialog.Content onCloseAutoFocus={e=>{e.preventDefault();removalTrigger.current?.focus();}} onEscapeKeyDown={e=>{if(removalBusy||removalCommand.current)e.preventDefault();}} onInteractOutside={e=>{if(removalBusy||removalCommand.current)e.preventDefault();}} className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] overflow-y-auto w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-lg"><Dialog.Title className="font-semibold">{t('remove')}</Dialog.Title><Dialog.Description className="mt-2 text-sm text-muted-foreground">{t('removalHelp')}</Dialog.Description>{removing&&<p className="mt-3 text-sm">{removing.date} · {t(removing.direction==='in'?'punchIn':'punchOut')} · {new Intl.DateTimeFormat(locale,{timeZone:'Asia/Kuala_Lumpur',timeStyle:'medium'}).format(new Date(removing.recordedAt))}</p>}<form className="mt-4 space-y-3" onSubmit={e=>{e.preventDefault();void removeClock();}}><label className="block text-sm">{t('removalRemark')}<textarea className="mt-1 w-full rounded-md border border-input bg-background p-2" required maxLength={500} value={removalReason} disabled={removalBusy||!!removalCommand.current} onChange={e=>setRemovalReason(e.target.value)}/></label>{removalError&&<p role="alert" className="text-sm text-destructive">{removalError}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={removalBusy||!!removalCommand.current} onClick={()=>setRemoving(null)}>{t('cancelPhoto')}</Button><Button type="submit" disabled={removalBusy}>{t(removalCommand.current?'checkSubmission':'requestRemoval')}</Button></div></form></Dialog.Content></Dialog.Portal></Dialog.Root>
     <dialog ref={photoDialog} aria-label={t('photoHeading')} className="max-w-[90vw] rounded-xl bg-background p-4 text-foreground backdrop:bg-black/70"><Button className="min-h-11" onClick={()=>photoDialog.current?.close()}>{t('cancelPhoto')}</Button>{enlarged&&<img src={'/api/attendance/photo/'+enlarged} alt={t('photoHeading')} className="mt-3 max-h-[75vh] max-w-full"/>}</dialog>
   </>;
