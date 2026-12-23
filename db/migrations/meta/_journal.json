@@ -9192,6 +9192,13 @@
       "when": 1795495010590,
       "tag": "10590_replacement_credit_fixed_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 14010,
+      "version": "7",
+      "when": 1795495010610,
+      "tag": "10610_replacement_credit_conversion",
+      "breakpoints": true
     }
   ]
 }
