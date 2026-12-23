@@ -80,7 +80,7 @@ const TAB_CONTENT_COMPONENTS = [
   // follows the deletion, not a relaxation: every surviving approval component is still scanned below.
   'app/admin/leave-approval/template-manager.tsx',
   'app/admin/leave-approval/step-list-editor.tsx',
-  'app/admin/leave-approval/escalation-editor.tsx',
+  // d8f83691 — escalation-editor.tsx is DELETED with the Approval Escalation Settings it rendered.
   // f1b994e3 — the Leave Config Audit tab is retired into the CENTRAL Audit Trail, so the destination
   // this convention has to hold on moved with it. app/admin/leave/audit/page.tsx is now a redirect stub
   // (still covered by the glob above, and a stub can never grow a width cap); app/admin/audit/page.tsx

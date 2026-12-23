@@ -17229,10 +17229,11 @@
       "pageDescription": "Benarkan beberapa jenis cuti menggunakan satu peruntukan yang dikongsi — contohnya Cuti Khas: 10 hari setahun dikongsi oleh cuti ihsan dan cuti perkahwinan."
     },
     "leaveConfigApprovalChains": {
-      "pageDescription": "Bina satu aliran kelulusan sekali sahaja, tetapkan kepada siapa ia terpakai, dan lihat setiap peraturan yang menentukan siapa meluluskan.",
+      "pageDescription": "Siapa yang meluluskan permohonan cuti, mengikut urutan, dan siapa yang disalin.",
       "scopesTitle": "Peraturan dengan skop atau rangkaian kelulusannya sendiri",
-      "scopesHint": "Peraturan aktif ini sama ada menyempitkan kepada [[businessGroup.oneLower]], jabatan atau jawatan — yang tidak ditunjukkan oleh senarai penugasan di atas — atau membawa langkahnya sendiri dan bukan templat. Kedua-duanya menentukan siapa meluluskan sesuatu permohonan, jadi setiap satu disenaraikan di sini bersama rangkaian yang benar-benar terpakai.",
+      "scopesHint": "Peraturan aktif ini sama ada menyempitkan kepada [[businessGroup.oneLower]], jabatan atau jawatan, atau membawa langkahnya sendiri dan bukan templat. Kedua-duanya menentukan siapa meluluskan sesuatu permohonan, jadi setiap satu disenaraikan di sini bersama rangkaian yang benar-benar terpakai.",
       "scopesReadOnly": "Baca sahaja. Untuk menukar siapa yang meluluskan, tugaskan templat kepada [[legalEntity.otherLower]], jenis cuti dan pekerja yang berkenaan di bahagian di atas.",
+      "scopesReadOnlyConvert": "Baca sahaja. Untuk menukar siapa yang meluluskan, buka jenis cuti dan gunakan Siapa yang meluluskan.",
       "scopesEmpty": "Tiada peraturan kelulusan aktif yang menyempitkan mengikut [[businessGroup.oneLower]], jabatan atau jawatan, dan tiada satu pun membawa langkahnya sendiri.",
       "colScope": "Terpakai kepada",
       "scopeAllEmployees": "Semua orang dalam [[legalEntity.oneLower]]",
@@ -17240,15 +17241,15 @@
       "chainEmptyFallback": "Tiada langkah sendiri — permohonan ini kembali kepada aliran lalai seluruh organisasi.",
       "readoutTitle": "Siapa meluluskan jenis cuti ini",
       "readoutHint": "Aliran yang dicapai oleh permohonan bagi jenis cuti ini apabila tiada peraturan yang lebih khusus terpakai kepada pekerja itu. Baca sahaja — ubah pada Rantaian kelulusan.",
+      "readoutHintConvert": "Aliran yang dicapai oleh permohonan bagi jenis cuti ini apabila tiada peraturan yang lebih khusus terpakai kepada pekerja itu. Baca sahaja — untuk mengubahnya, tukar kepada peraturan keutamaan di bawah.",
       "sourceRule": "Ditetapkan oleh peraturan kelulusan",
       "sourceTemplate": "Aliran: {name}",
       "sourceTenantDefault": "Aliran lalai seluruh organisasi",
       "sourceFallback": "Rantaian terbina dalam — tiada peraturan dan tiada lalai organisasi",
-      "escalationOn": "Dinaikkan selepas {days, plural, other {# hari bekerja}} kepada {target}.",
-      "escalationOff": "Peningkatan dimatikan.",
       "otherRules": "{n, plural, other {# peraturan lain}} dalam [[legalEntity.oneLower]] ini boleh menghalakan jenis cuti ini secara berbeza, bergantung pada pekerja.",
       "candidateRules": "{n, plural, other {# peraturan}} dalam [[legalEntity.oneLower]] ini diskopkan kepada jenis cuti ini; rangkaian di atas ialah yang terpakai apabila tiada satu pun daripadanya sepadan.",
-      "readoutManageLink": "Ubah pada Rantaian kelulusan"
+      "readoutManageLink": "Ubah pada Rantaian kelulusan",
+      "readoutTemplatesLink": "Buka templat kelulusan"
     },
     "scheduleConfig": {
       "pageTitle": "Jadual",
@@ -19906,7 +19907,6 @@
     "moveUp": "Alih ke atas",
     "moveDown": "Alih ke bawah",
     "remove": "Buang",
-    "save": "Simpan rantaian",
     "rulesTitle": "Peraturan kelulusan",
     "addRule": "Tambah peraturan",
     "editRule": "Sunting",
@@ -19977,8 +19977,6 @@
     "unassign": "Buang",
     "unassignConfirm": "Buang penetapan ini? Jenis cuti akan kembali kepada rantaian lalai.",
     "rolesGatedNote": "Langkah diarahkan seperti berikut: Pengurus langsung pergi kepada penyelia langsung yang direkodkan bagi pekerja itu; Pengurus kepada Pengurus pergi satu tahap di atas penyelia itu; Ketua Jabatan / [[role.businessGroupHead]] pergi kepada ketua yang ditetapkan untuk unit itu dalam lajur Ketua (pelulus cuti) di bawah Tetapan → Label Sistem; HR dan Pengurus HR pergi kepada pentadbir HR; Payroll pergi kepada rakan payroll; Peranan Tersuai pergi kepada pentadbir HR. Sesuatu langkah dilangkau apabila tiada sesiapa memenuhi peranannya — tiada penyelia langsung direkodkan, atau tiada ketua ditetapkan untuk unit itu. Pentadbir HR juga boleh meluluskan mana-mana langkah supaya rantaian sentiasa selesai.",
-    "reason": "Sebab perubahan (pilihan)",
-    "reasonPlaceholder": "Mengapa ini diubah?",
     "workflowsTitle": "Aliran kerja kelulusan",
     "workflowsHint": "Setiap aliran kerja kelulusan yang dikonfigurasikan. Buka satu untuk melihat atau mengubah langkah dan syaratnya.",
     "addWorkflow": "Tambah aliran kerja",
@@ -20015,16 +20013,6 @@
     "saveConfirm": "Simpan perubahan",
     "workflowTypeDefaultBadge": "Lalai",
     "workflowTypeCustomBadge": "Tersuai",
-    "escalationTitle": "Tetapan Eskalasi Kelulusan",
-    "escalationHint": "Susuli permohonan cuti yang terlalu lama menunggu pelulus.",
-    "escalationEnable": "Aktifkan eskalasi kelulusan",
-    "escalateAfter": "Eskalasi selepas",
-    "workingDaysUnit": "hari bekerja",
-    "escalationLevel": "Eskalasi kepada",
-    "escalationNextLevel": "Peringkat kelulusan seterusnya (lalai)",
-    "escalationSpecificRole": "Peranan kelulusan tertentu",
-    "escalationRole": "Peranan kelulusan",
-    "escalationNotifyNote": "Makluman eskalasi dihantar ke loceng pemberitahuan.",
     "multiStepNote": "Templat dengan dua langkah atau lebih ialah kelulusan berbilang langkah; templat satu langkah bermakna seorang pelulus sahaja. Templat yang anda tetapkan yang menentukannya — tiada suis [[legalEntity.oneLower]] yang berasingan.",
     "assignmentTemplateTitle": "Templat Penetapan",
     "assignmentTemplateHint": "Tentukan [[legalEntity.otherLower]], jenis cuti dan pekerja yang terpakai bagi setiap aliran kelulusan.",
@@ -20038,7 +20026,6 @@
     "deselectAll": "Nyahpilih semua",
     "panelNoneMeansAll": "Tiada dipilih = terpakai kepada semua",
     "panelPickAtLeastOne": "Pilih sekurang-kurangnya satu",
-    "escalationSectionHint": "Susuli kelulusan yang tersekat. Ditetapkan bagi setiap [[legalEntity.oneLower]] — buka [[legalEntity.oneLower]] yang anda perlukan.",
     "levelN": "Tahap {n}",
     "badgeDynamic": "Dinamik",
     "badgeFixed": "Tetap",
@@ -20097,7 +20084,7 @@
   "leaveApprovalTemplates": {
     "list": {
       "title": "Templat kelulusan",
-      "help": "Setiap templat menetapkan siapa yang meluluskan permohonan cuti, mengikut urutan, dan siapa yang disalin. Tetapkan templat kepada jenis cuti dalam bahagian di bawah.",
+      "help": "Pilih jenis cuti yang menggunakan sesuatu templat pada jenis cuti itu sendiri, di bawah <link>Siapa yang meluluskan</link>.",
       "add": "Tambah templat",
       "name": "Nama",
       "levels": "Peringkat kelulusan",
@@ -20206,8 +20193,6 @@
     "view": {
       "unavailableEmployee": "Pekerja di luar [[legalEntity.otherLower]] anda"
     },
-    "movedToLeaveType": "Templat ditetapkan pada tab Siapa yang meluluskan bagi setiap jenis cuti. Eskalasi kekal di sini.",
-    "openLeaveTypes": "Buka Jenis cuti",
     "level": {
       "noLevels": "Belum ada tahap kelulusan. Tambah sekurang-kurangnya satu.",
       "modeLegend": "Mod kelulusan",

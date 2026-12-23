@@ -22,6 +22,7 @@
  "app/admin/leave-config/approval-chains/[id]/edit/page.tsx": "test/leave-approval-template-read-budget-d2736b4c.test.ts",
  "app/admin/leave-config/approval-chains/[id]/page.tsx": "test/leave-approval-template-read-budget-d2736b4c.test.ts",
  "app/admin/leave-config/approval-chains/new/page.tsx": "test/leave-approval-template-read-budget-d2736b4c.test.ts",
+ "app/admin/leave-config/approval-chains/page.tsx": "test/leave-approval-workflow-read-budget-d8f83691.test.ts",
  "app/admin/leave-config/types/approval-rules-actions.ts#convertLeaveApprovalAssignmentsAction": "test/leave-approval-rules-read-budget-d2736b4c.test.ts",
  "app/admin/leave-config/types/approval-rules-actions.ts#previewLeaveTypeApprovalAction": "test/leave-approval-rules-read-budget-d2736b4c.test.ts",
  "app/admin/leave-config/types/approval-rules-actions.ts#saveLeaveTypeApprovalRulesAction": "test/leave-approval-rules-read-budget-d2736b4c.test.ts",
