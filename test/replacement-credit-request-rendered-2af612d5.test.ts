@@ -25,6 +25,7 @@ import { requestRefOf } from '../lib/leave-credit-history';
 import { UI_THEME_COOKIE } from '../lib/ui-theme';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, setModule } from './harness';
 import { addDays, outsideApproverFixture, TODAY } from './helpers/outside-approver-fixture';
+import { moved, placesSeen, watchPlaces } from './helpers/holds-still';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 import { recordWorkedHours } from './helpers/replacement-credit-claims';
 
@@ -42,33 +43,10 @@ const SIZES = [
   ['tablet', { width: 820, height: 1180 }, 'classic'],
   ['phone', { width: 390, height: 844 }, 'monolith'],
 ] as const;
-type Seen = Record<string, string[]>;
 /** Everything that must stay where it is while tabs and filters are used. */
 const FRAME = 'h1, [data-testid="lch-employee"], [data-testid^="lch-tab-"], [data-testid="lch-filters-toggle"], [data-testid="lch-filter-form"] :is(label, button, a)';
 /** …and while a panel opens and closes, the rows too. */
 const WITH_ROWS = `${FRAME}, [data-testid="lch-row"], [data-testid="lch-card"], [data-testid="lch-footnote"]`;
-
-/** From now on, on every frame, where each part stands. A line is kept only when it differs from the frame before. */
-const record = (page: Page, parts: string) => page.evaluate((selector) => {
-  const w = window as unknown as { seen: Record<string, string[]>; stop: boolean };
-  w.seen = {};
-  w.stop = false;
-  const tick = () => {
-    if (w.stop) return;
-    [...document.querySelectorAll<HTMLElement>(selector)].forEach((el, i) => {
-      // A pressed button is drawn slightly smaller for a moment; its place is measured without that.
-      const r = el.getBoundingClientRect(), pressed = el.tagName === 'BUTTON';
-      if (r.width === 0 && r.height === 0) return;
-      const at = pressed ? [r.x + r.width / 2, r.y + r.height / 2, el.offsetWidth, el.offsetHeight] : [r.x, r.y, r.width, r.height];
-      const lines = (w.seen[`${i} ${el.dataset.testid ?? el.textContent?.trim().slice(0, 24)}`] ??= []), now = at.map(Math.round).join(' ');
-      if (lines.at(-1) !== now) lines.push(now);
-    });
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-}, parts);
-const recorded = (page: Page) => page.evaluate(() => { const w = window as unknown as { seen: Record<string, string[]>; stop: boolean }; w.stop = true; return w.seen; }) as Promise<Seen>;
-const moved = (seen: Seen) => Object.entries(seen).filter(([, lines]) => lines.length !== 1);
 
 it('lists, filters and explains every record at four widths and in both themes, and holds still', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
@@ -162,7 +140,7 @@ it('lists, filters and explains every record at four widths and in both themes, 
       await page.getByTestId('lch-filter-form').waitFor();
       await shot(page, 'phone-2-filters');
     } else expect(await page.getByTestId('lch-filters-toggle').isVisible()).toBe(false);
-    await record(page, FRAME);
+    await watchPlaces(page, FRAME);
     await page.getByTestId('lch-tab-approved').focus();
     await page.keyboard.press('Enter');
     await page.waitForURL((url) => url.searchParams.get('status') === 'approved');
@@ -176,7 +154,7 @@ it('lists, filters and explains every record at four widths and in both themes, 
     await page.keyboard.press('Enter');
     await page.waitForURL((url) => url.searchParams.get('day') === 'rest_day' && url.searchParams.get('size') === '50');
     await page.waitForTimeout(700);
-    const using = await recorded(page);
+    const using = await placesSeen(page);
     checks[label('tabs and filters')] = using;
     expect(Object.keys(using).length).toBeGreaterThanOrEqual(12);
     // On a phone the button gains the number of filters set, inside a fixed row above the list: the button alone may widen.
@@ -198,7 +176,7 @@ it('lists, filters and explains every record at four widths and in both themes, 
       await view.scrollIntoViewIfNeeded();
       await view.focus();
       await page.waitForTimeout(300);
-      await record(page, WITH_ROWS);
+      await watchPlaces(page, WITH_ROWS);
       await page.keyboard.press('Enter');
       const panel = page.getByRole('dialog');
       await panel.waitFor();
@@ -217,7 +195,7 @@ it('lists, filters and explains every record at four widths and in both themes, 
       await page.keyboard.press('Escape');
       await panel.waitFor({ state: 'detached' });
       await page.waitForTimeout(200);
-      const behind = await recorded(page);
+      const behind = await placesSeen(page);
       expect(Object.keys(behind).length).toBeGreaterThan(30);
       expect(moved(behind), label(`the page behind ${name} stays`)).toEqual([]);
       expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), label('the focus is back on View')).toBe(button);
