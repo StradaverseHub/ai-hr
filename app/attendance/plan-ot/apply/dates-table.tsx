@@ -34,6 +34,8 @@ const BLOCK_NOTE = {
 const AREAS = "[grid-template-areas:'tick_date_pill'_'tick_day_day'_'tick_shift_shift'_'tick_time_time'_'tick_note_note'] gap-y-1 @3xl:[grid-template-areas:'tick_date_shift_time_check'_'tick_day_shift_time_check'] @3xl:grid-rows-[auto_1fr] @3xl:gap-y-0 @5xl:[grid-template-areas:'tick_date_day_shift_time_check'] @5xl:grid-rows-none";
 const COLUMNS = 'grid-cols-[1.5rem_minmax(0,1fr)_7.5rem] @3xl:grid-cols-[1.5rem_8.5rem_minmax(0,1fr)_14.5rem_minmax(0,1.4fr)] @5xl:grid-cols-[1.5rem_8.5rem_9rem_minmax(0,1fr)_14.5rem_minmax(0,1.4fr)]';
 
+const TOUCH = 'max-sm:h-11 pointer-coarse:h-11';
+
 const never = () => () => {};
 /** False in the server's HTML and until the page runs. */
 const useHydrated = () => useSyncExternalStore(never, () => true, () => false);
@@ -86,15 +88,18 @@ function DateRow({ item }: { item: ApplyDateItem }) {
       data-check={state}
       className={`grid gap-x-3 border-t border-border px-3 py-2.5 text-xs first:border-t-0 ${COLUMNS} ${AREAS} ${selectable ? '' : 'bg-muted/30 text-muted-foreground'}`}
     >
+      {/* The whole height of the row ticks the date: a finger does not have to hit the box itself. */}
       <span role="cell" className="[grid-area:tick]">
-        <input
-          type="checkbox"
-          checked={ticked}
-          disabled={!selectable || oneDate}
-          onChange={() => toggle(item)}
-          aria-label={t('otRangeTickOf', { date })}
-          className="mt-0.5 size-4 cursor-pointer rounded border-border accent-primary disabled:cursor-default"
-        />
+        <label className={`block h-full ${selectable && !oneDate ? 'cursor-pointer' : ''}`}>
+          <input
+            type="checkbox"
+            checked={ticked}
+            disabled={!selectable || oneDate}
+            onChange={() => toggle(item)}
+            aria-label={t('otRangeTickOf', { date })}
+            className="mt-0.5 block size-4 cursor-pointer rounded border-border accent-primary disabled:cursor-default"
+          />
+        </label>
       </span>
       <span role="cell" className="whitespace-nowrap font-medium leading-5 tabular-nums [grid-area:date]">{`${weekday}, ${date}`}</span>
       {/* One line each, whatever the day is: a day that becomes another one keeps the height of its row. */}
@@ -106,21 +111,22 @@ function DateRow({ item }: { item: ApplyDateItem }) {
         <span className="block truncate">{shiftName ?? (shiftTimes ? '' : '—')}</span>
         <span className="block shrink-0 whitespace-nowrap">{shiftTimes}</span>
       </span>
+      {/* On a phone and under a finger every control is 44 px high (app/globals.css), so both lines are. */}
       <span role="cell" className="[grid-area:time]" data-date-time>
-        <span className="flex h-9 items-center gap-2">
+        <span className={`flex h-9 items-center gap-2 ${TOUCH}`}>
           {editing ? (
             <>
               <TimeInput
                 value={window.start}
                 aria-label={t('otRangeStartOf', { date })}
                 onChange={(e) => edit(row.date, { start: e.target.value, end: window.end })}
-                className={`${inputCls} h-9 w-[6.75rem] px-2 text-xs`}
+                className={`${inputCls} h-9 min-w-0 max-w-36 flex-1 px-2 text-xs`}
               />
               <TimeInput
                 value={window.end}
                 aria-label={t('otRangeEndOf', { date })}
                 onChange={(e) => edit(row.date, { start: window.start, end: e.target.value })}
-                className={`${inputCls} h-9 w-[6.75rem] px-2 text-xs`}
+                className={`${inputCls} h-9 min-w-0 max-w-36 flex-1 px-2 text-xs`}
                 problem={wrong ? t('otRangeTimesNeeded', { date }) : ''}
               />
             </>
@@ -128,7 +134,7 @@ function DateRow({ item }: { item: ApplyDateItem }) {
             <span className="text-sm font-medium tabular-nums">{ticked ? `${window.start || '--:--'} – ${window.end || '--:--'}` : '—'}</span>
           )}
         </span>
-        <span className="flex h-6 items-center gap-2 text-[11px] text-muted-foreground">
+        <span className={`flex h-6 items-center gap-2 text-[11px] text-muted-foreground ${TOUCH}`}>
           {ticked && (
             <>
               <span className="tabular-nums">{[minutes === null ? null : formatMinutesToHM(minutes), endsNextDay ? t('otRangeNextDay') : null].filter(Boolean).join(' · ')}</span>

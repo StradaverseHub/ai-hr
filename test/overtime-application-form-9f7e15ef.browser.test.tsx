@@ -3,8 +3,8 @@
  *
  * Ticking a date, opening and editing its times, a warning, another range and a refused Submit change words inside places that
  * are already there. Every field, every row and every cell is measured before and after each step, in all six languages, on a
- * phone, a tablet and a desktop; `moved` names what is somewhere else or has another size. The last cases take a reserved
- * height away and expect `moved` to say so, which proves the measurement can fail.
+ * phone, a tablet and three desktop widths; `moved` names what is somewhere else or has another size. The last cases take a
+ * reserved height away and expect `moved` to say so, which proves the measurement can fail.
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,8 +31,15 @@ import { FROM, OvertimeApplicationFormPage, createServer, rowOf, rowsOf, type Se
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof CATALOGUES;
 const LOCALES = Object.keys(CATALOGUES) as Locale[];
-/** The page column: the whole screen on a phone and a tablet, the room beside the 248 px sidebar on a desktop. */
-const SCREENS = { phone: { width: 375, column: 375, side: 16 }, tablet: { width: 768, column: 768, side: 24 }, desktop: { width: 1360, column: 1112, side: 32 } } as const;
+/** The page column: the whole screen on a phone and a tablet, the room beside the 248 px sidebar from 1024 px on. Each stands at
+ *  the narrow end of one of the form's layouts, where words have the least room. */
+const SCREENS = {
+  phone: { width: 375, column: 375, side: 16 },
+  tablet: { width: 768, column: 768, side: 24 },
+  laptop: { width: 1024, column: 776, side: 32 },
+  desktop: { width: 1280, column: 1032, side: 32 },
+  wide: { width: 1440, column: 1192, side: 32 },
+} as const;
 type Screen = keyof typeof SCREENS;
 const CASES = (Object.keys(SCREENS) as Screen[]).flatMap((size) => LOCALES.map((locale) => [size, locale] as const));
 

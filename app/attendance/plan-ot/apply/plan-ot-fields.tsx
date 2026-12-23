@@ -90,7 +90,11 @@ export function PlanOtFields({ dateField, dateToField }: {
         <Field label={t('otDurationLabel')}>
           <div>
             <span className="block h-7 text-lg font-semibold tabular-nums">{derivedMinutes == null ? '—' : fmtHours(derivedMinutes)}</span>
-            <span className="block min-h-8 text-[11px] leading-4 text-muted-foreground">{t(oneDate ? 'otComputedHoursHelp' : 'otRangePerDay')}</span>
+            {/* Both sentences hold the place, so the line below stays when one date becomes several, however long a language is. */}
+            <span className="grid min-h-8 text-[11px] leading-4 text-muted-foreground">
+              <span className={`[grid-area:1/1] ${oneDate ? '' : 'invisible'}`} aria-hidden={!oneDate}>{t('otComputedHoursHelp')}</span>
+              <span className={`[grid-area:1/1] ${oneDate ? 'invisible' : ''}`} aria-hidden={oneDate}>{t('otRangePerDay')}</span>
+            </span>
           </div>
         </Field>
         <Field label={t('otRangePeriod')}>
@@ -110,12 +114,12 @@ export function PlanOtFields({ dateField, dateToField }: {
           came from; the fields below never move when it changes.
           WARNS, DOES NOT BLOCK. A genuine month-end can legitimately cross the ceiling, and the approver is the
           right person to weigh that, not a form. */}
-      <div role="status" data-time-note className="h-28 overflow-y-auto text-[11px] leading-4 sm:h-20 lg:h-14">
+      <div role="status" data-time-note className="h-28 overflow-y-auto text-[11px] leading-4 sm:h-24 xl:h-14">
         {problem ? (
           <p className="font-medium text-destructive">{problem}</p>
         ) : over.length > 0 ? (
           <p className="rounded-md bg-amber-50 px-2 py-1 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-            <span className="block font-medium">{t('otCapHeading')}</span>
+            <span className="block font-medium">{t(oneDate ? 'otCapHeading' : 'otRangeCapHeading')}</span>
             {over.map(({ month, label, minutes, assessment }) => {
               const sum = assessment.projected ? exactOvertimeMinutesText(assessment.projected) : tr('unavailable');
               return (

@@ -53,10 +53,11 @@ export function ApplyDateScope({ date, dateTo = date, hrefBeforeDate, children }
   useEffect(() => {
     if (chosen === null) return;
     const key = `${chosen.from}|${chosen.to}`;
-    // The page has answered, or the visit ended somewhere else: the fields follow the page again.
+    // The page has answered, or the visit ended somewhere else: the fields follow the page again. Only the choice that was
+    // answered is dropped: a date changed just as the answer arrives is the newer one, and it stays.
     if (!navigating && (key === `${date}|${dateTo}` || asked.current === key)) {
       asked.current = null;
-      setChosen(null);
+      setChosen((now) => (now === chosen ? null : now));
       return;
     }
     if (!askable(chosen.from) || !askable(chosen.to) || rangeProblem(chosen) || asked.current === key) return;
