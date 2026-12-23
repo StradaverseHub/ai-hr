@@ -54,6 +54,7 @@ import { attendanceApplicationType, AttendanceWorkflowError } from '../lib/atten
 import { AttendanceLevelError } from '../lib/attendance-workflow-v3';
 import { AttendanceWorkflowSubmissionError } from '../lib/attendance-workflow-submission';
 import { claimCrossesMidnight } from '../lib/extended-hours';
+import { twoStepMinutes, type ConversionStep, type ConversionVersion } from '../lib/replacement-credit-conversion';
 import { plannedOvertimeMinutes } from '../lib/overtime-duration';
 import { isDatabaseError } from '../lib/db-error';
 import { HR_LOCAL_TZ, todayInKualaLumpur } from '../lib/hr-date';
@@ -380,6 +381,23 @@ export async function requestOwnOvertimePlanV2(ctx: SessionContext, employmentId
 
 // ── Replacement leave (Leave Credit) ───────────────────────────────────────────────────────────────────────
 
+/**
+ * cc6006e7 stage 2 · the company's rule as the phone shows it. An installed app knows one half-day and one full-day figure, so `tiers` is
+ * sent only while that is the whole truth: every version that can apply to a worked date up to today says the same two steps for
+ * every kind of day. Otherwise it is null and an installed app shows no rule. Its credit is the server's review either way.
+ */
+function creditRuleV2(versions: readonly ConversionVersion[], today: string): Pick<ReplacementLeaveOfferV2, 'tiers' | 'tables'> {
+  const usable = versions.filter((v) => v.startsOn === null || v.startsOn <= today);
+  const [first, ...others] = usable.map((v) => twoStepMinutes(v.tables));
+  const steps = (list: readonly ConversionStep[]) => list.map((s) => ({ fromMinutes: s.from, days: s.days }));
+  return {
+    tiers: first && others.every((o) => o?.halfDayMinutes === first.halfDayMinutes && o.fullDayMinutes === first.fullDayMinutes) ? first : null,
+    tables: usable
+      .map((v) => ({ startsOn: v.startsOn, rest_day: steps(v.tables.rest_day), off_day: steps(v.tables.off_day), holiday: steps(v.tables.holiday), workday: steps(v.tables.workday) }))
+      .sort((a, b) => (b.startsOn ?? '').localeCompare(a.startsOn ?? '')),
+  };
+}
+
 /** My Leave's own three reads: may this employee ask, which type a credit lands on, and the company's ladder. */
 export async function replacementLeaveOfferV2(ctx: SessionContext, employmentId: string | null, locale: string): Promise<ReplacementLeaveOfferV2> {
   const today = todayInKualaLumpur();
@@ -395,7 +413,7 @@ export async function replacementLeaveOfferV2(ctx: SessionContext, employmentId:
   return {
     ...base, allowed: true, reason: null, requiresFirstScheduleConsent: availability.requiresFirstScheduleConsent === true,
     leaveType: { id: type.id, name: type.name },
-    tiers: offer ? { halfDayMinutes: offer.tiers.extendedHalfDayMinutes, fullDayMinutes: offer.tiers.extendedFullDayMinutes } : null,
+    ...creditRuleV2(offer?.tiers.versions ?? [], today),
     ordinaryDayAllowed: offer?.ordinaryDayAllowed ?? false,
   };
 }

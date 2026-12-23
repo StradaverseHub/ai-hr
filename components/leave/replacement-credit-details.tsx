@@ -146,6 +146,7 @@ function RuleUsed({ rule }: { rule: ReplacementCreditRule | null }) {
   const duration = useDuration();
   if (!rule) return t('notRecorded');
   if (rule.kind === 'entered') return t('ruleEntered');
+  if (rule.kind === 'table' || rule.kind === 'tables') return <TableUsed rule={rule} />;
   const basis = (accrualBasis: string) => (accrualBasis === 'premium_equivalent' ? t('rulePremium') : t('ruleHours'));
   if (rule.kind === 'measured') return basis(rule.accrualBasis);
   const steps = t('ruleSteps', {
@@ -185,6 +186,49 @@ function RuleUsed({ rule }: { rule: ReplacementCreditRule | null }) {
           {note}
         </span>
       ))}
+    </>
+  );
+}
+
+/** cc6006e7 stage 2 · the conversion table a credit was read from: which day's table, since when it applies, the row that matched,
+ *  and what came off first. Work over several days shows it once per date. */
+function TableUsed({ rule }: { rule: Extract<ReplacementCreditRule, { kind: 'table' | 'tables' }> }) {
+  const t = useTranslations('admin.leaveCredit.details');
+  const duration = useDuration();
+  const tables = { workday: t('tableWorkday'), off_day: t('tableOffDay'), rest_day: t('tableRestDay'), holiday: t('tableHoliday') };
+  const table = (p: { dayType: keyof typeof tables; startsOn: string | null }) =>
+    p.startsOn ? t('ruleTableFrom', { table: tables[p.dayType], date: formatDmy(p.startsOn) }) : t('ruleTableFirst', { table: tables[p.dayType] });
+  const row = (p: { fromMinutes: number | null; days: number }) =>
+    p.fromMinutes === null ? t('ruleTableNothing') : t('ruleTableRow', { from: duration(p.fromMinutes), days: formatDays(p.days) });
+  const note = (text: string) => <span className="mt-1 block text-xs text-muted-foreground">{text}</span>;
+  const deductions = note(t('ruleTableDeductions', { break: rule.breakMinutes, grace: rule.graceMinutes }));
+  if (rule.kind === 'table')
+    return (
+      <>
+        {row(rule)}
+        {note(table(rule))}
+        {deductions}
+      </>
+    );
+  return (
+    <>
+      {t('ruleDated')}
+      <ul className="mt-1 space-y-1">
+        {rule.parts.map((p) => (
+          <li key={p.date + p.dayClass}>
+            {t('ruleDatedPart', {
+              date: formatDmy(p.date),
+              kind: p.dayClass === 'replacementHoliday' ? t('kindReplacementHoliday') : { workday: t('kindWorkday'), off_day: t('kindOffDay'), rest_day: t('kindRestDay'), holiday: t('kindHoliday') }[p.dayType],
+              hours: duration(p.countedMinutes),
+              days: formatDays(p.days),
+            })}
+            <span className="block text-xs text-muted-foreground">
+              {row(p)} · {table(p)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {deductions}
     </>
   );
 }

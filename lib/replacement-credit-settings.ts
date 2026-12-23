@@ -7,14 +7,13 @@
  *
  * NOT HERE, on purpose: `enabled` (Start and Stop are their own actions), `autoAccrueOnApproval` (its switch left the page;
  * a company that has it on keeps it) and who may ask (its own panel, its own save). A save of this page never sends them.
+ * Nor `accrualBasis`, which no calculation reads since stage 2 and whose stored value is kept. The conversion tables are saved
+ * with these settings and are held by lib/replacement-credit-conversion-draft.ts.
  */
 import { isRealMonthDay } from './replacement-credit-expiry';
 
 export type ReplacementCreditSettings = {
-  accrualBasis: 'hours_worked' | 'premium_equivalent';
   extendedHoursEnabled: boolean;
-  extendedHalfDayMinutes: number;
-  extendedFullDayMinutes: number;
   extendedBreakMinutes: number;
   extendedGraceMinutes: number;
   allowFirstScheduleEligible: boolean;
@@ -34,8 +33,7 @@ export type ReplacementCreditSettingName = keyof ReplacementCreditSettings;
 /** The page's four sections and what each holds (plan point 3). */
 export const REPLACEMENT_CREDIT_SECTIONS = {
   conversion: [
-    'accrualBasis', 'extendedHalfDayMinutes', 'extendedFullDayMinutes', 'extendedBreakMinutes', 'extendedGraceMinutes',
-    'extendedHoursEnabled', 'allowFirstScheduleEligible',
+    'extendedBreakMinutes', 'extendedGraceMinutes', 'extendedHoursEnabled', 'allowFirstScheduleEligible',
   ],
   expiry: ['expiryBasis', 'expiryUnit', 'expiryDays', 'expiryMonths', 'expiryFixedDay', 'expiryFixedMonth', 'onExpiry'],
   carryForward: ['carryForwardAtYearEnd'],
@@ -52,8 +50,6 @@ export const replacementCreditSectionOf = (name: ReplacementCreditSettingName): 
 
 /** Whole numbers with their limits, as `setToilPolicy` checks them. */
 export const REPLACEMENT_CREDIT_NUMBERS = {
-  extendedHalfDayMinutes: { min: 1, max: 1440 },
-  extendedFullDayMinutes: { min: 1, max: 1440 },
   extendedBreakMinutes: { min: 0, max: 1440 },
   extendedGraceMinutes: { min: 0, max: 1440 },
   expiryDays: { min: 1, max: 730 },
@@ -67,7 +63,6 @@ const isFixedDatePart = (name: ReplacementCreditSettingName): name is (typeof RE
   (REPLACEMENT_CREDIT_FIXED_DATE as readonly string[]).includes(name);
 
 const CHOICES = {
-  accrualBasis: ['hours_worked', 'premium_equivalent'],
   expiryBasis: ['approval_date', 'worked_date', 'applied_date'],
   expiryUnit: ['days', 'months', 'fixed_date'],
   onExpiry: ['convert_to_pay', 'lapse'],
@@ -100,9 +95,8 @@ export function sameReplacementCreditValue(name: ReplacementCreditSettingName, a
   return x !== null && x === numberOf(b);
 }
 
-/** 'range': not a whole number within its limits. 'order': a full day must need more time than half a day. 'choice': not
- *  offered. 'date': the month has no such day. */
-export type ReplacementCreditProblem = { field: ReplacementCreditSettingName; code: 'range' | 'order' | 'choice' | 'date' };
+/** 'range': not a whole number within its limits. 'choice': not offered. 'date': the month has no such day. */
+export type ReplacementCreditProblem = { field: ReplacementCreditSettingName; code: 'range' | 'choice' | 'date' };
 
 /** The draft as settings, or everything wrong with it, one problem per box, in the page's order. */
 export function readReplacementCreditDraft(
@@ -129,9 +123,6 @@ export function readReplacementCreditDraft(
     // Never read as "off": a switch missing from what was sent would turn a company's setting off.
     else problems.push({ field: name, code: 'choice' });
   }
-  const half = out.extendedHalfDayMinutes;
-  const full = out.extendedFullDayMinutes;
-  if (typeof half === 'number' && typeof full === 'number' && full <= half) problems.push({ field: 'extendedFullDayMinutes', code: 'order' });
   return problems.length ? { ok: false, problems } : { ok: true, settings: out as ReplacementCreditSettings };
 }
 

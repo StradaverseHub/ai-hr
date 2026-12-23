@@ -53,7 +53,7 @@ async function admissionError(e: unknown): Promise<string> {
 }
 
 export type AccrueToilResult =
-  | { ok: true; daysCredited: number; warning?: string; premiumEquivalentWarning?: string }
+  | { ok: true; daysCredited: number; warning?: string }
   // Phase-B #14: a First-Schedule election refused for want of per-election consent — the UI prompts for the
   // employee's agreement and retries with firstScheduleConsent:true.
   | { ok: false; needsConsent: true }
@@ -75,7 +75,6 @@ export async function accrueToilAction(input: {
       ok: true,
       daysCredited: r.daysCredited,
       warning: r.complianceWarning,
-      premiumEquivalentWarning: r.premiumEquivalentWarning,
     };
   } catch (e) {
     if (e instanceof ToilFirstScheduleConsentRequiredError) return { ok: false, needsConsent: true };

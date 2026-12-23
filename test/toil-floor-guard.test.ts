@@ -5,9 +5,9 @@
  *  1. Accrual is BLOCKED without an explicit per-election consent flag, even when the company toggle is ON
  *     (the toggle alone must not be a blanket default). > RM4,000 employees are unaffected.
  *  2. Convert-to-pay reconciles to the EXACT s.60(3)/s.60D(3) cash for the worked day-type (reusing the
- *     localization overtimePay math), NOT a generic daysCredited × ORP — so a premium_equivalent-banked
- *     rest day (2 banked days) still converts to exactly 1 day's ORP per s.60(3)(b).
- *  3. premium_equivalent banking for a First-Schedule employee surfaces a warning (the banked credit may
+ *     localization overtimePay math), NOT a generic daysCredited × ORP — so a full rest day converts to exactly
+ *     1 day's ORP per s.60(3)(b) whatever the conversion table credited for it.
+ *  3. (until cc6006e7) premium_equivalent banking for a First-Schedule employee surfaced a warning (the banked credit may
  *     not reproduce the exact statutory cash) without hard-blocking the consent-gated election.
  *
  * ADR-0077 slice 3: the whole-module gate is the per-tenant `toil` ENTITLEMENT ROW, not the TOIL_ENABLED
@@ -156,18 +156,19 @@ describe('TOIL OT-floor guard — safer First-Schedule default (consent)', () =>
 });
 
 describe('TOIL OT-floor guard — exact-quantum convert-to-pay (s.60(3))', () => {
-  it('a premium_equivalent-banked First-Schedule rest day converts to exactly 1 day ORP per s.60(3)(b), not 2× the banked days', async () => {
-    // premium_equivalent banks 2.0 days for a full rest day, but the statutory cash is 1 day's ORP.
+  it('a First-Schedule rest day banked under the premium basis converts to exactly 1 day ORP per s.60(3)(b)', async () => {
+    // cc6006e7 plan point 8: the basis multiplies nothing any more, so this banks 1 day (it was 2). The statutory cash was never
+    // read from the credit and is what it was: 1 day's ORP.
     const { a, employmentId } = await hireWithWorkedRestDay(3000);
     await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true, accrualBasis: 'premium_equivalent' }));
     const acc = await accrueToil(a, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
-    expect(acc.daysCredited).toBe(2); // 480/480 × 2.0 banked
-    expect(await replacementBalance(employmentId)).toBe(2);
+    expect(acc.daysCredited).toBe(1);
+    expect(await replacementBalance(employmentId)).toBe(1);
 
     // `runToilExpiry` is module-gated: entitledCtx, not adminCtx, is what carries this tenant's `toil` row.
     const r = await runToilExpiry(await entitledCtx(b), { today: await dayAfterExpiry(acc.accrualId) });
     expect(r.converted).toBe(1);
-    // Exact s.60(3)(b): a full normal-hours rest day = 1 day's ORP = 3000/26 = 115.38 — NOT 2 × 115.38.
+    // Exact s.60(3)(b): a full normal-hours rest day = 1 day's ORP = 3000/26 = 115.38.
     expect(r.convertedAmount).toBe(115.38);
 
     const payload = await latestEventPayload(b.tenantId, acc.accrualId, 'toil.converted');
@@ -175,50 +176,46 @@ describe('TOIL OT-floor guard — exact-quantum convert-to-pay (s.60(3))', () =>
     expect(payload?.valuationBasis).toBe('statutory_exact'); // reconciled to s.60(3)/s.60D(3), not generic ORP×days
   });
 
+  it('…and it is worked out from the full overtime, not from the shorter time the table was read at', async () => {
+    // Break and grace come off before the table is read (cc6006e7), and must not come off statutory pay.
+    const { a, employmentId } = await hireWithWorkedRestDay(3000);
+    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true, extendedBreakMinutes: 60, extendedGraceMinutes: 60 }));
+    const acc = await accrueToil(a, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
+    expect(acc.daysCredited, '480 less 120 is past half a day and short of a whole one').toBe(0.5);
+    const [credit] = await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.id, acc.accrualId));
+    expect(credit).toMatchObject({ otMinutes: 480, conversionMinutes: 360, conversionFromMinutes: 240 });
+    const r = await runToilExpiry(await entitledCtx(b), { today: await dayAfterExpiry(acc.accrualId) });
+    expect(r).toMatchObject({ converted: 1, convertedDays: 0.5, convertedAmount: 115.38 });
+  });
+
   it('a > RM4,000 employee still converts at the generic ORP × banked-days basis (path unchanged)', async () => {
     const { a, employmentId } = await hireWithWorkedRestDay(5000); // not First Schedule
     await setToilPolicy(a, policy(b.companyId, { accrualBasis: 'premium_equivalent', onExpiry: 'convert_to_pay' }));
     const acc = await accrueToil(a, { employmentId, workedDate: REST_DAY });
-    expect(acc.daysCredited).toBe(2); // 2.0 banked days
+    expect(acc.daysCredited).toBe(1); // cc6006e7: the table gives 1.00, whatever the basis (it was 2.0)
 
     const r = await runToilExpiry(await entitledCtx(b), { today: await dayAfterExpiry(acc.accrualId) });
     expect(r.converted).toBe(1);
-    // Generic basis: 2 banked days × (5000/26) = 2 × 192.31 = 384.62 (contractual, no statutory floor applies).
-    expect(r.convertedAmount).toBe(384.62);
+    // Generic basis: 1 banked day × (5000/26) = 192.31 (contractual, no statutory floor applies).
+    expect(r.convertedAmount).toBe(192.31);
 
     const payload = await latestEventPayload(b.tenantId, acc.accrualId, 'toil.converted');
     expect(payload?.valuationBasis).toBe('generic_orp');
   });
 });
 
-describe('TOIL OT-floor guard — premium_equivalent warning for First-Schedule', () => {
-  it('warns at accrual when premium_equivalent banking is used for a First-Schedule employee', async () => {
-    const { a, employmentId } = await hireWithWorkedRestDay(3000);
-    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true, accrualBasis: 'premium_equivalent' }));
-    const r = await accrueToil(a, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
-    expect(r.premiumEquivalentWarning).toMatch(/statutory/i);
-    const payload = await latestEventPayload(b.tenantId, r.accrualId, 'toil.accrued');
-    expect(payload?.premiumEquivalentWarning).toBe(true);
-  });
-
-  it('does not warn for the hours_worked basis (exact-quantum is reproducible)', async () => {
-    const { a, employmentId } = await hireWithWorkedRestDay(3000);
-    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true, accrualBasis: 'hours_worked' }));
-    const r = await accrueToil(a, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
-    expect(r.premiumEquivalentWarning).toBeUndefined();
-  });
-
-  it('warns at policy save when premium_equivalent + allowFirstScheduleEligible are both set', async () => {
-    const a = adminCtx(b);
-    const r = await setToilPolicy(a, policy(b.companyId, { accrualBasis: 'premium_equivalent', allowFirstScheduleEligible: true }));
-    expect(r.premiumEquivalentWarning).toMatch(/statutory/i);
-  });
-
-  it('no policy-save warning for hours_worked or when First-Schedule staff are not allowed', async () => {
-    const a = adminCtx(b);
-    const r1 = await setToilPolicy(a, policy(b.companyId, { accrualBasis: 'premium_equivalent', allowFirstScheduleEligible: false }));
-    expect(r1.premiumEquivalentWarning).toBeUndefined();
-    const r2 = await setToilPolicy(a, policy(b.companyId, { accrualBasis: 'hours_worked', allowFirstScheduleEligible: true }));
-    expect(r2.premiumEquivalentWarning).toBeUndefined();
+describe('TOIL OT-floor guard — the premium basis is evidence only (cc6006e7 plan point 8)', () => {
+  // It used to multiply the credit and to warn that the result may not match the statutory amount. Nothing is multiplied, so
+  // there is nothing to warn about; the basis is still recorded on the credit and its event.
+  it('banks the same credit on both bases, records the basis, and says nothing about a premium', async () => {
+    for (const accrualBasis of ['hours_worked', 'premium_equivalent'] as const) {
+      const { a, employmentId } = await hireWithWorkedRestDay(3000);
+      const saved = await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true, accrualBasis }));
+      const r = await accrueToil(a, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
+      expect(r.daysCredited, accrualBasis).toBe(1);
+      const payload = await latestEventPayload(b.tenantId, r.accrualId, 'toil.accrued');
+      expect(payload).toMatchObject({ accrualBasis, daysCredited: 1 });
+      for (const answer of [saved, r, payload]) expect(answer).not.toHaveProperty('premiumEquivalentWarning');
+    }
   });
 });

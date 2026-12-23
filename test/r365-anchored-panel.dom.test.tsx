@@ -30,6 +30,7 @@ import { AttendanceFigureCells } from '../components/attendance-figure-cells';
 import { attendanceClaimWindow } from '../lib/extended-hours';
 import { LeaveCreditRequestTable, type LeaveCreditDayFacts } from '../components/leave/leave-credit-request-table';
 import type { AttendanceExplanation } from '../core/attendance-explain';
+import { twoStepRules } from './helpers/credit-rules';
 
 const OT = { flat: 0, ot00: 0, ot10: 60, ot15: 0, ot20: 0, ot30: 0 };
 
@@ -150,7 +151,7 @@ describe('r365 · the attendance figure panel still behaves exactly as it did in
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 // B. THE NEW CALLER, AND THE SHEET IT USES INSTEAD BELOW `lg`.
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
-const TIERS = { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 };
+const TIERS = twoStepRules();
 const WORKING_DAY: LeaveCreditDayFacts = {
   kind: 'workday',
   shiftStart: '09:00:00',

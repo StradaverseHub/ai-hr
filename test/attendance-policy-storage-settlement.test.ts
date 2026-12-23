@@ -200,7 +200,8 @@ describe('immutable non-payable policy part storage',()=>{
   expect(claim.releasedAt).not.toBeNull();
  });
 
- it.each([{auto:true,extended:true,days:0.63},{auto:false,extended:true,days:null},{auto:true,extended:false,days:null}])(
+ // cc6006e7 plan point 8: the hour on the rest day was 60 / 480 = 0.13; it now reads the same table as the hour before midnight.
+ it.each([{auto:true,extended:true,days:1},{auto:false,extended:true,days:null},{auto:true,extended:false,days:null}])(
   'uses dated credit rules on actual v4 final approval with auto=$auto and ordinary switch=$extended',async({auto,extended,days})=>{
   await setModule(b.tenantId,'payroll','active');await setModule(b.tenantId,'toil','active');await setModule(b.tenantId,'typed_pay_components',null);
   await setSetting(b.tenantId,'payroll.individual_txn_pay_enabled',false);ctx=await entitledCtx(b);
@@ -225,8 +226,8 @@ describe('immutable non-payable policy part storage',()=>{
   const [raw]=await owner.db.select().from(s.attendance).where(eq(s.attendance.employmentId,f.employmentId));expect(raw.otMinutes).toBeNull();
   const credits=await owner.db.select().from(s.toilAccrual).where(eq(s.toilAccrual.employmentId,f.employmentId)).orderBy(asc(s.toilAccrual.id));
   if(days===null){expect(credits).toEqual([]);return;}
-  expect(credits).toHaveLength(1);expect(credits[0]).toMatchObject({source:'auto_approval',daysCredited:'0.63',dayType:null,workedDayKind:null,
-   datedCredit:{path:'roster',consumptionOrder:'earliestDateFirst',parts:[{dayClass:'normal',days:0.5},{dayClass:'rest',days:0.13}]}});
+  expect(credits).toHaveLength(1);expect(credits[0]).toMatchObject({source:'auto_approval',daysCredited:'1.00',conversionBasis:'dated',dayType:null,workedDayKind:null,
+   datedCredit:{path:'roster',consumptionOrder:'earliestDateFirst',parts:[{dayClass:'normal',rule:'extendedHours',days:0.5,fromMinutes:60},{dayClass:'rest',rule:'tableRestDay',days:0.5,fromMinutes:60}]}});
   await expect(decideAttendanceCorrection(reviewCtx,{correctionId:request.correctionId,decision:'approved',expectedStageIndex:0,expectedParticipantSlot:'0:0'})).rejects.toThrow('already approved');
   const read=await withTenant(ctx,tx=>readOvertimeCalculationTx(tx,ctx,p));if(!read?.calculation)throw Error('Expected canonical dated auto-credit source');
   const [claim]=await owner.db.select().from(s.overtimeSourceSettlement).where(eq(s.overtimeSourceSettlement.toilAccrualId,credits[0].id));
@@ -283,11 +284,11 @@ describe('immutable non-payable policy part storage',()=>{
    allowFirstScheduleEligible:false,autoAccrueOnApproval:false,carryForwardAtYearEnd:false,employeeRequestEnabled:true,
    extendedHoursEnabled:true,extendedHalfDayMinutes:60,extendedFullDayMinutes:120});
   const credit=await accrueToil(ctx,{employmentId:f.employmentId,workedDate:f.sourceDate});
-  expect(credit.daysCredited).toBe(0.63);
+  expect(credit.daysCredited).toBe(1);
   const [stored]=await owner.db.select().from(s.toilAccrual).where(eq(s.toilAccrual.id,credit.accrualId));
-  expect(stored).toMatchObject({dayType:null,workedDayKind:null,otMinutes:120,daysCredited:'0.63'});
+  expect(stored).toMatchObject({dayType:null,workedDayKind:null,otMinutes:120,daysCredited:'1.00',conversionBasis:'dated',conversionVersionId:null,conversionMinutes:null});
   expect(stored.datedCredit).toMatchObject({consumptionOrder:'earliestDateFirst',sourceMinutes:120,
-   parts:[{dayClass:'normal',days:0.5},{dayClass:'rest',days:0.13}]});
+   parts:[{dayClass:'normal',days:0.5},{dayClass:'rest',rule:'tableRestDay',days:0.5}]});
   await expect(accrueToil(ctx,{employmentId:f.employmentId,workedDate:f.sourceDate})).rejects.toThrow();
   let forgedCreditFailure:unknown;
   try{await withTenant(ctx,tx=>tx.update(s.toilAccrual).set({datedCredit:{...stored.datedCredit!,days:9}})
@@ -306,15 +307,31 @@ describe('immutable non-payable policy part storage',()=>{
   await decideLeave(ctx,{leaveRequestId:request.leaveRequestId,decision:'approved'});
   expect((await owner.db.select().from(s.toilAccrual).where(eq(s.toilAccrual.id,credit.accrualId)))[0].daysTaken).toBe('0.50');
   const register=await listEarnedLeaveCredits(ctx,{employmentId:f.employmentId,today:leaveDate});
-  expect(register.rows.find(row=>row.accrualId===credit.accrualId)).toMatchObject({used:0.5,available:0.13,
-   datedCredits:[{dayClass:'normal',earned:0.5,used:0.5,available:0},{dayClass:'rest',earned:0.13,used:0,available:0.13}]});
+  expect(register.rows.find(row=>row.accrualId===credit.accrualId)).toMatchObject({used:0.5,available:0.5,
+   datedCredits:[{dayClass:'normal',earned:0.5,used:0.5,available:0},{dayClass:'rest',earned:0.5,used:0,available:0.5}]});
 
   const expired=await runToilExpiry(ctx,{today:credit.expiresOn});
-  expect(expired).toMatchObject({converted:1,convertedDays:0.13,convertedAmount:25});
+  // Above the statutory salary limit an unused credit is paid by its days: 0.50 of 5,000 / 26 (it was 0.13, RM 25.00).
+  expect(expired).toMatchObject({converted:1,convertedDays:0.5,convertedAmount:96.15});
   const events=await owner.db.select().from(s.domainEvent).where(and(eq(s.domainEvent.aggregateId,credit.accrualId),eq(s.domainEvent.eventType,'toil.converted')));
   expect(events).toHaveLength(1);expect(events[0].payload).toMatchObject({valuationBasis:'dated_classes',creditConsumptionOrder:'earliestDateFirst',
-   datedValuation:[{dayClass:'normal',remainingDays:0,amount:0},{dayClass:'rest',remainingDays:0.13,amount:25}]});
+   datedValuation:[{dayClass:'normal',remainingDays:0,amount:0},{dayClass:'rest',remainingDays:0.5,amount:96.15}]});
   expect((await runToilExpiry(ctx,{today:credit.expiresOn})).processed).toBe(0);
+ });
+
+ // One credit settles the whole record, so a rest day short of its table beside a working day that earns would be neither
+ // credited nor paid. The election is refused and the source stays free for cash. The employee's own claim is as it was.
+ it('refuses a roster credit over midnight when the rest day falls short of its own table, and leaves all of it payable',async()=>{
+  await setModule(b.tenantId,'toil','active');ctx=await entitledCtx(b);
+  const f=await fixture('auto','12','actual',false,undefined,555,true,{mode:'none',step:null},120,'earliest',true);
+  const steps=[{from:60,days:0.5}];
+  await setToilPolicy(ctx,{companyId:b.companyId,enabled:true,accrualBasis:'hours_worked',expiryDays:90,onExpiry:'convert_to_pay',
+   allowFirstScheduleEligible:false,autoAccrueOnApproval:false,carryForwardAtYearEnd:false,employeeRequestEnabled:true,extendedHoursEnabled:true,
+   today:f.sourceDate,conversion:{startsOn:f.sourceDate,tables:{workday:steps,off_day:steps,rest_day:[{from:61,days:0.5}],holiday:steps}}});
+  await expect(accrueToil(ctx,{employmentId:f.employmentId,workedDate:f.sourceDate})).rejects.toThrow(/is a Rest Day\..*only from 61 minutes; this day counted 60\..*neither credited nor paid/);
+  expect(await owner.db.select().from(s.toilAccrual).where(eq(s.toilAccrual.employmentId,f.employmentId))).toEqual([]);
+  const source=await withTenant(ctx,tx=>readOvertimeCalculationTx(tx,ctx,{employmentId:f.employmentId,date:f.sourceDate}));
+  expect(await owner.db.select().from(s.overtimeSourceSettlement).where(eq(s.overtimeSourceSettlement.sourceId,source!.source.id))).toEqual([]);
  });
 
  // Explicit timeout: measured 23.7 s ('nearest') against the global 30 s in gate 42958137526.

@@ -50,6 +50,7 @@ import { LeaveCreditDayTypeMismatchError, submitLeaveCreditRequest, type LeaveCr
 import { decideReplacementLeaveRequest, ReplacementRequestDisabledError } from '../core/replacement-request';
 import { withTenant, type SessionContext } from '../db/client';
 import { lockLeaveDependenciesTx } from '../packs/leave/service';
+import { firstConversionTables } from '../lib/replacement-credit-conversion';
 
 let b: Base;
 let ctx: SessionContext;
@@ -231,8 +232,10 @@ describe('r406 · parity — a day worked earns the same credit whoever enters i
   });
 
   it('a company that MOVES its half-day threshold moves both paths together', async () => {
-    // Half a day now needs five hours: the rest day's four-hour window earns nothing on EITHER path.
-    await setToilPolicy(adminCtx(b), policy({ extendedHalfDayMinutes: 300 }));
+    // Half a day now needs five hours: the rest day's four-hour window earns nothing on EITHER path. cc6006e7 stage 2: the
+    // lengths change with the conversion tables, from a start date, here saved on the first day of the worked month.
+    const from = `${PERIOD}-01`;
+    await setToilPolicy(adminCtx(b), policy({ today: from, conversion: { startsOn: from, tables: firstConversionTables(300, 480) } }));
     const viaEmployee = await hire('Asks For It');
     const viaHr = await hire('HR Enters It');
     const rest = [ROWS[0]];

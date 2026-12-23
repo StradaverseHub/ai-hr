@@ -1,61 +1,29 @@
 /**
- * r336 cbfa8b0b · THE EXTENDED-HOURS ARITHMETIC, IN ONE PLACE THE SERVER AND THE BROWSER CAN BOTH READ.
+ * r336 cbfa8b0b · WHICH OF A DAY'S MINUTES COUNT, IN ONE PLACE THE SERVER AND THE BROWSER CAN BOTH READ.
  *
- * ── WHY IT MOVED HERE, AND WHAT DID NOT CHANGE ──────────────────────────────────────────────────────────
- * `extendedHoursCreditDays` is r334's, byte for byte, including its header's reasoning about why the grace
- * period is a subtraction rather than a cut-off. It was in core/toil.ts, which is server-only — it imports
- * db/client. Section B of the Leave Credit request has to show the employee the eligible minutes and the
- * credit as they type, so the same function has to run in the browser, and the only honest way to do that
- * is to move it somewhere neither side owns rather than write a second copy in the component.
+ * The form shows the employee the eligible minutes and the credit before they submit, so the same function has to run in the
+ * browser as on the server; a second copy in the component would agree only until one of them is edited, and then the screen
+ * promises a credit the approval refuses.
  *
- * A SECOND COPY IS THE FAILURE MODE THIS AVOIDS, and it is not hypothetical: the form's figure is the one
- * the employee checks before submitting, and the server's is the one that gets banked. Two implementations
- * of "240 minutes is half a day, rounded down, capped at one" agree until a company changes a threshold,
- * and then the screen promises a credit the approval refuses. core/toil.ts re-exports both names, so every
- * existing importer of `extendedHoursCreditDays` is unaffected.
+ * cc6006e7 stage 2 · WHAT THE MINUTES EARN IS NOT DECIDED HERE any more. r334's half-day and full-day tiers were
+ * `extendedHoursCreditDays` in this file; they are now the company's conversion tables, one per day type and with a start date, and
+ * lib/replacement-credit-conversion.ts `replacementCreditFor` is the one function that reads them. This file still owns the
+ * window: which of the claimed or clocked minutes reach that function.
  *
- * PURE. No imports, no clock, no database. That is what makes it safe on both sides of the boundary.
+ * PURE. No clock, no database. That is what makes it safe on both sides of the boundary.
  */
+import { replacementCreditFor, type ConversionDayType, type ReplacementCreditResult, type ReplacementCreditRules } from './replacement-credit-conversion';
 
-/** The four policy figures the arithmetic reads (r334's `toil_policy` block, minus the switch). */
-export type ExtendedHoursTiers = {
-  /** Counted minutes past shift end that earn 0.5 day. */
-  extendedHalfDayMinutes: number;
-  /** Counted minutes that earn 1.0 day, which is also the per-day cap. */
-  extendedFullDayMinutes: number;
-  /** Unpaid break taken AFTER shift end, deducted before the tiers are tested. */
-  extendedBreakMinutes: number;
-  /** The first N minutes past shift end do not count at all. */
-  extendedGraceMinutes: number;
-};
+/** What a window needs to become a credit: break, grace and the versions of the company's conversion tables. */
+export type ExtendedHoursTiers = ReplacementCreditRules;
 
 /**
- * r334 928f0454 · THE TIERS. Rounded DOWN, no partial credit, one day is the cap.
- *
- * `< half` earns nothing at all (not a pro-rata sliver); `>= half and < full` earns 0.5; `>= full` earns 1.0
- * and never more, however long the day ran. The break deduction and the grace period come off BEFORE the
- * thresholds are tested, in that order, because both describe minutes that were never extended work in the
- * first place — subtracting after the test would let a day qualify on minutes the policy says do not exist.
- *
- * THE GRACE PERIOD IS A SUBTRACTION, NOT A CUT-OFF, and that is a decision rather than a reading of the
- * obvious. "Grace period before counting" says the first N minutes do not count, so a 15-minute grace turns
- * 4h15m of extended work into 4h00m of counted work. The alternative reading — "under N minutes, count
- * nothing, at or over N count all of it" — is a threshold, and this policy ALREADY HAS two of those in the
- * half-day and full-day figures; a third would be redundant with them and unreachable in practice (any
- * grace small enough to be called a grace is far below a four-hour half-day threshold, so it could never
- * change an answer). Both defaults are 0, so a company that sets neither gets `counted === extended`.
- *
- * ⚠️ NOT COMPOSED WITH `accrualBasis`. See `extendedWorkdayCreditTx` in core/toil.ts for why the tiers and
- * `premium_equivalent` are two answers to the same question and only one of them may run.
+ * r334 928f0454 · THE GRACE PERIOD IS A SUBTRACTION, NOT A CUT-OFF, and that is a decision rather than a reading of the
+ * obvious. "Grace period before counting" says the first N minutes do not count, so a 15-minute grace turns 4h15m of extended
+ * work into 4h00m of counted work. The alternative reading, "under N minutes, count nothing, at or over N count all of it", is a
+ * threshold, and a conversion table already says where a credit starts. The break and the grace come off BEFORE the table is
+ * read, because both describe minutes that were never extended work in the first place.
  */
-export function extendedHoursCreditDays(
-  extendedMinutes: number,
-  policy: ExtendedHoursTiers,
-): { countedMinutes: number; days: number } {
-  const countedMinutes = Math.max(0, Math.round(extendedMinutes) - policy.extendedBreakMinutes - policy.extendedGraceMinutes);
-  const days = countedMinutes >= policy.extendedFullDayMinutes ? 1 : countedMinutes >= policy.extendedHalfDayMinutes ? 0.5 : 0;
-  return { countedMinutes, days };
-}
 
 /** Minutes from midnight for an `HH:MM` or `HH:MM:SS` string; NaN on anything else. */
 function timeToMinutes(t: string | null | undefined): number {
@@ -131,8 +99,8 @@ function timeToMinutes(t: string | null | undefined): number {
  * became 1440 minutes and, through the tier ladder, A FULL DAY OF CREDIT. Verified by execution before it
  * was changed. A zero-length window reads as zero, which is the conservative reading and the one the
  * paragraph above always claimed: an employee who means a 24-hour claim can type the next day's time.
- * THE TIER LADDER IS STILL THE WHOLE-DAY CAP. `extendedHoursCreditDays` above still rounds down and still
- * stops at 1.0 day, so a 23-hour window cannot become more than one day of credit however it is typed.
+ * A TABLE IS STILL THE WHOLE-DAY CAP. No step gives more than 1.00 day, so a 23-hour window cannot become more
+ * than one day of credit however it is typed.
  */
 export type ExtendedClaimAssessment = {
   /** Eligible minutes: the claimed window, floored at the scheduled shift end, rolled across midnight. */
@@ -248,32 +216,36 @@ export function eligibleExtendedMinutes(p: {
  * the employee asks for it or HR enters it". Five copies of a two-line rule agree until one of them is
  * edited; one function cannot disagree with itself.
  *
- * `ordinaryWorkingDay` IS THE ONE THING THE DAY TYPE DECIDES (`flooredByScheduledShiftEnd`): on an ordinary
- * working day the window is floored at the scheduled shift end, because the hours before it were already
- * rostered; on a rest day, off day or public holiday the whole entered window is the claim, so the shift end
- * and clock-out are DROPPED HERE rather than trusted to every caller to pass null. Callers pass the day's
+ * THE DAY TYPE DECIDES TWO THINGS. Which table is read (cc6006e7 stage 2), on the version of the WORKED date. And the floor
+ * (`flooredByScheduledShiftEnd`): on an ordinary working day the window is floored at the scheduled shift end, because the
+ * hours before it were already rostered; on a rest day, off day or public holiday the whole entered window is the claim, so
+ * the shift end and clock-out are DROPPED HERE rather than trusted to every caller to pass null. Callers pass the day's
  * facts as they have them and the rule decides what reaches `assessExtendedClaim`.
  *
- * Returns the counted minutes, the tier (0 / 0.5 / 1) and the clock-out warning the screen prints. A tier
- * of 0 is NOT refused here — this file is pure and server and browser both read it; each server caller
+ * Returns the counted minutes, the credit with the version and step it came from, and the clock-out warning the screen
+ * prints. A credit of 0 is NOT refused here — this file is pure and server and browser both read it; each server caller
  * refuses it with `ToilExtendedHoursBelowThresholdError`, the screen blocks its submit.
  */
 export function leaveCreditWindowCredit(p: {
-  ordinaryWorkingDay: boolean;
+  workedDate: string;
+  dayType: ConversionDayType;
   claimStart: string;
   claimEnd: string;
   shiftEnd: string | null;
   actualClockOut: string | null;
   tiers: ExtendedHoursTiers;
-}): { countedMinutes: number; days: number; exceedsClockOut: boolean } {
+}): ReplacementCreditResult & { exceedsClockOut: boolean } {
+  const ordinaryWorkingDay = p.dayType === 'workday';
   const assessed = assessExtendedClaim({
     claimStart: p.claimStart,
     claimEnd: p.claimEnd,
-    shiftEnd: p.ordinaryWorkingDay ? p.shiftEnd : null,
-    actualClockOut: p.ordinaryWorkingDay ? p.actualClockOut : null,
+    shiftEnd: ordinaryWorkingDay ? p.shiftEnd : null,
+    actualClockOut: ordinaryWorkingDay ? p.actualClockOut : null,
   });
-  const { countedMinutes, days } = extendedHoursCreditDays(assessed.minutes, p.tiers);
-  return { countedMinutes, days, exceedsClockOut: assessed.exceedsClockOut };
+  return {
+    ...replacementCreditFor({ minutes: assessed.minutes, workedDate: p.workedDate, dayType: p.dayType }, p.tiers),
+    exceedsClockOut: assessed.exceedsClockOut,
+  };
 }
 
 /** The attendance facts one claimed date is read from: the roster's day kind and shift, and the two recorded clocks. */

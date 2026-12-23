@@ -15,6 +15,7 @@
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { publicErrorMessage } from '@/lib/public-error';
+import type { ConversionTables } from '@/lib/replacement-credit-conversion';
 import { readReplacementCreditDraft, type ReplacementCreditProblem } from '@/lib/replacement-credit-settings';
 import {
   EntitlementSelectionError,
@@ -50,12 +51,15 @@ async function failure(e: unknown): Promise<Failure> {
   return { ok: false, error: publicErrorMessage(e) };
 }
 
-/** Save: every setting of the four sections, whichever one HR changed. A value out of range comes back with its box. */
+/** Save: every setting of the four sections and the conversion tables, whichever one HR changed. A setting out of range comes back
+ *  with its box. */
 export async function saveReplacementCreditSettingsAction(input: {
   companyId: string;
   version: string;
   settings: unknown;
-}): Promise<{ ok: true; version: string; warning: string | null } | (Failure & { problems?: ReplacementCreditProblem[] })> {
+  /** The four tables and the date a change starts on. Checked rule by rule in the service. */
+  conversion?: unknown;
+}): Promise<{ ok: true; version: string } | (Failure & { problems?: ReplacementCreditProblem[] })> {
   const s = await requireAdmin();
   const read = readReplacementCreditDraft(input?.settings);
   if (!read.ok) {
@@ -66,9 +70,10 @@ export async function saveReplacementCreditSettingsAction(input: {
     const saved = await saveReplacementCreditSettings(s, {
       companyId: String(input?.companyId ?? ''),
       settings: read.settings,
+      conversion: input?.conversion && typeof input.conversion === 'object' ? (input.conversion as { startsOn: string | null; tables: ConversionTables }) : undefined,
       expectedVersion: String(input?.version ?? ''),
     });
-    return { ok: true, version: saved.version, warning: saved.premiumEquivalentWarning ?? null };
+    return { ok: true, version: saved.version };
   } catch (e) {
     return failure(e);
   }

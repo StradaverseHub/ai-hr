@@ -3,6 +3,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import {isLeaveCreditDayFactsUnavailable,type LeaveCreditDayFactsUnavailable,type LeaveCreditDayFactsResult} from '@/lib/leave-credit-day-facts-result';
 import {leaveCreditClaimReviewBlocks,type LeaveCreditClaimReview,type LeaveCreditClaimReviewAction} from '@/lib/leave-credit-claim-review';
 import {LeaveCreditClaimReviewNotice} from './leave-credit-claim-review';
+import { CreditRuleNote } from './credit-rule-note';
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -17,6 +18,7 @@ import { claimCrossesMidnight, leaveCreditWindowCredit, type AttendanceClaim, ty
 // appear on two screens for the same balance.
 import { DAY_DASH, formatDays } from '@/lib/day-format';
 import { formatMinutesToHM } from '@/lib/overtime-duration';
+import { DEFAULT_HALF_DAY_MINUTES, earnsFromMinutes } from '@/lib/replacement-credit-conversion';
 // The pure vocabulary and the per-row conditional, from the module BOTH sides read — never from
 // packs/leave/service, which is server-only (it drags db/client). lib/extended-hours.ts's precedent.
 import {
@@ -605,7 +607,7 @@ export function LeaveCreditRequestTable({
         exceedsClockOut:false,hasClockOut:view?.actualClockOut!=null,
       };
       const { claimStart, claimEnd } = windowFor(r);
-      if (!wantsWindow || !view || !tiers || !claimStart || !claimEnd)
+      if (r.dayType === '' || !wantsWindow || !view || !tiers || !claimStart || !claimEnd)
         return {
           view,
           rosterMismatch,
@@ -620,9 +622,11 @@ export function LeaveCreditRequestTable({
       // r406 — `leaveCreditWindowCredit` is that one call now, and the SAME function the employee submit,
       // the approval and HR's direct grant run. It applies the r358 rule itself: the shift end and the
       // clock-out reach `assessExtendedClaim` only when `floored` (an ordinary working day); on the three
-      // non-working types they are dropped, because the whole entered window is the claim.
+      // non-working types they are dropped, because the whole entered window is the claim. cc6006e7 stage 2: and it reads the
+      // conversion table of this day type, on the version of this date.
       const assessed = leaveCreditWindowCredit({
-        ordinaryWorkingDay: floored,
+        workedDate: r.workedDate,
+        dayType: r.dayType,
         claimStart,
         claimEnd,
         shiftEnd: view.shiftEnd,
@@ -708,7 +712,11 @@ export function LeaveCreditRequestTable({
     incompleteRows.length > 0 ||
     ordinaryUnavailableRows.length > 0;
 
-  const belowThresholdText = t('sectionB.belowThreshold', { minutes: tiers?.extendedHalfDayMinutes ?? 240 });
+  /** Where this row's own table starts to earn, or that no hours on such a day do (cc6006e7 stage 2). */
+  const belowThresholdText = (r: Row): string => {
+    const from = tiers && r.dayType !== '' ? earnsFromMinutes(tiers, { workedDate: r.workedDate, dayType: r.dayType }) : DEFAULT_HALF_DAY_MINUTES;
+    return from === null ? t('sectionB.earnsNothing') : t('sectionB.belowThreshold', { minutes: from });
+  };
   const disabledCell = `${inputCls} flex items-center bg-muted text-xs text-muted-foreground`;
   /**
    * ⚠️⚠️ r365 cbfa8b0b · THE REPORTER'S "TEXT OVERLAPPING" IS ARITHMETIC, AND THIS IS THE ARITHMETIC.
@@ -994,7 +1002,7 @@ export function LeaveCreditRequestTable({
                       <div className="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">
                         {d?.minutes != null ? minutesHM(d.minutes) : DAY_DASH}
                       </div>
-                      {below && <p className="text-xs font-medium text-amber-700 dark:text-amber-400" data-testid="leave-credit-below-threshold">{belowThresholdText}</p>}
+                      {below && <p className="text-xs font-medium text-amber-700 dark:text-amber-400" data-testid="leave-credit-below-threshold">{belowThresholdText(r)}</p>}
                     </td>
                     <td className="px-3 py-2">
                       <div className="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">
@@ -1132,16 +1140,7 @@ export function LeaveCreditRequestTable({
         </div>
         {/* 29246f3d (revision 2, Point 3) — the rule the figure above was worked out by, from the SAME `tiers` object
             the rows are assessed with, so the sentence and the credit cannot describe different thresholds. */}
-        {tiers && (
-          <p className="text-xs text-muted-foreground" data-testid="leave-credit-rule">
-            {t('table.companyRule', {
-              half: minutesHM(tiers.extendedHalfDayMinutes),
-              full: minutesHM(tiers.extendedFullDayMinutes),
-              breakTime: minutesHM(tiers.extendedBreakMinutes),
-              graceTime: minutesHM(tiers.extendedGraceMinutes),
-            })}
-          </p>
-        )}
+        {tiers && <CreditRuleNote rules={tiers} workedDates={rows.map((r) => r.workedDate).filter(Boolean)} today={today} />}
       </div>
 
         <div className="flex items-start gap-2">{cancel}<CreditSubmit blocked={blocked} label={hr?.submitLabel} explanation={subjectMissing ? (hr?.pickEmployeeFirst ?? '') : !reason.trim() ? t('table.reasonRequired') : t('table.completeRows')} /></div>
