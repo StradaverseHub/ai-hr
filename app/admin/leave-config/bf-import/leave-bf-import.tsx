@@ -128,8 +128,9 @@ export function LeaveBfImport({ runs, showRunLog = true, historyOnly = false, on
     startTransition(async () => {
       setError(null);
       try {
-        await reverseLeaveBfImportAction(runId);
-        router.refresh();
+        const out = await reverseLeaveBfImportAction(runId);
+        if ('error' in out) setError(out.error);
+        else router.refresh();
       } catch (e) {
         setError((e as Error).message);
       } finally {
