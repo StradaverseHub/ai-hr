@@ -141,10 +141,11 @@ describe('29246f3d — Replacement Credit in every catalogue', () => {
 });
 
 describe('29246f3d — help guides', () => {
+  // c507f512: the employee's own screen is named Replacement Credit Request now, still at /leave/credit.
   const guides = {
     'content/guides/admin-leave-attendance.md': ['## Requests, corrections and replacement credit', '[Replacement credit](/admin/leave-config/leave-credit)'],
-    'content/guides/employee-leave.md': ['## Replacement credit and details', '[Replacement credit](/leave/credit)', 'a replacement-credit award'],
-    'content/guides/employee-overview.md': ['| Review requests and replacement credit |', '[Replacement credit](/leave/credit)'],
+    'content/guides/employee-leave.md': ['## Replacement credit and details', '[Replacement Credit Request](/leave/credit)', 'a replacement-credit award'],
+    'content/guides/employee-overview.md': ['| Review requests and replacement credit |', '[Replacement Credit Request](/leave/credit)'],
   } as const;
   for (const [file, lines] of Object.entries(guides)) {
     it(`${file} uses the new name and keeps its links`, () => {

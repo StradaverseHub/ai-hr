@@ -49,10 +49,12 @@ import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
 import { observeStatements } from './helpers/statement-observer';
 import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 
-/** Ceilings for one whole page, its streamed list included. */
+/** Ceilings for one whole page, its streamed list included. Measured on CI on 23 December 2026: Leave Request 21
+ *  transactions and 78 statements with sixty applications (19 and 74 with one), Replacement Credit Request 6 and 14. The
+ *  room above that is one more holiday-calendar year, which a leave period across 31 December reads. */
 const BUDGETS = {
-  leave: { transactions: 60, statements: 260 },
-  credit: { transactions: 30, statements: 120 },
+  leave: { transactions: 22, statements: 84 },
+  credit: { transactions: 7, statements: 17 },
 };
 
 let b: Base;
@@ -112,8 +114,8 @@ describe('Leave Request with its application history', () => {
       expect(m.transactions).toBeLessThanOrEqual(BUDGETS.leave.transactions);
       expect(m.statements).toBeLessThanOrEqual(BUDGETS.leave.statements);
     }
-    // One application is approved; a full page also has cancelled, rejected and pending ones, each one more set of reads.
-    expect(full.transactions - few.transactions).toBeLessThanOrEqual(4);
+    // The one application is approved; a full page also has cancelled and rejected ones, each one more read of its set.
+    expect(full.transactions - few.transactions).toBeLessThanOrEqual(2);
   });
 
   it('a manager pays nothing for the applications of forty reports, and sees none of them', async () => {
