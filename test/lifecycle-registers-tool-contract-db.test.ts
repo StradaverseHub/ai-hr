@@ -268,9 +268,9 @@ describe('the registers\' open cases',()=>{
  it('reads no joiner of a company an HR administrator only works at, nor of one where they are only a manager',async()=>{
   const {asAdministrator,asManagerToo}=await administratorElsewhere();
   for(const ctx of [asAdministrator,asManagerToo]){
-   // Not vacuous: row security alone does show this login company A's joiners, because the joiner readers are group-wide.
+   // Row security itself shows this login no joiner of company A (migration 10520).
    const visible=await withTenant(ctx,tx=>tx.execute<{n:number}>(sql`select count(*)::int as n from lc_onboarding_case where company_id=${companyA}::uuid`));
-   expect(Number(visible[0].n)).toBeGreaterThan(0);
+   expect(Number(visible[0].n)).toBe(0);
    const {product,sent}=await read(ctx);
    expect(product.cases.map(c=>[c.kind,c.name,c.company])).toEqual([['joiner',JOINER_B,COMPANY_B],['leaver',LEAVER_B,COMPANY_B]]);
    expect(product.total).toBe(2);
@@ -334,9 +334,11 @@ describe('the New Joiners page',()=>{
  it('sends an HR administrator no joiner of a company they only work at, nor of one where they are only a manager',async()=>{
   const {asAdministrator,asManagerToo}=await administratorElsewhere();
   for(const ctx of [asAdministrator,asManagerToo]){
-   // Not vacuous: row security alone does show this login company A's joiners.
+   // Row security itself shows this login no joiner of company A (migration 10520), and the fixture holds some.
+   const [held]=await owner.client`select count(*)::int as n from lc_onboarding_case where company_id=${companyA}::uuid`;
+   expect(held.n).toBe(OF_A.length);
    const visible=await withTenant(ctx,tx=>tx.execute<{n:number}>(sql`select count(*)::int as n from lc_onboarding_case where company_id=${companyA}::uuid`));
-   expect(Number(visible[0].n)).toBe(OF_A.length);
+   expect(Number(visible[0].n)).toBe(0);
    // Nor when the header's pick is the company they only work at: that pick counts for nothing here.
    for(const pick of [undefined,companyA,companyA+','+companyB]){
     header.companies=pick;
