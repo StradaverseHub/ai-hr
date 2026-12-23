@@ -13,6 +13,7 @@ import { type GridRow } from '@/components/planned-absences-grid';
 import { PlannedAbsencesPanel } from '@/components/planned-absences-panel';
 import { buildApprovalAttentionHash, focusForCalendarPill } from '@/lib/approvals-focus';
 import type { CalendarView } from '@/lib/leave-calendar-range';
+import { halfDayEdgePillPieces, type HalfDayEdgeDay } from '@/lib/leave-half-day-edge-pill';
 
 type Leave = {
   id: string;
@@ -34,6 +35,8 @@ type Leave = {
   isCancellationSplit?: boolean;
   pendingCancellationId?: string | null;
   candidateCancelDates?: string[];
+  // b19e17cd Stage 2: the request's half days on its first and last dates (core/read.ts plannedAbsences).
+  halfDayEdgeDays?: readonly HalfDayEdgeDay[] | null;
 };
 type Row = { id: string; name: string; employeeCode?: string | null; role: string | null; leaves: Leave[] };
 
@@ -189,18 +192,21 @@ export async function PlannedAbsences({
     name: emp.name,
     employeeCode: emp.employeeCode ?? null,
     role: emp.role,
-    leaves: emp.leaves.map((l) => {
+    // b19e17cd Stage 2: a run holding half-day-edge dates is drawn as those half days plus the rest of the run. Each
+    // piece keeps the request's own affordances (they key off the request id); only its dates and half differ.
+    leaves: emp.leaves.flatMap((l) => halfDayEdgePillPieces(l).map((piece) => ({ l, piece }))).map(({ l, piece }) => {
       const approvalFocus = approvalFocusFor(emp.id, l);
+      const shownDuration = piece.half === 'am' ? 'half_day_am' : piece.half === 'pm' ? 'half_day_pm' : l.durationType;
       return {
         id: l.id,
         typeCode: l.typeCode,
         typeName: l.typeName,
         status: l.status,
-        startDate: l.startDate,
-        endDate: l.endDate,
+        startDate: piece.startDate,
+        endDate: piece.endDate,
         statusLabel: l.status,
-        durationBadge: durationBadge(l.durationType, l.hours),
-        durationVariant: durationVariantOf(l.durationType),
+        durationBadge: durationBadge(shownDuration, l.hours),
+        durationVariant: durationVariantOf(shownDuration),
         // Leave Calendar Blocked View (c238010b): an hourly pill's hover tooltip shows its exact window; every
         // other row keeps the date-span title. Times are Postgres `time` strings — trim to HH:MM (house style).
         title:
@@ -212,7 +218,7 @@ export async function PlannedAbsences({
                 to: l.toTime.slice(0, 5),
                 status: l.status,
               })
-            : t('pillTitle', { type: l.typeName, start: l.startDate, end: l.endDate, status: l.status }),
+            : t('pillTitle', { type: l.typeName, start: piece.startDate, end: piece.endDate, status: l.status }),
         // Cancel affordance: only the fields the client grid needs to render CancelDatesDialog for THIS pill.
         cancelEligible: cancelEligible(emp.id, l),
         candidateCancelDates: cancelEligible(emp.id, l) ? (l.candidateCancelDates ?? []) : [],

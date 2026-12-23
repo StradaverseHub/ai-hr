@@ -14,6 +14,7 @@ import type {AccessConfigurationCommand} from '@/lib/access-configuration-comman
 import {ROLE_ACTIONS,ROLE_PERMISSION_MATRIX,capabilityConfigurable,toggleRoleGrant,type RoleAction,type RoleGroupKind,type RoleMatrixCell} from '@/lib/access-role-matrix';
 import {AccessChangeReview,AccessChangeStatus,useAccessChange,type AccessChangeActions} from './access-change';
 import {roleHref} from './roles-listing';
+import {EmployeeDataAccessPanel} from './employee-data-access-panel';
 
 type Choice={id:string;label:string};
 export type RoleEditorProps=AccessChangeActions&{
@@ -85,6 +86,9 @@ function RoleEditorDraft({revision,mode,kind,group,groups,catalog,members,users,
     <Field label={a('groupName')} className="min-w-48 flex-1"><input className={inputCls} value={name} maxLength={100} disabled={busy} onChange={event=>{change.reset();setName(event.target.value);}}/></Field>
     <Button type="submit" variant="outline" disabled={busy||!name.trim()||name.trim()===group.name}>{a('reviewName')}</Button>
    </form></Card>}
+
+  {/* Board 0bf0b3f9: the role's saved grants (not the unsaved draft), identical in view and edit modes. */}
+  <EmployeeDataAccessPanel grants={group.grants} companies={companies} capabilityLabels={capabilityLabels}/>
 
   <Card className="space-y-4 p-4 sm:p-6">
    <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="font-semibold">{t('matrix.title')}</h3><p className="mt-1 text-sm text-muted-foreground">{t('matrix.help.intro')}</p></div>

@@ -28,6 +28,7 @@ import {assignment,company,employment,employmentHolidayCalendar,holiday,holidayG
 import {columnRefSql,decodeJsonColumns,jsonColumnsSql} from '../db/json-row';
 import {sharedReadWindow,sharedSnapshotValue} from '../db/shared-read';
 import type {HolidayCalendarPeriod} from './holiday-calendar-read';
+import {leaveEdgePresenceFlagSql} from './leave-edge-presence';
 
 const EMPLOYMENT_COLUMNS=[employment.companyId,employment.hiredOn,employment.terminatedOn,employment.workState,employment.holidayGroupId];
 const ENTITY_COLUMNS=[assignment.id,assignment.companyId,assignment.validFrom,assignment.validTo];
@@ -48,7 +49,9 @@ export type CalendarWindowHoliday={id:string;holidayDate:string;name:string;holi
  /** The window's companies for which app.is_company_descendant(company, this row's company) holds. */
  descendantOf:string[]};
 export type CalendarWindowReplacement={id:string;employmentId:string;companyId:string;sourceDate:string;replacementDate:string|null};
-export type CalendarWindowPresence={employmentId:string;date:string;presence:'full_day'|'part_day'};
+/** `edge`: the date holds the half day of a half-day-edge request (core/leave-edge-presence.ts); a display shows it as a
+ *  half day, absence relief keeps `presence`. */
+export type CalendarWindowPresence={employmentId:string;date:string;presence:'full_day'|'part_day';edge:boolean};
 type Raw={employment:Record<string,unknown>|null;entity:Record<string,unknown>[];periods:Record<string,unknown>[];companies:Record<string,unknown>[];
  groups:Record<string,unknown>[];holidays:(Record<string,unknown>&{descendantOf:string[]})[];ticks:Record<string,unknown>[];
  replacements:Record<string,unknown>[];proofs:{employmentId:string;date:string;companyId:string|null;reason:string|null}[];
@@ -57,7 +60,7 @@ type Raw={employment:Record<string,unknown>|null;entity:Record<string,unknown>[]
 const a=(alias:string,column:Column)=>columnRefSql(alias,column);
 const list=(alias:string,columns:Column[],order:string)=>sql`coalesce(jsonb_agg(${jsonColumnsSql(alias,columns)} order by ${sql.raw(order)}),'[]'::jsonb)`;
 const presenceSql=(ids:string,from:string,to:string,status:'approved'|'pending')=>sql`(select coalesce(jsonb_agg(jsonb_build_object('employmentId',p.employment_id::text,
- 'date',p.on_date::text,'presence',p.presence) order by p.employment_id,p.on_date),'[]'::jsonb)
+ 'date',p.on_date::text,'presence',p.presence,'edge',${leaveEdgePresenceFlagSql('p',status)}) order by p.employment_id,p.on_date),'[]'::jsonb)
  from app.leave_calendar_presence(${ids}::jsonb,${from}::date,${to}::date,${status}) p)`;
 
 /** The statement, as one scalar jsonb expression (so it can ride beside another read in the same statement). Each CTE is
@@ -136,8 +139,8 @@ export class CalendarWindowInputs{
   this.ticks=raw.ticks.map(row=>decodeJsonColumns(TICK_COLUMNS,row) as {holidayGroupId:string;holidayId:string});
   this.replacements=raw.replacements.map(row=>decodeJsonColumns(REPLACEMENT_COLUMNS,row) as CalendarWindowReplacement);
   this.proofs=new Map(raw.proofs.map(row=>[`${row.employmentId}|${row.date}`,{companyId:row.companyId,reason:row.reason}]));
-  this.presence=raw.presence?{approved:raw.presence.approved.map(row=>({employmentId:row.employmentId,date:row.date,presence:row.presence})),
-   pending:raw.presence.pending.map(row=>({employmentId:row.employmentId,date:row.date,presence:row.presence}))}:null;
+  this.presence=raw.presence?{approved:raw.presence.approved.map(row=>({employmentId:row.employmentId,date:row.date,presence:row.presence,edge:row.edge===true})),
+   pending:raw.presence.pending.map(row=>({employmentId:row.employmentId,date:row.date,presence:row.presence,edge:row.edge===true}))}:null;
   this.exact=[...this.groups.values()].every(group=>!Array.isArray(group.states)||group.states.every(state=>typeof state==='string'));
  }
  /** Only the transaction and employment these rows were read for, and a window inside the one read. */

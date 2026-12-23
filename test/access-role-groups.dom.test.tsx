@@ -46,7 +46,7 @@ function editor(over:Partial<RoleEditorProps>={}){
   groups:[{id:id(12),name:'Fictional Payroll Clerks'}],
   catalog:[{id:'access.system_admin',scope:'tenant',supported:true},{id:'access.configure',scope:'tenant',supported:true},{id:'workforce.view',scope:'company',supported:true},
    {id:'workforce.maintain',scope:'company',supported:true},{id:'workforce.movement.delete',scope:'company',supported:true},{id:'profile.review',scope:'company',supported:false},{id:'probation.module',scope:'tenant',supported:true},
-   {id:'support.ticket.answer',scope:'company',supported:true}],
+   {id:'support.ticket.answer',scope:'company',supported:true},{id:'ai.workforce_insights',scope:'tenant',supported:true}],
   members:[{userId:worker,companyId:companyA,derived:false},{userId:other,companyId:null,derived:true}],
   users:[{id:worker,label:'Fictional Worker',active:true},{id:other,label:'Fictional Manager',active:true},{id:id(20),label:'Fictional Newcomer',active:true},{id:id(21),label:'Fictional Leaver',active:false}],
   companies:[{id:companyA,label:'Fictional Company A'},{id:companyB,label:'Fictional Company B'}],capabilityLabels:{'workforce.view':'View employee records'},...over};
@@ -112,6 +112,9 @@ describe('role permission matrix',()=>{
   expect(screen.queryByRole('checkbox',{name:`${r.matrix.rows.employeeRecords}: ${r.matrix.actions.add}`})).toBeNull();
   expect(screen.getAllByText(`${r.matrix.rows.employeeRecords}: ${r.matrix.actions.add}: ${r.matrix.notAvailable}`)).toHaveLength(1);
   expect(box(`${r.matrix.rows.securityPermissions}: View, Add, Edit, Delete`).disabled).toBe(false);
+  // AI-native P1-7: Workforce insights is published (migration 10280), so it is one enabled checkbox across View, Add and Edit.
+  expect(screen.getAllByRole('checkbox',{name:`${r.matrix.rows.workforceInsights}: View, Add, Edit`})).toHaveLength(1);
+  expect(box(`${r.matrix.rows.workforceInsights}: View, Add, Edit`).disabled).toBe(false);
   await captureAiReviewScreenshots(aiReviewDomHtml(document.body),'en','security-role-editor');
  },60000);
  it('ticks View with Edit and Delete, clears dependants with View, and previews the scoped grants',async()=>{
@@ -184,5 +187,55 @@ describe('role permission matrix',()=>{
   const act=actions();
   render(wrap(<RolesListing {...act} revision={id(8)} users={[]} companies={[]} capabilityLabels={{}} rows={[{id:id(13),name:'Fictional',kind:'custom',assignedUsers:0,retired:false,deletable:true,permissionCount:0}]}/>,messages,locale));
   expect(screen.getByRole('button',{name:`${messages.accessRoles.delete}: Fictional`})).toBeTruthy();
+ });
+});
+
+// Board 0bf0b3f9 — the read-only "Employee data access" panel above the tick grid. It states own-record and reporting-line
+// visibility as fixed text (they are not grants) and lists the role's own saved grants with their company scope.
+describe('employee data access panel',()=>{
+ const d=en.accessRoles.dataAccess;
+ const panel=()=>screen.getByRole('region',{name:d.title});
+ const employeeRole={id:id(15),name:'Employees',retired:false,systemAdministrator:false,grants:[]};
+ it('shows own record always on, the reporting line rule and Company "None" for the Employee role, with no inputs',()=>{
+  editor({mode:'view',kind:'builtIn',group:employeeRole});
+  const region=panel();
+  expect(within(region).getByText(d.own.label)).toBeTruthy();
+  expect(within(region).getByText(d.own.text)).toBeTruthy();
+  expect(within(region).getByText(d.reportingLine.text)).toBeTruthy();
+  expect(within(region).getByText(d.company.none)).toBeTruthy();
+  expect(within(region).getByRole('link',{name:d.own.link}).getAttribute('href')).toBe('/admin/settings/profile-requests');
+  expect(region.querySelectorAll('input,select,textarea,button')).toHaveLength(0);
+  // Above the tick grid: the panel precedes the Permissions matrix in document order.
+  const grid=screen.getByRole('region',{name:r.matrix.title});
+  expect(region.compareDocumentPosition(grid)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ });
+ it('lists a role scoped to one company with that company name, and an all-companies grant as such',()=>{
+  editor({mode:'view',group:{id:id(16),name:'Fictional HR (Company A)',retired:false,systemAdministrator:false,grants:[
+   {capabilityId:'workforce.view',companyId:companyA},{capabilityId:'access.system_admin',companyId:null},{capabilityId:'probation.module',companyId:null}]},
+   capabilityLabels:{'workforce.view':'View employee records','probation.module':'Probation'}});
+  const items=within(panel()).getAllByRole('listitem').map(item=>item.textContent);
+  // all-companies first; the protected recovery authority is never listed.
+  expect(items).toEqual([`Probation · ${a.allCompanies}`,'View employee records · Fictional Company A']);
+  expect(within(panel()).queryByText(d.company.none)).toBeNull();
+ });
+ it('is identical in view and edit modes and ignores unsaved ticks in the grid',()=>{
+  editor({mode:'view'});
+  const viewed=panel().innerHTML;
+  expect(viewed).toContain('Fictional Company B');
+  cleanup();
+  editor({mode:'edit'});
+  expect(panel().innerHTML).toBe(viewed);
+  fireEvent.change(screen.getByRole('combobox',{name:a.companyScope}),{target:{value:companyA}});
+  fireEvent.click(box(`${r.matrix.rows.employeeRecords}: ${r.matrix.actions.view}`));
+  expect(panel().innerHTML).toBe(viewed);
+ });
+ it.each([['ms',ms],['zh',zh],['ta',ta],['vi',vi_],['th',th]] as const)('renders translated in %s',(locale,messages)=>{
+  const act=actions();
+  render(wrap(<RoleEditor {...act} revision={id(8)} mode="view" kind="builtIn" group={employeeRole} groups={[]} catalog={[]} members={[]} users={[]} companies={[]} capabilityLabels={{}}/>,messages,locale));
+  const region=screen.getByRole('region',{name:messages.accessRoles.dataAccess.title});
+  expect(within(region).getByText(messages.accessRoles.dataAccess.own.text)).toBeTruthy();
+  expect(within(region).getByText(messages.accessRoles.dataAccess.company.none)).toBeTruthy();
+  expect(messages.admin.users.scope.orgChart.trim()).not.toBe('');
+  expect(messages.admin.users.scope.employeeMasterReports.trim()).not.toBe('');
  });
 });

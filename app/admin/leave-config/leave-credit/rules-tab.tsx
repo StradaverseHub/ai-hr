@@ -12,16 +12,18 @@ import { REPLACEMENT_ELIGIBILITY_CRITERIA } from '@/core/replacement-eligibility
 import { Card, Field, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
 import { CompanyFilterSelect } from '@/components/company-filter-select';
 import { ReplacementEligibilityPicker } from '@/components/replacement-eligibility-picker';
+import { ReplacementCreditExpiryField } from '@/components/leave/replacement-credit-expiry-field';
 import { setToilPolicyAction } from '../../actions';
 
 /**
- * 3fb1a611 (r299) · THE RULES TAB of Leave Config › Leave Credit (`/admin/leave-config/leave-credit/rules`,
- * mounted by that route's page) — who can earn a credit, how it is earned and how long it lasts, per company.
+ * THE FORM OF Leave › Settings › Replacement Credit Configuration (`/admin/leave-config/leave-credit/rules`, mounted
+ * by that route's page) — who can earn a credit, how it is earned and how long it lasts, per company. 3fb1a611 (r299)
+ * built it as the Rules tab of Leave Credit; 75bdb706 moved the entry point to Leave › Settings and changed no field.
  *
  * MOVED, NOT COPIED, from Company rules (F38 there), which no longer draws it at all. The form is the same
  * absolute-set form posting the same `setToilPolicyAction` with the same field names and the same `?company=`
  * narrowing (20e759a0: with nine companies the section is 180 controls). The eligibility the customer entered
- * in August is still stored and is what this tab shows.
+ * in August is still stored and is what this screen shows.
  *
  * ONE CONTROL LEFT BEHIND, deliberately: "Replacement leave from". Nothing reads it (core/toil.ts wrote it,
  * nothing validated against it, and the old screen said so on its face). The form no longer posts it, and
@@ -163,26 +165,41 @@ export async function LeaveCreditRulesTab({
                   </Field>
                 </div>
 
-                {/* The expiry period: a NUMBER plus a UNIT. BOTH counts are posted every time and stored in their
-                    own columns, so switching the unit and back loses nothing. core/toil.ts `resolveExpiry` is
-                    the only reader of the trio. */}
+                {/* The expiry period: a NUMBER plus a UNIT (29246f3d revision 2: one box, named by the unit). BOTH
+                    counts are still posted every time and stored in their own columns, so switching the unit and
+                    back loses nothing. core/toil.ts `resolveExpiry` is the only reader of the trio. */}
                 <div>
                   <SectionHeader title={tr('expiryTitle')} />
+                  <ReplacementCreditExpiryField
+                    unit={p.expiryUnit}
+                    days={p.expiryDays}
+                    months={p.expiryMonths}
+                    labels={{
+                      unit: tr('expiryUnit'),
+                      unitDays: tr('expiryUnitDays'),
+                      unitMonths: tr('expiryUnitMonths'),
+                      days: tr('expiryDays'),
+                      months: tr('expiryMonths'),
+                    }}
+                  />
+                  {/* 29246f3d stage 2 · Expiry Date Basis: which date the period above is counted from. core/toil.ts
+                      `expiryAnchor` is the one reader; every company starts on Approval Date (today's rule).
+                      75bdb706 — `applied_date` is labelled Submitted Date; the stored value did not change. */}
                   <div className="grid grid-cols-1 gap-3 px-0 pt-3 sm:grid-cols-3">
-                    <Field label={tr('expiryUnit')}>
-                      <select name="expiryUnit" defaultValue={p.expiryUnit} className={inputCls}>
-                        <option value="days">{tr('expiryUnitDays')}</option>
-                        <option value="months">{tr('expiryUnitMonths')}</option>
+                    <Field label={tr('expiryBasis')}>
+                      <select name="expiryBasis" defaultValue={p.expiryBasis} className={inputCls} data-testid="leave-credit-expiry-basis">
+                        <option value="approval_date">{tr('expiryBasisApproval')}</option>
+                        <option value="worked_date">{tr('expiryBasisWorked')}</option>
+                        <option value="applied_date">{tr('expiryBasisApplied')}</option>
                       </select>
                     </Field>
-                    <Field label={tr('expiryDays')}>
-                      <input type="number" name="expiryDays" min={1} max={730} required defaultValue={p.expiryDays} className={inputCls} />
-                    </Field>
-                    <Field label={tr('expiryMonths')}>
-                      <input type="number" name="expiryMonths" min={1} max={24} required defaultValue={p.expiryMonths} className={inputCls} />
-                    </Field>
                   </div>
-                  <p className="mt-1.5 text-xs text-muted-foreground">{tr('expiryHint')}</p>
+                  <ul className="mt-1.5 space-y-0.5 text-xs text-muted-foreground" data-testid="leave-credit-expiry-basis-hints">
+                    <li>{tr('expiryBasisApprovalHint')}</li>
+                    <li>{tr('expiryBasisWorkedHint')}</li>
+                    <li>{tr('expiryBasisAppliedHint')}</li>
+                  </ul>
+                  <p className="mt-1.5 text-xs text-muted-foreground" data-testid="leave-credit-expiry-note">{tr('expiryHint')}</p>
                 </div>
 
                 <label className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-500/25 dark:bg-amber-500/5">

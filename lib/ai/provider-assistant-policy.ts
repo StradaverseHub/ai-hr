@@ -86,7 +86,7 @@ export function resolvePrivateAssistantProposal(question:string):Readonly<{actio
   'claims.cancel':['cancel my claim','cancel my claims','batalkan tuntutan saya','取消我的报销','hủy yêu cầu bồi hoàn của tôi','எனது கோரிக்கையை ரத்து செய்','ยกเลิกการเบิกจ่ายของฉัน'],
   'approvals.claim.decide':['review claim approvals','review my claim approvals','semak kelulusan tuntutan','审核报销审批','xem xét phê duyệt bồi hoàn','கோரிக்கை ஒப்புதல்களை மதிப்பாய்வு செய்','ตรวจสอบการอนุมัติการเบิกจ่าย'],
   'approvals.attendance.decide':['review attendance approvals','review my attendance approvals','semak kelulusan kehadiran','审核考勤审批','xem xét phê duyệt chấm công','வருகை ஒப்புதல்களை மதிப்பாய்வு செய்','ตรวจสอบการอนุมัติการลงเวลา'],
-  'approvals.toil.decide':['review replacement credit approvals','review my replacement credit approvals','semak kelulusan kredit gantian','审核调休审批','xem xét phê duyệt nghỉ bù','மாற்று விடுப்பு ஒப்புதல்களை மதிப்பாய்வு செய்','ตรวจสอบการอนุมัติวันหยุดชดเชย'],
+  'approvals.toil.decide':['review replacement credit approvals','review my replacement credit approvals','semak kelulusan kredit gantian','semak kelulusan kredit ganti','审核调休审批','xem xét phê duyệt nghỉ bù','மாற்று விடுப்பு ஒப்புதல்களை மதிப்பாய்வு செய்','ตรวจสอบการอนุมัติวันหยุดชดเชย'],
  });
  for(const [action,values]of Object.entries(phrases))if(values?.some(value=>normalize(value)===text))return{action:action as AssistantProposableAction,hints:captureAssistantProposalHints(action,{})};
  const change=/^change my leave to (\d{4}-\d{2}-\d{2}) through (\d{4}-\d{2}-\d{2})$/.exec(text);

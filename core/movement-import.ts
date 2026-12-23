@@ -85,11 +85,31 @@ async function catalogTx(tx:Tx,ctx:SessionContext,companyId:string,reads?:Moveme
  return catalogRowsTx(tx,ctx,companyId,reads);
 }
 /** The live employments of the manager list: every one the actor may view, authorized set-wise (5076, the same rows
- * as the per-row predicate). `only` narrows it to one employment with the very same columns and conditions. */
-function managerRowsTx(tx:Tx,ctx:SessionContext,only?:string){
- return tx.select({value:employment.id,label:employment.employeeCode,name:person.fullName,companyId:employment.companyId,isTestRecord:employment.isTestRecord,hiredOn:employment.hiredOn,terminatedOn:employment.terminatedOn,lastWorkingDate:employment.lastWorkingDate,resignationDate:employment.resignationDate,blacklistedAt:employment.blacklistedAt}).from(employment).innerJoin(person,and(eq(person.id,employment.personId),eq(person.tenantId,employment.tenantId))).where(and(eq(employment.tenantId,ctx.tenantId),only?eq(employment.id,only):undefined,isNull(employment.terminatedOn),workforceEmploymentSetPredicate({tenantId:sql`${employment.tenantId}`,companyId:sql`${employment.companyId}`,voidedAt:sql`${employment.voidedAt}`,importPendingAttemptId:sql`${employment.importPendingAttemptId}`},'view'))).orderBy(asc(employment.employeeCode),asc(employment.id)).limit(MOVEMENT_IMPORT_LIMITS.referenceRows+1);
+ * as the per-row predicate). `only` narrows it to one employment with the very same columns and conditions.
+ *
+ * Board 0bf0b3f9 (batch26 gate): the names are read in ONE set-wise person read, never by a join the planner may turn
+ * into a person scan repeated per employment. Since 10360 a company-scoped HR administrator's person_rls no longer
+ * stops at its first arm, so each person row it filters costs the remaining arms; with stale statistics the former
+ * employment/person join rescanned every person of the tenant once per employment (3,100 employments: 1,946 rescans,
+ * 2.0 M filtered rows, 16 s against 0.65 s under the old rule text, EXPLAIN ANALYZE in CI). Here the employments are
+ * materialized once, their persons are read once by primary key (person_rls applies to each exactly once), and the
+ * names are looked up from that one row. Rows and order are unchanged: an employment whose person the reader cannot
+ * read is still left out, as the inner join did. */
+type ManagerRow={value:string;label:string|null;name:string;companyId:string;isTestRecord:boolean;hiredOn:string;terminatedOn:string|null;lastWorkingDate:string|null;resignationDate:string|null;blacklistedAt:string|null};
+async function managerRowsTx(tx:Tx,ctx:SessionContext,only?:string):Promise<ManagerRow[]>{
+ const where=and(eq(employment.tenantId,ctx.tenantId),only?eq(employment.id,only):undefined,isNull(employment.terminatedOn),workforceEmploymentSetPredicate({tenantId:sql`${employment.tenantId}`,companyId:sql`${employment.companyId}`,voidedAt:sql`${employment.voidedAt}`,importPendingAttemptId:sql`${employment.importPendingAttemptId}`},'view'))!;
+ return [...await tx.execute<ManagerRow>(sql`with managers as materialized (
+   select ${employment.id} as id,${employment.personId} as person_id,${employment.employeeCode} as employee_code,${employment.companyId} as company_id,${employment.isTestRecord} as is_test_record,
+    ${employment.hiredOn}::text as hired_on,${employment.terminatedOn}::text as terminated_on,${employment.lastWorkingDate}::text as last_working_date,${employment.resignationDate}::text as resignation_date,${employment.blacklistedAt}::text as blacklisted_at
+   from ${employment} where ${where}),
+  names as materialized (
+   select coalesce(jsonb_object_agg(p.id::text,p.full_name),'{}'::jsonb) as by_id from ${person} p
+   where p.tenant_id=${ctx.tenantId}::uuid and p.id=any(array(select m.person_id from managers m)))
+  select m.id as value,m.employee_code as label,n.by_id->>(m.person_id::text) as name,m.company_id as "companyId",m.is_test_record as "isTestRecord",
+   m.hired_on as "hiredOn",m.terminated_on as "terminatedOn",m.last_working_date as "lastWorkingDate",m.resignation_date as "resignationDate",m.blacklisted_at as "blacklistedAt"
+  from managers m cross join names n where n.by_id ? (m.person_id::text)
+  order by m.employee_code asc,m.id asc limit ${MOVEMENT_IMPORT_LIMITS.referenceRows+1}`)];
 }
-type ManagerRow=Awaited<ReturnType<typeof managerRowsTx>>[number];
 /** Board 0eb763ed — the former employees (employment ended) a Direct Superior cell may name by Employee ID, with the
  * manager list's own option shape and access rule. Read only when the live list has no match; bounded. */
 async function formerSuperiorOptionsTx(tx:Tx,ctx:SessionContext,raw:string,companies:readonly MovementImportOption[]):Promise<MovementImportOption[]>{

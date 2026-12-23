@@ -5,6 +5,7 @@ import {attendance,attendanceAttentionReview,shift} from '../db/schema';
 import {appendEvent,actorOf} from '../db/events';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {datesBetween,monthRange,weekRangeOf,addDaysIso,resolveRosterCell} from '../lib/roster-month';
+import {myTeamLeaveOn,myTeamTodayLeaveFlags} from '../lib/my-team-leave-day';
 import type {MyTeamQuery,MyTeamSnapshot,MyTeamEmployee,MyTeamDay,MyTeamRosterDay,MyTeamPunchReviewResult,MyTeamRosterScope,MyTeamApproval} from '../lib/my-team-types';
 import {attendanceForEmploymentsRange,statusOf,flagOf,workingShiftSchedule,shiftDayKindFor,type AttendanceRangeRow} from '../packs/attendance/service';
 import {actionableLeaveRequests,myTeamLeaveProjection,decideLeave,decideLeaveDates,leaveTypeIs} from '../packs/leave/service';
@@ -96,14 +97,12 @@ export async function readMyTeam(ctx:SessionContext,input:MyTeamQuery):Promise<M
      return {date,roster:dayRoster,attendance:row?{attendanceId:row.attendanceId,status:statusOf(row),flag:flagOf(row),late:row.status==='late'&&!row.exceptionExempt,
        checkInAt:row.checkInAt,checkOutAt:row.checkOutAt,workedMinutes:row.workedMinutes,lateMinutes:row.lateMinutes,
        scheduledMinutes:row.scheduledMinutes,fingerprint:row.punchReview?.fingerprint??null,reviewed:row.punchReview?.reviewed??false}:null,
-       leave:leaves.filter(l=>l.employmentId===employee.employmentId).flatMap(l=>l.dates.filter(d=>d.date===date).map(d=>({
-         requestId:l.requestId,leaveTypeId:l.leaveTypeId,code:l.code??'',name:l.name,color:l.color,status:d.status,
-         session:l.session,days:d.days,fromTime:l.fromTime,toTime:l.toTime})))};
+       // b19e17cd Stage 2: the edge date of a half-day-edge request carries its own half (lib/my-team-leave-day.ts).
+       leave:myTeamLeaveOn(leaves,employee.employmentId,date)};
    });
    const todayDay=days.find(d=>d.date===today)!;
    const flags={checkedIn:!!todayDay.attendance?.checkInAt,late:todayDay.attendance?.late??false,
-     absent:todayDay.attendance?.status==='absent',onLeave:todayDay.leave.some(l=>l.status==='approved'&&l.session==='full_day'),
-     halfDayLeave:todayDay.leave.some(l=>l.status==='approved'&&(l.session==='AM'||l.session==='PM')),
+     absent:todayDay.attendance?.status==='absent',...myTeamTodayLeaveFlags(todayDay.leave),
      pendingApprovals:approvals.some(a=>a.employmentId===employee.employmentId)};
    const upcomingLeave=leaves.filter(l=>l.employmentId===employee.employmentId).flatMap(l=>{
      const groups:MyTeamEmployee['upcomingLeave']=[];

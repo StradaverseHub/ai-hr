@@ -104,7 +104,9 @@ const EXPECTED: Record<Name, string[]> = {
   grpCustom: [EXTRA_GRP_CUS], // direct custom: no gazette, only the group's extra day
   grpExtended: [NAT, JOHOR], // direct extended: gazette on the group's states
   grpChild: [NAT, SABAH, EXTRA_PARENT], // the parent's archetype + states, plus the parent's extra day
-  grpTicked: [NAT, SARAWAK, JOHOR], // Sarawak by state, Johor by tick (a union, not a replacement)
+  // 66b9acc6 (stage 2): a year the group has ticked is exactly its ticks. Its automatic calendar (National + Sarawak)
+  // is ticked in beside Johor, as migration 10320 writes it, so the answer is the one this fixture always had.
+  grpTicked: [NAT, SARAWAK, JOHOR],
   grpSelangor: [NAT, SELANGOR],
   companyDefaultJohor: [NAT, JOHOR], // company default_work_state
   childCompany: [ADHOC_G], // Step 1: the parent's ad-hoc day IS the calendar
@@ -210,6 +212,9 @@ const seedFixture = async () => {
     ])
     .returning({ id: schema.holiday.id, name: schema.holiday.name });
   const johorRowId = gazette.find((h) => h.name === 'Johor Day')!.id;
+  const tickedRowIds = gazette
+    .filter((h) => ['National', 'Sarawak Day', 'National (April)', 'Sarawak (Feb)'].includes(h.name))
+    .map((h) => h.id);
 
   // ── holiday groups / calendars ──
   const calCustom = await createHolidayGroup(ctx, { name: 'Site Custom', states: [], archetype: 'custom' });
@@ -223,7 +228,7 @@ const seedFixture = async () => {
     name: 'Sarawak Plus Johor',
     states: ['Sarawak'],
     archetype: 'standard',
-    holidayIds: [johorRowId],
+    holidayIds: [...tickedRowIds, johorRowId],
   });
   const grpSelangor = await createHolidayGroup(ctx, { name: 'Plain Selangor', states: ['Selangor'], archetype: 'standard' });
   await owner.db.insert(schema.holiday).values([

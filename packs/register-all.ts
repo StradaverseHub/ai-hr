@@ -36,3 +36,4 @@ import '@/packs/lifecycle';
 import '@/packs/rewards';
 import '@/packs/recruitment';
 import '@/packs/support-tickets';
+import '@/packs/employees';

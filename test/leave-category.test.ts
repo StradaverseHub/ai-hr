@@ -230,24 +230,30 @@ describe('§4 030d6d8d · the category is set at creation, and only there', () =
   const admin = read('core/admin.ts');
   const actions = read('app/admin/actions.ts');
 
-  it('createLeaveType requires the category and checks it before it writes', () => {
+  // a32e894e Stage 1 — the category is OPTIONAL at creation: omitted, the insert names none and the trigger
+  // leave_type_category_fill gives the rule's answer; passed, it is still checked before anything is written.
+  it('createLeaveType takes an optional category, checks a passed one before it writes, and omits an absent one', () => {
     const create = sliceFrom(admin, 'export async function createLeaveType(');
-    expect(create).toMatch(/p: \{ code: string; name: string; category: LeaveCategory;/);
-    const check = create.indexOf('if (!isLeaveCategory(category))');
+    expect(create).toMatch(/p: \{ code: string; name: string; category\?: LeaveCategory;/);
+    const check = create.indexOf('if (category !== undefined && !isLeaveCategory(category))');
     expect(check).toBeGreaterThan(-1);
     expect(create.indexOf('.insert(leaveType)')).toBeGreaterThan(check);
-    expect(create.slice(create.indexOf('.insert(leaveType)'))).toMatch(/\n\s+category,\n/);
+    expect(create.slice(create.indexOf('.insert(leaveType)'))).toContain('...(category === undefined ? {} : { category }),');
   });
 
-  it('the Add form posts the category of the button that opened it', () => {
+  it('a32e894e: the one Add form posts no category, and the action passes none when the field is absent', () => {
     const action = sliceFrom(actions, 'export async function createLeaveTypeAction(');
-    expect(action).toContain("category: String(formData.get('category') ?? '') as LeaveCategory,");
+    expect(action).toContain(
+      "category: formData.has('category') ? (String(formData.get('category') ?? '') as LeaveCategory) : undefined,",
+    );
     const page = read('app/admin/leave-config/types/page.tsx');
     const marker = page.indexOf('action={createLeaveTypeAction}');
     const form = page.slice(page.lastIndexOf('<form', marker), page.indexOf('</form>', marker));
-    expect(form).toContain('<AddLeaveTypeCategoryField />');
+    expect(form.length).toBeGreaterThan(300);
+    expect(form).not.toContain('AddLeaveTypeCategoryField');
+    expect(form).not.toContain('name="category"');
     const dialog = read('components/leave-type-add-dialog.tsx');
-    expect(dialog).toContain('<input type="hidden" name="category" value={category} />');
+    expect(dialog).not.toContain('name="category"');
   });
 
   it('the update path never reads or writes it', () => {

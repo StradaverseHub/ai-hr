@@ -101,6 +101,9 @@ export type TurnOptions=Readonly<{
  caseRouteAvailable?:()=>Promise<boolean>;
  /** AI-native S5 (spec v34): the streamed surface, if any. */
  stream?:TurnStream;
+ /** AI-native P2-7 (spec v35): the turn offers the five fixed tools (core/teras-wiring/fixed-tools.ts) as its tools, so
+  * the spec's fixedTools instructions replace its instructions. Nothing else of the spec changes for the turn. */
+ fixedTools?:true;
 }>;
 export type TurnSuggestion=Readonly<{action:string;reviewRoute:string;inlineCard:boolean}>;
 export type TurnResult=Readonly<{
@@ -268,7 +271,9 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  const nameNote=names.question+names.history+names.memory>0?[S.typedNames.note]:[];
  // S6b: on a strict turn the model is told that every name it sees is a placeholder.
  const strictNote=privacy.strict?[S.disclosurePolicy.strictNote]:[];
- const system=[S.instructions.join(' ').replace('{today}',todayInKualaLumpur(started)),roleNoteFor(ctx),...(gateNote?[gateNote]:[]),...(payNote?[payNote]:[]),...nameNote,...strictNote,...(named?.note?[named.note]:[])].join(' ');
+ // Spec v35: a fixed-tools turn is told how to use those tools instead of the native ones.
+ const instructions:readonly string[]=options.fixedTools?S.fixedTools.instructions:S.instructions;
+ const system=[instructions.join(' ').replace('{today}',todayInKualaLumpur(started)),roleNoteFor(ctx),...(gateNote?[gateNote]:[]),...(payNote?[payNote]:[]),...nameNote,...strictNote,...(named?.note?[named.note]:[])].join(' ');
  const messages:HarnessMessage[]=[{role:'system',content:system},...kept.map((row,index)=>({role:row.role,content:named?.history[index]??''}) as HarnessMessage),
   {role:'user',content:(rawGoal?rawGoal+'\n\n':'')+asked}];
  const declarations:HarnessToolDeclaration[]=[...offered.map(binding=>({name:binding.name,description:binding.spec.description,parameters:binding.spec.inputSchema as Record<string,unknown>})),finalDeclaration];
@@ -313,7 +318,7 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
   const failed=results.find(result=>!result.ok);lastFailure=failed?.check??null;
   if(!failed){reply=candidate;mode=candidateMode;slot=candidateSlot;return true;}
   if(checkRetries<S.retry.replyCheck){checkRetries++;retries.push({step:steps,reason:failed.check});retryPending=true;
-   messages.push({role:'system',content:S.retryNotes[failed.check]});return false;}
+   messages.push({role:'system',content:failed.check==='destination_links'&&options.fixedTools?S.fixedTools.destinationLinks:S.retryNotes[failed.check]});return false;}
   reply=S.replyChecks.fallbackReply;mode=null;slot=null;fallback=true;return true;
  };
 
@@ -412,14 +417,22 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
    // Reads and suggest_action are disclosed under their declared entity; context tools (no entity) are swept. Spec v23: a
    // topic tool's result is disclosed under the entity of the topic its validated input names.
    const entity=binding.entityOf?binding.entityOf(resolved):binding.entity;
-   const disclosed=discloseToolOutput(binding.name,entity,run.content,ledger,{namesInScope:run.namesInScope,disclosure:privacy});disclosure.push(disclosed.applied);
+   // Spec v35: a binding that discloses its own result (the fixed tools) does so with this turn's ledger and policy; if it
+   // cannot, the result is withheld like a failed source.
+   let own:Readonly<{value:unknown;applied:DisclosureApplied}>|null=null;
+   if(binding.disclose){try{own=binding.disclose(run.content,ledger,privacy);}catch{own=null;}
+    if(!own){record('error',{ok:false,message:'This source is unavailable for this request.'});continue;}}
+   const disclosed=own??discloseToolOutput(binding.name,entity,run.content,ledger,{namesInScope:run.namesInScope,disclosure:privacy});disclosure.push(disclosed.applied);
    screening.tools+=disclosed.applied.identifiers;for(const kind of disclosed.applied.identifierKinds)if(!screening.kinds.includes(kind))screening.kinds.push(kind);
    // S6a: a name the person typed keeps its placeholder in what the tool returned. If that cannot be done, the result
    // is withheld like a failed source, before it counts as a read or brings a suggestion or a proposal.
    let content:unknown;
    try{const output=typed.inOutput(disclosed.value);content=output.value;names.tools+=output.count;}
    catch{record('error',{ok:false,message:'This source is unavailable for this request.'});continue;}
-   if(run.ok&&binding.kind!=='suggest')reads.push(binding.name);
+   // Spec v35: a fixed-tools result names the read it counts as (the catalogue tool it ran), or none (find, describe). Its
+   // figures and withheld text are issued under that name (core/tool-catalogue discloseFixedReply), and the caller's own
+   // session (menu-scoped) just ran it, so on a fixed-tools turn it is a read the caller is offered now and may be restored.
+   if(run.ok&&binding.kind!=='suggest'){const read=run.readAs===undefined?binding.name:run.readAs;if(read){reads.push(read);if(options.fixedTools)permitted.add(read);}}
    if(run.suggestion)suggestion=run.suggestion;
    if(run.proposal)issued.push(run.proposal);
    // S3b: one card per checkpoint record; the same change asked again this turn is the same card.

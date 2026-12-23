@@ -76,7 +76,7 @@ export function InternalSignIn() {
   const state = step?.step || 'login';
   const hasRecoveryCodes = Boolean(step?.recoveryCodes?.length);
   return <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.wrap}>
-    <Text style={styles.brand}>AI HR</Text><Text accessibilityRole="header" style={styles.title}>{state === 'complete' && hasRecoveryCodes ? copy.codesTitle : state === 'password' ? copy.passwordTitle : state === 'enroll' ? copy.enrollTitle : state === 'mfa' ? copy.mfaTitle : copy.loginTitle}</Text>
+    <Text style={styles.brand}>AIHR</Text><Text accessibilityRole="header" style={styles.title}>{state === 'complete' && hasRecoveryCodes ? copy.codesTitle : state === 'password' ? copy.passwordTitle : state === 'enroll' ? copy.enrollTitle : state === 'mfa' ? copy.mfaTitle : copy.loginTitle}</Text>
     {company && <Text style={styles.body}>{company.name} · {new URL(company.apiOrigin).hostname}</Text>}
     {microsoftFailed&&<Text accessibilityRole="alert" style={styles.error}>{copy.microsoftError}</Text>}
     {error && <Text accessibilityRole="alert" style={styles.error}>{errorText}</Text>}

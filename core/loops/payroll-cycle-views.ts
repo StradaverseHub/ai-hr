@@ -13,10 +13,11 @@
  * computed here. */
 import {and,count,desc,eq,inArray,isNull,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../../db/client';
-import {appUser,company,companyPayrollConfig,domainEvent,employment,payrollAnomalyVerdict,payrollBatch,payrollStatusHistory,person} from '../../db/schema';
+import {company,companyPayrollConfig,domainEvent,employment,payrollAnomalyVerdict,payrollBatch,payrollStatusHistory,person} from '../../db/schema';
 import {terasLoopCase,terasLoopPause} from '../../db/teras-schema';
 import {terasPayrollSwingDisposition,terasPayrollThresholdDecision} from '../../db/teras-payroll-cycle-schema';
 import {isAdmin} from '../../lib/authz-model';
+import {actorDisplayNamesTx,actorDisplayNameSql} from '../actor-display-names';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {tenantStoppedTx,workerSwitchStateTx} from '../agent-registry/controls';
 import {registeredWorker} from '../agent-registry/workers';
@@ -80,23 +81,24 @@ async function pausedTx(tx:Tx,ctx:SessionContext){
   .where(and(eq(terasLoopPause.tenantId,ctx.tenantId),eq(terasLoopPause.paused,true)));
  return new Set(rows.map(row=>`${row.workerId}:${row.companyId}`));
 }
-/** The name of the person behind each app user, where the viewer may read it. */
-async function namesTx(tx:Tx,userIds:readonly string[]){
+/** The name of the person behind each app user. */
+// 0bf0b3f9 D3 option A: actors (who closed a run, decided a swing or threshold, changed a setting) are named through
+// app.actor_display_names in one statement, so a company-scoped administrator still sees a name outside their companies.
+async function namesTx(tx:Tx,userIds:readonly string[]):Promise<Map<string,string|null>>{
  const ids=[...new Set(userIds)];
  if(!ids.length)return new Map<string,string|null>();
- const rows=await tx.select({id:appUser.id,name:person.fullName}).from(appUser).leftJoin(person,eq(person.id,appUser.personId)).where(inArray(appUser.id,ids));
- return new Map(rows.map(row=>[row.id,row.name??null]));
+ return actorDisplayNamesTx(tx,ids);
 }
-/** Who closed each run: the native close event's own actor. */
+/** Who closed each run: the native close event's own actor, named inside the same statement (actorDisplayNameSql), so the
+ *  overview costs the same statements whether or not its close events carry an actor. */
 async function closedByTx(tx:Tx,ctx:SessionContext,batchIds:readonly string[]){
  if(!batchIds.length)return new Map<string,string|null>();
- const rows=await tx.select({batchId:domainEvent.aggregateId,actorId:domainEvent.actorId,at:domainEvent.occurredAt}).from(domainEvent)
+ const rows=await tx.select({batchId:domainEvent.aggregateId,actorId:domainEvent.actorId,actorName:actorDisplayNameSql(domainEvent.actorId),at:domainEvent.occurredAt}).from(domainEvent)
   .where(and(eq(domainEvent.tenantId,ctx.tenantId),eq(domainEvent.aggregateType,'payroll-batch'),eq(domainEvent.eventType,'payroll-batch.closed'),
    inArray(domainEvent.aggregateId,[...batchIds]))).orderBy(desc(domainEvent.occurredAt));
  const latest=new Map<string,string|null>();
- for(const row of rows)if(!latest.has(row.batchId))latest.set(row.batchId,row.actorId??null);
- const names=await namesTx(tx,[...latest.values()].filter((id):id is string=>!!id));
- return new Map([...latest].map(([batchId,actorId])=>[batchId,actorId?names.get(actorId)??null:null]));
+ for(const row of rows)if(!latest.has(row.batchId))latest.set(row.batchId,row.actorId?row.actorName??null:null);
+ return latest;
 }
 
 function runView(row:{id:string;companyId:string;subjectKey:string;state:string;closeReason:string|null;reopenCount:number;facts:LoopFacts;checkedAt:Date},closedBy:string|null):SalaryRunView|null{

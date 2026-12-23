@@ -75,6 +75,7 @@ import {
   type ApprovalRuleSet,
   type LeaveLevelKind,
 } from './leave-approval-policy';
+import { approvalChainKey } from '../lib/leave-approval-kinds';
 
 type EmploymentType = (typeof employmentTypeEnum.enumValues)[number];
 
@@ -368,8 +369,10 @@ export function approvalRoutingSnapshotOf(
   for (const s of subjects) {
     for (const leaveTypeId of leaveTypeIds) {
       for (const days of dayProbes) {
-        const chain = decideApproval(ruleSet, s.companyId, leaveTypeId, { ...s.attrs, days }).levels;
-        snap.set(`${s.employmentId}|${leaveTypeId}|${days}`, chain.join(' → '));
+        const chain = decideApproval(ruleSet, s.companyId, leaveTypeId, { ...s.attrs, days }).resolvedLevels;
+        // fda51b37 — a sequential level is named in full, or it would read the same as its first approver alone. Every
+        // other level keeps the kind it always had, so a baseline taken before this still compares.
+        snap.set(`${s.employmentId}|${leaveTypeId}|${days}`, chain.map((l) => (l.sequentialSources ? levelKey(l) : l.kind)).join(' → '));
       }
     }
   }
@@ -1031,12 +1034,13 @@ export async function convertLegacyApprovalRules(
 /** Find the ACTIVE template whose chain already equals `levels`, else mint one. Compared in JS on the
  *  sanitized array so an unknown level kind stored on an old row cannot make two chains look different.
  *
- *  r293 phase 3 — compared on `levelKey`, the level's FULL identity, not on kinds alone. A template whose
+ *  r293 phase 3 — compared on `approvalChainKey`, each level's FULL identity, not on kinds alone. A template whose
  *  level 3 names Sarah and one whose level 3 names Ahmad have the same kinds and are NOT the same chain;
  *  `sanitizeLevels`' kinds-only view cannot see the difference, so this would have reused one for the
  *  other and silently re-pointed a converted rule at the wrong approver. A legacy rule's own levels can
  *  never carry a named approver (only a template can), so any template holding one simply never matches
- *  a converted chain — which is the correct outcome. */
+ *  a converted chain — which is the correct outcome. The same goes for a template with a sequential level
+ *  (fda51b37), and for one whose single level lists the same approvers as alternatives. */
 async function ensureTemplateFor(
   tx: Tx,
   ctx: SessionContext,
@@ -1048,8 +1052,8 @@ async function ensureTemplateFor(
     .from(leaveApprovalTemplate)
     .where(eq(leaveApprovalTemplate.active, true))
     .orderBy(leaveApprovalTemplate.createdAt);
-  const want = levels.join('|');
-  const hit = existing.find((t) => sanitizeApprovalLevels(t.levels).map(levelKey).join('|') === want);
+  const want = approvalChainKey(sanitizeApprovalLevels(levels));
+  const hit = existing.find((t) => approvalChainKey(sanitizeApprovalLevels(t.levels)) === want);
   if (hit) {
     if (!actions.some((a) => a.kind === 'template-reused' && a.templateId === hit.id)) {
       actions.push({ kind: 'template-reused', templateId: hit.id, name: hit.name, levels });

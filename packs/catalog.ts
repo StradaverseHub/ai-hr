@@ -83,7 +83,7 @@ export type SettingCatalogEntry = {
  * what they have, and so `dependsOn` can name them.
  */
 export const MODULE_CATALOG: ModuleCatalogEntry[] = [
-  { code: 'employees', name: 'Employees', category: 'core', description: 'Person and employment records — the spine every module reads.', dependsOn: [], billable: false, isCore: true, parentModule: null, packBacked: false, sortOrder: 10 },
+  { code: 'employees', name: 'Employees', category: 'core', description: 'Person and employment records — the spine every module reads.', dependsOn: [], billable: false, isCore: true, parentModule: null, packBacked: true, sortOrder: 10 },
   { code: 'org', name: 'Organization', category: 'core', description: 'Companies, departments, positions, grades and the reporting structure.', dependsOn: [], billable: false, isCore: true, parentModule: null, packBacked: false, sortOrder: 20 },
   { code: 'leave', name: 'Leave', category: 'core', description: 'Leave types, entitlement, applications and balances.', dependsOn: ['employees'], billable: false, isCore: true, parentModule: null, packBacked: true, sortOrder: 30 },
   { code: 'ess', name: 'Employee Self-Service', category: 'core', description: 'The employee-facing workspace.', dependsOn: ['employees'], billable: false, isCore: true, parentModule: null, packBacked: false, sortOrder: 40 },

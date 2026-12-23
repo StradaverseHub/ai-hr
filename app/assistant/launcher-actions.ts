@@ -10,6 +10,7 @@ import {AssistantClarificationError} from '@/core/assistant-clarification';
 import { askAssistant, AssistantError } from '@/core/assistant';
 import { loadAiWorkspace } from '@/core/ai-workspace';
 import { resolvePageContext } from '@/lib/ai/page-context';
+import { pageMenuArea } from '@/lib/ai/page-menu-area';
 import {assistantBrowserConversationScope} from './conversation-scope';
 import {listOwnAssistantChats,loadOwnAssistantChat} from '@/core/assistant-threads';
 import { ExchangeReply } from '@/components/assistant/exchange-reply';
@@ -35,6 +36,11 @@ export async function askFromLauncherAction(input: { question: unknown; path: un
   /** AI v2 slice 3: a file attached in Ask for an import (lib/chat-import.ts), checked here and read only by the harness's
    * import preparer. The closed grammar never receives it. */
   importFile?: unknown }): Promise<LauncherReply> {
+  return askFromChat(input, true);
+}
+/** The chat command behind both windows. `floating` is the floating chat (AI-native P2-7: its page's menu area goes to
+ * the turn, worked out here from the posted path, a closed key or none); Ask has no page and is never floating. */
+async function askFromChat(input: Parameters<typeof askFromLauncherAction>[0], floating: boolean): Promise<LauncherReply> {
   const t = await getTranslations('assistant');
   const question = typeof input.question === 'string' ? input.question.trim() : '';
   // Page labels and record identifiers are presentation context, never part of human intent.
@@ -49,7 +55,8 @@ export async function askFromLauncherAction(input: { question: unknown; path: un
     // Loaded on demand: the closed grammar path loads only the switch reader, never the turn runner.
     const route:ConversationRoute=await import('@/core/teras-wiring/switch').then(owner=>owner.conversationRoute(session)).catch(():ConversationRoute=>({route:'closed'}));
     const importFile=input.importFile===undefined?undefined:chatImportFileInput(input.importFile)??undefined;
-    if(route.route==='harness')return await askThroughHarness(session,route,{question,conversationScope,clarification:input.clarificationExchangeId!==undefined,continuation:input.previousConversationToken,importFile});
+    if(route.route==='harness')return await askThroughHarness(session,route,{question,conversationScope,clarification:input.clarificationExchangeId!==undefined,continuation:input.previousConversationToken,importFile,
+      ...(floating?{page:{area:pageMenuArea(input.path)}}:{})});
     const { exchangeId, conversationToken } = await askAssistant(session, { question, conversationScope,...(input.clarificationExchangeId===undefined?{}:{clarificationExchangeId:input.clarificationExchangeId as string}), ...(input.previousExchangeId === undefined ? {} : {previousExchangeId: input.previousExchangeId as string,previousConversationToken: input.previousConversationToken as string}) });
     revalidatePath('/assistant');
     const workspace = await loadAiWorkspace(session, { selectedExchangeId: exchangeId, includeGovernance: false });
@@ -70,14 +77,14 @@ export async function askFromLauncherAction(input: { question: unknown; path: un
  * the signed model-side transcript, sent back as `previousConversationToken`; the exchange id is a display key only.
  * A harness reply never asks for the closed grammar's clarification form, so the next question always carries the
  * continuation. */
-async function askThroughHarness(session:SessionContext,route:Extract<ConversationRoute,{route:'harness'}>,input:{question:string;conversationScope:string;clarification:boolean;continuation:unknown;importFile?:ChatImportFile}):Promise<LauncherReply>{
+async function askThroughHarness(session:SessionContext,route:Extract<ConversationRoute,{route:'harness'}>,input:{question:string;conversationScope:string;clarification:boolean;continuation:unknown;importFile?:ChatImportFile;page?:{area:unknown}}):Promise<LauncherReply>{
  const t=await getTranslations('aiCentre.conversation');
  const [{ConversationTurnError,runConversationTurn},{ConversationReply}]=await Promise.all([import('@/core/teras-wiring/turn'),import('@/components/ai-centre/conversation-reply')]);
  try{
   if(input.clarification)throw new ConversationTurnError('continuation_invalid');
   const companyId=(JSON.parse(input.conversationScope) as unknown[]).find((id):id is string=>typeof id==='string')??'';
   const continuation=await withoutDeletedChat(session,input.continuation);
-  const turn=await runConversationTurn(session,route,{question:input.question,companyId,locale:await getLocale(),...(continuation===undefined?{}:{continuation}),...(input.importFile?{importFile:input.importFile}:{})});
+  const turn=await runConversationTurn(session,route,{question:input.question,companyId,locale:await getLocale(),...(continuation===undefined?{}:{continuation}),...(input.importFile?{importFile:input.importFile}:{}),...(input.page?{page:input.page}:{})});
   // AI v2 W11: the case route's form is linkable on its own turn, so a spec case clause naming it renders as a link.
   // An approver's decision card names the applicant, read now from its review for this approver: never in the card's
   // facts, the stored turn or anything the model sees.
@@ -164,7 +171,7 @@ export async function chatImportOfferedAction():Promise<boolean>{
 
 /** Home chat has no posted page context. It uses exactly the same command and authoritative replay. */
 export async function askFromWorkspaceAction(input: {question:unknown;previousExchangeId?:unknown;previousConversationToken?:unknown;clarificationExchangeId?:unknown;importFile?:unknown}):Promise<LauncherReply>{
- return askFromLauncherAction({question:input.question,path:'/assistant',...(input.importFile===undefined?{}:{importFile:input.importFile}),...(input.clarificationExchangeId===undefined?{}:{clarificationExchangeId:input.clarificationExchangeId}),...(input.previousExchangeId===undefined?{}:{previousExchangeId:input.previousExchangeId,previousConversationToken:input.previousConversationToken})});
+ return askFromChat({question:input.question,path:'/assistant',...(input.importFile===undefined?{}:{importFile:input.importFile}),...(input.clarificationExchangeId===undefined?{}:{clarificationExchangeId:input.clarificationExchangeId}),...(input.previousExchangeId===undefined?{}:{previousExchangeId:input.previousExchangeId,previousConversationToken:input.previousConversationToken})},false);
 }
 
 /** Read one earlier page of this exact selected own branch. Scope and canonical answers are rederived. */

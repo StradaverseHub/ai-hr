@@ -108,8 +108,14 @@ async function plans(ctx:SessionContext){
 }
 
 type Cost={calls:number;buffers:number;ms:number;rows:number};
-async function cost(ctx:SessionContext,q:ReturnType<typeof sql>):Promise<Cost>{
+/** One EXPLAIN (ANALYZE, BUFFERS) of q as the application role. warm: the identical statement runs first in the same
+ * transaction (so on the same backend) and only the second run is measured, its catalog, relation and function-plan
+ * caches already filled; a cold backend (a new pooled connection, or a cache reset when other sessions' catalog changes
+ * overflow the invalidation queue) otherwise adds thousands of catalog buffers to whichever arm meets it. Nothing else
+ * carries over: the maps' InitPlan and every policy function run again for the measured statement. */
+async function cost(ctx:SessionContext,q:ReturnType<typeof sql>,warm=false):Promise<Cost>{
  return must(await asApp(ctx,'1',async tx=>{
+  if(warm)await tx.execute(sql`explain (analyze, buffers, format json) ${q}`);
   const before=await calls(tx,LEGACY_FNS);
   const[row]=await tx.execute<{'QUERY PLAN':{Plan:{'Actual Rows':number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number};'Execution Time':number}[]}>(sql`explain (analyze, buffers, format json) ${q}`);
   const p=row['QUERY PLAN'][0];
@@ -209,12 +215,13 @@ describe('employment administration once per statement (7760)',()=>{
    expect(median(switched.map(r=>r.ms)),`${label} execution`).toBeLessThanOrEqual(median(legacy.map(r=>r.ms))*1.25+25);
   }
   // One statement reading a single row outside the visible set pays for the map once: bounded by the companies the
-  // grants reach, never by every company with every legacy function (deterministic buffers).
+  // grants reach, never by every company with every legacy function (deterministic buffers). Both arms are measured
+  // after an identical warm call, so both are compared equally warm.
   const other=(await owner.client<{id:string}[]>`select id::text from employment where tenant_id=${b.tenantId}::uuid and company_id=${a1}::uuid order by id limit 1`)[0].id;
   const single=sql`select id from employment where id=${other}::uuid`;
   for(const label of ['three-company administrator','company performance partner (Beta)']){
-   await setStepMode(STEP,'legacy');const l=await cost(actors[label],single);
-   await setStepMode(STEP,'precomputed');const s=await cost(actors[label],single);
+   await setStepMode(STEP,'legacy');const l=await cost(actors[label],single,true);
+   await setStepMode(STEP,'precomputed');const s=await cost(actors[label],single,true);
    await setStepMode(STEP,'legacy');
    expect(s.rows,label).toBe(l.rows);
    report[`${label} · single row outside the visible set`]={legacy:l,precomputed:s};

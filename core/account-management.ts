@@ -240,11 +240,16 @@ export function readManagedAccountHistory(ctx:SessionContext,userId:string,limit
  const bounded=Math.max(1,Math.min(50,Math.trunc(limit)||50));
  return withAccount(ctx,userId,async(tx,auth,c)=>{
   await settleRecoveryExemption(auth,c);
-  const rows=await tx.execute(sql`select d.event_type,d.occurred_at,d.actor_id,p.full_name actor_name,d.payload->>'reason' reason,d.payload->>'expiresAt' expires_at
-   from domain_event d left join app_user au on au.id=d.actor_id and au.tenant_id=d.tenant_id left join person p on p.id=au.person_id and p.tenant_id=d.tenant_id
+  // 0bf0b3f9 D3 option A: the actor's name comes from app.actor_display_names (one call over this page's ids), not a
+  // person join under row security, so a company-scoped administrator still sees who acted (e.g. a group administrator).
+  const rows=await tx.execute(sql`with h as (select d.event_type,d.occurred_at,d.sequence,d.actor_id,d.payload->>'reason' reason,d.payload->>'expiresAt' expires_at
+   from domain_event d
    where d.tenant_id=${ctx.tenantId}::uuid and d.aggregate_type='app-user' and d.aggregate_id=${userId}::uuid
    and (d.event_type like 'app-user.account-%' or d.event_type in (${sql.join(HISTORY_EVENTS.map(e=>sql`${e}`),sql`,`)}))
-   order by d.occurred_at desc,d.sequence desc limit ${bounded}`);
+   order by d.occurred_at desc,d.sequence desc limit ${bounded})
+   select h.event_type,h.occurred_at,h.actor_id,actor.full_name actor_name,h.reason,h.expires_at
+   from h left join app.actor_display_names((select array_agg(distinct x.actor_id) from h x)) actor on actor.id=h.actor_id
+   order by h.occurred_at desc,h.sequence desc`);
   return rows as unknown as AccountHistoryEvent[];
  });
 }

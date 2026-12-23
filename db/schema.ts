@@ -944,7 +944,11 @@ export const businessUnit = pgTable(
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index('business_unit_company_idx').on(t.companyId)],
+  (t) => [
+    index('business_unit_company_idx').on(t.companyId),
+    // Migration 10420: the units an employment heads (who a Business Unit Head level waits for).
+    index('business_unit_head_idx').on(t.headEmploymentId).where(sql`${t.headEmploymentId} IS NOT NULL`),
+  ],
 );
 
 export const department = pgTable(
@@ -972,7 +976,12 @@ export const department = pgTable(
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index('department_company_idx').on(t.companyId)],
+  (t) => [
+    index('department_company_idx').on(t.companyId),
+    // Migration 10420: the departments an employment heads, and a business unit's departments.
+    index('department_head_idx').on(t.headEmploymentId).where(sql`${t.headEmploymentId} IS NOT NULL`),
+    index('department_business_unit_idx').on(t.businessUnitId).where(sql`${t.businessUnitId} IS NOT NULL`),
+  ],
 );
 
 export const costCenter = pgTable(
@@ -1534,6 +1543,22 @@ export const leaveType = pgTable('leave_type', {
   // read-only from !paid (no second stored column). Default false; the migration/seed backfill it true for
   // existing unpaid (paid=false) types so they emit the signal by default.
   sendToPayroll: boolean('send_to_payroll').notNull().default(false),
+  // a32e894e Stage 3 (migration 10370) — the deduction pay item the Payroll Impact tab names for UNPAID LEAVE of this
+  // type. A LABEL, never a rule: the payslip shows the unpaid-leave deduction of this type's days under the item's code
+  // and name, and the history export reports it under that item. The amount and its EPF, SOCSO, EIS and PCB treatment
+  // are worked out exactly as before (core/payroll.ts `unpaidDeduction`, which stays pre-statutory). NULL (every row
+  // today) ⇒ the payslip is unchanged. The service accepts only a non-archived `kind = 'deduction'` item of the same
+  // tenant; ON DELETE SET NULL returns the type to the unnamed line rather than refusing the pay item's delete.
+  unpaidPayItemId: uuid('unpaid_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  // a32e894e Stage 2 (migration 10370) — THE CARRY FORWARD SWITCH. NULL (every row today) ⇒ the engines read this
+  // leave type's own carry forward, exactly as before. A year ⇒ carry forward posted at leave-year openings in that
+  // calendar year and later is read from each employee's entitlement table (core/leave-table-carry.ts
+  // `carryPolicyForOpening`). Written only by `confirmTableCarry` (core/table-carry.ts) after HR has seen the
+  // read-only comparison, always for a leave year that has not opened yet, with who and when beside it and an audit
+  // event. Copying a leave type does not copy it: the copy is confirmed on its own.
+  carryByTableFromYear: integer('carry_by_table_from_year'),
+  carryByTableConfirmedAt: timestamp('carry_by_table_confirmed_at', { withTimezone: true }),
+  carryByTableConfirmedBy: uuid('carry_by_table_confirmed_by'),
   // Wave 2 (ADR-0038 2F-2 / R37): per-locale display names, { ms: { name }, zh: { name }, ... }.
   // Mirrors kb_document.i18n. Reads resolve to the viewer's locale, falling back to `name`.
   i18n: jsonb('i18n').$type<Record<string, { name: string }>>(),
@@ -2210,6 +2235,20 @@ export const entitlementTemplate = pgTable(
      *  stops reading per-band carry (see applyLeaveTypeRules) — so there is exactly one carry rule per
      *  leave type and this table adds none. */
     serviceBands: jsonb('service_bands').notNull(),
+    /** a32e894e Stage 2 (migration 10370) — THIS TABLE'S OWN CARRY FORWARD, dated with the version like its bands.
+     *  The note above ("no second carry definition") is superseded for carry by the owner's 21 December 2026
+     *  decision: 'none' | 'fixed' | 'percent'; `carry_days` is the table's figure for a service range without its own
+     *  Carry Forward Days (Fixed Days) or the limit on such a range (Percentage); `carry_percent` 1..100; the expiry
+     *  in the leave type's own four columns' shape. 10370 seeds every version with its leave type's carry, and NOTHING
+     *  READS IT until HR confirms the leave type (`leave_type.carry_by_table_from_year`, core/leave-table-carry.ts).
+     *  NULL method ⇒ this version has no carry of its own and the leave type's applies. */
+    carryMethod: text('carry_method').$type<'none' | 'fixed' | 'percent'>(),
+    carryDays: numeric('carry_days', { precision: 6, scale: 2 }),
+    carryPercent: numeric('carry_percent', { precision: 5, scale: 2 }),
+    carryExpiryMode: text('carry_expiry_mode').$type<'date' | 'months'>(),
+    carryExpiryMonths: integer('carry_expiry_months'),
+    carryExpiryMonth: integer('carry_expiry_month'),
+    carryExpiryDay: integer('carry_expiry_day'),
     validFrom: date('valid_from').notNull(),
     /** Exclusive, nullable. NULL = the running version. */
     validTo: date('valid_to'),
@@ -2669,6 +2708,11 @@ export const leaveRequest = pgTable(
     // metadata for display + audit; `days` remains the single deduction source of truth. NOT NULL
     // DEFAULT 'full_day' backfills existing rows to the prior full-day behaviour.
     durationType: text('duration_type').notNull().default('full_day'),
+    // b19e17cd (migrations 10300, 10410): half days on the edges of a multi-day full-day request — 'first' = the
+    // afternoon off on start_date, 'last' = the morning off on end_date, 'both' = the two together. NULL ⇒ none.
+    // The row stays duration_type 'full_day'; `days` already counts each edge date as 0.5. CHECKs: the three
+    // values, and only on a full_day row.
+    halfDayEdge: text('half_day_edge'),
     // ADR-0048: original hours for an 'hourly' request (null otherwise). Kept because round(hours/8,2)
     // can be lossy (1h → 0.13), so the displayed "1h" is recovered from here, not back-computed from days.
     hours: numeric('hours', { precision: 4, scale: 2 }),
@@ -2764,6 +2808,8 @@ export const leaveRequest = pgTable(
   },
   (t) => [
     index('leave_request_employment_idx').on(t.employmentId),
+    // Migration 10420: an employee's pending requests, for an approver who answers for them through a relationship.
+    index('leave_request_pending_employment_idx').on(t.employmentId).where(sql`${t.status}='pending'`),
     foreignKey({
       name: 'leave_request_leave_reason_fk',
       columns: [t.leaveReasonId, t.tenantId],
@@ -2976,7 +3022,12 @@ export const leaveApprovalStep = pgTable(
     onBehalfOfEmploymentId: uuid('on_behalf_of_employment_id').references(() => employment.id),
     decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
-  (t) => [index('leave_approval_step_request_idx').on(t.leaveRequestId, t.stepIndex)],
+  (t) => [
+    index('leave_approval_step_request_idx').on(t.leaveRequestId, t.stepIndex),
+    // Migration 10420: the pending steps that name an employment, as the step's approver or as one of its alternates.
+    index('leave_approval_step_pending_approver_idx').on(t.approverEmploymentId).where(sql`${t.status}='pending' AND ${t.approverEmploymentId} IS NOT NULL`),
+    index('leave_approval_step_pending_alternates_idx').using('gin', t.approverAlternates.op('jsonb_path_ops')).where(sql`${t.status}='pending' AND ${t.approverAlternates} IS NOT NULL`),
+  ],
 );
 
 // Partial Leave Cancellation (ADR-0065): an employee-initiated request to give back a SUBSET of the dates
@@ -3009,7 +3060,11 @@ export const leaveCancellationRequest = pgTable(
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index('leave_cancellation_request_request_idx').on(t.leaveRequestId)],
+  (t) => [
+    index('leave_cancellation_request_request_idx').on(t.leaveRequestId),
+    // Migration 10420: as on leave_request.
+    index('leave_cancellation_request_pending_employment_idx').on(t.employmentId).where(sql`${t.status}='pending'`),
+  ],
 );
 
 // r301 (board 83511d3b, migration 0471) — a cancellation's OWN copy of the approval chain. Mirrors
@@ -3037,7 +3092,12 @@ export const leaveCancellationStep = pgTable(
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('leave_cancellation_step_request_idx').on(t.cancellationRequestId, t.stepIndex)],
+  (t) => [
+    uniqueIndex('leave_cancellation_step_request_idx').on(t.cancellationRequestId, t.stepIndex),
+    // Migration 10420: as on leave_approval_step.
+    index('leave_cancellation_step_pending_approver_idx').on(t.approverEmploymentId).where(sql`${t.status}='pending' AND ${t.approverEmploymentId} IS NOT NULL`),
+    index('leave_cancellation_step_pending_alternates_idx').using('gin', t.approverAlternates.op('jsonb_path_ops')).where(sql`${t.status}='pending' AND ${t.approverAlternates} IS NOT NULL`),
+  ],
 );
 
 // Wave 2 (ADR-0039 2B-2 + ADR-0071): the configurable approval chain, now a SCOPED RULE MATRIX. `levels` is
@@ -5467,6 +5527,11 @@ export const toilAccrualStatusEnum = pgEnum('toil_accrual_status', ['active', 't
 // and is the default every existing row lands on; `months` is calendar-month addition (see addMonths in
 // core/toil.ts), never 30-day arithmetic.
 export const toilExpiryUnitEnum = pgEnum('toil_expiry_unit', ['days', 'months']);
+// 29246f3d stage 2 (migration 10310): the date a credit's expiry period is counted FROM. 'approval_date' is the
+// 00307068 rule and the default every existing row lands on; 'worked_date' is the day the overtime was worked;
+// 'applied_date' is the day the employee applied (requested_on, which is the worked date where nobody applied).
+// core/toil.ts `expiryAnchor` is the one reader.
+export const toilExpiryBasisEnum = pgEnum('toil_expiry_basis', ['approval_date', 'worked_date', 'applied_date']);
 // 296fc027 (migration 0380): "Replacement Leave From" — RECORDED ONLY. Nothing reads this but the form
 // that writes it; no attendance or overtime figure is validated against it, and the page says so on
 // screen. Deliberately NOT folded into `toilAccrualBasisEnum`, which answers a different question (how
@@ -5480,6 +5545,7 @@ export type ToilAccrualBasis = (typeof toilAccrualBasisEnum.enumValues)[number];
 export type ToilExpiryAction = (typeof toilExpiryActionEnum.enumValues)[number];
 export type ToilAccrualStatus = (typeof toilAccrualStatusEnum.enumValues)[number];
 export type ToilExpiryUnit = (typeof toilExpiryUnitEnum.enumValues)[number];
+export type ToilExpiryBasis = (typeof toilExpiryBasisEnum.enumValues)[number];
 export type ToilReplacementLeaveFrom = (typeof toilReplacementLeaveFromEnum.enumValues)[number];
 // 296fc027 (migration 0381): which path minted a credit. NULL on every row banked before this existed.
 // 3fb1a611 (migration 0469) adds 'hr_manual_grant' — a credit HR added on the Leave Credit screen for a day
@@ -5524,6 +5590,10 @@ export const toilPolicy = pgTable(
     // reader of the trio — nothing else may do the arithmetic.
     expiryUnit: toilExpiryUnitEnum('expiry_unit').notNull().default('days'),
     expiryMonths: integer('expiry_months').notNull().default(3),
+    // 29246f3d stage 2 (migration 10310): which date the period above is counted from. Default 'approval_date'
+    // reproduces every existing expiry exactly. Read only when a credit is granted; never re-applied to a credit
+    // already held (expires_on is frozen at grant).
+    expiryBasis: toilExpiryBasisEnum('expiry_basis').notNull().default('approval_date'),
     // The employee-request switch. OFF for every existing row (there is no employee path today). When OFF
     // the employee never sees the button AND cannot submit — `assertEmployeeMaySubmit` enforces it in the
     // service, because the UI is one action POST away from being bypassed.
@@ -9278,6 +9348,33 @@ export const leaveEntitlementRecalcAudit = pgTable(
   (t) => [index('leave_entitlement_recalc_audit_employment_idx').on(t.employmentId, t.leaveTypeId)],
 );
 export type LeaveEntitlementRecalcAuditRow = typeof leaveEntitlementRecalcAudit.$inferSelect;
+
+// 7ee0135e Stage 2 (migration 10330) — BENEFIT PERIOD SNAPSHOT: which entitlement table each leave type gave an employee
+// in a Job Grade period that has ended, recorded inside the movement transaction just before the grade changes. Write-once
+// (only replaced_at changes, on reversal or replay); read only by the Profile > Leave "Benefit Effective" card and by no
+// entitlement, balance, approval or payroll path. No foreign keys beyond the tenant: the record outlives the catalogue.
+export const benefitPeriodSnapshot = pgTable(
+  'benefit_period_snapshot',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    employmentId: uuid('employment_id').notNull(),
+    periodStart: date('period_start').notNull(),
+    periodEnd: date('period_end').notNull(),
+    gradeId: uuid('grade_id'),
+    leaveTypeId: uuid('leave_type_id').notNull(),
+    templateLineageId: uuid('template_lineage_id'),
+    templateName: text('template_name'),
+    viaDefault: boolean('via_default').notNull().default(false),
+    movementId: uuid('movement_id').notNull(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+    replacedAt: timestamp('replaced_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('benefit_period_snapshot_live_idx').on(t.tenantId, t.employmentId, t.periodEnd).where(sql`replaced_at is null`),
+    index('benefit_period_snapshot_movement_idx').on(t.tenantId, t.employmentId, t.movementId),
+  ],
+);
 
 // 93249794 — GENERATE ENTITLEMENT: the processing log (0399 / 0400).
 //

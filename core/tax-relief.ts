@@ -77,8 +77,8 @@ import { decodeJsonFieldRows, jsonFieldsSql, jsonRowsSql } from '../db/json-fiel
 import { withPayrollSnapshotTenant, withPayrollTenant as withTenant } from './module-gate';
 import { actorOf, appendEvent, subjectEmploymentForPerson } from '../db/events';
 import { isAdmin } from '../lib/authz-model';
+import { actorDisplayNamesTx } from './actor-display-names';
 import {
-  appUser,
   company,
   companyStatutoryMy,
   employeeStatutoryMy,
@@ -804,10 +804,11 @@ export type Tp1Row = {
    * row, so a renamed user is never two different names on two different screens (db/schema.ts says so
    * at the column, and this is the join that makes the sentence true rather than aspirational).
    *
-   * NULL when nobody has approved yet, when the approving login has no person behind it (a service
-   * principal), or when RLS hides that person from THIS reader — the left joins keep the declaration
-   * visible either way, and the screen and the printed form both render an absent name as blank rather
-   * than as a name they invented.
+   * NULL when nobody has approved yet or when the approving login has no (unvoided) person behind it (a
+   * service principal) — the declaration is returned either way, and the screen and the printed form both
+   * render an absent name as blank rather than as a name they invented. Named through
+   * app.actor_display_names (0bf0b3f9 D3 option A), so a company-scoped administrator still sees an
+   * approver whose person row lies outside their companies.
    */
   approvedByName: string | null;
 };
@@ -828,20 +829,18 @@ const TP1_ROW_COLUMNS = {
   approvedMonth: tp1Relief.approvedMonth,
   approvedYear: tp1Relief.approvedYear,
   approverPosition: tp1Relief.approverPosition,
-  // Section F's Name box. See Tp1Row.approvedByName — the pair of left joins below is part of this
-  // column list, so `withApprover(tx.select(TP1_ROW_COLUMNS))` is the only way any read may spell it.
-  // Section F's Name box — see Tp1Row.approvedByName. Every read that selects this list must chain
-  //   .leftJoin(appUser, eq(appUser.id, tp1Relief.approvedBy))
-  //   .leftJoin(person, eq(person.id, appUser.personId))
-  // LEFT, never inner: a declaration with no approver, or one whose approver RLS hides from this
-  // reader, must still come back with its own figures intact.
-  approvedByName: person.fullName,
 } as const;
 
 type Tp1RowRaw = { [K in keyof typeof TP1_ROW_COLUMNS]: unknown };
 
-const toTp1Row = (row: Tp1RowRaw): Tp1Row =>
-  ({ ...row, tp1Amount: Number(row.tp1Amount), categories: row.categories ?? null }) as Tp1Row;
+// 0bf0b3f9 D3 option A: Section F's Name box (Tp1Row.approvedByName) is no longer a left join app_user → person under the
+// reader's row security; every read that selects TP1_ROW_COLUMNS hands its rows here, which names the approvers through
+// app.actor_display_names in one statement for the rows read.
+async function toTp1RowsTx(tx: Tx, rows: readonly Tp1RowRaw[]): Promise<Tp1Row[]> {
+  const names = await actorDisplayNamesTx(tx, rows.map((row) => (typeof row.approvedBy === 'string' ? row.approvedBy : null)));
+  return rows.map((row) => ({ ...row, tp1Amount: Number(row.tp1Amount), categories: row.categories ?? null,
+    approvedByName: typeof row.approvedBy === 'string' ? names.get(row.approvedBy) ?? null : null }) as Tp1Row);
+}
 
 function requirePerson(ctx: SessionContext): string {
   if (!ctx.personId) throw new TaxReliefError('This account is not linked to an employee profile.');
@@ -924,12 +923,10 @@ function getTp1ForPersonId(
     const [row] = await tx
       .select(TP1_ROW_COLUMNS)
       .from(tp1Relief)
-      .leftJoin(appUser, eq(appUser.id, tp1Relief.approvedBy))
-      .leftJoin(person, eq(person.id, appUser.personId))
       .where(and(eq(tp1Relief.personId, personId), eq(tp1Relief.assessmentYear, year)))
       .orderBy(desc(tp1Relief.createdAt))
       .limit(1);
-    return row ? toTp1Row(row) : null;
+    return row ? (await toTp1RowsTx(tx, [row]))[0] : null;
   });
 }
 
@@ -939,11 +936,9 @@ function getTp1RowById(ctx: SessionContext, personId: string, id: string, ownOnl
     const [row] = await tx
       .select(TP1_ROW_COLUMNS)
       .from(tp1Relief)
-      .leftJoin(appUser, eq(appUser.id, tp1Relief.approvedBy))
-      .leftJoin(person, eq(person.id, appUser.personId))
       .where(and(eq(tp1Relief.id, id), eq(tp1Relief.personId, personId),ownOnly?sql`app.principal_snapshot_current() AND app.is_self_person(${tp1Relief.personId})`:undefined))
       .limit(1);
-    return row ? toTp1Row(row) : null;
+    return row ? (await toTp1RowsTx(tx, [row]))[0] : null;
   });
 }
 
@@ -965,10 +960,9 @@ export function getMyTp1ById(ctx: SessionContext, p: {id: string}): Promise<Tp1R
 /** Retained versions of one owned month; null remains the recorded month-less bucket. */
 export function listMyTp1Versions(ctx: SessionContext, p: {assessmentYear:number; deductionMonth:number|null}): Promise<Tp1Row[]> {
   const personId=requirePerson(ctx), year=validateYear(p.assessmentYear), month=validateMonth(p.deductionMonth,'Deduction month');
-  return withTenant(ctx,async tx => (await tx.select(TP1_ROW_COLUMNS).from(tp1Relief)
-    .leftJoin(appUser,eq(appUser.id,tp1Relief.approvedBy)).leftJoin(person,eq(person.id,appUser.personId))
+  return withTenant(ctx,async tx => toTp1RowsTx(tx,await tx.select(TP1_ROW_COLUMNS).from(tp1Relief)
     .where(and(eq(tp1Relief.personId,personId),sql`app.principal_snapshot_current() AND app.is_self_person(${tp1Relief.personId})`,eq(tp1Relief.assessmentYear,year),month==null?isNull(tp1Relief.deductionMonth):eq(tp1Relief.deductionMonth,month)))
-    .orderBy(desc(tp1Relief.createdAt),desc(tp1Relief.id))).map(toTp1Row));
+    .orderBy(desc(tp1Relief.createdAt),desc(tp1Relief.id))));
 }
 
 /**
@@ -1012,8 +1006,6 @@ export function getLatestApprovedTp1(
     const rows = await tx
       .select(TP1_ROW_COLUMNS)
       .from(tp1Relief)
-      .leftJoin(appUser, eq(appUser.id, tp1Relief.approvedBy))
-      .leftJoin(person, eq(person.id, appUser.personId))
       .where(
         and(
           eq(tp1Relief.personId, p.personId),
@@ -1022,8 +1014,7 @@ export function getLatestApprovedTp1(
         ),
       )
       .orderBy(desc(tp1Relief.createdAt));
-    const inForce = rows
-      .map(toTp1Row)
+    const inForce = (await toTp1RowsTx(tx, rows))
       .filter((r) => month == null || tp1EffectiveFromMonth(r) <= month);
     return inForce[0] ?? null;
   });

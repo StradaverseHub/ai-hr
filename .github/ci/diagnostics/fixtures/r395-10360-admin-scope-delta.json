@@ -1,0 +1,35 @@
+{
+  "kind": "EXACT_REVIEWED_R395_10360_ADMIN_SCOPE_DELTA_NOT_RELEASE",
+  "baseCommit": "4aa85efc5c4db693a1abc4dab22f6f0889e49106",
+  "reviewedCommit": "b1a955c544018fbf5878e783fdf4764eedb251bb",
+  "releaseAuthorized": false,
+  "note": "Migration 10360 (board 0bf0b3f9 D3) scoped person_rls's administrator arm. The live old-vs-new swap now restores the pre-0515 USING through liveOldQual(), which applies the same scope per row so the swap compares like with like. Applied after the PR62 parent-control delta.",
+  "files": {
+    "fixture": {
+      "path": "test/r395-write-fixture.ts",
+      "baselineSha256": "d325fa02e1a5be12e6bfc363aa38c3c743c29b61f3bc239386421e1dbf50956a",
+      "reviewedSha256": "73cec967d6f8f0f3947e0cb24b4fb9c391c5fa46156f70a8c3cabc4865697fd4",
+      "edits": [
+        {
+          "before": "  LIVE_SWAPPABLE_POLICIES, seedLegacyFeedbackParent, BUILDERS,",
+          "after": "  LIVE_SWAPPABLE_POLICIES, liveOldQual, seedLegacyFeedbackParent, BUILDERS,"
+        },
+        {
+          "before": "using (${p.oldQual})`);",
+          "after": "using (${liveOldQual(p)})`);"
+        }
+      ]
+    },
+    "org": {
+      "path": "test/r395-org.ts",
+      "baselineSha256": "2512747bb6c33510d2458365a980917f990cc2de6844a64bf027cf58a7b535fe",
+      "reviewedSha256": "aeb00d430fc63118ecc8bfda6d45f21528ec9908a3e09d52ce9e4a3a47918bfb",
+      "edits": [
+        {
+          "before": "export const LIVE_SWAPPABLE_POLICIES = POLICIES.filter(p=>!testingFeedbackHistoricalKeys.has(`${p.table}.${p.policy}`)&&`${p.table}.${p.policy}`!==profileHistoricalPolicyKey);\nexport const ACCOUNT_FEEDBACK",
+          "after": "export const LIVE_SWAPPABLE_POLICIES = POLICIES.filter(p=>!testingFeedbackHistoricalKeys.has(`${p.table}.${p.policy}`)&&`${p.table}.${p.policy}`!==profileHistoricalPolicyKey);\n/** The pre-0515 USING to put back in the live old-vs-new swaps. 10360 (board 0bf0b3f9 D3) later scoped person_rls's\n * administrator arm: a company-scoped HR administrator no longer sees, through it, a person whose employments are all in\n * companies they do not administer. Applied per row here, in the old per-row form, so the swap compares like with like:\n * can_see_person's admin answer counts only for a group administrator, a person with no employment, or a person with an\n * employment in a company the caller administers (is_admin_for, per row; the live text reads the same set once). */\nexport function liveOldQual(p:Policy):string{\n if(`${p.table}.${p.policy}`!=='person.person_rls')return p.oldQual;\n if(p.oldQual.split('app.can_see_person(id)').length!==2)throw new Error('person_rls old text changed');\n return p.oldQual.replace('app.can_see_person(id)',`(app.can_see_person(id) AND (NOT app.is_admin() OR app.is_group_admin()\n  OR NOT (id IN (SELECT unnest(app.employed_person_ids())))\n  OR EXISTS (SELECT 1 FROM employment x WHERE x.person_id = person.id AND app.is_admin_for(x.company_id))\n  OR app.is_self_person(id)\n  OR EXISTS (SELECT 1 FROM employment x WHERE x.person_id = person.id AND app.can_see_employment(x.id))))`);\n}\nexport const ACCOUNT_FEEDBACK"
+        }
+      ]
+    }
+  }
+}

@@ -9,10 +9,10 @@
  *      delta, and a holiday-group.holidays.set DomainEvent per write (substrate discipline).
  *   3. Junction RLS: a non-admin ai_hr_app principal cannot write the junction (owner.db would bypass RLS
  *      and prove nothing); a tenant member CAN read it (the resolver path).
- *   4. THE CRITICAL COMPLIANCE DECISION — the resolver UNIONs explicitly-ticked holidays WITH the existing
- *      Malaysian state auto-resolution + inheritance, rather than replacing it. Proven end-to-end through
- *      holidayDatesFor: ticking a Johor holiday into a Sarawak group ADDS Johor WITHOUT dropping the
- *      automatic national + Sarawak resolution.
+ *   4. Reversed by 66b9acc6 stage 2 (owner decisions D1–D3, 21 Dec 2026; ADR-0067/0086 addendum): a year the group
+ *      has ticked is EXACTLY its ticks; a year with no tick keeps the automatic national + state resolution (rule 9).
+ *      Migration 10320 writes every group's automatic calendar in as ticks, so nobody's holidays change at the switch
+ *      (test/holiday-group-year-ticks-66b9acc6.test.ts proves that on a populated fixture).
  */
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -166,7 +166,7 @@ describe('holiday_group_holiday junction (tick-list)', () => {
   });
 });
 
-describe('resolver UNION — ticked holidays ADD without dropping state auto-resolution', () => {
+describe('66b9acc6 stage 2 — a ticked year IS its ticks; an unticked year keeps the automatic resolution (rule 9)', () => {
   const START = '2026-07-20';
   const END = '2026-07-24';
   const datesFor = (employmentId: string) =>
@@ -181,26 +181,23 @@ describe('resolver UNION — ticked holidays ADD without dropping state auto-res
     ]);
   });
 
-  it('preserves automatic national + state resolution, then UNIONs the ticked holiday', async () => {
+  it('an unticked year resolves National + Member States; ticking makes the year exactly the ticks', async () => {
     const emp = await hire();
     const g = await createHolidayGroup(adminCtx(b), { name: 'SarawakGrp', states: ['Sarawak'] });
     await setEmploymentHolidayCalendar(adminCtx(b), { employmentId: emp, selection: { kind: 'group', groupId: g.id } });
 
-    // Base: automatic national(21) + Sarawak(22); NOT Johor(23).
-    const base = await datesFor(emp);
-    expect(base.has('2026-07-21')).toBe(true);
-    expect(base.has('2026-07-22')).toBe(true);
-    expect(base.has('2026-07-23')).toBe(false);
+    // Unsaved year (rule 9): automatic national(21) + Sarawak(22); NOT Johor(23).
+    expect([...(await datesFor(emp))].sort()).toEqual(['2026-07-21', '2026-07-22']);
 
-    // Tick the Johor holiday into the group.
-    const johor = (await listHolidays(adminCtx(b), { country: 'MY' })).find((h) => h.name === 'Johor Day')!;
-    await setGroupHolidays(adminCtx(b), { groupId: g.id, holidayIds: [johor.id] });
+    // Tick only the Johor holiday: 2026 is now saved, and a saved year is exactly its ticks (stage 2, D1).
+    const all = await listHolidays(adminCtx(b), { country: 'MY' });
+    const idOf = (name: string) => all.find((h) => h.name === name)!.id;
+    await setGroupHolidays(adminCtx(b), { groupId: g.id, holidayIds: [idOf('Johor Day')] });
+    expect([...(await datesFor(emp))].sort()).toEqual(['2026-07-23']);
 
-    // Now: national(21) + Sarawak(22) STILL resolved automatically + Johor(23) added by the tick.
-    const after = await datesFor(emp);
-    expect(after.has('2026-07-21')).toBe(true); // national auto-resolution preserved
-    expect(after.has('2026-07-22')).toBe(true); // Sarawak state auto-resolution preserved
-    expect(after.has('2026-07-23')).toBe(true); // ticked Johor holiday UNIONed in
+    // Ticking the automatic ones too gives the union back — which is what migration 10320 writes for every group.
+    await setGroupHolidays(adminCtx(b), { groupId: g.id, holidayIds: [idOf('National'), idOf('Sarawak Day'), idOf('Johor Day')] });
+    expect([...(await datesFor(emp))].sort()).toEqual(['2026-07-21', '2026-07-22', '2026-07-23']);
   });
 
   it('an employee with no group is unaffected by ticks (chain empty)', async () => {

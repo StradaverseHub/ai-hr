@@ -5,6 +5,9 @@
  *   C Leave Cycle — always open, at the top; then D-H the leave rules (0a9934e0) as folding sections with a
  *   one-line summary while closed; I Payroll Impact folded; J More Settings closed. A fold opens by itself when a
  *   field inside changes or a card inside reports a problem. No field, marker or payload changed.
+ * 69d66f90 Stage 1 (owner-approved plan, revision 2) — A and B stay on the Leave Type page; C the Leave Cycle and the
+ *   rule folds are edited on the Leave Policy page (C first, then Carry Forward with the earning rules, then the four
+ *   application folds). Same sections, same summaries, same fold behaviour.
  * Harness copied from test/3ac01b97-leave-type-tab-save-bar.dom.test.tsx (shipping catalogues, onError collected).
  * Fictional data only.
  */
@@ -181,7 +184,7 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
   return { view, errors };
 }
 
-const panel = (container: HTMLElement, tab: TabKey) =>
+const panel = (container: HTMLElement, tab: string) =>
   container.querySelector(`[data-tab-save-panel="${tab}"]`) as HTMLElement;
 /** The bar of the tab on screen (a tab the administrator left stays drawn, hidden, with its own bar). */
 const visibleBar = () => {
@@ -203,39 +206,51 @@ async function pressSave(user: ReturnType<typeof userEvent.setup>) {
 
 
 const L = en.admin.leaveConfigTypes.step1Layout;
-const ORDER = [
-  'step1-basic-info',
-  'step1-visual',
+// a32e894e Stage 1 — I Payroll Impact left Step 1 for its own tab (Payroll Impact, with "Unpaid leave").
+// 808b50ea — J More Settings is gone; its one setting is a line inside A Basic Information (pinned below).
+const TYPE_ORDER = ['step1-basic-info', 'step1-visual'] as const;
+const POLICY_ORDER = [
   'step1-leave-cycle',
+  'step1-carry-forward',
   'step1-application-limits',
   'step1-duration-calculation',
-  'step1-carry-forward',
   'step1-application-timing',
   'step1-application-fields',
-  'step1-payroll-impact',
-  'more-settings',
 ] as const;
-const FOLDS = ORDER.slice(3, 9);
+const FOLDS = POLICY_ORDER.slice(1);
 const byId = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`) as HTMLElement;
 
 describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
-  it.each(LOCALES)('%s — A to J in order, no missing message', (loc) => {
-    const { view, errors } = mount(loc, 'identity');
-    const found = ORDER.map((id) => byId(panel(view.container, 'identity'), id));
-    expect(found.every(Boolean), 'every section is on Step 1').toBe(true);
-    for (let i = 1; i < found.length; i++) {
-      expect(found[i - 1].compareDocumentPosition(found[i]) & Node.DOCUMENT_POSITION_FOLLOWING, ORDER[i]).toBeTruthy();
-    }
-    expect(errors).toEqual([]);
+  it.each(LOCALES)('%s — A, B on Leave Type; C to H on Leave Policy, in order; no missing message', (loc) => {
+    const inOrder = (found: HTMLElement[], order: readonly string[]) => {
+      expect(found.every(Boolean), `every section is drawn: ${order.join(', ')}`).toBe(true);
+      for (let i = 1; i < found.length; i++) {
+        expect(found[i - 1].compareDocumentPosition(found[i]) & Node.DOCUMENT_POSITION_FOLLOWING, order[i]).toBeTruthy();
+      }
+    };
+    const type = mount(loc, 'identity');
+    inOrder(TYPE_ORDER.map((id) => byId(panel(type.view.container, 'identity'), id)), TYPE_ORDER);
+    for (const id of POLICY_ORDER) expect(byId(type.view.container, id), `${id} is not on Leave Type`).toBeNull();
+    expect(byId(type.view.container, 'step1-payroll-impact'), 'a32e894e — no payroll fold').toBeNull();
+    expect(type.errors).toEqual([]);
+    cleanup();
+    const policy = mount(loc, 'entitlement');
+    inOrder(POLICY_ORDER.map((id) => byId(panel(policy.view.container, 'policy'), id)), POLICY_ORDER);
+    expect(policy.errors).toEqual([]);
   });
 
-  it('A, B and C are always open; D to I fold, closed, each with a one-line summary', () => {
-    const { view } = mount('en', 'identity', saveSpy(), {
+  it('A, B and C are always open; D to H fold, closed, each with a one-line summary', () => {
+    const type = mount('en', 'identity');
+    for (const id of ['step1-basic-info', 'step1-visual']) {
+      expect(byId(type.view.container, id).tagName, id).not.toBe('DETAILS');
+    }
+    expect(byId(type.view.container, 'more-settings'), '808b50ea — no More settings section').toBeNull();
+    expect(byId(type.view.container, 'step1-basic-info').contains(byId(type.view.container, 'ai-sensitive-line'))).toBe(true);
+    cleanup();
+    const { view } = mount('en', 'entitlement', saveSpy(), {
       data: typeData({ backdatingLimitDays: 3, requiresDocument: true, sendToPayroll: true, minDaysPerApplication: 1.5 }),
     });
-    for (const id of ['step1-basic-info', 'step1-visual', 'step1-leave-cycle']) {
-      expect(byId(view.container, id).tagName, id).not.toBe('DETAILS');
-    }
+    expect(byId(view.container, 'step1-leave-cycle').tagName).not.toBe('DETAILS');
     for (const id of FOLDS) {
       const fold = byId(view.container, id) as HTMLDetailsElement;
       expect(fold.tagName, id).toBe('DETAILS');
@@ -247,12 +262,10 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
       en.admin.leaveConfigTypes.step1Rules.valueDays.replace('{n}', '3'),
     );
     expect(byId(view.container, 'step1-application-fields-summary').textContent).toContain(en.admin.leaveConfigTypes.step1Rules.required);
-    expect(byId(view.container, 'step1-payroll-impact-summary').textContent).toBe(L.payrollSendOn);
-    expect((byId(view.container, 'more-settings') as HTMLDetailsElement).open).toBe(false);
   });
 
   it('a fold opens by itself when a field inside changes', () => {
-    const { view } = mount('en', 'identity');
+    const { view } = mount('en', 'application');
     const fold = byId(view.container, 'step1-application-timing') as HTMLDetailsElement;
     expect(fold.open).toBe(false);
     fireEvent.change(fold.querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, { target: { value: '4' } });
@@ -262,7 +275,7 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
   it('a fold opens by itself when a card inside reports a problem', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
-    const { view } = mount('en', 'identity', saveTab);
+    const { view } = mount('en', 'application', saveTab);
     const fold = byId(view.container, 'step1-application-timing') as HTMLDetailsElement;
     const days = fold.querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     fireEvent.change(days, { target: { value: '-1' } });
@@ -283,21 +296,24 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
     expect(card).toBe(cardWith(view.container, 'visual'));
     expect(byId(view.container, 'step1-basic-info').closest('form')).toBe(card);
     expect(byId(view.container, 'step1-visual').closest('form')).toBe(card);
-    await user.type(card.querySelector('textarea[name="description"]') as HTMLTextAreaElement, ' fictional');
+    // a32e894e Stage 1 — Description left the card; an icon change (which asks nothing) saves the card.
+    await user.click(card.querySelector('button[data-picker="icon"]') as HTMLButtonElement);
+    await user.click(screen.getByRole('button', { name: 'plane' }));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const fields = fieldsOf(saveTab.mock.calls[0][0].cards[0]);
-    expect(Object.keys(fields).sort()).toEqual(expect.arrayContaining(['id', 'identity', 'visual', 'name', 'description', 'icon', 'color']));
+    expect(Object.keys(fields).sort()).toEqual(expect.arrayContaining(['id', 'identity', 'visual', 'name', 'icon', 'color']));
+    expect(fields).not.toHaveProperty('description');
+    expect(fields).not.toHaveProperty('paid');
   });
 
-  it('Name and Code are marked required, Paid is a switch over the same checkbox, and the preview follows the name', async () => {
+  it('Name and Code are marked required, Paid is not on Basic Information (a32e894e), and the preview follows the name', async () => {
     const user = userEvent.setup();
     const { view } = mount('en', 'identity');
     const basic = byId(view.container, 'step1-basic-info');
     expect(within(basic).getAllByLabelText(L.required).length).toBeGreaterThanOrEqual(2);
-    const paid = within(basic).getByRole('checkbox', { name: en.admin.leave.paidLabel }) as HTMLInputElement;
-    expect(paid.name).toBe('paid');
-    expect(byId(view.container, 'paid-switch')).not.toBeNull();
+    expect(basic.querySelector('[name="paid"]')).toBeNull();
+    expect(byId(view.container, 'paid-switch')).toBeNull();
     const nameInput = basic.querySelector('input[name="name"]') as HTMLInputElement;
     await user.clear(nameInput);
     await user.type(nameInput, 'Fictional Renamed Leave');
@@ -306,7 +322,7 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
   });
 
   it('names the chosen cycle in words, with its explanation', () => {
-    const { view } = mount('en', 'identity', saveSpy(), { data: typeData({ yearCycleOverride: 'a2a' }) });
+    const { view } = mount('en', 'entitlement', saveSpy(), { data: typeData({ yearCycleOverride: 'a2a' }) });
     const chosen = byId(view.container, 'leave-cycle-chosen');
     expect(chosen.textContent).toContain(en.admin.leave.subStep.yearTypeA2a);
     expect(chosen.textContent).toContain(en.admin.leave.subStep.yearTypeA2aHelp);

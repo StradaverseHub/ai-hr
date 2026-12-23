@@ -67,7 +67,7 @@ export async function GET(req: Request) {
       r.endDate,
       // 4a1abc4a: the file prints the same day figure as the screen it exports. `r.days` is non-nullable
       // here, so the em-dash placeholder is unreachable and no blank-cell override is needed.
-      `${formatDays(r.days)}${durationLabel(t, r.durationType, r.hours) ? ` ${durationLabel(t, r.durationType, r.hours)}` : ''}`,
+      `${formatDays(r.days)}${durationLabel(t, r.durationType, r.hours, r.halfDayEdge) ? ` ${durationLabel(t, r.durationType, r.hours, r.halfDayEdge)}` : ''}`,
       r.typeCode ?? r.leaveType,
       t(`status.${r.status}`),
       r.reason ?? '',

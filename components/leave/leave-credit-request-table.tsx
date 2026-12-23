@@ -97,6 +97,9 @@ export type LeaveCreditHrMode = {
   alreadyCredited: string;
   /** ⚠️ MONEY — the per-row note that recorded overtime will not also be paid once the day is credited. */
   overtimeNote: (minutes: number) => string;
+  /** 29246f3d stage 2, owner option (a) · the per-row warning when the credit would already be past its expiry on the
+   *  day it is granted, or null. A warning only: it never blocks the save. */
+  expiredNote?: (workedDate: string) => string | null;
   /** The shell's own refusal (own record, policy off, First Schedule not allowed) — blocks the submit. */
   blocked: boolean;
 };
@@ -684,7 +687,6 @@ export function LeaveCreditRequestTable({
         {header}
         {hr && <input type="hidden" name="employmentId" value={hr.employmentId} />}
         <p className="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-helper">{hr ? hr.help : t('table.help')}</p>
-        {tiers && <p className="mt-2 text-xs font-medium text-primary">{t('table.companyRule', {half: minutesHM(tiers.extendedHalfDayMinutes),full: minutesHM(tiers.extendedFullDayMinutes)})}</p>}
         <input type="hidden" name="leaveTypeId" value={replacementType.id} />
         <p className="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-leave-type">{t('leaveType')}: {replacementType.name}</p>
       </div>
@@ -703,7 +705,7 @@ export function LeaveCreditRequestTable({
               <th className={thCls}>{t('sectionB.extendedStart')}</th>
               <th className={thCls}>{t('sectionB.extendedEnd')}</th>
               <th className={thCls}>{t('sectionB.eligibleMinutes')}</th>
-              <th className={thCls}>{t('sectionB.credit')}</th>
+              <th className={thCls}>{t('creditFromRules')}</th>
               <th className={thCls} />
             </tr>
           </thead>
@@ -942,6 +944,15 @@ export function LeaveCreditRequestTable({
                       </td>
                     </tr>
                   )}
+                  {hr && r.workedDate && hr.expiredNote?.(r.workedDate) && (
+                    <tr>
+                      <td colSpan={7} className="px-3 pb-2">
+                        <p className="border-l-2 border-amber-500 pl-2 text-xs text-amber-800 dark:text-amber-300" data-testid="leave-credit-row-expired">
+                          {hr.expiredNote(r.workedDate)}
+                        </p>
+                      </td>
+                    </tr>
+                  )}
                   {hr && d?.view?.alreadyCredited === true && (
                     <tr>
                       <td colSpan={7} className="px-3 pb-2 text-xs font-medium text-destructive" data-testid="leave-credit-row-already-credited">
@@ -1019,13 +1030,27 @@ export function LeaveCreditRequestTable({
 
       </div>
       <div className={dialog ? 'flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border p-4' : 'flex flex-wrap items-center justify-between gap-3'}>
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-        <span className="font-medium text-foreground" data-testid="leave-credit-total-label">
-          {t('grandTotal')}
-        </span>
-        <span className="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">
-          {unresolvedClaimRows.length?t('formulaReview.creditUnavailable'):t('totalDays', { days: formatDays(totalCredit) })}
-        </span>
+      <div className="min-w-0 max-w-xl space-y-1.5">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+          <span className="font-medium text-foreground" data-testid="leave-credit-total-label">
+            {t('grandTotal')}
+          </span>
+          <span className="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">
+            {unresolvedClaimRows.length?t('formulaReview.creditUnavailable'):t('totalDays', { days: formatDays(totalCredit) })}
+          </span>
+        </div>
+        {/* 29246f3d (revision 2, Point 3) — the rule the figure above was worked out by, from the SAME `tiers` object
+            the rows are assessed with, so the sentence and the credit cannot describe different thresholds. */}
+        {tiers && (
+          <p className="text-xs text-muted-foreground" data-testid="leave-credit-rule">
+            {t('table.companyRule', {
+              half: minutesHM(tiers.extendedHalfDayMinutes),
+              full: minutesHM(tiers.extendedFullDayMinutes),
+              breakTime: minutesHM(tiers.extendedBreakMinutes),
+              graceTime: minutesHM(tiers.extendedGraceMinutes),
+            })}
+          </p>
+        )}
       </div>
 
         <div className="flex items-start gap-2">{cancel}<CreditSubmit blocked={blocked} label={hr?.submitLabel} explanation={subjectMissing ? (hr?.pickEmployeeFirst ?? '') : !reason.trim() ? t('table.reasonRequired') : t('table.completeRows')} /></div>

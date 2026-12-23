@@ -123,3 +123,9 @@ A hardening pass on the *already-gated* TOIL path (not a new feature). The §2 s
 - **Migration:** `0123_toil_first_schedule_consent.sql` — additive, nullable, backfill-safe; covered by the existing `toil_accrual` RLS policies and `ai_hr_app` grants by inheritance (a column add needs no new policy/grant). Journal appended.
 
 - **i18n:** one new roster string (`bankInLieuConsentPrompt`, the consent confirmation) added to all 6 locales. The new service warnings/errors reuse the established surfacing (the elect button maps the message; the policy-save banner reads `?warning=`).
+
+## 9. Addendum — one place for the credit rules, on the screen and in the approval (board 75bdb706 and 29246f3d, 22 December 2026)
+
+- **(a) Where the policy is edited.** The per-company policy form is **Leave > Settings > Replacement Credit Configuration** (`/admin/leave-config/leave-credit/rules`, the address it already had). Leave > HR > Replacement Credit is the list of credits. The Settings card is hidden without the `toil` module by the same check the sidebar uses; the page and `setToilPolicy` refuse on their own.
+- **(b) Two expiry counts, one box.** The form shows the count of the chosen unit. The other count is posted from a hidden input exactly as stored, because the form is absolute-set. `resolveExpiry` remains the only reader of the unit and the two counts, and a credit's `expires_on` is still frozen when it is granted.
+- **(c) One source for the tiers.** `extendedHoursPolicyForCompanyTx` (`core/toil.ts`) is the only read of the half-day, full-day, break and grace figures. The request form's credit per row, its total, the rule sentence under the total, the submission and the approval all use what it returns, through `leaveCreditWindowCredit`. A future Replacement Leave configuration replaces that one function; the form, the approval and this sentence follow it.

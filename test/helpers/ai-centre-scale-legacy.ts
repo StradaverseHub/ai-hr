@@ -3,7 +3,8 @@
  * and imports the unchanged per-company helpers it called. Never imported by product code. */
 import {and,desc,eq,gte,inArray,isNull,ne,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../../db/client';
-import {appUser,company,employment,person} from '../../db/schema';
+import {company,employment,person} from '../../db/schema';
+import {actorDisplayNamesTx} from '../../core/actor-display-names';
 import {terasLoopAction,terasLoopActionUndo} from '../../db/teras-autonomy-schema';
 import {isAdmin,isGroupAdmin} from '../../lib/authz-model';
 import {isLoopId,type LoopId} from '../../core/loops/types';
@@ -26,8 +27,10 @@ const requireAdmin=(ctx:SessionContext)=>{if(!ctx.userId||ctx.agent||!isAdmin(ct
 
 async function namesTx(tx:Tx,userIds:readonly string[]){
  if(!userIds.length)return new Map<string,string|null>();
- const rows=await tx.select({id:appUser.id,name:person.fullName}).from(appUser).leftJoin(person,eq(person.id,appUser.personId)).where(inArray(appUser.id,[...userIds]));
- return new Map(rows.map(row=>[row.id,row.name??null]));
+ // 0bf0b3f9 D3 option A (owner, 22 Dec 2026) deliberately changed how an actor is named: since 10360 a company-scoped
+ // administrator no longer reads other companies' person rows, and actors are named through app.actor_display_names.
+ // The reference follows that one decided change so the comparison still proves the set-based rewrite and nothing else.
+ return actorDisplayNamesTx(tx,userIds) as Promise<Map<string,string|null>>;
 }
 
 export async function legacyLoopAutonomyDetail(ctx:SessionContext,workerId:unknown,options:Readonly<{now?:Date}>={}):Promise<LoopAutonomyDetail>{

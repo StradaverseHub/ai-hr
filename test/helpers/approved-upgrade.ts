@@ -796,6 +796,37 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13660,when:1795495010260,tag:'10260_leave_cc_names_helper'},
  // 20 Dec 2026 (AI-native P1-6, 10270) — ai_team_setting and ai_team_member: an AI Centre team's autonomy choice and its people. Additive.
  {idx:13670,when:1795495010270,tag:'10270_ai_team_settings'},
+ // 21 Dec 2026 (AI-native P1-7, 10280) — the team efficiency page: the Workforce insights permission, ai_team_standard_time and app.ai_team_efficiency. Additive.
+ {idx:13680,when:1795495010280,tag:'10280_ai_team_efficiency'},
+ // 21 Dec 2026 (board b19e17cd stage 1, 10300) — leave_request.half_day_edge, nullable with two CHECKs (the values, and full-day
+ // rows only); NULL on every existing application (COMBINED_RELEASE_NULL_COLUMNS). No backfill, grant or policy.
+ {idx:13700,when:1795495010300,tag:'10300_leave_half_day_edge'},
+ // 21 Dec 2026 (board 29246f3d stage 2, 10310) — toil_policy.expiry_basis, a new enum column NOT NULL DEFAULT 'approval_date'; no backfill.
+ {idx:13710,when:1795495010310,tag:'10310_toil_expiry_basis'},
+ // 21 Dec 2026 (board 66b9acc6 stage 2, 10320) — System Configuration > Holiday Groups: every group's current calendar is
+ // written in as its ticks per loaded year (one INSERT … SELECT … ON CONFLICT DO NOTHING, replacement_holiday_dirty held
+ // for the insert as 10230 did). Data only: no table, column, grant, policy or trigger definition change.
+ {idx:13720,when:1795495010320,tag:'10320_holiday_group_year_ticks'},
+ // 21 Dec 2026 (7ee0135e Stage 2, 10330) — benefit_period_snapshot: the entitlement tables a Job Grade period had as it ended. Additive.
+ {idx:13730,when:1795495010330,tag:'10330_benefit_period_snapshot'},
+ // 21 Dec 2026 (board 3eb2a3f8, 10340, PROVISIONAL) — sequential approval by approver source: resolve_v4, v3_outstanding and v3_completed bodies only. No table, column or company/tenant key.
+ {idx:13740,when:1795495010340,tag:'10340_attendance_sequential_sources'},
+ // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
+ {idx:13760,when:1795495010360,tag:'10360_person_statutory_admin_scope'},
+ // 21 Dec 2026 (board a32e894e Stages 2-3, 10370, allocated by the release coordinator 22 Dec 2026) — entitlement_template gains its own carry forward (seven nullable columns, CHECKs NOT VALID then validated, seeded set-based from each leave type's current setting); leave_type gains the carry switch and the unpaid-leave pay item (four nullable columns, all NULL; FK to pay_component ON DELETE SET NULL). No table, grant or policy change.
+ {idx:13770,when:1795495010370,tag:'10370_entitlement_table_carry_and_unpaid_pay_item'},
+ // 22 Dec 2026 (board 0bf0b3f9 follow-up, 10380, PROVISIONAL; after 10360 and a32e894e's 10370) — the other admin-only and person/employment rules (TP3, TP1, family, contacts, photo, overtime members, result history, PII keys) and the WITH CHECK of person_rls / employee_statutory_my_rls follow the HR administrator's companies.
+ {idx:13780,when:1795495010380,tag:'10380_admin_scope_followup'},
+ // 22 Dec 2026 (board 0bf0b3f9, owner "Narrow them (b)", 10390, PROVISIONAL; after 10380) — domain_event_read: a company-scoped HR administrator no longer reads events about other companies' employees; the 8040 Audit Trail anchors re-pinned; app.catalogue_codes_in_history for the termination-reason / movement-type delete checks.
+ {idx:13790,when:1795495010390,tag:'10390_domain_event_admin_scope'},
+ // 22 Dec 2026 (10400, PROVISIONAL) — a fully reverted payroll history import returns the employee to their AIHR run: owner-only app.payroll_history_native_return, one revision trigger, two history filter bodies. No company/tenant key.
+ {idx:13800,when:1795495010400,tag:'10400_payroll_history_revert_returns_to_run'},
+ // 22 Dec 2026 (board b19e17cd revision 2, 10410, PROVISIONAL) — leave_request_half_day_edge_check also admits 'both' (dropped and re-added in one statement, then validated). No table, column, data or company/tenant key.
+ {idx:13810,when:1795495010410,tag:'10410_leave_half_day_both_edges'},
+ // 22 Dec 2026 (named leave approvers outside the reporting line, 10420) — app.leave_decision_window (owner only), its functions and readers, nine lookup indexes, and two restated functions (the 5144 window hook, 7290's history events). No company/tenant key, no data.
+ {idx:13820,when:1795495010420,tag:'10420_leave_approver_turn_access'},
+ // 22 Dec 2026 (a stand-in's final leave decision and cancellations, 10430) — four functions (one granted to the application) and two restated 10420 readers. No policy, table, index, data or company/tenant key.
+ {idx:13830,when:1795495010430,tag:'10430_leave_stand_in_final_decision'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -926,6 +957,20 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10250_import_tag_set':'29c993e7084e1a435fac48496adfe8c9d667c568ede947c5773f2b99cfed17bf',
  '10260_leave_cc_names_helper':'a92ca6464df11e17426e4ea3b4e565a86308fe81c76e11bee80733464d1108ce',
  '10270_ai_team_settings':'ad4f8e79912b6bac351966dffeb99e2f4bfef53fcc800b656f46180a4af77851',
+ '10280_ai_team_efficiency':'5729177cf7878570deb0b59e7ff22ae515d3858b4501525d1fe4592e7dbc0515',
+ '10300_leave_half_day_edge':'bd302952d08b0fe88c9ba1a2c2305ec064f4dad403608a196a39a6998290964e',
+ '10320_holiday_group_year_ticks':'e183fc7380d2256c15d2ce3836fb7edfb2cc1bd26e1c0d2afbfd9eae004bd592',
+ '10330_benefit_period_snapshot':'ea215047337e770f60898ab4342cc7d1d7cf212cf008622e3b338b9d7a526b5a',
+ '10310_toil_expiry_basis':'8a4b84bd164dc97ffc9d96e9edd4aac547782b3cae7d197438f7db402d5b922b',
+ '10340_attendance_sequential_sources':'00e26d201a83032e2f748b2e0296095cf58e2219c816ce533b2c76910a034306',
+ '10360_person_statutory_admin_scope':'690ca93dbcf201f6071425bfeedf3322080376ab8a67440bb7e0232223867a31',
+ '10370_entitlement_table_carry_and_unpaid_pay_item':'3bf8c42b135a415bb3da656c5ccd42a9ebe791d1bbd1a5d005705b631ca9d77b',
+ '10380_admin_scope_followup':'4215181b39d0e8c44f426c80bcad4cb1daa6664e360c6970bbb6f04c804def49',
+ '10390_domain_event_admin_scope':'374e1691fb7e796b1706302582310316e3d40cd88291e996c2b3f93516b7a9ac',
+ '10400_payroll_history_revert_returns_to_run':'4d5836f60db6cd68ee5c45d45991c7223022009b553bc93d3c8858abd133a21f',
+ '10410_leave_half_day_both_edges':'09beabb71220d15aa1cd7766dc8b35ab9c0f7f24cf52a0a1e3d950211bae9be2',
+ '10420_leave_approver_turn_access':'e602cff5102c3c736e198acdd2c10809ab56c718224f31fd4cdf3ce6fb9aa896',
+ '10430_leave_stand_in_final_decision':'5a437804048ce6de6488ab618c661d5d4e9ffc388dbb46166473a1ada90e77f2',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1483,10 +1528,15 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'10140_leave_on_behalf',table:'leave_approval_step',columns:['acting_mode','on_behalf_of_employment_id','decided_by_user_id']},
  // f03e1456 (10190): no application that predates it chose a listed reason; its typed reason stays text.
  {tag:'10190_leave_reason',table:'leave_request',columns:['leave_reason_id']},
+ // b19e17cd (10300): no application that predates it has a half day on its first or last date.
+ {tag:'10300_leave_half_day_edge',table:'leave_request',columns:['half_day_edge']},
+ // a32e894e (10370): no leave type that predates it reads carry forward from its tables or names an unpaid-leave pay item.
+ {tag:'10370_entitlement_table_carry_and_unpaid_pay_item',table:'leave_type',columns:['unpaid_pay_item_id','carry_by_table_from_year','carry_by_table_confirmed_at','carry_by_table_confirmed_by']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.
- {tag:'10040_entitlement_selection_members',table:'entitlement_eligibility_rule',column:'selection_mode',value:'criteria'}] as const);
+ {tag:'10040_entitlement_selection_members',table:'entitlement_eligibility_rule',column:'selection_mode',value:'criteria'},
+ {tag:'10310_toil_expiry_basis',table:'toil_policy',column:'expiry_basis',value:'approval_date'}] as const);
 /** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
  * row's own columns. The columns that derivation reads must all be in the row (a full-row capture); the value must
  * equal it, and only then is a retained row compared without the column. assertCombinedReleaseNulls proves the same
@@ -1632,12 +1682,15 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   // Board 132ddc4b (10150): "Answer support tickets" for every active System administrator and HR administrator group.
   const includesSupportAnswer=requestedJournal.entries.some(row=>row.tag==='10150_support_ticket_answer_access');
   const supportHolders=includesSupportAnswer?groups.filter(row=>(row.legacy_key==='system_administrator'||row.legacy_key==='hr_admin')&&row.retired_at===null):[];
+  // AI-native P1-7 (10280): "Workforce insights" is added with no holders; no group grant appears.
+  const includesInsights=requestedJournal.entries.some(row=>row.tag==='10280_ai_team_efficiency');
   expect(ordered(movementGrants.map(({tenant_id,group_id,capability_id,company_id,retired_at})=>({tenant_id,group_id,capability_id,company_id,retired_at})))).toEqual(ordered([
    ...movementHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'workforce.movement.delete',company_id:null,retired_at:null})),
    ...supportHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'support.ticket.answer',company_id:null,retired_at:null}))]));
   for(const grant of movementGrants){expect(String(grant.id)).toMatch(/^[0-9a-f-]{36}$/);expect(Date.parse(String(grant.created_at))).toBeGreaterThanOrEqual(Date.parse(String(movementClock.at)));}
   expect((await table(db,'public.access_capability')).filter(row=>row.id==='workforce.movement.delete')).toEqual(includesMovement?[{id:'workforce.movement.delete',scope:'company',supported:true,bindings:[{owner:'core/movement.ts:reverseMovementEvent',operation:'delete'},{owner:'core/movement.ts:reverseMovementForImportTx',operation:'import-delete-revert'},{owner:'app/admin/personnel/[employmentId]/movement-history-actions.tsx',operation:'delete-affordance'}]}]:[]);
   expect((await table(db,'public.access_capability')).filter(row=>row.id==='support.ticket.answer')).toEqual(includesSupportAnswer?[{id:'support.ticket.answer',scope:'company',supported:true,bindings:[{owner:'app.support_desk_company_ids',operation:'read-answer'},{owner:'app.support_ticket_answerers',operation:'assign-notify'},{owner:'app/support/desk/page.tsx',operation:'page'}]}]:[]);
+  expect((await table(db,'public.access_capability')).filter(row=>row.id==='ai.workforce_insights')).toEqual(includesInsights?[{id:'ai.workforce_insights',scope:'tenant',supported:true,bindings:[{owner:'app.ai_team_efficiency',operation:'read'},{owner:'public.ai_team_standard_time',operation:'configure'},{owner:'app/control-tower/teams/efficiency/page.tsx',operation:'page'}]}]:[]);
   expect(await table(db,'public.access_user_override')).toEqual(overrideAfter);
   expect(await table(db,'public.access_configuration')).toEqual(configsAfter);expect(await table(db,'app.access_profile_write_generation')).toEqual(generationsAfter);
   return {events,eventsRaw:eventsRaw.filter(row=>events.some(event=>event.id===row.id)),grants:[...grants,...movementGrants],overrides,configurations,generations:generationPairs,leaveCycles};

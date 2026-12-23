@@ -33,17 +33,32 @@ import '../packs/register-all';
 import '../packs/register-tools';
 import * as attendanceFacade from '../packs/attendance/service';
 import * as claimsFacade from '../packs/claims/service';
+import * as employeesFacade from '../packs/employees/service';
 import * as leaveFacade from '../packs/leave/service';
+import * as lifecycleFacade from '../packs/lifecycle/service';
 import * as payrollFacade from '../packs/payroll/service';
+import * as performanceFacade from '../packs/performance/service';
+import * as recruitmentFacade from '../packs/recruitment/service';
+import * as rewardsFacade from '../packs/rewards/service';
 import {TEAM_AWAY_MAX_DAYS} from '../packs/leave/tools';
 import attendanceInternal from './tool-contract-coverage/attendance-internal.json';
 import attendancePending from './tool-contract-coverage/attendance-pending.json';
 import claimsInternal from './tool-contract-coverage/claims-internal.json';
 import claimsPending from './tool-contract-coverage/claims-pending.json';
+import employeesInternal from './tool-contract-coverage/employees-internal.json';
+import employeesPending from './tool-contract-coverage/employees-pending.json';
 import leaveInternal from './tool-contract-coverage/leave-internal.json';
 import leavePending from './tool-contract-coverage/leave-pending.json';
+import lifecycleInternal from './tool-contract-coverage/lifecycle-internal.json';
+import lifecyclePending from './tool-contract-coverage/lifecycle-pending.json';
 import payrollInternal from './tool-contract-coverage/payroll-internal.json';
 import payrollPending from './tool-contract-coverage/payroll-pending.json';
+import performanceInternal from './tool-contract-coverage/performance-internal.json';
+import performancePending from './tool-contract-coverage/performance-pending.json';
+import recruitmentInternal from './tool-contract-coverage/recruitment-internal.json';
+import recruitmentPending from './tool-contract-coverage/recruitment-pending.json';
+import rewardsInternal from './tool-contract-coverage/rewards-internal.json';
+import rewardsPending from './tool-contract-coverage/rewards-pending.json';
 import {runImportRatchet} from './helpers/import-ratchet';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
@@ -66,10 +81,32 @@ const CONVERTED:Readonly<Record<string,Converted>>={
  claims:{facade:claimsFacade,pending:claimsPending,pendingFile:'test/tool-contract-coverage/claims-pending.json',
   internal:claimsInternal,internalFile:'test/tool-contract-coverage/claims-internal.json',
   toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../core/employee-home']},
+ employees:{facade:employeesFacade,pending:employeesPending,pendingFile:'test/tool-contract-coverage/employees-pending.json',
+  internal:employeesInternal,internalFile:'test/tool-contract-coverage/employees-internal.json',
+  // The one read refuses an employment the caller cannot see, by reading it as the caller (db/client, db/schema).
+  // P2-4: the compliance read's refusal class comes from the pack's own ./compliance.
+  toolsImports:['drizzle-orm','zod','./service','./changes','./compliance','../../db/client','../../db/schema','../../core/tool-contract','../../core/semantic-model/types']},
  leave:{facade:leaveFacade,pending:leavePending,pendingFile:'test/tool-contract-coverage/leave-pending.json',
   internal:leaveInternal,internalFile:'test/tool-contract-coverage/leave-internal.json',
   toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date','../../db/client',
    '../../core/my-team-scope','../../core/employee-home']},
+ lifecycle:{facade:lifecycleFacade,pending:lifecyclePending,pendingFile:'test/tool-contract-coverage/lifecycle-pending.json',
+  internal:lifecycleInternal,internalFile:'test/tool-contract-coverage/lifecycle-internal.json',
+  // P3-1: one read of the caller's own work; the HR date decides what is overdue (lib/hr-date).
+  toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
+ performance:{facade:performanceFacade,pending:performancePending,pendingFile:'test/tool-contract-coverage/performance-pending.json',
+  internal:performanceInternal,internalFile:'test/tool-contract-coverage/performance-internal.json',
+  // P4-1: two reads of the caller's own goals and check-ins; the HR date decides which goal is past due (lib/hr-date).
+  toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
+ recruitment:{facade:recruitmentFacade,pending:recruitmentPending,pendingFile:'test/tool-contract-coverage/recruitment-pending.json',
+  internal:recruitmentInternal,internalFile:'test/tool-contract-coverage/recruitment-internal.json',
+  // P3-2: two reads of the caller's own referral pages; the HR date gives the day a referral was made (lib/hr-date).
+  toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
+ rewards:{facade:rewardsFacade,pending:rewardsPending,pendingFile:'test/tool-contract-coverage/rewards-pending.json',
+  internal:rewardsInternal,internalFile:'test/tool-contract-coverage/rewards-internal.json',
+  // P4-2: one read of the reviews waiting at the caller's own approval step, under the caller's own company list as the
+  // Approvals page passes it (core/read allowedCompanies); the HR date decides what is overdue (lib/hr-date).
+  toolsImports:['zod','./service','../../core/read','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
 };
 const sorted=(names:readonly string[])=>names.slice().sort();
 const packs=Object.keys(CONVERTED).sort();
@@ -221,7 +258,7 @@ describe('the Leave pilot',()=>{
   // regulated, who is affected, controls, a decision, the revision, the human inputs and whether its steps are bound.
   expect(Object.fromEntries(listTools('leave').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,
    contract.facts?.affects,contract.facts?.changesControls,contract.facts?.decision,contract.change?.revision,contract.change?.humanInputs,contract.change?.steps]])))
-   .toEqual({'leave.apply':[false,true,'others',false,false,1,['reason','employeeRemark'],'bound'],
+   .toEqual({'leave.apply':[false,true,'others',false,false,3,['reason','employeeRemark'],'bound'],
     'leave.cancel_own_request':[false,false,'self',false,false,1,[],'bound'],
     'leave.decide_request':[true,true,'others',false,true,1,['decision','rejectReason'],'bound'],
     'leave.edit_own_request':[false,true,'self',false,false,1,['reason','employeeRemark'],'bound'],
@@ -266,9 +303,17 @@ describe('the Leave pilot',()=>{
 
  it('applying takes a date range as full days or a half day, and nothing the server decides',()=>{
   const apply=tool('leave.apply').input,request={employmentId:GUID,leaveTypeId:GUID,startDate:'2026-12-21',endDate:'2026-12-23'};
-  expect(inputKeys(tool('leave.apply'))).toEqual(['durationType','employeeRemark','employmentId','endDate','leaveTypeId','reason','startDate']);
+  expect(inputKeys(tool('leave.apply'))).toEqual(['durationType','employeeRemark','employmentId','endDate','halfDayEdge','leaveTypeId','reason','startDate']);
   expect(apply.safeParse(request).success).toBe(true);
   for(const durationType of ['full_day','half_day_am','half_day_pm'])expect(apply.safeParse({...request,durationType}).success,durationType).toBe(true);
+  // b19e17cd: a half day on the first date, the last or both is a proposal; requestLeave decides (its refusals are the contract's).
+  for(const halfDayEdge of ['first','last','both'])expect(apply.safeParse({...request,halfDayEdge}).success,halfDayEdge).toBe(true);
+  expect(inputKeys(tool('leave.preview_application'))).toEqual(['durationType','employmentId','endDate','halfDayEdge','leaveTypeId','startDate']);
+  for(const halfDayEdge of ['first','last','both'])expect(tool('leave.preview_application').input.safeParse({...request,halfDayEdge}).success,halfDayEdge).toBe(true);
+  expect(tool('leave.preview_application').input.safeParse({...request,halfDayEdge:'middle'}).success).toBe(false);
+  expect(tool('leave.apply').refusals).toContain('half_day_not_working_day');
+  for(const bad of [{...request,halfDayEdge:'middle'},{...request,halfDayEdge:'AM'},{...request,halfDayEdge:null}])
+   expect(apply.safeParse(bad).success,JSON.stringify(bad)).toBe(false);
   for(const bad of [{...request,durationType:'hourly'},{...request,startDate:'21/12/2026'},{...request,endDate:'2026-02-30'},{...request,employmentId:'someone'},
    {...request,today:'2020-01-01'},{...request,unpaidConsent:true},{...request,overrideConsent:['convert:unpaid']},{...request,reason:''},{startDate:'2026-12-21',endDate:'2026-12-23'}])
    expect(apply.safeParse(bad).success,JSON.stringify(bad)).toBe(false);
@@ -347,6 +392,26 @@ describe('Payroll (phase 1)',()=>{
  });
 });
 
+describe('Rewards (phase 4)',()=>{
+ it('declares one read and no change, and no field that could carry pay, a figure or typed words',()=>{
+  expect(Object.fromEntries(listTools('rewards').map(contract=>[contract.name,contract.effect]))).toEqual({'rewards.reviews_waiting':'read'});
+  type Field=ToolContract['output']['fields'][number];
+  const all=(fields:readonly Field[],at:string):Field[]=>fields.flatMap(field=>[{...field,name:at+field.name},...(field.of?all(field.of,at+field.name+'.'):[])]);
+  const fields=listTools('rewards').flatMap(contract=>all(contract.output.fields,contract.name+':'));
+  expect(fields.map(field=>field.name+':'+field.type+':'+field.disclosure)).toEqual(['rewards.reviews_waiting:reviews:list:full',
+   'rewards.reviews_waiting:reviews.kind:enum:full','rewards.reviews_waiting:reviews.stage:enum:full','rewards.reviews_waiting:reviews.businessUnit:label:minimum',
+   'rewards.reviews_waiting:reviews.cycle:label:minimum','rewards.reviews_waiting:reviews.company:label:minimum','rewards.reviews_waiting:reviews.dueOn:date:minimum',
+   'rewards.reviews_waiting:reviews.overdue:boolean:full','rewards.reviews_waiting:waiting:integer:full']);
+  // No number, no free text, and no name that reads as pay, a budget, a rating or someone's reasons.
+  expect(fields.filter(field=>field.type==='number'||field.type==='text')).toEqual([]);
+  expect(fields.map(field=>field.name).filter(name=>/amount|salary|pay|bonus|budget|merit|increase|percent|band|rating|recommend|reason|justif|comment/i.test(name))).toEqual([]);
+  // Company wording is held and screened.
+  expect(fields.filter(field=>field.type==='label').every(field=>field.disclosure==='minimum'&&field.screen==='sensitive_label')).toBe(true);
+  // The read takes nothing from the model: the companies and the date are the server's.
+  expect(inputKeys(tool('rewards.reviews_waiting'))).toEqual([]);
+ });
+});
+
 describe('the slice is additive',()=>{
  const scan=['app','components','core','db','i18n','lib','localization','middleware.ts','packs','scripts'];
  const tools=['core/tool-contract','packs/register-tools',...packs.map(pack=>'packs/'+pack+'/tools'),...packs.map(pack=>'packs/'+pack+'/changes')];
@@ -372,7 +437,8 @@ describe('the slice is additive',()=>{
   // Slice S3b. The card's pure module (types, its check) is the one the turn, the sealed turn card, the runner, task
   // memory, the reply and the preparer read; the server parts each have one reader.
   const prepare=runImportRatchet({root,scan,boundary:'core/change-cards/prepare',allowedImporters:cards,allowlist:[]});
-  expect(prepare.importers,'core/change-cards/prepare gained an importer').toEqual(['core/harness/tools.ts']);
+  // AI-native P2-7: and the floating chat's run on the fixed tools (core/teras-wiring/fixed-tools.ts), for the same cards.
+  expect(prepare.importers,'core/change-cards/prepare gained an importer').toEqual(['core/harness/tools.ts','core/teras-wiring/fixed-tools.ts']);
   const confirm=runImportRatchet({root,scan,boundary:'core/change-cards/confirm',allowedImporters:cards,allowlist:[]});
   expect(confirm.importers,'core/change-cards/confirm gained an importer').toEqual(['app/assistant/change-card-actions.ts']);
   const token=runImportRatchet({root,scan,boundary:'core/change-cards/token',allowedImporters:cards,allowlist:[]});
@@ -400,18 +466,20 @@ describe('the slice is additive',()=>{
    'core/agent-run/today.ts','core/change-cards/confirm.ts','core/change-cards/prepare.ts','core/change-cards/start-run.ts','core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
   expect(readFileSync(root+'scripts/ai-retention-runner.ts','utf8').match(/core\/checkpoint\/[a-z-]+/g)).toEqual(['core/checkpoint/expiry']);
  });
- it('the catalogue\'s only run-time caller is the agent runner of slice S4',()=>{
-  // Importers outside the catalogue itself: the agent runner (its runner and its grant) and nothing else.
+ it('the catalogue\'s only run-time callers are the agent runner of slice S4 and the floating chat of P2-7',()=>{
+  // Importers outside the catalogue itself: the agent runner (its runner and its grant) and, AI-native P2-7 (Ask on every
+  // page, owner 22 December 2026), the floating chat's fixed tools in the Teras wiring. Nothing else.
   const result=runImportRatchet({root,scan,boundary:'core/tool-catalogue',allowedImporters:catalogue,allowlist:[]});
-  expect([...result.importers].sort(),'core/tool-catalogue gained a run-time importer other than the agent runner (core/agent-run/grant.ts, runner.ts).')
-   .toEqual(['core/agent-run/grant.ts','core/agent-run/runner.ts']);
+  expect([...result.importers].sort(),'core/tool-catalogue gained a run-time importer other than the agent runner (core/agent-run/grant.ts, runner.ts) and core/teras-wiring/fixed-tools.ts.')
+   .toEqual(['core/agent-run/grant.ts','core/agent-run/runner.ts','core/teras-wiring/fixed-tools.ts']);
  });
- it('the harness, the Teras wiring and the app import none of them',()=>{
+ it('the harness, the Teras wiring and the app import none of them, but the floating chat\'s fixed tools reach the catalogue',()=>{
   const live=['core/harness','core/teras-wiring','app'];
   for(const entry of live)expect(statSync(new URL('../'+entry,import.meta.url)).isDirectory(),entry+' is where the live chat runs').toBe(true);
   for(const boundary of [...tools,'core/tool-catalogue','core/checkpoint']){
    const result=runImportRatchet({root,scan:live,boundary,allowedImporters:()=>false,allowlist:[]});
-   expect(result.importers,boundary+' is imported by the live chat').toEqual([]);
+   // AI-native P2-7: one module of the wiring, loaded only for a switched-on company, opens the caller's tool session.
+   expect(result.importers,boundary+' is imported by the live chat').toEqual(boundary==='core/tool-catalogue'?['core/teras-wiring/fixed-tools.ts']:[]);
   }
  });
  it('the kernel imports no pack: packs hand their contracts to it',()=>{

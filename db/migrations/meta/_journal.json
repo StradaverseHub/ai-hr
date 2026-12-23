@@ -8989,6 +8989,104 @@
       "when": 1795495010270,
       "tag": "10270_ai_team_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 13680,
+      "version": "7",
+      "when": 1795495010280,
+      "tag": "10280_ai_team_efficiency",
+      "breakpoints": true
+    },
+    {
+      "idx": 13700,
+      "version": "7",
+      "when": 1795495010300,
+      "tag": "10300_leave_half_day_edge",
+      "breakpoints": true
+    },
+    {
+      "idx": 13710,
+      "version": "7",
+      "when": 1795495010310,
+      "tag": "10310_toil_expiry_basis",
+      "breakpoints": true
+    },
+    {
+      "idx": 13720,
+      "version": "7",
+      "when": 1795495010320,
+      "tag": "10320_holiday_group_year_ticks",
+      "breakpoints": true
+    },
+    {
+      "idx": 13730,
+      "version": "7",
+      "when": 1795495010330,
+      "tag": "10330_benefit_period_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 13740,
+      "version": "7",
+      "when": 1795495010340,
+      "tag": "10340_attendance_sequential_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 13760,
+      "version": "7",
+      "when": 1795495010360,
+      "tag": "10360_person_statutory_admin_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 13770,
+      "version": "7",
+      "when": 1795495010370,
+      "tag": "10370_entitlement_table_carry_and_unpaid_pay_item",
+      "breakpoints": true
+    },
+    {
+      "idx": 13780,
+      "version": "7",
+      "when": 1795495010380,
+      "tag": "10380_admin_scope_followup",
+      "breakpoints": true
+    },
+    {
+      "idx": 13790,
+      "version": "7",
+      "when": 1795495010390,
+      "tag": "10390_domain_event_admin_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 13800,
+      "version": "7",
+      "when": 1795495010400,
+      "tag": "10400_payroll_history_revert_returns_to_run",
+      "breakpoints": true
+    },
+    {
+      "idx": 13810,
+      "version": "7",
+      "when": 1795495010410,
+      "tag": "10410_leave_half_day_both_edges",
+      "breakpoints": true
+    },
+    {
+      "idx": 13820,
+      "version": "7",
+      "when": 1795495010420,
+      "tag": "10420_leave_approver_turn_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 13830,
+      "version": "7",
+      "when": 1795495010430,
+      "tag": "10430_leave_stand_in_final_decision",
+      "breakpoints": true
     }
   ]
 }

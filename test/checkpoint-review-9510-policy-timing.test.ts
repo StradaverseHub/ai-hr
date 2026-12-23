@@ -60,7 +60,7 @@ async function writeRecords(tenantId:string,companyIds:readonly string[],starter
  await owner.client.unsafe(`insert into app.ai_change_review(id,tenant_id,company_id,contract,contract_revision,rule_version,run_kind,run_id,run_step,
    mandate_id,agent_identity_id,starter_user_id,undo,moves_money,affects,regulated,unusual,outside_text,always_a_person,changes_controls,decision,dial,
    holds_authority,other_decider,run_state,answer,reason,state,closed_reason,intent_digest,reviewed_digest,prepare_key,ai_generation,created_at,expires_at,closed_at)
-  select gen_random_uuid(),$1::uuid,($2::uuid[])[1+n%cardinality($2::uuid[])],'leave.apply',1,'checkpoint-rule:v1',
+  select gen_random_uuid(),$1::uuid,($2::uuid[])[1+n%cardinality($2::uuid[])],'leave.apply',3,'checkpoint-rule:v1',
    case when k=2 then 'mandate' else 'person' end,gen_random_uuid(),0,
    case when k=2 then gen_random_uuid() end,case when k=2 then gen_random_uuid() end,
    ($3::uuid[])[1+n%cardinality($3::uuid[])],true,false,'self',false,false,false,null,false,k=2,'ask_first',k=1,k=2,

@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { SCREENS, rolesForGuard, type Role } from '@/lib/permissions';
-import { LEAVE_SETTINGS_DESTINATIONS } from '@/packs/leave';
+import { visibleModuleCodes } from '@/lib/nav-entitlements';
+import { LEAVE_SETTINGS_CARD_MODULE, LEAVE_SETTINGS_DESTINATIONS } from '@/packs/leave';
 import { LEAVE_CONFIG_MAP, leaveConfigPageHeader, type MappedLeaveConfigScreenId } from '@/components/leave-config-map';
 import { Card, PageHeader, pageWideCls } from '@/components/ui';
 
@@ -10,7 +11,12 @@ import { Card, PageHeader, pageWideCls } from '@/components/ui';
 export default async function LeaveSettingsPage() {
   const session = await requireAdmin();
   const t = await getTranslations('leaveSettingsHub');
+  // 75bdb706 — a card of a sellable add-on shows only with the add-on, by the check the rail uses for the add-on's
+  // rows. `null` is that check's "no snapshot, show everything"; the destination refuses for itself either way.
+  const modules = visibleModuleCodes(session);
   const allowed = LEAVE_SETTINGS_DESTINATIONS.filter(row => {
+    const cardModule = LEAVE_SETTINGS_CARD_MODULE[row.labelKey];
+    if (cardModule && modules !== null && !modules.includes(cardModule)) return false;
     const screen = SCREENS.find(screen => screen.routes.includes(row.href));
     return screen && (session.roles ?? []).some(role => rolesForGuard(screen.guard).has(role as Role));
   });

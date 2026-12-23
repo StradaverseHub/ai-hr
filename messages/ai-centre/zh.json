@@ -863,7 +863,7 @@
       "profileEmergencyTitle": "更改您的紧急联系人",
       "profileDependantTitle": "添加受抚养人",
       "profileBankTitle": "将您的银行账户更改为{bankName}，尾号{ending}",
-      "toilRequestTitle": "假期额度申请，{date}，{start} – {end}",
+      "toilRequestTitle": "替假额度申请，{date}，{start} – {end}",
       "decisionApproveTitle": "批准：{item}",
       "decisionRejectTitle": "拒绝：{item}",
       "creditDays": "获批后计入 {count, plural, other {# 天}}",
@@ -930,7 +930,7 @@
         "claims_submit": "报销申请待审核",
         "claims_cancel": "报销取消待审核",
         "ess_profile_request": "资料更改待审核",
-        "toil_replacement_request": "假期额度申请待审核",
+        "toil_replacement_request": "替假额度申请待审核",
         "approvals_claim_decide": "报销决定待审核",
         "approvals_attendance_decide": "考勤决定待审核",
         "letters_request_submit": "信函申请待审核"
@@ -953,9 +953,9 @@
         "own_pending_claim": "报销仍待处理",
         "profile_fields_editable": "您可以申请这些更改",
         "profile_request_reviewed": "已与您的记录核对",
-        "leave_credit_offered": "您可以申请假期额度",
+        "leave_credit_offered": "您可以申请替假额度",
         "worked_day_read": "已从您的排班读取日期类型",
-        "leave_credit_rules": "假期额度规则允许",
+        "leave_credit_rules": "替假额度规则允许",
         "assigned_approver_current": "您是指定的审批人",
         "not_own_request": "不是您本人的申请",
         "request_still_pending": "申请仍待处理",
@@ -1015,6 +1015,9 @@
         "provider_error": "AI 中心暂时无法回答。请重试。"
       },
       "letterRequestTitle": "{letterType}申请",
+      "askPage": {
+        "unavailable": "使用本页面自身工具作答的功能暂不可用，因此 AI 中心按常规方式作答。"
+      },
       "privacy": {
         "strict": "“不向 AI 发送任何名称”已开启，因此本次回答没有向 AI 发送任何名称：人员姓名以及休假、报销和薪资项目类型的名称均已替换为占位符。此处显示的名称仅在本屏幕上填回。",
         "unavailable": "无法检查隐私设置，因此本次回答没有向 AI 发送任何名称：人员姓名以及休假、报销和薪资项目类型的名称均已替换为占位符。此处显示的名称仅在本屏幕上填回。"
@@ -2455,6 +2458,7 @@
       "title": "团队",
       "description": "谁来完成工作：每个团队的 AI 代理、它们遵循的步骤，以及只能由人完成的步骤。",
       "agents": "代理",
+      "agentsOf": "{team}的代理",
       "noCompanies": "没有可显示的[[legalEntity.oneLower]]。您需要是某家[[legalEntity.oneLower]]的管理员。",
       "runBy": "由{agent}执行",
       "open": "查看详情",
@@ -2464,6 +2468,21 @@
         "name": "薪资团队",
         "job": "准备{month}的薪资。每笔金额都由薪资引擎计算，并由人批准和结算。"
       },
+      "employeeService": {
+        "name": "员工服务团队",
+        "job": "回答员工关于其本人记录的问题，并汇集等待人事处理的申请。每项申请都由人来决定。",
+        "notRunning": "该团队的循环尚未运行。它准备的每项更改都需要由人确认。"
+      },
+      "compliance": {
+        "name": "合规团队",
+        "job": "关注每家[[legalEntity.oneLower]]必须遵守的期限：尚无决定即将结束的试用期，以及即将到期的护照。由人跟进并记录每项结果。",
+        "notRunning": "该团队的循环尚未运行。它只读取信息；跟进和记录结果仍由人负责。"
+      },
+      "joinersLeavers": {
+        "name": "入职与离职团队",
+        "job": "跟踪每位新入职员工和离职员工案例中的工作：他们的任务、文件以及需要归还的物品。由人批准每个案例、确认最后工作日、结算最终薪资并移除访问权限。",
+        "notRunning": "该团队的循环尚未运行。它只读取信息；关于入职或离职员工的每项决定仍由人负责。"
+      },
       "agent": {
         "preparer": {
           "name": "准备员",
@@ -2472,12 +2491,33 @@
         "auditor": {
           "name": "审计员",
           "role": "独立检查已结算的薪资。只读。"
+        },
+        "helpdesk": {
+          "name": "服务台",
+          "role": "回答员工关于其本人资料、假期、报销和发薪日的问题。只读。"
+        },
+        "clerk": {
+          "name": "文员",
+          "role": "汇集申请、核对记录，并准备文件详情供人确认。"
+        },
+        "watcher": {
+          "name": "观察员",
+          "role": "找出即将到来的期限，并核对为此保存的记录。它不更改任何内容。"
+        },
+        "coordinator": {
+          "name": "协调员",
+          "role": "汇总入职和离职员工案例中等待其所服务之人处理的未完成任务和物品归还，按最早到期排序，并核对新入职员工的文件。它不更改任何内容。"
         }
       },
       "loop": {
         "preSalary": "发薪前",
         "salary": "薪资",
-        "audit": "审计"
+        "audit": "审计",
+        "questions": "问题",
+        "requests": "申请",
+        "deadlines": "期限",
+        "onboarding": "入职",
+        "offboarding": "离职"
       },
       "by": {
         "agent": "AI 代理",
@@ -2498,7 +2538,27 @@
         "close": "结算",
         "compare": "与过往月份比较",
         "match": "核对文件与付款",
-        "report": "报告"
+        "report": "报告",
+        "answer": "根据记录回答",
+        "referToHr": "转交人事",
+        "gatherRequests": "汇集申请",
+        "checkRecords": "核对记录",
+        "decideRequest": "决定",
+        "recordDetails": "记录详情",
+        "findDeadlines": "找出期限",
+        "checkDocuments": "核对文件",
+        "followUp": "跟进",
+        "recordOutcome": "记录结果",
+        "gatherJoinerWork": "汇总新员工的工作",
+        "checkJoinerDocuments": "核对新员工的文件",
+        "doJoinerTasks": "完成任务",
+        "approveJoinerCase": "批准案例",
+        "gatherLeaverWork": "汇总离职员工的工作",
+        "confirmLastDay": "确认最后工作日",
+        "trackReturns": "跟踪物品归还",
+        "removeAccess": "移除访问权限",
+        "settleFinalPay": "结算最终薪资",
+        "approveLeaverCase": "批准案例"
       },
       "state": {
         "done": "已完成",
@@ -2579,6 +2639,100 @@
           "invalid": "请选择拥有有效登录账号的人员。",
           "full": "该团队已有 20 名成员。",
           "unavailable": "无法保存。请重试。"
+        }
+      },
+      "efficiency": {
+        "open": "效率",
+        "back": "返回团队",
+        "title": "薪资团队效率",
+        "description": "团队人员（作为整体）与其代理在同类工作上的对比。",
+        "restricted": "只有拥有“劳动力洞察”权限的人员才能查看此页面。管理员可在 Security Center › 角色 中授予。",
+        "notRecorded": "未记录",
+        "notSet": "未设置",
+        "minutes": "{minutes} 分钟",
+        "period": "{from} 至 {to}",
+        "items": "{count, plural, other {# 项}}",
+        "measured": "实测 {time}",
+        "agentCorrected": "{count} 项被人员撤销或更改",
+        "kept": "{count} 项按准备内容保留",
+        "changed": "{count} 项已更改",
+        "estimated": "约 {time}",
+        "alwaysPerson": "始终由人员处理",
+        "noPersonStep": "无人员步骤",
+        "range": {
+          "label": "期间",
+          "this_month": "本月",
+          "last_month": "上月",
+          "last_3_months": "最近 3 个月"
+        },
+        "totals": {
+          "title": "合计",
+          "agentItems": "代理完成的项目",
+          "personItems": "人员完成的项目",
+          "agentTime": "代理用时（实测）",
+          "personTime": "人员用时（估算）"
+        },
+        "estimateNote": "人员用时为估算值：每类工作的标准时间乘以项目数。不记录任何人的实际工作时间。代理用时根据其运行记录实测。",
+        "byKind": "按工作类型",
+        "agents": "代理",
+        "people": "人员",
+        "standard": {
+          "title": "标准时间",
+          "field": "{kind}的标准分钟数",
+          "unit": "分钟/项",
+          "save": "保存",
+          "saved": "已保存。",
+          "refused": {
+            "access": "只有拥有劳动力洞察权限的人员可以更改此项。",
+            "invalid": "请输入 1 到 480 之间的整数分钟，或留空。",
+            "unavailable": "无法保存。请重试。"
+          }
+        },
+        "shape": {
+          "agent": "代理的工作",
+          "person": "人员跟进",
+          "both": "代理与人员",
+          "person_only": "始终由人员处理"
+        },
+        "kind": {
+          "pre_salary_checks": {
+            "name": "薪前检查"
+          },
+          "pre_salary_follow_up": {
+            "name": "薪前跟进"
+          },
+          "clock_out_fixes": {
+            "name": "漏打下班卡修正"
+          },
+          "draft_runs": {
+            "name": "为人员准备的草稿批次"
+          },
+          "salary_checks": {
+            "name": "薪资检查"
+          },
+          "salary_follow_up": {
+            "name": "薪资跟进"
+          },
+          "payroll_close": {
+            "name": "薪资结算"
+          },
+          "audit_checks": {
+            "name": "审计检查"
+          }
+        },
+        "countNote": "计数为整个集团的总数，来自循环、AI Centre 变更审核和薪资的记录。“未记录”表示尚无记录包含该计数。",
+        "suggestions": {
+          "title": "建议",
+          "help": "每条建议针对一类工作，而非针对某个人。由人员决定是否采纳。",
+          "none": "暂无建议。建议需要该期间至少 {min} 个项目。",
+          "check_may_be_redundant": "{kind}：人员按代理准备的内容保留了全部 {count} 项。人员检查可能不再需要。",
+          "agent_unused": "{kind}：代理在最近 3 个月内未运行。",
+          "agent_often_corrected": "{kind}：人员撤销或更改了代理 {count} 项中的 {corrected} 项。仍需要人员检查。"
+        },
+        "rules": {
+          "group": "人员按整体计数。此处不会点名、评分或排名任何人。",
+          "decide": "本页面提供建议，由人员决定。它从不说某个具名人员不再需要。",
+          "access": "成为团队成员不会获得新的权限。"
         }
       }
     }

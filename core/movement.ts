@@ -2,6 +2,7 @@ import { assertDirectSuperiorCandidateTx, writeDirectSuperiorTx, DirectSuperiorA
 import { alignedInformationDateSql, withAlignedInformationDate } from './information-correction-date';
 import {readMovementHistoryPayTx} from './movement-history-pay';
 import {movementGradeEvidence} from '../lib/movement-grade-evidence';
+import {recordBenefitPeriodSnapshotTx,replaceBenefitPeriodSnapshotsTx} from './benefit-period-snapshot';
 import {movementPayrollWindows} from '../lib/movement-payroll-windows';
 import {resolveOrganisationProjectionAssignmentTx} from './organisation-projection-lineage';
 import {withMovementPayrollWindowsTx,withContractPostingPayrollDeferralTx,markWorkforcePayrollInputsChangedTx} from './workforce-payroll-invalidation';
@@ -1239,7 +1240,13 @@ export async function latestAppliedMovementForCorrectionDateTx(tx: Tx, tenantId:
 /** Batched canonical lifecycle projection for an already-authorized report snapshot. All database
  * reads are outside the employment loop; projectRows consumes the same preloaded facts as History.
  * No correction affordances, current compensation or employee names are exposed by this seam. */
-export async function movementReportFactsTx(tx: Tx, tenantId: string, employmentIds: readonly string[], asOfDates: readonly string[] = []) {
+export async function movementReportFactsTx(tx: Tx, tenantId: string, employmentIds: readonly string[], asOfDates: readonly string[] = [],
+  /** 7ee0135e — also place the grade on the hire date and on every row's own Effective Date, from the same
+   * in-memory replay, so a caller that needs grade periods does not have to guess its dates before the read. */
+  options: {placeAtRowDates?: boolean;
+    /** 7ee0135e r2 — also say, per row, whether Employment History may correct it IN PLACE as the most recent event
+     * that changed this employee's details, and whether a later such event exists. In memory, from the same rows. */
+    inPlaceCorrection?: boolean} = {}) {
   const ids = [...new Set(employmentIds)];
   if (ids.length > 10000) throw new Error('Movement report scope exceeds 10000 employments.');
   if (!ids.length) return [];
@@ -1289,13 +1296,15 @@ export async function movementReportFactsTx(tx: Tx, tenantId: string, employment
       const previous=(compByEmployment.get(emp.id)??[]).filter(candidate=>!candidate.supersededAt&&candidate.validFrom<current.validFrom&&candidate.validTo===current.validFrom).at(-1);
       return !!previous&&previous.basicSalary!==current.basicSalary;
     });
+    const inPlace=options.inPlaceCorrection?inPlaceCorrectionReader(projected.rows,groupOf,projected.resolvedTypes):null;
     facts.push({employmentId: emp.id, hireDate:emp.hiredOn,
-      placements:[...new Set(asOfDates)].map(date=>{
+      placements:[...new Set([...asOfDates,...(options.placeAtRowDates?[emp.hiredOn,...projected.rows.map(row=>row.effectiveDate)]:[])])].map(date=>{
         return {date,...gradeEvidence.at(date)};
       }),rows: projected.rows.map(row => ({
       id: row.id, kind: row.kind, behaviourKind: projected.resolvedTypes.get(row.kind)?.behaviourKind ?? row.kind,
       effectiveDate: row.effectiveDate, endDate: row.endDate, sequence: row.sequence,
       status: projected.statusOf(row), remarks: row.remarks, salaryChanged:salaryChanged(row),
+      ...(inPlace?{inPlaceCorrection:inPlace(row)}:{}),
       // References carry no salary values; consumers can resolve dated compensation through its owner.
       events: (eventsByGroup.get(row.groupId ?? row.id) ?? []).map(event => ({
         id: event.id, eventType: event.eventType, aggregateId: event.aggregateId,
@@ -1548,6 +1557,32 @@ function correctabilityOf(row: ProjectedRow, group: RawEvent[], isLatest: boolea
   const canReverse = supported && !row.reversed;
   const canEdit = canReverse && (!stateChanging || ((isComparisonKind(behaviour) || ['resignation','termination','probationExtension','joinDateChange','groupJoinDateCorrection','blacklist'].includes(behaviour)) && isLatest));
   return { canReverse, canEdit, stateChanging };
+}
+
+/**
+ * 7ee0135e r2 — for one employee's projected rows: may this row be corrected in place, as the most recent event that
+ * changed the employee's details (`editable`, the same correctabilityOf rule the correction itself applies), and is
+ * there a later one (`laterEvent`)? "Later" is dated later, or recorded later: either would have to be stepped back
+ * over and replayed. A Direct Superior change dated earlier is its own dated record and is not "later"
+ * (laterReplayPlanTx keeps it in place too). A pending movement changed nothing yet, so it never counts.
+ */
+function inPlaceCorrectionReader(rows: ProjectedRow[], groupOf: (row: ProjectedRow) => RawEvent[],
+  resolvedTypes: Awaited<ReturnType<typeof projectRows>>['resolvedTypes']) {
+  const behaviourOf = (row: ProjectedRow, group: RawEvent[]) => resolvedTypes.get(recordedMovementKind(row, group))?.behaviourKind ?? null;
+  const changing = rows.flatMap((row) => {
+    const group = groupOf(row), changes = group.filter(eventChangesMovementState);
+    if (!changes.length || row.reversed || (row.scheduled && !row.appliedAt)) return [];
+    return [{ id: row.id, date: row.effectiveDate, recorded: Math.max(...group.map((event) => event.sequence)),
+      superiorOnly: isStandaloneDirectSuperiorChange(behaviourOf(row, group), changes) }];
+  });
+  return (row: ProjectedRow): { editable: boolean; laterEvent: boolean } => {
+    const self = changing.find((candidate) => candidate.id === row.id);
+    if (!self) return { editable: false, laterEvent: false };
+    const laterEvent = changing.some((other) => other.id !== self.id
+      && (other.date > self.date || (other.recorded > self.recorded && !(other.superiorOnly && other.date < self.date))));
+    const group = groupOf(row);
+    return { editable: correctabilityOf(row, group, !laterEvent, behaviourOf(row, group)).canEdit, laterEvent };
+  };
 }
 
 /** The end of the sequence span of the LAST non-reversed, state-changing movement — the only one an edit
@@ -3422,6 +3457,10 @@ async function applyComparisonLegsTx(
     }
 
     if (gradeChanged) {
+      // 7ee0135e Stage 2 — record the OUTGOING Job Grade period's entitlement tables while the old grade is still in
+      // place (core/benefit-period-snapshot.ts). Write-once audit for the Benefit Effective card; nothing that
+      // decides entitlement, balances, approvals or pay reads it.
+      await recordBenefitPeriodSnapshotTx(tx, ctx, { employmentId: p.employmentId, movementId: groupId, effectiveDate: p.effectiveDate });
       await setEmploymentGrade(
         ctx,
         { employmentId: p.employmentId, gradeId: dGrade ?? null, movement: tag({ withRemarks: true }) },
@@ -5376,6 +5415,9 @@ async function reverseLegTx(
         .where(eq(employment.id, employmentId))
         .limit(1);
       if (!emp || (emp.gradeId ?? null) !== ((p.after as string | null) ?? null)) return;
+      // 7ee0135e Stage 2 — the movement being undone no longer ends a Job Grade period: retire its recorded tables.
+      const undone = tagOf(e)?.groupId;
+      if (undone) await replaceBenefitPeriodSnapshotsTx(tx, ctx, { employmentId, movementId: undone });
       await setEmploymentGrade(ctx, { employmentId, gradeId: (p.before as string | null) ?? null, movement: tag }, tx);
       return;
     }

@@ -1232,11 +1232,28 @@ export async function latestProcessedPayslipPeriodTx(tx: Tx, p: ProcessedPayslip
     (select max(${payrollBatch.payPeriod}) from ${payrollBatch} where ${inArray(payrollBatch.companyId, p.companyIds)}) as "newest"`);
   const live = row?.live ?? null, newest = row?.newest ?? null;
   if (newest == null || (live != null && live >= newest)) return live;
-  const retained = await informationPayslipDocuments(tx, {
-    ...p, cycle: p.payrollCycleId ? undefined : cleanRunType(p.cycle), intendedCycle: true, limit: 1,
-  });
-  const periods = [live, ...retained.map((doc) => informationDocumentRow(doc).payPeriod)];
-  return periods.filter((period): period is string => !!period).sort().at(-1) ?? null;
+  // Only a month newer than the live answer can change it. Each such month is asked newest first with its year and
+  // month, so the document function builds one month's documents, and the first month with one wins. Before this the
+  // whole scope's documents were built to keep one: one batch imported with a mistyped far-future month made every
+  // History open build them all (about 17 s for a group administrator).
+  const cycle = p.payrollCycleId ? undefined : cleanRunType(p.cycle), companies = [...new Set(p.companyIds)];
+  let retained: string | null = null;
+  for (let offset = 0; offset < companies.length; offset += 100) {
+    const chunk = sql`array[${sql.join(companies.slice(offset, offset + 100).map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]`;
+    // The candidate months are materialized newest first, and the scan stops at the first month with a document.
+    const [hit]: { pay_period: string }[] = await tx.execute<{ pay_period: string }>(sql`with "month" as materialized (
+      select distinct ${payrollBatch.payPeriod} as "pay_period" from ${payrollBatch}
+      where ${payrollBatch.companyId} = any(${chunk}) and ${periodFilter(p.year, p.month) ?? sql`true`}
+        and ${payrollBatch.payPeriod} > ${retained ?? live ?? ''}
+      order by 1 desc)
+     select "month"."pay_period" from "month"
+     where exists(select 1 from app.information_payslip_documents(${chunk}, left("month"."pay_period", 4)::integer,
+       substring("month"."pay_period", 6, 2)::integer, ${cycle ?? null}::text, ${p.employmentId ?? null}::uuid, true) as d(document)
+       ${p.payrollCycleId ? sql`where d.document->'batch'->>'payroll_cycle_id' = ${p.payrollCycleId}` : sql``})
+     limit 1`);
+    if (hit?.pay_period) retained = hit.pay_period;
+  }
+  return retained ?? live;
 }
 
 export function listProcessedPayslipsAcross(

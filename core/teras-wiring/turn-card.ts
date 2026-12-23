@@ -25,7 +25,7 @@ const MAX_TOKEN_CHARS=600_000,MAX_REPLY_CHARS=70_000,MAX_PROPOSALS=16,MAX_READS=
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** What the reply renderer shows of a turn, and all the card carries. */
-export type TurnCard=Readonly<Pick<ConversationTurn,'turnId'|'reply'|'mode'|'slot'|'suggestion'|'proposals'|'changes'|'reads'|'sensitive'|'refused'|'crisis'|'fallback'|'caseRoute'|'privacyNotice'>>;
+export type TurnCard=Readonly<Pick<ConversationTurn,'turnId'|'reply'|'mode'|'slot'|'suggestion'|'proposals'|'changes'|'reads'|'sensitive'|'refused'|'crisis'|'fallback'|'caseRoute'|'privacyNotice'|'askPage'>>;
 export class TurnCardRefused extends Error{constructor(){super('The answer card could not be confirmed.');this.name='TurnCardRefused';}}
 
 const key=():Buffer=>{
@@ -39,7 +39,7 @@ type Payload={v:2;t:string;u:string;e:number;c:TurnCard};
 
 export function turnCardOf(turn:ConversationTurn):TurnCard{
  return Object.freeze({turnId:turn.turnId,reply:turn.reply,mode:turn.mode,slot:turn.slot,suggestion:turn.suggestion,proposals:turn.proposals,changes:turn.changes??[],reads:turn.reads,
-  sensitive:turn.sensitive,refused:turn.refused,crisis:turn.crisis,fallback:turn.fallback,caseRoute:turn.caseRoute,privacyNotice:turn.privacyNotice});
+  sensitive:turn.sensitive,refused:turn.refused,crisis:turn.crisis,fallback:turn.fallback,caseRoute:turn.caseRoute,privacyNotice:turn.privacyNotice,askPage:turn.askPage??null});
 }
 
 export function issueTurnCard(ctx:SessionContext,card:TurnCard,now=Date.now()):string{
@@ -73,11 +73,13 @@ export function verifyTurnCard(ctx:SessionContext,token:unknown,now=Date.now()):
   ||!nullableText(card.mode,40)||!nullableText(card.slot,40)||!nullableText(card.caseRoute,200)
   ||!flag(card.sensitive)||!flag(card.refused)||!flag(card.crisis)||!flag(card.fallback)
   ||![null,'strict','unavailable'].includes(card.privacyNotice as string|null)
+  // AI-native P2-7: Ask on every page's note; a card sealed before it has none.
+  ||!(card.askPage===undefined||card.askPage===null||card.askPage==='unavailable')
   ||!Array.isArray(card.reads)||card.reads.length>MAX_READS||!card.reads.every(read=>text(read,80))
   ||!Array.isArray(card.proposals)||card.proposals.length>MAX_PROPOSALS||!card.proposals.every(proposal=>proposal&&typeof proposal==='object'&&typeof (proposal as {body?:{id?:unknown}}).body?.id==='string')
   ||!(suggestion===null||suggestion&&typeof suggestion==='object'&&text(suggestion.action,120)&&text(suggestion.reviewRoute,200)&&flag(suggestion.inlineCard))
   // S3b: each checkpoint card as the renderer reads it, bound to this tenant and login; absent on a card sealed before S3b.
   ||!(card.changes===undefined||Array.isArray(card.changes)&&card.changes.length<=MAX_CHANGE_CARDS&&card.changes.every(change=>isChatChangeCard(change)
    &&(change.answer!=='ask_me'||change.tenantId===ctx.tenantId&&change.userId===ctx.userId))))throw new TurnCardRefused();
- return Object.freeze({...card,changes:card.changes??[]} as unknown as TurnCard);
+ return Object.freeze({...card,changes:card.changes??[],askPage:card.askPage??null} as unknown as TurnCard);
 }

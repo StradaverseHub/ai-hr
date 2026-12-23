@@ -1,0 +1,10 @@
+[
+ "deleteEmployeeDocumentTx",
+ "employeeDocumentMetadataSubjectTx",
+ "fileAcceptedContractDocumentTx",
+ "fileLetterArtifactTx",
+ "getEmployeeDocument",
+ "normalizeEmployeeDocumentMetadata",
+ "prepareEmployeeDocumentMetadataTx",
+ "resolveDocumentUpload"
+]

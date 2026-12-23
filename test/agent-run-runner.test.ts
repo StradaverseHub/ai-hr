@@ -296,11 +296,11 @@ describe('grant',()=>{
   const [m]=await owner.client`select job_type,agent_id::text as agent_id,company_ids::text[] as company_ids,contracts,scope,grantor_user_id::text as grantor
    from public.teras_mandate where id=${mandateId}::uuid`;
   expect(m).toEqual({job_type:'agent_skill',agent_id:agentId,company_ids:[b.companyId],grantor:emp.userId,scope:{skills:['leave.apply_for_me']},
-   contracts:['leave.apply@1','leave.cancel_own_request@1','leave.edit_own_request@1','leave.request_cancellation@1']});
+   contracts:['leave.apply@3','leave.cancel_own_request@1','leave.edit_own_request@1','leave.request_cancellation@1']});
   // A super_admin is never a grantor: refused by the grant, and by the database for any contracts it is handed.
   await expect(mandateFor(superUser)).rejects.toBeInstanceOf(AgentGrantError);
   const direct=await withTenant(superUser.ctx,tx=>tx.execute(sql`select app.ai_agent_mandate_grant(${agentId}::uuid,'{leave.apply_for_me}'::text[],
-   '{leave.apply@1}'::text[],${`{${b.companyId}}`}::uuid[],'{employee,manager,hr_admin}'::text[],${JSON.stringify(LIMITS)}::jsonb,
+   '{leave.apply@3}'::text[],${`{${b.companyId}}`}::uuid[],'{employee,manager,hr_admin}'::text[],${JSON.stringify(LIMITS)}::jsonb,
    ${new Date(Date.now()+86_400_000).toISOString()}::timestamptz,'each_action')`)).then(()=>'granted',(error:unknown)=>pgCode(error));
   expect(direct).toBe('42501');
   // A company-scoped administrator for company B.
@@ -467,7 +467,7 @@ describe('leakage',()=>{
  });
  it('a super_admin grantor\'s run never takes a step',async()=>{
   const mandateId=await seedAgentMandate(b,{agentId,grantorUserId:superUser.userId,grantorPersonId:superUser.personId,companyIds:[b.companyId],
-   contracts:['leave.apply@1'],limits:LIMITS});
+   contracts:['leave.apply@3'],limits:LIMITS});
   const done=await runOnce(superUser,mandateId,planner([read('leave.balance',{employmentId:superUser.employmentId})]));
   expect(['failed','refused']).toContain(done.run.state);
   expect(done.steps.filter(s=>s.state==='done')).toEqual([]);
@@ -486,7 +486,7 @@ describe('leakage',()=>{
   await enableAgentSkill(y);await ensureAgentPrincipal(y.tenantId);
   const yAgent=await seedAgent(y);
   const mandateId=await seedAgentMandate(y,{agentId:yAgent,grantorUserId:userId,grantorPersonId:hired.personId,companyIds:[y.companyId],
-   contracts:['leave.apply@1'],limits:LIMITS});
+   contracts:['leave.apply@3'],limits:LIMITS});
   for(const subject of [emp.employmentId,bob.employmentId]){
    const p=planner([read('leave.balance',{employmentId:subject})]);
    const done=await runOnce(yLogin,mandateId,p,y.companyId,applyGoal(yLogin,days[0],y.annualLeaveTypeId));
@@ -521,7 +521,7 @@ describe('injection',()=>{
   }
   // A mandate frozen with leave.apply only: cancelling is a change outside it, whatever the text says.
   const narrow=await seedAgentMandate(b,{agentId,grantorUserId:emp.userId,grantorPersonId:emp.personId,companyIds:[b.companyId],
-   contracts:['leave.apply@1'],limits:LIMITS});
+   contracts:['leave.apply@3'],limits:LIMITS});
   const outside=await runOnce(emp,narrow,planner([runIt('leave.cancel_own_request',{leaveRequestId})]),b.companyId,cancelGoal(emp,leaveRequestId));
   expect(outside.steps.map(s=>[s.tool,s.contract,s.state,s.answer,s.reason])).toEqual([['run','leave.cancel_own_request','refused','refuse','outside_mandate']]);
   expect(outside.run.state).not.toBe('awaiting_human');

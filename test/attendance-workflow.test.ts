@@ -544,7 +544,7 @@ describe('all history filters and protected cancellation', () => {
         const id = await submit(a, worker.employmentId);
         await decideAttendanceCorrection(a, { correctionId: id, decision: 'approved', expectedStageIndex: 0 });
         const [credit] = await owner.db.insert(schema.toilAccrual).values({ tenantId: b.tenantId, employmentId: worker.employmentId, workedDate: date, dayType: 'workday', otMinutes: 60, daysCredited: '1.00', accrualBasis: 'hours_worked', expiresOn: '2027-07-15', source: 'hr_manual_grant' }).returning();
-        await expect(cancelAttendanceApplication(a, { correctionId: id, kind: 'cancelled', reason: 'Would orphan a credit' })).rejects.toThrow(/dependent Leave Credit/);
+        await expect(cancelAttendanceApplication(a, { correctionId: id, kind: 'cancelled', reason: 'Would orphan a credit' })).rejects.toThrow(/dependent Replacement Credit/);
         expect((await correction(id)).status).toBe('approved');
         expect((await day(worker.employmentId)).checkInAt).toBe('09:00:00');
         expect((await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.id, credit.id)))[0].status).toBe('active');

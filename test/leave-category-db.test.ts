@@ -88,8 +88,19 @@ describe('§A 030d6d8d · createLeaveType stores the category it was added to', 
     expect(await latestEventPayload(b.tenantId, id, 'leave-type.created')).toMatchObject({ category });
   });
 
-  it('refuses a missing or forged category and writes nothing', async () => {
-    const forged: unknown[] = [undefined, null, '', 'Statutory', 'special-event', 'archived', ' operational', 1, ['statutory']];
+  // a32e894e Stage 1 (owner-approved plan) — "+ Add New Leave" asks for no category. An OMITTED category is no longer
+  // refused: the insert names none and the trigger leave_type_category_fill stores the rule's answer. A category that
+  // IS passed is still checked before anything is written.
+  it('a32e894e: an omitted category is filled by the database rule', async () => {
+    for (const name of ['Sick Leave Plus', 'Study Leave', 'Fictional Wellness Day']) {
+      const { id } = await createLeaveType(ctx(), { code: code(), name, paid: true });
+      const [{ role }] = await owner.db.select({ role: schema.leaveType.role }).from(schema.leaveType).where(eq(schema.leaveType.id, id));
+      expect((await row(id)).category, name).toBe(leaveCategoryFor({ role, name }));
+    }
+  });
+
+  it('refuses a forged category and writes nothing', async () => {
+    const forged: unknown[] = [null, '', 'Statutory', 'special-event', 'archived', ' operational', 1, ['statutory']];
     for (const category of forged) {
       const c = code();
       await expect(

@@ -155,7 +155,7 @@ export const SCREENS: readonly ScreenEntry[] = [
   {screenKey:'loginActivation',href:'/admin/users',labelKey:'admin.users.activation.screen',guard:'requireGroupAdministration',routes:['/admin/users/activation/[personId]'],hasScopeNote:true},
   {screenKey:'accessConfiguration',href:'/admin/users/access',labelKey:'accessConfiguration.title',guard:'requireAccessConfiguration',routes:['/admin/users/access','/admin/security-center/roles','/admin/security-center/roles/[groupId]'],hasScopeNote:true},
   {screenKey:'myTasks',href:'/tasks',labelKey:'nav.myTasks',guard:'scopedSession',routes:['/tasks'],hasScopeNote:true},
-  {screenKey:'employeeMasterReports',href:'/reports/employee-master',labelKey:'employeeMasterReports.title',guard:'scopedSession',routes:['/reports/employee-master','/reports/employee-master/[id]']},
+  {screenKey:'employeeMasterReports',href:'/reports/employee-master',labelKey:'employeeMasterReports.title',guard:'scopedSession',hasScopeNote:true,routes:['/reports/employee-master','/reports/employee-master/[id]']},
   {screenKey:'performanceHome',href:'/performance/home',labelKey:'nav.performanceTalent',guard:'scopedSession',routes:['/performance/home'],hasScopeNote:true},
   {screenKey:'onehrAssignments',href:'/me/performance',labelKey:'onehr.assignments',guard:'scopedSession',routes:['/performance/workspace','/performance/calibration','/performance/department','/performance/assessment/feedback/[requestId]','/performance/assessment/calibration/[sessionId]','/performance/led','/performance/calibration/talent-box'],hasScopeNote:true},
   // D-P1-32 PT-X2: the Performance & Talent employee/leader tab routes. Each page adds its tab's gate (404 when hidden).
@@ -251,7 +251,7 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/personnel'],
     hasScopeNote: true,
   },
-  { screenKey: 'orgChart', href: '/org', labelKey: 'nav.orgChart', guard: 'scopedSession', routes: ['/org'] },
+  { screenKey: 'orgChart', href: '/org', labelKey: 'nav.orgChart', guard: 'scopedSession', routes: ['/org'], hasScopeNote: true },
   {
     // a7cbd895: the /leave screen is now labelled "My Absence" in the sidebar — the matrix column
     // follows the nav label. screenKey stays 'leave' (it may key stored role configs); label-only.
@@ -855,13 +855,14 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/admin/leave-config/earned-accrual',
       '/admin/leave-config/adjustments',
       // 3fb1a611 (r299) — LEAVE CREDIT's own address: every Replacement Leave credit movement, + Add Leave
-      // Credit, Reverse, the settlement sweeps and the Rules tab. Same admin surface behind the same
+      // Credit, Reverse and the settlement sweeps. Same admin surface behind the same
       // `requireAdmin` guard as every other `/admin/leave-config/` screen, so it is a ROUTE on this screen key
       // (test/leave-config-map.test.ts requires every map href to be declared here). It REPLACES the
       // `toilPolicy` column below, whose only route (/admin/toil) is a redirect stub to this page now — no
       // role loses access: both were requireAdmin, and screen keys are not persisted anywhere.
       '/admin/leave-config/leave-credit',
-      // …and its Rules tab, the replacement-leave policy form that left Company rules (same guard, same key).
+      // …and Replacement Credit Configuration, the replacement-leave policy form that left Company rules (same
+      // guard, same key). 75bdb706 — a Leave › Settings card; it was the row above's Rules tab, at this address.
       '/admin/leave-config/leave-credit/rules',
       '/admin/leave-config/import',
       // 3f15ffdb (r362) — LEAVE HISTORY DATA IMPORT, the RECORD half of a migration (the line above is
@@ -1347,6 +1348,9 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/control-tower/loops/[loop]/promote',
       // AI-native rebuild P1-4 — AI Centre › Operations › Teams. Same requireAdmin guard as its siblings.
       '/control-tower/teams',
+      // AI-native P1-7 — the team's efficiency page. Same requireAdmin guard; the page itself reads only for a holder of
+      // Workforce insights (ai.workforce_insights) and shows anyone else a notice.
+      '/control-tower/teams/efficiency',
       '/payroll/configuration',
       // R17 31646c85: Statutory Configuration split into per-body sub-menus (EPF/SOCSO/EIS/PCB/HRDF),
       // each a real sub-route under the same scopedAdmin guard as the index.

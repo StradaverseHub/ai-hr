@@ -49,6 +49,7 @@
  */
 import Link from '@/components/intent-link';
 import { LeaveConfigTabLink } from '@/components/leave-config-tab-link';
+import { LEAVE_PAYROLL_IMPACT_HREF } from '@/lib/leave-configuration-tabs';
 import { LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF } from '@/packs/leave';
 import { getTranslations } from 'next-intl/server';
 
@@ -100,6 +101,14 @@ export type LeaveConfigScreenId =
   | 'entitlementTables'
   | 'employeeAssignment'
   /**
+   * a32e894e Stage 1 — `leavePayrollImpact`, the FIFTH tab (Payroll Impact), after Employee Assignment. Not a new
+   * route: it is the leave types page drawn in its payroll view (`/admin/leave-config/types?view=payroll`,
+   * lib/leave-configuration-tabs.ts LEAVE_PAYROLL_IMPACT_HREF), so it has the same guard, reads and writers as the
+   * Basic Information tab. A different id from `payrollImpact`, the retired Payroll impact screen whose settings
+   * are Company rules' section of that name.
+   */
+  | 'leavePayrollImpact'
+  /**
    * 50d9b809 — `sharedGroups` (`/admin/leave-config/shared-groups`), the Shared Leave Groups page: the
    * group catalogue that was a pop-up on the Entitlements screen, given a Leave Settings card and a page of
    * its own. A SIBLING row directly after Entitlements and not a third tab of it, for the Balance Health
@@ -137,11 +146,11 @@ export type LeaveConfigScreenId =
   | 'adjustments'
   /**
    * 3fb1a611 (r299) — `leaveCredit` (`/admin/leave-config/leave-credit`) and `leaveCreditRules`
-   * (`/admin/leave-config/leave-credit/rules`): the Credits and Rules TABS of the Leave Credit row, directly
-   * after Leave Adjustments. Credits lists every Replacement Leave credit movement (earned through a request,
-   * added by HR, used, reversed, expired) with its history; Rules is the replacement-leave policy that left
-   * Company rules. Two routes, the house shape for a row with tabs (Leave Adjustments' two are the precedent),
-   * so the tab row is this component's and no page draws a strip of its own.
+   * (`/admin/leave-config/leave-credit/rules`). Credits lists every Replacement Leave credit movement (earned
+   * through a request, added by HR, used, reversed, expired) with its history, and is the Leave Credit row directly
+   * after Leave Adjustments; Rules is the replacement-leave policy that left Company rules. 75bdb706 — they were
+   * the two TABS of that row; Rules is the Leave > Settings card Replacement Credit Configuration now, a row of its
+   * own (`replacementCreditConfig`) at the same address, so neither page draws a tab strip.
    */
   | 'leaveCredit'
   | 'leaveCreditRules'
@@ -277,6 +286,8 @@ export type LeaveConfigGroupId =
   | 'specialSetting'
   // f03e1456 — a one-screen row after Special Setting, where its Settings card sits.
   | 'leaveReasons'
+  // 75bdb706 — a one-screen row after Leave Reasons, where its Settings card sits (it was a tab of `leaveCredit`).
+  | 'replacementCreditConfig'
   // 73772a36 — a one-screen row after Special Setting, where its row sits (a Leave > HR rail row since revision 3).
   | 'leaveManagement';
 
@@ -296,6 +307,7 @@ export type LeaveConfigRowNavKey =
   | 'leaveCompanyRules'
   | 'leaveSpecialSetting'
   | 'leaveReasons'
+  | 'replacementCreditConfig'
   | 'leaveManagement';
 
 type Group = {
@@ -314,6 +326,8 @@ export const LEAVE_CONFIG_MAP: Group[] = [
       { id: 'leavePolicy', href: '/admin/leave-config/policy' },
       { id: 'entitlementTables', href: '/admin/leave-config/entitlement-tables' },
       { id: 'employeeAssignment', href: '/admin/leave-config/assignment' },
+      // a32e894e Stage 1 — Payroll Impact, the fifth tab: the types page's payroll view (no new route).
+      { id: 'leavePayrollImpact', href: LEAVE_PAYROLL_IMPACT_HREF },
       // 7f69bd71 — `{ id: 'entitlementArchive', href: '/admin/leave-config/records/entitlement' }` STOOD
       // HERE (10b59703's third tab) and is DELIBERATELY GONE: the reporter's complaint was that a
       // read-only record has no business sitting beside the two tabs somebody uses every day. The record
@@ -366,16 +380,10 @@ export const LEAVE_CONFIG_MAP: Group[] = [
   // IMMEDIATELY AFTER IT, not at the bottom, because the order of the menu is the order of the work — and
   // the reporter's own go-live sequence is generate the entitlements, then load B/F, then load the leave
   // taken. The screen prints that sequence.
-  // 3fb1a611 (r299) — LEAVE CREDIT, ITS OWN ROW, DIRECTLY AFTER LEAVE ADJUSTMENTS, with two tabs: Credits and
-  // Rules. The row is gated on the `toil` module in the sidebar (MODULE_OF_HREF); both pages also check it.
-  {
-    id: 'leaveCredit',
-    navKey: 'leaveCredit',
-    items: [
-      { id: 'leaveCredit', href: '/admin/leave-config/leave-credit' },
-      { id: 'leaveCreditRules', href: '/admin/leave-config/leave-credit/rules' },
-    ],
-  },
+  // 3fb1a611 (r299) — LEAVE CREDIT, ITS OWN ROW, DIRECTLY AFTER LEAVE ADJUSTMENTS. The row is gated on the `toil`
+  // module in the sidebar (MODULE_OF_HREF); the page also checks it. 75bdb706 — it had a second tab, Rules, which
+  // is a Leave > Settings card now (`replacementCreditConfig` below), so this is a group of one and draws no tabs.
+  { id: 'leaveCredit', navKey: 'leaveCredit', items: [{ id: 'leaveCredit', href: '/admin/leave-config/leave-credit' }] },
   { id: 'generate', navKey: 'leaveGenerate', items: [{ id: 'generateEntitlement', href: '/admin/leave-config/generate' }] },
   // r281 (09386e29) — ONE SCREEN, ITS OWN ROW, IMMEDIATELY AFTER GENERATE ENTITLEMENT. The tab row draws
   // nothing for a group of one, so this entry buys the same two things the Balance Health group buys: the
@@ -396,6 +404,10 @@ export const LEAVE_CONFIG_MAP: Group[] = [
   { id: 'specialSetting', navKey: 'leaveSpecialSetting', items: [{ id: 'specialSetting', href: '/admin/leave-config/special-setting' }] },
   // f03e1456 — Leave Reasons, after Special Setting as its Settings card is.
   { id: 'leaveReasons', navKey: 'leaveReasons', items: [{ id: 'leaveReasons', href: '/admin/leave-config/reasons' }] },
+  // 75bdb706 — Replacement Credit Configuration, after Leave Reasons as its Settings card is. The screen id and the
+  // address are the ones the Rules tab had; only the row they belong to changed. Being a Settings destination gives
+  // the page the Back to Leave Settings link.
+  { id: 'replacementCreditConfig', navKey: 'replacementCreditConfig', items: [{ id: 'leaveCreditRules', href: '/admin/leave-config/leave-credit/rules' }] },
   // 73772a36 — the Leave Management workspace, after Special Setting as its row is. Revision 3 made it a Leave > HR
   // row (not a Settings destination), so the map draws no Back to Leave Settings link for it.
   { id: 'leaveManagement', navKey: 'leaveManagement', items: [{ id: 'leaveManagement', href: '/admin/leave-config/leave-management' }] },
@@ -408,6 +420,10 @@ export const LEAVE_CONFIG_MAP: Group[] = [
     navKey: 'leaveDataImport',
     items: [{ id: 'leaveDataImport', href: '/admin/leave-config/data-import' }],
   },
+  // 623cd002 — IMPORT CARRY FORWARD, a group of ONE again (r378 had folded it into Leave Data Import), directly
+  // after Import Leave History (91a2a986) because its Settings card is. The row↔group 1:1 rule holds: the card's
+  // `nav.leaveBfImport` label is the page heading, and being a Settings destination gives it the Back link.
+  { id: 'leaveBfImport', navKey: 'leaveBfImport', items: [{ id: 'leaveBfImport', href: '/admin/leave-config/bf-import' }] },
 ];
 
 /**
@@ -516,7 +532,9 @@ const ROW_DESCRIPTION_KEY: Record<LeaveConfigGroupId, [namespace: string, key: s
   // 3f15ffdb (r362) — its own namespace, the house shape (`admin.leaveConfig<Row>.pageDescription`).
   // It must NOT borrow the Leave Adjustments sentence: that row's sentence is about changing balances,
   // and the one thing this row does not do is change a balance.
-  leaveDataImport: ['admin.leaveDataImport', 'pageDescription'],
+  // 91a2a986 — the screen is Import Leave History, so it reads the history sentence (already translated);
+  // `admin.leaveDataImport.pageDescription` is retired in place.
+  leaveDataImport: ['admin.leaveConfigHistoryImport', 'pageDescription'],
   leaveHistoryImport: ['admin.leaveConfigHistoryImport', 'pageDescription'],
   // db55d08a (r369) — its own namespace, the house shape. It must NOT borrow either neighbour's
   // sentence: the row above is about loading leave RECORDS (this creates none) and Leave Adjustments is
@@ -529,6 +547,7 @@ const ROW_DESCRIPTION_KEY: Record<LeaveConfigGroupId, [namespace: string, key: s
   companyRules: ['admin.leaveConfigCompanyRules', 'pageDescription'],
   specialSetting: ['admin.leaveConfigSpecialSetting', 'pageDescription'],
   leaveReasons: ['admin.leaveReasons', 'pageDescription'],
+  replacementCreditConfig: ['admin.leaveConfigReplacementCredit', 'pageDescription'],
   leaveManagement: ['admin.leaveManagement', 'pageDescription'],
 };
 

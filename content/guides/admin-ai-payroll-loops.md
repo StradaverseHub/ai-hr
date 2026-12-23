@@ -33,3 +33,5 @@ A group administrator switches it on per company in [Payroll cycle settings](/co
 ## The Payroll team
 
 [Teams](/control-tower/teams), under Operations in AI Centre, shows the Payroll team that works these three loops: where each stage of the month stands for each company, the team's people and their duties, and how much the team may do by itself. Every change still waits for a person.
+
+[Efficiency](/control-tower/teams/efficiency) shows the team's people, as a group, beside its agents on the same kinds of work. Only people with the Workforce insights permission can see it; an administrator can grant it in Security Center › Roles.

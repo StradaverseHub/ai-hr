@@ -14,7 +14,6 @@ import {randomUUID} from 'node:crypto';
 import { actorOf, appendEvent, type MovementTag } from '../db/events';
 import { hasClosedPayrollCorrectionAuthorityTx } from './closed-payroll-correction-authority';
 import {
-  appUser,
   compensation,
   domainEvent,
   employment,
@@ -30,6 +29,7 @@ import { isCurrencyCode } from '../lib/currencies';
 import {lockLeaveDependenciesWaitTx} from './leave-dependency-lock';
 import {lockAccessConfigurationTx} from './access-configuration-lock';
 import {lockPayrollInputsTx} from './payroll-inputs-lock';
+import { actorDisplayNamesTx } from './actor-display-names';
 
 /** The existing compensation WITH CHECK authority precedes subject resource ownership; this adds
  * no Workforce/Payroll role. Access→configuration→employment→payroll inputs is held before any
@@ -1070,8 +1070,8 @@ export function compensationHistoryDetailed(
   ctx: SessionContext,
   employmentId: string,
 ): Promise<CompensationHistoryRow[]> {
-  return withTenant(ctx, (tx) =>
-    tx
+  return withTenant(ctx, async (tx) => {
+    const rows = await tx
       .select({
         id: compensation.id,
         basicSalary: compensation.basicSalary,
@@ -1085,18 +1085,19 @@ export function compensationHistoryDetailed(
         validTo: compensation.validTo,
         recordedAt: compensation.recordedAt,
         updatedAt: compensation.updatedAt,
-        createdByName: person.fullName,
+        createdById: domainEvent.actorId,
       })
       .from(compensation)
       .leftJoin(
         domainEvent,
         and(eq(domainEvent.aggregateId, compensation.id), eq(domainEvent.eventType, 'compensation.set')),
       )
-      .leftJoin(appUser, eq(appUser.id, domainEvent.actorId))
-      .leftJoin(person, eq(person.id, appUser.personId))
       .where(and(eq(compensation.employmentId, employmentId), isNull(compensation.supersededAt)))
-      .orderBy(desc(compensation.validFrom)),
-  ) as Promise<CompensationHistoryRow[]>;
+      .orderBy(desc(compensation.validFrom));
+    // 0bf0b3f9 D3 option A: who recorded each row, named through app.actor_display_names once for the history.
+    const names = await actorDisplayNamesTx(tx, rows.map((row) => row.createdById));
+    return rows.map(({ createdById, ...row }) => ({ ...row, createdByName: createdById ? names.get(createdById) ?? null : null }));
+  }) as Promise<CompensationHistoryRow[]>;
 }
 
 /** Next per-tenant employee code. Call INSIDE an existing transaction (e.g. during hire). */

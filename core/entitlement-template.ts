@@ -107,6 +107,14 @@ import {
 import { anyUuid } from '../db/sql-arrays';
 import { bandFor, validateServiceBands, type AccrualConfig, type ServiceBand } from './leave-compute';
 import {
+  registerTableCarry,
+  tableCarryColumns,
+  tableCarryFromColumns,
+  tableCarryFromRules,
+  validateTableCarry,
+  type TableCarry,
+} from './leave-table-carry';
+import {
   narrowedOrgCriteriaAxes,
   orgCriteriaSpecificity,
   resolveOrgCriteriaTargets,
@@ -135,6 +143,9 @@ export type EntitlementTemplateRow = {
   leaveTypeId: string;
   name: string;
   serviceBands: ServiceBand[];
+  /** a32e894e Stage 2 — this version's own carry forward (null: a version with none; its leave type's applies). Read
+   *  by the engines only for a leave type HR has confirmed (core/leave-table-carry.ts `carryPolicyForOpening`). */
+  carry: TableCarry | null;
   validFrom: string;
   validTo: string | null;
   createdAt: Date;
@@ -271,7 +282,15 @@ const cleanName = (raw: string): string => {
  */
 export async function createEntitlementTemplate(
   ctx: SessionContext,
-  p: { leaveTypeId: string; name: string; serviceBands: ServiceBand[]; validFrom: string },
+  p: {
+    leaveTypeId: string;
+    name: string;
+    serviceBands: ServiceBand[];
+    validFrom: string;
+    /** a32e894e Stage 2 — the table's own carry forward. Absent ⇒ its leave type's carry today (the 10370 seed rule),
+     *  so a table created without the new fields starts exactly where every existing table started. */
+    carry?: TableCarry;
+  },
 ): Promise<EntitlementTemplateRow> {
   const name = cleanName(p.name);
   // THE SHARED validator, moved out of core/admin.ts by this item so leave_policy and this table can never
@@ -279,10 +298,12 @@ export async function createEntitlementTemplate(
   // `isWellFormedBands`' — a writer that accepts what the resolver rejects produces no band at all, i.e.
   // a wrong day count with nothing on screen to say so.
   validateServiceBands(p.serviceBands);
+  const postedCarry = p.carry ? validateTableCarry(p.carry) : null;
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    const carry = postedCarry ?? (await leaveTypeSeedCarryTx(tx, p.leaveTypeId));
     const [row] = await tx
       .insert(entitlementTemplate)
       .values({
@@ -294,6 +315,7 @@ export async function createEntitlementTemplate(
         leaveTypeId: p.leaveTypeId,
         name,
         serviceBands: p.serviceBands,
+        ...tableCarryColumns(carry),
         validFrom: p.validFrom,
         validTo: null,
       })
@@ -307,11 +329,39 @@ export async function createEntitlementTemplate(
       aggregateType: 'entitlement_template',
       aggregateId: row.id,
       eventType: 'entitlement-template.created',
-      payload: { lineageId: row.id, leaveTypeId: p.leaveTypeId, name, validFrom: p.validFrom },
+      payload: { lineageId: row.id, leaveTypeId: p.leaveTypeId, name, validFrom: p.validFrom, carry },
       actor: actorOf(ctx),
     });
     return toTemplateRow({ ...row, lineageId: row.id });
   });
+}
+
+/**
+ * a32e894e Stage 2 — the carry a NEW table of this leave type starts with when none is posted: what the leave type
+ * resolves to today (`tableCarryFromRules`, the rule migration 10370 seeded every existing table with). The columns
+ * are the ones `hasAnyLeaveTypeRule` and the carry overlay read, selected here rather than through core/leave.ts's
+ * `leaveTypeRuleColumns` because core/leave.ts imports this module.
+ */
+async function leaveTypeSeedCarryTx(tx: Tx, leaveTypeId: string): Promise<TableCarry> {
+  const [rules] = await tx
+    .select({
+      accrualMethod: leaveType.accrualMethod,
+      accrualDay: leaveType.accrualDay,
+      carryForwardMax: leaveType.carryForwardMax,
+      carryForwardPercent: leaveType.carryForwardPercent,
+      carryForwardEnabled: leaveType.carryForwardEnabled,
+      carryForwardExpiryMode: leaveType.carryForwardExpiryMode,
+      carryForwardExpiryMonths: leaveType.carryForwardExpiryMonths,
+      carryForwardExpiryMonth: leaveType.carryForwardExpiryMonth,
+      carryForwardExpiryDay: leaveType.carryForwardExpiryDay,
+      roundingMethod: leaveType.roundingMethod,
+      roundingBands: leaveType.roundingBands,
+      maxBalanceDays: leaveType.maxBalanceDays,
+    })
+    .from(leaveType)
+    .where(eq(leaveType.id, leaveTypeId))
+    .limit(1);
+  return tableCarryFromRules(rules ?? null);
 }
 
 /**
@@ -341,6 +391,14 @@ export async function copyEntitlementTablesTx(
       lineageId: entitlementTemplate.lineageId,
       name: entitlementTemplate.name,
       serviceBands: entitlementTemplate.serviceBands,
+      // a32e894e Stage 2 — the copy keeps each version's own carry forward.
+      carryMethod: entitlementTemplate.carryMethod,
+      carryDays: entitlementTemplate.carryDays,
+      carryPercent: entitlementTemplate.carryPercent,
+      carryExpiryMode: entitlementTemplate.carryExpiryMode,
+      carryExpiryMonths: entitlementTemplate.carryExpiryMonths,
+      carryExpiryMonth: entitlementTemplate.carryExpiryMonth,
+      carryExpiryDay: entitlementTemplate.carryExpiryDay,
       validFrom: entitlementTemplate.validFrom,
       validTo: entitlementTemplate.validTo,
     })
@@ -367,6 +425,13 @@ export async function copyEntitlementTablesTx(
       leaveTypeId: p.toLeaveTypeId,
       name: v.name,
       serviceBands: v.serviceBands,
+      carryMethod: v.carryMethod,
+      carryDays: v.carryDays,
+      carryPercent: v.carryPercent,
+      carryExpiryMode: v.carryExpiryMode,
+      carryExpiryMonths: v.carryExpiryMonths,
+      carryExpiryMonth: v.carryExpiryMonth,
+      carryExpiryDay: v.carryExpiryDay,
       validFrom: v.validFrom,
       validTo: v.validTo,
     });
@@ -469,7 +534,7 @@ function overlappingSibling(
  */
 export async function updateEntitlementTemplate(
   ctx: SessionContext,
-  p: { lineageId: string; name?: string; serviceBands?: ServiceBand[]; validFrom: string; today?: string },
+  p: { lineageId: string; name?: string; serviceBands?: ServiceBand[]; carry?: TableCarry; validFrom: string; today?: string },
 ): Promise<EntitlementTemplateRow> {
   return withTenant(ctx, (tx) => updateEntitlementTemplateTx(tx, ctx, p));
 }
@@ -478,9 +543,11 @@ export async function updateEntitlementTemplate(
 export async function updateEntitlementTemplateTx(
   tx: Tx,
   ctx: SessionContext,
-  p: { lineageId: string; name?: string; serviceBands?: ServiceBand[]; validFrom: string; today?: string },
+  /** a32e894e Stage 2 — `carry` absent ⇒ the version keeps (or its successor inherits) the carry it has. */
+  p: { lineageId: string; name?: string; serviceBands?: ServiceBand[]; carry?: TableCarry; validFrom: string; today?: string },
 ): Promise<EntitlementTemplateRow> {
   if (p.serviceBands !== undefined) validateServiceBands(p.serviceBands);
+  const postedCarry = p.carry !== undefined ? validateTableCarry(p.carry) : undefined;
   const name = p.name !== undefined ? cleanName(p.name) : undefined;
   const today = p.today ?? todayInKualaLumpur();
   // Mutate the dependency graph only outside participating leave-command intervals.
@@ -536,6 +603,7 @@ export async function updateEntitlementTemplateTx(
       .set({
         name: name ?? open.name,
         serviceBands: (p.serviceBands ?? open.serviceBands) as ServiceBand[],
+        ...(postedCarry !== undefined ? tableCarryColumns(postedCarry) : {}),
         validFrom: p.validFrom,
       })
       .where(eq(entitlementTemplate.id, open.id))
@@ -545,7 +613,12 @@ export async function updateEntitlementTemplateTx(
       aggregateType: 'entitlement_template',
       aggregateId: open.id,
       eventType: 'entitlement-template.updated',
-      payload: { lineageId: p.lineageId, validFrom: p.validFrom, previousValidFrom: open.validFrom },
+      payload: {
+        lineageId: p.lineageId,
+        validFrom: p.validFrom,
+        previousValidFrom: open.validFrom,
+        ...(postedCarry !== undefined ? { carry: postedCarry, previousCarry: tableCarryFromColumns(open) } : {}),
+      },
       actor: actorOf(ctx),
     });
     return toTemplateRow(row);
@@ -569,6 +642,9 @@ export async function updateEntitlementTemplateTx(
       leaveTypeId: open.leaveTypeId,
       name: name ?? open.name,
       serviceBands: (p.serviceBands ?? open.serviceBands) as ServiceBand[],
+      // a32e894e Stage 2 — the successor inherits its predecessor's carry unless a new one is posted, so no edit of
+      // the days can drop a table back to its leave type's carry.
+      ...(postedCarry !== undefined ? tableCarryColumns(postedCarry) : tableCarryColumns(tableCarryFromColumns(open))),
       validFrom: p.validFrom,
       validTo: null,
     })
@@ -578,7 +654,12 @@ export async function updateEntitlementTemplateTx(
     aggregateType: 'entitlement_template',
     aggregateId: next.id,
     eventType: 'entitlement-template.superseded',
-    payload: { lineageId: p.lineageId, supersededId: open.id, validFrom: p.validFrom },
+    payload: {
+      lineageId: p.lineageId,
+      supersededId: open.id,
+      validFrom: p.validFrom,
+      ...(postedCarry !== undefined ? { carry: postedCarry, previousCarry: tableCarryFromColumns(open) } : {}),
+    },
     actor: actorOf(ctx),
   });
   return toTemplateRow(next);
@@ -2664,16 +2745,24 @@ async function assertTemplateLineageExists(tx: Tx, lineageId: string): Promise<v
 export type TemplateSelect = typeof entitlementTemplate.$inferSelect;
 export type RuleSelect = typeof entitlementEligibilityRule.$inferSelect;
 
-const toTemplateRow = (r: TemplateSelect): EntitlementTemplateRow => ({
-  id: r.id,
-  lineageId: r.lineageId,
-  leaveTypeId: r.leaveTypeId,
-  name: r.name,
-  serviceBands: (r.serviceBands ?? []) as ServiceBand[],
-  validFrom: r.validFrom,
-  validTo: r.validTo,
-  createdAt: r.createdAt,
-});
+const toTemplateRow = (r: TemplateSelect): EntitlementTemplateRow => {
+  const serviceBands = (r.serviceBands ?? []) as ServiceBand[];
+  const carry = tableCarryFromColumns(r);
+  // a32e894e Stage 2 — every band of this version answers `tableCarryOfBand` with this version's carry, so a reader
+  // holding only the band the resolver handed out can still find its table's carry (core/leave-table-carry.ts).
+  registerTableCarry(serviceBands, carry);
+  return {
+    id: r.id,
+    lineageId: r.lineageId,
+    leaveTypeId: r.leaveTypeId,
+    name: r.name,
+    serviceBands,
+    carry,
+    validFrom: r.validFrom,
+    validTo: r.validTo,
+    createdAt: r.createdAt,
+  };
+};
 
 const toRuleRow = (r: RuleSelect): EligibilityRuleRow => ({
   id: r.id,

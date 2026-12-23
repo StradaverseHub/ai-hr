@@ -319,7 +319,7 @@ function decideLeaveImport(
     const leaveTypeId = leaveTypeRaw ? typeByCode.get(leaveTypeRaw.toLowerCase()) : undefined;
     if (leaveTypeRaw && !leaveTypeId) errors.push(`Leave type not found: ${leaveTypeRaw}`);
     if (leaveTypeId && replacementTypeIds.has(leaveTypeId) && leaveCreditLive()) {
-      errors.push('Replacement Leave balances are changed on Leave Config › Leave Credit, not by import');
+      errors.push('Replacement Leave balances are changed on Leave Config › Replacement Credit, not by import');
     }
 
     // ── Transaction type → entryType enum (in_lieu_accrual explicitly rejected) ──

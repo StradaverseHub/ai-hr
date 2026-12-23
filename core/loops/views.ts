@@ -10,7 +10,8 @@
  * runs only. A rate whose denominator is zero is null, never 0. */
 import {and,count,desc,eq,gte,inArray,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../../db/client';
-import {appUser,company,employment,person} from '../../db/schema';
+import {company,employment,person} from '../../db/schema';
+import {actorDisplayNamesTx} from '../actor-display-names';
 import {terasLoopCase,terasLoopPause,terasLoopRun} from '../../db/teras-schema';
 import {isAdmin,isGroupAdmin} from '../../lib/authz-model';
 import {tenantStoppedTx,workerRunGatesTx} from '../agent-registry/controls';
@@ -50,9 +51,9 @@ async function rowsTx(tx:Tx,ctx:SessionContext,ids:readonly LoopId[],since:Date,
  const now=await tx.select({workerId:terasLoopCase.workerId,state:terasLoopCase.state,n:count()}).from(terasLoopCase)
   .where(and(eq(terasLoopCase.tenantId,ctx.tenantId),inArray(terasLoopCase.workerId,workers),inArray(terasLoopCase.state,['open','waiting']))).groupBy(terasLoopCase.workerId,terasLoopCase.state);
  const sponsorIds=[...new Set(ids.flatMap(id=>{const gate=gates.get(id);return gate?.on&&gate.changedByUserId?[gate.changedByUserId]:[];}))];
- const names=new Map<string,string|null>();
- if(sponsorIds.length)for(const row of await tx.select({id:appUser.id,name:person.fullName}).from(appUser).leftJoin(person,eq(person.id,appUser.personId))
-  .where(inArray(appUser.id,sponsorIds)))names.set(row.id,row.name??null);
+ // 0bf0b3f9 D3 option A: the sponsor (who switched the loop on) is named through app.actor_display_names in one statement,
+ // so a company-scoped HR administrator still sees a sponsor whose person row lies outside their companies.
+ const names:Map<string,string|null>=sponsorIds.length?await actorDisplayNamesTx(tx,sponsorIds):new Map<string,string|null>();
  return ids.map(id=>{
   const def=LOOP_DEFINITIONS[id],gate=gates.get(id)!,run=last.find(row=>row.workerId===id);
   const of=(resolution:LoopResolution)=>Number(closed.find(row=>row.workerId===id&&row.resolution===resolution)?.n??0);

@@ -11,6 +11,7 @@ import {sql} from 'drizzle-orm';
 import {z} from 'zod';
 import type {SessionContext,Tx} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
+import {actorDisplayNamesTx,actorDisplayNameSql} from '../../core/actor-display-names';
 import en from '../../i18n/filled/en';
 import {assertRewardWritableTx} from './access-policy';
 import {assertRewardConfigReviewed,recordRewardConfigChangeTx,rewardConfigSummary,rewardConfigSummaryDigest,RewardConfigReviewError,type RewardConfigSummary} from './config-change';
@@ -97,13 +98,15 @@ export function rewardRolePermissionGrid(ctx:SessionContext){
   const a=await authorityTx(tx);
   if(!a.immediate&&!a.seat)throw new RewardRolePermissionError('forbidden','Role permissions are not available to you.');
   const [matrix,revision,held]=[await matrixTx(tx),await revisionTx(tx),await heldRolesTx(tx)];
-  const versions=await tx.execute<RewardRolePermissionVersion>(sql`select v.revision,v.action,v.saved_at::text as "savedAt",p.full_name as "savedBy",v.reason,v.changes,v.matrix,v.restored_from as "restoredFrom"
-   from reward_role_permission_version v left join app_user u on u.id=v.saved_by and u.tenant_id=v.tenant_id left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id
+  // 0bf0b3f9 D3 option A: the saver, requester and decider are named through app.actor_display_names inside these two
+  // statements (actorDisplayNameSql), not by joining app_user to person under the reader's row security, so the page
+  // costs the same statements whether or not versions or requests exist.
+  const versions=await tx.execute<RewardRolePermissionVersion>(sql`select v.revision,v.action,v.saved_at::text as "savedAt",${actorDisplayNameSql(sql`v.saved_by`)} as "savedBy",v.reason,v.changes,v.matrix,v.restored_from as "restoredFrom"
+   from reward_role_permission_version v
    where v.tenant_id=app.current_tenant_id() order by v.revision desc limit ${REWARD_ROLE_PERMISSION_VERSION_LIMIT}`);
-  const requests=await tx.execute<Omit<RewardRolePermissionRequest,'canDecide'>>(sql`select q.id,q.changes,q.base_revision as "baseRevision",q.reason,q.requested_by as "requestedBy",rp.full_name as "requestedName",q.requested_at::text as "requestedAt",
-    q.status,dp.full_name as "decidedName",q.decided_at::text as "decidedAt",q.decision_reason as "decisionReason"
-   from reward_role_permission_request q left join app_user ru on ru.id=q.requested_by and ru.tenant_id=q.tenant_id left join person rp on rp.id=ru.person_id and rp.tenant_id=ru.tenant_id
-   left join app_user du on du.id=q.decided_by and du.tenant_id=q.tenant_id left join person dp on dp.id=du.person_id and dp.tenant_id=du.tenant_id
+  const requests=await tx.execute<Omit<RewardRolePermissionRequest,'canDecide'>>(sql`select q.id,q.changes,q.base_revision as "baseRevision",q.reason,q.requested_by as "requestedBy",${actorDisplayNameSql(sql`q.requested_by`)} as "requestedName",q.requested_at::text as "requestedAt",
+    q.status,${actorDisplayNameSql(sql`q.decided_by`)} as "decidedName",q.decided_at::text as "decidedAt",q.decision_reason as "decisionReason"
+   from reward_role_permission_request q
    where q.tenant_id=app.current_tenant_id() order by (q.status='pending') desc,q.requested_at desc,q.id limit 50`);
   return{matrix,revision,heldRoles:held,immediate:a.immediate,proposer:!a.immediate&&a.seat&&!a.viewingAs,viewingAs:a.viewingAs,
    versions:[...versions],requests:requests.map(q=>({...q,canDecide:a.immediate&&!a.viewingAs&&q.status==='pending'&&q.requestedBy!==ctx.userId}))};
@@ -194,16 +197,22 @@ export function rewardRolePermissionAuditRows(ctx:SessionContext){
  return withRewardsTenant(ctx,async tx=>{
   const a=await authorityTx(tx);if(!a.immediate&&!a.seat)throw new RewardRolePermissionError('forbidden','Role permissions are not available to you.');
   const cell=(c:{role:string;capability:string},level:string|null)=>`${roleLabel(c.role)} · ${rewardPermissionLabel(c.capability)}: ${level===null?'Default':levelLabel(level)}`;
-  const versions=await tx.execute<{revision:number;action:string;savedAt:string;savedBy:string|null;reason:string;changes:RewardPermissionChange[];requestId:string|null}>(sql`select v.revision,v.action,v.saved_at::text as "savedAt",p.full_name as "savedBy",v.reason,v.changes,v.request_id as "requestId"
-   from reward_role_permission_version v left join app_user u on u.id=v.saved_by and u.tenant_id=v.tenant_id left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id
+  // 0bf0b3f9 D3 option A: actors are read as login ids and named by one app.actor_display_names pass (chunked at
+  // 2,000 ids) below, not by joining app_user to person under the reader's row security. Row order is unchanged.
+  const versionRows=await tx.execute<{revision:number;action:string;savedAt:string;savedById:string|null;reason:string;changes:RewardPermissionChange[];requestId:string|null}>(sql`select v.revision,v.action,v.saved_at::text as "savedAt",v.saved_by as "savedById",v.reason,v.changes,v.request_id as "requestId"
+   from reward_role_permission_version v
    where v.tenant_id=app.current_tenant_id() order by v.revision desc limit ${REWARD_ROLE_PERMISSION_AUDIT_LIMIT}`);
-  const requests=await tx.execute<{id:string;changes:RewardPermissionChange[];requestedBy:string|null;requestedAt:string;status:string;decidedBy:string|null;decidedAt:string|null;reason:string;decisionReason:string|null}>(sql`select q.id,q.changes,rp.full_name as "requestedBy",q.requested_at::text as "requestedAt",q.status,dp.full_name as "decidedBy",q.decided_at::text as "decidedAt",q.reason,q.decision_reason as "decisionReason"
-   from reward_role_permission_request q left join app_user ru on ru.id=q.requested_by and ru.tenant_id=q.tenant_id left join person rp on rp.id=ru.person_id and rp.tenant_id=ru.tenant_id
-   left join app_user du on du.id=q.decided_by and du.tenant_id=q.tenant_id left join person dp on dp.id=du.person_id and dp.tenant_id=du.tenant_id
+  const requestRows=await tx.execute<{id:string;changes:RewardPermissionChange[];requestedById:string|null;requestedAt:string;status:string;decidedById:string|null;decidedAt:string|null;reason:string;decisionReason:string|null}>(sql`select q.id,q.changes,q.requested_by as "requestedById",q.requested_at::text as "requestedAt",q.status,q.decided_by as "decidedById",q.decided_at::text as "decidedAt",q.reason,q.decision_reason as "decisionReason"
+   from reward_role_permission_request q
    where q.tenant_id=app.current_tenant_id() order by q.requested_at desc limit ${REWARD_ROLE_PERMISSION_AUDIT_LIMIT}`);
-  const legacy=await tx.execute<{id:string;eventType:string;at:string;actor:string|null;payload:{role?:string;capability?:string;before?:boolean|null;after?:boolean|null;reason?:string;before_rows?:unknown}&Record<string,unknown>}>(sql`select e.id,e.event_type as "eventType",e.occurred_at::text as at,p.full_name as actor,e.payload
-   from domain_event e left join app_user u on u.id=e.actor_id and u.tenant_id=e.tenant_id left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id
+  const legacyRows=await tx.execute<{id:string;eventType:string;at:string;actorId:string|null;payload:{role?:string;capability?:string;before?:boolean|null;after?:boolean|null;reason?:string;before_rows?:unknown}&Record<string,unknown>}>(sql`select e.id,e.event_type as "eventType",e.occurred_at::text as at,e.actor_id as "actorId",e.payload
+   from domain_event e
    where e.tenant_id=app.current_tenant_id() and e.aggregate_type='reward-access' and e.event_type in('reward-access.permission.changed','reward-access.permissions.reset') order by e.occurred_at desc limit ${REWARD_ROLE_PERMISSION_AUDIT_LIMIT}`);
+  const names=await actorDisplayNamesTx(tx,[...versionRows.map(v=>v.savedById),...requestRows.flatMap(q=>[q.requestedById,q.decidedById]),...legacyRows.map(e=>e.actorId)]);
+  const named=(id:string|null)=>id?names.get(id.toLowerCase())??null:null;
+  const versions=versionRows.map(({savedById,...v})=>({...v,savedBy:named(savedById)}));
+  const requests=requestRows.map(({requestedById,decidedById,...q})=>({...q,requestedBy:named(requestedById),decidedBy:named(decidedById)}));
+  const legacy=legacyRows.map(({actorId,...e})=>({...e,actor:named(actorId)}));
   const flag=(v:boolean|null|undefined)=>v===null||v===undefined?null:v?'Default':'none';
   type Row=[string,string,string,string,string,string,string,string,string,string,string,string];
   const rows:Row[]=[];

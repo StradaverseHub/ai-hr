@@ -35,10 +35,10 @@ import { closeAll, harnessSnapshot } from './harness';
 import { assertTestingFeedbackPolicyGraph,currentFeedbackPolicySnapshot,testingFeedbackHistoricalKeys } from './r395-current-feedback-policies';
 import {assertCurrentProfilePolicyGraph,currentProfilePolicySnapshot,profileHistoricalPolicyKey} from './r395-current-profile-policies';
 import {
-  LIVE_SWAPPABLE_POLICIES, seedLegacyFeedbackParent, BUILDERS, C, CONTEXTS, D, E, EMPS, P, POLICIES, Rollback, T2, b, inCtx, pg, q, setupOrg, type Ctx, type Row,
+  LIVE_SWAPPABLE_POLICIES, liveOldQual, seedLegacyFeedbackParent, BUILDERS, C, CONTEXTS, D, E, EMPS, P, POLICIES, Rollback, T2, b, inCtx, pg, q, setupOrg, type Ctx, type Row,
 } from './r395-org';
 
-const OLD_USING = LIVE_SWAPPABLE_POLICIES.map((p) => `alter policy "${p.policy}" on "${p.table}" using (${p.oldQual})`);
+const OLD_USING = LIVE_SWAPPABLE_POLICIES.map((p) => `alter policy "${p.policy}" on "${p.table}" using (${liveOldQual(p)})`);
 let NEW_USING:string[]=[];
 const originalLiveUsing=new Map<string,string>();
 const WRITE_TABLES = [...new Set(POLICIES.filter((p) => ['ALL', 'INSERT', 'UPDATE'].includes(p.cmd)).map((p) => p.table))].sort();

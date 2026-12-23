@@ -113,7 +113,7 @@ export async function archiveDepartmentAction(fd: FormData) {
 }
 
 export async function deleteDepartmentAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await deleteDepartment(s, { id: str(fd, 'id') });
   } catch (e) {
@@ -164,7 +164,7 @@ export async function archivePositionAction(fd: FormData) {
 }
 
 export async function deletePositionAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await deletePosition(s, { id: str(fd, 'id') });
   } catch (e) {
@@ -215,7 +215,7 @@ export async function archiveCostCenterAction(fd: FormData) {
 }
 
 export async function deleteCostCenterAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await deleteCostCenter(s, { id: str(fd, 'id') });
   } catch (e) {

@@ -38,6 +38,7 @@ import {
   type ReplacementRequestLineInput,
 } from '@/packs/leave/service';
 import { localizeLeaveError } from '@/app/me/actions';
+import { halfDayEdgeFromForm } from '@/lib/leave-duration';
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 // 5ff7daff — the ONE return-URL builder every /approvals decide action redirects through, so a replacement
 // leave decision keeps the approver's chosen category + sort exactly like the other nine queues do.
@@ -64,6 +65,8 @@ export async function previewLeaveDeductionAction(p: {
   startDate: string;
   endDate: string;
   durationType: LeaveDurationType;
+  /** b19e17cd — a half day on the first date, the last date or both (validated by the preview itself). */
+  halfDayEdge?: 'first' | 'last' | 'both';
   /** 2e1666ba Part 3 — the event date of an Event / Lifetime Quota application (ignored for any other type). */
   eventDate?: string;
 }) {
@@ -245,6 +248,8 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
       hasDocument: attach,
       employeeRemark: isEL ? undefined : employeeRemark,
       durationType,
+      // b19e17cd — the half days on the first and last dates of a multi-day full-day leave (the service decides).
+      halfDayEdge: halfDayEdgeFromForm(formData),
       fromTime: durationType === 'hourly' && fromTime !== '' ? fromTime : undefined,
       toTime: durationType === 'hourly' && toTime !== '' ? toTime : undefined,
       reasonCategory,
@@ -401,6 +406,8 @@ export async function editLeaveAction(formData: FormData) {
       ...leaveReasonFromForm(formData),
       employeeRemark: (formData.get('employeeRemark') as string) || undefined,
       durationType,
+      // b19e17cd — set, changed or removed (the Edit dialog always posts the two fields).
+      halfDayEdge: halfDayEdgeFromForm(formData),
       fromTime: durationType === 'hourly' && fromTime !== '' ? fromTime : undefined,
       toTime: durationType === 'hourly' && toTime !== '' ? toTime : undefined,
       today: todayInKualaLumpur(),

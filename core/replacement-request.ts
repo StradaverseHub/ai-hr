@@ -78,6 +78,7 @@ import {
   accrueSelfDeclaredToilTx,
   extendedHoursDayForEmploymentTx,
   extendedHoursPolicyForCompanyTx,
+  grantEachOrRefuseExpired,
   LeaveCreditSectionMismatchError,
   resolveWorkedDayKindTx,
   ToilAlreadyAccruedError,
@@ -620,7 +621,7 @@ export async function prepareReplacementLeaveRequestTx(tx:Tx,ctx:SessionContext,
       for (const l of aWindowLines) {
         const review=await leaveCreditClaimReviewTx(tx,ctx,{employmentId:p.employmentId,workedDate:l.workedDate,claimStart:l.fromTime!,claimEnd:l.toTime!});
         if(review.basis==='formula'&&review.datedClassScope){
-          if(review.status!=='ready'||review.creditDays===null||review.eligibleMinutes===null)throw new ReplacementRequestInvalidError('Review the current dated Leave Credit eligibility before submitting.');
+          if(review.status!=='ready'||review.creditDays===null||review.eligibleMinutes===null)throw new ReplacementRequestInvalidError('Review the current dated Replacement Credit eligibility before submitting.');
           aDerived.push({workedDate:l.workedDate,claimStart:l.fromTime!,claimEnd:l.toTime!,days:review.creditDays,eligibleMinutes:review.eligibleMinutes});continue;
         }
 
@@ -652,7 +653,7 @@ export async function prepareReplacementLeaveRequestTx(tx:Tx,ctx:SessionContext,
       for (const l of bLines) {
         const review=await leaveCreditClaimReviewTx(tx,ctx,{employmentId:p.employmentId,workedDate:l.workedDate,claimStart:l.fromTime!,claimEnd:l.toTime!});
         if(review.basis==='formula'&&review.datedClassScope){
-          if(review.status!=='ready'||review.creditDays===null||review.eligibleMinutes===null)throw new ReplacementRequestInvalidError('Review the current dated Leave Credit eligibility before submitting.');
+          if(review.status!=='ready'||review.creditDays===null||review.eligibleMinutes===null)throw new ReplacementRequestInvalidError('Review the current dated Replacement Credit eligibility before submitting.');
           bDerived.push({workedDate:l.workedDate,claimStart:l.fromTime!,claimEnd:l.toTime!,days:review.creditDays,eligibleMinutes:review.eligibleMinutes,shiftEnd:null,actualClockOut:null});continue;
         }
 
@@ -1058,7 +1059,9 @@ export async function decideReplacementLeaveRequestTx(
     /** r336 — the minutes actually banked across both sections, so the header's hours total follows too. */
     let creditedMinutes = 0;
     let expiresOn: string | undefined;
-    for (const line of lines) {
+    // 29246f3d stage 2 (owner decision D2): a date whose credit had already expired on approval refuses the whole
+    // request, and the sentence names every expired date; the request is approved as a unit or not at all.
+    await grantEachOrRefuseExpired(lines, async (line) => {
       const days = Number(line.days ?? 0);
       const minutes = line.hours != null ? Math.round(Number(line.hours) * 60) : Math.round(days * STD_DAY_MINUTES);
       // ── r336 cbfa8b0b · THE LINE'S SECTION CHOOSES ITS EXECUTOR ────────────────────────────────────────
@@ -1133,7 +1136,7 @@ export async function decideReplacementLeaveRequestTx(
       daysCredited = round2(daysCredited + res.daysCredited);
       creditedMinutes += banked ? banked.eligibleMinutes : minutes;
       expiresOn = res.expiresOn;
-    }
+    });
 
     return {granted,daysCredited,creditedMinutes,expiresOn};
     });
@@ -1198,7 +1201,7 @@ export async function cancelOwnReplacementLeaveRequest(
   ctx: SessionContext,
   p: { requestId: string },
 ): Promise<{ requestId: string; status: 'cancelled' }> {
-  const notFound = () => new ReplacementRequestInvalidError('Leave Credit request not found.');
+  const notFound = () => new ReplacementRequestInvalidError('Replacement Credit request not found.');
   const personId = ctx.personId;
   if (!personId || !/^[0-9a-f-]{36}$/i.test(p.requestId)) throw notFound();
   return withTenant(ctx, async (tx) => {
@@ -1211,7 +1214,7 @@ export async function cancelOwnReplacementLeaveRequest(
       .limit(1);
     if (!req) throw notFound();
     if (req.status !== 'pending') {
-      throw new ReplacementRequestNotPendingError('Only a pending Leave Credit request can be cancelled. This one has already been decided or cancelled.');
+      throw new ReplacementRequestNotPendingError('Only a pending Replacement Credit request can be cancelled. This one has already been decided or cancelled.');
     }
     const updated = await tx
       .update(replacementLeaveRequest)
@@ -1226,7 +1229,7 @@ export async function cancelOwnReplacementLeaveRequest(
       )
       .returning({ id: replacementLeaveRequest.id });
     if (updated.length !== 1) {
-      throw new ReplacementRequestNotPendingError('Only a pending Leave Credit request can be cancelled. This one has already been decided or cancelled.');
+      throw new ReplacementRequestNotPendingError('Only a pending Replacement Credit request can be cancelled. This one has already been decided or cancelled.');
     }
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
@@ -1453,7 +1456,7 @@ export async function listPendingReplacementLeaveRequests(
       .from(replacementLeaveRequestDate)
       .where(inArray(replacementLeaveRequestDate.requestId, heads.map((h) => h.id)))
       .orderBy(replacementLeaveRequestDate.workedDate).limit(5001);
-    if(lines.length>5000)throw new ReplacementRequestInvalidError('Narrow the pending Leave Credit review.');
+    if(lines.length>5000)throw new ReplacementRequestInvalidError('Narrow the pending Replacement Credit review.');
     const byRequest = new Map<string, ReplacementClaimLineView[]>();
     for (const l of lines) {
       const arr = byRequest.get(l.requestId) ?? [];
@@ -1469,7 +1472,7 @@ export async function listPendingReplacementLeaveRequests(
     }));
   });
   const lineCount=pending.reduce((count,request)=>count+request.dates.length,0);
-  if(lineCount>5000)throw new ReplacementRequestInvalidError('Narrow the pending Leave Credit review.');
+  if(lineCount>5000)throw new ReplacementRequestInvalidError('Narrow the pending Replacement Credit review.');
   const exactReviews=new Map<string,LeaveCreditClaimReview>(),legacyDays=new Set<string>();
   // Explicit concurrency bound = 1. No Promise.all or queued per-line pool transactions.
   // Cache only owner-proven results; the adapter's legacy early exit never evaluates a formula.

@@ -149,7 +149,7 @@ describe('the grant',()=>{
   expect(work[0].sql).toMatch(/from public\.company c where c\.id=any\(/);
   expect(work[1].sql).toMatch(/app\.ai_agent_mandate_grant\(/);
   const [m]=await mandatesOf(hrGroup.userId);
-  expect(m).toMatchObject({revoked:false,revoked_by:null,contracts:['leave.apply@1','leave.cancel_own_request@1','leave.edit_own_request@1',
+  expect(m).toMatchObject({revoked:false,revoked_by:null,contracts:['leave.apply@3','leave.cancel_own_request@1','leave.edit_own_request@1',
    'leave.request_cancellation@1']});
   expect([...m.company_ids].sort()).toEqual([...companies].sort());
  });
@@ -159,7 +159,7 @@ describe('the grant',()=>{
   expect(await mandatesOf(mixed.userId)).toEqual([]);
   const mandateId=await grant(mixed,[b.companyId]);
   expect(await mandatesOf(mixed.userId)).toEqual([{id:mandateId,revoked:false,revoked_by:null,company_ids:[b.companyId],
-   contracts:['leave.apply@1','leave.cancel_own_request@1','leave.edit_own_request@1','leave.request_cancellation@1']}]);
+   contracts:['leave.apply@3','leave.cancel_own_request@1','leave.edit_own_request@1','leave.request_cancellation@1']}]);
  });
  it('refuses a company administrator another company, and a login with no person before any statement',async()=>{
   expect(await refusal(grant(hrScoped,[companyB]))).toBe('grant:not_allowed');

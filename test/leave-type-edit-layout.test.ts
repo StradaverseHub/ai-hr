@@ -82,45 +82,29 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
     expect(form).not.toContain('name="reason"');
   });
 
-  it('makes Description span the full row and flow fluid, keeping the vertical resize handle', () => {
-    // The Description Field wrapper spans the fieldset's full row (5bd47b9c stage 2: sm:col-span-2 of two columns).
-    const descLabelIdx = form.indexOf("t('descriptionLabel')");
-    expect(descLabelIdx).toBeGreaterThan(-1);
-    // Its enclosing <Field ...> opening tag should have col-span-full.
-    const fieldTagStart = form.lastIndexOf('<Field', descLabelIdx);
-    const fieldTag = form.slice(fieldTagStart, form.indexOf('>', fieldTagStart));
-    expect(fieldTag).toMatch(/sm:col-span-2/);
-    // The textarea itself is fluid + resizable.
-    const ta = form.slice(form.indexOf('<textarea'), form.indexOf('</textarea') + 1 || form.indexOf('/>', form.indexOf('<textarea')) + 2);
-    const taBlock = form.slice(form.indexOf('name="description"'), form.indexOf('/>', form.indexOf('name="description"')) + 2);
-    expect(taBlock).toMatch(/w-full/);
-    expect(taBlock).toMatch(/resize-y/);
-    void ta;
+  // a32e894e Stage 1 (owner-approved plan) — Description and Paid left Basic Information. Saved descriptions are
+  // kept (no form posts the field, and the action forwards it only when posted); Paid is "Unpaid leave" on the
+  // Payroll Impact tab (test/leave-config-types-tabs.test.ts, test/a32e894e-leave-type-stage1-saves.test.ts).
+  it('has no Description and no Paid switch (a32e894e)', () => {
+    expect(form).not.toContain("t('descriptionLabel')");
+    expect(form).not.toContain('name="description"');
+    expect(form).not.toContain("t('paidLabel')");
+    expect(form).not.toContain('name="paid"');
+    expect(form).not.toContain('data-testid="paid-switch"');
   });
 
-  it('Name and Code side by side, Description full width, then Paid as a switch — Leave Unit and Reason are gone (13ec5d3b, 73cbffa1, 5dce39eb, 5bd47b9c stage 2)', () => {
-    // 5bd47b9c stage 2 (owner-approved plan) — A. Basic Information: "Leave type name and Leave code side by side,
-    // Description full width, and Paid leave as a clear switch. Required fields are marked." 13ec5d3b's point (Paid
-    // never squeezed between text inputs) still holds: Paid is its own full-width row after Description.
+  it('Name and Code side by side, both required — Leave Unit and Reason are gone (13ec5d3b, 73cbffa1, 5dce39eb, 5bd47b9c stage 2)', () => {
     expect(form).not.toContain("t('leaveUnitLabel')");
     expect(form).not.toContain("t('reasonLabel')");
     expect(form).not.toContain('name="leaveUnitValue"');
     const nameLabelIdx = form.indexOf("t('nameLabel')");
     const codeLabelIdx = form.indexOf("t('codeLabel')");
-    const descLabelIdx = form.indexOf("t('descriptionLabel')");
-    const paidLabelIdx = form.indexOf("t('paidLabel')");
     expect(nameLabelIdx).toBeGreaterThan(-1);
     expect(codeLabelIdx).toBeGreaterThan(nameLabelIdx);
-    expect(descLabelIdx).toBeGreaterThan(codeLabelIdx);
-    expect(paidLabelIdx).toBeGreaterThan(descLabelIdx);
     for (const idx of [nameLabelIdx, codeLabelIdx]) {
       const tagStart = form.lastIndexOf('<Field', idx);
       expect(form.slice(tagStart, form.indexOf('>', tagStart)), 'Name and Code are marked required').toMatch(/\brequired\b/);
     }
-    const paidBlock = form.slice(form.indexOf('type="checkbox"'), form.indexOf('/>', form.indexOf('type="checkbox"')) + 2);
-    expect(paidBlock).toMatch(/name="paid"/);
-    expect(paidBlock).toMatch(/defaultChecked=\{paid\}/);
-    expect(form).toContain('data-testid="paid-switch"');
   });
 
   it('3ac01b97 — Save and Discard changes moved together into the tab\'s one save bar, out of this form', () => {

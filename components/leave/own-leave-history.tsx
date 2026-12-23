@@ -290,7 +290,7 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
     const dateRows = applicationOutcome ? applicationDateOutcomeRows(applicationOutcome) : (requestDateBreakdowns.get(r.id) ?? []);
     // Session labelling: half-day/hourly rows get the ADR-0048 duration label (hourly shows its stored
     // hours + 0129 time window, slice-guarded for the Postgres seconds); full-day rows read "Full day".
-    const sessionSuffix = durationLabel(t, r.durationType, r.hours);
+    const sessionSuffix = durationLabel(t, r.durationType, r.hours, r.halfDayEdge);
     const hourlyWindow =
       r.durationType === 'hourly' && r.fromTime && r.toTime
         ? ` (${r.fromTime.slice(0, 5)}–${r.toTime.slice(0, 5)})`
@@ -323,6 +323,7 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
                 | 'hourly',
               startDate: r.startDate,
               endDate: r.endDate,
+              halfDayEdge: r.halfDayEdge,
               fromTime: r.fromTime,
               toTime: r.toTime,
               reason: r.reason,

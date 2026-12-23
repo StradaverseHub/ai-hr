@@ -1,4 +1,5 @@
 import { saveCompanyDisplayGroupTx } from './company-display-group';
+import { assertAdminDelete, assertAdminForCompanyTx } from './admin-delete-guard';
 import { enqueueLeaveA2cJobTx } from './leave-cohort-job';
 import {deriveCompanyOrganisationTx} from './company-organisation';
 import { tenantMutation } from '../db/tenant-mutation';
@@ -12,6 +13,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 import { isAdmin } from '../lib/authz-model';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { actorDisplayNamesTx } from './actor-display-names';
 import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { lockAccessConfigurationWriteTx } from './access-configuration-lock';
@@ -808,9 +810,12 @@ export async function createLeaveType(
   // Leave Unit Configuration (e4980382): whether this type is managed in Days or Hours. Optional; the service
   // defaults to 'day' so an omitted value reproduces today's behaviour. Validated against the closed set.
   // Leave type categories (030d6d8d): the category of the "+ Add New Leave" button the type is created from.
-  // REQUIRED and checked here, never defaulted: a missing or forged value is refused. It is set only here;
-  // updateLeaveType never reads or writes it (docs/adr/2026-12-17-leave-type-category.md).
-  p: { code: string; name: string; category: LeaveCategory; paid?: boolean; description?: string | null; active?: boolean; leaveUnit?: 'day' | 'hour' },
+  // a32e894e Stage 1 (owner-approved plan) — the Leave types list is one A–Z list with one "+ Add New Leave", so no
+  // category is asked for: an omitted category is left to the database, whose BEFORE INSERT trigger
+  // leave_type_category_fill gives the rule's answer for the type's role and name (the column stays NOT NULL and
+  // filled). A category that IS passed is still checked and a forged value refused. It is set only here;
+  // updateLeaveType never reads or writes it (docs/adr/2026-12-17-leave-type-category.md, reversal noted there).
+  p: { code: string; name: string; category?: LeaveCategory; paid?: boolean; description?: string | null; active?: boolean; leaveUnit?: 'day' | 'hour' },
 ) {
   // The code is the semantic key the statutory floor / standing grants / carry-forward match on
   // (exact, uppercase). Normalize hard so 'annual' can never silently miss the EA floor.
@@ -825,8 +830,9 @@ export async function createLeaveType(
     throw new Error('Leave unit must be day or hour.');
   }
   // 030d6d8d — the category arrives from a form field, so it is checked as untrusted text against the four values.
+  // a32e894e — absent (undefined) means "let the trigger decide"; anything else must be one of the four.
   const category: unknown = p.category;
-  if (!isLeaveCategory(category)) {
+  if (category !== undefined && !isLeaveCategory(category)) {
     throw new Error('Choose the category to add the leave type to: Statutory, Operational, Special / Event-Based or Extended.');
   }
   // Leave Type master page (feedback 097de541): trim the optional description; empty ⇒ null (never store "").
@@ -884,7 +890,8 @@ export async function createLeaveType(
         description,
         paid: p.paid ?? true,
         leaveUnit,
-        category,
+        // a32e894e — omitted when not given, so Drizzle sends DEFAULT and leave_type_category_fill fills it.
+        ...(category === undefined ? {} : { category }),
         // r301 (83511d3b, migration 0471) — a type created from now on starts with employee cancellation of
         // approved leave SWITCHED OFF, as the reporter asked. The column default already says false; written
         // out here so this writer's intent does not depend on a default somebody may one day change.
@@ -1563,7 +1570,7 @@ export function listBusinessUnits(
 /** The outer table's id column, FULLY QUALIFIED ("table"."id"), for correlating into the domain_event
  *  subqueries. Drizzle interpolates a bare column into sql`` unqualified ("id"), which Postgres binds to
  *  the SUBQUERY's own relations first — silently wrong in lastUpdatedAtSql (de.id) and fatally ambiguous
- *  in lastUpdatedBySql (de/au/p all carry id). Caught by the R17 clean-room gate. */
+ *  in lastUpdatedBySql (de/au/p all carried id; now lastUpdatedByIdSql). Caught by the R17 clean-room gate. */
 function qualifiedId(idCol: AnyColumn) {
   return sql.raw(`"${getTableName(idCol.table)}"."${idCol.name}"`);
 }
@@ -1573,14 +1580,23 @@ function lastUpdatedAtSql(agg: string, idCol: AnyColumn) {
   return sql<string | null>`(select max(de.occurred_at) from domain_event de
     where de.aggregate_type = ${agg} and de.aggregate_id = ${qualifiedId(idCol)})`;
 }
-/** Scalar SQL: the display name of the actor on the most-recent domain-event for a label row. SYSTEM /
- *  agent events (no actor_id, or no linked person) resolve to null — the UI shows a system fallback. */
-function lastUpdatedBySql(agg: string, idCol: AnyColumn) {
-  return sql<string | null>`(select p.full_name from domain_event de
-    left join app_user au on au.id = de.actor_id
-    left join person p on p.id = au.person_id
+/** Scalar SQL: the login id of the actor on the most-recent domain-event for a label row. SYSTEM /
+ *  agent events (no actor_id) resolve to null. The name is attached afterwards by withLastUpdatedByNames.
+ *  0bf0b3f9 D3 option A: a person join here ran under the reader's row security, so a company-scoped
+ *  administrator saw no name for an actor outside their companies; the id is named once per page instead. */
+function lastUpdatedByIdSql(agg: string, idCol: AnyColumn) {
+  return sql<string | null>`(select de.actor_id::text from domain_event de
     where de.aggregate_type = ${agg} and de.aggregate_id = ${qualifiedId(idCol)}
     order by de.occurred_at desc limit 1)`;
+}
+/** 0bf0b3f9 D3 option A: lastUpdatedById → lastUpdatedBy (the actor's current full name, null for SYSTEM /
+ *  agent events or a login with no linked person), named through app.actor_display_names in one call per page. */
+async function withLastUpdatedByNames<T extends { lastUpdatedById: string | null }>(tx: Tx, rows: readonly T[]) {
+  const names = await actorDisplayNamesTx(tx, rows.map((r) => r.lastUpdatedById));
+  return rows.map(({ lastUpdatedById, ...rest }) => ({
+    ...rest,
+    lastUpdatedBy: lastUpdatedById ? names.get(lastUpdatedById.toLowerCase()) ?? null : null,
+  }));
 }
 
 
@@ -1589,7 +1605,7 @@ export function listDepartmentsForLabels(
   opts: { companyIds?: string[] } = {},
 ) {
   return withTenant(ctx, async (tx) =>
-    boundedLabelMaintenanceRows(await tx
+    withLastUpdatedByNames(tx, boundedLabelMaintenanceRows(await tx
       .select({
         id: department.id,
         companyId: department.companyId,
@@ -1605,14 +1621,14 @@ export function listDepartmentsForLabels(
         assignedCompanyIds: labelCompanyIdsSql(department, 'department'),
         createdAt: department.createdAt,
         lastUpdatedAt: lastUpdatedAtSql('department', department.id),
-        lastUpdatedBy: lastUpdatedBySql('department', department.id),
+        lastUpdatedById: lastUpdatedByIdSql('department', department.id),
         inUse: sql<boolean>`exists (select 1 from assignment a where a.department_id = department.id and a.superseded_at is null)`,
       })
       .from(department)
       .where(
         and(labelMaintenanceCondition(department, 'department'),opts.companyIds ? opts.companyIds.length ? inArray(department.companyId,opts.companyIds) : sql`false` : undefined),
       )
-      .orderBy(department.name,department.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1)),
+      .orderBy(department.name,department.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1))),
   );
 }
 
@@ -1621,7 +1637,7 @@ export function listPositionsForLabels(
   opts: { companyIds?: string[] } = {},
 ) {
   return withTenant(ctx, async (tx) =>
-    boundedLabelMaintenanceRows(await tx
+    withLastUpdatedByNames(tx, boundedLabelMaintenanceRows(await tx
       .select({
         id: position.id,
         companyId: position.companyId,
@@ -1635,14 +1651,14 @@ export function listPositionsForLabels(
         assignedCompanyIds: labelCompanyIdsSql(position, 'position'),
         createdAt: position.createdAt,
         lastUpdatedAt: lastUpdatedAtSql('position', position.id),
-        lastUpdatedBy: lastUpdatedBySql('position', position.id),
+        lastUpdatedById: lastUpdatedByIdSql('position', position.id),
         inUse: sql<boolean>`exists (select 1 from assignment a where a.position_id = position.id and a.superseded_at is null)`,
       })
       .from(position)
       .where(
         and(labelMaintenanceCondition(position, 'position'),opts.companyIds ? opts.companyIds.length ? inArray(position.companyId,opts.companyIds) : sql`false` : undefined),
       )
-      .orderBy(position.title,position.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1)),
+      .orderBy(position.title,position.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1))),
   );
 }
 
@@ -1651,7 +1667,7 @@ export function listCostCentersForLabels(
   opts: { companyIds?: string[] } = {},
 ) {
   return withTenant(ctx, async (tx) =>
-    boundedLabelMaintenanceRows(await tx
+    withLastUpdatedByNames(tx, boundedLabelMaintenanceRows(await tx
       .select({
         id: costCenter.id,
         companyId: costCenter.companyId,
@@ -1665,14 +1681,14 @@ export function listCostCentersForLabels(
         assignedCompanyIds: labelCompanyIdsSql(costCenter, 'cost_center'),
         createdAt: costCenter.createdAt,
         lastUpdatedAt: lastUpdatedAtSql('cost-center', costCenter.id),
-        lastUpdatedBy: lastUpdatedBySql('cost-center', costCenter.id),
+        lastUpdatedById: lastUpdatedByIdSql('cost-center', costCenter.id),
         inUse: sql<boolean>`exists (select 1 from assignment a where a.cost_center_id = cost_center.id and a.superseded_at is null) or app.cost_allocation_label_in_use(cost_center.id)`,
       })
       .from(costCenter)
       .where(
         and(labelMaintenanceCondition(costCenter, 'cost_center'),opts.companyIds ? opts.companyIds.length ? inArray(costCenter.companyId,opts.companyIds) : sql`false` : undefined),
       )
-      .orderBy(costCenter.code,costCenter.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1)),
+      .orderBy(costCenter.code,costCenter.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1))),
   );
 }
 
@@ -1681,7 +1697,7 @@ export function listBusinessUnitsForLabels(
   opts: { companyIds?: string[] } = {},
 ) {
   return withTenant(ctx, async (tx) =>
-    boundedLabelMaintenanceRows(await tx
+    withLastUpdatedByNames(tx, boundedLabelMaintenanceRows(await tx
       .select({
         id: businessUnit.id,
         companyId: businessUnit.companyId,
@@ -1697,14 +1713,14 @@ export function listBusinessUnitsForLabels(
         assignedCompanyIds: labelCompanyIdsSql(businessUnit, 'business_unit'),
         createdAt: businessUnit.createdAt,
         lastUpdatedAt: lastUpdatedAtSql('business-unit', businessUnit.id),
-        lastUpdatedBy: lastUpdatedBySql('business-unit', businessUnit.id),
+        lastUpdatedById: lastUpdatedByIdSql('business-unit', businessUnit.id),
         inUse: sql<boolean>`exists (select 1 from department d where d.business_unit_id = business_unit.id)`,
       })
       .from(businessUnit)
       .where(
         and(labelMaintenanceCondition(businessUnit, 'business_unit'),opts.companyIds ? opts.companyIds.length ? inArray(businessUnit.companyId,opts.companyIds) : sql`false` : undefined),
       )
-      .orderBy(businessUnit.code,businessUnit.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1)),
+      .orderBy(businessUnit.code,businessUnit.id).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1))),
   );
 }
 
@@ -1783,14 +1799,17 @@ export function listHolidayYears(ctx: SessionContext) {
  *  holiday on that date (or the other way round): a holiday is national or for some states, never both. */
 export async function createHoliday(
   ctx: SessionContext,
-  p: CreateHolidayInput & { states?: readonly (string | null)[] },
+  // 66b9acc6 (stage 2) — `addToGroupIds`: the Holiday Groups the Holidays dialog ticked the new holiday into (the groups
+  // that already have ticks in its year). Written in the SAME transaction through addGroupHolidaysTx (setGroupHolidaysTx:
+  // same locks, checks and holiday-group.holidays.set event), so the holiday and its group ticks commit together.
+  p: CreateHolidayInput & { states?: readonly (string | null)[]; addToGroupIds?: readonly string[] },
 ) {
-  p = { ...p, states: p.states ? [...p.states] : undefined };
+  p = { ...p, states: p.states ? [...p.states] : undefined, addToGroupIds: p.addToGroupIds ? [...p.addToGroupIds] : undefined };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
   assertHolidayAdmin(ctx);
-  const scopes = holidayScopeStates(p.states, p.state);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) throw new Error('Holiday date must be YYYY-MM-DD');
   const country = isoCode(p.country, 'MY', 'Country');
+  const scopes = nationalWhenEveryPackState(holidayScopeStates(p.states, p.state), country);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) throw new Error('Holiday date must be YYYY-MM-DD');
   const name = cleanName(p.name, 'Holiday name');
   return withTenant(ctx, async (tx) => {
     const holidaySetId = scopes.length > 1 ? randomUUID() : null;
@@ -1804,7 +1823,11 @@ export async function createHoliday(
     // One row per state through the one writer (validation, locks, insert, holiday.created): at most one per state of
     // the country's pack, so the loop is bounded by the pack, never by data.
     const ids: string[] = [];
-    for (const state of scopes) ids.push((await createHolidayTx(tx, ctx, { ...p, state, holidaySetId })).id);
+    const { addToGroupIds, ...row } = p;
+    for (const state of scopes) ids.push((await createHolidayTx(tx, ctx, { ...row, state, holidaySetId })).id);
+    // One write per group the admin ticked (bounded by the tenant's Holiday Groups, never by employees or rows).
+    for (const groupId of [...new Set((addToGroupIds ?? []).map((g) => g.trim()).filter(Boolean))])
+      await addGroupHolidaysTx(tx, ctx, { groupId, holidayIds: ids });
     return { id: ids[0], ids, holidaySetId };
   });
 }
@@ -1854,19 +1877,39 @@ function assertHolidayAdmin(ctx: SessionContext) {
   if (!isAdmin(ctx)) throw new Error(HOLIDAY_ADMIN_MESSAGE);
 }
 const NATIONAL_OR_STATES_MESSAGE = 'A holiday is either National or for one or more states, not both.';
+/** 66b9acc6 (stage 3) — an EMPTY National / State selection is no longer National: the Holidays dialog now offers
+ *  "Select all (National)", and saving with nothing ticked is refused here and in saveHolidayAction. */
+export const HOLIDAY_STATES_REQUIRED_MESSAGE = 'Choose at least one state, or Select all for a National holiday.';
 const HOLIDAY_SET_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** 2f9fa1de — the dialog's National / State choice as the rows to write: [null] is National, otherwise the distinct
  *  states in the order given. `states` wins; `state` is the older single-value input. National with a state is
- *  refused as a duplicate. */
+ *  refused as a duplicate.
+ *
+ *  66b9acc6 (stage 3) — `states: []` (nothing ticked) is REFUSED rather than read as National: National is `[null]`
+ *  (the dialog's "Select all (National)"), or every state of the country's pack (nationalWhenEveryPackState). The
+ *  older single `state` input is unchanged: null or '' there is still National. */
 function holidayScopeStates(
   states: readonly (string | null | undefined)[] | undefined,
   state: string | null | undefined,
 ): (string | null)[] {
+  if (states !== undefined && states.length === 0) throw new Error(HOLIDAY_STATES_REQUIRED_MESSAGE);
   const cleaned = (states ?? [state ?? null]).map((s) => (typeof s === 'string' ? s.trim() : '') || null);
   const named = [...new Set(cleaned.filter((s): s is string => s !== null))];
   if (named.length && cleaned.includes(null)) throw new DuplicateError(NATIONAL_OR_STATES_MESSAGE);
   return named.length ? named : [null];
+}
+
+/** 66b9acc6 (stage 3) — every state and federal territory of the country's pack ticked IS a National holiday: one
+ *  National row, not one row per state. The two are not the same — a National row also reaches staff with no state
+ *  on their record — and the owner chose "all ticked = National". A country whose pack lists no states is National
+ *  only, so nothing changes for it. Pure; bounded by the pack. */
+function nationalWhenEveryPackState(scopes: (string | null)[], country: string): (string | null)[] {
+  const pack = statesForCountries([country]);
+  if (!pack.size || scopes.includes(null)) return scopes;
+  // Exactly the pack: an unknown label alongside is left for the writer to refuse, never silently dropped.
+  const named = new Set(scopes);
+  return named.size === pack.size && [...named].every((st) => st !== null && pack.has(st)) ? [null] : scopes;
 }
 
 /** 2f9fa1de — National together with a state for the same holiday on the same date is a duplicate: a national row
@@ -2066,7 +2109,7 @@ export async function updateHoliday(
   }
   const nextName = p.name !== undefined ? cleanName(p.name, 'Holiday name') : undefined;
   const nextType = p.holidayType !== undefined ? cleanHolidayType(p.holidayType) : undefined;
-  const nextStates =
+  const requestedStates =
     p.states !== undefined ? holidayScopeStates(p.states, null) : p.state !== undefined ? holidayScopeStates(undefined, p.state) : undefined;
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
@@ -2096,6 +2139,8 @@ export async function updateHoliday(
       .for('update');
     const before = befores.find((r) => r.id === p.id);
     if (!before) throw new Error('Holiday not found');
+    // 66b9acc6 (stage 3) — every pack state ticked is National (one row), judged against the row's own country.
+    const nextStates = requestedStates && nationalWhenEveryPackState(requestedStates, before.country);
 
     // def44f29 — a National / State move. Checked against the BEFORE row because the refusal is about what
     // the row already is: a business-group or holiday-group row cannot take a state (single-axis,
@@ -2527,9 +2572,14 @@ export async function createHolidayGroup(
   ctx: SessionContext,
   // 66b8f5a8 — code/description/active are the new master fields (migration 0190); holidayIds is the
   // reporter's tick-list (persisted to the holiday_group_holiday junction). All optional/backward compatible.
+  //
+  // 66b9acc6 (stage 2) — `states` is optional. The screen no longer offers Member States, Kind or Parent Group: a group
+  // is the holidays ticked for each year. Omitted, the group stores no states, Kind 'standard' and no parent, so a year
+  // it has not saved gives National holidays only (owner decision D1); no state is required. A caller that still passes
+  // `states` (API, tests) keeps the older checks, including the refusal of an empty list for a standard calendar.
   p: {
     name: string;
-    states: string[];
+    states?: string[];
     archetype?: string;
     parentGroupId?: string | null;
     code?: string | null;
@@ -2538,7 +2588,7 @@ export async function createHolidayGroup(
     holidayIds?: string[];
   },
 ) {
-  p = { ...p, states: p.states.slice(), holidayIds: p.holidayIds?.slice() };
+  p = { ...p, states: p.states?.slice(), holidayIds: p.holidayIds?.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
   assertHolidayAdmin(ctx);
   const name = cleanName(p.name, 'Group name');
@@ -2551,7 +2601,10 @@ export async function createHolidayGroup(
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     // Inside the tx: the vocabulary depends on which countries this tenant operates in.
-    const states = cleanHolidayGroupStates(p.states, archetype, !!parentGroupId, await tenantCompanyCountries(tx));
+    const states =
+      p.states === undefined && p.archetype === undefined && !parentGroupId
+        ? []
+        : cleanHolidayGroupStates(p.states, archetype, !!parentGroupId, await tenantCompanyCountries(tx));
     let parentName: string | null = null;
     if (parentGroupId) parentName = await assertValidParentGroup(tx, ctx.tenantId, parentGroupId);
     const [row] = await tx
@@ -2628,7 +2681,10 @@ export async function updateHolidayGroup(
         : (before.states as string[]);
     // A standard/extended calendar still needs ≥1 gazette state even if only the archetype changed —
     // unless a parent supplies the gazette source (R18 a519a96e).
-    if (archetype !== 'custom' && states.length === 0 && !parentGroupId)
+    // 66b9acc6 (stage 2) — checked only when the caller changes one of the three. The screen no longer posts them, so a
+    // save from it keeps whatever is stored (a group created on the new screen stores none: National in unsaved years).
+    const automaticChanged = p.states !== undefined || p.archetype !== undefined || p.parentGroupId !== undefined;
+    if (automaticChanged && archetype !== 'custom' && states.length === 0 && !parentGroupId)
       throw new Error('A standard or extended holiday calendar must include at least one state.');
     let parentName: string | null = null;
     if (parentGroupId && parentGroupId !== before.parentGroupId) {
@@ -2991,10 +3047,13 @@ export function archiveDepartment(ctx: SessionContext, p: { id: string; archived
 }
 export async function deleteDepartment(ctx: SessionContext, p: { id: string }) {
   p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
+  assertAdminDelete(ctx);
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     await lockLabelCriteriaTx(tx,ctx.tenantId);
+    const [owned] = await tx.select({ companyId: department.companyId }).from(department).where(eq(department.id, p.id)).limit(1);
+    await assertAdminForCompanyTx(tx, owned?.companyId);
     const [u] = await tx.select({ n: sql<number>`count(*)::int` }).from(assignment).where(eq(assignment.departmentId, p.id));
     if ((u?.n ?? 0) > 0) throw new InUseError('department');
     await tx.delete(department).where(eq(department.id, p.id));
@@ -3032,10 +3091,13 @@ export function archivePosition(ctx: SessionContext, p: { id: string; archived: 
 }
 export async function deletePosition(ctx: SessionContext, p: { id: string }) {
   p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
+  assertAdminDelete(ctx);
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     await lockLabelCriteriaTx(tx,ctx.tenantId);
+    const [owned] = await tx.select({ companyId: position.companyId }).from(position).where(eq(position.id, p.id)).limit(1);
+    await assertAdminForCompanyTx(tx, owned?.companyId);
     const [u] = await tx.select({ n: sql<number>`count(*)::int` }).from(assignment).where(eq(assignment.positionId, p.id));
     if ((u?.n ?? 0) > 0) throw new InUseError('position');
     await tx.delete(position).where(eq(position.id, p.id));
@@ -3074,10 +3136,13 @@ export function archiveCostCenter(ctx: SessionContext, p: { id: string; archived
 }
 export async function deleteCostCenter(ctx: SessionContext, p: { id: string }) {
   p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
+  assertAdminDelete(ctx);
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     await lockLabelCriteriaTx(tx,ctx.tenantId);
+    const [owned] = await tx.select({ companyId: costCenter.companyId }).from(costCenter).where(eq(costCenter.id, p.id)).limit(1);
+    await assertAdminForCompanyTx(tx, owned?.companyId);
     const [allocated]=await tx.execute<{used:boolean}>(sql`select app.cost_allocation_label_in_use(${p.id}::uuid) as used`);
     if(allocated?.used)throw new InUseError('cost center allocation; archive the label to retain its history');
     const [u] = await tx.select({ n: sql<number>`count(*)::int` }).from(assignment).where(eq(assignment.costCenterId, p.id));
@@ -5304,6 +5369,11 @@ export async function duplicateLeaveType(
       createdAt: _createdAt,
       pendingYearCycleJobId: _pendingJob,
       defaultEntitlementTemplateLineageId: _defaultLineage,
+      // a32e894e Stage 2 — the carry forward switch is a confirmation HR gives one leave type after seeing its
+      // comparison, not a setting: the copy starts on its own carry forward and is confirmed on its own.
+      carryByTableFromYear: _carryFromYear,
+      carryByTableConfirmedAt: _carryConfirmedAt,
+      carryByTableConfirmedBy: _carryConfirmedBy,
       ...settingColumns
     } = getTableColumns(leaveType);
     const [source] = await tx
@@ -5502,6 +5572,7 @@ export class LeaveTypeHasHistoryError extends Error {
  * live foreign keys, in either direction, so removing the table forces the declaration to be updated.
  */
 export async function deleteLeaveType(ctx: SessionContext, p: { id: string }) {
+  assertAdminDelete(ctx);
   return withTenant(ctx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
     // Participating leave commands hold the shared side; busy configuration requires fresh review.
@@ -5848,7 +5919,9 @@ export async function setCompanyLogo(
 
 /** Remove a company's logo. No-op-safe if none exists. Substrate: appends company.logo.removed (no fileName). */
 export async function removeCompanyLogo(ctx: SessionContext, p: { companyId: string }) {
+  assertAdminDelete(ctx);
   return withTenant(ctx, async (tx) => {
+    await assertAdminForCompanyTx(tx, p.companyId);
     await tx.delete(companyLogo).where(eq(companyLogo.companyId, p.companyId));
     await appendEvent(tx, {
       tenantId: ctx.tenantId,

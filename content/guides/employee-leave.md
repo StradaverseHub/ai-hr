@@ -14,9 +14,9 @@ Open the request and use the actions available for its current state. Pending re
 
 Requests can have partial outcomes. Read the approved/rejected dates and remaining request rather than relying only on the original total.
 
-## Leave credit and details
+## Replacement credit and details
 
-Use [Leave credit](/leave/credit) to request eligible replacement credit and follow its decision. Actual work, an overtime plan and a leave-credit award are different records; submitting one does not automatically create the others.
+Use [Replacement credit](/leave/credit) to request eligible replacement credit and follow its decision. Actual work, an overtime plan and a replacement-credit award are different records; submitting one does not automatically create the others.
 
 [Leave details](/leave/details) explains your balance movements. Pending usage, approved usage, accrual, brought-forward amounts and adjustments have different meanings. Masked or unavailable figures may reflect the leave type or shared pool rather than a fault.
 

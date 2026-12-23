@@ -11,7 +11,13 @@
  *    the request could not be sent; the caller asks through the unchanged chat action instead;
  *  - `error`: the turn ended with a closed error code (aiCentre.conversation.errors.<code>);
  *  - `dropped`: the stream broke before `done`. There is no resume: the person asks again, and the conversation goes on
- *    from the continuation the caller already holds. */
+ *    from the continuation the caller already holds.
+ *
+ * AI-native P2-7 (owner decision D4): the floating chat also posts `page`, the menu area of the page it is open on (a
+ * closed key from lib/ai/page-menu-area.ts, or null), worked out here from the path. Never the path itself, a record id or
+ * anything on the screen. Ask, which has no page, posts none. */
+
+import type {PageMenuArea} from '../../lib/ai/page-menu-area';
 
 export type TurnStreamView=Readonly<{progress:string|null;text:string;retracted:boolean}>;
 export type TurnStreamOutcome=
@@ -42,11 +48,12 @@ export function readTurnEvents(buffer:string):{events:TurnStreamEvent[];rest:str
 }
 
 /** Runs one streamed turn. `onView` is called with each new view; nothing else of the stream reaches the caller. */
-export async function streamTurn(input:Readonly<{question:string;previousConversationToken?:string}>,onView:(view:TurnStreamView)=>void,
+export async function streamTurn(input:Readonly<{question:string;previousConversationToken?:string;page?:Readonly<{area:PageMenuArea|null}>}>,onView:(view:TurnStreamView)=>void,
  fetcher:typeof fetch=(url,init)=>fetch(url,init)):Promise<TurnStreamOutcome>{
  let response:Response;
  try{response=await fetcher(TURN_STREAM_PATH,{method:'POST',headers:{'Content-Type':'application/json',Accept:'text/event-stream'},credentials:'same-origin',
-  body:JSON.stringify({question:input.question,...(input.previousConversationToken===undefined?{}:{previousConversationToken:input.previousConversationToken})})});}
+  body:JSON.stringify({question:input.question,...(input.previousConversationToken===undefined?{}:{previousConversationToken:input.previousConversationToken}),
+   ...(input.page===undefined?{}:{page:{area:input.page.area}})})});}
  catch{return{kind:'unavailable'};}
  if(response.status!==200||!response.body||!/^text\/event-stream\b/.test(response.headers.get('content-type')??''))return{kind:'unavailable'};
  let view:TurnStreamView={progress:null,text:'',retracted:false};

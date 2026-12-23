@@ -100,6 +100,7 @@ Read only records relevant to the task. A newer decision supersedes an older one
 - [ADR-0084 — Propose · adjudicate · learn: making the AI operational rather than advisory](0084-propose-adjudicate-learn.md)
 - [ADR-0085 — Signed statutory deltas: letting a month correct itself before it is filed](0085-signed-statutory-deltas-and-month-restatement.md)
 - [ADR-0086 — Retiring the work-site register, and with it ADR-0067's location→calendar mapping](0086-retiring-location-holiday-calendars.md)
+- [ADR-0067 / ADR-0086 addendum — a Holiday Group is the holidays ticked for each year (21 Dec 2026)](0086-addendum-holiday-group-year-ticks.md)
 - [ADR-0087 — Manual EPF contribution categories: a standing per-employee ringgit amount](0087-epf-manual-amount-categories.md)
 - [ADR-0088 — Native mobile app: one identity resolver, a narrow versioned API, an evidence ledger for clocking](0088-native-mobile-app.md)
 - [ADR-0089 — Employer and period scoped PCB incentive declarations](0089-employer-period-pcb-incentive-declarations.md)

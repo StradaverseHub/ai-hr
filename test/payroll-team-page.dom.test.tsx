@@ -83,11 +83,57 @@ describe('the Teams page',()=>{
  it('says so when the person administers no company, and draws no stage',async()=>{
   state.companies=[];await show();
   expect(screen.getByText(/No company to show/)).toBeInTheDocument();
-  expect(document.querySelectorAll('[data-team-stage]')).toHaveLength(0);
+  expect(document.querySelectorAll('[data-team="payroll"] [data-team-stage]')).toHaveLength(0);
+ });
+ it('shows the Employee service team\'s agents and stages with no state, because its loops do not run yet',async()=>{
+  await show();
+  const team=within(document.querySelector('[data-team="employee_service"]') as HTMLElement);
+  expect(team.getByRole('heading',{name:'Employee service team'})).toBeInTheDocument();
+  expect(team.getAllByRole('list',{name:'Agents of the Employee service team'})).toHaveLength(1);
+  expect(within(team.getByRole('list',{name:'Agents of the Employee service team'})).getAllByRole('heading').map(node=>node.textContent)).toEqual(['Helpdesk','Clerk']);
+  expect(team.getByTestId('employee-service-not-running')).toHaveTextContent(/not running yet/);
+  const requests=within(loopOf('requests')).getAllByRole('listitem');
+  expect(requests.map(item=>item.querySelector('p')?.textContent)).toEqual(['Gather requests','Check the records','Decide','Record details']);
+  expect(requests.filter(item=>within(item).queryByText('A person')).map(item=>item.querySelector('p')?.textContent)).toEqual(['Decide']);
+  expect(document.querySelectorAll('[data-team="employee_service"] [data-stage-state]')).toHaveLength(0);
+  // No settings for it yet: only the Payroll team's panel is drawn.
+  expect(document.querySelectorAll('[data-team-settings]')).toHaveLength(1);
+ });
+ it('shows the Compliance team\'s one reading agent and its deadline stages with no state (P2-4)',async()=>{
+  await show();
+  const section=document.querySelector('[data-team="compliance"]') as HTMLElement,team=within(section);
+  expect(team.getByRole('heading',{name:'Compliance team'})).toBeInTheDocument();
+  expect(within(team.getByRole('list',{name:'Agents of the Compliance team'})).getAllByRole('heading').map(node=>node.textContent)).toEqual(['Watcher']);
+  expect(team.getByTestId('compliance-not-running')).toHaveTextContent(/only reads/);
+  const stages=within(section.querySelector('[data-team-loop="deadlines"]') as HTMLElement).getAllByRole('listitem');
+  expect(stages.map(item=>item.querySelector('p')?.textContent)).toEqual(['Find the deadlines','Check the documents','Follow up','Record the outcome']);
+  expect(stages.filter(item=>within(item).queryByText('A person')).map(item=>item.querySelector('p')?.textContent)).toEqual(['Follow up','Record the outcome']);
+  expect(section.querySelectorAll('[data-stage-state]')).toHaveLength(0);
+  expect(document.querySelectorAll('[data-team-settings]')).toHaveLength(1);
+ });
+ it('shows the Joiners and leavers team\'s one reading agent and its two loops with no state (P3-3)',async()=>{
+  await show();
+  const section=document.querySelector('[data-team="joiners_leavers"]') as HTMLElement,team=within(section);
+  expect(team.getByRole('heading',{name:'Joiners and leavers team'})).toBeInTheDocument();
+  expect(within(team.getByRole('list',{name:'Agents of the Joiners and leavers team'})).getAllByRole('heading').map(node=>node.textContent)).toEqual(['Coordinator']);
+  expect(team.getByTestId('joiners-leavers-not-running')).toHaveTextContent(/only reads/);
+  const loop=(key:string)=>within(section.querySelector(`[data-team-loop="${key}"]`) as HTMLElement).getAllByRole('listitem');
+  const names=(items:HTMLElement[])=>items.map(item=>item.querySelector('p')?.textContent);
+  const people=(items:HTMLElement[])=>names(items.filter(item=>within(item).queryByText('A person')));
+  expect(names(loop('onboarding'))).toEqual(['Gather the joiners\' work','Check the joiner\'s documents','Do the tasks','Approve the case']);
+  expect(people(loop('onboarding'))).toEqual(['Do the tasks','Approve the case']);
+  expect(names(loop('offboarding'))).toEqual(['Gather the leavers\' work','Confirm the last day','Track item returns','Remove access','Settle final pay','Approve the case']);
+  expect(people(loop('offboarding'))).toEqual(['Confirm the last day','Remove access','Settle final pay','Approve the case']);
+  expect(within(section.querySelector('[data-team-loop="offboarding"]') as HTMLElement).getByText('Run by Coordinator')).toBeInTheDocument();
+  expect(section.querySelectorAll('[data-stage-state]')).toHaveLength(0);
+  expect(document.querySelectorAll('[data-team-settings]')).toHaveLength(1);
  });
  it.each(['en','ms','zh','vi','ta','th'] as const)('renders in %s with every message, never naming Noveri',async locale=>{
   await show(locale);
-  expect(document.querySelectorAll('[data-team-stage]')).toHaveLength(14);
+  expect(document.querySelectorAll('[data-team="payroll"] [data-team-stage]')).toHaveLength(14);
+  expect(document.querySelectorAll('[data-team="employee_service"] [data-team-stage]')).toHaveLength(6);
+  expect(document.querySelectorAll('[data-team="compliance"] [data-team-stage]')).toHaveLength(4);
+  expect(document.querySelectorAll('[data-team="joiners_leavers"] [data-team-stage]')).toHaveLength(10);
   expect(document.body.textContent).not.toMatch(/Noveri|aiCentre\./);
  });
 });

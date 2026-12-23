@@ -32,6 +32,12 @@ describe('matrix definition',()=>{
    const actions=row.cells.flatMap(cell=>cell.actions);
    expect(new Set(actions).size,row.key).toBe(actions.length);
    expect(actions.every(action=>(ROLE_ACTIONS as readonly string[]).includes(action))).toBe(true);
+   // The role editor draws each cell as one checkbox spanning its columns, so a cell's actions are adjoining columns in
+   // order; a gap (View and Edit without Add) drew the same checkbox twice.
+   for(const cell of row.cells){
+    const at=cell.actions.map(action=>(ROLE_ACTIONS as readonly string[]).indexOf(action));
+    expect(at.every((index,i)=>i===0||index===at[i-1]+1),`${row.key} ${cell.capabilityId}`).toBe(true);
+   }
   }
   // Personnel maintenance is one enforced capability: it is offered as Edit only, never as separate Add/Delete.
   expect(ROLE_PERMISSION_MATRIX.find(row=>row.key==='employeeRecords')?.cells.flatMap(cell=>cell.actions)).toEqual(['view','edit']);

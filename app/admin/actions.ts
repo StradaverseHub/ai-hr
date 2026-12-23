@@ -153,7 +153,7 @@ import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_
 import { REPLACEMENT_ELIGIBILITY_CRITERIA, type ReplacementRequestEligibility } from '@/core/replacement-eligibility';
 import { setEncashmentPolicy } from '@/core/leave-encashment';
 import { LeaveTeamMinimumError, OverlappingEntitlementSelectionError, setLeaveTeamMinimum } from '@/packs/leave/service';
-import type { ToilAccrualBasis, ToilExpiryAction, ToilExpiryUnit, ToilReplacementLeaveFrom } from '@/db/schema';
+import type { ToilAccrualBasis, ToilExpiryAction, ToilExpiryBasis, ToilExpiryUnit, ToilReplacementLeaveFrom } from '@/db/schema';
 import { upsertCompanyBankProfile, removeCompanyBankProfile, type DisbursementBank } from '@/core/bank-profile';
 import { isMyBankKey, myBankLabel } from '@/lib/my-banks';
 import { accountLast4 } from '@/lib/bank-account-last4';
@@ -337,6 +337,7 @@ const TOIL_POLICY = '/admin/leave-config/leave-credit';
 // 3fb1a611 (r299) — REPOINTED AGAIN, at Leave Credit's Rules tab. The replacement-leave policy left Company
 // rules entirely (not re-gated there); the three banners moved with the form, so `?saved=` / `?warning=` /
 // `?error=` land on the screen the change was made on.
+// 75bdb706 — the same address is Leave › Settings › Replacement Credit Configuration now (it left the HR row's tabs).
 const LEAVE_REPLACEMENT = '/admin/leave-config/leave-credit/rules';
 // 639bf4a5 (r336) — `/admin/locations` is a guarded redirect stub; read from the shared contract so the
 // actions cannot land on the old address. rev 2 (r338): the register is Attendance › Locations again and
@@ -445,7 +446,7 @@ export async function setCompanyLogoAction(formData: FormData) {
 }
 
 export async function removeCompanyLogoAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   const companyId = String(formData.get('companyId'));
   try {
     await removeCompanyLogo(s, { companyId });
@@ -730,7 +731,7 @@ export async function archiveDepartmentAction(formData: FormData) {
 }
 
 export async function deleteDepartmentAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await deleteDepartment(s, { id: String(formData.get('id')) });
   } catch (e) {
@@ -782,10 +783,10 @@ export async function createLeaveTypeAction(formData: FormData) {
       // Leave Unit Configuration (e4980382): the add-type form carries a Day/Hour select beside "Paid".
       // Anything other than 'hour' falls back to 'day' (default), so an absent field ⇒ Day.
       leaveUnit: formData.get('leaveUnit') === 'hour' ? 'hour' : 'day',
-      // Leave type categories (030d6d8d): the hidden field the "+ Add New Leave" dialog of one category puts in
-      // the form (components/leave-type-add-dialog.tsx). Passed through as posted: createLeaveType refuses a
-      // missing or forged value, so this cast names the field's intended type and checks nothing.
-      category: String(formData.get('category') ?? '') as LeaveCategory,
+      // Leave type categories (030d6d8d): a category posted by the form is passed through as posted (createLeaveType
+      // refuses a forged value; this cast names the field's intended type and checks nothing). a32e894e Stage 1: the
+      // one "+ Add New Leave" posts none, so the field is absent and the database's rule fills the category.
+      category: formData.has('category') ? (String(formData.get('category') ?? '') as LeaveCategory) : undefined,
     });
   } catch (e) {
     // 8cc268c4: the add form lives in the Entitlements workspace's "Add Leave Type" dialog now, so both
@@ -1354,7 +1355,20 @@ export async function saveHolidayAction(
   const state = formData.has('state') ? String(formData.get('state') ?? '').trim() || null : undefined;
   // 2f9fa1de — National / State is a multi-select. `statesPosted` says the picker was on the form, so no `states`
   // at all means National; without it the older single `state` field (or nothing: leave the scope alone) applies.
-  const states = formData.has('statesPosted') ? formData.getAll('states').map((v) => String(v).trim()).filter(Boolean) : undefined;
+  //
+  // 66b9acc6 (stage 3) — NATIONAL IS CHOSEN, NOT LEFT BLANK. The picker posts `statesNational` (and no `states`) when
+  // every state is ticked ("Select all (National)") or the country has no states; that is one National row. The
+  // marker with NO state and no National is refused here, in the dialog, before the service refuses it too
+  // (core/admin.ts holidayScopeStates).
+  const states: (string | null)[] | undefined = formData.has('statesPosted')
+    ? formData.get('statesNational') === '1'
+      ? [null]
+      : formData.getAll('states').map((v) => String(v).trim()).filter(Boolean)
+    : undefined;
+  if (states && states.length === 0) {
+    const t = await getTranslations('admin.holidays');
+    return { ok: false, error: t('statesRequired') };
+  }
   // 2f9fa1de — "Gazetted Public Holiday" is the stored `tentative` flag inverted (gazetted = !tentative). The box
   // shows for Public Holidays only; when it was not on the form, an edit leaves the flag alone and an add is gazetted.
   const tentative = formData.has('gazettedPosted')
@@ -1382,7 +1396,9 @@ export async function saveHolidayAction(
     if (id) {
       await updateHoliday(s, { id, ...fields, state, states });
     } else {
-      const created = await createHoliday(s, { country, ...fields, tentative: tentative ?? false, state: state ?? null, states, holidayGroupId });
+      // 66b9acc6 (stage 2) — the Holiday Groups ticked in the dialog's "Add to Holiday Groups" list (same transaction).
+      const addToGroupIds = formData.getAll('addToGroups').map((v) => String(v).trim()).filter(Boolean);
+      const created = await createHoliday(s, { country, ...fields, tentative: tentative ?? false, state: state ?? null, states, holidayGroupId, addToGroupIds });
       rowId = created.id;
     }
   } catch (e) {
@@ -1414,9 +1430,9 @@ export async function deleteHolidayAction(formData: FormData) {
 }
 
 // ── Holiday groups (66b8f5a8 — dedicated Holiday Group tab + add/edit pages) ──
-// Groups keep their state engine (states/archetype/parentGroupId — MY state auto-resolution + inheritance)
-// AND gain the master fields (code/description/active) plus the reporter's tick-list (holidayIds → the
-// holiday_group_holiday junction). The resolver UNIONs the ticked holidays with the automatic result.
+// 66b9acc6 (stage 2) — a group is its master fields plus the holidays ticked for each year (holidayIds → the
+// holiday_group_holiday junction). The screen no longer has Member States, Kind or Parent Group, so these actions
+// never pass them: the service keeps what is stored (it only shapes a year the group has not saved, owner decision D1).
 export async function createHolidayGroupAction(formData: FormData) {
   const s = await requireAdmin();
   try {
@@ -1425,10 +1441,6 @@ export async function createHolidayGroupAction(formData: FormData) {
       code: String(formData.get('code') ?? '') || null,
       description: String(formData.get('description') ?? '') || null,
       active: formData.get('active') === 'on',
-      states: formData.getAll('states').map(String),
-      archetype: String(formData.get('archetype') ?? '') || undefined,
-      // R18 a519a96e: optional parent group — the child inherits the parent's calendar live.
-      parentGroupId: String(formData.get('parentGroupId') ?? '') || null,
       // 66b8f5a8: the ticked holidays from the master list.
       holidayIds: formData.getAll('holidayIds').map(String),
     });
@@ -1448,10 +1460,6 @@ export async function updateHolidayGroupAction(formData: FormData) {
       code: String(formData.get('code') ?? '') || null,
       description: String(formData.get('description') ?? '') || null,
       active: formData.get('active') === 'on',
-      states: formData.getAll('states').map(String),
-      archetype: String(formData.get('archetype') ?? '') || undefined,
-      // R18 a519a96e: the form always posts the select, so '' means "clear the parent" (service tri-state).
-      parentGroupId: String(formData.get('parentGroupId') ?? '') || null,
       holidayIds: formData.getAll('holidayIds').map(String),
     });
   } catch (e) {
@@ -1676,7 +1684,7 @@ export async function archivePositionAction(fd: FormData) {
   ok(ORG);
 }
 export async function deletePositionAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try { await deletePosition(s, { id: String(fd.get('id')) }); } catch (e) { fail(ORG, e); }
   ok(ORG);
 }
@@ -1694,7 +1702,7 @@ export async function archiveCostCenterAction(fd: FormData) {
   ok(ORG);
 }
 export async function deleteCostCenterAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try { await deleteCostCenter(s, { id: String(fd.get('id')) }); } catch (e) { fail(ORG, e); }
   ok(ORG);
 }
@@ -1952,14 +1960,26 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // so `fd.get('code')` is null for them ⇒ newCode stays undefined ⇒ the code column is untouched (tri-state).
   // A non-statutory type always posts its code (even unchanged); the service no-ops when it equals the current
   // code and otherwise normalizes / shape-validates / uniqueness-checks / statutory-guards before persisting.
+  //
+  // a32e894e Stage 1 (owner-approved plan) — Basic Information no longer shows Description or Paid:
+  //   · description is forwarded only when the form CARRIES the field, so the details card (which no longer has it)
+  //     leaves every saved description exactly as it is; a form that still posts it (blank ⇒ cleared) works as before;
+  //   · paid LEFT this marker. It is the Payroll Impact tab's "Unpaid leave" box now, on its own card with its own
+  //     `paidSetting=1` marker (below), so an identity save can never read a missing checkbox as "unpaid".
   const rawCode = fd.get('code');
   const identityFields = touchIdentity
     ? {
-        description: String(fd.get('description') ?? '').trim() === '' ? null : String(fd.get('description')).trim(),
-        paid: fd.get('paid') === 'on',
+        ...(fd.has('description')
+          ? { description: String(fd.get('description') ?? '').trim() === '' ? null : String(fd.get('description')).trim() }
+          : {}),
         ...(rawCode !== null ? { newCode: String(rawCode) } : {}),
       }
     : {};
+  // a32e894e Stage 1 — "Unpaid leave" (Payroll Impact tab, and the set-up's Basic Leave Info): the SAME paid column,
+  // shown the way round the reporter asked for. Its card posts `paidSetting=1`, so an unticked box is a real "paid"
+  // choice and any other card leaves the column untouched (tri-state). Ticked ⇒ paid = false ⇒ payroll counts the days
+  // as unpaid exactly as before (core/payroll.ts unpaidDaysByEmployment); the service's payroll lock checks still run.
+  const paidFields = fd.get('paidSetting') === '1' ? { paid: fd.get('unpaid') !== 'on' } : {};
   // #25 visibility: the eligibility form posts `eligibility=1` (a marker hidden input) so a name-only
   // rename — which doesn't carry that marker — leaves the rule untouched (tri-state in updateLeaveType).
   const touchEligibility = fd.get('eligibility') === '1';
@@ -2281,8 +2301,15 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       ? {
           customMessages: {
             ...(touchMinDays ? { minDaysPerApplication: String(fd.get('customMessageMinDays') ?? '').trim() } : {}),
-            ...(touchBackdating ? { backdatingLimitDays: String(fd.get('customMessageBackdating') ?? '').trim() } : {}),
-            ...(touchMinAdvance ? { minAdvanceDays: String(fd.get('customMessageMinAdvance') ?? '').trim() } : {}),
+            // a32e894e Stage 1 — the backdating and advance notice cards no longer show their custom message box, so the
+            // key is forwarded only when a form still carries the field: a save of either rule keeps any saved text in
+            // the database (no longer shown to employees, core/leave.ts) instead of clearing it.
+            ...(touchBackdating && fd.has('customMessageBackdating')
+              ? { backdatingLimitDays: String(fd.get('customMessageBackdating') ?? '').trim() }
+              : {}),
+            ...(touchMinAdvance && fd.has('customMessageMinAdvance')
+              ? { minAdvanceDays: String(fd.get('customMessageMinAdvance') ?? '').trim() }
+              : {}),
             ...(touchApplyNotice
               ? { applyNotice: applyNoticeEnabled ? String(fd.get('customMessageApplyNotice') ?? '').trim() : '' }
               : {}),
@@ -2325,6 +2352,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       a2cInBackground: true,
       name: String(fd.get('name') ?? '').trim(),
       ...identityFields,
+      ...paidFields,
       ...aiSensitiveFields,
       eligibility,
       probationEligibility,
@@ -2579,7 +2607,7 @@ export async function duplicateLeaveTypeAction(fd: FormData) {
   redirect(`/admin/leave-config/policy?toast=${encodeURIComponent(t('done', { tables: created!.tablesCopied }))}#type-${created!.id}`);
 }
 export async function deleteLeaveTypeAction(fd: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try { await deleteLeaveType(s, { id: String(fd.get('id')) }); } catch (e) { fail(LEAVE, e); }
   ok(LEAVE);
 }
@@ -2685,6 +2713,9 @@ export async function setToilPolicyAction(fd: FormData) {
       // and flipping back does not lose the other count — see the two-column note in migration 0380.
       expiryUnit: String(fd.get('expiryUnit') ?? 'days') as ToilExpiryUnit,
       expiryMonths: Number(fd.get('expiryMonths') ?? 3),
+      // 29246f3d stage 2 — Expiry Date Basis. Read by PRESENCE like replacementLeaveFrom: a form that does not post
+      // it leaves the stored basis alone (setToilPolicy validates the value).
+      expiryBasis: fd.has('expiryBasis') ? (String(fd.get('expiryBasis')) as ToilExpiryBasis) : undefined,
       employeeRequestEnabled: fd.get('employeeRequestEnabled') === 'on',
       // 3fb1a611 (r299) — NOT POSTED ANY MORE: the Rules tab dropped "Replacement leave from" (nothing reads
       // it), so an absent field is passed as undefined and setToilPolicy keeps the stored value rather than

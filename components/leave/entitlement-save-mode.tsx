@@ -182,21 +182,60 @@ export function EntitlementSaveModeProvider({
  *
  * Its default is the running version's OWN start date (r224's actual fix), and `today` only while
  * creating. It posts under `validFrom`, exactly as the uncontrolled input it replaces did.
+ *
+ * a32e894e Stage 1 (owner-approved plan) — THE BOX IS NOT SHOWN UNLESS ASKED FOR. The form posts the same `validFrom`
+ * through a hidden input: today on a new table, the version's own date on an edit (so an ordinary save updates it in
+ * place, and the closed-year warning beside the button still appears when that would change a closed leave year). A
+ * small "Schedule for a later date" link opens the SAME date box — not a new field — for a change that starts later
+ * (a new version, the old one kept for past years); "Don't schedule" closes it and puts the default date back. A form
+ * that opens on a date other than the default (a redrawn form) shows the box.
  */
 export function EntitlementEffectiveFromField() {
   const t = useTranslations('admin.entitlementTemplates');
   const c = useCtx();
+  const fallback = c.openValidFrom ?? c.today;
+  const [scheduling, setScheduling] = useState(c.validFrom !== fallback);
+  if (!scheduling) {
+    return (
+      <div className="flex items-end">
+        <input type="hidden" name="validFrom" value={c.validFrom} data-testid="entitlement-valid-from-hidden" />
+        <button
+          type="button"
+          onClick={() => setScheduling(true)}
+          aria-expanded={false}
+          data-testid="entitlement-schedule-later"
+          className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+        >
+          {t('scheduleLater')}
+        </button>
+      </div>
+    );
+  }
   return (
-    <Field label={t('effectiveFrom')}>
-      <input
-        className={inputCls}
-        type="date"
-        name="validFrom"
-        value={c.validFrom}
-        onChange={(e) => c.setValidFrom(e.target.value)}
-        required
-      />
-    </Field>
+    <div className="space-y-1">
+      <Field label={t('effectiveFrom')}>
+        <input
+          className={inputCls}
+          type="date"
+          name="validFrom"
+          value={c.validFrom}
+          onChange={(e) => c.setValidFrom(e.target.value)}
+          required
+        />
+      </Field>
+      <button
+        type="button"
+        onClick={() => {
+          c.setValidFrom(fallback);
+          setScheduling(false);
+        }}
+        aria-expanded
+        data-testid="entitlement-schedule-cancel"
+        className="text-xs text-muted-foreground underline-offset-2 hover:underline"
+      >
+        {t('scheduleLaterCancel')}
+      </button>
+    </div>
   );
 }
 

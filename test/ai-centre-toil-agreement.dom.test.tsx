@@ -71,7 +71,7 @@ describe('a First Schedule employee\'s Leave Credit card in chat', () => {
     // Independent expected values: the date and the times formatted by Intl itself, the template from the catalogue.
     const date = new Intl.DateTimeFormat('en', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date('2026-11-01T00:00:00Z'));
     const time = (hhmm: string) => new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date('1970-01-01T' + hhmm + ':00Z'));
-    expect(within(card).getByRole('heading', { level: 3 })).toHaveTextContent(`Leave Credit request, ${date}, ${time('09:00')} – ${time('17:00')}`);
+    expect(within(card).getByRole('heading', { level: 3 })).toHaveTextContent(`Replacement Credit request, ${date}, ${time('09:00')} – ${time('17:00')}`);
     expect(card).toHaveTextContent('1 day credited if approved');
     const box = within(card).getByRole('checkbox', { name: AGREEMENT.en });
     expect(AGREEMENT.en.length).toBeGreaterThan(80);

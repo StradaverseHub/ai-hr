@@ -13,6 +13,7 @@
  * The record-based compatibility writer at the end delegates there too; it owns no SQL writes.
  */
 import {createHash} from 'node:crypto';
+import { addCalendarMonths, todayInKualaLumpur } from '../lib/hr-date';
 import {importedTaxSettingsTx,importedTaxRulesStateTx,importedTaxRulesStatesTx,projectImportedTaxBasis} from './payroll-import-tax-source';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { chooseEmployeeCodePeriodForRange, employeeCodePeriodColumns, periodFactsOf } from './employee-code-subject';
@@ -529,6 +530,8 @@ async function analyze(
   const missingColumns = missingHistoryColumns(headerKeys);
 
   const issues: HistoryIssue[] = [];
+  // The latest month history may name: next month in Kuala Lumpur, so a run paid early still imports.
+  const latestHistoryPeriod = addCalendarMonths(todayInKualaLumpur(), 1).slice(0, 7);
   const lines: ParsedLine[] = [];
   /**
    * Lines that failed on their own, keyed by month, so the month can be held WHOLE — and so a month
@@ -579,6 +582,12 @@ async function analyze(
     if (rawPeriod && !period) {
       issues.push(
         issue(ref, 'Invalid Payroll Period', `Payroll Period must be YYYYMM with a month of 01–12 (got “${rawPeriod}”)`),
+      );
+    } else if (period && period > latestHistoryPeriod) {
+      // History is payroll already paid elsewhere, so a month after next is a typing error ("292610" for
+      // "202610"). An imported batch cannot be deleted, and a far-future month becomes every screen's newest period.
+      issues.push(
+        issue(ref, 'Invalid Payroll Period', `Payroll Period ${period} is in the future: payroll history can be imported up to ${latestHistoryPeriod}`),
       );
     }
 

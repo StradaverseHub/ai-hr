@@ -10,6 +10,7 @@ import {
   getLeaveEscalationPolicy,
   loadApprovalRuleSet,
   type ApprovalRuleSet,
+  type ApprovalLevel,
   type LeaveEscalationPolicy,
   type LeaveLevelKind,
 } from '@/core/leave-approval-policy';
@@ -22,6 +23,8 @@ import {
 } from '@/core/leave-approval-template';
 import { Card, SectionHeader } from '@/components/ui';
 import { leaveConfigScreenHref } from '@/components/leave-config-map';
+import { levelWords } from './approval-chains/labels';
+import { levelInWords, type LevelWords } from './approval-chains/level-words';
 
 /**
  * a6fe37fc ROUND 4 — THE TWO READ-ONLY APPROVAL READ-OUTS, and the one place they are implemented.
@@ -71,11 +74,12 @@ import { leaveConfigScreenHref } from '@/components/leave-config-map';
  * one's label lives under. The SAME vocabulary
  * `app/admin/leave-approval/step-list-editor.tsx` renders — but that file is `'use client'`, so a server
  * component may not call its `kindLabel` helper (test/rsc-boundary-guard.test.ts pins exactly that
- * class of import). Declared here as data rather than borrowed as code, and zero new i18n keys: every
- * one of the seven strings already ships in all six locales.
+ * class of import). Declared here as data rather than borrowed as code; the strings are the template
+ * screens' own.
  */
 const LEVEL_LABEL_KEY: Record<LeaveLevelKind, string> = {
-  direct_manager: 'manager',
+  // fda51b37 — named as the template's own level cards name them.
+  direct_manager: 'directSuperior',
   // r293 phase 2. This map is a FULL Record on purpose: adding a kind to LEVEL_KINDS without labelling it
   // here is a tsc failure, not a rule listed with a raw `manager_manager` in it.
   manager_manager: 'managerManager',
@@ -87,11 +91,14 @@ const LEVEL_LABEL_KEY: Record<LeaveLevelKind, string> = {
   custom_role: 'customRole',
   // r293 phase 3 — the read-out labels the KIND. Which person a fixed level names is a template-editor
   // concern; this list exists to show an administrator that a rule has a chain of its own at all.
-  specific_employee: 'specificEmployee',
+  specific_employee: 'selectedEmployees',
 };
 
-/** The ordered chain, drawn the way it resolves: step 1 first. Presentational only. */
-function ChainSteps({ levels, labels }: { levels: LeaveLevelKind[]; labels: Record<LeaveLevelKind, string> }) {
+/** The ordered chain, drawn the way it resolves: level 1 first. Presentational only. `chain` is the same levels in full
+ *  (fda51b37): with it, a level of several approvers names them all, its mode and whether they run in order. */
+function ChainSteps({ levels, chain, labels, words }: {
+  levels: LeaveLevelKind[]; chain: readonly ApprovalLevel[] | null; labels: Record<LeaveLevelKind, string>; words: LevelWords;
+}) {
   return (
     <ol className="flex flex-wrap items-center gap-1.5">
       {levels.map((lv, i) => (
@@ -102,7 +109,7 @@ function ChainSteps({ levels, labels }: { levels: LeaveLevelKind[]; labels: Reco
             </span>
           ) : null}
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
-            {i + 1}. {labels[lv]}
+            {i + 1}. {chain?.[i] ? levelInWords(chain[i], words, labels, () => null) : labels[lv]}
           </span>
         </li>
       ))}
@@ -132,6 +139,8 @@ export type ApprovalRuleScopeRow = {
   maxDays: number | null;
   /** The EFFECTIVE ordered chain: the template's steps when template-driven, else the row's own. */
   levels: LeaveLevelKind[];
+  /** fda51b37 — the same levels in full when a template supplies them; null for the row's own kinds-only levels. */
+  chain: ApprovalLevel[] | null;
   /** The template this rule draws its chain from, when it has one. null = the chain is the row's own. */
   templateName: string | null;
 };
@@ -226,7 +235,7 @@ export async function loadApprovalRuleScopes(
   // and what shape it is; which PERSON a fixed level names is the template editor's business, and a rule
   // row's own `levels` never carries one (only a template can).
   const activeTemplateLevels = new Map(
-    templates.filter((x) => x.active).map((x) => [x.id, x.levels.map((l) => l.kind)]),
+    templates.filter((x) => x.active).map((x) => [x.id, x.levels]),
   );
   const templateNameById = new Map(templates.map((x) => [x.id, x.name]));
 
@@ -244,7 +253,8 @@ export async function loadApprovalRuleScopes(
       employmentType: r.employmentType,
       minDays: r.minDays,
       maxDays: r.maxDays,
-      levels: r.templateId === null ? r.levels : (activeTemplateLevels.get(r.templateId) ?? []),
+      levels: r.templateId === null ? r.levels : (activeTemplateLevels.get(r.templateId) ?? []).map((l) => l.kind),
+      chain: r.templateId === null ? null : (activeTemplateLevels.get(r.templateId) ?? []),
       templateName: r.templateId === null ? null : (templateNameById.get(r.templateId) ?? null),
     }))
     // Two reads merged into one table need ONE order, and it must not depend on which read produced a
@@ -268,6 +278,7 @@ export async function ApprovalRuleScopes({ rows }: { rows: ApprovalRuleScopeRow[
   const labels = Object.fromEntries(
     (Object.keys(LEVEL_LABEL_KEY) as LeaveLevelKind[]).map((k) => [k, t(LEVEL_LABEL_KEY[k])]),
   ) as Record<LeaveLevelKind, string>;
+  const words = await levelWords();
 
   /** Every non-wildcard dimension of one rule, as `label: value` chips. Empty = matches everyone. */
   const scopeOf = (r: ApprovalRuleScopeRow): string[] => {
@@ -350,7 +361,7 @@ export async function ApprovalRuleScopes({ rows }: { rows: ApprovalRuleScopeRow[
                              loud, because a blank cell reads as "nobody approves this". */
                           <span className="text-xs text-muted-foreground">{tr('chainEmptyFallback')}</span>
                         ) : (
-                          <ChainSteps levels={r.levels} labels={labels} />
+                          <ChainSteps levels={r.levels} chain={r.chain} labels={labels} words={words} />
                         )}
                         {/* WHERE THE CHAIN COMES FROM — the one fact that separates the two kinds of row
                             in this table, reusing tab 5's vocabulary rather than a second copy of it. */}
@@ -438,6 +449,7 @@ export async function LeaveTypeApprovalReadout({
   const labels = Object.fromEntries(
     (Object.keys(LEVEL_LABEL_KEY) as LeaveLevelKind[]).map((k) => [k, t(LEVEL_LABEL_KEY[k])]),
   ) as Record<LeaveLevelKind, string>;
+  const words = await levelWords();
 
   const rows = data.companies.map((c) => {
     // THE one matcher, over a rule set read once. Nothing here ranks, filters or scores a rule.
@@ -495,7 +507,7 @@ export async function LeaveTypeApprovalReadout({
                         : tr('sourceFallback')}
                   </span>
                 </div>
-                <ChainSteps levels={decision.levels} labels={labels} />
+                <ChainSteps levels={decision.levels} chain={decision.resolvedLevels} labels={labels} words={words} />
                 <p className="text-xs text-muted-foreground">
                   {esc?.enabled && esc.escalateAfterDays !== null
                     ? tr('escalationOn', {

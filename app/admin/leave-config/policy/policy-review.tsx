@@ -1,5 +1,6 @@
 /**
- * 9fc1a7ab (Stage 1) — REVIEW & ACTIVATE, the last step of the Leave Policy tab.
+ * 9fc1a7ab (Stage 1) — REVIEW & ACTIVATE, the last section of the Leave Policy tab (69d66f90: the tab is one page; this
+ * is its last section, and each Fix / Edit link scrolls to the section that fixes it).
  *
  * The leave type's whole policy on one page, read from the leave type's own columns (the values every other step of
  * the tab edits and the engine reads — nothing is copied), the checks of core/leave-policy-review.ts with a link to the
@@ -60,6 +61,7 @@ export async function LeavePolicyReview({
   data,
   findings,
   stepHref,
+  stepPlace,
   activateAction,
 }: {
   data: LeavePolicyReviewData;
@@ -67,6 +69,10 @@ export async function LeavePolicyReview({
   /** The address of the place that fixes a finding (a step of this tab, or the Entitlement Table / Employee
    *  Assignment tab) for this leave type. */
   stepHref: (step: LeavePolicyStep) => string;
+  /** 69d66f90 — the place on the Leave Policy page that fixes a finding (null: it is fixed on another tab). The link
+   *  carries it as `data-leave-section`, so the workspace around this section scrolls there, and unfolds it, without
+   *  reloading the page; the address still opens it from anywhere else. */
+  stepPlace?: (step: LeavePolicyStep) => string | null;
   activateAction: (fd: FormData) => Promise<void>;
 }) {
   const t = await getTranslations('admin.leaveConfigTypes.review');
@@ -164,7 +170,7 @@ export async function LeavePolicyReview({
             <section key={sec.title} className="space-y-1.5 rounded-lg border border-border p-3" data-testid={`review-section-${sec.step}`}>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-medium">{sec.title}</h3>
-                <Link href={stepHref(sec.step)} className="text-xs text-primary underline underline-offset-4">
+                <Link href={stepHref(sec.step)} data-leave-section={stepPlace?.(sec.step) ?? undefined} className="text-xs text-primary underline underline-offset-4">
                   {t('edit')}
                 </Link>
               </div>
@@ -203,7 +209,7 @@ export async function LeavePolicyReview({
                     <span className="font-medium">{f.severity === 'blocking' ? t('mustFix') : t('check')}: </span>
                     {t(`checkText.${f.code}`, { count: f.count ?? 0 })}
                   </span>
-                  <Link href={stepHref(f.step)} className="underline underline-offset-4">
+                  <Link href={stepHref(f.step)} data-leave-section={stepPlace?.(f.step) ?? undefined} className="underline underline-offset-4">
                     {t('fix')}
                   </Link>
                 </li>

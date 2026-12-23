@@ -38,7 +38,7 @@ export default function Directory() {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 48, borderRadius: radius, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card }}>
       <Icon name="search" color={palette.muted} size={18} />
       <TextInput accessibilityLabel={t('directorySearch')} placeholder={t('directorySearch')} placeholderTextColor={palette.muted} value={text} onChangeText={setText}
-        autoCorrect={false} autoCapitalize="none" returnKeyType="search" maxLength={100} style={{ flex: 1, color: palette.text, fontSize: 16, minHeight: 46 }} />
+        autoCorrect={false} autoCapitalize="none" returnKeyType="search" maxLength={100} style={{ flex: 1, color: palette.text, fontSize: 16, minHeight: 48 }} />
     </View>
     <LoadState loading={first.loading} hasData={data != null} error={first.error} onRetry={first.reload} />
     {data && <Muted>{t('directoryCount', { n: data.total })}</Muted>}
@@ -74,7 +74,7 @@ export default function Directory() {
 
 function ContactButton({ icon, label, onPress }: { icon: 'mail' | 'phone'; label: string; onPress: () => void }) {
   const { palette } = useTenantDesign();
-  return <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }, pressed && { opacity: 0.6 }]}>
+  return <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }, pressed && { opacity: 0.6 }]}>
     <Icon name={icon} color={palette.accent} size={18} /><Text style={{ color: palette.accent, fontSize: 15 }}>{label}</Text>
   </Pressable>;
 }

@@ -236,3 +236,116 @@ export function SelectedEmployeesPane({
     </aside>
   );
 }
+
+/** One line of the selection summary: the same rows step ③'s `reviewCriteria` lists. */
+export type LiveCountCriterion = { name: string; label: string; values: string };
+
+/**
+ * 30c294cc — THE LIVE COUNT, at the top of the right-hand column and kept on screen while the filters scroll.
+ *
+ * ── IT COUNTS NOTHING ITSELF ───────────────────────────────────────────────────────────────────────────
+ * Every figure is handed in from the ONE dry run the screen already asks for (`previewAction`, the same
+ * rehearsal step ③ and step ④ read): matched = `preview.employees.length` (step ③'s Selected tile), new
+ * entitlement = the employees the service marked `granted`. There is no second count query and no client-side
+ * guess, so step ② cannot promise a number the run does not produce. Nothing is generated from it.
+ *
+ * ── NUMBERS AND SUMMARY ARE ONE ANSWER ────────────────────────────────────────────────────────────────
+ * `figures` and `criteria` come from the same applied request (the form's sequence guard applies both or
+ * neither), so the summary always describes the filters the numbers were computed for. While a newer request
+ * is in flight the last answer stays, dimmed, with the pending sentence beside the title.
+ */
+export function LiveCountPanel({
+  mode,
+  figures,
+  picked,
+  updating,
+  failed,
+  allLeaveTypes,
+  criteria,
+}: {
+  mode: 'criteria' | 'individual';
+  /** The last applied answer for THIS mode, or null when there is none yet. */
+  figures: { matched: number; newEntitlement: number } | null;
+  /** Pick individually: how many employees are picked (the merged selection), known without the server. */
+  picked: number;
+  updating: boolean;
+  failed: boolean;
+  /** The answered request chose no leave type in step ①, which the engine reads as every configured type. */
+  allLeaveTypes: boolean;
+  /** By criteria: the summary rows of the answered request; null in Pick individually or before any answer. */
+  criteria: LiveCountCriterion[] | null;
+}) {
+  const t = useTranslations('admin.leave');
+  const primary = mode === 'individual' ? picked : (figures?.matched ?? null);
+  const other = figures ? figures.matched - figures.newEntitlement : 0;
+  const figure = (value: number | null, testId: string) => (
+    <dd data-testid={testId} className="text-3xl font-semibold leading-none tabular-nums text-foreground">
+      {value ?? '—'}
+    </dd>
+  );
+
+  return (
+    <div
+      role="region"
+      aria-labelledby="generate-live-title"
+      aria-busy={updating}
+      data-testid="generate-live-count"
+      className="min-w-0 space-y-2.5 rounded-lg border border-border bg-card px-3 py-3 shadow-sm"
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span id="generate-live-title" className="text-xs font-semibold text-foreground">
+          {t('generateLiveTitle')}
+        </span>
+        {failed ? (
+          <span className="text-right text-[11px] text-muted-foreground">{t('generateMatchedUnknown')}</span>
+        ) : updating || figures == null ? (
+          <span className="text-right text-[11px] text-muted-foreground">{t('adjustmentsMatchedPending')}</span>
+        ) : null}
+      </div>
+      <dl aria-live="polite" className={cn('grid grid-cols-2 gap-3 transition-opacity', updating && 'opacity-60')}>
+        <div className="flex flex-col-reverse gap-1">
+          <dt className="text-[11px] text-muted-foreground">
+            {mode === 'individual' ? t('generateLivePicked') : t('generateLiveMatched')}
+          </dt>
+          {figure(primary, 'generate-live-primary')}
+        </div>
+        <div className="flex flex-col-reverse gap-1">
+          <dt className="text-[11px] text-muted-foreground">{t('generateLiveNew')}</dt>
+          {figure(failed ? null : (figures?.newEntitlement ?? null), 'generate-live-new')}
+        </div>
+      </dl>
+      {figures && !failed && other > 0 && (
+        <p data-testid="generate-live-other" className="text-[11px] text-muted-foreground">
+          {t('generateLiveOther', { count: other })}
+        </p>
+      )}
+      {figures && !failed && allLeaveTypes && (
+        <p data-testid="generate-live-all-types" className="text-[11px] text-muted-foreground">
+          {t('generateLiveAllTypes')}
+        </p>
+      )}
+      {mode === 'criteria' && criteria && (
+        <div className={cn('space-y-1 border-t border-border pt-2 transition-opacity', updating && 'opacity-60')}>
+          <p data-testid="generate-live-filters" className="text-[11px] font-medium text-foreground">
+            {t('generateLiveFiltersInUse', { count: criteria.length })}
+          </p>
+          {criteria.length > 0 && (
+            <>
+              <span id="generate-live-summary-title" className="block text-[11px] text-muted-foreground">
+                {t('generateLiveSummaryTitle')}
+              </span>
+              <ul aria-labelledby="generate-live-summary-title" data-testid="generate-live-summary" className="space-y-0.5 text-[11px] text-foreground">
+                {criteria.map((c) => (
+                  <li key={c.name} className="break-words">
+                    {t('generateReviewCriterion', { label: c.label, values: c.values })}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+      <p className="text-[10px] text-muted-foreground">{t('generateLiveNote')}</p>
+    </div>
+  );
+}

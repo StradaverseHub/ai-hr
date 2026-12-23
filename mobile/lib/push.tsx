@@ -29,7 +29,7 @@ import {
 import { useSession } from './session';
 import { onShiftReminderRefresh } from './shift-reminder-signal';
 import { isShiftReminder } from './shift-reminders';
-import { Button, Card, ListRow, Muted } from './ui';
+import { Button, Card, ListRow, MIN_TOUCH, Muted } from './ui';
 import { NotificationReadResult } from '../../lib/mobile-api/v2/notifications';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -178,16 +178,17 @@ export function ShiftReminderSetting() {
     : view === 'unavailable' ? 'reminderStateUnavailable' : view === 'on' ? 'reminderStateOn' : null;
   const detail = [note ? t(note) : null, t('reminderExplain')].filter(Boolean).join(' ');
   return <View style={{ borderBottomWidth: 1, borderColor: palette.border, paddingVertical: 8 }}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: MIN_TOUCH }}>
       <Text style={{ color: palette.text, fontSize: 16, flex: 1 }}>{t('reminderToggle')}</Text>
-      <Switch accessibilityLabel={t('reminderToggle')} value={on && !blocked} disabled={prefs == null || busy} onValueChange={change} />
+      {/* Android's native switch measures about 46×27 dp; the minimum sizes its own touch area to 48. */}
+      <Switch accessibilityLabel={t('reminderToggle')} value={on && !blocked} disabled={prefs == null || busy} onValueChange={change} style={{ minWidth: MIN_TOUCH, minHeight: MIN_TOUCH }} />
     </View>
     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
       {state ? <Muted>{t(state)}</Muted> : null}
-      {blocked ? <Pressable accessibilityRole="button" disabled={busy} onPress={view === 'denied' ? openNotificationSettings : allow} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center' }}>
+      {blocked ? <Pressable accessibilityRole="button" disabled={busy} onPress={view === 'denied' ? openNotificationSettings : allow} style={{ minHeight: 48, minWidth: 48, justifyContent: 'center' }}>
         <Text style={{ color: palette.accent, fontWeight: '600' }}>{t('reminderAllowShort')}</Text>
       </Pressable> : null}
-      <Pressable accessibilityRole="button" accessibilityLabel={t('moreInfo')} accessibilityHint={detail} accessibilityState={{ expanded: info }} onPress={() => setInfo(!info)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('moreInfo')} accessibilityHint={detail} accessibilityState={{ expanded: info }} onPress={() => setInfo(!info)} style={{ minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center' }}>
         <Text style={{ color: palette.accent, fontSize: 16 }}>ⓘ</Text>
       </Pressable>
     </View>

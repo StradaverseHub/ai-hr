@@ -593,49 +593,132 @@ export function markUnblockedSql(p: {
   return sql;
 }
 
-/** Move an approved item into the build (status → building + a feedback.build.started event). */
-export function markBuildStarted(p: { id: string; tenantId: string; reporterEmploymentId: string | null }): void {
+/**
+ * A status transition that RAISES when it moves nothing, so the event can only exist beside a real move.
+ *
+ * WHAT WAS BROKEN (18 Dec 2026, item 773bab8f). build-start/build-complete guarded their UPDATE on the
+ * status they expect, then INSERTed the event and COMMITted unconditionally. build-complete was run while
+ * the item was still `approved`: the guard matched no row, two `feedback.build.completed` events were
+ * appended for a completion that never happened, psql exited 0, and the CLI printed "status → done". The
+ * board read `approved` for four days after the release.
+ *
+ * Now the UPDATE and the event live in one DO block. ROW_COUNT must be exactly 1 or the block RAISEs
+ * naming the status the item is actually in and the one the command needs; ON_ERROR_STOP turns that into
+ * a non-zero psql exit and the open transaction is never committed. The RAISE (rather than markBlocked's
+ * outcome line) is deliberate: it needs nothing from stdout, so a caller that ignores psql's output still
+ * cannot record a no-op as a success.
+ */
+function transitionSql(p: {
+  id: string;
+  tenantId: string;
+  reporterEmploymentId: string | null;
+  command: string;
+  /** Status the item must be in, or null where the command has no status precondition (mark-deployed). */
+  from: string | null;
+  to: string;
+  set: string;
+  eventType: string;
+  payload: Record<string, unknown>;
+}): string {
   assertUuid(p.id, 'feedback id');
   assertUuid(p.tenantId, 'tenant id');
-  reporterEmploymentSql(p.reporterEmploymentId);
-  const sql = [
+  const reporter = reporterEmploymentSql(p.reporterEmploymentId);
+  const guard = p.from === null ? '' : ` AND status = ${dq(p.from)}`;
+  const needs = p.from === null ? 'exactly one matching item' : `an item in ${p.from}`;
+  return [
     'BEGIN;',
-    doBlock(['BEGIN', reporterBindingBody(p), 'END'].join('\n')),
-    `UPDATE feedback_request SET status = 'building', updated_at = now() WHERE id = '${p.id}' AND status = 'approved';`,
-    `INSERT INTO domain_event (tenant_id, aggregate_type, aggregate_id, event_type, actor_type, subject_employment_id, payload) VALUES ('${p.tenantId}', 'feedback', '${p.id}', 'feedback.build.started', 'agent', ${reporterEmploymentSql(p.reporterEmploymentId)}, ${dq(JSON.stringify({ via: 'improvement-loop' }))}::jsonb);`,
+    doBlock(
+      [
+        'DECLARE n int; cur text;',
+        'BEGIN',
+        reporterBindingBody(p),
+        `  UPDATE feedback_request SET ${p.set}, updated_at = now() WHERE id = '${p.id}'${guard};`,
+        '  GET DIAGNOSTICS n = ROW_COUNT;',
+        '  IF n <> 1 THEN',
+        `    SELECT status INTO cur FROM feedback_request WHERE id = '${p.id}';`,
+        `    RAISE EXCEPTION 'Feedback % was NOT moved to %: it is %, and ${p.command} needs ${needs}. Nothing was recorded: no status change, no event.', '${p.id}', ${dq(p.to)}, coalesce(cur, 'not on this board') USING ERRCODE = 'P0001';`,
+        '  END IF;',
+        `  INSERT INTO domain_event (tenant_id, aggregate_type, aggregate_id, event_type, actor_type, subject_employment_id, payload) VALUES ('${p.tenantId}', 'feedback', '${p.id}', ${dq(p.eventType)}, 'agent', ${reporter}, ${dq(JSON.stringify(p.payload))}::jsonb);`,
+        'END',
+      ].join('\n'),
+    ),
     'COMMIT;',
   ].join('\n');
-  remote(`psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f -`, sql);
+}
+
+/**
+ * Send a transition script and turn psql's refusal into one readable error.
+ *
+ * execFileSync throws on psql's non-zero exit with "Command failed: ssh …" as its message; the reason is
+ * the `ERROR:` line on stderr. Lift that out so the CLI's catch prints what the operator needs to read.
+ */
+function runTransition(sql: string): void {
+  try {
+    remote(`psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f -`, sql);
+  } catch (e) {
+    const stderr = (e as { stderr?: unknown }).stderr;
+    const reason = typeof stderr === 'string' ? /ERROR:\s+(.*)/.exec(stderr)?.[1] : undefined;
+    if (reason) throw new Error(reason, { cause: e });
+    throw e;
+  }
+}
+
+/** The SQL markBuildStarted sends: approved → building + one feedback.build.started event, or a RAISE. */
+export function markBuildStartedSql(p: { id: string; tenantId: string; reporterEmploymentId: string | null }): string {
+  return transitionSql({
+    ...p,
+    command: 'build-start',
+    from: 'approved',
+    to: 'building',
+    set: `status = 'building'`,
+    eventType: 'feedback.build.started',
+    payload: { via: 'improvement-loop' },
+  });
+}
+
+/** Move an approved item into the build (status → building + a feedback.build.started event). */
+export function markBuildStarted(p: { id: string; tenantId: string; reporterEmploymentId: string | null }): void {
+  runTransition(markBuildStartedSql(p));
+}
+
+/** The SQL markBuildCompleted sends: building → done + build_ref + one feedback.build.completed event, or a RAISE. */
+export function markBuildCompletedSql(p: { id: string; tenantId: string; reporterEmploymentId: string | null; buildRef: string }): string {
+  return transitionSql({
+    ...p,
+    command: 'build-complete',
+    from: 'building',
+    to: 'done',
+    set: `status = 'done', build_ref = ${dq(p.buildRef)}`,
+    eventType: 'feedback.build.completed',
+    payload: { buildRef: p.buildRef, via: 'improvement-loop' },
+  });
 }
 
 /** Mark a green build done (status → done + build_ref + a feedback.build.completed event). buildRef = the branch/PR. */
 export function markBuildCompleted(p: { id: string; tenantId: string; reporterEmploymentId: string | null; buildRef: string }): void {
-  assertUuid(p.id, 'feedback id');
-  assertUuid(p.tenantId, 'tenant id');
-  reporterEmploymentSql(p.reporterEmploymentId);
-  const sql = [
-    'BEGIN;',
-    doBlock(['BEGIN', reporterBindingBody(p), 'END'].join('\n')),
-    `UPDATE feedback_request SET status = 'done', build_ref = ${dq(p.buildRef)}, updated_at = now() WHERE id = '${p.id}' AND status = 'building';`,
-    `INSERT INTO domain_event (tenant_id, aggregate_type, aggregate_id, event_type, actor_type, subject_employment_id, payload) VALUES ('${p.tenantId}', 'feedback', '${p.id}', 'feedback.build.completed', 'agent', ${reporterEmploymentSql(p.reporterEmploymentId)}, ${dq(JSON.stringify({ buildRef: p.buildRef, via: 'improvement-loop' }))}::jsonb);`,
-    'COMMIT;',
-  ].join('\n');
-  remote(`psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f -`, sql);
+  runTransition(markBuildCompletedSql(p));
+}
+
+/**
+ * The SQL markDeployed sends. It has never had a status precondition (release.ts closes items from
+ * whatever stage they reached) and still has none: the reporter binding already refuses a missing row,
+ * and the ROW_COUNT check makes "no event without exactly one moved row" hold here as well.
+ */
+export function markDeployedSql(p: { id: string; tenantId: string; reporterEmploymentId: string | null; buildRef: string }): string {
+  return transitionSql({
+    ...p,
+    command: 'mark-deployed',
+    from: null,
+    to: 'deployed',
+    set: `status = 'deployed', release = NULL, build_ref = ${dq(p.buildRef)}, decided_at = now()`,
+    eventType: 'feedback.deployed',
+    payload: { buildRef: p.buildRef },
+  });
 }
 
 /** Close a released item (status → deployed + a feedback.deployed event). buildRef is the PR/commit link. */
 export function markDeployed(p: { id: string; tenantId: string; reporterEmploymentId: string | null; buildRef: string }): void {
-  assertUuid(p.id, 'feedback id');
-  assertUuid(p.tenantId, 'tenant id');
-  reporterEmploymentSql(p.reporterEmploymentId);
-  const sql = [
-    'BEGIN;',
-    doBlock(['BEGIN', reporterBindingBody(p), 'END'].join('\n')),
-    `UPDATE feedback_request SET status = 'deployed', release = NULL, build_ref = ${dq(p.buildRef)}, decided_at = now(), updated_at = now() WHERE id = '${p.id}';`,
-    `INSERT INTO domain_event (tenant_id, aggregate_type, aggregate_id, event_type, actor_type, subject_employment_id, payload) VALUES ('${p.tenantId}', 'feedback', '${p.id}', 'feedback.deployed', 'agent', ${reporterEmploymentSql(p.reporterEmploymentId)}, ${dq(JSON.stringify({ buildRef: p.buildRef }))}::jsonb);`,
-    'COMMIT;',
-  ].join('\n');
-  remote(`psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f -`, sql);
+  runTransition(markDeployedSql(p));
 }
 
 /** Minimal POSIX single-quote for embedding a SQL string in the remote `psql -tAc '<sql>'`. */

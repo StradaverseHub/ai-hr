@@ -172,7 +172,7 @@ export function CompanySetup({failed=false,incoming=null}:{failed?:boolean;incom
     else router.back();
   }
   return <SafeAreaView style={styles.fill}><ScrollView contentContainerStyle={styles.wrap}>
-    <Text style={styles.brand}>AI HR</Text><Text style={styles.title}>{profile?c.review:c.title}</Text>
+    <Text style={styles.brand}>AIHR</Text><Text style={styles.title}>{profile?c.review:c.title}</Text>
     <Text style={styles.body}>{profile?c.switch:c.body}</Text>
     {profile?<View style={styles.card}><Text style={styles.company}>{profile.name}</Text><Text style={styles.hosting}>{profile.hosting==='cloud'?c.cloud:c.private}</Text><Text style={styles.label}>{c.server}</Text><Text selectable style={styles.address}>{profile.apiOrigin}</Text>{profile.organization&&<><Text style={styles.label}>{c.organization}</Text><Text selectable style={styles.address}>{profile.organization}</Text></>}<Text style={styles.body}>{c.vpn}</Text></View>:
       catalogue.map((item,index)=>{let p;try{p=verifyCompanyProfile(JSON.stringify(item),trust);}catch{return null;}return <Button key={p.id} title={p.name+' · '+new URL(p.apiOrigin).hostname} onPress={()=>setCandidate(JSON.stringify(catalogue[index]))} disabled={busy} kind="quiet"/>;})}
@@ -192,32 +192,32 @@ const privacyCopy: Record<AppLocaleCode, {
   en: {
     title: 'Privacy policy', unavailable: 'Could not open the privacy policy.',
     accountTitle: 'Request account or data deletion',
-    accountBody: 'Contact your workplace HR team to request deletion of your AI HR account or personal data.',
+    accountBody: 'Contact your workplace HR team to request deletion of your AIHR account or personal data.',
   },
   ms: {
     title: 'Dasar privasi', unavailable: 'Dasar privasi tidak dapat dibuka.',
     accountTitle: 'Minta pemadaman akaun atau data',
-    accountBody: 'Hubungi pasukan HR di tempat kerja anda untuk meminta pemadaman akaun AI HR atau data peribadi anda.',
+    accountBody: 'Hubungi pasukan HR di tempat kerja anda untuk meminta pemadaman akaun AIHR atau data peribadi anda.',
   },
   zh: {
     title: '隐私政策', unavailable: '无法打开隐私政策。',
     accountTitle: '申请删除账户或数据',
-    accountBody: '请联系您所在单位的人力资源团队，申请删除您的 AI HR 账户或个人数据。',
+    accountBody: '请联系您所在单位的人力资源团队，申请删除您的 AIHR 账户或个人数据。',
   },
   ta: {
     title: 'தனியுரிமைக் கொள்கை', unavailable: 'தனியுரிமைக் கொள்கையைத் திறக்க முடியவில்லை.',
     accountTitle: 'கணக்கு அல்லது தரவை நீக்கக் கோருதல்',
-    accountBody: 'உங்கள் AI HR கணக்கு அல்லது தனிப்பட்ட தரவை நீக்கக் கோர, உங்கள் பணியிட மனிதவளக் குழுவைத் தொடர்புகொள்ளவும்.',
+    accountBody: 'உங்கள் AIHR கணக்கு அல்லது தனிப்பட்ட தரவை நீக்கக் கோர, உங்கள் பணியிட மனிதவளக் குழுவைத் தொடர்புகொள்ளவும்.',
   },
   th: {
     title: 'นโยบายความเป็นส่วนตัว', unavailable: 'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้',
     accountTitle: 'ขอลบบัญชีหรือข้อมูล',
-    accountBody: 'ติดต่อฝ่ายทรัพยากรบุคคลของที่ทำงานเพื่อขอลบบัญชี AI HR หรือข้อมูลส่วนบุคคลของคุณ',
+    accountBody: 'ติดต่อฝ่ายทรัพยากรบุคคลของที่ทำงานเพื่อขอลบบัญชี AIHR หรือข้อมูลส่วนบุคคลของคุณ',
   },
   vi: {
     title: 'Chính sách quyền riêng tư', unavailable: 'Không thể mở chính sách quyền riêng tư.',
     accountTitle: 'Yêu cầu xóa tài khoản hoặc dữ liệu',
-    accountBody: 'Liên hệ bộ phận nhân sự tại nơi làm việc để yêu cầu xóa tài khoản AI HR hoặc dữ liệu cá nhân của bạn.',
+    accountBody: 'Liên hệ bộ phận nhân sự tại nơi làm việc để yêu cầu xóa tài khoản AIHR hoặc dữ liệu cá nhân của bạn.',
   },
 };
 

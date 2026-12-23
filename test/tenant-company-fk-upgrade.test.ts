@@ -516,6 +516,34 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13660,version:'7',when:1795495010260,tag:'10260_leave_cc_names_helper',breakpoints:true},
  // 20 Dec 2026 (AI-native P1-6, 10270) — ai_team_setting and ai_team_member: an AI Centre team's autonomy choice and its people. Additive.
  {idx:13670,version:'7',when:1795495010270,tag:'10270_ai_team_settings',breakpoints:true},
+ // 21 Dec 2026 (AI-native P1-7, 10280) — the team efficiency page: the Workforce insights permission, ai_team_standard_time and app.ai_team_efficiency. Additive.
+ {idx:13680,version:'7',when:1795495010280,tag:'10280_ai_team_efficiency',breakpoints:true},
+ // 21 Dec 2026 (board b19e17cd stage 1, 10300) — leave_request.half_day_edge (nullable, 'first'/'last') and its two CHECKs: a half day on the first or last date of a multi-day full-day leave. Additive.
+ {idx:13700,version:'7',when:1795495010300,tag:'10300_leave_half_day_edge',breakpoints:true},
+ // 21 Dec 2026 (board 29246f3d stage 2, 10310) — toil_policy.expiry_basis: a new enum type and a NOT NULL DEFAULT 'approval_date' column on an existing company-keyed table. No company/tenant key, no backfill.
+ {idx:13710,version:'7',when:1795495010310,tag:'10310_toil_expiry_basis',breakpoints:true},
+ // 21 Dec 2026 (board 66b9acc6 stage 2, 10320) — a Holiday Group's current calendar written in as its ticks, year by year (data only, re-queue trigger held). No table, column or company/tenant key.
+ {idx:13720,version:'7',when:1795495010320,tag:'10320_holiday_group_year_ticks',breakpoints:true},
+ // 21 Dec 2026 (7ee0135e Stage 2, 10330) — benefit_period_snapshot: the entitlement tables a Job Grade period had as it ended. Additive.
+ {idx:13730,version:'7',when:1795495010330,tag:'10330_benefit_period_snapshot',breakpoints:true},
+ // 21 Dec 2026 (board 3eb2a3f8, 10340, PROVISIONAL) — sequential approval by approver source: resolve_v4, v3_outstanding and v3_completed bodies only. No table, column or company/tenant key.
+ {idx:13740,version:'7',when:1795495010340,tag:'10340_attendance_sequential_sources',breakpoints:true},
+ // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
+ {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
+ // 21 Dec 2026 (board a32e894e Stages 2-3, 10370, allocated by the release coordinator 22 Dec 2026) — entitlement_template gains its own carry forward (seven nullable columns, CHECKs NOT VALID then validated, seeded set-based from each leave type's current setting); leave_type gains the carry switch and the unpaid-leave pay item (four nullable columns, all NULL; FK to pay_component ON DELETE SET NULL). No table, grant or policy change.
+ {idx:13770,version:'7',when:1795495010370,tag:'10370_entitlement_table_carry_and_unpaid_pay_item',breakpoints:true},
+ // 22 Dec 2026 (board 0bf0b3f9 follow-up, 10380, PROVISIONAL; after 10360 and a32e894e's 10370) — the other admin-only and person/employment rules (TP3, TP1, family, contacts, photo, overtime members, result history, PII keys) and the WITH CHECK of person_rls / employee_statutory_my_rls follow the HR administrator's companies.
+ {idx:13780,version:'7',when:1795495010380,tag:'10380_admin_scope_followup',breakpoints:true},
+ // 22 Dec 2026 (board 0bf0b3f9, owner "Narrow them (b)", 10390, PROVISIONAL; after 10380) — domain_event_read: a company-scoped HR administrator no longer reads events about other companies' employees; the 8040 Audit Trail anchors re-pinned; app.catalogue_codes_in_history for the termination-reason / movement-type delete checks.
+ {idx:13790,version:'7',when:1795495010390,tag:'10390_domain_event_admin_scope',breakpoints:true},
+ // 22 Dec 2026 (10400, PROVISIONAL) — a fully reverted payroll history import returns the employee to their AIHR run: owner-only app.payroll_history_native_return, one revision trigger, two history filter bodies. No company/tenant key.
+ {idx:13800,version:'7',when:1795495010400,tag:'10400_payroll_history_revert_returns_to_run',breakpoints:true},
+ // 22 Dec 2026 (board b19e17cd revision 2, 10410, PROVISIONAL) — leave_request_half_day_edge_check also admits 'both' (dropped and re-added in one statement, then validated). No table, column, data or company/tenant key.
+ {idx:13810,version:'7',when:1795495010410,tag:'10410_leave_half_day_both_edges',breakpoints:true},
+ // 22 Dec 2026 (named leave approvers outside the reporting line, 10420) — app.leave_decision_window (owner only), its functions and readers, nine lookup indexes, and two restated functions (the 5144 window hook, 7290's history events). No company/tenant key, no data.
+ {idx:13820,version:'7',when:1795495010420,tag:'10420_leave_approver_turn_access',breakpoints:true},
+ // 22 Dec 2026 (a stand-in's final leave decision and cancellations, 10430) — four functions (one granted to the application) and two restated 10420 readers. No policy, table, index, data or company/tenant key.
+ {idx:13830,version:'7',when:1795495010430,tag:'10430_leave_stand_in_final_decision',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1698,6 +1726,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_history_ineffective_history_changed()',app:false},
    {fn:'app.payroll_history_ineffective_verify(uuid)',app:false},
    {fn:'app.payroll_history_ineffective_rebuild(uuid)',app:false},
+   // 10400: a full revert returns the employee to their AIHR run. The planner asks which run; the rule and its trigger are owner only.
+   {fn:'app.payroll_history_native_return_run(uuid,uuid)',app:false},
+   {fn:'app.payroll_history_native_return_record()',app:false},
+   {fn:'app.payroll_history_native_returns(uuid[])',app:true},
    // 7500 (payroll read F): the summary state and served check are evaluated through the security-invoker effective-run view; projection, maintenance, verify and the view swap are owner only.
    {fn:'app.payroll_batch_summary_state()',app:true},
    {fn:'app.payroll_batch_summary_served(uuid,jsonb)',app:true},
@@ -2137,6 +2169,33 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.support_ticket_answerers(uuid,uuid)',app:false},
    {fn:'app.support_ticket_answerer_ids(uuid)',app:true},
    {fn:'app.support_ticket_desk_recipients(uuid)',app:true},
+   // 10280 (AI-native P1-7): the team efficiency counts, for a Workforce insights holder.
+   {fn:'app.ai_team_efficiency(text,timestamp with time zone,timestamp with time zone)',app:true},
+   // 10420 (named leave approvers outside the reporting line): the application reads what waits for the caller and opens and
+   // closes one decision window; who the caller is to a step, the two target lists and the window's own read stay owner only.
+   {fn:'app.leave_turn_caller()',app:false},
+   {fn:'app.leave_step_waits_for(text,uuid,jsonb,uuid[],jsonb[],text[])',app:false},
+   {fn:'app.leave_request_outside_targets(uuid)',app:false},
+   {fn:'app.leave_cancellation_outside_targets(uuid)',app:false},
+   {fn:'app.leave_waiting_outside(text)',app:true},
+   {fn:'app.leave_requests_waiting_outside(uuid,integer)',app:true},
+   {fn:'app.leave_cancellations_waiting_outside(uuid,integer)',app:true},
+   {fn:'app.leave_decision_window_employment()',app:false},
+   {fn:'app.open_leave_decision(text,uuid)',app:true},
+   {fn:'app.close_leave_decision()',app:true},
+   // 10430 (a stand-in's final leave decision): the application opens a stand-in's window; the rule, what waits for a
+   // stand-in and the two cancellation readers' shared source stay owner only.
+   {fn:'app.leave_stand_in_targets(text,uuid)',app:false},
+   {fn:'app.leave_request_turn_targets(uuid)',app:false},
+   {fn:'app.leave_cancellation_turn_targets(uuid)',app:false},
+   {fn:'app.open_leave_stand_in_decision(text,uuid)',app:true},
+   // 10360 (board 0bf0b3f9 D3): the persons of the tenant that have an employment, read once per statement by person_rls and
+   // employee_statutory_my_rls for a company-scoped HR administrator; evaluated under every role reading either table.
+   {fn:'app.employed_person_ids()',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
+   {fn:'app.actor_display_names(uuid[])',app:true},
+   // 10390 (board 0bf0b3f9, "Narrow them (b)"): the codes the tenant's history uses, for the termination reason and movement
+   // type delete checks, which a company-scoped HR administrator's own domain_event read no longer covers.
+   {fn:'app.catalogue_codes_in_history(text)',app:true},
    // 9110 (189d139a): budget sharing within a Business Unit — the exemption's save and attachments, a review's transfers,
    // and the transfer commands (lock, raise, decide, reverse); the pair check, row read and Exemptions section stay owner-only.
    {fn:'app.reward_budget_sharing_section(uuid,uuid)',app:false},
@@ -2535,7 +2594,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    const out:string[]=[];
    for(const expression of [
     `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and (((select app.is_admin()) or (id=any((select app.visible_person_ids())::uuid[]))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and (app.can_admin_payroll_for(e.company_id) or app.can_admin_perfcomp_for(e.company_id))))))`,
-    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((select app.is_admin()) or (id in(select unnest((select app.access_visible_person_ids())))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and e.company_id=any((select app.employment_partner_companies())::uuid[])))))`]){
+    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((select app.is_admin()) or (id in(select unnest((select app.access_visible_person_ids())))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and e.company_id=any((select app.employment_partner_companies())::uuid[])))))`,
+    // 10360 (board 0bf0b3f9 D3): the administrator arm scoped to the group administrator, or a company-scoped administrator
+    // for persons with no employment (the rest of their people pass the visible-person set).
+    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((((select app.is_group_admin()) or ((select app.is_admin()) and not (id in (select unnest((select app.employed_person_ids())))))) or (id=any((select app.visible_person_ids())::uuid[]))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and (app.can_admin_payroll_for(e.company_id) or app.can_admin_perfcomp_for(e.company_id))))))`]){
     await tx.unsafe('create policy performance_expected_person on public.person for select to ai_hr_app using ('+expression+')');
     const [row]=await tx<{qual:string}[]>`select qual from pg_policies where schemaname='public' and tablename='person' and policyname='performance_expected_person'`;
     out.push(row.qual);await tx.unsafe('drop policy performance_expected_person on public.person');
@@ -2545,9 +2607,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const isPersonPolicy=(row:(typeof beforePerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='person'&&row.policyname==='person_rls';
   const beforePerson=beforePerformancePrivileges.policies.find(isPersonPolicy),afterPerson=afterPerformancePrivileges.policies.find(isPersonPolicy);
   expect(beforePerson?.qual).toBe(expectedPersonQuals[0]);
-  // 7245 restored the 0676 text after 7240's restatement (expectedPersonQuals[1]).
-  expect(afterPerson?.qual).toBe(expectedPersonQuals[0]);
-  expect({...afterPerson,qual:expectedPersonQuals[0]}).toEqual(beforePerson);
+  // 7245 restored the 0676 text after 7240's restatement (expectedPersonQuals[1]); 10360 then scoped its administrator
+  // arm (expectedPersonQuals[2]). Nothing else of the policy changed.
+  expect(afterPerson?.qual).toBe(expectedPersonQuals[2]);
+  // 10380 then scoped its WITH CHECK the same way (asserted with the other 10380 rules below).
+  expect(afterPerson?.with_check).toContain('app.is_group_admin()');
+  expect({...afterPerson,qual:expectedPersonQuals[0],with_check:beforePerson?.with_check}).toEqual(beforePerson);
   // 7280 replaced only the per-row delegation term of five leave read policies with the once-per-statement set.
   const delegatedLeavePolicies=['leave_request_rls','leave_approval_step_rls','leave_request_date_rls','replacement_leave_request_rls','replacement_leave_request_date_rls'];
   const isDelegatedLeavePolicy=(row:(typeof beforePerformancePrivileges.policies)[number])=>row.schemaname==='public'&&delegatedLeavePolicies.includes(String(row.policyname));
@@ -3477,6 +3542,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   //6601/6650 replace function bodies while retaining ACLs;6630–6642 add no tables or policies;6641 adds only a job-kind row.
   const approvedRelations:Record<string,{rls:boolean;force:boolean;acl:string}>={
    'app.payroll_history_native_capture':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 10400: the runs reverts returned employees to. Owner only, as the capture it completes.
+   'app.payroll_history_native_return':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'payroll_history_native_payslip':{rls:false,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
    'payroll_history_native_payslip_write':{rls:false,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
    'app.reward_review_plan_company_outbox':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
@@ -3631,6 +3698,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10270 (AI-native P1-6): a team's autonomy choice (never deleted) and its people (added and removed).
    'ai_team_setting':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
    'ai_team_member':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   // 10330 (7ee0135e Stage 2): write-once period tables; administrators read and insert, only replaced_at changes, never deleted.
+   'benefit_period_snapshot':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10280 (AI-native P1-7): a team's standard minutes per kind of work, set by a Workforce insights holder.
+   'ai_team_standard_time':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   // 10420: one row per deciding transaction of an approver outside the reporting line; reached only through its two functions.
+   'app.leave_decision_window':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3653,6 +3726,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const approvedColumns=[
    // 8300 (02e2e6f6): Unlock stamps a change consumed; no other column of the log is ever updated.
    ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),
+   // 10330 (7ee0135e Stage 2): a recorded period is only ever stamped replaced.
+   {rel:'benefit_period_snapshot',col:'replaced_at',acl:'{ai_hr_app=w/OWNER}'},
    // 8990 (d2736b4c part 2): a rule version is only ever stamped superseded.
    ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
    ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
@@ -3730,6 +3805,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {rel:'payslip',name:'payroll_history_retained_insert_custody',kind:5,fn:'app.payroll_history_retained_insert_custody()'},
   ].map(row=>({...row,enabled:'O',condition:null,args:0})).sort((a,b)=>a.rel===b.rel?(a.name<b.name?-1:1):a.rel<b.rel?-1:1);
   expect(await storage.client`select t.tgrelid::regclass::text as rel,t.tgname::text as name,t.tgtype::integer as kind,t.tgfoid::regprocedure::text as fn,t.tgenabled::text as enabled,pg_get_expr(t.tgqual,t.tgrelid) as condition,t.tgnargs::integer as args from pg_trigger t where t.tgname=any(${historyTriggers.map(trigger=>trigger.name)}::text[]) order by t.tgrelid::regclass::text,t.tgname`).toEqual(historyTriggers);
+  // 10400: the one revision trigger with a WHEN clause, which pg_get_expr cannot print; its owner-only table has no policy.
+  expect(await storage.client`select t.tgtype::integer as kind,t.tgenabled::text as enabled,pg_get_triggerdef(t.oid) as definition from pg_trigger t where t.tgname='payroll_history_native_return'`)
+   .toEqual([{kind:5,enabled:'O',definition:"CREATE TRIGGER payroll_history_native_return AFTER INSERT ON public.payroll_history_import_revision FOR EACH ROW WHEN (((new.kind = 'revert'::text) AND (new.snapshot_id IS NOT NULL))) EXECUTE FUNCTION app.payroll_history_native_return_record()"}]);
+  expect(await storage.client`select policyname from pg_policies where schemaname='app' and tablename='payroll_history_native_return'`).toEqual([]);
+  expect(await storage.client`select con.conname::text as name,con.contype::text as kind,con.confrelid::regclass::text as target,con.confdeltype::text as "delete",con.convalidated as validated from pg_constraint con where con.conrelid='app.payroll_history_native_return'::regclass and con.contype in('p','f') order by con.conname`).toEqual([
+   {name:'payroll_history_native_return_pkey',kind:'p',target:'-',delete:' ',validated:true},
+   {name:'payroll_history_native_return_revision_id_fkey',kind:'f',target:'payroll_history_import_revision',delete:'c',validated:true},
+   {name:'payroll_history_native_return_tenant_id_fkey',kind:'f',target:'tenant',delete:'c',validated:true}]);
   // A normal AFTER trigger is insufficient: the accepted revision is written after the payslip
   // in the same worker step, so custody must be a real, initially deferred constraint trigger.
   expect(await storage.client`select t.tgconstraint<>0 as "constraint",t.tgisinternal as internal,t.tgdeferrable as deferrable,t.tginitdeferred as deferred from pg_trigger t where t.tgrelid='public.payslip'::regclass and t.tgname='payroll_history_retained_insert_custody'`)
@@ -4027,6 +4110,15 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"ai_team_member",name:"ai_team_member_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND cardinality((SELECT app.payroll_admin_company_ids())) > 0",check:null},
    {table:"ai_team_member",name:"ai_team_member_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.is_group_admin()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND added_by_user_id = (SELECT app.current_user_id())"},
    {table:"ai_team_member",name:"ai_team_member_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.is_group_admin()) AND (SELECT app.principal_snapshot_current()) IS TRUE",check:null},
+   // 10330 (7ee0135e Stage 2): the entitlement tables a Job Grade period had as it ended. Administrators, for the employments they see.
+   {table:"benefit_period_snapshot",name:"benefit_period_snapshot_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
+   {table:"benefit_period_snapshot",name:"benefit_period_snapshot_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())"},
+   {table:"benefit_period_snapshot",name:"benefit_period_snapshot_replace",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND replaced_at IS NOT NULL"},
+   // 10280 (AI-native P1-7): a team's standard times. A Workforce insights holder reads and writes them, as themselves.
+   {table:"ai_team_standard_time",name:"ai_team_standard_time_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE",check:null},
+   {table:"ai_team_standard_time",name:"ai_team_standard_time_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE AND (SELECT app.principal_snapshot_current()) IS TRUE AND changed_by_user_id = (SELECT app.current_user_id())"},
+   {table:"ai_team_standard_time",name:"ai_team_standard_time_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE AND (SELECT app.principal_snapshot_current()) IS TRUE",check:"tenant_id = (SELECT app.current_tenant_id()) AND changed_by_user_id = (SELECT app.current_user_id())"},
+   {table:"ai_team_standard_time",name:"ai_team_standard_time_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE AND (SELECT app.principal_snapshot_current()) IS TRUE",check:null},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));
@@ -4455,6 +4547,52 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(afterPerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:epochOwnerQual,with_check:epochOwnerQual}]);
   expect(beforePerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}]);
   const restoreEpochOwner=(row:PolicyRow):PolicyRow=>isEpochOwner(row)?{...row,qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}:row;
+  // 10360 (board 0bf0b3f9 D3) scoped employee_statutory_my_rls USING's administrator arm to the administrator's companies
+  // (and employment-less persons); WITH CHECK and every other column are unchanged. Checked here, then compared as it was.
+  const isStatutoryMy=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='employee_statutory_my'&&row.policyname==='employee_statutory_my_rls';
+  const beforeStatutoryMy=beforePerformancePrivileges.policies.find(isStatutoryMy)!,afterStatutoryMy=afterPerformancePrivileges.policies.find(isStatutoryMy)!;
+  expect(beforeStatutoryMy.qual).toContain('(app.is_admin() OR app.is_self_person(person_id)');
+  for(const part of ['( SELECT app.is_group_admin() AS is_group_admin)','( SELECT app.admin_company_ids() AS admin_company_ids)','( SELECT app.employed_person_ids() AS employed_person_ids)','app.is_self_person(person_id)','app.can_admin_payroll_for(e.company_id)'])
+   expect(afterStatutoryMy.qual).toContain(part);
+  expect(afterStatutoryMy.qual).not.toContain('(app.is_admin() OR');
+  // 10380 then scoped its WITH CHECK (asserted with the other 10380 rules below).
+  expect({...afterStatutoryMy,qual:beforeStatutoryMy.qual,with_check:beforeStatutoryMy.with_check}).toEqual(beforeStatutoryMy);
+  const restoreStatutoryMy=(row:PolicyRow):PolicyRow=>isStatutoryMy(row)?{...row,qual:beforeStatutoryMy.qual}:row;
+  // 10380 (board 0bf0b3f9 follow-up) scoped the administrator arm of eight rules (USING and, where they have one, WITH
+  // CHECK) and the WITH CHECK of person_rls and employee_statutory_my_rls: each now names the group administrator and no
+  // bare app.is_admin() arm. Names, roles, commands and every other column are unchanged. Checked here, then compared as
+  // they were (the exact texts are pinned by test/admin-scope-followup-10380.test.ts).
+  const scoped10380:Record<string,{policy:string;using:boolean;check:boolean}>={
+   employee_tp3:{policy:'employee_tp3_rls',using:true,check:true},tp1_relief:{policy:'tp1_relief_rls',using:true,check:true},
+   employee_dependent:{policy:'employee_dependent_rls',using:true,check:true},person_emergency_contact:{policy:'person_emergency_contact_rls',using:true,check:true},
+   person_photo:{policy:'person_photo_rls',using:true,check:true},overtime_pattern_assignment_employment:{policy:'overtime_assignment_employment_read',using:true,check:false},
+   payroll_employee_result_history:{policy:'payroll_employee_result_history_rls',using:true,check:true},pii_key:{policy:'pii_key_rls',using:true,check:true},
+   person:{policy:'person_rls',using:false,check:true},employee_statutory_my:{policy:'employee_statutory_my_rls',using:false,check:true},
+  };
+  const isScoped10380=(row:PolicyRow)=>row.schemaname==='public'&&Object.hasOwn(scoped10380,String(row.tablename))&&scoped10380[String(row.tablename)].policy===row.policyname;
+  const before10380=new Map(beforePerformancePrivileges.policies.filter(isScoped10380).map(row=>[String(row.tablename),row]));
+  expect([...before10380.keys()].sort()).toEqual(Object.keys(scoped10380).sort());
+  for(const row of afterPerformancePrivileges.policies.filter(isScoped10380)){
+   const spec=scoped10380[String(row.tablename)],before=before10380.get(String(row.tablename))!;
+   for(const [changed,text] of [[spec.using,row.qual],[spec.check,row.with_check]] as const){
+    if(!changed)continue;
+    expect(String(text),String(row.policyname)).toContain('app.is_group_admin()');
+    expect(String(text).replace(/\s+/g,' '),String(row.policyname)).not.toMatch(/(?:\(|OR )\s*(?:\( SELECT )?app\.is_admin\(\)(?: AS is_admin\))?\s*(?:OR|\))/);
+   }
+   expect({...row,qual:before.qual,with_check:before.with_check},String(row.policyname)).toEqual(before);
+  }
+  const restore10380=(row:PolicyRow):PolicyRow=>{if(!isScoped10380(row))return row;const before=before10380.get(String(row.tablename))!;return {...row,qual:before.qual,with_check:before.with_check};};
+  // 10390 (board 0bf0b3f9, "Narrow them (b)") replaced domain_event_read's bare administrator arm with the group
+  // administrator, or any HR administrator for an event with no subject employment; the rest is unchanged (the exact text
+  // is pinned by test/domain-event-admin-scope-10390.test.ts).
+  const isDomainEventRead=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='domain_event'&&row.policyname==='domain_event_read';
+  const beforeDomainEventRead=beforePerformancePrivileges.policies.find(isDomainEventRead)!,afterDomainEventRead=afterPerformancePrivileges.policies.find(isDomainEventRead)!;
+  expect(String(beforeDomainEventRead.qual)).toContain('(app.is_admin() OR');
+  expect(String(afterDomainEventRead.qual)).toContain('( SELECT app.is_group_admin() AS is_group_admin)');
+  expect(String(afterDomainEventRead.qual)).toContain('(subject_employment_id IS NULL)');
+  expect(String(afterDomainEventRead.qual)).not.toContain('(app.is_admin() OR');
+  expect({...afterDomainEventRead,qual:beforeDomainEventRead.qual}).toEqual(beforeDomainEventRead);
+  const restore10390=(row:PolicyRow):PolicyRow=>isDomainEventRead(row)?{...row,qual:beforeDomainEventRead.qual}:row;
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
@@ -4465,7 +4603,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
-     .map(restoreEpochOwner),
+     .map(restoreEpochOwner).map(restoreStatutoryMy).map(restore10380).map(restore10390),
   };
   // 10010 drops 2126's two row-trigger epoch functions (replaced by statement-trigger functions, listed as added).
   const droppedBy10010=['app.company_org_identity_changed()','app.company_org_source_changed()'];

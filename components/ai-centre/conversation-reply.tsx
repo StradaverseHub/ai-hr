@@ -33,7 +33,7 @@ function privacyNoticeOf(turn: ReplyTurn): (typeof PRIVACY_NOTICES)[number] | nu
 /** What the reply shows of a turn: the turn itself, or (AI-native S5) the sealed card of a streamed turn, which carries
  * the same fields and no trace. */
 type ReplyTurn = Pick<ConversationTurn, 'turnId' | 'reply' | 'proposals' | 'suggestion' | 'reads' | 'sensitive' | 'refused' | 'crisis' | 'caseRoute'>
-  & { privacyNotice?: unknown; trace?: unknown; changes?: readonly ChatChangeCard[] };
+  & { privacyNotice?: unknown; askPage?: unknown; trace?: unknown; changes?: readonly ChatChangeCard[] };
 
 /** AI-native S3b: each checkpoint card's Confirm label, its outcome and refusal sentences, and the line a card that only its
  * page can take shows (aiCentre.conversation.change). */
@@ -80,6 +80,9 @@ export async function ConversationReply({ turn, links = new Map(), applicants = 
   const routed = turn.sensitive || turn.crisis;
   // S6b: a turn that sent no names to the AI says so under the reply, in the person's language and set apart from it.
   const privacyNotice = privacyNoticeOf(turn);
+  // AI-native P2-7: Ask on every page is switched on for this company but not yet approved, so this answer came from the
+  // usual tools. A messages key only (aiCentre.conversation.askPage), shown under the reply like the privacy notice.
+  const askPageUnavailable = turn.askPage === 'unavailable';
   const gated = turn.sensitive || turn.refused || turn.crisis;
   const tf = await getTranslations('aiCentre.feedback');
   const feedbackCopy = { label: tf('label'), helpful: tf('helpful'), notHelpful: tf('notHelpful'), reasonsLabel: tf('reasonsLabel'), cancel: tf('cancel'),
@@ -160,6 +163,9 @@ export async function ConversationReply({ turn, links = new Map(), applicants = 
           <ShieldCheck aria-hidden className="mt-0.5 size-3.5 flex-none" />
           <span>{t(`privacy.${privacyNotice}`)}</span>
         </p>
+      )}
+      {askPageUnavailable && (
+        <p role="note" data-teras-ask-page-notice="unavailable" className="text-xs text-muted-foreground">{t('askPage.unavailable')}</p>
       )}
       {turn.proposals.map(proposal => {
         if (importCards.has(proposal.body.id)) return <div key={proposal.body.id}>{importCards.get(proposal.body.id)}</div>;

@@ -67,6 +67,10 @@
 **/*.p12
 **/*.mobileprovision
 **/credentials.json
+# Firebase and Google service files reach a store build as EAS file variables, never from the folder.
+/mobile/**/google-services.json
+/mobile/**/GoogleService-Info.plist
+/mobile/**/*service-account*.json
 /mobile/builds
 **/*.tsbuildinfo
 **/.DS_Store

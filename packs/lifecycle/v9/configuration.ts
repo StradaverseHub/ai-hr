@@ -3,6 +3,7 @@ import {sql} from 'drizzle-orm';
 import type {Routing} from '../../../lib/onboarding-model';
 import type {SessionContext} from '../../../db/client';
 import {withLifecycleTenant} from '../../../core/module-gate';
+import {actorDisplayNamesTx} from '../../../core/actor-display-names';
 import {v9EmploymentLabels} from '../../../lib/lifecycle-v9-employment';
 import type {TemplateUsage,DefinitionUsage,RuleField,Actor,Config,Group} from '../../../lib/lifecycle-v9-model';
 
@@ -20,8 +21,12 @@ export async function v9Configuration(ctx:SessionContext):Promise<{nativeDocumen
   const addRole=(role:string)=>{if(role.startsWith('person:'))wanted.add(role.slice(7));};
   for(const email of row?.data.emails??[]){for(const role of email.cc)addRole(role);for(const recipient of [...(email.routingCc??[]),...email.slots.flatMap(slot=>slot.by?[slot.by]:[])])if(recipient.kind==='person')wanted.add(recipient.userId);}
   for(const workflow of row?.data.workflows??[])for(const step of workflow.steps)if('to'in step)for(const role of [...(Array.isArray(step.to)?step.to:[step.to]),...step.cc])addRole(role);
-  const selected=[...wanted].filter(id=>/^[0-9a-f-]{36}$/i.test(id)).slice(0,500);
-  const users=await tx.execute<{id:string;name:string}>(sql`select u.id,coalesce(p.full_name,'User') as name from app_user u left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.tenant_id=app.current_tenant_id() and u.id=any(${`{${selected.join(',')}}`}::uuid[]) and u.archived_at is null and not app.login_blocked(u.id) order by p.full_name nulls last,u.id limit 500`);
+  const selected=[...wanted].filter(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)).slice(0,500);
+  // Board 0bf0b3f9 follow-up: ids come only from the stored configuration above; names come from the names-only
+  // app.actor_display_names (10360), so people configured from another company are named for a company-scoped reader.
+  const active=await tx.execute<{id:string}>(sql`select u.id from app_user u where u.tenant_id=app.current_tenant_id() and u.id=any(${`{${selected.join(',')}}`}::uuid[]) and u.archived_at is null and not app.login_blocked(u.id) limit 500`);
+  const names=await actorDisplayNamesTx(tx,active.map(user=>user.id));
+  const users=active.map(user=>({id:user.id,name:names.get(user.id)??'User'})).sort((a,b)=>Number(!names.has(a.id))-Number(!names.has(b.id))||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
   const masters=await tx.execute<{kind:RuleField;id:string;name:string}>(sql`with masters as (
    (select 'businessGroup' as kind,id,name from business_unit where tenant_id=app.current_tenant_id() order by name,id limit 500)
    union all (select 'company',id,legal_name from company where tenant_id=app.current_tenant_id() and archived_at is null order by legal_name,id limit 500)
@@ -40,7 +45,7 @@ export async function v9Configuration(ctx:SessionContext):Promise<{nativeDocumen
    const managed=await tx.execute<{kind:'document'|'email';definitionId:string;version:number|null;documents:number;messages:number}>(sql`select kind,definition_id as "definitionId",version,documents::integer,messages::integer from app.resignation_configuration_usage(${textArray(documentIds)},${textArray(emailIds)})`);
    for(const item of managed){if(item.kind==='document'&&item.version!==null){const prior=usage.find(u=>u.templateId===item.definitionId&&u.version===item.version);if(prior)prior.documents+=item.documents;else usage.push({templateId:item.definitionId,version:item.version,documents:item.documents});}const prior=references.find(r=>r.kind===item.kind&&r.definitionId===item.definitionId);if(prior)prior.messages+=item.messages+item.documents;else references.push({kind:item.kind,definitionId:item.definitionId,messages:item.messages+item.documents,runs:0});}
   }
-  const actor=users.find(u=>u.id===ctx.userId)??{id:ctx.userId??'',name:'User'};
+  const actor:Actor=users.find(u=>u.id===ctx.userId)??{id:ctx.userId??'',name:'User'};
   return{nativeDocumentRoutingChoices:{routings:(shared?.routings??[]).filter(route=>typeof route.id==='string'&&route.id.length>0&&route.id.length<=120).slice(0,200).map(route=>({id:route.id,name:route.name})),groups:(shared?.groups??[]).map(group=>({id:group.id,name:group.name})),people:[...users]},config:row?{...row.data,groups:shared?.groups??[],groupsRevision:shared?.revision??0}:null,actor,editable:!!access.editable,offboardingEditable:!!access.offboardingEditable,users:[...users],labels,previewCases:[...previewCases],usage,references};
  });
 }

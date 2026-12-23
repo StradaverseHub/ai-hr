@@ -231,7 +231,7 @@ describe('r303: the HR mount shows a sentence under every line, and no icon', ()
     expect(text('adjustment')).toContain('Together: 1.00.');
     expect(text('total')).toBe('3.00 brought forward + 10.50 earned to date + 1.00 adjustments = 14.50.');
     expect(text('taken')).toContain('Approved leave taken from 2026-01-01 to 2026-12-31: 3.50.');
-    expect(text('taken')).toContain('2026-10-01: 0.50 — an expired Leave Credit');
+    expect(text('taken')).toContain('2026-10-01: 0.50 — an expired Replacement Credit');
     expect(text('pendingApproval')).toContain('2026-12-01 to 2026-12-02: 2.00');
     expect(text('forfeited')).toContain('2026-03-31: 1.00 — carried days expired');
     // r355 (4c63b37e) UPDATED THIS, IT DID NOT LOOSEN IT: still one exact string, still `toBe`. Available

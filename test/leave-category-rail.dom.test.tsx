@@ -1,23 +1,22 @@
 /**
- * Board 030d6d8d (r4) — the Leave types rail grouped by category, rendered.
+ * Board a32e894e Stage 1 (owner-approved plan) — the Leave types rail WITHOUT category groups, rendered.
  *
- * The plan's promises about the left panel and the Add New Leave pop-up, pinned on the real components
- * (components/leave-type-workspace.tsx, components/leave-type-add-dialog.tsx) with the shipping catalogues:
+ * Board 030d6d8d (r4) grouped this rail by category; a32e894e removes the grouping from the screen (the stored
+ * category stays in the database, filled by its trigger). This file pinned 030d6d8d's groups and now pins their
+ * replacement, on the real components (components/leave-type-workspace.tsx, components/leave-type-add-dialog.tsx) with
+ * the shipping catalogues:
  *
- *  §A four groups in the fixed order — Statutory, Operational, Special / Event-Based, Extended — all expanded when
- *     the screen opens, each headed by its name and its count of active types, each listing its types in the order
- *     the server sent. A category with no type yet is still listed, with (0) and its Add button. No Active /
- *     Archived / All filter and no single top Add button remain.
- *  §B a heading folds and unfolds its own group, and only its own.
- *  §C each group's "+ Add New Leave" opens the pop-up titled "Add New Leave - <category>", whose form carries that
- *     category in its hidden `category` field; Cancel closes it. After a save the redirect's #type-<id> selects the
- *     new type in its group and closes the pop-up.
- *  §D the phone: the dropdown has one <optgroup> per category with types (then Archived), and its single Add asks
- *     which category first; the form, with the hidden field, appears only once one is chosen.
- *  §E the right-hand panel shows no category: step 1 keeps Icon and Colour theme and has no category control.
+ *  §A one A–Z list of the active types (the server's order, never re-sorted here) — no category headings, no
+ *     group toggles — under ONE "+ Add New Leave".
+ *  §B the removed (archived) types sit under "Removed leave types (n)" at the foot, closed until opened; a deep link
+ *     to a removed type opens it.
+ *  §C "+ Add New Leave" opens the pop-up titled "Add New Leave" with the form straight away — no category chooser and
+ *     no hidden `category` field; Cancel closes it. After a save the redirect's #type-<id> selects the new type and
+ *     closes the pop-up.
+ *  §D the phone: the dropdown lists the active types A–Z, then the removed ones in their own <optgroup>, and its
+ *     single Add opens the same form.
+ *  §E the right-hand panel shows no category.
  *  §F all six locales.
- *
- * The Archived group's own findability (a3411394) is pinned in test/r281-archived-filter.dom.test.tsx.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -34,8 +33,8 @@ import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
 import { LeaveTypeWorkspace, type LeaveTypeWorkspaceItem } from '../components/leave-type-workspace';
-import { AddLeaveTypeCancel, AddLeaveTypeCategoryField } from '../components/leave-type-add-dialog';
-import { LEAVE_CATEGORIES, LEAVE_CATEGORY_LABEL_KEYS, type LeaveCategory } from '../lib/leave-category';
+import { AddLeaveTypeCancel } from '../components/leave-type-add-dialog';
+import { LEAVE_CATEGORIES, LEAVE_CATEGORY_LABEL_KEYS } from '../lib/leave-category';
 
 /** Off `process.cwd()`: the jsdom project rewrites `import.meta.url` to an http URL. */
 const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf8');
@@ -46,38 +45,25 @@ const LOCALES = Object.keys(CATALOGUES) as Locale[];
 const leaveStrings = (loc: Locale) =>
   (CATALOGUES[loc] as unknown as { admin: { leave: Record<string, string> } }).admin.leave;
 const EN = leaveStrings('en');
-const label = (c: LeaveCategory, loc: Locale = 'en') => leaveStrings(loc)[LEAVE_CATEGORY_LABEL_KEYS[c]];
-const heading = (groupName: string, count: number, loc: Locale = 'en') =>
-  leaveStrings(loc).workspaceGroupHeading.replace('{group}', groupName).replace('{count}', String(count));
+const removedLink = (n: number, loc: Locale = 'en') => leaveStrings(loc).workspaceRemovedLink.replace('{count}', String(n));
 
-/** The server's order: active by category then A–Z, then archived. Special / Event-Based has no type. */
-const ACTIVE: readonly (readonly [string, LeaveCategory])[] = [
-  ['Annual Leave', 'statutory'],
-  ['Maternity Leave', 'statutory'],
-  ['Sick Leave', 'statutory'],
-  ['Emergency Leave', 'operational'],
-  ['Unpaid Leave', 'operational'],
-  ['Study Leave', 'extended'],
-];
-const ARCHIVED: readonly (readonly [string, LeaveCategory])[] = [['Old Exam Leave', 'special_event']];
+/** The server's order: active A–Z, then removed A–Z. */
+const ACTIVE = ['Annual Leave', 'Emergency Leave', 'Maternity Leave', 'Sick Leave', 'Study Leave', 'Unpaid Leave'];
+const REMOVED = ['Old Exam Leave'];
 const idOf = (name: string) => `lt-${name.toLowerCase().replace(/\s+/g, '-')}`;
-const row = ([name, category]: readonly [string, LeaveCategory], archived: boolean): LeaveTypeWorkspaceItem => ({
+const row = (name: string, archived: boolean): LeaveTypeWorkspaceItem => ({
   id: idOf(name),
   name,
   code: name.slice(0, 3).toUpperCase(),
   archived,
-  category,
   color: null,
   icon: null,
 });
-const ITEMS = [...ACTIVE.map((r) => row(r, false)), ...ARCHIVED.map((r) => row(r, true))];
-const namesIn = (c: LeaveCategory) => ACTIVE.filter(([, cat]) => cat === c).map(([n]) => n);
+const ITEMS = [...ACTIVE.map((n) => row(n, false)), ...REMOVED.map((n) => row(n, true))];
 
-/** The page's create form, as far as this component sees it: a form holding the hidden category field and the
- *  Cancel button, exactly where page.tsx puts them. */
+/** The page's create form, as far as this component sees it: a form holding the Cancel button, as page.tsx has it. */
 const ADD_FORM = (
   <form aria-label="create leave type">
-    <AddLeaveTypeCategoryField />
     <input name="code" aria-label="code" />
     <AddLeaveTypeCancel>{EN.cancel}</AddLeaveTypeCancel>
   </form>
@@ -96,102 +82,98 @@ function mount(loc: Locale = 'en', items: LeaveTypeWorkspaceItem[] = ITEMS, onEr
 }
 
 const rail = (loc: Locale = 'en') => screen.getByRole('navigation', { name: leaveStrings(loc).workspaceTypeListLabel });
-const group = (name: string, loc: Locale = 'en') => within(rail(loc)).getByRole('group', { name });
-const toggleOf = (g: HTMLElement) => {
-  const t = g.querySelector<HTMLButtonElement>('h3 > button[aria-expanded]');
-  if (!t) throw new Error('group without a heading toggle');
-  return t;
-};
-const rowNames = (g: HTMLElement) =>
-  [...g.querySelectorAll('li button')].map((b) => b.querySelector('span.truncate')?.textContent ?? '');
-const hiddenCategory = () =>
-  (screen.getByRole('form', { name: 'create leave type' }) as HTMLFormElement).querySelector<HTMLInputElement>(
-    'input[type="hidden"][name="category"]',
-  )?.value;
+const activeList = () => screen.getByTestId('leave-type-list');
+const rowNames = (el: HTMLElement) =>
+  [...el.querySelectorAll('li button')].map((b) => b.querySelector('span.truncate')?.textContent ?? '');
+const removedToggle = () => screen.getByTestId('leave-type-removed-toggle');
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/admin/leave-config/types');
 });
 
-describe('§A 030d6d8d · four category groups, in order, expanded, counted', () => {
-  it('lists the four categories in the fixed order, then Archived, each heading counting its active types', () => {
+describe('§A a32e894e · one A–Z list, no category headings, one Add', () => {
+  it('lists the active types in the server order with no category groups or headings', () => {
     mount();
-    const groups = within(rail()).getAllByRole('group');
-    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
-      ...LEAVE_CATEGORIES.map((c) => label(c)),
-      EN.workspaceArchivedGroup,
-    ]);
-    for (const c of LEAVE_CATEGORIES) {
-      const g = group(label(c));
-      expect(toggleOf(g)).toHaveTextContent(heading(label(c), namesIn(c).length));
-      expect(toggleOf(g)).toHaveAttribute('aria-expanded', 'true');
-      // The rows, in the server's order.
-      expect(rowNames(g)).toEqual(namesIn(c));
-      // Every category ends with its own Add New Leave — the empty one too.
-      const buttons = within(g).getAllByRole('button');
-      expect(buttons.at(-1)).toHaveTextContent(EN.addNewLeave);
-    }
-    // The empty category says (0) rather than disappearing.
-    expect(toggleOf(group(label('special_event')))).toHaveTextContent(heading(label('special_event'), 0));
+    expect(rowNames(activeList())).toEqual(ACTIVE);
+    expect(within(rail()).queryAllByRole('group')).toHaveLength(0);
+    expect(rail().querySelector('h3')).toBeNull();
+    // No category name is drawn anywhere on the rail.
+    for (const c of LEAVE_CATEGORIES) expect(within(rail()).queryByText(EN[LEAVE_CATEGORY_LABEL_KEYS[c]])).toBeNull();
     // The selected type is the first one the server sent.
     expect(within(rail()).getByText('Annual Leave').closest('button')).toHaveAttribute('aria-current', 'true');
   });
 
-  it('has no Active / Archived / All filter and no single Add button above or below the groups', () => {
+  it('has exactly one "+ Add New Leave" on the rail, outside any list', () => {
     mount();
-    expect(within(rail()).queryByRole('button', { pressed: true })).toBeNull();
-    expect(within(rail()).queryByRole('button', { pressed: false })).toBeNull();
-    // Exactly one Add New Leave per category, all inside the groups.
     const adds = within(rail()).getAllByRole('button', { name: EN.addNewLeave });
-    expect(adds).toHaveLength(LEAVE_CATEGORIES.length);
-    for (const add of adds) expect(add.closest('[role="group"]')).not.toBeNull();
-    // The retired filter's strings are gone from the catalogue, so nothing can draw them.
-    for (const key of ['workspaceFilterLabel', 'workspaceFilterActive', 'workspaceFilterAll', 'addType', 'addTypeDialogTitle'])
-      expect(EN[key], key).toBeUndefined();
+    expect(adds).toHaveLength(1);
+    expect(adds[0].closest('ul')).toBeNull();
+  });
+
+  it('the A–Z order is the server\'s, kept exactly (the component never re-sorts)', () => {
+    const shuffled = [row('Zeta Leave', false), row('Alpha Leave', false)];
+    mount('en', shuffled);
+    expect(rowNames(activeList())).toEqual(['Zeta Leave', 'Alpha Leave']);
   });
 });
 
-describe('§B 030d6d8d · a heading folds and unfolds its own group', () => {
-  it('folding Statutory hides its rows and its Add, and leaves the other groups open', async () => {
+describe('§B a32e894e · Removed leave types (n) at the foot', () => {
+  it('is closed until opened, counts the removed types and lists them with "removed" in words', async () => {
     const user = userEvent.setup();
     mount();
-    const statutory = group(label('statutory'));
-    await user.click(toggleOf(statutory));
-    expect(toggleOf(statutory)).toHaveAttribute('aria-expanded', 'false');
-    expect(rowNames(statutory)).toEqual([]);
-    expect(within(statutory).queryByRole('button', { name: EN.addNewLeave })).toBeNull();
-    // The heading and its count stay, so the folded group still says what it holds.
-    expect(toggleOf(statutory)).toHaveTextContent(heading(label('statutory'), namesIn('statutory').length));
-    expect(rowNames(group(label('operational')))).toEqual(namesIn('operational'));
-    await user.click(toggleOf(statutory));
-    expect(rowNames(statutory)).toEqual(namesIn('statutory'));
+    expect(removedToggle()).toHaveTextContent(removedLink(1));
+    expect(removedToggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('leave-type-removed-list')).toBeNull();
+    expect(rowNames(activeList())).not.toContain('Old Exam Leave');
+    await user.click(removedToggle());
+    const list = screen.getByTestId('leave-type-removed-list');
+    expect(rowNames(list)).toEqual(REMOVED);
+    expect(within(list).getByText(EN.removedBadge)).toBeInTheDocument();
+    await user.click(within(list).getByText('Old Exam Leave'));
+    expect(screen.getByText('Configuring Old Exam Leave')).toBeInTheDocument();
   });
-});
 
-describe('§C 030d6d8d · each group adds into its own category', () => {
-  it.each(LEAVE_CATEGORIES)('%s: its Add New Leave opens the titled pop-up, carrying the category', async (c) => {
-    const user = userEvent.setup();
+  it('is not drawn when no type has been removed', () => {
+    mount('en', ACTIVE.map((n) => row(n, false)));
+    expect(screen.queryByTestId('leave-type-removed-toggle')).toBeNull();
+  });
+
+  it('a deep link to a removed type opens the list and selects it', () => {
     mount();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    await user.click(within(group(label(c))).getByRole('button', { name: EN.addNewLeave }));
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByRole('heading')).toHaveTextContent(
-      EN.addNewLeaveDialogTitle.replace('{category}', label(c)),
+    act(() => {
+      window.history.replaceState(null, '', `/admin/leave-config/types#type-${idOf('Old Exam Leave')}`);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(removedToggle()).toHaveAttribute('aria-expanded', 'true');
+    expect(within(screen.getByTestId('leave-type-removed-list')).getByText('Old Exam Leave').closest('button')).toHaveAttribute(
+      'aria-current',
+      'true',
     );
-    expect(hiddenCategory()).toBe(c);
-    // The form's own Cancel (the footer one, not the ✕) closes without saving.
-    await user.click(within(screen.getByRole('form', { name: 'create leave type' })).getByRole('button', { name: EN.cancel }));
+  });
+});
+
+describe('§C a32e894e · Add New Leave asks for no category', () => {
+  it('opens the pop-up titled "Add New Leave" with the form at once, carrying no category; Cancel closes it', async () => {
+    const user = userEvent.setup();
+    mount();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(within(rail()).getByRole('button', { name: EN.addNewLeave }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading')).toHaveTextContent(EN.addNewLeaveChooserTitle);
+    const form = screen.getByRole('form', { name: 'create leave type' }) as HTMLFormElement;
+    expect(form.querySelector('[name="category"]')).toBeNull();
+    expect(within(dialog).queryByText(EN.addNewLeaveChooserHint)).toBeNull();
+    await user.click(within(form).getByRole('button', { name: EN.cancel }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('a save lands on the new type: the redirect hash selects it in its group and closes the pop-up', async () => {
+  it('a save lands on the new type: the redirect hash selects it and closes the pop-up', async () => {
     const user = userEvent.setup();
     const { rerender } = mount();
-    await user.click(within(group(label('special_event'))).getByRole('button', { name: EN.addNewLeave }));
+    await user.click(within(rail()).getByRole('button', { name: EN.addNewLeave }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    // The server's next render: the created type, in the category it was created from, and the #type-<id> anchor.
-    const created = row(['Marriage Leave', 'special_event'], false);
-    const after = [...ITEMS.slice(0, ACTIVE.length), created, ...ITEMS.slice(ACTIVE.length)];
+    const created = row('Marriage Leave', false);
+    const after = [...ITEMS.slice(0, 3), created, ...ITEMS.slice(3)];
     window.history.replaceState(null, '', `/admin/leave-config/types#type-${created.id}`);
     rerender(
       <NextIntlClientProvider locale="en" messages={CATALOGUES.en} onError={() => {}}>
@@ -203,68 +185,44 @@ describe('§C 030d6d8d · each group adds into its own category', () => {
       </NextIntlClientProvider>,
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    const special = group(label('special_event'));
-    expect(rowNames(special)).toEqual(['Marriage Leave']);
-    expect(within(special).getByText('Marriage Leave').closest('button')).toHaveAttribute('aria-current', 'true');
+    expect(within(activeList()).getByText('Marriage Leave').closest('button')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByText('Configuring Marriage Leave')).toBeInTheDocument();
   });
 
-  it('a deep link into a folded category unfolds it', async () => {
-    const user = userEvent.setup();
-    mount();
-    await user.click(toggleOf(group(label('extended'))));
-    expect(rowNames(group(label('extended')))).toEqual([]);
-    act(() => {
-      window.history.replaceState(null, '', `/admin/leave-config/types#type-${idOf('Study Leave')}`);
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
-    });
-    expect(toggleOf(group(label('extended')))).toHaveAttribute('aria-expanded', 'true');
-    expect(within(rail()).getByText('Study Leave').closest('button')).toHaveAttribute('aria-current', 'true');
+  it('the create form on the page posts no category and no Description, and keeps a new type paid', () => {
+    const page = read('app/admin/leave-config/types/page.tsx');
+    const start = page.indexOf('<form action={createLeaveTypeAction}');
+    expect(start).toBeGreaterThan(-1);
+    const form = page.slice(start, page.indexOf('</form>', start));
+    expect(form.length).toBeGreaterThan(300);
+    expect(form).not.toMatch(/name="category"|AddLeaveTypeCategoryField/);
+    expect(form).not.toContain('name="description"');
+    expect(form).toContain('<input type="hidden" name="paid" value="on" />');
+    expect(form).not.toMatch(/type="checkbox"[^>]*name="paid"/);
   });
 });
 
-describe('§D 030d6d8d · the phone', () => {
-  it('groups the dropdown by category with <optgroup>, then Archived', () => {
+describe('§D a32e894e · the phone', () => {
+  it('lists the active types A–Z, then the removed ones in their own <optgroup>', () => {
     mount();
     const select = screen.getByRole('combobox', { name: EN.workspaceTypeListLabel });
+    const topLevel = [...select.children].filter((c) => c.tagName === 'OPTION').map((o) => o.textContent);
+    expect(topLevel).toEqual(ACTIVE);
     const groups = [...select.querySelectorAll('optgroup')];
-    // Only categories that have a type; the empty Special / Event-Based has nothing to choose.
-    expect(groups.map((g) => g.label)).toEqual([
-      label('statutory'),
-      label('operational'),
-      label('extended'),
-      EN.workspaceArchivedGroup,
-    ]);
-    for (const c of ['statutory', 'operational', 'extended'] as const) {
-      const g = groups.find((x) => x.label === label(c))!;
-      expect([...g.querySelectorAll('option')].map((o) => o.textContent)).toEqual(namesIn(c));
-    }
+    expect(groups.map((g) => g.label)).toEqual([removedLink(1)]);
+    expect([...groups[0].querySelectorAll('option')].map((o) => o.textContent)).toEqual([`Old Exam Leave — ${EN.removedBadge}`]);
   });
 
-  it('its single Add asks for the category first, and only then shows the form carrying it', async () => {
+  it('its single Add opens the same form at once', async () => {
     const user = userEvent.setup();
     mount();
-    // The phone's button is the one outside the rail.
-    const phoneAdd = screen
-      .getAllByRole('button', { name: EN.addNewLeave })
-      .find((b) => !rail().contains(b))!;
+    const phoneAdd = screen.getAllByRole('button', { name: EN.addNewLeave }).find((b) => !rail().contains(b))!;
     await user.click(phoneAdd);
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByRole('heading')).toHaveTextContent(EN.addNewLeaveChooserTitle);
-    expect(within(dialog).getByText(EN.addNewLeaveChooserHint)).toBeInTheDocument();
-    // No form until a category is chosen, so nothing can post without one.
-    expect(screen.queryByRole('form', { name: 'create leave type' })).toBeNull();
-    const chooser = within(dialog).getByRole('group', { name: EN.addNewLeaveChooserTitle });
-    expect(within(chooser).getAllByRole('button').map((b) => b.textContent)).toEqual(LEAVE_CATEGORIES.map((c) => label(c)));
-    await user.click(within(chooser).getByRole('button', { name: label('operational') }));
-    expect(within(dialog).getByRole('heading')).toHaveTextContent(
-      EN.addNewLeaveDialogTitle.replace('{category}', label('operational')),
-    );
-    expect(hiddenCategory()).toBe('operational');
+    expect(screen.getByRole('form', { name: 'create leave type' })).toBeInTheDocument();
   });
 });
 
-describe('§E 030d6d8d · the right-hand panel shows no category', () => {
+describe('§E the right-hand panel shows no category', () => {
   it('step 1 keeps Icon and Colour theme, and no part of the type panel names or edits a category', () => {
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
     const subForms = read('app/admin/leave-config/types/leave-type-sub-forms.tsx');
@@ -279,33 +237,28 @@ describe('§E 030d6d8d · the right-hand panel shows no category', () => {
       expect(src).not.toContain('leave-category');
       expect(src).not.toMatch(/name="category"|LEAVE_CATEGOR|leaveCategory/);
     }
-    // The page hands the panels no category: the per-type data object never names it.
     const page = read('app/admin/leave-config/types/page.tsx');
     const dataStart = page.indexOf('const data: LeaveTypeTabsData = {');
     expect(dataStart).toBeGreaterThan(-1);
     const data = page.slice(dataStart, page.indexOf('\n              };', dataStart));
     expect(data.length).toBeGreaterThan(200);
     expect(data).not.toMatch(/categor/i);
+    // a32e894e — the rail and the dialog no longer import the category list at all.
+    expect(read('components/leave-type-workspace.tsx')).not.toContain('lib/leave-category');
+    expect(read('components/leave-type-add-dialog.tsx')).not.toContain('lib/leave-category');
   });
 });
 
-describe('§F 030d6d8d · every locale', () => {
-  it.each(LOCALES)('%s renders the four headings, the Add buttons and the pop-up title with no unresolved key', async (loc) => {
+describe('§F a32e894e · every locale', () => {
+  it.each(LOCALES)('%s renders the list, the Add button, the removed link and the pop-up with no unresolved key', async (loc) => {
     const errors: string[] = [];
     const user = userEvent.setup();
     mount(loc, ITEMS, (e) => errors.push(String(e)));
     const L = leaveStrings(loc);
-    for (const c of LEAVE_CATEGORIES) {
-      expect(label(c, loc).trim().length, `${loc} ${c}`).toBeGreaterThan(0);
-      expect(toggleOf(group(label(c, loc), loc))).toHaveTextContent(heading(label(c, loc), namesIn(c).length, loc));
-    }
-    // Four different names in every locale: one word for two categories would merge two groups on screen.
-    expect(new Set(LEAVE_CATEGORIES.map((c) => label(c, loc))).size).toBe(4);
-    await user.click(within(group(label('extended', loc), loc)).getByRole('button', { name: L.addNewLeave }));
-    expect(within(screen.getByRole('dialog')).getByRole('heading')).toHaveTextContent(
-      L.addNewLeaveDialogTitle.replace('{category}', label('extended', loc)),
-    );
-    for (const key of ['addNewLeaveChooserTitle', 'addNewLeaveChooserHint', 'workspaceArchivedGroup'])
+    expect(removedToggle()).toHaveTextContent(removedLink(1, loc));
+    await user.click(within(rail(loc)).getByRole('button', { name: L.addNewLeave }));
+    expect(within(screen.getByRole('dialog')).getByRole('heading')).toHaveTextContent(L.addNewLeaveChooserTitle);
+    for (const key of ['addNewLeaveChooserTitle', 'workspaceRemovedLink', 'removedBadge', 'restore'])
       expect((L[key] ?? '').trim().length, `${loc}.admin.leave.${key}`).toBeGreaterThan(0);
     expect(errors.join('\n')).toBe('');
   });

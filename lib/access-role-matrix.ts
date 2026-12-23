@@ -14,7 +14,7 @@ import {AccessPermissionError,type AccessCapability,type CapabilityGrant,type Co
 export const ROLE_ACTIONS=['view','add','edit','delete'] as const;
 export type RoleAction=(typeof ROLE_ACTIONS)[number];
 export type RoleMatrixCell={capabilityId:string;actions:readonly RoleAction[];requires:readonly string[]};
-export type RoleMatrixRow={key:string;module:'securityCenter'|'people'|'lifecycle'|'supportTickets';cells:readonly RoleMatrixCell[]};
+export type RoleMatrixRow={key:string;module:'securityCenter'|'people'|'lifecycle'|'supportTickets'|'aiCentre';cells:readonly RoleMatrixCell[]};
 
 export const ROLE_PERMISSION_MATRIX:readonly RoleMatrixRow[]=[
  {key:'securityPermissions',module:'securityCenter',cells:[{capabilityId:'access.configure',actions:['view','add','edit','delete'],requires:[]}]},
@@ -28,10 +28,29 @@ export const ROLE_PERMISSION_MATRIX:readonly RoleMatrixRow[]=[
  // Board 132ddc4b: one permission opens the Support Desk and every desk command (read, reply, assign, resolve, close),
  // per company scope. Delete stays unavailable: no one deletes a ticket.
  {key:'supportTickets',module:'supportTickets',cells:[{capabilityId:'support.ticket.answer',actions:['view','add','edit'],requires:[]}]},
+ // AI-native P1-7 (10280): "Workforce insights" opens a team's efficiency page and sets its standard times, for the whole
+ // group (tenant scope). Initial holders are System administrators only. Setting a standard time for a kind of work that has
+ // none adds one, and changing it edits it, so the one cell covers View, Add and Edit: a cell's actions are always adjoining
+ // columns, because the role editor draws each cell as one checkbox across them.
+ {key:'workforceInsights',module:'aiCentre',cells:[{capabilityId:'ai.workforce_insights',actions:['view','add','edit'],requires:[]}]},
 ];
 
 /** The protected recovery authority is never a matrix cell; its holders come from the real role owner. */
 export const ROLE_MATRIX_EXCLUDED=new Set(['access.system_admin']);
+
+/** Board 0bf0b3f9 — the grants a role gives over other employees' records, for the read-only "Employee data access"
+ * panel. The role's own grant rows, nothing derived: own-record and reporting-line visibility are not grants (they
+ * come from the login's person and the organisation structure), and the protected recovery authority is excluded as
+ * it is from the matrix. Ordered by scope (all companies first) then capability, so the panel is stable. */
+export function roleCompanyGrants(grants:readonly CapabilityGrant[]):CapabilityGrant[]{
+ const seen=new Set<string>(),out:CapabilityGrant[]=[];
+ for(const grant of grants){
+  const key=grant.capabilityId+'\u0000'+(grant.companyId??'');
+  if(ROLE_MATRIX_EXCLUDED.has(grant.capabilityId)||seen.has(key))continue;
+  seen.add(key);out.push({capabilityId:grant.capabilityId,companyId:grant.companyId});
+ }
+ return out.sort((a,b)=>Number(a.companyId!==null)-Number(b.companyId!==null)||(a.companyId??'').localeCompare(b.companyId??'')||a.capabilityId.localeCompare(b.capabilityId));
+}
 
 export function roleMatrixCell(capabilityId:string):RoleMatrixCell|undefined{
  for(const row of ROLE_PERMISSION_MATRIX)for(const cell of row.cells)if(cell.capabilityId===capabilityId)return cell;

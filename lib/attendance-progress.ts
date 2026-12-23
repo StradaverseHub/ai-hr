@@ -1,4 +1,5 @@
 import { attendanceStageLevelNumber, type AttendanceResolvedApprover, type AttendanceResolvedStage } from './attendance-workflow';
+import { attendanceSourceTurn, attendanceStageBySource } from './attendance-source-turn';
 
 /** Presentation over frozen request/decision evidence. Never consults a current workflow template. */
 export type AttendanceProgressWorkflow = {
@@ -8,7 +9,8 @@ export type AttendanceProgressWorkflow = {
   participantDecisions?: { stageIndex: number; participantSlot: string; decision: string; actualPersonId?: string | null }[];
 };
 export type AttendanceNextApprover = { name: string; employeeCode: string | null; kind: AttendanceResolvedApprover['kind']; slot?: string; eligible: boolean; actingMode?: 'assigned' | 'administrator' };
-export type AttendanceProgress = { state: 'final' | 'legacy' | 'pending' | 'unresolved'; level: number | null; mode: 'any_one' | 'all_required' | 'sequential'; next: AttendanceNextApprover[] };
+/** sequentialSources (3eb2a3f8): the level runs source by source and `next` is the active source only. */
+export type AttendanceProgress = { state: 'final' | 'legacy' | 'pending' | 'unresolved'; level: number | null; mode: 'any_one' | 'all_required' | 'sequential'; sequentialSources?: boolean; next: AttendanceNextApprover[] };
 export function recordedAttendanceProgress(flow: AttendanceProgressWorkflow | null, status: string,
   identities: ReadonlyMap<string, { employeeCode: string | null; eligible: boolean }> = new Map()): AttendanceProgress {
   const base: AttendanceProgress = { state: 'unresolved', level: null, mode: 'any_one', next: [] };
@@ -18,9 +20,16 @@ export function recordedAttendanceProgress(flow: AttendanceProgressWorkflow | nu
   if (!stage || flow.decisions.some(d => d.stageIndex === flow.currentStage)) return base;
   const mode = stage.mode === 'sequential' ? 'sequential' : flow.routingVersion===4&&stage.mode==='all_required'?'all_required':'any_one';
   const completed = flow.participantDecisions?.filter(d => d.stageIndex === flow.currentStage) ?? [];
-  if (completed.some(d => d.decision === 'rejected' || d.participantSlot === `${flow.currentStage}:hr`) || mode === 'any_one' && completed.length) return base;
+  // 3eb2a3f8: the frozen level (never a reassigned copy) carries the source order of every slot.
+  const frozen = flow.stages[flow.currentStage], bySource = flow.routingVersion === 4 && attendanceStageBySource(frozen);
+  if (completed.some(d => d.decision === 'rejected' || d.participantSlot === `${flow.currentStage}:hr`) || !bySource && mode === 'any_one' && completed.length) return base;
   let remaining = stage.approvers.filter(a => !completed.some(d => d.participantSlot === a.slot));
-  if (mode === 'sequential') remaining = remaining.slice(0, 1);
+  if (bySource) {
+    const turn = attendanceSourceTurn(frozen, completed);
+    if (turn.complete) return base;
+    remaining = remaining.filter(a => a.slot && turn.activeSlots.includes(a.slot));
+  }
+  else if (mode === 'sequential') remaining = remaining.slice(0, 1);
   if (stage.hrAlternative && !remaining.some(a => a.kind === 'hr_admin')) remaining = [...remaining, { kind: 'hr_admin', employmentId: null, name: '', slot: `${flow.currentStage}:hr` }];
   const usedPeople = new Set(flow.routingVersion === 1 ? [] : [...(flow.participantDecisions ?? []), ...flow.decisions].map(d => d.actualPersonId).filter(Boolean));
   const next = remaining.map(a => {
@@ -29,7 +38,7 @@ export function recordedAttendanceProgress(flow: AttendanceProgressWorkflow | nu
       eligible: identity?.eligible === true && (!a.personId || !usedPeople.has(a.personId)) };
   });
   // The configured level number survives levels skipped at submission.
-  return { state: next.some(a => a.eligible) ? 'pending' : 'unresolved', level: attendanceStageLevelNumber(flow.stages[flow.currentStage], flow.currentStage), mode, next };
+  return { state: next.some(a => a.eligible) ? 'pending' : 'unresolved', level: attendanceStageLevelNumber(flow.stages[flow.currentStage], flow.currentStage), mode, ...(bySource ? { sequentialSources: true } : {}), next };
 }
 export function attendanceNextApproverLabel(actor: AttendanceNextApprover, labels: { hr: string; onBehalf: string }): string {
   const name = actor.kind === 'hr_admin' ? labels.hr : actor.name;
@@ -72,13 +81,16 @@ export function attendanceLevelStatuses(flow: AttendanceLevelStatusWorkflow, sta
       if (stage.hrAlternative && !stage.approvers.some(a => a.kind === 'hr_admin'))
         slots.push({ slot: `${index}:hr`, approver: { kind: 'hr_admin', employmentId: null, name: '', slot: `${index}:hr` } });
       const recorded = flow.participantDecisions?.filter(d => d.stageIndex === index) ?? [];
+      // 3eb2a3f8: sources one by one; the turn is read from the frozen level's source order.
+      const turn = flow.routingVersion === 4 && attendanceStageBySource(original) ? attendanceSourceTurn(original, recorded) : null;
       let sequentialTurnTaken = false;
       for (const { slot, approver } of slots) {
         const own = recorded.find(d => d.participantSlot === slot);
         let participant: AttendanceLevelStatus;
         if (own) participant = decidedStatus(own.decision);
         else if (levelStatus === 'pending_approval') {
-          if (stage.mode === 'sequential' && approver.kind !== 'hr_admin') { participant = sequentialTurnTaken ? 'waiting_previous' : 'pending_approval'; sequentialTurnTaken = true; }
+          if (turn && approver.kind !== 'hr_admin') participant = turn.activeSlots.includes(slot) ? 'pending_approval' : turn.notRequiredSlots.includes(slot) ? 'not_required' : 'waiting_previous';
+          else if (stage.mode === 'sequential' && approver.kind !== 'hr_admin') { participant = sequentialTurnTaken ? 'waiting_previous' : 'pending_approval'; sequentialTurnTaken = true; }
           else participant = 'pending_approval';
         } else if (levelStatus === 'waiting_previous') participant = 'waiting_previous';
         else if (levelStatus === 'escalated') participant = 'escalated';

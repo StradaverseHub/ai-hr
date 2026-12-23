@@ -1,4 +1,5 @@
 import {parsePageQuery, pageState} from '../lib/pagination';
+import { assertAdminDelete } from './admin-delete-guard';
 import {type ApprovalSort} from '../lib/approvals-sort';
 import {assertClaimsProviderSourceTx} from './claims-provider-source';
 import {createHash} from 'node:crypto';
@@ -20,6 +21,7 @@ import { withClaimsTenant as withTenant } from './module-gate';
 import { assertModuleGate } from './module-gate';
 import {isRepeatableReadOnlyTx} from './read-only-snapshot';
 import { actorOf, appendEvent } from '../db/events';
+import { actorDisplayNamesTx } from './actor-display-names';
 import { assertAiMarkChangedByPerson } from './ai-sensitivity';
 import {
   claimAttachment,
@@ -840,6 +842,7 @@ export async function getMileageClaimType(ctx: SessionContext): Promise<ClaimTyp
  * has claim history must be Archived instead (soft-delete), so money records are never orphaned. (ccbd0508)
  */
 export async function deleteClaimType(ctx: SessionContext, id: string): Promise<void> {
+  assertAdminDelete(ctx);
   await withTenant(ctx, async (tx) => {
     const [ct] = await tx.select({ id: claimType.id, code: claimType.code }).from(claimType).where(eq(claimType.id, id)).limit(1);
     if (!ct) return;
@@ -3794,7 +3797,7 @@ export type ClaimRecordFacts = {
   mileage: ClaimMileageStamp | null;
   /** When it was FILED: the latest `claim-request.submitted` event (a draft's creation is not its filing). */
   submittedAt: string | null;
-  /** Who decided it, when the caller may read that person's name; null otherwise. */
+  /** Who decided it: the decider's name, also for a decider outside the caller's companies; null when undecided. */
   decidedByName: string | null;
   /** The approver's reason on the latest `claim-request.rejected` event (decideClaim's rejectReason), or null. */
   rejectReason: string | null;
@@ -3825,6 +3828,7 @@ export async function claimRecordFacts(ctx: SessionContext, claimIds: readonly s
         fieldValues: claimRequest.fieldValues,
         mileage: claimRequest.mileageRateApplied,
         payrollBatchId: claimRequest.payrollBatchId,
+        decidedByEmploymentId: claimRequest.decidedByEmploymentId,
         decidedByName: person.fullName,
       })
       .from(claimRequest)
@@ -3846,16 +3850,32 @@ export async function claimRecordFacts(ctx: SessionContext, claimIds: readonly s
         eventType: domainEvent.eventType,
         occurredAt: domainEvent.occurredAt,
         reason: sql<string | null>`${domainEvent.payload} ->> 'rejectReason'`,
+        actorType: domainEvent.actorType,
+        actorId: domainEvent.actorId,
       })
       .from(domainEvent)
       .where(
         and(
           eq(domainEvent.aggregateType, 'claim-request'),
           inArray(domainEvent.aggregateId, rows.map((r) => r.id)),
-          inArray(domainEvent.eventType, ['claim-request.submitted', 'claim-request.rejected']),
+          inArray(domainEvent.eventType, ['claim-request.submitted', 'claim-request.approved', 'claim-request.rejected']),
         ),
       )
       .orderBy(domainEvent.sequence);
+    // Board 0bf0b3f9 follow-up: a decider outside the caller's companies (scoped HR, the claimant) leaves the employment
+    // join unnamed. Every decision appends its event with the deciding login (decideClaimTx, actorOf(ctx)) and the
+    // decider employment is that login's own (app/approvals/actions.ts), so the latest decision event of each claim the
+    // caller already reads is named through the names-only app.actor_display_names (10360), in one call for the page.
+    const deciding = new Map<string, string>();
+    for (const e of events) {
+      if (e.eventType === 'claim-request.submitted') continue;
+      if (e.actorType === 'user' && e.actorId) deciding.set(e.aggregateId, e.actorId);
+      else deciding.delete(e.aggregateId);
+    }
+    const deciderNames = await actorDisplayNamesTx(
+      tx,
+      rows.filter((r) => r.decidedByName == null && r.decidedByEmploymentId != null && deciding.has(r.id)).map((r) => deciding.get(r.id)),
+    );
     for (const r of rows) {
       // Per key: the live field wins; else the newest archived one. Order is the designer's.
       const byKey = new Map<string, typeof fieldRows[number]>();
@@ -3875,7 +3895,8 @@ export async function claimRecordFacts(ctx: SessionContext, claimIds: readonly s
           .map((f) => ({ fieldKey: f.fieldKey, label: f.label, kind: f.kind as ClaimFieldKind })),
         mileage: r.mileage ?? null,
         submittedAt: submitted ? submitted.occurredAt.toISOString() : null,
-        decidedByName: r.decidedByName ?? null,
+        decidedByName:
+          r.decidedByName ?? (r.decidedByEmploymentId != null ? deciderNames.get(deciding.get(r.id)?.toLowerCase() ?? '') ?? null : null),
         rejectReason: r.status === 'rejected' ? rejected?.reason?.trim() || null : null,
         payoutRoute: settled ? (r.taxable ? 'payroll' : 'reimbursement') : null,
         scheduledInPayroll: r.payrollBatchId != null,
