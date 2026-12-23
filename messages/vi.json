@@ -5081,7 +5081,7 @@
         "timeoutHelp": "Nhấn Kiểm tra lại.",
         "unsupported": "Không thể xác định vị trí",
         "unsupportedTitle": "Trình duyệt này không thể cung cấp vị trí",
-        "unsupportedHelp": "Mở Chấm công web bằng trình duyệt phiên bản mới.",
+        "unsupportedHelp": "Mở Chấm công trên web bằng trình duyệt phiên bản mới.",
         "geofenceOff": "Hàng rào địa lý đang tắt đối với bạn, nên bạn vẫn có thể chấm công vào hoặc ra.",
         "geofenceBlocked": "Hàng rào địa lý đang bật đối với bạn, nên bạn chưa thể chấm công cho đến khi hoàn tất bước này.",
         "geofenceOutside": "Hàng rào địa lý đang bật đối với bạn, nên bạn không thể chấm công từ đây. Hãy đến địa điểm làm việc được chỉ định, rồi nhấn Kiểm tra lại."
@@ -5102,8 +5102,8 @@
         "pausedSaved": "Camera đã đóng sau khi lưu lần chấm công của bạn.",
         "pausedStale": "Ảnh đã chụp quá hai phút. Hãy chụp lại.",
         "turnOn": "Bật camera",
-        "blocked": "Không thể mở camera ở đây. Mở Chấm công web để chụp ảnh.",
-        "openWebClocking": "Mở Chấm công web",
+        "blocked": "Không thể mở camera ở đây. Mở Chấm công trên web để chụp ảnh.",
+        "openWebClocking": "Mở Chấm công trên web",
         "helpOptional": "Hoặc tắt camera và chấm công mà không cần ảnh.",
         "helpRequired": "[[legalEntity.one]] của bạn yêu cầu ảnh. Nếu camera vẫn không mở được, hãy liên hệ HR."
       },

@@ -5081,7 +5081,7 @@
         "timeoutHelp": "Tekan Semak semula.",
         "unsupported": "Lokasi tidak dapat dikesan",
         "unsupportedTitle": "Pelayar ini tidak dapat memberikan lokasi",
-        "unsupportedHelp": "Buka Rekod Kehadiran Web dalam pelayar yang terkini.",
+        "unsupportedHelp": "Buka Pendaftaran Masa Web dalam pelayar yang terkini.",
         "geofenceOff": "Geopagar dimatikan untuk anda, jadi anda masih boleh daftar masuk atau keluar.",
         "geofenceBlocked": "Geopagar dihidupkan untuk anda, jadi anda tidak boleh daftar masuk atau keluar sehingga ini selesai.",
         "geofenceOutside": "Geopagar dihidupkan untuk anda, jadi anda tidak boleh daftar masuk atau keluar dari sini. Pergi ke lokasi kerja anda yang ditetapkan, kemudian tekan Semak semula."
@@ -5102,8 +5102,8 @@
         "pausedSaved": "Kamera ditutup selepas rekod anda disimpan.",
         "pausedStale": "Foto ini sudah lebih daripada dua minit. Ambil semula.",
         "turnOn": "Hidupkan kamera",
-        "blocked": "Kamera tidak dapat dibuka di sini. Buka Rekod Kehadiran Web untuk mengambil foto.",
-        "openWebClocking": "Buka Rekod Kehadiran Web",
+        "blocked": "Kamera tidak dapat dibuka di sini. Buka Pendaftaran Masa Web untuk mengambil foto.",
+        "openWebClocking": "Buka Pendaftaran Masa Web",
         "helpOptional": "Atau matikan kamera dan daftar masuk atau keluar tanpa foto.",
         "helpRequired": "[[legalEntity.one]] anda memerlukan foto. Jika kamera masih tidak dapat dibuka, hubungi HR."
       },

@@ -297,6 +297,20 @@ describe('i18n keys (attendance.clock)', () => {
       expect(clock.clockedInAt).toContain('{time}');
       expect(clock.sessionsToday).toContain('{count');
     });
+    // 73490540 — an instruction names the button exactly as the button names itself, and nothing on this page offers to
+    // skip a photo any more. (skipPhoto and photoOptionalPrompt remain for the mobile preview only.)
+    it(`${locale}.json names the real buttons and no longer offers to skip a photo`, () => {
+      const clock = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../messages/${locale}.json`), 'utf8')).attendance.clock;
+      const names = (text: string, button: string) => expect(text.toLocaleLowerCase(), text).toContain(button.toLocaleLowerCase());
+      for (const key of ['cameraDenied', 'cameraUnavailable', 'cameraBusy']) names(clock[key], clock.retryCamera);
+      for (const key of ['deniedHelp', 'unavailableHelp', 'timeoutHelp', 'geofenceOutside']) names(clock.locationBox[key], clock.locationBox.checkAgain);
+      for (const button of [clock.clockIn, clock.clockOut]) names(clock.camera.hintReady, button);
+      for (const text of [clock.camera.openWebClocking, clock.camera.blocked, clock.locationBox.unsupportedHelp]) names(text, clock.title);
+      const skip = { en: 'skip', ms: 'langkau', ta: 'தவிர்', th: 'ข้าม', vi: 'bỏ qua', zh: '跳过' }[locale]!;
+      expect(clock.skipPhoto.toLocaleLowerCase(), 'the word this check looks for is the right one').toContain(skip);
+      const { skipPhoto: _skipPhoto, photoOptionalPrompt: _photoOptionalPrompt, ...page } = clock;
+      expect(JSON.stringify(page).toLocaleLowerCase()).not.toContain(skip);
+    });
   }
 });
 
