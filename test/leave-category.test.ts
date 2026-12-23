@@ -246,7 +246,7 @@ describe('§4 030d6d8d · the category is set at creation, and only there', () =
     expect(action).toContain(
       "category: formData.has('category') ? (String(formData.get('category') ?? '') as LeaveCategory) : undefined,",
     );
-    const page = read('app/admin/leave-config/types/page.tsx');
+    const page = read('app/admin/leave-config/types/leave-type-list-screen.tsx');
     const marker = page.indexOf('action={createLeaveTypeAction}');
     const form = page.slice(page.lastIndexOf('<form', marker), page.indexOf('</form>', marker));
     expect(form.length).toBeGreaterThan(300);

@@ -18,7 +18,7 @@
  * lets a manager read a report's applications. Anything else (another person's, another tenant's, a malformed id)
  * answers `not_available`, the same as an id that does not exist.
  */
-import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { employment, leaveRequest, leaveRequestAttachment, leaveType } from '../db/schema';
 import { uuidArrayParam } from '../db/sql-arrays';
@@ -159,6 +159,13 @@ const newestAttachmentTx = async (tx: Tx, leaveRequestId: string) => (await tx
   .orderBy(desc(leaveRequestAttachment.createdAt), asc(leaveRequestAttachment.id))
   .limit(1))[0];
 
+/** Whether a chosen leave type is inactive or no longer exists; false for one in use, and for a post that names none. */
+const noLongerOfferedTx = async (tx: Tx, leaveTypeId: string) => UUID.test(leaveTypeId) && (await tx
+  .select({ id: leaveType.id })
+  .from(leaveType)
+  .where(and(eq(leaveType.id, leaveTypeId), isNull(leaveType.archivedAt)))
+  .limit(1)).length === 0;
+
 /** The application form's own fields. The employment is not one of them: it is the earlier application's. */
 export type ResubmitLeaveInput = Omit<Parameters<typeof requestLeave>[1], 'employmentId' | 'document' | 'hasDocument'> & {
   originalId: string;
@@ -193,9 +200,10 @@ export async function resubmitLeave(ctx: SessionContext, p: ResubmitLeaveInput):
       await lockAccessConfigurationTx(tx, ctx.tenantId);
       await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, [employmentId]);
       const original = await resubmittableTx(tx, ctx, originalId, own);
-      // The offer Apply for Leave makes this person today: an archived type, or one they do not qualify for, is not in it.
-      const type = (await listEligibleLeaveTypesFor(ctx, employmentId, undefined, tx)).find((t) => t.id === form.leaveTypeId);
-      if (!type) throw new LeaveResubmissionRefusedError('type_unavailable');
+      // The offer Apply for Leave makes this person today. A type HR has made inactive, or deleted, is requestLeave's own
+      // refusal (LeaveTypeNotOfferedError); one still in use that is not in this person's offer is refused here.
+      if (!(await listEligibleLeaveTypesFor(ctx, employmentId, undefined, tx)).some((t) => t.id === form.leaveTypeId)
+        && !(await noLongerOfferedTx(tx, form.leaveTypeId))) throw new LeaveResubmissionRefusedError('type_unavailable');
       const kept = attachment === 'keep' ? await newestAttachmentTx(tx, original.id) : undefined;
       if (attachment === 'keep' && !kept) throw new LeaveResubmissionRefusedError('document_changed');
       return requestLeave(

@@ -81,10 +81,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     description: 'For a death in the family (fictional).',
     paid: true,
     aiSensitive: true,
-    archived: false,
-    inUse: true,
-    cascadeApprovalRules: [],
-    cascadeBalanceSourceOf: [],
     eligibility: null,
     durations: null,
     requiresDocument: false,
@@ -181,8 +177,6 @@ function mount(
         openTab={openTab}
         view={extra.view}
         updateTypeAction={noop}
-        archiveTypeAction={noop}
-        deleteTypeAction={noop}
         setTypeRulesAction={noop}
         saveTabAction={saveTab}
       />

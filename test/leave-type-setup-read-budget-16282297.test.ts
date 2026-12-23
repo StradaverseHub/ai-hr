@@ -151,7 +151,7 @@ describe('16282297 phase B set-up at group scale (71 companies, 2,000 employment
    refused[persona]=no.row.statements;
    const yes=await measure('completeLeaveTypeSetupAction','accepted',persona,()=>landing(()=>completeLeaveTypeSetupAction(fd({leaveTypeId:types.clean}))));
    expect(yes.result.searchParams.get('error'),persona).toBeNull();
-   expect(yes.result.hash).toBe(`#type-${types.clean}`);
+   expect(yes.result.searchParams.get('leaveType')).toBe(types.clean);
    accepted[persona]=yes.row.statements;
   }
   expect(refused.group,'71 companies cost no more than one').toBeLessThanOrEqual(refused.single);

@@ -162,10 +162,6 @@ import {
 // name the shape without importing a module that drags in db/client.
 import { holdsNothingOfItsOwn, isPoolBorrower, type SharedLeaveBalanceInfo } from '../lib/shared-leave-balance';
 import type { EmployeePickOption } from '../lib/employment-selection';
-// 1ae7f3ab + 4fdb69b2 — the ONE declaration of what references a leave type. listLeaveTypes' inUse
-// predicate is generated from it, and so is deleteLeaveType's guard; two hand-written lists are what
-// drifted into the bug both items describe.
-import { leaveTypeInUseSqlText } from './leave-type-refs';
 // 23ad620e — "the" emergency contact is now the highest-priority row of the per-person register.
 import { primaryEmergencyContactRow } from './emergency-contacts';
 // ADR-0082 §6 C4 — the per-employment holiday resolver behind `holidayDatesForEmployment` below.
@@ -2067,31 +2063,8 @@ export function listLeaveTypes(
         eligibility: leaveType.eligibility,
         durations: leaveType.durations,
         archivedAt: leaveType.archivedAt,
-        // 1ae7f3ab + 4fdb69b2 — GENERATED, not hand-written, from core/leave-type-refs.ts. This predicate
-        // and deleteLeaveType's guard are the pair that had drifted (three tables here, five there, twelve
-        // in the database), which is the job-grade hazard documented at listJobGrades below happening again
-        // to leave types. Both sides now read historyReferrers(), so they cannot span different table sets;
-        // test/leave-type-referrers.test.ts fails if they ever do, and fails again if a new table starts
-        // referencing leave_type without a declared disposition.
-        //
-        // NOTE THE MEANING CHANGED with the cascade (4fdb69b2): inUse is now "this type has HISTORY", not
-        // "anything points at it". Configuration is cascaded by the delete, so a type carrying only
-        // policies and approval rules is deletable and correctly shows Delete.
-        inUse: sql<boolean>`${sql.raw(leaveTypeInUseSqlText('leave_type.id'))}`,
-        // 4fdb69b2 — WHAT THE CASCADE WILL TAKE, BY NAME. The reporter asked not to clear the references
-        // by hand; they did not ask not to be told. The confirmation names these rather than counting
-        // them, because one of them changes the behaviour of a DIFFERENT leave type that is NOT being
-        // deleted: any type drawing its balance from this one loses that source. Naming "Caregiver Leave"
-        // is the difference between an informed press and a surprise.
-        //
-        // Projected here rather than fetched per type on open: the panel renders every type already, and a
-        // confirmation that has to wait on a round trip is a confirmation people click through.
-        cascadeApprovalRules: sql<string[]>`coalesce((
-          select array_agg(coalesce(lap.rule_name, 'Approval rule') order by lap.rule_name nulls last)
-          from leave_approval_policy lap where lap.leave_type_id = leave_type.id), '{}')`,
-        cascadeBalanceSourceOf: sql<string[]>`coalesce((
-          select array_agg(o.name order by o.name)
-          from leave_type o where o.balance_source_type_id = leave_type.id), '{}')`,
+        // a32e894e revision 4 — whether a leave type may be deleted is asked of the server for ONE type, when its Delete
+        // is pressed (core/leave-type-delete.ts), so this list no longer carries `inUse` and what a delete would take.
       })
       .from(leaveType)
       .where(opts.includeArchived ? undefined : isNull(leaveType.archivedAt));
@@ -2131,6 +2104,46 @@ export function listLeaveTypes(
  */
 export function listLeaveTypeCategories(ctx: SessionContext): Promise<{ id: string; category: LeaveCategory }[]> {
   return withTenant(ctx, async (tx) => tx.select({ id: leaveType.id, category: leaveType.category }).from(leaveType));
+}
+
+/** What the header of a leave type's screen shows and its Duplicate asks about (a32e894e revision 4). */
+export type LeaveTypeScreenIdentity = {
+  id: string;
+  name: string;
+  code: string;
+  archivedAt: Date | null;
+  color: string | null;
+  icon: string | null;
+  accrualMethod: string | null;
+  /** The leave type this one takes its balance from, by name; null when it has its own balance. */
+  balanceSourceName: string | null;
+};
+
+/**
+ * a32e894e revision 4 — ONE leave type for its own screen: the header on all five tabs, the browser title, and whether
+ * the address names a leave type at all (null when it does not, and the page is then the list). One statement, asked
+ * before the screen's own reads; row security scopes it to the tenant.
+ */
+export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: string }): Promise<LeaveTypeScreenIdentity | null> {
+  return withTenant(ctx, async (tx) => {
+    const source = alias(leaveType, 'balance_source');
+    const [row] = await tx
+      .select({
+        id: leaveType.id,
+        name: leaveType.name,
+        code: leaveType.code,
+        archivedAt: leaveType.archivedAt,
+        color: leaveType.color,
+        icon: leaveType.icon,
+        accrualMethod: leaveType.accrualMethod,
+        balanceSourceName: source.name,
+      })
+      .from(leaveType)
+      .leftJoin(source, eq(source.id, leaveType.balanceSourceTypeId))
+      .where(eq(leaveType.id, p.leaveTypeId))
+      .limit(1);
+    return row ?? null;
+  });
 }
 
 /**

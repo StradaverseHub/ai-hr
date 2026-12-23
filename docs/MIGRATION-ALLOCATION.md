@@ -2,12 +2,12 @@
 
 Reserve `10580_leave_resubmission`, journal index `13980`, timestamp `1795495010580`, SQL SHA-256
 `e5d575511d27cb0380b6fbb29e77ddd090cbed0e79ec150bdefd27cee2b95cf7`. PROVISIONAL: 10580 was given by the release
-coordinator. `10520_joiner_case_company_scope`, `10530_leave_shared_group_description`, `10540_leave_type_delete_rule`,
+coordinator. `10520_joiner_case_company_scope`, `10530_leave_shared_group_description`,
 `10550_replacement_credit_protection_check` and the reservations 10560 and 10570 belong to other branches and are not in
 this journal yet; every one that ships must reach an installation before this one, since a lower number arriving after a
-higher one is applied would be silently skipped. This branch's journal ended at `10510_ai_own_team_saved_asks` (index
-`13910`). Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
-Applies as the restricted owner.
+higher one is applied would be silently skipped. This branch's journal ended at `10540_leave_type_delete_rule` (index
+`13940`), merged here from its own branch, which ships first. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
 
 `leave_request` gains `resubmitted_from_id` (nullable; no backfill, no row written), a unique index on its own
 (`tenant_id`, `employment_id`, `id`), a composite foreign key to itself on it, a partial unique index (one resubmission per
@@ -16,6 +16,21 @@ application) and one trigger that refuses a later change of the link. `app.leave
 application; its rule, order, limit and grants are unchanged and the previous release keeps working on it. Each index or key
 build scans `leave_request` once and holds off writes to it while it runs; none is deferred, because both rules have to hold
 from the first use. This entry carries no deployment authority.
+
+# Leave Configuration: the delete rule of a leave type, 23 December 2026
+
+Reserve `10540_leave_type_delete_rule`, journal index `13940`, timestamp `1795495010540`, SQL SHA-256
+`3bc313a8f7b2c0ee7ef1b7734b7ad493d6fc8e4ab6740082d3fa9fedcb578ffd`. The number was confirmed by the release coordinator on 23 December 2026
+(first given as 10530, which belongs to board 0fad018e). Built on main `d4ec2d88ae`, whose journal ends at
+`10510_ai_own_team_saved_asks` (index `13910`); 10520 and 10530 are reserved by other builds and leave a gap in this
+branch's journal. Every lower five-digit migration that ships must reach an installation before this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Adds two administrator-only functions (`app.leave_type_record_kinds(uuid)`, `app.leave_type_reaches_unseen(uuid,date)`), a
+restrictive DELETE rule on `leave_type`, and on `leave_approval_rule` a DELETE rule, its grant and a deferred guard trigger that
+refuses the commit while the leave type still exists. No table, column, index or data. Rollback is in the file's header.
+Source reservation only; it carries no deployment authority.
 
 # Payroll: Transaction Submission check before transfer (board 6e7d2d2f, plan revision 2, stage 2), 22 December 2026
 

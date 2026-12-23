@@ -841,6 +841,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13900,when:1795495010500,tag:'10500_ai_own_teams'},
  // 22 Dec 2026 (AI-native P4-4, 10510) — ai_own_team.asks: a team's saved asks (an instruction and read tools), validated jsonb with a lock_timeout. Additive.
  {idx:13910,when:1795495010510,tag:'10510_ai_own_team_saved_asks'},
+ // 23 Dec 2026 (board a32e894e, the delete rule of a leave type, 10540) — two administrator-only answers (functions), a restrictive DELETE rule on leave_type, and a DELETE rule, grant and deferred guard on leave_approval_rule. No table, column, index, data or company/tenant key.
+ {idx:13940,when:1795495010540,tag:'10540_leave_type_delete_rule'},
  // 23 Dec 2026 (board c507f512 stage 2, 10580, PROVISIONAL) — leave_request.resubmitted_from_id (NULL on every existing row): the rejected or cancelled application a resubmission was made from. A unique index on the row's own (tenant, employment, id) key, a composite self key on it, a partial unique index (one resubmission per application), one trigger that keeps the link, and app.leave_requests_waiting_outside with one more returned field (dropped and created again).
  {idx:13980,when:1795495010580,tag:'10580_leave_resubmission'},
 ] as const;
@@ -994,6 +996,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10490_payroll_txn_submission_transfer_check':'b79fd837253fa9c541a638d0676452717fa0715155e80bd1cffaff4af94f2d81',
  '10500_ai_own_teams':'6cf845495b0d476f81d386b37aed16b5bd751eeb0563edb5e9e54cd985794805',
  '10510_ai_own_team_saved_asks':'a224a8f2c63c418321a23c39cd05bcbbb18bf1b65e2124fc356b8615d237596a',
+ '10540_leave_type_delete_rule':'3bc313a8f7b2c0ee7ef1b7734b7ad493d6fc8e4ab6740082d3fa9fedcb578ffd',
  '10580_leave_resubmission':'e5d575511d27cb0380b6fbb29e77ddd090cbed0e79ec150bdefd27cee2b95cf7',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',

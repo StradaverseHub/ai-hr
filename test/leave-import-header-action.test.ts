@@ -26,7 +26,12 @@ import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
-const LEAVE_TYPE_PAGES = ['/app/admin/leave-config/types/page.tsx'] as const;
+// a32e894e revision 4 — the address draws two screens, the list and a leave type's own; the page itself routes to them.
+const LEAVE_TYPE_PAGES = [
+  '/app/admin/leave-config/types/page.tsx',
+  '/app/admin/leave-config/types/leave-type-list-screen.tsx',
+  '/app/admin/leave-config/types/leave-type-screen-header.tsx',
+] as const;
 
 const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 // Keys of the removed standalone Card (e8f2398f) and of the removed header button (10b59703) — pruned everywhere.
@@ -44,16 +49,16 @@ describe('e8f2398f → 10b59703: Import has exactly one home, the Leave Adjustme
 
   it.each(LEAVE_TYPE_PAGES)('%s has no importer entry left — not in the header, not as a section, not as a literal', (rel) => {
     const page = read(rel);
-    const header = page.match(/<PageHeader[\s\S]*?\/>/)?.[0] ?? '';
     // 5ca446db (r269) — UPDATED, NOT LOOSENED. `expect(header).toMatch(/actions=\{/)` stood here as the
     // non-vacuity anchor: it proved the slice really was a header with a slot in it, so "no importer in the
     // header" could not pass on an empty match. The slot itself is gone now — its last occupant, r242's
     // Employee Balances link, became the Leave Config fly-out's sixth row — so the anchor moves onto
     // something the header still has, and the absence of the slot is asserted rather than its presence.
-    expect(header, 'the slice must really be the header element').toContain('title={header.title}');
-    expect(header, 'the header opens nothing at all now').not.toMatch(/actions=\{/);
-    expect(header).not.toContain("leaveConfigScreenHref('importLeaveData')");
-    expect(header).not.toContain('importAction');
+    // a32e894e revision 4 — UPDATED ON PURPOSE: the list's header has a slot again, for "+ Add Leave" alone, so what is
+    // asserted is the property itself, on the whole file: nothing on it leads to the importer.
+    expect(page.length, 'the file is really read').toBeGreaterThan(500);
+    if (rel.endsWith('list-screen.tsx')) expect(page.match(/actions=\{\s*<LeaveTypeAddButton/g) ?? []).toHaveLength(1);
+    expect(page).not.toContain("leaveConfigScreenHref('importLeaveData')");
     for (const key of PRUNED_KEYS) expect(page.includes(key)).toBe(false);
     expect(page.match(/href=\{leaveConfigScreenHref\('importLeaveData'\)\}/g) ?? []).toHaveLength(0);
     expect(page.match(/href="\/admin\/leave(-config)?\/import"/g) ?? []).toHaveLength(0);

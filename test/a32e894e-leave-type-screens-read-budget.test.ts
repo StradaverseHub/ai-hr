@@ -1,0 +1,289 @@
+/** ADR 0181 read budgets for board a32e894e revision 4 (docs/architecture/FUTURE-BUILD-CONTRACT.md "Database read
+ * cost"; docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3):
+ *  - app/admin/leave-config/types/page.tsx, as the list of leave types (no leave type in the address) and as one leave
+ *    type's screen on its Basic Information, Leave Policy and Payroll Impact tabs;
+ *  - checkLeaveTypeInactiveAction and checkLeaveTypeDeleteAction (app/admin/leave-config/types/leave-type-check-actions.ts),
+ *    what the two prompts ask for one leave type when they open;
+ *  - archiveLeaveTypeAction and deleteLeaveTypeAction (app/admin/actions.ts), the switch and Delete.
+ *
+ * On the fictional 71-company group fixture (test/helpers/ai-centre-scale-fixture.ts, 2,000 employments), each is called
+ * as the browser calls it (real modules; session and translations mocked at the Next.js edge only) for the group
+ * administrator, the administrator granted all 71 companies one by one, and a company-scoped administrator, and its
+ * statements and transactions are counted with observeStatements. The driver's own array-type lookup on a newly opened
+ * connection is counted apart (`connectionsOpened`), as the 16282297 budgets do. It proves:
+ *  - budget: no measurement exceeds BUDGETS (transactions, statements). Budgets only go down;
+ *  - the list costs the same with twenty more leave types, so no read is made per row, and fewer statements than one
+ *    leave type's screen, which is what this address drew before (with every leave type's panel);
+ *  - no per-company or per-employee loop: over 71 companies each costs no more statements than over one;
+ *  - the answers are right, and a forged post from somebody who is no administrator is refused before anything is read
+ *    or written.
+ * NOT COUNTED IN THE BASIC INFORMATION BUDGET, and printed apart (`escalationReads`): before the tenant converts its leave
+ * approval rules, "Who approves it" reads each company's escalation setting on its own (approval-readout.tsx, there before
+ * this board item, one read per company, at most). Board d8f83691 owns that file and takes the line and its reads away.
+ * Every measurement is printed as one `SCREENS32E894E_BUDGET {json}` line. All names are invented. */
+import {randomUUID} from 'node:crypto';
+import {eq} from 'drizzle-orm';
+import {isValidElement} from 'react';
+import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
+
+const state=vi.hoisted(()=>({session:undefined as unknown}));
+vi.mock('next/headers',()=>({
+ headers:async()=>new Headers({'x-pathname':'/admin/leave-config/types'}),
+ cookies:async()=>({get:()=>undefined,getAll:()=>[],has:()=>false}),
+}));
+vi.mock('next-intl/server',()=>{
+ const translator=(namespace?:string)=>{
+  const t=(key:string,values?:Record<string,unknown>)=>`${namespace?namespace+'.':''}${key}${values?JSON.stringify(values):''}`;
+  return Object.assign(t,{rich:t,markup:t,raw:(key:string)=>key,has:()=>true});
+ };
+ return {getLocale:async()=>'en',getTranslations:async(arg?:string|{namespace?:string})=>translator(typeof arg==='string'?arg:arg?.namespace)};
+});
+vi.mock('next/cache',async importOriginal=>({...await importOriginal<typeof import('next/cache')>(),revalidatePath:vi.fn(),revalidateTag:vi.fn()}));
+vi.mock('next/navigation',async importOriginal=>({...await importOriginal<typeof import('next/navigation')>(),
+ redirect:vi.fn((url:string)=>{throw Object.assign(new Error(`NEXT_REDIRECT ${url}`),{digest:`NEXT_REDIRECT;replace;${url}`,url});})}));
+vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
+ getSession:async()=>state.session,getBrowserCommandSession:async()=>state.session}));
+
+import type {SessionContext} from '../db/client';
+import * as schema from '../db/schema';
+import LeaveConfigTypesPage,{generateMetadata} from '../app/admin/leave-config/types/page';
+import {LeaveTypeListScreen} from '../app/admin/leave-config/types/leave-type-list-screen';
+import {LEAVE_POLICY_VIEW} from '../app/admin/leave-config/types/leave-configuration-view';
+import {checkLeaveTypeDeleteAction,checkLeaveTypeInactiveAction} from '../app/admin/leave-config/types/leave-type-check-actions';
+import {archiveLeaveTypeAction,deleteLeaveTypeAction} from '../app/admin/actions';
+import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
+import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
+import {observeStatements} from './helpers/statement-observer';
+
+type Key='list'|'typeScreen'|'policyScreen'|'payrollScreen'|'inactiveCheck'|'deleteCheck'|'archive'|'delete';
+/** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising one
+ * needs an ADR note (ADR 0181 or ADR-0057). Measured in CI runs 51256660620 and 51268151694 (the two for Delete), the same
+ * for all three personas. */
+const BUDGETS:Record<Key,{transactions:number;statements:number}>={
+ list:{transactions:6,statements:12},
+ typeScreen:{transactions:11,statements:24},
+ policyScreen:{transactions:23,statements:49},
+ payrollScreen:{transactions:9,statements:18},
+ inactiveCheck:{transactions:1,statements:3},
+ deleteCheck:{transactions:1,statements:10},
+ archive:{transactions:1,statements:5},
+ delete:{transactions:1,statements:22},
+};
+type Persona='group'|'multi'|'single';
+const PERSONAS:Persona[]=['group','multi','single'];
+let b:Base,fixture:ScaleFixture,member:SessionContext,companies=0;
+const measured:Record<string,{transactions:number;statements:number}>={};
+/** The approval read-out's read of one company's escalation setting: a transaction of its own, so two statements. */
+const escalationRead=(text:string)=>/"escalation_enabled"/.test(text)&&/from "company" where/.test(text);
+const driverSetUp=(text:string)=>/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(text);
+
+async function newType(name:string,values:Partial<typeof schema.leaveType.$inferInsert>={}){
+ const [lt]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`L${randomUUID().slice(0,7).toUpperCase()}`,name,paid:true,counting:'calendar_days',...values})
+  .returning({id:schema.leaveType.id});
+ return lt.id;
+}
+beforeAll(async()=>{
+ await migrateTestDb();await resetDb();b=await seedBase();
+ fixture=await buildScaleFixture(b,{employments:2000,events:200});
+ companies=(await owner.db.select({id:schema.company.id}).from(schema.company).where(eq(schema.company.tenantId,b.tenantId))).length;
+ member={...adminCtx(b),roles:['employee'],grants:[{role:'employee',companyId:null}]};
+ await owner.client.unsafe('analyze public.employment, public.person, public.company, public.leave_type, public.leave_request, public.leave_ledger');
+},600_000);
+afterAll(async()=>{console.log('SCREENS32E894E_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
+
+const personaCtx=(persona:Persona):SessionContext=>({...fixture.personas[persona]});
+async function measure<T>(key:Key,label:string,persona:Persona,work:()=>Promise<T>){
+ state.session=personaCtx(persona);
+ const observed=await observeStatements(work);
+ const sent=observed.statements.filter(s=>!driverSetUp(s.sql));
+ const escalationReads=sent.filter(s=>escalationRead(s.sql)).length;
+ expect(escalationReads,`${key}: at most one per company`).toBeLessThanOrEqual(key==='typeScreen'?companies:0);
+ const row={key,label,persona,transactions:observed.transactions-escalationReads,statements:sent.length-2*escalationReads,escalationReads,connectionsOpened:observed.statements.length-sent.length,ms:Math.round(observed.ms)};
+ console.log('SCREENS32E894E_BUDGET '+JSON.stringify(row));
+ measured[`${key}|${label}|${persona}`]={transactions:row.transactions,statements:row.statements};
+ expect(row.transactions,`${key} ${label} ${persona} transactions`).toBeGreaterThan(0);
+ expect.soft(row.transactions,`${key} ${label} ${persona} transactions`).toBeLessThanOrEqual(BUDGETS[key].transactions);
+ expect.soft(row.statements,`${key} ${label} ${persona} statements`).toBeLessThanOrEqual(BUDGETS[key].statements);
+ return {...observed,row};
+}
+type Search=Parameters<typeof LeaveConfigTypesPage>[0]['searchParams'] extends Promise<infer P>?P:never;
+/** The page as a server render runs it: every server component inside it is awaited. */
+const draw=async(search:Search)=>serverTreeSnapshot(await LeaveConfigTypesPage({searchParams:Promise.resolve(search)}));
+/** Every node of a snapshot whose props carry `key`. */
+function nodesWith(node:unknown,key:string,out:Record<string,unknown>[]=[]):Record<string,unknown>[]{
+ if(Array.isArray(node)){for(const child of node)nodesWith(child,key,out);return out;}
+ if(node&&typeof node==='object'){
+  const record=node as Record<string,unknown>;
+  if(key in record)out.push(record);
+  for(const value of Object.values(record))nodesWith(value,key,out);
+ }
+ return out;
+}
+type Row={id:string;name:string;archived:boolean};
+/** The rows the list screen hands its client table, as they are (a snapshot drops booleans). */
+function drawnRows(node:unknown):Row[]{
+ if(Array.isArray(node))return node.flatMap(drawnRows);
+ if(!isValidElement(node))return [];
+ const props=node.props as {rows?:Row[];children?:unknown};
+ return props.rows??drawnRows(props.children);
+}
+const rowsOf=(tree:unknown)=>nodesWith(tree,'rows').map(n=>n.rows).find((r):r is Row[]=>Array.isArray(r)&&r.length>0&&typeof (r[0] as Row).name==='string'&&'balanceSourceName' in (r[0] as object))??[];
+const fd=(fields:Record<string,string>)=>{const f=new FormData();for(const [k,v] of Object.entries(fields))f.set(k,v);return f;};
+const stored=async(id:string)=>(await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id,id)))[0];
+async function landing(run:()=>Promise<unknown>):Promise<string>{
+ try{await run();}catch(e){const url=(e as {url?:string}).url;if(url)return url;throw e;}
+ throw new Error('expected a redirect');
+}
+
+describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',()=>{
+ it('the list: active A–Z then inactive A–Z, at the same cost with twenty more leave types and for every administrator',async()=>{
+  const cost:Record<Persona,number>={} as never;
+  for(const persona of PERSONAS){
+   const few=await measure('list','as seeded',persona,()=>draw({}));
+   cost[persona]=few.row.statements;
+   expect(rowsOf(few.result).length,'the list is drawn').toBeGreaterThan(0);
+  }
+  const list=async()=>drawnRows(await LeaveTypeListScreen({s:personaCtx('group')}));
+  const before=(await list()).length;
+  for(let n=0;n<20;n++)await newType(`Fictional ${n%2?'zeta':'Alpha'} Leave ${String(n).padStart(2,'0')}`,n%4===3?{archivedAt:new Date('2026-01-01T00:00:00Z')}:{});
+  const many=await measure('list','twenty more leave types','group',()=>draw({}));
+  expect(rowsOf(many.result)).toHaveLength(before+20);
+  const rows=await list();
+  expect(rows).toHaveLength(before+20);
+  expect(many.row.statements,'no read per leave type').toBe(cost.group);
+  const names=(archived:boolean)=>rows.filter(r=>r.archived===archived).map(r=>r.name);
+  expect(rows.map(r=>r.archived)).toEqual([...names(false).map(()=>false),...names(true).map(()=>true)]);
+  for(const part of [names(false),names(true)]){
+   expect(part.length).toBeGreaterThan(1);
+   expect(part).toEqual([...part].sort((x,y)=>x.localeCompare(y,undefined,{sensitivity:'base'})));
+  }
+  expect(cost.group,'71 companies cost no more than one').toBeLessThanOrEqual(cost.single);
+ },600_000);
+
+ it('one leave type\'s screen, on the three tabs this page draws; the list makes fewer reads than any of them',async()=>{
+  const list=await measure('list','before a leave type is opened','group',()=>draw({}));
+  const views:[Key,Search][]=[
+   ['typeScreen',{leaveType:b.annualLeaveTypeId}],
+   ['policyScreen',{leaveType:b.annualLeaveTypeId,[LEAVE_POLICY_VIEW]:true}],
+   ['payrollScreen',{leaveType:b.annualLeaveTypeId,view:'payroll'}],
+  ];
+  for(const [key,search] of views){
+   const cost:Record<Persona,number>={} as never;
+   for(const persona of PERSONAS){
+    const screen=await measure(key,'one leave type',persona,()=>draw(search));
+    cost[persona]=screen.row.statements;
+    expect(rowsOf(screen.result),`${key} is not the list`).toEqual([]);
+    const text=JSON.stringify(screen.result);
+    expect(text,key).toContain('"leave-type-header"');
+    expect(text,key).toContain(`leaveType=${b.annualLeaveTypeId}`);
+   }
+   expect(cost.group,`${key}: 71 companies cost no more than one`).toBeLessThanOrEqual(cost.single);
+   expect(list.row.statements,`the list against ${key}`).toBeLessThan(cost.group);
+  }
+ },600_000);
+
+ it('an address that names no leave type of this organisation is the list, with one line that says so',async()=>{
+  state.session=personaCtx('group');
+  const gone=randomUUID();
+  const tree=await draw({leaveType:gone});
+  expect(rowsOf(tree).length).toBeGreaterThan(0);
+  expect(JSON.stringify(tree)).toContain('admin.leaveTypeList.notFound');
+  expect(JSON.stringify(await draw({}))).not.toContain('admin.leaveTypeList.notFound');
+  expect(rowsOf(await draw({leaveType:'../../x'})).length,'a malformed value is never read').toBeGreaterThan(0);
+  // The browser title is the leave type's name; without one the page keeps the application's.
+  expect(await generateMetadata({searchParams:Promise.resolve({leaveType:b.annualLeaveTypeId})})).toEqual({title:(await stored(b.annualLeaveTypeId)).name});
+  expect(await generateMetadata({searchParams:Promise.resolve({leaveType:gone})})).toEqual({});
+  expect(await generateMetadata({searchParams:Promise.resolve({})})).toEqual({});
+ },300_000);
+
+ it('older addresses: a section goes to the tab that draws it, a scheme to its leave type, `openType` and `duplicate` name the leave type',async()=>{
+  state.session=personaCtx('group');
+  const id=b.annualLeaveTypeId;
+  expect(await landing(()=>draw({openType:id,openStep:'application'}))).toBe(`/admin/leave-config/policy?leaveType=${id}&openStep=application`);
+  expect(await landing(()=>draw({leaveType:id,openStep:'eligibility',[LEAVE_POLICY_VIEW]:true}))).toBe(`/admin/leave-config/types?leaveType=${id}&openStep=eligibility`);
+  const lineageId=randomUUID(),scheme=randomUUID();
+  await owner.db.insert(schema.entitlementTemplate).values({id:lineageId,tenantId:b.tenantId,lineageId,leaveTypeId:id,name:'Fictional scheme table',serviceBands:[{fromYears:0,toYears:null,days:10}],validFrom:'2026-01-01'});
+  await owner.db.insert(schema.entitlementEligibilityRule).values({id:scheme,tenantId:b.tenantId,lineageId:scheme,name:'Fictional scheme',templateLineageId:lineageId,criteria:{},validFrom:'2026-01-01'});
+  expect(await landing(()=>draw({editRule:scheme}))).toBe(`/admin/leave-config/policy?editRule=${scheme}`);
+  expect(await landing(()=>draw({editRule:scheme,[LEAVE_POLICY_VIEW]:true}))).toBe(`/admin/leave-config/policy?leaveType=${id}&editRule=${scheme}`);
+  expect(rowsOf(await draw({editRule:randomUUID(),[LEAVE_POLICY_VIEW]:true})).length,'a scheme that is gone names no leave type').toBeGreaterThan(0);
+  for(const search of [{openType:id},{duplicate:id}])expect(JSON.stringify(await draw(search))).toContain('"leave-type-header"');
+ },300_000);
+
+ it('the two prompts ask about one leave type, in one transaction, at the same cost over 71 companies as over one',async()=>{
+  const id=await newType('Fictional Prompt Leave');
+  const cost:Record<'inactiveCheck'|'deleteCheck',Record<Persona,number>>={inactiveCheck:{} as never,deleteCheck:{} as never};
+  for(const persona of PERSONAS){
+   const inactive=await measure('inactiveCheck','no application waits',persona,()=>checkLeaveTypeInactiveAction(id));
+   expect(inactive.result,persona).toEqual({ok:true,pendingApplications:0});
+   cost.inactiveCheck[persona]=inactive.row.statements;
+   const used=await measure('deleteCheck','with records',persona,()=>checkLeaveTypeDeleteAction(b.annualLeaveTypeId));
+   expect(used.result,persona).toMatchObject({allowed:false,reason:expect.stringMatching(/^admin\.leaveTypeList\.reason\./)});
+   cost.deleteCheck[persona]=used.row.statements;
+  }
+  for(const key of ['inactiveCheck','deleteCheck'] as const)expect(cost[key].group,`${key}: 71 companies cost no more than one`).toBeLessThanOrEqual(cost[key].single);
+  state.session=personaCtx('group');
+  for(const none of [randomUUID(),'not-an-id','']){
+   expect(await checkLeaveTypeInactiveAction(none)).toEqual({ok:false,error:'admin.leaveTypeList.reason.gone'});
+   expect(await checkLeaveTypeDeleteAction(none)).toEqual({allowed:false,reason:'admin.leaveTypeList.reason.gone'});
+  }
+ },300_000);
+
+ it('the switch and Delete, in one transaction each',async()=>{
+  for(const persona of PERSONAS){
+   const id=await newType(`Fictional Switch Leave ${persona}`);
+   const off=await measure('archive','make inactive',persona,()=>archiveLeaveTypeAction(fd({id,archived:'true'})));
+   expect(off.result,persona).toEqual({ok:true});
+   expect((await stored(id)).archivedAt).not.toBeNull();
+   const on=await measure('archive','make active',persona,()=>archiveLeaveTypeAction(fd({id,archived:'false'})));
+   expect(on.result,persona).toEqual({ok:true});
+   expect((await stored(id)).archivedAt).toBeNull();
+   expect(await archiveLeaveTypeAction(fd({id,archived:'true'}))).toEqual({ok:true});
+   const gone=await measure('delete','unused and inactive',persona,()=>deleteLeaveTypeAction(fd({id})));
+   expect(gone.result,persona).toEqual({ok:true,navigate:'/admin/leave-config/types'});
+   expect(await stored(id)).toBeUndefined();
+   // Pressed again on a stale page: said plainly, nothing recorded.
+   expect(await deleteLeaveTypeAction(fd({id}))).toEqual({ok:false,error:'admin.leaveTypeList.reason.gone'});
+   expect(await archiveLeaveTypeAction(fd({id,archived:'true'}))).toEqual({ok:false,error:'admin.leaveTypeList.reason.gone'});
+   // The longest way to a yes: active, with one table whose selection nobody matches, so every question is asked.
+   const active=await newType(`Fictional Unmatched Leave ${persona}`),lineageId=randomUUID(),scheme=randomUUID();
+   await owner.db.insert(schema.entitlementTemplate).values({id:lineageId,tenantId:b.tenantId,lineageId,leaveTypeId:active,name:'Fictional unmatched table',serviceBands:[{fromYears:0,toYears:null,days:10}],validFrom:'2026-01-01'});
+   await owner.db.insert(schema.entitlementEligibilityRule).values({id:scheme,tenantId:b.tenantId,lineageId:scheme,name:'Fictional unmatched',templateLineageId:lineageId,criteria:{companyIds:[randomUUID()]},validFrom:'2026-01-01'});
+   const asked=await measure('deleteCheck','active, a table nobody matches',persona,()=>checkLeaveTypeDeleteAction(active));
+   expect(asked.result,persona).toMatchObject({allowed:true});
+   const went=await measure('delete','active, a table nobody matches',persona,()=>deleteLeaveTypeAction(fd({id:active})));
+   expect(went.result,persona).toEqual({ok:true,navigate:'/admin/leave-config/types'});
+   expect(await stored(active)).toBeUndefined();
+  }
+ },300_000);
+
+ it('"Make active" on Review & Activate returns to the same leave type there, with a refusal when there is one',async()=>{
+  state.session=personaCtx('group');
+  const id=await newType('Fictional Review Leave',{archivedAt:new Date('2026-01-01T00:00:00Z')});
+  expect(await landing(()=>archiveLeaveTypeAction(fd({id,archived:'false',returnTo:'policy'})))).toBe(`/admin/leave-config/policy?leaveType=${id}`);
+  expect((await stored(id)).archivedAt).toBeNull();
+  const missing=randomUUID();
+  expect(await landing(()=>archiveLeaveTypeAction(fd({id:missing,archived:'false',returnTo:'policy'})))).toBe(`/admin/leave-config/policy?leaveType=${missing}&error=admin.leaveTypeList.reason.gone`);
+ },300_000);
+
+ it('a forged call from somebody who is no administrator is turned away before anything is read or written',async()=>{
+  const id=await newType('Fictional Guarded Leave');
+  const calls:[string,()=>Promise<unknown>][]=[
+   ['the list',()=>draw({})],
+   ['one leave type',()=>draw({leaveType:id})],
+   ['the browser title',()=>generateMetadata({searchParams:Promise.resolve({leaveType:id})})],
+   ['checkLeaveTypeInactiveAction',()=>checkLeaveTypeInactiveAction(id)],
+   ['checkLeaveTypeDeleteAction',()=>checkLeaveTypeDeleteAction(id)],
+   ['archiveLeaveTypeAction',()=>archiveLeaveTypeAction(fd({id,archived:'true'}))],
+   ['deleteLeaveTypeAction',()=>deleteLeaveTypeAction(fd({id}))],
+  ];
+  for(const [name,call] of calls){
+   state.session={...member};
+   const seen=await observeStatements(()=>landing(call));
+   expect(seen.result,name).toBe('/');
+   expect(seen.statements.filter(s=>/leave_type/i.test(s.sql)),`${name} reads no leave type`).toEqual([]);
+  }
+  expect((await stored(id)).archivedAt).toBeNull();
+ },300_000);
+});

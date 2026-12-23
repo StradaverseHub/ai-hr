@@ -39,7 +39,7 @@ const stripComments = (src: string) =>
  * their concatenation — the property it pins is about the leave TYPE screen, not about one filename, and
  * pinning it to a file that no longer exists would have taken the guard out rather than moved it.
  */
-const PANEL_FILES = ['app/admin/leave-config/types/page.tsx', 'app/admin/leave-config/types/leave-type-tabs.tsx', 'app/admin/leave-config/types/leave-type-sub-forms.tsx'];
+const PANEL_FILES = ['app/admin/leave-config/types/page.tsx', 'app/admin/leave-config/types/leave-type-list-screen.tsx', 'app/admin/leave-config/types/leave-type-tabs.tsx', 'app/admin/leave-config/types/leave-type-sub-forms.tsx'];
 const PAGE = 'app/admin/leave-config/types/page.tsx';
 
 describe('38f1fd40 — the Adjustments sub-step is gone', () => {
@@ -64,15 +64,22 @@ describe('38f1fd40 — the Adjustments sub-step is gone', () => {
     // re-anchoring is a tightening of a guard that WORKED, not the repair of one that had rotted — and
     // the difference matters, because "an indexOf(-1) slice goes silently green" is a false lesson to
     // leave lying in a test file. It is anchored on the element's own closing `/>` instead.
-    const page = stripComments(read(PAGE));
-    const start = page.indexOf('<PageHeader');
-    expect(start, 'the page must still render a PageHeader').toBeGreaterThan(-1);
-    const header = page.slice(start, page.indexOf('/>', start) + 2);
+    // a32e894e revision 4 — UPDATED ON PURPOSE: the page has two headers now. The list's holds "+ Add Leave", which the
+    // approved plan put there, and nothing else; a leave type's own holds its switch, Duplicate and Delete.
+    const list = stripComments(read('app/admin/leave-config/types/leave-type-list-screen.tsx'));
+    const start = list.indexOf('<PageHeader');
+    expect(start, 'the list must still render a PageHeader').toBeGreaterThan(-1);
+    const header = list.slice(start, list.indexOf('<ErrorBanner message={notFound', start));
     expect(header.length).toBeGreaterThan(30);
     expect(header, 'the slice must really be the header element').toContain('title={header.title}');
-    expect(header).not.toContain('EarnedAccrualDialog');
-    // 962077a8's property, unchanged and now absolute: the header opens NOTHING.
-    expect(header).not.toMatch(/actions=\{/);
+    expect(header.match(/actions=\{\s*<LeaveTypeAddButton/g) ?? [], 'the one thing it opens').toHaveLength(1);
+    const own = stripComments(read('app/admin/leave-config/types/leave-type-screen-header.tsx'));
+    expect(own).toContain('<LeaveTypeHeaderControls');
+    // 962077a8's property: Run Earned Accrual is in neither header, nor on the page.
+    for (const source of [header, own, stripComments(read(PAGE))]) {
+      expect(source).not.toContain('EarnedAccrualDialog');
+      expect(source).not.toContain('runEarnedAccrual');
+    }
   });
 
   // 6e9a126e RELEASE THREE — RETIRED_ADJUSTMENTS_SUB_STEP migrated a stored 'adjustments' onto 'service'.

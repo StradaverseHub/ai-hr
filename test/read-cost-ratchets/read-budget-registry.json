@@ -294,5 +294,10 @@
  "app/control-tower/teams/efficiency/actions.ts#setStandardTimeAction": "test/team-efficiency-db.test.ts",
  "app/admin/leave-config/types/carry-and-payroll-actions.ts#confirmTableCarryAction": "test/table-carry-read-budget-a32e894e.test.ts",
  "app/admin/leave-config/types/carry-and-payroll-actions.ts#cancelTableCarryAction": "test/table-carry-read-budget-a32e894e.test.ts",
- "app/admin/leave-config/types/carry-and-payroll-actions.ts#setLeaveTypeUnpaidPayItemAction": "test/table-carry-read-budget-a32e894e.test.ts"
+ "app/admin/leave-config/types/carry-and-payroll-actions.ts#setLeaveTypeUnpaidPayItemAction": "test/table-carry-read-budget-a32e894e.test.ts",
+ "app/admin/actions.ts#archiveLeaveTypeAction": "test/a32e894e-leave-type-screens-read-budget.test.ts",
+ "app/admin/actions.ts#deleteLeaveTypeAction": "test/a32e894e-leave-type-screens-read-budget.test.ts",
+ "app/admin/leave-config/types/page.tsx": "test/a32e894e-leave-type-screens-read-budget.test.ts",
+ "app/admin/leave-config/types/leave-type-check-actions.ts#checkLeaveTypeDeleteAction": "test/a32e894e-leave-type-screens-read-budget.test.ts",
+ "app/admin/leave-config/types/leave-type-check-actions.ts#checkLeaveTypeInactiveAction": "test/a32e894e-leave-type-screens-read-budget.test.ts"
 }

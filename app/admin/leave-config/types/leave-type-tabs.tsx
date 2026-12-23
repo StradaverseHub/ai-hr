@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { ArchiveRestore, ChevronDown, Copy, Lock, Trash2 } from 'lucide-react';
+import { ChevronDown, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ORG_ASSIGNMENT_CRITERIA, type OrgAssignmentCriterionKey } from '@/core/leave-org-criteria';
@@ -12,9 +12,8 @@ import { isStatutoryDayCountLeaveType } from '@/lib/leave-statutory';
 import type { LeaveWorkspaceSection, LeaveWorkspaceStep, LeaveWorkspaceView } from '@/lib/leave-configuration-tabs';
 import { LEAVE_WORKSPACE_STEPS, leaveWorkspaceSectionId, leaveWorkspaceViewOf } from '@/lib/leave-configuration-tabs';
 import { LEAVE_COLOR_TOKENS, LEAVE_ICON_KEYS, leaveVisual, type LeaveColorToken, type LeaveIconKey } from '@/lib/leave-visual';
-import { Button, Field, inputCls } from '@/components/ui';
+import { Field, inputCls } from '@/components/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
 import { DescribedSelect } from '@/components/ui/described-select';
 import {
@@ -132,10 +131,6 @@ export type LeaveTypeTabsData = {
   /** AI-native S6b: "Keep this type's name from the AI" (leave_type.ai_sensitive). Absent ⇒ shown ticked, so a save
    *  from a screen that did not read the mark never clears it. */
   aiSensitive?: boolean;
-  archived: boolean;
-  inUse: boolean;
-  cascadeApprovalRules: string[];
-  cascadeBalanceSourceOf: string[];
   eligibility: LeaveEligibilityRule | null;
   durations: string[] | null;
   requiresDocument: boolean;
@@ -271,11 +266,7 @@ export function LeaveTypeTabs({
   reviewSection,
   payrollItemsSection,
   carryTablesHref,
-  archiveCheckHref,
-  duplicateHref,
   updateTypeAction,
-  archiveTypeAction,
-  deleteTypeAction,
   setTypeRulesAction,
   saveTabAction,
 }: {
@@ -323,11 +314,6 @@ export function LeaveTypeTabs({
    *  the server through leaveConfigScreenHref (components/leave-config-map is server-only), so the link and the menu
    *  give one answer. Absent: the note shows no link. */
   carryTablesHref?: string;
-  /** 9fc1a7ab — where Archive goes first: the page's archive check for this type (employees still covered,
-   *  future-dated table versions, pending applications, balances), which then posts the existing archive action. */
-  archiveCheckHref?: string;
-  /** 9fc1a7ab — where "Duplicate as new leave type" opens (the page's duplicate form for this type). */
-  duplicateHref?: string;
   /** The ACTIVE picker values for each of the eight org fields, keyed by profile_option category. A choice limited
    *  to particular companies carries their names as `description` (b3170ce6). */
   orgAssignmentOptions: Record<string, { value: string; label: string; description?: string }[]>;
@@ -347,8 +333,8 @@ export function LeaveTypeTabs({
    *  resolves it through the map, so nothing here names an address. */
   accrualPointer?: ReactNode;
   /**
-   * a6fe37fc ROUND 4 — tab 5's READ-ONLY chain read-out: which chain reaches THIS leave type, its
-   * ordered steps and the escalation, per company. Server-composed for the same reason
+   * a6fe37fc ROUND 4 — tab 5's READ-ONLY chain read-out: which chain reaches THIS leave type and
+   * its ordered steps, per company. Server-composed for the same reason
    * `entitlementTablesSection` is: it resolves through `decideApproval` — THE matcher — over a rule set
    * this page reads ONCE, and a client-side copy of that ranking is the drift IA §2.3 forbids.
    * READ-ONLY by design (IA §2.2): `e4238594` removed a per-leave-type Approval Workflow EDITOR from
@@ -357,8 +343,6 @@ export function LeaveTypeTabs({
    */
   approvalReadoutSection?: ReactNode;
   updateTypeAction: Action;
-  archiveTypeAction: Action;
-  deleteTypeAction: Action;
   setTypeRulesAction: Action;
   /** 3ac01b97 — the tab's one Save (`saveLeaveTypeTabAction`): every changed card on the tab, in one transaction. */
   saveTabAction: SaveLeaveTypeTab;
@@ -376,10 +360,6 @@ export function LeaveTypeTabs({
     code,
     paid,
     aiSensitive = true,
-    archived,
-    inUse,
-    cascadeApprovalRules,
-    cascadeBalanceSourceOf,
     eligibility,
     durations,
     requiresDocument,
@@ -631,34 +611,14 @@ export function LeaveTypeTabs({
   return (
     // 69d66f90 — a link inside the workspace that names a place on this page (Review & Activate's Fix and Edit links)
     // scrolls there, unfolding it, instead of reloading the page.
+    // a32e894e revision 4 — the leave type's name, code, Status switch, Duplicate and Delete stand above the tabs, in the one
+    // header all five share (leave-type-screen-header.tsx). 5bd47b9c: on large screens that header stays and the form
+    // scrolls on its own between it and the save bar (sticky at the bottom of that scroll area).
     <div
       id={`type-${id}`}
       onClickCapture={onPlaceLinkClick}
-      className={cn('space-y-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 lg:space-y-0', archived && 'opacity-60')}
+      className="space-y-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 lg:space-y-0"
     >
-      {/* 5bd47b9c stage 1 — on large screens the identity line stays fixed above the form, which scrolls on its own between
-          it and the save bar (sticky at the bottom of that scroll area). 69d66f90: no step buttons under it, on any tab. */}
-      <div data-testid="leave-type-fixed-header" className="space-y-3 lg:shrink-0">
-      {/* Workspace header: the selected type's identity. */}
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="truncate text-sm font-medium text-foreground">{name}</span>
-        <span className="text-xs text-muted-foreground">{code}</span>
-        {archived && (
-          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-            {t('removedBadge')}
-          </span>
-        )}
-        {/* 9fc1a7ab — the leave type's status in words. Active: offered to employees and processed. Inactive: not
-            offered and not processed (today's archived state; a new type starts here until it passes Review &
-            Activate). */}
-        {view ? (
-          <span data-testid="leave-type-status" className="text-xs text-muted-foreground">
-            {tTabs('status.label')}: {archived ? tTabs('status.inactive') : tTabs('status.active')}
-          </span>
-        ) : null}
-      </div>
-      </div>
-
       {/* 3ac01b97 / a32e894e / 69d66f90 Stage 1 — EACH TAB IS ONE PAGE WITH ONE SAVE. Its sections are drawn one below the
           other, under their headings, inside ONE TabSavePanel whose bar saves every changed card on the tab in one
           transaction. Keyed on the tab's discards, so "Discard changes" redraws every section of the tab from what is
@@ -678,88 +638,6 @@ export function LeaveTypeTabs({
                 {tTabs('tab.identity')}
                 <SectionMarker section="identity" />
               </CardTitle>
-              {/* 73cbffa1 — the type-level actions moved to the section's top-right corner. They post their
-                  OWN actions, carry no tri-state marker and touch no configuration column; they stay
-                  SIBLING forms of the identity form below, never nested inside it.
-                  a32e894e Stage 1 (owner-approved plan) — Delete and Copy on EVERY leave type; no Archive button.
-                    · no records: Delete asks "Delete Leave Type?" and removes it, as before (deleteLeaveType).
-                    · records (applications, balances, history): Delete opens the same pre-check card, worded as a
-                      delete, whose confirm posts the EXISTING archive action: the type leaves the list and the apply
-                      screens, and its history is kept for audit and payroll. Nothing a person took is ever erased.
-                    · a removed type: Restore (the existing unarchive; the one-Annual-Leave rule still applies).
-                  Copy is 9fc1a7ab's Duplicate under the reporter's name. */}
-              <div className="flex items-center gap-1">
-                {archived ? (
-                  <form action={archiveTypeAction}>
-                    <input type="hidden" name="id" value={id} />
-                    <input type="hidden" name="archived" value="false" />
-                    <Button type="submit" size="sm" variant="ghost" data-testid="leave-type-restore">
-                      <ArchiveRestore aria-hidden className="size-3.5" />
-                      {t('restore')}
-                    </Button>
-                  </form>
-                ) : inUse && archiveCheckHref ? (
-                  // The pre-check names what is still attached (employees covered, later table versions, pending
-                  // applications, balances) and then confirms the delete.
-                  <Button asChild size="sm" variant="ghost" className="text-destructive hover:text-destructive">
-                    <Link href={archiveCheckHref} data-testid="leave-type-delete">
-                      <Trash2 aria-hidden className="size-3.5" />
-                      {t('delete')}
-                    </Link>
-                  </Button>
-                ) : inUse ? (
-                  <form action={archiveTypeAction}>
-                    <input type="hidden" name="id" value={id} />
-                    <input type="hidden" name="archived" value="true" />
-                    <ConfirmSubmit
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive hover:text-destructive"
-                      title={t('deleteLeaveTypeTitle')}
-                      description={[t('deleteLeaveTypeBody'), t('deleteLeaveTypeHistory')].join('\n\n')}
-                      confirmLabel={t('deleteConfirmLabel')}
-                    >
-                      <Trash2 aria-hidden className="size-3.5" />
-                      {t('delete')}
-                    </ConfirmSubmit>
-                  </form>
-                ) : (
-                  <form action={deleteTypeAction}>
-                    <input type="hidden" name="id" value={id} />
-                    {/* The confirmation NAMES what a delete cascades rather than counting it, because one
-                        branch of that cascade changes a leave type that is NOT being deleted. */}
-                    <ConfirmSubmit
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive hover:text-destructive"
-                      title={t('deleteLeaveTypeTitle')}
-                      description={[
-                        t('deleteLeaveTypeBody'),
-                        cascadeApprovalRules.length > 0
-                          ? t('deleteTypeCascadeRules', { names: cascadeApprovalRules.join(', ') })
-                          : null,
-                        cascadeBalanceSourceOf.length > 0
-                          ? t('deleteTypeCascadeBalanceSource', { names: cascadeBalanceSourceOf.join(', ') })
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join('\n\n')}
-                      confirmLabel={t('deleteConfirmLabel')}
-                    >
-                      <Trash2 aria-hidden className="size-3.5" />
-                      {t('delete')}
-                    </ConfirmSubmit>
-                  </form>
-                )}
-                {duplicateHref ? (
-                  <Button asChild size="sm" variant="ghost">
-                    <Link href={duplicateHref} data-testid="leave-type-duplicate">
-                      <Copy aria-hidden className="size-3.5" />
-                      {tTabs('duplicate.button')}
-                    </Link>
-                  </Button>
-                ) : null}
-              </div>
             </CardHeader>
             <CardContent id={`tab-identity-${id}`} className="space-y-4">
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.identity')}</p>
@@ -935,8 +813,8 @@ export function LeaveTypeTabs({
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.approvers')}</p>
               {/* a6fe37fc ROUND 4 — THE READ-OUT ROUND 2 DEFERRED, and the reason this tab can answer
                   its own title. Server-composed above (app/admin/leave-config/approval-readout.tsx):
-                  which chain reaches this leave type, where it came from, its ordered steps, the
-                  escalation, and how many other rules can route a particular employee elsewhere.
+                  which chain reaches this leave type, where it came from, its ordered steps, and
+                  how many other rules can route a particular employee elsewhere.
                   READ-ONLY — every control that CHANGES a chain is on Approval chains, which it links
                   to. It sits FIRST because it is the question the tab is named after; the per-date
                   switch below is a property of the leave type, not of the chain. */}

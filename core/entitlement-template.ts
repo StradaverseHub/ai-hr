@@ -2467,6 +2467,23 @@ async function leaveTypeIdsWithEligibilityRulesAt(
 }
 
 /**
+ * a32e894e — DO THIS LEAVE TYPE'S TABLES ANSWER FOR AN EMPLOYEE NO RULE SELECTS, on `asOf`? The two fallbacks of
+ * `buildTemplateEntitlementResolver`, asked for one type without naming an employee: the default table with a version in
+ * force (76ffdcf2), or the one table in force when no rule in force names any table of the type (r193 fault 3). Read by the
+ * delete rule of a leave type (core/leave-type-delete.ts); the database's own answer for companies an administrator may not
+ * view, app.leave_type_reaches_unseen (10540), repeats these two conditions.
+ */
+export async function leaveTypeTablesReachUnselectedTx(
+  tx: Tx,
+  p: { leaveTypeId: string; defaultLineageId: string | null; asOf: string },
+): Promise<boolean> {
+  const inForce = await activeTemplatesAt(tx, p.asOf, [p.leaveTypeId]);
+  if (p.defaultLineageId != null && inForce.has(p.defaultLineageId)) return true;
+  if (inForce.size !== 1) return false;
+  return !(await leaveTypeIdsWithEligibilityRulesAt(tx, p.asOf, [p.leaveTypeId])).has(p.leaveTypeId);
+}
+
+/**
  * 6e9a126e RELEASE TWO — THE EARLIEST LEAVE YEAR `expireCarriedLeave` MAY SWEEP ON THE TEMPLATE SIDE.
  *
  * That sweep's back-compat boundary is "the year of the earliest `validFrom` among configurations that

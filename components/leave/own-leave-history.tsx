@@ -180,7 +180,8 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
   data: Promise<OwnLeaveHistoryData>;
   session: OwnSession;
   locale: string;
-  /** The live catalogue and what this person may apply for: the Edit form offers those, plus the row's own type. */
+  /** The whole catalogue, inactive types too, and what this person may apply for: the Edit form offers what they may
+   *  apply for, plus the row's own type. */
   leaveTypes: Awaited<ReturnType<typeof listLeaveTypes>>;
   eligibleTypeIds: ReadonlySet<string>;
   /** Reasons the page already read for its apply form; null when it did not. */
@@ -192,7 +193,7 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
   const tMe = await getTranslations('me');
   const tPage = await getTranslations('pagination');
   const typeById = new Map(list.leaveTypes.map((lt) => [lt.id, lt]));
-  const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID')?.name;
+  const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID' && lt.archivedAt == null)?.name;
   // f03e1456 — the Edit form's reason choices, only when a row here can be edited.
   const editReasons = shown.some(ownLeaveWithdrawable) ? (leaveReasons ?? (await listActiveLeaveReasons(session))) : [];
   const tApproval = await getTranslations('leaveApproval');
@@ -246,6 +247,9 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
             // box too or "no indication they exist" would hold on the apply form and fail one click away;
             // the union is the deliberate exception, because an employee who no longer qualifies for the type
             // they already filed under must still be able to edit the request they already have.
+            // a32e894e — and so must one whose type HR has made inactive: `leaveTypes` carries the inactive types for
+            // this (the eligible set never holds one). Without its own type in the list the select falls back to the
+            // first option, and saving would move the application to that type.
             types={leaveTypes
               .filter((lt) => eligibleTypeIds.has(lt.id) || lt.id === r.leaveTypeId)
               .map((lt) => ({

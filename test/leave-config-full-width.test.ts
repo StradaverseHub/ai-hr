@@ -52,15 +52,18 @@ function leavePages(): string[] {
   return [...pagesUnder('app/admin/leave'), ...pagesUnder('app/admin/leave-config')];
 }
 
-// Tab-content components where a width cap could reappear unseen by the page glob: the entitlements
-// two-pane workspace and per-type panel, the import client component, and
+// Tab-content components where a width cap could reappear unseen by the page glob: the list of leave
+// types and the per-type panel, the import client component, and
 // the approval editor pieces (app/admin/leave-approval/* render inside the approval and
 // entitlements tabs; that route's page.tsx itself is a pure redirect and stays out of scope).
 const TAB_CONTENT_COMPONENTS = [
   // 645e67c4 — components/leave-tabs.tsx is deleted (Leave config is a sidebar fly-out now). The width
   // cap it was scanned for cannot reappear in a file that no longer exists; the destinations it linked
   // to are all covered by the page glob above.
-  'components/leave-type-workspace.tsx',
+  // a32e894e revision 4 — the two-pane workspace is gone: its list and its header are screens' parts of their own.
+  'app/admin/leave-config/types/leave-type-list-screen.tsx',
+  'app/admin/leave-config/types/leave-type-list.tsx',
+  'app/admin/leave-config/types/leave-type-screen-header.tsx',
   // 030d6d8d — the Add New Leave pop-up moved out of the workspace into its own file; scanned so the convention
   // follows it.
   'components/leave-type-add-dialog.tsx',

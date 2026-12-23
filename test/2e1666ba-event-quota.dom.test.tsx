@@ -44,10 +44,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'MARRIAGE',
     description: null,
     paid: true,
-    archived: false,
-    inUse: false,
-    cascadeApprovalRules: [],
-    cascadeBalanceSourceOf: [],
     eligibility: null,
     durations: null,
     requiresDocument: false,
@@ -101,8 +97,6 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
         // 69d66f90 — the Leave Cycle is edited on the Leave Policy page.
         openTab="entitlement"
         updateTypeAction={noop}
-        archiveTypeAction={noop}
-        deleteTypeAction={noop}
         setTypeRulesAction={noop}
         saveTabAction={async () => ({ ok: true as const, saved: 0 })}
       />

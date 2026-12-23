@@ -9138,6 +9138,13 @@
       "breakpoints": true
     },
     {
+      "idx": 13940,
+      "version": "7",
+      "when": 1795495010540,
+      "tag": "10540_leave_type_delete_rule",
+      "breakpoints": true
+    },
+    {
       "idx": 13980,
       "version": "7",
       "when": 1795495010580,

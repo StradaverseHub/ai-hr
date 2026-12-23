@@ -867,7 +867,8 @@ export class LeaveEditNotAllowedError extends Error {
  *   partly_approved     some of its dates were approved;
  *   apply_for_leave     Emergency Leave that was split into paid and unpaid parts, a record imported from another
  *                       system, or a previous employment: a new application starts from Apply for Leave;
- *   type_unavailable    the chosen leave type is archived, or is not one this person may apply for;
+ *   type_unavailable    no leave type is chosen, or the chosen one is not one this person may apply for (an inactive one is
+ *                       refused as in any application: LeaveTypeNotOfferedError);
  *   type_is_split       the chosen leave type (or the type a rule converts it to) is split into several applications;
  *   document_changed    the attachment to keep is no longer the one the form showed.
  */
@@ -1301,6 +1302,31 @@ export class LeaveApplyNotAllowedError extends Error {
     this.name = 'LeaveApplyNotAllowedError';
     this.typeName = typeName;
   }
+}
+
+// Board a32e894e revision 4 (plan point 12): the leave type is INACTIVE. The apply menus already leave it out, so this is
+// the answer to a form that was open before HR switched the type off, and to a post made by hand. Thrown by requestLeave
+// for everyone, HR on behalf included, and by editLeaveRequest when an application would move INTO an inactive type.
+// Making a type inactive takes the exclusive leave configuration lock and an application holds the shared one, so an
+// application either lands before the switch (and is still decided normally) or meets this refusal.
+//
+// It extends LeaveApplyNotAllowedError so that the assistant's leave.apply contract already answers it as
+// `apply_not_allowed`, with no change to the contract. The localizer (app/me/actions.ts) asks for this class FIRST.
+export class LeaveTypeNotOfferedError extends LeaveApplyNotAllowedError {
+  constructor(typeName?: string) {
+    super(typeName);
+    this.message = 'This leave type is no longer offered.';
+    this.name = 'LeaveTypeNotOfferedError';
+  }
+}
+
+/** Whether HR has made this leave type inactive (false for one that does not exist or belongs to another tenant). The
+ *  phone's submit route asks it, so an inactive type reaches requestLeave's own refusal instead of a bad request. */
+export function isLeaveTypeInactive(ctx: SessionContext, leaveTypeId: string): Promise<boolean> {
+  return withTenant(ctx, async (tx) => {
+    const [row] = await tx.select({ archivedAt: leaveType.archivedAt }).from(leaveType).where(eq(leaveType.id, leaveTypeId)).limit(1);
+    return row?.archivedAt != null;
+  });
 }
 
 // Leave Type Employee Visibility (feedback 7b11f1c1): the closed set of leave-type codes that carry a
@@ -4026,6 +4052,10 @@ export async function requestLeave(
       || lt.requiresDocument || lt.balanceSourceTypeId !== null)) {
       throw new LeaveReviewedEffectError('unsupported');
     }
+    // a32e894e — an inactive type is offered to nobody, and neither is one deleted while the form was open. Before
+    // anything is judged or written, and above the Emergency Leave split below, which writes other types' rows and would
+    // never ask about this one again.
+    if (!lt || lt.archivedAt != null) throw new LeaveTypeNotOfferedError(lt?.name);
     let overrideAudit: LeaveOverrideAudit | null = null;
     if (p.document && lt) validateLeaveDocument(lt, { mimeType: p.document.mimeType, sizeBytes: p.document.content.byteLength });
     // c507f512 — a kept attachment is judged by today's file rules, as a new one is.
@@ -9166,6 +9196,7 @@ async function editLeaveRequestInTransaction(
         // type with no balance source — so the edit must read the same column to ask the same question.
         balanceSourceTypeId: leaveType.balanceSourceTypeId,
         name: leaveType.name,
+        archivedAt: leaveType.archivedAt,
         counting: leaveType.counting,
         eligibility: leaveType.eligibility,
         // Probation eligibility (d6bdbd55): merged into the eligibility object below (same as requestLeave).
@@ -9204,6 +9235,9 @@ async function editLeaveRequestInTransaction(
       .where(eq(leaveType.id, p.leaveTypeId))
       .limit(1);
     if (!lt) throw new Error('leave type not found');
+    // a32e894e — a waiting application may keep its own type after HR makes that type inactive (it is still decided
+    // normally), but it cannot be moved into one that is no longer offered.
+    if (lt.archivedAt != null && p.leaveTypeId !== req.leaveTypeId) throw new LeaveTypeNotOfferedError(lt.name);
     // EMERGENCY decomposes into coupled child rows — never edited in place (v1).
     // 3fb1a611 (r299) — REPLACEMENT is no longer refused here. Only a PENDING leave reaches this function, and a
     // pending Replacement Leave has consumed nothing (the register is consumed at final approval), so editing it

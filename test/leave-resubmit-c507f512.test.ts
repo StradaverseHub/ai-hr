@@ -19,7 +19,7 @@ import {
   adminCancelLeave, cancelOwnLeave, decideLeave, decideLeaveCancellation, decideLeaveDates, DuplicateLeaveApplicationError, getLeaveAttachment,
   InsufficientLeaveBalanceOnSubmitError, LeaveAdvanceNoticeRequiredError, LeaveBackdatingNotAllowedError, LeaveDocumentRequiredError, LeaveDocumentSizeError,
   LeaveDocumentTypeError, LeaveDurationNotAllowedError, LeaveMinDaysPerApplicationError, LeaveOverrideConsentRequiredError, LeaveResubmissionRefusedError,
-  LeaveTypeApplicationTooLongError, requestLeave, type LeaveResubmissionRefusal,
+  LeaveTypeApplicationTooLongError, LeaveTypeNotOfferedError, requestLeave, type LeaveResubmissionRefusal,
 } from '../core/leave';
 import { leaveOverrideConsentToken } from '../core/leave-override';
 import { leaveResubmissionFactsTx, leaveResubmissionForm, resubmitLeave, type ResubmitLeaveInput } from '../packs/leave/service';
@@ -211,9 +211,14 @@ describe('every current rule is checked again, and a refusal leaves nothing', ()
   it('a type that is archived, or not offered to this person, or does not exist', async () => {
     const original = await rejected();
     const women = await newType({ eligibility: { gender: 'female' } }), archived = await newType({ archivedAt: new Date('2026-01-05T00:00:00Z') });
-    for (const leaveTypeId of [women, archived, randomUUID(), '']) await refused(() => resubmit(original, { leaveTypeId }), 'type_unavailable');
+    for (const leaveTypeId of [women, '']) await refused(() => resubmit(original, { leaveTypeId }), 'type_unavailable');
+    // An inactive type, and one that no longer exists, get the refusal every other application gets for them.
     await setType({ archivedAt: new Date('2026-01-05T00:00:00Z') });
-    await refused(() => resubmit(original), 'type_unavailable');
+    const before = await counted();
+    for (const leaveTypeId of [archived, randomUUID(), undefined]) {
+      await expect(resubmit(original, leaveTypeId ? { leaveTypeId } : {})).rejects.toBeInstanceOf(LeaveTypeNotOfferedError);
+    }
+    expect(await counted()).toEqual(before);
     expect((await resubmit(original, { leaveTypeId: await newType() })).leaveRequestId).toMatch(/-/);
   });
 

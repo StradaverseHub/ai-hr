@@ -22,11 +22,10 @@
  *     then assigning it must not be bounced into the Leave Type workspace between them — see
  *     app/admin/_redirects.ts, which says so at the constant. These carry a toast and NO fragment.
  *
- *   • The #type-<id> ANCHOR CONTRACT IS STILL LIVE and still needs a guard, so it is repointed rather
- *     than dropped: `okEntitlements` now has exactly ONE caller left, setLeaveTypeRulesAction, which is
- *     an entitlement-area save INSIDE the leave-type workspace — the reporter's own flow. Deleting the
- *     anchor assertions along with the four dead actions would have left the fragile half of the URL
- *     contract (fragment AFTER query, empty id degrades to the bare route) with no test at all.
+ *   • THE LEAVE TYPE IN THE ADDRESS is still live and still needs a guard: `okEntitlements` is what an
+ *     entitlement-area save on the leave type's own screen returns through (setLeaveTypeRulesAction), the
+ *     reporter's own flow. a32e894e revision 4 — it was a `#type-<id>` fragment after the query; it is
+ *     `?leaveType=<id>` beside the toast now, which the server reads. An empty id degrades to the bare route.
  *
  * The templates actions had NO redirect coverage before this — nothing in test/ referenced them — so
  * this is a repoint that also closes a gap the new screen shipped with.
@@ -66,10 +65,8 @@ import { adminCtx, closeAll, migrateTestDb, resetDb, seedBase, type Base } from 
 
 /**
  * a6fe37fc ROUND 5 (cutover) — RE-POINTED. The leave TYPE workspace is `/admin/leave-config/types`; the
- * old address is a redirect stub. This constant HAD to move rather than lean on the stub, and the reason
- * is the very thing the case below pins: `okEntitlements` carries a `#type-<id>` FRAGMENT, and a fragment
- * is never sent to the server — a save routed through a redirect would arrive with no leave type selected,
- * which is 9b0503ac's original bug wearing a different address.
+ * old address is a redirect stub. Without the leave type in the address this is the list of leave types, so
+ * the case below pins that the save names it.
  */
 const ENTITLEMENTS = '/admin/leave-config/types';
 /**
@@ -222,20 +219,18 @@ describe('9b0503ac — entitlement saves stay on the screen they were made on', 
   });
 });
 
-describe('9b0503ac — the #type anchor contract, on its one surviving caller', () => {
-  // okEntitlements is down to a single call site (app/admin/actions.ts, setLeaveTypeRulesAction). It is
-  // still an entitlement-area save inside the leave-type workspace — the reporter's exact flow — so the
-  // anchor half of the contract keeps a guard here rather than disappearing with the four dead actions.
-  it('setLeaveTypeRulesAction returns to the panel with the toast AND the #type selection anchor', async () => {
+describe('9b0503ac — a save returns to the leave type it was made on', () => {
+  // setLeaveTypeRulesAction is an entitlement-area save on the leave type's own screen — the reporter's exact flow.
+  it('setLeaveTypeRulesAction returns to that leave type\'s screen with the toast', async () => {
     const target = await captureRedirect(() =>
       setLeaveTypeRulesAction(fd({ leaveTypeId: b.annualLeaveTypeId })),
     );
     // The old bug: redirect(`/admin/leave?toast=…`) — a different route, bouncing HR off the panel.
-    expect(target.startsWith(`${ENTITLEMENTS}?toast=`)).toBe(true);
-    expect(target).toContain('entitlementUpdatedToast');
-    // THE FRAGILE PART: the fragment rides AFTER the query, or ToastFromQuery never sees ?toast=.
-    expect(target.endsWith(`#type-${b.annualLeaveTypeId}`)).toBe(true);
-    expect(target.indexOf('#')).toBeGreaterThan(target.indexOf('?'));
+    const url = new URL(target, 'http://app.test');
+    expect(url.pathname).toBe(ENTITLEMENTS);
+    expect(url.searchParams.get('toast')).toContain('entitlementUpdatedToast');
+    expect(url.searchParams.get('leaveType')).toBe(b.annualLeaveTypeId);
+    expect(url.hash).toBe('');
     expect(revalidateSpy).toHaveBeenCalledWith(ENTITLEMENTS);
   });
 });

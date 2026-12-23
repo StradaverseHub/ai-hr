@@ -11,6 +11,8 @@ import { EntitlementTableCards } from '../../leave/entitlements/templates/entitl
 import { EligibilityExplainPanel } from '../../leave/entitlements/templates/eligibility-explain';
 import { UncoveredEmployeesCard } from '../../leave/entitlements/templates/uncovered-employees';
 import { isCalendarDate } from '@/lib/calendar-date';
+import { leaveTypeMetadata, leaveTypeOfAddress } from '../types/leave-type-identity';
+import { LeaveTypeScreenHeader } from '../types/leave-type-screen-header';
 
 /**
  * 9fc1a7ab (Stage 1) — EMPLOYEE ASSIGNMENT (`/admin/leave-config/assignment`), the fourth tab of Leave Configuration:
@@ -31,6 +33,8 @@ import { isCalendarDate } from '@/lib/calendar-date';
  * Configuration tab asks. Every read runs under the session's tenant and row security, so an administrator sees the
  * employees of the companies they may see and nothing else.
  */
+export const generateMetadata = ({ searchParams }: { searchParams: Promise<{ leaveType?: string }> }) => leaveTypeMetadata(searchParams);
+
 export default async function LeaveConfigAssignmentPage({
   searchParams,
 }: {
@@ -49,9 +53,12 @@ export default async function LeaveConfigAssignmentPage({
   const header = await leaveConfigPageHeader('employeeAssignment');
   const data = await loadEntitlementTablesData(s);
 
+  // a32e894e revision 4 — with a leave type in the address this is that leave type's own tab, inactive ones included: its
+  // shared header stands above and there is no leave type to choose. Without one the page asks which, as before.
+  const screenType = await leaveTypeOfAddress(sp.leaveType);
   const activeTypes = data.leaveTypes.filter((x) => !x.archived);
   const chosen =
-    activeTypes.find((x) => x.id === sp.leaveType) ??
+    (screenType ? data.leaveTypes.find((x) => x.id === screenType.id) : undefined) ??
     activeTypes.find((x) => x.id === sp.explainLeaveType) ??
     activeTypes[0] ??
     null;
@@ -72,16 +79,23 @@ export default async function LeaveConfigAssignmentPage({
   // Asked only once somebody picked an employee in the look-up below: a load with no employee costs nothing.
   const overview = employmentId ? await employeeAssignmentOverviewFor(s, { employmentId, asOf }) : null;
   const explainHref = (leaveTypeId: string) =>
-    `?explainQ=${encodeURIComponent(sp.explainQ ?? '')}&explainEmployment=${encodeURIComponent(employmentId ?? '')}` +
+    `?${screenType ? `leaveType=${screenType.id}&` : ''}explainQ=${encodeURIComponent(sp.explainQ ?? '')}&explainEmployment=${encodeURIComponent(employmentId ?? '')}` +
     `&explainLeaveType=${encodeURIComponent(leaveTypeId)}&explainAsOf=${encodeURIComponent(asOf)}#eligibility-explain`;
 
   return (
-    <div className="space-y-6">
-      <PageHeader title={header.title} description={header.description} />
-      <LeaveConfigMap current="employeeAssignment" />
+    <div className={screenType ? 'space-y-6 lg:pt-3' : 'space-y-6'}>
+      {screenType ? (
+        <LeaveTypeScreenHeader type={screenType} current="employeeAssignment" />
+      ) : (
+        <>
+          <PageHeader title={header.title} description={header.description} />
+          <LeaveConfigMap current="employeeAssignment" />
+        </>
+      )}
       <ErrorBanner message={sp.error ?? (asOfInvalid ? t('invalidAsOf', { value: sp.explainAsOf! }) : undefined)} />
       <LeaveFollowUpJobs session={s} />
 
+      {screenType ? null : (
       <Card>
         <form className="flex flex-wrap items-end gap-3 p-4" method="get">
           <Field label={t('leaveTypeLabel')}>
@@ -99,6 +113,7 @@ export default async function LeaveConfigAssignmentPage({
           <p className="basis-full text-xs text-muted-foreground">{t('intro')}</p>
         </form>
       </Card>
+      )}
 
       {chosen ? (
         tables.length > 0 ? (

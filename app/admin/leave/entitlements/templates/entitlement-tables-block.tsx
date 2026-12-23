@@ -63,6 +63,7 @@ import { EligibilityRuleForm } from '@/components/leave/eligibility-rule-form';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 // 3a4efe9f — the ONE address that edits entitlement tables, named where every save already returns to it.
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
+import { LEAVE_TYPE_PARAM } from '@/lib/leave-configuration-tabs';
 // ee6b7c69 — "which tables and rules are this leave type's", pure and tested on its own.
 // 3a4efe9f — and "which leave type is in view", host-bound or operator-chosen, decided in the same pure
 // module so the two kinds of scope cannot come to mean two different slices.
@@ -611,7 +612,7 @@ export async function EntitlementTablesBlock({
    *
    * The mechanism already existed and needed one more caller. `returnFor` in ./actions.ts reads
    * `embeddedLeaveTypeId` off the posted form and `saved()` / `refused()` send the operator to that leave
-   * type's tab 3 with the `#type-<id>` anchor. Until now only the EMBEDDED mount posted that field, so a
+   * type's own screen. Until now only the EMBEDDED mount posted that field, so a
    * create typed on the Entitlement tables tab always stayed there — correct for an operator who went to
    * that tab directly, and wrong for one who arrived by pressing "+ New table" and expects to be put back
    * where they were.
@@ -727,7 +728,7 @@ export async function EntitlementTablesBlock({
    *     comment gave the reason it could not be shown here: "the unfiltered screen cannot know which leave
    *     type the picker below is about to name." With the filter on, it can.
    *   · `embedded` — MY HOST BOUND ME. Only the things that are about being inside a leave type's tab: the
-   *     `#type-<id>` fragment `href()` appends, the `embeddedLeaveTypeId` return field, and the default-table
+   *     `embeddedLeaveTypeId` return field, and the default-table
    *     picker, which the approved matrix keeps on the leave type screen and OFF this tab.
    *
    * ⚠️ WHY THE ORDER OF THIS ROUND'S TWO COMMITS IS NOT COSMETIC. The reach warning is the only notice that
@@ -950,7 +951,7 @@ export async function EntitlementTablesBlock({
    * tab name a leave type at all, and therefore what keeps its reach warning wordable); `?table=` highlights
    * the row; the `#table-<lineageId>` fragment scrolls to it with no client JavaScript.
    *
-   * ⚠️ NOT THROUGH `href()`. That helper appends `#type-<id>`, which names a leave type PANEL on the screen
+   * ⚠️ NOT THROUGH `href()`. That helper keeps `?leaveType=<id>` on the address this block is drawn on, the screen
    * we are LEAVING. These links carry their own fragment, on the screen they are going to.
    */
   const manageTableHref = (lineageId: string) =>
@@ -962,22 +963,15 @@ export async function EntitlementTablesBlock({
     'h-8 w-[8.5rem] rounded-md border border-input bg-card px-2 text-xs shadow-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20';
 
   /**
-   * ⚠️ THE `#type-<id>` ANCHOR IS NOT DECORATION WHEN EMBEDDED. `LeaveTypeWorkspace` seeds its selection
-   * from `items[0]` and only then applies the hash (leave-type-workspace.tsx line 81 / its hash effect), so
-   * a HARD load of `/admin/leave/entitlements?editTemplate=…` with no anchor lands on the FIRST leave type
-   * alphabetically while the edit form below it is showing another type's table. Soft navigation happens to
-   * survive without it — the workspace is not remounted — which is exactly the kind of difference that gets
-   * a missing anchor shipped. Every Edit / Cancel link this block emits carries it.
-   *
-   * 3a4efe9f — `embedded`, NOT `scoped`. The fragment names a leave type PANEL, and panels exist only on
-   * the leave type screen. The Entitlement tables tab filtered to one type has no `#type-<id>` target, so
-   * appending one there would produce links the browser cannot resolve.
+   * a32e894e revision 4 — EVERY EDIT / CANCEL LINK KEEPS THE LEAVE TYPE IN VIEW. The leave type is named in the address
+   * (`?leaveType=<id>`) on every Leave Configuration tab, and these links replace the whole query, so one that did not
+   * name it would leave the leave type's screen for the page of every leave type. It replaces the `#type-<id>`
+   * fragment the embedded mount used to need (the server never saw it). With no single leave type in view (the
+   * Entitlement tables page for all of them) there is nothing to keep.
    */
-  const href = (query: string) => (embedded ? `${query}#type-${leaveTypeId}` : query);
+  const href = (query: string) => (scoped ? `?${LEAVE_TYPE_PARAM}=${encodeURIComponent(viewTypeId!)}${query === '?' ? '' : `&${query.slice(1)}`}` : query);
   /** The embedded mount posts this so the save returns to the step it was typed in, not to the standalone
-   *  screen. Absent on the standalone mount, where the actions keep their own return.
-   *  3a4efe9f — `embedded` for the same reason as `href` above: a save typed on the Entitlement tables tab
-   *  belongs back on the Entitlement tables tab, filter and all, whether or not a filter was in force. */
+   *  screen. Absent on the standalone mount, where the actions keep their own return. */
   const returnField = embedded ? <input type="hidden" name="embeddedLeaveTypeId" value={leaveTypeId} /> : null;
   // 9fc1a7ab — the step this is embedded in belongs to the Leave Policy tab now: its saves return there. Rides beside
   // `returnField` wherever that is posted (the same forms), as a second hidden field.
@@ -986,16 +980,18 @@ export async function EntitlementTablesBlock({
       {returnField}
       <input type="hidden" name="embeddedReturnView" value={embeddedReturnView} />
     </>
-  ) : returnField;
+  ) : returnField ?? (
+    // a32e894e revision 4 — the leave type's own Entitlement Table tab: its saves (the row controls too) come back to
+    // that tab of the same leave type, not to every leave type's tables.
+    scoped ? <input type="hidden" name="tablesLeaveTypeId" value={viewTypeId} /> : null
+  );
   /**
-   * 3a4efe9f — the CREATE / EDIT FORM's return field. `returnField` wins wherever it exists, so the embedded
-   * mount is byte-for-byte unchanged; `returnToType` only fills the gap on the standalone tab, and only for
-   * an operator who arrived by pressing "+ New table" on a leave type. See the prop's own note for why the
-   * row controls deliberately do NOT get this.
+   * 3a4efe9f — the CREATE / EDIT FORM's return field. The embedded mount keeps its own; `returnToType` applies on
+   * the standalone tab only, for an operator who arrived by pressing "+ New table" on a leave type, and there it
+   * wins over the tab's own return. See the prop's own note for why the row controls deliberately do NOT get this.
    */
   const formReturnField =
-    returnFields ??
-    (returnToType ? <input type="hidden" name="embeddedLeaveTypeId" value={returnToType} /> : null);
+    !embedded && returnToType ? <input type="hidden" name="embeddedLeaveTypeId" value={returnToType} /> : returnFields;
 
   /**
    * 9e2a89e9 — THE COVERS CELL, one renderer for both columns.

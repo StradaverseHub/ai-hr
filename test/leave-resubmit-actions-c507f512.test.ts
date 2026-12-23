@@ -171,9 +171,10 @@ describe('sending it', () => {
     const ofType = async () => (await owner.db.select({ from: schema.leaveRequest.resubmittedFromId, leaveTypeId: schema.leaveRequest.leaveTypeId }).from(schema.leaveRequest));
     expect((await opened(id)).values.typeId).toBe(annual());
     await setType({ archivedAt: new Date('2026-01-05T00:00:00Z') });
-    const refusal = { error: 'This leave type is not available to you. Choose another one.' };
-    // The form that was already open, one sent with no type chosen, and one that still names it by hand.
-    for (const leaveTypeId of [annual(), '', annual()]) expect(await resubmitLeaveAction(post(id, { leaveTypeId }))).toEqual(refusal);
+    // The form that was already open (or a post made by hand) gets the refusal of any other application for an inactive
+    // type; one sent with no type chosen is asked for one.
+    expect(await resubmitLeaveAction(post(id, { leaveTypeId: annual() }))).toEqual({ error: 'This leave type is no longer offered.' });
+    expect(await resubmitLeaveAction(post(id, { leaveTypeId: '' }))).toEqual({ error: 'This leave type is not available to you. Choose another one.' });
     expect(await ofType()).toEqual([{ from: null, leaveTypeId: annual() }]);
     // Opened now, no type is chosen, although another one is offered; the person's own choice of it is what is sent.
     const opening = await opened(id);
