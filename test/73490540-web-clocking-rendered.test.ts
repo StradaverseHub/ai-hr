@@ -191,6 +191,7 @@ it('draws the location box, the camera choice and the log, and holds still while
     expect(saved.lat).toBeCloseTo(north(323).latitude, 6);
     const thumbnails = page.getByRole('button', { name: clock.openPhoto });
     await thumbnails.last().waitFor(); expect(await thumbnails.count()).toBe(2);
+    await page.waitForFunction((label) => [...document.querySelectorAll<HTMLImageElement>(`button[aria-label="${label}"] img`)].every((img) => img.complete && img.naturalWidth > 0), clock.openPhoto);
     const log = page.getByRole('table', { name: clock.todayLog });
     expect(await log.getByRole('row').count(), 'heading and six clockings').toBe(7);
     for (const text of ['Fictional Office, Klang', 'About 420 m from Fictional Office, Klang', clock.log.noPosition.denied, clock.locationBox.nameUnavailable])

@@ -325,7 +325,8 @@ function ClockFlow({initial,shiftName,employmentId,embedded=false,initialAction,
   const currentIn=today.openSince;
   const clockActions=<>
     <div className="grid grid-cols-2 gap-3"><button disabled={blocked} onClick={()=>startClock('in')} className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-[#12795A] px-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-[.35]"><LogIn className="shrink-0" size={20}/><span className="min-w-0 break-words">{t('clockIn')}</span></button><button disabled={blocked} onClick={()=>startClock('out')} className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-[#B3402A] px-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-[.35]"><LogOut className="shrink-0" size={20}/><span className="min-w-0 break-words">{t('clockOut')}</span></button></div>
-    <p role="status" className={`min-h-5 text-sm ${success?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}`}>{success||t(setting==='required'?'photoHelper':'serverTimeNote')}</p>
+    {/* Two lines are kept: the note takes two on a phone and the saved time takes one. */}
+    <p role="status" className={`min-h-10 text-sm ${success?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}`}>{success||t(setting==='required'?'photoHelper':'serverTimeNote')}</p>
   </>;
   return <div className="space-y-5">
     {!embedded&&<header><p className="text-xs text-muted-foreground">{t('breadcrumb')}</p><h1 className="text-2xl font-semibold">{t('webTitle')}</h1></header>}
