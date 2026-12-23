@@ -950,7 +950,7 @@ export function extendedMinutesAfterShiftEnd(p: { otMinutes: number | null; calc
 // as they type, so the arithmetic has to run in the browser too, and this file is server-only (db/client).
 // A second copy in the component would have been the alternative, and two implementations of "240 minutes is
 // half a day, rounded down, capped at one" agree only until a company changes a threshold. See that file.
-import { extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
+import { attendanceClaimWindow, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
 import { actorDisplayNamesTx } from './actor-display-names';
 // r406 — `leaveCreditWindowCredit` joins the re-export: the one Leave Credit row window → days step.
 export { eligibleExtendedMinutes, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
@@ -1596,6 +1596,10 @@ export async function extendedHoursDayForEmploymentTx(
   attendanceRecordPresent: boolean;
   shiftStart: string | null;
   shiftEnd: string | null;
+  /** 29246f3d Point 2 · the company's standard end of work, only where no shift is assigned (core/attendance.ts). */
+  scheduledEnd?: string | null;
+  /** 29246f3d Point 2 · the day's work falls under more than one day class and each part is credited by its own rule. */
+  mixedClasses?: true;
   actualClockIn: string | null;
   actualClockOut: string | null;
   measuredExtendedMinutes: number;
@@ -1607,7 +1611,7 @@ export async function extendedHoursDayForEmploymentTx(
       const [day]=await tx.select({checkIn:attendance.checkInAt,checkOut:attendance.checkOutAt}).from(attendance)
         .where(and(eq(attendance.tenantId,ctx.tenantId),eq(attendance.employmentId,employmentId),eq(attendance.attendanceDate,date))).limit(1);
       return {kind:dated.sourceDayKind,scheduleName:null,shiftCode:null,shiftName:null,attendanceRecordPresent:day!==undefined,
-        shiftStart:null,shiftEnd:null,actualClockIn:day?.checkIn??null,actualClockOut:day?.checkOut??null,
+        shiftStart:null,shiftEnd:null,mixedClasses:true,actualClockIn:day?.checkIn??null,actualClockOut:day?.checkOut??null,
         measuredExtendedMinutes:dated.parts.reduce((n,part)=>n+(part.afterShiftMinutes??0),0)};
     }
     const formula=await provenToilDurationTx(tx,ctx,employmentId,date);if(formula.kind==='formula')return recordedToilDayFacts(formula);}
@@ -1713,6 +1717,10 @@ export async function accrueSelfDeclaredToilTx(
  * attendance row for the SHIFT END (the floor, which is kept) and for the clock-out it shows the approver —
  * not for a ceiling. The check this removed is now the approver's, on the approvals queue.
  *
+ * 29246f3d Point 2 (owner decision D4, 22 December 2026) NARROWED THAT AGAIN, in the caller: the window an employee's
+ * request is banked on is read from attendance at approval, so it cannot run past the clock-out. Only a request sent
+ * before the change still brings a typed window here.
+ *
  * ── EVERY GATE IS RE-RUN HERE, because this is the binding moment and submission was the courtesy ────────
  *  1. the company switch (`extended_hours_enabled`) — off ⇒ r334's byte-identical pre-r334 sentence;
  *  2. the day kind — a date that is no longer an ordinary working day is refused (a roster can move between
@@ -1736,7 +1744,8 @@ export async function accrueExtendedWorkdayToilTx(
   p: {
     employmentId: string;
     workedDate: string;
-    /** The employee's claimed window, as typed on the form. */
+    /** The claimed window: attendance's, read by the caller at this approval (29246f3d Point 2), or the one the
+     *  employee typed on a request sent before that. */
     claimStart: string;
     claimEnd: string;
     approvedOn: Date;
@@ -2796,13 +2805,26 @@ export async function leaveCreditGrantContextTx(
   }
 }
 
-/** Canonical duration-only review; no ledger, request, pricing or source mutation. */
-export async function leaveCreditClaimReviewTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;workedDate:string;claimStart?:string;claimEnd?:string}):Promise<LeaveCreditClaimReview> {
+type ClaimReviewInput={employmentId:string;workedDate:string;claimStart?:string;claimEnd?:string;timesFrom?:'attendance'};
+/**
+ * Canonical duration-only review; no ledger, request, pricing or source mutation.
+ *
+ * 29246f3d Point 2 · `timesFrom: 'attendance'` marks an employee's claim, whose window is attendance's. With no window
+ * given it is read here (never from the client). The clocks span more than the recorded overtime pays, for example an
+ * unpaid break, and the employee cannot shorten the window to fit, so the credit is counted on the proven minutes instead
+ * of being refused with `exceedsBound`. A typed window, HR's manual grant or a request sent before the change, keeps
+ * that refusal. Neither can earn more than the proven minutes; `bankToilCreditTx` checks it again.
+ */
+export async function leaveCreditClaimReviewTx(tx:Tx,ctx:SessionContext,p:ClaimReviewInput):Promise<LeaveCreditClaimReview> {
   if(!ISO_DATE.test(p.workedDate)||[p.claimStart,p.claimEnd].some(value=>value&&!/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(value)))return {basis:'unavailable',reason:'unavailable'};
   const [visible]=await tx.select({id:employment.id}).from(employment).where(eq(employment.id,p.employmentId)).limit(1);
   if(!visible)return {basis:'unavailable',reason:'unavailable'};
   try {
-    const window=p.claimStart&&p.claimEnd?{start:p.claimStart,end:p.claimEnd}:undefined;
+    let window=p.claimStart&&p.claimEnd?{start:p.claimStart,end:p.claimEnd}:undefined;
+    if(!window&&p.timesFrom==='attendance'){
+      const claim=attendanceClaimWindow(await extendedHoursDayForEmploymentTx(tx,p.employmentId,p.workedDate,ctx));
+      if(claim.state==='ready')window={start:claim.claimStart,end:claim.claimEnd};
+    }
 
     const dated=await provenDatedToilQualificationTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate,mixedOnly:true,claimWindow:window});
     if(dated){
@@ -2825,7 +2847,10 @@ export async function leaveCreditClaimReviewTx(tx:Tx,ctx:SessionContext,p:{emplo
     const claimed=leaveCreditWindowCredit({ordinaryWorkingDay:ordinary,claimStart:window.start,claimEnd:window.end,shiftEnd:formula.recordedDay.shiftEnd,actualClockOut:formula.recordedDay.actualClockOut,tiers});
     if(ordinary&&!tiers.extendedHoursEnabled)return {...base,status:'refused',reason:'ordinaryDisabled',claimedMinutes:claimed.countedMinutes,eligibleMinutes:null,creditDays:null};
     if(ordinary&&formula.afterShiftMinutes===null)return {basis:'unavailable',reason:'unavailable'};
-    const assessed=ordinary?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),tiers):claimed;
+    const assessed=ordinary?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),tiers)
+      :p.timesFrom==='attendance'&&claimed.countedMinutes>formula.minutes
+        // The break and grace deductions already came off `claimed`; only the tiers are asked again.
+        ?extendedHoursCreditDays(formula.minutes,{...tiers,extendedBreakMinutes:0,extendedGraceMinutes:0}):claimed;
     if(assessed.countedMinutes>formula.minutes)return {...base,status:'refused',reason:'exceedsBound',claimedMinutes:claimed.countedMinutes,eligibleMinutes:null,creditDays:null};
     if(assessed.days<=0)return {...base,status:'refused',reason:'belowThreshold',claimedMinutes:claimed.countedMinutes,eligibleMinutes:assessed.countedMinutes,creditDays:null};
     return {...base,status:'ready',reason:null,claimedMinutes:claimed.countedMinutes,eligibleMinutes:assessed.countedMinutes,creditDays:assessed.days};
@@ -2837,7 +2862,7 @@ export async function leaveCreditClaimReviewTx(tx:Tx,ctx:SessionContext,p:{emplo
     throw error;
   }
 }
-export function leaveCreditClaimReview(ctx:SessionContext,p:{employmentId:string;workedDate:string;claimStart?:string;claimEnd?:string}) {
+export function leaveCreditClaimReview(ctx:SessionContext,p:ClaimReviewInput) {
   if(!ISO_DATE.test(p.workedDate))return Promise.resolve<LeaveCreditClaimReview>({basis:'unavailable',reason:'unavailable'});
   return withTenant(ctx,tx=>leaveCreditClaimReviewTx(tx,ctx,p));
 }

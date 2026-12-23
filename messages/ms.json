@@ -22982,7 +22982,7 @@
       "belowThreshold": "Kurang daripada {minutes} minit. Tidak layak mendapat kredit."
     },
     "table": {
-      "help": "Masukkan tarikh dan waktu bekerja. Lihat memaparkan kehadiran. Semak tempoh dan peraturan [[legalEntity.oneLower]] di bawah; had formula yang direkodkan terpakai jika dipaparkan. Tiada kredit sehingga pengurus meluluskannya.",
+      "help": "Pilih setiap tarikh bekerja. Waktu diambil daripada rekod kehadiran anda. Jika salah, mohon pembetulan kehadiran dahulu. Semak tempoh di bawah; had formula yang direkodkan terpakai jika dipaparkan. Tiada kredit sehingga pengurus meluluskannya.",
       "dayTypeChoose": "Choose a day type",
       "rosterMismatch": "Jadual kerja anda menetapkan {roster} untuk tarikh ini.",
       "windowNotClaimed": "Hari bekerja biasa tidak boleh memperoleh kredit di [[legalEntity.oneLower]] ini.",
@@ -23011,6 +23011,10 @@
       "attendanceNothingRecorded": "Tiada apa-apa direkodkan",
       "attendanceNoRecordNote": "Tiada waktu masuk atau keluar direkodkan. Semak tempoh sebelum menghantar.",
       "attendanceReferenceOnly": "Butiran kehadiran untuk rujukan. Had tempoh formula yang direkodkan masih terpakai.",
+      "attendanceIsClaimed": "Masa mula dan masa tamat diambil daripada rekod ini, dan dibaca semula apabila pengurus anda meluluskan. Had tempoh formula yang direkodkan masih terpakai.",
+      "fromAttendance": "Daripada rekod kehadiran anda",
+      "noClocking": "Tiada waktu masuk atau waktu keluar direkodkan untuk tarikh ini. Mohon pembetulan kehadiran dahulu, kemudian buat tuntutan.",
+      "noShiftEnd": "Tiada waktu tamat syif direkodkan untuk tarikh ini, jadi jam tambahan tidak dapat dikira. Minta HR menambah kredit.",
       "attendanceOtPlan": "Rancangan OT yang diluluskan",
       "attendanceOtPlanNone": "Tiada bagi tarikh ini",
       "attendanceOtPlanApproved": "Diluluskan bagi tarikh ini",

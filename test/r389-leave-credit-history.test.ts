@@ -56,6 +56,7 @@ import { randomUUID } from 'node:crypto';
 import * as schema from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
 import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setRestDay } from '../core/roster';
@@ -166,6 +167,7 @@ async function managed(name: string, mgrName: string) {
 /** A rest-day claim through the request layer, one line per date. */
 async function claim(ctx: SessionContext, employmentId: string, dates: string[], submittedOn = TODAY, base: Base = b) {
   for (const shiftDate of dates) await setRestDay(adminCtx(base), { employmentId, shiftDate });
+  await recordWorkedHours(adminCtx(base), employmentId, dates.map((workedDate) => ({ workedDate, days: 1 })));
   const { requestId } = await submitReplacementLeaveRequest(ctx, {
     employmentId,
     unit: 'day',
@@ -532,8 +534,9 @@ describe('r389 · every credit status, read as the system stored it', () => {
     // A withdrawal is dated by its cancellation event's occurred_at (PostgreSQL's now()), read back from PostgreSQL.
     expect(by(w.rCan)).toMatchObject({ approvalStatus: 'cancelled', credit: null, decidedOn: await eventHrDay(w.rCan, 'replacement-leave-request.cancelled') });
 
-    // The attendance snapshot is the stored one: a rest-day claim has no shift end or clock-out to store.
-    expect(by(w.rPend)).toMatchObject({ shiftEnd: null, actualClockOut: null });
+    // The attendance snapshot is the stored one: a rest-day claim has no shift end to store. 29246f3d Point 2 — it does
+    // store the clock-out its window was read from (null here before, when the window was typed).
+    expect(by(w.rPend)).toMatchObject({ shiftEnd: null, actualClockOut: '16:00:00' });
   });
 
   it('one row per date worked: a request once, a credit nobody requested as Approved with its source, and no used or available figure', async () => {
@@ -766,6 +769,7 @@ describe('c507f512 · a request sent from the form returns to Replacement Credit
     const empCtx = await ctxFor(emp, 'employee');
     const worked = d(-2);
     await setRestDay(adminCtx(b), { employmentId: emp.employmentId, shiftDate: worked });
+    await recordWorkedHours(adminCtx(b), emp.employmentId, [{ workedDate: worked, days: 1 }]);
     sessionHolder.s = empCtx;
     const en = cat('en');
     const form = (reason: string) => {

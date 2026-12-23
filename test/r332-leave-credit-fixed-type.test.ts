@@ -39,6 +39,7 @@ import {
   setModule,
   type Base,
 } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import { withTenant, type SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
@@ -237,6 +238,7 @@ describe('2a237f5f: the stored leave_type_id, and why the form still posts one',
       effectiveFrom: '2024-01-01',
     });
     await setToilPolicy(ctx, policy(b.companyId, { employeeRequestEnabled: true }));
+    await recordWorkedHours(ctx, e.employmentId, [{ workedDate: REST_DAY, days: 1 }]);
     return e.employmentId;
   }
 
