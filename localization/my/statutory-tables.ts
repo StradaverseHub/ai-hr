@@ -760,15 +760,39 @@ export const MY_LP_OPTIONAL_DEDUCTION_CODES: PcbExemptionTable = {
   LP_VOLUNTARY_EPF: 7000,
 };
 
+/** The optional-deduction codes for 2027: the 2026 ones, none of which changed its limit, and the four lines TP1
+ *  (1/2027) gave a limit of their own (C3(b), C4(f), C6(e), C13(b)). In a 2026 pay month a new code has no limit, so
+ *  it deducts nothing: the relief did not exist that year. */
+export const MY_LP_OPTIONAL_DEDUCTION_CODES_2027: PcbExemptionTable = {
+  ...MY_LP_OPTIONAL_DEDUCTION_CODES,
+  LP_POSTNATAL_CARE: 3000,
+  LP_SOCSO_OUTSIDE_WORK: 150,
+  LP_SPORT_FOOTWEAR: 300,
+  LP_UPSKILL_TECHNICAL: 3000,
+};
+
 /** The exemption-code list valid for a remuneration type (Normal/Additional share the PCB_* list;
  *  Optional Deduction uses the LP_* list). Pure — shared by the form island, the service validator
- *  and the kernel. `tables` lets the kernel pass the pack-resolved ruleset tables. */
+ *  and the kernel. `tables` lets the kernel pass the pack-resolved ruleset tables.
+ *
+ *  Without `tables` it is the list a pay item is classified from: every code of every built-in year, with the newest
+ *  year's limit. A pay item has no tax year, so it can carry a code that starts later (`pcbExemptionCodeSince`); the
+ *  limit that counts is always the pay month's own. */
 export function pcbExemptionCodesFor(
   type: PcbRemunerationType,
-  tables: { pcb: PcbExemptionTable; lp: PcbExemptionTable } = { pcb: MY_PCB_EXEMPTION_CODES, lp: MY_LP_OPTIONAL_DEDUCTION_CODES },
+  tables?: { pcb: PcbExemptionTable; lp: PcbExemptionTable },
 ): PcbExemptionTable {
-  return type === 'optional_deduction' ? tables.lp : tables.pcb;
+  const of = (t: { pcb: PcbExemptionTable; lp: PcbExemptionTable }) => (type === 'optional_deduction' ? t.lp : t.pcb);
+  return tables ? of(tables) : Object.assign({}, ...MY_TAX_YEAR_SETS.map((set) => of(exemptionTablesOf(set.ruleset))));
 }
+
+/** The first tax year a pay code has a limit in, or null when it has had one since the oldest set. */
+export function pcbExemptionCodeSince(code: string): number | null {
+  const first = MY_TAX_YEAR_SETS.findIndex((set) => { const t = exemptionTablesOf(set.ruleset); return code in t.pcb || code in t.lp; });
+  return first > 0 ? MY_TAX_YEAR_SETS[first].taxYear : null;
+}
+
+const exemptionTablesOf = (ruleset: StatutoryRuleset) => ruleset.pcbExemptions ?? { pcb: MY_PCB_EXEMPTION_CODES, lp: MY_LP_OPTIONAL_DEDUCTION_CODES };
 
 // ─────────────────────────── Aggregate ruleset (ADR-0019) ───────────────────────────
 // All figures above, gathered into one injectable object. The calculators take this as a
@@ -884,10 +908,11 @@ export const DEFAULT_MY_STATUTORY: StatutoryRuleset = {
 // 01 January 2027", 58 pages. Table 1 is on printed pages 16 and 56, the reliefs on printed pages 31–33.
 //   <https://www.hasil.gov.my/wp-content/uploads/Spesifikasi-Kaedah-Pengiraan-Berkomputer-PCB-2027.pdf>
 // Printed page 10: "In line with the Budget 2027 as above, there is no amendment to the MTD formula."
-// Only the PCB body differs from the 2026 set. EPF, SOCSO, EIS, overtime and HRD Corp are the SAME objects: a new
-// tax year does not re-issue them. test/pcb-tax-year-2027.test.ts states these figures independently.
+// Only the PCB body and its pay-code limits differ from the 2026 set. EPF, SOCSO, EIS, overtime and HRD Corp are the
+// SAME objects: a new tax year does not re-issue them. test/pcb-tax-year-2027.test.ts states these figures independently.
+// 2027.1: Table 1 and the individual relief. 2027.2: the four optional-deduction codes that start in 2027.
 
-export const MY_STATUTORY_VERSION_2027 = '2027.1';
+export const MY_STATUTORY_VERSION_2027 = '2027.2';
 
 /** Table 1 for 2027. Up to RM70,000 it equals 2026; from there each B follows from the band before it. */
 export const MY_PCB_BANDS_2027: PcbBand[] = [
@@ -911,70 +936,17 @@ export const MY_STATUTORY_2027: StatutoryRuleset = {
   ...DEFAULT_MY_STATUTORY,
   version: MY_STATUTORY_VERSION_2027,
   pcb: { taxYear: 2027, bands: MY_PCB_BANDS_2027, reliefs: MY_RELIEFS_2027, incentive: MY_PCB_INCENTIVE },
+  pcbExemptions: { pcb: MY_PCB_EXEMPTION_CODES, lp: MY_LP_OPTIONAL_DEDUCTION_CODES_2027 },
 };
 
-/** One tax year's verified set. `effectiveFrom` null marks the oldest set, which also serves every earlier date. */
-export type MyTaxYearSet = { taxYear: number; effectiveFrom: string | null; ruleset: StatutoryRuleset };
-
-/**
- * THE DATED LIST, oldest first. A later tax year ships as ONE more entry here; the resolver, the settings page and
- * the calculator fallbacks all read this list. A date after the last entry keeps using the last entry, so the next
- * January is never left without a table.
- */
-export const MY_TAX_YEAR_SETS: readonly MyTaxYearSet[] = [
-  { taxYear: 2026, effectiveFrom: null, ruleset: DEFAULT_MY_STATUTORY },
-  { taxYear: 2027, effectiveFrom: '2027-01-01', ruleset: MY_STATUTORY_2027 },
-];
-
-/** The set in force on a `YYYY-MM-DD` date. A `YYYY-MM` pay month and a `YYYY` year work too: a set starts on 1 January.
- *  Text that is not a date gets the oldest set. */
-export function myTaxYearSetAt(date: string): MyTaxYearSet {
-  let found = MY_TAX_YEAR_SETS[0];
-  if (!/^\d{4}(-\d{2}){0,2}$/.test(date)) return found;
-  for (const set of MY_TAX_YEAR_SETS) if (set.effectiveFrom != null && set.effectiveFrom.slice(0, date.length) <= date) found = set;
-  return found;
-}
-
-/** The set a tax year is calculated with. */
-export function myTaxYearSetOf(taxYear: number): MyTaxYearSet {
-  return myTaxYearSetAt(`${String(taxYear).padStart(4, '0')}-12-31`);
-}
-
-/** The built-in PCB body behind a stored one, by the stored body's OWN tax year: what an optional figure that the
- *  stored body omits falls back to. A body with no year is a 2026 (or earlier) one. */
-export function builtInPcbFor(pcb?: Pick<StatutoryRuleset['pcb'], 'taxYear'> | null): StatutoryRuleset['pcb'] {
-  return (pcb?.taxYear == null ? MY_TAX_YEAR_SETS[0] : myTaxYearSetOf(pcb.taxYear)).ruleset.pcb;
-}
-
-/** The built-in version a document of this pay month or year (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) names when no payslip
- *  is there to name the one it was calculated with. */
-export function myStatutoryVersionAt(date: string): string {
-  return myTaxYearSetAt(date).ruleset.version;
-}
-
-/** The built-in figures the shared kernel needs by year, for the tax year of `date` (a pay month, a day or a year).
- *  What else LHDN re-issues by year (the TP1 and TP3 lines) joins this one answer; it never gets a static copy. */
-export function myTaxYearFigures(date: string) {
-  const { taxYear, ruleset } = myTaxYearSetAt(date);
-  return {
-    taxYear,
-    version: ruleset.version,
-    /** K — the EPF relief cap the accumulators are held to. */
-    epfReliefCap: ruleset.pcb.reliefs.epfReliefCap,
-    /** The yearly pay-code limits, for a stored ruleset that predates them. */
-    pcbExemptionTables: ruleset.pcbExemptions ?? { pcb: MY_PCB_EXEMPTION_CODES, lp: MY_LP_OPTIONAL_DEDUCTION_CODES },
-    /** The TP1 categories with a sourced flat limit. `children` and EPF are per-unit and deliberately absent
-     *  (core/tax-relief.ts says why). */
-    taxReliefCategoryCaps: { individual: ruleset.pcb.reliefs.individual, spouse: ruleset.pcb.reliefs.spouse },
-  };
-}
+// The dated list of the sets (`MY_TAX_YEAR_SETS`) is at the end of this file, because it also carries each year's forms.
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════
-// LHDN TP1 (1/2026) — the deduction/rebate CATALOGUE (item 7ad37961, ADR-0081)
+// LHDN TP1 — the deduction/rebate CATALOGUE, one per tax year (item 7ad37961, ADR-0081; by year since 07fa93d7)
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════
 //
-// The seventeen numbered deduction items (C1–C17) and the Section D rebate lines of PCB FORM /TP1
-// (1/2026) — "Individual Tax Deduction and Rebate Claim Form for Monthly Tax Deduction Purposes (PCB)",
+// Each form's numbered deduction items (2026: C1–C17, 2027: C1–C16) and its Section D rebate lines —
+// "Individual Tax Deduction and Rebate Claim Form for Monthly Tax Deduction Purposes (PCB)",
 // prescribed under s.152 ITA 1967, Income Tax (Deductions from Remuneration) Regulations 1994.
 //
 // WHY THE CATALOGUE LIVES HERE AND NOT IN THE FORM. Every ringgit figure below is a STATUTORY number and
@@ -1000,10 +972,16 @@ export function myTaxYearFigures(date: string) {
 // that sum. A sub-item `limit` is the "(Limited RM…)" the form prints against that line, and it caps the
 // sub-item on its own, INSIDE the group limit.
 //
-// C16 IS THE ONE EXCEPTION (`perSubLimit`): the form gives its two house-price bands their OWN annual
-// limit AND their own Current/Accumulated row, so they are two independent claims, not a group.
+// THE HOME-LOAN ITEM (2026: C16, 2027: C15) IS THE ONE EXCEPTION (`perSubLimit`): the form gives its two house-price
+// bands their OWN annual limit AND their own Current/Accumulated row, so they are two independent claims, not a group.
 //
-// SOURCE: the LHDN TP1 (1/2026) document attached to item 7ad37961, transcribed field by field.
+// ── A CODE MEANS NOTHING WITHOUT ITS FORM ──────────────────────────────────────────────────────────
+// LHDN renumbers the items: `c8` is childcare on the 2026 form and SSPN savings on the 2027 one. A saved declaration
+// names its form (`form`), and its codes are only ever read with that form's catalogue. `labels` names the message
+// group the wording of that form's codes is in, so a saved 2026 line keeps its own wording as well.
+//
+// SOURCE: the LHDN TP1 (1/2026) document attached to item 7ad37961, and LHDN's own TP1 and TP3 (1/2027) PDFs with
+// their explanatory notes and the 2027 specification (07fa93d7), transcribed field by field.
 // Recorded in docs/architecture/STATUTORY-SOURCES.md §9.
 
 /** One lettered sub-line of a TP1 item — a box on the paper form. */
@@ -1016,18 +994,33 @@ export type Tp1CatalogueSubItem = {
   readonly frequency?: string;
 };
 
-/** One numbered TP1 deduction item (C1–C17) or Section D rebate line. */
+/** One numbered TP1 deduction item or Section D rebate line. */
 export type Tp1CatalogueItem = {
-  /** 'c1'…'c17' / 'd1'. Stable: it is the persisted JSONB key and the i18n key. */
+  /** 'c1'…'c17' / 'd1'. The persisted JSONB key and, inside the form's own message group, the i18n key. Stable within
+   *  one form; the same code can be another relief on another year's form. */
   readonly code: string;
   /** The ANNUAL LIMIT (RM) column on the form; null when the form prints no figure (ADR-0008). */
   readonly limit: number | null;
   /** Lettered sub-lines with their own box. Empty when the item is a single line on the form. */
   readonly subItems: readonly Tp1CatalogueSubItem[];
-  /** C16 only: each sub-item is its OWN claim with its own limit and its own Current/Accumulated row. */
+  /** The home-loan item only: each sub-item is its OWN claim with its own limit and its own Current/Accumulated row. */
   readonly perSubLimit?: boolean;
   /** A frequency restriction stated in words on the form. Captured and printed, never enforced. */
   readonly frequency?: string;
+};
+
+/** One year's Form TP1. */
+export type Tp1Catalogue = {
+  /** What a saved declaration names its form with (`tp1_relief.categories.form`). */
+  readonly form: `tp1-${number}`;
+  /** The agency's edition, as printed after "TP1" on the form. */
+  readonly edition: string;
+  /** The message group (under `taxRelief`) with the wording of this form's items. */
+  readonly labels: string;
+  /** The form revision this catalogue transcribes — printed on the generated form. */
+  readonly formCode: string;
+  readonly items: readonly Tp1CatalogueItem[];
+  readonly rebates: readonly Tp1CatalogueItem[];
 };
 
 /** The C1–C17 deduction items of TP1 (1/2026), in the form's own order. */
@@ -1170,16 +1163,142 @@ export const MY_TP1_2026_REBATES: readonly Tp1CatalogueItem[] = [
   },
 ] as const;
 
-/** The whole TP1 (1/2026) catalogue as the pack exposes it. */
-export const MY_TP1_2026 = {
-  /** The form revision this catalogue transcribes — printed on the generated form. */
+/** The whole TP1 (1/2026) catalogue. */
+export const MY_TP1_2026: Tp1Catalogue = {
+  form: 'tp1-2026',
+  edition: '1/2026',
+  labels: 'items',
   formCode: 'PCB FORM /TP1 (1/2026)',
   items: MY_TP1_2026_ITEMS,
   rebates: MY_TP1_2026_REBATES,
-} as const;
+};
+
+/**
+ * The C1–C16 deduction items of TP1 (1/2027), in the form's own order (07fa93d7).
+ *
+ * The Bahasa Malaysia and English forms print the same limits. Where a form is short of LHDN's own explanatory notes or
+ * specification, those two are followed, because they say what may be claimed: Master's study is part of C3(a),
+ * vaccination and neutering by a registered vet part of C5(d), and breastfeeding equipment is claimable once every two
+ * years (specification only). The differences are listed in STATUTORY-SOURCES.md §9.
+ */
+export const MY_TP1_2027_ITEMS: readonly Tp1CatalogueItem[] = [
+  // C1 — expenditure for parents/grandparents. Unchanged.
+  {
+    code: 'c1',
+    limit: 8000,
+    subItems: [
+      { code: 'a', limit: null }, // medical treatment, special needs and caregiving
+      { code: 'b', limit: null }, // dental treatment
+      { code: 'c', limit: 1000 }, // full medical check-up including vaccinations
+    ],
+  },
+  // C2 — basic support equipment for a person with disabilities. Unchanged.
+  { code: 'c2', limit: 6000, subItems: [] },
+  // C3 — study fees. (b) is new; (c) now covers a child's classes too and keeps RM2,000.
+  {
+    code: 'c3',
+    limit: 7000,
+    subItems: [
+      { code: 'a', limit: null }, // certificate up to PhD, any field — self
+      { code: 'b', limit: 3000 }, // technical or vocational skills — self / spouse
+      { code: 'c', limit: 2000 }, // courses not related to work — self / spouse; classes in the listed fields — child
+    ],
+  },
+  // C4 — health. (e) was the separate item C7 in 2026; (f) is new.
+  {
+    code: 'c4',
+    limit: 10000,
+    subItems: [
+      { code: 'a', limit: null }, // serious illness
+      { code: 'b', limit: null }, // fertility treatment
+      { code: 'c', limit: 1000 }, // vaccination
+      { code: 'd', limit: 1000 }, // dental check-up or treatment
+      { code: 'e', limit: 1000, frequency: 'onceEveryTwoYears' }, // breastfeeding equipment, child aged 2 and below
+      { code: 'f', limit: 3000 }, // postnatal care services
+      { code: 'g', limit: 1000 }, // full check-up, mental health, screening, self-check equipment
+      { code: 'h', limit: 10000 }, // learning disabilities, child aged 18 and below
+    ],
+  },
+  // C5 — lifestyle. (c) adds software and AI subscriptions; (d) is pet adoption (2026's (d), self-development courses, is
+  // now in C3).
+  {
+    code: 'c5',
+    limit: 2500,
+    subItems: [
+      { code: 'a', limit: null }, // books and other publications
+      { code: 'b', limit: null }, // computer / smartphone / tablet
+      { code: 'c', limit: null }, // internet, software and AI application subscriptions
+      { code: 'd', limit: null }, // adopting a pet; vaccination and neutering by a registered vet
+    ],
+  },
+  // C6 — lifestyle, sport-related. (e) is new.
+  {
+    code: 'c6',
+    limit: 1000,
+    subItems: [
+      { code: 'a', limit: null }, // sports equipment
+      { code: 'b', limit: null }, // rental or entry fees
+      { code: 'c', limit: null }, // competition registration fees
+      { code: 'd', limit: null }, // gym membership or training fees
+      { code: 'e', limit: 300 }, // sports footwear
+    ],
+  },
+  // C7 — childcare centre / kindergarten to age 6, day-care / transit centre to age 12. 2026: C8.
+  { code: 'c7', limit: 3000, subItems: [] },
+  // C8 — net savings in the National Education Savings Scheme (SSPN). 2026: C9.
+  { code: 'c8', limit: 8000, subItems: [] },
+  // C9 — alimony to a former wife. 2026: C10.
+  { code: 'c9', limit: 4000, subItems: [] },
+  // C10 — voluntary EPF / life insurance, with the group limit beside the brace. 2026: C11.
+  {
+    code: 'c10',
+    limit: 7000,
+    subItems: [
+      { code: 'a', limit: 4000 }, // voluntary EPF, including mandatory EPF contributions
+      { code: 'b', limit: 3000 }, // life insurance / voluntary EPF
+    ],
+  },
+  // C11 — private retirement schemes and deferred annuities. 2026: C12.
+  { code: 'c11', limit: 3000, subItems: [] },
+  // C12 — education and medical insurance. 2026: C13. (The English TP3 prints "4.000"; every other source 4,000.)
+  { code: 'c12', limit: 4000, subItems: [] },
+  // C13 — SOCSO. 2026: C14, one line of RM350. (b) is the cover outside working hours, new for 2027.
+  {
+    code: 'c13',
+    limit: 500,
+    subItems: [
+      { code: 'a', limit: 350 }, // Act 4, Employment Insurance System, compulsory self-employment sectors
+      { code: 'b', limit: 150 }, // injury outside work under Act 4, other self-employment sectors
+    ],
+  },
+  // C14 — EV charging / composting machine / food-waste grinder or CCTV. One box, two frequency rules. 2026: C15.
+  { code: 'c14', limit: 2500, subItems: [], frequency: 'compostingThreeYearsShredderCctvTwoYears' },
+  // C15 — first home loan interest, two independent claims. 2026: C16.
+  {
+    code: 'c15',
+    limit: null,
+    perSubLimit: true,
+    subItems: [
+      { code: 'a', limit: 7000 }, // house price up to RM500,000
+      { code: 'b', limit: 5000 }, // house price above RM500,000 up to RM750,000
+    ],
+  },
+  // C16 — domestic tourism. 2026: C17.
+  { code: 'c16', limit: 1000, subItems: [] },
+];
+
+/** The whole TP1 (1/2027) catalogue. Section D has the two lines it had in 2026, with the same rule on each. */
+export const MY_TP1_2027: Tp1Catalogue = {
+  form: 'tp1-2027',
+  edition: '1/2027',
+  labels: 'items2027',
+  formCode: 'MTD/TP1 FORM (1/2027)',
+  items: MY_TP1_2027_ITEMS,
+  rebates: MY_TP1_2026_REBATES,
+};
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════
-// LHDN TP3 (1/2026) — PREVIOUS EMPLOYMENT (item df35d60d, stage 1)
+// LHDN TP3 — PREVIOUS EMPLOYMENT, one form per tax year (item df35d60d, stage 1; by year since 07fa93d7)
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════
 //
 // PCB FORM /TP3 (1/2026) — "Individual Tax Deduction and Rebate Claim Form for Monthly Tax Deduction
@@ -1201,6 +1320,10 @@ export const MY_TP1_2026 = {
 // two lists would agree only for as long as somebody kept them agreeing. `test/df35d60d-tp3-form.test.ts`
 // asserts the IDENTITY (`toBe`, not `toEqual`), so replacing the reference with a copy fails the suite
 // rather than passing it.
+//
+// THE 2027 PAIR FOLLOWS THE SAME RULE: `MY_TP3_2027.sectionD` is `MY_TP1_2027_ITEMS`, and D1–D16 were re-read off the
+// Bahasa Malaysia TP3 (1/2027), which numbers and limits every line as the TP1 does. The English TP3 (1/2027) prints
+// "C14" to "C16" for D14 to D16 and leaves their limits blank; that is a misprint and is not copied.
 //
 // THE NUMBERING DIFFERS AND THE CODES DELIBERATELY DO NOT. TP1 prints these as C1–C17, TP3 as D1–D17,
 // one-for-one in the same order. The item CODE stays `c1`…`c17` because it is the persisted JSONB key
@@ -1288,7 +1411,7 @@ export type Tp3MoneyLine = {
  */
 function tp3C2Sub(code: string, exemptionCode: string | null): Tp3MoneyLineSubItem {
   if (exemptionCode == null) return { code, exemptionCode: null, exemptionLimit: null };
-  const limit = MY_PCB_EXEMPTION_CODES[exemptionCode];
+  const limit = MY_PCB_EXEMPTION_CODES[exemptionCode]; // no year has its own PCB_* list yet; one that does passes it here
   if (typeof limit !== 'number') {
     throw new Error(
       `TP3 Section C2(${code}) maps to PCB exemption code "${exemptionCode}", which is not in MY_PCB_EXEMPTION_CODES.`,
@@ -1444,24 +1567,115 @@ export const MY_TP3_2026_SECTION_C: readonly Tp3MoneyLine[] = [
 export const MY_TP3_2026_MAX_EMPLOYERS = 2;
 
 /**
- * TP3 line number for a shared-taxonomy item code — `c1` → 1, printed as "D1" on the TP3.
+ * TP3 line number for a shared-taxonomy item code on one form's Section D — `c1` → 1, printed as "D1" on the TP3.
  *
  * THE ONE PLACE THE TWO FORMS' NUMBERING IS RECONCILED. It is derived from the item's POSITION in the
  * shared schedule rather than from parsing its code, so an item inserted into the schedule renumbers
  * both forms together instead of only the one whose renderer someone remembered to edit. Returns null
  * for a code that is not in the schedule, which is what a Section D renderer must refuse to print.
  */
-export function tp3LineNumber(code: string): number | null {
-  const i = MY_TP1_2026_ITEMS.findIndex((x) => x.code === code);
+export function tp3LineNumber(sectionD: readonly Tp1CatalogueItem[], code: string): number | null {
+  const i = sectionD.findIndex((x) => x.code === code);
   return i < 0 ? null : i + 1;
 }
 
-/** The whole TP3 (1/2026) form definition as the pack exposes it. */
-export const MY_TP3_2026 = {
+/** One year's Form TP3. */
+export type Tp3Catalogue = {
+  /** What a saved record names its form with (`employee_tp3.payload.form`). */
+  readonly form: `tp3-${number}`;
+  readonly edition: string;
+  /** The message group (under `taxRelief`) with the wording of this form's Section D items. */
+  readonly labels: string;
   /** The agency's own revision string — printed on the generated form. */
+  readonly formCode: string;
+  readonly sectionC: readonly Tp3MoneyLine[];
+  /** ⚠️ THE SAME ARRAY OBJECT as that year's TP1 items. See the header. Never a copy. */
+  readonly sectionD: readonly Tp1CatalogueItem[];
+  readonly maxEmployers: number;
+};
+
+/** The whole TP3 (1/2026) form definition. */
+export const MY_TP3_2026: Tp3Catalogue = {
+  form: 'tp3-2026',
+  edition: '1/2026',
+  labels: MY_TP1_2026.labels,
   formCode: 'PCB FORM /TP3 (1/2026)',
   sectionC: MY_TP3_2026_SECTION_C,
-  /** ⚠️ THE SAME ARRAY OBJECT as `MY_TP1_2026.items`. See the header. Never a copy. */
-  sectionD: MY_TP1_2026_ITEMS,
+  sectionD: MY_TP1_2026.items,
   maxEmployers: MY_TP3_2026_MAX_EMPLOYERS,
-} as const;
+};
+
+/** The whole TP3 (1/2027) form definition. Sections A and C are line for line the 2026 ones, and the specification's
+ *  exemption limits behind C2 (printed page 21) did not change. */
+export const MY_TP3_2027: Tp3Catalogue = {
+  form: 'tp3-2027',
+  edition: '1/2027',
+  labels: MY_TP1_2027.labels,
+  formCode: 'MTD FORM /TP3 (1/2027)',
+  sectionC: MY_TP3_2026_SECTION_C,
+  sectionD: MY_TP1_2027.items,
+  maxEmployers: MY_TP3_2026_MAX_EMPLOYERS,
+};
+
+// ─────────────────────────── The dated list of tax-year sets (07fa93d7) ───────────────────────────
+
+/** One tax year's verified set: its calculation rules and the TP1 and TP3 forms LHDN prescribes for it. `effectiveFrom`
+ *  null marks the oldest set, which also serves every earlier date. */
+export type MyTaxYearSet = { taxYear: number; effectiveFrom: string | null; ruleset: StatutoryRuleset; tp1: Tp1Catalogue; tp3: Tp3Catalogue };
+
+/**
+ * THE DATED LIST, oldest first. A later tax year ships as ONE more entry here; the resolver, the settings page and
+ * the calculator fallbacks all read this list. A date after the last entry keeps using the last entry, so the next
+ * January is never left without a table.
+ */
+export const MY_TAX_YEAR_SETS: readonly MyTaxYearSet[] = [
+  { taxYear: 2026, effectiveFrom: null, ruleset: DEFAULT_MY_STATUTORY, tp1: MY_TP1_2026, tp3: MY_TP3_2026 },
+  { taxYear: 2027, effectiveFrom: '2027-01-01', ruleset: MY_STATUTORY_2027, tp1: MY_TP1_2027, tp3: MY_TP3_2027 },
+];
+
+/** The set in force on a `YYYY-MM-DD` date. A `YYYY-MM` pay month and a `YYYY` year work too: a set starts on 1 January.
+ *  Text that is not a date gets the oldest set. */
+export function myTaxYearSetAt(date: string): MyTaxYearSet {
+  let found = MY_TAX_YEAR_SETS[0];
+  if (!/^\d{4}(-\d{2}){0,2}$/.test(date)) return found;
+  for (const set of MY_TAX_YEAR_SETS) if (set.effectiveFrom != null && set.effectiveFrom.slice(0, date.length) <= date) found = set;
+  return found;
+}
+
+/** The set a tax year is calculated with. */
+export function myTaxYearSetOf(taxYear: number): MyTaxYearSet {
+  return myTaxYearSetAt(`${String(taxYear).padStart(4, '0')}-12-31`);
+}
+
+/** The built-in PCB body behind a stored one, by the stored body's OWN tax year: what an optional figure that the
+ *  stored body omits falls back to. A body with no year is a 2026 (or earlier) one. */
+export function builtInPcbFor(pcb?: Pick<StatutoryRuleset['pcb'], 'taxYear'> | null): StatutoryRuleset['pcb'] {
+  return (pcb?.taxYear == null ? MY_TAX_YEAR_SETS[0] : myTaxYearSetOf(pcb.taxYear)).ruleset.pcb;
+}
+
+/** The built-in version a document of this pay month or year (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) names when no payslip
+ *  is there to name the one it was calculated with. */
+export function myStatutoryVersionAt(date: string): string {
+  return myTaxYearSetAt(date).ruleset.version;
+}
+
+/** The built-in figures the shared kernel needs by year, for the tax year of `date` (a pay month, a day or a year).
+ *  The TP1 and TP3 lines are part of this one answer; there is no static copy of them. */
+export function myTaxYearFigures(date: string) {
+  const { taxYear, ruleset, tp1, tp3 } = myTaxYearSetAt(date);
+  return {
+    taxYear,
+    version: ruleset.version,
+    /** K — the EPF relief cap the accumulators are held to. */
+    epfReliefCap: ruleset.pcb.reliefs.epfReliefCap,
+    /** The yearly pay-code limits, for a stored ruleset that predates them. */
+    pcbExemptionTables: exemptionTablesOf(ruleset),
+    /** The TP1 categories with a sourced flat limit. `children` and EPF are per-unit and deliberately absent
+     *  (core/tax-relief.ts says why). */
+    taxReliefCategoryCaps: { individual: ruleset.pcb.reliefs.individual, spouse: ruleset.pcb.reliefs.spouse },
+    /** The year's Form TP1: its items, sub-lines and annual limits. */
+    taxReliefCatalogue: tp1,
+    /** The year's Form TP3. Its Section D is the TP1's own item array. */
+    tp3Catalogue: tp3,
+  };
+}

@@ -1,6 +1,7 @@
 import {captureStatutorySourceContext,lockStatutorySourceTx} from './statutory-source-lock';
 /**
- * LHDN TP3 (1/2026) — the PREVIOUS-EMPLOYMENT record (item df35d60d; item 1bb09a73 joined it to PCB).
+ * LHDN TP3, on the form of its assessment year — the PREVIOUS-EMPLOYMENT record (item df35d60d; item 1bb09a73 joined
+ * it to PCB; one form per assessment year since 07fa93d7).
  *
  * ══ WHAT THIS IS, AND WHAT IT DELIBERATELY IS NOT ═══════════════════════════════════════════════════
  *
@@ -44,7 +45,7 @@ import {captureStatutorySourceContext,lockStatutorySourceTx} from './statutory-s
  * ══ THE OVERLAP IS STILL SHOWN, BECAUSE A LATER HAND EDIT IS STILL ALLOWED ══════════════════════════
  *
  * `deriveAccumulatorSeed` computes the seed from the form's own boxes — C1 + Σ max(C2ₖ − limitₖ, 0) − C3, C3, C5, C4(i),
- * since item 20837372 ∑D1…D17, and since item 1785b766 the C2 sub-lines split by the PCB exemption code
+ * since item 20837372 the total of Section D, and since item 1785b766 the C2 sub-lines split by the PCB exemption code
  * each one draws on — and it is the ONE place that mapping exists: the reconciliation strip on the screen and the write below
  * read the same function, so the figure an operator is shown is the figure that lands. The Payroll tab's
  * `setTp3Action` still edits the columns by hand afterwards and this file does not fight it; the strip
@@ -59,15 +60,19 @@ import {captureStatutorySourceContext,lockStatutorySourceTx} from './statutory-s
  * one variable carry both — printed page 11: "∑LP  Accumulated allowable deductions in the current
  * year, including from previous employment, if any".
  *
- * `TP3_SECTION_D` is the pack's `tp3Catalogue.sectionD`, which is the SAME ARRAY OBJECT as
- * `taxReliefCatalogue.items` — the seventeen reliefs the TP1 calls C1–C17 and the TP3 calls D1–D17, with
+ * Section D is the pack's `tp3Catalogue.sectionD`, which is the SAME ARRAY OBJECT as that year's
+ * `taxReliefCatalogue.items` — the reliefs the TP1 calls C1, C2, … and the TP3 calls D1, D2, …, with
  * the same limits and the same lettered sub-lines. Section D amounts are stored in EXACTLY the shape
  * `tp1_relief.categories.items` uses, so one payload type describes both and a limit that moves moves in
  * one place. `test/df35d60d-tp3-form.test.ts` asserts the identity, so a copy fails the suite.
  *
+ * ⚠️ ONE FORM PER ASSESSMENT YEAR (07fa93d7). LHDN renumbers the items, so a code means nothing without its form: a
+ * stored record is read with the form it names (`tp3CatalogueOf`), a save uses its own year's form (`tp3CatalogueFor`),
+ * and no line is ever moved from one form's number to another's.
+ *
  * TYPED STRUCTURALLY OFF THE PACK CONTRACT, never by importing the MY module — a core/ file that names a
  * pack implementation is the R55 mistake ADR-0080 rung 5a undid (the reasoning core/tax-relief.ts
- * records over TP1_ITEMS applies here verbatim).
+ * records over its catalogue applies here verbatim).
  *
  * ══ AUTHORIZATION ═══════════════════════════════════════════════════════════════════════════════════
  *
@@ -95,6 +100,7 @@ import {
   type Tp3PreviousEmployer,
 } from '../db/schema';
 import { countryPacks } from '../localization/registry';
+import type { Tp3Catalogue } from '../localization/country-pack';
 import type {MyTp3JoinDates} from '../lib/my-tp3-eligibility';
 import { lockPayrollHistoryReadTx } from './payroll-history-lock';
 
@@ -119,14 +125,14 @@ export class Tp3Error extends Error {
 
 // ── The catalogue, from the pack ────────────────────────────────────────────────────────────────────
 
-type Tp3Catalogue = NonNullable<ReturnType<typeof countryPacks>[number]['payroll']['tp3Catalogue']>;
+export type { Tp3Catalogue };
 export type Tp3MoneyLine = Tp3Catalogue['sectionC'][number];
 export type Tp3ReliefItem = Tp3Catalogue['sectionD'][number];
 
-/** The registered packs that HAVE a previous-employment form. Empty ⇒ the whole surface is absent. */
-function tp3Packs(): Tp3Catalogue[] {
+/** The registered packs that HAVE a previous-employment form for the year. Empty ⇒ the whole surface is absent. */
+function tp3Packs(assessmentYear: number): Tp3Catalogue[] {
   return countryPacks()
-    .map((p) => p.payroll.tp3Catalogue)
+    .map((p) => p.payroll.taxYearFigures(String(assessmentYear)).tp3Catalogue)
     .filter((c): c is Tp3Catalogue => c != null);
 }
 
@@ -145,12 +151,11 @@ function tp3Packs(): Tp3Catalogue[] {
  * literal 4000 and must not work the cap out a second way: this accessor and `deriveAccumulatorSeed`
  * are then provably reading one figure, which is the whole point of the item that exported it.
  *
- * 07fa93d7 — the cap of the form's ASSESSMENT YEAR, and of the 2026 form when no year is given: `tp3-2026` is the only
- * form there is until the 2027 one is built. Both years cap K at the same RM4,000.
+ * 07fa93d7 — the cap of the record's ASSESSMENT YEAR. 2026 and 2027 both cap K at RM4,000.
  */
-export function tp3EpfReliefCap(assessmentYear = 2026): number | null {
-  const owner = countryPacks().find((p) => p.payroll.tp3Catalogue != null);
-  return owner?.payroll.taxYearFigures(String(assessmentYear)).epfReliefCap ?? null;
+export function tp3EpfReliefCap(assessmentYear: number): number | null {
+  const figures = countryPacks().map((p) => p.payroll.taxYearFigures(String(assessmentYear)));
+  return figures.find((f) => f.tp3Catalogue != null)?.epfReliefCap ?? null;
 }
 
 /**
@@ -177,8 +182,8 @@ export function tp3EpfReliefCap(assessmentYear = 2026): number | null {
  * a hand-built or legacy payload carrying an `amount` with no `subItems` behind it has nothing to apply
  * a PER-SUB limit to, so there is no excess to compute and a recomputed guess would be invented money.
  */
-function excessLineTotal(payload: Tp3Payload, code: string): number {
-  const line = TP3_SECTION_C.find((l) => l.code === code);
+function excessLineTotal(sectionC: Tp3Catalogue['sectionC'], payload: Tp3Payload, code: string): number {
+  const line = sectionC.find((l) => l.code === code);
   const stored = (payload.sectionC ?? {})[code];
   if (line == null || line.subItems.length === 0) return 0;
   if (stored?.subItems == null) return 0;
@@ -223,9 +228,9 @@ function excessLineTotal(payload: Tp3Payload, code: string): number {
  * hand-built or legacy payload carrying an `amount` with no `subItems` behind it says nothing about
  * WHICH exemption the money used, and attributing it to a code by guess would net a cap off on a guess.
  */
-function exemptionUsedByCode(payload: Tp3Payload): Record<string, number> {
+function exemptionUsedByCode(sectionC: Tp3Catalogue['sectionC'], payload: Tp3Payload): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const line of TP3_SECTION_C) {
+  for (const line of sectionC) {
     const stored = (payload.sectionC ?? {})[line.code];
     if (stored?.subItems == null) continue;
     for (const sub of line.subItems) {
@@ -242,8 +247,8 @@ function exemptionUsedByCode(payload: Tp3Payload): Record<string, number> {
   return out;
 }
 
-function cappedLineTotal(payload: Tp3Payload, code: string): number {
-  const line = TP3_SECTION_C.find((l) => l.code === code);
+function cappedLineTotal(sectionC: Tp3Catalogue['sectionC'], payload: Tp3Payload, code: string): number {
+  const line = sectionC.find((l) => l.code === code);
   const stored = (payload.sectionC ?? {})[code];
   const amount = Number(stored?.amount ?? 0);
   if (line == null || line.subItems.length === 0) return amount;
@@ -269,29 +274,66 @@ function mergeByCode<T extends { code: string }>(lists: readonly (readonly T[])[
   return [...byCode.values()];
 }
 
+const tp3Catalogues = new Map<string, Tp3Catalogue>();
 /**
- * Section C — the previous employment's accumulated money lines (C1–C5). TP3's OWN, with no TP1
- * counterpart: they are what makes the form fillable, because the stored (Y−K) is not invertible.
+ * The Form TP3 of an assessment year: what a record for that year is entered, checked and printed with.
+ *
+ * `sectionC` — the previous employment's accumulated money lines (C1–C5). TP3's OWN, with no TP1 counterpart: they are
+ * what makes the form fillable, because the stored (Y−K) is not invertible.
+ * `sectionD` — THE SHARED RELIEF SCHEDULE of that year's TP1, the property `test/df35d60d-tp3-form.test.ts` pins.
+ * `formCode` — the agency's own revision string, printed on the PDF. `maxEmployers` — how many previous employers the
+ * printed form is RULED FOR (MY: two, A1/A2 and A3/A4).
  */
-export const TP3_SECTION_C: readonly Tp3MoneyLine[] = mergeByCode(tp3Packs().map((c) => c.sectionC));
-/**
- * Section D — THE SHARED RELIEF SCHEDULE. Identity-equal to `TP1_ITEMS` when one pack is registered,
- * which is the property `test/df35d60d-tp3-form.test.ts` pins.
- */
-export const TP3_SECTION_D: readonly Tp3ReliefItem[] = mergeByCode(tp3Packs().map((c) => c.sectionD));
-/** The agency's own revision string for the form these lines came from — printed on the PDF. */
-export const TP3_FORM_CODE: string = tp3Packs()[0]?.formCode ?? 'TP3';
-/** How many previous employers the printed form is RULED FOR. MY: two (A1/A2 and A3/A4). */
-export const TP3_MAX_EMPLOYERS: number = tp3Packs()[0]?.maxEmployers ?? 0;
+export function tp3CatalogueFor(assessmentYear: number): Tp3Catalogue {
+  const all = tp3Packs(assessmentYear);
+  if (!all.length) return { form: `tp3-${assessmentYear}`, edition: '', labels: 'items', formCode: 'TP3', sectionC: [], sectionD: [], maxEmployers: 0 };
+  let merged = tp3Catalogues.get(all[0].form);
+  if (!merged) {
+    merged = { ...all[0], sectionC: mergeByCode(all.map((c) => c.sectionC)), sectionD: mergeByCode(all.map((c) => c.sectionD)) };
+    tp3Catalogues.set(merged.form, merged);
+  }
+  return merged;
+}
+
+/** The form a STORED payload was entered on, whatever its assessment year: what it is shown, printed and read for the tax
+ *  calculation with. Null for a payload that names no form, or one this build does not know. */
+export function tp3CatalogueOf(payload: Tp3Payload | null | undefined): Tp3Catalogue | null {
+  const year = /^tp3-(\d{4})$/.exec(String(payload?.form ?? ''))?.[1];
+  if (year == null) return null;
+  const catalogue = tp3CatalogueFor(Number(year));
+  return catalogue.form === payload?.form ? catalogue : null;
+}
+
+/** The record's own form when it is NOT the form of its assessment year, else null: a record keyed before that year's
+ *  form was available. It is shown on the form it was entered on; its Section D is never read as this year's lines. */
+export function tp3OtherForm(payload: Tp3Payload | null | undefined, assessmentYear: number): Tp3Catalogue | null {
+  const own = tp3CatalogueOf(payload);
+  return own && own.form !== tp3CatalogueFor(assessmentYear).form ? own : null;
+}
+
+/** Does the record claim any relief in Section D? */
+const sectionDHasMoney = (payload: Tp3Payload | null | undefined): boolean =>
+  Object.values(payload?.sectionD ?? {}).some((item) => Number(item?.amount ?? 0) > 0);
+
+/** Saving on this year's form replaces a record keyed on another year's form. Its reliefs have other item numbers there,
+ *  so they are not carried over; whoever saves has to say they have entered them again (07fa93d7). */
+function assertOtherFormReplaced(stored: Tp3Payload | null | undefined, assessmentYear: number, confirmed: boolean | undefined): void {
+  const other = tp3OtherForm(stored, assessmentYear);
+  if (!other || confirmed === true || !sectionDHasMoney(stored)) return;
+  throw new Tp3Error(
+    `This ${assessmentYear} record was entered on the ${other.form.slice(4)} form, and its Section D items have other numbers there. Enter Section D again on this form, then confirm that it replaces the earlier entries.`,
+    'replacesOtherForm', undefined, { year: String(assessmentYear), form: other.form.slice(4) },
+  );
+}
 
 /**
- * The line number the TP3 prints against a shared-schedule item — `c1` → 1, drawn as "D1".
+ * The line number the TP3 prints against an item of its Section D — `c1` → 1, drawn as "D1".
  *
- * DERIVED FROM POSITION IN THE SHARED SCHEDULE, never from parsing the code: an item inserted into the
+ * DERIVED FROM POSITION IN THE SCHEDULE, never from parsing the code: an item inserted into the
  * schedule renumbers both forms together, instead of only the one whose renderer somebody remembered.
  */
-export function tp3LineNumber(code: string): number | null {
-  const i = TP3_SECTION_D.findIndex((x) => x.code === code);
+export function tp3LineNumber(sectionD: Tp3Catalogue['sectionD'], code: string): number | null {
+  const i = sectionD.findIndex((x) => x.code === code);
   return i < 0 ? null : i + 1;
 }
 
@@ -351,7 +393,7 @@ function validateYear(raw: unknown): number {
  * MORE THAN THE FORM IS RULED FOR IS ALSO A REFUSAL, quoting the form's own footnote. Silently keeping
  * the first two would print a TP3 that omits an employer nobody was told about.
  */
-function validateEmployers(raw: unknown): Tp3PreviousEmployer[] {
+function validateEmployers(raw: unknown, maxEmployers: number): Tp3PreviousEmployer[] {
   const list = Array.isArray(raw) ? raw : [];
   const out: Tp3PreviousEmployer[] = [];
   for (const [i, e] of list.entries()) {
@@ -364,12 +406,12 @@ function validateEmployers(raw: unknown): Tp3PreviousEmployer[] {
     if (tin.length > TIN_MAX) throw new Tp3Error(`Previous employer ${i + 1}'s tax reference number is too long.`, 'employerTinTooLong', `employer${i + 1}Tin`, { n: i + 1, max: TIN_MAX });
     out.push({ name, tin: tin === '' ? null : tin });
   }
-  if (out.length > TP3_MAX_EMPLOYERS) {
+  if (out.length > maxEmployers) {
     throw new Tp3Error(
-      `Form TP3 is ruled for ${TP3_MAX_EMPLOYERS} previous employers. The form's own note says to use an additional attachment for the next employment.`,
+      `Form TP3 is ruled for ${maxEmployers} previous employers. The form's own note says to use an additional attachment for the next employment.`,
       'tooManyEmployers',
       undefined,
-      { max: TP3_MAX_EMPLOYERS },
+      { max: maxEmployers },
     );
   }
   return out;
@@ -408,7 +450,7 @@ function readGroup(
     } else {
       amount = validateAmount(entry.amount, label);
     }
-    // The group ANNUAL LIMIT column. A `perSubLimit` item (D16 — the two house-price bands) has none:
+    // The group ANNUAL LIMIT column. A `perSubLimit` item (the two house-price bands) has none:
     // the form gives each band its own limit AND its own accumulated box, so they are two claims.
     if (def.limit != null && !def.perSubLimit && amount > def.limit) {
       throw new Tp3Error(`${label} must not exceed its annual limit of RM ${def.limit.toFixed(2)}.`, 'overAnnualLimit', label, { limit: rm(def.limit) });
@@ -424,6 +466,11 @@ export type Tp3WriteInput = {
   /** Admin-only, and required: HR keys this ON BEHALF OF somebody. */
   personId: string;
   assessmentYear: number;
+  /** The form the boxes were keyed on (`tp3-2027`), as the screen or the import file names it. When given it must be the
+   *  assessment year's own form: the same item code can be another relief on another year's form (07fa93d7). */
+  form?: string;
+  /** The person saving has entered Section D again and confirms that it replaces a record keyed on another year's form. */
+  replacesOtherForm?: boolean;
   deductionMonth?: number | null;
   previousEmployers?: unknown;
   sectionC?: RawGroup;
@@ -451,7 +498,7 @@ function readRemarks(raw: unknown): string | null {
  * A second transcription of these four lines is the competing source of truth CLAUDE.md §1 forbids.
  *
  * ⚠️ READ OFF THE FORM'S OWN DEFINITION, NEVER GUESSED FROM THE COLUMN NAMES. Every line below is named
- * by `MY_TP3_2026_SECTION_C` in `localization/my/statutory-tables.ts` (C1 "is LHDN's Y before anything is
+ * by `MY_TP3_2026_SECTION_C` (the 2027 form has the same five lines) in `localization/my/statutory-tables.ts` (C1 "is LHDN's Y before anything is
  * taken off it"; C3 "is LHDN's K"; C4(i) "Total Zakat", and its comment says why it is NOT the TP1's
  * rebate line; C5 "is LHDN's X", excluding CP38) and printed in those words on the form itself
  * (`messages/*.json` → `taxRelief.tp3.money`). C4(ii) — the Umrah / religious-travel departure levy — is
@@ -514,7 +561,7 @@ export type Tp3AccumulatorSeed = {
   pcbPaid: number;
   zakatPaid: number;
   /**
-   * ∑LP — the total of SECTION D (D1–D17), the reliefs already claimed through the previous employer.
+   * ∑LP — the total of SECTION D, the reliefs already claimed through the previous employer.
    *
    * ⚠️ ADDED BY ITEM 20837372, AND IT IS THE FOURTH OF THE FOUR VARIABLES THE SPECIFICATION NAMES.
    * Printed page 22 of `spesifikasi-kaedah-pengiraan-berkomputer-pcb-2026.pdf`, item 10, verbatim: "The
@@ -565,8 +612,15 @@ export type Tp3AccumulatorSeed = {
   gross: number;
 };
 
-export function deriveAccumulatorSeed(payload: Tp3Payload | null | undefined): Tp3AccumulatorSeed | null {
-  if (!payload || payload.form !== 'tp3-2026') return null;
+/** The limits a record's Section C counts to: those of its ASSESSMENT YEAR, whatever form it was entered on. The lines
+ *  C1 to C5 are the same on every form so far, and a limit belongs to the year of the income. */
+const sectionCLimits = (assessmentYear: number) => tp3CatalogueFor(assessmentYear).sectionC;
+
+export function deriveAccumulatorSeed(payload: Tp3Payload | null | undefined, assessmentYear: number): Tp3AccumulatorSeed | null {
+  // 07fa93d7 — the LINES are read with the form the record names; the LIMITS are its assessment year's.
+  const catalogue = tp3CatalogueOf(payload);
+  if (!payload || !catalogue) return null;
+  const limits = sectionCLimits(assessmentYear);
   const c = payload.sectionC ?? {};
   const gross = Number(c.c1?.amount ?? 0);
   // ⚠️ CAPPED, AND THIS IS THE ITEM (20837372). Until this round both lines below went into
@@ -575,22 +629,22 @@ export function deriveAccumulatorSeed(payload: Tp3Payload | null | undefined): T
   // exceed the restricted amount shall be taxable." See the note on `tp3ExemptionOverLimits` for why
   // the earlier reading of this file was wrong.
   const exemptEntered = Number(c.c2?.amount ?? 0);
-  const exemptTotal = cappedLineTotal(payload, 'c2');
-  const excessTotal = excessLineTotal(payload, 'c2');
+  const exemptTotal = cappedLineTotal(limits, payload, 'c2');
+  const excessTotal = excessLineTotal(limits, payload, 'c2');
   // Item 1785b766 — the same capped money as `exemptTotal`, split by the exemption code each sub-line
   // draws on, so this employer's ledger opens where the previous employer left it. See the accessor.
-  const exemptionUsed = exemptionUsedByCode(payload);
+  const exemptionUsed = exemptionUsedByCode(limits, payload);
   const epfClaimed = Number(c.c3?.amount ?? 0);
-  const epfCap = tp3EpfReliefCap();
+  const epfCap = tp3EpfReliefCap(assessmentYear);
   const epfAllowable = epfCap == null ? epfClaimed : Math.min(epfClaimed, epfCap);
   const pcbPaid = Number(c.c5?.amount ?? 0);
   const zakatPaid = Number(c.c4?.subItems?.i ?? 0);
   // ∑LP — Section D, item 20837372. OVER THE CATALOGUE, not over the payload's own keys: a stored
   // payload written before an item left the schedule would otherwise keep contributing to a statutory
-  // deduction through a line the form no longer has. TP3_SECTION_D is the same array the save validated
+  // deduction through a line the form no longer has. The record's own form is the array the save validated
   // against, so what is summed here is exactly what the screen showed and the form printed.
   const lpDeclared = round2(
-    TP3_SECTION_D.reduce((sum, item) => sum + Number((payload.sectionD ?? {})[item.code]?.amount ?? 0), 0),
+    catalogue.sectionD.reduce((sum, item) => sum + Number((payload.sectionD ?? {})[item.code]?.amount ?? 0), 0),
   );
   return {
     gross,
@@ -650,10 +704,10 @@ export type Tp3ExemptionOverLimit = {
   excess: number;
 };
 
-export function tp3ExemptionOverLimits(payload: Tp3Payload | null | undefined): Tp3ExemptionOverLimit[] {
-  if (!payload || payload.form !== 'tp3-2026') return [];
+export function tp3ExemptionOverLimits(payload: Tp3Payload | null | undefined, assessmentYear: number): Tp3ExemptionOverLimit[] {
+  if (!payload || !tp3CatalogueOf(payload)) return [];
   const out: Tp3ExemptionOverLimit[] = [];
-  for (const line of TP3_SECTION_C) {
+  for (const line of sectionCLimits(assessmentYear)) {
     const stored = (payload.sectionC ?? {})[line.code];
     for (const sub of line.subItems) {
       const limit = sub.exemptionLimit;
@@ -855,7 +909,7 @@ export async function resyncTp3Projections(
       .orderBy(employeeTp3.personId, employeeTp3.assessmentYear);
     const out: { personId: string; assessmentYear: number; before: number | null; after: number; outcome: Tp3SeedOutcome }[] = [];
     for (const f of forms) {
-      const seed = deriveAccumulatorSeed(f.payload as Tp3Payload | null);
+      const seed = deriveAccumulatorSeed(f.payload as Tp3Payload | null, f.assessmentYear);
       if (seed == null) continue;
       const [stat] = await tx
         .select({ net: employeeStatutoryMy.tp3NetRemuneration })
@@ -1141,20 +1195,25 @@ export type PreparedTp3 = ReturnType<typeof prepareTp3>;
 export function prepareTp3(p:Tp3WriteInput) {
   const assessmentYear = validateYear(p.assessmentYear);
   const deductionMonth = validateMonth(p.deductionMonth);
-  const previousEmployers = validateEmployers(p.previousEmployers);
+  const catalogue = tp3CatalogueFor(assessmentYear);
+  // 07fa93d7 — a page left open over a year change, or a posted marker that does not belong to the posted year.
+  if (p.form != null && p.form !== catalogue.form) {
+    throw new Tp3Error(`These figures were entered on the Form TP3 of another assessment year. Reload the page and enter them on the ${assessmentYear} form.`, 'otherForm', undefined, { year: String(assessmentYear) });
+  }
+  const previousEmployers = validateEmployers(p.previousEmployers, catalogue.maxEmployers);
   const sectionC = readGroup(
     // Section C lines carry no printed annual limit — the form's Section C has no limit column at all.
-    TP3_SECTION_C.map((l) => ({ code: l.code, limit: null, subItems: l.subItems.map((s) => ({ code: s.code, limit: null })) })),
+    catalogue.sectionC.map((l) => ({ code: l.code, limit: null, subItems: l.subItems.map((s) => ({ code: s.code, limit: null })) })),
     p.sectionC ?? {},
     'C',
   );
-  const sectionD = readGroup(TP3_SECTION_D, p.sectionD ?? {}, 'D');
+  const sectionD = readGroup(catalogue.sectionD, p.sectionD ?? {}, 'D');
   const remarks = readRemarks(p.remarks);
 
-  const payload: Tp3Payload = { form: 'tp3-2026', sectionC: sectionC.out, sectionD: sectionD.out };
+  const payload: Tp3Payload = { form: catalogue.form, sectionC: sectionC.out, sectionD: sectionD.out };
   if (remarks != null) payload.remarks = remarks;
 
-  const seed=deriveAccumulatorSeed(payload);
+  const seed=deriveAccumulatorSeed(payload,assessmentYear);
   if(!seed)throw new Tp3Error('This Form TP3 could not be read for the tax calculation.','unreadable');
   if(seed.netRemuneration<0)throw new Tp3Error('Section C does not add up: the tax-exempt amounts (C2) plus the EPF contributions (C3) are more than the total remuneration (C1). Check those boxes before saving.','sectionCNegative','C1');
   return {assessmentYear,deductionMonth,previousEmployers,payload,remarks};
@@ -1211,6 +1270,7 @@ async function savePreparedTp3Tx(tx:Tx,ctx:SessionContext,personId:string,p:Tp3W
       .from(employeeTp3)
       .where(and(eq(employeeTp3.personId, personId), eq(employeeTp3.assessmentYear, assessmentYear)))
       .limit(1);
+    assertOtherFormReplaced(existing?.payload, assessmentYear, p.replacesOtherForm);
 
     // Section E. The tick is an explicit VALUE read by the form reader (never by presence), and the
     // TIMESTAMP is the server's. Unticking CLEARS it: a declaration that was withdrawn must not keep
@@ -1292,10 +1352,10 @@ async function savePreparedTp3Tx(tx:Tx,ctx:SessionContext,personId:string,p:Tp3W
     // ── The projection onto the figures the payroll run reads (item 1bb09a73; six of them since 1785b766) ──
     //
     // AFTER the form row and INSIDE the same transaction. `deriveAccumulatorSeed` cannot return null
-    // here — the payload is built two lines above with `form: 'tp3-2026'` — but the non-null assertion
+    // here — the payload was built by `prepareTp3` on a form the pack supplies — but the non-null assertion
     // is a `??` fallback rather than a `!`, so a future payload revision that this function does not yet
     // understand raises rather than silently seeding zeros onto a statutory deduction.
-    const seed = deriveAccumulatorSeed(payload);
+    const seed = deriveAccumulatorSeed(payload, assessmentYear);
     if (!seed) throw new Tp3Error('This Form TP3 could not be read for the tax calculation.');
     // A NEGATIVE ∑(Y−K) is a keying error, and it is the one `deriveAccumulatorSeed` deliberately does
     // not clamp (see its header). Clamping it to zero here would understate previous-employment income
@@ -1451,9 +1511,14 @@ async function saveMyTp3Tx(tx:Tx,ctx:SessionContext,input:MyTp3WriteInput,submit
   if(!actual?.id)throw new Tp3Error('This account is not linked to this employee profile.');
   if(submit&&input.declarationAccepted!==true)throw new Tp3Error('Confirm the employee declaration before submitting.');
   const prepared=prepareTp3({...input,personId:ctx.personId,remarks:null});
+  // 07fa93d7 — a draft keyed on another year's form is replaced only when the person says its Section D is entered again,
+  // and the replaced entries stay on the save's own event. The function below refuses if the draft moved after this read.
+  const [replaced]=await tx.execute(sql`select payload from public.employee_tp3_draft where employment_id=${input.employmentId}::uuid and assessment_year=${prepared.assessmentYear} and person_id=${ctx.personId}::uuid`) as unknown as {payload:Tp3Payload}[];
+  assertOtherFormReplaced(replaced?.payload,prepared.assessmentYear,input.replacesOtherForm);
+  const replacedForm=tp3OtherForm(replaced?.payload,prepared.assessmentYear)?replaced.payload:null;
   const [draft]=await tx.execute(sql`select app.my_tp3_save_draft(${input.employmentId}::uuid,${prepared.assessmentYear},${input.expectedRevision},${prepared.deductionMonth}::smallint,${JSON.stringify(prepared.previousEmployers)}::jsonb,${JSON.stringify(prepared.payload)}::jsonb,${input.declarationAccepted===true}) as id`) as unknown as {id:string}[];
   if(!draft?.id)throw new Tp3Error('The TP3 draft could not be saved.');
-  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'employee-tp3-draft',aggregateId:draft.id,eventType:'employee.tp3draft.saved',actor:actorOf(ctx),subjectEmploymentId:input.employmentId,payload:{assessmentYear:prepared.assessmentYear,revision:input.expectedRevision+1}});
+  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'employee-tp3-draft',aggregateId:draft.id,eventType:'employee.tp3draft.saved',actor:actorOf(ctx),subjectEmploymentId:input.employmentId,payload:{assessmentYear:prepared.assessmentYear,revision:input.expectedRevision+1,...(replacedForm?{replacedForm}:{})}});
   if(!submit)return {id:draft.id,revision:input.expectedRevision+1,seed:null};
   const result=await savePreparedTp3Tx(tx,ctx,ctx.personId,{...input,personId:ctx.personId},prepared,{draftId:draft.id,revision:input.expectedRevision+1});
   return {...result,revision:input.expectedRevision+2};
