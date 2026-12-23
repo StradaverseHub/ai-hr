@@ -275,7 +275,7 @@ export const SCREENS: readonly ScreenEntry[] = [
     // r343 (cbfa8b0b) — '/leave/credit' rides THIS column on exactly that argument. c507f512: the
     // address is now Leave › Mine › Replacement Credit Request — the employee's own requests, the request form and
     // what became of each credit. Same audience, same scope, same guard, so still this column. /leave/history and
-    // /leave/credit-details only redirect here and to it (test/function-access.test.ts REDIRECT_ONLY_ROUTES).
+    // /leave/credit-details only redirect, here and to it, so they are no screens of their own.
     // r404 (42e55e2b) — '/leave/details' (My Leave › Leave Details) rides this column on the same argument:
     // the employee's own leave balances, same audience, same guard (`scopedSession`), self-scoped in the page
     // by `myEmployment(session)`. A second column would repeat the "My Absence" label.

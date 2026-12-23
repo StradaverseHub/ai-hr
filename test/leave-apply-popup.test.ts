@@ -515,8 +515,8 @@ describe('5570c6a2: no document-required badge in the employee leave-type dropdo
     // ever taking a request's own type out of its own editor. Pinning `types={leaveTypes.map(` would have
     // pinned the unfiltered catalogue, which is the thing this round removed.
     const history = read('components/leave/own-leave-history.tsx');
-    const entriesStart = history.indexOf('const historyEntries:');
-    const entriesEnd = history.indexOf('const historyTypeOptions', entriesStart);
+    const entriesStart = history.indexOf('const entryOf');
+    const entriesEnd = history.indexOf('const entries = ', entriesStart);
     expect(entriesStart, 'the owned History entries builder exists').toBeGreaterThan(-1);
     expect(entriesEnd, 'the entries builder has a nonempty boundary').toBeGreaterThan(entriesStart);
     const entries = history.slice(entriesStart, entriesEnd);

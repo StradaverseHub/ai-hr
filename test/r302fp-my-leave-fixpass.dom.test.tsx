@@ -321,6 +321,9 @@ describe('D2 · the card and its Details side-sheet show the same Pending and th
 
 const entry = (over: Partial<LeaveHistoryEntry> = {}): LeaveHistoryEntry => ({
   id: 'lr-1',
+  applicationId: '7C41E0A9',
+  typeVisual: { color: null, icon: null, code: 'ANNUAL' },
+  separatedLine: null,
   leaveType: 'Annual Leave',
   groupLabel: null,
   startDate: '2026-10-05',
@@ -347,10 +350,9 @@ const entry = (over: Partial<LeaveHistoryEntry> = {}): LeaveHistoryEntry => ({
   ...over,
 });
 
-describe('D7 · a per-date rejection lists each date in the viewer’s locale with its own reason', () => {
-  it.each(LOCALES)('%s — no raw ISO date; the date formatted as the history formats dates', async (loc) => {
+describe('D7 · a per-date rejection lists each date with its own reason', () => {
+  it.each(LOCALES)('%s — no raw ISO date; the date in the DD-MMM-YYYY form every date on the list has (c507f512)', async (loc) => {
     const L = ml(loc);
-    const leave = CATALOGUES[loc] as unknown as { leave: { viewDetails: string } };
     const { errors } = mount(
       loc,
       <LeaveHistoryCards
@@ -358,12 +360,11 @@ describe('D7 · a per-date rejection lists each date in the viewer’s locale wi
         entries={[entry({ rejectedDates: [{ date: '2026-10-05', reason: 'Short staffed' }, { date: '2026-10-06', reason: 'Audit week' }] })]}
       />,
     );
-    await userEvent.click(within(screen.getByTestId('leave-history-row')).getByRole('button', { name: leave.leave.viewDetails }));
+    await userEvent.click(within(screen.getByTestId('leave-history-row')).getByRole('button'));
     const panel = screen.getByRole('dialog');
     const field = within(panel).getByText(L.rejectionReason, { selector: 'dt' }).parentElement!;
     const items = within(field).getAllByRole('listitem');
-    const fmt = (iso: string) => new Intl.DateTimeFormat(loc, { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${iso}T00:00:00`));
-    expect(items.map((li) => li.textContent)).toEqual([`${fmt('2026-10-05')} · Short staffed`, `${fmt('2026-10-06')} · Audit week`]);
+    expect(items.map((li) => li.textContent)).toEqual(['05-Oct-2026 · Short staffed', '06-Oct-2026 · Audit week']);
     expect(field.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect(errors, errors.join('\n')).toEqual([]);
   });
@@ -374,8 +375,7 @@ describe('D7 · a per-date rejection lists each date in the viewer’s locale wi
 describe('app/leave/page.tsx wires the fix pass into the history it builds', () => {
   const page = readFileSync(path.resolve(__dirname, '../components/leave/own-leave-history.tsx'), 'utf8');
   it('D4: "Partially approved" and the date breakdown come from the application; D3: Applied is the application’s; D7: dates, not the audit string', () => {
-    expect(page, 'the status badge reads the application outcome').toContain('isPartiallyApproved(r, approvalTrails.get(r.id))');
-    expect(page, 'the history row too').toContain('const isPartial = isPartiallyApproved(r, trail);');
+    expect(page, 'the status badge reads the application outcome').toContain('const isPartial = isPartiallyApproved(r, trail);');
     expect(page, 'the View breakdown is the application’s outcome when there is one').toContain('applicationDateOutcomeRows(applicationOutcome)');
     expect(page, 'a split row’s Applied / Submitted is its application’s').toContain('trail?.submittedAt ?? new Date(r.appliedOn)');
     expect(page, 'a per-date rejection passes its dates to the island').toContain('rejectedDates: rejection && rejection.dates.length > 0 ? rejection.dates : null');

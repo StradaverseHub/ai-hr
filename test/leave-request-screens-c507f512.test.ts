@@ -1,0 +1,283 @@
+/**
+ * c507f512 — the two screens themselves, rendered by their own pages for real people in the database: where the
+ * Credit Request button is and is not, what the browser is handed, whose application `?request=` opens, and that every
+ * retired address still arrives without a loop. All names are invented.
+ */
+import { randomUUID } from 'node:crypto';
+import { isValidElement } from 'react';
+import { and, eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({ session: undefined as unknown }));
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers({ 'x-pathname': '/leave' }),
+  cookies: async () => ({ get: () => undefined, getAll: () => [], has: () => false, set: () => undefined, delete: () => undefined }),
+}));
+vi.mock('next-intl/server', () => {
+  const translator = (namespace?: string) => {
+    const t = (key: string, values?: Record<string, unknown>) => `${namespace ? namespace + '.' : ''}${key}${values ? JSON.stringify(values) : ''}`;
+    return Object.assign(t, { rich: t, markup: t, raw: (key: string) => key, has: () => true });
+  };
+  return {
+    getLocale: async () => 'en',
+    getTranslations: async (arg?: string | { namespace?: string }) => translator(typeof arg === 'string' ? arg : arg?.namespace),
+    getFormatter: async () => ({ dateTime: (v: Date) => new Date(v).toISOString(), number: (v: number) => String(v), list: (v: string[]) => v.join(', ') }),
+  };
+});
+vi.mock('next/navigation', async (importOriginal) => {
+  const go = (url: string) => { throw Object.assign(new Error(`NEXT_REDIRECT ${url}`), { digest: `NEXT_REDIRECT;replace;${url}` }); };
+  return {
+    ...(await importOriginal<typeof import('next/navigation')>()),
+    redirect: vi.fn(go), permanentRedirect: vi.fn(go),
+    notFound: vi.fn(() => { throw Object.assign(new Error('NEXT_NOT_FOUND'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' }); }),
+  };
+});
+vi.mock('../lib/session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/session')>()),
+  getSession: async () => state.session,
+  getBrowserCommandSession: async () => state.session,
+}));
+
+import * as schema from '../db/schema';
+import type { SessionContext } from '../db/client';
+import { hireEmployee, setReportingLine } from '../core/org';
+import { setCompensation } from '../core/comp';
+import { setRestDay } from '../core/roster';
+import { grantLeaveCredit, setToilPolicy } from '../core/toil';
+import { submitReplacementLeaveRequest } from '../core/replacement-request';
+import { todayInKualaLumpur } from '../lib/hr-date';
+import LeavePage from '../app/leave/page';
+import CreditPage from '../app/leave/credit/page';
+import HistoryPage from '../app/leave/history/page';
+import CreditDetailsPage from '../app/leave/credit-details/page';
+import { addDays } from './helpers/leave-booking-frame';
+import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
+import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+
+type Search = Record<string, string | string[] | undefined>;
+type Page = (p: { searchParams: Promise<never> }) => Promise<unknown>;
+const TODAY = todayInKualaLumpur();
+const PAGES: Record<string, Page> = {
+  '/leave': LeavePage as unknown as Page, '/leave/credit': CreditPage as unknown as Page,
+  '/leave/history': HistoryPage as unknown as Page, '/leave/credit-details': CreditDetailsPage as unknown as Page,
+};
+/** Render a page as its server render does, as data. */
+const render = async (page: string, who: SessionContext, sp: Search = {}) => {
+  state.session = who;
+  return JSON.stringify(await serverTreeSnapshot(await PAGES[page]({ searchParams: Promise.resolve(sp) as never })));
+};
+const redirectOf = async (page: string, sp: Search): Promise<string | null> => {
+  try { await PAGES[page]({ searchParams: Promise.resolve(sp) as never }); } catch (e) {
+    const digest = (e as { digest?: string }).digest ?? '';
+    if (digest.startsWith('NEXT_REDIRECT;replace;')) return digest.slice('NEXT_REDIRECT;replace;'.length);
+    throw e;
+  }
+  return null;
+};
+const searchOf = (url: string): Search => {
+  const out: Search = {};
+  for (const [k, v] of new URL(url, 'https://x.test').searchParams) out[k] = v;
+  return out;
+};
+type Part = { name: string; props: Record<string, unknown> };
+const AsyncFunction = (async () => {}).constructor;
+/** Every component a page draws, in order, with the props it was handed. A client component is a leaf. */
+async function partsOf(node: unknown, out: Part[] = []): Promise<Part[]> {
+  if (Array.isArray(node)) { for (const child of node) await partsOf(child, out); return out; }
+  if (!isValidElement(node)) return out;
+  const { type, props } = node as { type: unknown; props: Record<string, unknown> };
+  if (typeof type === 'function') {
+    out.push({ name: type.name, props });
+    if (type instanceof AsyncFunction) return partsOf(await (type as (p: unknown) => Promise<unknown>)(props), out);
+    let drawn: unknown, leaf = false;
+    try { drawn = (type as (p: unknown) => unknown)(props); } catch { leaf = true; }
+    if (!leaf) return partsOf(drawn, out);
+  }
+  for (const value of Object.values(props)) await partsOf(value, out);
+  return out;
+}
+const parts = async (page: string, who: SessionContext, sp: Search = {}) => {
+  state.session = who;
+  return partsOf(await PAGES[page]({ searchParams: Promise.resolve(sp) as never }));
+};
+const FORM = 'ReplacementLeaveRequestDialog', NOTICE = 'ReplacementAvailabilityNotice';
+/** What /leave/credit offers this person: the form's props, and what the notice is told, or null for each. */
+const offered = async (who: SessionContext, sp: Search = {}) => {
+  const all = await parts('/leave/credit', who, sp);
+  const one = (name: string) => all.find((p) => p.name === name)?.props ?? null;
+  return { form: one(FORM), notice: (one(NOTICE)?.availability ?? null) as { allowed: boolean; reason?: string; requiresFirstScheduleConsent?: boolean } | null, table: one('CreditRequestTable') };
+};
+
+let b: Base, admin: SessionContext;
+let emp: SessionContext, consent: SessionContext, protectedByLaw: SessionContext, manager: SessionContext, hr: SessionContext, elsewhere: SessionContext;
+let empEmployment: string, reportRequest: string;
+
+const policy = (companyId: string, over: Record<string, unknown> = {}) => ({
+  companyId, enabled: true, accrualBasis: 'hours_worked' as const, expiryDays: 90, onExpiry: 'lapse' as const, allowFirstScheduleEligible: true,
+  autoAccrueOnApproval: false, carryForwardAtYearEnd: false, employeeRequestEnabled: true, ...over,
+});
+async function hire(name: string, role: 'employee' | 'manager' | 'hr_admin', salary: number, companyId = b.companyId, departmentId = b.deptA) {
+  const e = await hireEmployee(admin, { person: { fullName: name, primaryEmail: `scr_${randomUUID().slice(0, 8)}@t.local` }, companyId, departmentId, employmentType: 'full_time', hiredOn: '2024-01-01' });
+  await setCompensation(admin, { employmentId: e.employmentId, basicSalary: salary, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
+  const ctx: SessionContext = { tenantId: b.tenantId, userId: await createAppUser(b.tenantId, e.personId, role), personId: e.personId, roles: [role], entitlements: admin.entitlements };
+  return { ...e, ctx };
+}
+
+beforeAll(async () => {
+  await migrateTestDb(); await resetDb(); b = await seedBase();
+  await setModule(b.tenantId, 'toil', 'active');
+  admin = await entitledCtx(b);
+  await setToilPolicy(admin, policy(b.companyId));
+  const [other] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Fictional Fern Sdn Bhd' }).returning({ id: schema.company.id });
+  const [dept] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: other.id, name: 'Fern Ops' }).returning({ id: schema.department.id });
+  await setToilPolicy(admin, policy(other.id, { allowFirstScheduleEligible: false }));
+  const e = await hire('Ena Employee', 'employee', 8000); emp = e.ctx; empEmployment = e.employmentId;
+  consent = (await hire('Cik Consent', 'employee', 2000)).ctx;
+  protectedByLaw = (await hire('Pia Protected', 'employee', 2000, other.id, dept.id)).ctx;
+  const m = await hire('Mo Manager', 'manager', 9000); manager = m.ctx;
+  await setReportingLine(admin, { subordinateEmploymentId: empEmployment, managerEmploymentId: m.employmentId, lineType: 'administrative', validFrom: '2024-01-01' });
+  hr = (await hire('Hawa HR', 'hr_admin', 9000)).ctx;
+  await setModule(b.tenantId, 'toil', 'disabled');
+  elsewhere = { ...emp, entitlements: (await entitledCtx(b)).entitlements };
+  await setModule(b.tenantId, 'toil', 'active');
+
+  const worked = [addDays(TODAY, -9), addDays(TODAY, -8)];
+  for (const shiftDate of [...worked, addDays(TODAY, -20)]) await setRestDay(admin, { employmentId: empEmployment, shiftDate });
+  await submitReplacementLeaveRequest(emp, { employmentId: empEmployment, unit: 'day', lines: worked.map((workedDate) => ({ workedDate, days: 1 })), reason: 'Fictional stock count', today: TODAY });
+  await grantLeaveCredit(admin, { employmentId: empEmployment, workedDate: addDays(TODAY, -20), days: 1, reason: 'Fictional site opening' });
+  [{ id: reportRequest }] = await owner.db.insert(schema.leaveRequest)
+    .values({ tenantId: b.tenantId, employmentId: empEmployment, leaveTypeId: b.annualLeaveTypeId, startDate: addDays(TODAY, 30), endDate: addDays(TODAY, 30), days: '1.00', reason: 'Fictional family matter' })
+    .returning({ id: schema.leaveRequest.id });
+}, 240_000);
+afterAll(async () => { await closeAll(); });
+
+describe('Leave Request has no replacement credit button, for anyone', () => {
+  it('not for an employee who may ask, one who may not, a manager or an HR administrator', async () => {
+    for (const [who, ctx] of Object.entries({ emp, consent, protectedByLaw, manager, hr, elsewhere })) {
+      const html = await render('/leave', ctx);
+      expect(html, who).toContain('leave.myAbsenceTitle');
+      expect(html, who).not.toContain('ReplacementLeaveRequestDialog');
+      expect(html, who).not.toContain('ReplacementAvailabilityNotice');
+    }
+  });
+
+  it('has Apply for Leave, the filters, the list, the balances and Upcoming Leave in that order', async () => {
+    const wanted = ['RequestLeaveDialog', 'OwnListFilter', 'LeaveHistoryCards', 'MyLeaveDashboard', 'UpcomingLeave'];
+    const all = await parts('/leave', emp);
+    expect(all.map((p) => p.name).filter((n) => wanted.includes(n))).toEqual(wanted);
+    // The days left on each credit are still in the Replacement Leave balance card, and nowhere else.
+    const cards = JSON.stringify(all.find((p) => p.name === 'MyLeaveDashboard')!.props);
+    expect(cards).toContain(addDays(TODAY, -20));
+    expect(cards).toMatch(/"remaining/);
+  });
+});
+
+describe('Replacement Credit Request offers the form exactly where Leave Request did', () => {
+  it('to an employee who may ask, with no agreement needed', async () => {
+    const { form, notice } = await offered(emp);
+    expect(form).toMatchObject({ requiresFirstScheduleConsent: false, today: TODAY, prefill: null });
+    expect(notice).toMatchObject({ allowed: true, requiresFirstScheduleConsent: false }); // the notice draws nothing for this
+  });
+
+  it('to one who has to agree first, saying so', async () => {
+    const { form, notice } = await offered(consent);
+    expect(form).toMatchObject({ requiresFirstScheduleConsent: true });
+    expect(notice).toMatchObject({ allowed: true, requiresFirstScheduleConsent: true });
+  });
+
+  it('not to one the company may not credit: the reason stands there instead', async () => {
+    const { form, notice } = await offered(protectedByLaw);
+    expect(form).toBeNull();
+    expect(notice).toMatchObject({ allowed: false, reason: 'first_schedule_protected' });
+  });
+
+  it('not when the add-on is off: the rows stay readable, with the reason', async () => {
+    const { form, notice, table } = await offered(elsewhere);
+    expect(form).toBeNull();
+    expect(notice).toEqual({ allowed: false, reason: 'module_off' });
+    expect((table!.rows as unknown[]).length).toBe(3);
+  });
+
+  it('not to an HR administrator, who had no such button for their own leave either', async () => {
+    const { form, notice } = await offered(hr);
+    expect(form).toBeNull();
+    expect(notice).toBeNull();
+  });
+
+  it('not when the company has no Replacement Leave type to credit, and then there is nothing to explain', async () => {
+    const isReplacement = and(eq(schema.leaveType.tenantId, b.tenantId), eq(schema.leaveType.code, 'REPLACEMENT'));
+    await owner.db.update(schema.leaveType).set({ archivedAt: new Date() }).where(isReplacement);
+    try {
+      const { form, notice, table } = await offered(emp);
+      expect(form).toBeNull();
+      expect(notice).toBeNull();
+      expect((table!.rows as unknown[]).length).toBe(3);
+    } finally {
+      await owner.db.update(schema.leaveType).set({ archivedAt: null }).where(isReplacement);
+    }
+  });
+});
+
+describe('what the credit screen hands the browser', () => {
+  it('each date worked and the credit HR added, and no figure of what was used or is left', async () => {
+    const { table } = await offered(emp);
+    const rows = table!.rows as Record<string, unknown>[];
+    expect(rows.map((r) => [r.workedDate, r.status, r.source, r.submittedOn])).toEqual([
+      [addDays(TODAY, -8), 'pending', null, TODAY], [addDays(TODAY, -9), 'pending', null, TODAY], [addDays(TODAY, -20), 'approved', 'hr', null]]);
+    expect(rows[2]).toMatchObject({ approvedDays: 1, reason: 'Fictional site opening' });
+    expect(JSON.stringify(table)).not.toMatch(/"(?:used|remaining|usage|available|settled|taken|balance)"/i);
+  });
+
+  it('a manager and an HR administrator see their own rows only, which is none', async () => {
+    for (const who of [manager, hr]) {
+      expect((await offered(who)).table).toBeNull();
+      const html = await render('/leave/credit', who);
+      expect(html).toContain('lch-empty');
+      expect(html).not.toContain('Fictional stock count');
+      expect(html).not.toContain('Fictional site opening');
+    }
+  });
+});
+
+describe('an application named in the address', () => {
+  it('opens for the person who made it, and shows a manager nothing of their report’s', async () => {
+    const own = await render('/leave', emp, { request: reportRequest });
+    expect(own).toContain('Fictional family matter');
+    const managers = await render('/leave', manager, { request: reportRequest, hStatus: 'all' });
+    expect(managers).not.toContain('Fictional family matter');
+    expect(managers).not.toContain(reportRequest);
+  });
+
+  it('a value no link could have written is no filter, never an error', async () => {
+    const html = await render('/leave', emp, { hFrom: '2026-02-30', hTo: "x'--", hType: 'x', hStatus: 'gone', hAfter: '1', request: 'x' });
+    expect(html).toContain('Fictional family matter');
+  });
+});
+
+describe('retired addresses', () => {
+  const type = 'b1b2c3d4-0000-4000-8000-000000000001';
+  it.each([
+    ['/leave/history', {}, '/leave'],
+    ['/leave/history', { hTab: 'approved', hFrom: '2026-01-01', hTo: '2026-01-31', hType: type }, `/leave?hFrom=2026-01-01&hTo=2026-01-31&hStatus=approved&hType=${type}`],
+    ['/leave/history', { hTab: 'pending' }, '/leave'],
+    ['/leave/history', { hType: [type, 'x'] }, `/leave?hType=${type}`],
+    ['/leave/history', { toast: 'cancellationRequested', leaveYear: '2025' }, '/leave?toast=cancellationRequested&leaveYear=2025'],
+    ['/leave/history', { from: '2026-01-01', to: '2026-01-31', status: 'approved', type: 'x' }, '/leave'],
+    ['/leave/credit-details', {}, '/leave/credit'],
+    ['/leave/credit-details', { status: 'used', from: '2026-01-01', page: '3' }, '/leave/credit?from=2026-01-01'],
+  ] as [string, Search, string][])('%s %j opens %s', async (page, sp, target) => {
+    expect(await redirectOf(page, sp)).toBe(target);
+    // One hop: the page it opens renders.
+    state.session = emp;
+    const to = new URL(target, 'https://x.test');
+    expect(await redirectOf(to.pathname, searchOf(target))).toBeNull();
+  });
+
+  it('a chat card that opened the form on Leave Request opens it, filled in, on the credit screen', async () => {
+    state.session = emp;
+    const day = addDays(TODAY, -3);
+    const url = await redirectOf('/leave', { credit: '1', creditDate: day, creditStart: '09:00', creditEnd: '13:00', hStatus: 'all', error: 'x' });
+    expect(url).toBe(`/leave/credit?credit=1&creditDate=${day}&creditStart=09%3A00&creditEnd=13%3A00`);
+    expect((await offered(emp, searchOf(url!))).form).toMatchObject({ prefill: { workedDate: day, claimStart: '09:00', claimEnd: '13:00' } });
+  });
+});

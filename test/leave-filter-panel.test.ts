@@ -18,6 +18,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import { ownLeaveView, type OwnLeaveSearch } from '../lib/own-leave-list';
+
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 /** 2a237f5f — a "this symbol is never CALLED here" assertion has to ignore prose: the page's own comment
@@ -68,29 +70,21 @@ describe('leave filter panel: surviving inquiry and dedicated own History surfac
     // Every call on this page must be narrowed to the viewer's own employments. A `companyIds:` argument here
     // would be the register returning.
     //
-    // UPDATED BY r302 (6c9802c9, the same rule): My Leave History gets Pending / Approved / Rejected / Cancelled
-    // tabs, and the approved build note puts them on "the existing statuses filter on the history read". So a
-    // `statuses:` argument is now legitimate — but only ever ONE status, taken from the tab whitelist, on a read
-    // that is still narrowed to the viewer. Three reads: the unfiltered one (options + total), one count per
-    // tab, and the active tab's rows.
-    // UPDATED BY r394: the per-tab counts are ONE grouped read (countLeaveRequestsByStatus, same filter
-    // as the list), so the three reads are: unfiltered rows, the tab counts, the active tab's rows. The
-    // narrowing asserted below now covers the count read too.
-    const pageCalls = ownHistory.match(/(?:listLeaveRequestsPage|countLeaveRequestsByStatus)\(session, \{[\s\S]*?\n\s*\}\)/g) ?? [];
-    expect(pageCalls.length, 'the self-service history reads the paginated, self-narrowed read').toBe(3);
-    for (const call of pageCalls) {
-      expect(call, 'every /leave history read is narrowed to the viewer').toContain(
-        'employmentIds: historyEmploymentIds',
-      );
-      expect(call).not.toContain('companyIds:');
-      const statuses = call.match(/statuses: (.*),/)?.[1];
-      if (statuses != null) expect(['[tab]', '[historyTab]', '[...LEAVE_HISTORY_TABS]'], `a history read narrowed by ${statuses}`).toContain(statuses);
-    }
-    expect(ownHistory).toContain('LEAVE_HISTORY_TABS.map(');
-    expect(ownHistory).toContain('const historyTab = resolveHistoryTab(sp.hTab, tabCounts);');
-    // And it is the VIEWER's own employments — not just the current one, or a rehired person loses the
-    // records of their earlier employment (the personId test this replaced kept them).
-    expect(ownHistory).toContain('const myEmploymentIds = (await myEmploymentIdsAll(session)).map(');
+    // UPDATED BY c507f512: the history is read by core/own-leave-screens.ts, a page of twenty at a time, in one
+    // transaction. Its four reads — the counts, the page, the application a link opens and the leave types — are each
+    // narrowed to the viewer's own employments, and a viewer with none reads nothing.
+    const ownRead = stripComments(read('core/own-leave-screens.ts'));
+    const from = ownRead.indexOf('export function ownLeaveRequestList(');
+    expect(from).toBeGreaterThan(-1);
+    const listRead = ownRead.slice(from);
+    expect(listRead).toContain('const employmentIds = (await myEmploymentIdsAll(ctx, tx)).map((e) => e.employmentId);');
+    expect(listRead).toContain('if (employmentIds.length === 0) return {');
+    expect(listRead).toContain('const filter = { employmentIds, leaveTypeIds:');
+    expect(listRead).toMatch(/listLeaveRequestsKeysetPageTx\(\s*tx, ctx,\s*\{ \.\.\.filter,/);
+    expect(listRead).toContain('countLeaveRequestsByStatusTx(tx, { ...filter,');
+    expect(listRead).toContain('listLeaveRequestsPageTx(tx, ctx, { employmentIds, ids: [q.openId],');
+    expect(listRead).not.toContain('companyIds');
+    expect(ownHistory).not.toMatch(/listLeaveRequestsPage|countLeaveRequestsByStatus\(/);
     // The flat scope-wide read it replaced must not linger alongside it: two history reads on one page is
     // the same "read running for nobody" this block exists to catch.
     expect(ownHistory.includes('listLeaveRequests(session, scopeIds)')).toBe(false);
@@ -100,35 +94,22 @@ describe('leave filter panel: surviving inquiry and dedicated own History surfac
     expect(ownHistory.includes('listEmployeesPage'), 'the listing must not be left behind too').toBe(false);
   });
 
-  it('5f2e20fb: My Leave History carries the SAME filter control, prefixed so old admin links stay inert', () => {
-    // Three fields, one multi + two dates, exactly the shape app/leave/employee-records/page.tsx uses.
-    expect(ownHistory).toMatch(/import \{ FilterChips, FilterPanel, type FilterField \} from '@\/components\/filter-panel'/);
-    expect(ownHistory).toContain("kind: 'multi'");
+  it('c507f512: the history filter is a plain row of boxes, prefixed so old admin links stay inert', () => {
+    // From Date, To Date, Status and Leave Type, always in view (the plan's mock-up), instead of the pop-up panel.
+    expect(ownHistory).toContain("import { OwnListFilter, OwnListSort } from '@/components/leave/own-list-filter';");
+    expect(ownHistory).not.toContain('FilterPanel');
     expect((ownHistory.match(/kind: 'date'/g) ?? []).length).toBe(2);
-    expect(ownHistory).toContain("name: 'hType'");
-    expect(ownHistory).toContain("name: 'hFrom'");
-    expect(ownHistory).toContain("name: 'hTo'");
-    // The panel and its chips both post back to THIS page, and both carry the page's foreign params so
-    // applying a filter cannot reset the as-at date or the holiday banner.
-    expect((ownHistory.match(/action="\/leave\/history"\n\s+fields=\{historyFilterFields\}/g) ?? []).length).toBe(2);
-    expect((ownHistory.match(/hidden=\{historyHiddenParams\}/g) ?? []).length).toBe(2);
-    // THE PREFIX IS THE POINT: the retired register owned bare from/to/type on this same path, and a saved
+    for (const name of ['hFrom', 'hTo', 'hStatus', 'hType']) expect(ownHistory).toContain(`name: '${name}'`);
+    // It posts back to THIS page and carries the page's own state, so a filter resets neither the leave year nor the
+    // chosen employment.
+    expect(ownHistory).toMatch(/<OwnListFilter\s+action="\/leave"/);
+    expect(ownHistory).toMatch(/hidden=\{\[.*\.\.\.keep\]\}/);
+    // THE PREFIX IS THE POINT: the retired register owned bare from/to/type/status on this same path, and a saved
     // admin link carrying them must keep arriving unfiltered.
-    for (const bare of ['from?: string', 'to?: string', 'type?: string']) {
-      expect(ownHistory.includes(bare), `${bare} would revive a stale admin link as a filter`).toBe(false);
-    }
+    expect(ownLeaveView({ from: '2026-01-01', to: '2026-01-31', type: '00000000-0000-4000-8000-000000000001', status: 'approved' } as OwnLeaveSearch))
+      .toEqual({ status: 'pending', leaveTypeIds: [], from: undefined, to: undefined, oldestFirst: false, after: undefined, before: undefined, openId: undefined });
     // Empty-with-filters says the filters matched nothing — NOT requestsEmpty, which means "no records at all".
-    expect(ownHistory).toContain("t('filters.emptyFiltered')");
-    // r302: "shown" is the filtered total across the four tabs (each tab is one status of the same filter).
-    expect(ownHistory).toContain("t('filters.showingOf', { shown: filteredTotal, total })");
-    // LAYOUT TRAP: FilterPanel's popover is absolutely positioned, not a portal, so a clipping ancestor
-    // would cut it off. The history Card must not clip. (r302: full width, no column cap any more.)
-    expect(ownHistory).toContain('<Card className="flex flex-col" data-tour="leave-requests">');
-    const anchor = ownHistory.indexOf('data-tour="leave-requests"');
-    const panel = ownHistory.indexOf('<FilterPanel',anchor);
-    expect(anchor).toBeGreaterThan(-1);
-    expect(panel).toBeGreaterThan(anchor);
-    expect(ownHistory.slice(anchor,panel)).not.toContain('overflow-hidden');
+    expect(ownHistory).toContain("ownLeaveNarrowed(view) ? t('filters.emptyFiltered')");
   });
 
   it('ad965821: the ESS apply dropdown is built from the ELIGIBILITY-filtered read', () => {
@@ -169,9 +150,13 @@ describe('leave filter panel: surviving inquiry and dedicated own History surfac
     // posted — so there is one resolved type and no array. What must hold now: the page resolves it with
     // the read-only role-first picker, NEVER with the `ensure` that would insert a leave type mid-render,
     // and hands the dialog that one type.
-    expect(leavePage).toContain('const replacementLeaveType = pickReplacementLeaveType(leaveTypes);');
-    expect(leavePage).toContain(
-      'replacementType={{ id: replacementLeaveType.id, name: replacementLeaveType.name }}',
+    // c507f512 — the dialog left /leave for Replacement Credit Request, and the property left with it.
+    const creditPage = read('app/leave/credit/page.tsx');
+    expect(creditPage).toContain('const replacementType = pickReplacementLeaveType(leaveTypes);');
+    expect(creditPage).toContain('replacementType={{ id: replacementType.id, name: replacementType.name }}');
+    expect(stripComments(leavePage)).not.toContain('ReplacementLeaveRequestDialog');
+    expect(stripComments(creditPage), 'the render path must never call the ensure-and-INSERT resolver').not.toContain(
+      'ensureReplacementLeaveType',
     );
     expect(stripComments(leavePage), 'the render path must never call the ensure-and-INSERT resolver').not.toContain(
       'ensureReplacementLeaveType',
@@ -195,9 +180,9 @@ describe('leave filter panel: surviving inquiry and dedicated own History surfac
     // gone; the guard is not, because the single resolved type can still be absent — a tenant with no
     // Replacement Leave type in its catalogue — and an unguarded dialog would render a leave-type box with
     // no name in it and post leaveTypeId='' by the one route still open.
-    expect(leavePage).toContain('{ess && replacementRequest.allowed && replacementLeaveType != null && (');
+    expect(creditPage).toContain('{ess && request?.availability.allowed && replacementType != null && (');
     // The unfiltered catalogue is STILL read — two consumers need it and would break silently otherwise.
-    expect(leavePage).toContain("const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID')?.name;");
+    expect(ownHistory).toContain("const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID')?.name;");
     expect(ownHistory).toContain('eligibleTypeIds.has(lt.id) || lt.id === r.leaveTypeId');
     // NOTHING announces that a row was removed: no caption, no disabled option, no count under the select.
     const fields = read('components/leave-duration-fields.tsx');
