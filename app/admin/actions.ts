@@ -138,15 +138,6 @@ import {
   updateGradeGroup,
   deleteGradeGroup,
 } from '@/core/benefit-scheme';
-// r88 1ef1cf95 — shared leave groups are tenant-level now, so their CRUD has its own module rather than
-// riding on the benefit-scheme one.
-import {
-  createLeaveSharedGroup,
-  updateLeaveSharedGroup,
-  deleteLeaveSharedGroup,
-  LeaveTypeAlreadyGroupedError,
-  LeaveSharedGroupNameTakenError,
-} from '@/core/leave-shared-group';
 import { inviteUser, revokeInvitation, setAppUserArchived } from '@/core/auth';
 import { setToilPolicy } from '@/core/toil';
 import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_RUNNING } from '@/core/toil-sweep-job';
@@ -179,7 +170,6 @@ import {
   ENTITLEMENTS,
   GENERATE,
   ORGANIZATION,
-  SHARED_GROUPS,
   SPECIAL_SETTING,
   SYSTEM_LABELS,
   fail,
@@ -3255,100 +3245,4 @@ export async function deleteGradeGroupAction(fd: FormData) {
     fail(SYSTEM_LABELS, e);
   }
   ok(SYSTEM_LABELS);
-}
-
-
-
-
-
-
-// SHARED LEAVE GROUPS (r88, feedback 1ef1cf95) — CRUD for the tenant-level groups that pool several leave
-// types under one shared allowance. These replace the scheme-level combined-limit actions (create / update /
-// delete / move / group-from-drag), which are gone with the tables they wrote: the reporter rejected the
-// Benefit Scheme shape outright, so there is no scheme id on any of these forms and no drag-to-group path.
-
-/** r82a 1ef1cf95 — read the OPTIONAL per-application cap out of a form. An empty box means "no cap", which
- *  is a real answer here and must arrive as null: `Number('')` is 0, so the usual Number(fd.get(...)) shape
- *  would turn "left blank" into a zero-day cap that refuses every application. Trim first so whitespace
- *  reads as blank too. A non-blank, non-numeric value stays NaN and the core validator rejects it loudly. */
-function maxDaysPerApplicationFrom(fd: FormData): number | null {
-  const raw = String(fd.get('maxDaysPerApplication') ?? '').trim();
-  return raw === '' ? null : Number(raw);
-}
-
-/** The clash a leave type in two groups would be, rendered as a sentence naming BOTH — the plan's promise
- *  that we "tell you which one rather than silently moving it". Localized here, at the action boundary, the
- *  same way every other typed core error is (the core throws structured data, never a display string). */
-async function sharedGroupFailure(e: unknown): Promise<never> {
-  const t = await getTranslations('admin.leave.sharedGroup');
-  // a6fe37fc ROUND 5 (cutover) — a shared leave group is a TENANT catalogue, not a property of one leave
-  // type; it sat at the foot of the Leave types screen and moved to Company rules with the other three
-  // company/tenant settings (IA §2.0.3, F3). These messages name the clashing group by name, so landing
-  // them on a screen with no group editor on it would show an administrator a sentence about a form they
-  // can no longer see.
-  //
-  // r281 (cdd7500b) — ENTITLEMENTS, not COMPANY_RULES. The reporter asked for the catalogue back on the
-  // Leave types screen; it is drawn there at PAGE level, above the per-type workspace and outside it, so
-  // it still reads as spanning several types rather than as a property of the selected one. The return
-  // address follows the editor, exactly as it did at the cutover and for the same reason.
-  //
-  // 50d9b809 — SHARED_GROUPS, not ENTITLEMENTS. The editor left the Entitlements screen for its own
-  // Shared Leave Groups page under Leave Settings, so every success and every refusal of the three actions
-  // below returns there — the `?error=` banner lands on the page that holds the form it is about.
-  if (e instanceof LeaveTypeAlreadyGroupedError) {
-    return fail(SHARED_GROUPS, t('errorAlreadyGrouped', { type: e.leaveTypeName, group: e.groupName }));
-  }
-  if (e instanceof LeaveSharedGroupNameTakenError) {
-    return fail(SHARED_GROUPS, t('errorNameTaken', { name: e.groupName }));
-  }
-  return fail(SHARED_GROUPS, e);
-}
-
-export async function createLeaveSharedGroupAction(fd: FormData) {
-  const s = await requireAdmin();
-  try {
-    await createLeaveSharedGroup(s, {
-      name: String(fd.get('name') ?? ''),
-      totalLimitDays: Number(fd.get('totalLimitDays') ?? ''),
-      maxDaysPerApplication: maxDaysPerApplicationFrom(fd),
-      // 46afcc48 — the group's placement on the employee Leave tab. Read BY VALUE from a <select> that is
-      // always submitted: reading it by presence would be trap 17 (an always-sent field cannot answer a
-      // yes/no question). An absent or tampered value is narrowed to Hidden by the service, not here.
-      essPlacement: String(fd.get('essPlacement') ?? ''),
-      leaveTypeIds: fd.getAll('leaveTypeIds').map((v) => String(v)).filter(Boolean),
-    });
-  } catch (e) {
-    await sharedGroupFailure(e);
-  }
-  ok(SHARED_GROUPS);
-}
-
-export async function updateLeaveSharedGroupAction(fd: FormData) {
-  const s = await requireAdmin();
-  try {
-    await updateLeaveSharedGroup(s, {
-      id: String(fd.get('id') ?? ''),
-      name: String(fd.get('name') ?? ''),
-      totalLimitDays: Number(fd.get('totalLimitDays') ?? ''),
-      maxDaysPerApplication: maxDaysPerApplicationFrom(fd),
-      // 46afcc48 — the group's placement on the employee Leave tab. Read BY VALUE from a <select> that is
-      // always submitted: reading it by presence would be trap 17 (an always-sent field cannot answer a
-      // yes/no question). An absent or tampered value is narrowed to Hidden by the service, not here.
-      essPlacement: String(fd.get('essPlacement') ?? ''),
-      leaveTypeIds: fd.getAll('leaveTypeIds').map((v) => String(v)).filter(Boolean),
-    });
-  } catch (e) {
-    await sharedGroupFailure(e);
-  }
-  ok(SHARED_GROUPS);
-}
-
-export async function deleteLeaveSharedGroupAction(fd: FormData) {
-  const s = await requireAdmin();
-  try {
-    await deleteLeaveSharedGroup(s, { id: String(fd.get('id') ?? '') });
-  } catch (e) {
-    fail(SHARED_GROUPS, e);
-  }
-  ok(SHARED_GROUPS);
 }

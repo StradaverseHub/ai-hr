@@ -97,7 +97,10 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // by admin-payroll-statutory). HR's review list was exempt while a named reviewer opened it; every payroll administrator does now:
 // 379/368/237/4/362.
 // Board 07fa93d7 (23 Dec 2026): admin-payroll-statutory now links page:/payroll/configuration/pcb, so its guide gap closed: 379/368/236/4/362.
-const CEILING={entries:379,semantic:368,guide:236,readiness:4,corpus:362} as const;
+// Board 0fad018e (owner's standing "List like siblings", applied 23 Dec 2026): +1 entry, page:/admin/leave-config/shared-groups/new
+// (semantic, corpus; its guide gap is closed by admin-leave-attendance), beside the other /new pages: 380/369/237/4/363.
+// Combined in batch31 (23 Dec 2026): 07fa93d7 closes one guide gap (236) and 0fad018e adds one entry with no guide gap: 380/369/236/4/363.
+const CEILING={entries:380,semantic:369,guide:236,readiness:4,corpus:363} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

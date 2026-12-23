@@ -57,11 +57,21 @@ export function StackedHead({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function StackedTh({ children, className }: { children?: React.ReactNode; className?: string }) {
+export function StackedTh({
+  children,
+  className,
+  ariaSort,
+}: {
+  children?: React.ReactNode;
+  className?: string;
+  /** On a table that can be sorted: how this column is sorted now. Omitted elsewhere. */
+  ariaSort?: 'ascending' | 'descending' | 'none';
+}) {
   return (
     <th
       role="columnheader"
       scope="col"
+      aria-sort={ariaSort}
       className={cn('px-3 py-2 align-bottom font-medium monolith:border-b monolith:border-ink monolith:px-0 monolith:pr-4 monolith:font-normal', className)}
     >
       {children}

@@ -510,14 +510,16 @@ describe('46afcc48 · the Leave tab draws the group at its placement', () => {
     }
   });
 
-  it('the admin control is a SELECT, and the update action reads it by VALUE', () => {
-    // Trap 17: a field that is always submitted cannot be read by presence. A <select> always posts, so the
+  it('the admin control always posts a choice, and the save action reads it by VALUE', () => {
+    // Trap 17: a field that is always submitted cannot be read by presence. The form always posts a placement, so the
     // action must take its value and narrow it — `fd.get(k) != null` would read every save as a choice.
-    const cfg = read('../components/leave-shared-group-config.tsx');
-    expect(cfg).toContain('name="essPlacement"');
-    expect(cfg.match(/name="essPlacement"/g) ?? [], 'create AND edit must both carry it').toHaveLength(2);
-    const actions = read('../app/admin/actions.ts');
-    expect(actions).toContain("essPlacement: String(fd.get('essPlacement') ?? '')");
-    expect(actions.match(/essPlacement: String\(fd\.get\('essPlacement'\) \?\? ''\)/g) ?? []).toHaveLength(2);
+    // 0fad018e — the SELECT became three explained choices on one form that Create and Edit share, so there is one control
+    // and one read of it, where the two inline forms had two of each.
+    const form = read('../app/admin/leave-config/shared-groups/group-form.tsx');
+    expect(form.match(/name="essPlacement"/g) ?? []).toHaveLength(1);
+    expect(form).toContain('ESS_PLACEMENTS.map(');
+    expect(form).toContain("fd.set('essPlacement', values.essPlacement)");
+    const actions = read('../app/admin/leave-config/shared-groups/actions.ts');
+    expect(actions.match(/essPlacement: String\(fd\.get\('essPlacement'\) \?\? ''\)/g) ?? []).toHaveLength(1);
   });
 });

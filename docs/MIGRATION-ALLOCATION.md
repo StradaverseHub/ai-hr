@@ -1,3 +1,16 @@
+# Leave: an optional description on a shared leave group (board 0fad018e), 23 December 2026
+
+Reserve `10530_leave_shared_group_description`, journal index `13930`, timestamp `1795495010530`, SQL SHA-256
+`bc89da90d37c5e41a01fb0d290339f4dd1028d94699e68c2f1f4296c02eb7141`. PROVISIONAL: the number was confirmed by the release
+coordinator (`10520_joiner_case_company_scope` is held by another branch and is not in this journal, so the gap is
+deliberate). Brought up to date with main `d4ec2d88ae`, whose journal ends at `10510_ai_own_team_saved_asks` (index `13910`). Every
+lower five-digit migration that ships must reach an installation before this one, since a lower number arriving after a
+higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner (the owner of `leave_shared_group`).
+
+Additive: one nullable column `leave_shared_group.description` (text), NULL on every existing group. No data script, grant,
+policy, constraint, function, trigger or index changes. This entry carries no deployment authority.
+
 # Joiner cases follow each person's companies (AI-native P3-5 follow-up), 23 December 2026
 
 Reserve `10520_joiner_case_company_scope`, journal index `13920`, timestamp `1795495010520`, SQL SHA-256

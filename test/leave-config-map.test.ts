@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEAVE_CONFIG_MAP, LEAVE_CONFIG_RECORDS_HREF, type LeaveConfigScreenId } from '../components/leave-config-map';
 import { SCREENS } from '../lib/permissions';
+import { editSharedGroupHref, newSharedGroupHref } from '../app/admin/leave-config/shared-groups/navigation';
 import { leavePack, LEAVE_ADMIN_DESTINATIONS } from '../packs/leave';
 
 const declaredRoutes = new Set(
@@ -107,8 +108,18 @@ describe('a6fe37fc — the leave configuration map', () => {
     expect(
       missing,
       'a route on the leaveConfig screen key that the menu never reaches is a screen nobody can find — ' +
-        'the defect a6fe37fc exists to fix. The Reset records sub-screen is the one named exception.',
-    ).toEqual(['/admin/leave-config/settings', '/admin/leave-config/history-import', LEAVE_CONFIG_RECORDS_HREF]);
+        'the defect a6fe37fc exists to fix. The sub-screens named here are the only exceptions.',
+    ).toEqual([
+      '/admin/leave-config/settings',
+      '/admin/leave-config/history-import',
+      LEAVE_CONFIG_RECORDS_HREF,
+      // 0fad018e — Create and Edit Shared Leave Group: pages of their own, opened from the group list, which is on the menu.
+      newSharedGroupHref,
+      editSharedGroupHref('[id]'),
+    ]);
+    expect(onMap.has('/admin/leave-config/shared-groups')).toBe(true);
+    expect(readFileSync(new URL('../app/admin/leave-config/shared-groups/page.tsx', import.meta.url), 'utf8')).toContain('<Link href={newSharedGroupHref}');
+    expect(readFileSync(new URL('../components/leave-shared-group-config.tsx', import.meta.url), 'utf8')).toContain('<Link href={editSharedGroupHref(group.id)}');
     // 623cd002 — bf-import left this list: Import Carry Forward is a map group (and a Settings card) again.
     expect(LEAVE_CONFIG_RECORDS_HREF).toBe('/admin/leave-config/records');
     expect(readFileSync(new URL('../app/admin/leave-config/adjustments/page.tsx', import.meta.url), 'utf8')).toContain(

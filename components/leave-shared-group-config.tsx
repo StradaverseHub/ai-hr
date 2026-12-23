@@ -1,306 +1,371 @@
 'use client';
 
-import { ActionButton } from '@/components/ui/action-button';
-import { useState } from 'react';
+import { Fragment, useEffect, useRef, useState, useTransition } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Button, Card, Field, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
-import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
-import { ConfirmSubmit } from '@/components/ui/confirm-submit';
-import { ESS_PLACEMENTS, SHARED_GROUP_DEFAULT_PLACEMENT, type EssPlacement } from '@/lib/leave-groups';
+import * as AlertDialog from '@radix-ui/react-alert-dialog';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Badge, Button, inputCls, pagerStepCls, pagerStepMutedCls } from '@/components/ui';
+import { NoSearchResults } from '@/components/ui/no-search-results';
+import { SortHeader, rowActionCls, rowActionsCls } from '@/components/settings-list';
+import { StackedBody, StackedHead, StackedRow, StackedTable, StackedTd, StackedTh } from '@/components/ui/stacked-table';
+import { useDatabaseErrorText } from '@/components/database-error-text';
+import { redrawPageKeepingFrame } from '@/lib/action-navigation';
+import { editSharedGroupHref, sharedGroupsHref, type SharedGroupsView } from '@/app/admin/leave-config/shared-groups/navigation';
+import type { DeleteSharedGroupResult } from '@/app/admin/leave-config/shared-groups/actions';
+import type { EssPlacement } from '@/lib/leave-groups';
+import { SHARED_GROUPS_PAGE_SIZE } from '@/lib/leave-shared-group-rules';
 
 /**
- * SHARED LEAVE GROUPS — the LEAVE TYPE level configuration surface (r88, feedback 1ef1cf95).
+ * SHARED LEAVE GROUPS, THE LIST (r88 1ef1cf95, 50d9b809, 0fad018e).
  *
- * A shared leave group is several leave types drawing on ONE pooled allowance: a name, a shared annual
- * limit, an optional maximum per application, and a tick list of the member leave types. "Special Leave,
- * 10 days shared, at most 3 days per application, covering these seven types" is the whole idea.
+ * A shared leave group is several leave types drawing on ONE shared allowance. It is tenant-wide: there is no scheme and no
+ * company on it. This component shows the groups that exist and deletes one; a group is created and edited on its own full
+ * page (app/admin/leave-config/shared-groups/group-form.tsx), so the list never mixes with a form.
  *
- * WHERE IT LIVES AND WHY (50d9b809). On its OWN PAGE — Leave Settings › Shared Leave Groups
- * (`app/admin/leave-config/shared-groups/page.tsx`), rendered INLINE: the list of groups, an Edit that opens
- * that group's form in place under its row, and a Create section. Until 50d9b809 this whole editor sat
- * inside a Radix Dialog behind a "Shared leave groups" button on the Entitlements screen; the reporter found
- * a pop-up inside another settings page hard to find and cramped to work in. The Dialog shell is gone and
- * NOTHING inside it changed: the same fields with the same names, the same ChipMultiSelect, the same
- * placement select, the same ConfirmSubmit on Delete, posting the same three server actions.
+ * Search, sort and page are in the address and answered by the server (leaveSharedGroupsPage). The arrow on a row opens its
+ * leave types and description in place, from what the page already read. The links are plain ones, not the app's prefetch on
+ * intent: that keeps a read page for 30 seconds, and an Edit page opened again right after a save must show what was saved.
  *
- * WHERE IT LIVED BEFORE THAT. Beside Add Leave Type, in the leave-type workspace's left panel — because that
- * is the level the group is defined AT. Until r88 it was created INSIDE a Benefit Scheme: you picked a scheme
- * first, and the same shared rule had to be recreated in every scheme it applied to. The reporter rejected
- * improving that selector ("I don't want to improve the existing Benefit Scheme selector") and asked for
- * this shape instead. There is deliberately no scheme picker on this screen — a group is tenant-wide.
- *
- * ONE GROUP PER LEAVE TYPE. The database enforces it (unique on (tenant, leave_type), migration 0342); the
- * core layer turns a clash into a named sentence — "Marriage Leave is already in Special Leave" — rather
- * than silently moving the type or surfacing a constraint violation. This component does not re-implement
- * that check: it posts, and renders whatever the action says. Duplicating the rule here is how the screen
- * and the engine start disagreeing.
- *
- * PRESENTATION ONLY. Every write goes to the same three server actions the page binds; nothing about the
- * ENFORCEMENT moved — the group's two rules are still applied at apply time and again at approval
- * (enforceSharedLeaveGroupLimit, core/leave.ts). This screen only says what the group IS.
- *
- * FORM SHAPE NOTE: `maxDaysPerApplication` is NOT tri-state. The update action reads it from the posted form
- * every time, so the edit form must always carry the input (an empty box is the real answer "no cap", which
- * is why the action maps '' to null rather than to Number('') === 0). Dropping the field from a form would
- * silently clear the cap on every save. `essPlacement` (46afcc48) follows the same absolute-set rule and is
- * a <select> for the same reason the placement control on the leave type is: it always submits a value, so
- * there is no "unticked box reads as true" hazard to fall into (trap 17), and Hidden is a REAL choice the
- * admin can make rather than the absence of one.
- *
- * WHERE THE GROUP IS DRAWN (46afcc48) is a property OF THE GROUP and is independent of every member type's
- * own placement. Showing the group Primary while every member is Hidden is a supported, sensible setup —
- * the pot at the top, the six types it covers not listed individually — and it changes neither the pot's
- * figure nor what may be applied for.
+ * DELETE asks first. The service refuses it while pending or approved leave of this year or later counts towards the group;
+ * the same dialog then says how many applications that is, and there is nothing left to confirm.
  */
-export type SharedGroup = {
+export type SharedGroupListRow = {
   id: string;
   name: string;
+  description: string | null;
   totalLimitDays: number;
-  /** null = no per-application cap. */
+  /** null = no limit per application. */
   maxDaysPerApplication: number | null;
-  /** 46afcc48 — 'primary' | 'secondary' | 'hidden'. Existing groups read 'hidden' (the column DEFAULT). */
   essPlacement: EssPlacement;
-  leaveTypeIds: string[];
+  leaveTypes: { name: string; archived: boolean }[];
 };
 
-type SharedGroupActions = {
-  create: (fd: FormData) => void | Promise<void>;
-  update: (fd: FormData) => void | Promise<void>;
-  remove: (fd: FormData) => void | Promise<void>;
+export type SharedGroupListPage = {
+  rows: SharedGroupListRow[];
+  total: number;
+  from: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
 };
 
-/** Desktop column template shared by the list's header row and every group row, so they cannot drift. */
-const ROW_GRID = 'sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_6rem_7rem_minmax(0,1fr)_auto]';
+const SEARCH_DELAY_MS = 300;
+
+const COLUMNS = [
+  { sort: 'name', label: 'column.name', className: '' },
+  { sort: 'allowance', label: 'column.allowance', className: 'text-right' },
+  { sort: 'types', label: 'column.types', className: 'text-right' },
+  { sort: 'maximum', label: 'column.maximum', className: 'text-right' },
+  { sort: 'display', label: 'column.display', className: '' },
+] as const;
 
 export function LeaveSharedGroupConfig({
-  groups,
-  leaveTypes,
-  actions,
+  page,
+  view,
+  savedName,
+  removeAction,
 }: {
-  groups: SharedGroup[];
-  leaveTypes: { id: string; name: string }[];
-  actions: SharedGroupActions;
+  page: SharedGroupListPage;
+  /** The view `page` belongs to. */
+  view: SharedGroupsView;
+  /** The group just created or edited, to say so. */
+  savedName: string | null;
+  removeAction: (fd: FormData) => Promise<DeleteSharedGroupResult>;
 }) {
   const t = useTranslations('admin.leave.sharedGroup');
-  // The ONE group whose form is open in place, or none. Not in the URL: Edit is a disclosure on this page,
-  // not a destination. The page keys this component on the group data, so a save that changed a group
-  // remounts it with every form closed and every default re-read; a refusal leaves the data unchanged, so
-  // the form the admin was filling in stays open under the error banner.
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const typeOptions = leaveTypes.map((lt) => ({ value: lt.id, label: lt.name }));
-  const nameById = new Map(leaveTypes.map((lt) => [lt.id, lt.name]));
-  const membersOf = (g: SharedGroup) => g.leaveTypeIds.map((id) => nameById.get(id) ?? '—').join(', ');
-  const editing = groups.find((g) => g.id === editingId) ?? null;
+  const router = useRouter();
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
+  const viewKey = sharedGroupsHref(view);
+  // Said until the list is searched, sorted or paged again.
+  const [deleted, setDeleted] = useState<{ name: string; viewKey: string } | null>(null);
+  const status =
+    deleted?.viewKey === viewKey
+      ? t('deleted', { name: deleted.name })
+      : savedName !== null
+        ? t('saved', { name: savedName })
+        : null;
 
-  // The tick list is shared by the create and the edit form, so its translated copy is built once.
-  const chipCopy = {
-    options: typeOptions,
-    addPlaceholder: t('membersPlaceholder'),
-    removeLabelFor: (label: string) => t('memberRemove', { type: label }),
-    label: t('membersLabel'),
-    selectAllLabel: t('membersSelectAll'),
-    clearAllLabel: t('membersClearAll'),
-    countLabelFor: (count: number) => t('membersCount', { count }),
-  };
-
-  /** A cell's label: the column heading on a phone (where the row stacks), screen-reader only on desktop
-   *  (where the header row above says it). The header row itself is aria-hidden, so each value is named
-   *  exactly once for assistive technology at every width. */
-  const cellLabel = (text: string) => (
-    <span className="block text-xs text-muted-foreground sm:sr-only">{text}</span>
-  );
+  const toggle = (id: string) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   return (
-    <div className="space-y-6">
-      {/* ── Existing groups ──────────────────────────────────────────────────────────────────────── */}
-      <Card data-testid="shared-group-list">
-        <SectionHeader title={t('listTitle')} count={groups.length} />
-        {groups.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-muted-foreground">{t('empty')}</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            <li
-              aria-hidden="true"
-              className={`hidden gap-3 bg-muted/50 px-4 py-2 text-xs uppercase tracking-wide text-muted-foreground sm:grid ${ROW_GRID}`}
-            >
-              <span>{t('nameLabel')}</span>
-              <span>{t('membersLabel')}</span>
-              <span className="text-right">{t('totalLimitLabel')}</span>
-              <span className="text-right">{t('maxPerApplicationLabel')}</span>
-              <span>{t('placementLabel')}</span>
-              <span />
-            </li>
-            {groups.map((g) => {
-              const open = g.id === editingId;
+    <div className="space-y-4">
+      {status !== null && (
+        <p
+          role="status"
+          data-testid="shared-group-status"
+          className="rounded-md border border-emerald-600/60 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/60 dark:text-emerald-300"
+        >
+          {status}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <GroupSearch view={view} label={t('searchPlaceholder')} />
+        <p className="text-sm text-muted-foreground" data-testid="shared-group-count" aria-live="polite">
+          {t('groupCount', { count: page.total })}
+        </p>
+      </div>
+
+      <div data-testid="shared-group-list" className="rounded-md border border-border bg-card monolith:border-0 monolith:bg-transparent">
+        <StackedTable label={t('title')} className="px-4 @max-3xl:px-4 monolith:px-0">
+          <StackedHead>
+            <StackedTh className="w-10" />
+            {COLUMNS.map((column) => {
+              const active = view.sort === column.sort;
               return (
-                <li key={g.id} className="px-4 py-3" data-testid="shared-group-row">
-                  <div className={`grid gap-2 sm:items-start sm:gap-3 ${ROW_GRID}`}>
-                    <div className="min-w-0">
-                      {cellLabel(t('nameLabel'))}
-                      <p className="break-words text-sm font-medium">{g.name}</p>
-                    </div>
-                    <div className="min-w-0">
-                      {cellLabel(t('membersLabel'))}
-                      <p className="break-words text-sm">{membersOf(g) || '—'}</p>
-                    </div>
-                    <div className="sm:text-right">
-                      {cellLabel(t('totalLimitLabel'))}
-                      <p className="text-sm tabular-nums">{g.totalLimitDays}</p>
-                    </div>
-                    <div className="sm:text-right">
-                      {cellLabel(t('maxPerApplicationLabel'))}
-                      <p className="text-sm tabular-nums">
-                        {g.maxDaysPerApplication ?? (
-                          <span className="text-muted-foreground">{t('maxPerApplicationBlank')}</span>
-                        )}
-                      </p>
-                    </div>
-                    <div className="min-w-0">
-                      {cellLabel(t('placementLabel'))}
-                      <p className="text-sm">{t(`placementOption.${g.essPlacement}`)}</p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        aria-expanded={open}
-                        aria-controls={`shared-group-edit-${g.id}`}
-                        onClick={() => setEditingId(open ? null : g.id)}
-                      >
-                        {open ? t('close') : t('edit')}
-                      </Button>
-                      {/* Delete is its own form: a <form> may not nest inside another. */}
-                      <form action={actions.remove}>
-                        <input type="hidden" name="id" value={g.id} />
-                        <ConfirmSubmit
-                          variant="ghost"
-                          size="sm"
-                          title={t('deleteConfirmTitle')}
-                          subtitle={g.name}
-                          description={t('deleteConfirmDescription')}
-                          confirmLabel={t('delete')}
-                        >
-                          {t('delete')}
-                        </ConfirmSubmit>
-                      </form>
-                    </div>
-                  </div>
-                  {open && editing && (
-                    <form
-                      id={`shared-group-edit-${g.id}`}
-                      action={actions.update}
-                      aria-label={t('editTitle', { name: editing.name })}
-                      className="mt-3 space-y-3 rounded-md border border-border bg-card p-4"
-                    >
-                      <p className="text-sm font-semibold">{t('editTitle', { name: editing.name })}</p>
-                      <input type="hidden" name="id" value={editing.id} />
-                      <div className="grid gap-3 sm:grid-cols-3">
-                        <Field label={t('nameLabel')} required requiredAriaLabel={t('required')}>
-                          <input name="name" defaultValue={editing.name} required className={inputCls} />
-                        </Field>
-                        <Field label={t('totalLimitLabel')} required requiredAriaLabel={t('required')}>
-                          <input
-                            name="totalLimitDays"
-                            type="number"
-                            step="0.5"
-                            min="0.5"
-                            defaultValue={editing.totalLimitDays}
-                            required
-                            className={inputCls}
-                          />
-                        </Field>
-                        <Field label={t('maxPerApplicationLabel')}>
-                          <input
-                            name="maxDaysPerApplication"
-                            type="number"
-                            step="0.5"
-                            min="0.5"
-                            defaultValue={editing.maxDaysPerApplication ?? ''}
-                            placeholder={t('maxPerApplicationBlank')}
-                            className={inputCls}
-                          />
-                        </Field>
-                      </div>
-                      {/* Emits one hidden input per ticked id under this name — see ChipMultiSelect's form
-                          contract. The action reads formData.getAll('leaveTypeIds'). */}
-                      <ChipMultiSelect name="leaveTypeIds" defaultSelected={editing.leaveTypeIds} {...chipCopy} />
-                      {/* 46afcc48 — where the employee sees this GROUP. Independent of every member type's
-                          own placement, which stays on the leave type where it already is. */}
-                      <div className="sm:max-w-sm">
-                        <Field label={t('placementLabel')}>
-                          <select name="essPlacement" defaultValue={editing.essPlacement} className={inputCls}>
-                            {ESS_PLACEMENTS.map((pl) => (
-                              <option key={pl} value={pl}>
-                                {t(`placementOption.${pl}`)}
-                              </option>
-                            ))}
-                          </select>
-                        </Field>
-                      </div>
-                      <p className="text-xs text-muted-foreground">{t('placementHelp')}</p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <ActionButton type="submit" className={btnPrimary}>
-                          {t('save')}
-                        </ActionButton>
-                        <Button type="button" variant="outline" onClick={() => setEditingId(null)}>
-                          {t('cancel')}
-                        </Button>
-                      </div>
-                    </form>
-                  )}
-                </li>
+                <StackedTh
+                  key={column.sort}
+                  className={column.className}
+                  ariaSort={active ? (view.descending ? 'descending' : 'ascending') : 'none'}
+                >
+                  <SortHeader
+                    label={t(column.label)}
+                    href={sharedGroupsHref({ search: view.search, sort: column.sort, descending: active && !view.descending })}
+                    active={active}
+                    dir={view.descending ? 'desc' : 'asc'}
+                  />
+                </StackedTh>
               );
             })}
-          </ul>
-        )}
-      </Card>
+            <StackedTh className="text-right">{t('column.actions')}</StackedTh>
+          </StackedHead>
+          <StackedBody>
+            {page.rows.length === 0 && (
+              <StackedRow>
+                <StackedTd label="" hideLabel role="full" colSpan={7}>
+                  {view.search ? <NoSearchResults /> : <p className="py-3 text-center text-sm text-muted-foreground">{t('empty')}</p>}
+                </StackedTd>
+              </StackedRow>
+            )}
+            {page.rows.map((group) => {
+              const expanded = open.has(group.id);
+              const Arrow = expanded ? ChevronDown : ChevronRight;
+              return (
+                <Fragment key={group.id}>
+                  <tr
+                    role="row"
+                    data-testid="shared-group-row"
+                    className={
+                      '@max-3xl:grid @max-3xl:grid-cols-2 @max-3xl:gap-x-4 @max-3xl:gap-y-3 @max-3xl:py-4 ' + (expanded ? 'bg-muted/60' : '')
+                    }
+                  >
+                    <StackedTd label="" hideLabel role="aside" className="w-10">
+                      <button
+                        type="button"
+                        aria-expanded={expanded}
+                        aria-controls={`shared-group-${group.id}`}
+                        aria-label={t('rowToggle', { name: group.name })}
+                        onClick={() => toggle(group.id)}
+                        className="-my-1 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Arrow aria-hidden className="size-4" />
+                      </button>
+                    </StackedTd>
+                    <StackedTd label={t('column.name')} hideLabel role="title" className="font-medium [overflow-wrap:anywhere]">
+                      {group.name}
+                    </StackedTd>
+                    <StackedTd label={t('column.allowance')} className="text-right tabular-nums @max-3xl:text-left">
+                      {group.totalLimitDays}
+                    </StackedTd>
+                    <StackedTd label={t('column.types')} className="text-right tabular-nums @max-3xl:text-left">
+                      {group.leaveTypes.length}
+                    </StackedTd>
+                    <StackedTd label={t('column.maximum')} className="text-right tabular-nums @max-3xl:text-left">
+                      {group.maxDaysPerApplication ?? t('maxPerApplicationBlank')}
+                    </StackedTd>
+                    <StackedTd label={t('column.display')}>{t(`placementOption.${group.essPlacement}`)}</StackedTd>
+                    <StackedTd label={t('column.actions')} hideLabel role="full">
+                      <div className={rowActionsCls + ' @max-3xl:justify-start'}>
+                        <Link href={editSharedGroupHref(group.id)} className={rowActionCls} aria-label={t('editLabel', { name: group.name })}>
+                          {t('edit')}
+                        </Link>
+                        <button
+                          type="button"
+                          className="text-xs font-medium text-destructive hover:underline"
+                          aria-label={t('deleteLabel', { name: group.name })}
+                          onClick={() => setDeleting({ id: group.id, name: group.name })}
+                        >
+                          {t('delete')}
+                        </button>
+                      </div>
+                    </StackedTd>
+                  </tr>
+                  {/* Always there, so the arrow's aria-controls names something; hidden until it is opened. */}
+                  <tr role="row" id={`shared-group-${group.id}`} hidden={!expanded} className="bg-muted/30">
+                    <td role="cell" colSpan={7} className="py-4 pl-[3.25rem] pr-3 @max-3xl:block @max-3xl:px-0">
+                      <p className="text-xs font-medium text-muted-foreground">{t('rowTypes')}</p>
+                      <ul className="mt-2 flex flex-wrap gap-2">
+                        {group.leaveTypes.map((type, index) => (
+                          <li key={index} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-sm">
+                            {type.name}
+                            {type.archived && <Badge>{t('inactive')}</Badge>}
+                          </li>
+                        ))}
+                      </ul>
+                      {group.description !== null && (
+                        <p className="mt-3 max-w-3xl text-sm text-muted-foreground [overflow-wrap:anywhere]">{group.description}</p>
+                      )}
+                    </td>
+                  </tr>
+                </Fragment>
+              );
+            })}
+          </StackedBody>
+        </StackedTable>
+      </div>
 
-      {/* ── Create ────────────────────────────────────────────────────────────────────────────────── */}
-      <Card id="new-shared-group" data-testid="shared-group-create" className="scroll-mt-6">
-        <SectionHeader title={t('createTitle')} subtitle={t('createHint')} />
-        <form action={actions.create} className="space-y-3 px-4 py-3">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label={t('nameLabel')} required requiredAriaLabel={t('required')}>
-              <input name="name" required placeholder={t('namePlaceholder')} className={inputCls} />
-            </Field>
-            <Field label={t('totalLimitLabel')} required requiredAriaLabel={t('required')}>
-              <input name="totalLimitDays" type="number" step="0.5" min="0.5" required className={inputCls} />
-            </Field>
-            <Field label={t('maxPerApplicationLabel')}>
-              <input
-                name="maxDaysPerApplication"
-                type="number"
-                step="0.5"
-                min="0.5"
-                placeholder={t('maxPerApplicationBlank')}
-                className={inputCls}
-              />
-            </Field>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+        <p>{t('sortHint', { size: SHARED_GROUPS_PAGE_SIZE })}</p>
+        {page.total > 0 && (
+          <div className="flex items-center gap-4">
+            <span data-testid="shared-group-range" className="tabular-nums">
+              {t('range', { from: page.from, to: page.from + page.rows.length - 1, total: page.total })}
+            </span>
+            {page.total > SHARED_GROUPS_PAGE_SIZE && (
+              <>
+                {page.hasPrevious ? (
+                  <Link className={pagerStepCls} href={sharedGroupsHref({ ...view, before: page.rows[0].id })}>{t('previous')}</Link>
+                ) : (
+                  <span className={pagerStepMutedCls}>{t('previous')}</span>
+                )}
+                {page.hasNext ? (
+                  <Link className={pagerStepCls} href={sharedGroupsHref({ ...view, after: page.rows[page.rows.length - 1].id })}>{t('next')}</Link>
+                ) : (
+                  <span className={pagerStepMutedCls}>{t('next')}</span>
+                )}
+              </>
+            )}
           </div>
-          <ChipMultiSelect name="leaveTypeIds" {...chipCopy} />
-          {/* A NEW group starts Hidden too, and for the same reason an existing one does: a shared
-              balance appears on employees' screens because someone chose it, never as a side effect
-              of creating the configuration. */}
-          <div className="sm:max-w-sm">
-            <Field label={t('placementLabel')}>
-              <select name="essPlacement" defaultValue={SHARED_GROUP_DEFAULT_PLACEMENT} className={inputCls}>
-                {ESS_PLACEMENTS.map((pl) => (
-                  <option key={pl} value={pl}>
-                    {t(`placementOption.${pl}`)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-          <p className="text-xs text-muted-foreground">{t('placementHelp')}</p>
-          <div className="flex">
-            <ActionButton type="submit" className={btnPrimary}>
-              {t('create')}
-            </ActionButton>
-          </div>
-        </form>
-      </Card>
+        )}
+      </div>
+
+      {deleting && (
+        <DeleteGroupDialog
+          key={deleting.id}
+          group={deleting}
+          removeAction={removeAction}
+          onClose={() => setDeleting(null)}
+          onDeleted={(name) => {
+            setDeleting(null);
+            setDeleted({ name, viewKey });
+            redrawPageKeepingFrame(router);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** Filters while typing, and on Enter at once. The box keeps what was typed while the list behind it catches up. */
+function GroupSearch({ view, label }: { view: SharedGroupsView; label: string }) {
+  const router = useRouter();
+  const [text, setText] = useState(view.search);
+  const asked = useRef(view.search);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The address changed by another route (Back, a link): show the search it holds.
+  useEffect(() => {
+    if (view.search === asked.current) return;
+    asked.current = view.search;
+    setText(view.search);
+  }, [view.search]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const search = (value: string) => {
+    clearTimeout(timer.current);
+    const next = value.trim();
+    if (next === asked.current) return;
+    asked.current = next;
+    router.replace(sharedGroupsHref({ search: next, sort: view.sort, descending: view.descending }), { scroll: false });
+  };
+
+  return (
+    <form role="search" className="w-full sm:w-80" onSubmit={(event) => { event.preventDefault(); search(text); }}>
+      <input
+        type="search"
+        name="q"
+        value={text}
+        maxLength={100}
+        placeholder={label}
+        aria-label={label}
+        className={inputCls}
+        onChange={(event) => {
+          const value = event.target.value;
+          setText(value);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => search(value), SEARCH_DELAY_MS);
+        }}
+      />
+    </form>
+  );
+}
+
+function DeleteGroupDialog({
+  group,
+  removeAction,
+  onClose,
+  onDeleted,
+}: {
+  group: { id: string; name: string };
+  removeAction: (fd: FormData) => Promise<DeleteSharedGroupResult>;
+  onClose: () => void;
+  onDeleted: (name: string) => void;
+}) {
+  const t = useTranslations('admin.leave.sharedGroup');
+  const errorText = useDatabaseErrorText();
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const inFlight = useRef(false);
+
+  const remove = () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    start(async () => {
+      try {
+        const fd = new FormData();
+        fd.set('id', group.id);
+        const result = await removeAction(fd);
+        if (result.ok) onDeleted(result.name);
+        else setRefusal(errorText(result.message));
+      } catch {
+        setRefusal(t('deleteFailed'));
+      } finally {
+        inFlight.current = false;
+      }
+    });
+  };
+
+  return (
+    <AlertDialog.Root open onOpenChange={(next) => { if (!next && !inFlight.current) onClose(); }}>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-lg">
+          <AlertDialog.Title className="text-base font-semibold [overflow-wrap:anywhere]">
+            {refusal === null ? t('deleteConfirmTitle', { name: group.name }) : t('deleteRefusedTitle', { name: group.name })}
+          </AlertDialog.Title>
+          <AlertDialog.Description className="mt-2 text-sm text-muted-foreground" aria-live="polite">
+            {refusal ?? t('deleteConfirmDescription')}
+          </AlertDialog.Description>
+          <div className="mt-5 flex justify-end gap-2">
+            <AlertDialog.Cancel asChild>
+              <Button type="button" variant="outline" size="sm" disabled={pending}>
+                {refusal === null ? t('cancel') : t('close')}
+              </Button>
+            </AlertDialog.Cancel>
+            {refusal === null && (
+              <Button type="button" variant="destructive" size="sm" actionKind="deleting" aria-busy={pending} onClick={remove}>
+                {t('deleteConfirm')}
+              </Button>
+            )}
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
   );
 }

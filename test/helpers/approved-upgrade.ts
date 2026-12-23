@@ -843,6 +843,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13910,when:1795495010510,tag:'10510_ai_own_team_saved_asks'},
  // 23 Dec 2026 (AI-native P3-5 follow-up, 10520) — joiner cases follow each person's companies: ten policies and five functions restated, two policies dropped, two functions added. No table or data.
  {idx:13920,when:1795495010520,tag:'10520_joiner_case_company_scope'},
+ // 23 Dec 2026 (board 0fad018e, 10530) — leave_shared_group.description, nullable text: what a shared leave group is for. NULL on every existing group. No policy, grant, index or data.
+ {idx:13930,when:1795495010530,tag:'10530_leave_shared_group_description'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -995,6 +997,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10500_ai_own_teams':'6cf845495b0d476f81d386b37aed16b5bd751eeb0563edb5e9e54cd985794805',
  '10510_ai_own_team_saved_asks':'a224a8f2c63c418321a23c39cd05bcbbb18bf1b65e2124fc356b8615d237596a',
  '10520_joiner_case_company_scope':'f6f28b61959ae81fc3f9975454afce7b011bdb4f491cc58206b73548e96113b0',
+ '10530_leave_shared_group_description':'bc89da90d37c5e41a01fb0d290339f4dd1028d94699e68c2f1f4296c02eb7141',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1558,6 +1561,8 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'10370_entitlement_table_carry_and_unpaid_pay_item',table:'leave_type',columns:['unpaid_pay_item_id','carry_by_table_from_year','carry_by_table_confirmed_at','carry_by_table_confirmed_by']},
  // cd72cebb (10460): every application that predates it was filed by a person.
  {tag:'10460_shift_auto_overtime',table:'attendance_correction',columns:['auto_preplanned_shift_id']},
+ // 0fad018e (10530): no shared leave group that predates it has a description.
+ {tag:'10530_leave_shared_group_description',table:'leave_shared_group',columns:['description']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

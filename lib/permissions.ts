@@ -917,6 +917,9 @@ export const SCREENS: readonly ScreenEntry[] = [
       // permission is created. REGISTERING IT IS NOT PAPERWORK: test/function-access.test.ts fails BOTH
       // ways — a guarded page.tsx absent from REGISTERED_ROUTES, and a registered route with no page.
       '/admin/leave-config/shared-groups',
+      // 0fad018e — creating and editing a group, each on a page of its own. Same `requireAdmin`, no new permission.
+      '/admin/leave-config/shared-groups/new',
+      '/admin/leave-config/shared-groups/[id]/edit',
       // f03e1456 — LEAVE REASONS' own address, a Leave Settings card: the flat list of reasons an application picks
       // from. A ROUTE on this screen key behind the same `requireAdmin` guard as every Leave Settings page, so the
       // people who can open Leave Settings can open it and no new permission is created (test/function-access).
