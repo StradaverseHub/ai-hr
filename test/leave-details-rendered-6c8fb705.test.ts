@@ -19,7 +19,7 @@ import { LOCALE_COOKIE } from '../i18n/config';
 import { spacedDate } from '../lib/leave-details';
 import { UI_THEME_COOKIE } from '../lib/ui-theme';
 import { closeAll, migrateTestDb, owner, resetDb, setModule } from './harness';
-import { moved, placesSeen, watchPlaces } from './helpers/holds-still';
+import { bothInView, moved, placesSeen, watchPlaces } from './helpers/holds-still';
 import { addDays, outsideApproverFixture, TODAY, type Person } from './helpers/outside-approver-fixture';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 
@@ -56,7 +56,7 @@ const box = (page: Page) => page.getByTestId('leave-details-scroll').evaluate((n
   return {
     bars: { down: Math.round(el.offsetWidth - el.clientWidth - border), across: Math.round(el.offsetHeight - el.clientHeight) },
     more: { down: el.scrollHeight - el.clientHeight, across: el.scrollWidth - el.clientWidth }, at: { down: el.scrollTop, across: el.scrollLeft },
-    height: el.clientHeight, width: el.clientWidth, headHeight: headBox.height, firstWidth: headBox.width,
+    height: el.clientHeight, width: el.clientWidth, bottom: Math.round(r.bottom), screen: Math.round(el.closest('main')!.getBoundingClientRect().bottom), headHeight: headBox.height, firstWidth: headBox.width,
     headHeld: [...el.querySelectorAll('thead th')].every((x) => Math.abs(x.getBoundingClientRect().top - r.top) < 1.5),
     firstHeld: Math.abs(headBox.left - r.left) < 1.5 && firsts.every((x) => Math.abs(x.getBoundingClientRect().left - r.left) < 1.5),
     solid: [...el.querySelectorAll('thead th, tbody th, [data-testid="leave-details-available"]')].every(solid),
@@ -113,7 +113,8 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
 
   const origin = 'http://127.0.0.1:3196';
   preview = new OwnedVisualPreview(origin, join(evidence, '6c8fb705-preview.log'), signal, evidence);
-  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  // Playwright hides every scrollbar unless told not to; here the bars are part of what is proved.
+  browser = await chromium.launch({ channel: 'chrome', headless: true, ignoreDefaultArgs: ['--hide-scrollbars'] });
   await preview.start();
   const checks: Record<string, unknown> = {};
   const save = () => writeFileSync(join(evidence, '6c8fb705-rendered-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks }, null, 2));
@@ -161,10 +162,12 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
         expect(start.more.across, label('there are more columns to the side')).toBeGreaterThan(100);
         expect(start.bars.across, label('the bar for across is there')).toBeGreaterThanOrEqual(10);
       }
+      // On a computer both bars are on the screen as the page opens, not after scrolling down to them.
+      if (size === 'laptop' || size === 'desktop') expect(start.bottom, label('the whole box is on the screen')).toBeLessThanOrEqual(Math.min(start.screen, viewport.height));
       // Where the columns do not all fit, Available is under the leave name as well.
       const here = row(page, AL).getByTestId('leave-details-available-here');
       expect(await here.isVisible(), label('Available under the name')).toBe(start.width < 1360);
-      if (start.width < 1360) expect(await here.innerText()).toBe(`Available: ${available} days`);
+      if (start.width < 1360) expect(await here.innerText()).toBe(`Available: ${available}`);
       const strong = await row(page, AL).evaluate((tr) => { const css = (x: Element) => { const c = getComputedStyle(x); return { size: parseFloat(c.fontSize), weight: Number(c.fontWeight), back: c.backgroundColor }; }; const cells = [...tr.children]; const a = tr.querySelector('[data-testid="leave-details-available"]')!; return { available: css(a), balance: css(cells[cells.indexOf(a) - 1]) }; });
       expect(strong.available.weight, label('Available stands out')).toBeGreaterThanOrEqual(700);
       expect(strong.available.size).toBeGreaterThan(strong.balance.size);
@@ -172,6 +175,7 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
 
       // ── Keyboard: the box takes the focus and the arrow keys scroll it.
       const region = page.getByTestId('leave-details-scroll');
+      await region.evaluate((el) => el.scrollIntoView({ block: 'end' }));
       await region.focus();
       for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown'); }
       await page.waitForTimeout(500);
@@ -236,12 +240,10 @@ it('shows, scrolls and explains every balance at four widths and in both themes,
       }
 
       // ── The fields hold still while a year and a date are chosen, and after Apply.
-      // Every field is brought into view first: a browser scrolls to a field it cannot see, which is not the page moving.
       const apply = page.locator('[data-testid="leave-details-form"] button[type="submit"]');
       const allInView = async () => {
         await page.evaluate(() => { document.querySelectorAll('*').forEach((x) => { if (x.scrollTop || x.scrollLeft) x.scrollTo(0, 0); }); });
-        await apply.scrollIntoViewIfNeeded();
-        await page.waitForTimeout(200);
+        expect(await bothInView(page, '[data-testid="leave-details-year"]', '[data-testid="leave-details-form"] button[type="submit"]'), label('the fields fit on one screen')).toBe(true);
       };
       await allInView();
       const year = page.getByTestId('leave-details-year'), date = page.locator('[data-testid="leave-details-form"] input[name="asOf"]');
