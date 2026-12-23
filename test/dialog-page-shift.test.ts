@@ -3,9 +3,9 @@
  * (preview server, test database, fictional people): the Apply for Leave dialog and the application's View Details panel,
  * in all three themes, at desktop and phone width.
  *
- * WHAT WENT WRONG. The dialog library locks the page while a dialog is open and sets the body's padding to 0. In Classic the
- * body's padding is the gap around the shell, so everything behind the dialog moved 16px up and to the left, and back again.
- * app/globals.css hands the padding back.
+ * WHAT WENT WRONG. The dialog library locks the page while a dialog is open and sets the body's top and side padding to 0. In
+ * Classic that padding is the gap around the shell, so everything behind the dialog moved 16px up and to the left, and back
+ * again. app/globals.css hands the padding back. Monolith and Atelier have no padding there, and must keep having none.
  *
  * HOW IT IS MEASURED. The browser records, frame by frame, where the shell and the page's own parts stand (position and
  * size, on the screen, not relative to anything) from before the click until after the close. At the end the rule is taken
@@ -122,7 +122,7 @@ it('moves nothing behind a dialog or a side panel, in every theme, at desktop an
     for (const theme of UI_THEMES) for (const [size, viewport] of SIZES) {
       const page = await open(theme, viewport);
       const before = await padding(page);
-      expect(before, `${theme} ${size}: the body's own padding`).toBe(theme === 'monolith' ? '0px' : size === 'phone' ? '12px' : '16px');
+      expect(before, `${theme} ${size}: the body's own padding`).toBe(theme !== 'classic' ? '0px' : size === 'phone' ? '12px' : '16px');
       for (const [kind, trigger] of TRIGGERS) {
         const name = `${theme} ${size} ${kind}`;
         const { seen, whileOpen } = await measure(page, trigger, name);
@@ -154,7 +154,7 @@ it('moves nothing behind a dialog or a side panel, in every theme, at desktop an
       const { seen, whileOpen } = await measure(page, trigger);
       const [was, open] = seen[Object.keys(seen).find((key) => key.includes(' MAIN '))!]!.map((line) => line.split(' ').map(Number));
       checks[`without the rule, ${kind}`] = { whileOpen, main: { was, open } };
-      expect(whileOpen).toBe('0px');
+      expect(whileOpen, `${kind}: the top and the sides lose their padding`).toBe('0px 0px 16px');
       expect([open![0]! - was![0]!, open![1]! - was![1]!], `${kind}: the page moves 16px left and up without the rule`).toEqual([-16, -16]);
     }
   } finally {
