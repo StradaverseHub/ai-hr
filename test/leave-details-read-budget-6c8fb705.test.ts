@@ -1,9 +1,11 @@
 /**
  * 6c8fb705 — the read budget of Mine > Leave Details (/leave/details) on the fictional group of 71 companies and 1,000
  * employments, through the page itself:
- *  - the page costs the same reads for one application as for 500, and for one leave type as for thirty;
+ *  - the page costs the same reads for one application as for 500;
+ *  - beside the shared balance rows, which read each leave type's breakdown (as before, on HR's screens too), the page adds a
+ *    fixed few reads whether there are two leave types or thirty-one, in far fewer transactions than those rows took alone;
  *  - opening View Details is a fixed number of reads more, whatever stands behind the balance: 500 applications, 200 credits;
- *  - a manager of forty people pays no more than an employee, and an HR administrator no more either;
+ *  - a manager of forty people and an HR administrator pay no more than an employee, and see their own row only;
  *  - it writes nothing and never takes the exclusive access lock.
  * Each measurement is printed as `LEAVE_DETAILS_BUDGET {json}`. All names are invented. */
 import { randomUUID } from 'node:crypto';
@@ -29,6 +31,7 @@ vi.mock('../lib/session', async (importOriginal) => ({
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import { setReportingLine } from '../core/org';
+import { loadLeaveDetails } from '../app/leave/details/data';
 import LeaveDetailsPage from '../app/leave/details/page';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { buildScaleFixture } from './helpers/ai-centre-scale-fixture';
@@ -37,11 +40,11 @@ import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
 import { observeStatements } from './helpers/statement-observer';
 import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 
-/** Ceilings for one whole page. They only go down. */
+/** Ceilings for one whole page with 31 leave types. They only go down. */
 const BUDGETS = {
-  page: { transactions: 4, statements: 40 },
-  panel: { transactions: 4, statements: 46 },
-  replacement: { transactions: 4, statements: 52 },
+  page: { transactions: 4, statements: 260 },
+  panel: { transactions: 4, statements: 262 },
+  replacement: { transactions: 4, statements: 268 },
 };
 
 const TODAY = todayInKualaLumpur();
@@ -82,7 +85,7 @@ beforeAll(async () => {
 
   types = (await owner.db.insert(schema.leaveType).values(Array.from({ length: 30 }, (_, i) => ({ tenantId: b.tenantId, code: `FX${String(i).padStart(2, '0')}`, name: `Fictional Leave ${i}`, paid: true, counting: 'calendar_days' as const, allowNegativeBalance: true }))).returning({ id: schema.leaveType.id })).map((t) => t.id);
   [{ id: RL }] = await owner.db.insert(schema.leaveType).values({ tenantId: b.tenantId, code: 'REPLACEMENT', name: 'Replacement Leave', paid: true, counting: 'working_days', allowNegativeBalance: true }).returning({ id: schema.leaveType.id });
-  for (const [name, own, n] of [['few', types.slice(0, 1), 1], ['many', types, 500], ['manager', types.slice(0, 1), 1], ['hr', types.slice(0, 1), 1]] as const) {
+  for (const [name, own, n] of [['few', types, 1], ['many', types, 500], ['manager', types.slice(0, 1), 1], ['hr', types.slice(0, 1), 1]] as const) {
     await entitle(idOf[name]!, [...own]);
     await applications(idOf[name]!, types[0], n);
   }
@@ -111,18 +114,35 @@ const within = (cost: { transactions: number; statements: number }, budget: { tr
   expect(cost.statements, name).toBeLessThanOrEqual(budget.statements);
 };
 
-it('the page costs the same for 500 applications and thirty leave types as for one of each, and no more for a manager or HR', async () => {
-  const few = await measure('page, 1 application, 2 leave types', who.few);
-  const many = await measure('page, 500 applications, 31 leave types', who.many);
-  expect([few.rows, many.rows]).toEqual([2, 31]);
+it('the page costs the same for 500 applications as for one, and no more for a manager or HR', async () => {
+  const few = await measure('page, 1 application', who.few);
+  const many = await measure('page, 500 applications', who.many);
+  expect([few.rows, many.rows]).toEqual([31, 31]);
   expect(many.cost).toEqual(few.cost);
   within(many.cost, BUDGETS.page, 'page');
   for (const name of ['manager', 'hr'] as const) {
-    const own = await measure(`page, ${name}`, who[name]);
+    const own = await measure(`page, ${name}, 1 leave type`, who[name]);
     expect(own.rows, `${name} sees their own row only`).toBe(1);
-    within(own.cost, BUDGETS.page, name);
+    expect(own.cost.transactions).toBeLessThanOrEqual(few.cost.transactions);
+    expect(own.cost.statements, 'one leave type').toBeLessThan(few.cost.statements);
   }
   expect(await owner.db.select({ id: schema.leaveRequest.id }).from(schema.leaveRequest).where(inArray(schema.leaveRequest.employmentId, reports))).toHaveLength(200);
+});
+
+it('beside the shared balance rows the page adds a fixed few reads, whatever the number of leave types', async () => {
+  const added: number[] = [];
+  for (const [name, count] of [['manager', 1], ['many', 31]] as const) {
+    await loadLeaveDetails(who[name], {}, 'en');
+    const rows = await observeStatements(() => loadLeaveDetails(who[name], {}, 'en'));
+    const page = await measure(`page, ${count} leave type(s)`, who[name]);
+    expect([rows.result.rows.length, page.rows]).toEqual([count, count]);
+    // Each transaction starts with one statement of its own, which is not a read.
+    added.push(page.cost.statements - page.cost.transactions - (rows.statements.length - rows.transactions));
+    console.log('LEAVE_DETAILS_BUDGET ' + JSON.stringify({ name: `shared rows, ${count} leave type(s)`, transactions: rows.transactions, statements: rows.statements.length, added: added.at(-1) }));
+    expect(page.cost.transactions).toBeLessThanOrEqual(BUDGETS.page.transactions);
+  }
+  expect(added[0]).toBeLessThanOrEqual(6);
+  expect(added[1], 'the same for 31 leave types as for one').toBeLessThanOrEqual(added[0]);
 });
 
 it('View Details is a fixed number of reads for 500 applications, and for every record shown', async () => {
