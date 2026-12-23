@@ -291,10 +291,12 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
     expect(types, 'the import left with the mount').not.toContain('LeaveConfigHealthCard }');
     // …but the DERIVATION stays, because the leave-type rail reads it for the per-type "reaches nobody"
     // badge. Removing it would take a second surface away in a change nobody asked that of.
-    expect(types).toContain('leaveConfigHealthAll(');
-    expect(types).toContain('tablesReachNobody(h)');
-    // The tab is otherwise untouched: same heading, same tab row, same workspace, same tables block.
-    for (const kept of ['<LeaveConfigMap current="leaveTypes"', '<EntitlementTablesBlock', '<LeaveTypeWorkspace'])
+    // a32e894e revision 4 — that rail is the list of leave types now, a screen of its own.
+    const list = read('app/admin/leave-config/types/leave-type-list-screen.tsx');
+    expect(list).toContain('leaveConfigHealthAll(');
+    expect(list).toContain('filter(tablesReachNobody)');
+    // The leave type's own screen: the header with its tab row, the tabs, the tables block.
+    for (const kept of ['<LeaveTypeScreenHeader', '<EntitlementTablesBlock', '<LeaveTypeTabs'])
       expect(types, kept).toContain(kept);
   });
 

@@ -42,20 +42,27 @@ const accrualPage = read('/app/admin/leave-config/earned-accrual/page.tsx');
  * asked for it. F47's property is not dropped — it is carried by a row on every Leave Config screen instead
  * of a link on this one — so the assertion below pins BOTH halves: the header is empty AND the row exists.
  * Asserting only the emptiness would go green on a page that simply lost its way in.
+ *
+ * a32e894e revision 4 (owner-approved plan, point 4) — THE HEADER HAS ONE ACTION AGAIN, "+ Add Leave", on the list the page
+ * opens on; it stood on the rail this screen no longer has. It is an action of the list itself, not one of the tools
+ * 962077a8 and 5ca446db took out, so everything below still holds of them.
  */
-const header = entitlementsPage.slice(
-  entitlementsPage.indexOf('<PageHeader'),
-  entitlementsPage.indexOf('<LeaveConfigMap'),
-);
+const listPage = read('/app/admin/leave-config/types/leave-type-list-screen.tsx');
+const header = listPage.slice(listPage.indexOf('<PageHeader'), listPage.indexOf('<ErrorBanner message={notFound'));
 
-describe('962077a8 → 5ca446db: the PageHeader carries no actions at all, and the way in is a submenu row', () => {
-  it('the actions slot is absent and the page carries no link to /leave/employee-balances', () => {
-    expect(header, 'the actions slot is gone, not emptied').not.toMatch(/actions=\{/);
+describe('962077a8 → 5ca446db: the PageHeader carries no tool, and the way in is a submenu row', () => {
+  it('its one action is + Add Leave, and neither screen carries a link to /leave/employee-balances', () => {
+    expect(header.length).toBeGreaterThan(500);
+    expect(header).toContain('<LeaveTypeAddButton');
+    expect(header.match(/<(?:Link|a) /g), 'no link in the header').toBeNull();
+    expect(entitlementsPage, 'one leave type has its own header').not.toContain('<PageHeader');
     expect(header).not.toContain('href="/leave/employee-balances"');
     expect(header).not.toMatch(/\{t\('employeeBalancesAction'\)\}/);
     // The whole page, not just the header cluster: one link moved to the bottom would be the same defect.
-    expect(entitlementsPage).not.toContain('href="/leave/employee-balances"');
-    expect(entitlementsPage).not.toContain('employeeBalancesAction');
+    for (const page of [entitlementsPage, listPage]) {
+      expect(page).not.toContain('href="/leave/employee-balances"');
+      expect(page).not.toContain('employeeBalancesAction');
+    }
     // THE REPLACEMENT, so this case cannot pass on a page that lost the way in with nothing put in its
     // place. The row's own shape is pinned in test/leave-flyout-nav.test.ts and test/r269-*.
     // r281 (a73d1e14) — UPDATED, NOT LOOSENED. The row was resolved as `children.at(-1)`, which was a

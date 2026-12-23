@@ -235,13 +235,14 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   const [prior]=await owner.db.select({customMessages:schema.leaveType.customMessages}).from(schema.leaveType).where(eq(schema.leaveType.id,typeId));
   await owner.db.update(schema.leaveType).set({minDaysPerApplication:'1.50',customMessages:{...((prior.customMessages as Record<string,string>|null)??{}),minDaysPerApplication:'Fictional minimum message'}}).where(eq(schema.leaveType.id,typeId));
   let target='';
-  const run=await measure('duplicate','group',async()=>{target=await redirectOf(()=>duplicateLeaveTypeAction(fd));},'duplicate');
+  const run=await measure('duplicate','group',async()=>{const done=await duplicateLeaveTypeAction(fd);if(!done.ok||!done.navigate)throw new Error('expected an address to open');target=done.navigate;},'duplicate');
   expect(run.row.transactions).toBeGreaterThan(0);
   expect(target.startsWith('/admin/leave-config/policy?')).toBe(true);
   const [copy]=await owner.db.select().from(schema.leaveType).where(and(eq(schema.leaveType.tenantId,b.tenantId),eq(schema.leaveType.code,'FICT_COPY_9FC')));
   const [source]=await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id,typeId));
   expect(copy.archivedAt,'starts inactive').not.toBeNull();
-  expect(target).toContain(`#type-${copy.id}`);
+  // a32e894e revision 4 — it answers with the copy's own screen, named in the address, and the dialog goes there.
+  expect(new URL(target,'http://app.test').searchParams.get('leaveType')).toBe(copy.id);
   expect(copy.role).toBeNull();
   for(const k of ['paid','counting','accrualMethod','durations','requiresDocument','eligibility','yearCycleOverride','category','minDaysPerApplication','customMessages'] as const)
    expect(copy[k],k).toEqual(source[k]);
@@ -267,7 +268,7 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   // A duplicate code is refused and creates nothing.
   const again=new FormData();again.set('sourceId',typeId);again.set('code','FICT_COPY_9FC');again.set('name','Fictional Another Copy 9fc');
   state.session=personaCtx('group');
-  expect(await redirectOf(()=>duplicateLeaveTypeAction(again))).toContain('error=');
+  expect(await duplicateLeaveTypeAction(again)).toMatchObject({ok:false,error:expect.stringMatching(/\S/)});
   expect(await owner.db.select({id:schema.leaveType.id}).from(schema.leaveType)
    .where(and(eq(schema.leaveType.tenantId,b.tenantId),eq(schema.leaveType.name,'Fictional Another Copy 9fc'),isNull(schema.leaveType.archivedAt)))).toHaveLength(0);
  },300_000);

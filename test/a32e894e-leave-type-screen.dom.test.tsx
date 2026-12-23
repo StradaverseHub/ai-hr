@@ -1,0 +1,264 @@
+/**
+ * Board a32e894e revision 4 — ONE LEAVE TYPE'S SCREEN: the header that stands on all five tabs, and the guard that asks
+ * before unsaved changes would be lost. Real components, shipping catalogues; the server actions are stand-ins.
+ *
+ *  §A the header is the same on all five tabs: the way back, icon, name as the heading, code, switch, Duplicate, Delete, and
+ *     five tabs that carry this leave type;
+ *  §B after Delete it goes to the list; an older `?duplicate=` link opens the prompt on arrival;
+ *  §C the unsaved-changes question (5bd47b9c stage 1's, moved from the workspace): links, the browser's Back button, the
+ *     Duplicate prompt, closing the tab; Stay keeps the edits, Leave goes on;
+ *  §D every one of the five pages draws that header, and only the leave types page draws the list.
+ */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider, createTranslator } from 'next-intl';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import viMessages from '../messages/vi.json';
+import zh from '../messages/zh.json';
+
+const CATALOGUES = { en, ms, ta, th, vi: viMessages, zh } as const;
+type Locale = keyof typeof CATALOGUES;
+const LOCALES = Object.keys(CATALOGUES) as Locale[];
+const edge = vi.hoisted(() => ({
+  locale: 'en',
+  router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() },
+  archive: vi.fn(),
+  remove: vi.fn(),
+  duplicate: vi.fn(),
+  inactiveCheck: vi.fn(),
+  deleteCheck: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => edge.router, usePathname: () => '/admin/leave-config/types', useSearchParams: () => new URLSearchParams() }));
+vi.mock('next-intl/server', () => ({
+  getTranslations: async (namespace: string) => createTranslator({ locale: edge.locale, messages: CATALOGUES[edge.locale as Locale], namespace: namespace as never }),
+}));
+vi.mock('@/app/admin/actions', () => ({ archiveLeaveTypeAction: edge.archive, deleteLeaveTypeAction: edge.remove, duplicateLeaveTypeAction: edge.duplicate }));
+vi.mock('../app/admin/leave-config/types/leave-type-check-actions', () => ({ leaveTypeInactiveCheckAction: edge.inactiveCheck, leaveTypeDeleteCheckAction: edge.deleteCheck }));
+/** The engine's own rule, which pulls the database in; its answer is pinned in test/leave-configuration-9fc1a7ab.test.ts. */
+vi.mock('@/core/leave-policy-review', () => ({ duplicateDropsEarnedMethod: () => false }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+import { LeaveTypeScreenHeader } from '../app/admin/leave-config/types/leave-type-screen-header';
+import { LeaveTypeHeaderControls } from '../app/admin/leave-config/types/leave-type-header-controls';
+import { LeaveTypeUnsavedGuard, UNSAVED_GUARD_MARK } from '../components/leave-type-unsaved-guard';
+import { useReportLeaveTypeUnsaved } from '../components/leave-type-unsaved';
+
+/** Off `process.cwd()`: the jsdom project rewrites `import.meta.url` to an http URL. */
+const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf8');
+const LEAVE = en.admin.leave;
+const LIST = en.admin.leaveTypeList;
+const TABS = en.admin.leaveConfigMap;
+const ID = '00000000-0000-4000-8000-000000000003';
+const HREF = `/admin/leave-config/types?leaveType=${ID}`;
+const TYPE = { id: ID, name: 'Medical Leave', code: 'MEDICAL', icon: null, color: null, archivedAt: null, balanceSourceName: null, accrualMethod: 'lump_sum' } as unknown as Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
+const CURRENT = [
+  ['leaveTypes', 'leaveTypes'],
+  ['leavePolicy', 'leavePolicy'],
+  ['entitlementTables', 'entitlementTables'],
+  ['employeeAssignment', 'employeeAssignment'],
+  ['leavePayrollImpact', 'leavePayrollImpact'],
+] as const;
+
+const wrap = (node: React.ReactNode, loc: Locale = 'en', onError: (e: unknown) => void = () => {}) =>
+  render(<NextIntlClientProvider locale={loc} messages={CATALOGUES[loc]} onError={onError}>{node}</NextIntlClientProvider>);
+/** An async server component is called for its result, as the server does. */
+const header = (current: (typeof CURRENT)[number][0], extra: { duplicateNow?: boolean } = {}) => LeaveTypeScreenHeader({ type: TYPE, current, ...extra });
+
+beforeEach(() => {
+  edge.locale = 'en';
+  for (const f of [edge.router.push, edge.router.replace, edge.archive, edge.remove, edge.duplicate, edge.inactiveCheck, edge.deleteCheck]) f.mockReset();
+  edge.deleteCheck.mockResolvedValue({ allowed: true });
+  edge.remove.mockResolvedValue({ ok: true, navigate: '/admin/leave-config/types' });
+  window.history.replaceState(null, '', HREF);
+});
+afterEach(() => cleanup());
+
+describe('§A one header on all five tabs', () => {
+  it('reads the same on every tab; only the marked tab differs', async () => {
+    const drawn: string[] = [];
+    for (const [current, label] of CURRENT) {
+      const { unmount } = wrap(await header(current));
+      const top = screen.getByTestId('leave-type-header');
+      expect(within(top).getByRole('heading', { level: 1 })).toHaveTextContent(/^Medical Leave$/);
+      expect(top).toHaveTextContent('MEDICAL');
+      const back = within(top).getByTestId('leave-type-back');
+      expect(back).toHaveAttribute('href', '/admin/leave-config/types');
+      expect(back).toHaveTextContent('← Leave Configuration');
+      expect(within(top).getByRole('switch', { name: 'Medical Leave' })).toBeChecked();
+      expect(within(top).getAllByRole('button').map((b) => b.textContent)).toEqual(['Duplicate', 'Delete']);
+      drawn.push(top.innerHTML.replace(/_r_\w+_|:r\w+:/g, 'id'));
+
+      const nav = screen.getByRole('navigation', { name: TABS.label });
+      expect(within(nav).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Basic Information', 'Leave Policy', 'Entitlement Table', 'Employee Assignment', 'Payroll Impact']);
+      expect(nav.querySelector('[aria-current="page"]')).toHaveTextContent(TABS.item[label]);
+      const links = within(nav).getAllByRole('link');
+      expect(links).toHaveLength(4);
+      for (const link of links) expect(new URL(link.getAttribute('href')!, 'http://app.test').searchParams.get('leaveType')).toBe(ID);
+      unmount();
+    }
+    expect(new Set(drawn).size).toBe(1);
+  });
+
+  it.each(LOCALES)('%s draws it without a missing message', async (loc) => {
+    edge.locale = loc;
+    const errors: unknown[] = [];
+    wrap(await header('leaveTypes'), loc, (e) => errors.push(e));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Medical Leave');
+    expect(errors).toEqual([]);
+  });
+});
+
+describe('§B Delete and Duplicate in the header', () => {
+  it('Delete asks, deletes and goes to the list', async () => {
+    const user = userEvent.setup();
+    wrap(await header('leavePolicy'));
+    await user.click(screen.getByRole('button', { name: 'Delete Medical Leave' }));
+    await user.click(within(await screen.findByRole('alertdialog', { name: 'Delete Medical Leave?' })).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(edge.router.replace).toHaveBeenCalledExactlyOnceWith('/admin/leave-config/types'));
+    expect((edge.remove.mock.calls[0]![0] as FormData).get('id')).toBe(ID);
+  });
+
+  it('an older ?duplicate= link arrives with the prompt open', async () => {
+    wrap(await header('leaveTypes', { duplicateNow: true }));
+    expect(screen.getByRole('dialog', { name: 'Duplicate Medical Leave' })).toBeVisible();
+  });
+});
+
+describe('§C unsaved changes', () => {
+  /** A stand-in for the open tab: one field whose edit is reported as one unsaved card, as LeaveTypeTabs reports. */
+  function Panel() {
+    const [value, setValue] = useState('');
+    useReportLeaveTypeUnsaved(ID, value === '' ? 0 : 1);
+    return (
+      <>
+        <input aria-label="field" value={value} onChange={(e) => setValue(e.target.value)} />
+        <section id={`section-application-${ID}`} />
+        <a href="/admin/leave-config/policy?leaveType=x&openStep=application" data-leave-section="application" onClick={(e) => e.preventDefault()}>Fix</a>
+        <a href="/admin/leave-config/types" onClick={(e) => e.preventDefault()}>Back to the list</a>
+      </>
+    );
+  }
+  const control = { id: ID, name: 'Medical Leave', code: 'MEDICAL', archived: false, balanceSourceName: null, earnedNotCopied: false };
+  const mount = () => wrap(<LeaveTypeUnsavedGuard><LeaveTypeHeaderControls type={{ ...control }} /><Panel /></LeaveTypeUnsavedGuard>);
+  const field = () => screen.getByLabelText('field') as HTMLInputElement;
+  const question = () => screen.findByRole('alertdialog', { name: LEAVE.workspaceLeaveUnsavedTitle });
+  const warnsOnClose = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('asks nothing while nothing is unsaved', async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole('link', { name: 'Back to the list' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(warnsOnClose()).toBe(false);
+    expect(window.history.state?.[UNSAVED_GUARD_MARK]).toBeUndefined();
+  });
+
+  it('a link asks first; Stay keeps the edit; the browser warns on close', async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.type(field(), 'kept');
+    expect(warnsOnClose()).toBe(true);
+    await user.click(screen.getByRole('link', { name: 'Back to the list' }));
+    const dialog = within(await question());
+    expect(dialog.getByText(LEAVE.workspaceLeaveUnsavedDescription)).toBeVisible();
+    await user.click(dialog.getByRole('button', { name: LEAVE.workspaceLeaveUnsavedStay }));
+    expect(field().value).toBe('kept');
+    // Put back to what is stored: nothing is unsaved, so nothing asks.
+    await user.clear(field());
+    await user.click(screen.getByRole('link', { name: 'Back to the list' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(warnsOnClose()).toBe(false);
+  });
+
+  it('a link to a place on this page, and one opened in another tab, ask nothing', async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.type(field(), 'x');
+    await user.click(screen.getByRole('link', { name: 'Fix' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Back to the list' }), { metaKey: true });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('Duplicate asks first; after "Leave without saving" its prompt opens and the edit is still guarded', async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.type(field(), 'x');
+    await user.click(screen.getByRole('button', { name: 'Duplicate Medical Leave' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(within(await question()).getByRole('button', { name: LEAVE.workspaceLeaveUnsavedLeave }));
+    const prompt = await screen.findByRole('dialog', { name: 'Duplicate Medical Leave' });
+    await user.click(within(prompt).getByRole('button', { name: 'Cancel' }));
+    expect(field().value).toBe('x');
+    expect(warnsOnClose(), 'still guarded').toBe(true);
+  });
+
+  it('the switch and Delete change the leave type itself and never touch the edit', async () => {
+    const user = userEvent.setup();
+    edge.inactiveCheck.mockResolvedValue({ ok: true, pendingApplications: 0 });
+    mount();
+    await user.type(field(), 'x');
+    await user.click(screen.getByRole('switch'));
+    await user.click(within(await screen.findByRole('alertdialog', { name: 'Make Medical Leave inactive?' })).getByRole('button', { name: LEAVE.cancel }));
+    expect(field().value).toBe('x');
+  });
+
+  it('the browser\'s Back button stays on the screen and asks', async () => {
+    const user = userEvent.setup();
+    window.history.pushState({ entry: 'list' }, '', '/admin/leave-config/types');
+    window.history.pushState({ entry: 'screen' }, '', HREF);
+    const depth = window.history.length;
+    mount();
+    await user.type(field(), 'x');
+    expect(window.history.length, 'one spare entry').toBe(depth + 1);
+    expect(window.history.state).toEqual({ entry: 'screen', [UNSAVED_GUARD_MARK]: true });
+    await act(async () => { window.history.back(); await new Promise((done) => { setTimeout(done, 50); }); });
+    const dialog = within(await question());
+    expect(window.location.search).toBe(`?leaveType=${ID}`);
+    await user.click(dialog.getByRole('button', { name: LEAVE.workspaceLeaveUnsavedStay }));
+    expect(field().value).toBe('x');
+    // Asked again the second time; Leave goes back past the spare entry to the list.
+    await act(async () => { window.history.back(); await new Promise((done) => { setTimeout(done, 50); }); });
+    await user.click(within(await question()).getByRole('button', { name: LEAVE.workspaceLeaveUnsavedLeave }));
+    await waitFor(() => expect(window.location.search).toBe(''));
+    expect(window.history.state).toEqual({ entry: 'list' });
+  });
+});
+
+describe('§D the pages', () => {
+  it('all four page files draw the shared header, and only the leave types page draws the list', () => {
+    const pages = ['types', 'policy', 'entitlement-tables', 'assignment'].map((p) => [p, read(`app/admin/leave-config/${p}/page.tsx`)] as const);
+    for (const [name, source] of pages) {
+      expect(source.length, name).toBeGreaterThan(500);
+      // Leave Policy is the leave types page drawn with its mark, so its header is that page's.
+      if (name === 'policy') expect(source).toContain('return LeaveTypesPage({');
+      else expect(source, name).toContain('<LeaveTypeScreenHeader');
+      expect(source.includes('<LeaveTypeListScreen'), name).toBe(name === 'types');
+      expect(source, name).toContain('generateMetadata');
+    }
+  });
+  it('the prompts, the switch and the buttons have one owner', () => {
+    for (const file of ['leave-type-list.tsx', 'leave-type-header-controls.tsx']) {
+      const source = read(`app/admin/leave-config/types/${file}`);
+      expect(source).toContain("from './leave-type-controls'");
+      expect(source).not.toMatch(/ConfirmDialog|DeleteConfirm|archiveLeaveTypeAction|deleteLeaveTypeAction/);
+    }
+  });
+  it('no part of the leave type\'s own screen names or edits a category', () => {
+    for (const file of ['page.tsx', 'leave-type-tabs.tsx', 'leave-type-sub-forms.tsx', 'leave-type-screen-header.tsx', 'leave-type-list-screen.tsx']) {
+      expect(read(`app/admin/leave-config/types/${file}`), file).not.toMatch(/name="category"|LEAVE_CATEGOR|leaveCategory|lib\/leave-category/);
+    }
+  });
+});

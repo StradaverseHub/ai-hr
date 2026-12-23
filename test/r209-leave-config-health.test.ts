@@ -451,8 +451,9 @@ describe('r209 · the findings actually reach a screen, in every locale', () => 
     // types tab keeps the DERIVATION (the rail's per-type "reaches nobody" badge reads it) and loses the
     // CARD — and both halves are asserted, so a half-done move that leaves two copies, or one that takes
     // the card away without giving it an address, fails here.
+    // a32e894e revision 4 — that badge is on the list of leave types, a screen part of its own.
+    expect(read('app/admin/leave-config/types/leave-type-list-screen.tsx'), 'the per-type badge still reads this derivation').toContain('leaveConfigHealthAll(');
     const page = read('app/admin/leave-config/types/page.tsx');
-    expect(page, 'the per-type badge still reads this derivation').toContain('leaveConfigHealthAll(');
     expect(page, 'the full listing moved to its own page; two copies drift').not.toContain('<LeaveConfigHealthCard');
     const moved = read('app/admin/leave-config/balance-health/page.tsx');
     expect(moved).toContain('leaveConfigHealthAll(');

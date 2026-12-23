@@ -256,7 +256,8 @@ describe('5ca446db — six rows in the Leave Config fly-out, the new one last', 
     // approved move of a surface it never owned. The three surfaces r269 actually reasoned about are
     // still pinned, and the card's new home is asserted instead, so this cannot go green on a page that
     // simply lost it.
-    for (const kept of ['<LeaveConfigMap current="leaveTypes"', '<EntitlementTablesBlock', '<LeaveTypeWorkspace'])
+    // a32e894e revision 4 — the page is one leave type's screen (or the list): its header carries the tab row now.
+    for (const kept of ['<LeaveTypeScreenHeader', '<EntitlementTablesBlock', '<LeaveTypeTabs'])
       expect(src, kept).toContain(kept);
     expect(read('app/admin/leave-config/balance-health/page.tsx')).toContain('<LeaveConfigHealthCard');
   });

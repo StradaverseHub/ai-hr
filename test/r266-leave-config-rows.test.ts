@@ -617,8 +617,9 @@ describe('§D · the moves, and what deliberately did not move', () => {
     for (const gone of ['<LeaveSharedGroupConfig', 'listLeaveSharedGroups(', 'SharedGroupAction', "getTranslations('admin.leave.sharedGroup')"]) {
       expect(types, `${gone} must have left the Entitlements screen with the pop-up`).not.toContain(gone);
     }
-    // …and it is not handed into the workspace as a slot either, which would be the same defect by prop.
-    const workspaceMount = types.slice(types.indexOf('<LeaveTypeWorkspace'));
+    // …and it is not handed into the leave type's tabs as a slot either, which would be the same defect by prop.
+    expect(types).toContain('<LeaveTypeTabs');
+    const workspaceMount = types.slice(types.indexOf('<LeaveTypeTabs'));
     expect(workspaceMount.slice(0, workspaceMount.indexOf('/>'))).not.toContain('SharedGroup');
     expect(companyRules, 'the shared-group card must not survive on Company rules too').not.toContain(
       '<LeaveSharedGroupConfig',
