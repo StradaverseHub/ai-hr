@@ -859,7 +859,7 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13990,when:1795495010590,tag:'10590_replacement_credit_fixed_expiry'},
  // 23 Dec 2026 (board cc6006e7 stage 2, 10610, PROVISIONAL) — the new toil_conversion_version table (tenant-keyed through the policy; no company key) holds each policy's conversion tables by start date, seeded once from the policy's own two minute columns; toil_accrual gains four nullable columns (NULL on every existing row, one CHECK, one partial index); five owner-only trigger functions, one of which checks the version a credit names; the 0590 settlement guard is restated to accept two more rule names.
  {idx:14010,when:1795495010610,tag:'10610_replacement_credit_conversion'},
- // 23 Dec 2026 (board 9f7e15ef stage 2, 10620, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months. 10610 belongs to another branch.
+ // 23 Dec 2026 (board 9f7e15ef stage 2, 10620, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months. After 10610.
  {idx:14020,when:1795495010620,tag:'10620_overtime_application'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
