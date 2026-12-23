@@ -35,10 +35,7 @@ export async function LeaveTypeArchiveCheckCard({
   const t = await getTranslations('admin.leaveConfigTypes.archiveCheck');
   const tLeave = await getTranslations('admin.leave');
   const warnings = [
-    check.employeesCovered > 0 ? t('employeesCovered', { count: check.employeesCovered }) : null,
-    check.futureTableVersions > 0 ? t('futureTableVersions', { count: check.futureTableVersions }) : null,
     check.pendingApplications > 0 ? t('pendingApplications', { count: shown(check.pendingApplications) }) : null,
-    check.employeesWithBalance > 0 ? t('employeesWithBalance', { count: shown(check.employeesWithBalance) }) : null,
   ].filter((w): w is string => w !== null);
   return (
     <Card data-testid="leave-type-archive-check-card">

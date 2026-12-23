@@ -47,7 +47,6 @@ import {
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
 import { duplicateDropsEarnedMethod, leavePolicyFindings, type LeavePolicyStep } from '@/core/leave-policy-review';
 import { leaveTypeArchiveCheck } from '@/core/admin';
-import { todayInKualaLumpur } from '@/lib/hr-date';
 import { LeavePolicyReview } from '../policy/policy-review';
 import { LeaveTypeArchiveCheckCard, LeaveTypeDuplicateCard } from './leave-type-status-cards';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
@@ -442,7 +441,7 @@ export default async function LeaveConfigTypesPage({
   const archiveCheckId = view === 'type' ? asked(sp.archiveCheck) : null;
   const duplicateId = view === 'type' ? asked(sp.duplicate) : null;
   const archiveCheck = archiveCheckId
-    ? await leaveTypeArchiveCheck(s, { leaveTypeId: archiveCheckId, asOf: todayInKualaLumpur() })
+    ? await leaveTypeArchiveCheck(s, { leaveTypeId: archiveCheckId })
     : null;
   const duplicateSource = duplicateId ? types.find((x) => x.id === duplicateId) ?? null : null;
   const typeHref = (id: string, extra?: string) =>

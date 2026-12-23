@@ -1,29 +1,20 @@
 /**
- * 1ae7f3ab + 4fdb69b2 — THE BUTTON AND THE DELETE MUST ASK THE SAME QUESTION, AND THE LIST MUST BE THE
- * DATABASE'S, NOT SOMEBODY'S MEMORY.
+ * 1ae7f3ab + 4fdb69b2, and a32e894e revision 4 — WHAT REFERENCES A LEAVE TYPE IS DECLARED ONCE, AND THE DECLARATION IS
+ * THE DATABASE'S, NOT SOMEBODY'S MEMORY.
  *
- * ## The bug these two items describe, stated once
+ * `deleteLeaveType` once counted five tables, the list's Delete button three, and the database carried twelve foreign
+ * keys, so Delete was offered on types Postgres would refuse and the admin got a raw 23503. Every hand-written list since
+ * has missed a table. So this file holds core/leave-type-refs.ts to the live schema, in both directions:
  *
- * `deleteLeaveType` counted FIVE tables. `listLeaveTypes`' `inUse` predicate — which decides whether the
- * panel offers Delete or Archive — counted THREE. The database carries TWELVE foreign keys to
- * `leave_type`. So Delete was offered on a type Postgres would refuse, and the admin got a raw 23503.
- * Special Leave was the reported case: zero rows in all five counted tables, but two `leave_approval_policy`
- * rows and Caregiver Leave pointing at it through `balance_source_type_id`.
+ *  · every foreign key to leave_type is declared, and every column that names a leave type WITHOUT a foreign key too
+ *    (benefit_period_snapshot, which no constraint would stop a delete from orphaning);
+ *  · every `history` table is one the database's own answer (app.leave_type_record_kinds, migration 10540) reads, proved
+ *    one row at a time, and that answer reads no other table.
  *
- * ## Why the FIRST test in this file is the important one
- *
- * Both approved plans, and HANDOFF.md, said ELEVEN tables. They were written before `6e9a126e` release two
- * added `leave_generation_run_item`, and no hand-written list caught up — the twelfth referrer was found
- * only by enumerating `information_schema` on production while building this. Fixing the arithmetic in two
- * places would have reset that clock rather than stopping it.
- *
- * So the guard is not "the two lists agree with each other" (they do, by construction — both are generated
- * from `LEAVE_TYPE_REFERRERS`). The guard is **"the declaration agrees with the live schema"**. A
- * thirteenth table referencing `leave_type` fails this file until somebody opens `core/leave-type-refs.ts`
- * and says whether deleting should refuse, cascade, or null it. That decision cannot be defaulted: guessing
- * `config` would silently delete data, guessing `history` would silently make types undeletable.
- *
- * **Do not widen this test to make it pass.** Declaring the new row IS the fix.
+ * A new table that names a leave type fails here until somebody decides what deleting should do about it. That decision
+ * cannot be defaulted: guessing `config` would delete data, guessing `history` would make types undeletable. **Do not
+ * widen this test to make it pass.** Declaring the new row, and adding it to the database's answer when it is history, IS
+ * the fix. What the rule does with the answers is test/a32e894e-leave-type-delete-rule.test.ts.
  */
 import { sql } from 'drizzle-orm';
 import { eq } from 'drizzle-orm';
@@ -31,20 +22,16 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import * as schema from '../db/schema';
+import { withTenant } from '../db/client';
+import { createEntitlementTemplate } from '../core/entitlement-template';
 import { hireEmployee } from '../core/org';
-import { deleteLeaveType, LeaveTypeHasHistoryError } from '../core/admin';
-import { listLeaveTypes } from '../core/read';
-import {
-  LEAVE_TYPE_REFERRERS,
-  configReferrers,
-  historyReferrers,
-  leaveTypeInUseSqlText,
-} from '../core/leave-type-refs';
+import { LEAVE_TYPE_REFERRERS, configReferrers, historyReferrers } from '../core/leave-type-refs';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let b: Base;
 /** An employment to hang history rows off — Base does not carry one. */
 let employmentId: string;
+let personId: string;
 
 beforeAll(async () => {
   await migrateTestDb();
@@ -52,7 +39,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await resetDb();
   b = await seedBase();
-  ({ employmentId } = await hireEmployee(adminCtx(b), {
+  ({ employmentId, personId } = await hireEmployee(adminCtx(b), {
     person: { fullName: 'Referrer Fixture', primaryEmail: `ref_${randomUUID().slice(0, 8)}@t.local` },
     companyId: b.companyId,
     departmentId: b.deptA,
@@ -66,27 +53,14 @@ afterAll(async () => {
   await closeAll();
 });
 
-/** Create a bare leave type directly, so a test can choose exactly which references it carries. */
-async function makeType(code: string, name: string, balanceSourceTypeId?: string): Promise<string> {
-  // leave_type_code_shape (migration 0031) is ^[A-Z][A-Z0-9_]{1,31}$ — a lowercase suffix from randomUUID
-  // fails the CHECK, which is a fixture bug that reads exactly like a product bug.
-  const safeCode = code.toUpperCase();
+/** A bare leave type, so a test chooses exactly which references it carries. leave_type_code_shape (0031) wants capitals. */
+async function makeType(): Promise<string> {
   const [row] = await owner.db
     .insert(schema.leaveType)
-    .values({
-      tenantId: b.tenantId,
-      code: safeCode,
-      name,
-      paid: true,
-      ...(balanceSourceTypeId ? { balanceSourceTypeId } : {}),
-    })
+    .values({ tenantId: b.tenantId, code: `FIC${randomUUID().slice(0, 6).toUpperCase()}`, name: `Fictional Leave ${randomUUID().slice(0, 6)}`, paid: true })
     .returning({ id: schema.leaveType.id });
   return row.id;
 }
-
-const typeExists = async (id: string): Promise<boolean> =>
-  (await owner.db.select({ id: schema.leaveType.id }).from(schema.leaveType).where(eq(schema.leaveType.id, id)))
-    .length > 0;
 
 describe('the declared referrer set matches the live schema', () => {
   it('declares EXACTLY the foreign keys the database carries to leave_type', async () => {
@@ -99,8 +73,8 @@ describe('the declared referrer set matches the live schema', () => {
     `)) as unknown as { table_name: string; column_name: string }[];
 
     const live = [...new Set(rows.map((r) => `${r.table_name}.${r.column_name}`))].sort();
-    // Referrers reached through the template lineage have no FK to leave_type and are declared as such.
-    const declared = LEAVE_TYPE_REFERRERS.filter((r) => !r.viaTemplateLineage)
+    // Referrers without a foreign key say so: through the template lineage, or a bare column (the next test's).
+    const declared = LEAVE_TYPE_REFERRERS.filter((r) => !r.viaTemplateLineage && !r.noForeignKey)
       .map((r) => `${r.table}.${r.column}`)
       .sort();
 
@@ -112,6 +86,22 @@ describe('the declared referrer set matches the live schema', () => {
     );
   });
 
+  it('declares EXACTLY the columns that name a leave type and have no foreign key', async () => {
+    const rows = (await owner.db.execute(sql`
+      select c.relname::text as table_name, a.attname::text as column_name
+        from pg_catalog.pg_attribute a
+        join pg_catalog.pg_class c on c.oid = a.attrelid and c.relkind in ('r', 'p')
+        join pg_catalog.pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+       where a.attnum > 0 and not a.attisdropped and a.atttypid = 'uuid'::regtype and a.attname like '%leave_type_id'
+         and not exists (select 1 from pg_catalog.pg_constraint fk
+                          where fk.conrelid = c.oid and fk.contype = 'f' and a.attnum = any(fk.conkey)
+                            and fk.confrelid = 'public.leave_type'::regclass)
+    `)) as unknown as { table_name: string; column_name: string }[];
+    const live = rows.map((r) => `${r.table_name}.${r.column_name}`).sort();
+    expect(live, 'positive control: the query finds the one table known to have no foreign key').toContain('benefit_period_snapshot.leave_type_id');
+    expect(LEAVE_TYPE_REFERRERS.filter((r) => r.noForeignKey).map((r) => `${r.table}.${r.column}`).sort()).toEqual(live);
+  });
+
   it('includes leave_generation_run_item — the twelfth referrer every written list had missed', () => {
     const declared = LEAVE_TYPE_REFERRERS.map((r) => r.table);
     expect(declared).toContain('leave_generation_run_item');
@@ -119,7 +109,7 @@ describe('the declared referrer set matches the live schema', () => {
 
   it('gives every referrer a disposition and a reason', () => {
     for (const r of LEAVE_TYPE_REFERRERS) {
-      expect(['history', 'config', 'self'], `${r.table}.${r.column}`).toContain(r.disposition);
+      expect(['history', 'config', 'configVersions', 'self'], `${r.table}.${r.column}`).toContain(r.disposition);
       expect(r.note.length, `${r.table} must say WHY it carries its disposition`).toBeGreaterThan(20);
     }
   });
@@ -172,141 +162,81 @@ describe('the declared referrer set matches the live schema', () => {
 
   it('never cascades a table that holds leave people took', () => {
     const cascaded = configReferrers().map((r) => r.table);
-    for (const historyTable of ['leave_request', 'leave_ledger', 'leave_encashment_snapshot']) {
+    for (const historyTable of ['leave_request', 'leave_ledger', 'leave_encashment_snapshot', 'benefit_period_snapshot']) {
       expect(cascaded, `${historyTable} must never be cascaded`).not.toContain(historyTable);
     }
   });
 });
 
-describe('the button predicate and the delete guard span the SAME tables', () => {
-  it('builds the inUse predicate from the history referrers and nothing else', () => {
-    const text = leaveTypeInUseSqlText('leave_type.id');
-    for (const r of historyReferrers()) {
-      expect(text, `${r.table} is history and must be in the predicate`).toContain(`from ${r.table} `);
-    }
-    for (const r of configReferrers()) {
-      // Config no longer blocks a delete — it is cascaded — so it must NOT make the panel show Archive.
-      expect(text, `${r.table} is config and must NOT be in the predicate`).not.toContain(`from ${r.table} `);
-    }
-    expect(text).not.toContain('leave_type.balance_source_type_id');
-  });
-});
-
-describe('deleting a leave type', () => {
-  it('offers Delete, and succeeds, for a type referenced only by an approval rule', async () => {
-    const id = await makeType(`SPLT${randomUUID().slice(0, 4)}`, 'Special Leave (test)');
-    await owner.db.insert(schema.leaveApprovalPolicy).values({
-      tenantId: b.tenantId,
-      companyId: b.companyId,
-      leaveTypeId: id,
-      ruleName: 'Custom Leave Approval',
+describe('app.leave_type_record_kinds answers for exactly the declared history tables', () => {
+  /** One row in ONE history table, written as the owner. Every declared history table needs a line here. */
+  const rowIn: Record<string, (leaveTypeId: string) => Promise<unknown>> = {
+    leave_request: (leaveTypeId) =>
+      owner.db.insert(schema.leaveRequest).values({
+        tenantId: b.tenantId, employmentId, leaveTypeId, startDate: '2026-01-05', endDate: '2026-01-05', days: '1.00', status: 'cancelled',
+      }),
+    leave_ledger: (leaveTypeId) =>
+      owner.db.insert(schema.leaveLedger).values({
+        tenantId: b.tenantId, employmentId, leaveTypeId, entryType: 'adjustment', days: '1.00', effectiveOn: '2026-01-05', reason: 'fictional',
+      }),
+    leave_encashment_snapshot: async (leaveTypeId) => {
+      const [resignation] = await owner.db
+        .insert(schema.resignationRequest)
+        .values({ tenantId: b.tenantId, employmentId, personId, lastWorkingDay: '2026-03-31' })
+        .returning({ id: schema.resignationRequest.id });
+      await owner.db.insert(schema.leaveEncashmentSnapshot).values({
+        tenantId: b.tenantId, employmentId, resignationRequestId: resignation.id, leaveTypeId,
+        balanceDays: '1.00', encashableDays: '1.00', calculatedAsOf: '2026-03-31',
+      });
+    },
+    leave_entitlement_recalc_audit: (leaveTypeId) =>
+      owner.db.insert(schema.leaveEntitlementRecalcAudit).values({
+        tenantId: b.tenantId, employmentId, leaveTypeId, previousEntitlement: '1.00', newEntitlement: '2.00', delta: '1.00',
+        reason: 'fictional', effectiveOn: '2026-01-05',
+      }),
+    leave_generation_run_item: async (leaveTypeId) => {
+      const [run] = await owner.db
+        .insert(schema.leaveGenerationRun)
+        .values({ tenantId: b.tenantId, leaveYear: 2026, targetMode: 'individual' })
+        .returning({ id: schema.leaveGenerationRun.id });
+      await owner.db.insert(schema.leaveGenerationRunItem).values({
+        tenantId: b.tenantId, runId: run.id, employmentId, leaveTypeId, outcome: 'skipped',
+      });
+    },
+    replacement_leave_request: (leaveTypeId) =>
+      owner.db.insert(schema.replacementLeaveRequest).values({
+        tenantId: b.tenantId, employmentId, leaveTypeId, unit: 'day', submittedOn: '2026-01-05',
+      }),
+    benefit_period_snapshot: (leaveTypeId) =>
+      owner.db.insert(schema.benefitPeriodSnapshot).values({
+        tenantId: b.tenantId, employmentId, leaveTypeId, periodStart: '2026-01-01', periodEnd: '2026-02-01', movementId: randomUUID(),
+      }),
+  };
+  const kinds = async (leaveTypeId: string): Promise<string[]> =>
+    withTenant(adminCtx(b), async (tx) => {
+      const [row] = await tx.execute<{ kinds: string[] }>(sql`select app.leave_type_record_kinds(${leaveTypeId}::uuid) as kinds`);
+      return row.kinds;
     });
 
-    // The panel decides from inUse: an approval rule is CONFIG, so Delete is offered.
-    const before = (await listLeaveTypes(adminCtx(b))).find((t) => t.id === id)!;
-    expect(before.inUse, 'an approval rule alone must not force Archive').toBe(false);
-    expect(before.cascadeApprovalRules, 'the confirmation names the rule').toContain('Custom Leave Approval');
-
-    await deleteLeaveType(adminCtx(b), { id });
-
-    expect(await typeExists(id)).toBe(false);
-    const rules = await owner.db
-      .select({ id: schema.leaveApprovalPolicy.id })
-      .from(schema.leaveApprovalPolicy)
-      .where(eq(schema.leaveApprovalPolicy.leaveTypeId, id));
-    expect(rules, 'the approval rule goes with it').toHaveLength(0);
+  it('has a fixture for every history table', () => {
+    expect(Object.keys(rowIn).sort()).toEqual(historyReferrers().map((r) => r.table).sort());
   });
 
-  it('clears the balance source on the OTHER type rather than deleting it', async () => {
-    const source = await makeType(`SRC${randomUUID().slice(0, 4)}`, 'Special Leave (source)');
-    const dependent = await makeType(`DEP${randomUUID().slice(0, 4)}`, 'Caregiver Leave (test)', source);
-
-    const before = (await listLeaveTypes(adminCtx(b))).find((t) => t.id === source)!;
-    expect(
-      before.cascadeBalanceSourceOf,
-      'the confirmation names the dependent type, not a count',
-    ).toContain('Caregiver Leave (test)');
-
-    await deleteLeaveType(adminCtx(b), { id: source });
-
-    expect(await typeExists(source)).toBe(false);
-    expect(await typeExists(dependent), 'the dependent type SURVIVES').toBe(true);
-    const [row] = await owner.db
-      .select({ src: schema.leaveType.balanceSourceTypeId })
-      .from(schema.leaveType)
-      .where(eq(schema.leaveType.id, dependent));
-    expect(row.src, 'its balance source is cleared, not left dangling').toBeNull();
+  it.each(historyReferrers().map((r) => r.table))('%s alone is reported, by its own name', async (table) => {
+    const used = await makeType();
+    const beside = await makeType();
+    expect(await kinds(used)).toEqual([]);
+    await rowIn[table](used);
+    expect(await kinds(used)).toEqual([table]);
+    expect(await kinds(beside), 'another leave type is not affected').toEqual([]);
   });
 
-  it('REFUSES when leave history exists, and says which table holds it', async () => {
-    const id = await makeType(`HIS${randomUUID().slice(0, 4)}`, 'Used Leave (test)');
-    await owner.db.insert(schema.leaveLedger).values({
-      tenantId: b.tenantId,
-      employmentId,
-      leaveTypeId: id,
-      entryType: 'adjustment',
-      days: '1.00',
-      effectiveOn: '2026-01-05',
-      reason: 'test',
+  it('setup is not a record: tables and approval rules are not reported', async () => {
+    const id = await makeType();
+    await owner.db.insert(schema.leaveApprovalPolicy).values({ tenantId: b.tenantId, companyId: b.companyId, leaveTypeId: id, ruleName: 'Fictional rule' });
+    await createEntitlementTemplate(adminCtx(b), {
+      leaveTypeId: id, name: 'Fictional table', serviceBands: [{ fromYears: 0, toYears: null, days: 3 }], validFrom: '2026-01-01',
     });
-
-    const listed = (await listLeaveTypes(adminCtx(b))).find((t) => t.id === id)!;
-    expect(listed.inUse, 'history means the panel offers Archive').toBe(true);
-
-    await expect(deleteLeaveType(adminCtx(b), { id })).rejects.toThrow(LeaveTypeHasHistoryError);
-    // The message must name the table, not say "in use" — the admin needs to know it is real history.
-    await expect(deleteLeaveType(adminCtx(b), { id })).rejects.toThrow(/leave_ledger/);
-    expect(await typeExists(id), 'nothing is removed when the delete refuses').toBe(true);
-  });
-
-  it('REFUSES while approval priority rules name the type, superseded versions included (8990 keeps every version)', async () => {
-    const id = await makeType(`RUL${randomUUID().slice(0, 4)}`, 'Ruled Leave (test)');
-    const [template] = await owner.db
-      .insert(schema.leaveApprovalTemplate)
-      .values({ tenantId: b.tenantId, name: `Fictional rule chain ${randomUUID().slice(0, 6)}`, levels: ['hr_admin'] })
-      .returning({ id: schema.leaveApprovalTemplate.id });
-    // One superseded version only: the current rule was removed, but its history still holds the type.
-    await owner.db.insert(schema.leaveApprovalRule).values({
-      tenantId: b.tenantId, lineageId: randomUUID(), version: 1, leaveTypeId: id, companyIds: [b.companyId],
-      priority: 1, criteria: {}, templateId: template.id, supersededAt: new Date(),
-    });
-
-    const listed = (await listLeaveTypes(adminCtx(b))).find((t) => t.id === id)!;
-    expect(listed.inUse, 'a type with rule history offers Archive, not a Delete that would fail').toBe(true);
-    await expect(deleteLeaveType(adminCtx(b), { id })).rejects.toThrow(LeaveTypeHasHistoryError);
-    await expect(deleteLeaveType(adminCtx(b), { id })).rejects.toThrow(/leave_approval_rule/);
-    expect(await typeExists(id), 'nothing is removed when the delete refuses').toBe(true);
-  });
-
-  it('leaves the type and every reference intact when the cascade cannot complete', async () => {
-    // The whole delete runs in ONE transaction, so a failure part-way must roll the cascade back too.
-    // A type that does not exist makes the final delete a no-op rather than an error, so the failure is
-    // forced the only honest way: a history row added AFTER the impact was read, which the guard catches
-    // before anything is deleted.
-    const id = await makeType(`TX${randomUUID().slice(0, 4)}`, 'Transactional (test)');
-    await owner.db.insert(schema.leaveApprovalPolicy).values({
-      tenantId: b.tenantId,
-      companyId: b.companyId,
-      leaveTypeId: id,
-      ruleName: 'Rule that must survive',
-    });
-    await owner.db.insert(schema.leaveRequest).values({
-      tenantId: b.tenantId,
-      employmentId,
-      leaveTypeId: id,
-      startDate: '2026-01-05',
-      endDate: '2026-01-05',
-      days: '1.00',
-      status: 'pending',
-    });
-
-    await expect(deleteLeaveType(adminCtx(b), { id })).rejects.toThrow(LeaveTypeHasHistoryError);
-
-    expect(await typeExists(id)).toBe(true);
-    const rules = await owner.db
-      .select({ id: schema.leaveApprovalPolicy.id })
-      .from(schema.leaveApprovalPolicy)
-      .where(eq(schema.leaveApprovalPolicy.leaveTypeId, id));
-    expect(rules, 'the config rows are untouched when the delete refuses').toHaveLength(1);
+    expect(await kinds(id)).toEqual([]);
   });
 });

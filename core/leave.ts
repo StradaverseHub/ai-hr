@@ -3960,9 +3960,10 @@ export async function requestLeave(
       || lt.requiresDocument || lt.balanceSourceTypeId !== null)) {
       throw new LeaveReviewedEffectError('unsupported');
     }
-    // a32e894e — an inactive type is offered to nobody. Before anything is judged or written, and above the Emergency
-    // Leave split below, which writes other types' rows and would never ask about this one again.
-    if (lt?.archivedAt != null) throw new LeaveTypeNotOfferedError(lt.name);
+    // a32e894e — an inactive type is offered to nobody, and neither is one deleted while the form was open. Before
+    // anything is judged or written, and above the Emergency Leave split below, which writes other types' rows and would
+    // never ask about this one again.
+    if (!lt || lt.archivedAt != null) throw new LeaveTypeNotOfferedError(lt?.name);
     let overrideAudit: LeaveOverrideAudit | null = null;
     if (p.document && lt) validateLeaveDocument(lt, { mimeType: p.document.mimeType, sizeBytes: p.document.content.byteLength });
     // Match the existing action's first-child attachment ownership, inside this transaction.

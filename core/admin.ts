@@ -31,14 +31,12 @@ import { pgErrorChain, pgSqlState, isDatabaseError } from '../lib/db-error';
 // instead of forwarding the driver's SQL. Pure module (the lib/leave-visual precedent above).
 import type { LabelErrorToken } from '../lib/label-error-token';
 import { visibleLabelIdsCondition, labelCompanyIdsSql, labelUsableByCompany, labelMaintenanceCondition, boundedLabelMaintenanceRows, SYSTEM_LABEL_MAINTENANCE_LIMIT, assertLabelCriteriaCodeTx, setLabelCriteriaBatch, lockLabelCriteriaTx, UnknownLabelError, type LabelCriteriaChange } from './system-labels';
-// 1ae7f3ab + 4fdb69b2 — the ONE declaration of what references a leave type, shared with
-// listLeaveTypes' inUse predicate. Two hand-written lists are what drifted into the reported bug.
-//
-// This REPLACED an import of countTemplatesForLeaveType / countEligibilityRulesForLeaveType from
-// ./entitlement-template, which 6e9a126e added here for deleteLeaveType's guard. Those two counters are
-// still exported and still used by their own tests; deleteLeaveType no longer calls them because the
-// entitlement layer is now declared like every other referrer rather than special-cased in the guard.
-import { configReferrers, historyReferrers } from './leave-type-refs';
+// 1ae7f3ab + 4fdb69b2 — the ONE declaration of what references a leave type: what goes with it. Whether it may go at all
+// is core/leave-type-delete.ts (a32e894e revision 4), which the Delete dialog asks too.
+import { configReferrers } from './leave-type-refs';
+import {
+  evaluateLeaveTypeDeleteTx, leaveTypeReceivesReplacementCreditTx, LeaveTypeDeleteBlockedError, LeaveTypeGoneError, LeaveTypeJustUsedError, LeaveTypeReplacementInUseError,
+} from './leave-type-delete';
 import { cascadedReferrers, companyDeleteBlockSqlText } from './company-refs';
 import { isCompanyDeleteBlock, type CompanyDeleteBlock } from '../lib/company-delete';
 import { isLoginBlocked } from './employment-status';
@@ -132,9 +130,10 @@ import {
   holidayGroup,
   employmentHolidayCalendar,
   holidayGroupHoliday,
-  leaveLedger,
   entitlementTemplate,
   jobGrade,
+  leaveApprovalPolicy,
+  leaveApprovalRule,
   leaveRequest,
   leaveType,
   location,
@@ -154,7 +153,6 @@ import { applyLeavePayrollEffectsTx, lockPayrollForLeavePaidSettingTx } from '..
 // 9fc1a7ab — Review & Activate's blocking checks (the activation guard below) and the duplicate's table copy.
 import { LeavePolicyActivationError, leavePolicyBlockingFindings } from './leave-policy-review';
 import { copyEntitlementTablesTx } from './entitlement-template';
-import { checkEntitlementTableOverlapTx } from './entitlement-selection';
 
 /** The three holiday-calendar KINDS (ADR-0067). 'standard' = official gazette only (no resolver branch);
  *  'extended' = gazette ∪ company ad-hoc; 'custom' = company ad-hoc only (national NOT auto-added). */
@@ -5309,6 +5307,12 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
         }
       }
     }
+    // a32e894e revision 4 — the type Replacement Credit adds to stays active while any company has it switched on: the next
+    // approved credit would otherwise find no type and create a second one (core/toil.ts ensureReplacementLeaveType).
+    if (p.archived && (await leaveTypeReceivesReplacementCreditTx(tx, ctx.tenantId, p.id))) {
+      const [row] = await tx.select({ name: leaveType.name }).from(leaveType).where(eq(leaveType.id, p.id)).limit(1);
+      throw new LeaveTypeReplacementInUseError(row?.name ?? '');
+    }
     await tx.update(leaveType).set({ archivedAt: p.archived ? sql`now()` : null }).where(eq(leaveType.id, p.id)).catch((e) => {
       if (isUniqueViolation(e)) throw new DuplicateError('An active leave type with this code already exists — it cannot be unarchived.');
       throw e;
@@ -5452,172 +5456,117 @@ export async function duplicateLeaveType(
   });
 }
 
-/** 9fc1a7ab — what archiving a leave type would leave behind, read for ONE type when Archive is pressed. */
+/** 9fc1a7ab — what the "Make inactive" question shows for ONE leave type, asked when the switch is pressed. */
 export type LeaveTypeArchiveCheck = {
   leaveTypeId: string;
   name: string;
   archived: boolean;
-  /** Employees an entitlement table of this type reaches today (the overlap report's own count). */
-  employeesCovered: number;
-  /** Table versions of this type that start after today. */
-  futureTableVersions: number;
   /** Applications for this type still waiting for a decision. Capped: more than 1,000 reads as 1,000+. */
   pendingApplications: number;
-  /** Employees whose ledger for this type does not net to zero. Capped like the pending count. */
-  employeesWithBalance: number;
 };
 
 const ARCHIVE_CHECK_CAP = 1000;
 
 /**
- * 9fc1a7ab — the archive pre-check. Archiving keeps every record (it only stops the type being offered and processed),
- * so nothing here refuses: it tells the administrator what is still attached before they confirm. Bounded and asked
- * for one type at a time, only when Archive is pressed: the coverage count is the overlap report the Employee
- * Assignment tab already reads (one set-based statement), and the three counts are capped at 1,000.
+ * 9fc1a7ab — making a leave type inactive keeps every record and every application, so nothing here refuses: it tells
+ * the administrator how many applications still wait, which can be decided afterwards as before. a32e894e revision 4 shows
+ * that one number, so the counts of covered employees, balances and future tables it used to read are gone. Bounded, and
+ * asked for one type at a time.
  */
 export async function leaveTypeArchiveCheck(
   ctx: SessionContext,
-  p: { leaveTypeId: string; asOf: string },
+  p: { leaveTypeId: string },
 ): Promise<LeaveTypeArchiveCheck | null> {
   return withTenant(ctx, async (tx) => {
     const [type] = await tx
-      .select({
-        id: leaveType.id,
-        name: leaveType.name,
-        archivedAt: leaveType.archivedAt,
-        defaultLineage: leaveType.defaultEntitlementTemplateLineageId,
-      })
+      .select({ id: leaveType.id, name: leaveType.name, archivedAt: leaveType.archivedAt })
       .from(leaveType)
       .where(eq(leaveType.id, p.leaveTypeId))
       .limit(1);
     if (!type) return null;
-    const overlap = await checkEntitlementTableOverlapTx(tx, { leaveTypeIds: [type.id], asOf: p.asOf });
-    // The employees each table selects, plus — when the type has a default table — everyone no table selects,
-    // whom the default reaches (the overlap report's own `uncoveredByType`, as the table cards count it).
-    const covered =
-      [...overlap.membersByTable.values()].reduce((a, b) => a + b, 0) +
-      (type.defaultLineage ? (overlap.uncoveredByType.get(type.id) ?? 0) : 0);
-    const [future] = await tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(entitlementTemplate)
-      .where(and(eq(entitlementTemplate.leaveTypeId, type.id), sql`${entitlementTemplate.validFrom} > ${p.asOf}::date`));
     const [pending] = await tx.execute<{ n: number }>(sql`
       select count(*)::int as n from (
         select 1 from ${leaveRequest}
         where ${leaveRequest.leaveTypeId} = ${type.id} and ${leaveRequest.status} = 'pending'
         limit ${ARCHIVE_CHECK_CAP + 1}) x`);
-    const [balances] = await tx.execute<{ n: number }>(sql`
-      select count(*)::int as n from (
-        select ${leaveLedger.employmentId} from ${leaveLedger}
-        where ${leaveLedger.leaveTypeId} = ${type.id}
-        group by ${leaveLedger.employmentId}
-        having sum(${leaveLedger.days}) <> 0
-        limit ${ARCHIVE_CHECK_CAP + 1}) x`);
-    const cap = (n: unknown) => Math.min(Number(n ?? 0), ARCHIVE_CHECK_CAP + 1);
-    return {
-      leaveTypeId: type.id,
-      name: type.name,
-      archived: type.archivedAt != null,
-      employeesCovered: covered,
-      futureTableVersions: Number(future?.n ?? 0),
-      pendingApplications: cap(pending?.n),
-      employeesWithBalance: cap(balances?.n),
-    };
+    return { leaveTypeId: type.id, name: type.name, archived: type.archivedAt != null, pendingApplications: Number(pending?.n ?? 0) };
   });
-}
-
-/** Thrown when a leave type cannot be deleted because real leave history hangs off it. Names the tables
- *  that hold it, so the admin is told WHICH kind of history rather than "in use". */
-export class LeaveTypeHasHistoryError extends Error {
-  constructor(public readonly holders: { table: string; rows: number }[]) {
-    const what = holders.map((h) => `${h.table} (${h.rows})`).join(', ');
-    super(
-      `This leave type cannot be deleted because leave has been recorded under it: ${what}. Archive it instead — archiving hides it from new applications and keeps the records intact.`,
-    );
-    this.name = 'LeaveTypeHasHistoryError';
-  }
 }
 
 /**
- * Delete a leave type, taking its CONFIGURATION with it (items 1ae7f3ab + 4fdb69b2, one change).
+ * Delete a leave type nobody uses and nothing was ever recorded under, with its settings (items 1ae7f3ab + 4fdb69b2;
+ * a32e894e revision 4).
  *
- * ## What changed, and why the old guard was not merely incomplete
+ * WHETHER it may go is `evaluateLeaveTypeDeleteTx` (core/leave-type-delete.ts), the same rule the Delete dialog showed,
+ * asked again here under the configuration lock. A refusal changes nothing and says why.
  *
- * The old body counted five tables and refused if any held a row, while `listLeaveTypes` decided which
- * BUTTON to show from a different list of three, and the database carries TWELVE foreign keys. So Delete
- * was offered on types Postgres would refuse — Special Leave being the reported case, blocked by two
- * approval rules and by Caregiver Leave drawing its balance from it, neither of which either list counted.
+ * WHAT goes with it is `configReferrers()` (core/leave-type-refs.ts): its entitlement tables and their selections, its
+ * approval rules in every version, its place in a shared balance. One transaction, so a partial delete is impossible, and
+ * the deletion record keeps what the screens can no longer show.
  *
- * Both lists are gone. `core/leave-type-refs.ts` is now the only declaration, and this function and the
- * `inUse` predicate are both generated from it, so the button and the guard cannot span different tables.
- *
- * ## The cascade, and the line it does not cross
- *
- * The reporter asked for the configuration to be cleared automatically rather than by hand. So `config`
- * referrers are deleted here, in ONE transaction with the type itself — a partial cascade is impossible;
- * if any statement fails the type and every reference survive untouched.
- *
- * `history` referrers are NOT cascaded and never will be. "Remove all backend dependencies" meant
- * configuration; nobody asked to erase leave people actually took. When history exists this REFUSES and
- * says which table holds it, and the panel offers Archive instead.
- *
- * The self-reference is nulled on the OTHER type, not cascaded — deleting Caregiver Leave because it
- * pointed at Special Leave would be catastrophic.
- *
- * ## The limb that was on death row is now safe by construction
- *
- * The previous comment here warned that `leave_policy` is one of the counted tables and that 6e9a126e's
- * release three DROPS it, so the limb had to be replaced before the table went. That hazard is now
- * structural rather than remembered: the drift test fails the moment the declared set stops matching the
- * live foreign keys, in either direction, so removing the table forces the declaration to be updated.
+ * AT THE SAME MOMENT AS AN APPLICATION: an application holds the shared side of the configuration lock, so a delete that
+ * meets one is refused as busy, and an application that meets a delete waits and then finds the type gone. Writers that do
+ * not join that lock (an import, a sweep) are stopped by the foreign keys: their row and this delete cannot both commit,
+ * and the refusal reads as "just been used", never as a database error.
  */
 export async function deleteLeaveType(ctx: SessionContext, p: { id: string }) {
   assertAdminDelete(ctx);
-  return withTenant(ctx, async (tx) => {
-    // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
-    // Participating leave commands hold the shared side; busy configuration requires fresh review.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
-    // 1. REFUSE on history. Counted from the shared declaration, so this can never count a different set
-    //    of tables from the predicate that decided to show the button.
-    //    The table and column come from the declaration and go through sql.identifier (quoted, never
-    //    interpolated); the id is BOUND as a parameter. Building this string by hand would put a value
-    //    from a form into raw SQL.
-    const holders: { table: string; rows: number }[] = [];
-    for (const ref of historyReferrers()) {
-      const rows = (await tx.execute(
-        sql`select count(*)::int as n from ${sql.identifier(ref.table)} where ${sql.identifier(ref.column)} = ${p.id}::uuid`,
-      )) as unknown as { n: number }[];
-      const n = Number(rows[0]?.n ?? 0);
-      if (n > 0) holders.push({ table: ref.table, rows: n });
-    }
-    if (holders.length > 0) throw new LeaveTypeHasHistoryError(holders);
+  try {
+    return await withTenant(ctx, async (tx) => {
+      // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
+      // Participating leave commands hold the shared side; busy configuration requires fresh review.
+      await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+      const asked = await evaluateLeaveTypeDeleteTx(tx, { tenantId: ctx.tenantId, leaveTypeId: p.id, asOf: todayInKualaLumpur() });
+      if (!asked) throw new LeaveTypeGoneError();
+      if (asked.verdict.blockers.length > 0) throw new LeaveTypeDeleteBlockedError(asked.verdict, asked.detail);
 
-    // 2. Clear the SELF-reference on other types. Their balance source becomes null; they are not touched
-    //    otherwise and are certainly not deleted.
-    await tx
-      .update(leaveType)
-      .set({ balanceSourceTypeId: null })
-      .where(eq(leaveType.balanceSourceTypeId, p.id));
+      // What is about to go, for the deletion record: read before anything is removed.
+      const [type] = await tx.select({ code: leaveType.code, name: leaveType.name }).from(leaveType).where(eq(leaveType.id, p.id));
+      const tables = await tx
+        .select({
+          lineageId: entitlementTemplate.lineageId, name: entitlementTemplate.name,
+          validFrom: entitlementTemplate.validFrom, validTo: entitlementTemplate.validTo,
+        })
+        .from(entitlementTemplate)
+        .where(eq(entitlementTemplate.leaveTypeId, p.id))
+        .orderBy(entitlementTemplate.lineageId, entitlementTemplate.validFrom);
+      const approvalRules = await tx.select().from(leaveApprovalPolicy).where(eq(leaveApprovalPolicy.leaveTypeId, p.id));
+      const approvalRuleVersions = await tx
+        .select()
+        .from(leaveApprovalRule)
+        .where(eq(leaveApprovalRule.leaveTypeId, p.id))
+        .orderBy(leaveApprovalRule.lineageId, leaveApprovalRule.version);
 
-    // 3. Cascade CONFIG, in declaration order so children precede parents. entitlement_eligibility_rule
-    //    reaches the type through its template's lineage rather than a foreign key, which is why the
-    //    declaration carries the join instead of a plain column match.
-    for (const ref of configReferrers()) {
-      if (ref.viaTemplateLineage) {
+      // Delete CONFIG, in declaration order so children precede parents. entitlement_eligibility_rule reaches the type
+      // through its template's lineage rather than a foreign key, which is why the declaration carries the join instead of
+      // a plain column match. Tables and columns come from the declaration and go through sql.identifier; the id is bound.
+      for (const ref of configReferrers()) {
+        if (ref.viaTemplateLineage) {
+          await tx.execute(
+            sql`delete from ${sql.identifier(ref.table)} where ${sql.identifier(ref.column)} in (
+                  select lineage_id from entitlement_template where leave_type_id = ${p.id}::uuid)`,
+          );
+          continue;
+        }
         await tx.execute(
-          sql`delete from ${sql.identifier(ref.table)} where ${sql.identifier(ref.column)} in (
-                select lineage_id from entitlement_template where leave_type_id = ${p.id}::uuid)`,
+          sql`delete from ${sql.identifier(ref.table)} where ${sql.identifier(ref.column)} = ${p.id}::uuid`,
         );
-        continue;
       }
-      await tx.execute(
-        sql`delete from ${sql.identifier(ref.table)} where ${sql.identifier(ref.column)} = ${p.id}::uuid`,
-      );
-    }
 
-    await tx.delete(leaveType).where(eq(leaveType.id, p.id));
-    await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'leave-type', aggregateId: p.id, eventType: 'leave-type.deleted', actor: actorOf(ctx), payload: {} });
-  });
+      await tx.delete(leaveType).where(eq(leaveType.id, p.id));
+      await appendEvent(tx, {
+        tenantId: ctx.tenantId,
+        aggregateType: 'leave-type',
+        aggregateId: p.id,
+        eventType: 'leave-type.deleted',
+        actor: actorOf(ctx),
+        payload: { code: type.code, name: type.name, tables, approvalRules, approvalRuleVersions },
+      });
+    });
+  } catch (e) {
+    if (pgSqlState(e) === '23503') throw new LeaveTypeJustUsedError();
+    throw e;
+  }
 }
 
 // Enhance Company General Tab (bc5d4891): normalize a nullable free-text field — undefined = untouched

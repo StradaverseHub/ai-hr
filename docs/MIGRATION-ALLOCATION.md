@@ -1,3 +1,18 @@
+# Leave Configuration: the delete rule of a leave type, 23 December 2026
+
+Reserve `10540_leave_type_delete_rule`, journal index `13940`, timestamp `1795495010540`, SQL SHA-256
+`f13069e3e1e68b7374b18f417f6e14018cf050ec678b9dd4b2cabfd36a208ebc`. The number was confirmed by the release coordinator on 23 December 2026
+(first given as 10530, which belongs to board 0fad018e). Built on main `c57dac12c1`, whose journal ends at
+`10430_leave_stand_in_final_decision` (index `13830`); 10440 to 10530 are reserved by other builds and leave a gap in this
+branch's journal. Every lower five-digit migration that ships must reach an installation before this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Adds two administrator-only functions (`app.leave_type_record_kinds(uuid)`, `app.leave_type_reaches_unseen(uuid,date)`), a
+restrictive DELETE rule on `leave_type`, and on `leave_approval_rule` a DELETE rule, its grant and a deferred guard trigger that
+refuses the commit while the leave type still exists. No table, column, index or data. Rollback is in the file's header.
+Source reservation only; it carries no deployment authority.
+
 # Leave: a stand-in gives the final decision and decides leave cancellations, 22 December 2026
 
 Reserve `10430_leave_stand_in_final_decision`, journal index `13830`, timestamp `1795495010430`, SQL SHA-256

@@ -29,24 +29,31 @@
  * source mappings, entitlement mappings, and any other backend dependencies". They were asking about
  * CONFIGURATION. Nobody asked to erase leave people actually took, so:
  *
- * - `history` — REFUSES the delete. These rows are evidence: leave that was applied for, balance that
- *   moved, encashment that was paid, an audit trail, a generation run's output. Archive exists for types
- *   in this state and the panel offers it.
+ * - `history` — REFUSES the delete, in whatever company the row is (a32e894e revision 4). These rows are evidence:
+ *   leave that was applied for, balance that moved, encashment that was paid, an audit trail, a generation run's
+ *   output. A type in this state is made inactive instead. The database answers for every company at once:
+ *   `app.leave_type_record_kinds` (migration 10540) reads exactly these tables, and the drift test proves it one
+ *   table at a time.
  * - `config`  — deleted WITH the type, inside one transaction. Policies, approval rules, entitlement
  *   tables, scheme mappings, shared-group membership: all of it is setup that only means anything while
  *   the type exists.
+ * - `configVersions` — deleted with the type too, every version, but only by an administrator of every company the
+ *   versions name (`leave_approval_rule`). Row security and a deferred guard hold it to that (migration 10540): a
+ *   version can never be removed while its leave type stays.
  * - `self`    — `leave_type.balance_source_type_id`, the self-reference and the easiest of the twelve to
- *   miss. It is NULLED on the OTHER type, never cascaded. Deleting Caregiver Leave because it happened to
- *   draw its balance from Special Leave would be catastrophic and is obviously not what was asked.
+ *   miss. It REFUSES the delete (a32e894e revision 4): Caregiver Leave would lose the balance it is counted
+ *   against, so the administrator changes that first. It used to be set to null in silence.
  *
  * `entitlement_eligibility_rule` is in the list WITHOUT a foreign key to `leave_type`: it reaches the type
  * through `template_lineage_id`, so the FK enumeration cannot see it, and deleting a template while its
  * rules survive would strand them. It is marked `viaTemplateLineage` and must be deleted FIRST, before the
  * templates it points at. The drift test knows to expect it as a declared extra rather than an FK.
+ * `benefit_period_snapshot` names the type with no foreign key at all (`noForeignKey`), so nothing in the
+ * database would stop a delete that orphans it: only the rule in core/leave-type-delete.ts does.
  */
 
 /** What deleting the leave type should do about rows in a referring table. */
-export type LeaveTypeRefDisposition = 'history' | 'config' | 'self';
+export type LeaveTypeRefDisposition = 'history' | 'config' | 'configVersions' | 'self';
 
 export type LeaveTypeRef = {
   /** Physical table name — matched against `information_schema` by the drift test. */
@@ -59,6 +66,8 @@ export type LeaveTypeRef = {
    * instead. The drift test excludes these from the FK comparison; the cascade still has to handle them.
    */
   viaTemplateLineage?: true;
+  /** True when the column names the leave type and no foreign key says so. */
+  noForeignKey?: true;
   /** Why it carries the disposition it does — read by whoever adds the thirteenth. */
   note: string;
 };
@@ -102,16 +111,17 @@ export const LEAVE_TYPE_REFERRERS: readonly LeaveTypeRef[] = [
     note: 'What a leave-generation run produced. THE TWELFTH TABLE — it arrived with 6e9a126e release two and every hand-written list missed it.',
   },
   {
-    table: 'leave_approval_rule',
-    column: 'leave_type_id',
-    disposition: 'history',
-    note: 'A leave type approval priority rule (d2736b4c part 2, migration 8990). Rules are never deleted: a change supersedes the old version and every version is kept as the record of how approvals were routed, so the application has no DELETE grant on it. Cascading it would fail, so a type that has ever had a rule shows Archive.',
-  },
-  {
     table: 'replacement_leave_request',
     column: 'leave_type_id',
     disposition: 'history',
     note: 'An employee-submitted replacement-leave claim. A request, not a setting.',
+  },
+  {
+    table: 'benefit_period_snapshot',
+    column: 'leave_type_id',
+    disposition: 'history',
+    noForeignKey: true,
+    note: 'Which table the type gave an employee in a Job Grade period that has ended (7ee0135e, migration 10330). Written once and shown on the Profile as Benefit Effective.',
   },
 
   // ── config: deleted with the type, in this order ────────────────────────────────────────────────────
@@ -147,12 +157,20 @@ export const LEAVE_TYPE_REFERRERS: readonly LeaveTypeRef[] = [
     note: 'Membership of a shared-balance group. Removing the type removes its membership, not the group.',
   },
 
-  // ── self: nulled on the OTHER type, never cascaded ──────────────────────────────────────────────────
+  // ── configVersions: every version goes with the type, for an administrator of all their companies ───
+  {
+    table: 'leave_approval_rule',
+    column: 'leave_type_id',
+    disposition: 'configVersions',
+    note: 'A leave type approval priority rule (d2736b4c part 2, migration 8990): a change supersedes the old version and every version is kept while the type exists. How approvals of leave nobody ever applied for were routed is setup, so the versions go with the type and are written whole into its deletion record.',
+  },
+
+  // ── self: another type refers to this one, so the delete is refused ─────────────────────────────────
   {
     table: 'leave_type',
     column: 'balance_source_type_id',
     disposition: 'self',
-    note: 'Another type draws its balance FROM this one (Caregiver Leave points at Special Leave on production). NULL it there; deleting that type instead would be catastrophic.',
+    note: 'Another type draws its balance FROM this one (Caregiver Leave from Special Leave). The delete is refused until that is changed on the other type; deleting that type instead would be catastrophic.',
   },
 ];
 
@@ -160,9 +178,9 @@ export const LEAVE_TYPE_REFERRERS: readonly LeaveTypeRef[] = [
 export const historyReferrers = (): LeaveTypeRef[] =>
   LEAVE_TYPE_REFERRERS.filter((r) => r.disposition === 'history');
 
-/** The referrers cascaded with the type, in declaration order (children before parents). */
+/** The referrers deleted with the type, in declaration order (children before parents). */
 export const configReferrers = (): LeaveTypeRef[] =>
-  LEAVE_TYPE_REFERRERS.filter((r) => r.disposition === 'config');
+  LEAVE_TYPE_REFERRERS.filter((r) => r.disposition === 'config' || r.disposition === 'configVersions');
 
 /**
  * The `inUse` predicate, as raw SQL, for a leave type identified by `idExpr`.

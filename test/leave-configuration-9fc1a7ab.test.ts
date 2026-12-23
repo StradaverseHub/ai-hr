@@ -186,16 +186,15 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   expect(await redirectOf(()=>renderPolicy({}))).toBe('/');
  },300_000);
 
- it('the archive pre-check counts what is still attached, against independent reads',async()=>{
-  const check=(await leaveTypeArchiveCheck(personaCtx('group'),{leaveTypeId:typeId,asOf:today}))!;
-  const activeInSingle=(await owner.db.select({id:schema.employment.id}).from(schema.employment)
-   .where(and(eq(schema.employment.tenantId,b.tenantId),eq(schema.employment.companyId,fixture.singleCompanyId))))
-   .filter(r=>fixture.activeEmploymentIds.includes(r.id)).length;
-  expect(activeInSingle).toBeGreaterThan(0);
-  expect(check.employeesCovered).toBe(activeInSingle);
-  expect(check.employeesWithBalance).toBe(1);
-  expect(check.pendingApplications).toBe(0);
-  expect(check.futureTableVersions).toBe(0);
+ // a32e894e revision 4: the question shows the waiting applications only, so that is all it reads.
+ it('the Make inactive question counts the applications still waiting, against an independent read',async()=>{
+  const ask=()=>leaveTypeArchiveCheck(personaCtx('group'),{leaveTypeId:typeId});
+  const waiting=(await owner.db.select({id:schema.leaveRequest.id}).from(schema.leaveRequest).where(and(eq(schema.leaveRequest.leaveTypeId,typeId),eq(schema.leaveRequest.status,'pending')))).length;
+  const [name]=await owner.db.select({name:schema.leaveType.name}).from(schema.leaveType).where(eq(schema.leaveType.id,typeId));
+  expect(await ask()).toEqual({leaveTypeId:typeId,name:name.name,archived:false,pendingApplications:waiting});
+  const [request]=await owner.db.insert(schema.leaveRequest).values({tenantId:b.tenantId,employmentId:inSingle,leaveTypeId:typeId,startDate:today,endDate:today,days:'1.00',status:'pending'}).returning({id:schema.leaveRequest.id});
+  expect((await ask())!.pendingApplications).toBe(waiting+1);
+  await owner.db.delete(schema.leaveRequest).where(eq(schema.leaveRequest.id,request.id));
  },300_000);
 
  it('Review & Activate refuses activation while a blocking check is open, and allows it once fixed',async()=>{
