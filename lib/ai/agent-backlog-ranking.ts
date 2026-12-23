@@ -24,6 +24,8 @@ export const BACKLOG_PROCESS_LINKS: Readonly<Record<string, readonly ProcessId[]
   'app/leave/actions.ts#leaveApplySummaryAction': ['leave'],
   'app/leave/actions.ts#previewLeaveDeductionAction': ['leave'],
   'app/leave/actions.ts#requestLeaveCancellationAction': ['leave'],
+  'app/leave/resubmit-actions.ts#leaveResubmissionFormAction': ['leave'],
+  'app/leave/resubmit-actions.ts#resubmitLeaveAction': ['leave'],
   'app/me/actions.ts#myCancelAttendanceRequest': ['attendance_correction'],
   'app/me/actions.ts#myPreviewLeaveDeduction': ['leave'],
   'app/me/actions.ts#myRequestLeaveCancellation': ['leave'],

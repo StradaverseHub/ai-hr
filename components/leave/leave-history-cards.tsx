@@ -17,8 +17,10 @@
  * Substrate: read-only presentation → NO DomainEvent. // substrate: read-only, no event
  */
 import { type ReactNode, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { Button } from '@/components/ui/button';
 import { Drawer } from '@/components/ui/drawer';
 import { formatDmy } from '@/lib/date-display';
 import { leaveVisual, type LeaveVisualInput } from '@/lib/leave-visual';
@@ -52,6 +54,9 @@ export type LeaveProgressStep = {
   detail: string | null;
   state: 'done' | 'current' | 'upcoming' | 'rejected';
 };
+
+/** Another of the same person's applications, and the address that opens it here. */
+export type LeaveApplicationLink = { applicationId: string; href: string };
 
 export type LeaveHistoryEntry = {
   id: string;
@@ -123,6 +128,14 @@ export type LeaveHistoryEntry = {
   documentLabel: string | null;
   /** RSC-rendered Edit / Cancel / Cancel-dates dialogs — detail panel ONLY, never on the row. */
   actions: ReactNode | null;
+  /** c507f512 — the Edit & Resubmit button of a rejected or cancelled application that may be sent again. */
+  resubmit?: ReactNode | null;
+  /** c507f512 — the application this one was resubmitted as, in the button's place, with its status today. */
+  resubmittedAs?: LeaveApplicationLink & { statusLabel: string } | null;
+  /** c507f512 — pre-translated: why there is no such button here, and what to use instead. */
+  resubmitNote?: string | null;
+  /** c507f512 — the application this one is a resubmission of. */
+  resubmissionOf?: LeaveApplicationLink | null;
   /** RSC-rendered per-date outcome breakdown (LeaveDateOutcome) — detail panel ONLY. */
   dateOutcome: ReactNode | null;
 };
@@ -138,6 +151,7 @@ export function LeaveHistoryCards({
   locale: string;
 }) {
   const t = useTranslations('leave');
+  const tDrawer = useTranslations('components.drawer');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -174,6 +188,11 @@ export function LeaveHistoryCards({
       <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
       <dd className="mt-1 text-sm text-foreground">{value}</dd>
     </div>
+  );
+
+  /** Opens another of the person's applications in this panel. */
+  const applicationLink = (to: LeaveApplicationLink, text: ReactNode = to.applicationId) => (
+    <Link href={to.href} scroll={false} className="font-mono font-semibold text-primary underline-offset-2 hover:underline">{text}</Link>
   );
 
   /** A header cell that doubles as the narrow layout's label of the value beside it. */
@@ -289,11 +308,18 @@ export function LeaveHistoryCards({
           description={selected.leaveType}
           // Actions live HERE, not on the row: Edit + Cancel Leave (pending) or Cancel dates (approved give-back).
           // Each is its own portal-based dialog posting its own form.
-          footer={selected.actions ? <div className="flex flex-wrap gap-2">{selected.actions}</div> : undefined}
+          // c507f512: or Edit & Resubmit (rejected and cancelled), beside a Close of its own.
+          footer={selected.actions ? <div className="flex flex-wrap gap-2">{selected.actions}</div> : selected.resubmit ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => onOpenChange(false)}>{tDrawer('close')}</Button>
+              {selected.resubmit}
+            </div>
+          ) : undefined}
         >
           <div className="space-y-4">
             <dl className="space-y-4">
               {field(t('applications.applicationId'), <span className="break-all font-mono">{selected.applicationId}</span>)}
+              {selected.resubmissionOf && field(t('resubmit.resubmissionOf'), applicationLink(selected.resubmissionOf))}
               {field(
                 t('details.leaveType'),
                 <>
@@ -435,6 +461,18 @@ export function LeaveHistoryCards({
 
             {/* Per-date outcome breakdown for a partially-approved record (R17 600be8ac ask #6). */}
             {selected.dateOutcome}
+
+            {/* c507f512 — an application is resubmitted once: from then on this stands where the button was. */}
+            {selected.resubmittedAs && (
+              <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-foreground dark:border-amber-700 dark:bg-amber-950/40" data-testid="resubmitted-as">
+                {t.rich('resubmit.resubmittedAs', {
+                  reference: selected.resubmittedAs.applicationId,
+                  status: selected.resubmittedAs.statusLabel,
+                  link: (chunks) => applicationLink(selected.resubmittedAs!, chunks),
+                })}
+              </p>
+            )}
+            {selected.resubmitNote && <p className="text-xs text-muted-foreground" data-testid="resubmit-note">{selected.resubmitNote}</p>}
           </div>
         </Drawer>
       )}

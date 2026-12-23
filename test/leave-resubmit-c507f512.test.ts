@@ -191,7 +191,7 @@ describe('every current rule is checked again, and a refusal leaves nothing', ()
     ['too little notice', () => setType({ minAdvanceDays: 90 }), () => ({}), LeaveAdvanceNoticeRequiredError],
     ['too long ago', () => setType({ backdatingLimitDays: 3 }), () => ({ startDate: addDays(APPLY_ON, -10), endDate: addDays(APPLY_ON, -10) }), LeaveBackdatingNotAllowedError],
     ['a duration the type no longer allows', () => setType({ durations: ['full_day'] }), () => ({ durationType: 'half_day_am', endDate: WEEK(1).startDate }), LeaveDurationNotAllowedError],
-    ['more days than one application may have', () => setType({ maxConsecutiveDays: '2' }), () => ({}), LeaveTypeApplicationTooLongError],
+    ['more days than one application may have', () => setType({ maxConsecutiveDays: '2', maxConsecutiveUnit: 'calendar_days' }), () => ({}), LeaveTypeApplicationTooLongError],
     ['fewer days than one application must have', () => setType({ minDaysPerApplication: '5' }), () => ({}), LeaveMinDaysPerApplicationError],
     ['a kept file larger than allowed today', () => setType({ maxDocBytes: 10 }), () => ({}), LeaveDocumentSizeError],
     ['a kept file of a kind no longer allowed', () => setType({ allowedMimeTypes: ['image/png'] }), () => ({}), LeaveDocumentTypeError],
@@ -324,7 +324,9 @@ describe('what is not resubmitted', () => {
     await leaveDays('-19.00');
     const made = await requestLeave(f.nurul.ctx, { employmentId: f.nurul.employmentId, leaveTypeId: emergency, ...WEEK(0), today: APPLY_ON, unpaidConsent: true });
     expect(made.children.length, 'the days were split').toBeGreaterThan(1);
-    for (const child of made.children) await cancelOwnLeave(f.nurul.ctx, { leaveRequestId: child.id });
+    // Only HR takes such a part back; the employee cannot withdraw one.
+    for (const child of made.children) await adminCancelLeave(f.hr, { leaveRequestId: child.id });
+    expect(await facts(made.children[0]!.id)).toMatchObject({ status: 'cancelled', emergencyPart: true });
     for (const child of made.children) await refused(() => resubmit(child.id, { attachment: 'none' }), 'apply_for_leave');
   });
 

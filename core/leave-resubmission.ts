@@ -18,7 +18,7 @@
  * lets a manager read a report's applications. Anything else (another person's, another tenant's, a malformed id)
  * answers `not_available`, the same as an id that does not exist.
  */
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { employment, leaveRequest, leaveRequestAttachment, leaveType } from '../db/schema';
 import { uuidArrayParam } from '../db/sql-arrays';
@@ -27,6 +27,7 @@ import { lockAccessConfigurationTx } from './access-configuration-lock';
 import { actorDisplayNameSql } from './actor-display-names';
 import { isEmploymentEnded } from './employment-status';
 import {
+  EMERGENCY_LEAVE_CODE,
   LeaveResubmissionRefusedError,
   leaveStartDateRefusalTx,
   leaveTypeIs,
@@ -235,6 +236,9 @@ export type LeaveResubmissionForm = {
     splits: boolean;
     eventQuota: { daysPerEvent: number; maxEvents: number | null; maxTotalDays: number | null } | null;
   })[];
+  /** Emergency Leave is split into paid and unpaid parts here, so a rule that would turn this application into it cannot
+   *  be agreed to on this form (requestLeave refuses it as `type_is_split`). */
+  emergencySplits: boolean;
   /** The attachment to keep; `refused` is today's file rule for the earlier leave type saying no. */
   attachment: { fileName: string; refused: Error | null } | null;
   /** Why the earlier dates would be refused today for when they start; null when they would not. */
@@ -267,7 +271,7 @@ export function leaveResubmissionForm(ctx: SessionContext, originalId: string, p
         eventMaxEvents: leaveType.eventMaxEvents, eventMaxTotalDays: leaveType.eventMaxTotalDays,
       })
       .from(leaveType)
-      .where(inArray(leaveType.id, [...new Set([row.leaveTypeId, ...offered.map((t) => t.id)])]))).map((t) => [t.id, t] as const));
+      .where(or(inArray(leaveType.id, [...new Set([row.leaveTypeId, ...offered.map((t) => t.id)])]), eq(leaveType.role, 'emergency'), eq(leaveType.code, EMERGENCY_LEAVE_CODE)))).map((t) => [t.id, t] as const));
     const splits = (id: string) => {
       const t = catalogue.get(id);
       return leaveTypeIs(t, 'emergency') && t?.balanceSourceTypeId == null;
@@ -298,6 +302,7 @@ export function leaveResubmissionForm(ctx: SessionContext, originalId: string, p
       original: { ...row, durationType: row.durationType ?? 'full_day', leaveTypeName: earlier ? pickName(earlier.name, earlier.i18n, p.locale) : '' },
       typeState,
       types,
+      emergencySplits: [...catalogue.values()].some((t) => t.archivedAt == null && splits(t.id)),
       attachment: file ? { fileName: file.fileName, refused } : null,
       dateRefusal: typeState === 'offered'
         ? await leaveStartDateRefusalTx(tx, ctx, { employmentId: facts.employmentId, leaveTypeId: row.leaveTypeId, startDate: row.startDate, today })
