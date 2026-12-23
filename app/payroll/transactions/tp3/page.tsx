@@ -13,16 +13,12 @@ import {
   tp3ExemptionOverLimits,
   getTp3Identity,
   listTp3YearsForPerson,
-  tp3LineNumber,
-  TP3_MAX_EMPLOYERS,
-  TP3_SECTION_C,
-  TP3_SECTION_D,
+  tp3CatalogueFor,
   TP3_TEXT_LIMITS,
   type Tp3AccumulatorSeed,
   type Tp3Identity,
   type Tp3Record,
 } from '@/packs/payroll/service';
-import { amountField, employerNameField, employerTinField, subField, TP3_FORM_MARKER } from '@/lib/tp3-form-input';
 import {
   Button,
   Card,
@@ -145,7 +141,8 @@ export default async function Tp3Page({
     : [null, null, []];
 
   const yearOptions = Array.from(new Set([currentYear, selectedYear, ...recordedYears])).sort((a, b) => b - a);
-  const derived: Tp3AccumulatorSeed | null = deriveAccumulatorSeed(record?.payload);
+  const derived: Tp3AccumulatorSeed | null = deriveAccumulatorSeed(record?.payload, selectedYear);
+  const catalogue = tp3CatalogueFor(selectedYear);
   const money = (n: number | null) =>
     n == null ? '—' : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -156,12 +153,15 @@ export default async function Tp3Page({
         back={{ href: '/payroll/transactions', label: t('tp3.backToTransactions') }}
         title={t('tp3.title')}
         description={t('tp3.intro')}
-        // 5084d02e — the Excel import. The template is generated from the same catalogue the form below renders,
+        // 5084d02e — the Excel import. The template is generated from the same catalogue the form below renders, so it is
+        // the selected year's own form (07fa93d7),
         // and its Employees sheet is the scoped list this page already read for the employee panel (no new read).
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Tp3ImportButtons
-              catalogue={{ sectionC: TP3_SECTION_C, sectionD: TP3_SECTION_D, maxEmployers: TP3_MAX_EMPLOYERS, textLimits: TP3_TEXT_LIMITS }}
+              key={catalogue.form}
+              catalogue={{ form: catalogue.form, labels: catalogue.labels, sectionC: catalogue.sectionC, sectionD: catalogue.sectionD, maxEmployers: catalogue.maxEmployers, textLimits: TP3_TEXT_LIMITS }}
+              year={selectedYear}
               employees={employees.flatMap((e) => (e.employeeCode ? [[e.employeeCode, e.name ?? '', e.company ?? ''] as const] : []))}
             />
           </div>
@@ -269,7 +269,7 @@ export default async function Tp3Page({
             </Card>
 
             <form action={saveTp3Action} className="space-y-6">
-              <input type="hidden" name="tp3Form" value={TP3_FORM_MARKER} />
+              <input type="hidden" name="tp3Form" value={catalogue.form} />
               <input type="hidden" name="employmentId" value={selectedEmp.employmentId} />
               <input type="hidden" name="assessmentYear" value={selectedYear} />
 

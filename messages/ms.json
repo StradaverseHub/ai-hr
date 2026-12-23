@@ -2341,7 +2341,7 @@
       "recalcColGrade": "Gred pekerjaan",
       "recalcGradeUnchanged": "Tiada perubahan",
       "tp3OpenForm": "Buka Borang TP3 penuh",
-      "tp3FormNote": "Empat angka ini ialah apa yang dibaca oleh PCB bulanan, dan ia kekal begitu. Borang TP3 penuh — majikan terdahulu, kotak kasar / dikecualikan / KWSP yang diminta secara berasingan oleh borang itu, dan tujuh belas kategori pelepasannya — disimpan pada skrinnya sendiri, di mana borang itu juga boleh dicetak.",
+      "tp3FormNote": "Empat angka ini ialah apa yang dibaca oleh PCB bulanan, dan ia kekal begitu. Borang TP3 penuh — majikan terdahulu, kotak kasar / dikecualikan / KWSP yang diminta secara berasingan oleh borang itu, dan kategori pelepasannya — disimpan pada skrinnya sendiri, di mana borang itu juga boleh dicetak.",
       "childReliefModeAutoTableHint": "Auto (daripada jadual) menilai setiap anak mengikut kategori pelepasan rasminya dan bukan jumlah tetap setiap anak — anak dalam pengajian diploma atau ijazah sepenuh masa bernilai jauh lebih tinggi daripada anak bawah 18 tahun. Memilihnya akan memaparkan grid kategori di bawah; selagi grid itu tidak dikunci masuk ia tidak menuntut apa-apa, jadi isikannya sebelum menyimpan. Skrin Semakan pelepasan anak menunjukkan nilai perubahan itu dalam ringgit bagi semua orang sekali gus.",
       "photoView": "View photo",
       "photoViewClose": "Close",
@@ -7311,7 +7311,7 @@
       "desc_socso_eis": "Satu penyata bulanan gabungan — PERKESO dan SIP dihantar bersama melalui PERKESO ASSIST.",
       "link_tp1": "Borang TP1",
       "link_tp1_hint": "Akuan pelepasan cukai pekerja itu sendiri, satu bagi setiap bulan potongan. Pilih seorang pekerja dan bulan untuk membuka, membetulkan atau mencetak akuannya.",
-      "desc_tp1": "Borang TP1 (1/2026) LHDN, dilukis daripada akuan yang sudah ada dalam rekod — Bahagian A hingga F, butiran C1 hingga C17 dan rebat D1, mengikut penomboran, perkataan dan susunan lajur borang itu sendiri, di atas kertas kami. Satu borang bagi setiap pekerja bagi setiap bulan potongan; tiada apa-apa di atasnya dikira semula di sini.",
+      "desc_tp1": "Borang TP1 LHDN bagi tahun cukai tuntutan itu sendiri (1/2026 atau 1/2027), dilukis daripada akuan yang sudah ada dalam rekod — Bahagian A hingga F, butiran C1 hingga C17 bagi 2026 atau C1 hingga C16 bagi 2027, dan rebat D1, mengikut penomboran, perkataan dan susunan lajur borang itu sendiri, di atas kertas kami. Satu borang bagi setiap pekerja bagi setiap bulan potongan; tiada apa-apa di atasnya dikira semula di sini.",
       "desc_hrd_levy": "Levi HRD Corp setiap pekerja bagi bulan berkenaan, diambil daripada larian payroll dan tidak pernah dikira semula. Levi ini ditanggung majikan sepenuhnya — tiada apa-apa dipotong daripada gaji sesiapa — dan pekerja yang tidak dilindungi levi menunjukkan sifar dan bukannya ditinggalkan daripada senarai.",
       "planned_epf_borang_bbcb": "[retired r418 — \"Borang BBCB\" is the same form as BBCD (my.borang-bbcd, item 5c31d379); the planned card left the EPF shelf]",
       "planned_epf_borang_bbcb_hint": "[retired r418 — said BBCB could not be identified; the reporter confirmed it is BBCD, which is built (item 5c31d379)]",
@@ -7378,7 +7378,7 @@
       "pcb2iiNoneForYear": "Tiada pekerja di {company} mempunyai angka gaji bagi {year}, jadi tiada cukai untuk diisytiharkan dalam PCB 2(II). Jalankan gaji tahun tersebut dahulu.",
       "link_tp3": "Borang TP3",
       "link_tp3_hint": "Angka majikan terdahulu bagi pekerja yang menyertai pertengahan tahun. Pilih seseorang dan tahun taksiran untuk membuka, membetulkan atau mencetak borang mereka.",
-      "desc_tp3": "Borang TP3 (1/2026) LHDN, dilukis daripada rekod pekerjaan terdahulu yang ada — Seksyen A hingga E, baris wang C1 hingga C5 dan jadual pelepasan D1 hingga D17, mengikut penomboran, perkataan dan susunan lajur borang itu sendiri, pada halaman kami sendiri. Satu borang bagi setiap pekerja bagi setiap tahun taksiran; tiada apa-apa dikira semula di sini, dan tiada apa-apa mengubah potongan cukai bulanan.",
+      "desc_tp3": "Borang TP3 LHDN bagi tahun cukai rekod itu sendiri (1/2026 atau 1/2027), dilukis daripada rekod pekerjaan terdahulu yang ada — Seksyen A hingga E, baris wang C1 hingga C5 dan jadual pelepasan, D1 hingga D17 bagi 2026 atau D1 hingga D16 bagi 2027, mengikut penomboran, perkataan dan susunan lajur borang itu sendiri, pada halaman kami sendiri. Satu borang bagi setiap pekerja bagi setiap tahun taksiran; tiada apa-apa dikira semula di sini, dan tiada apa-apa mengubah potongan cukai bulanan.",
       "pcb2iiSelectedDate": "Tarikh borang",
       "pcb2iiDateHelp": "Pilih tarikh untuk dicetak pada borang. Tarikh ini boleh berbeza daripada tahun potongan.",
       "pcb2iiDateInvalid": "Pilih tarikh borang yang sah sebelum pratonton atau muat turun.",
@@ -10483,6 +10483,8 @@
         "employeeNotFound": "Tidak ditemui dalam [[legalEntity.otherLower]] yang anda uruskan",
         "employeeAmbiguous": "ID Pekerja ini dimiliki oleh lebih daripada seorang dalam [[legalEntity.otherLower]] yang anda uruskan",
         "yearInvalid": "Tahun taksiran mesti antara 2000 hingga 2100, contohnya 2026",
+        "otherForm": "Tahun taksiran {year} menggunakan Borang TP3 {current}. Muat turun templat {current} dan masukkan baris di situ",
+        "replacesOtherForm": "Borang TP3 bagi {year} dimasukkan pada borang {form}. Bukanya pada skrin Borang TP3 dan masukkan pelepasannya sekali lagi pada borang {current}",
         "monthInvalid": "Bulan potongan mesti nombor bulat dari 1 hingga 12",
         "duplicateInFile": "Pekerja dan tahun yang sama muncul lebih daripada sekali dalam fail ini (baris {rows})",
         "amountNotNumber": "Mesti amaun dalam RM, contohnya 2640.00",
@@ -10557,6 +10559,7 @@
         "sheetInstructions": "Arahan",
         "sheetEmployees": "Pekerja",
         "title": "Import Borang TP3: arahan",
+        "formNote": "Templat ini mengikut Borang TP3 LHDN {form}. Gunakannya hanya untuk tahun taksiran yang memakai borang itu, kerana nombor item Seksyen D adalah milik borang tersebut.",
         "intro1": "Isi satu baris bagi setiap pekerja dan tahun taksiran pada helaian pertama. Kekalkan tajuk: bahagian sebelum \" · \" ialah yang dibaca oleh import.",
         "intro2": "Setiap baris ialah borang yang lengkap. Amaun kosong disimpan sebagai 0 dan majikan kosong sebagai tiada. Baris bagi pekerja dan tahun yang sudah mempunyai Borang TP3 akan menggantikannya.",
         "intro3": "Amaun dalam RM dengan dua tempat perpuluhan, contohnya 2640.00. Hadnya sama seperti pada skrin Borang TP3. Helaian Pekerja menyenaraikan pekerja yang anda uruskan.",
@@ -10569,7 +10572,7 @@
         "required": "Wajib",
         "optional": "Pilihan",
         "formatEmployeeId": "ID Pekerja seperti dalam helaian Pekerja",
-        "formatYear": "Tahun empat digit, contohnya 2026",
+        "formatYear": "Tahun empat digit, contohnya {year}",
         "formatMonth": "Bulan potongan TP3 bermula, 1 hingga 12. Biarkan kosong jika borang tidak menyatakannya",
         "formatText": "Teks, sehingga {max} aksara",
         "formatAmount": "Amaun dalam RM dengan dua tempat perpuluhan. Kosong bermaksud 0",
@@ -19426,6 +19429,7 @@
     "remunerationTypeTip": "Digunakan untuk PCB (cukai pendapatan) sahaja: cara kod gaji ini masuk dalam pengiraan PCB (spesifikasi LHDN PCB 2026) — Saraan biasa, Saraan tambahan, atau Potongan Pilihan yang mengurangkan cukai bulanan. Ia tidak menentukan EPF, PERKESO, SIP atau SKBBK: Saraan tambahan dengan EPF ditanda ialah upah EPF biasa kecuali EPF Bonus 2012 ditanda.",
     "exemptionTypeLabel": "Jenis Pengecualian",
     "exemptionTypeTip": "Digunakan untuk PCB (cukai pendapatan) sahaja: kod pengecualian atau potongan pilihan LHDN dengan had tahunannya (RM). Jumlah yang dikecualikan hanya dikeluarkan daripada PCB; EPF, PERKESO, SIP dan SKBBK masih mengira keseluruhan jumlah apabila tandanya dipilih. Senarai mengikut Jenis Saraan yang dipilih: kod PCB untuk Biasa/Tambahan, kod LP untuk Potongan Pilihan.",
+    "exemptionCodeFrom": "{code}, mulai {year}",
     "pcbScopeHint": "Jenis Saraan dan Jenis Pengecualian digunakan untuk PCB (cukai pendapatan) sahaja. EPF, PERKESO, SIP dan SKBBK ditentukan oleh tanda EPF, EPF Bonus 2012 dan SOCSO/EIS sahaja, ke atas keseluruhan jumlah. Hanya EPF Bonus 2012 meletakkan wang kod gaji ini dalam aliran bonus EPF.",
     "remType_normal": "Biasa",
     "remType_additional": "Tambahan",
@@ -20767,11 +20771,22 @@
     "countedItemised": "terperinci",
     "countedNotItemised": "tidak terperinci",
     "countedTotal": "Jumlah yang telah dikira",
-    "countedUnattributedNote": "{amount} daripada jumlah ini diisytiharkan sebelum borang TP1 penuh wujud. Ia termasuk dalam amaun yang dihantar ke pengiraan cukai, tetapi tidak dapat ditunjukkan pada mana-mana item bernombor, jadi ia tidak termasuk dalam angka Baki di bawah.",
+    "countedUnattributedNote": "{amount} daripada jumlah ini diisytiharkan pada borang terdahulu. Ia termasuk dalam amaun yang dihantar ke pengiraan cukai, tetapi tidak dapat ditunjukkan pada nombor item borang ini, jadi ia tidak termasuk dalam angka Baki di bawah.",
     "deductionMonthLabel": "Bulan potongan",
     "deductionYearLabel": "Tahun potongan",
     "legacyHeading": "Diisytiharkan di bawah borang terdahulu",
     "legacyNote": "Perakuan ini direkodkan sebelum borang TP1 penuh tersedia. Ia dipaparkan seperti yang dimasukkan dan masih digunakan bagi potongan cukai bulanan anda.",
+    "otherFormHeading": "Dimasukkan pada borang {form}",
+    "otherFormNote": "Pengisytiharan bagi {year} ini dimasukkan pada borang {form}. LHDN menukar nombor item pada borang {current}, jadi amaun ditunjukkan di sini seperti yang dimasukkan dan tidak disalin ke dalam kotak di bawah. Masukkan setiap tuntutan sekali lagi pada borang {current}, kemudian simpan.",
+    "otherFormReadOnly": "Pengisytiharan bagi {year} ini dimasukkan pada borang {form}. Ia ditunjukkan dan dicetak pada borang tersebut dengan nombor itemnya sendiri, dan jumlahnya masih dikira bagi tahun itu.",
+    "otherFormPosted": "Borang LHDN bagi {year} bukan borang yang digunakan semasa halaman ini dibuka. Muat semula halaman dan masukkan tuntutan sekali lagi.",
+    "formChange": {
+      "yearNote": "Tuntutan yang dipotong pada bulan gaji {year} menggunakan senarai {year} LHDN. Tuntutan yang telah disimpan bagi {previous} kekal pada senarai {previous} dengan nombor itemnya sendiri.",
+      "new": "Baharu",
+      "changed": "Berubah",
+      "was": "Dahulu {code} pada borang {previous}",
+      "limitWas": "Hadnya ialah {limit} pada borang {previous}."
+    },
     "rebateNote": "Rebat mengurangkan cukai itu sendiri, bukan pendapatan yang dikira, jadi ia bukan sebahagian daripada jumlah di atas.",
     "declarationText": "Saya mengaku bahawa semua maklumat yang dinyatakan dalam borang ini adalah benar, betul dan lengkap. Sekiranya maklumat yang diberikan didapati palsu, tindakan undang-undang boleh diambil terhadap saya di bawah perenggan 113(1)(b) Akta Cukai Pendapatan 1967.",
     "declarationTick": "Saya mengesahkan perakuan ini.",
@@ -20789,7 +20804,7 @@
     "reject": "Tolak",
     "cancelDeclaration": "Batalkan perakuan",
     "pdfProvenanceMs": "Susun atur kami sendiri, dilukis mengikut Borang PCB/TP1 — bukan borang rasmi LHDN.",
-    "pdfProvenanceEn": "Our own layout, drawn to follow the LHDN TP1 form. This is not the agency’s own page. Every figure is the one stored against this declaration; the item wording and the annual limits come from the TP1 (1/2026) form.",
+    "pdfProvenanceEn": "Our own layout, drawn to follow the LHDN TP1 form. This is not the agency’s own page. Every figure is the one stored against this declaration; the item wording and the annual limits come from the TP1 ({edition}) form.",
     "status": {
       "draft": "Draf",
       "submitted": "Dihantar",
@@ -20893,6 +20908,101 @@
         "label": "Yuran masuk ke pusat pelancongan dan program kebudayaan/kesenian bagi pelancongan dalam negara"
       }
     },
+    "items2027": {
+      "c1": {
+        "label": "Perbelanjaan untuk ibu bapa/datuk nenek",
+        "sub": {
+          "a": "Rawatan perubatan, keperluan khas dan penjagaan",
+          "b": "Rawatan pergigian",
+          "c": "Pemeriksaan perubatan penuh termasuk kos vaksinasi"
+        }
+      },
+      "c2": {
+        "label": "Peralatan sokongan asas untuk kegunaan diri / pasangan / anak / ibu bapa kurang upaya"
+      },
+      "c3": {
+        "label": "Yuran pengajian",
+        "sub": {
+          "a": "Kursus peringkat sijil, diploma, sarjana muda, sarjana atau doktor falsafah (PhD) dalam mana-mana bidang — diri sendiri",
+          "b": "Kursus peningkatan kemahiran atau kemajuan diri dalam bidang teknikal atau vokasional — diri sendiri / pasangan",
+          "c": "Kursus, latihan atau kelas kemahiran atau kemajuan diri yang tidak berkaitan dengan pekerjaan — diri sendiri / pasangan; atau kursus, latihan atau kelas tuisyen dalam bidang sains dan teknologi, kejuruteraan, matematik, seni, bahasa atau agama — anak"
+        }
+      },
+      "c4": {
+        "label": "Perbelanjaan perubatan",
+        "sub": {
+          "a": "Penyakit serius bagi diri / pasangan / anak",
+          "b": "Rawatan kesuburan bagi diri / pasangan",
+          "c": "Vaksinasi bagi diri / pasangan / anak",
+          "d": "Pemeriksaan atau rawatan pergigian bagi diri / pasangan / anak",
+          "e": "Pembelian peralatan penyusuan ibu untuk kegunaan sendiri bagi anak berumur 2 tahun ke bawah",
+          "f": "Perkhidmatan penjagaan selepas bersalin",
+          "g": "Pemeriksaan perubatan penuh, penilaian atau konsultasi kesihatan mental, yuran ujian saringan penyakit, dan pembelian peralatan pemantauan kesihatan sendiri (bukan untuk kegunaan perniagaan) bagi diri / pasangan / anak",
+          "h": "Penilaian bagi tujuan diagnostik, program intervensi awal, atau rawatan pemulihan bagi kanak-kanak kurang upaya pembelajaran berumur 18 tahun ke bawah"
+        }
+      },
+      "c5": {
+        "label": "Gaya hidup — perbelanjaan untuk kegunaan diri / pasangan / anak",
+        "sub": {
+          "a": "Pembelian atau langganan buku, jurnal, majalah, surat khabar dan penerbitan lain yang serupa (bukan bahan bacaan terlarang)",
+          "b": "Pembelian komputer peribadi / telefon pintar / tablet (bukan untuk kegunaan perniagaan)",
+          "c": "Bayaran bil bulanan langganan internet, atau perisian dan aplikasi kecerdasan buatan (AI)",
+          "d": "Kos adopsi haiwan peliharaan dari tempat kurungan atau pusat perlindungan haiwan; pemvaksinan atau pemandulan haiwan peliharaan oleh doktor veterinar berdaftar"
+        }
+      },
+      "c6": {
+        "label": "Gaya hidup — perbelanjaan berkaitan sukan untuk kegunaan diri / pasangan / anak / ibu bapa",
+        "sub": {
+          "a": "Pembelian peralatan sukan bagi aktiviti sukan mengikut Akta Pembangunan Sukan 1997",
+          "b": "Bayaran sewa atau yuran masuk kemudahan sukan",
+          "c": "Bayaran yuran pendaftaran untuk menyertai pertandingan sukan",
+          "d": "Bayaran keahlian gimnasium atau yuran latihan sukan",
+          "e": "Pembelian kasut sukan"
+        }
+      },
+      "c7": {
+        "label": "Yuran menghantar anak berumur 6 tahun ke bawah ke taman asuhan kanak-kanak atau tadika berdaftar, atau anak berumur 12 tahun ke bawah ke pusat jagaan harian atau pusat transit berdaftar"
+      },
+      "c8": {
+        "label": "Simpanan bersih dalam Skim Simpanan Pendidikan Nasional"
+      },
+      "c9": {
+        "label": "Bayaran nafkah kepada bekas isteri"
+      },
+      "c10": {
+        "label": "Kumpulan Wang Simpanan Pekerja (KWSP) sukarela / insurans hayat",
+        "sub": {
+          "a": "KWSP sukarela, termasuk caruman KWSP wajib",
+          "b": "Insurans hayat / KWSP sukarela"
+        }
+      },
+      "c11": {
+        "label": "Skim persaraan swasta dan anuiti tertunda"
+      },
+      "c12": {
+        "label": "Insurans pendidikan dan perubatan"
+      },
+      "c13": {
+        "label": "Caruman kepada PERKESO",
+        "sub": {
+          "a": "Caruman mengikut Akta Keselamatan Sosial Pekerja 1969 atau Akta Sistem Insurans Pekerjaan 2017, atau berhubung industri di bawah perenggan 1, 9 dan 10 Jadual Pertama Akta Keselamatan Sosial Pekerjaan Sendiri 2017",
+          "b": "Caruman bagi kecederaan yang berlaku di luar perjalanan pekerjaan di bawah Akta Keselamatan Sosial Pekerja 1969, atau berhubung industri selain industri di bawah perenggan 1, 9 dan 10 Jadual Pertama Akta Keselamatan Sosial Pekerjaan Sendiri 2017"
+        }
+      },
+      "c14": {
+        "label": "Perbelanjaan bagi yuran pemasangan, sewa, pembelian (termasuk sewa beli) peralatan, atau langganan penggunaan kemudahan pengecasan kenderaan elektrik untuk kenderaan sendiri; pembelian mesin pengkompos sisa makanan untuk kegunaan rumah; pembelian dan pemasangan mesin pencincang sisa makanan dan CCTV untuk kegunaan rumah"
+      },
+      "c15": {
+        "label": "Bayaran faedah pinjaman perumahan pertama (mesti memenuhi syarat kelayakan)",
+        "sub": {
+          "a": "Harga rumah sehingga RM500,000",
+          "b": "Harga rumah melebihi RM500,000 sehingga RM750,000"
+        }
+      },
+      "c16": {
+        "label": "Yuran masuk ke pusat pelancongan dan program kebudayaan/kesenian bagi pelancongan dalam negara"
+      }
+    },
     "rebates": {
       "d1": {
         "label": "Rebat",
@@ -20971,6 +21081,12 @@
       "save": "Simpan",
       "saved": "Borang TP3 disimpan.",
       "savedFormOnly": "Borang TP3 disimpan. Angka payroll tidak diubah: ia disimpan terhadap tahun {year}, tahun yang lebih lewat daripada borang ini.",
+      "otherFormHeading": "Pelepasan yang dimasukkan pada borang {form}",
+      "otherFormNote": "Rekod bagi {year} ini dimasukkan pada borang {form}. LHDN menukar nombor item Seksyen D pada borang {current}, jadi pelepasan ini ditunjukkan seperti yang dimasukkan dan tidak disalin ke dalam kotak di bawah. Masukkannya sekali lagi pada borang {current} sebelum anda menyimpan. Seksyen A hingga C kekal seperti sedia ada.",
+      "otherFormReadOnly": "Rekod bagi {year} ini dimasukkan pada borang {form}. Ia ditunjukkan dan dicetak pada borang tersebut dengan nombor itemnya sendiri.",
+      "otherFormConfirm": "Saya telah memasukkan pelepasan ini sekali lagi pada borang {current}. Penyimpanan akan menggantikan yang ditunjukkan di atas.",
+      "otherFormRefusal": "Borang TP3 bagi {year} menggunakan borang {current}, dan halaman ini dibuka dengan borang lain. Muat semula halaman dan masukkan angka sekali lagi.",
+      "replacesOtherFormRefusal": "Rekod bagi {year} ini dimasukkan pada borang {form}. Masukkan pelepasan Seksyen D sekali lagi pada borang {current} dan tandakan pengesahan sebelum anda menyimpan.",
       "deleted": "Rekod Borang TP3 dibuang.",
       "deductionMonthBlank": "Tidak dinyatakan",
       "colExemptionLimit": "Had pengecualian",
@@ -20985,7 +21101,7 @@
       "cancel": "Batal",
       "openFromPayrollTab": "Buka Borang TP3",
       "pdfProvenanceMs": "Susun atur kami sendiri, dilukis mengikut Borang PCB/TP3 — bukan borang rasmi LHDN.",
-      "pdfProvenanceEn": "Our own layout, drawn to follow the LHDN TP3 form. This is not the agency's own page. Every figure is the one stored against this record; the item wording and the annual limits come from the TP3 (1/2026) form.",
+      "pdfProvenanceEn": "Our own layout, drawn to follow the LHDN TP3 form. This is not the agency's own page. Every figure is the one stored against this record; the item wording and the annual limits come from the TP3 ({edition}) form.",
       "backToTransactions": "Kemasukan Transaksi",
       "colTaxExempt": "Dikecualikan cukai",
       "colExcess": "Lebihan (bercukai)",

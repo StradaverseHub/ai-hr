@@ -160,7 +160,7 @@ describe('1bb09a73 · the Section-C → payroll-column mapping', () => {
         c5: { amount: 3000 },
       },
       sectionD: {},
-    });
+    }, YEAR);
     expect(seed).toEqual({
       gross: 60000,
       // ΣC2 AS IT COUNTS. C2(i) is 3,600 against a RM6,000 limit, so nothing is trimmed here and this
@@ -199,7 +199,7 @@ describe('1bb09a73 · the Section-C → payroll-column mapping', () => {
     // A guard that can be satisfied by a comment is not a guard, so all three are read comment-stripped.
     expect(strip('app/payroll/transactions/tp3/page.tsx')).toMatch(/deriveAccumulatorSeed\(/);
     expect(strip('core/payroll.ts')).toMatch(/deriveAccumulatorSeed\(/);
-    expect(strip('core/tp3.ts')).toMatch(/deriveAccumulatorSeed\(payload\)/);
+    expect(strip('core/tp3.ts')).toMatch(/deriveAccumulatorSeed\(payload, assessmentYear\)/);
     // And no second transcription of the arithmetic anywhere else.
     expect(strip('core/payroll.ts')).not.toMatch(/tp3Net[A-Za-z]*\s*=\s*.*c1/);
   });
@@ -435,7 +435,7 @@ describe('1bb09a73 (e) · the Payroll tab still owns the figures by hand', () =>
       .select()
       .from(schema.employeeTp3)
       .where(eq(schema.employeeTp3.personId, e.personId));
-    expect(deriveAccumulatorSeed(form.payload)!.netRemuneration).toBe(PRODUCTION_NET);
+    expect(deriveAccumulatorSeed(form.payload, YEAR)!.netRemuneration).toBe(PRODUCTION_NET);
   });
 });
 

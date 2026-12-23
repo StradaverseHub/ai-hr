@@ -100,7 +100,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Board 0fad018e (owner's standing "List like siblings", applied 23 Dec 2026): +1 entry, page:/admin/leave-config/shared-groups/new
 // (semantic, corpus; its guide gap is closed by admin-leave-attendance), beside the other /new pages: 380/369/237/4/363.
 // Combined in batch31 (23 Dec 2026): 07fa93d7 closes one guide gap (236) and 0fad018e adds one entry with no guide gap: 380/369/236/4/363.
-const CEILING={entries:380,semantic:369,guide:236,readiness:4,corpus:363} as const;
+// Its second stage links page:/payroll/transactions/tp1 and page:/payroll/transactions/tp3 as well: 379/368/234/4/362.
+// Combined in batch32 (23 Dec 2026): 07fa93d7 stage 2 closes two more guide gaps on top of batch31: 380/369/234/4/363.
+const CEILING={entries:380,semantic:369,guide:234,readiness:4,corpus:363} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

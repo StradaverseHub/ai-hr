@@ -1,9 +1,9 @@
 /**
- * ONE reader for the LHDN TP3 (1/2026) previous-employment form (item df35d60d).
+ * ONE reader for the LHDN TP3 previous-employment form (item df35d60d), on the form of the posted assessment year.
  *
  * WHY IT IS ITS OWN FILE, and the reasoning `lib/tp1-form-input.ts` records applies verbatim: the field
  * NAMES live next to nothing else, so the screen that EMITS them and the action that READS them cannot
- * drift. With two employers, five Section C lines (seven boxes) and seventeen Section D items with up to
+ * drift. With two employers, five Section C lines (seven boxes) and sixteen or seventeen Section D items with up to
  * six lettered boxes each, "agreed by hand" is not a plan — a field read by the emitter and not the
  * reader is a figure that silently drops while tsc, the suite and `next build` all stay green.
  *
@@ -20,10 +20,15 @@
  */
 // THROUGH THE PACK FACADE, not `core/tp3` directly (ADR-0080 D9/D11) — the catalogue is payroll pack
 // vocabulary and test/payroll-pack-drift.test.ts fails the build for a new direct import.
-import { TP3_MAX_EMPLOYERS, TP3_SECTION_C, TP3_SECTION_D } from '@/packs/payroll/service';
+import { tp3CatalogueFor } from '@/packs/payroll/service';
 
 export type Tp3FormInput = {
   assessmentYear: number;
+  /** The form the page was drawn with, from the hidden `tp3Form` box; '' when the post carries none. The service refuses
+   *  any other form than the assessment year's own (07fa93d7): the same box name is another relief on another form. */
+  form: string;
+  /** The tick that Section D was entered again on this form, by VALUE like the declaration below. */
+  replacesOtherForm: boolean;
   deductionMonth: number | null;
   previousEmployers: { name: string; tin: string }[];
   sectionC: Record<string, { amount?: number; subItems?: Record<string, number> }>;
@@ -31,9 +36,6 @@ export type Tp3FormInput = {
   declarationAccepted: boolean;
   remarks: string | null;
 };
-
-/** The hidden marker the TP3 form renders, so a post that is not this form is not read as one. */
-export const TP3_FORM_MARKER = 'tp3-2026';
 
 const num = (v: FormDataEntryValue | null): number => {
   const n = Number(v ?? 0);
@@ -53,11 +55,12 @@ export function readTp3FormInput(formData: FormData): Tp3FormInput {
   const deductionMonth = rawMonth == null || String(rawMonth).trim() === '' ? null : Number(rawMonth);
   // RULE 17 — by VALUE. See the header.
   const declarationAccepted = formData.getAll('declarationAccepted').some((v) => String(v) === 'yes');
+  const catalogue = tp3CatalogueFor(assessmentYear);
 
   // EXACTLY the pairs the form is RULED FOR, read from the pack rather than from a literal 2 here. A
   // third pair posted by hand is simply not read — and the service refuses one that arrives another way,
   // so the two halves of the contract agree rather than one of them silently winning.
-  const previousEmployers = Array.from({ length: TP3_MAX_EMPLOYERS }, (_, i) => ({
+  const previousEmployers = Array.from({ length: catalogue.maxEmployers }, (_, i) => ({
     name: String(formData.get(employerNameField(i + 1)) ?? ''),
     tin: String(formData.get(employerTinField(i + 1)) ?? ''),
   }));
@@ -83,10 +86,12 @@ export function readTp3FormInput(formData: FormData): Tp3FormInput {
 
   return {
     assessmentYear,
+    form: String(formData.get('tp3Form') ?? ''),
+    replacesOtherForm: formData.getAll('replacesOtherForm').some((v) => String(v) === 'yes'),
     deductionMonth,
     previousEmployers,
-    sectionC: group(TP3_SECTION_C, 'c'),
-    sectionD: group(TP3_SECTION_D, 'd'),
+    sectionC: group(catalogue.sectionC, 'c'),
+    sectionD: group(catalogue.sectionD, 'd'),
     declarationAccepted,
     remarks: remarksRaw == null ? null : String(remarksRaw),
   };

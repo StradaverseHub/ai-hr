@@ -1,5 +1,5 @@
 /**
- * ONE reader for the LHDN TP1 (1/2026) declaration form (item 7ad37961, ADR-0081).
+ * ONE reader for the LHDN TP1 declaration form (item 7ad37961, ADR-0081), on the form of the posted assessment year.
  *
  * WHY IT IS ONE FILE AND NOT TWO. `components/tp1-declaration-form.tsx` is rendered by BOTH the employee
  * screen (/me/tax-relief) and the HR admin-on-behalf screen (/payroll/transactions/tp1/[year]/[month]),
@@ -24,7 +24,7 @@
 // THROUGH THE PACK FACADE, not `core/tax-relief` directly (ADR-0080 D9/D11). The catalogue is payroll
 // pack vocabulary, and test/payroll-pack-drift.test.ts fails the build for a new direct import — the
 // allowlist only ever shrinks. `packs/payroll/service` re-exports exactly these.
-import { TP1_ITEMS, TP1_REBATES } from '@/packs/payroll/service';
+import { tp1CatalogueFor, type Tp1CatalogueItem } from '@/packs/payroll/service';
 import { TP1_CATEGORY_KEYS } from '@/db/schema';
 
 export type Tp1FormInput = {
@@ -34,9 +34,6 @@ export type Tp1FormInput = {
   categories?: Record<string, unknown>;
   tp1Amount?: number;
 };
-
-/** The hidden marker the 2026 form renders. Its absence is what selects the legacy reader. */
-export const TP1_FORM_MARKER = 'tp1-2026';
 
 const num = (v: FormDataEntryValue | null): number => {
   const n = Number(v ?? 0);
@@ -56,8 +53,13 @@ export function readTp1FormInput(formData: FormData): Tp1FormInput {
     return { assessmentYear, deductionMonth, declarationAccepted, categories };
   };
 
-  if (String(formData.get('tp1Form') ?? '') === TP1_FORM_MARKER) {
-    const group = (defs: typeof TP1_ITEMS, name: 'items' | 'rebates') => {
+  // The hidden marker names the form the page was drawn with (`tp1-2027`); its absence selects the legacy reader. It is
+  // passed on AS POSTED: the service refuses it when it is not the assessment year's own form (07fa93d7), because the same
+  // box name is another relief on another year's form.
+  const form = String(formData.get('tp1Form') ?? '');
+  if (form !== '') {
+    const catalogue = tp1CatalogueFor(assessmentYear);
+    const group = (defs: readonly Tp1CatalogueItem[], name: 'items' | 'rebates') => {
       const out: Record<string, { amount?: number; subItems?: Record<string, number> }> = {};
       for (const def of defs) {
         if (def.subItems.length === 0) {
@@ -73,9 +75,9 @@ export function readTp1FormInput(formData: FormData): Tp1FormInput {
       return out;
     };
     return withRemarks({
-      form: TP1_FORM_MARKER,
-      items: group(TP1_ITEMS, 'items'),
-      rebates: group(TP1_REBATES, 'rebates'),
+      form,
+      items: group(catalogue.items, 'items'),
+      rebates: group(catalogue.rebates, 'rebates'),
     });
   }
 

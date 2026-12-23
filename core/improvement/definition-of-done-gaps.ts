@@ -37,8 +37,8 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:leave.adjustment.apply','action:notifications.email_preferences.save',
  ],
  'semantic,corpus':[
- // Board 07fa93d7: the payroll guide now covers the PCB settings and their Tax Year.
- 'page:/payroll/configuration/pcb',
+ // Board 07fa93d7: the payroll guide now covers the PCB settings with their Tax Year, and TP1 and TP3 on the form of their tax year.
+ 'page:/payroll/configuration/pcb','page:/payroll/transactions/tp1','page:/payroll/transactions/tp3',
  // AI-native P1-4 (owner decision, 21 Dec 2026, "List like siblings"): AI Centre › Operations › Teams, beside the other AI Centre
  // pages. Its semantic read would be a new AI guidance purpose; its guide gap is closed by admin-ai-payroll-loops.
  'page:/control-tower/teams',
@@ -216,7 +216,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/payroll/statutory-forms/event','page:/payroll/statutory-forms/open','page:/payroll/statutory-forms/pcb2ii',
  'page:/payroll/statutory-forms/pcb2ii/receipts','page:/payroll/statutory-forms/pcb2ii/view','page:/payroll/transactions/adjustments',
  'page:/payroll/transactions/fixed','page:/payroll/transactions/import-components','page:/payroll/transactions/individual/imports',
- 'page:/payroll/transactions/tp1','page:/payroll/transactions/tp1/new','page:/payroll/transactions/tp3','page:/payroll/transactions/view',
+ 'page:/payroll/transactions/tp1/new','page:/payroll/transactions/view',
  'page:/payroll/transactions/zakat','page:/payroll/transactions/zakat/election','page:/performance/assessments','page:/performance/calibration',
  'page:/performance/calibration/talent-box','page:/performance/competency','page:/performance/competency/team','page:/performance/department',
  'page:/performance/feedback','page:/performance/home','page:/performance/leaders','page:/performance/led','page:/performance/my',

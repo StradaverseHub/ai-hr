@@ -38,8 +38,10 @@
  * collapsing them is the mistake a later reader is most likely to make.
  */
 import { describe, expect, it } from 'vitest';
-import { deriveAccumulatorSeed, TP3_SECTION_C } from '../core/tp3';
+import { deriveAccumulatorSeed, tp3CatalogueFor } from '../core/tp3';
 import { MY_RELIEFS } from '../localization/my/statutory-tables';
+
+const TP3_SECTION_C = tp3CatalogueFor(2026).sectionC;
 
 /** The limits the catalogue carries, named here so this file states them rather than reading the code. */
 const SPEC = {
@@ -54,7 +56,7 @@ const seedOf = (c2: Record<string, number>, c3: number, c1 = 60_000) =>
     form: 'tp3-2026',
     sectionC: { c1: { amount: c1 }, c2: { amount: Object.values(c2).reduce((a, b) => a + b, 0), subItems: c2 }, c3: { amount: c3 } },
     sectionD: {},
-  })!;
+  }, 2026)!;
 
 // ─── (a) The catalogue really does carry these limits ────────────────────────────────────────────────
 
@@ -183,7 +185,7 @@ describe('20837372 · (d) ADR-0008 survives: the INPUT is limited by nothing', (
       form: 'tp3-2026',
       sectionC: { c1: { amount: 1_000 }, c2: { amount: 900 }, c3: { amount: 500 } },
       sectionD: {},
-    })!;
+    }, 2026)!;
     expect(s.exemptTotal, 'the stored amount stands').toBe(900);
     expect(s.excessTotal, 'nothing to apply a PER-SUB limit to ⇒ no excess is invented').toBe(0);
     expect(s.netRemuneration, '1,000 + 0 − 500').toBe(500);

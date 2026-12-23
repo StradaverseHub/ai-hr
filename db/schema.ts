@@ -6586,7 +6586,7 @@ export type Tp1CategoryKey = (typeof TP1_CATEGORY_KEYS)[number];
 export type Tp1LegacyCategories = Partial<Record<Tp1CategoryKey, number>> & { remarks?: string | null };
 
 /**
- * One numbered item of the LHDN TP1 (1/2026) form as stored (7ad37961, ADR-0081). `amount` is the item's
+ * One numbered item of an LHDN TP1 form as stored (7ad37961, ADR-0081). `amount` is the item's
  * CURRENT deduction figure; for an item the form gives lettered boxes to, it is the round2 sum of
  * `subItems` and the server always recomputes it — the client's own total is never trusted, at any level.
  */
@@ -6597,27 +6597,31 @@ export type Tp1ItemAmounts = {
 };
 
 /**
- * The TP1 (1/2026) payload: `items` keyed c1…c17 and `rebates` keyed d1, matching the pack catalogue
- * (localization/my/statutory-tables MY_TP1_2026). `form` is the DISCRIMINATOR — a row without it is a
- * legacy eight-key row and is read as one (core/tax-relief.ts resolveInput branches on exactly this).
+ * A TP1 form payload: `items` keyed c1, c2, … and `rebates` keyed d1, matching the catalogue of the form it names
+ * (localization/my/statutory-tables). `form` is the DISCRIMINATOR — a row without it is a legacy eight-key row and is
+ * read as one (core/tax-relief.ts resolveInput branches on exactly this).
+ *
+ * ⚠️ A CODE MEANS NOTHING WITHOUT ITS FORM (07fa93d7). LHDN renumbers the items: `c8` is childcare on 'tp1-2026' and SSPN
+ * savings on 'tp1-2027'. A stored row keeps the form it was entered on for good and is read with that form's catalogue
+ * (`tp1CatalogueOf`); its codes are never moved to another form's numbers.
  *
  * REBATES ARE NOT DEDUCTIONS and are deliberately outside the `tp1_amount` roll-up: a Section D rebate
  * reduces the tax, not the chargeable income the PCB kernel projects. Storing them here keeps the form
  * complete and printable without moving a single cent of the monthly MTD arithmetic.
  */
-export type Tp1Categories2026 = {
-  form: 'tp1-2026';
+export type Tp1FormCategories = {
+  form: `tp1-${number}`;
   items: Record<string, Tp1ItemAmounts>;
   rebates?: Record<string, Tp1ItemAmounts>;
   remarks?: string | null;
 };
 
 /** Either payload shape. Both carry `remarks`, so a reader that only wants the note need not branch. */
-export type Tp1Categories = Tp1LegacyCategories | Tp1Categories2026;
+export type Tp1Categories = Tp1LegacyCategories | Tp1FormCategories;
 
-/** Narrow a stored payload to the 2026 catalogue shape (the discriminator, in one place). */
-export function isTp1Categories2026(c: Tp1Categories | null | undefined): c is Tp1Categories2026 {
-  return !!c && (c as Tp1Categories2026).form === 'tp1-2026';
+/** Narrow a stored payload to the catalogue shape of any year's form (the discriminator, in one place). */
+export function isTp1FormCategories(c: Tp1Categories | null | undefined): c is Tp1FormCategories {
+  return !!c && /^tp1-\d{4}$/.test(String((c as Tp1FormCategories).form ?? ''));
 }
 
 /** HR's approved incentive declaration belongs to one employment, employer and effective period. */
@@ -6771,16 +6775,17 @@ export type Tp3PreviousEmployer = {
 
 /**
  * The TP3 payload. `sectionC` is keyed c1…c5 against the pack's OWN Section C lines; `sectionD` is
- * keyed c1…c17 against the SHARED relief schedule — the same keys, the same sub-item letters and the
- * same limits `tp1_relief` uses, because it is the same taxonomy read for a different employer.
+ * keyed c1, c2, … against the SHARED relief schedule — the same keys, the same sub-item letters and the
+ * same limits that year's TP1 uses, because it is the same taxonomy read for a different employer.
  *
- * `form` is the DISCRIMINATOR, following `Tp1Categories2026`: a payload without it is not this shape.
+ * `form` is the DISCRIMINATOR, following `Tp1FormCategories`: a payload without it is not this shape, and Section D's
+ * codes mean what THAT form says (07fa93d7). A stored record is never read with another year's lines.
  */
 export type Tp3Payload = {
-  form: 'tp3-2026';
+  form: `tp3-${number}`;
   /** C1–C5, with C2's five roman-numeral boxes and C4's two under `subItems`. */
   sectionC: Record<string, Tp1ItemAmounts>;
-  /** D1–D17 — keyed by the SHARED schedule's codes (c1…c17), never by the printed D-number. */
+  /** Section D — keyed by the SHARED schedule's codes (c1, c2, …), never by the printed D-number. */
   sectionD: Record<string, Tp1ItemAmounts>;
   remarks?: string | null;
 };

@@ -9,7 +9,7 @@
  * The SAMPLE carries fictional rows and fictional employees only; it never lists a real employee.
  */
 import { buildXlsx } from './spreadsheet';
-import { tp3ImportColumns, tp3ImportHeading, type Tp3ImportCatalogue, type Tp3ImportColumn } from './tp3-import-columns';
+import { tp3FormYear, tp3ImportColumns, tp3ImportHeading, type Tp3ImportCatalogue, type Tp3ImportColumn } from './tp3-import-columns';
 
 /** The reader's own words for every part of the workbook, resolved by the caller from the message catalogue. */
 export type Tp3WorkbookCopy = {
@@ -29,15 +29,16 @@ export type Tp3WorkbookCopy = {
 };
 export type Tp3WorkbookEmployee = readonly [code: string, name: string, company: string];
 
-/** Fictional example rows for the Sample Reference, by column token. Names, codes and amounts are invented. */
+/** Fictional example rows for the Sample Reference, by column token; the year is the form's own. Names, codes and amounts
+ *  are invented. */
 const SAMPLE_ROWS: readonly Readonly<Record<string, string>>[] = [
-  { 'Employee ID': 'C0101', 'Assessment Year': '2026', 'Deduction Month': '4', 'Employer 1 Name': 'Example Trading Sdn Bhd',
+  { 'Employee ID': 'C0101', 'Deduction Month': '4', 'Employer 1 Name': 'Example Trading Sdn Bhd',
     'Employer 1 Tax No.': 'C 1234567890', C1: '24000.00', 'C2(i)': '1200.00', C3: '2640.00', 'C4(i)': '0.00', C5: '310.00',
     'D1(c)': '400.00', D2: '1500.00', Remarks: 'Fictional example: one previous employer' },
-  { 'Employee ID': 'C0102', 'Assessment Year': '2026', 'Deduction Month': '7', 'Employer 1 Name': 'Contoh Niaga Sdn Bhd',
+  { 'Employee ID': 'C0102', 'Deduction Month': '7', 'Employer 1 Name': 'Contoh Niaga Sdn Bhd',
     'Employer 1 Tax No.': 'C 2345678901', 'Employer 2 Name': 'Sample Logistics Sdn Bhd', 'Employer 2 Tax No.': 'C 3456789012',
     C1: '36000.00', 'C2(ii)': '600.00', C3: '3960.00', 'C4(i)': '120.00', C5: '1450.00', Remarks: 'Fictional example: two previous employers' },
-  { 'Employee ID': 'C0103', 'Assessment Year': '2026', 'Employer 1 Name': 'Demo Services Sdn Bhd', C1: '12000.00', C3: '1320.00',
+  { 'Employee ID': 'C0103', 'Employer 1 Name': 'Demo Services Sdn Bhd', C1: '12000.00', C3: '1320.00',
     C5: '0.00', Remarks: 'Fictional example: no deduction month stated' },
 ];
 const SAMPLE_EMPLOYEES: readonly Tp3WorkbookEmployee[] = [
@@ -53,7 +54,7 @@ export async function buildTp3ImportWorkbook(
 ): Promise<Uint8Array> {
   const columns = tp3ImportColumns(catalogue);
   const header = columns.map((column) => tp3ImportHeading(column, copy.wording(column)));
-  const rows = data.kind === 'sample' ? SAMPLE_ROWS.map((sample) => columns.map((column) => sample[column.token] ?? '')) : [];
+  const rows = data.kind === 'sample' ? SAMPLE_ROWS.map((sample) => columns.map((column) => (column.kind === 'assessmentYear' ? tp3FormYear(catalogue.form) : sample[column.token] ?? ''))) : [];
   const employees = data.kind === 'sample' ? SAMPLE_EMPLOYEES : data.employees;
   // Identity and text columns stay TEXT so an Employee ID with a leading zero survives Excel.
   const textColumns = columns.flatMap((column, index) => (column.kind === 'amount' ? [] : [index]));

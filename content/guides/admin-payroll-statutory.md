@@ -76,6 +76,16 @@ The tax agency publishes PCB (monthly tax deduction) figures for each tax year. 
 3. To use your own figures, choose the year, then **Advanced edit**. The effective date must be inside that tax year; another date is refused. The save changes PCB only. EPF, SOCSO and EIS stay as they are on that date.
 4. The history at the bottom lists the saved versions of the year on screen. If your company saved its own PCB figures for an earlier year, they stop applying when the next tax year starts, while the EPF, SOCSO and EIS figures saved with them go on. Save your own figures again for the new year if you still need them.
 
+## Enter TP1 and TP3 on the form of their tax year
+
+The tax agency also changes the numbered lists on Form TP1 and Form TP3. A claim always uses the list of its own tax year: a claim for a 2027 pay month uses the 2027 list of 16 items, and a claim for 2026 stays on the 2026 list of 17 items. The same number can be another relief. C7 is breastfeeding equipment in 2026 and childcare fees in 2027, so check the item's name, not only its number.
+
+1. Open [TP1](/payroll/transactions/tp1) or [TP3](/payroll/transactions/tp3) and choose the year. On a 2027 TP1, new and changed items are marked **New** or **Changed**, a changed limit shows the 2026 limit, and an item that moved shows the number it had in 2026.
+2. Print the form from the same screen. A 2026 record prints on the 2026 form and a 2027 record on the 2027 form.
+3. To import TP3 records, download the template of the year you need. A 2026 template takes no 2027 rows, and a 2027 template takes no 2026 rows. The import names the row and says which template to use.
+4. If a 2027 record was already entered on the 2026 form, it is shown on that form and its total still counts. To correct it, enter the reliefs again on the 2027 form. TP3 also asks you to confirm that you have done so. Nothing is copied from one list to the other.
+5. Pay items for optional deductions (LP) can use four codes that start in 2027: technical and vocational skills, postnatal care, sports footwear, and SOCSO outside work. The list marks them. They give no relief in a 2026 pay month.
+
 ## Review statutory filing history
 
 Open [Filing History](/payroll/statutory-forms/filing-history) under Statutory Forms to review filed reports and filing reversals. Check the company, period and filing record before recording or reversing a filing. Use the current statutory screen to generate or download a form.

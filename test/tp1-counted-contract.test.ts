@@ -52,9 +52,9 @@ import {
   getTp1AccumulatedForPerson,
   reconcileTp1ForYear,
   submitTp1ForPerson,
+  tp1CatalogueFor,
   tp1CountForYear,
   tp1EffectiveFromMonth,
-  TP1_ITEMS,
 } from '../core/tax-relief';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
@@ -132,7 +132,7 @@ describe('TP1 — the counted-for-the-year contract', () => {
   }
 
   const cat = (code: string, amount: number) => {
-    const def = TP1_ITEMS.find((d) => d.code === code)!;
+    const def = tp1CatalogueFor(YEAR).items.find((d) => d.code === code)!;
     return {
       form: 'tp1-2026',
       items:
@@ -415,6 +415,7 @@ describe('TP1 — the counted-for-the-year contract', () => {
     const rows = [
       {
         id: 'a',
+        assessmentYear: YEAR,
         deductionMonth: null,
         approvedMonth: 6,
         createdAt: new Date('2026-01-01'),
@@ -423,6 +424,7 @@ describe('TP1 — the counted-for-the-year contract', () => {
       },
       {
         id: 'b',
+        assessmentYear: YEAR,
         deductionMonth: 1,
         approvedMonth: 1,
         createdAt: new Date('2026-01-02'),
@@ -503,6 +505,7 @@ describe('TP1 — the counted-for-the-year contract', () => {
   it('an August correction does not erase the March figure from the months before it', () => {
     const march = {
       id: 'orig',
+      assessmentYear: YEAR,
       deductionMonth: 3,
       approvedMonth: 3,
       createdAt: new Date('2026-03-10'),
@@ -511,6 +514,7 @@ describe('TP1 — the counted-for-the-year contract', () => {
     };
     const correction = {
       id: 'corr',
+      assessmentYear: YEAR,
       deductionMonth: 3,
       approvedMonth: 8,
       createdAt: new Date('2026-08-10'),
@@ -544,12 +548,12 @@ describe('TP1 — the counted-for-the-year contract', () => {
   it('no later-dated declaration changes what an earlier month is owed', () => {
     const rows = [
       {
-        id: 'orig', deductionMonth: 3, approvedMonth: 3,
+        id: 'orig', assessmentYear: YEAR, deductionMonth: 3, approvedMonth: 3,
         createdAt: new Date('2026-03-10'), tp1Amount: '1000.00',
         categories: { individual: 1000 } as never,
       },
       {
-        id: 'corr', deductionMonth: 3, approvedMonth: 8,
+        id: 'corr', assessmentYear: YEAR, deductionMonth: 3, approvedMonth: 8,
         createdAt: new Date('2026-08-10'), tp1Amount: '1500.00',
         categories: { individual: 1500 } as never,
       },

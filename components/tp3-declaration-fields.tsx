@@ -1,17 +1,26 @@
 import {getLocale,getTranslations} from 'next-intl/server';
 import {Card,SectionHeader,inputCls} from '@/components/ui';
-import {deriveAccumulatorSeed,tp3EpfReliefCap,tp3ExemptionOverLimits,tp3LineNumber,TP3_MAX_EMPLOYERS,TP3_SECTION_C,TP3_SECTION_D,type Tp3Record,type Tp3Identity} from '@/packs/payroll/service';
+import {deriveAccumulatorSeed,tp3CatalogueFor,tp3CatalogueOf,tp3EpfReliefCap,tp3ExemptionOverLimits,tp3LineNumber,tp3OtherForm,tp3SectionDHasMoney,type Tp3Record,type Tp3Identity} from '@/packs/payroll/service';
 import {amountField,employerNameField,employerTinField,subField} from '@/lib/tp3-form-input';
 import {tp3LineFigures} from '@/lib/tp3-line-figures';
 import {timeInKualaLumpur} from '@/lib/hr-date';
-import {Tp3PersonalInput,Tp3PersonalSelect,Tp3PersonalDeclaration} from '@/components/tp3-personal-fields';
+import {Tp3PersonalInput,Tp3PersonalSelect,Tp3PersonalTick} from '@/components/tp3-personal-fields';
 const box=(value:number|undefined)=>value==null||value===0?'':String(value);
-/** Full canonical TP3 sections. Personal mode receives a sanitized record and omits HR notes. */
-export async function Tp3DeclarationFields({record,identity,selectedYear,mode='admin',declarationAccepted}:{record:Tp3Record|null;identity:Tp3Identity;selectedYear:number;mode?:'admin'|'personal';declarationAccepted?:boolean}) {
+/**
+ * Full canonical TP3 sections. Personal mode receives a sanitized record and omits HR notes.
+ *
+ * WHICH FORM (07fa93d7). An editable page always enters on the assessment year's own form. A record keyed on ANOTHER
+ * year's form keeps its Sections A to C in the boxes (the same lines on both forms); its Section D is shown beside them on
+ * the form it was entered on, and never pre-fills this form's Section D, where the same number is another relief. A
+ * read-only page draws the whole record on its own form.
+ */
+export async function Tp3DeclarationFields({record,identity,selectedYear,mode='admin',editable=true,declarationAccepted}:{record:Tp3Record|null;identity:Tp3Identity;selectedYear:number;mode?:'admin'|'personal';editable?:boolean;declarationAccepted?:boolean}) {
  const t=await getTranslations('taxRelief');
- const c=record?.payload?.sectionC??{},d=record?.payload?.sectionD??{};
- const derived=deriveAccumulatorSeed(record?.payload),overLimits=tp3ExemptionOverLimits(record?.payload),epfCap=tp3EpfReliefCap(selectedYear);
- const unlimitedC2Keyed=(TP3_SECTION_C.find(line=>line.code==='c2')?.subItems??[]).some(sub=>sub.exemptionLimit==null&&Number(c.c2?.subItems?.[sub.code]??0)>0);
+ const yearForm=tp3CatalogueFor(selectedYear),otherForm=tp3OtherForm(record?.payload,selectedYear);
+ const form=editable?yearForm:tp3CatalogueOf(record?.payload)??yearForm;
+ const c=record?.payload?.sectionC??{},d=editable&&otherForm?{}:record?.payload?.sectionD??{};
+ const derived=deriveAccumulatorSeed(record?.payload,selectedYear),overLimits=tp3ExemptionOverLimits(record?.payload,selectedYear),epfCap=tp3EpfReliefCap(selectedYear);
+ const unlimitedC2Keyed=(form.sectionC.find(line=>line.code==='c2')?.subItems??[]).some(sub=>sub.exemptionLimit==null&&Number(c.c2?.subItems?.[sub.code]??0)>0);
  const monthFmt=new Intl.DateTimeFormat(await getLocale(),{month:'long',timeZone:'UTC'});
  const MONTH_OPTIONS=Array.from({length:12},(_,i)=>({value:i+1,label:monthFmt.format(new Date(Date.UTC(2000,i,1)))}));
  const money=(value:number|null)=>value==null?'—':value.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -67,7 +76,7 @@ export async function Tp3DeclarationFields({record,identity,selectedYear,mode='a
                   {/* EXACTLY the pairs the form is ruled for. The count comes from the pack, never from
                       a literal here — the form's own footnote sends the next employment to an
                       attachment, and the note below says so rather than the screen inventing a limit. */}
-                  {Array.from({ length: TP3_MAX_EMPLOYERS }, (_, i) => {
+                  {Array.from({ length: form.maxEmployers }, (_, i) => {
                     const e = record?.previousEmployers[i];
                     return (
                       <div key={i} className="flex flex-wrap items-end gap-3">
@@ -88,7 +97,7 @@ export async function Tp3DeclarationFields({record,identity,selectedYear,mode='a
                   })}
                   <p className="text-xs text-muted-foreground">{t('tp3.sectionAFootnote')}</p>
                   <p className="text-xs text-muted-foreground">
-                    {t('tp3.maxEmployersNote', { max: TP3_MAX_EMPLOYERS })}
+                    {t('tp3.maxEmployersNote', { max: form.maxEmployers })}
                   </p>
                 </div>
               </Card>
@@ -137,7 +146,7 @@ export async function Tp3DeclarationFields({record,identity,selectedYear,mode='a
                     <span className="w-28 text-right">{t('tp3.colRemaining')}</span>
                     <span className="w-40 text-right">{t('colAccumulated')}</span>
                   </div>
-                  {TP3_SECTION_C.map((line, i) => {
+                  {form.sectionC.map((line, i) => {
                     const stored = c[line.code];
                     const n = i + 1;
                     return (
@@ -306,7 +315,40 @@ export async function Tp3DeclarationFields({record,identity,selectedYear,mode='a
 
               {/* ── SECTION D — THE SHARED RELIEF SCHEDULE. Labels and limits come from the SAME pack
                      catalogue and the SAME message keys the TP1 form uses; only the printed number
-                     differs (C1–C17 there, D1–D17 here). ── */}
+                     differs (C1, C2, … there, D1, D2, … here). ── */}
+              {otherForm ? (
+                <Card className="border-amber-300 dark:border-amber-500/40" data-tp3-other-form={otherForm.form}>
+                  <SectionHeader title={t('tp3.otherFormHeading', { form: otherForm.form.slice(4) })}
+                    subtitle={t(editable ? 'tp3.otherFormNote' : 'tp3.otherFormReadOnly', { form: otherForm.form.slice(4), current: yearForm.form.slice(4), year: String(selectedYear) })} />
+                  {editable && tp3SectionDHasMoney(record?.payload) ? (
+                    <div className="space-y-3 p-4 text-sm">
+                      <ul className="divide-y divide-border">
+                        {otherForm.sectionD.flatMap((item) => {
+                          const entry = record?.payload?.sectionD?.[item.code];
+                          const n = tp3LineNumber(otherForm.sectionD, item.code);
+                          const lines = item.subItems.length
+                            ? item.subItems.map((sub) => ({ key: `${item.code}${sub.code}`, no: `D${n}(${sub.code})`, text: t(`${otherForm.labels}.${item.code}.sub.${sub.code}`), amount: entry?.subItems?.[sub.code] }))
+                            : [{ key: item.code, no: `D${n}`, text: t(`${otherForm.labels}.${item.code}.label`), amount: entry?.amount }];
+                          return lines.filter((line) => Number(line.amount ?? 0) > 0).map((line) => (
+                            <li key={line.key} className="flex flex-wrap items-start gap-3 py-2">
+                              <span className="w-14 shrink-0 font-semibold">{line.no}</span>
+                              <span className="min-w-0 flex-1">{line.text}</span>
+                              <span className="tabular-nums">{money(Number(line.amount))}</span>
+                            </li>
+                          ));
+                        })}
+                      </ul>
+                      {/* RULE 17 — the hidden `no` first; the server asks whether 'yes' is among the values. */}
+                      <input type="hidden" name="replacesOtherForm" value="no" />
+                      <label className="flex items-center gap-2">
+                        {mode === 'personal' ? <Tp3PersonalTick name="replacesOtherForm" defaultChecked={false} className="size-4" />
+                          : <input type="checkbox" name="replacesOtherForm" value="yes" required className="size-4" />}
+                        {t('tp3.otherFormConfirm', { current: yearForm.form.slice(4) })}
+                      </label>
+                    </div>
+                  ) : null}
+                </Card>
+              ) : null}
               <Card>
                 <SectionHeader title={t('tp3.sectionD')} subtitle={t('tp3.sectionDHelp')} />
                 <div className="space-y-4 p-4">
@@ -314,20 +356,20 @@ export async function Tp3DeclarationFields({record,identity,selectedYear,mode='a
                     <span className="w-40 text-right">{t('colAnnualLimit')}</span>
                     <span className="w-40 text-right">{t('colAccumulated')}</span>
                   </div>
-                  {TP3_SECTION_D.map((item) => {
+                  {form.sectionD.map((item) => {
                     const stored = d[item.code];
-                    const n = tp3LineNumber(item.code);
+                    const n = tp3LineNumber(form.sectionD, item.code);
                     return (
                       <div key={item.code} className="border-b border-border pb-3 last:border-0 last:pb-0">
                         <div className="flex flex-wrap items-start gap-3">
                           <span className="w-8 shrink-0 pt-2 text-sm font-semibold">D{n}</span>
                           <div className="min-w-0 flex-1 pt-2">
-                            <p className="text-sm">{t(`items.${item.code}.label`)}</p>
+                            <p className="text-sm">{t(`${form.labels}.${item.code}.label`)}</p>
                             {item.frequency ? (
                               <p className="text-xs text-muted-foreground">{t(`frequency.${item.frequency}`)}</p>
                             ) : null}
                           </div>
-                          {/* A perSubLimit item (D16) has NO group limit and NO group box: the form gives
+                          {/* A perSubLimit item (home loan interest) has NO group limit and NO group box: the form gives
                               each house-price band its own limit and its own accumulated row. */}
                           {item.perSubLimit ? null : (
                             <>
@@ -335,7 +377,7 @@ export async function Tp3DeclarationFields({record,identity,selectedYear,mode='a
                                 {item.limit == null ? t('noLimit') : money(item.limit)}
                               </span>
                               {item.subItems.length === 0 ? (
-                                <MoneyInput label={`D${n} · ${t(`items.${item.code}.label`)}`} name={amountField('d', item.code)} value={stored?.amount} />
+                                <MoneyInput label={`D${n} · ${t(`${form.labels}.${item.code}.label`)}`} name={amountField('d', item.code)} value={stored?.amount} />
                               ) : (
                                 <span className="w-40 pt-2 text-right text-sm tabular-nums">
                                   {stored?.amount ? money(stored.amount) : ''}
@@ -347,12 +389,12 @@ export async function Tp3DeclarationFields({record,identity,selectedYear,mode='a
                         {item.subItems.map((sub) => (
                           <div key={sub.code} className="mt-2 flex flex-wrap items-start gap-3 pl-11">
                             <span className="w-8 shrink-0 pt-2 text-xs text-muted-foreground">{sub.code})</span>
-                            <p className="min-w-0 flex-1 pt-2 text-sm">{t(`items.${item.code}.sub.${sub.code}`)}</p>
+                            <p className="min-w-0 flex-1 pt-2 text-sm">{t(`${form.labels}.${item.code}.sub.${sub.code}`)}</p>
                             <span className="w-40 pt-2 text-right text-sm tabular-nums text-muted-foreground">
                               {sub.limit == null ? '' : money(sub.limit)}
                             </span>
                             <MoneyInput
-                              label={`D${n}(${sub.code}) · ${t(`items.${item.code}.sub.${sub.code}`)}`}
+                              label={`D${n}(${sub.code}) · ${t(`${form.labels}.${item.code}.sub.${sub.code}`)}`}
                               name={subField('d', item.code, sub.code)}
                               value={stored?.subItems?.[sub.code]}
                             />
@@ -374,7 +416,7 @@ export async function Tp3DeclarationFields({record,identity,selectedYear,mode='a
                       submitted, so presence can never answer this. */}
                   <input type="hidden" name="declarationAccepted" value="no" />
                   <label className="flex items-center gap-2 text-sm">
-                    {mode==='personal'?<Tp3PersonalDeclaration defaultChecked={declarationAccepted??(record?.declaredAt != null)} className="size-4"/>:<input
+                    {mode==='personal'?<Tp3PersonalTick name="declarationAccepted" defaultChecked={declarationAccepted??(record?.declaredAt != null)} className="size-4"/>:<input
                       type="checkbox"
                       name="declarationAccepted"
                       value="yes"
