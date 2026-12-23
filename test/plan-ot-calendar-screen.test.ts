@@ -401,6 +401,14 @@ describe('F · the contract between the form and the server action', () => {
     // `md` while the form was still one stacked column would disagree with the layout across that band.
     expect(APPLY).toContain('sticky bottom-0');
     expect(APPLY).toContain('lg:static');
+    // Staging, 23 December 2026: with the sentence inside it the pinned bar was 157 px tall at 375 px and lay over End
+    // Time. Only the buttons are pinned; the sentence is read at the end of the form, and the wrapper takes no box on a
+    // phone, or the bar would stick inside the wrapper instead of the form.
+    const bar = APPLY.slice(APPLY.indexOf('sticky bottom-0'));
+    expect(APPLY.indexOf("t('otApplySubmitHelp')")).toBeLessThan(APPLY.indexOf('sticky bottom-0'));
+    expect(bar).toContain('data-apply-cancel');
+    expect(bar).toContain("t('otSubmitPlan')");
+    expect(APPLY).toContain('<div className="contents lg:flex ');
     expect(read('components/ui/card.tsx').includes('overflow-hidden'), 'a clipping Card would strand the sticky bar').toBe(
       false,
     );

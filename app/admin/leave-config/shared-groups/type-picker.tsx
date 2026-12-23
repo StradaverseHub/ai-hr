@@ -104,7 +104,7 @@ export function SharedGroupTypePicker({
           >
             {t('typesSelectShown')}
           </button>
-          <span aria-live="polite" data-testid="shared-group-type-count" className="text-sm tabular-nums text-muted-foreground">
+          <span aria-live="polite" data-testid="shared-group-type-count" className="min-w-28 text-right text-sm tabular-nums text-muted-foreground">
             {t('typesCount', { count: selected.length })}
           </span>
         </div>

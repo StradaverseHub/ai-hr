@@ -245,12 +245,14 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
           </div>
 
           {/* On a phone Submit is pinned to the bottom of the screen; from `lg` up it is an ordinary footer row. It moves
-              with the columns above (c7c69a18): while the form is one column the pinned bar is what the picture draws. */}
-          <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center justify-between gap-3 rounded-b-[1.25rem] border-t border-border bg-card px-4 py-3 lg:static lg:mx-0 lg:mb-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:pb-0">
-            <p className="text-[11px] text-muted-foreground">
+              with the columns above (c7c69a18): while the form is one column the pinned bar is what the picture draws.
+              Only the two buttons are pinned: beside the sentence the bar was 157 px tall and lay over End Time. The
+              wrapper dissolves on a phone (`contents`), so the bar still sticks within the whole form. */}
+          <div className="contents lg:flex lg:items-center lg:justify-between lg:gap-3 lg:pt-3">
+            <p className="pb-3 text-[11px] text-muted-foreground lg:pb-0">
               {t('otApplySubmitHelp')}{behalfEmploymentId ? '' : ` ${t('otApplyThenList')}`}
             </p>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="sticky bottom-0 -mx-4 -mb-4 flex shrink-0 items-center justify-end gap-2 rounded-b-[1.25rem] border-t border-border bg-card px-4 py-3 lg:static lg:m-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0" data-apply-bar>
               {/* d1ac7134 — Cancel saves nothing and goes back to where the form was opened. */}
               <Button asChild size="sm" variant="outline">
                 <Link href={cancelHref} data-apply-cancel>{t('otApplyCancel')}</Link>
