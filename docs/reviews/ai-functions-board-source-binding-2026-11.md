@@ -2434,3 +2434,5 @@ Staging batch28: PR 667 steady half-day leave form (0557a59bdb; owner "Approve r
 
 2026-12-23 batch29 (PR 670 joiner case company scope + PR 608 date box opens calendar on click): provider-data source digest re-bound b1366c05 -> f4a90bad, digest only. PR 670 narrows database access (migration 10520) and PR 608 changes the date input's click target; no outbound field, transform, purpose or transport change. Pre-approved staging re-bind (owner 2026-11-12).
 Same day, PR 669 (board d8f83691, Leave Approval Workflow screen) added to batch29: provider-data digest re-bound f4a90bad -> 9526701f, digest only; agent source manifest regenerated because one capability was removed (saveLeaveEscalationPolicyAction). Nothing added; no outbound field, transform, purpose or transport change.
+
+2026-12-23 batch30 (PR 673 PCB 2027 Stage 1 + main f1112f8966 / PR 668 mobile deletion link, on batch29 c1c6ff6fc4): provider-data digest re-bound 9526701f -> bd3735ed and agent source manifest regenerated, digest only; payroll and message files changed. No outbound field, transform, purpose or transport change.
