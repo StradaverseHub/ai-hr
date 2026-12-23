@@ -28,17 +28,19 @@ beforeAll(async () => {
   await migrateTestDb(); await resetDb(); b = await seedBase();
   fixture = await buildScaleFixture(b, { employments: 1000, events: 200 });
   // The company with the most employees, so the manager, the team and both stand-ins share one: a cover without a named
-  // company covers the stand-in's own.
+  // company covers the stand-in's own. Nobody picked has a login yet: the fixture's three administrators sit in that same
+  // company with one that holds HR Admin only, and an administrator asked as a plain employee fails the login proof and reads
+  // nothing.
   const people = [...await owner.db.execute<{ id: string; person_id: string }>(sql`select e.id,e.person_id from employment e where e.terminated_on is null and e.voided_at is null
     and e.company_id=(select x.company_id from employment x where x.tenant_id=${b.tenantId}::uuid and x.terminated_on is null and x.voided_at is null
      and not exists(select 1 from reporting_line r where x.id in (r.manager_employment_id,r.subordinate_employment_id)) group by x.company_id order by count(*) desc,x.company_id limit 1)
-    and not exists(select 1 from reporting_line r where e.id in (r.manager_employment_id,r.subordinate_employment_id)) order by e.id limit 6`)];
+    and not exists(select 1 from reporting_line r where e.id in (r.manager_employment_id,r.subordinate_employment_id))
+    and not exists(select 1 from app_user u where u.person_id=e.person_id) order by e.id limit 6`)];
   expect(people).toHaveLength(6);
   const [manager, first, second, third, boss, sixth] = people;
   const [home] = await owner.db.execute<{ company_id: string }>(sql`select company_id from employment where id=${manager!.id}::uuid`);
   const login = async (row: { person_id: string }): Promise<SessionContext> => {
-    const [existing] = await owner.db.execute<{ id: string }>(sql`select id from app_user where person_id=${row.person_id}::uuid limit 1`);
-    const userId = existing?.id ?? await createAppUser(b.tenantId, row.person_id, 'employee');
+    const userId = await createAppUser(b.tenantId, row.person_id, 'employee');
     return { tenantId: b.tenantId, userId, personId: row.person_id, roles: ['employee'], entitlements: harnessSnapshot(b.tenantId) };
   };
   nobody = await login(first!); standIn = await login(second!); claims = await login(third!); above = await login(sixth!);
@@ -63,7 +65,8 @@ beforeAll(async () => {
   // The head of a business unit shared by the group, over one department of 700 employees, and their stand-in, whose cover
   // names that unit. Each of those employees' waiting requests asks the head.
   const [unitHead, second2] = await owner.db.execute<{ id: string; person_id: string; company_id: string }>(sql`select e.id,e.person_id,e.company_id from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null
-    and e.voided_at is null and e.company_id<>${home!.company_id}::uuid and not exists(select 1 from reporting_line r where e.id in (r.manager_employment_id,r.subordinate_employment_id)) order by e.id limit 2`);
+    and e.voided_at is null and e.company_id<>${home!.company_id}::uuid and not exists(select 1 from reporting_line r where e.id in (r.manager_employment_id,r.subordinate_employment_id))
+    and not exists(select 1 from app_user u where u.person_id=e.person_id) order by e.id limit 2`);
   unit = await login(second2!); head = await login(unitHead!);
   const [bu] = await owner.db.insert(schema.businessUnit).values({ tenantId: b.tenantId, companyId: unitHead!.company_id, code: 'TIMING', name: 'Fictional Unit', headEmploymentId: unitHead!.id }).returning({ id: schema.businessUnit.id });
   const [department] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: unitHead!.company_id, name: 'Fictional Unit Department', businessUnitId: bu!.id }).returning({ id: schema.department.id });
