@@ -241,7 +241,9 @@ it('draws the location box, the camera choice and the log, and holds still while
   const allowed = () => page.evaluate(() => (document as unknown as { featurePolicy: { allowsFeature(f: string): boolean } }).featurePolicy.allowsFeature('camera'));
   checks.cameraAllowedOnOtherPage = await allowed();
   expect(checks.cameraAllowedOnOtherPage).toBe(false);
-  await page.waitForFunction(() => !!(window as unknown as { next?: { router?: unknown } }).next?.router);
+  // Only a page that is running moves by an in-app link; before that, Next falls back to loading the address in full.
+  await page.waitForFunction(() => !!(window as unknown as { next?: { router?: unknown } }).next?.router && Object.keys(document.querySelector('main h1') ?? {}).some((key) => key.startsWith('__reactFiber')));
+  await delay(1500);
   await page.evaluate(() => (window as unknown as { next: { router: { push(href: string): void } } }).next.router.push('/attendance/clock'));
   await page.waitForURL('**/attendance/clock'); await camera(page, 'live');
   checks.cameraAllowedAfterInAppLink = await allowed();
