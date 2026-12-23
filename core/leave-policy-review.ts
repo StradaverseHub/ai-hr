@@ -25,7 +25,7 @@ import { roundingBandErrors } from './leave-compute';
 import { isEarnedAccrualType, isEarnedMethod, leaveTypeIs } from './leave';
 import { normalizeLeaveOverrideRules, resolveLeaveOverrideRule } from './leave-override';
 
-/** `applicationLimits` is Step 1's Application Limits (0a9934e0), where the minimum and the maximums are edited. */
+/** `applicationLimits` is Application Limits (0a9934e0; on the Leave Policy page since 69d66f90), where the minimum and the maximums are edited. */
 export type LeavePolicyStep = 'cycle' | 'earning' | 'carry' | 'balance' | 'application' | 'applicationLimits' | 'tables' | 'assignment';
 
 export type LeavePolicyFinding = {

@@ -16812,13 +16812,13 @@
         "invalid": "Chưa có gì được lưu. Hãy tải lại trang và thử lại.",
         "notFound": "Loại nghỉ phép này không còn tồn tại. Chưa có gì được lưu.",
         "unexpected": "Không thể lưu do sự cố ngoài dự kiến. Chưa có gì được lưu. Vui lòng thử lại.",
-        "discardConfirmTitle": "Hủy các thay đổi ở bước này?",
-        "discardConfirmDescription": "Các thay đổi bạn đã thực hiện ở bước này sẽ bị mất và cài đặt đã lưu sẽ được hiển thị lại.",
+        "discardConfirmTitle": "Hủy các thay đổi trên tab này?",
+        "discardConfirmDescription": "Các thay đổi bạn đã thực hiện trên tab này sẽ bị mất và cài đặt đã lưu sẽ được hiển thị lại.",
         "discardConfirmKeep": "Tiếp tục chỉnh sửa"
       },
       "employeeAccessNote": "Nhân viên thấy và có thể nộp đơn loại nghỉ phép này khi họ đủ điều kiện. Thiết lập tại Ai đủ điều kiện.",
-      "stepUnsaved": "Bước này có thay đổi chưa lưu",
-      "stepFailed": "Lần lưu gần nhất ở bước này không thành công",
+      "stepUnsaved": "Phần này có thay đổi chưa lưu",
+      "stepFailed": "Lần lưu gần nhất ở phần này không thành công",
       "step1Rules": {
         "limitsTitle": "Giới hạn đơn nghỉ",
         "limitsHint": "Một đơn của loại nghỉ này có thể ngắn nhất và dài nhất bao nhiêu.",
@@ -16878,7 +16878,7 @@
         "review": "Xem lại & Kích hoạt"
       },
       "policyTabHint": {
-        "entitlement": "Tích lũy, tính theo tỷ lệ và làm tròn, và số dư. Chu kỳ nghỉ phép và chuyển tiếp được thiết lập ở Bước 1 của tab Loại nghỉ phép: dùng Sửa ở Bước 1. Các bảng được thiết lập ở tab Bảng định mức, còn ai nhận bảng nào ở Phân bổ nhân viên."
+        "entitlement": "Chu kỳ nghỉ phép, cách tích lũy và làm tròn ngày nghỉ, chuyển tiếp và các quy tắc số dư. Các bảng được thiết lập ở tab Bảng định mức, còn ai nhận bảng nào ở Phân bổ nhân viên."
       },
       "status": {
         "label": "Trạng thái",

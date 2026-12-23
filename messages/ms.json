@@ -16812,13 +16812,13 @@
         "invalid": "Tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
         "notFound": "Jenis cuti ini tidak lagi wujud. Tiada apa-apa disimpan.",
         "unexpected": "Kami tidak dapat menyimpan kerana masalah yang tidak dijangka. Tiada apa-apa disimpan. Sila cuba lagi.",
-        "discardConfirmTitle": "Buang perubahan anda pada langkah ini?",
-        "discardConfirmDescription": "Perubahan yang anda buat pada langkah ini akan hilang dan tetapan yang disimpan akan dipaparkan semula.",
+        "discardConfirmTitle": "Buang perubahan anda pada tab ini?",
+        "discardConfirmDescription": "Perubahan yang anda buat pada tab ini akan hilang dan tetapan yang disimpan akan dipaparkan semula.",
         "discardConfirmKeep": "Teruskan menyunting"
       },
       "employeeAccessNote": "Pekerja melihat dan boleh memohon jenis cuti ini apabila mereka layak untuknya. Tetapkannya di Siapa yang layak.",
-      "stepUnsaved": "Perubahan belum disimpan pada langkah ini",
-      "stepFailed": "Simpanan terakhir pada langkah ini gagal",
+      "stepUnsaved": "Perubahan belum disimpan dalam bahagian ini",
+      "stepFailed": "Simpanan terakhir dalam bahagian ini gagal",
       "step1Rules": {
         "limitsTitle": "Had Permohonan",
         "limitsHint": "Tempoh paling singkat dan paling panjang bagi satu permohonan jenis cuti ini.",
@@ -16878,7 +16878,7 @@
         "review": "Semak & Aktifkan"
       },
       "policyTabHint": {
-        "entitlement": "Perolehan, pro-rata dan pembundaran, serta baki. Kitaran cuti dan bawa ke hadapan ditetapkan dalam Langkah 1 tab Jenis Cuti: gunakan Edit dalam Langkah 1. Jadual ditetapkan di tab Jadual Kelayakan, dan siapa mendapat jadual mana di Penugasan Pekerja."
+        "entitlement": "Kitaran cuti, cara hari diperoleh dan dibundarkan, bawa ke hadapan dan peraturan baki. Jadual ditetapkan di tab Jadual Kelayakan, dan siapa mendapat jadual mana di Penugasan Pekerja."
       },
       "status": {
         "label": "Status",

@@ -110,9 +110,11 @@ describe('THE CARD AND ITS ACTION', () => {
   it('is hidden for Emergency Leave (role first, code fallback) and sits on the "How it is applied for" tab', () => {
     const markerAt = tabs.indexOf('<input type="hidden" name="cancelApproved" value="1" />');
     const applicationTab = tabs.indexOf("{drawn('application') && (");
-    const approversTab = tabs.indexOf("{drawn('approvers') && (");
+    // 69d66f90 — the application rules are a section of the Leave Policy page, followed by Review & Activate.
+    const reviewSection = tabs.indexOf("{drawn('review') && (");
+    expect(applicationTab).toBeGreaterThan(-1);
     expect(markerAt).toBeGreaterThan(applicationTab);
-    expect(markerAt).toBeLessThan(approversTab);
+    expect(markerAt).toBeLessThan(reviewSection);
     const guardAt = tabs.lastIndexOf('{!isEmergencyType && (', markerAt);
     expect(guardAt).toBeGreaterThan(applicationTab);
     expect(tabs).toContain("const isEmergencyType = role ? role === 'emergency' : code === 'EMERGENCY';");
