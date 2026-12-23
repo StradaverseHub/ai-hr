@@ -310,7 +310,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/privacy','admin',null],['/admin/privacy/case-handlers','admin',null],['/admin/rewards/access','admin','rewards'],
  ['/admin/scheduled-actions','admin',null],['/admin/security-center/errors','admin',null],['/admin/security-center/password-policy','admin',null],['/admin/security-center/roles','admin',null],
  ['/admin/settings','admin',null],['/admin/settings/dashboard','admin',null],['/admin/settings/email','admin',null],
- ['/admin/settings/email-templates','admin',null],['/admin/settings/employee-id','admin',null],['/admin/settings/entra','admin',null],['/admin/settings/hiring-defaults','admin',null],
+ ['/admin/settings/email-templates','admin',null],['/admin/settings/employee-id','admin',null],['/admin/settings/entra','admin',null],['/admin/settings/hiring-defaults','admin',null],['/admin/settings/hiring-defaults/templates/new','admin',null],
  ['/admin/settings/login','admin',null],['/admin/settings/movement','admin',null],['/admin/settings/movement/reasons','admin',null],
  ['/admin/settings/movement/types/new','admin',null],['/admin/settings/notifications','admin','notifications'],['/admin/settings/organisation-names','admin',null],
  ['/admin/settings/people','admin',null],['/admin/settings/people-general','admin',null],['/admin/settings/profile-options','admin',null],['/admin/settings/profile-requests','admin',null],

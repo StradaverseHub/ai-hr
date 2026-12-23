@@ -683,7 +683,14 @@ export const SCREENS: readonly ScreenEntry[] = [
     href: '/admin/settings/hiring-defaults',
     labelKey: 'nav.hiringDefaults',
     guard: 'scopedAdmin',
-    routes: ['/admin/settings/hiring-defaults', '/admin/settings/hiring-defaults/[companyId]'],
+    // Board 85115f2d — the Hiring Default Template pages, reached from the list on Hiring Defaults; same guard.
+    routes: [
+      '/admin/settings/hiring-defaults',
+      '/admin/settings/hiring-defaults/[companyId]',
+      '/admin/settings/hiring-defaults/templates/new',
+      '/admin/settings/hiring-defaults/templates/[id]',
+      '/admin/settings/hiring-defaults/templates/[id]/edit',
+    ],
   },
   {
     // r261 (board item 9583deac, stage three) — Employee Change Requests. TENANT-WIDE configuration, so
