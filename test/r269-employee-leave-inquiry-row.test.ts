@@ -367,12 +367,24 @@ afterAll(async () => {
 });
 
 describe('5ca446db — the Entitlements page renders, for real, with no way out to the inquiry screen', () => {
-  it('renders its heading and its two tabs, and carries NO link to /leave/employee-balances', async () => {
+  // a32e894e revision 4 — UPDATED ON PURPOSE: the address is the list of leave types without a leave type, and a leave type's
+  // own screen (headed by its name, with the tabs) with one. The link is on neither.
+  it('renders the list of leave types, and carries NO link to /leave/employee-balances', async () => {
     const html = visible(
       toMarkup(await settle(await EntitlementsPage({ searchParams: Promise.resolve({}) }))),
     );
-    // The page is really the Entitlements screen, not an error boundary that happens to lack the link.
+    // The page is really the list, not an error boundary that happens to lack the link.
     expect(html).toContain(`<h1 class="text-xl font-semibold tracking-tight">${CATALOGUES.en.nav.leaveEntitlements}</h1>`);
+    expect(html).toContain(`data-testid="leave-type-open-${b.annualLeaveTypeId}"`);
+    expect(html, 'the Employee Balances link is still rendered').not.toContain(`href="${BALANCES_HREF}"`);
+    expect(html, 'the caption survived somewhere').not.toContain('Employee Balances');
+  });
+
+  it("renders a leave type's heading and its five tabs, and carries NO link to /leave/employee-balances", async () => {
+    const html = visible(
+      toMarkup(await settle(await EntitlementsPage({ searchParams: Promise.resolve({ leaveType: b.annualLeaveTypeId }) }))),
+    );
+    expect(html).toContain('data-testid="leave-type-header"');
     // 9fc1a7ab — the row is Leave Configuration now, with four tabs named as the reporter asked (the old claims read
     // 'Leave types' and 'Entitlement tables').
     // a32e894e Stage 1 — the first tab is renamed Basic Information (was Leave Type) and Payroll Impact is the fifth.
