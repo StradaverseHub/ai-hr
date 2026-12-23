@@ -234,6 +234,7 @@ describe('the PCB slip draws the schedule of the payslip’s year', () => {
   it('2026 and 2027 lines and labels, and the previous employer’s on the form the TP3 was entered on', async () => {
     const e = await hire('Slip Years');
     await approved(e.personId, 2027, 1, { c7: 2_500 });
+    const batchId = await run('2027-01');
     await owner.db.insert(schema.employeeTp3).values({ tenantId: b.tenantId, personId: e.personId, assessmentYear: 2027, previousEmployers: [], payload: { form: 'tp3-2026', sectionC: {}, sectionD: { c7: { amount: 950 } } } });
     const data = (taxYear: number) => pcbSlipData(a, { companyIds: [b.companyId], employmentId: e.employmentId, taxYear, month: 1 });
     const last = await data(2026), now = await data(2027);
@@ -243,7 +244,6 @@ describe('the PCB slip draws the schedule of the payslip’s year', () => {
     expect(now.schedule.catalogue).toBe(tp1CatalogueFor(2027).items);
     expect(now.schedule.previousCatalogue).toBe(tp3CatalogueFor(2026).sectionD);
 
-    const batchId = await run('2027-01');
     const [slip] = await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId, batchId));
     const { explainPcb } = await import('../core/pcb-explain');
     const x: PcbExplanation = explainPcb(slip.statutory as never, { individual: 12_000, spouse: 0, children: 0, disabledIndividual: 0, disabledSpouse: 0, lp: 0, total: 12_000 });
@@ -279,7 +279,8 @@ const lineOf = (cells: string[], number: string) => {
   const next = cells.slice(at + 1).findIndex((cell) => /^[CD]\d+$/.test(cell));
   return cells.slice(at + 1, next < 0 ? undefined : at + 1 + next);
 };
-const flat = (cells: string[]) => cells.map((cell) => cell.trim()).join(' ').replace(/\s+/g, ' ');
+/** The words of those cells: the money of a line is drawn beside the first row of its wording, so it is left out here. */
+const flat = (cells: string[]) => cells.map((cell) => cell.trim()).filter((cell) => !/^[\d,]+\.\d{2}$/.test(cell)).join(' ').replace(/\s+/g, ' ');
 
 describe('the printed forms', () => {
   const tp1 = (employmentId: string, year: number, month: number, lang: string) =>
