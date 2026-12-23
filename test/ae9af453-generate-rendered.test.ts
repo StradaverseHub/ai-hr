@@ -126,9 +126,9 @@ async function movement(page: Page, act: () => Promise<unknown>, watch: Watch): 
   const end = moved(before, after);
   return [...end, ...Object.entries(during).filter(([key]) => !end.some((m) => m.startsWith(`${key} `))).map(([key, by]) => `${key} by ${by.toFixed(1)} and back`)];
 }
-/** Words that come out of the box they are in: headings, cells and buttons of the page on screen. */
+/** Words that come out of the box they are in: headings, cells, buttons and boxes of words of the page on screen. */
 const outOfTheirBox = (page: Page, root: string) =>
-  page.evaluate((at) => [...document.querySelectorAll<HTMLElement>(`${at} :is(h2, h3, th, td, button, summary, dt, dd, label)`)]
+  page.evaluate((at) => [...document.querySelectorAll<HTMLElement>(`${at} :is(h2, h3, th, td, button, summary, dt, dd, label, p, li, span)`)]
     .filter((el) => el.clientWidth > 1 && !el.closest('.sr-only') && getComputedStyle(el).overflowX === 'visible' && el.scrollWidth - el.clientWidth > 1)
     .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 50)}" by ${el.scrollWidth - el.clientWidth}`), root);
 
