@@ -391,7 +391,8 @@ export async function setHiringTemplateActive(ctx: SessionContext, p: { id: stri
 }
 
 /** Delete a template, used or not. Drafts keep their values and the template's name; their link is emptied by the
- *  database (10630, ON DELETE SET NULL), and employees were never linked. */
+ *  database (10630, ON DELETE SET NULL), and employees were never linked. The one refusal: a draft of a company whose
+ *  records this group administrator may not maintain, because emptying its link is a change to that draft (0579). */
 export async function deleteHiringTemplate(ctx: SessionContext, p: { id: string }): Promise<{ name: string }> {
   assertOn(ctx);
   return withTenant(ctx, async (tx) => {

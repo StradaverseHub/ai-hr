@@ -78,8 +78,8 @@ it('the switch, the templates, Create New Employee and the draft: the journey wo
   await resetDb();
   const b = await seedBase();
   const admin = adminCtx(b);
-  const [{ name: companyA }] = await owner.db.select({ name: s.company.name }).from(s.company).where(eq(s.company.id, b.companyId));
-  const [second] = await owner.db.insert(s.company).values({ tenantId: b.tenantId, name: 'Fictional Second Company' }).returning({ id: s.company.id });
+  const [{ name: companyA }] = await owner.db.select({ name: s.company.legalName }).from(s.company).where(eq(s.company.id, b.companyId));
+  const [second] = await owner.db.insert(s.company).values({ tenantId: b.tenantId, legalName: 'Fictional Second Company' }).returning({ id: s.company.id });
   for (const [companyId, prefix] of [[b.companyId, 'HDA'], [second.id, 'HDB']]) await createConfig(admin, { companyId, prefix, startNumber: 1, numberLength: 5, increment: 1, allowManualOverride: true });
   const [{ name: departmentName }] = await owner.db.select({ name: s.department.name }).from(s.department).where(eq(s.department.id, b.deptA));
   const subject = await hireEmployee(admin, { person: { fullName: 'Fictional Template Reviewer', primaryEmail: 'template-reviewer@fixture.invalid' }, companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: '2024-01-01', employeeCode: 'REV001' });

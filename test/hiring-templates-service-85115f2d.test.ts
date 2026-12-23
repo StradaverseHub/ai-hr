@@ -17,6 +17,8 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
+import { previewAccessConfiguration, saveAccessConfiguration } from '../core/access-configuration';
+import { accessConfigurationStore } from '../core/access-configuration-store';
 import { createEmployeeDraftWithReservedCode, discardEmployeeDraft, getEmployeeDraft, saveAndCompleteEmployeeDraft, saveEmployeeDraft } from '../core/employee-draft';
 import { createConfig } from '../core/employee-id-config';
 import {
@@ -50,7 +52,7 @@ beforeAll(async () => {
   b = await seedBase();
   await setModule(b.tenantId, 'payroll', 'active');
   await setSetting(b.tenantId, HIRING_TEMPLATES_SETTING, true);
-  group = adminCtx(b);
+  group = { ...adminCtx(b), grants: [{ role: 'hr_admin', companyId: null }] };
   A = b.companyId;
   [{ id: B }] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Fictional Other Sdn Bhd' }).returning({ id: schema.company.id });
   [{ id: deptB }] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: B, name: 'Fictional Other Department' }).returning({ id: schema.department.id });
@@ -387,6 +389,43 @@ describe('saving a template', () => {
     expect(await getEmployeeDraft(group, made.id)).toEqual(after);
     const [row] = await owner.db.select().from(schema.employeeDraft).where(eq(schema.employeeDraft.id, made.id));
     expect([row.hiringTemplateId, row.hiringTemplateName, row.companyId]).toEqual([null, 'Fictional linked', A]);
+  });
+
+  // The one exception to "a template can always be deleted" (the ADR's Consequences): emptying the link is a change to the
+  // draft, and the draft table refuses it to an administrator who may not maintain that company's employee records.
+  it('a used all-companies template is kept when one of its drafts is of a company this administrator may not change', async () => {
+    const id = await template({ profile: { gender: 'female' }, payroll: { basicSalary: SECRET.salary } }, null, 'Fictional shared');
+    const made = await create(group, id, { companyId: B });
+    const userId = await createAppUser(b.tenantId, null, 'hr_admin');
+    const refused: SessionContext = { ...group, userId };
+    const draftRow = async () => (await owner.db.select().from(schema.employeeDraft).where(eq(schema.employeeDraft.id, made.id)))[0];
+    const deleted = async () => (await events(id)).filter((e) => e.type === 'hiring-template.deleted').length;
+    // The permission as an installation that uses it has it, then a refusal for this one person in company B.
+    await owner.db.execute(sql`update access_capability set supported = true, bindings = '[{"owner":"hiring-template-fixture","operation":"read-write"}]'::jsonb where id in ('workforce.view', 'workforce.maintain')`);
+    try {
+      const current = await withTenant(group, (tx) => accessConfigurationStore.loadCurrent(tx, group));
+      const input = { expectedRevision: current.snapshot.revision, command: { kind: 'setOverride' as const, userId, capabilityId: 'workforce.maintain', companyId: B, effect: 'deny' as const } };
+      const preview = await previewAccessConfiguration(group, input, accessConfigurationStore);
+      await saveAccessConfiguration(group, { ...input, previewFingerprint: preview.fingerprint }, accessConfigurationStore);
+
+      const before = { template: await stored(id), draft: await draftRow() };
+      expect(before.draft).toMatchObject({ hiringTemplateId: id, companyId: B });
+      expect(await problemOf(deleteHiringTemplate(refused, { id }))).toBe('drafts_not_yours');
+      expect({ template: await stored(id), draft: await draftRow() }, 'nothing changed').toEqual(before);
+      expect(await deleted()).toBe(0);
+      // It is that draft and nothing else: the same administrator deletes one used only in company A.
+      const other = await template({ profile: { gender: 'male' } }, null, 'Fictional shared elsewhere');
+      await create(group, other, { companyId: A });
+      expect(await deleteHiringTemplate(refused, { id: other })).toEqual({ name: 'Fictional shared elsewhere' });
+
+      expect(await deleteHiringTemplate(group, { id })).toEqual({ name: 'Fictional shared' });
+      expect(await stored(id)).toBeUndefined();
+      expect(await draftRow(), 'only the link is emptied').toEqual({ ...before.draft, hiringTemplateId: null });
+      expect(before.draft).toMatchObject({ hiringTemplateName: 'Fictional shared', data: { profile: { gender: 'female' }, payroll: { basicSalary: SECRET.salary } } });
+      expect(await deleted()).toBe(1);
+    } finally {
+      await owner.db.execute(sql`update access_capability set supported = false, bindings = '[]'::jsonb where id in ('workforce.view', 'workforce.maintain')`);
+    }
   });
 
   it('events say what happened and never a value; the dropdown carries no value but the join date', async () => {

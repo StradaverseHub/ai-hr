@@ -53,6 +53,13 @@ choices, so a template that simply stored "a draft" would store one person's det
 
 ## Consequences
 
+- **A template can be deleted even after it was used, with one exception.** Emptying the link is a change to the draft, and
+  the draft table (0579) refuses every change by somebody who may not maintain that company's employee records. A
+  template for one company is only ever used in that company, so whoever may delete it may change its drafts. An
+  all-companies template can have drafts in a company where this group administrator is refused `workforce.maintain`: by a
+  refusal for that person, or because their access group does not hold it there. Then nothing is deleted or changed, and
+  the page says to deactivate the template instead, or another administrator deletes it. We keep the refusal: the
+  alternative is a write to a draft that the person may not change.
 - Imports do not use templates. Zakat is not on a template.
 - An all-companies template can hold a salary, and every company's HR administrators can see it. The form says so.
 - A new field on the Draft Employee form needs a class in `lib/hiring-template-schema.ts` and, if it is a control on a tab,
