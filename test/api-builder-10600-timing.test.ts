@@ -60,11 +60,14 @@ beforeAll(async()=>{
    await tx`insert into api_connection(id,tenant_id,name,company_ids,current_version_id,created_by) values(${conn},${b.tenantId},${'Fictional receiver '+n},${arr(companies)}::uuid[],${connVersion},${author})`;
    await tx`insert into api_connection_version(id,tenant_id,connection_id,version_no,base_url,receiver_name,receiver_country,purpose,sign_in_kind,sign_in_settings,digest,created_by)
     values(${connVersion},${b.tenantId},${conn},1,'https://receiver.example.test','Fictional Receiver Sdn Bhd','MY','Fictional directory sync','none','{}'::jsonb,${'a'.repeat(64)},${author})`;
-   await tx`insert into api_action(id,tenant_id,name,company_ids,record_salt,current_version_id,approved_version_id,approved_connection_version_id,created_by)
-    values(${action},${b.tenantId},${'Fictional action '+n},${arr(companies)}::uuid[],${randomBytes(32).toString('hex')},${v2},${v1},${connVersion},${author})`;
+   // The current version is a deferred reference; the approved one is not (an approval follows its version), so it is set
+   // once the versions exist, as decideApproval does.
+   await tx`insert into api_action(id,tenant_id,name,company_ids,record_salt,current_version_id,created_by)
+    values(${action},${b.tenantId},${'Fictional action '+n},${arr(companies)}::uuid[],${randomBytes(32).toString('hex')},${v2},${author})`;
    for(const [no,id] of [[1,v1],[2,v2]] as const)
     await tx`insert into api_action_version(id,tenant_id,action_id,version_no,connection_id,company_ids,dataset,population,fields,method,path,shape,batch_size,digest,created_by)
      values(${id},${b.tenantId},${action},${no},${conn},${arr(companies)}::uuid[],'employees','current','[{"id":"profile.personal_details.employeecode","key":"employeeId"}]'::jsonb,'POST','/employees','envelope',500,${'b'.repeat(64)},${author})`;
+   await tx`update api_action set approved_version_id=${v1},approved_connection_version_id=${connVersion} where id=${action}`;
    for(let r=0;r<3;r++){
     const run=randomUUID();
     await tx`insert into api_run(id,tenant_id,action_id,action_version_id,connection_version_id,company_ids,kind,started_by,state,records,batches,accepted_batches,finished_at)

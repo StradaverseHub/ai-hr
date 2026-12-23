@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../../db/client';
 import { actorOf, appendEvent } from '../../db/events';
 import { sensitiveFieldIds } from '../../lib/outbound/api-fields';
-import { ApiBuilderError, approvalDigest, assertApiPermissionTx } from './access';
+import { ApiBuilderError, lockedRowRefusalTx, approvalDigest, assertApiPermissionTx } from './access';
 import { actionVersionTx } from './actions';
 import { connectionVersionTx } from './connections';
 
@@ -30,7 +30,8 @@ export async function requestApproval(ctx: SessionContext, actionId: string, exp
       select a.company_ids, a.current_version_id, a.approved_version_id, a.approved_connection_version_id, a.deleted_at,
         exists (select from api_approval p where p.action_id = a.id and p.outcome = 'pending') as pending
       from api_action a where a.id = ${actionId}::uuid for update of a`);
-    if (!row || row.deleted_at) throw new ApiBuilderError('not_found');
+    if (!row) throw await lockedRowRefusalTx(tx, ctx, 'action', actionId, 'integration.api_manage');
+    if (row.deleted_at) throw new ApiBuilderError('not_found');
     if (row.current_version_id !== expectedVersionId) throw new ApiBuilderError('stale');
     if (row.pending) throw new ApiBuilderError('approval_pending');
     await assertApiPermissionTx(tx, ctx, 'integration.api_manage', row.company_ids);
@@ -63,7 +64,8 @@ export async function decideApproval(ctx: SessionContext, approvalId: string, ou
       select p.action_id, p.action_version_id, p.connection_version_id, p.digest, p.requested_by, p.version_author, p.outcome,
         a.company_ids, a.current_version_id, a.deleted_at
       from api_approval p join api_action a on a.id = p.action_id where p.id = ${approvalId}::uuid for update of p, a`);
-    if (!row || row.deleted_at || row.outcome !== 'pending') throw new ApiBuilderError('not_found');
+    if (!row) throw await lockedRowRefusalTx(tx, ctx, 'approval', approvalId, 'integration.api_approve');
+    if (row.deleted_at || row.outcome !== 'pending') throw new ApiBuilderError('not_found');
     await assertApiPermissionTx(tx, ctx, 'integration.api_approve', row.company_ids);
     if (ctx.userId === row.requested_by || ctx.userId === row.version_author) throw new ApiBuilderError('approval_self');
     const version = await actionVersionTx(tx, row.action_version_id), connection = await connectionVersionTx(tx, row.connection_version_id);
@@ -89,7 +91,8 @@ export async function withdrawApproval(ctx: SessionContext, approvalId: string):
     const [row] = await tx.execute<{ action_id: string; requested_by: string; outcome: string; company_ids: string[] }>(sql`
       select p.action_id, p.requested_by, p.outcome, a.company_ids from api_approval p join api_action a on a.id = p.action_id
       where p.id = ${approvalId}::uuid for update of p`);
-    if (!row || row.outcome !== 'pending') throw new ApiBuilderError('not_found');
+    if (!row) throw await lockedRowRefusalTx(tx, ctx, 'approval', approvalId, 'integration.api_manage');
+    if (row.outcome !== 'pending') throw new ApiBuilderError('not_found');
     if (row.requested_by !== ctx.userId) throw new ApiBuilderError('forbidden');
     await assertApiPermissionTx(tx, ctx, 'integration.api_manage', row.company_ids);
     await tx.execute(sql`update api_approval set outcome = 'withdrawn', decided_by = ${ctx.userId}::uuid, decided_at = now() where id = ${approvalId}::uuid and outcome = 'pending'`);

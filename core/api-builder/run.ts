@@ -11,7 +11,7 @@ import { SignInError, sendSignedIn, testTokenStep, type CachedToken, type SignIn
 import { PERSONNEL_FIELDS } from '../../lib/personnel-field-registry';
 import { enqueueBulkJobTx } from '../bulk-job';
 import type { BulkJobHandler } from '../bulk-job-worker';
-import { ApiBuilderError, assertApiPermissionTx, canonicalJson, sha256Hex } from './access';
+import { ApiBuilderError, lockedRowRefusalTx, assertApiPermissionTx, canonicalJson, sha256Hex } from './access';
 import { actionVersionTx, type ActionVersion } from './actions';
 import { connectionVersionTx, type ConnectionVersion } from './connections';
 import { apiReadOnly, DATA_SLICE, listApiEmploymentIdsTx, planApiDataTx, readApiSliceTx, unreadableApiFields } from './data';
@@ -189,7 +189,8 @@ export async function runNow(ctx: SessionContext, actionId: string): Promise<{ r
     return await withTenant(ctx, async tx => {
       const [row] = await tx.execute<{ approved_version_id: string | null; approved_connection_version_id: string | null; deleted_at: Date | null }>(sql`
         select approved_version_id, approved_connection_version_id, deleted_at from api_action where id = ${actionId}::uuid for update`);
-      if (!row || row.deleted_at) throw new ApiBuilderError('not_found');
+      if (!row) throw await lockedRowRefusalTx(tx, ctx, 'action', actionId, 'integration.api_manage');
+      if (row.deleted_at) throw new ApiBuilderError('not_found');
       if (row.approved_version_id !== approved.id || !row.approved_connection_version_id) throw new ApiBuilderError('stale');
       await assertApiPermissionTx(tx, ctx, 'integration.api_manage', approved.companyIds);
       await closeAbandonedRunsTx(tx, actionId);

@@ -15,7 +15,6 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:
 
 const VERSION = 0xa1;
 const IV_LEN = 12, TAG_LEN = 16, KEY_LEN = 32;
-const PASSPHRASE_ENV = 'AI_CONFIG_SECRET';
 const MIN_PASSPHRASE_LEN = 16;
 const SALT = Buffer.from('ai-hr.api-builder.secret-box.v1', 'utf8');
 const SCRYPT_PARAMS = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -25,7 +24,7 @@ export class SecretBoxError extends Error {
 }
 
 const passphrase = () => {
-  const value = process.env[PASSPHRASE_ENV]?.trim();
+  const value = process.env.AI_CONFIG_SECRET?.trim();
   return value && value.length >= MIN_PASSPHRASE_LEN ? value : undefined;
 };
 

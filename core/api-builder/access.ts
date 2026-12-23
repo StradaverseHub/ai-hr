@@ -52,6 +52,28 @@ export async function assertApiPermissionTx(tx: Tx, ctx: SessionContext, permiss
   if (!allowed) throw new ApiBuilderError('forbidden');
 }
 
+/**
+ * The refusal for a locking read (SELECT ... FOR UPDATE) that found nothing. Row locking applies the table's UPDATE rule,
+ * so a row the person may see but not change is hidden from it: that is "forbidden", not "not found". A plain read (the
+ * SELECT rule) tells the two apart; a row the person cannot see at all stays "not found", so nothing about it is revealed.
+ */
+export async function lockedRowRefusalTx(tx: Tx, ctx: SessionContext, target: 'connection' | 'action' | 'approval', id: string,
+  permission: ApiPermission): Promise<ApiBuilderError> {
+  const [row] = await tx.execute<{ company_ids: string[] }>(
+    target === 'connection' ? sql`select company_ids from api_connection where id = ${id}::uuid and archived_at is null`
+    : target === 'action' ? sql`select company_ids from api_action where id = ${id}::uuid and deleted_at is null`
+    : sql`select a.company_ids from api_approval p join api_action a on a.id = p.action_id
+        where p.id = ${id}::uuid and p.outcome = 'pending' and a.deleted_at is null`);
+  if (!row) return new ApiBuilderError('not_found');
+  try {
+    await assertApiPermissionTx(tx, ctx, permission, row.company_ids);
+  } catch (error) {
+    if (error instanceof ApiBuilderError) return error;
+    throw error;
+  }
+  return new ApiBuilderError('not_found');
+}
+
 /** What the person may do on the screens, for the companies of one object (or anywhere, with no object). */
 export type ApiBuilderAbilities = { view: boolean; manage: boolean; approve: boolean; companies: { view: string[]; manage: string[]; approve: string[] } };
 

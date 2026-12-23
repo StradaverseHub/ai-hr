@@ -8,7 +8,7 @@ import { todayInKualaLumpur } from '../../lib/hr-date';
 import { assertApiFieldSelection, sensitiveFieldIds, type ApiFieldSelection } from '../../lib/outbound/api-fields';
 import { assertHeader } from '../../lib/outbound/egress';
 import { DEFAULT_BATCH_SIZE, MAX_BATCH_SIZE, type ApiBodyShape } from '../../lib/outbound/payload';
-import { ApiBuilderError, apiBuilderAbilitiesTx, assertApiPermissionTx, canonicalJson, sha256Hex, type ApiBuilderAbilities } from './access';
+import { ApiBuilderError, lockedRowRefusalTx, apiBuilderAbilitiesTx, assertApiPermissionTx, canonicalJson, sha256Hex, type ApiBuilderAbilities } from './access';
 import { unreadableApiFields, type ApiPopulation } from './data';
 
 /**
@@ -153,7 +153,8 @@ export async function updateAction(ctx: SessionContext, id: string, expectedVers
         select a.name, a.company_ids, a.current_version_id, a.approved_version_id, a.deleted_at,
           exists (select from api_approval p where p.action_id = a.id and p.outcome = 'pending') as pending, v.*
         from api_action a join api_action_version v on v.id = a.current_version_id where a.id = ${id}::uuid for update of a`);
-      if (!row || row.deleted_at) throw new ApiBuilderError('not_found');
+      if (!row) throw await lockedRowRefusalTx(tx, ctx, 'action', id, 'integration.api_manage');
+      if (row.deleted_at) throw new ApiBuilderError('not_found');
       if (row.current_version_id !== expectedVersionId) throw new ApiBuilderError('stale');
       if (row.pending) throw new ApiBuilderError('approval_pending');
       await assertApiPermissionTx(tx, ctx, 'integration.api_manage', [...new Set([...row.company_ids, ...settings.companyIds])]);
@@ -190,7 +191,8 @@ export async function deleteAction(ctx: SessionContext, id: string): Promise<voi
         exists (select from api_approval p where p.action_id = a.id and p.outcome = 'pending')
         or exists (select from api_run r where r.action_id = a.id and r.kind = 'run_now' and r.state in ('queued', 'running')) as busy
       from api_action a where a.id = ${id}::uuid for update of a`);
-    if (!row || row.deleted_at) throw new ApiBuilderError('not_found');
+    if (!row) throw await lockedRowRefusalTx(tx, ctx, 'action', id, 'integration.api_manage');
+    if (row.deleted_at) throw new ApiBuilderError('not_found');
     await assertApiPermissionTx(tx, ctx, 'integration.api_manage', row.company_ids);
     if (row.busy) throw new ApiBuilderError('run_active');
     await tx.execute(sql`update api_action set deleted_at = now(), updated_at = now() where id = ${id}::uuid`);
@@ -204,7 +206,8 @@ export async function setActionPaused(ctx: SessionContext, id: string, paused: b
   await withTenant(ctx, async tx => {
     const [row] = await tx.execute<{ company_ids: string[]; deleted_at: Date | null; paused_at: Date | null }>(sql`
       select company_ids, deleted_at, paused_at from api_action where id = ${id}::uuid for update`);
-    if (!row || row.deleted_at) throw new ApiBuilderError('not_found');
+    if (!row) throw await lockedRowRefusalTx(tx, ctx, 'action', id, 'integration.api_manage');
+    if (row.deleted_at) throw new ApiBuilderError('not_found');
     await assertApiPermissionTx(tx, ctx, 'integration.api_manage', row.company_ids);
     if (Boolean(row.paused_at) === paused) return;
     await tx.execute(sql`update api_action set paused_at = ${paused ? sql`now()` : sql`null`}, updated_at = now() where id = ${id}::uuid`);

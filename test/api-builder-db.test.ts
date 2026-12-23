@@ -121,7 +121,9 @@ describe('4972accf: API Builder permissions',()=>{
   expect(seen,'a one-company viewer never sees a group-wide connection').not.toContain(all.id);
   expect(await code(readConnection(singleViewer,all.id))).toBe('not_found');
   expect((await listConnections(outsider)).length).toBe(0);
+  // Seen but not changeable: a plain refusal. Not seen at all: still "not found", so nothing about the row is revealed.
   expect(await code(updateConnection(approver,one.id,(await readConnection(manager,one.id)).currentVersion.id,connectionInput()))).toBe('forbidden');
+  expect(await code(updateConnection(singleViewer,all.id,(await readConnection(manager,all.id)).currentVersion.id,connectionInput()))).toBe('not_found');
  });
 });
 

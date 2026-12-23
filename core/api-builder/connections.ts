@@ -6,7 +6,7 @@ import { withTenant, type SessionContext, type Tx } from '../../db/client';
 import { actorOf, appendEvent } from '../../db/events';
 import { checkDestinationShape, PRODUCTION_EGRESS_POLICY } from '../../lib/outbound/egress';
 import { assertSignInSettings, secretSlots, SIGN_IN_KINDS, type SignInSettings } from '../../lib/outbound/sign-in';
-import { ApiBuilderError, apiBuilderAbilitiesTx, assertApiPermissionTx, canonicalJson, sha256Hex, type ApiBuilderAbilities } from './access';
+import { ApiBuilderError, lockedRowRefusalTx, apiBuilderAbilitiesTx, assertApiPermissionTx, canonicalJson, sha256Hex, type ApiBuilderAbilities } from './access';
 import { connectionSecretSlotsTx, putConnectionSecretTx } from './secrets';
 
 /**
@@ -135,7 +135,7 @@ export async function updateConnection(ctx: SessionContext, id: string, expected
         select c.name, c.company_ids, c.current_version_id, c.archived_at, v.*
         from api_connection c join api_connection_version v on v.id = c.current_version_id
         where c.id = ${id}::uuid for update of c`);
-      if (!row) throw new ApiBuilderError('not_found');
+      if (!row) throw await lockedRowRefusalTx(tx, ctx, 'connection', id, 'integration.api_manage');
       if (row.archived_at) throw new ApiBuilderError('connection_archived');
       if (row.current_version_id !== expectedVersionId) throw new ApiBuilderError('stale');
       await assertApiPermissionTx(tx, ctx, 'integration.api_manage', [...new Set([...row.company_ids, ...companyIds])]);
@@ -173,7 +173,7 @@ export async function archiveConnection(ctx: SessionContext, id: string): Promis
           exists (select from api_action_version v where v.id in (a.current_version_id, a.approved_version_id) and v.connection_id = c.id))
       ) as in_use
       from api_connection c where c.id = ${id}::uuid for update of c`);
-    if (!row) throw new ApiBuilderError('not_found');
+    if (!row) throw await lockedRowRefusalTx(tx, ctx, 'connection', id, 'integration.api_manage');
     if (row.archived_at) return;
     await assertApiPermissionTx(tx, ctx, 'integration.api_manage', row.company_ids);
     if (row.in_use) throw new ApiBuilderError('invalid', 'connectionInUse');
