@@ -7,6 +7,7 @@ import {READINESS_CORRECTIONS} from '../lib/readiness-correction-actions';
 import {bulkJobNoticeKeys} from '../lib/bulk-job';
 import {SUBMISSION_NOTICE_EVENTS,submissionNoticeText} from '../lib/payroll-txn-submission-model';
 import {ORGANISATION_NAME_DEFAULTS} from '../lib/organisation-names';
+import {formatDmy} from '../lib/date-display';
 export type Rendered={severity:NotificationSeverity;title:string;body:string;linkPath:string};
 export type EventRef={id?:string;aggregateId:string;subjectEmploymentId:string|null};
 export type NotificationPayload=Record<string,unknown>|null;
@@ -130,6 +131,14 @@ function supportTicketRecipes<Reader>(readers:NotificationRecipientReaders<Reade
  };
 }
 export function createNotificationRegistry<Reader>(readers:NotificationRecipientReaders<Reader>):Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]> {
+/** 9f7e15ef — what an overtime request's event says of the application it was filed in; null for an application with one date. */
+export function overtimeApplicationOf(p: Record<string, unknown> | null | undefined): { index: number; dates: number; from: string; to: string; totalMinutes: number } | null {
+  const a = p?.overtimeApplication as Record<string, unknown> | null | undefined;
+  if (!a || typeof a !== 'object') return null;
+  const { index, dates, from, to, totalMinutes } = a;
+  if (typeof index !== 'number' || typeof dates !== 'number' || typeof totalMinutes !== 'number' || typeof from !== 'string' || typeof to !== 'string') return null;
+  return dates > 1 ? { index, dates, from: formatDmy(from), to: formatDmy(to), totalMinutes } : null;
+}
 function approvalChaseSpec(source: ApprovalChaseSource, kind: string, category: NotificationEmailCategory, title: string, what: string): NotificationSpec<Reader> {
   return {recipientAudience:'reader',
     kind,
@@ -531,6 +540,14 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     render: (p) => {
       const hours = p?.requestedOtMinutes != null ? (Number(p.requestedOtMinutes) / 60).toFixed(1) : '';
       const date = typeof p?.date === 'string' ? p.date : '';
+      // 9f7e15ef: one notice names every date of the application. The other dates' events tell nobody (overtimeSubmitted).
+      const application = overtimeApplicationOf(p);
+      if (application) return {
+        severity: 'action',
+        title: 'Overtime plan awaiting approval',
+        body: `An overtime application for ${application.dates} dates, ${application.from} to ${application.to} (${(application.totalMinutes / 60).toFixed(1)} hours in total), is waiting for your approval.`,
+        linkPath: '/approvals',
+      };
       return {
         severity: 'action',
         title: 'Overtime plan awaiting approval',

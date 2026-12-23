@@ -1,0 +1,185 @@
+'use client';
+
+import { useState, useSyncExternalStore } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { inputCls } from '@/components/ui';
+import { formatDmy } from '@/lib/date-display';
+import { formatMinutesToHM } from '@/lib/overtime-duration';
+import type { OvertimeApplicationDateInput } from '@/lib/overtime-application';
+import { useApplyDates, type ApplyDateItem } from './apply-dates';
+import { useApplyRange } from './apply-form';
+import { TimeInput } from './plan-ot-fields';
+
+/**
+ * Board 9f7e15ef, stage 2 — every date of the range with its shift, day type, planned time and check, before anything is sent.
+ *
+ * THE FORM HOLDS STILL. Ticking a date, opening its times and reading another check change words inside places that are always
+ * there: each cell keeps its lines, the time boxes take the place of the time they replace, and a date that cannot be applied
+ * for is greyed, never removed. On a phone (and in a narrow column) a date is one block instead of one line of the table.
+ *
+ * What is sent is one field with the ticked dates (`dates`). It is there only once the page runs, so a form posted without
+ * JavaScript is the single application it always was (app/me/actions.ts myRequestOvertime).
+ */
+const KIND_LABEL = { workday: 'otCalWorkingDay', rest_day: 'otCalRestDay', holiday: 'otCalPublicHoliday', off_day: 'otCalOffDay' } as const;
+const BLOCK_NOTE = {
+  overtimeWaiting: 'otRangeHasOvertime',
+  requestWaiting: 'otRangeHasRequest',
+  overtimeApproved: 'otRangeHasApproved',
+  overtimeCounted: 'otRangeHasCounted',
+  creditRequested: 'otRangeHasCreditRequest',
+  creditGiven: 'otRangeHasCredit',
+  notEmployed: 'otRangeNoEmployer',
+} as const;
+
+const AREAS = "[grid-template-areas:'tick_date_pill'_'tick_shift_shift'_'tick_time_time'_'tick_note_note'] @3xl:[grid-template-areas:'tick_date_shift_time_check'] @5xl:[grid-template-areas:'tick_date_day_shift_time_check']";
+const COLUMNS = 'grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,8rem)] @3xl:grid-cols-[1.5rem_8.5rem_minmax(0,1fr)_14.5rem_minmax(0,1.4fr)] @5xl:grid-cols-[1.5rem_8.5rem_9rem_minmax(0,1fr)_14.5rem_minmax(0,1.4fr)]';
+
+const never = () => () => {};
+/** False in the server's HTML and until the page runs. */
+const useHydrated = () => useSyncExternalStore(never, () => true, () => false);
+
+export function OvertimeDatesTable() {
+  const t = useTranslations('me');
+  const { items, ticked } = useApplyDates();
+  const { loading } = useApplyRange();
+  const hydrated = useHydrated();
+  const dates: OvertimeApplicationDateInput[] = ticked.map(({ row, window }) => ({ date: row.date, start: window.start, end: window.end, seen: row.seen }));
+  const heading = 'hidden px-0 py-2 text-[11px] font-medium text-muted-foreground @3xl:block';
+  return (
+    <div className={`@container transition-opacity ${loading ? 'opacity-50' : ''}`} aria-busy={loading} data-overtime-dates={items.length}>
+      {hydrated && <input type="hidden" name="dates" value={JSON.stringify(dates)} />}
+      <div role="table" aria-label={t('otRangeTable')} className="rounded-md border border-border">
+        <div role="row" className={`hidden gap-x-3 rounded-t-md bg-muted/50 px-3 @3xl:grid ${COLUMNS}`}>
+          <span role="columnheader" className={heading}><span className="sr-only">{t('otRangeTick')}</span></span>
+          <span role="columnheader" className={heading}>{t('otRecColDate')}</span>
+          <span role="columnheader" className="hidden py-2 text-[11px] font-medium text-muted-foreground @5xl:block">{t('otRangeDay')}</span>
+          <span role="columnheader" className={heading}>{t('otCalShift')}</span>
+          <span role="columnheader" className={heading}>{t('otPlannedTimeColumn')}</span>
+          <span role="columnheader" className={heading}>{t('otRangeCheck')}</span>
+        </div>
+        {items.map((item) => <DateRow key={item.row.date} item={item} />)}
+      </div>
+      {items.some(({ row }) => row.payrollClosed) && <p className="mt-1.5 text-[11px] text-muted-foreground">{t('otRangePayrollHelp')}</p>}
+    </div>
+  );
+}
+
+function DateRow({ item }: { item: ApplyDateItem }) {
+  const t = useTranslations('me'), locale = useLocale();
+  const { oneDate, toggle, edit } = useApplyDates();
+  const [open, setOpen] = useState(false);
+  const { row, ticked, selectable, window, minutes, edited, endsNextDay } = item;
+  const date = formatDmy(row.date);
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${row.date}T00:00:00Z`));
+  // Times of its own that are not a window stay open: the date cannot be sent before they are right.
+  const wrong = ticked && edited && minutes === null;
+  const editing = ticked && !oneDate && (open || wrong);
+  const kind = row.kind ? t(KIND_LABEL[row.kind]) : '—';
+  // Facts of the day itself: the same words whether or not the date is ticked.
+  const facts = [row.onLeave ? t('otRangeOnLeave') : null, row.payrollClosed ? t('otRangePayrollClosed') : null].filter(Boolean).join(' · ');
+  const shift = [row.shiftCode ?? row.shiftName, row.shiftStart && row.shiftEnd ? `${row.shiftStart} – ${row.shiftEnd}` : null].filter(Boolean).join(' · ') || '—';
+  const { state, text } = verdict(item, t);
+  const day = (
+    <>
+      <span className="block">{kind}</span>
+      <span className="block min-h-4 text-[11px] leading-4 text-amber-800 dark:text-amber-200">{facts}</span>
+    </>
+  );
+  return (
+    <div
+      role="row"
+      data-date-row={row.date}
+      data-check={state}
+      className={`grid gap-x-3 gap-y-1 border-t border-border px-3 py-2.5 text-xs first:border-t-0 ${COLUMNS} ${AREAS} ${selectable ? '' : 'bg-muted/30 text-muted-foreground'}`}
+    >
+      <span role="cell" className="[grid-area:tick]">
+        <input
+          type="checkbox"
+          checked={ticked}
+          disabled={!selectable || oneDate}
+          onChange={() => toggle(item)}
+          aria-label={t('otRangeTickOf', { date })}
+          className="mt-0.5 size-4 cursor-pointer rounded border-border accent-primary disabled:cursor-default"
+        />
+      </span>
+      <span role="cell" className="[grid-area:date]">
+        <span className="block font-medium tabular-nums">{`${weekday}, ${date}`}</span>
+        <span className="block text-muted-foreground @5xl:hidden">{day}</span>
+      </span>
+      <span role="cell" className="hidden [grid-area:day] @5xl:block">{day}</span>
+      <span role="cell" className="[grid-area:shift]" title={row.shiftName ?? undefined}>
+        <span className="line-clamp-2 min-h-4 tabular-nums">{shift}</span>
+      </span>
+      <span role="cell" className="[grid-area:time]" data-date-time>
+        <span className="flex h-9 items-center gap-2">
+          {editing ? (
+            <>
+              <TimeInput
+                value={window.start}
+                aria-label={t('otRangeStartOf', { date })}
+                onChange={(e) => edit(row.date, { start: e.target.value, end: window.end })}
+                className={`${inputCls} h-9 w-[6.75rem] px-2 text-xs`}
+              />
+              <TimeInput
+                value={window.end}
+                aria-label={t('otRangeEndOf', { date })}
+                onChange={(e) => edit(row.date, { start: window.start, end: e.target.value })}
+                className={`${inputCls} h-9 w-[6.75rem] px-2 text-xs`}
+                problem={wrong ? t('otRangeTimesNeeded', { date }) : ''}
+              />
+            </>
+          ) : (
+            <span className="text-sm font-medium tabular-nums">{ticked ? `${window.start || '--:--'} – ${window.end || '--:--'}` : '—'}</span>
+          )}
+        </span>
+        <span className="flex h-6 items-center gap-2 text-[11px] text-muted-foreground">
+          {ticked && (
+            <>
+              <span className="tabular-nums">{[minutes === null ? null : formatMinutesToHM(minutes), endsNextDay ? t('otRangeNextDay') : null].filter(Boolean).join(' · ')}</span>
+              {!oneDate && (
+                <button type="button" className="min-h-6 font-medium text-primary underline-offset-2 hover:underline" aria-label={t(editing ? 'otRangeDoneOf' : 'otRangeEditOf', { date })} onClick={() => setOpen(!editing)}>
+                  {t(editing ? 'otRangeDone' : 'otRangeEdit')}
+                </button>
+              )}
+              {edited && (
+                <button type="button" className="min-h-6 underline-offset-2 hover:underline" onClick={() => { edit(row.date, null); setOpen(false); }}>
+                  {t('otRangeResetTimes')}
+                </button>
+              )}
+            </>
+          )}
+        </span>
+      </span>
+      <span role="cell" className="contents @3xl:block @3xl:[grid-area:check]">
+        <span className="[grid-area:pill] justify-self-end text-right @3xl:block @3xl:text-left"><CheckPill state={state} label={t(PILL_LABEL[state])} /></span>
+        <span className="block min-h-12 [grid-area:note] leading-4 text-muted-foreground @3xl:mt-1 @5xl:min-h-8" data-date-note>{text}</span>
+      </span>
+    </div>
+  );
+}
+
+type State = 'canApply' | 'notSelected' | 'notIncluded' | 'changed';
+const PILL_LABEL = { canApply: 'otRangeCanApply', notSelected: 'otRangeNotSelected', notIncluded: 'otRangeNotIncluded', changed: 'otRangeChanged' } as const;
+const PILL_TONE = {
+  canApply: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200',
+  notSelected: 'bg-muted text-muted-foreground',
+  notIncluded: 'bg-red-50 text-red-800 dark:bg-red-500/10 dark:text-red-200',
+  changed: 'bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200',
+} as const;
+function CheckPill({ state, label }: { state: State; label: string }) {
+  return <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 ${PILL_TONE[state]}`}>{label}</span>;
+}
+
+/** One sentence per date, the one that matters most first: what changed, why it cannot be applied for, what it runs into. */
+function verdict({ row, selectable, ticked, changed, followsShift, overlap }: ApplyDateItem, t: ReturnType<typeof useTranslations<'me'>>): { state: State; text: string } {
+  const { check } = row;
+  if (check.state === 'blocked' && !selectable) {
+    const text = check.reason === 'tooLate' ? t('otRecTooLateHelp', { date: row.backdate ? formatDmy(row.backdate.earliestDate) : '—' }) : t(BLOCK_NOTE[check.reason]);
+    return { state: changed ? 'changed' : 'notIncluded', text };
+  }
+  if (changed) return { state: 'changed', text: t('otRangeDayChanged') };
+  if (!ticked) return { state: 'notSelected', text: t(check.state === 'optional' ? 'otRangeTickIfWork' : 'otRangeTickToInclude') };
+  if (check.state === 'blocked') return { state: 'canApply', text: t('otRangeAnotherPlan') };
+  if (overlap) return { state: 'canApply', text: t(overlap === 'nextShift' ? 'otRangeIntoShift' : 'otRangeIntoPlan') };
+  return { state: 'canApply', text: followsShift ? t('otRangeFollowsShift') : '' };
+}

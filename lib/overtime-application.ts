@@ -62,6 +62,9 @@ export type OvertimeApplicationRow = {
   seen: string;
 };
 
+/** What a refused Submit answers with: the sent dates that no longer pass, and the whole range as it stands now. */
+export type OvertimeApplicationRefusal = { changed: string[]; rows: OvertimeApplicationRow[] };
+
 /** The facts one answer is made of. */
 export type OvertimeDateFacts = {
   kind: OvertimeDayKind | null;
@@ -133,10 +136,11 @@ export type OvertimeTimesEdit = { start?: string; end?: string };
 /** Overtime on a working day starts when that day's shift ends. Other days have no finishing time to start from. */
 export const shiftEndStart = (row: Pick<OvertimeApplicationRow, 'kind' | 'shiftEnd'>): string => (row.kind === 'workday' ? (row.shiftEnd ?? '') : '');
 
-/** What the Start Time box above the table shows before anybody types in it: the first date with a shift end. */
-export function overtimeStartPrefill(rows: readonly OvertimeApplicationRow[], ticked: (row: OvertimeApplicationRow) => boolean): string {
+/** What the Start Time box above the table shows before anybody types in it: the shift end of the first date that starts ticked,
+ *  else of the first working day. It does not follow the ticks, so ticking a date changes no other box. */
+export function overtimeStartPrefill(rows: readonly OvertimeApplicationRow[]): string {
   const own = (list: readonly OvertimeApplicationRow[]) => list.map(shiftEndStart).find((time) => time !== '') ?? '';
-  return own(rows.filter(ticked)) || own(rows);
+  return own(rows.filter((row) => overtimeDateTickedAtFirst(row, rows.length === 1))) || own(rows);
 }
 
 /**
