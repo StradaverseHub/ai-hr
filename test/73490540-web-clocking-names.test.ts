@@ -74,13 +74,13 @@ describe('location names on Web Clocking',()=>{
  });
  it('names earlier clockings when the page is read, and leaves what was stored alone',async()=>{
   const {ctx}=await worker();
-  await clockAt(ctx,north(20));await clockAt(ctx,north(420),'out');await clockAt(ctx,null,'out');
-  const before=await stored();expect(before).toHaveLength(3);expect(before.map(c=>c.clockingLocationId)).toEqual([null,null,null]);
+  await clockAt(ctx,north(20));await clockAt(ctx,north(420),'out');await clockAt(ctx,null);await clockAt(ctx,north(6_000),'out');
+  const before=await stored();expect(before).toHaveLength(4);expect(before.map(c=>c.clockingLocationId)).toEqual([null,null,null,null]);
   await location('Fictional Office, Klang');
   const read=await ownClockToday(ctx);
-  expect(read.captures.map(c=>c.place)).toEqual([{kind:'inside',name:'Fictional Office, Klang'},{kind:'near',name:'Fictional Office, Klang',distanceM:420},{kind:'no_position'}]);
+  expect(read.captures.map(c=>c.place)).toEqual([{kind:'inside',name:'Fictional Office, Klang'},{kind:'near',name:'Fictional Office, Klang',distanceM:420},{kind:'no_position'},{kind:'unavailable'}]);
   // The matched-location field keeps its meaning (what the geofence matched), and nothing was written by reading.
-  expect(read.captures.map(c=>c.locationName)).toEqual([null,null,null]);expect(await stored()).toEqual(before);
+  expect(read.captures.map(c=>c.locationName)).toEqual([null,null,null,null]);expect(await stored()).toEqual(before);
  });
  it('does not let a name decide a clocking: only an assigned location satisfies geofencing',async()=>{
   const {ctx,employmentId}=await worker();
@@ -127,7 +127,7 @@ describe('read budget',()=>{
   const one=await measure('page, one clocking',()=>ClockPage());
   const rows=await owner.db.insert(schema.clockingLocation).values(Array.from({length:900},(_,i)=>({tenantId:b.tenantId,name:'Fictional Branch '+i,lat:4+i/1_000,lng:101,radiusM:100}))).returning({id:schema.clockingLocation.id});
   await owner.db.insert(schema.clockingLocationCompany).values(rows.map(r=>({tenantId:b.tenantId,clockingLocationId:r.id,companyId:b.companyId})));
-  for(let i=0;i<3;i++)await clockAt(ctx,north(420),'out');
+  for(const action of ['out','in','out'] as const)await clockAt(ctx,north(420),action);
   const many=await measure('page, four clockings and 900 locations',()=>ClockPage());
   const located=await measure('today read with a position',()=>ownClockToday(ctx,north(20)));
   expect(empty.nameReads,'no locations are read when there is nothing to name').toBe(0);

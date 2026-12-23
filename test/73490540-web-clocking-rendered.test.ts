@@ -91,8 +91,8 @@ it('draws the location box, the camera choice and the log, and holds still while
   };
   // One person for each screen size, so both start from the same log.
   const optional = [await person('Fictional Optional Photo', 'optional', false), await person('Fictional Optional Photo Phone', 'optional', false)], required = await person('Fictional Required Photo', 'required', true);
-  // Earlier today: inside the office, 420 m from it, and with location permission off.
-  for (const [action, position] of [['in', north(10)], ['out', north(420)], ['out', null]] as const) {
+  // Earlier today: inside the office, 420 m from it, with location permission off, and 7 km away.
+  for (const [action, position] of [['in', north(10)], ['out', north(420)], ['in', null], ['out', north(7_000)]] as const) {
     for (const { ctx } of optional) await captureEmployeeClock(ctx, { action, requestId: randomUUID(), lat: position?.latitude ?? null, lng: position?.longitude ?? null, accuracy: position?.accuracy ?? null, locationStatus: position ? 'recorded' : 'denied' });
     await delay(1100);
   }
@@ -160,15 +160,28 @@ it('draws the location box, the camera choice and the log, and holds still while
     expect(await places(page), `${name}: photo ready`).toEqual(still);
     expect(await page.evaluate(() => document.querySelector('video')), 'the camera is closed once the photo is taken').toBeNull();
     const before = await latest();
+    await clockIn(page).click();
+    await camera(page, 'paused'); await page.getByText(clock.camera.pausedSaved).waitFor();
+    const first = await latest();
+    expect([first.id === before.id, first.direction]).toEqual([false, 'in']);
+    expect(await places(page), `${name}: clocked in`).toEqual(still);
+    // The next clocking needs its own photo: the camera opens again only when asked.
+    await page.getByRole('button', { name: clock.camera.turnOn, exact: true }).click(); await camera(page, 'live');
+    await page.waitForFunction(() => (document.querySelector('video')?.videoWidth ?? 0) > 0);
+    await page.getByRole('button', { name: clock.takePhoto, exact: true }).click(); await camera(page, 'ready'); await ready(page);
     await page.getByRole('button', { name: clock.clockOut, exact: true }).click();
     await camera(page, 'paused'); await page.getByText(clock.camera.pausedSaved).waitFor();
     const saved = await latest();
-    expect(saved.id).not.toBe(before.id);
+    expect([saved.id === first.id, saved.direction]).toEqual([false, 'out']);
     expect(saved.photoDigest).toMatch(/^[a-f0-9]{64}$/);
     expect(saved).toMatchObject({ locationCaptureStatus: 'recorded', clockingLocationId: null, geofencingRequired: false });
     expect(saved.lat).toBeCloseTo(north(323).latitude, 6);
     const thumbnails = page.getByRole('button', { name: clock.openPhoto });
-    await thumbnails.last().waitFor();
+    await thumbnails.last().waitFor(); expect(await thumbnails.count()).toBe(2);
+    const log = page.getByRole('table', { name: clock.todayLog });
+    expect(await log.getByRole('row').count(), 'heading and six clockings').toBe(7);
+    for (const text of ['Fictional Office, Klang', 'About 420 m from Fictional Office, Klang', clock.log.noPosition.denied, clock.locationBox.nameUnavailable])
+      expect(await log.getByText(text, { exact: true }).count(), text).toBe(1);
     await clean(page, name + ' saved'); await shot(page, `${name}-saved`);
     expect(await places(page), `${name}: saved`).toEqual(still);
 

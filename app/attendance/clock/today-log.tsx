@@ -20,8 +20,8 @@ export function TodayLog({today,employmentId,removeDisabled,onRemove,onOpenPhoto
   const clock=(at:string)=>new Intl.DateTimeFormat(locale,{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(at));
   const coordinate=(c:LoggedCapture,value:number|null)=>c.lat!=null&&c.lng!=null&&value!=null
     ?<a className="underline decoration-muted-foreground/50 underline-offset-4" target="_blank" rel="noopener noreferrer" href={osmPointHref(c.lat,c.lng)}>{fmtCoord(value)}</a>:'—';
-  return <Card className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4"><h2 className="font-semibold">{t('todayLog')}</h2><Link className="text-sm text-primary underline underline-offset-4" href={employmentId?'/attendance/my-records?'+new URLSearchParams({employmentId}):'/attendance/my-records'}>{t('viewOverview')}</Link></div>
-    {!today.captures.length&&!today.legacy.length?<p className="p-5 text-sm text-muted-foreground">{t('noPunches')}</p>:
+  return <Card className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-5"><h2 className="font-semibold">{t('todayLog')}</h2><Link className="text-sm text-primary underline underline-offset-4" href={employmentId?'/attendance/my-records?'+new URLSearchParams({employmentId}):'/attendance/my-records'}>{t('viewOverview')}</Link></div>
+    {!today.captures.length&&!today.legacy.length?<p className="px-5 pb-5 text-sm text-muted-foreground">{t('noPunches')}</p>:
     <StackedTable label={t('todayLog')} className="px-5 pb-3"><StackedHead><StackedTh>{label.photo}</StackedTh><StackedTh>{label.clocking}</StackedTh><StackedTh>{label.name}</StackedTh><StackedTh>{label.lat}</StackedTh><StackedTh>{label.lng}</StackedTh><StackedTh>{label.rule}</StackedTh><StackedTh><span className="sr-only">{label.actions}</span></StackedTh></StackedHead>
       <StackedBody>
         {today.captures.map(c=>{const name=placeName(c.place)??c.locationName,positioned=c.lat!=null&&c.lng!=null;return <StackedRow key={c.id}>
