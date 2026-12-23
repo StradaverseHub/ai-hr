@@ -70,6 +70,7 @@ const SIDEBAR:readonly (readonly [string,string,DestinationAudience,string|null]
  ['/me/cases','myPrivateCases','everyone',null],['/cases','privateCases','admin',null],
  ['/admin/personnel','personnelAdmin','admin','employees'],['/admin/job-descriptions','jobDescriptions','admin',null],
  ['/admin/personnel/profile-changes','profileChanges','admin','employees'],['/admin/claims/reimbursements','reimbursementsDue','admin','claims'],
+ ['/payroll/transaction-submission','payrollTransactionSubmission','admin','payroll'],
  ['/admin/organization','organization','admin',null],['/admin/notice-board','noticeBoard','admin',null],['/analytics','analytics','admin',null],
  ['/admin/audit','auditTrail','admin',null],['/reports','reports','admin',null],
  // AI Centre restructure (owner decisions 26–29, 4 Nov 2026): Operations opens on Loops, and the removed pages (the
