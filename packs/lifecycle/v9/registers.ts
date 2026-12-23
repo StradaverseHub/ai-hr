@@ -11,10 +11,10 @@
  *    rule, a present source value over the local one, as packs/lifecycle/onboarding/navigation-count.ts reads them);
  *  - leavers are the V9 offboarding cases (lc_v9_case, module 'off'), which row security shows only to the Offboarding
  *    module's members for the companies they administer (app.lc_v9_off_access), open while being prepared or submitted;
- *  - both narrowed to the caller's own company list (core/read.ts allowedCompaniesTx), the narrowing the register page
- *    applies (app/lifecycle/v9/read-workspace.ts), and an HR administrator's to the companies that role covers
- *    (registerCompanies): the joiner readers are group-wide, so a company they merely work at would otherwise show them
- *    its joiners. That list is the one other statement, in the same read-only transaction; a login with no person and no grant has none and
+ *  - both narrowed to the caller's own company list (core/read.ts allowedCompaniesTx), an HR administrator's to the
+ *    companies that role covers (registerCompanies, which the register page asks too, app/lifecycle/v9/read-workspace.ts):
+ *    the joiner readers are group-wide, so a company they merely work at would otherwise show them its joiners. That list
+ *    is the one other statement, in the same read-only transaction; a login with no person and no grant has none and
  *    reads nothing.
  * Only the stage, the date, task and item counts, the person's name and the company's name are selected. No identity
  * number, contact detail, pay, bank, reason, document, note, case number or record id is read. */
@@ -58,6 +58,11 @@ async function registerCompanies(tx:Tx,ctx:SessionContext):Promise<string[]>{
   ?(await allowedCompaniesTx(tx,{...ctx,grants:adminGrants})).filter(isRoleCovered)
   :await allowedCompaniesTx(tx,ctx);
  return companies.map(company=>company.id);
+}
+
+/** The same companies for the register page, which narrows both registers to them before anything reaches the browser. */
+export function lifecycleRegisterCompanyIds(ctx:SessionContext):Promise<string[]>{
+ return withLifecycleTenant(ctx,tx=>registerCompanies(tx,ctx),{readOnlySnapshot:true});
 }
 
 /** The open joiners and leavers on the registers the caller may see, soonest date first (no date last), at most

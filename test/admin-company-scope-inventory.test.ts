@@ -48,11 +48,10 @@ const ALLOWED_COMPANIES_CALLERS:Record<string,Entry>={
  'core/ai-workforce-analysis.ts':{audience:'admin',why:'Admin workforce analysis (isAdmin with grants)'},
  'core/holiday-pack-load.ts':{audience:'admin',why:'Load Malaysia public holidays (board 0c726f32): the loader must hold an HR administrator role covering a company of the pack country, checked at preview, admission and every step; affected applications bounded to those companies'},
  'core/attendance-breakdown-export.ts':{audience:'admin',why:'Attendance Breakdown "All employees" export (board 383bf151): the requester’s role-covered companies, checked when queued, started and stored'},
- 'packs/lifecycle/v9/registers.ts':{audience:'admin',why:'New Joiners and Leavers open cases (P3-5): an HR administrator reads only role-covered companies; a joiner viewer, who holds no administrator role, their own'},
+ 'packs/lifecycle/v9/registers.ts':{audience:'admin',why:'New Joiners and Leavers, the register page and its open cases read (P3-5): an HR administrator reads only role-covered companies; a joiner viewer, who holds no administrator role, their own'},
  'lib/scope.ts':{audience:'admin',why:'companyContextForPage (mixed frame context) and adminCompanyContextForPage/scopedAdmin (role-covered)'},
  'app/assistant/conversation-scope.ts':{audience:'self',why:'AI Centre conversation key for every signed-in user'},
  'app/assistant/turn-stream.ts':{audience:'self',why:'Mobile Ask (P2-8): the chat company for the signed-in person’s own question; every read runs as that person under row security'},
- 'app/lifecycle/v9/read-workspace.ts':{audience:'self',why:'Lifecycle workspace for HR, managers and employees; rows bounded by row security'},
  'app/roster/export/route.ts':{audience:'self',why:'Roster export for My Team managers and admins; rows bounded by team authority and row security'},
  'app/roster/population-scope.ts':{audience:'self',why:'Roster population for My Team managers and admins; rows bounded by team authority and row security'},
  'core/letter-email-preferences.ts':{audience:'self',why:'The person’s own email preferences'},
@@ -104,7 +103,7 @@ describe('board 3a58ec92: admin company scope inventory',()=>{
   const unfiltered=admin.filter(file=>!/(?<![\w$])isRoleCovered(?![\w$])/.test(code.get(file)!));
   expect(unfiltered,'An admin caller must keep only role-covered companies (core/admin-company-scope.ts isRoleCovered)').toEqual([]);
   expect(admin.length).toBe(23);
-  expect(self.length).toBe(12);
+  expect(self.length).toBe(11);
   console.log('ADMIN_COMPANY_SCOPE '+JSON.stringify({allowedCompaniesCallers:found.length,admin:admin.length,self:self.length}));
  });
 

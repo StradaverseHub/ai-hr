@@ -4361,6 +4361,8 @@
       "endAm": "Separuh hari pertama (AM)",
       "startPmHint": "Bercuti pada waktu petang sahaja; bekerja pada waktu pagi.",
       "endAmHint": "Bercuti pada waktu pagi sahaja; kembali bekerja pada waktu petang.",
+      "wholeDayHint": "Bercuti sehari penuh.",
+      "needsLaterEnd": "Perlu tarikh tamat yang lebih lewat.",
       "first": "Mula: Separuh hari kedua (PM)",
       "last": "Tamat: Separuh hari pertama (AM)",
       "firstNotWorkingDay": "Tarikh mula cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Mulakan cuti pada hari bekerja.",
@@ -4671,7 +4673,7 @@
       }
     },
     "preview": {
-      "loading": "Mengira…"
+      "loading": "Mengemas kini…"
     },
     "applyDetails": {
       "toggle": "Lihat butiran hari demi hari",
