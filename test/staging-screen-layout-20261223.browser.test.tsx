@@ -30,6 +30,8 @@ vi.mock('@radix-ui/react-alert-dialog', () => {
 vi.mock('../app/payroll/configuration/actions', () => ({ archiveStatutoryComponentAction: vi.fn() }));
 
 import '../app/globals.css';
+// The theme file holds the one-line rules for headings and number cells that caused two of these faults.
+import '../app/atelier.css';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import ta from '../messages/ta.json';
