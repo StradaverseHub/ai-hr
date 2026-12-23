@@ -59,26 +59,26 @@ export function EmployeeCount({
   onRetry: () => void;
   className?: string;
 }) {
-  const t = useTranslations('admin.leaveGenerate.count');
-  const tLeave = useTranslations('admin.leave');
+  const tCount = useTranslations('admin.leaveGenerate.count');
+  const t = useTranslations('admin.leave');
   const shown = state === 'failed' ? null : figures;
   const rows = [
-    { key: 'granted', label: tLeave('generateLiveNew'), value: shown?.granted, cls: 'text-emerald-700 dark:text-emerald-400' },
-    { key: 'already', label: t('already', { year }), value: shown?.alreadyGranted, cls: 'text-foreground' },
-    { key: 'review', label: t('review'), value: shown?.toReview, cls: 'text-amber-700 dark:text-amber-400' },
+    { key: 'granted', label: t('generateLiveNew'), value: shown?.granted, cls: 'text-emerald-700 dark:text-emerald-400' },
+    { key: 'already', label: tCount('already', { year }), value: shown?.alreadyGranted, cls: 'text-foreground' },
+    { key: 'review', label: tCount('review'), value: shown?.toReview, cls: 'text-amber-700 dark:text-amber-400' },
   ];
   return (
     <section
-      aria-label={t('title')}
+      aria-label={tCount('title')}
       aria-busy={state === 'pending'}
       data-testid="generate-employee-count"
       className={cn('min-w-0 rounded-lg border border-border bg-card p-4', className)}
     >
-      <h3 className="text-sm font-semibold">{t('title')}</h3>
+      <h3 className="text-sm font-semibold">{tCount('title')}</h3>
       <div className={cn('transition-opacity', state === 'pending' && 'opacity-60')}>
         <p className="mt-2 flex items-baseline gap-2">
           <span data-figure="matched" className="text-3xl font-semibold tabular-nums">{shown?.matched ?? '—'}</span>
-          <span className="text-sm text-muted-foreground">{mode === 'criteria' ? t('matched') : t('chosen')}</span>
+          <span className="text-sm text-muted-foreground">{mode === 'criteria' ? tCount('matched') : tCount('chosen')}</span>
         </p>
         <dl className="mt-3 divide-y divide-border border-t border-border text-sm">
           {rows.map((row) => (
@@ -90,7 +90,7 @@ export function EmployeeCount({
         </dl>
       </div>
       <p role="status" className="min-h-10 text-sm text-muted-foreground">
-        {state === 'failed' ? <RehearsalFailed onRetry={onRetry} /> : state === 'pending' ? tLeave('adjustmentsMatchedPending') : null}
+        {state === 'failed' ? <RehearsalFailed onRetry={onRetry} /> : state === 'pending' ? t('adjustmentsMatchedPending') : null}
       </p>
     </section>
   );
@@ -107,24 +107,24 @@ export function MatchedEmployees({
   state: RehearsalState;
   onRetry: () => void;
 }) {
-  const t = useTranslations('admin.leaveGenerate');
-  const tLeave = useTranslations('admin.leave');
+  const tGenerate = useTranslations('admin.leaveGenerate');
+  const t = useTranslations('admin.leave');
   const byName = useMemo(() => employees && [...employees].sort((a, b) => a.name.localeCompare(b.name)), [employees]);
   const { list, shown } = usePagedRows(state === 'failed' ? null : byName, EMPLOYEES_PAGE, matchesEmployeeSearch);
   const query = list.search.trim();
   return (
     <section
-      aria-label={t('matched.title')}
+      aria-label={tGenerate('matched.title')}
       aria-busy={state === 'pending'}
       data-testid="generate-matched"
       className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4"
     >
       <h3 className="text-sm font-semibold">
-        {byName && state !== 'failed' ? t('matched.titleCount', { count: byName.length }) : t('matched.title')}
+        {byName && state !== 'failed' ? tGenerate('matched.titleCount', { count: byName.length }) : tGenerate('matched.title')}
       </h3>
-      <PagedSearchBox list={list} label={t('search')} placeholder={t('search')} className="w-full" />
+      <PagedSearchBox list={list} label={tGenerate('search')} placeholder={tGenerate('search')} className="w-full" />
       <ul
-        aria-label={t('matched.title')}
+        aria-label={tGenerate('matched.title')}
         // It scrolls, so the keyboard must be able to reach it.
         tabIndex={0}
         className={cn('h-80 divide-y divide-border overflow-y-auto rounded-md border border-border transition-opacity', state === 'pending' && 'opacity-60')}
@@ -136,7 +136,7 @@ export function MatchedEmployees({
           </li>
         ))}
         {list.page && shown.length === 0 ? (
-          <li className="px-3 py-3 text-sm text-muted-foreground">{query ? tLeave('generateEmployeeNoMatch', { query }) : t('matched.nobody')}</li>
+          <li className="px-3 py-3 text-sm text-muted-foreground">{query ? t('generateEmployeeNoMatch', { query }) : tGenerate('matched.nobody')}</li>
         ) : null}
       </ul>
       <PagedSearchPager list={state === 'failed' ? { ...list, error: '', refresh: onRetry } : list} />

@@ -113,7 +113,7 @@ export function GenerateRecords({
             <tr>
               <th scope="col" className={thCls}>{tRecords('madeAt')}</th>
               <th scope="col" className={thCls}>{tRecords('runBy')}</th>
-              <th scope="col" className={thCls}>{t('yearLabel')}</th>
+              <th scope="col" className={thCls}>{tGenerate('year')}</th>
               <th scope="col" className={thCls}>{tGenerate('types.label')}</th>
               <th scope="col" className={thCls}>{t('adjustmentsSelectionMethod')}</th>
               <th scope="col" className={cn(thCls, 'text-right')}>{tRecords('selected')}</th>
@@ -210,7 +210,7 @@ function RunResults({
 }) {
   const t = useTranslations('admin.leave');
   const tRecords = useTranslations('admin.leaveGenerate.records');
-  const tPage = useTranslations('components.pagedSearch');
+  const tSearch = useTranslations('components.pagedSearch');
   const words = useRunWords();
   // Turning a page of the records gives the action a new identity; the panel was opened with this one.
   const [ask] = useState(() => read);
@@ -261,10 +261,10 @@ function RunResults({
         {missing ? (
           <p role="status" className="text-sm text-muted-foreground">{t('generateRunsResultsNotFound')}</p>
         ) : answer === null ? (
-          <p role="status" className="text-sm text-muted-foreground">{tPage('loading')}</p>
+          <p role="status" className="text-sm text-muted-foreground">{tSearch('loading')}</p>
         ) : !answer.ok ? (
           <p role="alert" className="text-sm text-destructive">
-            {answer.error || tPage('failed')}{' '}
+            {answer.error || tSearch('failed')}{' '}
             <button
               type="button"
               onClick={() => {
@@ -273,7 +273,7 @@ function RunResults({
               }}
               className="font-medium underline underline-offset-4"
             >
-              {tPage('retry')}
+              {tSearch('retry')}
             </button>
           </p>
         ) : results ? (

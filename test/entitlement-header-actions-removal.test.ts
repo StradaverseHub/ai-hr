@@ -120,7 +120,7 @@ describe('962077a8 → 10b59703 → r281: Run Accrual is mounted exactly once, o
     expect(accrualHeader).not.toContain('EarnedAccrualDialog');
     // Generate Entitlement keeps the wizard and the run log, in that order, with nothing between them.
     const wizardAt = generatePage.indexOf('<GenerateForm');
-    const runsAt = generatePage.indexOf("t('generateRunsTitle')");
+    const runsAt = generatePage.indexOf('<GenerateRecords');
     expect(wizardAt).toBeGreaterThan(-1);
     expect(runsAt).toBeGreaterThan(wizardAt);
     // The tab it left keeps the pointer where the button was.
