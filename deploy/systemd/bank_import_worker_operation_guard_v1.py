@@ -222,8 +222,8 @@ def launch(argv,fmt,base,ci,update):
         names=('previous-worker-source','source','build-id','archive','archive-sha256','lock-sha256','package-sha256','worker-env-sha256','previous-web-source','previous-web-build','unit-sha256')
         expected={name.replace('-','_')for name in names}
         base.check(set(guard.identity)in(expected,expected|{'previous_worker_env_sha256'}),'closed original managed invocation required')
-        managed=[stage,*[part for name in names for part in ('--'+name,guard.identity[name.replace('-','_')])]]
-        if 'previous_worker_env_sha256'in guard.identity:managed+=['--previous-worker-env-sha256',guard.identity['previous_worker_env_sha256']]
+        managed=[stage,*[f"--{name}={guard.identity[name.replace('-','_')]}" for name in names]]  # '=' form: build IDs may start with '-'
+        if 'previous_worker_env_sha256'in guard.identity:managed+=['--previous-worker-env-sha256='+guard.identity['previous_worker_env_sha256']]
         if stage=='activate-ci-runtime':managed+=['--ci-runtime-authorization',str(guard.path),'--ci-runtime-authorization-sha256',args.approval_sha256]
         if stage in ('prepare-ci-worker','activate-prepared-ci-runtime','recover-ci-runtime',*published_kinds(ci)):
             ci.RECOVERY.run(stage,guard,fmt,base,ci,update)
