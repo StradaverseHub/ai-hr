@@ -143,6 +143,10 @@ const BOUNDARIES = [
   // calls). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
   'core/leave-reason',
+  // 10420 — a request that waits for an approver outside the reporting line (its reads and the decision turn core/leave.ts
+  // runs inside). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
+  // packs/leave/service.
+  'core/leave-outside-approver',
   // a32e894e Stage 2 — carry forward per entitlement table: the pure switch (leave-table-carry) and its service
   // (table-carry: comparison, confirmation). BOTH lists, no allowlist entry, for the reason the notes above give.
   'core/leave-table-carry',
@@ -186,6 +190,7 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-selection.ts', // 16282297 — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
+  'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
   'core/leave-table-carry.ts', // a32e894e — see the BOUNDARIES note above
   'core/table-carry.ts', // a32e894e — see the BOUNDARIES note above
   'core/leave-unpaid-pay-item.ts', // a32e894e Stage 3 — see the BOUNDARIES note above
