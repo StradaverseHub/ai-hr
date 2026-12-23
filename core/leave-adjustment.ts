@@ -39,6 +39,7 @@ import { countOrgCriteriaTargets, resolveOrgCriteriaTargets, type OrgCriteria } 
 import { isReplacementLeaveType } from './ess-view';
 import { leaveCreditRegisterLive } from './leave-credit-live';
 import { lockLeaveDependenciesTx, lockLeaveDependencyReadConfigurationTx } from './leave-dependency-lock';
+import { hiddenFromReversalTx } from './leave-reversal-scope';
 
 export class LeaveAdjustmentError extends Error {
   constructor(message: string) {
@@ -280,11 +281,8 @@ export async function applyLeaveAdjustmentBatchTx(
  * The reversal rows carry the same batch id ON PURPOSE: "what did this action do, and what undid it" is
  * one question, and answering it should not require joining two batches.
  *
- * ALL OR NOTHING. The batch row is readable across the whole tenant while its ledger rows are limited to the
- * employees a session may see, so an HR administrator of one company finds a group adjustment here and reads
- * only part of it. Reversing that part would stamp the batch reversed for everyone and leave the other
- * companies' days in place with no way to undo them. The batch records how many rows it wrote, so a session
- * that can read fewer is refused before anything is written.
+ * ALL OR NOTHING: a session that can read only some of the batch's rows is refused before anything is written.
+ * core/leave-reversal-scope.ts says why.
  */
 export async function reverseLeaveAdjustmentBatch(
   ctx: SessionContext,
@@ -310,10 +308,6 @@ export async function reverseLeaveAdjustmentBatch(
             reason: leaveAdjustmentBatch.reason,
             effectiveOn: leaveAdjustmentBatch.effectiveOn,
             writtenCount: leaveAdjustmentBatch.writtenCount,
-            // An administrator of every company has nothing hidden from them. For that session a missing row was
-            // REMOVED (an operator reset deletes by leave type), and what is left can still be reversed.
-            seesEveryCompany: sql<boolean>`exists(select 1 from app.current_grants() g
-              where g.role in ('hr_admin', 'super_admin') and g.company_id is null)`,
           })
           .from(leaveAdjustmentBatch)
           .where(eq(leaveAdjustmentBatch.id, batchId))
@@ -349,7 +343,7 @@ export async function reverseLeaveAdjustmentBatch(
       // Never acquire a newly discovered subject after taking the batch row: refuse and re-review.
       throw new LeaveAdjustmentError('That adjustment changed; review it again.');
     }
-    if (original.length < batch.writtenCount && !batch.seesEveryCompany) {
+    if (await hiddenFromReversalTx(tx, original.length, batch.writtenCount)) {
       throw new LeaveAdjustmentError(
         'This adjustment includes employees you do not have access to, so nothing was reversed. Ask a group HR administrator to reverse it.',
       );

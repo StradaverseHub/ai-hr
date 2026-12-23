@@ -178,6 +178,7 @@ import { carryByTableApplies, tableCarryOfBand, tableCarryPolicy } from './leave
 import { listLeaveTypes } from './read';
 import { employeeCodePeriodColumns, EmployeeCodeIndex, periodFactsOf } from './employee-code-subject';
 import { lockLeaveDependenciesTx, lockLeaveDependencyReadConfigurationTx } from './leave-dependency-lock';
+import { hiddenFromReversalTx } from './leave-reversal-scope';
 import { creatorOf, resolveImportActors } from './import-actor-label';
 
 export {
@@ -1014,7 +1015,8 @@ export async function commitLeaveBfImport(
  * from consuming an unbounded request interval. The outer transaction must abort on any refusal. */
 async function lockedBfRunTx(tx: Tx, runId: string, strength: 'share' | 'update') {
   try {
-    const [run] = await tx.select({ id: leaveBfImportRun.id, reversedAt: leaveBfImportRun.reversedAt })
+    const [run] = await tx.select({ id: leaveBfImportRun.id, reversedAt: leaveBfImportRun.reversedAt,
+      ledgerRows: leaveBfImportRun.ledgerRows })
       .from(leaveBfImportRun).where(eq(leaveBfImportRun.id, runId)).limit(1).for(strength, { noWait: true });
     return run;
   } catch { throw new LeaveBfImportError_('That import is busy; review it again.'); }
@@ -1097,6 +1099,10 @@ function closeRun(
  * prefix. The batch reverser matches its rows on an exact reason because a batch has one; a B/F run's rows
  * each carry their own line's Remark, so there is no single string to match and a prefix exclusion is what
  * keeps a second rollback from compounding. The `reversedAt` check below is the belt; this is the braces.
+ *
+ * ⚠️ ALL OR NOTHING: a session that can read only some of the run's rows is refused before anything is written.
+ * The count compared is `ledger_rows`, which includes a Replace line's negation, as the select below does.
+ * core/leave-reversal-scope.ts says why.
  */
 export async function reverseLeaveBfImportRun(
   ctx: SessionContext,
@@ -1137,6 +1143,10 @@ export async function reverseLeaveBfImportRun(
     const protectedSubjects = new Set(subjectIds);
     if (original.some(row => !protectedSubjects.has(row.employmentId)))
       throw new LeaveBfImportError_('Leave source changed; review this import again.');
+    if (await hiddenFromReversalTx(tx, original.length, run.ledgerRows))
+      throw new LeaveBfImportError_(
+        'This import includes employees you do not have access to, so nothing was rolled back. Ask a group HR administrator to roll it back.',
+      );
 
     if (original.length) {
       await tx.insert(leaveLedger).values(
