@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Pencil } from 'lucide-react';
 import { Button, Field, inputCls } from '../ui';
 import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
-import { HalfDayEndField, halfDayEndsOf, halfDayEndsOffered, type HalfDayEnds } from './half-day-edge-field';
+import { HalfDayEndField, halfDayEndsAllowed, halfDayEndsOf, halfDayEndsOffered, type HalfDayEnds } from './half-day-edge-field';
 
 type Action = (fd: FormData) => void | Promise<void>;
 
@@ -64,6 +64,7 @@ export function EditLeaveDialog({
   const selected = types.find((x) => x.id === typeId);
   const allowed = new Set<Duration>(['full_day', ...((selected?.durations ?? []) as Duration[])]);
   const effectiveDuration: Duration = allowed.has(duration) ? duration : 'full_day';
+  const allowedHalfDayEnds = halfDayEndsAllowed(selected, effectiveDuration);
   const offeredHalfDayEnds = halfDayEndsOffered(selected, effectiveDuration, start, end);
 
   return (
@@ -76,7 +77,7 @@ export function EditLeaveDialog({
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="fixed left-1/2 top-[7.5vh] z-50 max-h-[85vh] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 overflow-y-auto [scrollbar-gutter:stable] rounded-lg border border-border bg-popover p-5 text-popover-foreground shadow-lg">
+        <Dialog.Content className="fixed left-1/2 top-[7.5vh] z-50 max-h-[85vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 overflow-y-auto [scrollbar-gutter:stable] rounded-lg border border-border bg-popover p-5 text-popover-foreground shadow-lg">
           <Dialog.Title className="text-base font-semibold">{t('editDialogTitle')}</Dialog.Title>
           <Dialog.Description className="mt-1 text-xs text-muted-foreground">
             {t('editDialogDescription')}
@@ -173,8 +174,8 @@ export function EditLeaveDialog({
                 <input type="hidden" name="endDate" value={start} readOnly />
               )}
               {/* b19e17cd — change or remove the half day under each date (always posted). */}
-              <HalfDayEndField side="start" offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
-              <HalfDayEndField side="end" offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
+              <HalfDayEndField side="start" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
+              <HalfDayEndField side="end" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
             </div>
 
             <LeaveReasonField reasons={reasons} current={{ reason: current.reason }} />

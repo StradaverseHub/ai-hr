@@ -4360,6 +4360,8 @@
       "endAm": "First Half (AM)",
       "startPmHint": "On leave for the afternoon only; works the morning.",
       "endAmHint": "On leave for the morning only; back for the afternoon.",
+      "wholeDayHint": "Whole day on leave.",
+      "needsLaterEnd": "Needs a later end date.",
       "first": "Start: Second Half (PM)",
       "last": "End: First Half (AM)",
       "firstNotWorkingDay": "The start date of this leave ({date}) is not a working day, so it cannot be a half day. Start the leave on a working day.",
@@ -4670,7 +4672,7 @@
       }
     },
     "preview": {
-      "loading": "Calculating…"
+      "loading": "Updating…"
     },
     "applyDetails": {
       "toggle": "View day-by-day details",

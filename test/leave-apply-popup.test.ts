@@ -346,7 +346,13 @@ describe('LeaveDurationFields: compact Total badge beside the dates', () => {
     // b19e17cd (revision 3): the badge lines up with the date boxes (a row that grows below them must not move it) and
     // has a fixed width, so the date boxes beside it never change width.
     expect(fields.includes('sm:flex-row sm:items-start')).toBe(true);
-    expect(fields).toMatch(/data-testid="leave-total"[\s\S]{0,200}shrink-0[^`]*sm:w-36/);
+    expect(fields).toMatch(/data-testid="leave-total"[\s\S]{0,200}shrink-0[^"]*sm:w-40/);
+    // Both pop-ups are held by their top edge, so a change of height never moves the dates.
+    for (const file of ['request-leave-dialog', 'edit-leave-dialog']) {
+      const popup = read(`components/leave/${file}.tsx`);
+      expect(popup, file).toMatch(/top-\[7\.5vh\][^"]*max-w-2xl/);
+      expect(popup, file).not.toContain('-translate-y-1/2');
+    }
   });
 
   it('renders the badge from preview.days, reusing applyDetails.total — footer + badge, exactly twice', () => {
@@ -358,7 +364,7 @@ describe('LeaveDurationFields: compact Total badge beside the dates', () => {
     const badgeAt = fields.lastIndexOf("t('applyDetails.total', { days: preview.days })", summaryAt);
     expect(badgeAt).toBeGreaterThan(wrapAt);
     // Still day-based only: hourly keeps its own live hours line and never shows a day Total.
-    // Its place is kept while there is no figure yet (test/leave-half-day-edge-fields.dom.test.tsx renders that).
+    // It is there whatever the preview says (test/leave-half-day-edge-fields.dom.test.tsx renders that).
     expect(fields.includes("{previewAction && effectiveDuration !== 'hourly' && (")).toBe(true);
     // preview.loading is retained and reused while the debounced preview is in flight.
     expect(fields.includes("t('preview.loading')")).toBe(true);

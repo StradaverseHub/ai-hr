@@ -4360,6 +4360,8 @@
       "endAm": "Nửa ngày đầu (AM)",
       "startPmHint": "Chỉ nghỉ buổi chiều; làm việc buổi sáng.",
       "endAmHint": "Chỉ nghỉ buổi sáng; buổi chiều trở lại làm việc.",
+      "wholeDayHint": "Nghỉ cả ngày.",
+      "needsLaterEnd": "Cần ngày kết thúc muộn hơn.",
       "first": "Bắt đầu: Nửa ngày sau (PM)",
       "last": "Kết thúc: Nửa ngày đầu (AM)",
       "firstNotWorkingDay": "Ngày bắt đầu của kỳ nghỉ này ({date}) không phải ngày làm việc, nên không thể là nửa ngày. Hãy bắt đầu kỳ nghỉ vào một ngày làm việc.",
@@ -4670,7 +4672,7 @@
       }
     },
     "preview": {
-      "loading": "Đang tính toán…"
+      "loading": "Đang cập nhật…"
     },
     "applyDetails": {
       "toggle": "Xem chi tiết từng ngày",

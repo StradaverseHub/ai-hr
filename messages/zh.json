@@ -4360,6 +4360,8 @@
       "endAm": "上半天（AM）",
       "startPmHint": "仅下午休假；上午上班。",
       "endAmHint": "仅上午休假；下午回来上班。",
+      "wholeDayHint": "全天休假。",
+      "needsLaterEnd": "需要选择更晚的结束日期。",
       "first": "开始：下半天（PM）",
       "last": "结束：上半天（AM）",
       "firstNotWorkingDay": "此假期的开始日期（{date}）不是工作日，因此不能设为半天。请从工作日开始休假。",
@@ -4670,7 +4672,7 @@
       }
     },
     "preview": {
-      "loading": "计算中…"
+      "loading": "更新中…"
     },
     "applyDetails": {
       "toggle": "查看每日明细",
