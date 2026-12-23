@@ -65,7 +65,7 @@ describe('a group administrator\'s own team',()=>{
   const [stored]=await rows();
   expect(stored).toMatchObject({name:'Month-end checks',archived:false});
   expect(await visible(hr)).toEqual([{id:stored.id,name:'Month-end checks',job:'Catch missing claims and leave before payroll closes',
-   loops:['payroll.preSalary','joiners_leavers.onboarding'],dial:'suggest',members:[{appUserId:worker,duty:'approves',name:'Fictional Worker',active:true}]}]);
+   loops:['payroll.preSalary','joiners_leavers.onboarding'],dial:'suggest',members:[{appUserId:worker,duty:'approves',name:'Fictional Worker',active:true}],asks:[]}]);
   // The worker is on it and reads it; the one-company administrator is not and reads none. Being on it grants nothing.
   // The Teams page is an administrator's: its company context is the role-covered one, for a one-company administrator too.
   expect(await ownTeamsCompanyIds(await as(one))).toContain(b.companyId);

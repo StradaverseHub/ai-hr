@@ -71,6 +71,7 @@ const COMPANY_CONTEXT_CALLERS:Record<string,string>={
  'app/lifecycle/onboarding/v31-actions.ts':'Onboarding task documents (mixed audience)',
  'app/shell-approval-facts-read.ts':'Frame approval facts of the signed-in person',
  'lib/scope.ts':'scopedSession and the admin context derived from it',
+ 'app/control-tower/teams/own-teams-scope.ts':'AI Centre saved asks (P4-4): the floating chat\'s company (the first of the frame context by id, as app/assistant/conversation-scope.ts), where Run asks',
 };
 /** Callers of the admin company context (role-covered companies only). */
 const ADMIN_COMPANY_CONTEXT_CALLERS:Record<string,string>={

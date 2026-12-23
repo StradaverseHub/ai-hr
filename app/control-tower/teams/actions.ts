@@ -4,8 +4,12 @@ import { getBrowserCommandSession } from '@/lib/session';
 import { isAdmin } from '@/lib/authz-model';
 import { TeamSettingError, addTeamMember, removeTeamMember, searchTeamLogins, setTeamDial, type TeamLogin } from '@/core/teams/settings';
 import { confirmStartRun, discardStartRun, prepareStartRun, type StartRunPrepared, type StartRunResult } from '@/core/change-cards/start-run';
-import { OwnTeamError, archiveOwnTeam, createOwnTeam, editOwnTeam } from '@/core/teams/own-teams';
-import { ownTeamsCompanyIds } from './own-teams-scope';
+import type { ReactNode } from 'react';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { OwnTeamError, archiveOwnTeam, createOwnTeam, createSavedAsk, editOwnTeam, editSavedAsk, readSavedAsk, removeSavedAsk } from '@/core/teams/own-teams';
+import { askFromSavedAsk } from '@/app/assistant/turn-stream';
+import { replyLinksFor } from '@/app/assistant/reply-links';
+import { ownTeamsCompanyIds, savedAskRunCompany } from './own-teams-scope';
 
 /** AI-native rebuild P1-5 — the Payroll team's "Hand over" card on AI Centre › Operations › Teams
  * (./start-run-card.tsx). Preparing changes nothing; confirming opens a draft payroll run through the checkpoint. The
@@ -17,7 +21,13 @@ import { ownTeamsCompanyIds } from './own-teams-scope';
  * database before it writes. Read budget: test/start-run-card-db.test.ts measures all three.
  *
  * P4-3: a customer's own teams (core/teams/own-teams.ts), a group administrator's, while the server setting lists the
- * caller's current company. The service checks both again before it writes. Read budget: test/own-teams-db.test.ts. */
+ * caller's current company. The service checks both again before it writes. Read budget: test/own-teams-db.test.ts.
+ *
+ * P4-4: a team's saved asks. Adding, changing and removing one is a group administrator's, as a team is. Run is anyone's
+ * the team's row security shows the ask to (a member of the team, or a group administrator): one Ask turn as that person
+ * in the floating chat's company (app/assistant/turn-stream.ts askFromSavedAsk), answered inline and rendered as the chat
+ * renders a reply. Off unless both settings list that company and ask_page_turn_v1 is approved; then it answers a plain
+ * line, never an error. Read budget: test/saved-asks-db.test.ts. */
 const REFUSED = { kind: 'refused', reason: 'access' } as const;
 async function administrator() {
   try {
@@ -71,7 +81,7 @@ export async function searchTeamLoginsAction(input: { term: unknown }): Promise<
   }
 }
 
-export type OwnTeamRefusal = 'access' | 'off' | 'full' | 'duplicate' | 'notFound' | 'name' | 'job' | 'loops' | 'members' | 'dial' | 'unavailable';
+export type OwnTeamRefusal = 'access' | 'off' | 'full' | 'duplicate' | 'notFound' | 'name' | 'job' | 'loops' | 'members' | 'dial' | 'instruction' | 'tools' | 'unavailable';
 export type OwnTeamResult = Readonly<{ kind: 'saved' }> | Readonly<{ kind: 'refused'; reason: OwnTeamRefusal }>;
 export type OwnTeamPost = { id?: unknown; name: unknown; job: unknown; loops: unknown; members: unknown; dial: unknown };
 async function ownTeam(work: (s: NonNullable<Awaited<ReturnType<typeof administrator>>>, companyIds: readonly string[]) => Promise<unknown>): Promise<OwnTeamResult> {
@@ -92,4 +102,41 @@ export async function editOwnTeamAction(input: OwnTeamPost): Promise<OwnTeamResu
 }
 export async function archiveOwnTeamAction(input: { id: unknown }): Promise<OwnTeamResult> {
   return ownTeam((s, companyIds) => archiveOwnTeam(s, companyIds, { id: input?.id }));
+}
+
+/** P4-4: a saved ask as the form posts it. `teamId` is the team's, `askId` the ask's (to change or remove one). */
+export type SavedAskPost = { teamId: unknown; askId?: unknown; instruction?: unknown; tools?: unknown };
+export async function createSavedAskAction(input: SavedAskPost): Promise<OwnTeamResult> {
+  return ownTeam((s, companyIds) => createSavedAsk(s, companyIds, { id: input?.teamId, instruction: input?.instruction, tools: input?.tools }));
+}
+export async function editSavedAskAction(input: SavedAskPost): Promise<OwnTeamResult> {
+  return ownTeam((s, companyIds) => editSavedAsk(s, companyIds, { id: input?.teamId, askId: input?.askId, instruction: input?.instruction, tools: input?.tools }));
+}
+export async function removeSavedAskAction(input: { teamId: unknown; askId: unknown }): Promise<OwnTeamResult> {
+  return ownTeam((s, companyIds) => removeSavedAsk(s, companyIds, { id: input?.teamId, askId: input?.askId }));
+}
+
+/** What Run shows: the reply as the chat renders it, or one plain line. */
+export type SavedAskRunResult = Readonly<{ kind: 'answered'; answer: ReactNode }> | Readonly<{ kind: 'refused'; message: string }>;
+export async function runSavedAskAction(input: { teamId: unknown; askId: unknown }): Promise<SavedAskRunResult> {
+  const t = await getTranslations('aiCentre.teams.asks.run');
+  let s: Awaited<ReturnType<typeof getBrowserCommandSession>>;
+  try { s = await getBrowserCommandSession(); } catch { return { kind: 'refused', message: t('access') }; }
+  if (!s.userId || s.agent) return { kind: 'refused', message: t('access') };
+  // The floating chat's company, listed by both settings, with the contract approved; else Run is not offered.
+  const companyId = await savedAskRunCompany(s);
+  if (!companyId) return { kind: 'refused', message: t('notAvailable') };
+  // As the person who pressed Run: the team's row security shows the ask to a member or a group administrator only.
+  const ask = await readSavedAsk(s, [companyId], { id: input?.teamId, askId: input?.askId });
+  if (!ask) return { kind: 'refused', message: t('notFound') };
+  const outcome = await askFromSavedAsk(s, { instruction: ask.instruction, tools: ask.tools, companyId, locale: await getLocale() });
+  if (outcome.outcome === 'refused') {
+    if (outcome.code === 'no_tools') return { kind: 'refused', message: t('noTools') };
+    if (outcome.code === 'not_available') return { kind: 'refused', message: t('notAvailable') };
+    const errors = await getTranslations('aiCentre.conversation.errors');
+    return { kind: 'refused', message: errors.has(outcome.code) ? errors(outcome.code) : errors('provider_error') };
+  }
+  const { ConversationReply } = await import('@/components/ai-centre/conversation-reply');
+  const turn = outcome.turn;
+  return { kind: 'answered', answer: await ConversationReply({ turn, links: await replyLinksFor(s, turn.suggestion?.reviewRoute, turn.caseRoute) }) };
 }

@@ -193,13 +193,5 @@ export async function loadMoreChatsAction(input:{cursor:unknown}):Promise<{ok:tr
  catch{return{ok:false,message:t('workspace.conversation.unavailable')};}
 }
 
-/** The destinations this caller's reply may link to, the same set the runner's link check allows (linkablePathsFor,
- * plus this turn's suggestion route and, on a routed turn, its case route), each with the registry's localised title where it has one. */
-async function replyLinksFor(session:SessionContext,...turnRoutes:(string|null|undefined)[]){
- const [{destinationsFor,linkablePathsFor},{visibleModuleCodes},{linkKey}]=await Promise.all([import('@/lib/product-context/destinations'),import('@/lib/nav-entitlements'),import('@/components/ai-centre/reply-markdown')]);
- const nav=await getTranslations('nav'),modules=visibleModuleCodes(session)??undefined,links=new Map<string,string|null>();
- for(const path of linkablePathsFor(session,modules))links.set(linkKey(path),null);
- for(const row of destinationsFor(session,modules))links.set(linkKey(row.href),nav.has(row.labelKey)?nav(row.labelKey):null);
- for(const route of turnRoutes)if(route)links.set(linkKey(route),links.get(linkKey(route))??null);
- return links;
-}
+// The destinations a reply may link to (./reply-links.ts, shared with Run on a saved ask).
+import { replyLinksFor } from './reply-links';

@@ -3210,3 +3210,52 @@ ships. Migration 10500. Saved asks (P4-4) are not in this slice.
   the AI source digest; regenerating the manifests is left to the release coordinator.
 - Still pending: saved asks (P4-4); a team's loops running as that team, with its people and its autonomy choice; and
   scheduled or agent skills, which need the planner's approval.
+
+### P4-4 Saved asks
+
+Owner, 22 December 2026 (D2, "Build as recommended"): an own team (P4-3) keeps saved asks, and its people run them as
+an Ask turn. Migration 10510. No schedule, agent, planner or new card kind.
+
+- **What a saved ask is.** A short instruction (up to 500 characters, one line, no control or direction characters) and
+  from 1 to 10 read tools of the tool catalogue, chosen by name (`core/teams/saved-ask-rules.ts`: the 34 catalogue
+  entries whose effect is a read; no preview, run or change contract). At most 10 per team. They are kept on the team's
+  own row, in one validated `asks` column of `ai_own_team` (no new table, no definer); the column's check holds the same
+  limits again (an array of at most 10 objects, each with a UUID id, an instruction of 1 to 500 characters with no
+  control character, and 1 to 10 tool names). The migration sets `lock_timeout` to 5 seconds, adds the check `NOT VALID`
+  and validates it in the same file.
+- **Who changes them.** Only a current group administrator adds, edits or removes a saved ask, as a team is changed
+  (`core/teams/own-teams.ts`): the Access configuration lock, the group-administrator recheck in the database, and the
+  audit event in the same transaction: `ai-own-team.ask-added`, `ai-own-team.ask-changed` (from and to) and
+  `ai-own-team.ask-removed`. An unchanged edit records nothing. Row security refuses anyone else's write past the
+  service.
+- **Run.** Anyone on the team, or a group administrator, presses Run on the Teams page. Run is exactly one Ask turn
+  through the approved Ask path (`core/teras-wiring/turn.ts`, `ask_page_turn_v1`, the five fixed tools), as the person
+  who pressed it, in the floating chat's company, with the instruction as the question. The turn's tool session is the
+  person's own menu-scoped catalogue for that company narrowed to the saved ask's tools (`core/tool-catalogue/caller.ts`
+  `only`, opened by `openSavedAskSession` in `core/teras-wiring/fixed-tools.ts`): find, describe and read see nothing
+  else, and describe, read, preview and run answer any other name exactly as they answer a name that exists nowhere. A
+  tool outside the person's menu area is not theirs even when the ask chose it. When none of the chosen tools is open to
+  the person, Run answers "None of this ask's tools are open to you." before admission: no provider call, allowance,
+  accounting or trace. The answer is drawn below the ask as the floating chat draws a reply
+  (`components/ai-centre/conversation-reply.tsx`, with its links). Run stores no chat and learns no gap; its accounting
+  row is the Ask turn's.
+- **Switches.** Run needs `AIHR_OWN_TEAMS_COMPANIES` and `AIHR_ASK_EVERY_PAGE_COMPANIES` both to list the chat's company,
+  and `ask_page_turn_v1` approved. Otherwise Run is not drawn and the action answers "Saved asks cannot be run here yet."
+  inline, never an error page. The writes follow `AIHR_OWN_TEAMS_COMPANIES` alone, as a team's do.
+- **What is sent.** The provider-data contract gains no field, tool or purpose. The instruction travels as a typed
+  question does: the person's message, in the same form and with the same screening, and the first request of a Run is
+  byte-for-byte the first request of the same question typed in the floating chat (the same system text, the same five
+  fixed tools; `test/saved-asks-db.test.ts`). The chosen tools are never declared to the provider. Their catalogue
+  entries (name, effect, purpose, page and input schema) reach it only when the model calls find or describe, and then
+  only those in the narrowed session; a typed question has the person's whole catalogue behind the same calls. Source in
+  the AI digest changed (`turn.ts`, `fixed-tools.ts`, `caller.ts`); regenerating the manifests and re-binding the
+  approvals is left to the release coordinator.
+- **Read budget.** The Teams page reads nothing more while the Ask path lists no company; otherwise it adds the chat
+  company from the frame's cached company context. Run sends no more statements, and opens no more transactions, than the
+  same question typed in the floating chat plus the saved-ask read (one read-only transaction: the identity statement and
+  one select). Measured on run 51069284766 with one read tool call: the typed question 171 statements in 27
+  transactions, Run 173 in 28, the saved-ask read 2 in 1. The saved-ask read takes no lock; Run takes exactly the locks
+  the typed question takes (the Ask turn's own) and no other. Adding, editing and removing a saved ask send 12
+  statements each, in 3 transactions (the session, the company context and the write).
+- Still pending: scheduled or agent-run customer skills, which need the model planner and the owner's separate approval;
+  a team's loops running as that team.

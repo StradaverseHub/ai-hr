@@ -26,7 +26,7 @@ const CATALOGUES:Record<Locale,unknown>={en,ms,zh,vi:vi_,ta,th};
 const messagesFor=(locale:Locale)=>withAiCentre(locale,CATALOGUES[locale] as Record<string,unknown>) as Record<string,any>;
 const WORKER='00000000-0000-4000-8000-0000000000a1',AISHA='00000000-0000-4000-8000-0000000000a2',TEAM='00000000-0000-4000-8000-0000000000f1';
 const OWN={id:TEAM,name:'Month-end checks',job:'Catch missing claims before payroll closes',loops:['payroll.preSalary','joiners_leavers.onboarding'],dial:'suggest',
- members:[{appUserId:AISHA,duty:'approves',name:'Fictional Aisha',active:true},{appUserId:WORKER,duty:'exceptions',name:null,active:true}]};
+ members:[{appUserId:AISHA,duty:'approves',name:'Fictional Aisha',active:true},{appUserId:WORKER,duty:'exceptions',name:null,active:true}],asks:[]};
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',session:null as unknown,own:{enabled:false} as unknown}));
 vi.mock('next/link',()=>({default:({children,prefetch:_prefetch,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',async()=>{
@@ -44,11 +44,12 @@ vi.mock('../core/entitlements',()=>({isModuleEnabled:()=>true,isModuleEnabledOrF
 vi.mock('../core/loops/payroll-cycle-views',()=>({payrollCycleOverview:async()=>({period:'2026-11',companies:[],audit:null})}));
 vi.mock('../core/teams/settings',()=>({readTeam:async()=>({dial:'ask_first',members:[]})}));
 vi.mock('../core/teams/own-teams',()=>({readOwnTeams:async()=>state.own}));
-vi.mock('../app/control-tower/teams/own-teams-scope',()=>({ownTeamsCompanyIds:async()=>['00000000-0000-4000-8000-0000000000c1']}));
+vi.mock('../app/control-tower/teams/own-teams-scope',()=>({ownTeamsCompanyIds:async()=>['00000000-0000-4000-8000-0000000000c1'],savedAskRunCompany:async()=>null}));
 const posts=vi.hoisted(()=>({search:vi.fn(),create:vi.fn(),edit:vi.fn(),archive:vi.fn()}));
 vi.mock('../app/control-tower/teams/actions',()=>({prepareStartRunAction:vi.fn(),confirmStartRunAction:vi.fn(),discardStartRunAction:vi.fn(),
  setTeamDialAction:vi.fn(),addTeamMemberAction:vi.fn(),removeTeamMemberAction:vi.fn(),searchTeamLoginsAction:posts.search,
- createOwnTeamAction:posts.create,editOwnTeamAction:posts.edit,archiveOwnTeamAction:posts.archive}));
+ createOwnTeamAction:posts.create,editOwnTeamAction:posts.edit,archiveOwnTeamAction:posts.archive,
+ createSavedAskAction:vi.fn(),editSavedAskAction:vi.fn(),removeSavedAskAction:vi.fn(),runSavedAskAction:vi.fn()}));
 import TeamsPage from '../app/control-tower/teams/page';
 
 async function show(locale:Locale='en',companyId:string|null=null){

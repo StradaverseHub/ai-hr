@@ -9094,6 +9094,13 @@
       "when": 1795495010500,
       "tag": "10500_ai_own_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 13910,
+      "version": "7",
+      "when": 1795495010510,
+      "tag": "10510_ai_own_team_saved_asks",
+      "breakpoints": true
     }
   ]
 }
