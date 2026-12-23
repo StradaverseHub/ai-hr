@@ -1,3 +1,19 @@
+# Payroll: an employee's own TP3 draft names its form by assessment year (board 07fa93d7, stage 2), 23 December 2026
+
+Reserve `10560_my_tp3_form_by_year`, journal index `13960`, timestamp `1795495010560`, SQL SHA-256
+`ff0ed661acfbd1d19e877893007d094cdd758f5c37cabaed72f3d1e5033655ae`. PROVISIONAL: number given by the release
+coordinator on 23 December 2026, to be confirmed at admission. Built on the stage 1 branch, whose journal ends at
+`10510_ai_own_team_saved_asks` (index `13910`). 10520 to 10550 are reserved by other branches and are not in this
+journal: 10520, 10530, 10540 and 10550 must reach an installation before or together with this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner (the owner of the function).
+
+One `CREATE OR REPLACE` of `app.my_tp3_save_draft` with the body of 5004; only the form condition changed, from
+`tp3-2026` alone to `tp3-` and a year from 2026 up to the draft's own assessment year. The definer setting, search path,
+locks and their order, error text and grants are unchanged. No table, policy, trigger, index or data change, and every
+stored draft stays valid. The previous application version keeps saving during an installation, since it writes
+`tp3-2026`. This entry carries no deployment authority.
+
 # Payroll: Transaction Submission check before transfer (board 6e7d2d2f, plan revision 2, stage 2), 22 December 2026
 
 Reserve `10490_payroll_txn_submission_transfer_check`, journal index `13890`, timestamp `1795495010490`, SQL SHA-256
