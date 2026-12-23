@@ -46,7 +46,7 @@ export function AdjustmentFilters({
   companies: readonly Choice[];
   leaveTypes: readonly Choice[];
 }) {
-  const t = useTranslations('admin.leaveAdjustments.filters');
+  const tFilters = useTranslations('admin.leaveAdjustments.filters');
   const tDirection = useTranslations('admin.leaveAdjustments.direction');
   const router = useRouter();
   const [busy, start] = useTransition();
@@ -72,71 +72,72 @@ export function AdjustmentFilters({
     <form
       onSubmit={apply}
       role="search"
-      aria-label={t('label')}
+      aria-label={tFilters('label')}
       aria-busy={busy}
       className="space-y-4 rounded-lg border border-border bg-card p-4"
       data-testid="adjustment-filters"
     >
       <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.7fr)_minmax(0,1.1fr)]">
-        <Field label={t('company')} className="min-w-0">
+        <Field label={tFilters('company')} className="min-w-0">
           <ChoiceSelect
             options={companies}
-            blank={t('allCompanies')}
+            blank={tFilters('allCompanies')}
             value={draft.companyId ?? ''}
             onChange={(v) => set({ companyId: v || undefined })}
-            aria-label={t('company')}
+            aria-label={tFilters('company')}
             className={inputCls}
           />
         </Field>
-        <Field label={t('leaveType')} className="min-w-0">
+        <Field label={tFilters('leaveType')} className="min-w-0">
           <ChoiceSelect
             options={leaveTypes}
-            blank={t('allLeaveTypes')}
+            blank={tFilters('allLeaveTypes')}
             value={draft.leaveTypeId ?? ''}
             onChange={(v) => set({ leaveTypeId: v || undefined })}
-            aria-label={t('leaveType')}
+            aria-label={tFilters('leaveType')}
             className={inputCls}
           />
         </Field>
-        <Field label={t('type')} className="min-w-0">
+        <Field label={tFilters('type')} className="min-w-0">
           <select
             value={draft.direction ?? ''}
             onChange={(e) => set({ direction: e.target.value === 'add' || e.target.value === 'deduct' ? e.target.value : undefined })}
             className={inputCls}
+            aria-label={tFilters('type')}
           >
-            <option value="">{t('allTypes')}</option>
+            <option value="">{tFilters('allTypes')}</option>
             <option value="add">{tDirection('add')}</option>
             <option value="deduct">{tDirection('deduct')}</option>
           </select>
         </Field>
         <fieldset className="min-w-0">
-          <legend className="mb-1.5 text-xs font-medium text-muted-foreground">{t('date')}</legend>
+          <legend className="mb-1.5 text-xs font-medium text-muted-foreground">{tFilters('date')}</legend>
           <div className="grid grid-cols-2 gap-2">
             <DateField
               value={draft.from ?? ''}
               max={draft.to}
               onChange={(e) => set({ from: e.target.value || undefined })}
-              label={t('dateFrom')}
-              emptyText={t('from')}
+              label={tFilters('dateFrom')}
+              emptyText={tFilters('from')}
               className={cn(inputCls, 'min-w-0')}
             />
             <DateField
               value={draft.to ?? ''}
               min={draft.from}
               onChange={(e) => set({ to: e.target.value || undefined })}
-              label={t('dateTo')}
-              emptyText={t('to')}
+              label={tFilters('dateTo')}
+              emptyText={tFilters('to')}
               className={cn(inputCls, 'min-w-0')}
             />
           </div>
         </fieldset>
-        <Field label={t('employee')} className="min-w-0">
+        <Field label={tFilters('employee')} className="min-w-0">
           <input
             type="search"
             value={draft.search ?? ''}
             maxLength={100}
             onChange={(e) => set({ search: e.target.value || undefined })}
-            placeholder={t('employeePlaceholder')}
+            placeholder={tFilters('employeePlaceholder')}
             className={inputCls}
           />
         </Field>
@@ -150,13 +151,13 @@ export function AdjustmentFilters({
           }}
           className="h-9 px-1 text-sm font-medium text-primary underline underline-offset-4 hover:no-underline"
         >
-          {t('clearAll')}
+          {tFilters('clearAll')}
         </button>
         <button type="button" onClick={() => setDraft(filters)} className={btnGhost}>
-          {t('reset')}
+          {tFilters('reset')}
         </button>
         <button type="submit" className={btnPrimary}>
-          {t('apply')}
+          {tFilters('apply')}
         </button>
       </div>
     </form>
@@ -287,11 +288,11 @@ const reverseLook = 'text-destructive hover:text-destructive';
  * confirmation the service would refuse. The service checks again either way.
  */
 function ReverseButton({ row, reverse, returnTo }: { row: LeaveAdjustmentRow; reverse: (formData: FormData) => Promise<ActionNavigation>; returnTo: string }) {
-  const t = useTranslations('admin.leaveAdjustments.list');
+  const tList = useTranslations('admin.leaveAdjustments.list');
   const tLeave = useTranslations('admin.leave');
   const [told, setTold] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const label = t('reverseOf', { reference: requestRefOf(row.id) });
+  const label = tList('reverseOf', { reference: requestRefOf(row.id) });
   if (!row.reversible) {
     return (
       <>
@@ -301,8 +302,8 @@ function ReverseButton({ row, reverse, returnTo }: { row: LeaveAdjustmentRow; re
         {told ? (
           <NoticeDialog
             title={label}
-            description={t('notReversible')}
-            closeLabel={t('close')}
+            description={tList('notReversible')}
+            closeLabel={tList('close')}
             onClose={() => setTold(false)}
             onCloseAutoFocus={(e) => {
               e.preventDefault();

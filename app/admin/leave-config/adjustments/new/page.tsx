@@ -61,6 +61,7 @@ export default async function NewLeaveAdjustmentPage() {
   // offers the type rather than failing the page.
   const leaveCreditLive = isModuleEnabledOrFalse(s, 'toil');
   const leftToLeaveCredit = (x: (typeof types)[number]) => leaveCreditLive && isReplacementLeaveType(x);
+  const hasReplacementType = types.some(leftToLeaveCredit);
 
   return (
     <div className="space-y-6">
@@ -77,7 +78,7 @@ export default async function NewLeaveAdjustmentPage() {
         today={todayInKualaLumpur()}
         leaveTypes={types.filter((x) => !leftToLeaveCredit(x)).map((x) => ({ value: x.id, label: x.name }))}
         leaveTypeNote={
-          types.some(leftToLeaveCredit) ? (
+          hasReplacementType ? (
             <p className="text-sm text-muted-foreground" data-testid="adjustments-replacement-note">
               {tLeave('adjustmentsReplacementNote')}{' '}
               <Link href={leaveConfigScreenHref('leaveCredit')} className="font-medium text-primary hover:underline">

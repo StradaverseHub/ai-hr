@@ -22,8 +22,8 @@ export type ReadAdjustmentDetails = (input: { id: string; search: string; after:
 const PAGE = 20;
 
 export function AdjustmentStatus({ reversed }: { reversed: boolean }) {
-  const t = useTranslations('admin.leaveAdjustments.status');
-  return <Badge variant={reversed ? 'default' : 'success'}>{reversed ? t('reversed') : t('applied')}</Badge>;
+  const tStatus = useTranslations('admin.leaveAdjustments.status');
+  return <Badge variant={reversed ? 'default' : 'success'}>{reversed ? tStatus('reversed') : tStatus('applied')}</Badge>;
 }
 
 export function AdjustmentDetails({

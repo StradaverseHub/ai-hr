@@ -494,7 +494,7 @@ export function AdjustmentForm({
         </section>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3" data-testid="adjustment-actions">
         <button
           type="button"
           onClick={() => (unsaved ? setAsking(true) : setLeavingTo(ADJUSTMENTS_HREF))}
@@ -618,19 +618,19 @@ function Issues({ preview, everyone }: { preview: AdjustmentPreview; everyone: s
 
 /** View Employees: everyone the adjustment covers now, a page at a time. */
 function Covered({ load, active }: { load: (input: { search: string; after: SelectionCursor | null }) => Promise<SearchAnswer<AdjustmentEmployeePage>>; active: boolean }) {
-  const t = useTranslations('admin.leaveAdjustments');
+  const tAll = useTranslations('admin.leaveAdjustments');
   const list = usePagedSearch<AdjustmentEmployee, SelectionCursor, AdjustmentEmployeePage>(load, active);
   const query = list.search.trim();
   return (
     <div className="space-y-3" data-testid="adjustment-covered">
-      <PagedSearchBox list={list} label={t('balances.search')} placeholder={t('balances.search')} className="w-full sm:w-72" />
+      <PagedSearchBox list={list} label={tAll('balances.search')} placeholder={tAll('balances.search')} className="w-full sm:w-72" />
       <div className={tableWrapCls}>
         <table className="w-full text-sm" aria-busy={list.busy}>
           <thead className={theadCls}>
             <tr>
-              <th scope="col" className={thCls}>{t('balances.employee')}</th>
-              <th scope="col" className={thCls}>{t('form.company')}</th>
-              <th scope="col" className={thCls}>{t('form.department')}</th>
+              <th scope="col" className={thCls}>{tAll('balances.employee')}</th>
+              <th scope="col" className={thCls}>{tAll('form.company')}</th>
+              <th scope="col" className={thCls}>{tAll('form.department')}</th>
             </tr>
           </thead>
           <tbody className={tbodyCls}>
@@ -646,7 +646,7 @@ function Covered({ load, active }: { load: (input: { search: string; after: Sele
             ))}
             {list.page && list.rows.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-3 py-4 text-muted-foreground">{query ? t('balances.noMatch', { query }) : t('balances.none')}</td>
+                <td colSpan={3} className="px-3 py-4 text-muted-foreground">{query ? tAll('balances.noMatch', { query }) : tAll('balances.none')}</td>
               </tr>
             ) : null}
           </tbody>

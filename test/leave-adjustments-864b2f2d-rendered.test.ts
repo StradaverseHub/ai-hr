@@ -126,11 +126,12 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
   const b = await seedBase();
   const ctx = await entitledCtx(b);
   const [second] = await owner.db.insert(s.company).values({ tenantId: b.tenantId, legalName: 'Fictional Services Sdn Bhd' }).returning({ id: s.company.id });
+  const [secondDept] = await owner.db.insert(s.department).values({ tenantId: b.tenantId, companyId: second.id, name: 'Fictional Services' }).returning({ id: s.department.id });
   const people: { employmentId: string; personId: string }[] = [];
   for (let i = 1; i <= 26; i++) {
     people.push(await hireEmployee(ctx, {
       person: { fullName: `Fictional Person ${String(i).padStart(2, '0')}`, primaryEmail: `person${i}@fixture.invalid` },
-      companyId: i > 21 ? second.id : b.companyId, departmentId: i > 21 ? undefined : b.deptA, employmentType: 'full_time', hiredOn: '2024-01-01',
+      companyId: i > 21 ? second.id : b.companyId, departmentId: i > 21 ? secondDept.id : b.deptA, employmentType: 'full_time', hiredOn: '2024-01-01',
     }));
   }
   await owner.db.update(s.appUser).set({ personId: people[0].personId, onboardedAt: new Date() }).where(eq(s.appUser.id, b.adminUserId));
@@ -309,7 +310,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     const still = async (label: string, act: () => Promise<unknown>, watch = FORM) => { movements[`${device} form: ${label}`] = await movement(page, act, watch); };
     await open(page, ADJUSTMENTS_NEW_HREF);
     const form = page.getByTestId('adjustment-form');
-    const next = form.getByRole('button', { name: L.adjustmentsNext, exact: true });
+    const next = page.getByTestId('adjustment-actions').getByRole('button', { name: L.adjustmentsNext, exact: true });
     const matched = page.getByTestId('adjustment-matched');
     /** Next, onto a step that opens. The bar is the one thing on both. */
     const onwards = (step: string) => still(`next, to ${step}`, async () => {
@@ -384,6 +385,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
       await form.locator('input[name="effectiveOn"]').fill('2020-01-01');
       await page.getByTestId('adjustment-date-matters').getByText('0 employees now').waitFor();
     });
+    expect(await days.inputValue(), 'two decimals once left, as every leave amount is written').toBe('1.50');
     await shot(page, `15-date-matters-${device}`, true);
     await still('today again', () => form.locator('input[name="effectiveOn"]').fill(today));
     await still('a reason', () => form.locator('input[name="reason"]').fill(reason));
