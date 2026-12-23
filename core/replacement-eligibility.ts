@@ -25,9 +25,11 @@
  * facts, so the picker/summary surfaces can import the descriptor and the matcher without dragging in
  * server-only DB code. Only `resolveEligibilityFactsTx` touches a transaction.
  */
-import { and, desc, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../db/client';
-import { assignment, employment, type ReplacementRequestEligibility } from '../db/schema';
+import { assignment, employment, toilPolicy, type ReplacementRequestEligibility } from '../db/schema';
+import { activeOn } from './employee-selection';
+import { orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 
 export type { ReplacementRequestEligibility };
 
@@ -230,7 +232,8 @@ export async function resolveEligibilityFactsTx(
   };
 }
 
-/** Resolve the facts and apply the rule in one call — the shape both gates (UI + service) use. */
+/** Resolve the facts and apply the rule in one call, for the older value. Both gates reach it through
+ *  `mayAskForReplacementCreditTx` below. */
 export async function isReplacementRequestEligibleTx(
   tx: Tx,
   p: { employmentId: string; asOf: string; eligibility: ReplacementRequestEligibility | null | undefined },
@@ -240,6 +243,92 @@ export async function isReplacementRequestEligibleTx(
   const facts = await resolveEligibilityFactsTx(tx, p.employmentId, p.asOf);
   if (!facts) return false;
   return matchesReplacementEligibility(p.eligibility, facts);
+}
+
+// ── cc6006e7 · THE CHOICE SAVED WITH "SELECT ELIGIBLE EMPLOYEES", AND THE ONE ANSWER BOTH GATES USE ───────────────────
+
+/** A company's stored choice of who may ask: the older value and the newer one, exactly as `toil_policy` holds them. */
+export type ReplacementRequestChoice = Pick<
+  typeof toilPolicy.$inferSelect,
+  'id' | 'companyId' | 'requestEligibility' | 'requestSelectionMode' | 'requestCriteria'
+>;
+
+/** `value::text` is one of `allowed`, as `matchesReplacementEligibility` compares: strings, and null is never in a list.
+ *  One bind parameter whatever the length. */
+function textIn(value: SQL, allowed: readonly string[]): SQL {
+  return sql`${value}::text in (select jsonb_array_elements_text(${JSON.stringify(allowed)}::jsonb))`;
+}
+
+/**
+ * `matchesReplacementEligibility` over the UNALIASED table `employment`, for COUNTING AND LISTING whom the older value
+ * lets ask. The gate itself keeps using the function (below), so a stored older value is answered by the same code as
+ * before; test/replacement-credit-eligibility-cc6006e7.test.ts proves the two agree employee by employee, for the three
+ * shapes a stored value has. The facts are the resolver's: the assignment in force that started last, or none.
+ */
+export function legacyReplacementEligibilityCondition(e: ReplacementRequestEligibility | null | undefined, asOf: string): SQL {
+  if (!hasAnyReplacementRestriction(e)) return sql`true`;
+  const list = (key: ReplacementEligibilityKey) => asEligibilityList(e![key]);
+  const named = list('employmentIds');
+  const org: SQL[] = [];
+  if (list('companyIds').length) org.push(textIn(sql`employment.company_id`, list('companyIds')));
+  if (list('divisions').length) org.push(textIn(sql`employment.org_division`, list('divisions')));
+  if (list('gradeIds').length) org.push(textIn(sql`employment.grade_id`, list('gradeIds')));
+  if (list('employmentCategories').length) org.push(textIn(sql`employment.employment_category`, list('employmentCategories')));
+  const dated: SQL[] = [];
+  if (list('employmentTypes').length) dated.push(textIn(sql`la.employment_type`, list('employmentTypes')));
+  if (list('departmentIds').length) dated.push(textIn(sql`la.department_id`, list('departmentIds')));
+  if (list('positionIds').length) dated.push(textIn(sql`la.position_id`, list('positionIds')));
+  if (dated.length)
+    org.push(sql`exists (select 1 from (select a.employment_type, a.department_id, a.position_id from assignment a
+      where a.employment_id = employment.id and a.superseded_at is null and a.valid_from <= ${asOf}::date
+        and (a.valid_to is null or a.valid_to >= ${asOf}::date)
+      order by a.valid_from desc limit 1) la where ${sql.join(dated, sql` and `)})`);
+  const all = org.length ? sql`(${sql.join(org, sql` and `)})` : sql`false`;
+  return named.length ? sql`(${textIn(sql`employment.id`, named)} or ${all})` : all;
+}
+
+/** The employees HR ticked for this policy, over the UNALIASED table `employment`. */
+export function savedRequestMembersCondition(policyId: string): SQL {
+  return sql`exists (select 1 from toil_request_member rm where rm.policy_id = ${policyId}::uuid and rm.employment_id = employment.id)`;
+}
+
+/**
+ * WHO MAY ASK UNDER THIS CHOICE ON `asOf`, over the UNALIASED table `employment`: the number on screen, "View list" and,
+ * for a choice saved with the panel, the gate itself. One condition, so they cannot disagree. Active employees of the
+ * policy's own company only.
+ */
+export function mayAskCondition(choice: ReplacementRequestChoice, asOf: string): SQL {
+  const own = sql`employment.company_id = ${choice.companyId}::uuid`;
+  switch (choice.requestSelectionMode ?? null) {
+    case 'criteria':
+      return sql`(${own} and ${orgCriteriaPredicate({ criteria: (choice.requestCriteria ?? {}) as OrgCriteria, asOf })})`;
+    case 'named':
+      return sql`(${own} and ${activeOn(asOf)} and ${savedRequestMembersCondition(choice.id)})`;
+    case null:
+      return sql`(${own} and ${activeOn(asOf)} and ${legacyReplacementEligibilityCondition(choice.requestEligibility, asOf)})`;
+    default:
+      return sql`false`; // a mode this build does not know lets nobody ask
+  }
+}
+
+/**
+ * MAY THIS EMPLOYEE ASK, on the day the question is about? The one answer of both gates: the button
+ * (`replacementRequestAvailability`) and the submission (`submitReplacementLeaveRequest`).
+ *
+ * No new choice saved: `isReplacementRequestEligibleTx`, unchanged. A saved choice: the condition the screen counts with,
+ * asked about this one employment. `asOf` is the submission date, so "Everyone matching these filters" includes whoever
+ * joined since, and "Only the employees ticked" does not.
+ */
+export async function mayAskForReplacementCreditTx(
+  tx: Tx,
+  p: { employmentId: string; asOf: string; choice: ReplacementRequestChoice },
+): Promise<boolean> {
+  if (p.choice.requestSelectionMode == null)
+    return isReplacementRequestEligibleTx(tx, { employmentId: p.employmentId, asOf: p.asOf, eligibility: p.choice.requestEligibility });
+  const rows = Array.from(
+    await tx.execute(sql`select 1 from employment where employment.id = ${p.employmentId}::uuid and ${mayAskCondition(p.choice, p.asOf)}`),
+  );
+  return rows.length > 0;
 }
 
 /**

@@ -407,7 +407,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
   'ensureReplacementLeaveTypeForSweepTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
   'findReplacementLeaveTypeIdTx','freezeOnResignationApprovalTx','grantLeaveCreditRowsTx',
-  'isReplacementRequestEligibleTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
+  'isReplacementRequestEligibleTx','mayAskForReplacementCreditTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
   'leaveCreditGrantContextTx','leaveCreditGrantDayFactsTx','leaveCreditRosterKindsTx','leaveEntitlementBreakdownTx',
   'leaveInquiryBalancePairsTx','leaveInquiryRecordsKeysetPageTx','leaveInquiryRecordsPageTx',
   'leaveTypeCohortRecalcCandidatesTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
@@ -424,6 +424,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'updateEntitlementTemplateTx']},
  {reason:'Builds a SQL fragment for an owner\'s statement; it reads nothing by itself.',names:[
   'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveStepDecisionSql','leaveSubjectFactsSql',
+  'legacyReplacementEligibilityCondition','mayAskCondition','savedRequestMembersCondition',
   'nextApprovedLeavePresenceSql','ownReplacementChecklistBundleSql','pendingLeaveCancellationCandidatesExistSql',
   'pendingLeaveDecisionCandidatesSql','pendingLeaveDecisionTasksBundleSql','pendingReplacementLeaveTaskBundleSql']},
  {reason:'Pure approval-routing arithmetic over values its caller already holds (a resolved chain, its levels, a template\'s CC '
@@ -525,6 +526,14 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'is not that approver, and the database refuses the read while one is acting. A contract is the owner\'s decision, not the '
   +'build\'s. Classified by the 10420 build (22 December 2026).',
   names:['listOutsideLeaveWaiting','outsideLeaveCancellation','outsideLeaveRequest']},
+ {reason:'The reads behind Replacement Credit Configuration (board cc6006e7: who may ask, the Select Eligible Employees panel, View '
+  +'list, change history) and the details panel on HR > Replacement Credit. No Leave tool reads this configuration, and a contract '
+  +'for these is the owner\'s decision, not the build\'s. Classified by the cc6006e7 build (23 December 2026).',
+  names:['listReplacementCreditHistory','listReplacementRequestEmployees','replacementCreditDetails','replacementRequestOverview','searchReplacementRequestSelection']},
+ {reason:'The writes behind Replacement Credit Configuration (board cc6006e7): Start or Stop using Replacement Credit in a company, '
+  +'and Save Selection for who may ask. Each is configuration a person confirms on the screen (its server actions are on the '
+  +'backlog in lib/ai/agent-capability-inventory.ts). A contract is the owner\'s decision, not the build\'s. Classified by the '
+  +'cc6006e7 build (23 December 2026).',names:['saveReplacementRequestSelection','setReplacementCreditInUse']},
  {reason:'The same reads inside a transaction or a statement their caller already holds (migration 10420), and the shaping of the '
   +'row they return: no tool call can run them on their own.',
   names:['outsideLeaveCancellationTx','outsideLeaveFromJson','outsideLeaveRequestTx','outsideLeaveWaitingJsonSql']},

@@ -72,6 +72,26 @@ export * from '../../core/replacement-eligibility';
 // the line above: a BOUNDARY so it is guarded, re-exported here so outside callers reach it through the
 // facade rather than adding an entry to the audited debt allowlist.
 export * from '../../core/replacement-request';
+// cc6006e7 — Replacement Credit Configuration beside its ordinary save: Start and Stop, who may ask (the shared selection
+// panel), the counts, the change history, and one credit's details. Same registration discipline (BOUNDARIES +
+// ALWAYS_ALLOWED in test/leave-pack-drift.test.ts, no allowlist entry). Named, not `export *`; each function is classified
+// in packs/leave/tools.ts (LEAVE_TOOL_INTERNAL).
+export {
+  HISTORY_PAGE,
+  PENDING_COUNT_CAP,
+  listReplacementCreditHistory,
+  listReplacementRequestEmployees,
+  replacementRequestOverview,
+  saveReplacementRequestSelection,
+  searchReplacementRequestSelection,
+  setReplacementCreditInUse,
+  type HistoryChoice,
+  type ReplacementCreditHistoryEntry,
+  type ReplacementRequestOverview,
+  type RequestSelectionView,
+  type SavedRequestSelection,
+} from '../../core/replacement-credit-settings';
+export { replacementCreditDetails, type ReplacementCreditDetails, type ReplacementCreditRule } from '../../core/replacement-credit-details';
 // r343 cbfa8b0b — the SINGLE-TABLE Leave Credit request: the four-option Day Type, the roster adjudication
 // that refuses a row whose chosen type is not what the roster holds, and the submit that composes
 // `submitReplacementLeaveRequest` rather than replacing it. Same registration discipline as the line above

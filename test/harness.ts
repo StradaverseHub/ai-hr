@@ -129,7 +129,8 @@ const ALL_TABLES = [
   // above: a leaked period would answer "which shift was this person on" for a LATER test file's employment
   // and silently re-measure its attendance against a shift that file never created.
   'employment_shift_arrangement',
-  'toil_policy', 'toil_accrual', 'location',
+  // cc6006e7 (10570) — toil_request_member cascades from its policy, listed explicitly per the convention above.
+  'toil_request_member', 'toil_policy', 'toil_accrual', 'location',
   'clocking_location', 'employee_clocking_location',
   // 5249d43f — registered clocking devices: truncate between test files (the global unique token index
   // means a leaked row can't collide, but a surviving device would make a later gate test false-green).

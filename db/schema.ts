@@ -5756,6 +5756,16 @@ export const toilPolicy = pgTable(
     // absent ⇒ no restriction on that criterion. NULL ⇒ everyone, which is the only safe backfill for a
     // switch that is itself off by default. Resolved by core/replacement-eligibility.ts.
     requestEligibility: jsonb('request_eligibility').$type<ReplacementRequestEligibility | null>(),
+    // cc6006e7 stage 1 (migration 10570): the choice HR saved with "Select Eligible Employees".
+    //   NULL        no new choice yet: `requestEligibility` above decides, exactly as before.
+    //   'criteria'  everyone matching `requestCriteria` on the day the request is sent (later joiners included).
+    //   'named'     the employees in `toilRequestMember` for this policy, nobody else.
+    // `requestEligibility` is kept, unread, once a mode is saved. Written only by core/replacement-credit-settings.ts;
+    // answered only by core/replacement-eligibility.ts `mayAskForReplacementCreditTx`.
+    requestSelectionMode: text('request_selection_mode').$type<'criteria' | 'named' | null>(),
+    /** core/org-criteria.ts `OrgCriteria`, set only with mode 'criteria'. Typed structurally: this file imports nothing
+     *  from core/. An empty object means every employee of the company. */
+    requestCriteria: jsonb('request_criteria').$type<Record<string, unknown> | null>(),
     // ── r334 928f0454 (migration 0486) · EXTENDED HOURS ON AN ORDINARY WORKING DAY ─────────────────────
     //
     // The five settings that let work past a workday's scheduled shift end earn a Leave Credit. Until r334
@@ -5784,7 +5794,42 @@ export const toilPolicy = pgTable(
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex('toil_policy_company_uq').on(t.companyId)],
+  (t) => [
+    uniqueIndex('toil_policy_company_uq').on(t.companyId),
+    // 10570: the target of the member table's composite (policy_id, tenant_id) key.
+    uniqueIndex('toil_policy_id_tenant_uq').on(t.id, t.tenantId),
+  ],
+);
+
+/**
+ * toil_request_member = the employees HR ticked for "Only the employees ticked" (cc6006e7 stage 1, migration 10570), per
+ * company policy. A fixed list: people who join later are not in it. Read by every session of the tenant (an employee's
+ * own check runs as that employee); written only by an administrator of the policy's company (10570's policies). Both keys
+ * are composite with tenant_id, so a row can never name another tenant's policy or employment.
+ */
+export const toilRequestMember = pgTable(
+  'toil_request_member',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    policyId: uuid('policy_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'toil_request_member_policy_fk',
+      columns: [t.policyId, t.tenantId],
+      foreignColumns: [toilPolicy.id, toilPolicy.tenantId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'toil_request_member_employment_fk',
+      columns: [t.employmentId, t.tenantId],
+      foreignColumns: [employment.id, employment.tenantId],
+    }).onDelete('cascade'),
+    uniqueIndex('toil_request_member_uq').on(t.policyId, t.employmentId),
+    index('toil_request_member_employment_idx').on(t.tenantId, t.employmentId),
+  ],
 );
 
 /**
