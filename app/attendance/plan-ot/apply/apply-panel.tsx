@@ -273,11 +273,12 @@ function shiftLine(d: OtPlanCalendarDay): string {
   return [name, hours].filter(Boolean).join(' · ') || '—';
 }
 
+/** Two lines are kept for every value, so a day with a longer shift name or sentence does not move the fields below. */
 function Fact({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
       <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
+      <dd className="line-clamp-2 min-h-8 font-medium tabular-nums" title={typeof value === 'string' ? value : undefined}>{value}</dd>
     </div>
   );
 }

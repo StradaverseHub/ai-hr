@@ -1,5 +1,5 @@
-import { formatMinutesToHM } from '@/lib/overtime-duration';
 import type { ReactNode } from 'react';
+import { formatMinutesToHM } from '@/lib/overtime-duration';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';

@@ -346,7 +346,9 @@ describe('3 · the employee lands back on Self Overtime, where the new applicati
 
   it('every refusal comes back to the form with the same date still selected', async () => {
     const cases: Record<string, string>[] = [
-      { date: FUTURE_2, plannedStart: '21:00', plannedEnd: '18:00', reason: 'Inverted' },
+      // 9f7e15ef: this case was 21:00 to 18:00, which is an accepted overnight plan; it passed here only because an
+      // accepted plan also came back to the form. The same time twice is the refused pair.
+      { date: FUTURE_2, plannedStart: '21:00', plannedEnd: '21:00', reason: 'The same time twice' },
       { date: FUTURE_2, plannedStart: '18:00', reason: 'Half a window' },
       { date: FUTURE_2, reason: 'Nothing at all' },
       { date: FUTURE_2, otHours: '-3', reason: 'A negative figure' },
@@ -358,6 +360,7 @@ describe('3 · the employee lands back on Self Overtime, where the new applicati
         '/attendance/plan-ot/apply',
       );
       expect(url, `refused submission must keep the date: ${JSON.stringify(fields)}`).toContain(`date=${FUTURE_2}`);
+      expect(errorOf(url), `refused submission must say why: ${JSON.stringify(fields)}`).toBeTruthy();
     }
   });
 

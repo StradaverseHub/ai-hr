@@ -43,14 +43,17 @@ import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 const TODAY='2026-12-22';
+/** Measured on CI (run 51246324130). `card` is what the This month card adds to the main page by itself, and is part of
+ * each view's figure; the later-applications count is one more transaction on the two list views. */
 const BUDGETS={
- card:{transactions:99,statements:999},
- records:{transactions:99,statements:999},
- applications:{transactions:99,statements:999},
- calendar:{transactions:99,statements:999},
- apply:{transactions:99,statements:999},
- applyPast:{transactions:99,statements:999},
- onBehalf:{transactions:99,statements:999},
+ card:{transactions:2,statements:6},
+ records:{transactions:6,statements:27},
+ applications:{transactions:7,statements:25},
+ calendar:{transactions:6,statements:35},
+ apply:{transactions:6,statements:37},
+ // A date that has happened also reads its attendance day.
+ applyPast:{transactions:7,statements:63},
+ onBehalf:{transactions:6,statements:41},
 };
 type Actor={employmentId:string;ctx:SessionContext};
 type Params=Record<string,string>;
@@ -119,7 +122,7 @@ describe('the main page',()=>{
   expect(dates(page.tree)).toEqual({from:'2026-09-01',to:'2026-12-31'});
   // This month: planned is waiting plus approved (2h + 3h), approved 2h, clocked 1h30 + 1h, and the limit counts
   // the clocked 2h30 and the approved 2h that is not worked yet.
-  const card=page.text.slice(page.text.indexOf('"data-overtime-month":"card"'),page.text.indexOf('me.otCalSummaryHelp'));
+  const card=JSON.stringify(props(page.tree).find(p=>p['data-overtime-month']==='card')??null);
   for(const want of ['me.otCalThisMonth','December 2026','"5h"','"2h"','"2h30m"','me.otCalOfCap{\\"used\\":\\"4h30m\\",\\"cap\\":\\"104h\\"}','me.otCalCountPending{\\"n\\":1}','me.otCalCountApproved{\\"n\\":1}'])expect(card,want).toContain(want);
   expect(page.text.indexOf('"data-overtime-month":"card"')).toBeLessThan(page.text.indexOf('me.otRecViewRecords'));
   // Five applications in January, none of the colleague's, and a link that brings them into the range.
