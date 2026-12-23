@@ -52,9 +52,10 @@ export function PlanOtFields({ dateField, dateToField }: {
   const over = limits.filter((limit) => limit.minutes > 0 && limit.assessment.overCap === true);
   const unknown = limits.some((limit) => !limit.assessment.known);
 
-  // The first ticked date that has no usable times and takes them from here. A date with times of its own says it itself.
+  // The first ticked date that has no usable times and takes them from here. A date with times of its own says it itself, and
+  // one date alone is answered by Submit, as before.
   const missing = ticked.find((item) => item.minutes === null && !item.edited);
-  const needed = missing ? t('otRangeTimesNeeded', { date: formatDmy(missing.row.date) }) : '';
+  const needed = missing && !oneDate ? t('otRangeTimesNeeded', { date: formatDmy(missing.row.date) }) : '';
 
   return (
     <div className="space-y-2">
