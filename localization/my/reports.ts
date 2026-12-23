@@ -34,7 +34,8 @@ import { hasNoStoredEaLines } from './ea-correction-evidence';
 import { MY_EA_REPORTING } from './ea-reporting';
 import { accumulatedEaNonCash, eaNonCashExemption } from './ea-noncash';
 export { EA_BUCKET_SOURCE_FIELD } from './ea-routing';
-import { MY_STATUTORY_VERSION, DEFAULT_MY_STATUTORY, childReliefTableHeadCount } from './statutory-tables';
+import { childReliefTableHeadCount, myStatutoryVersionAt } from './statutory-tables';
+import { getActiveStatutoryMY } from './statutory-config';
 import { coordinatedPcbForPerson } from './payroll';
 // 8ca344bf — Borang 8A's read lives in its own file (it needs hire/termination dates and the employer
 // header, which no other report on this shelf reads) but registers here like every other form.
@@ -49,6 +50,7 @@ import { borangAListing } from './borang-a-listing';
 import { borang8AListing, sipContributionListing } from './borang-8a-listing';
 // Board b8b9972e — BORANG SIP 2 and SIP 2A: two forms, two reads (never one template for both).
 import { sip2Listing, sip2Report } from './sip-2';
+import { monthBounds } from './sip-registration-read';
 import { sip2aListing, sip2aReport } from './sip-2a';
 import type { KeysetPageQuery, KeysetRead } from '../../lib/pagination';
 import type { KwspIssue } from '../../lib/kwsp-validation';
@@ -727,29 +729,29 @@ function sumTotals(rows: ReportRow[], keys: string[]): Record<string, number> {
  * Stamp the statutory version(s) the payslips were ACTUALLY computed with (ADR-0020): read the snapshot in
  * each payslip's `statutory` blob — NOT the code constant, which would misreport once a pack/override lands.
  * Multiple versions (an annual report spanning a mid-year change) are joined; legacy payslips with no stamped
- * version fall back to the code constant.
+ * version fall back to the built-in version of the report's own `period` (a pay month or a year), never today's.
  */
-function versionOf(blobs: unknown[]): string {
+function versionOf(blobs: unknown[], period: string): string {
   const vs = [
     ...new Set(blobs.map((b) => ((b ?? {}) as { version?: string }).version).filter((v): v is string => !!v)),
   ].sort();
-  return vs.length ? vs.join(',') : MY_STATUTORY_VERSION;
+  return vs.length ? vs.join(',') : myStatutoryVersionAt(period);
 }
 
-const meta = (b: LoadedBatch) => ({
+const meta = (b: LoadedBatch, period: string) => ({
   hasBatch: b.hasBatch,
   // r409 — present only when a selection-honouring read found none of the ticked runs.
   ...(b.selectionEmpty ? { selectionEmpty: true } : {}),
   batchStatus: b.batchStatus,
-  statutoryVersion: versionOf(b.rows.map((r) => ({ version: r.version }))),
+  statutoryVersion: versionOf(b.rows.map((r) => ({ version: r.version })), period),
 });
 
-const empty = (columns: ReportColumn[], b: LoadedBatch): ReportResult => ({
+const empty = (columns: ReportColumn[], b: LoadedBatch, period: string): ReportResult => ({
   columns,
   rows: [],
   totals: {},
   readiness: [],
-  meta: meta(b),
+  meta: meta(b, period),
 });
 
 // ── Reports ─────────────────────────────────────────────────────────────────
@@ -770,7 +772,7 @@ const CONTRIB_COLS: ReportColumn[] = [
 /** Combined overview: every contribution at a glance. Backs the per-agency reports below. */
 async function contributions(ctx: SessionContext, params: ReportParams): Promise<ReportResult> {
   const b = await loadBatchRows(ctx, params);
-  if (!b.hasBatch) return empty(CONTRIB_COLS, b);
+  if (!b.hasBatch) return empty(CONTRIB_COLS, b, params.periodKey);
   const rows: ReportRow[] = b.rows.map((r) => ({
     name: r.name,
     ic: r.ic,
@@ -793,7 +795,7 @@ async function contributions(ctx: SessionContext, params: ReportParams): Promise
       { field: 'epfNo', label: 'EPF no' },
       { field: 'socsoNo', label: 'SOCSO no' },
     ]),
-    meta: meta(b),
+    meta: meta(b, params.periodKey),
   };
 }
 
@@ -839,7 +841,7 @@ async function cp39(ctx: SessionContext, params: ReportParams): Promise<ReportRe
   // shared.ts) before it ever looks at `meta.formHeader`, and `meta.notes` are rendered only inside
   // `StatutoryReportPanel`, which the no-batch branch of both screens does not reach. The four queries
   // this used to run on the empty path were discarded work.
-  if (!b.hasBatch || b.selectionEmpty) return empty(CP39_COLS, b);
+  if (!b.hasBatch || b.selectionEmpty) return empty(CP39_COLS, b, params.periodKey);
   // …AND THE ORDERING ABOVE IS NOT ENOUGH ON ITS OWN, because `hasBatch` is true whenever some
   // payroll_batch.pay_period equals this key VERBATIM — and nothing enforces that column's format.
   // db/schema.ts declares it plain `text` with no CHECK; createBatch/createAdditionalRun never validate
@@ -851,7 +853,7 @@ async function cp39(ctx: SessionContext, params: ReportParams): Promise<ReportRe
   //
   // `isCp39PeriodKey` already existed for exactly this and was called only by its own test — dead
   // production code. Calling it here makes the degradation structural.
-  if (!isCp39PeriodKey(params.periodKey)) return empty(CP39_COLS, b);
+  if (!isCp39PeriodKey(params.periodKey)) return empty(CP39_COLS, b, params.periodKey);
   // Second, narrow query rather than a wider `loadBatchRows`: that loader is shared by six reports and
   // only this one needs a passport number. Reached only with a period that produced a real batch, which
   // is why its validation is now a backstop rather than the screen's error path.
@@ -893,7 +895,7 @@ async function cp39(ctx: SessionContext, params: ReportParams): Promise<ReportRe
     rows,
     totals: sumTotals(rows, ['pcb', 'cp38']),
     readiness: readinessFor(b.rows, [{ field: 'taxNo', label: 'Tax no' }]),
-    meta: { ...meta(b), formHeader: extras.header, notes: CP39_FORM_NOTES },
+    meta: { ...meta(b, params.periodKey), formHeader: extras.header, notes: CP39_FORM_NOTES },
   };
 }
 
@@ -910,7 +912,7 @@ const EPF_COLS: ReportColumn[] = [
 /** EPF / KWSP monthly contribution (Borang A basis). */
 async function epfReport(ctx: SessionContext, params: ReportParams): Promise<ReportResult> {
   const b = await loadBatchRows(ctx, params);
-  if (!b.hasBatch) return empty(EPF_COLS, b);
+  if (!b.hasBatch) return empty(EPF_COLS, b, params.periodKey);
   const rows: ReportRow[] = b.rows.map((r) => {
     const ee = num(r.st.epfEmployee);
     const er = num(r.st.epfEmployer);
@@ -921,7 +923,7 @@ async function epfReport(ctx: SessionContext, params: ReportParams): Promise<Rep
     rows,
     totals: sumTotals(rows, ['gross', 'employee', 'employer', 'total']),
     readiness: readinessFor(b.rows, [{ field: 'epfNo', label: 'EPF no' }]),
-    meta: meta(b),
+    meta: meta(b, params.periodKey),
   };
 }
 
@@ -939,7 +941,7 @@ const SOCSO_COLS: ReportColumn[] = [
 /** SOCSO + EIS — PERKESO monthly contribution (ASSIST basis). */
 async function socsoEis(ctx: SessionContext, params: ReportParams): Promise<ReportResult> {
   const b = await loadBatchRows(ctx, params);
-  if (!b.hasBatch) return empty(SOCSO_COLS, b);
+  if (!b.hasBatch) return empty(SOCSO_COLS, b, params.periodKey);
   const rows: ReportRow[] = b.rows.map((r) => ({
     name: r.name,
     socsoNo: r.socsoNo,
@@ -955,7 +957,7 @@ async function socsoEis(ctx: SessionContext, params: ReportParams): Promise<Repo
     rows,
     totals: sumTotals(rows, ['socsoEmployee', 'socsoEmployer', 'socsoSkbbk', 'eisEmployee', 'eisEmployer']),
     readiness: readinessFor(b.rows, [{ field: 'socsoNo', label: 'SOCSO no' }]),
-    meta: meta(b),
+    meta: meta(b, params.periodKey),
   };
 }
 
@@ -1000,14 +1002,14 @@ const HRD_LEVY_COLS: ReportColumn[] = [
  */
 async function hrdLevy(ctx: SessionContext, params: ReportParams): Promise<ReportResult> {
   const b = await loadBatchRows(ctx, params);
-  if (!b.hasBatch) return empty(HRD_LEVY_COLS, b);
+  if (!b.hasBatch) return empty(HRD_LEVY_COLS, b, params.periodKey);
   const rows: ReportRow[] = b.rows.map((r) => ({ name: r.name, levy: num(r.st.hrdf) }));
   return {
     columns: HRD_LEVY_COLS,
     rows,
     totals: sumTotals(rows, ['levy']),
     readiness: [],
-    meta: meta(b),
+    meta: meta(b, params.periodKey),
   };
 }
 
@@ -1285,7 +1287,7 @@ async function cp8d(ctx: SessionContext, params: ReportParams): Promise<ReportRe
     readiness,
     meta: {
       hasBatch: yr.length > 0,
-      statutoryVersion: versions.length ? versions.join(',') : MY_STATUTORY_VERSION,
+      statutoryVersion: versions.length ? versions.join(',') : myStatutoryVersionAt(String(year)),
       ...(taxBasisCorrections.length ? {taxBasisCorrections} : {}),
       ...(taxBasisUnavailable.length ? {taxBasisUnavailable} : {}),
       summary,
@@ -2668,7 +2670,7 @@ export async function eaStatement(
       // r367 — see the `formDate` field on EaStatement for the rule, whose rule it is, and why the clock
       // is read here rather than in the renderer.
       formDate: eaFormDate(p.year, p.now),
-      statutoryVersion: versionOf(slips.map((s) => s.statutory)),
+      statutoryVersion: versionOf(slips.map((s) => s.statutory), String(p.year)),
       overrides,
       routing: {
         active: routingActive,
@@ -3414,6 +3416,8 @@ export async function crossEmployerPcbExposure(ctx: SessionContext, period: stri
       byPerson.set(s.personId, p);
     }
 
+    // 07fa93d7 — the PCB table of THIS pay month, by the resolution its runs were calculated with, never the built-in one.
+    const { pcb } = await getActiveStatutoryMY(tx, { asOf: monthBounds(period).last });
     const out: CrossEmployerPcbRow[] = [];
     for (const p of byPerson.values()) {
       if (p.inputs.length < 2) continue; // only concurrent-employment people
@@ -3426,7 +3430,7 @@ export async function crossEmployerPcbExposure(ctx: SessionContext, period: stri
         taxApplicable:p.applicability[0],
         month,
         profile: { category: (p.category ?? 1) as 1 | 2 | 3, children: p.children ?? 0 },
-        pcb: DEFAULT_MY_STATUTORY.pcb,
+        pcb,
       });
       out.push({
         personId: p.personId,

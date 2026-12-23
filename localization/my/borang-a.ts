@@ -90,7 +90,7 @@ import {
 } from '../../lib/borang-a';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { statutorySignatoryOfficerTx } from '../../core/statutory-signatory';
-import { MY_STATUTORY_VERSION } from './statutory-tables';
+import { myStatutoryVersionAt } from './statutory-tables';
 // r418 (item 5c31d379) — which identity number the form prints, by EPF citizenship status. Borang 8A's rule.
 import { statutoryIdentityFor, type StatutoryIdentity } from './statutory-identity';
 // r372 — the month's wage, once, for all three statutory read paths. See that module's header for why
@@ -250,7 +250,7 @@ export function borangAReport(ctx: SessionContext, params: ReportParams): Promis
       .where(and(eq(payrollBatch.companyId, params.companyId), eq(payrollBatch.payPeriod, params.periodKey)));
 
     const baseMeta = {
-      statutoryVersion: MY_STATUTORY_VERSION,
+      statutoryVersion: myStatutoryVersionAt(params.periodKey),
       formHeader: header,
       notes: [NOTE_NOT_ARTWORK, NOTE_PLUS_ONE, NOTE_WAGE],
     };
@@ -362,7 +362,7 @@ export function borangAReport(ctx: SessionContext, params: ReportParams): Promis
       meta: {
         hasBatch: true,
         batchStatus,
-        statutoryVersion: versions.size ? [...versions].sort().join(',') : MY_STATUTORY_VERSION,
+        statutoryVersion: versions.size ? [...versions].sort().join(',') : myStatutoryVersionAt(params.periodKey),
         formHeader: header,
         // Board 6bffcfc9 — the people left off (no EPF on the cycles chosen), with their Employee ID.
         leftOff: leftOffAccs.map((a) => ({ employmentId: a.employmentId, staffNo: a.staffNo ?? '', name: a.name })),

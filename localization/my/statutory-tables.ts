@@ -806,6 +806,10 @@ export type StatutoryRuleset = {
   };
   eis: { bands: ContribBand[]; rates: { employer: number; employee: number } };
   pcb: {
+    /** 07fa93d7 — the LHDN tax year these bands and reliefs belong to. ABSENT on the 2026 set and on every
+     *  body saved before the year sets existed: those are judged by their effective date alone (see
+     *  `MY_TAX_YEAR_SETS` below). A label only; no arithmetic reads it. */
+    taxYear?: number;
     bands: PcbBand[];
     incentive?: typeof MY_PCB_INCENTIVE;
     reliefs: {
@@ -874,6 +878,96 @@ export const DEFAULT_MY_STATUTORY: StatutoryRuleset = {
   hrdf: MY_HRDF,
   pcbExemptions: { pcb: MY_PCB_EXEMPTION_CODES, lp: MY_LP_OPTIONAL_DEDUCTION_CODES },
 };
+
+// ─────────────────────────── Tax year 2027 and the dated list of sets (07fa93d7) ───────────────────────────
+// Source: LHDN — Specification for MTD Calculations Using Computerized Calculation for 2027, cover "Updated :
+// 01 January 2027", 58 pages. Table 1 is on printed pages 16 and 56, the reliefs on printed pages 31–33.
+//   <https://www.hasil.gov.my/wp-content/uploads/Spesifikasi-Kaedah-Pengiraan-Berkomputer-PCB-2027.pdf>
+// Printed page 10: "In line with the Budget 2027 as above, there is no amendment to the MTD formula."
+// Only the PCB body differs from the 2026 set. EPF, SOCSO, EIS, overtime and HRD Corp are the SAME objects: a new
+// tax year does not re-issue them. test/pcb-tax-year-2027.test.ts states these figures independently.
+
+export const MY_STATUTORY_VERSION_2027 = '2027.1';
+
+/** Table 1 for 2027. Up to RM70,000 it equals 2026; from there each B follows from the band before it. */
+export const MY_PCB_BANDS_2027: PcbBand[] = [
+  { upTo: 5000, M: 0, R: 0, bCat13: 0, bCat2: 0 },
+  { upTo: 20000, M: 5000, R: 0.01, bCat13: -400, bCat2: -800 },
+  { upTo: 35000, M: 20000, R: 0.03, bCat13: -250, bCat2: -650 },
+  { upTo: 50000, M: 35000, R: 0.06, bCat13: 600, bCat2: 600 },
+  { upTo: 70000, M: 50000, R: 0.11, bCat13: 1500, bCat2: 1500 },
+  { upTo: 100000, M: 70000, R: 0.18, bCat13: 3700, bCat2: 3700 },
+  { upTo: 150000, M: 100000, R: 0.24, bCat13: 9100, bCat2: 9100 },
+  { upTo: 400000, M: 150000, R: 0.25, bCat13: 21100, bCat2: 21100 },
+  { upTo: 600000, M: 400000, R: 0.26, bCat13: 83600, bCat2: 83600 },
+  { upTo: 1000000, M: 600000, R: 0.28, bCat13: 135600, bCat2: 135600 },
+  { upTo: Infinity, M: 1000000, R: 0.3, bCat13: 247600, bCat2: 247600 },
+];
+
+/** The individual relief rises to RM12,000; every other compulsory relief is unchanged for 2027. */
+export const MY_RELIEFS_2027 = { ...MY_RELIEFS, individual: 12000 };
+
+export const MY_STATUTORY_2027: StatutoryRuleset = {
+  ...DEFAULT_MY_STATUTORY,
+  version: MY_STATUTORY_VERSION_2027,
+  pcb: { taxYear: 2027, bands: MY_PCB_BANDS_2027, reliefs: MY_RELIEFS_2027, incentive: MY_PCB_INCENTIVE },
+};
+
+/** One tax year's verified set. `effectiveFrom` null marks the oldest set, which also serves every earlier date. */
+export type MyTaxYearSet = { taxYear: number; effectiveFrom: string | null; ruleset: StatutoryRuleset };
+
+/**
+ * THE DATED LIST, oldest first. A later tax year ships as ONE more entry here; the resolver, the settings page and
+ * the calculator fallbacks all read this list. A date after the last entry keeps using the last entry, so the next
+ * January is never left without a table.
+ */
+export const MY_TAX_YEAR_SETS: readonly MyTaxYearSet[] = [
+  { taxYear: 2026, effectiveFrom: null, ruleset: DEFAULT_MY_STATUTORY },
+  { taxYear: 2027, effectiveFrom: '2027-01-01', ruleset: MY_STATUTORY_2027 },
+];
+
+/** The set in force on a `YYYY-MM-DD` date. A `YYYY-MM` pay month and a `YYYY` year work too: a set starts on 1 January.
+ *  Text that is not a date gets the oldest set. */
+export function myTaxYearSetAt(date: string): MyTaxYearSet {
+  let found = MY_TAX_YEAR_SETS[0];
+  if (!/^\d{4}(-\d{2}){0,2}$/.test(date)) return found;
+  for (const set of MY_TAX_YEAR_SETS) if (set.effectiveFrom != null && set.effectiveFrom.slice(0, date.length) <= date) found = set;
+  return found;
+}
+
+/** The set a tax year is calculated with. */
+export function myTaxYearSetOf(taxYear: number): MyTaxYearSet {
+  return myTaxYearSetAt(`${String(taxYear).padStart(4, '0')}-12-31`);
+}
+
+/** The built-in PCB body behind a stored one, by the stored body's OWN tax year: what an optional figure that the
+ *  stored body omits falls back to. A body with no year is a 2026 (or earlier) one. */
+export function builtInPcbFor(pcb?: Pick<StatutoryRuleset['pcb'], 'taxYear'> | null): StatutoryRuleset['pcb'] {
+  return (pcb?.taxYear == null ? MY_TAX_YEAR_SETS[0] : myTaxYearSetOf(pcb.taxYear)).ruleset.pcb;
+}
+
+/** The built-in version a document of this pay month or year (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) names when no payslip
+ *  is there to name the one it was calculated with. */
+export function myStatutoryVersionAt(date: string): string {
+  return myTaxYearSetAt(date).ruleset.version;
+}
+
+/** The built-in figures the shared kernel needs by year, for the tax year of `date` (a pay month, a day or a year).
+ *  What else LHDN re-issues by year (the TP1 and TP3 lines) joins this one answer; it never gets a static copy. */
+export function myTaxYearFigures(date: string) {
+  const { taxYear, ruleset } = myTaxYearSetAt(date);
+  return {
+    taxYear,
+    version: ruleset.version,
+    /** K — the EPF relief cap the accumulators are held to. */
+    epfReliefCap: ruleset.pcb.reliefs.epfReliefCap,
+    /** The yearly pay-code limits, for a stored ruleset that predates them. */
+    pcbExemptionTables: ruleset.pcbExemptions ?? { pcb: MY_PCB_EXEMPTION_CODES, lp: MY_LP_OPTIONAL_DEDUCTION_CODES },
+    /** The TP1 categories with a sourced flat limit. `children` and EPF are per-unit and deliberately absent
+     *  (core/tax-relief.ts says why). */
+    taxReliefCategoryCaps: { individual: ruleset.pcb.reliefs.individual, spouse: ruleset.pcb.reliefs.spouse },
+  };
+}
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════
 // LHDN TP1 (1/2026) — the deduction/rebate CATALOGUE (item 7ad37961, ADR-0081)
