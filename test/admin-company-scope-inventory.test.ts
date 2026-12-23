@@ -77,6 +77,7 @@ const ADMIN_COMPANY_CONTEXT_CALLERS:Record<string,string>={
  'lib/scope.ts':'scopedAdmin',
  'app/payroll/configuration/epf/page.tsx':'EPF rounding method card',
  'app/admin/security-center/errors/page.tsx':'Search Error ID company filter choices (a8305c22; group administrators; records are read by the 9150 definers)',
+ 'app/control-tower/teams/own-teams-scope.ts':'AI Centre own teams (P4-3): whether a company AIHR_OWN_TEAMS_COMPANIES lists is in the administrator\'s context; Teams page and its actions',
 };
 /** The payroll screens that use the payroll-admin set and never allowedCompanies. */
 const PAYROLL_ADMIN_SET_USERS=[

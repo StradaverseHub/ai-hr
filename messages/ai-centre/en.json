@@ -2643,6 +2643,41 @@
           "unavailable": "This could not be saved. Try again."
         }
       },
+      "own": {
+        "new": "New team",
+        "editTitle": "Edit {name}",
+        "name": "Name",
+        "job": "Job",
+        "jobHelp": "What the team is for, in a few words.",
+        "loops": "Loops",
+        "loopsHelp": "Choose at least one of AI Centre's loops. Each keeps its own stages.",
+        "dialHelp": "Kept with the team for when its loops run. Today it changes nothing.",
+        "save": "Save team",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "editNamed": "Edit {name}",
+        "archive": "Archive",
+        "archiveNamed": "Archive {name}",
+        "archiveConfirm": "Archive {name}? It is no longer shown here. Its loops and their records do not change.",
+        "archiveYes": "Archive team",
+        "created": "Team created.",
+        "note": "Built by your group from AI Centre's own loops. It runs nothing yet, and being on it gives no new access.",
+        "loopFrom": "From the {team}",
+        "membersOf": "Members of {name}",
+        "refused": {
+          "access": "Only a group administrator can change your own teams.",
+          "off": "Your own teams are not switched on here.",
+          "full": "Your group already has 20 teams of its own. Archive one first.",
+          "duplicate": "Another team already has this name.",
+          "notFound": "This team was archived or changed. Reload the page.",
+          "name": "Give the team a name of up to 80 characters.",
+          "job": "Say the team's job in up to 200 characters.",
+          "loops": "Choose at least one loop.",
+          "members": "Choose up to 20 members with an active login, each once per duty.",
+          "dial": "Choose Off, Suggest or Ask first.",
+          "unavailable": "This could not be saved. Try again."
+        }
+      },
       "efficiency": {
         "open": "Efficiency",
         "back": "Back to Teams",

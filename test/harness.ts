@@ -159,6 +159,8 @@ const ALL_TABLES = [
   'ai_team_setting', 'ai_team_member',
   // AI-native P1-7 (10280) — a team's standard time per kind of work.
   'ai_team_standard_time',
+  // AI-native P4-3 (10500) — a customer's own teams.
+  'ai_own_team',
   // 7ee0135e Stage 2 (10330) — the entitlement tables a Job Grade period had as it ended.
   'benefit_period_snapshot',
   'tp1_relief', 'employee_tp3_draft',

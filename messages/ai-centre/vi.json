@@ -2643,6 +2643,41 @@
           "unavailable": "Không thể lưu. Hãy thử lại."
         }
       },
+      "own": {
+        "new": "Nhóm mới",
+        "editTitle": "Sửa {name}",
+        "name": "Tên",
+        "job": "Công việc",
+        "jobHelp": "Nhóm dùng để làm gì, trong vài từ.",
+        "loops": "Vòng lặp",
+        "loopsHelp": "Chọn ít nhất một vòng lặp của AI Centre. Mỗi vòng lặp giữ nguyên các bước của nó.",
+        "dialHelp": "Được lưu cùng nhóm để dùng khi các vòng lặp của nhóm chạy. Hiện tại nó không thay đổi gì.",
+        "save": "Lưu nhóm",
+        "cancel": "Hủy",
+        "edit": "Sửa",
+        "editNamed": "Sửa {name}",
+        "archive": "Lưu trữ",
+        "archiveNamed": "Lưu trữ {name}",
+        "archiveConfirm": "Lưu trữ {name}? Nhóm sẽ không còn hiển thị ở đây. Các vòng lặp và hồ sơ của chúng không thay đổi.",
+        "archiveYes": "Lưu trữ nhóm",
+        "created": "Đã tạo nhóm.",
+        "note": "Do tập đoàn của bạn tạo từ các vòng lặp có sẵn của AI Centre. Nhóm chưa chạy gì, và là thành viên không cấp thêm quyền truy cập.",
+        "loopFrom": "Từ {team}",
+        "membersOf": "Thành viên của {name}",
+        "refused": {
+          "access": "Chỉ quản trị viên tập đoàn mới thay đổi được các nhóm riêng.",
+          "off": "Nhóm riêng chưa được bật ở đây.",
+          "full": "Tập đoàn của bạn đã có 20 nhóm riêng. Hãy lưu trữ một nhóm trước.",
+          "duplicate": "Một nhóm khác đã dùng tên này.",
+          "notFound": "Nhóm này đã được lưu trữ hoặc thay đổi. Hãy tải lại trang.",
+          "name": "Hãy đặt tên nhóm tối đa 80 ký tự.",
+          "job": "Hãy nêu công việc của nhóm trong tối đa 200 ký tự.",
+          "loops": "Hãy chọn ít nhất một vòng lặp.",
+          "members": "Chọn tối đa 20 thành viên có tài khoản đăng nhập đang hoạt động, mỗi người một lần cho mỗi nhiệm vụ.",
+          "dial": "Hãy chọn Tắt, Gợi ý hoặc Hỏi trước.",
+          "unavailable": "Không thể lưu. Hãy thử lại."
+        }
+      },
       "efficiency": {
         "open": "Hiệu quả",
         "back": "Quay lại Nhóm",

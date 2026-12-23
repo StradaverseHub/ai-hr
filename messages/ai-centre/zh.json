@@ -2643,6 +2643,41 @@
           "unavailable": "无法保存。请重试。"
         }
       },
+      "own": {
+        "new": "新建团队",
+        "editTitle": "编辑{name}",
+        "name": "名称",
+        "job": "职能",
+        "jobHelp": "用几句话说明团队的用途。",
+        "loops": "循环",
+        "loopsHelp": "至少选择一个 AI Centre 循环。每个循环保留其原有步骤。",
+        "dialHelp": "随团队保存，供其循环运行时使用。目前不会改变任何内容。",
+        "save": "保存团队",
+        "cancel": "取消",
+        "edit": "编辑",
+        "editNamed": "编辑{name}",
+        "archive": "归档",
+        "archiveNamed": "归档{name}",
+        "archiveConfirm": "归档{name}？归档后不再在此显示。其循环及记录不会改变。",
+        "archiveYes": "归档团队",
+        "created": "团队已创建。",
+        "note": "由贵集团使用 AI Centre 自有的循环组建。它目前不运行任何内容，加入该团队也不会获得新的权限。",
+        "loopFrom": "来自{team}",
+        "membersOf": "{name}的成员",
+        "refused": {
+          "access": "只有集团管理员可以更改自建团队。",
+          "off": "此处尚未启用自建团队。",
+          "full": "贵集团已有 20 个自建团队。请先归档一个。",
+          "duplicate": "已有其他团队使用此名称。",
+          "notFound": "该团队已被归档或更改。请重新加载页面。",
+          "name": "请为团队取一个不超过 80 个字符的名称。",
+          "job": "请用不超过 200 个字符说明团队的职能。",
+          "loops": "请至少选择一个循环。",
+          "members": "最多选择 20 名拥有有效登录账号的成员，每人每项职责只能出现一次。",
+          "dial": "请选择关闭、建议或先询问。",
+          "unavailable": "无法保存。请重试。"
+        }
+      },
       "efficiency": {
         "open": "效率",
         "back": "返回团队",

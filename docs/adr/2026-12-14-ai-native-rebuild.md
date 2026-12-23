@@ -3167,3 +3167,46 @@ It grants nothing. No new contract, no new output field, no migration, no grant 
 - The two stage names and the Coordinator's description are in all six languages.
 - Still pending: a Clerk and any On/Off Boarding change contracts; the asset, IT and requisition registers; resignations
   and probation; and running the loops.
+
+### P4-3 Customers' own teams
+
+Owner, 22 December 2026 ("Build as recommended"): a customer builds its own teams, only from the loops AI Centre already
+ships. Migration 10500. Saved asks (P4-4) are not in this slice.
+
+- **What a team is (D1).** A name (up to 80 characters), a job (up to 200), at least one of our loops, its people and
+  its autonomy choice. The loops are the eight of the Payroll, Employee service, Compliance and Joiners and leavers teams
+  (`core/teams/definitions.ts`), keyed `<team>.<loop>` (`core/teams/own-team-rules.ts`), each with its own stages. A
+  team adds no stage, tool, contract, agent or grant, so it runs nothing: the Teams page draws its loops' stages as
+  descriptions, with no state. People have the same duties as the Payroll team's (approves, handles exceptions), at most
+  20, each a current login of the tenant; being on a team grants nothing. The choices are Off, Suggest and Ask first; "Do
+  and tell me" is not offered. The choice is kept with the team for when its loops run; today it changes nothing.
+- **One table (D3).** `ai_own_team`, tenant-keyed (`(tenant_id, id)`; its user columns reference `app_user (id,
+  tenant_id)`), with forced row security, grants (`SELECT, INSERT, UPDATE` to the application, nothing to the public
+  role, no delete: a team is archived, never deleted), one partial unique index on the active names, whatever their case,
+  and the 9520 person-only trigger. Its own checks hold the limits again: lengths, a loop list with no blank, and a member
+  list of at most 20 well-formed entries. A group administrator reads every team; anyone else reads only the teams they
+  are on. At most 20 active teams per tenant; the 21st is refused until one is archived.
+- **Who changes them (D4).** Only a current group administrator creates, edits or archives a team. The service
+  (`core/teams/own-teams.ts`) takes the Access configuration lock, rechecks the group-administrator authority in the
+  database, as `core/teams/settings.ts` does, and appends the audit event in the same transaction:
+  `ai-own-team.created`, `ai-own-team.changed` (from and to) and `ai-own-team.archived`. Saving a team unchanged records
+  nothing. Row security refuses anyone else's write past the service, and the person-only trigger an agent's step. The
+  Teams page stays the administrators' page it was; a one-company administrator sees the teams they are on, with no
+  controls.
+- **Off by default (D5).** The server setting `AIHR_OWN_TEAMS_COMPANIES` lists the companies it is shown for, read as
+  `AIHR_ASK_EVERY_PAGE_COMPANIES` is: unset, empty or any malformed entry is off for everyone. A team belongs to the
+  tenant, so it is shown when the caller's current company context holds a listed company. That context is the admin
+  company picker's choice, or every company the caller's role covers when none is picked
+  (`app/control-tower/teams/own-teams-scope.ts`, `adminCompanyContextForPage`). Off, "New team" is not drawn, every
+  action is refused, and stored teams stay as they are, hidden. Staging only until the owner says otherwise.
+- **Read budget.** Off, the page reads nothing more. On, the page reads the teams in one read-only transaction of two
+  statements (the identity statement and one statement for the teams with their people's names, at most 20 teams) and
+  takes no lock; its company context is the frame's cached read. Measured on the 71-company fixture, the page goes
+  from 44 statements in 3 transactions to 47 in 5 with own teams on (the read-budget test has no frame, so it reads the
+  company context itself). Create and edit send 12 statements and archive 11, each in 3 transactions (the session, the
+  company context and the write). The new rules are timed at 71 companies with 20 teams of 20 people
+  (`test/own-teams-10500-timing.test.ts`): about 14 ms (14.24 ms at most, measured on run 51052135324).
+- **Nothing reaches a model.** No model is involved and nothing is sent to any provider. The migration's name puts it in
+  the AI source digest; regenerating the manifests is left to the release coordinator.
+- Still pending: saved asks (P4-4); a team's loops running as that team, with its people and its autonomy choice; and
+  scheduled or agent skills, which need the planner's approval.
