@@ -30,8 +30,8 @@ import {aiCentreActivity} from '../lib/ai/centre-activity';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {assertModuleGate} from './module-gate';
 import {callerOwnEmploymentIdsSql} from './approvals';
-import {pendingLeaveDecisionTasksBundleSql,pendingLeaveTasksFromBundle,
- pendingReplacementLeaveTaskBundleSql,pendingReplacementLeaveTasksFromBundle} from '../packs/leave/service';
+import {outsideLeaveFromJson,outsideLeaveWaitingJsonSql,pendingLeaveCancellationTaskMetadata,pendingLeaveDecisionTasksBundleSql,pendingLeaveTaskMetadata,
+ pendingLeaveTasksFromBundle,pendingReplacementLeaveTaskBundleSql,pendingReplacementLeaveTasksFromBundle,type OutsideLeaveTask,type OutsideLeaveWaiting} from '../packs/leave/service';
 import {pendingClaimTaskPreviewBundleSql,pendingClaimTaskPreviewFromBundle} from '../packs/claims/service';
 import {pendingAttendanceTaskBundleSql,pendingAttendanceTasksFromBundle} from '../packs/attendance/service';
 import {pendingProfileTaskBundleSql,pendingProfileCandidatesFromBundle} from './profile';
@@ -175,4 +175,29 @@ export async function readAccountTaskBundle(ctx:SessionContext,modules:AccountTa
   onehrFeedback:personal?module(modules.performance,performance,()=>pendingOnehrFeedbackTasksFromBundle(result.onehr_feedback),[]):null,
   onboarding,
  });
+}
+
+/** What the web Approvals page needs to know about leave beyond the rows the viewer's own access lists, in one statement:
+ *  - `decides`: the leave requests and leave cancellations the caller decides now, for the decide controls. The ids of
+ *    pendingLeaveTaskMetadata(ctx) and pendingLeaveCancellationTaskMetadata(ctx), read through the Home bundle's own leave
+ *    section. Null when not asked for (an administrator, or a page that already holds the answer).
+ *  - `outside`: the requests that wait for the caller and whose employee they cannot see otherwise (migration 10420), with
+ *    the approved fields; `only` narrows them to one.
+ * A section the statement cannot answer exactly, or a principal it does not prove, is its owner's to read (or to refuse),
+ * as in readAccountTaskBundle. */
+export async function approvalsLeaveTurn(ctx:SessionContext,read:{decisions:boolean;only?:{task:OutsideLeaveTask;id:string}}):Promise<{
+ decides:{leave:ReadonlySet<string>;cancellations:ReadonlySet<string>}|null;outside:OutsideLeaveWaiting}>{
+ const row=await withTenant(ctx,async tx=>{
+  const sections:[string,SQL][]=[['outside_leave',outsideLeaveWaitingJsonSql(read.only)]];
+  if(read.decisions)sections.push(['leave_decisions',pendingLeaveDecisionTasksBundleSql(tx,ctx,undefined,ACCOUNT_TASK_OWN)]);
+  const [found]=await tx.execute<Record<string,unknown>>(accountTaskStatement(sections,ctx));
+  return found;
+ });
+ const proven=row?.principal===true;
+ const outside=proven?outsideLeaveFromJson(row.outside_leave):{requests:[],cancellations:[]};
+ if(!read.decisions)return {decides:null,outside};
+ const decided=proven?row.leave_decisions as {leave:unknown;cancellations:unknown}:null;
+ const leave=(decided&&pendingLeaveTasksFromBundle(decided.leave))??await pendingLeaveTaskMetadata(ctx);
+ const cancellations=(decided&&pendingLeaveTasksFromBundle(decided.cancellations))??await pendingLeaveCancellationTaskMetadata(ctx);
+ return {decides:{leave:new Set(leave.map(item=>item.id)),cancellations:new Set(cancellations.map(item=>item.id))},outside};
 }

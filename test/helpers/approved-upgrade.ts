@@ -823,6 +823,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13800,when:1795495010400,tag:'10400_payroll_history_revert_returns_to_run'},
  // 22 Dec 2026 (board b19e17cd revision 2, 10410, PROVISIONAL) — leave_request_half_day_edge_check also admits 'both' (dropped and re-added in one statement, then validated). No table, column, data or company/tenant key.
  {idx:13810,when:1795495010410,tag:'10410_leave_half_day_both_edges'},
+ // 22 Dec 2026 (named leave approvers outside the reporting line, 10420) — app.leave_decision_window (owner only), its functions and readers, nine lookup indexes, and two restated functions (the 5144 window hook, 7290's history events). No company/tenant key, no data.
+ {idx:13820,when:1795495010420,tag:'10420_leave_approver_turn_access'},
+ // 22 Dec 2026 (a stand-in's final leave decision and cancellations, 10430) — four functions (one granted to the application) and two restated 10420 readers. No policy, table, index, data or company/tenant key.
+ {idx:13830,when:1795495010430,tag:'10430_leave_stand_in_final_decision'},
  // 22 Dec 2026 (AI-native P4-3, 10500) — ai_own_team: a customer's own teams, built by a group administrator from AI Centre's loops. Additive.
  {idx:13900,when:1795495010500,tag:'10500_ai_own_teams'},
  // 22 Dec 2026 (AI-native P4-4, 10510) — ai_own_team.asks: a team's saved asks (an instruction and read tools), validated jsonb with a lock_timeout. Additive.
@@ -969,6 +973,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10390_domain_event_admin_scope':'374e1691fb7e796b1706302582310316e3d40cd88291e996c2b3f93516b7a9ac',
  '10400_payroll_history_revert_returns_to_run':'4d5836f60db6cd68ee5c45d45991c7223022009b553bc93d3c8858abd133a21f',
  '10410_leave_half_day_both_edges':'09beabb71220d15aa1cd7766dc8b35ab9c0f7f24cf52a0a1e3d950211bae9be2',
+ '10420_leave_approver_turn_access':'e602cff5102c3c736e198acdd2c10809ab56c718224f31fd4cdf3ce6fb9aa896',
+ '10430_leave_stand_in_final_decision':'5a437804048ce6de6488ab618c661d5d4e9ffc388dbb46166473a1ada90e77f2',
  '10500_ai_own_teams':'6cf845495b0d476f81d386b37aed16b5bd751eeb0563edb5e9e54cd985794805',
  '10510_ai_own_team_saved_asks':'a224a8f2c63c418321a23c39cd05bcbbb18bf1b65e2124fc356b8615d237596a',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
