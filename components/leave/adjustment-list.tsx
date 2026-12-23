@@ -209,7 +209,8 @@ export function AdjustmentTable({
   return (
     <>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm" data-testid="adjustment-list">
+        {/* Ten columns: narrow enough that Reverse, the last, is in view beside the menu on a 1440 px screen. */}
+        <table className="w-full text-sm" data-testid="adjustment-list" data-wrap-headings="">
           <thead className={theadCls}>
             <tr>
               <th scope="col" className={thCls}>{t('list.reference')}</th>
@@ -229,7 +230,7 @@ export function AdjustmentTable({
               <tr key={row.id} data-adjustment={row.id} data-open={row.id === openId || undefined} className={row.id === openId ? 'bg-muted' : undefined}>
                 <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{requestRefOf(row.id)}</td>
                 <td className={cn('px-3 py-2.5', tableDateCls)}>{formatDmy(row.adjustedOn)}</td>
-                <td className="min-w-48 px-3 py-2.5">
+                <td className="min-w-40 px-3 py-2.5">
                   <span className="block">{row.leaveTypes.join(', ')}</span>
                   <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{row.reason}</span>
                 </td>
@@ -237,7 +238,7 @@ export function AdjustmentTable({
                 <td className={cn('px-3 py-2.5', tableAmountCls)}>{signedDays(row.days)}</td>
                 <td className={cn('px-3 py-2.5', tableDateCls)}>{formatDmy(row.effectiveOn)}</td>
                 <td className={cn('px-3 py-2.5', tableAmountCls)}>{row.employees}</td>
-                <td className="min-w-32 px-3 py-2.5">{row.adjustedBy ?? '—'}</td>
+                <td className="min-w-28 px-3 py-2.5">{row.adjustedBy ?? '—'}</td>
                 <td className="px-3 py-2.5"><AdjustmentStatus reversed={row.reversed} /></td>
                 <td className="px-3 py-2.5">
                   {/* Two places of their own, so View Details is in one line down the list. */}
