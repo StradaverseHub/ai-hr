@@ -113,8 +113,8 @@ async function movement(page: Page, act: () => Promise<unknown>, root = PAGE): P
 }
 
 type Still = (label: string, act: () => Promise<unknown>) => Promise<void>;
-/** One row of a conversion table, in pixels (h-12). */
-const ROW = 48;
+/** One row of a conversion table, in pixels (h-13). */
+const ROW = 52;
 /**
  * Everything HR can do in a conversion table, on the Rest Day table and the Off Day one that copies it. Leaves both at 6 hours for 0.75
  * day and 8 hours for a day.
@@ -257,6 +257,8 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
       expect(place.y + place.height, 'Save and Cancel are in view').toBeLessThanOrEqual(900);
     }
   }
+  const outlines = await page.locator('[data-testid^="replacement-credit-section-"]').evaluateAll((all) => all.map((el) => { const c = getComputedStyle(el); return `${c.borderTopColor} ${c.borderTopLeftRadius}`; }));
+  expect(outlines, 'the section that holds the tables is drawn like the other three').toEqual(Array(4).fill(outlines[1]));
   await shot('02-all-open');
 
   // ── Section 1: type, be refused, correct, save. ──

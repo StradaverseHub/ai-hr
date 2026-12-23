@@ -590,7 +590,8 @@ function Sections({
       }}
     >
       {(Object.keys(REPLACEMENT_CREDIT_SECTIONS) as ReplacementCreditSection[]).map((section, i) => (
-        <Card key={section} data-testid={`replacement-credit-section-${section}`}>
+        // The theme draws a card that holds a table without an outline. These four are one list, so all keep theirs.
+        <Card key={section} className="atelier:rounded-xl! atelier:border-border!" data-testid={`replacement-credit-section-${section}`}>
           <h2>
             <button
               type="button"

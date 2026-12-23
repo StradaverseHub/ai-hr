@@ -36,6 +36,8 @@ type Locale = keyof typeof CATALOGUES;
 const LOCALES = Object.keys(CATALOGUES) as Locale[];
 const TODAY = '2026-12-23';
 const CURRENT = firstConversionTables();
+/** One row of a table, in pixels (h-13). */
+const ROW = 52;
 
 function Editor() {
   const [draft, setDraft] = useState(() => conversionDraft([{ id: 'first', startsOn: null, tables: CURRENT }], TODAY));
@@ -119,7 +121,7 @@ describe('the conversion tables on a phone', () => {
     type(box('off_day', 'days', 0), '0.125');
     expect(outsideItsCell(main)).toEqual([]);
     expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
-    for (const row of screen.getAllByTestId('conversion-row')) expect(round(row.getBoundingClientRect().height), 'every row is as tall as the others').toBe(48);
+    for (const row of screen.getAllByTestId('conversion-row')) expect(round(row.getBoundingClientRect().height), 'every row is as tall as the others').toBe(ROW);
   });
 
   it('the check above sees two cells printed over each other', async () => {
@@ -160,9 +162,9 @@ describe.each([375, 1360] as const)('at %i px the tables hold still', (width) =>
     add();
     const [before, top] = [tall(), above()];
     add();
-    expect(round(tall() - before)).toBe(48);
+    expect(round(tall() - before)).toBe(ROW);
     add();
-    expect(round(tall() - before)).toBe(96);
+    expect(round(tall() - before)).toBe(2 * ROW);
     expect(above()).toEqual(top);
   });
 });
