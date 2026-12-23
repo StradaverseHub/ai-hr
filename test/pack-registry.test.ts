@@ -55,7 +55,8 @@ describe('ADR-0080 D8: pack registry rung-1 wiring', () => {
     expect(pack.payroll.pcbExemptionTables.pcb).toBeDefined();
     expect(pack.payroll.pcbExemptionTables.lp).toBeDefined();
     expect(pack.payroll.pcbRemunerationTypes.length).toBeGreaterThan(0);
-    expect(pack.payroll.taxReliefCategoryCaps).toBeDefined();
+    // 07fa93d7 — the figures a tax agency re-issues each year are asked for by year; there is no static copy.
+    expect(pack.payroll.taxYearFigures('2026').taxReliefCategoryCaps).toBeDefined();
     expect(pack.statutory.normalizeIC('900101-01-9999')).toBe('900101019999');
     expect(pack.statutory.dobFromIC('900101019999')).toBe('1990-01-01');
   });
