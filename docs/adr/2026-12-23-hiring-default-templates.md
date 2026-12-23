@@ -61,5 +61,6 @@ choices, so a template that simply stored "a draft" would store one person's det
 ## Proof
 
 `test/hiring-template-schema.test.ts`, `test/hiring-templates-service-85115f2d.test.ts`,
-`test/hiring-templates-read-budget-85115f2d.test.ts`, `test/hiring-template-screens-85115f2d.dom.test.tsx` and
+`test/hiring-templates-read-budget-85115f2d.test.ts`, `test/hiring-template-screens-85115f2d.dom.test.tsx`,
+`test/hiring-templates-rendered-85115f2d.test.ts` (the journey in a real browser, with every control measured) and
 `test/hiring-default-template-10630-policy-timing.test.ts`.
