@@ -36,8 +36,15 @@ import { saveLeaveApprovalRules, type LeaveRuleBasis } from './leave-approval-ru
 import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
-/** The most cards one tab holds is tab 4's nine; the bound refuses a hand-made request, it never trims one. */
-export const LEAVE_TYPE_TAB_MAX_CARDS = 16;
+/**
+ * The most cards one tab holds. 69d66f90 Stage 1: the Leave Policy tab is one page with one Save, and holds 20 card
+ * forms — Leave Cycle, Earning Method (with rounding), the default entitlement table, Negative Balance, Balance Source,
+ * Unpaid Leave, Minimum days, Maximum consecutive, Duration Calculation, Day Type Inclusion, Backdating, Advance Notice,
+ * Application Fields, Allowed Durations, Supporting Document, Application Limits, Override Rules, Duplicate Policy,
+ * Apply Notice and Cancel Approved Leave (test/69d66f90-leave-policy-one-page.dom.test.tsx counts them on the drawn
+ * page). The bound refuses a hand-made request; it never trims one.
+ */
+export const LEAVE_TYPE_TAB_MAX_CARDS = 20;
 
 type UpdateLeaveTypeParams = Parameters<typeof updateLeaveType>[1];
 type SetLeaveTypeRulesParams = Parameters<typeof setLeaveTypeRules>[1];
@@ -75,7 +82,8 @@ export async function saveLeaveTypeTab(
   p: {
     leaveTypeId: string;
     commands: LeaveTypeTabCommand[];
-    /** 16282297 — which tab's Save this is. 'entitlement' adds the entitlement table overlap guard below. */
+    /** 16282297 — which tab's Save this is. 'entitlement' (the retired Leave Policy step, still accepted from an old
+     *  page) and 'policy' (69d66f90: the Leave Policy tab's one Save) add the entitlement table overlap guard below. */
     tab?: string;
   },
 ): Promise<LeaveTypeTabOutcome> {
@@ -137,7 +145,12 @@ export async function saveLeaveTypeTab(
       // 16282297 — THE ENTITLEMENT TAB'S SAVE RUNS THE SAME OVERLAP CHECK the selection save runs, after its cards and
       // inside the same transaction, so it reads what would be committed (the default table choice included: the
       // default is never a conflict). An employee inside two of this type's tables refuses the whole tab, by name.
-      if (failures.length === 0 && p.tab === 'entitlement') {
+      // 69d66f90 Stage 1 — the Leave Policy tab saves every section in one go (`tab: 'policy'`). The guard runs when
+      // the batch holds a card of its earning and tables part (the earning method's rules card or the default table),
+      // exactly the cards the retired entitlement step's Save carried that can change who receives which table; a save
+      // of application rules alone is not refused for an overlap it cannot have caused.
+      const tablesTouched = commands.some((c) => c.kind === 'rules' || c.kind === 'defaultTable');
+      if (failures.length === 0 && (p.tab === 'entitlement' || (p.tab === 'policy' && tablesTouched))) {
         try {
           await assertNoEntitlementTableOverlapTx(tx, { leaveTypeId, asOf: todayInKualaLumpur() });
         } catch (error) {

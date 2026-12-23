@@ -36,11 +36,13 @@ import { LEAVE_POLICY_VIEW, type LeavePolicyViewMark } from './leave-configurati
 import {
   LEAVE_ASSIGNMENT_HREF,
   LEAVE_POLICY_HREF,
-  leaveTypeStepHref,
-  leaveWorkspaceStepsFor,
+  leavePolicyPlaceFor,
+  leavePolicySectionHref,
+  leaveWorkspaceMovedHref,
+  leaveWorkspaceSectionsFor,
   LEAVE_PAYROLL_VIEW_PARAM,
   LEAVE_PAYROLL_VIEW_VALUE,
-  type LeaveWorkspaceStep,
+  type LeaveWorkspaceSection,
 } from '@/lib/leave-configuration-tabs';
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
 import { duplicateDropsEarnedMethod, leavePolicyFindings, type LeavePolicyStep } from '@/core/leave-policy-review';
@@ -173,6 +175,12 @@ export default async function LeaveConfigTypesPage({
   if (view === 'type' && sp.editRule) {
     redirect(`${LEAVE_POLICY_HREF}?editRule=${encodeURIComponent(sp.editRule)}`);
   }
+  // 69d66f90 Stage 1 — AN OLD STEP ADDRESS OPENS THE TAB THAT DRAWS THAT SECTION NOW. Before this item the Leave Type
+  // tab drew every step (`?openStep=application`), and Leave Policy's "Edit in Step 1" opened Step 1 there; a saved or
+  // bookmarked address of either kind lands on the tab that holds the section today, same leave type, and scrolls to it.
+  // Nothing is read before this, and the destination is guarded by the same requireAdmin.
+  const moved = leaveWorkspaceMovedHref(view, sp.openType, sp.openStep);
+  if (moved) redirect(moved);
   // 16282297 phase B — "+ Add New Leave" continues into the new type's three-step set-up, drawn here instead of the
   // workspace while the address names it (`?setup=<id>&step=…`, lib/leave-type-setup.ts). Asked before the workspace's
   // reads, so a set-up step costs only its own (setup/leave-type-setup.tsx).
@@ -439,21 +447,24 @@ export default async function LeaveConfigTypesPage({
   const duplicateSource = duplicateId ? types.find((x) => x.id === duplicateId) ?? null : null;
   const typeHref = (id: string, extra?: string) =>
     `${leaveConfigScreenHref('leaveTypes')}${extra ? `?${extra}` : ''}#type-${id}`;
-  // 0a9934e0 / 5bd47b9c put the leave cycle, carry forward and the application limits in Step 1, which only the
-  // Leave Type tab draws.
-  const policyStepHref = (id: string) => (step: LeavePolicyStep) =>
-    step === 'cycle' || step === 'carry' || step === 'applicationLimits'
-      ? leaveTypeStepHref(id, 'identity')
-      : step === 'tables'
-        ? `${ENTITLEMENT_TEMPLATES}#type-${id}`
-        : step === 'assignment'
-          ? `${LEAVE_ASSIGNMENT_HREF}?leaveType=${id}#type-${id}`
-          : `${LEAVE_POLICY_HREF}?openType=${id}&openStep=${step === 'application' ? 'application' : 'entitlement'}#type-${id}`;
-  const openStepFor = (id: string) =>
-    sp.openType === id && sp.openStep && (leaveWorkspaceStepsFor(view) as readonly string[]).includes(sp.openStep)
-      ? (sp.openStep as LeaveWorkspaceStep)
+  // 69d66f90 Stage 1 — the Leave Cycle, carry forward and the application rules are edited on the Leave Policy page
+  // itself now, so each Fix / Edit link opens its place on that page (in place, without reloading, when the reader is
+  // already on it: policy-review.tsx marks the link with the place). Tables and Employee Assignment keep their tabs.
+  const policyStepHref = (id: string) => (step: LeavePolicyStep) => {
+    const place = leavePolicyPlaceFor(step);
+    return place
+      ? leavePolicySectionHref(id, place)
+      : step === 'assignment'
+        ? `${LEAVE_ASSIGNMENT_HREF}?leaveType=${id}#type-${id}`
+        : `${ENTITLEMENT_TEMPLATES}#type-${id}`;
+  };
+  // 69d66f90 — a link names a section of this tab, or a place inside one (`?openStep=`); the workspace scrolls to it.
+  const openStepFor = (id: string): LeaveWorkspaceSection | undefined =>
+    sp.openType === id && sp.openStep && (leaveWorkspaceSectionsFor(view) as readonly string[]).includes(sp.openStep)
+      ? (sp.openStep as LeaveWorkspaceSection)
       : view === 'policy' && id === editTargetLeaveTypeId
-        ? ('entitlement' as const)
+        ? // 69d66f90 — the tables are a place on the one Leave Policy page: scroll to them, where the editor opens.
+          ('tables' as const)
         : undefined;
   const tablesInForceList = (id: string) =>
     entitlementTablesData.templates.filter(
@@ -533,6 +544,7 @@ export default async function LeaveConfigTypesPage({
         }}
         findings={findings}
         stepHref={policyStepHref(lt.id)}
+        stepPlace={leavePolicyPlaceFor}
         activateAction={archiveLeaveTypeAction}
       />
     );
