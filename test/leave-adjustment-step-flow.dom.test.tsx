@@ -435,7 +435,7 @@ describe('Pick Individually', () => {
     await next(user);
     expect(states()[1]).toBe('current');
     expect(screen.getByRole('alert')).toHaveTextContent(F.problem.nobody);
-    await user.type(form().querySelector('textarea[name="employmentIdsRaw"]')!, 'EMP-1 EMP-999');
+    await user.type(form().querySelector('textarea[name="employmentIdsRaw"]')!, 'EMP-1 EMP-999 EMP-999');
     expect(screen.getByRole('alert')).toHaveTextContent(F.problem.pasteReading);
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(F.problem.pasteUnmatched));
     expect(form()).toHaveTextContent('EMP-999');

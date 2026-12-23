@@ -400,7 +400,7 @@ export function AdjustmentForm({
                   ? t('adjustmentsMatchedPending')
                   : mode === 'criteria'
                     ? tForm.rich('matched', { count: preview.employees, date: formatDmy(effectiveOn), strong })
-                    : tForm.rich('picked', { count: pick.ids.length - pick.unmatched.length, strong })}
+                    : tForm.rich('picked', { count: pick.ids.length - new Set(pick.unmatched).size, strong })}
           </p>
           <Button type="button" variant="outline" size="sm" disabled={!askable} onClick={() => setViewing(true)}>
             {tForm('viewEmployees')}
