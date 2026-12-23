@@ -63,7 +63,7 @@ export default async function ApplyOtPlanPage({
         hrefBeforeDate={`${SELF_OVERTIME_PATH}/apply?${onBehalf ? `onBehalfOf=${onBehalf.employmentId}&` : ''}date=`}
         cancelHref={SELF_OVERTIME_PATH}
         returnQuery=""
-        onBehalfOf={onBehalf?.employmentId}
+        behalfEmploymentId={onBehalf?.employmentId}
       />
     </div>
   );

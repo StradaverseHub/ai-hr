@@ -45,7 +45,7 @@ import { PlanOtFields } from './plan-ot-fields';
  * IMPORT DISCIPLINE: attendance services come from @/packs/attendance/service, never @/core/attendance —
  * test/attendance-pack-drift.test.ts is a shrink-only ratchet.
  */
-export async function OvertimeApplyPanel({ session: s, employmentId, today, asked, hrefBeforeDate, cancelHref, returnQuery, onBehalfOf }: {
+export async function OvertimeApplyPanel({ session: s, employmentId, today, asked, hrefBeforeDate, cancelHref, returnQuery, behalfEmploymentId }: {
   session: SessionContext;
   employmentId: string;
   today: string;
@@ -57,7 +57,7 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
   /** The view and range to come back to after submitting (lib/self-overtime-window.ts parses it again on the server). */
   returnQuery: string;
   /** 96a54ed2 — Request On Behalf: the chosen employee. The page has checked the caller; the action checks again. */
-  onBehalfOf?: string;
+  behalfEmploymentId?: string;
 }) {
   const t = await getTranslations('me');
   const locale = await getLocale();
@@ -69,7 +69,7 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
   const [calendar, figures, route, plansOnDate, actual] = await Promise.all([
     otPlanCalendarMonth(s, employmentId, monthOf(date)),
     overtimeMonthFigures(s, employmentId, date),
-    onBehalfOf ? attendanceSubmissionRouteOnBehalf(s, employmentId, 'self_overtime') : ownAttendanceSubmissionRoute(s, employmentId, 'self_overtime'),
+    behalfEmploymentId ? attendanceSubmissionRouteOnBehalf(s, employmentId, 'self_overtime') : ownAttendanceSubmissionRoute(s, employmentId, 'self_overtime'),
     // What is already filed for this one date, whatever its status.
     myOvertimePlans(s, employmentId, { from: date, to: date }),
     // "What you actually clocked", for one date and only when that date has happened.
@@ -205,7 +205,7 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
                           {t('otCalHoursValue', { hours: formatMinutesToHM(p.requestedOtMinutes ?? 0) })}
                         </span>
                       ))}
-                      {!onBehalfOf && (
+                      {!behalfEmploymentId && (
                         <Link href={`${SELF_OVERTIME_PATH}?${selfOvertimeReturnQuery(manage.toString(), date, today)}`} className="font-medium text-primary underline-offset-2 hover:underline">
                           {t('otCalManageOnList')}
                         </Link>
@@ -237,7 +237,7 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
             </Field>
             <Field label={t('otGoesToLabel')}>
               {route.available && <input type="hidden" name="workflowFingerprint" value={route.fingerprint} />}
-              {onBehalfOf && <input type="hidden" name="onBehalfOf" value={onBehalfOf} />}
+              {behalfEmploymentId && <input type="hidden" name="onBehalfOf" value={behalfEmploymentId} />}
               <input type="hidden" name="returnQuery" value={returnQuery} />
               <div className="rounded-md border border-input bg-muted/40 px-3 py-2" data-approval-progress>{approver}</div>
               {route.available && <span className="text-[11px] text-muted-foreground">{t('otWorkflowGoesToHelp')}</span>}
@@ -248,7 +248,7 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
               with the columns above (c7c69a18): while the form is one column the pinned bar is what the picture draws. */}
           <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center justify-between gap-3 rounded-b-[1.25rem] border-t border-border bg-card px-4 py-3 lg:static lg:mx-0 lg:mb-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:pb-0">
             <p className="text-[11px] text-muted-foreground">
-              {t('otApplySubmitHelp')}{onBehalfOf ? '' : ` ${t('otApplyThenList')}`}
+              {t('otApplySubmitHelp')}{behalfEmploymentId ? '' : ` ${t('otApplyThenList')}`}
             </p>
             <div className="flex shrink-0 items-center gap-2">
               {/* d1ac7134 — Cancel saves nothing and goes back to where the form was opened. */}
