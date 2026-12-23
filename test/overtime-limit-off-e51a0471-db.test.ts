@@ -76,11 +76,11 @@ describe('e51a0471 · without a monthly limit nothing changes',()=>{
   // Money: 6 h 5 m at 12.00. Formula: 6.0833 h x 30. Capped: 243.33 for 6.0833 h, cut to 3 of them.
   const slips=Object.fromEntries(await Promise.all(Object.entries({A,B,C,D}).map(async([key,id])=>[key,await payslipOf(run,id)] as const)));
   const shape=(value:unknown):unknown=>Array.isArray(value)?value.map(shape):value&&typeof value==='object'?Object.keys(value).sort():typeof value;
-  const cashOf=(key:string)=>(slips[key].statutory as {overtimePatternCash:{lines:Record<string,unknown>[]}&Record<string,unknown>}).overtimePatternCash;
+  const cashOf=(key:string)=>(slips[key].statutory as {overtimePatternCash:{sourceLines:Record<string,unknown>[]}&Record<string,unknown>}).overtimePatternCash;
   const overtime=file.columns.map((column,index)=>({column,index})).filter(({column})=>/overtime|\bOT\b/i.test(column));
   const summary={pay:Object.fromEntries(Object.entries(slips).map(([key,slip])=>[key,[slip.overtimePay,overtimeItems(slip.statutory)]])),
-   cash:Object.fromEntries(Object.keys(slips).map(key=>[key,Object.keys(cashOf(key)).sort()])),line:Object.fromEntries(Object.keys(slips).map(key=>[key,[...new Set(cashOf(key).lines.map(line=>JSON.stringify(shape(line))))]])),
-   first:JSON.parse(plain(cashOf('A').lines.find(line=>line.date===period.on(1)),names)) as unknown,
+   cash:Object.fromEntries(Object.keys(slips).map(key=>[key,Object.keys(cashOf(key)).sort()])),line:Object.fromEntries(Object.keys(slips).map(key=>[key,[...new Set(cashOf(key).sourceLines.map(line=>JSON.stringify(shape(line))))]])),
+   first:JSON.parse(plain(cashOf('A').sourceLines.find(line=>line.date===period.on(1)),names)) as unknown,
    file:{columns:overtime.map(({column})=>column),rows:Object.fromEntries(file.rows.map((row,index)=>[paid[index].employeeName,overtime.map(({index:at})=>row[at])]))}};
   const tables=['payslip','payroll_batch','payroll_batch_component','payroll_status_history','payroll_employee_result_history','overtime','overtime_source_settlement','payroll_individual_txn'];
   const everything:{draft:string;file:string}&Record<string,string|string[]>={draft:plain(draft,names),file:plain([file.columns,file.rows],names),events:await rowsOf('domain_event',names,`where t.aggregate_type like 'payroll%' or t.aggregate_type like 'payslip%' or t.aggregate_type like 'overtime%'`),
