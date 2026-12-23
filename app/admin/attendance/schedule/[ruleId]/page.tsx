@@ -42,7 +42,8 @@ export default async function ViewScheduleGroupPage({
   searchParams,
 }: {
   params: Promise<{ ruleId: string }>;
-  searchParams: Promise<{ error?: string; section?: string }>;
+  /** `switch` (94b2edd0): the company whose overtime rules are being switched over, in the Overtime section. */
+  searchParams: Promise<{ error?: string; section?: string; switch?: string | string[] }>;
 }) {
   const {s,scopeIds} = await scopedAdmin();
   const t = await getTranslations('admin.scheduleConfig');
@@ -85,6 +86,7 @@ export default async function ViewScheduleGroupPage({
         mode="view"
         error={sp.error}
         section={resolveSection(sp.section)}
+        switchCompanyId={typeof sp.switch === 'string' ? sp.switch : undefined}
       />
     </div>
   );

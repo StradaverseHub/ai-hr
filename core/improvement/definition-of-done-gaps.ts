@@ -37,6 +37,8 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:leave.adjustment.apply','action:notifications.email_preferences.save',
  ],
  'semantic,corpus':[
+ // Board 07fa93d7: the payroll guide now covers the PCB settings and their Tax Year.
+ 'page:/payroll/configuration/pcb',
  // AI-native P1-4 (owner decision, 21 Dec 2026, "List like siblings"): AI Centre › Operations › Teams, beside the other AI Centre
  // pages. Its semantic read would be a new AI guidance purpose; its guide gap is closed by admin-ai-payroll-loops.
  'page:/control-tower/teams',
@@ -56,6 +58,10 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // 6c833a14 (owner exception, 4 Dec 2026, "List like siblings"): the Payroll Exclusion page ships with its
  // guide link (admin-payroll-statutory); its semantic read would be a new AI guidance purpose, so it waits beside CP38.
  'page:/payroll/exclusion',
+ // 6e7d2d2f (owner standing staging approval 2 Dec 2026, a new page listed beside its siblings): Transaction Submission Settings
+ // and HR's Transaction Submission review list ship with their guide links (admin-payroll-statutory); a semantic read of either
+ // would be a new AI guidance purpose, so they wait beside Payroll Exclusion and Individual Transaction.
+ 'page:/payroll/setup/transaction-submission','page:/payroll/transaction-submission',
  // f03e1456 (owner decision, 18 Dec 2026, "List beside siblings"; listed like 73772a36's Leave Management): the Leave
  // Reasons page ships with its guide link (admin-leave-attendance); its semantic read would be a new AI guidance purpose.
  'page:/admin/leave-config/reasons',
@@ -80,6 +86,8 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:employees.review_overdue.remind','action:leave.edit','action:lifecycle.acknowledgement.submit','action:lifecycle.step.chase',
  'action:org.employee_id_template.status','action:performance.checkin.cancel','action:performance.checkin.complete',
  'action:performance.checkin.schedule','action:rewards.cancel_review','action:toil.credit.grant','page:/admin/ai',
+ // 94b2edd0: the guide admin-attendance-engine links Schedule, so its guide gap is closed.
+ 'page:/admin/attendance/schedule',
  'page:/admin/attendance/file-mappings','page:/admin/attendance/schedule-assignment','page:/admin/attendance/settings',
  'page:/admin/attendance/settings/overtime-patterns','page:/admin/audit','page:/admin/claims','page:/admin/claims/limits',
  'page:/admin/claims/mileage','page:/admin/claims/reimbursements','page:/admin/holidays','page:/admin/leave-config/adjustments',
@@ -135,7 +143,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:rewards.calendar.update','action:rewards.post','action:system_testing.execution.save','page:/admin','page:/admin/attendance',
  'page:/admin/attendance-allowance','page:/admin/attendance-allowance/new','page:/admin/attendance-policy','page:/admin/attendance-policy/rules/new',
  'page:/admin/attendance-policy/schedule','page:/admin/attendance/approval-workflow','page:/admin/attendance/approval-workflow/new',
- 'page:/admin/attendance/file-mappings/new','page:/admin/attendance/new','page:/admin/attendance/schedule',
+ 'page:/admin/attendance/file-mappings/new','page:/admin/attendance/new',
  'page:/admin/attendance/schedule-assignment/bulk','page:/admin/attendance/schedule/new','page:/admin/attendance/settings/company-policy',
  'page:/admin/attendance/settings/registered-devices','page:/admin/card-assignment',
  'page:/admin/holidays/groups','page:/admin/holidays/groups/new','page:/admin/holidays/replacements','page:/admin/job-descriptions',
@@ -196,7 +204,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/lifecycle/requisitions/onboarding','page:/me/calendar','page:/me/ea','page:/me/home','page:/me/letters',
  'page:/me/lifecycle','page:/me/tp3','page:/payroll/borang-8a/preview','page:/payroll/borang-8b/preview','page:/payroll/borang-a/preview',
  'page:/payroll/borang-bbcd/preview','page:/payroll/configuration','page:/payroll/configuration/eis','page:/payroll/configuration/epf',
- 'page:/payroll/configuration/hrdf','page:/payroll/configuration/ot','page:/payroll/configuration/pcb','page:/payroll/configuration/skbbk','page:/payroll/configuration/socso',
+ 'page:/payroll/configuration/hrdf','page:/payroll/configuration/ot','page:/payroll/configuration/skbbk','page:/payroll/configuration/socso',
  'page:/payroll/control-tower','page:/payroll/cp39/preview','page:/payroll/cp8d/preview','page:/payroll/formula-builder',
  'page:/payroll/formula-builder/new','page:/payroll/history-import/logs','page:/payroll/income-tax-recalculation','page:/payroll/individual-payslip',
  'page:/payroll/multi-cycle-worksheet','page:/payroll/payslip-information','page:/payroll/process','page:/payroll/process/result',

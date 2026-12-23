@@ -12,6 +12,9 @@
  *              dayTypesForPairs (overtime) · decideAttendanceCorrection, expectedStageIndex/ParticipantSlot, same tx.
  *              OVERTIME IS AN ATTENDANCE APPLICATION: a self-overtime / Plan OT request is an attendance_correction
  *              with requested_ot_minutes (lib/approvals-bulk.ts isOvertimeCorrection), decided by that one decider.
+ *   outside    a leave request or cancellation whose employee is outside the approver's reporting line (migration 10420):
+ *              packs/leave outsideLeaveRequest / outsideLeaveCancellation, the approved fields only (no team cover, and a
+ *              document is only said to be attached), decided by the same two deciders in the same transaction
  *   cover      resolveMyTeamScope + myTeamLeaveProjection, as the v1 team route reads them (names, dates, status)
  *   document   getLeaveAttachment, after the same admission
  *   claim      (D12, M11) listPendingClaims {requestId} + claimRecordFacts (custom answers) · getClaimAttachment for
@@ -41,6 +44,7 @@ import { listPendingTasks } from './approvals-inbox';
 import { createMobileTaskReadFlights } from './mobile-task-read-flight';
 import { isCurrentAssignedApproval } from './assigned-approval-focus';
 import { isApprovalDecisionRefusal } from './approvals';
+import { ClaimOverlapError } from './credit-ot-overlap';
 import { isModuleEnabled } from './entitlements';
 import { MyTeamAuthorizationError, resolveMyTeamScope } from './my-team-scope';
 import { leaveRequestDateBreakdown, listLeaveRequests, listPendingLeaveCancellations, myEmployment } from './read';
@@ -120,11 +124,17 @@ async function summariesFor(ctx: SessionContext, rows: readonly Pending[], local
     attendanceIds.size && modules.attendance ? orNone(() => listAttendanceCorrections(ctx, { status: 'pending', requestIds:[...attendanceIds] })) : Promise.resolve([]),
     claimIds.size && modules.claims ? orNone(() => claims.listPendingClaims(ctx,{requestIds:[...claimIds]})) : Promise.resolve([]),
   ]);
+  // A leave row its reader did not return waits for this approver outside their reporting line (10420).
+  const readable = new Set([...leaves, ...cancels].map((r) => r.id));
+  const outside = [...leaveIds, ...cancelIds].every((id) => readable.has(id)) ? null
+    : await leave.listOutsideLeaveWaiting(ctx, locale).catch(() => null);
   const shownClaims = pendingClaims.filter((c) => claimIds.has(c.id));
   const currencies = await currenciesOfClaims(ctx, shownClaims.map((c) => c.id)).catch(() => new Map<string, string | null>());
   const out = new Map<string, TaskSummaryV2>();
   for (const r of leaves) if (leaveIds.has(r.id)) out.set(`leave:${r.id}`, summaryOf({ label: label(r.leaveType), from: r.startDate, to: r.endDate, days: num(r.days) }));
   for (const c of cancels) if (cancelIds.has(c.id)) out.set(`leaveCancellation:${c.id}`, summaryOf({ label: label(c.leaveType), from: c.originalStart, to: c.originalEnd, days: num(c.requestedDays) }));
+  for (const r of outside?.requests ?? []) if (leaveIds.has(r.id) && !readable.has(r.id)) out.set(`leave:${r.id}`, summaryOf({ label: label(r.leaveType), from: r.startDate, to: r.endDate, days: num(r.days) }));
+  for (const c of outside?.cancellations ?? []) if (cancelIds.has(c.id) && !readable.has(c.id)) out.set(`leaveCancellation:${c.id}`, summaryOf({ label: label(c.leaveType), from: c.originalStart, to: c.originalEnd, days: num(c.requestedDays) }));
   for (const a of corrections) if (attendanceIds.has(a.id)) out.set(`attendance:${a.id}`, summaryOf({ from: a.attendanceDate, to: a.attendanceDate }));
   for (const c of shownClaims) {
     const amount = moneyText(c.amount);
@@ -203,6 +213,7 @@ async function admission(ctx: SessionContext, kind: NativeTaskKind, id: string):
 const DURATIONS = ['full_day', 'half_day_am', 'half_day_pm', 'hourly'] as const;
 const durationOf = (v: string | null) => (DURATIONS as readonly string[]).includes(v ?? '') ? (v as (typeof DURATIONS)[number]) : 'full_day';
 const DATE_STATUS = ['pending', 'approved', 'rejected'] as const;
+const dateStatusOf = (v: string) => (DATE_STATUS as readonly string[]).includes(v) ? (v as (typeof DATE_STATUS)[number]) : 'pending';
 
 /**
  * Team members (never the subject) with leave on the requested dates, for a caller with team access — the v1
@@ -232,6 +243,28 @@ function originalOf(snapshot: Correction['originalClockSnapshot']): { state: 're
   return { state: 'recorded', checkIn: hhmm(snapshot.originalCheckIn), checkOut: hhmm(snapshot.originalCheckOut) };
 }
 
+/** The detail of a leave request that waits for the caller outside their reporting line (10420), or null. */
+async function outsideLeaveDetail(ctx: SessionContext, id: string, locale: string): Promise<TaskDetailResult | null> {
+  const r = await leave.outsideLeaveRequest(ctx, id, locale);
+  return r && { outcome: 'found', task: {
+    kind: 'leave', id: r.id, subject: { name: r.employee, code: r.employeeCode }, createdAt: iso(r.createdAt), reasonRequiredToReject: true,
+    leaveType: r.leaveType, startDate: r.startDate, endDate: r.endDate, days: num(r.days), durationType: durationOf(r.durationType),
+    fromTime: r.durationType === 'hourly' ? hhmm(r.fromTime) : null, toTime: r.durationType === 'hourly' ? hhmm(r.toTime) : null,
+    hours: r.hours == null ? null : Number(r.hours), employeeReason: r.reason, hasDocument: r.hasDocument, documentWithHr: r.hasDocument, company: r.company,
+    dates: r.dates.map((d) => ({ date: d.leaveDate, days: num(d.days), status: dateStatusOf(d.status) })),
+    expected: { stepIndex: r.currentStepIndex }, teamCover: null,
+  } };
+}
+/** The same for a cancellation of approved leave. */
+async function outsideCancellationDetail(ctx: SessionContext, id: string, locale: string): Promise<TaskDetailResult | null> {
+  const c = await leave.outsideLeaveCancellation(ctx, id, locale);
+  return c && { outcome: 'found', task: {
+    kind: 'leaveCancellation', id: c.id, subject: { name: c.employee, code: c.employeeCode }, createdAt: iso(c.createdAt), reasonRequiredToReject: false,
+    leaveType: c.leaveType, originalStart: c.originalStart, originalEnd: c.originalEnd, cancelDates: c.cancelDates, requestedDays: num(c.requestedDays),
+    employeeReason: c.reason, expected: { stepIndex: c.currentStepIndex }, company: c.company,
+  } };
+}
+
 export async function taskDetailV2(ctx: SessionContext, kind: NativeTaskKind, id: string, locale: string): Promise<TaskDetailResult> {
   const refusal = await admission(ctx, kind, id);
   if (refusal) return refused(refusal);
@@ -239,14 +272,14 @@ export async function taskDetailV2(ctx: SessionContext, kind: NativeTaskKind, id
   const gone = async (): Promise<TaskDetailResult> => refused(await classify(ctx, kind, id));
   if (kind === 'leave') {
     const [r] = await listLeaveRequests(ctx, undefined, 1, { status: 'pending', requestId: id });
-    if (!r) return gone();
+    if (!r) return await outsideLeaveDetail(ctx, id, locale) ?? gone();
     const breakdown = await leaveRequestDateBreakdown(ctx, r.id);
     return { outcome: 'found', task: {
       kind, id: r.id, subject: { name: r.employee, code: r.employeeCode ?? null }, createdAt: iso(r.appliedOn), reasonRequiredToReject: true,
       leaveType: r.leaveType, startDate: r.startDate, endDate: r.endDate, days: num(r.days), durationType: durationOf(r.durationType),
       fromTime: r.durationType === 'hourly' ? hhmm(r.fromTime) : null, toTime: r.durationType === 'hourly' ? hhmm(r.toTime) : null,
       hours: r.hours == null ? null : Number(r.hours), employeeReason: r.reason ?? null, hasDocument: !!r.hasDocument,
-      dates: breakdown.map((d) => ({ date: d.leaveDate, days: num(d.days), status: (DATE_STATUS as readonly string[]).includes(d.status) ? (d.status as (typeof DATE_STATUS)[number]) : 'pending' })),
+      dates: breakdown.map((d) => ({ date: d.leaveDate, days: num(d.days), status: dateStatusOf(d.status) })),
       expected: { stepIndex: r.currentStepIndex ?? null },
       teamCover: await teamCover(ctx, r.employmentId, r.startDate, r.endDate),
     } };
@@ -276,7 +309,7 @@ export async function taskDetailV2(ctx: SessionContext, kind: NativeTaskKind, id
   }
   if (kind === 'leaveCancellation') {
     const [c] = await listPendingLeaveCancellations(ctx, undefined, locale, id);
-    if (!c) return gone();
+    if (!c) return await outsideCancellationDetail(ctx, id, locale) ?? gone();
     return { outcome: 'found', task: {
       kind, id: c.id, subject: { name: c.employee, code: c.employeeCode ?? null }, createdAt: iso(c.createdAt),
       // decideLeaveCancellation records no rejection reason (the web asks none); the app does not invent one.
@@ -385,7 +418,8 @@ export function decisionRefusal(e: unknown): TaskDecisionRefusal {
   if (e instanceof leave.ToilDisabledError || e instanceof leave.ToilNotEligibleError || e instanceof leave.ToilNoOvertimeError || e instanceof leave.ToilAlreadyAccruedError) return {...refused('decision_refused'),message:publicErrorMessage(e).slice(0,4000)};
   if (e instanceof leave.ReplacementRequestNotPendingError) return refused('already_decided');
   if (e instanceof leave.ReplacementRequestInvalidError) return {...refused('decision_refused'),message:publicErrorMessage(e).slice(0,4000)};
-  const sentence = e instanceof AttendanceWorkflowError || e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError || isLeaveDomainError(e)
+  // cd72cebb: ClaimOverlapError — an auto overtime plan and a Replacement Credit claim of one date cannot both be approved.
+  const sentence = e instanceof AttendanceWorkflowError || e instanceof ClaimOverlapError || e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError || isLeaveDomainError(e)
     || (e instanceof Error && e.constructor === Error && !isDatabaseError(e));
   if (sentence) return { ...refused('decision_refused'), message: publicErrorMessage(e).slice(0, 4000) };
   throw e;
@@ -412,12 +446,19 @@ export async function decideTaskV2(ctx: SessionContext, kind: NativeTaskKind, id
       intent: { kind, id, decision: c.decision, reason: reason ?? null, dates: dates ?? null, expected: c.expected },
     }, async (tx) => {
       if (refusal) throw new TaskRefused(refusal);
-      const row = await rawRowTx(tx, kind, id);
+      const visible = await rawRowTx(tx, kind, id);
+      // Not readable to the caller, yet admitted: it waits for them outside their reporting line (10420), or it no longer
+      // does. The decider opens the turn itself and checks again; the read here gives the per-date list.
+      const outsideLeave = !visible && kind === 'leave' ? await leave.outsideLeaveRequestTx(tx, id) : null;
+      const outsideCancellation = !visible && kind === 'leaveCancellation' ? await leave.outsideLeaveCancellationTx(tx, id) : null;
+      const waiting = outsideLeave ?? outsideCancellation;
+      const row = visible ?? (waiting && { employmentId: waiting.employmentId, status: 'pending' });
       if (!row) throw new TaskRefused('not_assigned');
       if (await isOwnEmploymentTx(tx, ctx, row.employmentId)) throw new TaskRefused('self_approval');
       const decision = approve ? 'approved' as const : 'rejected' as const;
       if (kind === 'leave') {
-        const stored = await tx.select({ date: leaveRequestDate.leaveDate, status: leaveRequestDate.status }).from(leaveRequestDate).where(eq(leaveRequestDate.leaveRequestId, id));
+        const stored = outsideLeave ? outsideLeave.dates.map((d) => ({ date: d.leaveDate, status: d.status }))
+          : await tx.select({ date: leaveRequestDate.leaveDate, status: leaveRequestDate.status }).from(leaveRequestDate).where(eq(leaveRequestDate.leaveRequestId, id));
         if (!stored.length) {
           if (dates) throw new TaskRefused('stale_step'); // the app's view had dates; the request has none
           const out = await leave.decideLeave(ctx, { leaveRequestId: id, decision, rejectReason: reason, deciderEmploymentId: me.employmentId, expectedStepIndex: expected.stepIndex ?? null }, tx);

@@ -29,26 +29,30 @@ import { styleFor } from '@/components/planned-absences';
  */
 
 /** Employee identity: avatar + name. `href` (Approval Items → the personnel record) turns the name into
- *  a link; My Leave, which has no such destination, passes none and gets the plain bold name. */
+ *  a link; My Leave, which has no such destination, passes none and gets the plain bold name. `company` (Approval
+ *  Items, an employee outside the approver's reporting line) names their company under the name. */
 export function LeaveEmployeeCell({
   name,
   href,
   linkTitle,
+  company,
 }: {
   name: string;
   href?: string;
   linkTitle?: string;
+  company?: string;
 }) {
+  const label = href ? (
+    <Link href={href} title={linkTitle} className="font-medium underline-offset-2 hover:text-primary hover:underline">
+      {name}
+    </Link>
+  ) : (
+    <span className="font-medium">{name}</span>
+  );
   return (
     <div className="flex items-center gap-2.5">
       <Avatar name={name} className="size-7 text-[10px]" />
-      {href ? (
-        <Link href={href} title={linkTitle} className="font-medium underline-offset-2 hover:text-primary hover:underline">
-          {name}
-        </Link>
-      ) : (
-        <span className="font-medium">{name}</span>
-      )}
+      {company ? <div>{label}<div className="text-xs text-muted-foreground">{company}</div></div> : label}
     </div>
   );
 }

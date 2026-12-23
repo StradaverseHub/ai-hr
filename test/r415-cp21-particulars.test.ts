@@ -567,6 +567,11 @@ export function eaIncomePartsForSource(source:{basic:unknown;overtime:unknown;bo
        "        jobTitle: asg?.jobTitle ?? null,"],
     ];
     for (const [current, original] of jobDesignation) { expect(withoutMineBoundary.split(current), current).toHaveLength(2); withoutMineBoundary = withoutMineBoundary.replace(current, original); }
+    // 07fa93d7 (23 Dec 2026) — a payslip that carries no version is named by the built-in set of the statement's own YEAR,
+    // no longer always by the 2026 one. A provenance label only: which payslips are read, and every amount, are unchanged.
+    const versionByYear: readonly [string, string] = ['versionOf(slips.map((s) => s.statutory), String(p.year)),', 'versionOf(slips.map((s) => s.statutory)),'];
+    expect(withoutMineBoundary.split(versionByYear[0]), versionByYear[0]).toHaveLength(2);
+    withoutMineBoundary = withoutMineBoundary.replace(...versionByYear);
     expect(withoutMineBoundary).toBe(slice(show('localization/my/reports.ts')));
     const ea = fs.readFileSync(path.join(ROOT, 'lib/ea-pdf.ts'), 'utf8');
     expect(code(ea).length).toBeGreaterThan(2000);

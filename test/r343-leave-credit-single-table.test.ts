@@ -65,7 +65,8 @@ import {
   sourceTypeForDayType,
   submitLeaveCreditRequest,
 } from '../core/leave-credit-request';
-import { ReplacementRequestInvalidError, submitReplacementLeaveRequest } from '../core/replacement-request';
+import { submitReplacementLeaveRequest } from '../core/replacement-request';
+import { correctClocks } from './helpers/replacement-credit-claims';
 import type { SessionContext } from '../db/client';
 
 const ROOT = path.resolve(__dirname, '..');
@@ -199,7 +200,8 @@ describe('r343 · ONE input table, separate dated review notices, and four poste
     expect(review.length).toBeGreaterThan(300);
     expect((src.match(/<section\b/g) ?? []).length, 'only the dated review notice is a section').toBe(1);
     expect((review.match(/<section\b/g) ?? []).length).toBe(1);
-    expect(review).toContain("rows.filter(row=>row.workedDate&&claimReviewForRow(row)?.basis!=='legacy')");
+    // 29246f3d Point 2 — a date attendance gives no window for has its own sentence on the row, so no review notice too.
+    expect(review).toContain("rows.filter(row=>row.workedDate&&claimReviewForRow(row)?.basis!=='legacy'&&(claimFor(row)?.state??'ready')==='ready')");
     expect(review).toContain("<section key={row.key} aria-label={`${t('workedDate')}: ${row.workedDate}`}");
     expect(review).toContain("<LeaveCreditClaimReviewNotice review={claimReviewAction?claimReviewForRow(row)??null:{basis:'unavailable',reason:'unavailable'}}/>");
     expect(review).toContain('min-w-0 max-w-full');expect(review).toContain('whitespace-normal');expect(review).toContain('[overflow-wrap:anywhere]');
@@ -520,9 +522,14 @@ describe('r360 · the lookup failure is recorded, and the action reads no dead f
     const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(code, 'the dead read').not.toMatch(/getAll\('days'\)/);
     expect(code, 'and the dead assignment into the row').not.toMatch(/\bdays\s*:/);
-    // NON-VACUITY: the four fields it DOES read, so this cannot pass on a file that reads nothing at all.
-    for (const name of ['workedDate', 'dayType', 'claimStart', 'claimEnd']) {
+    // NON-VACUITY: the fields it DOES read, so this cannot pass on a file that reads nothing at all.
+    for (const name of ['workedDate', 'dayType']) {
       expect(code, `${name} is still read`).toContain(`getAll('${name}')`);
+    }
+    // 29246f3d Point 2 — the two times left that list. The form still posts them, and an employee's request takes its
+    // window from attendance, so the action must not carry a posted one any further.
+    for (const name of ['claimStart', 'claimEnd']) {
+      expect(code, `${name} is not read from the form`).not.toContain(name);
     }
     // …and the whole-form field, which is `get` not `getAll`.
     expect(code).toContain("get('leaveTypeId')");
@@ -954,6 +961,11 @@ describe('r343 · the translated keys are translated, and the English ones are n
       'table.completeRows',
       'table.attendanceClockIn',
       'table.attendanceReferenceOnly',
+      // 29246f3d Point 2 — where the read-only times come from, and why a date cannot be claimed yet.
+      'table.attendanceIsClaimed',
+      'table.fromAttendance',
+      'table.noClocking',
+      'table.noShiftEnd',
       'table.attendanceOtPlan',
       'table.attendanceOtPlanApproved',
       'table.dotReasonNoRecord',
@@ -1237,6 +1249,8 @@ describe('r343 · the roster adjudicates the employee’s chosen Day Type', () =
   it('a row that agrees with the roster submits, and all four day types share one request and one total', async () => {
     await setToilPolicy(adminCtx(b), policy());
     const employmentId = await hire();
+    // 29246f3d Point 2 — the window is attendance's: the off day was worked 08:00 to 12:00, the rest day to 17:00.
+    await correctClocks(employmentId, OFF_DAY, { out: '12:00:00' });
     const res = await submitLeaveCreditRequest(ctx, { reason: 'Fixture claim reason',
       employmentId,
       rows: [
@@ -1258,15 +1272,22 @@ describe('r343 · the roster adjudicates the employee’s chosen Day Type', () =
     expect(byDate.get(WORKDAY)!.eligibleMinutes).toBe(480);
   });
 
-  it('an Ordinary Day row with no claimed window is refused BEFORE any roster read, naming the date', async () => {
+  // 29246f3d Point 2 — UPDATED. This was "an Ordinary Day row with no claimed window is refused BEFORE any roster read,
+  // naming the date". The window is not the row's to give any more, so a row without one is the same claim as a row with
+  // one, whatever that one says.
+  it('an Ordinary Day row needs no window, and one it carries is not read', async () => {
     await setToilPolicy(adminCtx(b), policy());
-    const employmentId = await hire();
-    await expect(
-      submitLeaveCreditRequest(ctx, { reason: 'Fixture claim reason', employmentId, rows: [{ workedDate: WORKDAY, dayType: 'workday' }], today: TODAY }),
-    ).rejects.toThrow(new RegExp(WORKDAY));
-    await expect(
-      submitLeaveCreditRequest(ctx, { reason: 'Fixture claim reason', employmentId, rows: [{ workedDate: WORKDAY, dayType: 'workday' }], today: TODAY }),
-    ).rejects.toThrow(ReplacementRequestInvalidError);
+    const claimed = [
+      { workedDate: WORKDAY, dayType: 'workday' as const },
+      { workedDate: WORKDAY, dayType: 'workday' as const, claimStart: '14:00', claimEnd: '23:59' },
+    ];
+    for (const row of claimed) {
+      const employmentId = await hire();
+      const res = await submitLeaveCreditRequest(ctx, { reason: 'Fixture claim reason', employmentId, rows: [row], today: TODAY });
+      expect(res.totalDays).toBe(1);
+      const [line] = await claimLines(employmentId);
+      expect(line).toMatchObject({ fromTime: '14:00:00', toTime: '22:00:00', eligibleMinutes: 480, shiftEnd: '14:00:00' });
+    }
   });
 
   it('a day type that is not one of the four is refused rather than treated as a fifth kind', async () => {

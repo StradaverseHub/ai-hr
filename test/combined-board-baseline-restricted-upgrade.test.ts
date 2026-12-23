@@ -319,6 +319,36 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13740,version:'7',when:1795495010340,tag:'10340_attendance_sequential_sources',breakpoints:true},
  // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
+ // 21 Dec 2026 (board a32e894e Stages 2-3, 10370, allocated by the release coordinator 22 Dec 2026) — entitlement_template gains its own carry forward (seven nullable columns, CHECKs NOT VALID then validated, seeded set-based from each leave type's current setting); leave_type gains the carry switch and the unpaid-leave pay item (four nullable columns, all NULL; FK to pay_component ON DELETE SET NULL). No table, grant or policy change.
+ {idx:13770,version:'7',when:1795495010370,tag:'10370_entitlement_table_carry_and_unpaid_pay_item',breakpoints:true},
+ // 22 Dec 2026 (board 0bf0b3f9 follow-up, 10380, PROVISIONAL; after 10360 and a32e894e's 10370) — the other admin-only and person/employment rules (TP3, TP1, family, contacts, photo, overtime members, result history, PII keys) and the WITH CHECK of person_rls / employee_statutory_my_rls follow the HR administrator's companies.
+ {idx:13780,version:'7',when:1795495010380,tag:'10380_admin_scope_followup',breakpoints:true},
+ // 22 Dec 2026 (board 0bf0b3f9, owner "Narrow them (b)", 10390, PROVISIONAL; after 10380) — domain_event_read: a company-scoped HR administrator no longer reads events about other companies' employees; the 8040 Audit Trail anchors re-pinned; app.catalogue_codes_in_history for the termination-reason / movement-type delete checks.
+ {idx:13790,version:'7',when:1795495010390,tag:'10390_domain_event_admin_scope',breakpoints:true},
+ // 22 Dec 2026 (10400, PROVISIONAL) — a fully reverted payroll history import returns the employee to their AIHR run: owner-only app.payroll_history_native_return, one revision trigger, two history filter bodies. No company/tenant key.
+ {idx:13800,version:'7',when:1795495010400,tag:'10400_payroll_history_revert_returns_to_run',breakpoints:true},
+ // 22 Dec 2026 (board b19e17cd revision 2, 10410, PROVISIONAL) — leave_request_half_day_edge_check also admits 'both' (dropped and re-added in one statement, then validated). No table, column, data or company/tenant key.
+ {idx:13810,version:'7',when:1795495010410,tag:'10410_leave_half_day_both_edges',breakpoints:true},
+ // 22 Dec 2026 (named leave approvers outside the reporting line, 10420) — app.leave_decision_window (owner only), its functions and readers, nine lookup indexes, and two restated functions (the 5144 window hook, 7290's history events). No company/tenant key, no data.
+ {idx:13820,version:'7',when:1795495010420,tag:'10420_leave_approver_turn_access',breakpoints:true},
+ // 22 Dec 2026 (a stand-in's final leave decision and cancellations, 10430) — four functions (one granted to the application) and two restated 10420 readers. No policy, table, index, data or company/tenant key.
+ {idx:13830,version:'7',when:1795495010430,tag:'10430_leave_stand_in_final_decision',breakpoints:true},
+ // 22 Dec 2026 (board 94b2edd0, 10440, PROVISIONAL) — overtime rules from Overtime Patterns: version-2 group settings, day-type aware equal priorities, the switch-over check and the switch. Six new tables, four restated guards, one evidence check.
+ {idx:13840,version:'7',when:1795495010440,tag:'10440_overtime_rules_switch',breakpoints:true},
+ // 22 Dec 2026 (board cd72cebb Stage 2, 10460, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date. Additive.
+ {idx:13860,version:'7',when:1795495010460,tag:'10460_shift_auto_overtime',breakpoints:true},
+ // 22 Dec 2026 (board cd72cebb Stage 1, 10470, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (five tables, three trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
+ {idx:13870,version:'7',when:1795495010470,tag:'10470_shift_ot_window_retirement',breakpoints:true},
+ // 22 Dec 2026 (board 6e7d2d2f revision 2 stage 1, 10480, PROVISIONAL) — Transaction Submission configurations: four new tables with row security and grants, payroll_txn_submitter_grant.config_id (backfilled from each grant's own company and Pay Items, then NOT NULL), payroll_txn_submission.payroll_cycle_id (NULL), definers and restated guards.
+ {idx:13880,version:'7',when:1795495010480,tag:'10480_payroll_txn_submission_config',breakpoints:true},
+ // 22 Dec 2026 (board 6e7d2d2f revision 2 stage 2, 10490, PROVISIONAL) — Transaction Submission check before transfer: two new tables with row security and grants, status transfer_failed and three history actions, payroll_txn_submission.rest_closed_at and three payroll_txn_submission_line columns (NULL), one bulk_job_kind row, one definer and restated guards.
+ {idx:13890,version:'7',when:1795495010490,tag:'10490_payroll_txn_submission_transfer_check',breakpoints:true},
+ // 22 Dec 2026 (AI-native P4-3, 10500) — ai_own_team: a customer's own teams, built by a group administrator from AI Centre's loops. Additive.
+ {idx:13900,version:'7',when:1795495010500,tag:'10500_ai_own_teams',breakpoints:true},
+ // 22 Dec 2026 (AI-native P4-4, 10510) — ai_own_team.asks: a team's saved asks (an instruction and read tools), validated jsonb with a lock_timeout. Additive.
+ {idx:13910,version:'7',when:1795495010510,tag:'10510_ai_own_team_saved_asks',breakpoints:true},
+ // 23 Dec 2026 (AI-native P3-5 follow-up, 10520) — joiner cases follow each person's companies: ten policies and five functions restated, two policies dropped, two functions added. No table or data.
+ {idx:13920,version:'7',when:1795495010520,tag:'10520_joiner_case_company_scope',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

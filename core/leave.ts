@@ -18,7 +18,7 @@ import {assertReadCompositionPrincipalTx} from './read-composition-principal';
 import { lockAccessConfigurationTx, lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { lockLeaveDependenciesTx, lockLeaveDependenciesWaitTx, lockLeaveDependencyReadConfigurationTx, LeaveDependencyUnavailable } from './leave-dependency-lock';
 import { appendEvent, actorOf, type Actor } from '../db/events';
-import { assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, decideByRoleForKnownSubject, decideSelfSql, isApprovalDecisionRefusal, isCallerOwnEmploymentSql, subjectPersonIdsTx } from './approvals';
+import { NO_ADMIN_STANDING, administersCompanySql, adminStandingTx, adminStandingsTx, assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, decideByRoleForKnownSubject, decideSelfSql, isApprovalDecisionRefusal, isCallerOwnEmploymentSql, subjectPersonIdsTx, type AdministersSql, type AdminStanding, type TaskCallerSql } from './approvals';
 import {assertMyTeamSubjectTx} from './my-team-scope';
 import type {MyTeamQuery} from '../lib/my-team-types';
 import { scopeOf } from '../lib/delegation-scope';
@@ -40,8 +40,11 @@ import {
   type ApprovalDecisionSource,
   type ApprovalLevel,
 } from './leave-approval-policy';
+import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps } from '../lib/leave-approval-kinds';
 import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
+// 10420 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
+import { decidesUnseenEmployee, inLeaveDecisionTurnTx, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
 import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, LEAVE_ON_BEHALF_NOTE_MAX, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
 // r293 phase 3 — "no longer an active employment" is the SAME predicate every screen's status badge
@@ -165,6 +168,7 @@ import {
   type EventQuotaStatus,
   type EventQuotaUse,
 } from './leave-compute';
+import { carryPolicyForOpening } from './leave-table-carry';
 // Override Leave Application (56910869) — the rule vocabulary. Pure (no db), so the engine, the write
 // validator and the admin panel all read ONE definition of what a rule is and when it engages.
 import {
@@ -961,32 +965,37 @@ export function isEmergencyReasonCategory(v: unknown): v is EmergencyReasonCateg
 // company-wide constant (matches core/toil.ts STD_DAY_MINUTES = 480 = 8h), not a per-type column.
 export type LeaveDurationType = 'full_day' | 'half_day_am' | 'half_day_pm' | 'hourly';
 
-// ── Half day at the start or end of a multi-day leave (b19e17cd stage 1, migration 10300) ─────────────────
-// A full-day application over more than one date may carry ONE half day on its edge: 'first' = the afternoon
-// off on the first date (the employee works that morning), 'last' = the morning off on the last date (they come
-// back for the afternoon). Owner decision D1 (21 Dec 2026): the sides are fixed. The request stays
+// ── Half day at the start and end of a multi-day leave (b19e17cd, migrations 10300 and 10410) ──────────────
+// A full-day application over more than one date may carry a half day on either edge or on both: 'first' = the
+// afternoon off on the first date (the employee works that morning), 'last' = the morning off on the last date
+// (they come back for the afternoon), 'both' = the two together. Owner decision D1 (21 Dec 2026): the sides are
+// fixed. The request stays
 // duration_type 'full_day' on purpose — every reader that treats a non-full-day request as "one date" (roster,
 // absence days, the payroll time-off subset, the slot clash) keeps working, and an unpaid edge half is valued at
 // the day rate like the rest of the leave (owner decision D3). `days` remains the deduction source of truth.
-export type LeaveHalfDayEdge = 'first' | 'last';
-// The three helpers below stay private to the leave owner (not facade exports, so not tool candidates).
+export type LeaveHalfDayEdge = 'first' | 'last' | 'both';
+/** One end of a leave whose half day falls on a date the leave type does not count. */
+export type LeaveHalfDayEdgeNotWorkingDay = { date: string; edge: 'first' | 'last' };
+// The two helpers below stay private to the leave owner (not facade exports, so not tool candidates).
 function isLeaveHalfDayEdge(v: unknown): v is LeaveHalfDayEdge {
-  return v === 'first' || v === 'last';
+  return v === 'first' || v === 'last' || v === 'both';
 }
-/** The single-date half-day duration an edge stands for: 'first' is the afternoon off, 'last' the morning off. */
-function leaveHalfDayEdgeSlot(edge: LeaveHalfDayEdge): 'half_day_pm' | 'half_day_am' {
-  return edge === 'first' ? 'half_day_pm' : 'half_day_am';
-}
-/** The date that carries the half day, or null when the request has none. */
-function leaveHalfDayEdgeDate(span: { startDate: string; endDate: string; halfDayEdge?: string | null }): string | null {
-  return span.halfDayEdge === 'first' ? span.startDate : span.halfDayEdge === 'last' ? span.endDate : null;
+/** Every date that carries a half day, start first: none, one, or both ends. `slot` is the single-date half-day
+ *  duration that end stands for: the start is the afternoon off, the end the morning off. */
+function leaveHalfDayEdgeDays(
+  span: { startDate: string; endDate: string; halfDayEdge?: string | null },
+): (LeaveHalfDayEdgeNotWorkingDay & { slot: 'half_day_pm' | 'half_day_am' })[] {
+  const days: (LeaveHalfDayEdgeNotWorkingDay & { slot: 'half_day_pm' | 'half_day_am' })[] = [];
+  if (span.halfDayEdge === 'first' || span.halfDayEdge === 'both') days.push({ date: span.startDate, edge: 'first', slot: 'half_day_pm' });
+  if (span.halfDayEdge === 'last' || span.halfDayEdge === 'both') days.push({ date: span.endDate, edge: 'last', slot: 'half_day_am' });
+  return days;
 }
 
-/** Owner decision D2 (21 Dec 2026): the half day must fall on a day this leave type counts. A holiday or rest day
- *  on the chosen edge is refused, naming the date, rather than the half day silently moving. */
+/** Owner decision D2 (21 Dec 2026): a half day must fall on a day this leave type counts. A holiday or rest day
+ *  on a chosen end is refused, naming every such date, rather than the half day silently moving. */
 export class LeaveHalfDayEdgeNotWorkingDayError extends Error {
-  constructor(readonly date: string, readonly edge: LeaveHalfDayEdge) {
-    super(`The ${edge} day of this leave (${date}) is not a working day, so it cannot be a half day`);
+  constructor(readonly days: readonly LeaveHalfDayEdgeNotWorkingDay[]) {
+    super(days.map((d) => `The ${d.edge} day of this leave (${d.date}) is not a working day, so it cannot be a half day`).join('. '));
     this.name = 'LeaveHalfDayEdgeNotWorkingDayError';
   }
 }
@@ -994,8 +1003,8 @@ export class LeaveHalfDayEdgeNotWorkingDayError extends Error {
 /**
  * Same-date slot clash (ADR-0048, extended by b19e17cd). `slot` is the part of `date` the new request takes:
  * a single-date half day or hourly request, or the edge half of a multi-day request. An existing request holds
- * a slot on `date` when it is a single-date request there (its own duration) or when `date` is its edge date
- * (first → afternoon, last → morning). Complementary morning + afternoon is allowed; the same half, a full day
+ * a slot on `date` when it is a single-date request there (its own duration) or when `date` is one of its edge
+ * dates (start → afternoon, end → morning). Complementary morning + afternoon is allowed; the same half, a full day
  * or an hourly request conflicts, and a new hourly request conflicts with any slot. A full day inside a longer
  * span holds no slot, exactly as before: range overlap is the duplicate-application policy's question.
  */
@@ -1003,8 +1012,8 @@ async function assertNoLeaveSlotConflictTx(tx:Tx,p:{
   employmentId:string;date:string;slot:LeaveDurationType;excludeRequestId?:string;
 }){
   const existingSlot=sql`case
-    when ${leaveRequest.halfDayEdge}='first' and ${leaveRequest.startDate}=${p.date} then 'half_day_pm'
-    when ${leaveRequest.halfDayEdge}='last' and ${leaveRequest.endDate}=${p.date} then 'half_day_am'
+    when ${leaveRequest.halfDayEdge} in ('first','both') and ${leaveRequest.startDate}=${p.date} then 'half_day_pm'
+    when ${leaveRequest.halfDayEdge} in ('last','both') and ${leaveRequest.endDate}=${p.date} then 'half_day_am'
     when ${leaveRequest.halfDayEdge} is null and ${leaveRequest.startDate}=${p.date} and ${leaveRequest.endDate}=${p.date} then ${leaveRequest.durationType}
   end`;
   const [conflict]=await tx.select({id:leaveRequest.id}).from(leaveRequest).where(and(
@@ -3194,7 +3203,7 @@ function countedDayWeight(
 
 /**
  * b19e17cd — THE ONE place a half day on the first or last date of a leave is weighed. Every date weighs its
- * countedDayWeight; the request's edge date weighs min(0.5, that weight), so a half working day already worth 0.5
+ * countedDayWeight; each edge date of the request weighs min(0.5, that weight), so a half working day already worth 0.5
  * stays 0.5 and a date worth 0 stays 0 (submission refuses that case, D2). A request without an edge weighs
  * exactly countedDayWeight on every date, so every existing figure is unchanged. Used by submission (days,
  * per-date rows, replacement credit dates), the preview and its day rows, the edit, the partial-cancellation
@@ -3209,7 +3218,7 @@ function edgeAwareDayWeight(
   inclusion?: DayTypeInclusion,
 ): number {
   const weight = counting === 'calendar_days' ? 1 : countedDayWeight(date, counting, sched!, holidays!, inclusion);
-  return date === leaveHalfDayEdgeDate(span) ? Math.min(0.5, weight) : weight;
+  return leaveHalfDayEdgeDays(span).some((half) => half.date === date) ? Math.min(0.5, weight) : weight;
 }
 
 /** The edge-aware total over a request's span: the sum of edgeAwareDayWeight, rounded like workingDaysWeighted. */
@@ -3228,9 +3237,9 @@ function edgeAwareSpanDays(
 /**
  * b19e17cd — may this application carry `halfDayEdge`? Thrown before any day is counted, by submission and edit:
  * the edge needs a full-day application over more than one date; 'first' (afternoon off) needs Second Half ticked
- * on the type and 'last' (morning off) needs First Half; Maternity Leave (a run of whole statutory days) and the
- * Emergency Leave decomposition (requestEmergencyLeave refuses it itself) never take one. Then D2: the edge date
- * must be a day the type counts, else LeaveHalfDayEdgeNotWorkingDayError with the date.
+ * on the type, 'last' (morning off) needs First Half and 'both' needs the two; Maternity Leave (a run of whole
+ * statutory days) and the Emergency Leave decomposition (requestEmergencyLeave refuses it itself) never take one.
+ * Then D2: each edge date must be a day the type counts, else LeaveHalfDayEdgeNotWorkingDayError with every one that is not.
  */
 function assertLeaveHalfDayEdgeAllowed(
   lt: { durations?: unknown; role?: string | null; code?: string | null } | null | undefined,
@@ -3243,7 +3252,7 @@ function assertLeaveHalfDayEdgeAllowed(
   }
   if (leaveTypeIs(lt, 'maternity')) throw new LeaveDurationNotAllowedError();
   const allow = (lt?.durations as string[] | null) ?? [];
-  if (!allow.includes(leaveHalfDayEdgeSlot(p.halfDayEdge))) throw new LeaveDurationNotAllowedError();
+  if (!leaveHalfDayEdgeDays(p).every((half) => allow.includes(half.slot))) throw new LeaveDurationNotAllowedError();
 }
 function assertLeaveHalfDayEdgeCounted(
   p: { startDate: string; endDate: string; halfDayEdge: LeaveHalfDayEdge | null },
@@ -3252,10 +3261,9 @@ function assertLeaveHalfDayEdgeCounted(
   holidays: Set<string> | null,
   inclusion?: DayTypeInclusion,
 ): void {
-  const edgeDate = leaveHalfDayEdgeDate(p);
-  if (edgeDate == null || p.halfDayEdge == null) return;
-  const weight = counting === 'calendar_days' ? 1 : countedDayWeight(edgeDate, counting, sched!, holidays!, inclusion);
-  if (!(weight > 0)) throw new LeaveHalfDayEdgeNotWorkingDayError(edgeDate, p.halfDayEdge);
+  if (counting === 'calendar_days') return;
+  const failed = leaveHalfDayEdgeDays(p).filter((half) => !(countedDayWeight(half.date, counting, sched!, holidays!, inclusion) > 0));
+  if (failed.length > 0) throw new LeaveHalfDayEdgeNotWorkingDayError(failed.map(({ date, edge }) => ({ date, edge })));
 }
 
 /** True when `date` carries a non-zero leave DEDUCTION weight for the given schedule/holiday set and optional
@@ -3765,8 +3773,8 @@ export async function requestLeave(
     hasDocument?: boolean; // 2A-2: asserts a supporting document accompanies this request
     employeeRemark?: string; // doc-config: required when the type sets employeeRemarkRequired
     durationType?: LeaveDurationType; // ADR-0048: defaults to 'full_day'
-    /** b19e17cd — a half day on the first date ('first', afternoon off) or the last date ('last', morning off) of
-     *  a multi-day full-day application. Absent/null ⇒ today's behaviour. */
+    /** b19e17cd — a half day on the first date ('first', afternoon off), the last date ('last', morning off) or
+     *  'both' of a multi-day full-day application. Absent/null ⇒ today's behaviour. */
     halfDayEdge?: LeaveHalfDayEdge | null;
     hours?: number; // ADR-0048: legacy/importer hourly figure — used only when fromTime/toTime are absent
     // Hourly-leave time window (0129): when durationType==='hourly' these are MANDATORY; `hours` is derived
@@ -4267,10 +4275,10 @@ export async function requestLeave(
       days = lt?.counting === 'working_days'
         ? workingDayWeight!
         : halfDayEdge ? edgeAwareSpanDays(edgeSpan, 'calendar_days', null, null) : dayCount(p.startDate, p.endDate);
-      // b19e17cd — the edge half holds its slot on the edge date, so a single-date half day there clashes unless
+      // b19e17cd — each edge half holds its slot on its edge date, so a single-date half day there clashes unless
       // the halves are complementary (and a new edge clashes with a single-date request there the same way).
-      if (halfDayEdge) {
-        await assertNoLeaveSlotConflictTx(tx,{employmentId:p.employmentId,date:leaveHalfDayEdgeDate(edgeSpan)!,slot:leaveHalfDayEdgeSlot(halfDayEdge)});
+      for (const half of leaveHalfDayEdgeDays(edgeSpan)) {
+        await assertNoLeaveSlotConflictTx(tx,{employmentId:p.employmentId,date:half.date,slot:half.slot});
       }
       if (leaveTypeIs(lt, 'replacement') && lt?.counting !== 'working_days' && dayCount(p.startDate, p.endDate) <= 400)
         creditDateWeights = eachDate(p.startDate, p.endDate).map(date => ({date, days: edgeAwareDayWeight(date, edgeSpan, 'calendar_days', null, null)}));
@@ -4669,7 +4677,7 @@ export async function requestLeave(
         // Feedback 31474452: each date carries ITS OWN weight (1 for Full, 0.5/1.0 for Half per the company
         // toggle) rather than always-1 "one whole working day by construction" — so sum(perDate.days) equals
         // the request's WEIGHTED total (days, set above from workingDayWeight), not merely its date count.
-        // b19e17cd — the edge date's row carries 0.5 (edgeAwareDayWeight), so the rows still sum to `days`.
+        // b19e17cd — each edge date's row carries 0.5 (edgeAwareDayWeight), so the rows still sum to `days`.
         perDate = dates.map((d) => ({ date: d, days: edgeAwareDayWeight(d, edgeSpan, lt?.counting, sched, hols, incl) }));
         await tx.insert(leaveRequestDate).values(
           perDate.map((pd) => ({
@@ -4751,7 +4759,7 @@ export async function previewLeaveDeduction(
     startDate: string;
     endDate: string;
     durationType?: LeaveDurationType;
-    /** b19e17cd — the half day on the first or last date. Counted only on a multi-day full-day span that is not
+    /** b19e17cd — the half days on the first and last dates. Counted only on a multi-day full-day span that is not
      *  the Emergency decomposition (the cases submission accepts); ignored otherwise, as submission refuses them. */
     halfDayEdge?: LeaveHalfDayEdge | null;
     /** Employee apply-popup day-by-day panel: when set (and only for a full_day span) the SAME computation
@@ -4812,7 +4820,7 @@ export async function previewLeaveDeduction(
   eventQuota?: EventQuotaStatus;
   /** b19e17cd D2 — the chosen half-day date when it is not a day this type counts (a holiday or rest day). The
    *  submission refuses it (LeaveHalfDayEdgeNotWorkingDayError); the form says so before the employee submits. */
-  halfDayEdgeNotWorkingDay?: { date: string; edge: LeaveHalfDayEdge };
+  halfDayEdgeNotWorkingDay?: readonly LeaveHalfDayEdgeNotWorkingDay[];
 }> {
   const previewDurationType: LeaveDurationType = p.durationType ?? 'full_day';
   // D5(c): resolved before the transaction, as requestLeave resolves the window before it counts a day.
@@ -4870,7 +4878,7 @@ export async function previewLeaveDeduction(
       isLeaveHalfDayEdge(p.halfDayEdge) && durationType === 'full_day' && !isEmergencySplit && p.startDate < p.endDate
         ? p.halfDayEdge : null;
     const edgeSpan = { startDate: p.startDate, endDate: p.endDate, halfDayEdge: previewEdge };
-    let halfDayEdgeNotWorkingDay: { date: string; edge: LeaveHalfDayEdge } | undefined;
+    let halfDayEdgeNotWorkingDay: readonly LeaveHalfDayEdgeNotWorkingDay[] | undefined;
     // Resolved lazily on the working_days branch below; the day-rows path re-uses them when present and
     // resolves them itself on the calendar_days branch (rows still need a SCHEDULE LABEL there).
     let hols: Set<string> | null = null;
@@ -4886,7 +4894,7 @@ export async function previewLeaveDeduction(
             assertLeaveHalfDayEdgeCounted(edgeSpan, lt?.counting, sched, hols, incl);
           } catch (e) {
             if (!(e instanceof LeaveHalfDayEdgeNotWorkingDayError)) throw e;
-            halfDayEdgeNotWorkingDay = { date: e.date, edge: e.edge };
+            halfDayEdgeNotWorkingDay = e.days;
           }
           days = edgeAwareSpanDays(edgeSpan, lt?.counting, sched, hols, incl);
         } else {
@@ -5404,7 +5412,9 @@ async function resolveRequestApprovalChain(tx: Tx, employmentId: string, leaveTy
   const decision =
     (await resolveLeaveRuleDecisionTx(tx, { employmentId, companyId, leaveTypeId, days })) ??
     (await resolveApprovalDecision(tx, companyId, leaveTypeId, { ...attr, gradeGroupId, days }));
-  return { companyId, chain: decision.levels, decision, attr };
+  // fda51b37 — `chain` is the steps the request runs: a sequential level counts once per step it compiles to, so the
+  // per-date gate never treats a one-level template that needs two decisions as a single-approver request.
+  return { companyId, chain: expandApprovalChain(decision.resolvedLevels).map((l) => l.kind), decision, attr };
 }
 
 /** The requester's company and current assignment, read together (d2736b4c: shared with the template
@@ -5456,10 +5466,12 @@ export function isMultiStepChain(chain: readonly string[]): boolean {
  *  now does too unless it is a plain Direct Superior level: the no-step path decides through the generic
  *  gate (the subject's administrative manager, a delegate or an HR admin), which is exactly what a plain
  *  Direct Superior level means, but would let the superior decide a level configured for, say, a selected
- *  employee or the department head. Like isMultiStepChain, it reads the chain BEFORE the drop rules. */
+ *  employee or the department head. Like isMultiStepChain, it reads the chain BEFORE the drop rules.
+ *  fda51b37: a sequential level is counted as the steps it compiles to (expandApprovalChain). */
 export function requiresApprovalSteps(levels: readonly ApprovalLevel[]): boolean {
-  if (levels.length !== 1) return levels.length > 1;
-  return levels[0].kind !== 'direct_manager' || levels[0].alternates.length > 0;
+  const steps = expandApprovalChain(levels);
+  if (steps.length !== 1) return steps.length > 1;
+  return steps[0].kind !== 'direct_manager' || steps[0].alternates.length > 0;
 }
 
 /** r293 — the org facts the chain's DROP RULES consult, read once per request. Nothing else decides
@@ -5756,7 +5768,8 @@ export async function previewApprovalChain(
     const resolved = await resolveRequestApprovalChain(tx, p.employmentId, p.leaveTypeId, days);
     if (!resolved) return null;
     const facts = await resolveChainFacts(tx, p.employmentId, resolved.attr, resolved.decision.resolvedLevels);
-    const levels = applyChainDropRules(resolved.decision.resolvedLevels, facts);
+    // fda51b37 — the steps the request would run, as prepareApprovalSteps writes them.
+    const levels = applyChainDropRules(expandApprovalChain(resolved.decision.resolvedLevels), facts);
     return {
       levels,
       source: resolved.decision.source,
@@ -5772,11 +5785,21 @@ export async function previewApprovalChain(
 
 /** d2736b4c — one person the template preview names. */
 export type ApprovalPreviewPerson = { employmentId: string; name: string; ended: boolean };
+/** fda51b37 — one approver of a previewed level: the person it resolves to for this employee (null for a role, or for
+ *  somebody the reader cannot see), or why it resolves to nobody. */
+export type ApprovalPreviewApprover = { kind: ApprovalApprover['kind']; person: ApprovalPreviewPerson | null; droppedBecause: DropReason | null };
 /** d2736b4c — what the template page's Preview shows for one employee: each level with the person it
  *  would go to (null for a role level, which any holder of the role may clear), the skipped levels with
  *  the reason, and who would be copied. */
 export type ApprovalTemplatePreview = {
-  levels: (ResolvedChainLevel & { approvers: { kind: ApprovalApprover['kind']; person: ApprovalPreviewPerson | null }[] })[];
+  levels: (ResolvedChainLevel & {
+    approvers: ApprovalPreviewApprover[];
+    /** fda51b37 — how the level decides, its sources in order, and how many steps it adds for this employee. */
+    mode: 'any_one' | 'all_required';
+    sequential: boolean;
+    sources: ApprovalPreviewApprover[][];
+    steps: number;
+  })[];
   cc: { source: LeaveCcRecipient['source']; person: ApprovalPreviewPerson }[];
   /** A Direct Superior CC source that resolves to nobody for this employee. */
   ccWithoutSuperior: boolean;
@@ -5831,8 +5854,19 @@ async function previewApprovalTemplateTx(
     const people = new Map(rows.map((r) => [r.id, { employmentId: r.id, name: r.name, ended: isEmploymentEnded(r) }]));
     // An id this admin cannot read is shown as unavailable rather than guessed at.
     const named = (id: string | null) => (id ? people.get(id) ?? null : null);
+    const previewed = (a: ApprovalApprover): ApprovalPreviewApprover => ({ kind: a.kind, person: named(personFor(a)), droppedBecause: approverResolves(a, facts) });
     return {
-      levels: resolved.map((l, i) => ({ ...l, approvers: approversOf(p.levels[i]).map((a) => ({ kind: a.kind, person: named(personFor(a)) })) })),
+      levels: resolved.map((l, i) => {
+        const level = p.levels[i];
+        return {
+          ...l,
+          approvers: approversOf(level).map(previewed),
+          mode: level.mode ?? 'any_one',
+          sequential: !!level.sequentialSources,
+          sources: approvalSourcesOf(level).map((source) => source.map(previewed)),
+          steps: applyChainDropRules(expandLevelToSteps(level), facts).filter((step) => step.kept).length,
+        };
+      }),
       cc: cc.flatMap((c) => { const person = people.get(c.employmentId); return person ? [{ source: c.source, person }] : []; }),
       ccWithoutSuperior: p.cc.some((x) => x.kind === 'direct_manager') && !facts.manager,
       multiStep: requiresApprovalSteps(p.levels),
@@ -5894,7 +5928,9 @@ async function prepareApprovalSteps(
   if (!requiresApprovalSteps(resolved.decision.resolvedLevels)) return { steps: [], cc };
 
   const facts = await resolveChainFacts(tx, employmentId, attr, resolved.decision.resolvedLevels);
-  const kept = applyChainDropRules(resolved.decision.resolvedLevels, facts).filter((l) => l.kept);
+  // fda51b37 — a sequential level becomes consecutive plain steps FIRST, so the drop rule skips one source (or, for
+  // All Approvers, one approver) that resolves to nobody and keeps the others.
+  const kept = applyChainDropRules(expandApprovalChain(resolved.decision.resolvedLevels), facts).filter((l) => l.kept);
   // r293 phase 3 — the kind and the named approver are written TOGETHER, from one sanitised level.
   // That pairing is the invariant migration 0467 deliberately does not put in a check constraint, and
   // this is the single writer it is enforced in.
@@ -5993,12 +6029,11 @@ export async function getLeaveAttachment(
 /** r301 (83511d3b) — the two leave decisions an approval step can belong to, as delegation task types. */
 type LeaveDecisionTaskType = 'leave.application' | 'leave.cancellation';
 
-/** Only HR (hr_admin / super_admin) may clear an hr_admin step; an HR admin still cannot decide their
- *  own request (mirrors assertCanDecide's self-ban). */
-async function assertIsHrAdmin(tx: Tx, ctx: SessionContext, subjectEmploymentId: string, label: string) {
-  const roles = ctx.roles ?? [];
-  const isSuper = roles.includes('super_admin');
-  if (!(isSuper || roles.includes('hr_admin'))) throw new Error(`Only HR can decide this ${label}`);
+/** Only HR of the employee's company (hr_admin / super_admin, given for it or group-wide) may clear an hr_admin step; an
+ *  HR admin still cannot decide their own request (mirrors assertCanDecide's self-ban). */
+async function assertIsHrAdmin(tx: Tx, ctx: SessionContext, subjectEmploymentId: string, label: string, standing: AdminStanding) {
+  const isSuper = standing.superAdmin;
+  if (!standing.admin) throw new Error(`Only HR can decide this ${label}`);
   if (!isSuper && ctx.personId != null) {
     const [subj] = await tx
       .select({ personId: employment.personId })
@@ -6068,7 +6103,13 @@ async function assertCanDecideLeaveStep(
    * steps — the same scope a single-level cancellation has always been decided under.
    */
   taskType: LeaveDecisionTaskType = 'leave.application',
+  /** The caller's standing for this employee, when a list has read it already for all its rows. */
+  known?: AdminStanding,
 ) {
+  // An HR role clears a level only for the employees it was given for. Elsewhere the caller decides as what they are
+  // there: the superior, the stand-in or the approver the level names. One person's HR role for another company would
+  // otherwise clear this company's HR level, and then the last one too.
+  const standing = known ?? await adminStandingTx(tx, ctx, subjectEmploymentId);
   const alternates = sanitizeApprovalLevels(Array.isArray(approverAlternates) ? approverAlternates : []);
   const approvers: ApprovalApprover[] = [
     { kind: kind as ApprovalApprover['kind'], employmentId: approverEmploymentId ?? null },
@@ -6077,7 +6118,7 @@ async function assertCanDecideLeaveStep(
   const refusals: unknown[] = [];
   for (const approver of approvers) {
     try {
-      await assertCanDecideAsApprover(tx, ctx, subjectEmploymentId, approver.kind, label, approver.employmentId, taskType);
+      await assertCanDecideAsApprover(tx, ctx, subjectEmploymentId, approver.kind, label, approver.employmentId, taskType, standing);
       return;
     } catch (e) {
       const normalized=e instanceof Error && e.constructor===Error ? new Error(e.message.replaceAll(label,'leave request')) : e;
@@ -6107,18 +6148,18 @@ async function assertCanDecideAsApprover(
   subjectEmploymentId: string,
   kind: string,
   label: string,
-  approverEmploymentId?: string | null,
-  /** r301 — see assertCanDecideLeaveStep. Defaults to the leave-application scope every step had before. */
-  taskType: LeaveDecisionTaskType = 'leave.application',
+  approverEmploymentId: string | null | undefined,
+  /** r301 — see assertCanDecideLeaveStep. */
+  taskType: LeaveDecisionTaskType,
+  standing: AdminStanding,
 ) {
-  const roles = ctx.roles ?? [];
-  const isSuper = roles.includes('super_admin');
-  // HR admins hold full leave visibility + authority, so they can clear ANY step — this guarantees every
-  // chain completes even when the designated role-holder/head lacks RLS visibility to the request (a payroll
-  // partner or a dept/BU head who is not also the subject's admin manager cannot see it). The designated
-  // decider still clears their own step when they DO have access (checked below). Documented in the
-  // approver-vocabulary note (ADR-0071 §i follow-up: dedicated approver-role visibility).
-  const isAdminRole = isSuper || roles.includes('hr_admin');
+  const isSuper = standing.superAdmin;
+  // The employee's own HR admins hold full leave visibility + authority, so they can clear ANY step — this guarantees every
+  // chain completes even when the designated role-holder/head lacks RLS visibility to the request. The designated
+  // decider still clears their own step when they DO have access (checked below): a named person, a department or
+  // business-unit head, or a superior in another company gets it for their turn (10420, ./leave-outside-approver).
+  // A payroll partner who does not see the employee still does not: HR clears that step.
+  const isAdminRole = standing.admin;
   // Shared self-approval ban (skipped for super_admin, like assertCanDecide / assertIsHrAdmin).
   const banSelf = async () => {
     if (isSuper || ctx.personId == null) return;
@@ -6133,7 +6174,7 @@ async function assertCanDecideAsApprover(
   switch (kind) {
     case 'direct_manager':
       // The direct-manager chain step is a leave APPLICATION decision — a scoped delegation must cover it.
-      return assertCanDecide(tx, ctx, subjectEmploymentId, label, scopeOf(taskType));
+      return assertCanDecide(tx, ctx, subjectEmploymentId, label, scopeOf(taskType), standing);
     case 'manager_manager': {
       // r293 phase 2 — THE SECOND HOP, and it mirrors direct_manager by RE-ASKING THE SAME QUESTION ONE
       // LEVEL UP rather than by re-implementing the reporting-line walk. `assertCanDecide` answers "may
@@ -6158,6 +6199,8 @@ async function assertCanDecideAsApprover(
           and(
             eq(reportingLine.subordinateEmploymentId, subjectEmploymentId),
             eq(reportingLine.lineType, 'administrative'),
+            // A corrected superior's old line keeps its dates: superseded, it names nobody (as in assertCanDecide).
+            isNull(reportingLine.supersededAt),
             lte(reportingLine.validFrom, sql`current_date`),
             or(isNull(reportingLine.validTo), sql`${reportingLine.validTo} > current_date`),
           ),
@@ -6178,14 +6221,15 @@ async function assertCanDecideAsApprover(
       if (ctx.personId != null && mgrPerson?.personId === ctx.personId) {
         throw new Error(`Only the manager's manager or HR can decide this ${label}`);
       }
-      return assertCanDecide(tx, ctx, mgr.managerEmploymentId, label, scopeOf(taskType));
+      // The question is about the manager now, so an HR role for the MANAGER's company answers nothing about this employee.
+      return assertCanDecide(tx, ctx, mgr.managerEmploymentId, label, scopeOf(taskType), NO_ADMIN_STANDING);
     }
     // HR-tier / generic-admin gates. hr_manager and custom_role are cleared by HR/admins today; a distinct
     // ranked hr_manager role and a per-step bound custom role are documented follow-ups (ADR-0071 §i).
     case 'hr_admin':
     case 'hr_manager':
     case 'custom_role':
-      return assertIsHrAdmin(tx, ctx, subjectEmploymentId, label);
+      return assertIsHrAdmin(tx, ctx, subjectEmploymentId, label, standing);
     case 'payroll': {
       await banSelf();
       if (isAdminRole) return; // HR/super clears it (guaranteed visibility)
@@ -6548,6 +6592,7 @@ async function finalizeLeaveApproval(
       // 60c7dca0 — how it was decided (assigned / delegate / administrator / on_behalf) and for whom. Absent when the
       // caller passes no acting record (the per-date path), so that payload is unchanged.
       ...leaveActingPayload(acting),
+      ...outsideTurnPayload(tx, () => req),
       // Partial Leave Approval notification fix (ADR-0068 follow-up): only the mixed per-date outcome
       // (≥1 approved + ≥1 rejected) sets this. It is the single minimal signal the notification renderer
       // reads to emit the "partially approved" body. Omitted (not `mixed: false`) for every other caller so
@@ -6558,8 +6603,10 @@ async function finalizeLeaveApproval(
       // rejection reason — the reporter's ask #5. Only spread when present ⇒ byte-identical for every other caller.
       ...(mixed && perDateOutcome ? { perDateOutcome } : {}),
       // Optional advisory telemetry stays separate from Payroll's transactional stale/closed-run follow-up.
-      // Deductions still read the approved leave facts; this payload never supplies an amount.
-      ...(lt?.sendToPayroll
+      // Deductions still read the approved leave facts; this payload never supplies an amount. It names the leave type,
+      // and a login may read the events of its own decisions, so an approver who cannot see the employee leaves none
+      // (10420), a stand-in included.
+      ...(lt?.sendToPayroll && !decidesUnseenEmployee(tx)
         ? {
             payrollImpact: {
               employmentId: req.employmentId,
@@ -6600,7 +6647,7 @@ async function finalizeLeaveRejection(
     eventType: 'leave-request.rejected',
     actor: actorOf(ctx),
     subjectEmploymentId: req.employmentId,
-    payload: { decision: 'rejected', deciderEmploymentId: deciderEmploymentId ?? null, ...(extra ?? {}), ...leaveActingPayload(acting) },
+    payload: { decision: 'rejected', deciderEmploymentId: deciderEmploymentId ?? null, ...(extra ?? {}), ...leaveActingPayload(acting), ...outsideTurnPayload(tx, () => req) },
   }, { returnId: returnEventId });
 }
 
@@ -6846,6 +6893,18 @@ async function readLeaveRequestWithDependenciesTx<T extends { employmentId: stri
   return current;
 }
 
+/** 10420 — the refusals of a decision that say why the leave cannot be approved: a balance, a quota or limit, a
+ * payroll period, a credit. An approver outside the reporting line, or a stand-in who cannot see the employee (10430), may
+ * not see that, so they get one neutral sentence instead (LeaveOutsideApproverReviewError). A missing reject reason, a
+ * step that moved on, a busy record and every authority refusal keep their own answer: they say nothing about the
+ * employee. */
+const concealedFromOutsideApprover = (error: unknown): boolean => [
+  InsufficientLeaveBalanceError, EventLeaveQuotaExceededError, NegativeLeaveBalanceLimitExceededError, CombinedLeaveLimitExceededError,
+  CombinedLeaveApplicationTooLongError, LeaveTypeApplicationTooLongError, LeaveYearApplicationLimitExceededError,
+  LeaveInformationCorrectionReviewError, LeaveCancellationNotAllowedError, LeaveCancellationPeriodClosedError, LeavePayrollClosedError,
+  ReplacementLeaveRestoreBlockedError, MarriageLeaveMaritalStatusWriteError,
+].some((refusal) => error instanceof refusal);
+
 /** Decide a leave request. With a multi-step chain (2B-1) this advances the current step and only
  *  finalizes when the last step clears; a rejection at any step is terminal. Without a chain it is a
  *  single approval (the original behavior). */
@@ -6871,8 +6930,8 @@ export async function decideLeave(
   // reason persists nothing (no status flip, no ledger row, no event). Trim to reject whitespace-only input.
   const rejectReason = p.rejectReason?.trim() || null;
   if (p.decision === 'rejected' && !rejectReason) throw new MissingRejectReasonError();
-  return withLeaveTx(ctx, existingTx, async (tx) => {
-    await lockLeaveRequestDependenciesTx(tx, ctx, p.leaveRequestId);
+  return withLeaveTx(ctx, existingTx, (tx) => inLeaveDecisionTurnTx(tx, { task: 'leave.application', targetId: p.leaveRequestId, concealed: concealedFromOutsideApprover,
+   lock: () => lockLeaveRequestDependenciesTx(tx, ctx, p.leaveRequestId), decide: async () => {
     const [req] = await tx.select().from(leaveRequest).where(eq(leaveRequest.id, p.leaveRequestId)).limit(1).for('update');
     if (!req) throw new Error('leave request not found (or not visible)');
     if(p.teamScope)ctx=await assertMyTeamSubjectTx(tx,ctx,p.teamScope,req.employmentId);
@@ -6887,7 +6946,7 @@ export async function decideLeave(
     assertExpectedLeaveStep(req.status, steps, p.expectedStepIndex);
 
     return decideLeaveEffectTx(tx, ctx, p, rejectReason, req, steps);
-  });
+  } }));
 }
 
 /** One canonical effect owner for ordinary and human-reviewed decisions. Supplied rows are locked by
@@ -6936,7 +6995,7 @@ async function decideLeaveEffectTx(tx: Tx, ctx: SessionContext,
           eventType: 'leave-request.step.approved',
           actor: actorOf(ctx),
           subjectEmploymentId: req.employmentId,
-          payload: { step: current.stepIndex, kind: current.approverKind, nextKind: next.approverKind, ...leaveActingPayload(acting) },
+          payload: { step: current.stepIndex, kind: current.approverKind, nextKind: next.approverKind, ...leaveActingPayload(acting), ...outsideTurnPayload(tx, () => req) },
         }, { returnId: returnEventId });
         return { status: 'pending' as const, advancedTo: next.approverKind, ...(returnEventId ? { eventId, stepId: current.id, stepIndex: current.stepIndex } : {}) };
       }
@@ -7282,8 +7341,8 @@ export function nextApprovedLeavePresenceSql(employmentId:string,today:string){
   SELECT candidate."requestId",candidate.date,candidate.duration FROM (
    SELECT ${leaveRequest.id} AS "requestId",${leaveRequestDate.leaveDate}::text AS date,
     CASE WHEN ${leaveRequest.durationType}<>'full_day' THEN 'part_day'
-     WHEN ${leaveRequest.halfDayEdge}='first' AND ${leaveRequestDate.leaveDate}=${leaveRequest.startDate} THEN 'part_day'
-     WHEN ${leaveRequest.halfDayEdge}='last' AND ${leaveRequestDate.leaveDate}=${leaveRequest.endDate} THEN 'part_day'
+     WHEN ${leaveRequest.halfDayEdge} IN ('first','both') AND ${leaveRequestDate.leaveDate}=${leaveRequest.startDate} THEN 'part_day'
+     WHEN ${leaveRequest.halfDayEdge} IN ('last','both') AND ${leaveRequestDate.leaveDate}=${leaveRequest.endDate} THEN 'part_day'
      ELSE 'full_day' END AS duration
    FROM ${leaveRequestDate} INNER JOIN ${leaveRequest} ON ${leaveRequest.id}=${leaveRequestDate.leaveRequestId}
    WHERE ${leaveRequest.employmentId}=${employmentId}::uuid AND ${leaveRequestDate.status}='approved'
@@ -7292,8 +7351,8 @@ export function nextApprovedLeavePresenceSql(employmentId:string,today:string){
    SELECT ${leaveRequest.id} AS "requestId",greatest(${leaveRequest.startDate},${today}::date)::text AS date,
     -- b19e17cd Stage 2: the edge date of a full-day request is a half day.
     CASE WHEN ${leaveRequest.durationType}<>'full_day' THEN 'part_day'
-     WHEN ${leaveRequest.halfDayEdge}='first' AND greatest(${leaveRequest.startDate},${today}::date)=${leaveRequest.startDate} THEN 'part_day'
-     WHEN ${leaveRequest.halfDayEdge}='last' AND greatest(${leaveRequest.startDate},${today}::date)=${leaveRequest.endDate} THEN 'part_day'
+     WHEN ${leaveRequest.halfDayEdge} IN ('first','both') AND greatest(${leaveRequest.startDate},${today}::date)=${leaveRequest.startDate} THEN 'part_day'
+     WHEN ${leaveRequest.halfDayEdge} IN ('last','both') AND greatest(${leaveRequest.startDate},${today}::date)=${leaveRequest.endDate} THEN 'part_day'
      ELSE 'full_day' END AS duration
    FROM ${leaveRequest} WHERE ${leaveRequest.employmentId}=${employmentId}::uuid AND ${leaveRequest.status}='approved'
     AND ${leaveRequest.endDate}>=${today}::date
@@ -7321,8 +7380,8 @@ export async function decideLeaveDate(
 ) {
   const rejectReason = p.rejectReason?.trim() || null;
   if (p.decision === 'rejected' && !rejectReason) throw new MissingRejectReasonError();
-  return withTenant(ctx, async (tx) => {
-    await lockLeaveRequestDependenciesTx(tx, ctx, p.leaveRequestId);
+  return withTenant(ctx, (tx) => inLeaveDecisionTurnTx(tx, { task: 'leave.application', targetId: p.leaveRequestId, concealed: concealedFromOutsideApprover,
+   lock: () => lockLeaveRequestDependenciesTx(tx, ctx, p.leaveRequestId), decide: async () => {
     const [req] = await tx.select().from(leaveRequest).where(eq(leaveRequest.id, p.leaveRequestId)).limit(1).for('update');
     if (!req) throw new Error('leave request not found (or not visible)');
     if (req.status !== 'pending') throw new Error(`leave request is already ${req.status}`);
@@ -7355,12 +7414,12 @@ export async function decideLeaveDate(
       eventType: 'leave-request.date.decided',
       actor: actorOf(ctx),
       subjectEmploymentId: req.employmentId,
-      payload: { leaveDate: p.leaveDate, decision: p.decision, ...(rejectReason ? { rejectReason } : {}) },
+      payload: { leaveDate: p.leaveDate, decision: p.decision, ...(rejectReason ? { rejectReason } : {}), ...outsideTurnPayload(tx, () => outsideDateRange([p.leaveDate])) },
     });
 
     // §4E finalization: only when NO pending dates remain (shared with the batch decideLeaveDates path).
     return finalizePerDateIfComplete(tx, ctx, req, p.deciderEmploymentId, p.decision === 'approved' ? [p.leaveDate] : []);
-  });
+  } }));
 }
 
 /** §4E finalization tail, shared by the single-date decideLeaveDate and the batch decideLeaveDates. Re-reads
@@ -7454,8 +7513,8 @@ export async function decideLeaveDates(
   if (new Set(decisions.map((d) => d.leaveDate)).size !== decisions.length) {
     throw new Error('duplicate leave date in batch');
   }
-  return withLeaveTx(ctx, existingTx, async (tx) => {
-    await lockLeaveRequestDependenciesTx(tx, ctx, p.leaveRequestId);
+  return withLeaveTx(ctx, existingTx, (tx) => inLeaveDecisionTurnTx(tx, { task: 'leave.application', targetId: p.leaveRequestId, concealed: concealedFromOutsideApprover,
+   lock: () => lockLeaveRequestDependenciesTx(tx, ctx, p.leaveRequestId), decide: async () => {
     const [req] = await tx.select().from(leaveRequest).where(eq(leaveRequest.id, p.leaveRequestId)).limit(1).for('update');
     if (!req) throw new Error('leave request not found (or not visible)');
     if(p.teamScope)ctx=await assertMyTeamSubjectTx(tx,ctx,p.teamScope,req.employmentId);
@@ -7496,11 +7555,11 @@ export async function decideLeaveDates(
         eventType: 'leave-request.date.decided',
         actor: actorOf(ctx),
         subjectEmploymentId: req.employmentId,
-        payload: { leaveDate: d.leaveDate, decision: d.decision, ...(d.rejectReason ? { rejectReason: d.rejectReason } : {}) },
+        payload: { leaveDate: d.leaveDate, decision: d.decision, ...(d.rejectReason ? { rejectReason: d.rejectReason } : {}), ...outsideTurnPayload(tx, () => outsideDateRange([d.leaveDate])) },
       });
     }
     return finalizePerDateIfComplete(tx, ctx, req, p.deciderEmploymentId, decisions.filter(d=>d.decision==='approved').map(d=>d.leaveDate));
-  });
+  } }));
 }
 
 // ═════════════════════ Partial Leave Cancellation (ADR-0065) ═════════════════════
@@ -8130,19 +8189,23 @@ export async function decideLeaveCancellation(
   },
   existingTx?: Tx,
 ) {
-  return withLeaveTx(ctx, existingTx, async (tx) => {
+  return withLeaveTx(ctx, existingTx, (tx) => {
+   let peek!: { leaveRequestId: string };
+   return inLeaveDecisionTurnTx(tx, { task: 'leave.cancellation', targetId: p.cancellationRequestId, concealed: concealedFromOutsideApprover, lock: async () => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyReadConfigurationTx(tx, ctx.tenantId);
     // r301 hand-fix (verifier defect 1) — LOCKS, leave row first, then the cancellation: the order
     // requestLeaveCancellation and adminCancelLeave take them in, so the three cannot deadlock. Two approvers
     // pressing Approve at once used to both read 'pending'; the second now waits and reads the first's outcome.
-    const [peek] = await tx
+    const [nominated] = await tx
       .select({ leaveRequestId: leaveCancellationRequest.leaveRequestId })
       .from(leaveCancellationRequest)
       .where(eq(leaveCancellationRequest.id, p.cancellationRequestId))
       .limit(1);
-    if (!peek) throw new Error('cancellation request not found (or not visible)');
+    if (!nominated) throw new Error('cancellation request not found (or not visible)');
+    peek = nominated;
     await lockLeaveRequestDependenciesTx(tx, ctx, peek.leaveRequestId);
+   }, decide: async () => {
     await tx.select({ id: leaveRequest.id }).from(leaveRequest).where(eq(leaveRequest.id, peek.leaveRequestId)).for('update');
     const [cr] = await tx
       .select()
@@ -8197,6 +8260,7 @@ export async function decideLeaveCancellation(
           // r301 — which level said no, and the type's name for the employee's notification.
           ...(stepOutcome ? { step: stepOutcome.current.stepIndex, kind: stepOutcome.current.approverKind } : {}),
           leaveTypeName: await leaveTypeNameForRequest(tx, cr.leaveRequestId),
+          ...outsideTurnPayload(tx, () => outsideDateRange(cr.cancelDates as string[])),
         },
       });
       return { status: 'rejected' as const };
@@ -8215,6 +8279,7 @@ export async function decideLeaveCancellation(
           step: stepOutcome.current.stepIndex,
           kind: stepOutcome.current.approverKind,
           nextKind: stepOutcome.next.approverKind,
+          ...outsideTurnPayload(tx, () => outsideDateRange(cr.cancelDates as string[])),
         },
       });
       return { status: 'pending' as const, advancedTo: stepOutcome.next.approverKind };
@@ -8233,6 +8298,7 @@ export async function decideLeaveCancellation(
       remainingDays: approved.remainingDays,
       remainingDates: approved.remainingDates,
     };
+   } });
   });
 }
 
@@ -8326,17 +8392,19 @@ async function applyLeaveCancellationApprovalTx(
     .from(leaveRequestDate)
     .where(eq(leaveRequestDate.leaveRequestId, req.id));
   const approvedDateSet = dateRows.length > 0 ? new Set(dateRows.filter((d) => d.status === 'approved').map((d) => d.leaveDate)) : null;
-  // b19e17cd — the half day on the first or last date weighs 0.5 (edgeAwareDayWeight), so cancelling it gives
+  // b19e17cd — a half day on the first or last date weighs 0.5 (edgeAwareDayWeight), so cancelling it gives
   // back 0.5 and the segments still sum to what the row was charged.
   const workingDates = eachDate(req.startDate, req.endDate)
     .map((date) => ({ date, weight: edgeAwareDayWeight(date, req, decLt?.counting, sched, hols, decIncl) }))
     .filter((day) => day.weight > 0 && (!approvedDateSet || approvedDateSet.has(day.date)));
-  // b19e17cd — the segment that still holds the edge date keeps the edge (as its own first or last date); every
-  // other segment has none.
-  const reqEdgeDate = leaveHalfDayEdgeDate(req);
-  const segmentEdge = (seg: { from: string; to: string }): LeaveHalfDayEdge | null =>
-    reqEdgeDate != null && isLeaveHalfDayEdge(req.halfDayEdge)
-      && (req.halfDayEdge === 'first' ? seg.from === reqEdgeDate : seg.to === reqEdgeDate) ? req.halfDayEdge : null;
+  // b19e17cd — a segment that still holds an edge date keeps that edge (as its own first or last date), so a leave
+  // with both ends half splits into a 'first' piece and a 'last' piece; every other segment has none.
+  const reqHalves = leaveHalfDayEdgeDays(req);
+  const segmentEdge = (seg: { from: string; to: string }): LeaveHalfDayEdge | null => {
+    const first = reqHalves.some((half) => half.edge === 'first' && half.date === seg.from);
+    const last = reqHalves.some((half) => half.edge === 'last' && half.date === seg.to);
+    return first && last ? 'both' : first ? 'first' : last ? 'last' : null;
+  };
   // r301 hand-fix (verifier defect 4) — EVERY DATE ASKED FOR MUST STILL BE ON THIS ROW. A cancellation decided
   // after another one split the row (a second pending request from before the one-pending rule, or the row
   // changed some other way) used to be approved with 0 days given back and a notification saying the leave was
@@ -8654,6 +8722,7 @@ async function applyLeaveCancellationApprovalTx(
       leaveTypeName: decLt?.name ?? null,
       // r301 — an automatic approval says so, with the system as the actor above, in the audit trail itself.
       ...(p.autoApproved ? { autoApproved: true, reason: 'auto-approved by leave type setting' } : {}),
+      ...outsideTurnPayload(tx, () => outsideDateRange(cancelDates)),
     },
   });
   await applyLeavePayrollEffectsTx(tx, payrollHits, 'cancellation');
@@ -8671,8 +8740,9 @@ async function applyLeaveCancellationApprovalTx(
  * not the employee) plus the display fields the employee notification needs.
  *
  * Deliberately NOT `assertCanDecide` (which admits managers) — immediate on-behalf cancellation is HR-only.
- * A manager keeps the existing decide paths. Company scope is free: the row is loaded under RLS, so a
- * company-scoped hr_admin can't see (⇒ can't cancel) another company's request.
+ * A manager keeps the existing decide paths. The company is asked, not inferred from RLS: a manager, or a stand-in, who
+ * is HR Admin of ANOTHER company does see this row, and a stand-in who cancelled it left the days uncredited because the
+ * ledger is hidden from them.
  */
 export async function adminCancelLeave(
   ctx: SessionContext,
@@ -8683,13 +8753,16 @@ export async function adminCancelLeave(
     if (!isAdmin(ctx)) {
       throw new LeaveCancellationNotAllowedError('only an HR administrator can cancel leave on behalf of an employee', 'admin_only');
     }
-    const isSuper = ctx.roles?.includes('super_admin') ?? false;
     await lockLeaveRequestDependenciesTx(tx, ctx, p.leaveRequestId);
 
     // r301 hand-fix — locked, in the same order as the employee's cancellation paths (leave row, then any
     // cancellation on it), so an HR cancellation and an employee's automatic one cannot both act on a stale row.
     const [req] = await tx.select().from(leaveRequest).where(eq(leaveRequest.id, p.leaveRequestId)).limit(1).for('update');
     if (!req) throw new Error('leave request not found (or not visible)');
+    const { admin: administers, superAdmin: isSuper } = await adminStandingTx(tx, ctx, req.employmentId);
+    if (!administers) {
+      throw new LeaveCancellationNotAllowedError("only an HR administrator of the employee's company can cancel leave on behalf of an employee", 'admin_only');
+    }
 
     // Self-ban: an HR admin's own leave goes through the normal employee flow, not this on-behalf power
     // (mirrors assertCanDecide's self-approval ban). super_admin keeps the sole-admin escape hatch.
@@ -8909,7 +8982,7 @@ type LeaveEditInput = {
   listedReasonOnly?: boolean;
   employeeRemark?: string;
   durationType?: LeaveDurationType;
-  /** b19e17cd — the half day on the first or last date: a value sets it, null removes it. Absent (undefined) keeps
+  /** b19e17cd — the half days on the first and last dates: a value sets them, null removes them. Absent (undefined) keeps
    *  the request's own edge while the edited request is still a multi-day full-day one, and drops it otherwise. */
   halfDayEdge?: LeaveHalfDayEdge | null;
   fromTime?: string;
@@ -9157,8 +9230,8 @@ async function editLeaveRequestInTransaction(
       days = lt.counting === 'working_days'
         ? workingDayWeight!
         : halfDayEdge ? edgeAwareSpanDays(edgeSpan, 'calendar_days', null, null) : dayCount(p.startDate, p.endDate);
-      if (halfDayEdge) {
-        await assertNoLeaveSlotConflictTx(tx,{employmentId:req.employmentId,date:leaveHalfDayEdgeDate(edgeSpan)!,slot:leaveHalfDayEdgeSlot(halfDayEdge),excludeRequestId:req.id});
+      for (const half of leaveHalfDayEdgeDays(edgeSpan)) {
+        await assertNoLeaveSlotConflictTx(tx,{employmentId:req.employmentId,date:half.date,slot:half.slot,excludeRequestId:req.id});
       }
     } else {
       if (lt.counting === 'working_days' && workingDayCount === 0) throw new LeaveNoDaysInRangeError();
@@ -9744,6 +9817,10 @@ export const leaveTypeRuleColumns = {
   entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
   entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold,
   entitlementRoundingBands: leaveType.entitlementRoundingBands,
+  // a32e894e Stage 2 (migration 10370): the carry forward switch. In this map so every carry reader (openLeaveYear,
+  // the earned cycle boundary, the expiry sweep, the breakdown and the Carry Forward report) reads it off the type row
+  // it already selects; `carryPolicyForOpening` is the one place it is acted on. Not a rule: see LeaveTypeRules.
+  carryByTableFromYear: leaveType.carryByTableFromYear,
   maxBalanceDays: leaveType.maxBalanceDays,
 } as const;
 
@@ -10347,11 +10424,15 @@ export async function openLeaveYear(
         // fa3f4ccb: the statutory floor is passed for the below-minimum SIGNAL only — it no longer clamps.
         const templates = await templatesAt(effectiveOn, [...(empIdsByDate.get(effectiveOn) ?? [])]);
         const templateBand = templates.bandFor(e.employmentId, t.id, years);
-        const { days: fullYearDays, belowStatutoryFloor, policy: pol } = composeEntitlement({
+        const { days: fullYearDays, belowStatutoryFloor, policy: composedPol } = composeEntitlement({
           floorDays: pack.leave.entitlement(t.code, years),
           templateBand,
           rules: t,
         });
+        // a32e894e Stage 2 — the carry into THIS leave year comes from the employee's table once HR has confirmed
+        // the leave type for it (`carry_by_table_from_year` <= this year); otherwise `pol` IS `composedPol`, the
+        // same object, and everything below is byte-identical. Only the carry fields can differ.
+        const pol = carryPolicyForOpening(composedPol, templateBand, t, yearStart);
         // r193 FAULT 2 — an employment hired DURING this leave year gets the SAME first-year shape the
         // hire grant gives (ANNUAL pro-rated by whole months remaining, a2c ANNUAL its full part-year up
         // front, s.60F types in full). One function, shared — see `hireYearGrantDays`. Anyone hired before
@@ -12048,9 +12129,10 @@ export async function accrueEarnedLeave(
         // 9816a5ad step 2: the template band decides the DAYS, the leave type decides every RULE — so the
         // earning METHOD is untouched by the entitlement layer and the `isEarnedMethod` gate below decides
         // on exactly what it decided on before.
+        const earnedBand = templates.bandFor(e.employmentId, typeId, years);
         const composed = composeEntitlement({
           floorDays: pack.leave.entitlement(type.code, years),
-          templateBand: templates.bandFor(e.employmentId, typeId, years),
+          templateBand: earnedBand,
           rules: type,
         });
         const pol = composed.policy;
@@ -12091,7 +12173,9 @@ export async function accrueEarnedLeave(
         // copies of `min(balance, cap)` are exactly how they would come to.
         const carryKey = `${cycleStart}|${e.employmentId}|${typeId}`;
         const priorBalance = priorBalanceBy.get(carryKey) ?? 0;
-        const baseCarry = resolveCarryAllowance(pol, priorBalance);
+        // a32e894e Stage 2 — the carry into the cycle opening on `cycleStart`, from the employee's table once the type
+        // is confirmed for that year (otherwise `pol` unchanged, byte-identical).
+        const baseCarry = resolveCarryAllowance(carryPolicyForOpening(pol, earnedBand, type, cycleStart), priorBalance);
         // Feedback 9d8cf621 — Maximum Balance Days also bounds the earned carry: nothing more than the cap
         // can be retained into the new cycle. null ⇒ pass-through.
         const retainedCarry =
@@ -13543,8 +13627,10 @@ export async function expireCarriedLeave(ctx: SessionContext, p: { today: string
     // loop, so this only widens the window the loop is allowed to look at, never what it forfeits. A
     // template adds no second carry definition (see db/schema.ts's entitlement_template note), so the type
     // is the only thing to ask.
+    // a32e894e Stage 2 — a confirmed type may carry an expiry on its TABLES while its own carry has none, so the
+    // switch widens the window too. Whether anything is due is still decided per swept year below.
     const typeCarriesExpiry = (t: (typeof annualTypes)[number]): boolean =>
-      applyLeaveTypeRules({ days: 0, carryMax: 0 }, t)?.carryExpiry != null;
+      applyLeaveTypeRules({ days: 0, carryMax: 0 }, t)?.carryExpiry != null || t.carryByTableFromYear != null;
     if (!annualTypes.some(typeCarriesExpiry)) return { swept: 0, forfeited: 0 };
     const earliestYear = earliestTemplate;
 
@@ -13588,12 +13674,9 @@ export async function expireCarriedLeave(ctx: SessionContext, p: { today: string
           // year's eligibility (department / position / employment type as at then, not today's) —
           // `templatesAt` above is memoised per swept year for exactly that reason. It is laid under the
           // type's rules through the same one composition every engine uses.
-          const pol = applyLeaveTypeRules(
-            policyFromTemplateBand(
-              (await templatesAt(yearStart)).bandFor(e.employmentId, t.id, serviceYearsAt(e.hiredOn, yearStart)),
-            ),
-            t,
-          );
+          // a32e894e Stage 2 — the carry that year's opening posted: the table's once HR confirmed the type for it.
+          const sweptBand = (await templatesAt(yearStart)).bandFor(e.employmentId, t.id, serviceYearsAt(e.hiredOn, yearStart));
+          const pol = carryPolicyForOpening(applyLeaveTypeRules(policyFromTemplateBand(sweptBand), t), sweptBand, t, yearStart);
           // Carry-forward enhancement: a policy whose carry rule is explicitly disabled never carries
           // anything (openLeaveYear forfeits the whole prior balance at open), so there is nothing for
           // the later expiry sweep to forfeit — skip even if a stale expiry offset is still populated.
@@ -13732,13 +13815,13 @@ export function actionableLeaveRequests(ctx:SessionContext,{employmentIds,reques
       tx.select({id:leaveRequestDate.id,requestId:leaveRequestDate.leaveRequestId,date:leaveRequestDate.leaveDate,
         days:leaveRequestDate.days,status:leaveRequestDate.status}).from(leaveRequestDate).where(inArray(leaveRequestDate.leaveRequestId,ids)),
     ]);
-    const result=[];
+    const standing=await adminStandingsTx(tx,ctx,requests.map(r=>r.request.employmentId)),result=[];
     for(const {request:req,leaveTypeName} of requests){
       const current=steps.find(s=>s.leaveRequestId===req.id&&s.status==='pending');
       if(steps.some(s=>s.leaveRequestId===req.id)&&!current)continue;
       try {
-        if(current)await assertCanDecideLeaveStep(tx,ctx,req.employmentId,current.approverKind,'leave request',current.approverEmploymentId,current.approverAlternates);
-        else await assertCanDecide(tx,ctx,req.employmentId,'leave request',scopeOf('leave.application'));
+        if(current)await assertCanDecideLeaveStep(tx,ctx,req.employmentId,current.approverKind,'leave request',current.approverEmploymentId,current.approverAlternates,'leave.application',standing(req.employmentId));
+        else await assertCanDecide(tx,ctx,req.employmentId,'leave request',scopeOf('leave.application'),standing(req.employmentId));
       }catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
       const requestedDates=dates.filter(d=>d.requestId===req.id);
       result.push({requestId:req.id,employmentId:req.employmentId,leaveTypeId:req.leaveTypeId,leaveType:leaveTypeName,startDate:req.startDate,
@@ -13776,19 +13859,19 @@ async function leaveProjectionTx(tx:Tx,p:{employmentIds:string[];from:string;to:
     const session=req.durationType==='half_day_am' ? 'AM' as const : req.durationType==='half_day_pm' ? 'PM' as const : req.durationType==='hourly' ? 'hourly' as const : 'full_day' as const;
     // b19e17cd — a half day on the first or last date: that date weighs 0.5 (edgeAwareDayWeight) and carries its
     // own session (first → PM, the afternoon off; last → AM, the morning off). Every other date is the request's.
-    const edgeDate=session==='full_day'&&isLeaveHalfDayEdge(req.halfDayEdge)?leaveHalfDayEdgeDate(req):null;
-    const edgeSession=req.halfDayEdge==='first'?'PM' as const:'AM' as const;
-    const atEdge=(date:string)=>date===edgeDate?{session:edgeSession}:{};
+    const halves=session==='full_day'?leaveHalfDayEdgeDays(req):[];
+    const halfOn=(date:string)=>halves.find(half=>half.date===date);
+    const atEdge=(date:string):{session?:'AM'|'PM'}=>{const half=halfOn(date);return half?{session:half.edge==='first'?'PM':'AM'}:{};};
     type ProjectedDate={date:string;days:number;status:'approved'|'pending';session?:'AM'|'PM';measurementUnknown?:true};
     const legacyDates=():ProjectedDate[]=>{
       if(p.purpose!=='allowance')return eachDate(req.startDate,req.endDate).filter(date=>isDeductibleDay(date,sched,hols,inclusion)).map(date=>({date,days:session==='full_day'?edgeAwareDayWeight(date,req,undefined,sched,hols,inclusion):Number(req.days),status:req.status as 'approved'|'pending',...atEdge(date)}));
       // A financial reader cannot redistribute an old approval using today's company/calendar.
       // One known date or a full one-day-per-calendar-date amount has a recoverable allocation.
       // Otherwise keep each affected date explicitly Unknown rather than inventing charge dates.
-      // b19e17cd — a request with an edge half is "full" when it charged one day per calendar date less the half.
+      // b19e17cd — a request with edge halves is "full" when it charged one day per calendar date less each half.
       const span=(Date.parse(req.endDate+'T00:00:00Z')-Date.parse(req.startDate+'T00:00:00Z'))/86400000+1;
-      const amount=Number(req.days),single=span===1&&amount>0&&amount<=1,full=session==='full_day'&&amount===span-(edgeDate?0.5:0);
-      return eachDate(req.startDate<p.from?p.from:req.startDate,req.endDate>p.to?p.to:req.endDate).map(date=>({date,days:single?amount:full?(date===edgeDate?0.5:1):0,status:req.status as 'approved'|'pending',...atEdge(date),...(!single&&!full?{measurementUnknown:true as const}:{})}));
+      const amount=Number(req.days),single=span===1&&amount>0&&amount<=1,full=session==='full_day'&&amount===span-0.5*halves.length;
+      return eachDate(req.startDate<p.from?p.from:req.startDate,req.endDate>p.to?p.to:req.endDate).map(date=>({date,days:single?amount:full?(halfOn(date)?0.5:1):0,status:req.status as 'approved'|'pending',...atEdge(date),...(!single&&!full?{measurementUnknown:true as const}:{})}));
     };
     const projected:ProjectedDate[]=stored.length ? stored.filter(d=>d.status==='approved'||d.status==='pending')
       .map(d=>({date:d.leaveDate,days:Number(d.days),status:d.status as 'approved'|'pending',...atEdge(d.leaveDate)})) : legacyDates();
@@ -13849,9 +13932,9 @@ export async function allowanceLeaveTypesTx(tx:Tx,companyId:string,includeArchiv
 
 /** Shared canonical assignment gate for the inbox and the bounded Assistant chooser. Names or
  * private request bodies do not establish assignment; the CURRENT native step owner does. */
-async function assertPendingLeaveMetadataAssignmentTx(tx:Tx,ctx:SessionContext,employmentId:string,current:{kind:string;approverEmploymentId:string|null;alternates:unknown}|undefined){
- if(current)await assertCanDecideLeaveStep(tx,ctx,employmentId,current.kind,'leave request',current.approverEmploymentId,current.alternates);
- else await assertCanDecide(tx,ctx,employmentId,'leave request',scopeOf('leave.application'));
+async function assertPendingLeaveMetadataAssignmentTx(tx:Tx,ctx:SessionContext,employmentId:string,current:{kind:string;approverEmploymentId:string|null;alternates:unknown}|undefined,standing:AdminStanding){
+ if(current)await assertCanDecideLeaveStep(tx,ctx,employmentId,current.kind,'leave request',current.approverEmploymentId,current.alternates,'leave.application',standing);
+ else await assertCanDecide(tx,ctx,employmentId,'leave request',scopeOf('leave.application'),standing);
 }
 /** Bounded metadata-only chooser. At most1000 visible request nominations are examined and at most100
  * assigned choices returned. An unknown scan remainder REFUSES; only an additional permitted task
@@ -13864,11 +13947,12 @@ export async function pendingLeaveDecisionChoiceMetadataTx(tx:Tx,ctx:SessionCont
   .where(and(eq(leaveRequest.tenantId,ctx.tenantId),eq(leaveRequest.status,'pending'),sql`NOT app.is_self_person(approval_subject.person_id)`))
   .orderBy(desc(leaveRequest.createdAt),asc(leaveRequest.id)).limit(1001);
  const tasks:{leaveRequestId:string;currentStepId:string|null;stepIndex:number|null;applicantLabel:string|null;createdAt:Date}[]=[];if(nominations.length>1000)throw Error('Assigned choices unavailable');let truncated=false;
+ const standing=await adminStandingsTx(tx,ctx,nominations.map(row=>row.employmentId));
  for(const row of nominations.slice(0,1000)){
   const steps=await tx.select({id:leaveApprovalStep.id,status:leaveApprovalStep.status,stepIndex:leaveApprovalStep.stepIndex,kind:leaveApprovalStep.approverKind,approverEmploymentId:leaveApprovalStep.approverEmploymentId,alternates:leaveApprovalStep.approverAlternates})
    .from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId,row.id)).orderBy(asc(leaveApprovalStep.stepIndex),asc(leaveApprovalStep.id));
   const current=steps.find(step=>step.status==='pending');if(steps.length&&!current)continue;
-  try{await assertPendingLeaveMetadataAssignmentTx(tx,ctx,row.employmentId,current);}catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
+  try{await assertPendingLeaveMetadataAssignmentTx(tx,ctx,row.employmentId,current,standing(row.employmentId));}catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
   if(tasks.length>=100){truncated=true;break;}
   const [applicant]=await tx.execute<{name:string}>(sql`select employee as name from app.delegated_approval_subject(${row.employmentId}::uuid,'leave','leave.application')`);
   tasks.push({leaveRequestId:row.id,currentStepId:current?.id??null,stepIndex:current?.stepIndex??null,applicantLabel:applicant?.name??null,createdAt:row.createdAt});
@@ -13877,15 +13961,24 @@ export async function pendingLeaveDecisionChoiceMetadataTx(tx:Tx,ctx:SessionCont
 }
 
 /** pendingLeaveTaskMetadata's candidate source, shared with the one-statement Home task read. Resolve each native
- * subject once per bounded batch, rather than once for every pending request. These are candidates only. */
+ * subject once per bounded batch, rather than once for every pending request. These are candidates only, except the
+ * `outside` ones: requests that wait for the caller and whose employee they cannot see (10420). The database has decided
+ * whose turn those are, and row security may hide their steps from this statement, so nothing is decided about them again.
+ * A stand-in reads some requests without seeing the employee: one that waits for them in their own right is listed once,
+ * as `outside` (removed from the others as one array: an anti-join would change the planner's row estimate for this
+ * source, see 7280). They are addressed to the person, so a list's company filter does not apply to them. */
 function pendingLeaveCandidateSource(ctx:SessionContext){
   return sql`(
-   with headers as materialized(select q.id,q.employment_id,q.created_at from public.leave_request q where q.tenant_id=${ctx.tenantId}::uuid and q.status='pending'),
+   with outside_turn as materialized(select w.id,w.employment_id,w.created_at,w.person_id,w.employee,w.company_id from ${outsideLeaveWaitingSql('leave.application')} w),
+   headers as materialized(select q.id,q.employment_id,q.created_at from public.leave_request q where q.tenant_id=${ctx.tenantId}::uuid and q.status='pending'
+    and not(q.id=any((select coalesce(array_agg(own.id),'{}') from outside_turn own)::uuid[]))),
    distinct_subjects as(select distinct employment_id from headers),
    numbered_subjects as(select employment_id,(row_number()over(order by employment_id)-1)/1000 as bucket from distinct_subjects),
    subject_batches as(select array_agg(employment_id order by employment_id)as ids from numbered_subjects group by bucket),
    subject_rows as materialized(select r.* from subject_batches b cross join lateral app.delegated_approval_subjects(b.ids,'leave','leave.application')r)
-   select h.id,h.employment_id,h.created_at,r.person_id,r.employee,r.company_id from headers h join subject_rows r on r.employment_id=h.employment_id
+   select h.id,h.employment_id,h.created_at,r.person_id,r.employee,r.company_id,false as outside from headers h join subject_rows r on r.employment_id=h.employment_id
+   union all
+   select w.id,w.employment_id,w.created_at,w.person_id,w.employee,w.company_id,true from outside_turn w
   ) as pending_leave`;
 }
 
@@ -13897,8 +13990,9 @@ export function pendingLeaveTaskMetadata(ctx:SessionContext,companyIds?:string[]
   // decision checks below remain unchanged, including when the queue exceeds1000.
   const source=pendingLeaveCandidateSource(ctx);
   const id=sql<string>`pending_leave.id`,createdAt=sql<Date>`pending_leave.created_at`.mapWith(leaveRequest.createdAt);
-  const candidates=await tx.select({id,employmentId:sql<string>`pending_leave.employment_id`,personId:sql<string>`pending_leave.person_id`,employee:sql<string>`pending_leave.employee`,createdAt}).from(source)
-   .where(and(sql`NOT app.is_self_person(pending_leave.person_id)`,companyIds===undefined?undefined:sql`pending_leave.company_id=ANY(${uuidArrayParam(companyIds)})`))
+  const candidates=await tx.select({id,employmentId:sql<string>`pending_leave.employment_id`,personId:sql<string>`pending_leave.person_id`,employee:sql<string>`pending_leave.employee`,createdAt,
+    outside:sql<boolean>`pending_leave.outside`}).from(source)
+   .where(and(sql`NOT app.is_self_person(pending_leave.person_id)`,companyIds===undefined?undefined:sql`(pending_leave.outside or pending_leave.company_id=ANY(${uuidArrayParam(companyIds)}))`))
    .orderBy(desc(createdAt),asc(id));
   const result:AssignedApprovalMetadata[]=[];
   for(let offset=0;offset<candidates.length;offset+=1000){
@@ -13909,12 +14003,15 @@ export function pendingLeaveTaskMetadata(ctx:SessionContext,companyIds?:string[]
    const chains=new Map<string,typeof steps>();for(const step of steps){const chain=chains.get(step.requestId)??[];chain.push(step);chains.set(step.requestId,chain);}
    // Review H4: a request with no step chain is decided by assertCanDecide, whose subject lookup is made here once
    // for the batch; its role rules then run without a statement per request. Everything else is unchanged.
-   const subjects=await subjectPersonIdsTx(tx,batch.filter(row=>!(chains.get(row.id)??[]).length).map(row=>row.employmentId));
-   for(const row of batch){
+   const subjects=await subjectPersonIdsTx(tx,batch.filter(row=>!row.outside&&!(chains.get(row.id)??[]).length).map(row=>row.employmentId));
+   // The caller's standing for every employee of the batch, in one read as well.
+   const standing=await adminStandingsTx(tx,ctx,batch.filter(row=>!row.outside).map(row=>row.employmentId));
+   for(const {outside,...row} of batch){
+    if(outside){result.push(row);continue;}
     const chain=chains.get(row.id)??[],current=chain.find(step=>step.status==='pending');if(chain.length&&!current)continue;
-    if(!current){const byRole=decideByRoleForKnownSubject(ctx,subjects.get(row.employmentId));if(byRole==='refused')continue;if(byRole==='allowed'){result.push(row);continue;}}
+    if(!current){const byRole=decideByRoleForKnownSubject(ctx,subjects.get(row.employmentId),standing(row.employmentId));if(byRole==='refused')continue;if(byRole==='allowed'){result.push(row);continue;}}
     try{
-     await assertPendingLeaveMetadataAssignmentTx(tx,ctx,row.employmentId,current);
+     await assertPendingLeaveMetadataAssignmentTx(tx,ctx,row.employmentId,current,standing(row.employmentId));
     }catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
     result.push(row);
    }
@@ -13924,13 +14021,17 @@ export function pendingLeaveTaskMetadata(ctx:SessionContext,companyIds?:string[]
 }
 
 
-/** The subject facts every approver of a step starts from, read once per candidate in its lateral row:
- * assertCanDecide's self ban (`self`) and assertCanDecide's whole answer for the subject in this task's scope (`can_decide`). */
-export function leaveSubjectFactsSql(ctx:SessionContext,subject:SQL,taskType:SQL,own?:SQL):SQL{
-  return sql`(select subject_self.self,${canDecideSql(ctx,subject,{module:'leave',taskType},sql`subject_self.self`,own)} as can_decide
-    from (select ${decideSelfSql(ctx,subject,own)} as self) subject_self)`;
+/** The subject facts every approver of a step starts from: assertCanDecide's self ban (`self`), whether the caller's HR
+ * role counts for the subject's company (`administers`, core/approvals.ts) and assertCanDecide's whole answer for the
+ * subject in this task's scope (`canDecide`). `lateral` reads them once per candidate, under `alias`. */
+export type LeaveSubjectFacts={self:SQL;administers:AdministersSql;canDecide:SQL};
+export function leaveSubjectFactsSql(ctx:SessionContext,alias:SQL,subject:SQL,company:SQL,taskType:SQL,caller?:TaskCallerSql):{lateral:SQL;facts:LeaveSubjectFacts}{
+  const administers=administersCompanySql(ctx,company,caller),constant=typeof administers==='boolean';
+  const inner:AdministersSql=constant?administers:sql`subject_self.administers`;
+  return {facts:{self:sql`${alias}.self`,administers:constant?administers:sql`${alias}.administers`,canDecide:sql`${alias}.can_decide`},
+    lateral:sql`(select subject_self.*,${canDecideSql(ctx,subject,inner,{module:'leave',taskType},sql`subject_self.self`,caller)} as can_decide
+    from (select ${decideSelfSql(ctx,subject,administers,caller)} as self${constant?sql``:sql`,${administers} as administers`}) subject_self) ${alias}`};
 }
-type LeaveSubjectFacts={self:SQL;canDecide:SQL};
 
 /** assertCanDecideAsApprover for ONE approver of a step, as SQL text, in assertCanDecideLeaveStep's terms: 'allow' where
  * the gate returns, 'refuse' where it throws one of isLeaveDecisionRefusal's refusals, 'error' where it throws anything
@@ -13938,27 +14039,26 @@ type LeaveSubjectFacts={self:SQL;canDecide:SQL};
  * among several rows (a manager's manager line, or the head of one of several current assignments) and those rows'
  * decisions disagree. Every candidate row is decided; when all agree the answer is exact whichever row the owner's
  * `limit 1` returns. Same branches, same order, the caller's own session. The subject's self ban and assertCanDecide
- * answer come from leaveSubjectFactsSql, and a role the session holds or lacks selects its branches when the text is
- * built (the TypeScript gate reads the same roles from ctx), so each table appears once per section. */
-export function leaveApproverDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,kind:SQL,approver:SQL,taskType:SQL,own?:SQL):SQL{
-  const roles=ctx.roles??[],isSuper=roles.includes('super_admin'),isAdmin=isSuper||roles.includes('hr_admin');
+ * answer come from leaveSubjectFactsSql, with whether an HR role given for named companies covers the subject; a group-wide
+ * role, or none, selects its branches when the text is built. So each table appears once per section. */
+export function leaveApproverDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,kind:SQL,approver:SQL,taskType:SQL,caller?:TaskCallerSql):SQL{
   // Both leave decision task types are the 'leave' module's (lib/delegation-scope.ts scopeOf).
-  const person=ctx.personId??null,scope={module:'leave',taskType},self=facts.self;
-  const personOf=(holder:SQL)=>isCallerOwnEmploymentSql(ctx,holder,own);
+  const person=ctx.personId??null,scope={module:'leave',taskType},self=facts.self,administers=facts.administers;
+  const personOf=(holder:SQL)=>isCallerOwnEmploymentSql(ctx,holder,caller);
   const grants=ctx.grants??[],payrollCompanies=grants.filter(g=>g.role==='payroll_partner'&&g.companyId!=null).map(g=>g.companyId as string);
   const payroll=grants.some(g=>g.role==='payroll_partner'&&g.companyId==null)?sql`true`:payrollCompanies.length
     ?sql`exists(select 1 from public.employment payroll_subject where payroll_subject.id=${subject} and payroll_subject.company_id::text=any(array[${sql.join(payrollCompanies.map(id=>sql`${id}::text`),sql`,`)}]::text[]))`:sql`false`;
   // assertIsHrAdmin: a non-admin is refused before the self ban.
-  const hr=isAdmin?sql`case when ${self} then 'refuse' else 'allow' end`:sql`'refuse'`;
+  const hr=administers===false?sql`'refuse'`:sql`case when ${administers===true?sql``:sql`not ${administers} or `}${self} then 'refuse' else 'allow' end`;
   // The line the owner's `limit 1` returns, decided for every line it could return: no line refuses; the manager
-  // themself refuses; otherwise assertCanDecide about that manager.
+  // themself refuses; otherwise assertCanDecide about that manager, for whom an HR role is no authority over the subject.
   const managerManager=sql`(select case when count(*)=0 then 'refuse'
      when bool_and(manager_line.outcome='allow') then 'allow' when bool_and(manager_line.outcome='refuse') then 'refuse' else 'ambiguous' end
     from (select case when line.manager_employment_id is null then 'refuse'
       when ${personOf(sql`line.manager_employment_id`)} then 'refuse'
-      when ${canDecideSql(ctx,sql`line.manager_employment_id`,scope,undefined,own)} then 'allow' else 'refuse' end as outcome
+      when ${canDecideSql(ctx,sql`line.manager_employment_id`,false,scope,undefined,caller)} then 'allow' else 'refuse' end as outcome
      from public.reporting_line line
-     where line.subordinate_employment_id=${subject} and line.line_type='administrative' and line.valid_from<=current_date
+     where line.subordinate_employment_id=${subject} and line.line_type='administrative' and line.superseded_at is null and line.valid_from<=current_date
       and (line.valid_to is null or line.valid_to>current_date)) manager_line)`;
   // The head the owner's `limit 1` returns: the caller holding it allows; otherwise the head handover delegation, which
   // re-resolves the head inside its definer function and so does not depend on the row; otherwise a refusal.
@@ -13973,14 +14073,15 @@ export function leaveApproverDecisionSql(ctx:SessionContext,facts:LeaveSubjectFa
       where head_assignment.employment_id=${subject} and head_assignment.valid_to is null and head_assignment.superseded_at is null) subject_head)`;
   };
   // An admin clears every kind but a named step after its self ban (and after the named person); a non-admin reads on.
-  const afterSelf=(rest:SQL)=>isAdmin?sql`case when ${self} then 'refuse' else 'allow' end`:sql`case when ${self} then 'refuse' else ${rest} end`;
+  const afterSelf=(rest:SQL)=>administers===true?sql`case when ${self} then 'refuse' else 'allow' end`
+    :sql`case when ${self} then 'refuse' ${administers===false?sql``:sql`when ${administers} then 'allow' `}else ${rest} end`;
   return sql`case
     when ${kind}='direct_manager' then case when ${facts.canDecide} then 'allow' else 'refuse' end
     when ${kind}='manager_manager' then ${afterSelf(managerManager)}
     when ${kind} in ('hr_admin','hr_manager','custom_role') then ${hr}
     when ${kind}='payroll' then ${afterSelf(sql`case when ${payroll} then 'allow' else 'refuse' end`)}
     when ${kind}='specific_employee' then case when ${self} then 'refuse' when ${approver} is null then 'error'
-     when ${personOf(approver)} then 'allow' when ${isAdmin?sql`true`:sql`false`} then 'allow' else 'refuse' end
+     when ${personOf(approver)} then 'allow' when ${administers===true?sql`true`:administers===false?sql`false`:administers} then 'allow' else 'refuse' end
     when ${kind}='department_head' then ${afterSelf(head('department_head'))}
     when ${kind}='business_unit_head' then ${afterSelf(head('business_unit_head'))}
     else 'error' end`;
@@ -14016,7 +14117,7 @@ function leaveStepAlternatesSql(alternates:SQL):SQL{
  * when every way it can resolve gives one answer, which is when the first later approver that does not refuse allows;
  * otherwise the step is 'defer'. A 'defer' or 'error' step is never answered here: the owner reads and decides (or
  * throws) itself. */
-export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,step:{kind:SQL;approver:SQL;alternates:SQL},taskType:SQL,own?:SQL):SQL{
+export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,step:{kind:SQL;approver:SQL;alternates:SQL},taskType:SQL,caller?:TaskCallerSql):SQL{
   return sql`(select case
      when folded.ambiguous_ord is not null and (folded.definite_ord is null or folded.ambiguous_ord<folded.definite_ord)
       then case when folded.definite='allow' then 'allow' else 'defer' end
@@ -14026,7 +14127,7 @@ export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,
       (array_agg(outcome.decision order by outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')))[1] as definite,
       min(outcome.ord) filter(where outcome.decision='ambiguous') as ambiguous_ord
      from (select approver.ord,case when approver.unsupported then 'unsupported'
-       else ${leaveApproverDecisionSql(ctx,facts,subject,sql`approver.kind`,sql`approver.employment_id`,taskType,own)} end as decision
+       else ${leaveApproverDecisionSql(ctx,facts,subject,sql`approver.kind`,sql`approver.employment_id`,taskType,caller)} end as decision
       from (select 0::bigint as ord,${step.kind}::text as kind,${step.approver}::uuid as employment_id,false as unsupported
        union all ${leaveStepAlternatesSql(step.alternates)}) approver) outcome) folded)`;
 }
@@ -14041,41 +14142,42 @@ export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,
  * throws its own error). */
 /** pendingLeaveDecisionTasksBundleSql's decided candidates: `from` text yielding decision_candidate (section, id,
  * employment_id, person_id, employee, created_at, task_type, step kind) and decided.decision. */
-export function pendingLeaveDecisionCandidatesSql(tx:Tx,ctx:SessionContext,companyIds?:string[],own?:SQL):SQL{
+export function pendingLeaveDecisionCandidatesSql(tx:Tx,ctx:SessionContext,companyIds?:string[],caller?:TaskCallerSql):SQL{
   const candidate=sql`decision_candidate`,subject=sql`${candidate}.employment_id`;
-  const facts={self:sql`decision_subject.self`,canDecide:sql`decision_subject.can_decide`};
+  const {facts,lateral}=leaveSubjectFactsSql(ctx,sql`decision_subject`,subject,sql`${candidate}.company_id`,sql`${candidate}.task_type`,caller);
   const decision=sql`case
+    when ${candidate}.outside then 'allow'
     when ${candidate}.step_id is null and ${candidate}.present then 'skip'
     when ${candidate}.step_id is null then case when ${facts.canDecide} then 'allow' else 'refuse' end
     else ${leaveStepDecisionSql(ctx,facts,subject,{kind:sql`${candidate}.approver_kind`,approver:sql`${candidate}.approver_employment_id`,
-      alternates:sql`${candidate}.approver_alternates`},sql`${candidate}.task_type`,own)} end`;
-  return sql`from (select 'leave'::text as section,pending_leave.id,pending_leave.employment_id,pending_leave.person_id,pending_leave.employee,pending_leave.created_at,
+      alternates:sql`${candidate}.approver_alternates`},sql`${candidate}.task_type`,caller)} end`;
+  return sql`from (select 'leave'::text as section,pending_leave.id,pending_leave.employment_id,pending_leave.company_id,pending_leave.person_id,pending_leave.employee,pending_leave.created_at,pending_leave.outside,
       'leave.application'::text as task_type,leave_chain.present,leave_current.id as step_id,leave_current.approver_kind,leave_current.approver_employment_id,leave_current.approver_alternates
      from ${pendingLeaveCandidateSource(ctx)}
      cross join lateral (select exists(select 1 from public.leave_approval_step chain where chain.leave_request_id=pending_leave.id) as present) leave_chain
      left join lateral (select step.id,step.approver_kind,step.approver_employment_id,step.approver_alternates from public.leave_approval_step step
        where step.leave_request_id=pending_leave.id and step.status='pending' order by step.step_index,step.id limit 1) leave_current on true
      where not app.is_self_person(pending_leave.person_id)
-      ${companyIds===undefined?sql``:sql`and pending_leave.company_id=ANY(${uuidArrayParam(companyIds)})`}
+      ${companyIds===undefined?sql``:sql`and (pending_leave.outside or pending_leave.company_id=ANY(${uuidArrayParam(companyIds)}))`}
     union all
-    select 'cancellations'::text,cancel_header.id,cancel_header.employment_id,cancel_header.person_id,cancel_header.employee,cancel_header.created_at,
+    select 'cancellations'::text,cancel_header.id,cancel_header.employment_id,cancel_header.company_id,cancel_header.person_id,cancel_header.employee,cancel_header.created_at,cancel_header.outside,
       'leave.cancellation'::text,cancel_chain.present,cancel_current.id,cancel_current.approver_kind,cancel_current.approver_employment_id,cancel_current.approver_alternates
-     from (${pendingLeaveCancellationHeadersQuery(tx,ctx,companyIds).getSQL()}) as cancel_header(id,employment_id,person_id,employee,created_at)
+     from (${pendingLeaveCancellationHeadersQuery(tx,ctx,companyIds).getSQL()}) as cancel_header(id,employment_id,person_id,employee,created_at,outside,company_id)
      cross join lateral (select exists(select 1 from public.leave_cancellation_step chain where chain.cancellation_request_id=cancel_header.id) as present) cancel_chain
      left join lateral (select step.id,step.approver_kind,step.approver_employment_id,step.approver_alternates from public.leave_cancellation_step step
        where step.cancellation_request_id=cancel_header.id and step.status='pending' order by step.step_index,step.id limit 1) cancel_current on true
    ) ${candidate}
-   cross join lateral ${leaveSubjectFactsSql(ctx,subject,sql`${candidate}.task_type`,own)} decision_subject
+   cross join lateral ${lateral}
    cross join lateral (select ${decision} as decision) decided`;
 }
-export function pendingLeaveDecisionTasksBundleSql(tx:Tx,ctx:SessionContext,companyIds?:string[],own?:SQL):SQL{
+export function pendingLeaveDecisionTasksBundleSql(tx:Tx,ctx:SessionContext,companyIds?:string[],caller?:TaskCallerSql):SQL{
   const candidate=sql`decision_candidate`;
   const owner=(section:'leave'|'cancellations')=>sql`jsonb_build_object('defer',coalesce(bool_or(decided.decision in ('defer','error')) filter(where ${candidate}.section=${section}),false),
     'rows',coalesce(jsonb_agg(jsonb_build_object('id',${candidate}.id,'employmentId',${candidate}.employment_id,'personId',${candidate}.person_id,
      'employee',${candidate}.employee,'createdAt',${candidate}.created_at) order by ${candidate}.created_at desc,${candidate}.id)
      filter(where ${candidate}.section=${section} and decided.decision='allow'),'[]'::jsonb))`;
   return sql`(select jsonb_build_object('leave',${owner('leave')},'cancellations',${owner('cancellations')})
-   ${pendingLeaveDecisionCandidatesSql(tx,ctx,companyIds,own)})`;
+   ${pendingLeaveDecisionCandidatesSql(tx,ctx,companyIds,caller)})`;
 }
 type BundleApprovalRow={id:string;employmentId:string;personId:string;employee:string|null;createdAt:string};
 /** The leave (or cancellation) section's owner result, or null when the owner must run itself. */
@@ -14085,13 +14187,20 @@ export function pendingLeaveTasksFromBundle(value:unknown):AssignedApprovalMetad
   return section.rows.map(row=>({id:row.id,employmentId:row.employmentId,personId:row.personId,employee:row.employee,createdAt:new Date(row.createdAt)}));
 }
 
+/** The cancellation owner's candidates, with the `outside` ones of pendingLeaveCandidateSource's note. */
 function pendingLeaveCancellationHeadersQuery(tx:Tx,ctx:SessionContext,companyIds?:string[]){
-  return tx.select({id:leaveCancellationRequest.id,employmentId:leaveCancellationRequest.employmentId,personId:sql<string>`approval_subject.person_id`,
-   employee:sql<string>`approval_subject.employee`,createdAt:leaveCancellationRequest.createdAt}).from(leaveCancellationRequest)
-   .innerJoin(sql`LATERAL app.delegated_approval_subject(${leaveCancellationRequest.employmentId},'leave','leave.cancellation') AS approval_subject`,sql`true`)
-   .where(and(eq(leaveCancellationRequest.tenantId,ctx.tenantId),eq(leaveCancellationRequest.status,'pending'),sql`NOT app.is_self_person(approval_subject.person_id)`,
-    companyIds===undefined?undefined:sql`approval_subject.company_id = ANY(${uuidArrayParam(companyIds)})`))
-   .orderBy(desc(leaveCancellationRequest.createdAt),asc(leaveCancellationRequest.id));
+  const id=sql<string>`pending_cancellation.id`,createdAt=sql<Date>`pending_cancellation.created_at`.mapWith(leaveCancellationRequest.createdAt);
+  return tx.select({id,employmentId:sql<string>`pending_cancellation.employment_id`,personId:sql<string>`pending_cancellation.person_id`,
+   employee:sql<string>`pending_cancellation.employee`,createdAt,outside:sql<boolean>`pending_cancellation.outside`,companyId:sql<string>`pending_cancellation.company_id`}).from(sql`(
+    select q.id,q.employment_id,q.created_at,approval_subject.person_id,approval_subject.employee,approval_subject.company_id,false as outside
+     from public.leave_cancellation_request q
+     inner join lateral app.delegated_approval_subject(q.employment_id,'leave','leave.cancellation') as approval_subject on true
+     where q.tenant_id=${ctx.tenantId}::uuid and q.status='pending' and not app.is_self_person(approval_subject.person_id)
+    union all
+    select w.id,w.employment_id,w.created_at,w.person_id,w.employee,w.company_id,true from ${outsideLeaveWaitingSql('leave.cancellation')} w
+   ) as pending_cancellation`)
+   .where(companyIds===undefined?undefined:sql`(pending_cancellation.outside or pending_cancellation.company_id = ANY(${uuidArrayParam(companyIds)}))`)
+   .orderBy(desc(createdAt),asc(id));
 }
 
 export function pendingLeaveCancellationCandidatesExistSql(tx:Tx,ctx:SessionContext,companyIds?:string[]){
@@ -14102,8 +14211,8 @@ export async function pendingLeaveCancellationTaskMetadata(ctx:SessionContext,co
   await assertAssignedWorkPrincipalTx(tx,ctx);
   return pendingLeaveCancellationHeadersQuery(tx,ctx,companyIds);
  });
- const allowed=new Set(await actionableLeaveCancellationIds(ctx,candidates.map(row=>row.id)));
- return candidates.filter(row=>allowed.has(row.id));
+ const allowed=new Set(await actionableLeaveCancellationIds(ctx,candidates.filter(row=>!row.outside).map(row=>row.id)));
+ return candidates.filter(row=>row.outside||allowed.has(row.id)).map(({outside:_outside,companyId:_companyId,...row})=>row);
 }
 
 
@@ -14119,12 +14228,13 @@ export function actionableLeaveCancellationIds(ctx:SessionContext,requestIds:rea
    if(!requests.length)continue;
    const steps=await tx.select({id:leaveCancellationStep.id,cancellationRequestId:leaveCancellationStep.cancellationRequestId,stepIndex:leaveCancellationStep.stepIndex,status:leaveCancellationStep.status,approverKind:leaveCancellationStep.approverKind,approverEmploymentId:leaveCancellationStep.approverEmploymentId,approverAlternates:leaveCancellationStep.approverAlternates}).from(leaveCancellationStep).where(inArray(leaveCancellationStep.cancellationRequestId,requests.map(row=>row.id)))
     .orderBy(asc(leaveCancellationStep.stepIndex),asc(leaveCancellationStep.id));
+   const standing=await adminStandingsTx(tx,ctx,requests.map(row=>row.employmentId));
    for(const row of requests){
     const chain=steps.filter(step=>step.cancellationRequestId===row.id),current=chain.find(step=>step.status==='pending');
     if(chain.length&&!current)continue;
     try{
-     if(current)await assertCanDecideLeaveStep(tx,ctx,row.employmentId,current.approverKind,'leave cancellation',current.approverEmploymentId,current.approverAlternates,'leave.cancellation');
-     else await assertCanDecide(tx,ctx,row.employmentId,'leave cancellation',scopeOf('leave.cancellation'));
+     if(current)await assertCanDecideLeaveStep(tx,ctx,row.employmentId,current.approverKind,'leave cancellation',current.approverEmploymentId,current.approverAlternates,'leave.cancellation',standing(row.employmentId));
+     else await assertCanDecide(tx,ctx,row.employmentId,'leave cancellation',scopeOf('leave.cancellation'),standing(row.employmentId));
      result.push(row.id);
     }catch(error){
      const normalized=error instanceof Error&&error.constructor===Error?new Error(error.message.replaceAll('leave cancellation','leave request')):error;

@@ -99,9 +99,10 @@ export function RequestLeaveDialog({
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        {/* b19e17cd (revision 3): held by its top edge, not its middle, so a change of height never moves the dates. */}
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-popover p-5 text-popover-foreground shadow-lg"
+          className="fixed left-1/2 top-[7.5vh] z-50 max-h-[85vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 overflow-y-auto [scrollbar-gutter:stable] rounded-lg border border-border bg-popover p-5 text-popover-foreground shadow-lg"
         >
           <Dialog.Title className="text-base font-semibold">{t('requestLeave')}</Dialog.Title>
           <form

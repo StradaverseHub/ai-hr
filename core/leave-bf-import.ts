@@ -172,10 +172,13 @@ import {
   type LeaveBfRunRow,
 } from '../lib/leave-bf-import-schema';
 import { carryAllowanceFrom, carryEnabled } from './leave-compute';
-import { earnedCycleStart, resolveLeaveYearCycle } from './leave';
+import { earnedCycleStart, resolveLeaveYearCycle, serviceYearsAt } from './leave';
+import { buildTemplateEntitlementResolver } from './entitlement-template';
+import { carryByTableApplies, tableCarryOfBand, tableCarryPolicy } from './leave-table-carry';
 import { listLeaveTypes } from './read';
 import { employeeCodePeriodColumns, EmployeeCodeIndex, periodFactsOf } from './employee-code-subject';
 import { lockLeaveDependenciesTx, lockLeaveDependencyReadConfigurationTx } from './leave-dependency-lock';
+import { hiddenFromReversalTx } from './leave-reversal-scope';
 import { creatorOf, resolveImportActors } from './import-actor-label';
 
 export {
@@ -372,6 +375,69 @@ async function analyze(
     };
   };
 
+  /** The opening of the leave year a line names, for the ledger that moves (the one definition, used twice). */
+  const cycleStartOf = (e: { hiredOn: string; leaveCycle: string | null }, balanceTypeId: string, year: number): string => {
+    // The cycle of the ledger that MOVES: a per-type Leave Year Type override (e1a51aea) wins over the
+    // company cycle, and it is the balance type's ledger the figure is dated against.
+    const cycle = resolveLeaveYearCycle(typeById.get(balanceTypeId)?.yearCycleOverride ?? null, e.leaveCycle);
+    return earnedCycleStart(e.hiredOn, `${year}-12-31`, cycle);
+  };
+
+  /**
+   * a32e894e Stage 2 (PR 613 follow-up) — ONCE HR HAS CONFIRMED A LEAVE TYPE FOR TABLE CARRY FORWARD, the limit a
+   * figure is checked against is the EMPLOYEE'S TABLE's, for the leave year the figure opens — the same switch
+   * `openLeaveYear` asks (`carryPolicyForOpening`). Resolved set-based before the lines are checked: one resolver per
+   * distinct leave-year opening among the lines of confirmed types (one per year on a calendar cycle, at most
+   * twelve on an anniversary cycle), never one per line. Lines of un-confirmed types never reach it, so their check
+   * is the type rule below, unchanged.
+   */
+  const tableCarryByLine = new Map<string, { carryMax: number; carryPercent: number | null; enabled: boolean }>();
+  {
+    const wanted = new Map<string, { employmentIds: Set<string>; typeIds: Set<string> }>();
+    const lines: Array<{ key: string; employmentId: string; typeId: string; cycleStart: string; hiredOn: string }> = [];
+    for (const rec of records) {
+      const lc = norm(rec.leave_code).toLowerCase();
+      const yr = Number(norm(rec.entitlement_year));
+      const typeId = lc ? typeByCode.get(lc) : undefined;
+      if (!typeId || !Number.isInteger(yr) || yr < 1900 || yr > 2999) continue;
+      const balanceTypeId = balanceTypeOf(typeId);
+      const bt = typeById.get(balanceTypeId);
+      if (bt?.carryByTableFromYear == null) continue;
+      const m = norm(rec.employee_id) ? employeeOf(norm(rec.employee_id), String(yr)) : undefined;
+      if (!m || m === 'ambiguous') continue;
+      const cs = cycleStartOf(m, balanceTypeId, yr);
+      if (!carryByTableApplies(bt, cs)) continue;
+      const w = wanted.get(cs) ?? { employmentIds: new Set<string>(), typeIds: new Set<string>() };
+      w.employmentIds.add(m.id);
+      w.typeIds.add(balanceTypeId);
+      wanted.set(cs, w);
+      lines.push({ key: `${m.id}|${balanceTypeId}|${cs}`, employmentId: m.id, typeId: balanceTypeId, cycleStart: cs, hiredOn: m.hiredOn });
+    }
+    if (lines.length > 0) {
+      const resolvers = new Map<string, Awaited<ReturnType<typeof buildTemplateEntitlementResolver>>>();
+      await read(async (tx) => {
+        for (const [cs, w] of wanted) {
+          resolvers.set(cs, await buildTemplateEntitlementResolver(tx, {
+            employmentIds: [...w.employmentIds],
+            leaveTypeIds: [...w.typeIds],
+            asOf: cs,
+          }));
+        }
+      });
+      for (const l of lines) {
+        const band = resolvers.get(l.cycleStart)?.bandFor(l.employmentId, l.typeId, serviceYearsAt(l.hiredOn, l.cycleStart)) ?? null;
+        const tc = tableCarryOfBand(band);
+        if (!tc) continue; // no table (or a table without a carry): the leave type's rule, as the engine does
+        const pol = tableCarryPolicy(tc, band);
+        tableCarryByLine.set(l.key, {
+          carryMax: pol.carryMax,
+          carryPercent: pol.carryPercent ?? null,
+          enabled: carryEnabled({ days: 0, ...pol }),
+        });
+      }
+    }
+  }
+
   const presentColumns = new Set(records.length ? Object.keys(records[0]) : []);
   const missingColumns = LEAVE_BF_REQUIRED_KEYS.filter((c) => !presentColumns.has(c));
 
@@ -406,7 +472,11 @@ async function analyze(
     if (leaveCode && !leaveTypeId) errors.push('Leave Code not found');
     const balanceTypeId = leaveTypeId ? balanceTypeOf(leaveTypeId) : '';
     const balanceCode = balanceTypeId ? (codeById.get(balanceTypeId) ?? '') : '';
-    const carry = balanceTypeId ? carryRuleOf(balanceTypeId) : null;
+    // a32e894e Stage 2 — the employee's table's rule once the type is confirmed for that leave year, else the type's.
+    const lineCycleStart = emp && balanceTypeId && /^\d{4}$/.test(yearRaw) ? cycleStartOf(emp, balanceTypeId, Number(yearRaw)) : '';
+    const carry = balanceTypeId
+      ? (tableCarryByLine.get(`${emp?.id ?? ''}|${balanceTypeId}|${lineCycleStart}`) ?? carryRuleOf(balanceTypeId))
+      : null;
     /**
      * ⚠️ THE CARRY QUESTION IS ASKED OF THE **BALANCE** TYPE, NOT THE FILED TYPE, and that is the engine's
      * own answer rather than a convenience. A borrower type (Emergency Leave pooled onto Annual Leave) has
@@ -480,10 +550,7 @@ async function analyze(
     let cycleStart = '';
     let effectiveOn = '';
     if (emp && balanceTypeId && Number.isInteger(year)) {
-      // The cycle of the ledger that MOVES: a per-type Leave Year Type override (e1a51aea) wins over the
-      // company cycle, and it is the balance type's ledger the figure is dated against.
-      const cycle = resolveLeaveYearCycle(typeById.get(balanceTypeId)?.yearCycleOverride ?? null, emp.leaveCycle);
-      cycleStart = earnedCycleStart(emp.hiredOn, `${year}-12-31`, cycle);
+      cycleStart = cycleStartOf(emp, balanceTypeId, year);
       effectiveOn = dayBefore(cycleStart);
     }
 
@@ -522,7 +589,8 @@ async function analyze(
     ctx,
     writable,
     codeById,
-    carryRuleOf,
+    (id: string, employmentId: string, cycleStart: string) =>
+      tableCarryByLine.get(`${employmentId}|${id}|${cycleStart}`) ?? carryRuleOf(id),
     options.mode,
     outerTx,
   );
@@ -590,7 +658,8 @@ async function bfImpactOf(
   ctx: SessionContext,
   writable: ResolvedRow[],
   codeById: Map<string, string>,
-  carryRuleOf: (id: string) => { carryMax: number; carryPercent: number | null; enabled: boolean },
+  /** a32e894e — the carry rule of one (employment, ledger, leave-year opening): the table's once confirmed. */
+  carryRuleOf: (id: string, employmentId: string, cycleStart: string) => { carryMax: number; carryPercent: number | null; enabled: boolean },
   mode: LeaveBfImportMode,
   outerTx?: Tx,
 ): Promise<{ impact: LeaveBfBalanceImpact[]; beforeByKey: Map<string, number> }> {
@@ -682,7 +751,7 @@ async function bfImpactOf(
     );
     const netDays = mode === 'replace' ? round2(b.fileDays - previouslyImported) : b.fileDays;
     const broughtForwardAfter = round2(broughtForwardBefore + netDays);
-    const carry = carryRuleOf(b.balanceTypeId);
+    const carry = carryRuleOf(b.balanceTypeId, b.employmentId, b.cycleStart);
     const carriedForwardAfter = round2(
       carry.enabled
         ? carryAllowanceFrom({ balance: broughtForwardAfter, carryMax: carry.carryMax, carryPercent: carry.carryPercent })
@@ -946,7 +1015,8 @@ export async function commitLeaveBfImport(
  * from consuming an unbounded request interval. The outer transaction must abort on any refusal. */
 async function lockedBfRunTx(tx: Tx, runId: string, strength: 'share' | 'update') {
   try {
-    const [run] = await tx.select({ id: leaveBfImportRun.id, reversedAt: leaveBfImportRun.reversedAt })
+    const [run] = await tx.select({ id: leaveBfImportRun.id, reversedAt: leaveBfImportRun.reversedAt,
+      ledgerRows: leaveBfImportRun.ledgerRows })
       .from(leaveBfImportRun).where(eq(leaveBfImportRun.id, runId)).limit(1).for(strength, { noWait: true });
     return run;
   } catch { throw new LeaveBfImportError_('That import is busy; review it again.'); }
@@ -1029,6 +1099,10 @@ function closeRun(
  * prefix. The batch reverser matches its rows on an exact reason because a batch has one; a B/F run's rows
  * each carry their own line's Remark, so there is no single string to match and a prefix exclusion is what
  * keeps a second rollback from compounding. The `reversedAt` check below is the belt; this is the braces.
+ *
+ * ⚠️ ALL OR NOTHING: a session that can read only some of the run's rows is refused before anything is written.
+ * The count compared is `ledger_rows`, which includes a Replace line's negation, as the select below does.
+ * core/leave-reversal-scope.ts says why.
  */
 export async function reverseLeaveBfImportRun(
   ctx: SessionContext,
@@ -1069,6 +1143,10 @@ export async function reverseLeaveBfImportRun(
     const protectedSubjects = new Set(subjectIds);
     if (original.some(row => !protectedSubjects.has(row.employmentId)))
       throw new LeaveBfImportError_('Leave source changed; review this import again.');
+    if (await hiddenFromReversalTx(tx, original.length, run.ledgerRows))
+      throw new LeaveBfImportError_(
+        'This import includes employees you do not have access to, so nothing was rolled back. Ask a group HR administrator to roll it back.',
+      );
 
     if (original.length) {
       await tx.insert(leaveLedger).values(

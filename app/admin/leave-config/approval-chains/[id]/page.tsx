@@ -75,7 +75,7 @@ export default async function LeaveApprovalTemplatePage({
               {template.isTenantDefault && <Badge variant="info">{p('list.default')}</Badge>}
             </span>
           ))}
-          {row(p('list.levels'), levelsSummary(template, shared.kindLabels, shared.preview.orLabel, (x) => employeeName.get(x) ?? null))}
+          {row(p('list.levels'), levelsSummary(template, shared.kindLabels, shared.words, (x) => employeeName.get(x) ?? null))}
           {row(p('list.cc'), ccNames.length ? ccNames.join(', ') : p('list.ccNone'))}
           {row(p('list.usedBy'), (
             <>

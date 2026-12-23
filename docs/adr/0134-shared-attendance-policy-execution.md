@@ -536,8 +536,9 @@ Owner-approved plan (board 24f1f0c9, two stages). Stage 1 builds the new owner w
   (`lib/overtime-pattern-calculation-rules.ts`): Before/After Shift, Split at Midnight, Offset by Lateness, Show
   Lateness Exception After Offset and Overtime Rounding, with the group policy's meanings. Absent on every earlier
   definition (same bytes and digest). Edited on Step 3 Calculation Rules (Preview is now Step 4) through the existing
-  draft owner, so the existing administrator, company-scope and revision checks apply. Order is unchanged: these rules
-  round the day's eligible minutes; range rounding then applies inside the chosen range.
+  draft owner, so the existing administrator, company-scope and revision checks apply. The order was
+  recorded here as: these rules round the day's eligible minutes, then range rounding applies inside the chosen range.
+  Replaced on 22 December 2026 (94b2edd0 below): a day's minutes are rounded only once.
 - **Eligibility (held).** The plain Schedule Group Eligibility criterion is not offered in Stage 1 and the pack refuses
   it. The calculation's `facts.scheduleGroupId` is the attendance day's resolved schedule rule (the employment's group,
   else the shift's rule, else the tenant Standard; `core/attendance.ts`), and is unknown when no schedule was recorded,
@@ -565,3 +566,115 @@ mode and step, and two groups sharing one pattern; a Schedule Group target picks
 pattern rules refuse instead of throwing),
 `test/overtime-calculation-rules-24f1f0c9-db.test.ts` (Step 3 save refused for non-admin, out-of-scope company, stale
 revision and malformed rules; Remove drops saved rules; a posted Schedule Group criterion is refused) and `test/overtime-pattern-workspace.dom.test.tsx` (Step 3 in six locales).
+
+## Amendment — 94b2edd0 Stage 2: version 2 is calculated (22 December 2026)
+
+Owner-approved plan (board 94b2edd0). This part makes a version-2 Schedule Group calculable; nothing in the application
+writes version 2 yet, so no company's figures change with it.
+
+- **Two versions, one reader.** Every stored reader validates through `validateStoredAttendanceGroupPolicy` and uses the
+  policy from `effectiveAttendanceGroupPolicy`. Version 1 is used exactly as stored and its evidence gains no key. Its
+  minutes, dated parts and money were pinned on the unmodified code first, across the rule combinations, and the same
+  pinned tests run after every change.
+- **The pattern of the day.** For version 2 with overtime on, `packs/attendance/policy-pattern-source.ts` resolves the
+  employee's Overtime Pattern for the attendance day in one statement, through Eligibility, Day Types Included and the
+  shared rank and priority rules. Its Calculation Rules go to the schedule-window, execution and manual-duration owners in
+  the shape version 1 has, so there is still one calculation. The evidence records the version, assignment and rules used.
+- **Across midnight.** A block uses the rules of the pattern resolved for the day it **starts** (HR question 1). With Split
+  at Midnight each later date is priced by the pattern resolved for that date.
+- **Refusal, never a default.** No company, calendar, pattern, readable day types or Calculation Rules means
+  `patternRulesUnavailable`: the clocks are recorded and the day's overtime is held. Old or default rules are never used.
+  An Eligibility on a field captured with the day's first clock-in is unknown on a day without that capture and refuses.
+- **Day-type aware conflicts.** Two patterns at one priority conflict only if some day type is included by both. The Eligibility
+  preview, both savers and the database's own check (0551, restated in 10440) agree on this. The older calculation (no
+  Overtime Setting) asks the same question, which can only turn an equal-priority refusal into the single pattern that
+  includes the day.
+- **Database (migration 10440).** The guards of 0581 and 0590 accepted version 1 only, so version 2 needs a migration. The
+  version-1 branch of each guard is the applied text. A version-2 revision carries no calculation rule and no pattern choice; after a
+  version-1 revision it needs the company's switch row (`overtime_rules_switch`) from the same or an earlier date; after it,
+  version 1 is refused. The report tables of the switch-over check are added in the same migration and are unused until the
+  Switch ships. All revisions stay future-dated and append-only, so past attendance and closed payroll are never recalculated.
+- **What the switch itself needs, in the database.** `app.guard_overtime_rules_switch()` refuses the row unless the finished check
+  holds every automatic Schedule Group of the company as it is now, every pattern such a group uses was active with Calculation
+  Rules, every difference is accepted, and so is every group whose pattern has other rules and that had no compared day
+  (`overtime_rules_comparison_group_acceptance`: who, when, why). A company with Manual groups only needs an empty check.
+- **Asked once per statement.** The guards of the check's rows and of the settings' switch-over ask for all the rows a statement
+  adds. Each read of these tables works out every company the signed-in person administers, so a question per row made 200
+  accepted differences take seconds. One wrong row refuses the whole statement.
+- **Which pay month a day's overtime belongs to.** `closedBatchesCoveringAttendanceDates` takes the attendance cut-off unless the
+  caller asks for the overtime one, which is what Payroll pays overtime by. It reads only the payslips of the employees asked about.
+- **Fix forward only.** Once any version-2 setting is stored, a release without this change cannot read it: its reader accepts
+  version 1 only and throws, so the attendance days and the settings of that group fail. After the first switch, or the first Schedule Group saved in version
+  2, a fault is repaired by a newer release, never by going back to older code. The import worker runs the same readers and the
+  switch-over check, so it is upgraded in the same release.
+- **Still held.** The plain Schedule Group Eligibility criterion remains refused, for the reason given in Stage 1.
+
+Evidence: `test/overtime-rules-switch-94b2edd0-pinned.test.ts` and `-pinned-db.test.ts` (version 1, before and after),
+`test/overtime-rules-switch-94b2edd0-v2.test.ts` and `-v2-db.test.ts` (each rule from the pattern, across midnight, every
+rounding mode and step, refusals, the database guards), `test/overtime-rules-switch-10440-timing.test.ts`,
+`test/overtime-rules-switch-10440-guard.test.ts` (one wrong row refuses the whole statement; the cost does not grow with the
+rows).
+
+### The switch-over and Schedule > Overtime
+
+- **Who.** A Schedule Group administrator of the company (owner, 22 December 2026). One function decides it,
+  `overtimeRulesAdministratorTx` in `core/overtime-rules-switch.ts`; the check, its report, accepting a difference or a group
+  and the switch all call it, and the database asks the same rule again on each row. Amounts also need the payroll administrator's
+  reading of the company, without which closed months would look empty rather than equal. An AI agent cannot accept or switch.
+- **The check.** A background job (`overtime_rules_comparison`, default lane, one employee's month per step) over the last
+  three pay months whose regular run was made here and is closed. An advance, a bonus or an imported run is not a month. A
+  month holds the days Payroll pays overtime for in it, by the overtime cut-off, which can differ from the attendance
+  cut-off. `packs/attendance/overtime-comparison.ts` works each paid day out again through the existing
+  overtime owners with a proposed input and compares minutes and money with what was recorded; it knows nothing of the
+  switch-over, so another settings change can reuse it with its own proposal. It writes its own report and nothing else. A
+  day that cannot be worked out is a difference with its reason, never "no overtime". Differences that cancel out within a
+  month still count.
+- **Days that were not compared** are counted with their reason per employee and in the summary, and are never part of the
+  compared days: before the Overtime Setting began, while the group was still on Manual, or not possible to work out. They
+  need a reason only when something was paid for them, which includes overtime of the older calculation in those months.
+- **Overtime priced by quantity.** A pattern can post minutes, hours or days to a Pay Item that Payroll prices when it runs.
+  Payroll's own pricing takes one run's whole quantity per Pay Item at the rule of that moment, so a figure worked out here
+  could be one that nobody was paid. The money of such a day is stored as unknown and both quantities are kept and shown;
+  it is never zero and never "the same total". A setting that holds its own rules refuses the money of a pattern of ranges
+  (ADR 0123, 948d1662), so what was recorded has minutes and no amount. With the pattern's rules the day has a quantity, and
+  the check shows it beside a paid quantity that is not known. Such a day always waits for a reason.
+- **Ranges are paid, rounded once** (owner, 22 December 2026: "Approve paying overtime under Auto, rounded only once"). Only for a
+  setting that takes its rules from Overtime Patterns. The order is approved limit, minimum, maximum, range, one rounding;
+  ADR 0123 (94b2edd0 addendum) has the rule and worked examples. The approval method, the lateness offset and the split at
+  midnight keep their places before it. With the split, each date's portion chooses its range from the pattern of that
+  date. If that range has No Rounding, the general Overtime Rounding of the pattern of the day the work STARTED applies, also
+  when the second date uses another pattern, because all Calculation Rules come from that day (HR question 1). Without the
+  split, the whole block belongs to the day the work started and chooses one range. The class row of the duration evidence
+  records the range and the minutes that chose it, and the duration-only source keeps the range table without Pay Items or
+  units, so Replacement Credit reads no money.
+- **The switch.** Refused unless a finished check of that company, for that future date, still matches the settings (a digest
+  over every group's latest revision, every pattern assignment and version state, and the closed months) and every
+  difference is zero or accepted with a reason. Nothing to compare is not proof: each group on Auto needs, on the start date,
+  an active pattern with Calculation Rules for every pattern it uses, and a group whose pattern has other rules and of which
+  no day was compared must be accepted with a reason, stored with who and when. The database refuses the switch row on the
+  same grounds. A company with Manual groups only switches with an empty check. It writes the switch row and one version-2 revision per group that still
+  holds version 1, all from the same date, in one transaction. It cannot be undone, and no scheduled setting is passed over.
+- **Schedule > Overtime.** The section writes version 2 only. It keeps the approval method, the Auto method, overtime
+  without clocking, backdate control and the minimum and maximum minutes per day type. A save starts tomorrow for every
+  company the person administers that uses the group. Revisions are append-only with strictly later dates, so a company with
+  a change already scheduled keeps it and the screen names it; the next change can be saved once that one has started. A
+  company uses a group through an employee's own group or shift, or through the roster alone from today on.
+- **Saving Auto** is refused while a company that uses the group has no active, assigned pattern with Calculation Rules on
+  the start date, because all its overtime would then be held; the refusal names the companies. For a group nobody uses yet,
+  the companies that have such a pattern are written, the others are named as not covered, and with none it is refused.
+- **Not switched yet.** Such a company's values are shown read-only, as saved, with a Switch over link. The writer refuses
+  the moved fields and never writes such a company. A group with no saved setting has nothing to compare and starts in
+  version 2.
+- **Limits.** One check reads at most 2,000 Eligibility entries of the company's patterns and says so in plain words above
+  that. A group with compared days is not asked separately about a day type that had none of them.
+- **Release and rollback: fix forward only.** Code from before version 2 cannot read a version-2 setting. Once one exists
+  (any save of Schedule > Overtime, or a switch), going back to such code would fail for the attendance of those companies.
+  A fault is therefore corrected with a new release, never by restoring the previous code. The import worker runs the check
+  and recalculates imported attendance, so it must be upgraded in the same release as the web application.
+
+Evidence: `test/overtime-rules-switch-94b2edd0-check.test.ts`, `-check-db.test.ts` (equal and differing rules on closed
+months, acceptance, stale checks, permissions and forged posts), `-proof-db.test.ts` (nothing compared, quantities, days not
+compared, which months count, the overtime cut-off, rows read), `-panel.dom.test.tsx`, `test/overtime-range-pay-94b2edd0.test.ts`,
+`test/overtime-range-pay-94b2edd0-db.test.ts` (ranges),
+`test/overtime-setting-save-94b2edd0-db.test.ts`, `test/schedule-overtime-setting.dom.test.tsx` and
+`test/overtime-rules-switch-read-budget-94b2edd0.test.ts` (71 companies, 200 employees, 12 groups).

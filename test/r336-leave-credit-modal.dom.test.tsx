@@ -59,6 +59,7 @@ import zh from '../messages/zh.json';
 
 import { ReplacementLeaveRequestDialog } from '../components/leave/replacement-leave-request-dialog';
 import type { LeaveCreditDayFacts } from '../components/leave/leave-credit-request-table';
+import { attendanceClaimWindow } from '../lib/extended-hours';
 
 const CATALOGUES = { en, ms, ta, th, vi, zh } as const;
 type Locale = keyof typeof CATALOGUES;
@@ -127,9 +128,11 @@ function mount(
         submitAction={() => {}}
         today="2026-09-24"
         claimReviewAction={async()=>({basis:'legacy'})}
-        dayFactsAction={vitestVi.fn(async (d: string) =>
-          opts.factsFor ? opts.factsFor(d) : opts.facts === undefined ? REST_DAY_VIEW : opts.facts,
-        )}
+        // 29246f3d Point 2 — the window comes with the facts, from the function the server uses.
+        dayFactsAction={vitestVi.fn(async (d: string) => {
+          const facts = opts.factsFor ? opts.factsFor(d) : opts.facts === undefined ? REST_DAY_VIEW : opts.facts;
+          return facts && { ...facts, claim: attendanceClaimWindow(facts) };
+        })}
         // r358 — opts.tiers === null used to mean "extended hours off"; it is the SWITCH now, and
         // the ladder is always present because every day type uses it.
         tiers={TIERS}
@@ -161,8 +164,8 @@ const dayTypeSource = (n = 0) => screen.getAllByTestId('leave-credit-day-type-so
 /** The replacement for `user.selectOptions(dayTypeSelect(locale), kind)`: the ROSTER fills it, so we WAIT. */
 const awaitDayType = (locale: Locale, kind: Kind, n = 0) =>
   waitFor(() => expect(dayTypeText(n)).toBe(dayKindLabel(locale, kind)));
-const startInput = (locale: Locale) => screen.getAllByLabelText(copy(locale).sectionB.extendedStart)[0] as HTMLInputElement;
-const endInput = (locale: Locale) => screen.getAllByLabelText(copy(locale).sectionB.extendedEnd)[0] as HTMLInputElement;
+/** 29246f3d Point 2 — was `startInput` / `endInput`. The two times are attendance's, as text, without the caption. */
+const timeText = (which: 'start' | 'end', n = 0) => screen.getAllByTestId(`leave-credit-claim-${which}`)[n].querySelector('span')?.textContent;
 const submitButton = () => screen.getByTestId('leave-credit-submit') as HTMLButtonElement;
 
 describe('r343 · the modal opens on ONE table, in every locale, with no unresolved key', () => {
@@ -310,17 +313,17 @@ describe('r343 · ⚠️ THE TWO SECTIONS ARE GONE FROM THE SURFACE THE EMPLOYEE
 });
 
 describe('r343 · the ordinary-day row derives its figures and never offers them as inputs', () => {
-  it('eligible minutes and credit follow the typed window, and both are read-only', async () => {
+  it('eligible minutes and credit follow the window attendance shows, and all four are read-only', async () => {
     const user = userEvent.setup();
-    mount('en', { facts: WORKING_DAY });
+    // 29246f3d Point 2 — 18:00 to 22:00 used to be typed over a 02:00 clock-out. It is the clock-out now.
+    mount('en', { facts: { ...WORKING_DAY, actualClockOut: '22:00:00' } });
     await openModal(user, 'en');
     await user.type(dateInput('en'), '2026-09-16');
     // r360 — was `await user.selectOptions(dayTypeSelect('en'), 'workday')`. WORKING_DAY's own `kind` makes
-    // this the ordinary-day row, and the wait is load-bearing: the two time cells are disabled until the day
-    // type is known and `user.type` into a disabled input does nothing at all.
+    // this the ordinary-day row.
     await awaitDayType('en', 'workday');
-    await user.type(startInput('en'), '18:00');
-    await user.type(endInput('en'), '22:00');
+    expect([timeText('start'), timeText('end')]).toEqual(['18:00', '22:00']);
+    expect(screen.getByTestId('leave-credit-request-dialog').querySelector('input[type="time"]')).toBeNull();
 
     // 18:00 → 22:00 is 240 minutes, inside the measured 480 ⇒ half a day.
     await waitFor(() => expect(screen.getByTestId('leave-credit-eligible-minutes')).toHaveTextContent('4h'));
@@ -356,7 +359,7 @@ describe('r343 · the ordinary-day row derives its figures and never offers them
     expect(facts.closest('td')).not.toBeNull();
     expect(facts).toHaveTextContent('08:52');
     expect(facts).toHaveTextContent('8h');
-    expect(facts).toHaveTextContent('02:00');
+    expect(facts).toHaveTextContent('22:00');
     expect(screen.queryAllByTestId('leave-credit-shift-end')).toHaveLength(0);
     expect(screen.queryAllByTestId('leave-credit-clock-out')).toHaveLength(0);
     // r358 — this read `expect(daysSelect('en').disabled).toBe(true)`, "the Days cell is dead on this
@@ -370,7 +373,7 @@ describe('r343 · the ordinary-day row derives its figures and never offers them
     // The roster answers per date, so the valid first row is genuinely a rest day and the offending second
     // row is genuinely an ordinary working day — a single answer for both would make the first row a mismatch
     // and block the submit for the wrong reason, which is what the non-vacuity note below is about.
-    mount('en', { factsFor: (d) => (d === '2026-09-16' ? { ...WORKING_DAY, measuredExtendedMinutes: 180 } : REST_DAY_VIEW) });
+    mount('en', { factsFor: (d) => (d === '2026-09-16' ? { ...WORKING_DAY, actualClockOut: '21:00:00', measuredExtendedMinutes: 180 } : REST_DAY_VIEW) });
     await openModal(user, 'en');
     const reason = screen.getByTestId('leave-credit-request-dialog').querySelector('textarea[name="reason"]') as HTMLTextAreaElement;
     expect(reason.required).toBe(true);
@@ -381,8 +384,6 @@ describe('r343 · the ordinary-day row derives its figures and never offers them
     await user.type(dateInput('en'), '2026-09-20');
     await awaitDayType('en', 'rest_day'); // r360 — was selectOptions(…, 'rest_day').
     // r358 — the valid first row needs its window now; it used to inherit 1.00 from the Days default.
-    await user.type(startInput('en'), '09:00');
-    await user.type(endInput('en'), '17:00');
     await waitFor(() => expect(screen.getByTestId('leave-credit-total')).toHaveTextContent('1'));
     expect(submitButton().disabled).toBe(false);
 
@@ -392,8 +393,7 @@ describe('r343 · the ordinary-day row derives its figures and never offers them
     // r360 — was `selectOptions(getAllByLabelText(sectionA.dayType)[1], 'workday')`. The SECOND row fills from
     // its own date, which is what keeps this two genuinely different day types in one table.
     await awaitDayType('en', 'workday', 1);
-    await user.type(screen.getAllByLabelText(en.replacementRequest.sectionB.extendedStart)[1], '18:00');
-    await user.type(screen.getAllByLabelText(en.replacementRequest.sectionB.extendedEnd)[1], '21:00'); // 180 min
+    expect([timeText('start', 1), timeText('end', 1)]).toEqual(['18:00', '21:00']); // 180 min
 
     await waitFor(() => expect(screen.getByTestId('leave-credit-below-threshold')).toBeTruthy());
     expect(screen.getByTestId('leave-credit-below-threshold')).toHaveTextContent('Under 240 minutes. Not eligible for credit.');
@@ -469,7 +469,7 @@ describe('r343 · ONE total, over rows of different day types in ONE table', () 
   it('adds a rest-day credit to an ordinary-day credit — both derived, one ladder', async () => {
     const user = userEvent.setup();
     // Two different roster answers, so the two rows are genuinely different day types in one table.
-    mount('en', { factsFor: (d) => (d === '2026-09-16' ? WORKING_DAY : REST_DAY_VIEW) });
+    mount('en', { factsFor: (d) => (d === '2026-09-16' ? { ...WORKING_DAY, actualClockOut: '22:00:00' } : REST_DAY_VIEW) });
     await openModal(user, 'en');
     const reason = screen.getByTestId('leave-credit-request-dialog').querySelector('textarea[name="reason"]') as HTMLTextAreaElement;
     expect(reason.required).toBe(true);
@@ -477,16 +477,13 @@ describe('r343 · ONE total, over rows of different day types in ONE table', () 
 
     await user.type(dateInput('en'), '2026-09-20');
     await awaitDayType('en', 'rest_day'); // r360 — was selectOptions(…, 'rest_day').
-    // r358 — eight hours on the rest day earns the full day the picker used to default to.
-    await user.type(startInput('en'), '09:00');
-    await user.type(endInput('en'), '17:00');
+    // r358 — nine hours on the rest day earn the full day the picker used to default to.
     await user.click(screen.getByTestId('leave-credit-add-row'));
 
     const dates = screen.getAllByLabelText(en.replacementRequest.workedDate);
     await user.type(dates[1], '2026-09-16');
     await awaitDayType('en', 'workday', 1); // r360 — was selectOptions(…[1], 'workday').
-    await user.type(screen.getAllByLabelText(en.replacementRequest.sectionB.extendedStart)[1], '18:00');
-    await user.type(screen.getAllByLabelText(en.replacementRequest.sectionB.extendedEnd)[1], '22:00');
+    expect([timeText('start', 1), timeText('end', 1)]).toEqual(['18:00', '22:00']);
 
     // 1 + 0.5, both derived from a window now. Not an independent arithmetic: the same two figures the
     // employee can read on the rows.

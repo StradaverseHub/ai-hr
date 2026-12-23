@@ -5,7 +5,7 @@ import { AttendanceWorkflowSubmissionError } from '@/lib/attendance-workflow-sub
 import { AttendanceLevelError } from '@/lib/attendance-workflow-v3';
 import { attendanceWorkflowErrorMessage } from '@/lib/attendance-workflow-error-message';
 import { publicErrorMessage } from '@/lib/public-error';
-import { halfDayEdgeFromForm } from '@/lib/leave-duration';
+import { halfDayDateText, halfDayEdgeFromForm } from '@/lib/leave-duration';
 import { LeavePayrollBusyError, LeavePayrollClosedError } from '@/packs/payroll/service';
 import { plannedOvertimeMinutes } from '@/lib/overtime-duration';
 import { revalidatePath } from 'next/cache';
@@ -94,6 +94,8 @@ import { addResignationAttachment, submitResignation, withdrawResignation } from
 import { LeaveBalanceFrozenError } from '@/core/leave-encashment';
 // 6aee1d91 — the read AFTER an insufficient-balance refusal, through the pack facade (ADR-0080 D9).
 import { entitlementCoverageFor } from '@/packs/leave/service';
+// 10420 — the neutral refusal an approver outside the reporting line reads.
+import { LeaveOutsideApproverReviewError } from '@/packs/leave/service';
 // f03e1456 — the leave reason refusals of the edit form.
 import { LeaveReasonNotListedError, LeaveReasonUnavailableError } from '@/packs/leave/service';
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
@@ -145,8 +147,8 @@ export async function myPreviewLeaveDeduction(p: {
   startDate: string;
   endDate: string;
   durationType: LeaveDurationType;
-  /** b19e17cd — a half day on the first or last date (validated by the preview itself). */
-  halfDayEdge?: 'first' | 'last';
+  /** b19e17cd — a half day on the first date, the last date or both (validated by the preview itself). */
+  halfDayEdge?: 'first' | 'last' | 'both';
 }) {
   const { s, employmentId } = await resolveMe();
   if (!p.leaveTypeId || !p.startDate || !p.endDate) return null;
@@ -350,6 +352,8 @@ export async function localizeLeaveError(
     return payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed');
   }
   const t = await getTranslations('leave.errors');
+  // 10420: an approver outside the reporting line is not told why; HR, who may see the reason, checks the request.
+  if (e instanceof LeaveOutsideApproverReviewError) return t('outsideApproverReview');
   const name = typeName ?? '';
   if (e instanceof LeaveDocumentRequiredError) {
     return e.afterDays != null
@@ -416,10 +420,14 @@ export async function localizeLeaveError(
   // that lands on a non-working day (fires for HR admins on the on-behalf path too). Localized so the reason
   // reads clearly instead of raw English via the fallback below.
   if (e instanceof LeaveNoDaysInRangeError) return t('noLeaveDaysInRange');
-  // b19e17cd (owner decision D2) — the half day was put on a holiday or rest day; the message names the date and
+  // b19e17cd (owner decision D2) — a half day was put on a holiday or rest day; the message names every such date and
   // tells the employee to start (or end) the leave on a working day instead.
-  if (e instanceof LeaveHalfDayEdgeNotWorkingDayError)
-    return t(e.edge === 'first' ? 'halfDayEdgeFirstNotWorkingDay' : 'halfDayEdgeLastNotWorkingDay', { date: e.date });
+  if (e instanceof LeaveHalfDayEdgeNotWorkingDayError) {
+    const locale = await getLocale();
+    return e.days
+      .map(({ date, edge }) => t(edge === 'first' ? 'halfDayEdgeFirstNotWorkingDay' : 'halfDayEdgeLastNotWorkingDay', { date: halfDayDateText(date, locale) }))
+      .join(' ');
+  }
   // Duplicate Leave Application Restriction (d5e51c34): the leave type's duplicate_application_policy blocked
   // this same-date double-booking. Localized so all 6 locales see the reporter's requested message.
   if (e instanceof DuplicateLeaveApplicationError) return t('duplicateApplication');

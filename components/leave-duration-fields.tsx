@@ -6,7 +6,18 @@ import { Field, inputCls } from './ui';
 // 4a1abc4a: the per-date preview quotes a fraction of a day ("Yes (0.5)"); the ledger row it becomes reads
 // "0.50", so the preview says it the same way.
 import { DAY_DASH, formatDays } from '@/lib/day-format';
-import { HalfDayEdgeField, effectiveHalfDayEdge, type HalfDayEdge, type HalfDayEdgeChoice } from './leave/half-day-edge-field';
+import {
+  HalfDayEndField,
+  NO_HALF_DAY_ENDS,
+  effectiveHalfDayEnds,
+  halfDayEdgeOf,
+  halfDayEndsAllowed,
+  halfDayEndsOf,
+  halfDayEndsOffered,
+  type HalfDayEdge,
+  type HalfDayEnds,
+} from './leave/half-day-edge-field';
+import { halfDayDateText } from '@/lib/leave-duration';
 
 /** Employee apply-popup day-by-day panel: one row per date in the requested span. `status` mirrors
  *  core/leave.ts LeaveApplyDayStatus (rest and off day are ONE bucket, matching dayWeight's Phase-A collapse)
@@ -34,8 +45,8 @@ export type LeavePreview = {
    *  leave pack's modules are server-side (the ADR-0080 ratchet). The shape crosses the boundary as plain
    *  serialisable data on the preview action's return value, which is the only thing that may cross it. */
   overrides?: LeaveOverrideNotice[];
-  /** b19e17cd D2 — the chosen half-day date is not a day this type counts; the submission will refuse it. */
-  halfDayEdgeNotWorkingDay?: { date: string; edge: HalfDayEdge };
+  /** b19e17cd D2 — every chosen half-day date that is not a day this type counts; the submission will refuse it. */
+  halfDayEdgeNotWorkingDay?: readonly { date: string; edge: 'first' | 'last' }[];
 };
 
 /** One configured exception the employee must be told about — and, unless it merely refuses, agree to. */
@@ -126,6 +137,9 @@ export type LeaveTypeOption = {
   eventQuota?: { daysPerEvent: number; maxEvents: number | null; maxTotalDays: number | null } | null;
 };
 
+/** The day-by-day rows on screen, with the dates and halves they were counted for. */
+type DayPanel = { rows: LeaveApplyDayRow[]; start: string; end: string; halves: HalfDayEnds };
+
 /**
  * ADR-0048 client wrapper for the leave apply forms. It owns the Leave Type <select>, the Leave Duration
  * Type <select> (all four options, disabling the ones the selected type does not allow), a conditional
@@ -200,7 +214,7 @@ export function LeaveDurationFields({
     startDate: string;
     endDate: string;
     durationType: Duration;
-    /** b19e17cd — sent only when a half day on the first or last date is chosen. */
+    /** b19e17cd — sent only when a half day on the start date, the end date or both is chosen. */
     halfDayEdge?: HalfDayEdge;
     /** 2e1666ba Part 3 — sent only for an Event / Lifetime Quota type. */
     eventDate?: string;
@@ -239,13 +253,19 @@ export function LeaveDurationFields({
   // the same window on submit (the `required` attributes + the service-boundary throw are the real gates).
   const [fromTime, setFromTime] = useState('');
   const [toTime, setToTime] = useState('');
-  // b19e17cd — the "Half day" choice of a multi-day full-day leave (None / first day / last day).
-  const [halfDayEdgeChoice, setHalfDayEdgeChoice] = useState<HalfDayEdgeChoice>('');
+  // b19e17cd — the half-day choices under the two dates of a multi-day full-day leave; both start as Full Day.
+  const [halfDayEnds, setHalfDayEnds] = useState<HalfDayEnds>(NO_HALF_DAY_ENDS);
   const [preview, setPreview] = useState<LeavePreview | null>(null);
-  const [isPreviewing, startPreviewTransition] = useTransition();
+  const [, startPreviewTransition] = useTransition();
   const [summary, setSummary] = useState<LeaveApplySummary | null>(null);
   // 2e1666ba Part 3 — the event an Event / Lifetime Quota application is for.
   const [eventDate, setEventDate] = useState('');
+  // b19e17cd (revision 3) — the form keeps still while the days are counted again. `preview` is the CURRENT answer only
+  // (null while counting), so every decision, the zero-day block and the consent ticks read nothing older; `dayPanel` is
+  // the last answer's day-by-day rows with the dates and halves they were counted for, for display only.
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [dayPanel, setDayPanel] = useState<DayPanel | null>(null);
+  const previewSubject = useRef('');
   useEffect(()=>{
     onZeroDaysChange?.(preview?.days===0);
   },[preview,onZeroDaysChange]);
@@ -296,9 +316,12 @@ export function LeaveDurationFields({
   // for such a type, so every other type's preview and summary calls are exactly as before.
   const eventQuotaType = selected?.eventQuota ?? null;
   const sentEventDate = eventQuotaType && eventDate ? eventDate : undefined;
-  // b19e17cd — the half day the form posts: only on a full-day span over more than one date, and only a side the
+  // b19e17cd — the half days the form posts: only on a full-day span over more than one date, and only an end the
   // selected type offers (First/Second Half ticked; never Maternity or the Emergency decomposition).
-  const sentHalfDayEdge = effectiveHalfDayEdge(selected, effectiveDuration, start, end, halfDayEdgeChoice) || undefined;
+  const allowedHalfDayEnds = halfDayEndsAllowed(selected, effectiveDuration);
+  const offeredHalfDayEnds = halfDayEndsOffered(selected, effectiveDuration, start, end);
+  const sentHalfDayEnds = effectiveHalfDayEnds(offeredHalfDayEnds, halfDayEnds);
+  const sentHalfDayEdge = halfDayEdgeOf(sentHalfDayEnds);
 
   // Hourly-leave time window (0129): mirror the server's hoursBetween for the live total. Normalize via
   // slice(0, 5) (the seconds hazard) and only show a positive elapsed span. null hides the badge.
@@ -322,30 +345,39 @@ export function LeaveDurationFields({
     // app/me/actions.ts myPreviewLeaveDeduction), so an empty employmentId is fine there.
     ++previewReq.current;
     setPreview(null);
+    // Another employee, leave type or duration is another question: its old day rows are never shown.
+    const subject = `${employmentId}|${typeId}|${effectiveDuration}`;
+    if (previewSubject.current !== subject) setDayPanel(null);
+    previewSubject.current = subject;
     const employmentReady = !employeeOptions || !!employmentId;
-    if (!previewAction || effectiveDuration === 'hourly' || !employmentReady || !typeId || !start) {
-      setPreview(null);
-      return;
-    }
     const endDate = effectiveDuration === 'full_day' ? end || start : start;
-    if (effectiveDuration === 'full_day' && endDate < start) {
-      setPreview(null);
+    if (!previewAction || effectiveDuration === 'hourly' || !employmentReady || !typeId || !start || endDate < start) {
+      setIsUpdating(false);
+      setDayPanel(null);
       return;
     }
+    setIsUpdating(true);
     const handle = setTimeout(() => {
       const req = ++previewReq.current;
       startPreviewTransition(async () => {
-        const r = await previewAction({
-          employmentId,
-          leaveTypeId: typeId,
-          startDate: start,
-          endDate,
-          durationType: effectiveDuration,
-          ...(sentHalfDayEdge ? { halfDayEdge: sentHalfDayEdge } : {}),
-          ...(sentEventDate ? { eventDate: sentEventDate } : {}),
-        });
+        let r: LeavePreview | null = null;
+        try {
+          r = await previewAction({
+            employmentId,
+            leaveTypeId: typeId,
+            startDate: start,
+            endDate,
+            durationType: effectiveDuration,
+            ...(sentHalfDayEdge ? { halfDayEdge: sentHalfDayEdge } : {}),
+            ...(sentEventDate ? { eventDate: sentEventDate } : {}),
+          });
+        } catch {
+          // Best-effort: with no answer the total reads a dash; the submission is measured by the server.
+        }
         if (req !== previewReq.current) return; // a newer request has since been issued — drop this reply
         setPreview(r);
+        setDayPanel(r?.dayRows?.length ? { rows: r.dayRows, start, end: endDate, halves: halfDayEndsOf(sentHalfDayEdge) } : null);
+        setIsUpdating(false);
       });
     }, 300);
     return () => clearTimeout(handle);
@@ -398,7 +430,7 @@ export function LeaveDurationFields({
       return '';
     }
   };
-  const dayRows = effectiveDuration === 'full_day' ? (preview?.dayRows ?? []) : [];
+  const shownDays = effectiveDuration === 'full_day' ? dayPanel : null;
 
   return (
     <>
@@ -530,8 +562,10 @@ export function LeaveDurationFields({
           Layout: the date grid is grid-cols-2 with NO sm prefix (two-up even on a phone) while the dialog form
           is grid-cols-1 sm:grid-cols-2, so this wrapper stacks the badge UNDER the dates on mobile and places
           it to their right from sm up — a plain flex at all breakpoints would squeeze the 2-col date row on a
-          narrow screen. sm:col-span-2 because these are direct items of the dialog's 2-column form grid. */}
-      <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-end sm:gap-3">
+          narrow screen. sm:col-span-2 because these are direct items of the dialog's 2-column form grid.
+          b19e17cd (revision 3): the badge has a fixed size and is always there, so the date boxes never change width;
+          it lines up with the date boxes, not with the bottom of the row. */}
+      <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-start sm:gap-3">
         <div className="grid flex-1 grid-cols-2 gap-2">
           <Field label={t('fieldStartDate')}>
             <input
@@ -558,42 +592,37 @@ export function LeaveDurationFields({
             // Half/hourly is single-day: force end = start, no visible End-date field.
             <input type="hidden" name="endDate" value={start} readOnly />
           )}
+          {/* b19e17cd — under each date of a full-day leave, whether that end is a half day. Shown when the type allows
+              it and usable once the end date is later; the preview counts each half day as 0.5. */}
+          <HalfDayEndField side="start" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
+          <HalfDayEndField side="end" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
         </div>
         {/* Day-based durations only — hourly keeps its own live "Total: N hours" line above. The figure is
             preview.days, the SAME fully-ruled deductible count (half-days, rest/off days, public holidays,
             work schedule, eligibility) the day-by-day panel footer totals; reusing applyDetails.total means
             the badge and that footer can never read differently, in any locale. Never recomputed here. */}
-        {previewAction && effectiveDuration !== 'hourly' && (preview || isPreviewing) && (
-          <div className="shrink-0 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
-            {preview ? (
-              <span className="font-medium tabular-nums text-foreground">
-                {t('applyDetails.total', { days: preview.days })}
-              </span>
-            ) : (
-              <span className="text-muted-foreground">{t('preview.loading')}</span>
-            )}
+        {previewAction && effectiveDuration !== 'hourly' && (
+          <div
+            data-testid="leave-total"
+            aria-live="polite"
+            aria-busy={isUpdating}
+            className="flex min-h-9 shrink-0 items-center rounded-lg border border-border bg-muted/30 px-3 py-1.5 text-xs font-medium tabular-nums text-foreground sm:mt-[1.375rem] sm:w-40"
+          >
+            {preview ? t('applyDetails.total', { days: preview.days }) : isUpdating ? t('preview.loading') : DAY_DASH}
           </div>
         )}
       </div>
 
-      {/* b19e17cd — "Half day" on the first or last date of a multi-day full-day leave. Shown only when the span
-          has more than one date and the type offers a side; the preview above counts the half day as 0.5. */}
-      <HalfDayEdgeField
-        type={selected}
-        duration={effectiveDuration}
-        start={start}
-        end={end}
-        value={halfDayEdgeChoice}
-        onChange={setHalfDayEdgeChoice}
-        className="sm:col-span-2"
-      />
-      {preview?.halfDayEdgeNotWorkingDay && (
-        <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-foreground sm:col-span-2">
-          {t(preview.halfDayEdgeNotWorkingDay.edge === 'first' ? 'halfDayEdge.firstNotWorkingDay' : 'halfDayEdge.lastNotWorkingDay', {
-            date: fmtDate(preview.halfDayEdgeNotWorkingDay.date),
-          })}
-        </p>
-      )}
+      {/* b19e17cd D2 — a half day on a date the type does not count: every such date is named before submission. */}
+      {preview?.halfDayEdgeNotWorkingDay?.length ? (
+        <div role="alert" className="space-y-1 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-foreground sm:col-span-2">
+          {preview.halfDayEdgeNotWorkingDay.map(({ date, edge }) => (
+            <p key={edge}>
+              {t(edge === 'first' ? 'halfDayEdge.firstNotWorkingDay' : 'halfDayEdge.lastNotWorkingDay', { date: halfDayDateText(date, locale) })}
+            </p>
+          ))}
+        </div>
+      ) : null}
 
       {/* Allow Unpaid Leave (a7fab30b): tell the employee how many days will be UNPAID before they submit —
           the reporter's point is that this must not first appear on a payslip. Rendered only when the split
@@ -736,14 +765,17 @@ export function LeaveDurationFields({
           places already use) — collapsed by default for free, correct aria semantics from the platform, no
           useState. The rows ride along on the preview call above, so expanding costs no network round-trip
           and the "Leave applied" column can never contradict the deducted-days figure. */}
-      {dayRows.length > 0 && (
+      {shownDays && (
         <details className="sm:col-span-2">
           <summary className="cursor-pointer text-xs text-primary underline-offset-2 hover:underline">
             {t('applyDetails.toggle')}
           </summary>
           {/* Fixed max height + its own scrollbar so a two-month request cannot stretch the popup down the
               screen; the header row stays visible while scrolling. */}
-          <div className="mt-1.5 max-h-56 overflow-y-auto rounded-lg border border-border bg-muted/30">
+          <div
+            aria-busy={isUpdating}
+            className={`mt-1.5 max-h-56 overflow-y-auto rounded-lg border border-border bg-muted/30 ${isUpdating ? 'opacity-60' : ''}`}
+          >
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-muted text-muted-foreground">
                 <tr>
@@ -754,7 +786,7 @@ export function LeaveDurationFields({
                 </tr>
               </thead>
               <tbody>
-                {dayRows.map((r) => (
+                {shownDays.rows.map((r) => (
                   <tr key={r.date} className="border-t border-border">
                     <td className="px-2 py-1 tabular-nums text-foreground">{fmtDate(r.date)}</td>
                     <td className="px-2 py-1 text-muted-foreground">{fmtWeekday(r.date)}</td>
@@ -765,19 +797,20 @@ export function LeaveDurationFields({
                           ? `${t('applyDetails.yes')} (${formatDays(r.days)})`
                           : t('applyDetails.yes')
                         : t('applyDetails.no')}
+                      {/* b19e17cd — which half of the start or end date is on leave. */}
+                      {r.days > 0 && shownDays.halves.start && r.date === shownDays.start && ` · ${t('halfDayEdge.startPm')}`}
+                      {r.days > 0 && shownDays.halves.end && r.date === shownDays.end && ` · ${t('halfDayEdge.endAm')}`}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {preview && (
-            // Closes the panel with the total, which MUST equal the deduction line above. Note a half working
-            // day is a counted row worth 0.5, so counting "yes" rows will NOT equal this total.
-            <p className="mt-1 text-right text-xs font-medium tabular-nums text-foreground">
-              {t('applyDetails.total', { days: preview.days })}
-            </p>
-          )}
+          {/* Closes the panel with the total, which MUST equal the deduction line above. Note a half working
+              day is a counted row worth 0.5, so counting "yes" rows will NOT equal this total. */}
+          <p className="mt-1 text-right text-xs font-medium tabular-nums text-foreground">
+            {preview ? t('applyDetails.total', { days: preview.days }) : t('preview.loading')}
+          </p>
         </details>
       )}
 

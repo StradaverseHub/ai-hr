@@ -5,7 +5,7 @@
  *
  * The route handlers judge against the real HR day, so the fixture week is derived through the HR date owner: a
  * Monday–Friday week of today's leave year (the first whole one after today, else the year's first whole one;
- * these fixtures set no backdating limit). Its five weekdays charge 5; a half day on either end charges 4.5.
+ * these fixtures set no backdating limit). Its five weekdays charge 5; a half day on either end charges 4.5, on both 4.
  */
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -14,6 +14,7 @@ import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { setAttendancePolicy } from '../core/attendance';
+import { previewLeaveDeduction } from '../core/leave';
 import { AuthRequiredError } from '../lib/auth-errors';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { addCalendarDays, isoWeekdayOf } from '../lib/hr-date-calendar';
@@ -110,6 +111,18 @@ describe('mobile v1 leave command: optional halfDayEdge', () => {
     expect(accepted.body).toMatchObject({ outcome: 'accepted', days: 4.5 });
     const [row] = await owner.db.select({ edge: schema.leaveRequest.halfDayEdge, days: schema.leaveRequest.days }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, accepted.body.id));
     expect(row).toEqual({ edge: 'last', days: '4.50' });
+  });
+
+  it('with both: preview 4 and accepted 4, the same days the web forms count, with both half days recorded', async () => {
+    const a = await hire('Phone Both');
+    caller = a.ctx;
+    expect((await previewOf(command({ halfDayEdge: 'both' }))).body.days).toBe(4);
+    const accepted = await submit(command({ halfDayEdge: 'both' }));
+    expect(accepted.body).toMatchObject({ outcome: 'accepted', days: 4 });
+    const [row] = await owner.db.select({ edge: schema.leaveRequest.halfDayEdge, days: schema.leaveRequest.days }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, accepted.body.id));
+    expect(row).toEqual({ edge: 'both', days: '4.00' });
+    const web = await previewLeaveDeduction(a.ctx, { employmentId: a.employmentId, leaveTypeId: base.annualLeaveTypeId, startDate: MON, endDate: FRI, halfDayEdge: 'both', today });
+    expect(web.days).toBe(4);
   });
 
   it('an unknown value is a bad request; a refused half day comes back as leave_refused with nothing recorded', async () => {

@@ -1,4 +1,5 @@
 import {isAiPrincipalCurrentTx} from './ai-principal';
+import { assertAdminDelete, SHIFT_PAY_ADMIN_MESSAGE } from './admin-delete-guard';
 import {filterMyTeamSearch,resolveMyTeamScopeTx} from './my-team-scope';
 import {parseMyTeamQuery} from '../lib/my-team-query';
 import {parseRosterSelection,ROSTER_SELECTION_MAX_BYTES} from '../lib/roster-selection';
@@ -77,6 +78,7 @@ import { normalizeShiftColor } from '../lib/shift-visual';
 import { arrangementsForEmploymentTx, liveArrangementsTx, pickArrangementOn } from './shift-arrangement-resolve';
 
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { ShiftWindowRetirementRefused } from './shift-ot-window-retirement';
 
 const DIFF_KINDS = ['percent', 'flat_hourly', 'flat_per_shift'] as const;
 
@@ -1151,6 +1153,8 @@ export async function copyShift(ctx: SessionContext, p: { shiftId: string }): Pr
           maxMinutes: w.maxMinutes,
           adjustAfterMinutes: w.adjustAfterMinutes,
           adjustDeltaMinutes: w.adjustDeltaMinutes,
+          // cd72cebb — with the date they stop applying, when they have one.
+          retiredFrom: w.retiredFrom,
         })),
       );
     }
@@ -1180,8 +1184,9 @@ export class ShiftInUseError extends Error {
  * never used. To keep attendance + payroll history intact we REFUSE to hard-delete a shift that is still
  * referenced — any roster_assignment (past or future), any employee's default_shift_id, or any dated period
  * on the shift-arrangement ladder — and steer HR to Archive instead (ShiftInUseError). Only a
- * genuinely-unreferenced row is removed. RLS (migration 0075: is_admin_for(company_id)) gates who may delete
- * which company's shifts; the GRANT includes DELETE.
+ * genuinely-unreferenced row is removed. Row security does NOT gate who may delete: 0197 replaced 0075's
+ * is_admin_for(company_id) policy with shift_rls, whose USING is the tenant only (is_admin() is on WITH CHECK, which a
+ * DELETE never applies). assertAdminDelete below is the check (audit 2026-12-20, A8).
  *
  * 18504ca6 — WHY THE THIRD CHECK EXISTS, AND WHY IT DOES NOT FILTER superseded_at. Migration 0421's
  * employment_shift_arrangement.shift_id REFERENCES shift(id) with no ON DELETE, i.e. a hard RESTRICT. Once HR
@@ -1195,6 +1200,7 @@ export class ShiftInUseError extends Error {
  * about the SET NULL on that column and still holds; this guard is what keeps the same promise for the ladder.
  */
 export async function deleteShift(ctx: SessionContext, p: { shiftId: string }): Promise<{ id: string }> {
+  assertAdminDelete(ctx);
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async (tx) => {
@@ -1375,40 +1381,37 @@ export type ShiftOtWindowInput = {
   adjustDeltaMinutes?: number | null;
 };
 
-/** Every overtime window of one shift, in grid order. Read by the settings screen AND (through the engine's
- *  own query) by attendance derivation — one ordering, so what HR sees is what the engine applied. */
-export function listShiftOtWindows(ctx: SessionContext, shiftId: string) {
-  return withTenant(ctx, (tx) =>
-    tx.select().from(shiftOtWindow).where(eq(shiftOtWindow.shiftId, shiftId)).orderBy(asc(shiftOtWindow.sortOrder)),
-  );
-}
-
 /**
  * Replace a shift's whole overtime grid in one write — the same shape as the break rows on the General tab,
- * and for the same reason: the tab is edited as a grid, so a partial update path would need per-row identity
- * the UI does not have. Delete-then-insert inside one transaction; an empty array clears the grid, which is
- * how a shift goes back to plain past-the-shift-end overtime.
+ * and for the same reason: the grid is edited as a whole.
+ *
+ * cd72cebb — the windows are being retired (core/shift-ot-window-retirement.ts). A shift that has windows without an end date
+ * keeps this editor, and a changed window makes a check of the shift out of date. A shift without windows gets none, windows
+ * with an end date are history, and the last window is never removed here: that would stop them from every date at once,
+ * without the check and the end date. Only an HR administrator may save it: it deletes the windows left out, and row security
+ * does not ask who deletes (audit 2026-12-20, A8, when saveShiftPay still did this).
  */
 export async function replaceShiftOtWindows(
   ctx: SessionContext,
   p: { shiftId: string; windows: ShiftOtWindowInput[] },
 ): Promise<{ id: string; windows: number }> {
+  assertAdminDelete(ctx, SHIFT_PAY_ADMIN_MESSAGE);
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async tx => {
     await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
-    return replaceShiftOtWindowsTx(tx, ctx, p);
-  });
-}
 
-async function replaceShiftOtWindowsTx(tx: Tx, ctx: SessionContext, p: { shiftId: string; windows: ShiftOtWindowInput[] }) {
     const [sh] = await tx
       .select({ id: shift.id, startTime: shift.startTime })
       .from(shift)
       .where(eq(shift.id, p.shiftId))
       .limit(1).for('update');
     if (!sh) throw new Error('Shift not found (or not visible)');
+    const existing = await tx.select().from(shiftOtWindow).where(eq(shiftOtWindow.shiftId, p.shiftId)).orderBy(asc(shiftOtWindow.sortOrder), asc(shiftOtWindow.id));
+    if (!existing.length) throw new ShiftWindowRetirementRefused('noWindows');
+    if (existing.some((window) => window.retiredFrom !== null)) throw new ShiftWindowRetirementRefused('alreadyEnded');
+    if (!p.windows.length) throw new ShiftWindowRetirementRefused('lastWindow');
 
     if(p.windows.length>120)throw new Error('Use at most 120 overtime windows for one shift.');
     const rows = p.windows.map((w, i) => {
@@ -1470,7 +1473,6 @@ async function replaceShiftOtWindowsTx(tx: Tx, ctx: SessionContext, p: { shiftId
       if (anchored[i].s < anchored[i - 1].e) throw new Error('Overtime windows must not overlap each other');
     }
 
-    const existing = await tx.select().from(shiftOtWindow).where(eq(shiftOtWindow.shiftId, p.shiftId)).orderBy(asc(shiftOtWindow.sortOrder), asc(shiftOtWindow.id));
     const retained=new Set<string>();
     const writes=rows.map((row,i)=>{
       const postedId=p.windows[i].id;
@@ -1510,6 +1512,7 @@ async function replaceShiftOtWindowsTx(tx: Tx, ctx: SessionContext, p: { shiftId
       },
     });
     return { id: p.shiftId, windows: rows.length };
+  });
 }
 
 /**
@@ -3753,8 +3756,11 @@ async function administrativeManagerNameTx(tx: Tx, employmentId: string): Promis
   return admin?.name ?? null;
 }
 
-/** Dedicated pay editor: validation and both changes commit together; basic shift saves omit pay fields. */
-export async function saveShiftPay(ctx: SessionContext, p: { shiftId: string; windows: ShiftOtWindowInput[]; differential: ShiftDifferential | null; confirmClear: boolean }) {
+/** The shift's premium, on its own (section "Shift premium (pay)" of the shift page): a basic shift save omits it, so it cannot
+ *  clear it. Payroll fills the Shift differential pay item from it. The overtime windows it used to be saved with are no longer
+ *  edited (cd72cebb): they end on a date, core/shift-ot-window-retirement.ts. Only an HR administrator may save it. */
+export async function saveShiftPay(ctx: SessionContext, p: { shiftId: string; differential: ShiftDifferential | null; confirmClear: boolean }): Promise<{ id: string }> {
+  assertAdminDelete(ctx, SHIFT_PAY_ADMIN_MESSAGE);
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   const differential = validateDifferential(p.differential);
@@ -3763,12 +3769,9 @@ export async function saveShiftPay(ctx: SessionContext, p: { shiftId: string; wi
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     const [before] = await tx.select().from(shift).where(eq(shift.id, p.shiftId)).for('update');
     if (!before) throw new Error('Shift not found (or not visible)');
-    const oldWindows = await tx.select({id:shiftOtWindow.id}).from(shiftOtWindow).where(eq(shiftOtWindow.shiftId, p.shiftId));
-    if (((oldWindows.length > 0 && p.windows.length === 0) || (before.differential && !differential)) && !p.confirmClear)
-      throw new Error('Confirm clearing the saved overtime windows or shift premium before saving.');
-    const result = await replaceShiftOtWindowsTx(tx, ctx, p);
+    if (before.differential && !differential && !p.confirmClear) throw new Error('Confirm clearing the saved shift premium before saving.');
     await tx.update(shift).set({differential, updatedAt:new Date()}).where(eq(shift.id,p.shiftId));
-    await appendEvent(tx,{tenantId:ctx.tenantId, aggregateType:'shift', aggregateId:p.shiftId, eventType:'shift.pay-settings.saved', actor:actorOf(ctx),payload:{beforeDifferential:before.differential,differential,windowCount:p.windows.length}});
-    return result;
+    await appendEvent(tx,{tenantId:ctx.tenantId, aggregateType:'shift', aggregateId:p.shiftId, eventType:'shift.pay-settings.saved', actor:actorOf(ctx),payload:{beforeDifferential:before.differential,differential}});
+    return { id: p.shiftId };
   });
 }

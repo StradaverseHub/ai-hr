@@ -20,7 +20,7 @@ const textArrayParam=(values:readonly string[])=>sql`${'{'+values.map(value=>'"'
 /** The payroll owner's run events that change what the Salary payroll loop would find. */
 export const PAYROLL_RUN_CHANGE_EVENTS=Object.freeze(['payroll-batch.created','payroll-batch.processed','payroll-batch.selective-reprocessed',
  'payroll-batch.closed','payroll-batch.unlocked','payroll-batch.reset','payroll-batch.deleted','payroll-batch.run-added','payroll-batch.scope-widened',
- 'payroll-batch.recalc-required','payroll-batch.recalc-cleared','payroll-batch.employee-payroll-removed']);
+ 'payroll-batch.recalc-required','payroll-batch.recalc-released','payroll-batch.recalc-cleared','payroll-batch.employee-payroll-removed']);
 /** And, for the Audit loop, the month's files. */
 export const PAYROLL_FILE_CHANGE_EVENTS=Object.freeze(['statutory-report.generated','statutory-report.file-generated','statutory-report.filed',
  'statutory-report.filing-reversed','bank-payment-file.generated']);

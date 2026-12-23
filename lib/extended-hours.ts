@@ -92,6 +92,12 @@ function timeToMinutes(t: string | null | undefined): number {
  * late release — and a rule that silently answers "no credit" for work that was done is worse than one that
  * asks a human to look.
  *
+ * ⚠️ 29246f3d Point 2 (owner decision D4, 22 December 2026) NARROWED r353 TO HR's MANUAL GRANT. The window of an
+ * employee's own request is no longer entered: `attendanceClaimWindow` below reads it from attendance, and a date with
+ * no clocking is corrected in Attendance before it can be claimed, so nothing is silently answered "no credit". The
+ * arithmetic here is unchanged and still takes a window. A typed one now comes only from HR, or from a request sent
+ * before the change. See ADR-0033 §10.
+ *
  * ⚠️ MONEY · WHERE THE SAFETY PROPERTY WENT: TO THE APPROVER, AND THAT IS WHAT `assessExtendedClaim` IS FOR.
  * It did not evaporate, it moved, and moving it is only honest if the approver can actually see the thing
  * the kernel stopped enforcing. So the discrepancy is RETURNED rather than swallowed: one computation
@@ -107,8 +113,7 @@ function timeToMinutes(t: string | null | undefined): number {
  * not 300. That is the DEFINITION of the thing being claimed, not a check on the person claiming it.
  * THE CROSS-MIDNIGHT ROLL STAYS. An end BEFORE the start is read as the next day (+1440), which is what
  * extended hours after an evening shift look like. It is NOT read as a typo, because for THIS field a
- * reversed pair is the ordinary case rather than the mistake — unlike `minutesBetween` in
- * core/replacement-request.ts, which is a same-day hours claim and refuses one.
+ * reversed pair is the ordinary case rather than the mistake.
  *
  * ⚠️ r362 58424c7f — THE ROLL'S CONDITION IS NOW A NAMED, EXPORTED PREDICATE (`claimCrossesMidnight`), AND
  * THE ROLL ASKS IT RATHER THAN RE-SPELLING IT. The reporter asked for an end-before-start REFUSAL and did
@@ -270,3 +275,57 @@ export function leaveCreditWindowCredit(p: {
   const { countedMinutes, days } = extendedHoursCreditDays(assessed.minutes, p.tiers);
   return { countedMinutes, days, exceedsClockOut: assessed.exceedsClockOut };
 }
+
+/** The attendance facts one claimed date is read from: the roster's day kind and shift, and the two recorded clocks. */
+export type AttendanceClaimDay = {
+  kind: 'workday' | 'rest_day' | 'off_day' | 'holiday';
+  attendanceRecordPresent?: boolean;
+  shiftStart: string | null;
+  shiftEnd: string | null;
+  /** The company's standard end of work, on a day resolved from the company policy with no shift assigned. */
+  scheduledEnd?: string | null;
+  /** The day's work falls under more than one day class, each credited by its own rule (lib/toil-dated-credit.ts), which
+   *  already leaves out an ordinary part's hours before its shift end: the clocks are the whole window. */
+  mixedClasses?: true;
+  actualClockIn: string | null;
+  actualClockOut: string | null;
+};
+export type AttendanceClaim =
+  | { state: 'ready'; claimStart: string; claimEnd: string; startFrom: 'clockIn' | 'shiftEnd' }
+  /** Owner decision D4: no clock-in or no clock-out, so the date cannot be claimed until attendance is corrected. */
+  | { state: 'noClocking' }
+  /** An ordinary working day with no scheduled end (a full flexi shift): there is no point for extra hours to start. */
+  | { state: 'noShiftEnd' };
+
+/**
+ * 29246f3d Point 2 · THE WINDOW AN EMPLOYEE'S CLAIM COVERS, READ FROM ATTENDANCE. The form fills its two read-only cells
+ * with it, the request stores it and the approval reads it again, so the three cannot hold different windows.
+ *
+ *  - Rest day, off day, public holiday: clock-in to clock-out.
+ *  - Ordinary working day (D6): the scheduled shift end to clock-out, or clock-in to clock-out for someone who only
+ *    clocked in after the shift had ended.
+ *
+ * ⚠️ MONEY. `assessExtendedClaim` reads an end before the start as the next day. An employee who left at 17:00 on a
+ * shift ending 18:00 would therefore be read as working 23 hours past it and earn a full day. Recorded clocks have an
+ * order, so the clocks are placed on the shift's own timeline here first (the attendance engine's placement: a clock
+ * more than twelve hours before the shift start belongs to the next morning), and nothing worked after the shift end
+ * is the empty window `shiftEnd → shiftEnd`, which every reader counts as zero.
+ */
+export function attendanceClaimWindow(day: AttendanceClaimDay): AttendanceClaim {
+  const clockIn = timeToMinutes(day.actualClockIn);
+  const clockOut = timeToMinutes(day.actualClockOut);
+  if (day.attendanceRecordPresent === false || !Number.isFinite(clockIn) || !Number.isFinite(clockOut)) return { state: 'noClocking' };
+  if (day.kind !== 'workday' || day.mixedClasses)
+    return { state: 'ready', claimStart: minutesToTime(clockIn), claimEnd: minutesToTime(clockOut), startFrom: 'clockIn' };
+  const end = timeToMinutes(day.shiftEnd ?? day.scheduledEnd);
+  if (!Number.isFinite(end)) return { state: 'noShiftEnd' };
+  const start = timeToMinutes(day.shiftStart);
+  const endAbs = Number.isFinite(start) && end <= start ? end + 1440 : end;
+  const inAbs = Number.isFinite(start) && clockIn < start - 720 ? clockIn + 1440 : clockIn;
+  const outAbs = inAbs + (clockOut < clockIn ? clockOut + 1440 - clockIn : clockOut - clockIn);
+  if (outAbs <= endAbs) return { state: 'ready', claimStart: minutesToTime(end), claimEnd: minutesToTime(end), startFrom: 'shiftEnd' };
+  const late = inAbs > endAbs;
+  return { state: 'ready', claimStart: minutesToTime(late ? clockIn : end), claimEnd: minutesToTime(clockOut), startFrom: late ? 'clockIn' : 'shiftEnd' };
+}
+
+const minutesToTime = (minutes: number) => `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;

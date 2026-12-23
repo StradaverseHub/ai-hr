@@ -2,22 +2,24 @@
  * core/payroll-txn-submission-transfer.ts), against the real database. Fictional people and amounts only.
  *
  * It proves, with independent expected values:
- *  - access: only a payroll administrator of the company grants submitters (with exactly the Pay Items offered) and
- *    names reviewers; a submitter sees only the companies they are granted, an outsider sees nothing, and another
- *    tenant's administrator cannot read a submission;
+ *  - access: only a payroll administrator of the company gives access, through a configuration (with exactly the Pay
+ *    Items offered), and chooses who is notified; a submitter sees only the companies ticked for them, an outsider sees
+ *    nothing, and another tenant's administrator cannot read a submission;
  *  - data minimisation: the submitter's employee lookup returns employment id, Employee ID, name and whether the
  *    employment covers the month, only for a granted company;
  *  - the states: draft -> submitted -> in review -> returned (reason required) -> resubmitted -> in review ->
  *    confirmed -> transferred; withdraw before review; reject with a reason; each round's rows kept as a version;
  *  - locked rows: once submitted, neither the service nor a direct database update by the submitter changes a row;
- *  - separation: nobody confirms their own submission; a reviewer who is not a payroll administrator cannot transfer;
+ *  - separation: nobody takes any review action on their own submission; a person on the notice list who does not
+ *    administer payroll neither reads nor reviews (owner, 22 Dec 2026: every payroll administrator reviews, and the
+ *    list only decides who is notified);
  *  - transfer: one Individual Transaction per row through Individual Transaction's own writer (source 'submission',
  *    source_ref the row id), retry-safe (a second press returns the same job; a row already written is not written
  *    twice); a refused row leaves the submission Partly transferred with its reason, and transferring again finishes;
  *  - import: valid rows are added, the others come back with their spreadsheet row and reasons;
  *  - attachments: the declared type must match the file's first bytes;
  *  - events and history carry counts, never an amount;
- *  - notices (plan point 7): the company's reviewers hear of a submission and a resubmission, the submitter of the
+ *  - notices (plan point 7): the company's chosen administrators hear of a submission and a resubmission, the submitter of the
  *    outcome, each exactly once; reviewers of another company and other logins hear nothing; a transfer retry that
  *    moves nothing new is silent; no notice carries an amount. */
 import { randomUUID } from 'node:crypto';
@@ -32,9 +34,10 @@ import { BULK_JOB_NOTICES } from '../lib/bulk-job';
 import { dispatchNotifications } from '../core/notifications';
 import {
   SubmissionError, addSubmissionAttachment, addSubmissionLine, addSubmissionReviewer, createSubmission, decideSubmission, getSubmission,
-  grantablePayItems, hasSubmissionAccess, importSubmissionLines, payrollTxnSubmissionTransferJobHandler, removeSubmissionLines, saveSubmitterGrant,
-  searchSubmitterEmployees, startSubmissionTransfer, submissionAccess, submitSubmission, submitterPayItems, withdrawSubmission,
+  importSubmissionLines, payrollTxnSubmissionTransferJobHandler, removeSubmissionLines, searchSubmitterEmployees, setSubmissionConfigActive,
+  payrollTxnSubmissionCheckJobHandler, startSubmissionCheck, startSubmissionTransfer, submissionAccess, submissionConfigChoices, submitSubmission, submitterPayItems, withdrawSubmission,
 } from '../packs/payroll/service';
+import { checkIdOf, giveSubmissionAccess } from './helpers/payroll-submission-config';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
 
 const PERIOD = '2026-11';
@@ -84,12 +87,14 @@ async function runJob(id: string, max = 400) {
   for (let i = 0; i < max; i++) {
     const row = await jobRow(id);
     if (['completed', 'failed', 'cancelled'].includes(row.state)) return row;
-    if (!await runBulkJobTick(owner.client, { handlers: [payrollTxnSubmissionTransferJobHandler] })) await new Promise((r) => setTimeout(r, 30));
+    if (!await runBulkJobTick(owner.client, { handlers: [payrollTxnSubmissionCheckJobHandler, payrollTxnSubmissionTransferJobHandler] })) await new Promise((r) => setTimeout(r, 30));
   }
   throw new Error('the transfer did not finish');
 }
+const runCheck = async (id: string) => runJob((await startSubmissionCheck(reviewer, { id, expectedVersion: await versionOf(id) })).jobId);
 
 let submitter: Login, reviewer: Login, plainReviewer: Login, outsider: Login;
+let access: { id: string; version: number };
 
 beforeAll(migrateTestDb);
 afterAll(closeAll);
@@ -107,16 +112,17 @@ beforeEach(async () => {
   reviewer = await login('Fictional Payroll Reviewer', 'hr_admin');
   plainReviewer = await login('Fictional Line Manager Reviewer');
   outsider = await login('Fictional Outsider');
-  await saveSubmitterGrant(admin, { companyId: base.companyId, appUserId: submitter.userId, active: true, componentIds: [allowanceId, deductionId] });
+  access = await giveSubmissionAccess(admin, { companyIds: [base.companyId], appUserId: submitter.userId, componentIds: [allowanceId, deductionId] });
   await addSubmissionReviewer(admin, { companyId: base.companyId, appUserId: reviewer.userId });
-  await addSubmissionReviewer(admin, { companyId: base.companyId, appUserId: plainReviewer.userId });
+  // A reviewer row from before revision 2, for someone who does not administer payroll: kept, and gives nothing.
+  await owner.db.insert(schema.payrollTxnSubmissionReviewer).values({ tenantId: base.tenantId, appUserId: plainReviewer.userId!, companyId: base.companyId });
 });
 
 describe('6e7d2d2f: registration on the bulk-job kernel', () => {
   it('registers the transfer kind in the default lane with a completion notice and a bounded kind row', async () => {
     expect(BULK_JOB_HANDLERS.filter((h) => h.kind === 'payroll_txn_submission_transfer')).toHaveLength(1);
     expect(bulkJobLaneOf('payroll_txn_submission_transfer')).toBe('default');
-    expect(BULK_JOB_NOTICES.payroll_txn_submission_transfer).toEqual({ messages: 'payrollTxnSubmissionTransfer', linkPath: '/payroll/transaction-submission/review' });
+    expect(BULK_JOB_NOTICES.payroll_txn_submission_transfer).toEqual({ messages: 'payrollTxnSubmissionTransfer', linkPath: '/payroll/transaction-submission' });
     const [kind] = await owner.client<{ exclusive: string; input_max_bytes: number; finalize_owner: boolean }[]>`
       select exclusive, input_max_bytes, finalize_owner from bulk_job_kind where kind = 'payroll_txn_submission_transfer'`;
     expect(kind).toEqual({ exclusive: 'none', input_max_bytes: 1024, finalize_owner: false });
@@ -124,26 +130,30 @@ describe('6e7d2d2f: registration on the bulk-job kernel', () => {
 });
 
 describe('6e7d2d2f: who may submit and review', () => {
-  it('lets only a payroll administrator grant submitters, with Pay Items that can be offered', async () => {
-    expect(await codeOf(saveSubmitterGrant(submitter, { companyId: base.companyId, appUserId: outsider.userId, active: true, componentIds: [allowanceId] }))).toBe('forbidden');
-    expect(await codeOf(addSubmissionReviewer(plainReviewer, { companyId: base.companyId, appUserId: outsider.userId }))).toBe('forbidden');
-    expect(await codeOf(saveSubmitterGrant(admin, { companyId: base.companyId, appUserId: outsider.userId, active: true, componentIds: [contributionId] }))).toBe('payItemNotOffered');
-    const offered = (await grantablePayItems(admin, base.companyId)).map((i) => i.id);
+  it('lets only a payroll administrator give access, with Pay Items that can be offered, and choose who is notified', async () => {
+    expect(await codeOf(giveSubmissionAccess(submitter, { companyIds: [base.companyId], appUserId: outsider.userId, componentIds: [allowanceId] }))).toBe('forbidden');
+    expect(await codeOf(addSubmissionReviewer(plainReviewer, { companyId: base.companyId, appUserId: reviewer.userId }))).toBe('forbidden');
+    // Only a payroll administrator of the company can be chosen: nobody else could open what the notice is about.
+    expect(await codeOf(addSubmissionReviewer(admin, { companyId: base.companyId, appUserId: outsider.userId }))).toBe('recipient');
+    expect(await codeOf(giveSubmissionAccess(admin, { companyIds: [base.companyId], appUserId: outsider.userId, componentIds: [contributionId] }))).toBe('payItemNotOffered');
+    const offered = (await submissionConfigChoices(admin)).payItems.map((i) => i.id);
     expect(offered).toEqual(expect.arrayContaining([allowanceId, deductionId, otherAllowanceId]));
     expect(offered).not.toContain(contributionId);
   });
 
   it('shows a submitter only their granted company and Pay Items, and an outsider nothing', async () => {
-    expect(await submissionAccess(submitter)).toEqual({ submitCompanies: [{ id: base.companyId, name: expect.any(String) }], reviewCompanyIds: [] });
+    expect(await submissionAccess(submitter)).toEqual({ submitCompanies: [{ id: base.companyId, name: expect.any(String) }], reviewCompanyIds: [], coordinates: false, myPage: true });
     expect((await submitterPayItems(submitter, base.companyId)).map((i) => i.id).sort()).toEqual([allowanceId, deductionId].sort());
-    expect(await submissionAccess(reviewer)).toEqual({ submitCompanies: [], reviewCompanyIds: [base.companyId] });
-    expect(await hasSubmissionAccess(submitter)).toBe(true);
-    expect(await hasSubmissionAccess(outsider)).toBe(false);
+    expect(await submissionAccess(reviewer)).toEqual({ submitCompanies: [], reviewCompanyIds: [base.companyId], coordinates: false, myPage: false });
+    const nothing = { submitCompanies: [], reviewCompanyIds: [], coordinates: false, myPage: false };
+    expect(await submissionAccess(outsider)).toEqual(nothing);
+    expect(await submissionAccess(plainReviewer)).toEqual(nothing);
     expect(await submitterPayItems(outsider, base.companyId)).toEqual([]);
     expect(await codeOf(createSubmission(outsider, { companyId: base.companyId, payPeriod: PERIOD, today: TODAY }))).toBe('forbidden');
-    // A grant switched off removes the access at once.
-    await saveSubmitterGrant(admin, { companyId: base.companyId, appUserId: submitter.userId, active: false, componentIds: [allowanceId] });
-    expect(await hasSubmissionAccess(submitter)).toBe(false);
+    // A configuration switched off removes the access at once.
+    await setSubmissionConfigActive(admin, { id: access.id, expectedVersion: access.version, active: false });
+    expect(await submissionAccess(submitter)).toEqual(nothing);
+    expect(await submitterPayItems(submitter, base.companyId)).toEqual([]);
   });
 
   it('looks up employees with identification only, and only for a granted company', async () => {
@@ -196,10 +206,14 @@ describe('6e7d2d2f: the submission states', () => {
     await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'start' });
     await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'confirm' });
     expect(await statusOf(id)).toBe('confirmed');
-    // A reviewer who does not administer payroll cannot transfer.
-    expect(await codeOf(startSubmissionTransfer(plainReviewer, { id, expectedVersion: await versionOf(id) }))).toBe('forbidden');
-    const first = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
-    const second = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    // Someone who does not administer payroll cannot transfer, nor read it, whatever the notice list says.
+    expect(await codeOf(startSubmissionTransfer(plainReviewer, { id, expectedVersion: await versionOf(id) }))).toBe('notFound');
+    expect(await getSubmission(plainReviewer, id)).toBeNull();
+    // Stage 2: a transfer starts from a finished check of the submission.
+    expect(await codeOf(startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) }))).toBe('checkFirst');
+    await runCheck(id);
+    const first = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) });
+    const second = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) });
     expect(second).toEqual({ jobId: first.jobId, existing: true });
     expect(await runJob(first.jobId)).toMatchObject({ state: 'completed' });
     expect(await statusOf(id)).toBe('transferred');
@@ -207,7 +221,7 @@ describe('6e7d2d2f: the submission states', () => {
     const [kept] = (await getSubmission(reviewer, id))!.lines;
     expect(written).toEqual([{ amount: '120.50', source: 'submission', sourceRef: kept.id, componentId: allowanceId, txnDate: `${PERIOD}-10` }]);
     expect(kept.txnId).toEqual(expect.any(String));
-    expect(await codeOf(startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) }))).toBe('notEditable');
+    expect(await codeOf(startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) }))).toBe('notEditable');
 
     // Events and history: counts only, never an amount.
     const events = await owner.db.select({ type: schema.domainEvent.eventType, payload: schema.domainEvent.payload }).from(schema.domainEvent)
@@ -217,16 +231,21 @@ describe('6e7d2d2f: the submission states', () => {
     expect(text).not.toMatch(/amount|120\.5|"30(\.0+)?"/i);
   });
 
-  it('refuses self-confirmation, lets the submitter withdraw before review, and lets a reviewer reject with a reason', async () => {
+  it('refuses every review action on one\'s own submission, lets the submitter withdraw before review, and lets another reviewer reject with a reason', async () => {
     const worker = await employee('Fictional Worker Chen');
-    await saveSubmitterGrant(admin, { companyId: base.companyId, appUserId: reviewer.userId, active: true, componentIds: [allowanceId] });
+    await giveSubmissionAccess(admin, { companyIds: [base.companyId], appUserId: reviewer.userId, componentIds: [allowanceId] });
+    const second = await login('Fictional Second Payroll Reviewer', 'hr_admin');
     const own = await createSubmission(reviewer, { companyId: base.companyId, payPeriod: PERIOD, today: TODAY });
     await addSubmissionLine(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), line: line(worker.id, allowanceId, '10.00') });
     await submitSubmission(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), today: TODAY });
-    await decideSubmission(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), decision: 'start' });
-    expect(await codeOf(decideSubmission(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), decision: 'confirm' }))).toBe('selfConfirm');
-    expect(await codeOf(decideSubmission(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), decision: 'reject' }))).toBe('reasonRequired');
-    await decideSubmission(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), decision: 'reject', reason: 'Duplicate of last month' });
+    // Owner, 22 Dec 2026: before revision 2 only the confirmation was refused.
+    expect(await codeOf(decideSubmission(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), decision: 'start' }))).toBe('ownSubmission');
+    await decideSubmission(second, { id: own.id, expectedVersion: await versionOf(own.id), decision: 'start' });
+    for (const decision of ['confirm', 'return', 'reject'] as const) {
+      expect(await codeOf(decideSubmission(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), decision, reason: 'Fictional reason' })), decision).toBe('ownSubmission');
+    }
+    expect(await codeOf(decideSubmission(second, { id: own.id, expectedVersion: await versionOf(own.id), decision: 'reject' }))).toBe('reasonRequired');
+    await decideSubmission(second, { id: own.id, expectedVersion: await versionOf(own.id), decision: 'reject', reason: 'Duplicate of last month' });
     expect(await statusOf(own.id)).toBe('rejected');
 
     const draft = await createSubmission(submitter, { companyId: base.companyId, payPeriod: PERIOD, today: TODAY });
@@ -249,7 +268,9 @@ describe('6e7d2d2f: the submission states', () => {
     await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'confirm' });
     // After confirmation the second employee leaves before the row's date: Individual Transaction refuses that row.
     await owner.db.update(schema.employment).set({ terminatedOn: `${PERIOD}-15` }).where(eq(schema.employment.id, leaves.id));
-    const job1 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    await runCheck(id);
+    expect(await codeOf(startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) }))).toBe('checkInvalid');
+    const job1 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id), validOnly: true });
     expect(await runJob(job1.jobId)).toMatchObject({ state: 'completed' });
     expect(await statusOf(id)).toBe('partly_transferred');
     const after1 = (await getSubmission(reviewer, id))!.lines;
@@ -258,7 +279,8 @@ describe('6e7d2d2f: the submission states', () => {
     expect(await txnsOf(leaves.id)).toEqual([]);
     // The leaving date is corrected; transferring again writes only the missing row.
     await owner.db.update(schema.employment).set({ terminatedOn: null }).where(eq(schema.employment.id, leaves.id));
-    const job2 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    await runCheck(id);
+    const job2 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) });
     expect(job2.jobId).not.toBe(job1.jobId);
     expect(await runJob(job2.jobId)).toMatchObject({ state: 'completed' });
     expect(await statusOf(id)).toBe('transferred');
@@ -315,15 +337,16 @@ describe('6e7d2d2f: notices (plan point 7)', () => {
   const dispatch = async () => { const ctx = await entitledCtx(base); await dispatchNotifications(ctx, {}); await dispatchNotifications(ctx, {}); };
   const sent = async (kind: string) => (await notices()).filter((n) => n.kind === kind).map((n) => n.recipient_employment_id).sort();
 
-  it('tells the company reviewers of a submission and the submitter of each outcome, exactly once each', async () => {
+  it('tells the chosen administrators of a submission and the submitter of each outcome, exactly once each', async () => {
     await setModule(base.tenantId, 'notifications', 'active');
     // A reviewer of another company in the same tenant, and another submitter of this company.
     const [other] = await owner.db.insert(schema.company).values({ tenantId: base.tenantId, legalName: 'Fictional Other Sdn Bhd' }).returning({ id: schema.company.id });
     const otherReviewer = await login('Fictional Other Company Reviewer', 'employee', base, other.id);
     await owner.db.insert(schema.payrollTxnSubmissionReviewer).values({ tenantId: base.tenantId, appUserId: otherReviewer.userId!, companyId: other.id });
     const otherSubmitter = await login('Fictional Other Clerk');
-    await saveSubmitterGrant(admin, { companyId: base.companyId, appUserId: otherSubmitter.userId, active: true, componentIds: [allowanceId] });
-    const reviewers = [reviewer.employmentId, plainReviewer.employmentId].sort();
+    await giveSubmissionAccess(admin, { companyIds: [base.companyId], appUserId: otherSubmitter.userId, componentIds: [allowanceId] });
+    // The list also names someone who does not administer payroll: they could not open it, so they are not told.
+    const reviewers = [reviewer.employmentId];
     const stays = await employee('Fictional Worker Fadzil');
     const leaves = await employee('Fictional Worker Gopal');
 
@@ -353,16 +376,22 @@ describe('6e7d2d2f: notices (plan point 7)', () => {
 
     // Partly transferred, then a retry that moves nothing new (silent), then the finishing transfer.
     await owner.db.update(schema.employment).set({ terminatedOn: `${PERIOD}-15` }).where(eq(schema.employment.id, leaves.id));
-    const job1 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    await runCheck(id);
+    const job1 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id), validOnly: true });
     await runJob(job1.jobId);
     expect(await statusOf(id)).toBe('partly_transferred');
-    const job2 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    // The row passes the check and stops being valid before the transfer reaches it: refused again, nothing moves.
+    await owner.db.update(schema.employment).set({ terminatedOn: null }).where(eq(schema.employment.id, leaves.id));
+    await runCheck(id);
+    await owner.db.update(schema.employment).set({ terminatedOn: `${PERIOD}-15` }).where(eq(schema.employment.id, leaves.id));
+    const job2 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) });
     await runJob(job2.jobId);
     expect(await statusOf(id)).toBe('partly_transferred');
     await dispatch();
     expect(await sent('payroll.txn-submission.partly-transferred')).toEqual([submitter.employmentId]);
     await owner.db.update(schema.employment).set({ terminatedOn: null }).where(eq(schema.employment.id, leaves.id));
-    const job3 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    await runCheck(id);
+    const job3 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) });
     await runJob(job3.jobId);
     expect(await statusOf(id)).toBe('transferred');
     await dispatch();
@@ -378,11 +407,15 @@ describe('6e7d2d2f: notices (plan point 7)', () => {
     expect(await sent('payroll.txn-submission.rejected')).toEqual([submitter.employmentId]);
 
     const all = await notices();
-    // Each submit reaches both reviewers (the first submission and the rejected one), the resubmit too; the four
-    // outcomes (returned, partly transferred, transferred, rejected) reach the submitter once each.
+    // Each submit reaches the chosen administrator (the first submission and the rejected one), the resubmit too; the four
+    // outcomes (returned, partly transferred, transferred, rejected) reach the submitter once each, on their own page.
     expect(await sent('payroll.txn-submission.submitted')).toEqual([...reviewers, ...reviewers].sort());
-    expect(all).toHaveLength(4 + 2 + 4);
+    expect(all).toHaveLength(2 + 1 + 4);
+    expect([...new Set(all.map((n) => `${n.kind.split('.').pop()} ${n.link_path.split('/')[2]}`))].sort()).toEqual([
+      'partly-transferred my-transaction-submission', 'rejected my-transaction-submission', 'resubmitted transaction-submission',
+      'returned my-transaction-submission', 'submitted transaction-submission', 'transferred my-transaction-submission']);
     const recipients = new Set(all.map((n) => n.recipient_employment_id));
+    expect(recipients.has(plainReviewer.employmentId)).toBe(false);
     expect(recipients.has(otherReviewer.employmentId)).toBe(false);
     expect(recipients.has(otherSubmitter.employmentId)).toBe(false);
     expect(recipients.has(outsider.employmentId)).toBe(false);

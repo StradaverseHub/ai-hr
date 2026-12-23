@@ -72,14 +72,14 @@ export function validateAttendanceGroupPolicy(raw:unknown,maxPeriodMinutes:numbe
    rounding:{mode,step:rounding.step as AttendanceGroupPolicy['overtime']['rounding']['step']},days,
    ...(backdateLimitDays===undefined?{}:{backdateLimitDays})}};
 }
-/** Board 24f1f0c9 (Stage 1) — version 2: "calculation rules from the Overtime Pattern".
+/** Version 2: "calculation rules from the Overtime Pattern" (board 24f1f0c9 Stage 1 contract, 94b2edd0 in use).
  * The group keeps approval (Manual/Auto and the Auto method), the unclocked-request permission, Overtime Backdate
  * Control and the per-day-type minimum and maximum minutes (HR question 5: they stay with the Schedule Group). Before/After
  * Shift, Split at Midnight, the lateness offset (and its exception) and Overtime Rounding come from the pattern resolved
  * for the day through its Eligibility and Day Types Included; there is no per-day-type pattern choice.
  *
- * Nothing creates a version-2 revision in Stage 1: validateAttendanceGroupPolicy (every writer and stored reader)
- * still accepts version 1 only. The switch-over (Stage 2) is the only future writer. */
+ * A version-2 revision is written only for a group with no earlier setting or by the company's switch-over (0581's
+ * guard as restated in 10440). Version-1 revisions stay stored and readable for their dates. */
 export const ATTENDANCE_GROUP_POLICY_RULE_KEYS=['beforeShift','afterShift','splitAtMidnight','offsetLateness','showLatenessExceptionAfterOffset','rounding'] as const;
 export type AttendanceGroupPolicyV2={
  version:2;
@@ -110,12 +110,69 @@ export function validateAttendanceGroupPolicyV2(raw:unknown,maxPeriodMinutes:num
  return {version:2,clock:v1.clock,overtime:{enabled:flag(ot.enabled,'policy.overtime.enabled'),allowBackdatedWithoutClock:v1.overtime.allowBackdatedWithoutClock,
   approval:v1.overtime.approval,autoMethod:v1.overtime.autoMethod,days,...(backdateLimitDays===undefined?{}:{backdateLimitDays})}};
 }
-/** Any stored revision. Readers that do not yet resolve pattern rules keep calling validateAttendanceGroupPolicy. */
+/** Any stored revision, whichever version its dates use. */
 export function validateStoredAttendanceGroupPolicy(raw:unknown,maxPeriodMinutes:number):StoredAttendanceGroupPolicy{
  const version=raw&&typeof raw==='object'?(raw as {version?:unknown}).version:undefined;
  return version===2?validateAttendanceGroupPolicyV2(raw,maxPeriodMinutes):validateAttendanceGroupPolicy(raw,maxPeriodMinutes);
 }
-/** The calculation rules a version-1 revision holds, in the pattern's Step 3 shape (Stage 2 copies them; tests compare). */
+/** The group's own fields of a version-1 (or effective) policy as version 2: the moved rules and the per-day-type pattern
+ * ids are dropped, nothing else changes. The switch-over writes it; the calculation evidence is checked against it. */
+export function attendanceGroupPolicyV2From(policy:AttendanceGroupPolicy):AttendanceGroupPolicyV2{
+ const ot=policy.overtime;
+ return {version:2,clock:{...policy.clock},overtime:{enabled:ot.enabled,allowBackdatedWithoutClock:ot.allowBackdatedWithoutClock,approval:ot.approval,autoMethod:ot.autoMethod,
+  days:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,{minimumMinutes:ot.days[key].minimumMinutes,maximumMinutes:ot.days[key].maximumMinutes}])) as AttendanceGroupPolicyV2['overtime']['days'],
+  ...(ot.backdateLimitDays===undefined?{}:{backdateLimitDays:ot.backdateLimitDays})}};
+}
+/** 94b2edd0 — where a version-2 revision's rules came from for one attendance day. Present ONLY on a resolved version-2
+ * policy, so version-1 evidence keeps its exact fields. `dates` names the pattern pricing each calendar date of the
+ * block: the source date alone unless the source pattern splits at midnight. */
+export type AttendancePolicyPatternUnavailable='notResolved'|'none'|'dayTypesUnknown'|'calculationRulesMissing'|'assignment'|'calendarUnavailable'|'subjectUnavailable'|'limit';
+export type AttendancePolicyPatternBinding=
+ |{storedVersion:2;state:'notRequired'}
+ |{storedVersion:2;state:'known';sourceDate:string;assignmentId:string;patternVersionId:string;rules:OvertimePatternCalculationRules;
+   dates:{date:string;dayClass:AttendancePolicyDayClass;assignmentId:string;patternVersionId:string}[]}
+ |{storedVersion:2;state:'unavailable';reason:'patternRulesUnavailable';detail:AttendancePolicyPatternUnavailable};
+export type AttendancePolicyEffective={policy:AttendanceGroupPolicy;pattern?:AttendancePolicyPatternBinding};
+const held=(policy:AttendanceGroupPolicyV2,detail:AttendancePolicyPatternUnavailable):AttendancePolicyEffective=>({
+ // Every moved rule is off and no pattern is named, so no calculation can start from a held policy. The group's own
+ // fields stay readable: clocking, approval and Overtime Backdate Control do not need the pattern.
+ policy:{version:1,clock:{...policy.clock},overtime:{...policy.overtime,beforeShift:false,afterShift:false,splitAtMidnight:false,offsetLateness:false,rounding:{mode:'none',step:null},
+  days:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,{...policy.overtime.days[key],patternVersionId:null}])) as AttendanceGroupPolicy['overtime']['days']}},
+ pattern:{storedVersion:2,state:'unavailable',reason:'patternRulesUnavailable',detail}});
+/** The policy every reader uses, from the stored revision. Version 1: the revision exactly as validated, nothing added.
+ * Version 2 with overtime on and no resolved pattern is held (never old or default rules). */
+export function effectiveAttendanceGroupPolicy(stored:StoredAttendanceGroupPolicy,maxPeriodMinutes:number,
+ binding?:AttendancePolicyPatternBinding):AttendancePolicyEffective{
+ const policy=validateStoredAttendanceGroupPolicy(stored,maxPeriodMinutes);
+ if(policy.version===1)return {policy};
+ if(!policy.overtime.enabled){
+  const off=attendancePolicyRules(policy,maxPeriodMinutes);
+  if(off.state!=='known')throw Error('A disabled overtime policy needs no pattern rules.');
+  return {policy:off.policy,pattern:{storedVersion:2,state:'notRequired'}};
+ }
+ if(binding?.state!=='known')return held(policy,binding?.state==='unavailable'?binding.detail:'notResolved');
+ const source=binding.dates.find(row=>row.date===binding.sourceDate);
+ if(!source||source.patternVersionId!==binding.patternVersionId||source.assignmentId!==binding.assignmentId)return held(policy,'assignment');
+ const resolved=attendancePolicyRules(policy,maxPeriodMinutes,{rules:binding.rules,patternVersionIds:{[source.dayClass]:source.patternVersionId}});
+ return resolved.state==='known'?{policy:resolved.policy,pattern:binding}:held(policy,'calculationRulesMissing');
+}
+/** Validates a resolved policy read back from evidence, whichever version its revision holds. */
+export function validateEffectiveAttendanceGroupPolicy(value:AttendancePolicyEffective,maxPeriodMinutes:number):void{
+ if(!value.pattern){validateAttendanceGroupPolicy(value.policy,maxPeriodMinutes);return;}
+ const expected=effectiveAttendanceGroupPolicy(attendanceGroupPolicyV2From(value.policy),maxPeriodMinutes,value.pattern);
+ if(JSON.stringify(sorted(expected))!==JSON.stringify(sorted({policy:value.policy,pattern:value.pattern})))
+  overtimeRefuse('invalid','policy.pattern','The policy does not match the Overtime Pattern it names.');
+}
+const sorted=(value:unknown):unknown=>Array.isArray(value)?value.map(sorted):value&&typeof value==='object'
+ ?Object.fromEntries(Object.entries(value).filter(([,item])=>item!==undefined).sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,item])=>[key,sorted(item)])):value;
+/** The pattern version that prices one calendar date of the block: version 1 names it per day type in the setting,
+ * version 2 names it per date. Null means nothing may be calculated for that date. */
+export function attendancePolicyPatternVersionOn(selected:AttendancePolicyEffective,date:string,dayClass:AttendancePolicyDayClass):string|null{
+ if(!selected.pattern)return selected.policy.overtime.days[dayClass].patternVersionId;
+ if(selected.pattern.state!=='known')return null;
+ return selected.pattern.dates.find(row=>row.date===date&&row.dayClass===dayClass)?.patternVersionId??null;
+}
+/** The calculation rules a version-1 revision holds, in the pattern's Step 3 shape (the switch-over check lists them). */
 export function attendanceGroupPolicyCalculationRules(policy:AttendanceGroupPolicy):OvertimePatternCalculationRules{
  const ot=policy.overtime;
  return {beforeShift:ot.beforeShift,afterShift:ot.afterShift,splitAtMidnight:ot.splitAtMidnight,offsetLateness:ot.offsetLateness,

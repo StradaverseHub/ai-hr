@@ -16,6 +16,7 @@ import {tasksPageV2,taskDetailV2,decideTaskV2} from '../core/mobile-approvals';
 import {currencyOfClaim,currenciesOfClaims} from '../core/mobile-claims';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {recordWorkedHours} from './helpers/replacement-credit-claims';
 type Person={personId:string;employmentId:string};
 let b:Base,root:SessionContext,subject:Person,manager:Person,stand:Person,employee:SessionContext,delegate:SessionContext,lineId:string,claimTypeId:string;
 const day=(offset:number)=>{const d=new Date(todayInKualaLumpur()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10);};
@@ -55,6 +56,7 @@ describe('delegated mobile approval routing',()=>{
  });
  it('keeps replacement leave as the existing web handoff, with a narrow delegated task name',async()=>{
   await setToilPolicy(root,{companyId:b.companyId,enabled:true,accrualBasis:'hours_worked',expiryDays:90,onExpiry:'convert_to_pay',allowFirstScheduleEligible:false,autoAccrueOnApproval:false,carryForwardAtYearEnd:false,employeeRequestEnabled:true});await setRestDay(root,{employmentId:subject.employmentId,shiftDate:day(-3)});
+  await recordWorkedHours(root,subject.employmentId,[{workedDate:day(-3),days:1}]);
   const id=(await submitReplacementLeaveRequest(employee,{employmentId:subject.employmentId,unit:'day',lines:[{workedDate:day(-3),days:1}],reason:'Fictional rest-day work',today:todayInKualaLumpur()})).requestId;
   const task=(await tasksPageV2(delegate,{limit:50,cursor:null})).items.find(r=>r.id===id);expect(task).toMatchObject({kind:'replacementLeave',nativeDecision:false,subject:{name:'Fictional mobile claimant'}});expect(task?.webPath).toContain('/approvals');await noPersonnel();
  });

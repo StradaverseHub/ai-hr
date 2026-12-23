@@ -1,5 +1,64 @@
 [
  {
+  "name": "recruitment.my_approvals",
+  "pack": "recruitment",
+  "effect": "read",
+  "purpose": "The job requisitions and job offers whose approval step is waiting for the caller, at most fifty of each: for a requisition its title, how many people it is for and the step it is at; for an offer only the step it is at. No candidate, amount, number or company.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "requisitions",
+     "disclosure": "full"
+    },
+    {
+     "path": "requisitions.title",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "requisitions.vacancies",
+     "disclosure": "full"
+    },
+    {
+     "path": "requisitions.step",
+     "disclosure": "full"
+    },
+    {
+     "path": "requisitions.steps",
+     "disclosure": "full"
+    },
+    {
+     "path": "moreRequisitions",
+     "disclosure": "full"
+    },
+    {
+     "path": "offers",
+     "disclosure": "full"
+    },
+    {
+     "path": "offers.step",
+     "disclosure": "full"
+    },
+    {
+     "path": "offers.steps",
+     "disclosure": "full"
+    },
+    {
+     "path": "moreOffers",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
   "name": "recruitment.own_referrals",
   "pack": "recruitment",
   "effect": "read",

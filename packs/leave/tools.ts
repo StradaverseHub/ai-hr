@@ -70,9 +70,9 @@ const id=z.guid(),date=z.iso.date();
 const ids=z.array(id).min(1).max(TOOL_ID_LIST_MAX);
 /** Day-based durations. Hourly leave needs a time window and is left to a later contract. */
 const dayDuration=z.enum(['full_day','half_day_am','half_day_pm']);
-/** b19e17cd: full days over several dates with a half day on the first date (the afternoon off) or the last (the
- * morning off). The model may propose it; requestLeave decides whether the leave type allows it and on which date. */
-const halfDayEdge=z.enum(['first','last']);
+/** b19e17cd: full days over several dates with a half day on the first date (the afternoon off), the last (the morning
+ * off) or both. The model may propose it; requestLeave decides whether the leave type allows it and on which dates. */
+const halfDayEdge=z.enum(['first','last','both']);
 const TEXT_MAX=500,CANCEL_DATES_MAX=366;
 const LEAVE_STATUS=['pending','approved','rejected','cancelled'] as const;
 const holidayWarning=[f('country','label','full','Country of the holiday calendar.'),f('state','label','full','State of the holiday calendar.'),f('year','integer','full','Calendar year.'),
@@ -255,7 +255,7 @@ const previewApplication=defineTool({
   f('holidayWarnings','list','full','Holiday calendars that look incomplete for the range.',{of:holidayWarning}),
   f('dayRows','list','never','Per-day detail for the apply form; not offered through this contract.'),
   f('overrides','list','never','Application rules that would change the request; not offered through this contract.'),
-  f('halfDayEdgeNotWorkingDay','object','never','The chosen half-day date when this leave type does not count it; the application would be refused. Not offered through this contract.')]},
+  f('halfDayEdgeNotWorkingDay','list','never','The chosen half-day dates this leave type does not count; the application would be refused. Not offered through this contract.')]},
 });
 
 // ── Changes: through the checkpoint only (./changes.ts) ──────────────────────────────────────────────────────────
@@ -267,8 +267,8 @@ const apply=defineTool({
  input:z.strictObject({employmentId:id,leaveTypeId:id,startDate:date,endDate:date,durationType:dayDuration.optional(),halfDayEdge:halfDayEdge.optional(),
   reason:z.string().min(1).max(TEXT_MAX).optional(),employeeRemark:z.string().min(1).max(TEXT_MAX).optional()}),
  // The reason and the remark are the person's words: they type them on the card.
- // Revision 2 (b19e17cd): the optional halfDayEdge input.
- revision:2,humanInputs:['reason','employeeRemark'],steps:APPLY_STEPS,
+ // Revision 2 (b19e17cd): the optional halfDayEdge input. Revision 3: it accepts 'both'.
+ revision:3,humanInputs:['reason','employeeRemark'],steps:APPLY_STEPS,
  // The owner lets an administrator apply for someone else, so this is not limited to the caller's own leave.
  // Regulated: annual, sick and maternity leave are statutory entitlements.
  // Undo: both ways back belong to the employee alone. cancelOwnLeave and requestLeaveCancellation refuse anyone
@@ -520,6 +520,14 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'not-granted employees only, for the admin screen that lists the runs. Its siblings on that screen (listLeaveGenerationRuns, '
   +'leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s decision, not the build\'s. '
   +'Classified by the 9e2b2778 build (18 December 2026).',names:['leaveGenerationRunResults']},
+ {reason:'The one leave request or cancellation that waits for an approver outside the reporting line (migration 10420). The owner '
+  +'decided on 22 December 2026 who sees it (that approver, in their turn, on the web and the phone) and which fields; an AI helper '
+  +'is not that approver, and the database refuses the read while one is acting. A contract is the owner\'s decision, not the '
+  +'build\'s. Classified by the 10420 build (22 December 2026).',
+  names:['listOutsideLeaveWaiting','outsideLeaveCancellation','outsideLeaveRequest']},
+ {reason:'The same reads inside a transaction or a statement their caller already holds (migration 10420), and the shaping of the '
+  +'row they return: no tool call can run them on their own.',
+  names:['outsideLeaveCancellationTx','outsideLeaveFromJson','outsideLeaveRequestTx','outsideLeaveWaitingJsonSql']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

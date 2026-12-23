@@ -15,7 +15,7 @@ import {assertReviewedPayrollScopeCompanyTx} from './payroll-run-selection';
 import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
-import { employmentPayComponent, payrollBatch, payrollCycle, payrollIndividualTxn } from '../db/schema';
+import { employmentPayComponent, payrollBatch, payrollCycle, payrollIndividualTxn, payrollTxnSubmission } from '../db/schema';
 
 /** The four fixed behavioural run types a cycle may map to (mirrors payrollRunTypeEnum). */
 export const PAYROLL_CYCLE_RUN_TYPES = ['regular', 'off_cycle', 'bonus', 'adjustment'] as const;
@@ -414,7 +414,12 @@ export async function deletePayrollCycle(ctx: SessionContext, id: string) {
       .select({ n: sql<number>`count(*)::int` })
       .from(payrollIndividualTxn)
       .where(eq(payrollIndividualTxn.intendedCycleId, id));
-    const txnRefs = (fixedRefs?.n ?? 0) + (individualRefs?.n ?? 0);
+    // 6e7d2d2f (10480) — Transaction Submissions that name this cycle, with the same foreign key behind the count.
+    const [submissionRefs] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(payrollTxnSubmission)
+      .where(eq(payrollTxnSubmission.payrollCycleId, id));
+    const txnRefs = (fixedRefs?.n ?? 0) + (individualRefs?.n ?? 0) + (submissionRefs?.n ?? 0);
     if (txnRefs > 0) throw new PayrollCycleInUseError(txnRefs, 'transactions');
     await tx.delete(payrollCycle).where(eq(payrollCycle.id, id));
     await appendEvent(tx, {

@@ -112,9 +112,9 @@ export function ReplacementLeaveRequestDialog({
    */
   requiresFirstScheduleConsent?: boolean;
   /**
-   * AI v2 W2 slice 2 — the date and window a Leave Credit card prepared in chat asked for (its Edit button), already
-   * shape-checked by the page (lib/leave-credit-prefill.ts). The dialog opens on arrival with them in its first row;
-   * the agreement box, the reason and the submit stay the person's own.
+   * AI v2 W2 slice 2 — the date a Leave Credit card prepared in chat asked for (its Edit button), already shape-checked
+   * by the page (lib/leave-credit-prefill.ts). The dialog opens on arrival with it in its first row, whose times then
+   * come from attendance (29246f3d Point 2); the agreement box, the reason and the submit stay the person's own.
    */
   prefill?: LeaveCreditPrefill | null;
 }) {

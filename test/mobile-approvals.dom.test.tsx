@@ -351,6 +351,22 @@ describe('approval wording (real catalogue)', () => {
     expect(screen.getByText(`2026-11-02 · ${copy.fmtDays(1)}`)).toBeTruthy();
     expect(screen.getByText(`2026-11-03 · ${copy.fmtDays(0.5)}`)).toBeTruthy();
   });
+
+  it('an approver outside the reporting line reads the company and that HR checks the document (10420); others keep the web hint', async () => {
+    const copy = realCopy('en');
+    const f = fixture(copy);
+    f.apiGetV2.mockResolvedValue(leaveTask({ teamCover: null, hasDocument: true, documentWithHr: true, company: 'Contoh Retail Sdn Bhd' }));
+    render(<f.ApprovalDetailScreen kind="leave" id={ID} />);
+    expect(await screen.findByText('Attached. Ask HR to check it.')).toBeTruthy();
+    expect(screen.getByText('Contoh Retail Sdn Bhd')).toBeTruthy();
+    expect(screen.queryByText(copy.t('approvalDocumentOnWeb'))).toBeNull();
+    cleanup();
+    const ordinary = fixture(copy);
+    ordinary.apiGetV2.mockResolvedValue(leaveTask({ teamCover: null, hasDocument: true }));
+    render(<ordinary.ApprovalDetailScreen kind="leave" id={ID} />);
+    expect(await screen.findByText(copy.t('approvalDocumentOnWeb'))).toBeTruthy();
+    expect(screen.queryByText('Attached. Ask HR to check it.')).toBeNull();
+  });
 });
 
 describe('attendance correction: what was recorded', () => {

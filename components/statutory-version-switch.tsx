@@ -13,6 +13,8 @@ import { inputCls } from '@/components/ui';
  * option submits; the visually hidden button is there for keyboard and no-script users, who choose and
  * then press it.
  *
+ * `inline` puts the label beside the box, for a page header (07fa93d7: the Tax Year of the PCB settings).
+ *
  * Generic: `name` is the destination's own parameter (`lang` for the EA and PCB 2(II)), `options` are the
  * catalog entry's declared versions, already labelled. Every string is the caller's.
  */
@@ -24,6 +26,7 @@ export function StatutoryVersionSwitch({
   hidden,
   label,
   submitLabel,
+  inline = false,
 }: {
   action: string;
   name: string;
@@ -33,20 +36,21 @@ export function StatutoryVersionSwitch({
   hidden: { name: string; value: string }[];
   label: string;
   submitLabel: string;
+  inline?: boolean;
 }) {
   return (
-    <form method="get" action={action} className="flex items-end gap-2">
+    <form method="get" action={action} className={inline ? 'flex items-center gap-2' : 'flex items-end gap-2'}>
       {hidden.map((h, i) => (
         <input key={`${h.name}-${i}`} type="hidden" name={h.name} value={h.value} />
       ))}
-      <label className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-muted-foreground monolith:font-mono monolith:text-[11px] monolith:font-normal monolith:uppercase monolith:tracking-[0.12em] monolith:text-mid">
+      <label className={inline ? 'flex items-center gap-2' : 'flex flex-col gap-1.5'}>
+        <span className="shrink-0 text-xs font-medium text-muted-foreground monolith:font-mono monolith:text-[11px] monolith:font-normal monolith:uppercase monolith:tracking-[0.12em] monolith:text-mid">
           {label}
         </span>
         <select
           name={name}
           defaultValue={value}
-          className={`${inputCls} min-w-44 ${MONO_FIELD}`}
+          className={`${inputCls} ${inline ? 'min-w-24' : 'min-w-44'} ${MONO_FIELD}`}
           onChange={(e) => e.currentTarget.form?.requestSubmit()}
         >
           {options.map((o) => (

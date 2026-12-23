@@ -40,11 +40,15 @@ export async function buildAuditFilterFixture(){
  // guard would require real notices and receipts, and the import stamp would rewrite the pending attempts.
  await owner.client.begin(async tx=>{
  await tx`set local session_replication_role = replica`;
+ // Users and companies are ranked by stable keys (creation order, then the linked person's employee code, the role
+ // grants or the legal name), never by their random ids, so every run assigns the same events to the same rows.
  // Subject events: 18 per employment over twelve record types; a quarter carry the employment's company as payload
  // companyId; every seventh has no user (a system event); a few are import-pending under an attempt never released.
  await tx.unsafe(`
   with e as (select id,company_id,row_number() over (order by employee_code) k from employment where tenant_id=$1::uuid and employee_code like 'EQ0%'),
-  u as (select array_agg(id order by id) ids from app_user where tenant_id=$1::uuid)
+  u as (select array_agg(id order by created_at,(select min(x.employee_code) from employment x where x.person_id=app_user.person_id),
+   (select string_agg(r.role||':'||coalesce(rc.legal_name,''),',' order by r.role,rc.legal_name) from role_assignment r left join company rc on rc.id=r.company_id where r.app_user_id=app_user.id),id) ids
+   from app_user where tenant_id=$1::uuid)
   insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,subject_employment_id,payload,import_pending_attempt_id,occurred_at)
   select $1::uuid,x.t,case when x.t='employment' then e.id else gen_random_uuid() end,
    case when x.t='employee-statutory' and j%3=0 then 'employee.tax.updated' else x.t||'.recorded' end,
@@ -56,8 +60,10 @@ export async function buildAuditFilterFixture(){
   cross join lateral (select ($3::text[])[1+((e.k*7+j)%12)::int] t) x`,[T,pending,`{${SUBJECT_TYPES.join(',')}}`]);
  // Payload-company events: twenty per company (notices and their acknowledgements, a clock-policy schedule), no subject.
  await tx.unsafe(`
-  with c as (select id,row_number() over (order by id) k from company where tenant_id=$1::uuid),
-  u as (select array_agg(id order by id) ids from app_user where tenant_id=$1::uuid)
+  with c as (select id,row_number() over (order by created_at,legal_name,id) k from company where tenant_id=$1::uuid),
+  u as (select array_agg(id order by created_at,(select min(x.employee_code) from employment x where x.person_id=app_user.person_id),
+   (select string_agg(r.role||':'||coalesce(rc.legal_name,''),',' order by r.role,rc.legal_name) from role_assignment r left join company rc on rc.id=r.company_id where r.app_user_id=app_user.id),id) ids
+   from app_user where tenant_id=$1::uuid)
   insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,payload)
   select $1::uuid,case when m=20 then 'attendance-rule' else ($2::text[])[1+((c.k+m)%5)::int] end,gen_random_uuid(),
    case when m=20 then 'attendance-rule.clock-policy.scheduled' when ($2::text[])[1+((c.k+m)%5)::int]='notice' then (case when m%2=0 then 'notice.acknowledged' else 'notice.created' end)

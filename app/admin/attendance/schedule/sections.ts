@@ -79,6 +79,11 @@ export const sectionAnchor = (key: ScheduleSectionKey) => `section-${key}`;
 export const scheduleGroupSectionHref = (ruleId: string, section: ScheduleSectionKey): string =>
   `${scheduleGroupViewPath(ruleId)}?section=${encodeURIComponent(section)}#${sectionAnchor(section)}`;
 
+/** 94b2edd0 — the check that switches one company's overtime rules over, inside this group's Overtime section. `switch` is a
+ * second query key, after `section`, and names the company; the page checks it like every other URL value. */
+export const overtimeSwitchHref = (ruleId: string, companyId: string): string =>
+  `${scheduleGroupViewPath(ruleId)}?section=overtime&switch=${encodeURIComponent(companyId)}#${sectionAnchor('overtime')}`;
+
 /**
  * `[ruleId]` IS AN UNTRUSTED URL SEGMENT AND `attendance_rule.id` IS A UUID COLUMN.
  *

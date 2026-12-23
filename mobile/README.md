@@ -426,6 +426,7 @@ configuration.
 | `AIHR_STORE_IOS_BUILD_NUMBER` and `AIHR_STORE_ANDROID_VERSION_CODE` | Next unused build numbers for those records. The marketing version comes from `app.json`. |
 | `AIHR_STORE_WORKPLACE_TRUST` | Public JSON array of `{ "keyId": "...", "publicKey": "..." }` for the approved Ed25519 setup signer. The offline `sign` and `setup` commands accept this same value. |
 | `AIHR_STORE_PRIVACY_URL` | Published HTTPS privacy policy for the mobile app, linked from workplace setup and Settings |
+| `AIHR_STORE_DELETION_URL` | Published HTTPS page for requesting deletion of an AIHR account or personal data, opened from Settings |
 
 Confirm which EAS project and organization store records will own distribution before signing.
 The currently linked project is `@stradaverse/ai-hr-test`. The two builds still use the

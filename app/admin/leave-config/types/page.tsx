@@ -36,11 +36,13 @@ import { LEAVE_POLICY_VIEW, type LeavePolicyViewMark } from './leave-configurati
 import {
   LEAVE_ASSIGNMENT_HREF,
   LEAVE_POLICY_HREF,
-  leaveTypeStepHref,
-  leaveWorkspaceStepsFor,
+  leavePolicyPlaceFor,
+  leavePolicySectionHref,
+  leaveWorkspaceMovedHref,
+  leaveWorkspaceSectionsFor,
   LEAVE_PAYROLL_VIEW_PARAM,
   LEAVE_PAYROLL_VIEW_VALUE,
-  type LeaveWorkspaceStep,
+  type LeaveWorkspaceSection,
 } from '@/lib/leave-configuration-tabs';
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
 import { duplicateDropsEarnedMethod, leavePolicyFindings, type LeavePolicyStep } from '@/core/leave-policy-review';
@@ -57,6 +59,9 @@ import { LeaveTypeSetup } from './setup/leave-type-setup';
 import { LeaveTypeApprovalRules, type ApprovalRulesEditorData, type LeaveRuleRowData } from './approval-rules-editor';
 import { LEAVE_APPROVAL_FALLBACK_CHAIN, leaveRuleCatalogue, leaveRuleEmployeeLabels, loadLeaveTypeRulesView } from '@/core/leave-approval-rules';
 import { listApprovalTemplates } from '@/core/leave-approval-template';
+import { listUnpaidPayItemChoices } from '@/core/leave-unpaid-pay-item';
+import { PayrollImpactItems } from './payroll-impact-items';
+import { tableCarryCardHref } from '../entitlement-tables/table-carry-card';
 import { leaveRuleGroups } from '@/lib/leave-approval-rules';
 import { approvalTemplateLabels } from '../approval-chains/labels';
 import { levelsSummary } from '../approval-chains/page-data';
@@ -170,6 +175,12 @@ export default async function LeaveConfigTypesPage({
   if (view === 'type' && sp.editRule) {
     redirect(`${LEAVE_POLICY_HREF}?editRule=${encodeURIComponent(sp.editRule)}`);
   }
+  // 69d66f90 Stage 1 — AN OLD STEP ADDRESS OPENS THE TAB THAT DRAWS THAT SECTION NOW. Before this item the Leave Type
+  // tab drew every step (`?openStep=application`), and Leave Policy's "Edit in Step 1" opened Step 1 there; a saved or
+  // bookmarked address of either kind lands on the tab that holds the section today, same leave type, and scrolls to it.
+  // Nothing is read before this, and the destination is guarded by the same requireAdmin.
+  const moved = leaveWorkspaceMovedHref(view, sp.openType, sp.openStep);
+  if (moved) redirect(moved);
   // 16282297 phase B — "+ Add New Leave" continues into the new type's three-step set-up, drawn here instead of the
   // workspace while the address names it (`?setup=<id>&step=…`, lib/leave-type-setup.ts). Asked before the workspace's
   // reads, so a set-up step costs only its own (setup/leave-type-setup.tsx).
@@ -206,6 +217,20 @@ export default async function LeaveConfigTypesPage({
     listLeaveTypeApplicationRules(s),
   ]);
   const applicationRulesById = new Map(applicationRules.map((r) => [r.id, r]));
+  // a32e894e Stage 3 — the deduction pay items Unpaid Leave may be shown under: one read, only on the Payroll Impact tab.
+  /**
+   * a32e894e Stage 3 — the Payroll Impact tab's pay items, RESOLVED HERE per type (the approval read-out's pattern,
+   * Stage 1): an async server component is never handed down through a non-children prop of the client tabs. The
+   * choices are read once for the page; `PayrollImpactItems` only awaits its translations. Payroll view only.
+   */
+  const unpaidPayItemChoices = view === 'payroll' ? await listUnpaidPayItemChoices(s) : [];
+  const payrollItemsNodes = new Map<string, ReactNode>(
+    view === 'payroll'
+      ? await Promise.all(
+          types.map(async (lt) => [lt.id, await PayrollImpactItems({ typeId: lt.id, current: lt.unpaidPayItemId ?? null, choices: unpaidPayItemChoices })] as const),
+        )
+      : [],
+  );
   // AI-native S6b: every type's "Keep this type's name from the AI" mark, in one read for the whole list.
   const aiMarks = await readTypeSensitivity(s, types.map((lt) => ({ kind: 'leave_type' as const, id: lt.id })));
 
@@ -355,15 +380,15 @@ export default async function LeaveConfigTypesPage({
       leaveRuleEmployeeLabels(s, namedEmployees),
       approvalTemplateLabels(),
     ]);
-    const orLabel = approvalLabels.preview.orLabel;
+    const words = approvalLabels.words;
     rulesData = {
       ...catalogue,
       active: true,
       adminCompanyIds: rulesView.adminCompanyIds,
       templates: templates.map((x) => ({ id: x.id, name: x.name, active: x.active, isTenantDefault: x.isTenantDefault,
-        summary: levelsSummary(x, approvalLabels.kindLabels, orLabel, () => null) })),
+        summary: levelsSummary(x, approvalLabels.kindLabels, words, () => null) })),
       employees,
-      fallbackSummary: levelsSummary({ levels: [...LEAVE_APPROVAL_FALLBACK_CHAIN] }, approvalLabels.kindLabels, orLabel, () => null),
+      fallbackSummary: levelsSummary({ levels: [...LEAVE_APPROVAL_FALLBACK_CHAIN] }, approvalLabels.kindLabels, words, () => null),
       previewLabels: approvalLabels.preview,
     };
   }
@@ -422,21 +447,24 @@ export default async function LeaveConfigTypesPage({
   const duplicateSource = duplicateId ? types.find((x) => x.id === duplicateId) ?? null : null;
   const typeHref = (id: string, extra?: string) =>
     `${leaveConfigScreenHref('leaveTypes')}${extra ? `?${extra}` : ''}#type-${id}`;
-  // 0a9934e0 / 5bd47b9c put the leave cycle, carry forward and the application limits in Step 1, which only the
-  // Leave Type tab draws.
-  const policyStepHref = (id: string) => (step: LeavePolicyStep) =>
-    step === 'cycle' || step === 'carry' || step === 'applicationLimits'
-      ? leaveTypeStepHref(id, 'identity')
-      : step === 'tables'
-        ? `${ENTITLEMENT_TEMPLATES}#type-${id}`
-        : step === 'assignment'
-          ? `${LEAVE_ASSIGNMENT_HREF}?leaveType=${id}#type-${id}`
-          : `${LEAVE_POLICY_HREF}?openType=${id}&openStep=${step === 'application' ? 'application' : 'entitlement'}#type-${id}`;
-  const openStepFor = (id: string) =>
-    sp.openType === id && sp.openStep && (leaveWorkspaceStepsFor(view) as readonly string[]).includes(sp.openStep)
-      ? (sp.openStep as LeaveWorkspaceStep)
+  // 69d66f90 Stage 1 — the Leave Cycle, carry forward and the application rules are edited on the Leave Policy page
+  // itself now, so each Fix / Edit link opens its place on that page (in place, without reloading, when the reader is
+  // already on it: policy-review.tsx marks the link with the place). Tables and Employee Assignment keep their tabs.
+  const policyStepHref = (id: string) => (step: LeavePolicyStep) => {
+    const place = leavePolicyPlaceFor(step);
+    return place
+      ? leavePolicySectionHref(id, place)
+      : step === 'assignment'
+        ? `${LEAVE_ASSIGNMENT_HREF}?leaveType=${id}#type-${id}`
+        : `${ENTITLEMENT_TEMPLATES}#type-${id}`;
+  };
+  // 69d66f90 — a link names a section of this tab, or a place inside one (`?openStep=`); the workspace scrolls to it.
+  const openStepFor = (id: string): LeaveWorkspaceSection | undefined =>
+    sp.openType === id && sp.openStep && (leaveWorkspaceSectionsFor(view) as readonly string[]).includes(sp.openStep)
+      ? (sp.openStep as LeaveWorkspaceSection)
       : view === 'policy' && id === editTargetLeaveTypeId
-        ? ('entitlement' as const)
+        ? // 69d66f90 — the tables are a place on the one Leave Policy page: scroll to them, where the editor opens.
+          ('tables' as const)
         : undefined;
   const tablesInForceList = (id: string) =>
     entitlementTablesData.templates.filter(
@@ -516,6 +544,7 @@ export default async function LeaveConfigTypesPage({
         }}
         findings={findings}
         stepHref={policyStepHref(lt.id)}
+        stepPlace={leavePolicyPlaceFor}
         activateAction={archiveLeaveTypeAction}
       />
     );
@@ -810,6 +839,8 @@ export default async function LeaveConfigTypesPage({
                   openTab={openStepFor(lt.id)}
                   accrualPointer={accrualPointer}
                   reviewSection={view === 'policy' ? reviewSectionFor(lt) : null}
+                  payrollItemsSection={payrollItemsNodes.get(lt.id) ?? null}
+                  carryTablesHref={tableCarryCardHref(lt.id)}
                   archiveCheckHref={view === 'type' ? typeHref(lt.id, `archiveCheck=${lt.id}`) : undefined}
                   duplicateHref={view === 'type' ? typeHref(lt.id, `duplicate=${lt.id}`) : undefined}
                   /* a6fe37fc Round 4 — tab 5's read-out, sliced per type from the ONE rule set read

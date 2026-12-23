@@ -870,8 +870,9 @@ describe('§6 the Movement screen reaches the same refusal, and it is now legibl
       return name?Array.from(body.matchAll(/await compensationErrorMessage\(e\)/g),()=>name):[];
     });
     // The third entry on each Movement action covers the Record History refusal path.
+    // 7ee0135e r2: "Edit start date" on the Benefit Effective card corrects a Movement event, so it uses it too.
     expect(writers).toEqual(['createMovementEventAction','createMovementEventAction','createMovementEventAction',
-      'editMovementEventAction','editMovementEventAction','editMovementEventAction','setCompensationAction','editCompensationAction']);
+      'editMovementEventAction','editMovementEventAction','editMovementEventAction','correctBenefitStartDateAction','setCompensationAction','editCompensationAction']);
   });
 
   it('the ROLLBACK action is deliberately NOT routed, and the reason is checkable', () => {

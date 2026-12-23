@@ -20,6 +20,9 @@ export type HistoryRevisionRow = {
  itemChanges?:{key:string;code:string;label:string;before:string|null;after:string|null;operation:'add'|'change'|'keep'|'remove'|'restore';laterCorrection?:boolean}[];
  impact?:import('./payroll-history-maintenance').PayrollHistoryMaintenanceImpact[];
  withdrawal?:boolean;restoreSnapshotId?:string|null;maintenanceMode?:NonNullable<HistoryRevisionPlan['maintenance']>['mode'];maintenanceReason?:string;
+ /** 22 Dec 2026 — a full revert that returns the employee to the AIHR run their kept copy was taken from: `values` are
+  *  what that run holds for them now (null when it holds nothing yet), not the copy. */
+ returnsToRun?:{batchId:string};
  contributions?:import('./payroll-history-maintenance-lineage').HistoryContributionState;
  detachedNativeBaseline?:import('./payroll-history-native-baseline').DetachedNativeHistoryBaseline;
  /** Board 6a93d02e — the row overwrites a payroll run that is CLOSED in Payroll. The issued payslip is kept as issued

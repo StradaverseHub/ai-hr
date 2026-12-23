@@ -3,7 +3,7 @@ import {eq} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {requirePackFor} from '../localization/registry';
-import {DEFAULT_MY_STATUTORY} from '../localization/my/statutory-tables';
+import {myTaxYearSetAt} from '../localization/my/statutory-tables';
 import {saveStatutoryRulesetMY} from '../localization/my/statutory-config';
 import {hireEmployee} from '../core/org';
 import {isModuleEnabled} from '../core/entitlements';
@@ -92,7 +92,7 @@ describe('r387 retained one-off noncash exemption assessment',()=>{
   const first=await createBatch(ctx,{companyId:base.companyId,payPeriod:period});await generatePayslips(ctx,{batchId:first.batchId});
   const issued=await slip(first.batchId),saved=readPcbExemptions((issued.statutory as any).pcbExemptions);expect(saved).not.toBeNull();
   const oldCap=saved!.rows.find(r=>r.code===code)!.annualLimit;expect(oldCap).toBe(pack.payroll.pcbExemptionTables.pcb[code]);
-  const rules=JSON.parse(JSON.stringify(DEFAULT_MY_STATUTORY));const newCap=Number(oldCap)/2;
+  const rules=JSON.parse(JSON.stringify(myTaxYearSetAt(period).ruleset));const newCap=Number(oldCap)/2;
   rules.pcbExemptions.pcb[code]=newCap;
   await saveStatutoryRulesetMY(ctx,{effectiveFrom:`${period}-15`,version:'r387-cap-conflict',data:rules});
   const extra=await createAdditionalRun(ctx,{companyId:base.companyId,payPeriod:period,runType:'bonus'});await addBonus(extra.batchId);

@@ -1,8 +1,9 @@
 import { isTxnUnit } from '../lib/payroll-transaction-units';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {individualTxnPricingMarkerTx,preloadIndividualTxnPricingTx,priceIndividualTxnInputTx,profileDailyRateEntryOf,type IndividualCalculationMethod} from '../packs/payroll/individual-calculation';
-import { assertPayComponentCompaniesTx } from './pay-component-company';
-import { profileDailyRateDate, TxnQuantityRequiredError, type IndividualTxnEntryStyle } from './pay-components';
+import { assertPayComponentCompaniesTx, PayComponentCompanyError } from './pay-component-company';
+import { payComponentAppliesToCompany } from '../lib/pay-component-company';
+import { deriveIndividualTxnAmountTx, isProfileDailyRateCandidate, profileDailyRateDate, TxnQuantityRequiredError, type IndividualTxnEntryStyle } from './pay-components';
 import { payRuleAcceptsMinutes, payRuleInputUnit, type PayRule } from './pay-rule';
 import {payrollEmploymentEnd,payrollEmploymentPredicate,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 /**
@@ -30,7 +31,7 @@ import {payrollEmploymentEnd,payrollEmploymentPredicate,type PayrollEligibilityR
  * Substrate discipline: every write appends a DomainEvent. Payloads are redaction-safe (reference ids + kind,
  * no cleartext amounts — ADR-0030 Layer-0 precedent, mirroring setEmploymentPayComponent).
  */
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent, appendEvents } from '../db/events';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
@@ -53,10 +54,11 @@ import {
   resolvePayrollPermission,
   type BatchScope,
 } from './payroll';
-import { employedByCompanyDuring } from './employment-company';
+import { companySegmentsForPeriodBulk, employedByCompanyDuring } from './employment-company';
 import { PayrollExclusionCoversPeriodError, payrollExclusionCoversPeriodTx } from './payroll-exclusion';
 import { settingEnabled } from './entitlements';
 import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
+import { collectingRun } from '../lib/payroll-collecting-run';
 import {lockNativePayrollPeriodsTx,lockNativePayrollBatchPeriodTx} from './payroll-period-lock';
 
 const money = (v: number) => Number(v).toFixed(2);
@@ -482,13 +484,17 @@ async function assertTxnComponents(
     if (r.componentId == null) continue;
     const c = byId.get(r.componentId);
     if (!c) throw new InvalidTxnComponentError('not_found');
-    if (c.archivedAt != null) throw new InvalidTxnComponentError('archived');
-    assertPayComponentReady(c);
-    if (COMPONENT_KIND_TO_TXN_KIND[c.kind] !== r.kind) throw new InvalidTxnComponentError('kind_mismatch');
-    if (r.unit === 'minutes' && !payRuleAcceptsMinutes(c.rule as PayRule | null)) {
-      const needs = payRuleInputUnit(c.rule as PayRule | null);
-      throw needs ? new TxnQuantityRequiredError(needs) : new InvalidTxnUnitError(r.unit);
-    }
+    assertTxnComponentRow(r, c);
+  }
+}
+/** What one row needs of its Pay Item: still in use, ready to calculate, of the row's kind, and taking its Input Type. */
+function assertTxnComponentRow(r: { kind: TxnKind; unit?: string | null }, c: Parameters<typeof assertPayComponentReady>[0] & { kind: string; archivedAt: Date | string | null; rule: unknown }): void {
+  if (c.archivedAt != null) throw new InvalidTxnComponentError('archived');
+  assertPayComponentReady(c);
+  if (COMPONENT_KIND_TO_TXN_KIND[c.kind] !== r.kind) throw new InvalidTxnComponentError('kind_mismatch');
+  if (r.unit === 'minutes' && !payRuleAcceptsMinutes(c.rule as PayRule | null)) {
+    const needs = payRuleInputUnit(c.rule as PayRule | null);
+    throw needs ? new TxnQuantityRequiredError(needs) : new InvalidTxnUnitError(r.unit);
   }
 }
 
@@ -559,23 +565,17 @@ async function collectingRunForPeriodTx(
   tx: Tx,
   p: { companyId: string; payPeriod: string; intendedCycleId: string | null },
 ): Promise<string | null> {
-  const cycle = p.intendedCycleId && /^[0-9a-f-]{36}$/i.test(p.intendedCycleId) ? p.intendedCycleId : null;
+  const cycle = p.intendedCycleId && /^[0-9a-f-]{36}$/i.test(p.intendedCycleId) ? p.intendedCycleId.toLowerCase() : null;
   const runs = await tx
-    .select({ id: payrollBatch.id, status: payrollBatch.status, runType: payrollBatch.runType })
+    .select({ id: payrollBatch.id, status: payrollBatch.status, runType: payrollBatch.runType, payrollCycleId: payrollBatch.payrollCycleId,
+      cycleRegular: cycle
+        ? sql<boolean>`exists(select 1 from ${payrollCycle} c where c.id=${cycle}::uuid and c.company_id=${p.companyId}::uuid and c.run_type='regular')`
+        : sql<boolean>`false` })
     .from(payrollBatch)
-    .where(and(
-      eq(payrollBatch.companyId, p.companyId),
-      eq(payrollBatch.payPeriod, p.payPeriod),
-      cycle
-        ? or(
-          eq(payrollBatch.payrollCycleId, cycle),
-          and(eq(payrollBatch.runType, 'regular'), sql`exists(select 1 from ${payrollCycle} c where c.id=${cycle}::uuid and c.company_id=${p.companyId}::uuid and c.run_type='regular')`),
-        )
-        : eq(payrollBatch.runType, 'regular'),
-    ))
+    .where(and(eq(payrollBatch.companyId, p.companyId), eq(payrollBatch.payPeriod, p.payPeriod)))
     .orderBy(asc(payrollBatch.createdAt), asc(payrollBatch.id));
-  if (runs.length === 0 || runs.some((r) => r.status === 'draft')) return null;
-  return runs[0].id;
+  // 6e7d2d2f — the choice itself is the shared rule (lib/payroll-collecting-run.ts), which Transaction Submission asks too.
+  return collectingRun(runs, cycle ? { id: cycle, runType: runs[0]?.cycleRegular ? 'regular' : 'other' } : null)?.id ?? null;
 }
 
 export type IndividualTxnRow = {
@@ -1431,6 +1431,113 @@ export async function createIndividualTxnsBulkTx(
     }
     return { ids, widenedEmploymentIds };
 
+}
+
+/** 6e7d2d2f (stage 2) — one row as a confirmed Transaction Submission would write it: a one-off entry of one employee. */
+export type IndividualTxnCandidate = { employmentId: string; componentId: string; txnDate: string; amount: number | null; quantity: number | null; unit: string | null };
+export type IndividualTxnCheck = { ok: true; amount: number } | { ok: false; error: unknown };
+
+/**
+ * 6e7d2d2f (stage 2) — what createIndividualTxnsBulkTx would answer for each of these rows now, each written on its own as a
+ * lump-sum entry refused after the employee's last day, WITHOUT writing anything and without the period or catalogue lock.
+ * "Check before transfer" asks it; the transfer itself still goes through the writer, which decides again.
+ *
+ * NOT A SECOND SET OF RULES. The run is chosen by collectingRunForPeriodTx, the cycle by resolveIntendedCycleId, a Pay Item
+ * by assertTxnComponentRow, the last day by payrollEmploymentEnd, an exclusion by payrollExclusionCoversPeriodTx, the
+ * company on the date by companySegmentsForPeriodBulk, the run's scope by resolveBatchScopeFilter and the price by
+ * deriveIndividualTxnAmountTx: the owners the writer itself asks, and the same error objects. Only the reading differs: a
+ * fixed number of statements for the whole set, plus one pricing per row whose Pay Item prices the entry. A row with more
+ * than one problem may name another of them first. test/payroll-txn-submission-transfer-check-6e7d2d2f.test.ts writes the
+ * refused rows for real and compares the reasons.
+ */
+export async function checkIndividualTxnRowsTx(tx: Tx, ctx: SessionContext, p: {
+  companyId: string; payPeriod: string; intendedCycleId: string | null; rows: readonly IndividualTxnCandidate[];
+}): Promise<IndividualTxnCheck[]> {
+  if (p.rows.length === 0) return [];
+  const all = (error: unknown): IndividualTxnCheck[] => p.rows.map(() => ({ ok: false, error }));
+  if (!isPayPeriod(p.payPeriod)) return all(new InvalidPayPeriodError(p.payPeriod));
+
+  // The run and the cycle are the same for every row.
+  const collecting = await collectingRunForPeriodTx(tx, { companyId: p.companyId, payPeriod: p.payPeriod, intendedCycleId: p.intendedCycleId });
+  const [run] = collecting
+    ? await tx.select({ id: payrollBatch.id, status: payrollBatch.status, scope: payrollBatch.scope, runType: payrollBatch.runType, payrollCycleId: payrollBatch.payrollCycleId })
+      .from(payrollBatch).where(eq(payrollBatch.id, collecting)).limit(1)
+    : [];
+  if (collecting && !isWritableBatchStatus(run?.status)) return all(new BatchNotDraftError());
+  try {
+    await resolveIntendedCycleId(tx, { intendedCycleId: p.intendedCycleId, companyId: p.companyId, batchRunType: run?.runType ?? null, batchCycleId: run?.payrollCycleId ?? null });
+  } catch (e) {
+    if (e instanceof InvalidTxnCycleError) return all(e);
+    throw e;
+  }
+
+  const employmentIds = [...new Set(p.rows.map((r) => r.employmentId))];
+  const componentIds = [...new Set(p.rows.map((r) => r.componentId))];
+  const items = new Map((await tx
+    .select({ id: payComponent.id, code: payComponent.code, kind: payComponent.kind, archivedAt: payComponent.archivedAt, pendingInputKind: payComponent.pendingInputKind,
+      rule: payComponent.rule, appliedCompanyIds: payComponent.appliedCompanyIds })
+    .from(payComponent).where(and(eq(payComponent.tenantId, ctx.tenantId), inArray(payComponent.id, componentIds)))).map((c) => [c.id, c]));
+  const people = new Map((await tx.select({ id: employment.id, companyId: employment.companyId, leftOn: sql<string | null>`${payrollEmploymentEnd}::text` })
+    .from(employment).where(inArray(employment.id, employmentIds))).map((e) => [e.id, e]));
+  const excluded = await payrollExclusionCoversPeriodTx(tx, { employmentIds, companyId: p.companyId, period: p.payPeriod });
+  const { employmentIds: scopeIds } = await resolveBatchScopeFilter(tx, (run?.scope as BatchScope | null | undefined) ?? null);
+  const scoped = scopeIds === null ? null : new Set(scopeIds);
+  // Only a Pay Item limited to some companies asks which company the employee belonged to on the row's date.
+  const limited = p.rows.filter((r) => items.get(r.componentId)?.appliedCompanyIds != null && isTransactionEffectiveDate(r.txnDate) && people.has(r.employmentId));
+  const dates = limited.map((r) => r.txnDate).sort();
+  const segments = limited.length
+    ? await companySegmentsForPeriodBulk(tx, limited.map((r) => r.employmentId), dates[0]!, dates[dates.length - 1]!, new Map([...people.values()].map((e) => [e.id, e.companyId])))
+    : new Map<string, { companyId: string; from: string; to: string }[]>();
+  // As companyOnDate: null on a day outside the employment.
+  const companyOn = (employmentId: string, date: string) =>
+    segments.get(employmentId)?.find((s) => s.from <= date && date <= s.to)?.companyId ?? null;
+
+  const refuse = (r: IndividualTxnCandidate): void => {
+    const item = items.get(r.componentId), who = people.get(r.employmentId);
+    const kind = item ? COMPONENT_KIND_TO_TXN_KIND[item.kind] : undefined;
+    if (!item) throw new InvalidTxnComponentError('not_found');
+    if (!kind) throw new InvalidTxnComponentError('not_payable_kind');
+    if (!who || who.companyId !== p.companyId) throw new CompanyMismatchError(who?.companyId ?? 'unknown', p.companyId);
+    if (r.unit != null && !isTxnUnit(r.unit)) throw new InvalidTxnUnitError(r.unit);
+    assertTransactionDate(r.txnDate);
+    assertTxnComponentRow({ kind, unit: r.unit }, item);
+    if (who.leftOn && r.txnDate > who.leftOn) throw new TxnAfterLeavingDateError(who.id, r.txnDate, who.leftOn);
+    if (excluded.has(who.id)) throw new PayrollExclusionCoversPeriodError(p.payPeriod);
+    if (item.appliedCompanyIds != null) {
+      const on = companyOn(who.id, r.txnDate);
+      if (!on || !payComponentAppliesToCompany(item, on)) throw new PayComponentCompanyError();
+    }
+    if (run && scoped && !scoped.has(who.id)) {
+      throw new EmploymentNotInBatchScopeError(who.id, run.id, { payPeriod: p.payPeriod, employeeName: who.id, reason: 'employees', canAddToRun: false });
+    }
+  };
+  // A Pay Item with a rule prices the entry; so does a daily-paid employee's rate on a Days entry of an item without one.
+  const priced = (r: IndividualTxnCandidate) => {
+    const rule = (items.get(r.componentId)?.rule ?? null) as PayRule | null;
+    return rule != null || isProfileDailyRateCandidate(rule, r.unit, r.quantity);
+  };
+  const refused = p.rows.map((r) => { try { refuse(r); return null; } catch (error) { return { ok: false as const, error }; } });
+  const toPrice = p.rows.filter((r, i) => !refused[i] && priced(r));
+  const dailyRates = toPrice.length ? await preloadIndividualTxnPricingTx(tx, ctx, toPrice.map((r) => ({ componentId: r.componentId, employmentId: r.employmentId, txnDate: r.txnDate,
+    unit: r.unit, quantity: r.quantity, profileDate: profileDailyRateDate('lump', p.payPeriod, r.txnDate) })), new Map()) : undefined;
+
+  const out: IndividualTxnCheck[] = [];
+  for (const [i, r] of p.rows.entries()) {
+    const no = refused[i];
+    if (no) { out.push(no); continue; }
+    try {
+      const price = priced(r)
+        ? await tx.transaction((sp) => deriveIndividualTxnAmountTx(sp, ctx, { componentId: r.componentId, employmentId: r.employmentId, companyId: p.companyId,
+          payPeriod: p.payPeriod, quantity: r.quantity, unit: r.unit, effectiveDate: r.txnDate, profileDailyRate: 'lump', dailyRates }))
+        : { derived: false as const };
+      const amount = price.derived ? price.amount : r.amount;
+      if (amount == null || !(amount > 0)) throw new AmountNotPositiveError(amount ?? 0);
+      out.push({ ok: true, amount });
+    } catch (error) {
+      out.push({ ok: false, error });
+    }
+  }
+  return out;
 }
 
 /**

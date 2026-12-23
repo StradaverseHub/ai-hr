@@ -15,7 +15,7 @@ import {assignment, attendance, attendanceCorrection, attendancePolicyRequestCon
 import {provenCompanyDatesTx} from '../../core/employment-company';
 import {compensationEffectiveOn} from '../../core/comp';
 import {isAttendanceTrace} from '../../core/attendance-trace';
-import {recordedIndependentClockPolicyAgreesTx,attendancePolicyExecutionContextTx} from '../../core/attendance';
+import {recordedIndependentClockPolicyAgreesTx,attendancePolicyExecutionContextTx,type ScheduleMemo} from '../../core/attendance';
 import {assertModuleGate} from '../../core/module-gate';
 import {currencyMinorScale, isCurrencyCode} from '../../lib/currencies';
 import {todayInKualaLumpur} from '../../lib/hr-date';
@@ -104,7 +104,8 @@ export function recordedOvertimeWorkIntervals(day: typeof attendance.$inferSelec
   return used.size === punches.length ? out : null;
 }
 
-export async function canonicalOvertimeInputTx(tx: Tx, ctx: SessionContext, p: {employmentId: string; date: string}): Promise<CanonicalOvertimeSnapshot> {
+/** `schedules`: read-only comparisons hand in the schedules to use (cd72cebb: one shift without its overtime windows). */
+export async function canonicalOvertimeInputTx(tx: Tx, ctx: SessionContext, p: {employmentId: string; date: string; schedules?: ScheduleMemo}): Promise<CanonicalOvertimeSnapshot> {
   assertModuleGate(ctx, 'attendance');
   return readCanonicalInputsTx(tx, ctx, p);
 }
@@ -143,7 +144,15 @@ export async function canonicalOvertimeToilInputTx(tx: Tx, ctx: SessionContext, 
   }
   return snapshot;
 }
-async function readCanonicalInputsTx(tx: Tx, ctx: SessionContext, p: {employmentId: string; date: string}, purpose:'money'|'duration'='money'): Promise<CanonicalOvertimeSnapshot> {
+/** Board 94b2edd0 — the switch-over check's question: the same recorded day, clocks, approvals and salary, worked out by the
+ * same owners, with the rules of the Overtime Pattern that would apply as configured on `patternRulesConfiguredOn`. Read
+ * only: nothing takes this snapshot as the day's calculation, and no writer calls it. */
+export async function proposedOvertimeInputTx(tx: Tx, ctx: SessionContext, p: {employmentId: string; date: string}, patternRulesConfiguredOn: string): Promise<CanonicalOvertimeSnapshot> {
+  assertModuleGate(ctx, 'attendance');
+  if (!isCalendarDate(patternRulesConfiguredOn)) unavailable();
+  return readCanonicalInputsTx(tx, ctx, p, 'money', patternRulesConfiguredOn);
+}
+async function readCanonicalInputsTx(tx: Tx, ctx: SessionContext, p: {employmentId: string; date: string; schedules?: ScheduleMemo}, purpose:'money'|'duration'='money', patternRulesConfiguredOn?: string): Promise<CanonicalOvertimeSnapshot> {
   if (!isCalendarDate(p.date) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.employmentId)) unavailable();
   const proof = (await provenCompanyDatesTx(tx, [p])).get(p.employmentId + '|' + p.date);
   if (!proof?.companyId) unavailable();
@@ -152,7 +161,7 @@ async function readCanonicalInputsTx(tx: Tx, ctx: SessionContext, p: {employment
   if (!day || !entity || !isCurrencyCode(entity.currency)) unavailable();
   const policySelection=await recordedAttendanceGroupPolicyTx(tx,ctx,p);
   if(policySelection.state==='unavailable')unavailable();
-  const selectedPolicy=policySelection.state==='policy'?policySelection.selected:undefined;
+  let selectedPolicy=policySelection.state==='policy'?policySelection.selected:undefined;
   const attestedSelection=policySelection.state==='policy'?policySelection.attested:undefined;
   const [assignments, salaries, punches, decisions, context] = await Promise.all([
     tx.select().from(assignment).where(and(eq(assignment.tenantId, ctx.tenantId), eq(assignment.employmentId, p.employmentId), isNull(assignment.supersededAt), lte(assignment.validFrom, p.date), or(isNull(assignment.validTo), gt(assignment.validTo, p.date)))).orderBy(asc(assignment.validFrom), asc(assignment.id)).limit(2),
@@ -172,7 +181,7 @@ async function readCanonicalInputsTx(tx: Tx, ctx: SessionContext, p: {employment
   }))unavailable();
   let policyExecutionContext:CanonicalOvertimeSnapshot['policyExecutionContext'];
   if(selectedPolicy){
-    const resolved=await attendancePolicyExecutionContextTx(tx,ctx,p);
+    const resolved=await attendancePolicyExecutionContextTx(tx,ctx,patternRulesConfiguredOn?{...p,patternRulesConfiguredOn}:p);
     const clockMinute=(clock:string|null)=>clock===null?null:Number(clock.slice(0,2))*60+Number(clock.slice(3,5));
     // Live configuration is a source input, not proof that an older raw result used it. Refuse a
     // mismatched recorded schedule rather than grafting new windows onto a historical calculation.
@@ -186,6 +195,9 @@ async function readCanonicalInputsTx(tx: Tx, ctx: SessionContext, p: {employment
       &&(resolved.schedule.end===null?null:clockMinute(resolved.schedule.end)!+(resolved.schedule.crossesMidnight?1440:0))===trace.schedule.endAbs)
       policyExecutionContext=resolved;
     else policyExecutionContext={state:'unavailable',reason:'scheduleUnavailable'};
+    // 94b2edd0: the recorded selection of a version-2 setting has no employee, so its rules are held; the accepted context
+    // carries the day's resolved pattern (or its refusal). Version 1 keeps the recorded selection unchanged.
+    if((selectedPolicy.pattern||patternRulesConfiguredOn)&&policyExecutionContext.state==='policy')selectedPolicy=policyExecutionContext.selected;
   }
 
   const attendanceProvenance = (field: string): OvertimeProvenance => ({owner: 'attendance', reference: day.id + ':' + field, asOf: p.date, basis: 'recorded'});
@@ -251,7 +263,7 @@ async function readCanonicalInputsTx(tx: Tx, ctx: SessionContext, p: {employment
       :unknown(measured?.state==='suppressed'?'policyLatenessSuppressed':measured?.state==='notApplicable'?'fixedClockNotApplicable':'policyClockBoundaryUnavailable');
   }
   const formulaSource=selectedPolicy?{sourceDate:p.date,policy:selectedPolicy,
-    calendar:policyExecutionContext?.state==='policy'?policyExecutionContext.calendar:[],currency:{code:entity.currency,minorScale:currencyMinorScale(entity.currency)}}:undefined;
+    calendar:policyExecutionContext?.state==='policy'?policyExecutionContext.calendar:[],currency:{code:entity.currency,minorScale:currencyMinorScale(entity.currency)},...(patternRulesConfiguredOn?{patternRulesConfiguredOn}:{})}:undefined;
   const policyFormulaInput=formulaSource&&purpose==='money'?await attendancePolicyFormulaInputTx(tx,ctx,formulaSource):undefined;
   // Duration identity/state is independent of earning mappings even in a cash snapshot.
   // The bounded shared version reader omits salary and earning-component reads for this branch.

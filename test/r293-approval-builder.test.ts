@@ -794,16 +794,9 @@ describe('r293 phase 3 — specific_employee, the first FIXED approver', () => {
   });
 
   it('routes on the NAME, not on the relationship: the direct manager is refused, the named person is not', async () => {
-    // ⚠️ RLS IS THE REASON THIS CASE IS SHAPED THIS WAY, and the shape is the point.
-    // `leave_request` is visible to the subject, their manager chain and admins — nobody else. A named
-    // approver with no reporting relationship to the subject cannot SEE the request at all and so cannot
-    // reach the decide path; that is a PRE-EXISTING property of the whole approver vocabulary (the
-    // decision-time note in core/leave.ts says the same of payroll partners and dept/BU heads, which is
-    // why an HR admin can clear any step) and `specific_employee` inherits it rather than introducing it.
-    // See the next case, which pins that limitation by itself.
-    //
-    // So both arms use people who CAN see the request, which is what makes the pair meaningful: the only
-    // difference between them is whether the step NAMES them.
+    // Both arms use people who CAN see the request, which is what makes the pair meaningful: the only
+    // difference between them is whether the step NAMES them. The next case takes a named approver with no
+    // reporting relationship to the subject at all.
     await giveSubjectAManager();
     await useTemplate([{ kind: 'specific_employee', employmentId: manager.employmentId }, 'hr_admin']);
     const { leaveRequestId } = await request('2026-07-21');
@@ -824,22 +817,20 @@ describe('r293 phase 3 — specific_employee, the first FIXED approver', () => {
     expect(advanced).toMatchObject({ status: 'pending', advancedTo: 'hr_admin' });
   });
 
-  it('KNOWN LIMIT: a named approver outside the reporting line cannot see the request, so HR clears it', async () => {
-    // Pinned deliberately, not hidden. RLS on leave_request is can_see_employment — subject, manager
-    // chain, admins — and NOTHING about r293 widens it. A fixed approver who is a stranger to the subject
-    // is therefore in exactly the position a payroll partner or an unrelated department head has always
-    // been in: the authority check would pass, but the row is invisible, so the request stops until an
-    // HR admin clears it. Widening RLS so that being named on a pending step confers visibility is a
-    // real and separate piece of work; it was NOT done here and this case is what will fail when it is.
+  it('a named approver outside the reporting line decides their own step, and HR can still clear it', async () => {
+    // Replaced on purpose. This case pinned a KNOWN LIMIT: the authority check passed for a stranger to the
+    // subject, but the row was invisible, so the request stopped until HR cleared the step. Migration 10420
+    // (owner decision, 22 December 2026) gives that person the one request that waits for them, for their turn
+    // only. Everything about the access itself is in test/leave-outside-approver.test.ts; here, the chain.
     await useTemplate([{ kind: 'specific_employee', employmentId: namedApprover.employmentId }, 'hr_admin']);
     const { leaveRequestId } = await request('2026-07-25');
-
+    expect(await decideLeave(namedCtx, { leaveRequestId, decision: 'approved' })).toMatchObject({ status: 'pending', advancedTo: 'hr_admin' });
+    // Their turn is over: the next step is not theirs, and the request is out of sight again.
     await expect(decideLeave(namedCtx, { leaveRequestId, decision: 'approved' })).rejects.toThrow(/not found|not visible/i);
 
-    // The chain still completes, because an HR admin can clear any step — which is the whole reason that
-    // override exists, and the reason a departed fixed approver is a stall rather than a deadlock.
-    const advanced = await decideLeave(ctx(), { leaveRequestId, decision: 'approved' });
-    expect(advanced).toMatchObject({ status: 'pending', advancedTo: 'hr_admin' });
+    // An HR admin can clear any step, which is why a departed fixed approver is a stall rather than a deadlock.
+    const second = await request('2026-07-26');
+    expect(await decideLeave(ctx(), { leaveRequestId: second.leaveRequestId, decision: 'approved' })).toMatchObject({ status: 'pending', advancedTo: 'hr_admin' });
   });
 
   it('SNAPSHOTS the named approver onto the step — re-pointing the template leaves it alone', async () => {
@@ -868,8 +859,8 @@ describe('r293 phase 3 — specific_employee, the first FIXED approver', () => {
       levels: [{ kind: 'specific_employee', employmentId: other.employmentId }, 'hr_admin'],
     });
 
-    // ARM A — the in-flight request still names the ORIGINAL person, and is still decidable (by HR here,
-    // for the RLS reason the case above pins — the point is the id on the row, not who pressed approve).
+    // ARM A — the in-flight request still names the ORIGINAL person, and is still decidable (by HR here:
+    // the point is the id on the row, not who pressed approve).
     expect(await approverOf(leaveRequestId)).toEqual([namedApprover.employmentId, null]);
     await decideLeave(ctx(), { leaveRequestId, decision: 'approved' });
 

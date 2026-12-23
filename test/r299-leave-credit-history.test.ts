@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { recordWorkedHours } from './helpers/replacement-credit-claims';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { updateLeaveType } from '../core/admin';
@@ -127,6 +128,7 @@ describe('Leave Credit history — derived, classified, and the running total is
     for (const d of [2, 3, 4, 5, 6]) await setRestDay(adminCtx(b), { employmentId: emp.employmentId, shiftDate: worked(d) });
 
     // 1 · earned through a request, approved by the manager
+    await recordWorkedHours(adminCtx(b), emp.employmentId, [{ workedDate: worked(2), days: 1 }]);
     const { requestId } = await submitReplacementLeaveRequest(subCtx, {
       employmentId: emp.employmentId,
       unit: 'day',

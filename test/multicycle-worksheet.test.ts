@@ -41,7 +41,8 @@ import { setCompensation } from '../core/comp';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
 import { createAdditionalRun, createBatch, generatePayslips, setPayrollInput } from '../core/payroll';
 import { epf, socso, eis, statutory, PCB_ZERO_ACC, type TaxProfile } from '../localization/my/payroll';
-import { DEFAULT_MY_STATUTORY } from '../localization/my/statutory-tables';
+import { DEFAULT_MY_STATUTORY, myStatutoryVersionAt } from '../localization/my/statutory-tables';
+import { todayInKualaLumpur } from '../lib/hr-date';
 import { computeMonthlyRuns } from '../localization/my/multicycle';
 import {
   multiCycleWorksheetMY,
@@ -329,7 +330,9 @@ describe('ADR-0024 §7 worksheet — replayed over real payroll history', () => 
     // The worked example on screen is computed from the tables in force, not written down.
     expect(w.illustration.perRunTotal.employee).toBe(674);
     expect(w.illustration.monthAsOneTotal.employee).toBe(671);
-    expect(w.illustration.version).toBe(w.replayVersion);
+    // 07fa93d7 — the example is worked on the rules of the day the page is opened, the replay on the month's own.
+    expect(w.illustration.version).toBe(myStatutoryVersionAt(todayInKualaLumpur()));
+    expect(w.replayVersion).toBe(DEFAULT_MY_STATUTORY.version);
   });
 
   it('saved normal working survives a later person-level incentive status edit', async () => {
