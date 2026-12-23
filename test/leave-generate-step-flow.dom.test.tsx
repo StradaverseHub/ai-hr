@@ -241,7 +241,8 @@ describe('9e2b2778 · the four-step flow renders', () => {
       expect([...new Set(names)].sort()).toEqual([...posted].sort());
     };
 
-    await waitFor(() => expect(screen.getByRole('button', { name: L.generateButton })).toBeTruthy());
+    // ae9af453: the Generate button is in the page only on the last step, so the scans below wait for the answer instead.
+    await screen.findByRole('list', { name: L.generateResultsTitle });
     scan(['year', 'targetMode', 'targetModeRadio', 'hiredFrom', 'minYearsOfService'], 0);
     await user.click(screen.getByRole('radio', { name: L.adjustmentsByIndividual }));
     scan(['year', 'targetMode', 'targetModeRadio', 'employmentIdsRaw'], employees.length);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
@@ -126,6 +126,15 @@ type ReviewSummary = {
 
 /** Step ③ names up to this many chosen employees, then says how many more; the count above covers the rest. */
 const REVIEW_NAME_LIMIT = 10;
+
+/**
+ * ae9af453: ENTER IN A FIELD NEVER STARTS A RUN. The browser submits a form when Enter is pressed in one of its boxes, and
+ * this form's submit is a real entitlement run. Only the button on the last step submits; Enter on a button still presses it,
+ * and in the paste box it still starts a new line.
+ */
+const keepEnter = (e: KeyboardEvent<HTMLFormElement>) => {
+  if (e.key === 'Enter' && (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) e.preventDefault();
+};
 
 export function GenerateForm({
   action,
@@ -527,7 +536,7 @@ export function GenerateForm({
   ];
 
   return (
-    <form ref={formRef} aria-busy={previewPending} data-action-region action={action} className="space-y-5" onChange={schedulePreview}>
+    <form ref={formRef} aria-busy={previewPending} data-action-region action={action} className="space-y-5" onChange={schedulePreview} onKeyDown={keepEnter}>
       <SubStepBar
         ariaLabel={t('generateFlowAria')}
         active={step}
@@ -1084,9 +1093,13 @@ export function GenerateForm({
               </p>
             )}
             <p className="text-[11px] text-muted-foreground">{t('generateProcessNote')}</p>
-            <Button type="submit" size="sm">
-              {t('generateButton')}
-            </Button>
+            {/* ae9af453: in the page only while this step is on screen. Hidden with the step, it was still the form's
+                submit button, so Enter in a box of steps 1 or 2 pressed it. */}
+            {step === 'process' && (
+              <Button type="submit" size="sm">
+                {t('generateButton')}
+              </Button>
+            )}
           </>
         ) : reviewNotice ? (
           <p data-testid="generate-process-needs-review" role="status" className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
