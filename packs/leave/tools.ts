@@ -520,6 +520,14 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'not-granted employees only, for the admin screen that lists the runs. Its siblings on that screen (listLeaveGenerationRuns, '
   +'leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s decision, not the build\'s. '
   +'Classified by the 9e2b2778 build (18 December 2026).',names:['leaveGenerationRunResults']},
+ {reason:'The one leave request or cancellation that waits for an approver outside the reporting line (migration 10420). The owner '
+  +'decided on 22 December 2026 who sees it (that approver, in their turn, on the web and the phone) and which fields; an AI helper '
+  +'is not that approver, and the database refuses the read while one is acting. A contract is the owner\'s decision, not the '
+  +'build\'s. Classified by the 10420 build (22 December 2026).',
+  names:['listOutsideLeaveWaiting','outsideLeaveCancellation','outsideLeaveRequest']},
+ {reason:'The same reads inside a transaction or a statement their caller already holds (migration 10420), and the shaping of the '
+  +'row they return: no tool call can run them on their own.',
+  names:['outsideLeaveCancellationTx','outsideLeaveFromJson','outsideLeaveRequestTx','outsideLeaveWaitingJsonSql']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

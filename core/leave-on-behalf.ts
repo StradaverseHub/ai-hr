@@ -23,6 +23,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { payrollPermissionGrant } from '../db/schema';
 import { actorDisplayNameSql } from './actor-display-names';
 import { decidePayrollPermission } from '../lib/payroll-permissions';
+import { inStandInTurn } from './leave-outside-approver';
 
 export type LeaveOnBehalfPurpose = 'request' | 'approve';
 export const LEAVE_ON_BEHALF_KEYS = { request: 'leave.apply_on_behalf', approve: 'leave.approve_on_behalf' } as const;
@@ -234,13 +235,15 @@ const isAdminRole = (ctx: SessionContext) => (ctx.roles ?? []).some((role) => ro
  * has already passed. A label only: nobody's access changes.
  *   - assigned: the caller is a named approver of the step, or the step is a role step the caller holds;
  *   - administrator: otherwise, an HR Admin / Super Admin deciding for the named approver (today's HR-from-Approvals);
- *   - delegate: otherwise (the only remaining authority is an approval delegation).
+ *   - delegate: otherwise (the only remaining authority is an approval delegation), and always in a stand-in's turn
+ *     (10430), where a role held for another company or a Payroll alternate on the level is not why they may decide.
  * Approvers and kinds are read in one statement each.
  */
 export async function ordinaryLeaveActingTx(tx: Tx, ctx: SessionContext, leaveRequestId: string): Promise<LeaveActing> {
   const approvers = await currentLeaveApproversTx(tx, leaveRequestId);
   const userId = ctx.userId ?? null;
   if (ctx.personId && approvers.some((a) => a.personId === ctx.personId)) return { mode: 'assigned', onBehalfOfEmploymentId: null, userId };
+  if (inStandInTurn(tx)) return { mode: 'delegate', onBehalfOfEmploymentId: approvers[0]?.approverEmploymentId ?? null, userId };
   const admin = isAdminRole(ctx);
   const kinds = await currentLeaveStepKindsTx(tx, leaveRequestId);
   const roleStep = kinds.some((k) => k === 'hr_admin' || k === 'hr_manager' || k === 'custom_role');

@@ -425,6 +425,7 @@ const messages: Record<MessageKey, string> = {
   approvalHoliday: "公共假期",
   approvalEmployeeNote: "员工备注：{note}",
   approvalDocumentOnWeb: "已附上证明文件。请在网页版打开申请以查看。",
+  approvalDocumentAskHr: "已附上。请人力资源部核对。",
   approvalTeamCover: "这些日期的团队人手",
   approvalTeamCoverLine: "{name}：{dates}",
   approvalTeamPendingDate: "{date}（待审）",
