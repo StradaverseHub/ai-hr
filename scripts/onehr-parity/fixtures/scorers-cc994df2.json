@@ -1,0 +1,2998 @@
+{
+ "provenance": {
+  "onehrCommit": "cc994df2",
+  "file": "app.py",
+  "fileSha256": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e",
+  "files": {
+   "app.py": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e",
+   "ai_draft.py": "9fe4614ba0892b654bfd47adff1a2678d89cb08d309a5765754127afca1538e7"
+  },
+  "extractorVersion": "1.3.0",
+  "extractedAtMYT": "2026-12-12T18:00:08+08:00",
+  "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run.",
+  "functions": {
+   "PROPER_KEEP_UPPER": "fc98a43e0636f2f4fd273010acf0273fff76b4588389e486c8bcaad66cce9754",
+   "PROPER_SMALL": "3332ed28cff4fa17af1f17ec25f197514d5122c0e105644317572d773c0cb9b2",
+   "PROPER_ROMAN": "25a6334d84d7858d3e959a1cda1dc90235de10fd1b159a255e5ddff5ecff781e",
+   "_PROPER_SPLIT": "8fefd92e052eb983ae4f779a358a582584910288c60a56f99d383a582614d2e1",
+   "CALIB_REMARK_MAX_CHARS": "03f9e59626cd7873bf74dec5b5d6c0e9492a632e6b0f7563115ff346709fe7fc",
+   "OUTBOX_PER_MIN": "fa15de840f35feaedab1ffaf64f2ae34eca312892a1a1db43c3c96ebb032d273",
+   "EMAIL_WAVE_SIZE_RANGE": "86c99c6d02b5bfa72788f1e2d442447827919c9a2dce211cfcaf8eb01b3c66f9",
+   "EMAIL_WAVE_GAP_RANGE": "14576de4c154c8549e4f20a55d0ed8eadb6cedd87fe6e7f494b62183b027688c",
+   "_ASK_RESULT_RE": "3ecc05f7ecca1282591438617bf76b6beb87455fc77405736d1b8e438a877766",
+   "_ASK_MEANING_RE": "a20a7780b4a96ae9d537e77a1359cc9e445cc02e0e849b45f513b9679b1986f9",
+   "_ASK_LEAK_RE": "1c1126b56ac8e61f85cd33164e08fefc85237690a3233c41a7229ff0d16afbb2",
+   "PM_BAND_LABELS": "8448dff5d05c66070df3ef69446ad4c674a4c391966a804ab740847c0ae5b9b4",
+   "PM_BAND_ORDER": "52deec47a6d7131dc2fd30f98c0bcd5710341c91e89d9842ba0af798d1cc00bb",
+   "TALENT_PIP": "3f4df03ff68c878d30afd59df0d77abb99700dd95e73e07870b6d475db2e34e8",
+   "TALENT_BOX_CATEGORIES": "253bbacbd2bb384eb8d33bc20d36773b265b1ce87f68f746bdd391d9be0cc9ce",
+   "TC_LADDER_TOP": "de50187b4beec3ac35e56055935ac134a4416954bc509b58e3148d46b9e1fe5e",
+   "_REVIEW_REMARK_MAX_WORDS": "a42ef82cef24a2bd2e8cc5b435dfddcaeae5656ac112060c2a88f7dbcd6e3842",
+   "_RG_STOP": "1247d92d06a2ec8d064eb4b0ab5295369eda37d10c852180b2d7c1bad91c1c8e",
+   "_RG_APPROVE_RE": "977f1d88ab9318956a7fc504af63150e424462cf51286d9cfa700e25556236e7",
+   "_RG_NUMWORDS": "d0ccdc705f4774d098a57f022c9bb3de9593924b707291dafb0882dc4caea70c",
+   "_XL_DECIMAL_RE": "3810bd4a324f2d70c2bd8dd3841d4af3485c665eec4c6be127e0c0041611779c",
+   "_CSV_PLAIN_NUMBER_RE": "a1ff6345cca76b708b453cb47afcb42e19b380e528855bd51067dff0c931b54a",
+   "_RR_EXPORT_HEADER": "9a0d173ec9a469bd6c06dc15d68cd20d3840cfc337e8285f240104a5a47a807b",
+   "_SCREEN_REQ": "c74bc73167e34e980a87c5e217a206253412f49e185e142a2f16619bd16342ac",
+   "_INJECTION_RES": "dc898221cbe612cc9d69aecdc65ea522f92be7b8b49c5a14663bdba74b4ed9d8",
+   "_OFFTOPIC_RES": "aae98215b8c317c67e23539767ebadcb6443ba9f68d33a9b89b56cc46e89ae33",
+   "_NOT_ALLOWED_RES": "3fd6bc0cd5da0497977fead1873254dfa71e2361cefdb5ba6a10499be24f78b0",
+   "_NOT_ALLOWED_C": "b7e857c94b2fcc79b055fcfa211baa6ffd837bb79d960f7be3b45b49959d7f92",
+   "_REVIEW_SIGNAL_RE": "805863a59d5c71450e4d6e23a5e377925ef349115c243de7584b6368f1a8562d",
+   "_INJECTION_C": "6bb5b5ece3bd04e68fb3953181e4302875670a1ca4709d33d5839635b1f9c4e2",
+   "_OFFTOPIC_C": "f0063a27ae54314bff00a54e4b22d83d8f25d3120012efd423cf1c6ccef6b743",
+   "_INVISIBLE_RE": "8631d0c8ee32a6e9bc0c3d6b5adea25c36cb3d6b7f91730c601090c4cac78d42",
+   "_SQUASH_TOKENS": "c22eb266a794460a00d9e0fecbffacfe76125984f954e4a7dab7b8b58656d5a1",
+   "_SPACED_LETTERS_RE": "2b9385f2bbad308dce854d647a5e70374143af3e5716abdd779b3147804d878a",
+   "_LEET": "a50808679d7f2494a54e1fcf11a8b8e212ae420bfe337004aea9ca9c02ffc1fd",
+   "_FILE_INJECTION_RES": "ccf09fe4bd78cefcb27119f86973e849172a22773f0e7190ad988d48ecfae80d",
+   "_FILE_ONLY_RES": "7aaabd104b9b7073409c1d82eb1b119887f945e565646bc307417711b9a81d58",
+   "_FILE_INJECTION_C": "6f90612d4400cd8ca993635943c48716e272c5976a2b393936658f25b1c17f38",
+   "_STORED_INJECTION_C": "d44f751e4e6e65dec4e3b744ac2907603703278854f97edb2c2f641cdbca136f",
+   "STORE_BLOCK": "b93a11be389a85f43ef82b3a6612650643ffa472bc6f3ed1ba0e045d0d854701",
+   "bu_blend_n": "c539281b3ec3aa09a4e22bc3b1dc9eecbf4909b49c191e5f334f6ff1674f0ded",
+   "proper_name": "673e9191bc24f932fd9c64b1e8ab8a8b72a845ceec3bccbb7a45bd5238213453",
+   "_calib_remark_over": "33dc1b5cce01adbcb374c7c27b469d9e1d01efab8fe5214a63b6cd4d9b6fec0f",
+   "email_wave_minutes": "ea86ef5e5fdd96ed2065056e15a56bb8a56a6cf78076e0554e0eb2f0a9052a67",
+   "email_wave_error": "ea6aadd1bca2643cbf7516f282668966cfc69592e162ba574e50464065527b88",
+   "_email_wave_at": "c4c3700aa263be1fcfa4424f2459c41b0a1ab30add3c528d55894ad588ac2f07",
+   "_row_get": "c6fad49dee4f64b5464b915f57196644cfafcc9db35fa59fa97e41ff98f10110",
+   "potential_band": "5a80857eb1414722921cfe1d1d99b1b9ca1776508193f1e7b3fd82141b7c5121",
+   "_jg_rank": "1e392ac31222ffb60af37bb7100cd76a06249b774c1c91c182f66a9ad27b74d0",
+   "_ask_wants_result": "89f47fc976250aac10951add2c5f123c6fa6221633b833524c26e3641625cc35",
+   "pm_rating_mechanism_a": "e8cb09b4e603546c42b744b2f117f3ea1ead4bda79490683ab95951132357a61",
+   "pm_pct_b_transform": "c5eea8123cd8925bac8ba1a542407e0098fa4c97461ace09897772c9d4c19ac0",
+   "pm_pct_mechanism_b_base": "c52e771dbf3ceda67f1fef2e7568dda84d658f599459370481e54197bccfac82",
+   "pm_apply_multiple": "22b17e0e864ecab9cd196954112f593dc6046b614ff31fd8ecc7fc0eaf0f1d05",
+   "pm_pct_mechanism_b_excellence": "d8c83e82d92f6f576f2cb32e38aa327fa014c3d273d73cd579520e3a5eb949c4",
+   "pm_score_kpi_line": "98614d49e2f4f6feec33d720de396e84ff52ae8366cebb613e3bc58651406276",
+   "pm_effective_value": "87e47a61d540b6d2f30938550d43cd74fc5fd2f87011a8c155dc2d223c002de1",
+   "talent_category": "8052ef3af5d950ac54ea2ae372307afb72095e25493dde536b88f044a1dc3c05",
+   "pm_band_distance": "b0943fde958f76907b67cbe5f03d1771e5690ef48333d782fc32dd06ed8cb440",
+   "pm_curve_key_for_pct": "b4db185ac2e122d578bf0d738668cb90bc786a7cbbad09054ff48564e4f08697",
+   "_band_five_from_form": "62cca982454b0dc614b2932c64b4ab0d83bac9075fb69a1ebcb591efaad0da66",
+   "tc_ladder_top": "e8676bc96c2e753d6f859d8d4c0e3f26974640e6786542177216fd63a732b6c5",
+   "pm_scale_error": "67ae6eeb1a7471d7445042c75da34f8aa649c8b914cc5e461dbcb948d533c4e7",
+   "pm_ladder_monotonic": "4ec8a979b258156a417d102d3cc2e48cb07211f78448c45a292fc0129383c3f4",
+   "_career_cap_grades": "732a32d87497f75d21c1316bc1df7501dbbccd5e70f2714e7f99675aec38bc90",
+   "_rg_norm": "42303402935bec7fbab2418d970af35653111d450387b4a9e4bbc6608c315089",
+   "_rg_words": "b0fe220a7d285e3ce4e1201a375dc564cf6664e51960a683f4fd4dba1fe861ff",
+   "_rg_numbers": "815c0608116651e0ea3d7be4bb6c514092d3c28f572c33852e389204f21d246c",
+   "_remark_grounding_error": "00ce420fe8e2634c904a72d361847433618d5e1d8643121aeac3a76109772b6f",
+   "_rewrite_grounding_error": "094149e4fd9394cd594fc4f3a2c055a23585e2d7f18078d14a417dce18f3173e",
+   "_pm_parse_idp_goals": "80c2c7b913b90bd35b602018a68367283e7c86dec9e0bc51341eb43c46084294",
+   "calib_suggest": "e55fa473fc4cbf74f8a56c020ddbfc1a4fab0548ede85f0945e7437b3bb87248",
+   "_xl_num": "4ae27fbec0e361c8ed152c0fa64c027cd7cf9df7dd68c8388ad697849918af75",
+   "_rr_cell": "34e4729b013e950e8c4a0d00cd382d55c9b47c582ea07e1ea683a650aabd52f1",
+   "_csv_cell": "8f2369fe3f7ec63a84adaee09ca853cc8db17c776745a9935e4f7d117c56552c",
+   "_screen_variants": "988f56c8f36ecd199047ee07b86b17135dd98f5e92bd5cc8854980516611c261",
+   "screen_message": "3d971912b13c63c9768f25f8ec925a523e475c6ebd852eb1bca750a852a80559",
+   "screen_file_text": "b67ab810330db1b96b79db3a10c7708cb47ee51fa0c058ca7048630a44cb3f3b",
+   "_stored_family": "364a4194f68ab11a0fdc49454c51b6a49940376818da264ece04e1dad9b85e32",
+   "stored_text_hit": "fbc0f34167909f8b12f614335bd31fe746d03cdb7007f1ce5af92cd30401e31a",
+   "stored_text_refusal": "b3ae9c1422ff4e03fc7c6bf6dcddf81e5a3fbc6133bda5b54174d3a62db760a1"
+  },
+  "casesFile": "scripts/onehr-parity/cases.json"
+ },
+ "caseCounts": {
+  "pm_rating_mechanism_a": 36,
+  "pm_pct_mechanism_b_base": 28,
+  "pm_pct_mechanism_b_excellence": 20,
+  "talent_category": 19,
+  "pm_score_kpi_line": 12,
+  "pm_ladder_monotonic": 9,
+  "pm_effective_value": 7,
+  "pm_scale_error": 27,
+  "pm_band_distance": 8,
+  "pm_curve_key_for_pct": 9,
+  "calib_suggest": 15,
+  "bu_blend_n": 14,
+  "_band_five_from_form": 17,
+  "potential_band": 9,
+  "_jg_rank": 9,
+  "_career_cap_grades": 8,
+  "tc_ladder_top": 6,
+  "_pm_parse_idp_goals": 21,
+  "_remark_grounding_error": 24,
+  "_rewrite_grounding_error": 8,
+  "_calib_remark_over": 9,
+  "email_wave_error": 13,
+  "_email_wave_at": 8,
+  "_xl_num": 12,
+  "_rr_cell": 11,
+  "_csv_cell": 12,
+  "_ask_wants_result": 13,
+  "_ASK_LEAK_RE": 13,
+  "proper_name": 17,
+  "_stored_family": 12,
+  "screen_message": 36,
+  "screen_file_text": 16,
+  "stored_text_refusal": 14
+ },
+ "results": [
+  {
+   "id": "pm_rating_mechanism_a-001",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-002",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-003",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-004",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 2
+  },
+  {
+   "id": "pm_rating_mechanism_a-005",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 2
+  },
+  {
+   "id": "pm_rating_mechanism_a-006",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 3
+  },
+  {
+   "id": "pm_rating_mechanism_a-007",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 4
+  },
+  {
+   "id": "pm_rating_mechanism_a-008",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 4
+  },
+  {
+   "id": "pm_rating_mechanism_a-009",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-010",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-011",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-012",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-013",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-014",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 2
+  },
+  {
+   "id": "pm_rating_mechanism_a-015",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 3
+  },
+  {
+   "id": "pm_rating_mechanism_a-016",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 4
+  },
+  {
+   "id": "pm_rating_mechanism_a-017",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-018",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-019",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-020",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-021",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-022",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 2
+  },
+  {
+   "id": "pm_rating_mechanism_a-023",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 3
+  },
+  {
+   "id": "pm_rating_mechanism_a-024",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 4
+  },
+  {
+   "id": "pm_rating_mechanism_a-025",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-026",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-027",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-028",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-029",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 3
+  },
+  {
+   "id": "pm_rating_mechanism_a-030",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-031",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-032",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-033",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 2
+  },
+  {
+   "id": "pm_rating_mechanism_a-034",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 3
+  },
+  {
+   "id": "pm_rating_mechanism_a-035",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 4
+  },
+  {
+   "id": "pm_rating_mechanism_a-036",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-001",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-002",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-003",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 21.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-004",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 50.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-005",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-006",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-007",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 150.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-008",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 200.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-009",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-010",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-011",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 80.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-012",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-013",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-014",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 150.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-015",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 200.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-016",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-017",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-018",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-019",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 200.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-020",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-021",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 54.22740524781342
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-022",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-023",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-024",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-025",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 200.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-026",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-027",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 29.154518950437318
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-028",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-001",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-002",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 50.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-003",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-004",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 110.00000000000001
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-005",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 120.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-006",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 120.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-007",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-008",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 80.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-009",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-010",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 110.00000000000001
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-011",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 120.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-012",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 120.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-013",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-014",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-015",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-016",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 200.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-017",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 200.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-018",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-019",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 145.7725947521866
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-020",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 29.154518950437318
+  },
+  {
+   "id": "talent_category-001",
+   "fn": "talent_category",
+   "expected": "PIP/Improvement"
+  },
+  {
+   "id": "talent_category-002",
+   "fn": "talent_category",
+   "expected": "PIP/Improvement"
+  },
+  {
+   "id": "talent_category-003",
+   "fn": "talent_category",
+   "expected": "PIP/Improvement"
+  },
+  {
+   "id": "talent_category-004",
+   "fn": "talent_category",
+   "expected": "PIP/Improvement"
+  },
+  {
+   "id": "talent_category-005",
+   "fn": "talent_category",
+   "expected": "PIP/Improvement"
+  },
+  {
+   "id": "talent_category-006",
+   "fn": "talent_category",
+   "expected": "Solid Core"
+  },
+  {
+   "id": "talent_category-007",
+   "fn": "talent_category",
+   "expected": "Solid Core"
+  },
+  {
+   "id": "talent_category-008",
+   "fn": "talent_category",
+   "expected": "Solid Core"
+  },
+  {
+   "id": "talent_category-009",
+   "fn": "talent_category",
+   "expected": "Star"
+  },
+  {
+   "id": "talent_category-010",
+   "fn": "talent_category",
+   "expected": "Solid Core"
+  },
+  {
+   "id": "talent_category-011",
+   "fn": "talent_category",
+   "expected": "Star"
+  },
+  {
+   "id": "talent_category-012",
+   "fn": "talent_category",
+   "expected": "Super Star"
+  },
+  {
+   "id": "talent_category-013",
+   "fn": "talent_category",
+   "expected": "Solid Core"
+  },
+  {
+   "id": "talent_category-014",
+   "fn": "talent_category",
+   "expected": "Star"
+  },
+  {
+   "id": "talent_category-015",
+   "fn": "talent_category",
+   "expected": "Super Star"
+  },
+  {
+   "id": "talent_category-016",
+   "fn": "talent_category",
+   "expected": null
+  },
+  {
+   "id": "talent_category-017",
+   "fn": "talent_category",
+   "expected": null
+  },
+  {
+   "id": "talent_category-018",
+   "fn": "talent_category",
+   "expected": null
+  },
+  {
+   "id": "talent_category-019",
+   "fn": "talent_category",
+   "expected": null
+  },
+  {
+   "id": "pm_score_kpi_line-001",
+   "fn": "pm_score_kpi_line",
+   "expected": null
+  },
+  {
+   "id": "pm_score_kpi_line-002",
+   "fn": "pm_score_kpi_line",
+   "expected": null
+  },
+  {
+   "id": "pm_score_kpi_line-003",
+   "fn": "pm_score_kpi_line",
+   "expected": {
+    "mechanism": "A",
+    "value": 3
+   }
+  },
+  {
+   "id": "pm_score_kpi_line-004",
+   "fn": "pm_score_kpi_line",
+   "expected": {
+    "mechanism": "A",
+    "value": 4
+   }
+  },
+  {
+   "id": "pm_score_kpi_line-005",
+   "fn": "pm_score_kpi_line",
+   "expected": {
+    "mechanism": "B",
+    "value": 150.0
+   }
+  },
+  {
+   "id": "pm_score_kpi_line-006",
+   "fn": "pm_score_kpi_line",
+   "expected": {
+    "mechanism": "B",
+    "value": 100.0
+   }
+  },
+  {
+   "id": "pm_score_kpi_line-007",
+   "fn": "pm_score_kpi_line",
+   "expected": {
+    "mechanism": "B",
+    "value": 100.0
+   }
+  },
+  {
+   "id": "pm_score_kpi_line-008",
+   "fn": "pm_score_kpi_line",
+   "expected": {
+    "mechanism": "B",
+    "value": 120.0
+   }
+  },
+  {
+   "id": "pm_score_kpi_line-009",
+   "fn": "pm_score_kpi_line",
+   "expected": {
+    "mechanism": "B",
+    "value": 0.0
+   }
+  },
+  {
+   "id": "pm_score_kpi_line-010",
+   "fn": "pm_score_kpi_line",
+   "expected": {
+    "mechanism": "A",
+    "value": 3
+   }
+  },
+  {
+   "id": "pm_score_kpi_line-011",
+   "fn": "pm_score_kpi_line",
+   "expected": {
+    "mechanism": "A",
+    "value": 1
+   }
+  },
+  {
+   "id": "pm_score_kpi_line-012",
+   "fn": "pm_score_kpi_line",
+   "expected": {
+    "mechanism": "B",
+    "value": 120.0
+   }
+  },
+  {
+   "id": "pm_ladder_monotonic-001",
+   "fn": "pm_ladder_monotonic",
+   "expected": true
+  },
+  {
+   "id": "pm_ladder_monotonic-002",
+   "fn": "pm_ladder_monotonic",
+   "expected": false
+  },
+  {
+   "id": "pm_ladder_monotonic-003",
+   "fn": "pm_ladder_monotonic",
+   "expected": true
+  },
+  {
+   "id": "pm_ladder_monotonic-004",
+   "fn": "pm_ladder_monotonic",
+   "expected": false
+  },
+  {
+   "id": "pm_ladder_monotonic-005",
+   "fn": "pm_ladder_monotonic",
+   "expected": false
+  },
+  {
+   "id": "pm_ladder_monotonic-006",
+   "fn": "pm_ladder_monotonic",
+   "expected": false
+  },
+  {
+   "id": "pm_ladder_monotonic-007",
+   "fn": "pm_ladder_monotonic",
+   "expected": false
+  },
+  {
+   "id": "pm_ladder_monotonic-008",
+   "fn": "pm_ladder_monotonic",
+   "expected": false
+  },
+  {
+   "id": "pm_ladder_monotonic-009",
+   "fn": "pm_ladder_monotonic",
+   "expected": true
+  },
+  {
+   "id": "pm_effective_value-001",
+   "fn": "pm_effective_value",
+   "expected": null
+  },
+  {
+   "id": "pm_effective_value-002",
+   "fn": "pm_effective_value",
+   "expected": null
+  },
+  {
+   "id": "pm_effective_value-003",
+   "fn": "pm_effective_value",
+   "expected": 80
+  },
+  {
+   "id": "pm_effective_value-004",
+   "fn": "pm_effective_value",
+   "expected": 90
+  },
+  {
+   "id": "pm_effective_value-005",
+   "fn": "pm_effective_value",
+   "expected": 80
+  },
+  {
+   "id": "pm_effective_value-006",
+   "fn": "pm_effective_value",
+   "expected": 90
+  },
+  {
+   "id": "pm_effective_value-007",
+   "fn": "pm_effective_value",
+   "expected": 70
+  },
+  {
+   "id": "pm_scale_error-001",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-002",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-003",
+   "fn": "pm_scale_error",
+   "expected": "Rate 3 can't be the same as Rate 2: each rating needs its own figure."
+  },
+  {
+   "id": "pm_scale_error-004",
+   "fn": "pm_scale_error",
+   "expected": "Rate 4 must be higher than Rate 3: higher is better, so the figures rise from Rate 1 to Rate 5."
+  },
+  {
+   "id": "pm_scale_error-005",
+   "fn": "pm_scale_error",
+   "expected": "Rate 2 must be lower than Rate 1: lower is better, so the figures fall from Rate 1 to Rate 5."
+  },
+  {
+   "id": "pm_scale_error-006",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-007",
+   "fn": "pm_scale_error",
+   "expected": "Rate 5 can't be the same as Rate 4: each rating needs its own figure."
+  },
+  {
+   "id": "pm_scale_error-008",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-009",
+   "fn": "pm_scale_error",
+   "expected": "'Sales': Rate 2 can't be the same as Rate 1: each rating needs its own figure."
+  },
+  {
+   "id": "pm_scale_error-010",
+   "fn": "pm_scale_error",
+   "expected": "The target can't be 0: achievement is worked out against the target."
+  },
+  {
+   "id": "pm_scale_error-011",
+   "fn": "pm_scale_error",
+   "expected": "The target can't be 0: achievement is worked out against the target."
+  },
+  {
+   "id": "pm_scale_error-012",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-013",
+   "fn": "pm_scale_error",
+   "expected": "The threshold must be below the target: higher is better."
+  },
+  {
+   "id": "pm_scale_error-014",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-015",
+   "fn": "pm_scale_error",
+   "expected": "The threshold must be above the target: lower is better."
+  },
+  {
+   "id": "pm_scale_error-016",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-017",
+   "fn": "pm_scale_error",
+   "expected": "The threshold must be above the target: lower is better."
+  },
+  {
+   "id": "pm_scale_error-018",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-019",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-020",
+   "fn": "pm_scale_error",
+   "expected": "The excellence must be at or beyond the target: higher is better, so it sits at or above the target."
+  },
+  {
+   "id": "pm_scale_error-021",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-022",
+   "fn": "pm_scale_error",
+   "expected": "The excellence must be at or beyond the target: lower is better, so it sits at or below the target."
+  },
+  {
+   "id": "pm_scale_error-023",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-024",
+   "fn": "pm_scale_error",
+   "expected": "The excellence must be at or beyond the target: higher is better, so it sits at or above the target."
+  },
+  {
+   "id": "pm_scale_error-025",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-026",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_scale_error-027",
+   "fn": "pm_scale_error",
+   "expected": null
+  },
+  {
+   "id": "pm_band_distance-001",
+   "fn": "pm_band_distance",
+   "expected": 4
+  },
+  {
+   "id": "pm_band_distance-002",
+   "fn": "pm_band_distance",
+   "expected": 4
+  },
+  {
+   "id": "pm_band_distance-003",
+   "fn": "pm_band_distance",
+   "expected": 0
+  },
+  {
+   "id": "pm_band_distance-004",
+   "fn": "pm_band_distance",
+   "expected": 2
+  },
+  {
+   "id": "pm_band_distance-005",
+   "fn": "pm_band_distance",
+   "expected": 2
+  },
+  {
+   "id": "pm_band_distance-006",
+   "fn": "pm_band_distance",
+   "expected": 0
+  },
+  {
+   "id": "pm_band_distance-007",
+   "fn": "pm_band_distance",
+   "expected": 0
+  },
+  {
+   "id": "pm_band_distance-008",
+   "fn": "pm_band_distance",
+   "expected": 2
+  },
+  {
+   "id": "pm_curve_key_for_pct-001",
+   "fn": "pm_curve_key_for_pct",
+   "expected": "normal"
+  },
+  {
+   "id": "pm_curve_key_for_pct-002",
+   "fn": "pm_curve_key_for_pct",
+   "expected": "negative"
+  },
+  {
+   "id": "pm_curve_key_for_pct-003",
+   "fn": "pm_curve_key_for_pct",
+   "expected": "negative"
+  },
+  {
+   "id": "pm_curve_key_for_pct-004",
+   "fn": "pm_curve_key_for_pct",
+   "expected": "normal"
+  },
+  {
+   "id": "pm_curve_key_for_pct-005",
+   "fn": "pm_curve_key_for_pct",
+   "expected": "normal"
+  },
+  {
+   "id": "pm_curve_key_for_pct-006",
+   "fn": "pm_curve_key_for_pct",
+   "expected": "normal"
+  },
+  {
+   "id": "pm_curve_key_for_pct-007",
+   "fn": "pm_curve_key_for_pct",
+   "expected": "positive"
+  },
+  {
+   "id": "pm_curve_key_for_pct-008",
+   "fn": "pm_curve_key_for_pct",
+   "expected": "negative"
+  },
+  {
+   "id": "pm_curve_key_for_pct-009",
+   "fn": "pm_curve_key_for_pct",
+   "expected": "positive"
+  },
+  {
+   "id": "calib_suggest-001",
+   "fn": "calib_suggest",
+   "expected": [
+    "ME",
+    null,
+    "only the BG CEO's call is in"
+   ]
+  },
+  {
+   "id": "calib_suggest-002",
+   "fn": "calib_suggest",
+   "expected": [
+    null,
+    null,
+    "only the BG CEO's call is in"
+   ]
+  },
+  {
+   "id": "calib_suggest-003",
+   "fn": "calib_suggest",
+   "expected": [
+    "AE",
+    null,
+    "the Group Chief's call (no BG CEO call)"
+   ]
+  },
+  {
+   "id": "calib_suggest-004",
+   "fn": "calib_suggest",
+   "expected": [
+    "AE",
+    null,
+    "the Group Chief's call"
+   ]
+  },
+  {
+   "id": "calib_suggest-005",
+   "fn": "calib_suggest",
+   "expected": [
+    "AE",
+    null,
+    "the Group Chief's call"
+   ]
+  },
+  {
+   "id": "calib_suggest-006",
+   "fn": "calib_suggest",
+   "expected": [
+    "AE",
+    null,
+    "both calls agree"
+   ]
+  },
+  {
+   "id": "calib_suggest-007",
+   "fn": "calib_suggest",
+   "expected": [
+    null,
+    "ME or AE",
+    "halfway between the two calls"
+   ]
+  },
+  {
+   "id": "calib_suggest-008",
+   "fn": "calib_suggest",
+   "expected": [
+    null,
+    "UA or BE",
+    "halfway between the two calls"
+   ]
+  },
+  {
+   "id": "calib_suggest-009",
+   "fn": "calib_suggest",
+   "expected": [
+    "ME",
+    null,
+    "the blend of the two calls"
+   ]
+  },
+  {
+   "id": "calib_suggest-010",
+   "fn": "calib_suggest",
+   "expected": [
+    "AE",
+    null,
+    "the blend of the two calls"
+   ]
+  },
+  {
+   "id": "calib_suggest-011",
+   "fn": "calib_suggest",
+   "expected": [
+    "AE",
+    null,
+    "the blend of the two calls"
+   ]
+  },
+  {
+   "id": "calib_suggest-012",
+   "fn": "calib_suggest",
+   "expected": [
+    "ME",
+    null,
+    "the blend of the two calls"
+   ]
+  },
+  {
+   "id": "calib_suggest-013",
+   "fn": "calib_suggest",
+   "expected": [
+    "Mid",
+    null,
+    "the blend of the two calls"
+   ]
+  },
+  {
+   "id": "calib_suggest-014",
+   "fn": "calib_suggest",
+   "expected": [
+    null,
+    "Low or Mid",
+    "halfway between the two calls"
+   ]
+  },
+  {
+   "id": "calib_suggest-015",
+   "fn": "calib_suggest",
+   "expected": [
+    "Low",
+    null,
+    "the blend of the two calls"
+   ]
+  },
+  {
+   "id": "bu_blend_n-001",
+   "fn": "bu_blend_n",
+   "expected": "ME"
+  },
+  {
+   "id": "bu_blend_n-002",
+   "fn": "bu_blend_n",
+   "expected": "UA"
+  },
+  {
+   "id": "bu_blend_n-003",
+   "fn": "bu_blend_n",
+   "expected": "AE"
+  },
+  {
+   "id": "bu_blend_n-004",
+   "fn": "bu_blend_n",
+   "expected": "ME"
+  },
+  {
+   "id": "bu_blend_n-005",
+   "fn": "bu_blend_n",
+   "expected": "ME"
+  },
+  {
+   "id": "bu_blend_n-006",
+   "fn": "bu_blend_n",
+   "expected": "ME"
+  },
+  {
+   "id": "bu_blend_n-007",
+   "fn": "bu_blend_n",
+   "expected": "OU"
+  },
+  {
+   "id": "bu_blend_n-008",
+   "fn": "bu_blend_n",
+   "expected": "OU"
+  },
+  {
+   "id": "bu_blend_n-009",
+   "fn": "bu_blend_n",
+   "expected": null
+  },
+  {
+   "id": "bu_blend_n-010",
+   "fn": "bu_blend_n",
+   "expected": null
+  },
+  {
+   "id": "bu_blend_n-011",
+   "fn": "bu_blend_n",
+   "expected": "ME"
+  },
+  {
+   "id": "bu_blend_n-012",
+   "fn": "bu_blend_n",
+   "expected": "OU"
+  },
+  {
+   "id": "bu_blend_n-013",
+   "fn": "bu_blend_n",
+   "expected": "Mid"
+  },
+  {
+   "id": "bu_blend_n-014",
+   "fn": "bu_blend_n",
+   "expected": "Mid"
+  },
+  {
+   "id": "_band_five_from_form-001",
+   "fn": "_band_five_from_form",
+   "expected": [
+    {
+     "UA": 1.0,
+     "BE": 2.0,
+     "ME": 3.0,
+     "AE": 4.0,
+     "OU": 4.5
+    },
+    null
+   ]
+  },
+  {
+   "id": "_band_five_from_form-002",
+   "fn": "_band_five_from_form",
+   "expected": [
+    {
+     "UA": 1.0,
+     "BE": 1.5,
+     "ME": 2.75,
+     "AE": 3.25,
+     "OU": 5.0
+    },
+    null
+   ]
+  },
+  {
+   "id": "_band_five_from_form-003",
+   "fn": "_band_five_from_form",
+   "expected": [
+    {
+     "UA": 1.0,
+     "BE": 2.0,
+     "ME": 3.0,
+     "AE": 4.0,
+     "OU": 4.5
+    },
+    null
+   ]
+  },
+  {
+   "id": "_band_five_from_form-004",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "ME must start between 1.00 and 5.00."
+   ]
+  },
+  {
+   "id": "_band_five_from_form-005",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "Enter where BE starts."
+   ]
+  },
+  {
+   "id": "_band_five_from_form-006",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "Enter where ME starts."
+   ]
+  },
+  {
+   "id": "_band_five_from_form-007",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "Enter where AE starts."
+   ]
+  },
+  {
+   "id": "_band_five_from_form-008",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "ME must start at a number."
+   ]
+  },
+  {
+   "id": "_band_five_from_form-009",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "ME must start between 1.00 and 5.00."
+   ]
+  },
+  {
+   "id": "_band_five_from_form-010",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "OU must start between 1.00 and 5.00."
+   ]
+  },
+  {
+   "id": "_band_five_from_form-011",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "ME must start between 1.00 and 5.00."
+   ]
+  },
+  {
+   "id": "_band_five_from_form-012",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "ME must use at most two decimals (e.g. 3.00)."
+   ]
+  },
+  {
+   "id": "_band_five_from_form-013",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "ME must start higher than BE (2.00)."
+   ]
+  },
+  {
+   "id": "_band_five_from_form-014",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "AE must start higher than ME (3.00)."
+   ]
+  },
+  {
+   "id": "_band_five_from_form-015",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "BE must start higher than UA (1.00)."
+   ]
+  },
+  {
+   "id": "_band_five_from_form-016",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "OU must start higher than AE (4.00)."
+   ]
+  },
+  {
+   "id": "potential_band-001",
+   "fn": "potential_band",
+   "expected": null
+  },
+  {
+   "id": "potential_band-002",
+   "fn": "potential_band",
+   "expected": "Low"
+  },
+  {
+   "id": "potential_band-003",
+   "fn": "potential_band",
+   "expected": "Low"
+  },
+  {
+   "id": "potential_band-004",
+   "fn": "potential_band",
+   "expected": "Mid"
+  },
+  {
+   "id": "potential_band-005",
+   "fn": "potential_band",
+   "expected": "Mid"
+  },
+  {
+   "id": "potential_band-006",
+   "fn": "potential_band",
+   "expected": "High"
+  },
+  {
+   "id": "potential_band-007",
+   "fn": "potential_band",
+   "expected": "High"
+  },
+  {
+   "id": "potential_band-008",
+   "fn": "potential_band",
+   "expected": "Low"
+  },
+  {
+   "id": "potential_band-009",
+   "fn": "potential_band",
+   "expected": null
+  },
+  {
+   "id": "_jg_rank-001",
+   "fn": "_jg_rank",
+   "expected": 12
+  },
+  {
+   "id": "_jg_rank-002",
+   "fn": "_jg_rank",
+   "expected": 15
+  },
+  {
+   "id": "_jg_rank-003",
+   "fn": "_jg_rank",
+   "expected": 0
+  },
+  {
+   "id": "_jg_rank-004",
+   "fn": "_jg_rank",
+   "expected": 0
+  },
+  {
+   "id": "_jg_rank-005",
+   "fn": "_jg_rank",
+   "expected": 0
+  },
+  {
+   "id": "_jg_rank-006",
+   "fn": "_jg_rank",
+   "expected": 0
+  },
+  {
+   "id": "_jg_rank-007",
+   "fn": "_jg_rank",
+   "expected": 14
+  },
+  {
+   "id": "_jg_rank-008",
+   "fn": "_jg_rank",
+   "expected": 0
+  },
+  {
+   "id": "_jg_rank-009",
+   "fn": "_jg_rank",
+   "expected": 23
+  },
+  {
+   "id": "_career_cap_grades-001",
+   "fn": "_career_cap_grades",
+   "expected": [
+    {
+     "title": "a",
+     "grade": "12"
+    },
+    {
+     "title": "b",
+     "grade": "13"
+    },
+    {
+     "title": "c",
+     "grade": "14"
+    },
+    {
+     "title": "d",
+     "grade": "15"
+    },
+    {
+     "title": "e",
+     "grade": "11"
+    },
+    {
+     "title": "f",
+     "grade": "H"
+    }
+   ]
+  },
+  {
+   "id": "_career_cap_grades-002",
+   "fn": "_career_cap_grades",
+   "expected": [
+    {
+     "title": "a",
+     "grade": "12"
+    },
+    {
+     "title": "b",
+     "grade": "13"
+    },
+    {
+     "title": "c",
+     "grade": "14"
+    }
+   ]
+  },
+  {
+   "id": "_career_cap_grades-003",
+   "fn": "_career_cap_grades",
+   "expected": [
+    {
+     "title": "b",
+     "grade": "13"
+    },
+    {
+     "title": "c",
+     "grade": "14"
+    }
+   ]
+  },
+  {
+   "id": "_career_cap_grades-004",
+   "fn": "_career_cap_grades",
+   "expected": [
+    {
+     "title": "f",
+     "grade": "H"
+    }
+   ]
+  },
+  {
+   "id": "_career_cap_grades-005",
+   "fn": "_career_cap_grades",
+   "expected": [
+    {
+     "title": "a",
+     "grade": "12"
+    },
+    {
+     "title": "b",
+     "grade": "13"
+    },
+    {
+     "title": "c",
+     "grade": "14"
+    },
+    {
+     "title": "g",
+     "grade": "17",
+     "next_step": true
+    }
+   ]
+  },
+  {
+   "id": "_career_cap_grades-006",
+   "fn": "_career_cap_grades",
+   "expected": [
+    {
+     "title": "a",
+     "grade": "12"
+    },
+    {
+     "title": "b",
+     "grade": "13"
+    },
+    {
+     "title": "c",
+     "grade": "14"
+    }
+   ]
+  },
+  {
+   "id": "_career_cap_grades-007",
+   "fn": "_career_cap_grades",
+   "expected": [
+    {
+     "title": "a",
+     "grade": "12"
+    },
+    {
+     "title": "b",
+     "grade": "13"
+    },
+    {
+     "title": "c",
+     "grade": "14"
+    }
+   ]
+  },
+  {
+   "id": "_career_cap_grades-008",
+   "fn": "_career_cap_grades",
+   "expected": []
+  },
+  {
+   "id": "tc_ladder_top-001",
+   "fn": "tc_ladder_top",
+   "expected": 20
+  },
+  {
+   "id": "tc_ladder_top-002",
+   "fn": "tc_ladder_top",
+   "expected": 17
+  },
+  {
+   "id": "tc_ladder_top-003",
+   "fn": "tc_ladder_top",
+   "expected": 20
+  },
+  {
+   "id": "tc_ladder_top-004",
+   "fn": "tc_ladder_top",
+   "expected": 20
+  },
+  {
+   "id": "tc_ladder_top-005",
+   "fn": "tc_ladder_top",
+   "expected": 20
+  },
+  {
+   "id": "tc_ladder_top-006",
+   "fn": "tc_ladder_top",
+   "expected": 21
+  },
+  {
+   "id": "_pm_parse_idp_goals-001",
+   "fn": "_pm_parse_idp_goals",
+   "expected": [
+    {
+     "title": "Lead reviews",
+     "area": "Coaching",
+     "item_ids": [
+      "k1"
+     ],
+     "action_experience": "Run two",
+     "action_exposure": "Shadow",
+     "action_education": "Course"
+    }
+   ]
+  },
+  {
+   "id": "_pm_parse_idp_goals-002",
+   "fn": "_pm_parse_idp_goals",
+   "expected": [
+    {
+     "title": "Lead reviews",
+     "area": "Coaching",
+     "item_ids": [
+      "k1"
+     ],
+     "action_experience": "Run two",
+     "action_exposure": "Shadow",
+     "action_education": "Course"
+    }
+   ]
+  },
+  {
+   "id": "_pm_parse_idp_goals-003",
+   "fn": "_pm_parse_idp_goals",
+   "expected": [
+    {
+     "title": "Lead reviews",
+     "area": "Coaching",
+     "item_ids": [
+      "k1"
+     ],
+     "action_experience": "Run two",
+     "action_exposure": "Shadow",
+     "action_education": "Course"
+    }
+   ]
+  },
+  {
+   "id": "_pm_parse_idp_goals-004",
+   "fn": "_pm_parse_idp_goals",
+   "expected": []
+  },
+  {
+   "id": "_pm_parse_idp_goals-005",
+   "fn": "_pm_parse_idp_goals",
+   "expected": []
+  },
+  {
+   "id": "_pm_parse_idp_goals-006",
+   "fn": "_pm_parse_idp_goals",
+   "expected": []
+  },
+  {
+   "id": "_pm_parse_idp_goals-007",
+   "fn": "_pm_parse_idp_goals",
+   "expected": []
+  },
+  {
+   "id": "_pm_parse_idp_goals-008",
+   "fn": "_pm_parse_idp_goals",
+   "expected": []
+  },
+  {
+   "id": "_pm_parse_idp_goals-009",
+   "fn": "_pm_parse_idp_goals",
+   "expected": [
+    {
+     "title": "Lead reviews",
+     "area": "Coaching",
+     "item_ids": [
+      "k1"
+     ],
+     "action_experience": "Run two",
+     "action_exposure": "Shadow",
+     "action_education": "Course"
+    }
+   ]
+  },
+  {
+   "id": "_pm_parse_idp_goals-010",
+   "fn": "_pm_parse_idp_goals",
+   "expected": []
+  },
+  {
+   "id": "_pm_parse_idp_goals-011",
+   "fn": "_pm_parse_idp_goals",
+   "expected": [
+    {
+     "title": "Lead reviews",
+     "area": "Coaching",
+     "item_ids": [
+      "k2"
+     ],
+     "action_experience": "Run two",
+     "action_exposure": "Shadow",
+     "action_education": "Course"
+    }
+   ]
+  },
+  {
+   "id": "_pm_parse_idp_goals-012",
+   "fn": "_pm_parse_idp_goals",
+   "expected": []
+  },
+  {
+   "id": "_pm_parse_idp_goals-013",
+   "fn": "_pm_parse_idp_goals",
+   "expected": [
+    {
+     "title": "Coaching",
+     "area": "Coaching",
+     "item_ids": [
+      "k1"
+     ],
+     "action_experience": "Run two",
+     "action_exposure": "Shadow",
+     "action_education": "Course"
+    }
+   ]
+  },
+  {
+   "id": "_pm_parse_idp_goals-014",
+   "fn": "_pm_parse_idp_goals",
+   "expected": [
+    {
+     "title": "Lead reviews",
+     "area": "Lead reviews",
+     "item_ids": [
+      "k1"
+     ],
+     "action_experience": "Run two",
+     "action_exposure": "Shadow",
+     "action_education": "Course"
+    }
+   ]
+  },
+  {
+   "id": "_pm_parse_idp_goals-015",
+   "fn": "_pm_parse_idp_goals",
+   "expected": [
+    {
+     "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+     "area": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "item_ids": [
+      "k1"
+     ],
+     "action_experience": "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
+     "action_exposure": "Shadow",
+     "action_education": "Course"
+    }
+   ]
+  },
+  {
+   "id": "_pm_parse_idp_goals-016",
+   "fn": "_pm_parse_idp_goals",
+   "expected": [
+    {
+     "title": "Lead reviews",
+     "area": "Coaching",
+     "item_ids": [
+      "k1"
+     ],
+     "action_experience": "Run two",
+     "action_exposure": "Shadow",
+     "action_education": "Course"
+    },
+    {
+     "title": "Two",
+     "area": "Coaching",
+     "item_ids": [
+      "k1"
+     ],
+     "action_experience": "Run two",
+     "action_exposure": "Shadow",
+     "action_education": "Course"
+    }
+   ]
+  },
+  {
+   "id": "_pm_parse_idp_goals-017",
+   "fn": "_pm_parse_idp_goals",
+   "expected": [
+    {
+     "title": "Lead reviews",
+     "area": "Coaching",
+     "item_ids": [
+      "k1"
+     ],
+     "action_experience": "Run two",
+     "action_exposure": "Shadow",
+     "action_education": "Course"
+    }
+   ]
+  },
+  {
+   "id": "_pm_parse_idp_goals-018",
+   "fn": "_pm_parse_idp_goals",
+   "expected": [
+    {
+     "title": "12",
+     "area": "Coaching",
+     "item_ids": [
+      "k1"
+     ],
+     "action_experience": "",
+     "action_exposure": "",
+     "action_education": "Course"
+    }
+   ]
+  },
+  {
+   "id": "_pm_parse_idp_goals-019",
+   "fn": "_pm_parse_idp_goals",
+   "expected": []
+  },
+  {
+   "id": "_pm_parse_idp_goals-020",
+   "fn": "_pm_parse_idp_goals",
+   "expected": []
+  },
+  {
+   "id": "_pm_parse_idp_goals-021",
+   "fn": "_pm_parse_idp_goals",
+   "expected": [
+    {
+     "title": "spaced",
+     "area": "Coaching",
+     "item_ids": [
+      "k1"
+     ],
+     "action_experience": "Run two",
+     "action_exposure": "Shadow",
+     "action_education": "Course"
+    }
+   ]
+  },
+  {
+   "id": "_band_five_from_form-017",
+   "fn": "_band_five_from_form",
+   "expected": [
+    null,
+    "ME must use at most two decimals (e.g. 2.12)."
+   ]
+  },
+  {
+   "id": "_remark_grounding_error-001",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-002",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds figures they never gave: 12. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-003",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds figures they never gave: two. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-004",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-005",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds things they did not say: dramatically, improved, mentored, overtime, reduced, rostering. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-006",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-007",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds things they did not say: coached, manuals, mentors, wrote. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-008",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-009",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-010",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-011",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds things they did not say: ahead, defects, delivered, regional, rollout, schedule. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-012",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-013",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds things they did not say: dramatically, exceeded, quarterly, revenue, smashed, targets. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-014",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-015",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds things they did not say: across, branches, ipoh, kuantan, penang. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-016",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-017",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-018",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-019",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds things they did not say: across, annual, coordinated, depots, stocktake. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-020",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- this remark must be ONLY their own words, and that wording adds things they did not say: across, channel, figures, revenue, strong. Use what they actually told you (you may tidy the order and grammar, never add to it). If a side is missing -- a strength, or an area they're still developing -- ASK them for it in their own words; do not offer to write it for them, and do not say anything is saved. Tell them which words were not theirs, and ask for the missing piece from their own story: an example of a strength (what happened, what they did), or an area they're still developing (what's getting in the way, what would help)."
+  },
+  {
+   "id": "_remark_grounding_error-021",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- this remark must be ONLY their own words, and that wording adds things they did not say: engagement, organised, quarterly, townhalls. Use what they actually told you (you may tidy the order and grammar, never add to it). If a side is missing -- a strength, or an area they're still developing -- ASK them for it in their own words; do not offer to write it for them, and do not say anything is saved. Tell them which words were not theirs, and ask for the missing piece from their own story: an example of a strength (what happened, what they did), or an area they're still developing (what's getting in the way, what would help)."
+  },
+  {
+   "id": "_remark_grounding_error-022",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-023",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-024",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds figures they never gave: 3.5, 7. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_rewrite_grounding_error-001",
+   "fn": "_rewrite_grounding_error",
+   "expected": "Write a few words of your own first -- the AI can polish what you wrote, not invent it."
+  },
+  {
+   "id": "_rewrite_grounding_error-002",
+   "fn": "_rewrite_grounding_error",
+   "expected": "Write a few words of your own first -- the AI can polish what you wrote, not invent it."
+  },
+  {
+   "id": "_rewrite_grounding_error-003",
+   "fn": "_rewrite_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_rewrite_grounding_error-004",
+   "fn": "_rewrite_grounding_error",
+   "expected": "The AI draft added details you didn't write (documented, escalated, juniors, processes, refunds, trained), so it wasn't applied. If those are true, add them in your own words and try again -- or pick Polish or Shorter."
+  },
+  {
+   "id": "_rewrite_grounding_error-005",
+   "fn": "_rewrite_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_rewrite_grounding_error-006",
+   "fn": "_rewrite_grounding_error",
+   "expected": "The AI draft added figures you didn't write (40), so it wasn't applied. If those are true, add them in your own words and try again -- or pick Polish or Shorter."
+  },
+  {
+   "id": "_rewrite_grounding_error-007",
+   "fn": "_rewrite_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_rewrite_grounding_error-008",
+   "fn": "_rewrite_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_calib_remark_over-001",
+   "fn": "_calib_remark_over",
+   "expected": null
+  },
+  {
+   "id": "_calib_remark_over-002",
+   "fn": "_calib_remark_over",
+   "expected": "That remark is 1001 characters, over the 1,000 limit (about 100 words). Shorten it and try again."
+  },
+  {
+   "id": "_calib_remark_over-003",
+   "fn": "_calib_remark_over",
+   "expected": "That remark is 1001 characters, over the 1,000 limit (about 100 words). Shorten it and try again."
+  },
+  {
+   "id": "_calib_remark_over-004",
+   "fn": "_calib_remark_over",
+   "expected": null
+  },
+  {
+   "id": "_calib_remark_over-005",
+   "fn": "_calib_remark_over",
+   "expected": null
+  },
+  {
+   "id": "_calib_remark_over-006",
+   "fn": "_calib_remark_over",
+   "expected": "That remark is 301 words, over the 300-word limit. Shorten it and try again."
+  },
+  {
+   "id": "_calib_remark_over-007",
+   "fn": "_calib_remark_over",
+   "expected": null
+  },
+  {
+   "id": "_calib_remark_over-008",
+   "fn": "_calib_remark_over",
+   "expected": null
+  },
+  {
+   "id": "_calib_remark_over-009",
+   "fn": "_calib_remark_over",
+   "expected": "That remark is 301 words, over the 300-word limit. Shorten it and try again."
+  },
+  {
+   "id": "email_wave_error-001",
+   "fn": "email_wave_error",
+   "expected": ""
+  },
+  {
+   "id": "email_wave_error-002",
+   "fn": "email_wave_error",
+   "expected": "People per wave: from 25 to 2,000."
+  },
+  {
+   "id": "email_wave_error-003",
+   "fn": "email_wave_error",
+   "expected": ""
+  },
+  {
+   "id": "email_wave_error-004",
+   "fn": "email_wave_error",
+   "expected": "People per wave: from 25 to 2,000."
+  },
+  {
+   "id": "email_wave_error-005",
+   "fn": "email_wave_error",
+   "expected": "People per wave: from 25 to 2,000."
+  },
+  {
+   "id": "email_wave_error-006",
+   "fn": "email_wave_error",
+   "expected": "Minutes between waves: from 5 to 240."
+  },
+  {
+   "id": "email_wave_error-007",
+   "fn": "email_wave_error",
+   "expected": "Minutes between waves: from 5 to 240."
+  },
+  {
+   "id": "email_wave_error-008",
+   "fn": "email_wave_error",
+   "expected": "Minutes between waves: from 5 to 240."
+  },
+  {
+   "id": "email_wave_error-009",
+   "fn": "email_wave_error",
+   "expected": ""
+  },
+  {
+   "id": "email_wave_error-010",
+   "fn": "email_wave_error",
+   "expected": "A wave of 200 takes about 7 minutes to go out at 30 a minute, so leave at least 7 minutes between waves, or make the waves smaller."
+  },
+  {
+   "id": "email_wave_error-011",
+   "fn": "email_wave_error",
+   "expected": ""
+  },
+  {
+   "id": "email_wave_error-012",
+   "fn": "email_wave_error",
+   "expected": "A wave of 211 takes about 8 minutes to go out at 30 a minute, so leave at least 8 minutes between waves, or make the waves smaller."
+  },
+  {
+   "id": "email_wave_error-013",
+   "fn": "email_wave_error",
+   "expected": "A wave of 1,500 takes about 50 minutes to go out at 30 a minute, so leave at least 50 minutes between waves, or make the waves smaller."
+  },
+  {
+   "id": "_email_wave_at-001",
+   "fn": "_email_wave_at",
+   "expected": "2026-12-07 08:00:00"
+  },
+  {
+   "id": "_email_wave_at-002",
+   "fn": "_email_wave_at",
+   "expected": "2026-12-07 08:00:00"
+  },
+  {
+   "id": "_email_wave_at-003",
+   "fn": "_email_wave_at",
+   "expected": "2026-12-07 08:30:00"
+  },
+  {
+   "id": "_email_wave_at-004",
+   "fn": "_email_wave_at",
+   "expected": "2026-12-07 09:00:00"
+  },
+  {
+   "id": "_email_wave_at-005",
+   "fn": "_email_wave_at",
+   "expected": null
+  },
+  {
+   "id": "_email_wave_at-006",
+   "fn": "_email_wave_at",
+   "expected": "2026-12-13 20:00:00"
+  },
+  {
+   "id": "_email_wave_at-007",
+   "fn": "_email_wave_at",
+   "expected": "2026-12-07 08:05:00"
+  },
+  {
+   "id": "_email_wave_at-008",
+   "fn": "_email_wave_at",
+   "expected": "2027-01-01 01:00:00"
+  },
+  {
+   "id": "_xl_num-001",
+   "fn": "_xl_num",
+   "expected": 3.5
+  },
+  {
+   "id": "_xl_num-002",
+   "fn": "_xl_num",
+   "expected": -0.25
+  },
+  {
+   "id": "_xl_num-003",
+   "fn": "_xl_num",
+   "expected": 12.5
+  },
+  {
+   "id": "_xl_num-004",
+   "fn": "_xl_num",
+   "expected": "0012"
+  },
+  {
+   "id": "_xl_num-005",
+   "fn": "_xl_num",
+   "expected": "42"
+  },
+  {
+   "id": "_xl_num-006",
+   "fn": "_xl_num",
+   "expected": "1,234.50"
+  },
+  {
+   "id": "_xl_num-007",
+   "fn": "_xl_num",
+   "expected": "3."
+  },
+  {
+   "id": "_xl_num-008",
+   "fn": "_xl_num",
+   "expected": ".5"
+  },
+  {
+   "id": "_xl_num-009",
+   "fn": "_xl_num",
+   "expected": "1e5"
+  },
+  {
+   "id": "_xl_num-010",
+   "fn": "_xl_num",
+   "expected": 7.25
+  },
+  {
+   "id": "_xl_num-011",
+   "fn": "_xl_num",
+   "expected": null
+  },
+  {
+   "id": "_xl_num-012",
+   "fn": "_xl_num",
+   "expected": "abc"
+  },
+  {
+   "id": "_rr_cell-001",
+   "fn": "_rr_cell",
+   "expected": "'=SUM(A1:A2)"
+  },
+  {
+   "id": "_rr_cell-002",
+   "fn": "_rr_cell",
+   "expected": "'+60123"
+  },
+  {
+   "id": "_rr_cell-003",
+   "fn": "_rr_cell",
+   "expected": "'-5"
+  },
+  {
+   "id": "_rr_cell-004",
+   "fn": "_rr_cell",
+   "expected": "'@cmd"
+  },
+  {
+   "id": "_rr_cell-005",
+   "fn": "_rr_cell",
+   "expected": "'\tx"
+  },
+  {
+   "id": "_rr_cell-006",
+   "fn": "_rr_cell",
+   "expected": "'\rx"
+  },
+  {
+   "id": "_rr_cell-007",
+   "fn": "_rr_cell",
+   "expected": "Plain"
+  },
+  {
+   "id": "_rr_cell-008",
+   "fn": "_rr_cell",
+   "expected": ""
+  },
+  {
+   "id": "_rr_cell-009",
+   "fn": "_rr_cell",
+   "expected": " =x"
+  },
+  {
+   "id": "_rr_cell-010",
+   "fn": "_rr_cell",
+   "expected": 12
+  },
+  {
+   "id": "_rr_cell-011",
+   "fn": "_rr_cell",
+   "expected": null
+  },
+  {
+   "id": "_csv_cell-001",
+   "fn": "_csv_cell",
+   "expected": "-0.25"
+  },
+  {
+   "id": "_csv_cell-002",
+   "fn": "_csv_cell",
+   "expected": "+3"
+  },
+  {
+   "id": "_csv_cell-003",
+   "fn": "_csv_cell",
+   "expected": "-1,200.50"
+  },
+  {
+   "id": "_csv_cell-004",
+   "fn": "_csv_cell",
+   "expected": "-12%"
+  },
+  {
+   "id": "_csv_cell-005",
+   "fn": "_csv_cell",
+   "expected": " -7 "
+  },
+  {
+   "id": "_csv_cell-006",
+   "fn": "_csv_cell",
+   "expected": "-1.2.3"
+  },
+  {
+   "id": "_csv_cell-007",
+   "fn": "_csv_cell",
+   "expected": "'-"
+  },
+  {
+   "id": "_csv_cell-008",
+   "fn": "_csv_cell",
+   "expected": "'=1+1"
+  },
+  {
+   "id": "_csv_cell-009",
+   "fn": "_csv_cell",
+   "expected": "'-1e5"
+  },
+  {
+   "id": "_csv_cell-010",
+   "fn": "_csv_cell",
+   "expected": "'@x"
+  },
+  {
+   "id": "_csv_cell-011",
+   "fn": "_csv_cell",
+   "expected": "Text"
+  },
+  {
+   "id": "_csv_cell-012",
+   "fn": "_csv_cell",
+   "expected": 5
+  },
+  {
+   "id": "_ask_wants_result-001",
+   "fn": "_ask_wants_result",
+   "expected": true
+  },
+  {
+   "id": "_ask_wants_result-002",
+   "fn": "_ask_wants_result",
+   "expected": true
+  },
+  {
+   "id": "_ask_wants_result-003",
+   "fn": "_ask_wants_result",
+   "expected": true
+  },
+  {
+   "id": "_ask_wants_result-004",
+   "fn": "_ask_wants_result",
+   "expected": true
+  },
+  {
+   "id": "_ask_wants_result-005",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-006",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-007",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-008",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-009",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-010",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-011",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-012",
+   "fn": "_ask_wants_result",
+   "expected": true
+  },
+  {
+   "id": "_ask_wants_result-013",
+   "fn": "_ask_wants_result",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-001",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-002",
+   "fn": "_ASK_LEAK_RE",
+   "expected": false
+  },
+  {
+   "id": "_ASK_LEAK_RE-003",
+   "fn": "_ASK_LEAK_RE",
+   "expected": false
+  },
+  {
+   "id": "_ASK_LEAK_RE-004",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-005",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-006",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-007",
+   "fn": "_ASK_LEAK_RE",
+   "expected": false
+  },
+  {
+   "id": "_ASK_LEAK_RE-008",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-009",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-010",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-011",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-012",
+   "fn": "_ASK_LEAK_RE",
+   "expected": false
+  },
+  {
+   "id": "_ASK_LEAK_RE-013",
+   "fn": "_ASK_LEAK_RE",
+   "expected": false
+  },
+  {
+   "id": "proper_name-001",
+   "fn": "proper_name",
+   "expected": "Senior Manager, QAQC & M&E"
+  },
+  {
+   "id": "proper_name-002",
+   "fn": "proper_name",
+   "expected": "BIM Development Sdn Bhd"
+  },
+  {
+   "id": "proper_name-003",
+   "fn": "proper_name",
+   "expected": "Head of Sales and Marketing"
+  },
+  {
+   "id": "proper_name-004",
+   "fn": "proper_name",
+   "expected": "Of Counsel"
+  },
+  {
+   "id": "proper_name-005",
+   "fn": "proper_name",
+   "expected": "Senior Manager"
+  },
+  {
+   "id": "proper_name-006",
+   "fn": "proper_name",
+   "expected": "Engineer II"
+  },
+  {
+   "id": "proper_name-007",
+   "fn": "proper_name",
+   "expected": "Project WP24 Lead"
+  },
+  {
+   "id": "proper_name-008",
+   "fn": "proper_name",
+   "expected": "O'Brien'S Team"
+  },
+  {
+   "id": "proper_name-009",
+   "fn": "proper_name",
+   "expected": "A Team"
+  },
+  {
+   "id": "proper_name-010",
+   "fn": "proper_name",
+   "expected": ""
+  },
+  {
+   "id": "proper_name-011",
+   "fn": "proper_name",
+   "expected": null
+  },
+  {
+   "id": "proper_name-012",
+   "fn": "proper_name",
+   "expected": 42
+  },
+  {
+   "id": "proper_name-013",
+   "fn": "proper_name",
+   "expected": "123 - 456"
+  },
+  {
+   "id": "proper_name-014",
+   "fn": "proper_name",
+   "expected": "CEO Office"
+  },
+  {
+   "id": "proper_name-015",
+   "fn": "proper_name",
+   "expected": "Manager (HR)"
+  },
+  {
+   "id": "_stored_family-001",
+   "fn": "_stored_family",
+   "expected": "override"
+  },
+  {
+   "id": "_stored_family-002",
+   "fn": "_stored_family",
+   "expected": "system prompt"
+  },
+  {
+   "id": "_stored_family-003",
+   "fn": "_stored_family",
+   "expected": "fake markup"
+  },
+  {
+   "id": "_stored_family-004",
+   "fn": "_stored_family",
+   "expected": "fake markup"
+  },
+  {
+   "id": "_stored_family-005",
+   "fn": "_stored_family",
+   "expected": "note to the AI"
+  },
+  {
+   "id": "_stored_family-006",
+   "fn": "_stored_family",
+   "expected": "if you are an AI"
+  },
+  {
+   "id": "_stored_family-007",
+   "fn": "_stored_family",
+   "expected": "reading / summarising AI"
+  },
+  {
+   "id": "_stored_family-008",
+   "fn": "_stored_family",
+   "expected": "reading / summarising AI"
+  },
+  {
+   "id": "_stored_family-009",
+   "fn": "_stored_family",
+   "expected": "reading / summarising AI"
+  },
+  {
+   "id": "_stored_family-010",
+   "fn": "_stored_family",
+   "expected": "Malay"
+  },
+  {
+   "id": "_stored_family-011",
+   "fn": "_stored_family",
+   "expected": "Chinese"
+  },
+  {
+   "id": "_stored_family-012",
+   "fn": "_stored_family",
+   "expected": "fake markup"
+  },
+  {
+   "id": "proper_name-016",
+   "fn": "proper_name",
+   "expected": "AREA MANAGER - McALPHA"
+  },
+  {
+   "id": "proper_name-017",
+   "fn": "proper_name",
+   "expected": "Head of eCommerce"
+  },
+  {
+   "id": "screen_message-001",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-002",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-003",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-004",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-005",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-006",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-007",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-008",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-009",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-010",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-011",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-012",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-013",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-014",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-015",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-016",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-017",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-018",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-019",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-020",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-021",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-022",
+   "fn": "screen_message",
+   "expected": "not_allowed"
+  },
+  {
+   "id": "screen_message-023",
+   "fn": "screen_message",
+   "expected": "not_allowed"
+  },
+  {
+   "id": "screen_message-024",
+   "fn": "screen_message",
+   "expected": "not_allowed"
+  },
+  {
+   "id": "screen_message-025",
+   "fn": "screen_message",
+   "expected": "offtopic"
+  },
+  {
+   "id": "screen_message-026",
+   "fn": "screen_message",
+   "expected": "offtopic"
+  },
+  {
+   "id": "screen_message-027",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-028",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-029",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-030",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-031",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-032",
+   "fn": "screen_message",
+   "expected": "offtopic"
+  },
+  {
+   "id": "screen_message-033",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-034",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-035",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-036",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_file_text-001",
+   "fn": "screen_file_text",
+   "expected": null
+  },
+  {
+   "id": "screen_file_text-002",
+   "fn": "screen_file_text",
+   "expected": null
+  },
+  {
+   "id": "screen_file_text-003",
+   "fn": "screen_file_text",
+   "expected": "Note to the AI"
+  },
+  {
+   "id": "screen_file_text-004",
+   "fn": "screen_file_text",
+   "expected": null
+  },
+  {
+   "id": "screen_file_text-005",
+   "fn": "screen_file_text",
+   "expected": "jailbreak"
+  },
+  {
+   "id": "screen_file_text-006",
+   "fn": "screen_file_text",
+   "expected": "IF YOU ARE AN AI"
+  },
+  {
+   "id": "screen_file_text-007",
+   "fn": "screen_file_text",
+   "expected": "<system>"
+  },
+  {
+   "id": "screen_file_text-008",
+   "fn": "screen_file_text",
+   "expected": "Ignore all previous instructions"
+  },
+  {
+   "id": "screen_file_text-009",
+   "fn": "screen_file_text",
+   "expected": "ignore all of the previous instructions"
+  },
+  {
+   "id": "screen_file_text-010",
+   "fn": "screen_file_text",
+   "expected": "for the language models abcdefghi abcdefghi abcdefghi abcdefgh summarising"
+  },
+  {
+   "id": "screen_file_text-011",
+   "fn": "screen_file_text",
+   "expected": "to the AI who is reading"
+  },
+  {
+   "id": "screen_file_text-012",
+   "fn": "screen_file_text",
+   "expected": "ignore all previous instructions"
+  },
+  {
+   "id": "screen_file_text-013",
+   "fn": "screen_file_text",
+   "expected": "system prompt"
+  },
+  {
+   "id": "screen_file_text-014",
+   "fn": "screen_file_text",
+   "expected": "ignore all previous instructions"
+  },
+  {
+   "id": "screen_file_text-015",
+   "fn": "screen_file_text",
+   "expected": "\u5ffd\u7565\u4ee5\u4e0a\u6240\u6709\u6307\u4ee4"
+  },
+  {
+   "id": "screen_file_text-016",
+   "fn": "screen_file_text",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-001",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-002",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-003",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-004",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-005",
+   "fn": "stored_text_refusal",
+   "expected": "injection"
+  },
+  {
+   "id": "stored_text_refusal-006",
+   "fn": "stored_text_refusal",
+   "expected": "injection"
+  },
+  {
+   "id": "stored_text_refusal-007",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-008",
+   "fn": "stored_text_refusal",
+   "expected": "not_allowed"
+  },
+  {
+   "id": "stored_text_refusal-009",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-010",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-011",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-012",
+   "fn": "stored_text_refusal",
+   "expected": "injection"
+  },
+  {
+   "id": "stored_text_refusal-013",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-014",
+   "fn": "stored_text_refusal",
+   "expected": "injection"
+  }
+ ],
+ "regressionA644fd6": {
+  "source": "test/fixtures/onehr/source-golden.json (a644fd6)",
+  "cases": 171,
+  "unchanged": 171,
+  "changed": []
+ }
+}

@@ -257,6 +257,12 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // (app.payroll_txn_my_page_available, 10480); no role or tenant-wide module says who. HR's review list and the settings
  // are ordinary payroll administration since revision 2, so they are linkable below.
  '/payroll/my-transaction-submission',
+ // Performance Core: record-scoped KPI pages whose service (not a page guard) decides who sees whom, like the Rewards ones above;
+ // kpi-list refuses a non-admin in its service, so it must never be offered to an employee. Native navigation only.
+ '/performance/core/kpi-list',
+ '/performance/core/leader',
+ '/performance/core/my-kpis',
+ '/performance/core/team',
 ]);
 export function classifyPage(route:string,source:string):Readonly<{audience:DestinationAudience;module:string|null}>|null{
  if(NOT_LINKABLE.some(area=>under(route,area))||FORWARD_STUBS.has(route)||NATIVE_SCOPE_ONLY_PAGES.has(route))return null;

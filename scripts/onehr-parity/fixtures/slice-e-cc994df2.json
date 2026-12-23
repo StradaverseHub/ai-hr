@@ -1,0 +1,251 @@
+{
+ "comment": "Generated from OneHR's own code; never hand-edited.",
+ "provenance": {
+  "onehrCommit": "cc994df2",
+  "fileSha256": {
+   "app.py": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e"
+  },
+  "definitions": {
+   "EVIDENCE_ATTACH_MAX_BYTES": {
+    "file": "app.py",
+    "line": 103,
+    "sourceSha256": "94ac55f721e01e8cccf70389e9bef446f1fa2915f66d8f37aae341d8526ee6e1"
+   },
+   "EVIDENCE_ATTACH_MAX_MB": {
+    "file": "app.py",
+    "line": 106,
+    "sourceSha256": "5d2da10c1d3dfdc06c184be3570d3065af8406d62173a73e4909ef72768499a5"
+   },
+   "EVIDENCE_ATTACH_REAL_TEXT": {
+    "file": "app.py",
+    "line": 111,
+    "sourceSha256": "e9a7c01a282795c18c97e0856c66a57a5d0948efa802ed90f831dc70ca3cbb99"
+   },
+   "EVIDENCE_ATTACH_TYPES_TEXT": {
+    "file": "app.py",
+    "line": 109,
+    "sourceSha256": "a5fe1febc0cfcbfaa158df46f73461d5a96e95fb72e582cceec5a383bcc2e169"
+   },
+   "EVIDENCE_MAX_ATTACH_PER_ITEM": {
+    "file": "app.py",
+    "line": 100,
+    "sourceSha256": "8e21a04e6efffc00b89f89cdd04395fd8b48b29b65d04b52274cdfeaea60adf1"
+   },
+   "HELP_LISTS": {
+    "file": "app.py",
+    "line": 27289,
+    "sourceSha256": "7008f594363b2951556e335d4e1cf19897c697df7cbd966d0ed8aa3d65371576"
+   },
+   "HELP_LIST_MAX": {
+    "file": "app.py",
+    "line": 26286,
+    "sourceSha256": "a8674388567ddab990e1ec82f12ce5118fce5d3d6fa183e7435b0f6a6d4af21d"
+   },
+   "HELP_QA": {
+    "file": "app.py",
+    "line": 26339,
+    "sourceSha256": "ab594d8c85b2e1873db42bd7650a2f6948c522a45ca9385c1d47ae15b130d74e"
+   },
+   "HELP_QA.update@27185": {
+    "file": "app.py",
+    "line": 27185,
+    "sourceSha256": "1f4f7a6f8568bd2347ede8c7d35c9232016d85f069a5b93b4f9b4d03170d6786"
+   },
+   "_HELP_VIEW_LABEL": {
+    "file": "app.py",
+    "line": 27365,
+    "sourceSha256": "90bddd46b9debc7264f3a3c67dcc496a7ce9a607f0db0cacda2c29c79e85b992"
+   },
+   "_help_answers_base": {
+    "file": "app.py",
+    "line": 27499,
+    "sourceSha256": "7ca9dc85aece5dbe92f5a1e55d5442b2cbfe83bb882534281413f22cb9d243ea"
+   },
+   "_help_items": {
+    "file": "app.py",
+    "line": 27396,
+    "sourceSha256": "7ba6c6ff14e1ccc80e8a84649eeb9b19fa284ba8353133571b5b707e2426b91d"
+   },
+   "_help_mine_kpi_keys": {
+    "file": "app.py",
+    "line": 26321,
+    "sourceSha256": "c4d27dd3113dde23f5e983b7b7810e6ecc49354cd02b009da628c7dc99b8fb3c"
+   },
+   "help_answers": {
+    "file": "app.py",
+    "line": 27413,
+    "sourceSha256": "ad12182345aa0a72ebbb7b5a11bab24b4870ff9a85ef0a38499f05767ac849b4"
+   }
+  }
+ },
+ "results": [
+  {
+   "id": "mine_kpi",
+   "expected": {
+    "label": "KPI check-in",
+    "items": [
+     {
+      "key": "kpi_wrong",
+      "q": "I saved the wrong results. Can I resubmit?",
+      "a": "Yes, until you submit. Fix it on the card and tap Save, or tell OneHR Agent. Save & submit sends your check-in on as final, so check every figure before you confirm."
+     },
+     {
+      "key": "kpi_agent",
+      "q": "Can OneHR Agent fill in my results?",
+      "a": "Yes. Tell it the figure and it puts it on the card and says back what it saved. It never submits for you."
+     },
+     {
+      "key": "kpi_rating",
+      "q": "Some KPIs ask for a rating, not a figure. Why?",
+      "a": "Some KPIs are rated 1 to 5 by their own words. Pick the rating whose words fit your year; Read all shows what each means. 5 is best."
+     },
+     {
+      "key": "kpi_file",
+      "q": "Why does a KPI ask me for a file?",
+      "a": "A result in the top two ratings needs a supporting file before you can submit: up to 4 files, 5 MB each, as PDF, an image, Word, Excel, PowerPoint, CSV or TXT (a photo is made smaller for you). The file must really be that kind, and a file with macros or a password can't be attached. A business-unit result filled in for you doesn't need one."
+     },
+     {
+      "key": "kpi_who",
+      "q": "Who moderates my KPIs?",
+      "a": "Your line manager, or the manager named on that KPI line. They agree your figure or set their own."
+     }
+    ],
+    "hint": "Not here? Ask OneHR Agent in the chat on this page."
+   }
+  },
+  {
+   "id": "mine_kpi_nr",
+   "expected": {
+    "label": "KPI check-in",
+    "items": [
+     {
+      "key": "kpi_wrong",
+      "q": "I saved the wrong results. Can I resubmit?",
+      "a": "Yes, until you submit. Fix it on the card and tap Save, or tell OneHR Agent. Save & submit sends your check-in on as final, so check every figure before you confirm."
+     },
+     {
+      "key": "kpi_nr",
+      "q": "Can my line manager take a KPI out?",
+      "a": "Yes, from the next review cycle on, if a KPI stopped applying to your role during the year. Your line manager gives a reason and that KPI counts for 0%; its weight goes to your other KPIs. Until your final result is released you see your own entries as you filled them, and you get an email then; your released table shows it as Not counted. Once your line manager confirms and locks, it is final for this cycle."
+     },
+     {
+      "key": "kpi_rating",
+      "q": "Some KPIs ask for a rating, not a figure. Why?",
+      "a": "Some KPIs are rated 1 to 5 by their own words. Pick the rating whose words fit your year; Read all shows what each means. 5 is best."
+     },
+     {
+      "key": "kpi_file",
+      "q": "Why does a KPI ask me for a file?",
+      "a": "A result in the top two ratings needs a supporting file before you can submit: up to 4 files, 5 MB each, as PDF, an image, Word, Excel, PowerPoint, CSV or TXT (a photo is made smaller for you). The file must really be that kind, and a file with macros or a password can't be attached. A business-unit result filled in for you doesn't need one."
+     },
+     {
+      "key": "kpi_who",
+      "q": "Who moderates my KPIs?",
+      "a": "Your line manager, or the manager named on that KPI line. They agree your figure or set their own."
+     }
+    ],
+    "hint": "Not here? Ask OneHR Agent in the chat on this page."
+   }
+  },
+  {
+   "id": "team_kpi",
+   "expected": {
+    "label": "Team · KPI moderation",
+    "items": [
+     {
+      "key": "team_mod",
+      "q": "How do I moderate a result?",
+      "a": "Open them in Team, check each result and its file, then agree it or put in your own figure, and add your remark. Your figure is the one that counts; theirs stays on record."
+     },
+     {
+      "key": "team_bulk",
+      "q": "Can I approve several people at once?",
+      "a": "Tick the people who are ready and press Approve; it locks their results as they stand. Before it does, the box lists anyone the AI+ check found not or only partly justified whose results you haven't moderated, with the reason and a Go to their page. You can approve them all, or approve the others and come back to those."
+     },
+     {
+      "key": "team_behalf",
+      "q": "Someone in my team didn't submit?",
+      "a": "Once their own deadline has passed, they're yours to assess on their behalf, at the top of your Team list. Key in each KPI figure and their competency levels from what you know of their year, write why, and confirm. It's final. If you don't by your deadline, their HOD sets their band."
+     },
+     {
+      "key": "team_ai",
+      "q": "What does the AI insight check?",
+      "a": "Whether their results are backed by what they wrote and attached. It suggests what to ask; you decide."
+     },
+     {
+      "key": "team_close",
+      "q": "When does my part close?",
+      "a": "Its last day is on the top bar. After that your team's reviews can be read but not changed."
+     }
+    ],
+    "hint": "Not here? Ask OneHR Agent in the chat on this page."
+   }
+  },
+  {
+   "id": "admin",
+   "expected": {
+    "label": "Admin",
+    "items": [
+     {
+      "key": "adm_submitted",
+      "q": "Why can't I change a submitted result?",
+      "a": "Admins never edit a submission. Reopen, on the person's page, sends it back to them with your reason. A leader's review or calibration is unlocked, or given more time, from Lock status or from the leader's page: their role chip. A line manager's own review of one person gets more time from that person's page. For a calibrator named for the Talent Box step, the super admin's Unlock can reopen only their Talent Box, or one table with it, and keep the rest locked."
+     },
+     {
+      "key": "adm_button",
+      "q": "Why is a button missing for me?",
+      "a": "Your admin role sets what you can change. The super admin sets roles in Leaders and admins › Roles & access."
+     },
+     {
+      "key": "text_size",
+      "q": "How do I make the text bigger or smaller?",
+      "a": "Account menu › Text size: Small, Standard, Larger or XL. It changes at once and is saved to your account, so it is the same on any computer you sign in on."
+     },
+     {
+      "key": "theme",
+      "q": "Can I use dark mode?",
+      "a": "Yes. Account menu › Theme: Light, Dark or Device (Device follows your computer's light or dark setting). It changes at once and is saved to your account, so it is the same on any computer you sign in on."
+     },
+     {
+      "key": "adm_reports",
+      "q": "Where do Help reports and sign-in requests go?",
+      "a": "To the super admin, by email and in Ticketing, below All settings, where OneHR Agent reads each ticket against OneHR's records and suggests what to do. An admin whose role is given Ticketing sees their own people's there. The super admin can also assign a ticket to a BG or BU admin of the person's business group: that admin is emailed, sees it under Ticketing › Tickets, Assigned to you, and replies and closes it."
+     }
+    ],
+    "hint": "Not here? Ask the Admin Agent."
+   }
+  },
+  {
+   "id": "items_dedupe_cap",
+   "expected": {
+    "items": [
+     {
+      "key": "kpi_who",
+      "q": "Who moderates my KPIs?",
+      "a": "Your line manager, or the manager named on that KPI line. They agree your figure or set their own."
+     },
+     {
+      "key": "kpi_wrong",
+      "q": "I saved the wrong results. Can I resubmit?",
+      "a": "Yes, until you submit. Fix it on the card and tap Save, or tell OneHR Agent. Save & submit sends your check-in on as final, so check every figure before you confirm."
+     },
+     {
+      "key": "kpi_agent",
+      "q": "Can OneHR Agent fill in my results?",
+      "a": "Yes. Tell it the figure and it puts it on the card and says back what it saved. It never submits for you."
+     },
+     {
+      "key": "kpi_rating",
+      "q": "Some KPIs ask for a rating, not a figure. Why?",
+      "a": "Some KPIs are rated 1 to 5 by their own words. Pick the rating whose words fit your year; Read all shows what each means. 5 is best."
+     },
+     {
+      "key": "kpi_file",
+      "q": "Why does a KPI ask me for a file?",
+      "a": "A result in the top two ratings needs a supporting file before you can submit: up to 4 files, 5 MB each, as PDF, an image, Word, Excel, PowerPoint, CSV or TXT (a photo is made smaller for you). The file must really be that kind, and a file with macros or a password can't be attached. A business-unit result filled in for you doesn't need one."
+     }
+    ]
+   }
+  }
+ ]
+}

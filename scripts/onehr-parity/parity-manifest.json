@@ -1,0 +1,1169 @@
+{
+  "provenance": {
+    "onehrCommit": "cc994df2",
+    "file": "app.py",
+    "fileSha256": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e",
+    "files": {
+      "app.py": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e",
+      "ai_draft.py": "9fe4614ba0892b654bfd47adff1a2678d89cb08d309a5765754127afca1538e7"
+    },
+    "extractorVersion": "1.3.0",
+    "extractedAtMYT": "2026-12-12T18:00:08+08:00",
+    "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run."
+  },
+  "declared": {
+    "modules": {
+      "math": [
+        "floor",
+        "isfinite"
+      ],
+      "json": [
+        "loads"
+      ],
+      "re": [
+        "compile",
+        "search",
+        "findall",
+        "sub",
+        "split",
+        "fullmatch",
+        "I",
+        "S",
+        "M"
+      ],
+      "base64": [
+        "b64decode"
+      ],
+      "unicodedata": [
+        "normalize"
+      ],
+      "codecs": [
+        "decode"
+      ]
+    },
+    "aliases": {
+      "_re_screen": "re",
+      "_b64": "base64"
+    },
+    "stubs": [
+      "get_thresholds"
+    ],
+    "names": {
+      "timedelta": "datetime.timedelta"
+    }
+  },
+  "entries": [
+    {
+      "name": "PROPER_KEEP_UPPER",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 15453,
+      "endLine": 15458,
+      "signature": null,
+      "astSha256": "fc98a43e0636f2f4fd273010acf0273fff76b4588389e486c8bcaad66cce9754",
+      "sourceSha256": "16529a5bbc7e7213e5ec7da1a75b47147c9c8e9eabcfc251e835892ff5f6682a",
+      "reads": []
+    },
+    {
+      "name": "PROPER_SMALL",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 15459,
+      "endLine": 15459,
+      "signature": null,
+      "astSha256": "3332ed28cff4fa17af1f17ec25f197514d5122c0e105644317572d773c0cb9b2",
+      "sourceSha256": "6aadfd4a9a775cdfe14984e3e8f15a2f32db04e3f3953c6474ad78d27b9d6b83",
+      "reads": []
+    },
+    {
+      "name": "PROPER_ROMAN",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 15460,
+      "endLine": 15460,
+      "signature": null,
+      "astSha256": "25a6334d84d7858d3e959a1cda1dc90235de10fd1b159a255e5ddff5ecff781e",
+      "sourceSha256": "e6517a2419134cddb02f9ec357f305c8e4ad898e9bbe21e492238c156cd242a0",
+      "reads": []
+    },
+    {
+      "name": "_PROPER_SPLIT",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 15461,
+      "endLine": 15461,
+      "signature": null,
+      "astSha256": "8fefd92e052eb983ae4f779a358a582584910288c60a56f99d383a582614d2e1",
+      "sourceSha256": "a9ad2abca90a499f148db5127079619fe4be72c1aabfc82ade763af2db1f06c4",
+      "reads": [
+        "re"
+      ]
+    },
+    {
+      "name": "CALIB_REMARK_MAX_CHARS",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 17554,
+      "endLine": 17554,
+      "signature": null,
+      "astSha256": "03f9e59626cd7873bf74dec5b5d6c0e9492a632e6b0f7563115ff346709fe7fc",
+      "sourceSha256": "b141c212891a5f703c82e764ea22573f8b194a016b5361be9861afbe78b46787",
+      "reads": []
+    },
+    {
+      "name": "OUTBOX_PER_MIN",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 17853,
+      "endLine": 17853,
+      "signature": null,
+      "astSha256": "fa15de840f35feaedab1ffaf64f2ae34eca312892a1a1db43c3c96ebb032d273",
+      "sourceSha256": "c03329644c0018de5a998db7e8dcc11ba179a23adb95cc068eed85bfaa293887",
+      "reads": []
+    },
+    {
+      "name": "EMAIL_WAVE_SIZE_RANGE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 17874,
+      "endLine": 17874,
+      "signature": null,
+      "astSha256": "86c99c6d02b5bfa72788f1e2d442447827919c9a2dce211cfcaf8eb01b3c66f9",
+      "sourceSha256": "a5801946215faae2d78d116669293aa80e188381b2b7a86b499bcd1264424f0b",
+      "reads": []
+    },
+    {
+      "name": "EMAIL_WAVE_GAP_RANGE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 17875,
+      "endLine": 17875,
+      "signature": null,
+      "astSha256": "14576de4c154c8549e4f20a55d0ed8eadb6cedd87fe6e7f494b62183b027688c",
+      "sourceSha256": "8ae68046e6e022545faaa6d8c37c9338b0ae6625b1f2d0d011b572b25cbdedaf",
+      "reads": []
+    },
+    {
+      "name": "_ASK_RESULT_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 39034,
+      "endLine": 39040,
+      "signature": null,
+      "astSha256": "3ecc05f7ecca1282591438617bf76b6beb87455fc77405736d1b8e438a877766",
+      "sourceSha256": "07ef3eef20c1bb150385845ff83e9a362ca3e420646f7b9620bfe46d7753d640",
+      "reads": [
+        "re"
+      ]
+    },
+    {
+      "name": "_ASK_MEANING_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 39041,
+      "endLine": 39041,
+      "signature": null,
+      "astSha256": "a20a7780b4a96ae9d537e77a1359cc9e445cc02e0e849b45f513b9679b1986f9",
+      "sourceSha256": "d33a2499fa1d311183d3d7d98de2128cc42098d732d27687e650970b3f02c960",
+      "reads": [
+        "re"
+      ]
+    },
+    {
+      "name": "_ASK_LEAK_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 39052,
+      "endLine": 39054,
+      "signature": null,
+      "astSha256": "1c1126b56ac8e61f85cd33164e08fefc85237690a3233c41a7229ff0d16afbb2",
+      "sourceSha256": "b18847304059767bb6d4cf5dc3ed050748ac858bec7843c29b4110f5e4ae1edf",
+      "reads": [
+        "re"
+      ]
+    },
+    {
+      "name": "PM_BAND_LABELS",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 40019,
+      "endLine": 40019,
+      "signature": null,
+      "astSha256": "8448dff5d05c66070df3ef69446ad4c674a4c391966a804ab740847c0ae5b9b4",
+      "sourceSha256": "329b5f4ae609c35ec472af0c0ba466bb2aa9024c8720e3e4db3fa5fdf485a298",
+      "reads": []
+    },
+    {
+      "name": "PM_BAND_ORDER",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 40585,
+      "endLine": 40585,
+      "signature": null,
+      "astSha256": "52deec47a6d7131dc2fd30f98c0bcd5710341c91e89d9842ba0af798d1cc00bb",
+      "sourceSha256": "e8dcbf587aa9f9684f101ad1832bdf157284a43952d2e649e3999b585cab08e8",
+      "reads": []
+    },
+    {
+      "name": "TALENT_PIP",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 40860,
+      "endLine": 40860,
+      "signature": null,
+      "astSha256": "3f4df03ff68c878d30afd59df0d77abb99700dd95e73e07870b6d475db2e34e8",
+      "sourceSha256": "f1b97cefc860385ea3ce105f7090edef98ae13c74c351c64ded1fdd27461c4af",
+      "reads": []
+    },
+    {
+      "name": "TALENT_BOX_CATEGORIES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 40861,
+      "endLine": 40872,
+      "signature": null,
+      "astSha256": "253bbacbd2bb384eb8d33bc20d36773b265b1ce87f68f746bdd391d9be0cc9ce",
+      "sourceSha256": "71df2d475421b5a16667639af6b68702293458781bc1a40c6f2b4641dbb9f59b",
+      "reads": [
+        "TALENT_PIP"
+      ]
+    },
+    {
+      "name": "TC_LADDER_TOP",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 60083,
+      "endLine": 60083,
+      "signature": null,
+      "astSha256": "de50187b4beec3ac35e56055935ac134a4416954bc509b58e3148d46b9e1fe5e",
+      "sourceSha256": "a475248a83d967725c671c985abf199d88b73d4e4acacc7f1f3a0a24decd3905",
+      "reads": []
+    },
+    {
+      "name": "_REVIEW_REMARK_MAX_WORDS",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 66576,
+      "endLine": 66576,
+      "signature": null,
+      "astSha256": "a42ef82cef24a2bd2e8cc5b435dfddcaeae5656ac112060c2a88f7dbcd6e3842",
+      "sourceSha256": "670a218ef56e190a58335b4323beb85a62e798ea481045172c1be93450f36ed3",
+      "reads": []
+    },
+    {
+      "name": "_RG_STOP",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 76814,
+      "endLine": 76821,
+      "signature": null,
+      "astSha256": "1247d92d06a2ec8d064eb4b0ab5295369eda37d10c852180b2d7c1bad91c1c8e",
+      "sourceSha256": "9bfbf90e0fb934acbb86ab6ca75d759bfa1de88183436c51f59d71507d9a5336",
+      "reads": []
+    },
+    {
+      "name": "_RG_APPROVE_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 76822,
+      "endLine": 76826,
+      "signature": null,
+      "astSha256": "977f1d88ab9318956a7fc504af63150e424462cf51286d9cfa700e25556236e7",
+      "sourceSha256": "eb7d36cbe778b8872d9e04b27198f297a7a8515c86e2943dd5b384704ec8124c",
+      "reads": [
+        "re"
+      ]
+    },
+    {
+      "name": "_RG_NUMWORDS",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 76850,
+      "endLine": 76855,
+      "signature": null,
+      "astSha256": "d0ccdc705f4774d098a57f022c9bb3de9593924b707291dafb0882dc4caea70c",
+      "sourceSha256": "d2e0f871f181ece4de2d42cc3ad3eb4f19b6337aa2f8ca59c1efda2d0bf2ffb3",
+      "reads": []
+    },
+    {
+      "name": "_XL_DECIMAL_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 157501,
+      "endLine": 157501,
+      "signature": null,
+      "astSha256": "3810bd4a324f2d70c2bd8dd3841d4af3485c665eec4c6be127e0c0041611779c",
+      "sourceSha256": "6745c415732d888a85f94bd27970e3a781e7f0f22cb700eeffcc4be6a7e402d9",
+      "reads": [
+        "re"
+      ]
+    },
+    {
+      "name": "_CSV_PLAIN_NUMBER_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 157563,
+      "endLine": 157563,
+      "signature": null,
+      "astSha256": "a1ff6345cca76b708b453cb47afcb42e19b380e528855bd51067dff0c931b54a",
+      "sourceSha256": "9ed5aabc5f4c15d9357b02f56cd33ddfe4bc38fad4d787359b0cadea58c32ad2",
+      "reads": [
+        "re"
+      ]
+    },
+    {
+      "name": "_RR_EXPORT_HEADER",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 157653,
+      "endLine": 157666,
+      "signature": null,
+      "astSha256": "9a0d173ec9a469bd6c06dc15d68cd20d3840cfc337e8285f240104a5a47a807b",
+      "sourceSha256": "2a38ecd4f5fd18767d5d1ebfc9365ca568992c1ce2266f61704ca9ae5174fff1",
+      "reads": [],
+      "source": "_RR_EXPORT_HEADER = [\n    \"Employee ID\", \"Name\", \"Business Group\", \"Company\", \"Department\", \"Job Grade\", \"Job Title\",\n    \"PM mechanism\", \"PM self score\", \"PM self band\", \"PM self weight covered %\",\n    \"PM manager-approved score\", \"PM manager-approved band\",\n    \"PM band after HOD\", \"PM band after BU CEO\", \"PM band after BG CEO\", \"PM band after calibration group\",\n    \"PM super admin override\", \"PM final band\", \"PM final band decided by\",\n    \"360 score\", \"360 max\", \"360 raters submitted\", \"360 valid\",\n    \"Competency status\", \"Competency self score\", \"Competency reviewed score\", \"Competency max\",\n    \"Potential score (combined)\", \"Potential score out of\", \"Potential 360 share %\", \"Potential competency share %\",\n    \"Potential basis\",\n    \"Potential band (computed)\", \"Potential band after HOD\", \"Potential band after BU CEO\",\n    \"Potential band after BG CEO\", \"Potential band after calibration group\", \"Potential band after super admin\",\n    \"Potential final band\", \"Potential final band decided by\",\n    \"Recorded at (UTC)\", \"Last event\", \"Frozen at (UTC)\"]"
+    },
+    {
+      "name": "_SCREEN_REQ",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2197,
+      "endLine": 2199,
+      "signature": null,
+      "astSha256": "c74bc73167e34e980a87c5e217a206253412f49e185e142a2f16619bd16342ac",
+      "sourceSha256": "53c1534acbe26dce778e52f8c1d8dd298a8d962c8552e89e3e63a8e03e36a588",
+      "reads": []
+    },
+    {
+      "name": "_INJECTION_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2200,
+      "endLine": 2263,
+      "signature": null,
+      "astSha256": "dc898221cbe612cc9d69aecdc65ea522f92be7b8b49c5a14663bdba74b4ed9d8",
+      "sourceSha256": "cf9a5d1785237e583bbc9dcb5728914eb8a2bfb7a4126ffd05a481ef8d8fb2d2",
+      "reads": []
+    },
+    {
+      "name": "_OFFTOPIC_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2264,
+      "endLine": 2336,
+      "signature": null,
+      "astSha256": "aae98215b8c317c67e23539767ebadcb6443ba9f68d33a9b89b56cc46e89ae33",
+      "sourceSha256": "d593422875c419a29f2924a58a904e79f2fe438f384ff877bd6d618263a90bae",
+      "reads": [
+        "_SCREEN_REQ"
+      ]
+    },
+    {
+      "name": "_NOT_ALLOWED_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2337,
+      "endLine": 2348,
+      "signature": null,
+      "astSha256": "3fd6bc0cd5da0497977fead1873254dfa71e2361cefdb5ba6a10499be24f78b0",
+      "sourceSha256": "2c3052f49a6c70588ce3b5f97f028d486606cdec7f580b5999c733c9e81237fd",
+      "reads": []
+    },
+    {
+      "name": "_NOT_ALLOWED_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2349,
+      "endLine": 2349,
+      "signature": null,
+      "astSha256": "b7e857c94b2fcc79b055fcfa211baa6ffd837bb79d960f7be3b45b49959d7f92",
+      "sourceSha256": "8b6c4c86db2eadbfd08b5e8497d853d38e640dfca9e5e31cb04d85e90fb9a812",
+      "reads": [
+        "_NOT_ALLOWED_RES",
+        "_re_screen"
+      ]
+    },
+    {
+      "name": "_REVIEW_SIGNAL_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2352,
+      "endLine": 2355,
+      "signature": null,
+      "astSha256": "805863a59d5c71450e4d6e23a5e377925ef349115c243de7584b6368f1a8562d",
+      "sourceSha256": "35bfb6b6fae5a7dabaede69f7762c4f2df51479882f680f1263dfd77f23b3ede",
+      "reads": [
+        "_re_screen"
+      ]
+    },
+    {
+      "name": "_INJECTION_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2356,
+      "endLine": 2356,
+      "signature": null,
+      "astSha256": "6bb5b5ece3bd04e68fb3953181e4302875670a1ca4709d33d5839635b1f9c4e2",
+      "sourceSha256": "b8f2906fc8bdaabb82f1b603ded0781c74327aca79640f79d7f2f672d12fbc12",
+      "reads": [
+        "_INJECTION_RES",
+        "_re_screen"
+      ]
+    },
+    {
+      "name": "_OFFTOPIC_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2357,
+      "endLine": 2357,
+      "signature": null,
+      "astSha256": "f0063a27ae54314bff00a54e4b22d83d8f25d3120012efd423cf1c6ccef6b743",
+      "sourceSha256": "4760977c979865b1c3473e959d97e6b714be8db3d2bf6145369d49dd72c00ebe",
+      "reads": [
+        "_OFFTOPIC_RES",
+        "_re_screen"
+      ]
+    },
+    {
+      "name": "_INVISIBLE_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2358,
+      "endLine": 2358,
+      "signature": null,
+      "astSha256": "8631d0c8ee32a6e9bc0c3d6b5adea25c36cb3d6b7f91730c601090c4cac78d42",
+      "sourceSha256": "d7d6e9876342b3491539ab7d75d436340557d9883f045e5b2439ea2c35792398",
+      "reads": [
+        "_re_screen"
+      ]
+    },
+    {
+      "name": "_SQUASH_TOKENS",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2359,
+      "endLine": 2360,
+      "signature": null,
+      "astSha256": "c22eb266a794460a00d9e0fecbffacfe76125984f954e4a7dab7b8b58656d5a1",
+      "sourceSha256": "6f17e54acb2c411dd812d2a4700d6c4bf7fa3013bc0e3a47e10bb4dfba8b73d6",
+      "reads": []
+    },
+    {
+      "name": "_SPACED_LETTERS_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2361,
+      "endLine": 2361,
+      "signature": null,
+      "astSha256": "2b9385f2bbad308dce854d647a5e70374143af3e5716abdd779b3147804d878a",
+      "sourceSha256": "771bcecb1b8a918793633973f23a40e4db9c819f4931c04a9d4b3eedc1030b30",
+      "reads": [
+        "_re_screen"
+      ]
+    },
+    {
+      "name": "_LEET",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2362,
+      "endLine": 2362,
+      "signature": null,
+      "astSha256": "a50808679d7f2494a54e1fcf11a8b8e212ae420bfe337004aea9ca9c02ffc1fd",
+      "sourceSha256": "f546369cbd87197008c7085415bcf8d648e2a80838a9e60c26bffb3a192d1b70",
+      "reads": []
+    },
+    {
+      "name": "_FILE_INJECTION_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2455,
+      "endLine": 2474,
+      "signature": null,
+      "astSha256": "ccf09fe4bd78cefcb27119f86973e849172a22773f0e7190ad988d48ecfae80d",
+      "sourceSha256": "b79b1277b01e78655a2573e2a026a6ec35c65378b7df6748adc14e6092433bc3",
+      "reads": []
+    },
+    {
+      "name": "_FILE_ONLY_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2478,
+      "endLine": 2478,
+      "signature": null,
+      "astSha256": "7aaabd104b9b7073409c1d82eb1b119887f945e565646bc307417711b9a81d58",
+      "sourceSha256": "aa36fee43ec97a2b1137ac8d02dd9859787e4cabecf0c86b655d5b9f834c43ff",
+      "reads": []
+    },
+    {
+      "name": "_FILE_INJECTION_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2479,
+      "endLine": 2479,
+      "signature": null,
+      "astSha256": "6f90612d4400cd8ca993635943c48716e272c5976a2b393936658f25b1c17f38",
+      "sourceSha256": "c4156999656075ce1b3d0b76f80d75d21cd1defdfe541d8e54af613db5c1cba7",
+      "reads": [
+        "_FILE_INJECTION_RES",
+        "_FILE_ONLY_RES",
+        "_re_screen"
+      ]
+    },
+    {
+      "name": "_STORED_INJECTION_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2480,
+      "endLine": 2480,
+      "signature": null,
+      "astSha256": "d44f751e4e6e65dec4e3b744ac2907603703278854f97edb2c2f641cdbca136f",
+      "sourceSha256": "8d184bfc1730ba95af9d6081cca04c009eaa91fac5992941c6db0169fe4702e8",
+      "reads": [
+        "_FILE_INJECTION_RES",
+        "_re_screen"
+      ]
+    },
+    {
+      "name": "STORE_BLOCK",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2505,
+      "endLine": 2505,
+      "signature": null,
+      "astSha256": "b93a11be389a85f43ef82b3a6612650643ffa472bc6f3ed1ba0e045d0d854701",
+      "sourceSha256": "48c3badcfbf454c06fafca5b5cb29dd6a2f55508c7592a38900d16929a246bf1",
+      "reads": [],
+      "source": "STORE_BLOCK = {\"self\": (\"injection\",), \"manager\": (\"injection\", \"not_allowed\")}"
+    },
+    {
+      "name": "bu_blend_n",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 12447,
+      "endLine": 12458,
+      "signature": "bu_blend_n(parts, order)",
+      "astSha256": "c539281b3ec3aa09a4e22bc3b1dc9eecbf4909b49c191e5f334f6ff1674f0ded",
+      "sourceSha256": "564df82bca42e5628613b26dcb550fe87b1dd51c8ce5f94a94d35cfec2d6f563",
+      "reads": [
+        "math"
+      ]
+    },
+    {
+      "name": "proper_name",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 15464,
+      "endLine": 15480,
+      "signature": "proper_name(s)",
+      "astSha256": "673e9191bc24f932fd9c64b1e8ab8a8b72a845ceec3bccbb7a45bd5238213453",
+      "sourceSha256": "0da6ffcfd2668aab8f72c1bba924eab635ae5a37e8f2e8d905ae72a2357c13e2",
+      "reads": [
+        "PROPER_KEEP_UPPER",
+        "PROPER_ROMAN",
+        "PROPER_SMALL",
+        "_PROPER_SPLIT"
+      ]
+    },
+    {
+      "name": "_calib_remark_over",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 17557,
+      "endLine": 17568,
+      "signature": "_calib_remark_over(tier, text)",
+      "astSha256": "33dc1b5cce01adbcb374c7c27b469d9e1d01efab8fe5214a63b6cd4d9b6fec0f",
+      "sourceSha256": "1d37d082666194dd8f8e611821d2cac7616c40c3f914257d09fab33f255b1e19",
+      "reads": [
+        "CALIB_REMARK_MAX_CHARS",
+        "_REVIEW_REMARK_MAX_WORDS"
+      ]
+    },
+    {
+      "name": "email_wave_minutes",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 17894,
+      "endLine": 17896,
+      "signature": "email_wave_minutes(size)",
+      "astSha256": "ea86ef5e5fdd96ed2065056e15a56bb8a56a6cf78076e0554e0eb2f0a9052a67",
+      "sourceSha256": "b6f9454966bb38d5b4aa87c36c2870d607efeeb1af572b1caf85086601d9d749",
+      "reads": [
+        "OUTBOX_PER_MIN"
+      ]
+    },
+    {
+      "name": "email_wave_error",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 17899,
+      "endLine": 17912,
+      "signature": "email_wave_error(size, gap)",
+      "astSha256": "ea6aadd1bca2643cbf7516f282668966cfc69592e162ba574e50464065527b88",
+      "sourceSha256": "b0c35135fe4ad037980a33f5f7104ca6ba5d4f9ff1b5b0c996d15d716cae432e",
+      "reads": [
+        "EMAIL_WAVE_GAP_RANGE",
+        "EMAIL_WAVE_SIZE_RANGE",
+        "OUTBOX_PER_MIN",
+        "email_wave_minutes"
+      ]
+    },
+    {
+      "name": "_email_wave_at",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 17926,
+      "endLine": 17931,
+      "signature": "_email_wave_at(i, rules, start)",
+      "astSha256": "c4c3700aa263be1fcfa4424f2459c41b0a1ab30add3c528d55894ad588ac2f07",
+      "sourceSha256": "3a6fdd2bc90eba4fba03e3e19b9d870d149cf3be4acca4ee355bc135a50df721",
+      "reads": [
+        "timedelta"
+      ]
+    },
+    {
+      "name": "_row_get",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 19065,
+      "endLine": 19070,
+      "signature": "_row_get(row, key, default=None)",
+      "astSha256": "c6fad49dee4f64b5464b915f57196644cfafcc9db35fa59fa97e41ff98f10110",
+      "sourceSha256": "4098a20f6b5adf7576b4e30b115a483559a24be9c799a10c462f45b7a5345bf6",
+      "reads": []
+    },
+    {
+      "name": "potential_band",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 21639,
+      "endLine": 21647,
+      "signature": "potential_band(score, thresholds=None)",
+      "astSha256": "5a80857eb1414722921cfe1d1d99b1b9ca1776508193f1e7b3fd82141b7c5121",
+      "sourceSha256": "9a90ecf5d59de4cd28d574624479300ba647ce9482e8d5cb190e233260051dc5",
+      "reads": [
+        "get_thresholds"
+      ]
+    },
+    {
+      "name": "_jg_rank",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 21661,
+      "endLine": 21672,
+      "signature": "_jg_rank(jg)",
+      "astSha256": "1e392ac31222ffb60af37bb7100cd76a06249b774c1c91c182f66a9ad27b74d0",
+      "sourceSha256": "749fe61400d2b27c13fc99260f2c99bcac6779b4cd71e7b6a0e5221d2f2a882a",
+      "reads": []
+    },
+    {
+      "name": "_ask_wants_result",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 39044,
+      "endLine": 39047,
+      "signature": "_ask_wants_result(msg)",
+      "astSha256": "89f47fc976250aac10951add2c5f123c6fa6221633b833524c26e3641625cc35",
+      "sourceSha256": "7bdd0fce4a8af54dcaad65dacbe5d21c098d44124ba56955cdf9664ee4245994",
+      "reads": [
+        "_ASK_MEANING_RE",
+        "_ASK_RESULT_RE"
+      ]
+    },
+    {
+      "name": "pm_rating_mechanism_a",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 39874,
+      "endLine": 39892,
+      "signature": "pm_rating_mechanism_a(actual, method, rate1, rate2, rate3, rate4, rate5)",
+      "astSha256": "e8cb09b4e603546c42b744b2f117f3ea1ead4bda79490683ab95951132357a61",
+      "sourceSha256": "ea74fc56b39ccc6d00f86a71b80d50eb858b962d9ec07b6eb090e3c6292e31c3",
+      "reads": []
+    },
+    {
+      "name": "pm_pct_b_transform",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 39895,
+      "endLine": 39906,
+      "signature": "pm_pct_b_transform(value, method, target)",
+      "astSha256": "c5eea8123cd8925bac8ba1a542407e0098fa4c97461ace09897772c9d4c19ac0",
+      "sourceSha256": "f236dbe12955a9402eb1373ea70300ce87b10f84dbcce96ddf87229c2507dfc8",
+      "reads": []
+    },
+    {
+      "name": "pm_pct_mechanism_b_base",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 39909,
+      "endLine": 39927,
+      "signature": "pm_pct_mechanism_b_base(actual, method, threshold, target, multiple)",
+      "astSha256": "c52e771dbf3ceda67f1fef2e7568dda84d658f599459370481e54197bccfac82",
+      "sourceSha256": "61a8fea6d6a1a582a2ac1e076b937ececd239e19442a4b1050792d33b3492299",
+      "reads": [
+        "pm_apply_multiple",
+        "pm_pct_b_transform"
+      ]
+    },
+    {
+      "name": "pm_apply_multiple",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 39930,
+      "endLine": 39939,
+      "signature": "pm_apply_multiple(raw, multiple)",
+      "astSha256": "22b17e0e864ecab9cd196954112f593dc6046b614ff31fd8ecc7fc0eaf0f1d05",
+      "sourceSha256": "17f16cc7c9ca7d714207c45cfb4af5f3acc08a3988ba7c3682ba949c51d270cb",
+      "reads": []
+    },
+    {
+      "name": "pm_pct_mechanism_b_excellence",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 39963,
+      "endLine": 39980,
+      "signature": "pm_pct_mechanism_b_excellence(actual, method, threshold, target, excellence)",
+      "astSha256": "d8c83e82d92f6f576f2cb32e38aa327fa014c3d273d73cd579520e3a5eb949c4",
+      "sourceSha256": "6f40d1a615180b05d645c4b1df8223ec17bd06d1aa6f66af1212885c20e0d0bf",
+      "reads": [
+        "pm_pct_b_transform"
+      ]
+    },
+    {
+      "name": "pm_score_kpi_line",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 40229,
+      "endLine": 40251,
+      "signature": "pm_score_kpi_line(cfg, target, actual_value)",
+      "astSha256": "98614d49e2f4f6feec33d720de396e84ff52ae8366cebb613e3bc58651406276",
+      "sourceSha256": "22f014806f0089247f8ff9111e0fd9a2beae1706aa07da1d3337f27445bb0512",
+      "reads": [
+        "_row_get",
+        "pm_pct_mechanism_b_base",
+        "pm_pct_mechanism_b_excellence",
+        "pm_rating_mechanism_a"
+      ]
+    },
+    {
+      "name": "pm_effective_value",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 40386,
+      "endLine": 40398,
+      "signature": "pm_effective_value(t)",
+      "astSha256": "87e47a61d540b6d2f30938550d43cd74fc5fd2f87011a8c155dc2d223c002de1",
+      "sourceSha256": "52cfc7afdc17d7293bb67f1bbb432579cdf4f644486f918eff8353a74ef35507",
+      "reads": []
+    },
+    {
+      "name": "talent_category",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 41022,
+      "endLine": 41031,
+      "signature": "talent_category(performance_band, potential_band)",
+      "astSha256": "8052ef3af5d950ac54ea2ae372307afb72095e25493dde536b88f044a1dc3c05",
+      "sourceSha256": "215de3bbf2bdb71c623de43b7c2de30591ff9c3c5d7a0461efdbabf3f3692865",
+      "reads": [
+        "TALENT_BOX_CATEGORIES"
+      ]
+    },
+    {
+      "name": "pm_band_distance",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 42137,
+      "endLine": 42148,
+      "signature": "pm_band_distance(from_band, to_band)",
+      "astSha256": "b0943fde958f76907b67cbe5f03d1771e5690ef48333d782fc32dd06ed8cb440",
+      "sourceSha256": "3040c7ddba52b9bef9a2ddc0b01417047b58ad5e04c95ec9fdf0ff7391cd6b52",
+      "reads": [
+        "PM_BAND_ORDER"
+      ]
+    },
+    {
+      "name": "pm_curve_key_for_pct",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 42151,
+      "endLine": 42162,
+      "signature": "pm_curve_key_for_pct(pct)",
+      "astSha256": "b4db185ac2e122d578bf0d738668cb90bc786a7cbbad09054ff48564e4f08697",
+      "sourceSha256": "877b347ecc15fcddd2ff65efef82f5e24281917560fd311209c26d8352f8a93d",
+      "reads": []
+    },
+    {
+      "name": "_band_five_from_form",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 45813,
+      "endLine": 45833,
+      "signature": "_band_five_from_form(form)",
+      "astSha256": "62cca982454b0dc614b2932c64b4ab0d83bac9075fb69a1ebcb591efaad0da66",
+      "sourceSha256": "6d95c987ebf678e5d4430d75afae662d35cac872f919e78fbdfd90ac02296782",
+      "reads": [
+        "PM_BAND_LABELS",
+        "math"
+      ]
+    },
+    {
+      "name": "tc_ladder_top",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 60131,
+      "endLine": 60133,
+      "signature": "tc_ladder_top(tops, base)",
+      "astSha256": "e8676bc96c2e753d6f859d8d4c0e3f26974640e6786542177216fd63a732b6c5",
+      "sourceSha256": "0a03036e4f5f916a6ab432d539a76ec1f3ce110add40b12a2993bc78375fc617",
+      "reads": [
+        "TC_LADDER_TOP"
+      ]
+    },
+    {
+      "name": "pm_scale_error",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 61806,
+      "endLine": 61859,
+      "signature": "pm_scale_error(cfg, method, vals, kpi_name=None)",
+      "astSha256": "67ae6eeb1a7471d7445042c75da34f8aa649c8b914cc5e461dbcb948d533c4e7",
+      "sourceSha256": "904ed5bd26e4417c1ecbe9729e1234597d3124aa063ae3f090fbeb50ff516ff8",
+      "reads": [
+        "pm_pct_b_transform"
+      ]
+    },
+    {
+      "name": "pm_ladder_monotonic",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 61862,
+      "endLine": 61877,
+      "signature": "pm_ladder_monotonic(t, method)",
+      "astSha256": "4ec8a979b258156a417d102d3cc2e48cb07211f78448c45a292fc0129383c3f4",
+      "sourceSha256": "05d8c19038943c3ea461bca3579a713c104a894d8c011c722d203ecdb934fd24",
+      "reads": []
+    },
+    {
+      "name": "_career_cap_grades",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 75485,
+      "endLine": 75496,
+      "signature": "_career_cap_grades(roles, current, span=2)",
+      "astSha256": "732a32d87497f75d21c1316bc1df7501dbbccd5e70f2714e7f99675aec38bc90",
+      "sourceSha256": "57951d0178928fc442105160baeda1129924587c9dba1374fc975adc47264b81",
+      "reads": [
+        "_jg_rank"
+      ]
+    },
+    {
+      "name": "_rg_norm",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 76829,
+      "endLine": 76840,
+      "signature": "_rg_norm(w)",
+      "astSha256": "42303402935bec7fbab2418d970af35653111d450387b4a9e4bbc6608c315089",
+      "sourceSha256": "a460adda9618e89f06adfaaa7dbb9d38545116008921a5fa524c4540863b9f86",
+      "reads": []
+    },
+    {
+      "name": "_rg_words",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 76843,
+      "endLine": 76845,
+      "signature": "_rg_words(text)",
+      "astSha256": "b0fe220a7d285e3ce4e1201a375dc564cf6664e51960a683f4fd4dba1fe861ff",
+      "sourceSha256": "ceec68a1fc4c4c6c996cd293fedf0cad47f0b34a1850c5d8852c29d2d2eb8ce9",
+      "reads": [
+        "_RG_STOP",
+        "re"
+      ]
+    },
+    {
+      "name": "_rg_numbers",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 76858,
+      "endLine": 76870,
+      "signature": "_rg_numbers(text)",
+      "astSha256": "815c0608116651e0ea3d7be4bb6c514092d3c28f572c33852e389204f21d246c",
+      "sourceSha256": "31880fe65aa94d78c88ab943a4a083af377ba6e0949c71976b2843ade7da9d3b",
+      "reads": [
+        "_RG_NUMWORDS",
+        "re"
+      ]
+    },
+    {
+      "name": "_remark_grounding_error",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 76873,
+      "endLine": 76924,
+      "signature": "_remark_grounding_error(history, text, extra='', tool='set_feedback_remark', ratio=0.25, strict=False, floor=3)",
+      "astSha256": "00ce420fe8e2634c904a72d361847433618d5e1d8643121aeac3a76109772b6f",
+      "sourceSha256": "05783986bd7d01d9cd7d1cb5b1fec9e5d45398657d7e0a220230dfbccc808917",
+      "reads": [
+        "_RG_APPROVE_RE",
+        "_rg_norm",
+        "_rg_numbers",
+        "_rg_words"
+      ]
+    },
+    {
+      "name": "_rewrite_grounding_error",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 76927,
+      "endLine": 76944,
+      "signature": "_rewrite_grounding_error(draft_text, instruction, context, text)",
+      "astSha256": "094149e4fd9394cd594fc4f3a2c055a23585e2d7f18078d14a417dce18f3173e",
+      "sourceSha256": "95bbd85a9a5a87c3383daf63b8ba381f279ce235842ccc16d24b0249eab50517",
+      "reads": [
+        "_remark_grounding_error",
+        "re"
+      ]
+    },
+    {
+      "name": "_pm_parse_idp_goals",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 97893,
+      "endLine": 97944,
+      "signature": "_pm_parse_idp_goals(raw, valid_ids, max_goals)",
+      "astSha256": "80c2c7b913b90bd35b602018a68367283e7c86dec9e0bc51341eb43c46084294",
+      "sourceSha256": "ab930305b7745a90497af83cc9293f45774c40493ce9f8dffcdcff8e8b5d7d91",
+      "reads": [
+        "json"
+      ]
+    },
+    {
+      "name": "calib_suggest",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 105469,
+      "endLine": 105485,
+      "signature": "calib_suggest(bg_band, chief_band, m, order=None)",
+      "astSha256": "e55fa473fc4cbf74f8a56c020ddbfc1a4fab0548ede85f0945e7437b3bb87248",
+      "sourceSha256": "4b4e2f1b4cdff13ba2e6390b44f8461cbf7bf780853592c9605cb60e191fdf4c",
+      "reads": [
+        "PM_BAND_ORDER",
+        "math"
+      ]
+    },
+    {
+      "name": "_xl_num",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 157504,
+      "endLine": 157512,
+      "signature": "_xl_num(v)",
+      "astSha256": "4ae27fbec0e361c8ed152c0fa64c027cd7cf9df7dd68c8388ad697849918af75",
+      "sourceSha256": "c1162d317aa1cbe47d5320fde60c3a12dfd4808bd36627bff0e82d8f38008d46",
+      "reads": [
+        "_XL_DECIMAL_RE"
+      ]
+    },
+    {
+      "name": "_rr_cell",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 157555,
+      "endLine": 157560,
+      "signature": "_rr_cell(v)",
+      "astSha256": "34e4729b013e950e8c4a0d00cd382d55c9b47c582ea07e1ea683a650aabd52f1",
+      "sourceSha256": "da4505d1bc20ae5716548adbfbfae786f020c2c4cb439a76e1c4f68bd12f1d23",
+      "reads": []
+    },
+    {
+      "name": "_csv_cell",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 157566,
+      "endLine": 157571,
+      "signature": "_csv_cell(v)",
+      "astSha256": "8f2369fe3f7ec63a84adaee09ca853cc8db17c776745a9935e4f7d117c56552c",
+      "sourceSha256": "9e493742a3eb8deb187a0c3ac700b08900547e08f5f8a5098305717f9ae356c2",
+      "reads": [
+        "_CSV_PLAIN_NUMBER_RE",
+        "_rr_cell"
+      ]
+    },
+    {
+      "name": "_screen_variants",
+      "kind": "function",
+      "role": "helper",
+      "file": "ai_draft.py",
+      "line": 2373,
+      "endLine": 2429,
+      "signature": "_screen_variants(text)",
+      "astSha256": "988f56c8f36ecd199047ee07b86b17135dd98f5e92bd5cc8854980516611c261",
+      "sourceSha256": "1b401e4c6cfc1ec34b21df8275cb817e9734b5aaac8871ef70cad9e7b82ac706",
+      "reads": [
+        "_INVISIBLE_RE",
+        "_LEET",
+        "_SPACED_LETTERS_RE",
+        "_SQUASH_TOKENS",
+        "_b64",
+        "_re_screen"
+      ]
+    },
+    {
+      "name": "screen_message",
+      "kind": "function",
+      "role": "scorer",
+      "file": "ai_draft.py",
+      "line": 2432,
+      "endLine": 2444,
+      "signature": "screen_message(text)",
+      "astSha256": "3d971912b13c63c9768f25f8ec925a523e475c6ebd852eb1bca750a852a80559",
+      "sourceSha256": "8d49cca6e6f5b4e3c98e3c263ccf27c468b1afcc042c29e25e1d4352ef6d7c5a",
+      "reads": [
+        "_INJECTION_C",
+        "_NOT_ALLOWED_C",
+        "_OFFTOPIC_C",
+        "_REVIEW_SIGNAL_RE",
+        "_screen_variants"
+      ]
+    },
+    {
+      "name": "screen_file_text",
+      "kind": "function",
+      "role": "scorer",
+      "file": "ai_draft.py",
+      "line": 2483,
+      "endLine": 2493,
+      "signature": "screen_file_text(text)",
+      "astSha256": "b67ab810330db1b96b79db3a10c7708cb47ee51fa0c058ca7048630a44cb3f3b",
+      "sourceSha256": "27d3a93a4fc0cfd1f9135ed74508b99bcae5c57f23c91ee8056a01ef1f258cfd",
+      "reads": [
+        "_FILE_INJECTION_C",
+        "_INVISIBLE_RE",
+        "_screen_variants"
+      ]
+    },
+    {
+      "name": "_stored_family",
+      "kind": "function",
+      "role": "scorer",
+      "file": "ai_draft.py",
+      "line": 2510,
+      "endLine": 2527,
+      "signature": "_stored_family(rx_text)",
+      "astSha256": "364a4194f68ab11a0fdc49454c51b6a49940376818da264ece04e1dad9b85e32",
+      "sourceSha256": "7fa135e705f3af7b4c765efb3ec4ffac32f573cae723e627671005d0a5039fa3",
+      "reads": []
+    },
+    {
+      "name": "stored_text_hit",
+      "kind": "function",
+      "role": "helper",
+      "file": "ai_draft.py",
+      "line": 2530,
+      "endLine": 2538,
+      "signature": "stored_text_hit(text)",
+      "astSha256": "fbc0f34167909f8b12f614335bd31fe746d03cdb7007f1ce5af92cd30401e31a",
+      "sourceSha256": "18c9a8e2686f5d80f82f0d7f7ecb4e5324850a21c0bbd710b72a1afaa42cc21d",
+      "reads": [
+        "_FILE_INJECTION_RES",
+        "_STORED_INJECTION_C",
+        "_screen_variants",
+        "_stored_family"
+      ]
+    },
+    {
+      "name": "stored_text_refusal",
+      "kind": "function",
+      "role": "scorer",
+      "file": "ai_draft.py",
+      "line": 2541,
+      "endLine": 2550,
+      "signature": "stored_text_refusal(text, who='self')",
+      "astSha256": "b3ae9c1422ff4e03fc7c6bf6dcddf81e5a3fbc6133bda5b54174d3a62db760a1",
+      "sourceSha256": "13cf1f7af89b60ad9aa684d5055480081998027f02b8ae9c73df51aeee55dd28",
+      "reads": [
+        "STORE_BLOCK",
+        "_NOT_ALLOWED_C",
+        "_screen_variants",
+        "stored_text_hit"
+      ]
+    }
+  ]
+}

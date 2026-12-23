@@ -1,0 +1,1400 @@
+{
+ "comment": "Generated from OneHR's own code; never hand-edited.",
+ "provenance": {
+  "onehrCommit": "cc994df2",
+  "fileSha256": {
+   "app.py": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e"
+  },
+  "definitions": {
+   "CALIB_UNIT_LIVE": {
+    "file": "app.py",
+    "line": 11742,
+    "sourceSha256": "7666508218573ca4941f4c05349f4e3ff9c6e618c9afc3ed0564789fa4476e4e"
+   },
+   "_buceo_col_seat": {
+    "file": "app.py",
+    "line": 13349,
+    "sourceSha256": "ed078a64296f5d7c033be3122a50ae82ab451a220a37d5dd7a86c22200d14d99"
+   },
+   "_calib_group_map": {
+    "file": "app.py",
+    "line": 22876,
+    "sourceSha256": "096c074cbbd4ce999a34667b2cfdb753f952d2a951053d73e5f57d56b9a2efad"
+   },
+   "_calib_group_map_read": {
+    "file": "app.py",
+    "line": 22899,
+    "sourceSha256": "2c69c8a6bd6f603c3c0a8ee89671dddeb60ac5eb7cef4a00977a5882147bba70"
+   },
+   "_hod_review_holders": {
+    "file": "app.py",
+    "line": 13287,
+    "sourceSha256": "a55b1c4a4a05596319fea677f752c9be46ad01752956ed791a5075c8b177833e"
+   },
+   "_hod_seat_kinds": {
+    "file": "app.py",
+    "line": 13271,
+    "sourceSha256": "ab98a6f46feabd5e9670c21ebe444262083956bd8e7abdc1f6b6064b6b51efaa"
+   },
+   "_pin_map": {
+    "file": "app.py",
+    "line": 42792,
+    "sourceSha256": "651262e41b85e85589e548d0554cf239987ac11313c0473d51817505f99f8872"
+   },
+   "_pin_map_read": {
+    "file": "app.py",
+    "line": 42782,
+    "sourceSha256": "f4b7fc3bf6d34722ef9366d7203a475a35c5e99974e5f994a330e06360e2c916"
+   },
+   "_row_get": {
+    "file": "app.py",
+    "line": 19065,
+    "sourceSha256": "4098a20f6b5adf7576b4e30b115a483559a24be9c799a10c462f45b7a5345bf6"
+   },
+   "buceo_seats": {
+    "file": "app.py",
+    "line": 11351,
+    "sourceSha256": "39512d11d23ec2eea018622b7096b3d1fd53e1370edc6f546f081b08875c0853"
+   },
+   "calib_unit_live": {
+    "file": "app.py",
+    "line": 11745,
+    "sourceSha256": "d8b63f489f687943cb2d4c2d011ca342aa9d5e755532281dad9a0f18d7356094"
+   },
+   "calib_unit_of": {
+    "file": "app.py",
+    "line": 11680,
+    "sourceSha256": "c4947086a1ab396c6b3599704c21820860f8413fcb01cba4e8c67531a4bedbf2"
+   },
+   "calibration_group_of": {
+    "file": "app.py",
+    "line": 22860,
+    "sourceSha256": "e1f6eb3b0777ed32bcc448430edcf79f739de27d98ca34729dccc2ff876a741a"
+   },
+   "cycle_row_is_early_year": {
+    "file": "app.py",
+    "line": 43338,
+    "sourceSha256": "a65b4f630df896ba611676789f031c4028dc3c38db87bce2d8f4463eda9ac91b"
+   },
+   "early_year_sql": {
+    "file": "app.py",
+    "line": 43362,
+    "sourceSha256": "787721aadc9acef1fd788b868b4f85538d6f36ded8046a578b849e93be138237"
+   },
+   "final_result": {
+    "file": "app.py",
+    "line": 43110,
+    "sourceSha256": "6e185524e3bc11adda761ba4769fd624a99be70b42ef2418b9a6a0d3b1d0d785"
+   },
+   "hod_has_role": {
+    "file": "app.py",
+    "line": 13300,
+    "sourceSha256": "29e1f0d0c7ec3be35ab57a1a5945b5a26908870ebf227c6c01576bcfa1bb1fae"
+   },
+   "is_bgceo_of": {
+    "file": "app.py",
+    "line": 13356,
+    "sourceSha256": "25af83e704cd8a3da0c0986260c672a8065e4551a71c4dc43069f2060a80b033"
+   },
+   "is_buceo_of": {
+    "file": "app.py",
+    "line": 13339,
+    "sourceSha256": "23898182c3f495c06182160b0dad55a4ba173d4d170a93839ff337ae587aafb6"
+   },
+   "leader_role_of": {
+    "file": "app.py",
+    "line": 43466,
+    "sourceSha256": "27d10a9948df22c3238c0c746ea2d6c385ea80bca5bdeff65e660f6a3ff09506"
+   },
+   "result_pin_of": {
+    "file": "app.py",
+    "line": 42829,
+    "sourceSha256": "6611b4906ef114b7b4e668473479b2222cf4b66a25bad9735c63171406267032"
+   }
+  }
+ },
+ "results": [
+  {
+   "viewer": 7,
+   "subject": 100,
+   "viewerIsAdmin": true,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 7,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "admin",
+   "group": "relation",
+   "expected": "admin"
+  },
+  {
+   "viewer": 7,
+   "subject": 100,
+   "viewerIsAdmin": true,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": 7,
+     "hodId": null
+    },
+    {
+     "id": 7,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [
+    {
+     "holderId": 7,
+     "businessGroup": "BG1"
+    }
+   ],
+   "groupChiefGroups": [],
+   "id": "admin_beats_bgceo_lm",
+   "group": "relation",
+   "expected": "admin"
+  },
+  {
+   "viewer": 7,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 7,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [
+    {
+     "holderId": 7,
+     "businessGroup": "BG1"
+    }
+   ],
+   "groupChiefGroups": [],
+   "id": "bgceo_of_subject_group",
+   "group": "relation",
+   "expected": "bgceo"
+  },
+  {
+   "viewer": 7,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 7,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [
+    {
+     "holderId": 7,
+     "businessGroup": "BG2"
+    }
+   ],
+   "groupChiefGroups": [],
+   "id": "bgceo_other_group_nobody",
+   "group": "relation",
+   "expected": null
+  },
+  {
+   "viewer": 7,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 7,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [
+    {
+     "holderId": 7,
+     "businessGroup": "BG1"
+    }
+   ],
+   "groupChiefGroups": [
+    {
+     "groupId": 1,
+     "calibratorId": 7,
+     "members": [
+      100
+     ]
+    }
+   ],
+   "id": "bgceo_beats_group_chief",
+   "group": "relation",
+   "expected": "bgceo"
+  },
+  {
+   "viewer": 7,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": 7,
+     "hodId": 7
+    },
+    {
+     "id": 7,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [
+    {
+     "holderId": 7,
+     "businessGroup": "BG1"
+    }
+   ],
+   "groupChiefGroups": [],
+   "id": "bgceo_beats_hod_lm",
+   "group": "relation",
+   "expected": "bgceo"
+  },
+  {
+   "viewer": 8,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 8,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [
+    {
+     "groupId": 1,
+     "calibratorId": 8,
+     "members": [
+      100
+     ]
+    }
+   ],
+   "id": "group_chief_of_calibration_group",
+   "group": "relation",
+   "expected": "group"
+  },
+  {
+   "viewer": 8,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 8,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 101,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [
+    {
+     "groupId": 1,
+     "calibratorId": 8,
+     "members": [
+      101
+     ]
+    },
+    {
+     "groupId": 2,
+     "calibratorId": 9,
+     "members": [
+      100
+     ]
+    }
+   ],
+   "id": "group_chief_of_other_group_nobody",
+   "group": "relation",
+   "expected": null
+  },
+  {
+   "viewer": 8,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 8,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [
+    {
+     "holderId": 8,
+     "companyId": "C1",
+     "businessGroup": "BG1"
+    }
+   ],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [
+    {
+     "groupId": 1,
+     "calibratorId": 8,
+     "members": [
+      100
+     ]
+    }
+   ],
+   "id": "group_beats_buceo",
+   "group": "relation",
+   "expected": "group"
+  },
+  {
+   "viewer": 8,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": 8,
+     "hodId": 8
+    },
+    {
+     "id": 8,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [
+    {
+     "groupId": 1,
+     "calibratorId": 8,
+     "members": [
+      100
+     ]
+    }
+   ],
+   "id": "group_beats_hod_lm",
+   "group": "relation",
+   "expected": "group"
+  },
+  {
+   "viewer": 9,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 9,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [
+    {
+     "holderId": 9,
+     "companyId": "C1",
+     "businessGroup": "BG1"
+    }
+   ],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "buceo_of_subject_unit",
+   "group": "relation",
+   "expected": "buceo"
+  },
+  {
+   "viewer": 9,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 9,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [
+    {
+     "holderId": 9,
+     "companyId": "C2",
+     "businessGroup": "BG1"
+    }
+   ],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "buceo_other_company_nobody",
+   "group": "relation",
+   "expected": null
+  },
+  {
+   "viewer": 9,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": 9,
+     "hodId": null
+    },
+    {
+     "id": 9,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [
+    {
+     "holderId": 9,
+     "companyId": "C1",
+     "businessGroup": "BG1"
+    }
+   ],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "buceo_beats_lm",
+   "group": "relation",
+   "expected": "buceo"
+  },
+  {
+   "viewer": 9,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": 9
+    },
+    {
+     "id": 9,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [
+    {
+     "holderId": 9,
+     "companyId": "C1",
+     "businessGroup": "BG1"
+    }
+   ],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "buceo_beats_hod",
+   "group": "relation",
+   "expected": "buceo"
+  },
+  {
+   "viewer": 2,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": 2
+    },
+    {
+     "id": 2,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "hod_of_subject",
+   "group": "relation",
+   "expected": "hod"
+  },
+  {
+   "viewer": 2,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": 2,
+     "hodId": 2
+    },
+    {
+     "id": 2,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "hod_beats_lm",
+   "group": "relation",
+   "expected": "hod"
+  },
+  {
+   "viewer": 2,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": 2,
+     "hodId": 2
+    },
+    {
+     "id": 2,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 101,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [
+    {
+     "groupId": 5,
+     "calibratorId": 2,
+     "members": [
+      101
+     ]
+    }
+   ],
+   "id": "hod_who_is_group_chief_elsewhere_loses_role_so_lm",
+   "group": "relation",
+   "expected": "lm"
+  },
+  {
+   "viewer": 2,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": 2
+    },
+    {
+     "id": 2,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 101,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [
+    {
+     "groupId": 5,
+     "calibratorId": 2,
+     "members": [
+      101
+     ]
+    }
+   ],
+   "id": "hod_who_is_group_chief_elsewhere_loses_role_so_nobody",
+   "group": "relation",
+   "expected": null
+  },
+  {
+   "viewer": 2,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": 2,
+     "hodId": 2
+    },
+    {
+     "id": 2,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [
+    {
+     "holderId": 2,
+     "companyId": "C2",
+     "businessGroup": "BG1"
+    }
+   ],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "hod_who_is_buceo_elsewhere_loses_role",
+   "group": "relation",
+   "expected": "lm"
+  },
+  {
+   "viewer": 2,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": 2
+    },
+    {
+     "id": 2,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [
+    {
+     "holderId": 2,
+     "businessGroup": "BG2"
+    }
+   ],
+   "groupChiefGroups": [],
+   "id": "hod_who_is_bgceo_elsewhere_loses_role",
+   "group": "relation",
+   "expected": null
+  },
+  {
+   "viewer": 2,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": 2
+    },
+    {
+     "id": 2,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 101,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [
+    {
+     "holderId": 9,
+     "companyId": "C2",
+     "businessGroup": "BG1"
+    }
+   ],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [
+    {
+     "groupId": 5,
+     "calibratorId": 8,
+     "members": [
+      101
+     ]
+    }
+   ],
+   "id": "hod_keeps_role_with_no_seat",
+   "group": "relation",
+   "expected": "hod"
+  },
+  {
+   "viewer": 1,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": 1,
+     "hodId": null
+    },
+    {
+     "id": 1,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "line_manager",
+   "group": "relation",
+   "expected": "lm"
+  },
+  {
+   "viewer": 1,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": 1,
+     "hodId": 2
+    },
+    {
+     "id": 1,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "line_manager_not_hod",
+   "group": "relation",
+   "expected": "lm"
+  },
+  {
+   "viewer": 6,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 6,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "nobody",
+   "group": "relation",
+   "expected": null
+  },
+  {
+   "viewer": 6,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": 1,
+     "hodId": 2
+    },
+    {
+     "id": 6,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "nobody_hod_is_someone_else",
+   "group": "relation",
+   "expected": null
+  },
+  {
+   "viewer": 100,
+   "subject": 100,
+   "viewerIsAdmin": true,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "self_admin",
+   "group": "relation",
+   "expected": null
+  },
+  {
+   "viewer": 100,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [
+    {
+     "holderId": 100,
+     "businessGroup": "BG1"
+    }
+   ],
+   "groupChiefGroups": [],
+   "id": "self_bgceo",
+   "group": "relation",
+   "expected": null
+  },
+  {
+   "viewer": 100,
+   "subject": 100,
+   "viewerIsAdmin": false,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": 100,
+     "hodId": 100
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "self_line_manager_of_own_id",
+   "group": "relation",
+   "expected": null
+  },
+  {
+   "viewer": 7,
+   "subject": 100,
+   "viewerIsAdmin": true,
+   "people": [
+    {
+     "id": 100,
+     "companyId": "C1",
+     "businessGroup": "BG1",
+     "managerId": null,
+     "hodId": null
+    },
+    {
+     "id": 7,
+     "companyId": "C9",
+     "businessGroup": "BG9",
+     "managerId": null,
+     "hodId": null
+    }
+   ],
+   "buCeoSeats": [],
+   "bgCeoSeats": [],
+   "groupChiefGroups": [],
+   "id": "admin_without_seat_other_group",
+   "group": "relation",
+   "expected": "admin"
+  },
+  {
+   "id": "band_null",
+   "group": "pin",
+   "pin": {
+    "band": null,
+    "stage": "Final",
+    "detail": null
+   },
+   "expected": null
+  },
+  {
+   "id": "band_empty",
+   "group": "pin",
+   "pin": {
+    "band": "",
+    "stage": "Final",
+    "detail": "{}"
+   },
+   "expected": null
+  },
+  {
+   "id": "band_null_stage_partial",
+   "group": "pin",
+   "pin": {
+    "band": null,
+    "stage": "BU CEO locked -- BG CEO still to lock",
+    "detail": "{}"
+   },
+   "expected": null
+  },
+  {
+   "id": "stage_null_final",
+   "group": "pin",
+   "pin": {
+    "band": "Exceeds",
+    "stage": null,
+    "detail": "{}"
+   },
+   "expected": {
+    "band": "Exceeds",
+    "final": true,
+    "stage": "Final",
+    "score_valid": true
+   }
+  },
+  {
+   "id": "stage_empty_final",
+   "group": "pin",
+   "pin": {
+    "band": "Exceeds",
+    "stage": "",
+    "detail": "{}"
+   },
+   "expected": {
+    "band": "Exceeds",
+    "final": true,
+    "stage": "Final",
+    "score_valid": true
+   }
+  },
+  {
+   "id": "stage_final",
+   "group": "pin",
+   "pin": {
+    "band": "Meets",
+    "stage": "Final",
+    "detail": "{}"
+   },
+   "expected": {
+    "band": "Meets",
+    "final": true,
+    "stage": "Final",
+    "score_valid": true
+   }
+  },
+  {
+   "id": "stage_partial",
+   "group": "pin",
+   "pin": {
+    "band": "Meets",
+    "stage": "BU CEO locked -- BG CEO still to lock",
+    "detail": "{}"
+   },
+   "expected": {
+    "band": "Meets",
+    "final": false,
+    "stage": "BU CEO locked -- BG CEO still to lock",
+    "score_valid": true
+   }
+  },
+  {
+   "id": "detail_null",
+   "group": "pin",
+   "pin": {
+    "band": "Meets",
+    "stage": "Final",
+    "detail": null
+   },
+   "expected": {
+    "band": "Meets",
+    "final": true,
+    "stage": "Final",
+    "score_valid": true
+   }
+  },
+  {
+   "id": "detail_empty_string",
+   "group": "pin",
+   "pin": {
+    "band": "Meets",
+    "stage": "Final",
+    "detail": ""
+   },
+   "expected": {
+    "band": "Meets",
+    "final": true,
+    "stage": "Final",
+    "score_valid": true
+   }
+  },
+  {
+   "id": "score_valid_true",
+   "group": "pin",
+   "pin": {
+    "band": "Meets",
+    "stage": "Final",
+    "detail": "{\"score_valid\": true}"
+   },
+   "expected": {
+    "band": "Meets",
+    "final": true,
+    "stage": "Final",
+    "score_valid": true
+   }
+  },
+  {
+   "id": "score_valid_false",
+   "group": "pin",
+   "pin": {
+    "band": "Meets",
+    "stage": "Final",
+    "detail": "{\"score_valid\": false}"
+   },
+   "expected": {
+    "band": "Meets",
+    "final": true,
+    "stage": "Final",
+    "score_valid": false
+   }
+  },
+  {
+   "id": "score_valid_zero",
+   "group": "pin",
+   "pin": {
+    "band": "Meets",
+    "stage": "Final",
+    "detail": "{\"score_valid\": 0}"
+   },
+   "expected": {
+    "band": "Meets",
+    "final": true,
+    "stage": "Final",
+    "score_valid": false
+   }
+  },
+  {
+   "id": "score_valid_null",
+   "group": "pin",
+   "pin": {
+    "band": "Meets",
+    "stage": "Final",
+    "detail": "{\"score_valid\": null}"
+   },
+   "expected": {
+    "band": "Meets",
+    "final": true,
+    "stage": "Final",
+    "score_valid": false
+   }
+  },
+  {
+   "id": "score_valid_missing",
+   "group": "pin",
+   "pin": {
+    "band": "Meets",
+    "stage": "Final",
+    "detail": "{\"other\": 1}"
+   },
+   "expected": {
+    "band": "Meets",
+    "final": true,
+    "stage": "Final",
+    "score_valid": true
+   }
+  },
+  {
+   "id": "detail_broken_json",
+   "group": "pin",
+   "pin": {
+    "band": "Meets",
+    "stage": "Final",
+    "detail": "{not json"
+   },
+   "expected": {
+    "band": "Meets",
+    "final": true,
+    "stage": "Final",
+    "score_valid": true
+   }
+  },
+  {
+   "id": "detail_broken_with_false_text",
+   "group": "pin",
+   "pin": {
+    "band": "Meets",
+    "stage": "Final",
+    "detail": "{\"score_valid\": false"
+   },
+   "expected": {
+    "band": "Meets",
+    "final": true,
+    "stage": "Final",
+    "score_valid": true
+   }
+  },
+  {
+   "id": "false_and_partial_stage",
+   "group": "pin",
+   "pin": {
+    "band": "Low",
+    "stage": "BU CEO locked",
+    "detail": "{\"score_valid\": false}"
+   },
+   "expected": {
+    "band": "Low",
+    "final": false,
+    "stage": "BU CEO locked",
+    "score_valid": false
+   }
+  },
+  {
+   "id": "kind_early_year_half_null",
+   "group": "early_year",
+   "kind": "early_year",
+   "half": null,
+   "expected": true,
+   "expectedPy": true
+  },
+  {
+   "id": "kind_early_year_half_1",
+   "group": "early_year",
+   "kind": "early_year",
+   "half": 1,
+   "expected": true,
+   "expectedPy": true
+  },
+  {
+   "id": "kind_early_year_half_0",
+   "group": "early_year",
+   "kind": "early_year",
+   "half": 0,
+   "expected": true,
+   "expectedPy": true
+  },
+  {
+   "id": "kind_null_half_0",
+   "group": "early_year",
+   "kind": null,
+   "half": 0,
+   "expected": true,
+   "expectedPy": true
+  },
+  {
+   "id": "kind_null_half_1",
+   "group": "early_year",
+   "kind": null,
+   "half": 1,
+   "expected": false,
+   "expectedPy": false
+  },
+  {
+   "id": "kind_null_half_2",
+   "group": "early_year",
+   "kind": null,
+   "half": 2,
+   "expected": false,
+   "expectedPy": false
+  },
+  {
+   "id": "kind_null_half_null",
+   "group": "early_year",
+   "kind": null,
+   "half": null,
+   "expected": false,
+   "expectedPy": false
+  },
+  {
+   "id": "kind_empty_half_0",
+   "group": "early_year",
+   "kind": "",
+   "half": 0,
+   "expected": true,
+   "expectedPy": true
+  },
+  {
+   "id": "kind_year_end_half_0",
+   "group": "early_year",
+   "kind": "year_end",
+   "half": 0,
+   "expected": true,
+   "expectedPy": true
+  },
+  {
+   "id": "kind_year_end_half_1",
+   "group": "early_year",
+   "kind": "year_end",
+   "half": 1,
+   "expected": false,
+   "expectedPy": false
+  },
+  {
+   "id": "kind_year_end_half_2",
+   "group": "early_year",
+   "kind": "year_end",
+   "half": 2,
+   "expected": false,
+   "expectedPy": false
+  },
+  {
+   "id": "kind_year_end_half_null",
+   "group": "early_year",
+   "kind": "year_end",
+   "half": null,
+   "expected": false,
+   "expectedPy": false
+  },
+  {
+   "id": "kind_early_year_half_2",
+   "group": "early_year",
+   "kind": "early_year",
+   "half": 2,
+   "expected": true,
+   "expectedPy": true
+  }
+ ]
+}
