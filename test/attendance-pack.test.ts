@@ -62,6 +62,8 @@ describe('ADR-0080 rung 2: attendance pack registration', () => {
       'attendance',
       'attendance_punch',
       'attendance_correction',
+      // 9f7e15ef (migration 10620) — one Self Overtime application of several dates.
+      'overtime_application',
       'attendance_workflow_template',
       'attendance_workflow_setting',
       'attendance_workflow_request',

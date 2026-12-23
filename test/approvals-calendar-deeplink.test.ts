@@ -265,7 +265,7 @@ describe('drift guards (source assertions)', () => {
   it('every supported approval queue gives its actual row a focusable stable anchor', () => {
     const src = read('app/approvals/page.tsx');
     for(const [queue,row] of [['sortedLeave','r'],['sortedCancellations','c'],['sortedReplacement','r'],
-      ['sortedClaims','c'],['visibleCorrections','c'],['sortedResignations','r'],
+      ['sortedClaims','c'],['correctionRows','c'],['sortedResignations','r'],
       ['sortedManagerReviews','r'],['sortedHrReviews','r']]){
       const marker=`{${queue}.map((${row}) => (`;
       const start=src.indexOf(marker);
@@ -274,6 +274,11 @@ describe('drift guards (source assertions)', () => {
       expect(opening,queue).toContain(`id={approvalRowDomId(${row}.id)}`);
       expect(opening,queue).toContain('tabIndex={-1}');
     }
+    // 9f7e15ef: an attendance request is a row of its own or a date on the card of its application, and nothing else.
+    expect(src).toContain('others: correctionRows } = overtimeApplicationGroups(visibleCorrections)');
+    expect(src).toContain('{overtimeApplications.map((rows) => (');
+    const card = read('app/approvals/overtime-application-card.tsx'), date = card.slice(card.indexOf('{rows.map((row) => ('));
+    expect(date.slice(0, 400)).toContain('id={approvalRowDomId(row.id)} tabIndex={-1}');
   });
 
   it('the arrival island parses the hash through the shared parser', () => {
