@@ -16,13 +16,11 @@ import * as s from '../db/schema';
 import {buildHistoryExport} from '../app/payroll/transaction-view/history-export';
 import {savePayFormula} from '../core/pay-formula';
 import {pendingBatchMoney,readProcessedPayslipsForExport} from '../core/payroll-view';
-import {setEmploymentScheduleGroup,setRestDay} from '../core/roster';
-import {saveScheduleGroupControl} from '../core/schedule-group-controls';
 import {assignPolicy,closeBatch,createPolicy,generatePayslips} from '../packs/payroll/service';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {PLAIN_RULES,overtimeEarning,pricedEarning,rulesPattern,type FixtureScope} from './helpers/overtime-rules-fixture';
-import {hourPattern,limitGroup,limitWorker,openCutOffPeriod,openRun,overtimeDay,overtimeItems,payslipOf,sendDays,workAndSend,type LimitWindow} from './helpers/overtime-limit-fixture';
+import {hourPattern,limitGroup,limitWorker,openCutOffPeriod,openRun,overtimeDay,overtimeItems,ownRestDay,payslipOf,sendDays,workAndSend,type LimitWindow} from './helpers/overtime-limit-fixture';
 
 let b:Base,ctx:SessionContext,f:FixtureScope,period:LimitWindow;
 const hrDay=createPinnedHrDay(),day=hrDay.day;
@@ -53,7 +51,7 @@ describe('e51a0471 · without a monthly limit nothing changes',()=>{
   const names=new Map<string,string>(),named=(id:string,name:string)=>{names.set(id.toLowerCase(),name);return id;};
   named(b.companyId,'company');named(b.tenantId,'tenant');
   const hourly=named(await pricedEarning(f,{code:'OTN',name:'Fictional Normal Overtime',rule:{kind:'per_hour',rate:40}}),'item hourly'),money=named(await overtimeEarning(f),'item money');
-  await savePayFormula(ctx,{formulaId:'FICTIONAL_OFF',description:'Fictional formula',method:'write',source:'{#Input} * 30'});
+  await savePayFormula(ctx,{formulaId:'FICTIONAL_OFF',description:'Fictional formula',method:'write',source:'Return {#Input} * 30'});
   const formula=named(await pricedEarning(f,{code:'OTF',name:'Fictional Formula Overtime',rule:{kind:'formula_builder',formulaId:'FICTIONAL_OFF',dependencies:[]}}),'item formula');
   const byHour=await hourPattern(f,{name:'Fictional by the hour',itemId:hourly}),byFormula=await hourPattern(f,{name:'Fictional by formula',itemId:formula}),
    byMoney=await rulesPattern(f,{earningId:money,name:'Fictional by money',rules:{...PLAIN_RULES,beforeShift:true}});
@@ -61,7 +59,7 @@ describe('e51a0471 · without a monthly limit nothing changes',()=>{
   const worker=async(name:string,versionId:string)=>named(await limitWorker(f,{ruleId,versionId,name:'Fictional '+name+' worker'}),name);
   const A=await worker('hourly',byHour),B=await worker('money',byMoney),C=await worker('formula',byFormula),D=await worker('capped',byHour);
   const cap=await createPolicy(ctx,{companyId:b.companyId,name:'Fictional hour cap',policyType:'monthly',config:{overtime:{maxHoursPerMonth:3}}});await assignPolicy(ctx,{employmentId:D,policyId:cap.id});
-  await setEmploymentScheduleGroup(ctx,{employmentId:A,attendanceRuleId:ruleId});await saveScheduleGroupControl(ctx,{ruleId,kind:'duty',enabled:true});await setRestDay(ctx,{employmentId:A,shiftDate:period.on(3)});
+  await ownRestDay(f,ruleId,A,period.on(3));
   await owner.db.insert(s.holiday).values({tenantId:b.tenantId,country:'MY',companyId:b.companyId,holidayDate:period.on(5),name:'Fictional public holiday'});
   const run=named(await openRun(ctx,b.companyId,period.period),'run');
   await workAndSend(f,run,A,[[period.on(0),735],[period.on(1),100]]);await overtimeDay(f,A,period.on(3),0);await overtimeDay(f,A,period.on(5),60);await sendDays(ctx,run,A,[period.on(3),period.on(5)]);

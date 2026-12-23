@@ -2,7 +2,8 @@
  * what Payroll says when it cannot. Real clocks, transfers and payslips; every expected figure is worked out by hand.
  *
  * Normal Overtime pays RM 40.00 an hour. Where the basic salary is RM 3,000.00, under the RM 4,000.00 overtime wage ceiling, one
- * working-day hour has a legal minimum of 1.5 x (3,000 / 26 / 8 = 14.42) = 21.63, so a 6-hour day has one of 129.81. */
+ * working-day hour has a legal minimum of 1.5 x (3,000 / 26 / 8 = 14.42) = 21.63, so a 6-hour day has one of 129.78.
+ * A 6-hour day is 15 minutes before the shift and 5 h 45 m after it, so it is recorded as two lines. */
 import {eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
@@ -32,10 +33,11 @@ beforeEach(async()=>{
 const excessItem=(rule:s.PayRule)=>pricedEarning(f,{code:'OTX',name:'Fictional OT Excess Allowance',rule});
 const ITEM='OTX · Fictional OT Excess Allowance';
 /** A maximum of 4 hours, and a day of 4 hours, one of 6 that is wholly above it or one of 6 that crosses it. */
-async function limited(p:{excess:string;hours?:number;dayHours?:string;salary?:number}){
+async function limited(p:{excess:string;hours?:number;dayHours?:string;salary?:number;before?:(employmentId:string)=>Promise<unknown>}){
  const ruleId=await limitGroup(f,{name:'Fictional item group',limit:limitOf(p.hours??4,p.excess)}),versionId=await hourPattern(f,{name:'Fictional hours',itemId:normal,dayHours:p.dayHours});
  const worker=await limitWorker(f,{ruleId,versionId,name:'Fictional item worker'});
  if(p.salary)await owner.db.update(s.compensation).set({basicSalary:p.salary.toFixed(2)}).where(eq(s.compensation.employmentId,worker));
+ await p.before?.(worker);
  return {ruleId,versionId,worker,run:await openRun(ctx,b.companyId,period.period)};
 }
 async function refused(run:string){
@@ -52,21 +54,21 @@ describe('e51a0471 · how the chosen item prices the hours above',()=>{
   const slip=await payslipOf(run,worker);
   // 20 hours: 4 within at 40.00 = 160.00; 6 + 10 above = 0.75 + 1.25 days at 200.00 = 400.00.
   expect(slip.overtimePay).toBe('560.00');
-  expect(overtimeItems(slip.statutory)).toMatchObject({OTN:{amount:'160.00'},OTX:{amount:'400.00',lines:2}});
+  expect(overtimeItems(slip.statutory)).toMatchObject({OTN:{amount:'160.00'},OTX:{amount:'400.00',lines:4}});
   expect(overtimeLimitHoursText(payslipOvertimeMonthlyLimit(slip.statutory)!.above)).toBe('16.00');
  },240_000);
  it('by a Formula ID: the formula receives the hours above once for the employee, not once a day',async()=>{
   // 100.00 for any number of hours, and 10.00 for each: twice a day it would pay the 100.00 twice.
-  await savePayFormula(ctx,{formulaId:'FICTIONAL_EXCESS',description:'Fictional excess formula',method:'write',source:'100 + {#Input} * 10'});
+  await savePayFormula(ctx,{formulaId:'FICTIONAL_EXCESS',description:'Fictional excess formula',method:'write',source:'Return 100 + {#Input} * 10'});
   const {run,worker}=await limited({excess:await excessItem({kind:'formula_builder',formulaId:'FICTIONAL_EXCESS',dependencies:[]})});
   await workAndSend(f,run,worker,[[period.on(0),240],[period.on(1),360],[period.on(2),90]]);
   await generatePayslips(ctx,{batchId:run});
   const slip=await payslipOf(run,worker);
   // 7.5 hours above: 100 + 75 = 175.00. Within: 4 x 40.00 = 160.00.
-  expect(overtimeItems(slip.statutory)).toMatchObject({OTN:{qty:4,amount:'160.00'},OTX:{qty:7.5,unit:'hours',amount:'175.00',lines:2}});expect(slip.overtimePay).toBe('335.00');
+  expect(overtimeItems(slip.statutory)).toMatchObject({OTN:{qty:4,amount:'160.00'},OTX:{qty:7.5,unit:'hours',amount:'175.00',lines:3}});expect(slip.overtimePay).toBe('335.00');
  },240_000);
  it('where Normal Overtime is a Formula ID, its Input is only the hours within the maximum',async()=>{
-  await savePayFormula(ctx,{formulaId:'FICTIONAL_NORMAL',description:'Fictional normal formula',method:'write',source:'{#Input} * 30'});
+  await savePayFormula(ctx,{formulaId:'FICTIONAL_NORMAL',description:'Fictional normal formula',method:'write',source:'Return {#Input} * 30'});
   normal=await pricedEarning(f,{code:'OTF',name:'Fictional Formula Overtime',rule:{kind:'formula_builder',formulaId:'FICTIONAL_NORMAL',dependencies:[]}});
   const {run,worker}=await limited({excess:await excessItem({kind:'per_hour',rate:25})});
   await workAndSend(f,run,worker,[[period.on(0),360]]);
@@ -109,13 +111,13 @@ describe('e51a0471 · when the chosen item cannot take the hours',()=>{
 describe('e51a0471 · the legal minimum covers both parts of a day',()=>{
  it('the day that crosses passes on its two parts together; a day wholly above that pays too little is refused by name',async()=>{
   const {run,worker}=await limited({excess:await excessItem({kind:'per_hour',rate:20}),hours:2,salary:3000});
-  // 2 x 40.00 + 4 x 20.00 = 160.00, above 129.81, although 4 hours at 20.00 alone are below their own 86.54.
+  // 2 x 40.00 + 4 x 20.00 = 160.00, above 129.78, although 4 hours at 20.00 alone are below their own 86.52.
   await workAndSend(f,run,worker,[[period.on(0),360]]);
   await generatePayslips(ctx,{batchId:run});expect((await payslipOf(run,worker)).overtimePay).toBe('160.00');
   const cash=await withTenant(ctx,tx=>readPayrollOvertimePatternCashTx(tx,ctx,{batchId:run}));
-  expect(cash.lines.map(line=>[line.earningItemCode,line.floorEvidence.minimumMinorUnits]),'both parts carry the one minimum of the day').toEqual([['OTN','12981'],['OTX','12981']]);
+  expect(cash.lines.map(line=>[line.earningItemCode,line.floorEvidence.minimumMinorUnits]),'both parts carry the one minimum of the day').toEqual([['OTN','12978'],['OTN','12978'],['OTX','12978']]);
   await resetProcessedBatch(ctx,{batchId:run,reason:REASON});
-  // The next day is wholly above: 6 x 20.00 = 120.00, below 129.81.
+  // The next day is wholly above: 6 x 20.00 = 120.00, below 129.78.
   await workAndSend(f,run,worker,[[period.on(1),360]]);
   const error=await refused(run),limit=overtimeLimitRefusalOf(error);
   expect(error).toMatchObject({code:'statutoryFloor'});expect(limit).toMatchObject({reason:'floor',item:ITEM,date:period.on(1)});
@@ -138,10 +140,11 @@ describe('e51a0471 · what else decides the pay',()=>{
   const capped=await payslipOf(run,third);expect(capped.overtimePay).toBe('200.00');expect(Object.values(overtimeItems(capped.statutory)).some(row=>row.qty===null)).toBe(true);
  },300_000);
  it('overtime taken as Replacement Credit is not paid, so it uses none of the maximum',async()=>{
-  const {run,worker}=await limited({excess:await excessItem({kind:'per_hour',rate:25}),hours:8});
   await setToilPolicy(ctx,{companyId:b.companyId,enabled:true,accrualBasis:'hours_worked',expiryDays:90,onExpiry:'convert_to_pay',allowFirstScheduleEligible:false,autoAccrueOnApproval:false,
    carryForwardAtYearEnd:false,employeeRequestEnabled:true,extendedHoursEnabled:true,extendedHalfDayMinutes:60,extendedFullDayMinutes:120});
-  await overtimeDay(f,worker,period.on(0),240);await accrueToil(ctx,{employmentId:worker,workedDate:period.on(0)});
+  // Taken as credit before the run opens, as the credit itself requires.
+  const {run,worker}=await limited({excess:await excessItem({kind:'per_hour',rate:25}),hours:8,
+   before:async employmentId=>{await overtimeDay(f,employmentId,period.on(0),240);await accrueToil(ctx,{employmentId,workedDate:period.on(0)});}});
   await overtimeDay(f,worker,period.on(1),240);await overtimeDay(f,worker,period.on(2),240);await sendDays(ctx,run,worker,[period.on(1),period.on(2)]);
   await generatePayslips(ctx,{batchId:run});
   const slip=await payslipOf(run,worker),limit=payslipOvertimeMonthlyLimit(slip.statutory)!;

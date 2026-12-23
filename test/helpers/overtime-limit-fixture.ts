@@ -4,7 +4,10 @@
 import {and,eq} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
 import * as s from '../../db/schema';
+import {setAttendancePolicy} from '../../core/attendance';
 import {setPayrollConfig} from '../../core/payroll-config';
+import {setEmploymentScheduleGroup,setRestDay} from '../../core/roster';
+import {saveScheduleGroupControl} from '../../core/schedule-group-controls';
 import {payItemLinesForBuckets,storedComponentLines} from '../../core/payslip-earning-lines';
 import {setStatutoryProfileMY} from '../../localization/my/statutory';
 import {addCalendarDays} from '../../lib/hr-date-calendar';
@@ -39,17 +42,25 @@ export async function limitGroup(f:FixtureScope,p:{name:string;limit?:ReturnType
 export function hourPattern(f:FixtureScope,p:{name:string;itemId:string;rows?:OvertimeSettingsRow[];dayHours?:string;companyIds?:string[]}){
  return rulesPattern(f,{earningId:'',name:p.name,rules:{...PLAIN_RULES,beforeShift:true},ranges:{rows:p.rows??[byHour(p.itemId)],dayHours:p.dayHours??''},...(p.companyIds?{companyIds:p.companyIds}:{})});
 }
-export async function limitWorker(f:FixtureScope,p:{ruleId:string;versionId:string;name:string;companyId?:string;departmentId?:string;icNumber?:string}){
+let person=1000;
+export async function limitWorker(f:FixtureScope,p:{ruleId:string;versionId:string;name:string;companyId?:string;departmentId?:string}){
  const employmentId=await rulesWorker(f,p.ruleId,p.name,{companyId:p.companyId,departmentId:p.departmentId});await assignPattern(f,p.versionId,[employmentId]);
  const [row]=await owner.db.select({personId:s.employment.personId}).from(s.employment).where(eq(s.employment.id,employmentId));
- await setStatutoryProfileMY(f.ctx,{personId:row.personId,icNumber:p.icNumber??'900101011234'});
+ await setStatutoryProfileMY(f.ctx,{personId:row.personId,icNumber:'90010101'+String(++person)});
  return employmentId;
 }
 const clockText=(minutes:number)=>`${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}:00`;
-/** Clocks a day with exactly these minutes outside the shift: after 18:00 first, and before 09:00 once the evening is full at 23:45. */
+/** Clocks a day with exactly these minutes outside the shift: after 18:00 first, and before 09:00 once the evening is full at 23:45.
+ * A day with both is recorded as two parts, the morning first, and each part is a line of its own. */
 export async function overtimeDay(f:FixtureScope,employmentId:string,date:string,minutes:number){
  const evening=Math.min(minutes,345),morning=minutes-evening;
  await clock(f,employmentId,date,'in',clockText(540-morning));await clock(f,employmentId,date,'out',clockText(1080+evening));
+}
+/** A rostered rest day of an employee who is in the group in their own right, as well as through their shift. It has no shift of its
+ * own, so its hours lie on the company's working day, which has no break here: all of 09:00 to 18:00 is rest-day overtime. */
+export async function ownRestDay(f:FixtureScope,ruleId:string,employmentId:string,date:string){
+ await setAttendancePolicy(f.ctx,{companyId:f.b.companyId,workStart:'09:00',workEnd:'18:00',breakMinutes:0,lateAfter:'09:00',halfDayBefore:'13:00',workingDays:[1,2,3,4,5,6,7]});
+ await setEmploymentScheduleGroup(f.ctx,{employmentId,attendanceRuleId:ruleId});await saveScheduleGroupControl(f.ctx,{ruleId,kind:'duty',enabled:true});await setRestDay(f.ctx,{employmentId,shiftDate:date});
 }
 /** The day as recorded, for a transfer and for comparing it before and after payroll. */
 export async function recordedDay(ctx:SessionContext,employmentId:string,date:string){

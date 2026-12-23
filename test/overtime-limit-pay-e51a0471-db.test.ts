@@ -10,14 +10,13 @@ import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {pendingBatchMoney} from '../core/payroll-view';
-import {setEmploymentScheduleGroup,setRestDay} from '../core/roster';
-import {saveScheduleGroupControl} from '../core/schedule-group-controls';
+import {resetProcessedBatch} from '../core/payroll';
 import {overtimeLimitHoursText,payslipOvertimeMonthlyLimit,type OvertimeMonthlyLimitEvidence} from '../lib/overtime-monthly-limit';
 import {closeBatch,generatePayslips,readPayrollOvertimePatternCashTx} from '../packs/payroll/service';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {attendanceAndPayDigest,clock,pricedEarning,rulesPattern,type FixtureScope} from './helpers/overtime-rules-fixture';
-import {byHour,hourPattern,limitGroup,limitOf,limitWorker,openCutOffPeriod,openRun,overtimeDay,overtimeItems,payslipOf,sendDays,workAndSend,type LimitWindow} from './helpers/overtime-limit-fixture';
+import {REASON,byHour,hourPattern,limitGroup,limitOf,limitWorker,openCutOffPeriod,openRun,overtimeDay,overtimeItems,ownRestDay,payslipOf,sendDays,workAndSend,type LimitWindow} from './helpers/overtime-limit-fixture';
 
 let b:Base,ctx:SessionContext,f:FixtureScope,period:LimitWindow,normal:string,excess:string,versionId:string;
 const hrDay=createPinnedHrDay(),day=hrDay.day;
@@ -25,16 +24,12 @@ beforeAll(migrateTestDb);afterAll(closeAll);afterEach(()=>hrDay.release());
 beforeEach(async()=>{
  hrDay.pin();await resetDb();b=await seedBase();
  await setModule(b.tenantId,'attendance','active');await setModule(b.tenantId,'payroll','active');await setModule(b.tenantId,'typed_pay_components',null);
- await setSetting(b.tenantId,'payroll.individual_txn_pay_enabled',false);
+ await setSetting(b.tenantId,'payroll.individual_txn_pay_enabled',false);await setSetting(b.tenantId,'payroll.reset_enabled',true);
  ctx=await entitledCtx(b);f={b,ctx,day};
  normal=await pricedEarning(f,{code:'OTN',name:'Fictional Normal Overtime',rule:{kind:'per_hour',rate:40}});
  excess=await pricedEarning(f,{code:'OTX',name:'Fictional OT Excess Allowance',rule:{kind:'per_hour',rate:25}});
  period=await openCutOffPeriod(f);versionId=await hourPattern(f,{name:'Fictional hours',itemId:normal});
 },120_000);
-/** A rostered rest day of an employee who is in the group in their own right, as well as through their shift. */
-async function ownRestDay(ruleId:string,employmentId:string,date:string){
- await setEmploymentScheduleGroup(ctx,{employmentId,attendanceRuleId:ruleId});await saveScheduleGroupControl(ctx,{ruleId,kind:'duty',enabled:true});await setRestDay(ctx,{employmentId,shiftDate:date});
-}
 const hours=(row:OvertimeMonthlyLimitEvidence)=>[row.worked,row.within,row.above].map(overtimeLimitHoursText);
 /** 98 hours in eight days, then 4, 6, 6 and 6: the approved picture. */
 const picture=():(readonly [string,number])[]=>[...Array.from({length:8},(_,index)=>[period.on(index),735] as const),[period.on(9),240],[period.on(12),360],[period.on(13),360],[period.on(14),360]];
@@ -42,7 +37,7 @@ const picture=():(readonly [string,number])[]=>[...Array.from({length:8},(_,inde
 describe('e51a0471 · 120 hours with a maximum of 104',()=>{
  it('pays 104 hours as they are and 16 under the chosen item, keeps the rest day apart, and leaves the attendance records alone',async()=>{
   const ruleId=await limitGroup(f,{name:'Fictional limited group',limit:limitOf(104,excess)}),worker=await limitWorker(f,{ruleId,versionId,name:'Fictional limited worker'});
-  await ownRestDay(ruleId,worker,period.on(8));
+  await ownRestDay(f,ruleId,worker,period.on(8));
   const run=await openRun(ctx,b.companyId,period.period);
   await workAndSend(f,run,worker,picture());
   await overtimeDay(f,worker,period.on(8),0);
@@ -57,8 +52,9 @@ describe('e51a0471 · 120 hours with a maximum of 104',()=>{
 
   await generatePayslips(ctx,{batchId:run});
   const slip=await payslipOf(run,worker),limit=payslipOvertimeMonthlyLimit(slip.statutory)!;
-  // Normal Overtime is 104 hours within the limit and the 9 of the rest day: 4,160.00 + 360.00.
-  expect(overtimeItems(slip.statutory)).toEqual({OTN:{qty:113,unit:'hours',amount:'4520.00',lines:12},OTX:{qty:16,unit:'hours',amount:'400.00',lines:3}});
+  // Normal Overtime is 104 hours within the limit and the 9 of the rest day: 4,160.00 + 360.00. A day over 5 h 45 m has a morning
+  // and an evening line: 8 x 2 + 1 + 2 within, 1 rest day; above, the evening of the day that crosses and 2 x 2.
+  expect(overtimeItems(slip.statutory)).toEqual({OTN:{qty:113,unit:'hours',amount:'4520.00',lines:20},OTX:{qty:16,unit:'hours',amount:'400.00',lines:5}});
   expect(slip.overtimePay).toBe('4920.00');
   expect(hours(limit)).toEqual(['120.00','104.00','16.00']);
   expect(limit).toMatchObject({maximumMinutes:6240,ruleId,window:{from:period.from,to:period.to},countedFrom:period.from,earlier:null,excessItem:{id:excess,code:'OTX',name:'Fictional OT Excess Allowance'},
@@ -70,13 +66,15 @@ describe('e51a0471 · 120 hours with a maximum of 104',()=>{
   // The recorded attendance, its calculations and the setting are exactly what they were.
   const after=await attendanceAndPayDigest();
   for(const table of Object.keys(before).filter(name=>name!=='payslip'&&name!=='payroll_batch'))expect(after[table],table).toBe(before[table]);
-  // The day that crosses: one recorded line of 6 hours, two posted lines of 2 and 4 that keep it whole as their evidence.
+  // The day that crosses: 15 minutes before the shift and 5 h 45 m after it. The second is posted as 1 h 45 m and 4 hours, and both
+  // keep the recorded line whole as their evidence.
   const cash=await withTenant(ctx,tx=>readPayrollOvertimePatternCashTx(tx,ctx,{batchId:run}));
   const crossing=cash.lines.filter(line=>line.date===period.on(12));
-  expect(crossing.map(line=>[line.earningItemCode,line.monthlyLimit?.part,line.payableMinutes.numerator+'/'+line.payableMinutes.denominator,line.amountMinorUnits])).toEqual([['OTN','within','120/1','8000'],['OTX','above','240/1','10000']]);
-  expect(crossing[1].evidence).toEqual(crossing[0].evidence);expect(crossing[1].calculationId).toBe(crossing[0].calculationId);
+  expect(crossing.map(line=>[line.earningItemCode,line.monthlyLimit?.part,line.payableMinutes.numerator+'/'+line.payableMinutes.denominator,line.amountMinorUnits])).toEqual([['OTN','within','15/1','1000'],['OTN','within','105/1','7000'],['OTX','above','240/1','10000']]);
+  expect(crossing[2].evidence).toEqual(crossing[1].evidence);expect(new Set(crossing.map(line=>line.calculationId)).size).toBe(1);
 
-  // Worked out a second time, an open run gives the same payslip; then it closes.
+  // Reset and worked out a second time, an open run gives the same payslip; then it closes.
+  await resetProcessedBatch(ctx,{batchId:run,reason:REASON});
   await generatePayslips(ctx,{batchId:run});
   const again=await payslipOf(run,worker);
   expect(again.statutory).toEqual(slip.statutory);expect([again.overtimePay,again.netPay]).toEqual([slip.overtimePay,slip.netPay]);
@@ -92,7 +90,7 @@ describe('e51a0471 · 120 hours with a maximum of 104',()=>{
   await workAndSend(f,run,free,[...Array.from({length:9},(_,index)=>[period.on(index),735] as const)]);
   await generatePayslips(ctx,{batchId:run});
   const slip=await payslipOf(run,full),limit=payslipOvertimeMonthlyLimit(slip.statutory)!;
-  expect(overtimeItems(slip.statutory)).toEqual({OTN:{qty:104,unit:'hours',amount:'4160.00',lines:9}});expect(hours(limit)).toEqual(['104.00','104.00','0.00']);
+  expect(overtimeItems(slip.statutory)).toEqual({OTN:{qty:104,unit:'hours',amount:'4160.00',lines:18}});expect(hours(limit)).toEqual(['104.00','104.00','0.00']);
   // 9 x 12.25 = 110.25 hours, all at RM 40.00: no split, no record of one, and no hours beside the lines, as today.
   const other=await payslipOf(run,free);
   expect(other.overtimePay).toBe('4410.00');expect(payslipOvertimeMonthlyLimit(other.statutory)).toBeNull();expect(JSON.stringify(other.statutory)).not.toContain('monthlyLimit');
@@ -109,7 +107,7 @@ describe('e51a0471 · which overtime counts',()=>{
   const rules={beforeShift:true,afterShift:true,splitAtMidnight:true,offsetLateness:false,showLatenessExceptionAfterOffset:false,rounding:{mode:'none' as const,step:null}};
   const crossing=await rulesPattern(f,{earningId:'',name:'Fictional split at midnight',rules,ranges:{rows:[byHour(normal)],dayHours:''}});
   const ruleId=await limitGroup(f,{name:'Fictional night group',limit:limitOf(4,excess)}),worker=await limitWorker(f,{ruleId,versionId:crossing,name:'Fictional night worker'});
-  await ownRestDay(ruleId,worker,period.on(2));
+  await ownRestDay(f,ruleId,worker,period.on(2));
   await clock(f,worker,period.on(1),'in','09:00:00');await clock(f,worker,period.on(1),'out','02:00:00',period.on(2));
   const run=await openRun(ctx,b.companyId,period.period);await sendDays(ctx,run,worker,[period.on(1)]);
   await generatePayslips(ctx,{batchId:run});

@@ -23,7 +23,7 @@ import {pricedEarning,scheduleGroup,type FixtureScope} from './helpers/overtime-
 import {limitGroup,limitOf,openCutOffPeriod,openRun,type LimitWindow} from './helpers/overtime-limit-fixture';
 
 /** Statements of the split, the transaction's own identity statement not counted. Only goes down. */
-const BUDGET=16,EMPLOYEES=1000,DAYS=20;
+const BUDGET=12,EMPLOYEES=1000,DAYS=20;
 let b:Base,ctx:SessionContext,f:FixtureScope,period:LimitWindow,normal:string,batch:typeof s.payrollBatch.$inferSelect;
 const employees:string[]=[],hrDay=createPinnedHrDay();
 const chunk=<T,>(rows:T[],size=500)=>Array.from({length:Math.ceil(rows.length/size)},(_,index)=>rows.slice(index*size,(index+1)*size));

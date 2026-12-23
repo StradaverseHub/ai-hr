@@ -9,11 +9,11 @@ import {setPayrollConfig} from '../core/payroll-config';
 import {setEmploymentScheduleGroup} from '../core/roster';
 import {addCalendarDays} from '../lib/hr-date-calendar';
 import {overtimeLimitHoursText,overtimeLimitRefusalOf,payslipOvertimeMonthlyLimit,type OvertimeMonthlyLimitEvidence} from '../lib/overtime-monthly-limit';
-import {closeBatch,generatePayslips,readPayrollOvertimePatternCashTx} from '../packs/payroll/service';
+import {closeBatch,generatePayslips,readPayrollOvertimePatternCashTx,reprocessSelectedEmployees} from '../packs/payroll/service';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {insertRevision,pricedEarning,type FixtureScope} from './helpers/overtime-rules-fixture';
-import {cutOffWindow,hourPattern,limitGroup,limitOf,limitWorker,openCutOffPeriod,openRun,overtimeDay,overtimeItems,payslipOf,sendDays,settingPolicy,workAndSend} from './helpers/overtime-limit-fixture';
+import {REASON,cutOffWindow,hourPattern,limitGroup,limitOf,limitWorker,openCutOffPeriod,openRun,overtimeDay,overtimeItems,payslipOf,sendDays,settingPolicy,workAndSend} from './helpers/overtime-limit-fixture';
 
 let b:Base,ctx:SessionContext,f:FixtureScope,normal:string,first:string,second:string;
 const hrDay=createPinnedHrDay(),day=hrDay.day;
@@ -83,8 +83,10 @@ describe('e51a0471 · the rule of a period is the one in force on its first day'
   await owner.db.update(s.assignment).set({validTo:period.on(10)}).where(eq(s.assignment.id,current.id));
   await owner.db.insert(s.assignment).values({tenantId:b.tenantId,employmentId:worker,companyId:other,departmentId,employmentType:'full_time',validFrom:period.on(10)});
   const here=await openRun(ctx,b.companyId,period.period),there=await openRun(ctx,other,period.period);
-  await workAndSend(f,here,worker,[[period.on(2),300],[period.on(4),120]]);await workAndSend(f,there,worker,[[period.on(12),240]]);
-  const [a,c]=[(await splits(here)).get(worker),(await splits(there)).get(worker)];
+  await workAndSend(f,here,worker,[[period.on(2),300],[period.on(4),120]]);const a=(await splits(here)).get(worker);
+  // On the tenth day the employment belongs to the second company, which pays what is worked from then on.
+  await owner.db.update(s.employment).set({companyId:other}).where(eq(s.employment.id,worker));
+  await workAndSend(f,there,worker,[[period.on(12),240]]);const c=(await splits(there)).get(worker);
   expect([hours(a),hours(c)]).toEqual([['7.00','6.00','1.00'],['4.00','3.00','1.00']]);
   expect(a).toMatchObject({countedFrom:period.from,excessItem:{id:first},earlier:null});expect(c).toMatchObject({countedFrom:period.on(10),excessItem:{id:second},earlier:null});
  },300_000);
@@ -113,7 +115,7 @@ describe('e51a0471 · what an earlier run has used counts first',()=>{
   // 8 less the 6 already posted leaves 2: 2 x 40.00 = 80.00 and 4 x 25.00 = 100.00.
   expect(hours(limit)).toEqual(['6.00','2.00','4.00']);expect(limit.earlier).toEqual({minutes:{numerator:'360',denominator:'1'},payPeriods:[early.period]});
   expect(limit.days.map(row=>[row.date,...[row.worked,row.total,row.within,row.above].map(overtimeLimitHoursText)])).toEqual([[next.on(4),'6.00','12.00','2.00','4.00']]);
-  expect(overtimeItems(slip.statutory)).toEqual({OTN:{qty:2,unit:'hours',amount:'80.00',lines:1},OTX:{qty:4,unit:'hours',amount:'100.00',lines:1}});
+  expect(overtimeItems(slip.statutory)).toEqual({OTN:{qty:2,unit:'hours',amount:'80.00',lines:2},OTX:{qty:4,unit:'hours',amount:'100.00',lines:1}});
   expect(await payslipOf(one,worker),'the closed payslip').toEqual(closed);
  },300_000);
  it('a run whose split no longer matches what its payslips recorded does not close until it is worked out again',async()=>{
@@ -127,7 +129,9 @@ describe('e51a0471 · what an earlier run has used counts first',()=>{
   const error=await closeBatch(ctx,{batchId:two}).then(()=>null,(e:unknown)=>e);
   expect(overtimeLimitRefusalOf(error)).toMatchObject({reason:'changed',n:1});expect((error as Error).message).toContain('Fictional changed worker');
   const [row]=await owner.db.select({status:s.payrollBatch.status}).from(s.payrollBatch).where(eq(s.payrollBatch.id,two));expect(row.status).toBe('processed');
-  await generatePayslips(ctx,{batchId:two});
+  // What the message asks for: reprocess the employee it names. Then the run closes.
+  await reprocessSelectedEmployees(ctx,{batchId:two,employmentIds:[worker],reason:REASON});
   expect(hours(payslipOvertimeMonthlyLimit((await payslipOf(two,worker)).statutory))).toEqual(['6.00','2.00','4.00']);
+  await closeBatch(ctx,{batchId:two});
  },300_000);
 });

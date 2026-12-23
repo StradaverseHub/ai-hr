@@ -99,7 +99,7 @@ describe('e51a0471 · which pay items fit',()=>{
   const day200=await pricedEarning(f,{code:'DAYS',name:'Fictional by the day',rule:{kind:'per_day',rate:200}});
   const [overtime]=await owner.db.select().from(s.payComponent).where(eq(s.payComponent.id,normal));
   const refused={
-   EPF:await item('EPF',{includedInEpf:!overtime.includedInEpf}),SOCSO:await item('SOCSO',{includedInSocsoEis:!overtime.includedInSocsoEis}),PCB:await item('PCB',{includedInPcb:!overtime.includedInPcb}),
+   NOEPF:await item('NOEPF',{includedInEpf:!overtime.includedInEpf}),NOSOC:await item('NOSOC',{includedInSocsoEis:!overtime.includedInSocsoEis}),NOPCB:await item('NOPCB',{includedInPcb:!overtime.includedInPcb}),
    FIXED:await item('FIXED',{rule:{kind:'fixed'}}),ARCHIVED:await item('ARCHIVED',{archivedAt:new Date()}),
    ACMEONLY:await item('ACMEONLY',{appliedCompanyIds:[b.companyId]}),
   };

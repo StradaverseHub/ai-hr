@@ -115,7 +115,7 @@ async function companiesWithRulesTx(tx:Tx,ctx:SessionContext,companyIds:readonly
  if(!companyIds.length)return new Map();
  const rows=await tx.execute<{id:string;dayLength:boolean}>(sql`with co as materialized (select c.version_id,c.company_id from overtime_pattern_version_company c where c.tenant_id=${ctx.tenantId}::uuid
     and c.company_id=any(array(select value::uuid from jsonb_array_elements_text(${JSON.stringify(companyIds)}::jsonb)))),
-  named as materialized (select v.id,v.pattern_id,v.definition ? 'dayMinutes' as day_length from overtime_pattern_version v where v.tenant_id=${ctx.tenantId}::uuid and v.id=any(array(select distinct version_id from co))
+  named as materialized (select v.id,v.pattern_id,v.definition->>'dayMinutes' is not null as day_length from overtime_pattern_version v where v.tenant_id=${ctx.tenantId}::uuid and v.id=any(array(select distinct version_id from co))
     and v.kind='formula' and v.activated_at is not null and v.definition ? 'calculationRules'),
   live as materialized (select n.id,n.day_length from named n where exists(select 1 from overtime_pattern p where p.id=n.pattern_id and p.archived_at is null)
     and exists(select 1 from overtime_pattern_assignment a where a.version_id=n.id and a.superseded_at is null and a.valid_from<=${date}::date and (a.valid_to is null or a.valid_to>${date}::date))
