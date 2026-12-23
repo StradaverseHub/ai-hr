@@ -32,6 +32,7 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import { CONVERSION_DAY_TYPES, firstConversionTables, type ConversionDayType, type ConversionTables } from '../lib/replacement-credit-conversion';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, setModule, type Base } from './harness';
 import { seedAttendanceSubmissionBase } from './helpers/attendance-submission-fixture';
+import { insertRequestSentBeforeAttendanceTimes } from './helpers/replacement-credit-claims';
 
 const TODAY = todayInKualaLumpur();
 const PERIOD = (() => {
@@ -275,6 +276,27 @@ describe('the worked date chooses the version, in every place that shows or give
     await changeFrom(BETWEEN, { ...OWN, rest_day: [{ from: 420, days: 0.8 }] });
     await expect(approve(requestId)).rejects.toBeInstanceOf(ToilExtendedHoursBelowThresholdError);
     expect(await credits(e.employmentId)).toEqual([]);
+  }, 60_000);
+
+  it('with the module switched off after the tables changed, the list still opens, and says of both kinds of request that they cannot be reviewed', async () => {
+    await setToilPolicy(ctx, policy());
+    const [timed, typed] = [await hire('Times From The Clocks'), await hire('Times Typed Before')];
+    for (const e of [timed, typed]) await worked(e.employmentId, 'rest_day', MINUTES, LATER);
+    const { requestId } = await request(timed.employmentId, [claim('rest_day', MINUTES, LATER)]);
+    const [from, to] = [clock(START.other), clock(START.other + MINUTES)];
+    const typedId = await insertRequestSentBeforeAttendanceTimes({
+      tenantId: b.tenantId, employmentId: typed.employmentId, submittedOn: TODAY,
+      lines: [{ workedDate: LATER, sourceType: 'non_working_day', workedDayKind: 'rest_day', fromTime: from, toTime: to, days: 0.5, minutes: MINUTES, actualClockOut: to }],
+    });
+    await changeFrom(BETWEEN);
+    // While the module is on, both are shown on the version of the date.
+    for (const id of [requestId, typedId]) expect(byDate(await queued(id)), id).toEqual([[LATER, 0.45]]);
+    await setModule(b.tenantId, 'toil', 'disabled');
+    const listed = await listPendingReplacementLeaveRequests(await entitledCtx(b));
+    for (const id of [requestId, typedId]) {
+      const waiting = listed.find((r) => r.id === id)!;
+      expect([byDate(waiting), waiting.totalDays, waiting.dates[0].claimReview], id).toEqual([[[LATER, 0.5]], 0.5, { basis: 'unavailable', reason: 'unavailable' }]);
+    }
   }, 60_000);
 
   it('a day type with no rows earns no credit at any length, and the refusal says so', async () => {

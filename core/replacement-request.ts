@@ -71,7 +71,7 @@ import {
   type ToilWorkedDayKind,
 } from '../db/schema';
 import { creditHeldReasonTx, firstScheduleStandingTx } from './first-schedule-protection';
-import { assertModuleEnabled, isModuleEnabled } from './entitlements';
+import { assertModuleEnabled, isModuleEnabled, ModuleNotEnabledError } from './entitlements';
 import { mayAskForReplacementCreditTx } from './replacement-eligibility';
 import {
   leaveCreditClaimReview,
@@ -1461,14 +1461,14 @@ async function pendingLineReviewTx(
     && !(reviewed && request.unit === 'day' && reviewed.creditDays !== line.days)) return stored;
   const resolved = await resolvePolicyForTx(tx, request.employmentId);
   if (!resolved) return { basis: 'unavailable', reason: 'unavailable' };
-  if (!(await timesFromAttendanceTx(tx, ctx, request.id))) {
-    const typed = await typedLineCreditTx(tx, ctx, { ...line, employmentId: request.employmentId, unit: request.unit, rules: resolved.rules });
-    if (!typed) return stored;
-    const days = reviewed?.creditDays ?? typed.days, minutes = reviewed?.eligibleMinutes ?? typed.countedMinutes;
-    Object.assign(line, { days, hours: round2(minutes / 60), eligibleMinutes: minutes });
-    return days > 0 ? stored : { basis: 'unavailable', reason: 'stale' };
-  }
   try {
+    if (!(await timesFromAttendanceTx(tx, ctx, request.id))) {
+      const typed = await typedLineCreditTx(tx, ctx, { ...line, employmentId: request.employmentId, unit: request.unit, rules: resolved.rules });
+      if (!typed) return stored;
+      const days = reviewed?.creditDays ?? typed.days, minutes = reviewed?.eligibleMinutes ?? typed.countedMinutes;
+      Object.assign(line, { days, hours: round2(minutes / 60), eligibleMinutes: minutes });
+      return days > 0 ? stored : { basis: 'unavailable', reason: 'stale' };
+    }
     const read = await attendanceLineTx(tx, ctx, {
       employmentId: request.employmentId, workedDate: line.workedDate, unit: request.unit, extended: line.sourceType === 'extended_hours',
       day: await extendedHoursDayForEmploymentTx(tx, request.employmentId, line.workedDate, ctx),
@@ -1480,7 +1480,9 @@ async function pendingLineReviewTx(
     });
     return read.review;
   } catch (e) {
-    // The approval would refuse the same date for the same reason. The queue says so and leaves Reject available.
+    // The approval would refuse the same date for the same reason. The queue says so and leaves Reject available. With the module
+    // switched off since, `stored` already says that nothing can be reviewed, and the line keeps its figures.
+    if (e instanceof ModuleNotEnabledError) return stored;
     if (e instanceof ReplacementRequestInvalidError || e instanceof ToilNotEligibleError) return { basis: 'unavailable', reason: 'stale' };
     throw e;
   }

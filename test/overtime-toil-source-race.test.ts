@@ -111,7 +111,7 @@ describe('duration-only Leave Credit review uses the same formula source and kee
 describe('source row lock serializes actual TOIL against direct raw Attendance writes',()=>{
  it('TOIL wins: the waiting raw app-role write sees the committed active claim and refuses',async()=>{
   const f=await fixture(),held=barrier(),release=barrier(),rawPid=barrier<number>();
-  const banking=withTenant(f.ctx,async tx=>{const proof=await resolveOvertimeToilDurationTx(tx,f.ctx,{employmentId:f.employmentId,date:f.date});expect(proof.kind).toBe('formula');held.resolve();await release.promise;return bankToilCreditTx(tx,f.ctx,{employmentId:f.employmentId,workedDate:f.date,companyId:b.companyId,country:'MY',dayType:'rest_day',workedDayKind:'rest_day',otMinutes:120,source:'roster'});});
+  const banking=withTenant(f.ctx,async tx=>{const proof=await resolveOvertimeToilDurationTx(tx,f.ctx,{employmentId:f.employmentId,date:f.date});expect(proof.kind).toBe('formula');held.resolve();await release.promise;return bankToilCreditTx(tx,f.ctx,{employmentId:f.employmentId,workedDate:f.date,companyId:b.companyId,country:'MY',dayType:'rest_day',workedDayKind:'rest_day',otMinutes:120,tableMinutes:120,source:'roster'});});
   await Promise.race([held.promise,banking.then(()=>{throw new Error('Banking ended before the lock barrier.');})]);
   const raw=withTenant(f.ctx,async tx=>{rawPid.resolve(await pid(tx));await tx.update(s.attendance).set({workedMinutes:121}).where(eq(s.attendance.employmentId,f.employmentId));}).then(()=>({ok:true}),error=>({ok:false,error}));
   try {await blocked(await rawPid.promise);release.resolve();const bank=await banking;expect(bank.accrualId).toBeTruthy();expect((await raw).ok).toBe(false);
@@ -122,7 +122,7 @@ describe('source row lock serializes actual TOIL against direct raw Attendance w
   const f=await fixture(),held=barrier(),release=barrier(),toilPid=barrier<number>();
   const raw=withTenant(f.ctx,async tx=>{await tx.update(s.attendance).set({workedMinutes:121}).where(eq(s.attendance.employmentId,f.employmentId));held.resolve();await release.promise;});
   await Promise.race([held.promise,raw.then(()=>{throw new Error('Raw write ended before the lock barrier.');})]);
-  const banking=withTenant(f.ctx,async tx=>{toilPid.resolve(await pid(tx));return bankToilCreditTx(tx,f.ctx,{employmentId:f.employmentId,workedDate:f.date,companyId:b.companyId,country:'MY',dayType:'rest_day',workedDayKind:'rest_day',otMinutes:120,source:'roster'});}).then(()=>({ok:true}),error=>({ok:false,error}));
+  const banking=withTenant(f.ctx,async tx=>{toilPid.resolve(await pid(tx));return bankToilCreditTx(tx,f.ctx,{employmentId:f.employmentId,workedDate:f.date,companyId:b.companyId,country:'MY',dayType:'rest_day',workedDayKind:'rest_day',otMinutes:120,tableMinutes:120,source:'roster'});}).then(()=>({ok:true}),error=>({ok:false,error}));
   try {await blocked(await toilPid.promise);release.resolve();await raw;expect((await banking).ok).toBe(false);expect(await owner.db.select().from(s.toilAccrual).where(eq(s.toilAccrual.employmentId,f.employmentId))).toHaveLength(0);
   }finally{release.resolve();await Promise.allSettled([raw,banking]);}
  },20000);

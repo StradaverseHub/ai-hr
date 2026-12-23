@@ -605,13 +605,14 @@ const conversionVersionOf = (v: typeof toilConversionVersion.$inferSelect): Conv
  * cc6006e7 stage 2 · SAVE THE TABLES AS A CHANGE WITH A START DATE. Runs under the exclusive configuration lock of `setToilPolicy`.
  *
  * A version that has started is never touched, so a day already worked keeps the rules it was worked under. At most one change
- * waits for its start date; saving another replaces it, and saving the tables that apply today takes it back.
+ * waits for its start date; saving another replaces it, and saving the tables that apply today takes it back. Answers whether anything
+ * was written, so an ordinary save, which sends the tables as they were, does not read them again.
  */
 async function saveConversionTx(
   tx: Tx,
   ctx: SessionContext,
   p: { policyId: string; versions: readonly ConversionVersion[]; change: NonNullable<ToilPolicyInput['conversion']>; today: string },
-): Promise<void> {
+): Promise<boolean> {
   const tables = checkedConversionTables(p.change.tables);
   const startsOn = p.change.startsOn;
   if (startsOn !== null && (typeof startsOn !== 'string' || !isIsoDay(startsOn))) throw new Error('Enter a valid date for the new conversion rules.');
@@ -620,7 +621,7 @@ async function saveConversionTx(
   // What the page was drawn with, sent back as it was: nothing to do. (The tables also equal today's when the change it was drawn with has
   // started since.)
   const shown = upcoming ?? current;
-  if (startsOn !== null && startsOn === shown.startsOn && sameConversionTables(tables, shown.tables)) return;
+  if (startsOn !== null && startsOn === shown.startsOn && sameConversionTables(tables, shown.tables)) return false;
   const unchanged = sameConversionTables(tables, current.tables);
   if (unchanged && startsOn !== null)
     throw new Error('The conversion rules are the same as today, so there is nothing to start on that date. Change a table, or clear the date.');
@@ -642,6 +643,7 @@ async function saveConversionTx(
       restDay: tables.rest_day,
       holiday: tables.holiday,
     });
+  return !unchanged || Boolean(upcoming?.id);
 }
 const isIsoDay = (value: string): boolean =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
@@ -836,10 +838,8 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
       .returning();
     // Read again: the database has just given a new row its first version.
     let versions = before ? stored.versions : (await replacementCreditRulesTx(tx, [p.companyId])).get(p.companyId)!.versions;
-    if (conversion) {
-      await saveConversionTx(tx, ctx, { policyId: row.id, versions, change: conversion, today });
+    if (conversion && (await saveConversionTx(tx, ctx, { policyId: row.id, versions, change: conversion, today })))
       versions = (await replacementCreditRulesTx(tx, [p.companyId])).get(p.companyId)!.versions;
-    }
     if (enabled) await ensureReplacementLeaveType(tx, ctx.tenantId);
     await appendEvent(tx, {
       tenantId: ctx.tenantId,

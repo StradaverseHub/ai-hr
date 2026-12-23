@@ -75,6 +75,9 @@ CREATE UNIQUE INDEX toil_conversion_version_first_uq ON public.toil_conversion_v
 CREATE UNIQUE INDEX toil_conversion_version_start_uq ON public.toil_conversion_version (policy_id, valid_from) WHERE withdrawn_at IS NULL;
 --> statement-breakpoint
 
+-- No DELETE, also where the schema's default privileges would give it: a version is taken back, never removed.
+REVOKE ALL ON public.toil_conversion_version FROM PUBLIC, ai_hr_app;
+--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON public.toil_conversion_version TO ai_hr_app;
 --> statement-breakpoint
 

@@ -883,6 +883,8 @@ describe('r343 · the translated keys are translated, and the English ones are n
   const SURFACE = [
     'components/leave/leave-credit-request-table.tsx',
     'components/leave/replacement-leave-request-dialog.tsx',
+    // cc6006e7 stage 2 — the rule under the total is its own component now that a company may have a table for each kind of day.
+    'components/leave/credit-rule-note.tsx',
   ];
   const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
   const CAT = Object.fromEntries(
@@ -958,6 +960,7 @@ describe('r343 · the translated keys are translated, and the English ones are n
       'table.detailHours',
       'table.noAttendanceRecord',
       'table.companyRule',
+      'table.companyRuleTables',
       'table.duplicateDate',
       'table.reasonRequired',
       'table.reasonPlaceholder',

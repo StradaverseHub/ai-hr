@@ -1,7 +1,7 @@
 # Replacement Credit Configuration: conversion tables (board cc6006e7, plan revision 3, stage 2), 23 December 2026
 
 Reserve `10610_replacement_credit_conversion`, journal index `14010`, timestamp `1795495010610`, SQL SHA-256
-`8f3b3ac7d61fcc02f47d7c59960580da7772181d3f026167c644063a45cf3f17`. PROVISIONAL: the number was given by the release
+`f182430296990e681b2e87d978a4202875b332277d641c6abf03ae83e51a18d2`. PROVISIONAL: the number was given by the release
 coordinator. It needs 10570 (the key it refers to) and 10590 (the same tables) of this item. Every lower five-digit migration that
 ships must reach an installation before this one, since a lower number arriving after a higher one is applied would be silently
 skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
