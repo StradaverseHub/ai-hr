@@ -2410,6 +2410,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.guard_shift_ot_window_comparison_rows()',app:false},
    {fn:'app.guard_shift_ot_window_retirement()',app:false},
    {fn:'app.stop_shift_ot_window_comparison()',app:false},
+   // 10540 (board a32e894e): what a leave type holds and whom it reaches, for an administrator; the deferred guard that lets a
+   // rule version go only together with its leave type (owner only; triggers need no grant).
+   {fn:'app.leave_type_record_kinds(uuid)',app:true},
+   {fn:'app.leave_type_reaches_unseen(uuid,date)',app:true},
+   {fn:'app.leave_approval_rule_remove_guard()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3710,7 +3715,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'leave_approval_cc_delivery':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
    // 8990 (d2736b4c part 2): leave type approval rules and the tenant's cutover; the application reads and inserts
    // (administrators of the rows' companies), and may only stamp a rule superseded (column grant below). No DELETE.
-   'leave_approval_rule':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10540 (board a32e894e) adds DELETE: a rule version goes with its leave type, and only then (the deferred guard).
+   'leave_approval_rule':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
    'leave_approval_rule_cutover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 9010 (6b85f06a): the one-time carry-over list and the access list reviews; no application grant (9010 definers only).
    'reward_access_carryover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
@@ -4278,6 +4284,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"ai_own_team",name:"ai_own_team_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND ((SELECT app.is_group_admin()) OR members @> (SELECT jsonb_build_array(jsonb_build_object('appUserId', app.current_user_id()::text))))",check:null},
    {table:"ai_own_team",name:"ai_own_team_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.is_group_admin()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by_user_id = (SELECT app.current_user_id()) AND changed_by_user_id = (SELECT app.current_user_id())"},
    {table:"ai_own_team",name:"ai_own_team_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.is_group_admin()) AND (SELECT app.principal_snapshot_current()) IS TRUE",check:"tenant_id = (SELECT app.current_tenant_id()) AND changed_by_user_id = (SELECT app.current_user_id())"},
+   // 10540 (board a32e894e): only an administrator deletes a leave type, and its rule versions go under the supersede rule's scope.
+   {restrictive:true,table:'leave_type',name:'leave_type_delete_admin_only',cmd:'DELETE',role:'ai_hr_app',using:'(SELECT app.is_admin())',check:null},
+   {table:'leave_approval_rule',name:'leave_approval_rule_remove',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND company_ids <@ (SELECT app.admin_company_ids())',check:null},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));
