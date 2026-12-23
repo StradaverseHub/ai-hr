@@ -53,15 +53,15 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 type Key='listPage'|'newPage'|'editPage'|'create'|'edit'|'delete';
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- listPage:{transactions:2,statements:8},
- newPage:{transactions:1,statements:6},
- editPage:{transactions:1,statements:8},
- create:{transactions:1,statements:14},
- edit:{transactions:1,statements:18},
- delete:{transactions:1,statements:14},
+ listPage:{transactions:2,statements:4},
+ newPage:{transactions:1,statements:2},
+ editPage:{transactions:1,statements:4},
+ create:{transactions:1,statements:6},
+ edit:{transactions:1,statements:9},
+ delete:{transactions:1,statements:8},
 };
 /** Execution ms of the count on the CI runner, EXPLAIN ANALYZE overhead included. */
-const COUNT_LIMIT_MS=500;
+const COUNT_LIMIT_MS=250;
 const YEAR=Number(todayInKualaLumpur().slice(0,4));
 type Persona='group'|'multi'|'single';
 const PERSONAS:readonly Persona[]=['group','multi','single'];
@@ -101,10 +101,14 @@ afterAll(async()=>{console.log('SHARED_GROUPS_BUDGET_SUMMARY '+JSON.stringify(me
 
 const personaCtx=(persona:Persona):SessionContext=>({...fixture.personas[persona]});
 const statements:Partial<Record<Key,number>>={};
+/** The driver's own type lookup, once per new connection and never again: not a read of the page (as in
+ * test/ai-centre-scale-equivalence.test.ts). Everything else a page or an action sends is counted. */
+const isDriverTypeLookup=(text:string)=>/^select b\.oid, b\.typarray/i.test(text.trim());
 async function measure<T>(key:Key,persona:Persona,work:()=>Promise<T>){
  state.session=personaCtx(persona);
  const observed=await observeStatements(work);
- const row={key,persona,transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
+ const sent=observed.statements.filter(s=>!isDriverTypeLookup(s.sql));
+ const row={key,persona,transactions:observed.transactions,statements:sent.length,driverTypeLookups:observed.statements.length-sent.length,ms:Math.round(observed.ms)};
  console.log('SHARED_GROUPS_BUDGET '+JSON.stringify(row));
  measured[`${key}|${persona}`]=row;
  expect(row.transactions,`${key} ${persona} transactions`).toBeGreaterThan(0);
@@ -204,7 +208,7 @@ describe('Shared Leave Groups at group scale (71 companies, 3,000 employments, 4
     state.session=personaCtx(persona);
     const refused=await observeStatements(()=>deleteLeaveSharedGroupAction(byId(id)));
     expect(refused.result).toEqual({ok:false,message:'admin.leave.sharedGroup.deleteOtherCompanies'});
-    expect(refused.statements.length).toBeLessThanOrEqual(BUDGETS.delete.statements);
+    expect(refused.statements.filter(s=>!isDriverTypeLookup(s.sql)).length).toBeLessThanOrEqual(BUDGETS.delete.statements);
     continue;
    }
    const deleted=await measure('delete',persona,()=>deleteLeaveSharedGroupAction(byId(id)));
