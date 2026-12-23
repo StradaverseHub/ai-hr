@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {and,eq} from 'drizzle-orm';
 import {beforeAll,beforeEach,afterAll,describe,expect,it,vi} from 'vitest';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
-import {createShift,updateShift,listShiftOtWindows,saveShiftPay,assignDefaultShift,assignShift,setRestDay,clearRoster,assignShiftBulk,setRestDayBulk,copyRoster,setEmploymentScheduleGroup} from '../core/roster';
+import {createShift,updateShift,replaceShiftOtWindows,saveShiftPay,assignDefaultShift,assignShift,setRestDay,clearRoster,assignShiftBulk,setRestDayBulk,copyRoster,setEmploymentScheduleGroup} from '../core/roster';
 import {createAttendanceRule,copyAttendanceRule,getAttendanceRule,setRuleShifts,type AttendanceRuleInput} from '../core/attendance-rule';
 import {saveScheduleGroupControl} from '../core/schedule-group-controls';
 import {getScheduleRotation,saveScheduleRotation} from '../core/attendance-rotation';
@@ -12,6 +12,7 @@ import {assignPunchBusinessDays,checkIn,checkOut} from '../core/attendance';
 import {hireEmployee} from '../core/org';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import * as schema from '../db/schema';
+import {seedShiftOtWindows,shiftOtWindowRows} from './helpers/shift-ot-windows';
 let b:Base;
 beforeAll(async()=>{await migrateTestDb();});beforeEach(async()=>{await resetDb();b=await seedBase();});afterAll(async()=>{await closeAll();});
 const day=(n=0)=>new Date(Date.parse(todayInKualaLumpur()+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
@@ -27,18 +28,20 @@ describe('approved shift configuration behavior',()=>{
   expect(await attendanceOf(e.employmentId,day())).toMatchObject({workedMinutes:480,underMinutes:0,lateMinutes:null,earlyOutMinutes:null,status:'present'});
  });
  it.each([null,0,-1,1441,1.5])('refuses Full Flexi required duration %s',async required=>{await expect(createShift(adminCtx(b),{...shiftInput(),type:'full_flexi',startTime:null,endTime:null,normalMinutesOverride:required})).rejects.toThrow();});
- it('basic shift edits preserve OT window identity and premium; dedicated clearing requires confirmation',async()=>{
+ it('basic shift edits and premium saves preserve the OT windows and their identity; clearing the premium requires confirmation',async()=>{
   const ctx=adminCtx(b),input=shiftInput(),sh=await createShift(ctx,input);
-  const pay={shiftId:sh.id,windows:[{label:'After work',startTime:'18:00',endTime:'20:00'}],differential:{kind:'flat_per_shift' as const,value:20},confirmClear:false};
-  await saveShiftPay(ctx,pay);const original=await listShiftOtWindows(ctx,sh.id);await saveShiftPay(ctx,pay);expect(await listShiftOtWindows(ctx,sh.id)).toEqual(original);
-  await saveShiftPay(ctx,{...pay,windows:[{...pay.windows[0],id:original[0].id,endTime:'21:00'}]});
-  const changed=await listShiftOtWindows(ctx,sh.id);expect(changed[0].id).toBe(original[0].id);expect(changed[0].endTime).toBe('21:00:00');
-  await saveShiftPay(ctx,{...pay,windows:[{...pay.windows[0],id:original[0].id}]});
-  const beforeBasic=await listShiftOtWindows(ctx,sh.id);
+  const pay={shiftId:sh.id,differential:{kind:'flat_per_shift' as const,value:20},confirmClear:false};
+  await seedShiftOtWindows(b.tenantId,sh.id,[{label:'After work',startTime:'18:00',endTime:'20:00'}]);const original=await shiftOtWindowRows(sh.id);expect(original).toHaveLength(1);
+  // The windows' own save: the same grid changes nothing, and a changed one keeps its identity.
+  const grid=(endTime:string)=>({shiftId:sh.id,windows:[{id:original[0].id,label:'After work',startTime:'18:00',endTime}]});
+  await replaceShiftOtWindows(ctx,grid('20:00'));expect(await shiftOtWindowRows(sh.id)).toEqual(original);
+  await replaceShiftOtWindows(ctx,grid('21:00'));const windows=await shiftOtWindowRows(sh.id);expect(windows).toMatchObject([{id:original[0].id,endTime:'21:00:00'}]);
+  const premium=async()=>(await owner.db.select().from(schema.shift).where(eq(schema.shift.id,sh.id)))[0];
+  await saveShiftPay(ctx,pay);expect((await premium()).differential).toEqual(pay.differential);expect(await shiftOtWindowRows(sh.id)).toEqual(windows);
   await updateShift(ctx,{shiftId:sh.id,...input,name:'Renamed',color:'#0aBcDe'});
-  const [stored]=await owner.db.select().from(schema.shift).where(eq(schema.shift.id,sh.id));expect(stored.differential).toEqual(pay.differential);expect(stored.color).toBe('#0ABCDE');expect(await listShiftOtWindows(ctx,sh.id)).toEqual(beforeBasic);
-  await expect(saveShiftPay(ctx,{shiftId:sh.id,windows:[],differential:null,confirmClear:false})).rejects.toThrow('Confirm clearing');
-  await saveShiftPay(ctx,{shiftId:sh.id,windows:[],differential:null,confirmClear:true});expect(await listShiftOtWindows(ctx,sh.id)).toEqual([]);
+  const stored=await premium();expect(stored.differential).toEqual(pay.differential);expect(stored.color).toBe('#0ABCDE');expect(await shiftOtWindowRows(sh.id)).toEqual(windows);
+  await expect(saveShiftPay(ctx,{shiftId:sh.id,differential:null,confirmClear:false})).rejects.toThrow('Confirm clearing');
+  await saveShiftPay(ctx,{shiftId:sh.id,differential:null,confirmClear:true});expect((await premium()).differential).toBeNull();expect(await shiftOtWindowRows(sh.id)).toEqual(windows);
  });
 });
 describe('reusable shifts and controlled roster changes',()=>{

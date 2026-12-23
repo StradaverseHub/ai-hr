@@ -9087,6 +9087,27 @@
       "when": 1795495010430,
       "tag": "10430_leave_stand_in_final_decision",
       "breakpoints": true
+    },
+    {
+      "idx": 13840,
+      "version": "7",
+      "when": 1795495010440,
+      "tag": "10440_overtime_rules_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 13860,
+      "version": "7",
+      "when": 1795495010460,
+      "tag": "10460_shift_auto_overtime",
+      "breakpoints": true
+    },
+    {
+      "idx": 13870,
+      "version": "7",
+      "when": 1795495010470,
+      "tag": "10470_shift_ot_window_retirement",
+      "breakpoints": true
     }
   ]
 }

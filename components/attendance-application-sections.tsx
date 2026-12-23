@@ -2,6 +2,7 @@ import {AttendanceUnclockedEvidence} from '@/components/attendance-unclocked-evi
 import type { attendanceApplicationDetail } from '@/packs/attendance/service';
 import { originalAttendanceReview } from '@/lib/attendance-review-evidence';
 import { attendanceHistoryDate } from '@/lib/attendance-history-filter';
+import { autoPreplannedWithdrawalCause } from '@/lib/auto-preplanned-overtime';
 import { Card } from './ui';
 type Detail = NonNullable<Awaited<ReturnType<typeof attendanceApplicationDetail>>>;
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -15,6 +16,7 @@ export function AttendanceApplicationSections({ detail, locale, t }: { detail: D
   const attendanceState = (v: string | null | undefined) => v && ['present', 'late', 'half_day', 'leave', 'absent'].includes(v) ? t(`attendanceStates.${v}`) : t('notRecorded');
   const anchoredClock = (v: number | null | undefined) => v == null ? t('notRecorded') : `${String(Math.floor(v / 60) % 24).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}${v >= 1440 ? ` (${t('nextDay')})` : ''}`;
   const fields = (values: [string, string][]) => <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">{values.map(([label, value]) => <div key={label} className="min-w-0 space-y-1"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="break-words text-sm font-medium">{value}</dd></div>)}</dl>;
+  const autoWithdrawal = autoPreplannedWithdrawalCause(a.cancellationReason);
   const original = originalAttendanceReview(detail.events, a.originalClockSnapshot);
   const state = a.status === 'cancelled' ? a.cancellationKind ?? 'withdrawn' : a.status;
   const requestKind = a.requestKind ?? 'unknown';
@@ -66,7 +68,7 @@ export function AttendanceApplicationSections({ detail, locale, t }: { detail: D
         {a.adminAmendment && <div className="space-y-1 rounded-md bg-muted p-3 text-sm"><p>{t('administratorAmendment')}: {clock(a.adminAmendment.checkIn)} → {clock(a.adminAmendment.checkOut)}</p><p>{a.adminAmendment.reason}</p></div>}
       </section>
       {a.rejectReason && <p className="text-sm">{t('rejectionReason')}: {a.rejectReason}</p>}
-      {a.cancelledAt && <p className="text-sm">{t(`statuses.${a.cancellationKind ?? 'withdrawn'}`)}: {instant(a.cancelledAt)} · {a.cancellationReason ?? t('notRecorded')}</p>}
+      {a.cancelledAt && <p className="text-sm">{t(`statuses.${a.cancellationKind ?? 'withdrawn'}`)}: {instant(a.cancelledAt)} · {autoWithdrawal ? t(`autoPlanWithdrawn.${autoWithdrawal}`) : a.cancellationReason ?? t('notRecorded')}</p>}
     </Card>
   </>;
 }

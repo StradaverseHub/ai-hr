@@ -564,6 +564,7 @@ const messages: Record<MessageKey, string> = {
   attKindIncomplete: "முழுமையற்ற பதிவு",
   attKindAbsent: "வருகையின்மை",
   attKindOvertime: "கூடுதல் நேரம்",
+  attSourceAuto: "தானாக முன்திட்டமிடப்பட்டது",
   attKindCorrection: "திருத்தம்",
   attKindClockData: "வருகைத் தரவு",
   attAskedTimes: "வருகை {in} · வெளியேற்றம் {out}",

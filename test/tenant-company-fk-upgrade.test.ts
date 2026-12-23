@@ -544,6 +544,12 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13820,version:'7',when:1795495010420,tag:'10420_leave_approver_turn_access',breakpoints:true},
  // 22 Dec 2026 (a stand-in's final leave decision and cancellations, 10430) — four functions (one granted to the application) and two restated 10420 readers. No policy, table, index, data or company/tenant key.
  {idx:13830,version:'7',when:1795495010430,tag:'10430_leave_stand_in_final_decision',breakpoints:true},
+ // 22 Dec 2026 (board 94b2edd0, 10440, PROVISIONAL) — overtime rules from Overtime Patterns: version-2 group settings, day-type aware equal priorities, the switch-over check and the switch. Six new tables, four restated guards, one evidence check.
+ {idx:13840,version:'7',when:1795495010440,tag:'10440_overtime_rules_switch',breakpoints:true},
+ // 22 Dec 2026 (board cd72cebb Stage 2, 10460, PROVISIONAL) — shift_auto_overtime (append-only Auto Pre-Planned Overtime setting per shift) and attendance_correction.auto_preplanned_shift_id with one live auto plan per employee and date; attendance_correction_one_pending_uq is recreated for requests a person files, beside a new one for overtime requests.
+ {idx:13860,version:'7',when:1795495010460,tag:'10460_shift_auto_overtime',breakpoints:true},
+ // 22 Dec 2026 (board cd72cebb Stage 1, 10470, PROVISIONAL) — shift_ot_window.retired_from, the stored check before it is set (five tables, three trigger functions, one bulk_job_kind row) and the two own-schedule reads returning it. Additive.
+ {idx:13870,version:'7',when:1795495010470,tag:'10470_shift_ot_window_retirement',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2358,6 +2364,20 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // Contract posting check both its triggers read. Trigger side only; owner execution.
    {fn:'app.company_org_assignment_framed(uuid,uuid)',app:false},
    {fn:'app.company_org_assignment_record_rows()',app:false},
+   // 10440 (board 94b2edd0): the switch-over's own guards, the version-2 form of a resolved policy, and the deferred check of
+   // recorded evidence. Trigger side only; owner execution.
+   {fn:'app.attendance_group_policy_pattern_source(jsonb)',app:false},
+   {fn:'app.overtime_pattern_day_types(jsonb)',app:true},
+   {fn:'app.guard_attendance_policy_pattern_evidence()',app:false},
+   {fn:'app.guard_attendance_policy_switch_rows()',app:false},
+   {fn:'app.guard_overtime_rules_comparison_rows()',app:false},
+   {fn:'app.guard_overtime_rules_switch()',app:false},
+   {fn:'app.overtime_rules_comparison_unproved_groups(uuid)',app:true},
+   // 10470 (board cd72cebb): the guards of that check and of a window's end date, and the mark on a check whose job ended or was
+   // removed (owner only; triggers need no grant).
+   {fn:'app.guard_shift_ot_window_comparison_rows()',app:false},
+   {fn:'app.guard_shift_ot_window_retirement()',app:false},
+   {fn:'app.stop_shift_ot_window_comparison()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3700,10 +3720,27 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'ai_team_member':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
    // 10330 (7ee0135e Stage 2): write-once period tables; administrators read and insert, only replaced_at changes, never deleted.
    'benefit_period_snapshot':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10460 (cd72cebb Stage 2): a shift's Auto Pre-Planned Overtime setting; append-only, so inserted and read, never changed or deleted.
+   'shift_auto_overtime':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10460 (cd72cebb Stage 2): what each run of its job did; append-only as well.
+   'shift_auto_overtime_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10470 (cd72cebb Stage 1): the check before a shift's overtime windows end; read and inserted, only its result (completed_at, settings_digest) is set later, never deleted.
+   'shift_ot_window_comparison':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'shift_ot_window_comparison_company':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'shift_ot_window_comparison_line':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'shift_ot_window_comparison_acceptance':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'shift_ot_window_comparison_company_acceptance':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10280 (AI-native P1-7): a team's standard minutes per kind of work, set by a Workforce insights holder.
    'ai_team_standard_time':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
    // 10420: one row per deciding transaction of an approver outside the reporting line; reached only through its two functions.
    'app.leave_decision_window':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 10440 (board 94b2edd0): the overtime rules check and switch. Written once; only completed_at is ever updated.
+   'overtime_rules_comparison':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'overtime_rules_comparison_line':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'overtime_rules_comparison_amount':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'overtime_rules_comparison_acceptance':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'overtime_rules_comparison_group_acceptance':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'overtime_rules_switch':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3730,7 +3767,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {rel:'benefit_period_snapshot',col:'replaced_at',acl:'{ai_hr_app=w/OWNER}'},
    // 8990 (d2736b4c part 2): a rule version is only ever stamped superseded.
    ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
+   // 10440 (board 94b2edd0): a check is only ever stamped finished.
+   {rel:'overtime_rules_comparison',col:'completed_at',acl:'{ai_hr_app=w/OWNER}'},
    ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
+   // 10470 (cd72cebb Stage 1): a check of a shift's overtime windows is only ever stamped finished.
+   ...['completed_at','settings_digest'].map(col=>({rel:'shift_ot_window_comparison',col,acl:'{ai_hr_app=w/OWNER}'})),
   ];
   expect(afterPerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel)).map(row=>({...row,acl:ownerAcl(row.acl)}))).toEqual(approvedColumns);
   expect(beforePerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel))).toEqual([]);
@@ -4114,6 +4155,39 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"benefit_period_snapshot",name:"benefit_period_snapshot_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
    {table:"benefit_period_snapshot",name:"benefit_period_snapshot_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())"},
    {table:"benefit_period_snapshot",name:"benefit_period_snapshot_replace",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND replaced_at IS NOT NULL"},
+   // 10440 (board 94b2edd0): the overtime rules check and switch: the company's current administrators, as themselves; its
+   // money only by its payroll administrators.
+   {table:"overtime_rules_comparison",name:"overtime_rules_comparison_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {table:"overtime_rules_comparison",name:"overtime_rules_comparison_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL"},
+   {table:"overtime_rules_comparison",name:"overtime_rules_comparison_complete",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND completed_at IS NOT NULL"},
+   {table:"overtime_rules_comparison_line",name:"overtime_rules_comparison_line_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {table:"overtime_rules_comparison_line",name:"overtime_rules_comparison_line_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])"},
+   {table:"overtime_rules_comparison_amount",name:"overtime_rules_comparison_amount_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"overtime_rules_comparison_amount",name:"overtime_rules_comparison_amount_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])"},
+   {table:"overtime_rules_comparison_acceptance",name:"overtime_rules_comparison_acceptance_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {table:"overtime_rules_comparison_acceptance",name:"overtime_rules_comparison_acceptance_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND accepted_by_user_id = (SELECT app.current_user_id())"},
+   {table:"overtime_rules_comparison_group_acceptance",name:"overtime_rules_comparison_group_acceptance_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {table:"overtime_rules_comparison_group_acceptance",name:"overtime_rules_comparison_group_acceptance_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND accepted_by_user_id = (SELECT app.current_user_id())"},
+   {table:"overtime_rules_switch",name:"overtime_rules_switch_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {table:"overtime_rules_switch",name:"overtime_rules_switch_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND switched_by_user_id = (SELECT app.current_user_id())"},
+   // 10460 (cd72cebb Stage 2): read by an administrator, saved by a group-wide administrator (a shift is shared by every company).
+   {table:"shift_auto_overtime",name:"shift_auto_overtime_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())",check:null},
+   {table:"shift_auto_overtime",name:"shift_auto_overtime_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())"},
+   // A run covers employees of every company, so only a group-wide administrator reads it.
+   {table:"shift_auto_overtime_run",name:"shift_auto_overtime_run_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
+   {table:"shift_auto_overtime_run",name:"shift_auto_overtime_run_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())"},
+   // 10470 (cd72cebb Stage 1): the check before a shift's overtime windows end. A group-wide administrator, as themselves, never an AI agent.
+   {table:"shift_ot_window_comparison",name:"shift_ot_window_comparison_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
+   {table:"shift_ot_window_comparison",name:"shift_ot_window_comparison_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL AND stopped_at IS NULL"},
+   {table:"shift_ot_window_comparison",name:"shift_ot_window_comparison_complete",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND created_by_user_id = (SELECT app.current_user_id()) AND completed_at IS NULL AND stopped_at IS NULL",check:"tenant_id = (SELECT app.current_tenant_id()) AND completed_at IS NOT NULL"},
+   {table:"shift_ot_window_comparison_company",name:"shift_ot_window_comparison_company_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
+   {table:"shift_ot_window_comparison_company",name:"shift_ot_window_comparison_company_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL"},
+   {table:"shift_ot_window_comparison_line",name:"shift_ot_window_comparison_line_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
+   {table:"shift_ot_window_comparison_line",name:"shift_ot_window_comparison_line_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL"},
+   {table:"shift_ot_window_comparison_acceptance",name:"shift_ot_window_comparison_acceptance_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
+   {table:"shift_ot_window_comparison_acceptance",name:"shift_ot_window_comparison_acceptance_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL AND accepted_by_user_id = (SELECT app.current_user_id())"},
+   {table:"shift_ot_window_comparison_company_acceptance",name:"shift_ot_window_comparison_company_acceptance_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin())",check:null},
+   {table:"shift_ot_window_comparison_company_acceptance",name:"shift_ot_window_comparison_company_acceptance_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL AND accepted_by_user_id = (SELECT app.current_user_id())"},
    // 10280 (AI-native P1-7): a team's standard times. A Workforce insights holder reads and writes them, as themselves.
    {table:"ai_team_standard_time",name:"ai_team_standard_time_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE",check:null},
    {table:"ai_team_standard_time",name:"ai_team_standard_time_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE AND (SELECT app.principal_snapshot_current()) IS TRUE AND changed_by_user_id = (SELECT app.current_user_id())"},
@@ -4649,6 +4723,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'payroll_txn_submission', conname: 'payroll_txn_submission_company_tenant_fk', convalidated: true, action: 'a' },
    // 10210 (board 6e7d2d2f owner answers): the cut-off setting's validated NO ACTION company/tenant key.
    { rel: 'payroll_txn_submission_setting', conname: 'payroll_txn_submission_setting_company_tenant_fk', convalidated: true, action: 'a' },
+   // 10440 (board 94b2edd0): the overtime rules check and switch's validated NO ACTION company/tenant keys.
+   { rel: 'overtime_rules_comparison', conname: 'overtime_rules_comparison_company_tenant_fk', convalidated: true, action: 'a' },
+   { rel: 'overtime_rules_switch', conname: 'overtime_rules_switch_company_tenant_fk', convalidated: true, action: 'a' },
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));
   // 6501 adds only these validated NO ACTION company/tenant keys; every other key stays exact.

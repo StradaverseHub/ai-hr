@@ -1,3 +1,83 @@
+# Shift: overtime time windows end on a chosen date (board cd72cebb, stage 1), 22 December 2026
+
+Reserve `10470_shift_ot_window_retirement`, journal index `13870`, timestamp `1795495010470`, SQL SHA-256
+`5eac0a782b4443db0c3dbfd105480104412f66b59e07c9fa134892ef4468f22d`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on `10460_shift_auto_overtime` (board cd72cebb, stage 2), which must reach every installation
+first. Every lower five-digit migration that ships must reach an installation before this one, since a lower number arriving
+after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner (the owner of `shift_ot_window`, `shift` and
+the two functions below).
+
+Additive: one nullable column `shift_ot_window.retired_from` (no default, no backfill: every existing window keeps applying to
+every date), five new tables `shift_ot_window_comparison`, `_company`, `_line`, `_acceptance` and `_company_acceptance` (row
+security on, not forced; read and inserted by a group-wide HR administrator only, never by an AI agent; `ai_hr_app` SELECT and
+INSERT, and UPDATE of `completed_at` and `settings_digest` only), three trigger functions with seven triggers (four ask once per
+statement: a finished check keeps its figures, and only what a finished check leaves open can be accepted; the fifth: a window's
+end date is set once, on a future date, while no check of the shift is running and after a finished one that leaves no
+difference and no company with fewer than three closed months, or without a compared day, without a reason, and the row then
+cannot be changed or directly deleted; the last two, on `bulk_job` and for this kind only: the statement that ends a check's job
+without a result, or removes it, marks its report stopped) and one `bulk_job_kind` row (`shift_ot_window_comparison`, one runs at a time per tenant, input
+`{shiftId, comparisonId}`, 4 KB). `app.home_own_clock_day` (5082) and `app.home_own_schedule_range` (5083) are restated with one
+more returned field, `retiredFrom`, after their installed bodies are proved to be the reviewed ones. `lock_timeout` 5 s. No data
+script. The application of the previous release keeps working: it ignores the date (a window that has ended would apply again
+under it) and is refused when it tries to change windows that have a date. The import worker must be upgraded with the
+application (a new job kind). This entry carries no deployment authority.
+
+# Shift: Auto Pre-Planned Overtime (board cd72cebb, stage 2), 22 December 2026
+
+Reserve `10460_shift_auto_overtime`, journal index `13860`, timestamp `1795495010460`, SQL SHA-256
+`7bf5d61d302ad8d815e5b61f87376abc81db4711bd88434d7ca5620159904112`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Renumbered on 22 December 2026, before any installation had it. Stacked on `10440_overtime_rules_switch`
+(index `13840`, board 94b2edd0), which must ship before or with it; 10450 stays a gap. Every lower five-digit migration that ships must
+reach an installation before this one, since a lower number arriving after a higher one is applied would be silently skipped.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner (the owner of `attendance_correction` and `shift`).
+
+One new table `shift_auto_overtime` (append-only setting per shift; row security on, not forced; `ai_hr_app` SELECT
+and INSERT only; read by an administrator, inserted by a group-wide administrator), one new table `shift_auto_overtime_run`
+(append-only outcome of each run; the same grants; read and inserted by a group-wide administrator), one nullable column
+`attendance_correction.auto_preplanned_shift_id` with a CHECK (added NOT VALID, then validated) and one partial unique index
+over auto rows only (one auto plan per employee and date that is not cancelled), and one `bulk_job_kind` row
+(`auto_preplanned_overtime`, one runs at a time per tenant, input `{trigger, shiftId?}`, 4 KB). One existing index changes:
+`attendance_correction_one_pending_uq` is dropped and recreated for requests a person files, beside a new
+`attendance_correction_one_pending_ot_uq` for waiting overtime requests, whoever filed them; every existing row satisfies both,
+because the old index covered them all. `lock_timeout` 5 s; the ACCESS EXCLUSIVE lock on `attendance_correction` is held until
+the Drizzle batch commits, for a validation scan of a column that is NULL on every row and three partial index builds. Every
+existing row stays NULL; no data script, and no existing policy, trigger or grant changes. One existing function is restated:
+`app.payroll_run_review(uuid)` (7100) also returns `overtimeHeld`, under the same payroll authority per company. The import worker must be upgraded with the application (a new job kind). This entry carries no
+deployment authority.
+
+# Overtime calculation rules from Overtime Patterns: the switch-over (board 94b2edd0, stage 2 of 24f1f0c9), 22 December 2026
+
+Reserve `10440_overtime_rules_switch`, journal index `13840`, timestamp `1795495010440`, SQL SHA-256
+`ea9b4667d02f8297c8d969e856b277493be7b48392283ed69edb6426ad8f9ce2`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Merged with main `5a4d9d12aa` on 23 December 2026, whose journal ends at
+`10410_leave_half_day_both_edges` (index `13810`). Renumbered from 10420 on 22 December 2026, before any installation had
+it: 10420 and 10430 are reserved for the leave changes on other branches and are not in this journal, so the gap is
+deliberate. Every lower five-digit migration that ships must reach an installation before this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner (the owner of
+`attendance_group_policy_revision` and of the four functions it restates).
+
+The database refused every version-2 Schedule Group setting (0581's CHECK and revision guard, 0590's policy-part guard and
+attested-work effect), so this migration is required for the switch-over, not optional. It (1) widens
+`attendance_group_policy_revision_policy_check` to version 1 or 2; (2) restates those three functions with a version-2
+branch, every version-1 condition being the applied text (the migration stops unless the installed bodies hash to the
+reviewed 0581/0590 ones); (3) adds the deferred `app.guard_attendance_policy_pattern_evidence()`, which returns at once for
+version-1 and assigned-pattern results; (4) restates 0551's `app.check_overtime_assignment_final()` so that two Eligibility
+assignments at one priority overlap only when some day type is included by both patterns, as the service now decides (every
+assignment accepted before is still accepted; the new pure `app.overtime_pattern_day_types(jsonb)` reads the day types);
+(5) creates `overtime_rules_comparison`, `_line`, `_amount`, `_acceptance`, `_group_acceptance` and
+`overtime_rules_switch` (row security on and forced, explicit grants, no DELETE; money is in its own table, for payroll
+administrators only; the guards of the added lines, money and reasons, and of the settings' switch-over, run once per
+statement, over all its rows), and `app.overtime_rules_comparison_unproved_groups(uuid)`; a switch row is refused while an
+automatic Schedule Group has no active pattern with Calculation Rules, or a difference or an uncompared group has no
+reason; (6) registers the `overtime_rules_comparison` background job kind. No existing row changes and no
+backfill. Swapping the CHECK takes ACCESS EXCLUSIVE on the settings table for a scan of its rows (one per company, Schedule
+Group and start date); `lock_timeout` 5 s covers that step. Until a company's administrator switches it over, nothing
+calculates differently. Once a version-2 setting is stored the release is fix forward only: older code cannot read it. The
+import worker is upgraded in the same release. This entry carries no deployment authority.
+
 # Leave: a stand-in gives the final decision and decides leave cancellations, 22 December 2026
 
 Reserve `10430_leave_stand_in_final_decision`, journal index `13830`, timestamp `1795495010430`, SQL SHA-256

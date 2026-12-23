@@ -4,7 +4,7 @@ import type {ToolInternalRule} from '../../core/tool-contract';
 
 export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'A composition variant: it runs only inside a transaction its caller already holds, so no tool call can run it on its own.',names:[
-  'applyLeavePayrollEffectsTx','applySubmissionImportChunkTx','assertNoExcludedOvertimeCashTx','assertNoPendingPayComponentsTx',
+  'applyLeavePayrollEffectsTx','applySubmissionImportChunkTx','assertNoExcludedOvertimeCashTx','assertNoHeldOvertimeDaysTx','assertNoPendingPayComponentsTx',
   'assertOvertimeCashInsideTenureTx','assertPayFormulaDraftAuthorTx','assertReviewedPayrollScopeCompanyTx','assertTxnDatesWithinEmploymentTx',
   'bindPayFormulaRuleTx','capturePayrollProcessingInputsTx','captureSelectiveReprocessInputsTx','closeReviewedPayrollBatchTx',
   'completeFullGenerationTx','completePayrollProcessingTx','confirmPayrollHistoryUploadTx','consumeClosedRunChangesTx','consumeRecalcPendingTx',
@@ -31,7 +31,7 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'recordPayrollHistoryFailureTx','refreshDuplicatesTx','refreshRunOutstandingTx','releaseStagedPayrollHistoryConfirmTx',
   'releaseStagedPayrollHistoryRevertTx','removeEmployeePayrollTx','reopenReviewedPayrollBatchTx','replayChangedPayrollHistoryTx',
   'reprocessEmployeeGroupTx','reprocessEmployeeTx','resetProcessedBatchTx','resetReviewedPayrollBatchTx','resolveAssignedPoliciesTx',
-  'resolveEmploymentOvertimeWindowTx','resolvePayrollPermissionsTx','reviewedAdditionalPayrollCycleChoicesTx',
+  'resolveEmploymentOvertimeWindowTx','resolveEmploymentOvertimeWindowsTx','resolvePayrollPermissionsTx','reviewedAdditionalPayrollCycleChoicesTx',
   'reviewedPayComponentReferenceChoicesTx','reviewedPayrollCloseChoiceMetadataTx','reviewedPayrollReopenChoiceMetadataTx',
   'reviewedPayrollResetChoiceMetadataTx','runOutstandingTx','runPayrollProcessingUnitTx','saveImportedTp3Tx','saveTaxBasisPreviewTx','settleImportHeldMonthsTx','settleImportHeldRecalcTx',
   'simulatePayFormulaTx','stageHistoryBatchTx','stageHistoryRevertTx','stageHistoryRowTx','tryLockPayrollHistoryReadTx','unlockClosedBatchTx',

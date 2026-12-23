@@ -194,6 +194,7 @@ export function applicationSummaryOf(r: RequestRow): AttendanceApplicationSummar
     },
     // request-status/page.tsx submittedOn: the Malaysian calendar day the request was filed.
     submittedOn: todayInKualaLumpur(r.createdAt),
+    ...(r.autoPreplanned ? { autoPreplanned: true } : {}),
   };
 }
 

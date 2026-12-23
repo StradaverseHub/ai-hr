@@ -7,11 +7,13 @@ import type { PendingPayInputKind } from '../lib/pay-component-contract';
 import type { EmployeeMasterSpec } from '../lib/employee-master-report';
 import type { LeaveCategory } from '../lib/leave-category';
 import type { AttendanceAdminAmendment, AttendanceDayKindOverride, ManualOtRows } from '../lib/attendance-day-adjustment';
-import type {AttendanceGroupPolicy,AttendancePolicyDayClass} from '../lib/attendance-group-policy';
+import type {AttendancePolicyDayClass,StoredAttendanceGroupPolicy} from '../lib/attendance-group-policy';
+import type {OvertimeRulesComparedDay,OvertimeRulesNotCompared,OvertimeRulesPlan,OvertimeRulesQuantity} from '../lib/overtime-rules-comparison';
 import type {AttendanceClockPolicy} from '../lib/attendance-clock-policy';
 import type {AttendancePolicyInterval} from '../lib/attendance-policy-intervals';
 import type {PolicyMoneyDay} from '../lib/attendance-policy-calendar';
 import type {EmployeeHomeConfiguration} from '../lib/employee-home';
+import type {ShiftWindowDay} from '../lib/shift-ot-window-retirement';
 /**
  * Slice 0 schema — "the spine".
  *
@@ -4997,15 +4999,31 @@ export const attendanceCorrection = pgTable(
     submittedByUserId: uuid('submitted_by_user_id'),
     submittedByPersonId: uuid('submitted_by_person_id'),
     submittedByName: text('submitted_by_name'),
+    /** cd72cebb (10460): the shift whose Auto Pre-Planned Overtime setting made this plan. NULL = filed by a person (every
+     *  application before 10460). Written at insert by core/attendance.ts fileAutoPreplannedOvertimeTx only, never from a
+     *  request's input. No writer changes it later (0592's guard refuses it on participant routing). Screens read it as the plan's Source. */
+    autoPreplannedShiftId: uuid('auto_preplanned_shift_id'),
   },
   (t) => [
     index('attendance_correction_employment_idx').on(t.employmentId, t.attendanceDate),
+    // cd72cebb (10460): one auto pre-planned plan per employee and date unless it was cancelled. Auto rows only: a plan or
+    // correction filed by a person is never constrained by it.
+    uniqueIndex('attendance_correction_auto_preplanned_uq')
+      .on(t.tenantId, t.employmentId, t.attendanceDate)
+      .where(sql`auto_preplanned_shift_id is not null and status in ('pending','approved','rejected')`),
     // ADR-0069 data-integrity: at most ONE pending request per (employment, date) — stops a clock-fix and a
     // separate OT-only request for the same date both approving and clobbering each other on the attendance
     // upsert. Partial unique so decided rows don't collide with a fresh request for the same date.
+    // cd72cebb (10460): of the requests a PERSON files. An undecided auto plan may wait beside a clock correction
+    // (lib/auto-preplanned-overtime.ts mayWaitSideBySide); the clobbering above cannot happen between those two, because
+    // approving the correction re-asserts an approved plan and approving the plan writes overtime only.
     uniqueIndex('attendance_correction_one_pending_uq')
       .on(t.employmentId, t.attendanceDate)
-      .where(sql`status = 'pending'`),
+      .where(sql`status = 'pending' and auto_preplanned_shift_id is null`),
+    // cd72cebb (10460): and never two waiting requests for overtime on one date, whoever filed them.
+    uniqueIndex('attendance_correction_one_pending_ot_uq')
+      .on(t.employmentId, t.attendanceDate)
+      .where(sql`status = 'pending' and requested_ot_minutes is not null`),
     // 1e9145d4 (migration 0424) — "the approved, not-yet-applied OT plan for this employee on this day".
     // Partial, so it indexes the handful of live plans rather than every correction ever decided.
     //
@@ -5420,6 +5438,9 @@ export const shiftOtWindow = pgTable(
      *  the reporter's deduction. Both columns or neither (DB CHECK). */
     adjustAfterMinutes: integer('adjust_after_minutes'),
     adjustDeltaMinutes: integer('adjust_delta_minutes'),
+    /** cd72cebb (migration 10470) — the first date the window no longer applies to; NULL = it applies to every date. Set once,
+     *  for the whole shift, by core/shift-ot-window-retirement.ts; the row stays as history. */
+    retiredFrom: date('retired_from'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -5429,6 +5450,137 @@ export const shiftOtWindow = pgTable(
     // row order after a re-save.
     uniqueIndex('shift_ot_window_shift_sort_uq').on(t.shiftId, t.sortOrder),
   ],
+);
+
+/**
+ * cd72cebb (migration 10470) — the check behind ending a shift's overtime windows: one stored report of one shift, a line per
+ * employee and closed payroll month, and the differences HR accepted with a reason. Written by the background job
+ * (core/shift-ot-window-comparison-job.ts) and read and answered by core/shift-ot-window-retirement.ts; a finished report
+ * keeps its figures. No foreign key to shift or employment: a stored report must not block a delete elsewhere.
+ */
+export const shiftOtWindowComparison = pgTable(
+  'shift_ot_window_comparison',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    shiftId: uuid('shift_id').notNull(),
+    bulkJobId: uuid('bulk_job_id').notNull(),
+    /** Written with completedAt. */
+    settingsDigest: text('settings_digest'),
+    createdByUserId: uuid('created_by_user_id').notNull(),
+    createdAt: createdAt(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    /** The job ended without a result; written by the database as the job ends (10470). Neither date: the check is still running. */
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('shift_ot_window_comparison_identity_uq').on(t.id, t.tenantId),
+    uniqueIndex('shift_ot_window_comparison_job_uq').on(t.bulkJobId),
+    index('shift_ot_window_comparison_shift_idx').on(t.tenantId, t.shiftId, t.createdAt.desc()),
+  ],
+);
+export const shiftOtWindowComparisonCompany = pgTable(
+  'shift_ot_window_comparison_company',
+  {
+    comparisonId: uuid('comparison_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    tenantId: tenantId(),
+    /** The company's last closed payroll months ("YYYY-MM"), newest first, at most three. */
+    months: jsonb('months').$type<string[]>().notNull(),
+    /** Its employees who were or can be on the shift. With any, fewer than three months or no day compared asks for a reason. */
+    people: integer('people').notNull(),
+    shortHistory: boolean('short_history').notNull().generatedAlwaysAs(sql`people > 0 AND jsonb_array_length(months) < 3`),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.companyId] })],
+);
+export const shiftOtWindowComparisonLine = pgTable(
+  'shift_ot_window_comparison_line',
+  {
+    comparisonId: uuid('comparison_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    /** First day of the closed payroll month. */
+    month: date('month').notNull(),
+    tenantId: tenantId(),
+    recordedMinutes: integer('recorded_minutes').notNull(),
+    proposedMinutes: integer('proposed_minutes').notNull(),
+    daysCompared: integer('days_compared').notNull(),
+    daysDiffering: integer('days_differing').notNull(),
+    daysNotCompared: integer('days_not_compared').notNull(),
+    /** The days that differ and the days that could not be compared, with why. */
+    days: jsonb('days').$type<ShiftWindowDay[]>().notNull(),
+    differs: boolean('differs').notNull().generatedAlwaysAs(sql`recorded_minutes <> proposed_minutes OR days_differing > 0`),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.employmentId, t.companyId, t.month] })],
+);
+export const shiftOtWindowComparisonAcceptance = pgTable(
+  'shift_ot_window_comparison_acceptance',
+  {
+    comparisonId: uuid('comparison_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    tenantId: tenantId(),
+    reason: text('reason').notNull(),
+    acceptedByUserId: uuid('accepted_by_user_id').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.employmentId] })],
+);
+export const shiftOtWindowComparisonCompanyAcceptance = pgTable(
+  'shift_ot_window_comparison_company_acceptance',
+  {
+    comparisonId: uuid('comparison_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    tenantId: tenantId(),
+    reason: text('reason').notNull(),
+    acceptedByUserId: uuid('accepted_by_user_id').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.companyId] })],
+);
+
+/**
+ * cd72cebb (migration 10460) — a shift's AUTO PRE-PLANNED OVERTIME setting, append-only. Each save adds a revision with the
+ * date it applies from; the setting on a date is the highest revision that has started by then (core/attendance-auto-overtime
+ * autoOvertimeOn). A background job files one ordinary Self Overtime plan per employee and working day from it; the plan pays
+ * nothing by itself. `savedByUserId`: the administrator under whose current authority the job runs.
+ */
+export const shiftAutoOvertime = pgTable(
+  'shift_auto_overtime',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    shiftId: uuid('shift_id')
+      .notNull()
+      .references(() => shift.id, { onDelete: 'cascade' }),
+    revision: integer('revision').notNull(),
+    effectiveFrom: date('effective_from').notNull(),
+    enabled: boolean('enabled').notNull(),
+    /** Both or neither (CHECK): present and different when enabled. An end earlier than the start is the next day. */
+    startTime: time('start_time'),
+    endTime: time('end_time'),
+    savedByUserId: uuid('saved_by_user_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('shift_auto_overtime_revision_uq').on(t.tenantId, t.shiftId, t.revision)],
+);
+/**
+ * cd72cebb (migration 10460) — what each finished run of the Auto Pre-Planned Overtime job did, append-only, for every
+ * administrator who may save the setting (a bulk job itself is visible to the person it ran as only). `shiftId` is null for a
+ * run over every shift. `causes`: short hashes of the problems found (core/attendance-auto-overtime-worker.ts).
+ */
+export const shiftAutoOvertimeRun = pgTable(
+  'shift_auto_overtime_run',
+  {
+    jobId: uuid('job_id').primaryKey(),
+    tenantId: tenantId(),
+    shiftId: uuid('shift_id'),
+    trigger: text('trigger').notNull(),
+    completed: boolean('completed').notNull(),
+    result: jsonb('result'),
+    causes: text('causes').array().notNull().default(sql`'{}'::text[]`),
+    finishedAt: timestamp('finished_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('shift_auto_overtime_run_latest_idx').on(t.tenantId, t.finishedAt.desc())],
 );
 
 // The per-employee "expected" schedule the time engine consumes (C2). One concrete (employment, date) →
@@ -11852,11 +12004,77 @@ export const attendanceExceptionRevision = pgTable('attendance_exception_revisio
 export const attendanceGroupPolicyRevision=pgTable('attendance_group_policy_revision',{
  id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull().references(()=>company.id),
  ruleId:uuid('rule_id').notNull().references(()=>attendanceRule.id),ordinal:integer('ordinal').notNull(),
- effectiveFrom:date('effective_from').notNull(),policy:jsonb('policy').$type<AttendanceGroupPolicy>().notNull(),
+ effectiveFrom:date('effective_from').notNull(),policy:jsonb('policy').$type<StoredAttendanceGroupPolicy>().notNull(),
  activationEpoch:bigint('activation_epoch',{mode:'number'}).notNull().default(0),
  reason:text('reason').notNull(),createdByUserId:uuid('created_by_user_id').notNull().references(()=>appUser.id),createdAt:createdAt(),
 },t=>[uniqueIndex('attendance_group_policy_revision_ordinal_uq').on(t.tenantId,t.companyId,t.ruleId,t.ordinal),
  uniqueIndex('attendance_group_policy_revision_date_uq').on(t.tenantId,t.companyId,t.ruleId,t.effectiveFrom)]);
+
+/** 10440 (94b2edd0) — the check before a company takes its overtime rules from Overtime Patterns: one stored report. */
+export const overtimeRulesComparison=pgTable('overtime_rules_comparison',{
+ id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull(),bulkJobId:uuid('bulk_job_id').notNull(),
+ effectiveFrom:date('effective_from').notNull(),months:date('months').array().notNull(),settingsDigest:text('settings_digest').notNull(),
+ plan:jsonb('plan').$type<OvertimeRulesPlan>().notNull(),createdByUserId:uuid('created_by_user_id').notNull(),createdAt:createdAt(),
+ completedAt:timestamp('completed_at',{withTimezone:true}),
+},t=>[
+ foreignKey({name:'overtime_rules_comparison_company_tenant_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ foreignKey({name:'overtime_rules_comparison_user_fk',columns:[t.createdByUserId,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+ uniqueIndex('overtime_rules_comparison_identity_uq').on(t.id,t.tenantId,t.companyId),
+ uniqueIndex('overtime_rules_comparison_job_uq').on(t.bulkJobId),
+ index('overtime_rules_comparison_company_idx').on(t.tenantId,t.companyId,t.createdAt.desc()),
+]);
+/** One employee's month: overtime minutes paid and with the pattern's rules. Money is in overtimeRulesComparisonAmount. */
+export const overtimeRulesComparisonLine=pgTable('overtime_rules_comparison_line',{
+ comparisonId:uuid('comparison_id').notNull(),employmentId:uuid('employment_id').notNull(),month:date('month').notNull(),
+ tenantId:tenantId(),companyId:uuid('company_id').notNull(),paidMinutes:integer('paid_minutes').notNull(),proposedMinutes:integer('proposed_minutes').notNull(),
+ daysCompared:integer('days_compared').notNull(),daysDiffering:integer('days_differing').notNull(),daysUnavailable:integer('days_unavailable').notNull(),
+ amountState:text('amount_state').$type<'same'|'different'|'unavailable'>().notNull(),days:jsonb('days').$type<OvertimeRulesComparedDay[]>().notNull(),
+ /** The month's other days, counted by reason; the compared days per Schedule Group; overtime that Payroll prices from a quantity. */
+ notCompared:jsonb('not_compared').$type<OvertimeRulesNotCompared>().notNull().default({}),groupDays:jsonb('group_days').$type<Record<string,number>>().notNull().default({}),
+ quantities:jsonb('quantities').$type<OvertimeRulesQuantity[]>().notNull().default([]),
+ differs:boolean('differs').notNull().generatedAlwaysAs(sql`paid_minutes <> proposed_minutes OR days_differing > 0 OR days_unavailable > 0 OR amount_state <> 'same'`),
+},t=>[
+ primaryKey({columns:[t.comparisonId,t.employmentId,t.month]}),
+ foreignKey({name:'overtime_rules_comparison_line_report_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}).onDelete('cascade'),
+]);
+/** The month's money: read and written only by the company's payroll administrators. */
+export const overtimeRulesComparisonAmount=pgTable('overtime_rules_comparison_amount',{
+ comparisonId:uuid('comparison_id').notNull(),employmentId:uuid('employment_id').notNull(),month:date('month').notNull(),
+ tenantId:tenantId(),companyId:uuid('company_id').notNull(),currency:text('currency').notNull(),
+ paidMinorUnits:bigint('paid_minor_units',{mode:'number'}).notNull(),proposedMinorUnits:bigint('proposed_minor_units',{mode:'number'}).notNull(),
+},t=>[
+ primaryKey({columns:[t.comparisonId,t.employmentId,t.month]}),
+ foreignKey({name:'overtime_rules_comparison_amount_line_fk',columns:[t.comparisonId,t.employmentId,t.month],foreignColumns:[overtimeRulesComparisonLine.comparisonId,overtimeRulesComparisonLine.employmentId,overtimeRulesComparisonLine.month]}).onDelete('cascade'),
+ foreignKey({name:'overtime_rules_comparison_amount_report_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}).onDelete('cascade'),
+]);
+/** An employee's difference accepted with a reason. */
+export const overtimeRulesComparisonAcceptance=pgTable('overtime_rules_comparison_acceptance',{
+ comparisonId:uuid('comparison_id').notNull(),employmentId:uuid('employment_id').notNull(),tenantId:tenantId(),companyId:uuid('company_id').notNull(),
+ reason:text('reason').notNull(),acceptedByUserId:uuid('accepted_by_user_id').notNull(),acceptedAt:timestamp('accepted_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[
+ primaryKey({columns:[t.comparisonId,t.employmentId]}),
+ foreignKey({name:'overtime_rules_comparison_acceptance_report_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}).onDelete('cascade'),
+ foreignKey({name:'overtime_rules_comparison_acceptance_user_fk',columns:[t.acceptedByUserId,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+]);
+/** A Schedule Group whose pattern has other rules than its own, with no compared day to show what changes, accepted with a reason. */
+export const overtimeRulesComparisonGroupAcceptance=pgTable('overtime_rules_comparison_group_acceptance',{
+ comparisonId:uuid('comparison_id').notNull(),ruleId:uuid('rule_id').notNull(),tenantId:tenantId(),companyId:uuid('company_id').notNull(),
+ reason:text('reason').notNull(),acceptedByUserId:uuid('accepted_by_user_id').notNull(),acceptedAt:timestamp('accepted_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[
+ primaryKey({columns:[t.comparisonId,t.ruleId]}),
+ foreignKey({name:'overtime_rules_comparison_group_acceptance_report_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}).onDelete('cascade'),
+ foreignKey({name:'overtime_rules_comparison_group_acceptance_user_fk',columns:[t.acceptedByUserId,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+]);
+/** The company's overtime rules come from Overtime Patterns from this date. Never undone. */
+export const overtimeRulesSwitch=pgTable('overtime_rules_switch',{
+ tenantId:tenantId(),companyId:uuid('company_id').notNull(),comparisonId:uuid('comparison_id').notNull(),effectiveFrom:date('effective_from').notNull(),
+ switchedByUserId:uuid('switched_by_user_id').notNull(),switchedAt:timestamp('switched_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[
+ primaryKey({columns:[t.tenantId,t.companyId]}),
+ foreignKey({name:'overtime_rules_switch_company_tenant_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ foreignKey({name:'overtime_rules_switch_comparison_fk',columns:[t.comparisonId,t.tenantId,t.companyId],foreignColumns:[overtimeRulesComparison.id,overtimeRulesComparison.tenantId,overtimeRulesComparison.companyId]}),
+ foreignKey({name:'overtime_rules_switch_user_fk',columns:[t.switchedByUserId,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+]);
 
 /** Independent append-only clock configuration. Existing overtime policy revisions stay intact.
  * c03670cc (4600) — company_id NULL is a group-wide revision for every company without its own. */
