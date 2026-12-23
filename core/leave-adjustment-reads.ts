@@ -22,7 +22,7 @@ import {
   type KeysetPageQuery, type KeysetRead, type ListTotal,
 } from '../lib/pagination';
 import { actorDisplayNameSql } from './actor-display-names';
-import { SELECTION_UUID, cleanSelectionCursor, employeeSearchSql, type SelectionCursor } from './employee-selection';
+import { READABLE_EMPLOYMENTS, SELECTION_UUID, cleanSelectionCursor, employeeSearchSql, type SelectionCursor } from './employee-selection';
 import { LeaveAdjustmentError } from './leave-adjustment';
 import { ADMINISTERS_EVERY_COMPANY } from './leave-reversal-scope';
 import { orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
@@ -250,7 +250,7 @@ export type AdjustmentAudience = { targetMode: 'criteria' | 'individual'; criter
 const reached = (a: AdjustmentAudience): SQL => a.targetMode === 'criteria'
   ? orgCriteriaPredicate({ criteria: a.criteria, asOf: a.effectiveOn })
   : sql`employment.id = any(${uuidArrayParam(a.employmentIds.filter((id) => SELECTION_UUID.test(id)))})`;
-const PEOPLE = sql`from employment join person pp on pp.id = employment.person_id`;
+const PEOPLE = sql`from ${READABLE_EMPLOYMENTS} join employment on employment.id = readable.id join person pp on pp.id = employment.person_id`;
 
 export type AdjustmentEmployee = { id: string; name: string; employeeCode: string | null; company: string; department: string | null };
 export type AdjustmentEmployeePage = { rows: AdjustmentEmployee[]; next: SelectionCursor | null; total: ListTotal };
