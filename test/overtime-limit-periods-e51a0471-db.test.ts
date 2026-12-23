@@ -132,7 +132,7 @@ describe('e51a0471 · what an earlier run has used counts first',()=>{
   const closed=payslipOvertimeMonthlyLimit((await payslipOf(one,worker)).statutory)!;
   expect(hours(closed)).toEqual(['4.00','4.00','0.00']);expect(closed.notCounted.map(row=>[row.dayClass,overtimeLimitHoursText(row.minutes)])).toEqual([['off','2.00']]);
   await moveCutOff();const two=await openRun(ctx,b.companyId,next.period);
-  await workAndSend(f,two,worker,[[next.on(5),360]]);await generatePayslips(ctx,{batchId:two});
+  await workAndSend(f,two,worker,[[next.on(7),360]]);await generatePayslips(ctx,{batchId:two});
   const slip=await payslipOf(two,worker),limit=payslipOvertimeMonthlyLimit(slip.statutory)!;
   // 8 less the 4 posted leaves 4: 4 x 40.00 = 160.00 and 2 x 25.00 = 50.00.
   expect(limit.earlier).toEqual({minutes:{numerator:'240',denominator:'1'},payPeriods:[early.period]});expect(hours(limit)).toEqual(['6.00','4.00','2.00']);

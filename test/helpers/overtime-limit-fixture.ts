@@ -73,7 +73,8 @@ export async function weeklyOffDay(f:FixtureScope,ruleId:string,employmentId:str
  await companyDay(f);await assignDefaultShift(f.ctx,{employmentId,shiftId:await groupShift(f,ruleId,date)});
 }
 /** Days on the shift of a group that has no Overtime Setting: their overtime is worked out by the employee's own pattern. On
- * `offOn`, one of them, HR marks an Off Day. */
+ * `offOn`, one of them, HR marks an Off Day. Payroll keeps three days from the start of such a day apart from days under a setting
+ * (overtime_policy_legacy_possible_overlap), so the next day under one is at least three days later. */
 export async function daysWithoutSetting(f:FixtureScope,employmentId:string,dates:readonly string[],offOn:string){
  const shiftId=await groupShift(f,await scheduleGroup(f,'Fictional group without a setting')),of={tenantId:f.b.tenantId,employmentId};
  await companyDay(f);await owner.db.insert(s.rosterAssignment).values(dates.map(shiftDate=>({...of,shiftId,shiftDate})));
