@@ -172,6 +172,9 @@ export function AdjustmentForm({
   const [answered, setAnswered] = useState<{ to: typeof question; value: AdjustmentPreview | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const askable = isCalendarDate(effectiveOn);
+  /** Who HR left step 2 with, and how many they were: null until that same question is answered. Step 3 compares its date
+   *  with it, whether or not the count was back when Next was pressed. */
+  const [confirmed, setConfirmed] = useState<{ to: typeof question; employees: number | null; failed: boolean } | null>(null);
   useEffect(() => {
     if (!askable) return;
     let stale = false;
@@ -182,7 +185,11 @@ export function AdjustmentForm({
       } catch {
         value = null;
       }
-      if (!stale) setAnswered({ to: question, value });
+      if (stale) return;
+      setAnswered({ to: question, value });
+      if (value === null) return;
+      const { employees } = value;
+      setConfirmed((c) => (c?.to === question ? { ...c, employees } : c));
     }, COUNT_WAIT_MS);
     return () => {
       stale = true;
@@ -193,11 +200,24 @@ export function AdjustmentForm({
   const countFailed = answered?.to === question && answered.value === null;
   const countAgain = () => {
     setAnswered(null);
+    setConfirmed((c) => c && { ...c, failed: false });
     setAttempt((n) => n + 1);
   };
-  /** What step 2 showed when HR left it, so step 3 can say when its date gives another answer. */
-  const [confirmed, setConfirmed] = useState<{ date: string; employees: number } | null>(null);
-  const dateMatters = mode === 'criteria' && confirmed !== null && preview !== null && confirmed.date !== effectiveOn;
+  // The date was changed before the count was back: that question is asked once more, on its own date.
+  const before = confirmed?.to ?? null;
+  const askBefore = before !== null && before.targetMode === 'criteria' && confirmed?.employees === null && before !== question;
+  useEffect(() => {
+    if (!askBefore || !before) return;
+    let stale = false;
+    const answer = (found: { employees: number } | { failed: true }) => {
+      if (!stale) setConfirmed((c) => (c?.to === before ? { ...c, ...found } : c));
+    };
+    askPreview(before).then(({ employees }) => answer({ employees }), () => answer({ failed: true }));
+    return () => {
+      stale = true;
+    };
+  }, [askBefore, askPreview, before, attempt]);
+  const dateChanged = askable && mode === 'criteria' && before !== null && before.effectiveOn !== effectiveOn;
 
   const signed = direction === 'deduct' ? -amount : amount;
   const complete = STEPS.every((key) => !missing(key));
@@ -231,7 +251,8 @@ export function AdjustmentForm({
       return false;
     }
     setPassed((p) => [...new Set([...p, ...STEPS.slice(0, to)])]);
-    if (step === 'employees') setConfirmed(preview && { date: effectiveOn, employees: preview.employees });
+    // Past step 2, from it or from step 1: who it covers is what it holds now.
+    if (at <= 1 && to > 1) setConfirmed(askable ? { to: question, employees: preview?.employees ?? null, failed: false } : null);
     if (target !== step) show(target);
     return true;
   };
@@ -437,10 +458,12 @@ export function AdjustmentForm({
           </Field>
           <Problem text={shownProblem('details', 'date')} help={tForm('dateHelp')} />
           {/* Its place is kept, so changing the date moves nothing below. */}
-          <p role="status" className="mt-1 min-h-10 text-sm" data-testid="adjustment-date-matters">
-            {dateMatters
-              ? tForm('dateChangesMatch', { count: preview.employees, before: confirmed.employees, date: formatDmy(confirmed.date) })
-              : null}
+          <p role="status" className="mt-1 min-h-20 text-sm sm:min-h-10" data-testid="adjustment-date-matters">
+            {!dateChanged || !confirmed ? null : countFailed || confirmed.failed ? (
+              <CountFailed onRetry={countAgain} />
+            ) : preview && confirmed.employees !== null ? (
+              tForm('dateChangesMatch', { count: preview.employees, before: confirmed.employees, date: formatDmy(confirmed.to.effectiveOn) })
+            ) : null}
           </p>
         </div>
         <div data-problem-field="reason">

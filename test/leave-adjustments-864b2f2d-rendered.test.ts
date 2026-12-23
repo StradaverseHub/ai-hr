@@ -13,6 +13,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { eq, sql } from 'drizzle-orm';
+import { createTranslator } from 'next-intl';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import * as s from '../db/schema';
@@ -427,6 +428,23 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
       await open(page, ADJUSTMENTS_NEW_HREF);
       expect(await page.locator('main h1').innerText(), locale).toBe(words.admin.leaveAdjustments.add);
       expect(await sideways(page), `${device} ${locale}: the form`).toBeLessThanOrEqual(0);
+      // The place kept under the effective date holds the longest thing it may say, so saying it moves nothing.
+      const tForm = createTranslator({ locale, messages: words, namespace: 'admin.leaveAdjustments.form' });
+      for (const [what, text] of [
+        ['another number', tForm('dateChangesMatch', { count: 1234, before: 1234, date: '22-Dec-2026' })],
+        ['no count', `${words.admin.leave.adjustmentsMatchedUnknown} ${words.components.pagedSearch.retry}`],
+      ] as const) {
+        checks[`${device} ${locale}: ${what} grows its place by`] = await page.getByTestId('adjustment-date-matters').evaluate((place, says) => {
+          const section = place.closest('section')!;
+          section.hidden = false;
+          const empty = place.getBoundingClientRect().height;
+          place.textContent = says;
+          const full = place.getBoundingClientRect().height;
+          place.textContent = '';
+          section.hidden = true;
+          return empty > 0 ? full - empty : 999;
+        }, text);
+      }
       await shot(page, `20-new-${device}-${locale}`, true);
       await open(page, `${ADJUSTMENTS_HREF}?details=${everyone.batchId}`);
       await loaded(page);

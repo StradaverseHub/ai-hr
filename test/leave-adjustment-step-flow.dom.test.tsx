@@ -9,7 +9,7 @@
  * jsdom applies no CSS, so nothing here is about positions: test/leave-adjustments-864b2f2d-rendered.test.ts measures those.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 
@@ -318,6 +318,86 @@ describe('who it covers', () => {
     await waitFor(() => expect(screen.getByTestId('adjustment-date-matters')).toHaveTextContent('5 employees now, 7 on 05-Aug-2026'));
     expect(lastAsked().effectiveOn).toBe('2026-12-31');
     expect(step('employees')).toHaveTextContent('5 employees');
+  });
+
+  describe('… whether or not the count was back when Next was pressed', () => {
+    const NEW_DATE = '2026-12-31';
+    const says = () => screen.getByTestId('adjustment-date-matters');
+    const setDate = (date: string) => fireEvent.change(field('effectiveOn'), { target: { value: date } });
+    /** 7 on the first date, 5 on the new one, 3 of the company on the first date. */
+    const counts: AdjustmentFormActions['preview'] = async ({ effectiveOn, criteria }) =>
+      ({ ...found, employees: effectiveOn === NEW_DATE ? 5 : Object.keys(criteria).length ? 3 : 7 });
+    const askedOn = (date: string) => actions.preview.mock.calls.filter(([q]) => q.effectiveOn === date).length;
+    /** Step 3 with the question of step 2 asked and not answered; `answer` answers it. */
+    async function ahead(user: User) {
+      let answer!: () => void;
+      await chooseType(user);
+      await waitFor(() => expect(lastAsked().leaveTypeIds).toEqual(['lt-annual']));
+      actions.preview.mockImplementationOnce((q) => new Promise((done, fail) => { answer = () => void counts(q).then(done, fail); }));
+      actions.preview.mockImplementation(counts);
+      await next(user);
+      await chooseCompany(user);
+      await waitFor(() => expect(lastAsked().criteria).toEqual({ companyIds: ['c1'] }));
+      expect(matched()).toHaveTextContent(L.adjustmentsMatchedPending);
+      await next(user);
+      expect(states()[2]).toBe('current');
+      return () => act(async () => answer());
+    }
+
+    it('the count arrives in step 3, then the date is changed', async () => {
+      const user = mount();
+      const answer = await ahead(user);
+      await answer();
+      expect(says()).toBeEmptyDOMElement();
+      setDate(NEW_DATE);
+      await waitFor(() => expect(says()).toHaveTextContent('5 employees now, 3 on 05-Aug-2026'));
+      expect(askedOn(NEW_DATE)).toBe(1);
+    });
+
+    it('the date is changed before any count arrives: the first date is asked about once more, and a late answer changes nothing', async () => {
+      const user = mount();
+      const answer = await ahead(user);
+      const asked = askedOn(TODAY);
+      setDate('2026-12-30');
+      setDate(NEW_DATE);
+      await waitFor(() => expect(says()).toHaveTextContent('5 employees now, 3 on 05-Aug-2026'));
+      expect(askedOn(TODAY)).toBe(asked + 1);
+      await answer();
+      expect(says()).toHaveTextContent('5 employees now, 3 on 05-Aug-2026');
+      expect(step('employees')).toHaveTextContent('5 employees');
+      // Back on the first date there is nothing to say.
+      setDate(TODAY);
+      await waitFor(() => expect(step('employees')).toHaveTextContent('3 employees'));
+      expect(says()).toBeEmptyDOMElement();
+    });
+
+    it('a count of the first date that cannot be read is said, and Try again reads it', async () => {
+      const user = mount();
+      await ahead(user);
+      actions.preview.mockImplementation(async (q) => {
+        if (q.effectiveOn === TODAY) throw new Error('fictional failure');
+        return counts(q);
+      });
+      setDate(NEW_DATE);
+      await waitFor(() => expect(says()).toHaveTextContent(L.adjustmentsMatchedUnknown));
+      expect(says()).not.toHaveTextContent('employees now');
+      actions.preview.mockImplementation(counts);
+      await user.click(within(says()).getByRole('button', { name: messages.components.pagedSearch.retry }));
+      await waitFor(() => expect(says()).toHaveTextContent('5 employees now, 3 on 05-Aug-2026'));
+    });
+
+    it('filters changed in step 2 and left by Back are the ones compared', async () => {
+      actions.preview.mockImplementation(counts);
+      const user = mount();
+      await toReview(user);
+      await user.click(within(step('employees')).getByRole('button'));
+      await chooseCompany(user);
+      await within(matched()).findByText('3 employees match');
+      await back(user);
+      await user.click(within(step('details')).getByRole('button'));
+      setDate(NEW_DATE);
+      await waitFor(() => expect(says()).toHaveTextContent('5 employees now, 3 on 05-Aug-2026'));
+    });
   });
 });
 
