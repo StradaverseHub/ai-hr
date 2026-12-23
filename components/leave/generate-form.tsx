@@ -310,7 +310,8 @@ export function GenerateForm({
                     {t('generateClearPicked')}
                   </button>
                 </div>
-                <ul aria-label={tGenerate('types.tags')} className="mt-2 flex h-20 flex-wrap content-start gap-2 overflow-y-auto">
+                {/* Two rows and half of a third, so more than two are seen to scroll. */}
+                <ul aria-label={tGenerate('types.tags')} className="mt-2 flex h-24 flex-wrap content-start gap-2 overflow-y-auto">
                   {leaveTypeIds.map((id) => (
                     <li key={id} className="inline-flex h-8 max-w-full items-center gap-1 rounded-full border border-border bg-card pl-3 pr-1 text-sm">
                       <span className="truncate">{typeName(id)}</span>
