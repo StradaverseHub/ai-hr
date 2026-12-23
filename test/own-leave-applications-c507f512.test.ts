@@ -305,13 +305,19 @@ describe('which status an application stands under, and what is said beside it',
     expect(cancelled.size).toBe(3);
   });
 
-  it('a day given back leaves two rows that share one Submitted date; the row the split made says when it was made', async () => {
-    const all = [...(await under('all')).values()].filter((e) => e.startDate >= day(14) && e.endDate <= day(16));
+  it('a day given back leaves two rows that share one Submitted date and stand together', async () => {
+    const pair = async () => [...(await under('all')).values()].filter((e) => e.startDate >= day(14) && e.endDate <= day(16));
+    const applied = todayInKualaLumpur(new Date(AT));
+    const all = await pair();
     expect(all.map((e) => [e.startDate, e.endDate, e.statusKey]).sort()).toEqual([[day(14), day(14), 'cancelled'], [day(15), day(16), 'approved']]);
-    expect(new Set(all.map((e) => e.appliedOn))).toEqual(new Set([todayInKualaLumpur(new Date(AT))]));
-    const split = all.filter((e) => e.separatedLine != null);
-    expect(split).toHaveLength(1);
-    expect(split[0].separatedLine).toBe(`Separated on ${formatDmy(today)}, when some days were given back`);
+    expect(all.map((e) => [e.appliedOn, e.separatedLine])).toEqual([[applied, null], [applied, null]]);
+
+    // Before October 2026 the row a split made carried the day of the split. It stands by that day, and says so.
+    const made = all.find((e) => e.id !== id.givenBack)!;
+    await owner.db.update(schema.leaveRequest).set({ createdAt: new Date('2026-01-09T01:00:00Z') }).where(eq(schema.leaveRequest.id, made.id));
+    const older = new Map((await pair()).map((e) => [e.id, e]));
+    expect(older.get(made.id)).toMatchObject({ appliedOn: applied, separatedLine: 'Separated on 09-Jan-2026, when some days were given back' });
+    expect(older.get(id.givenBack)).toMatchObject({ appliedOn: applied, separatedLine: null });
   });
 
   it('quotes the first eight characters of its id, and an imported application its own reference', async () => {

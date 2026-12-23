@@ -150,6 +150,12 @@ export async function loadOwnLeaveHistory({ session, sp, locale }: { session: Ow
 }
 export type OwnLeaveHistoryData = Awaited<ReturnType<typeof loadOwnLeaveHistory>>;
 
+/** A row split off by a partial cancellation that carries the day of the split, not the day it was applied for. */
+function standsBySplit(r: OwnLeaveRow, trail: { lineage: 'own' | 'root' | 'unrecorded'; submittedAt: Date | null }): boolean {
+  if (trail.lineage === 'own') return false;
+  return trail.submittedAt == null || todayInKualaLumpur(trail.submittedAt) !== todayInKualaLumpur(new Date(r.appliedOn));
+}
+
 /** What stands in the list's place while it is read, so the balances below it start near where they will stay. */
 export function OwnLeaveHistoryLoading() {
   return (
@@ -300,9 +306,10 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
       // r302 hand-fix (second verification, defect 4): a split whose lineage was not recorded (before r299) was
       // CREATED by the split, so its own creation is not when the application was submitted — no date, not a wrong one.
       appliedOn: trail?.lineage === 'unrecorded' ? null : todayInKualaLumpur(trail?.submittedAt ?? new Date(r.appliedOn)),
-      // c507f512 — the list is ordered by when each record was made. A row the split made says so, because it stands
-      // by that date while its Submitted date is the application's.
-      separatedLine: trail && trail.lineage !== 'own' ? t('applications.separatedOn', { date: formatDmy(new Date(r.appliedOn)) }) : null,
+      // c507f512 — the list is ordered by when each record was made. A row a split makes keeps its application's time
+      // and stands with it (core/leave.ts, since October 2026). An older one stands by the split's own date, which is
+      // not its Submitted date, so it says so.
+      separatedLine: trail && standsBySplit(r, trail) ? t('applications.separatedOn', { date: formatDmy(new Date(r.appliedOn)) }) : null,
       reason: r.reason ?? null,
       // fef49b9a — the paid/unpaid breakdown, derived ONCE by lib/leave-split.ts and pre-translated here
       // because LeaveHistoryCards is a client island that translates nothing. `unpaidTypeName` comes from
