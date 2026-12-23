@@ -222,16 +222,18 @@ it('lists, filters and explains every record at four widths and in both themes, 
   await shot(page, 'laptop-6-cancelled');
   await page.context().close();
 
-  // The same table in the dark, and in the longest language.
-  for (const [name, locale] of [['dark', 'en'], ['tamil', 'ta']] as const) {
+  // The app opens dark, so everything above is dark: here the same page in light, in both themes, and in the longest language.
+  for (const [name, locale, theme] of [['light-classic', 'en', 'classic'], ['light-monolith', 'en', 'monolith'], ['tamil', 'ta', 'monolith']] as const) {
+    const light = name !== 'tamil';
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
-    await context.addCookies([{ name: 'dev_user', value: f.nurul.ctx.userId!, url: origin }, { name: LOCALE_COOKIE, value: locale, url: origin }, { name: UI_THEME_COOKIE, value: 'monolith', url: origin }]);
-    if (name === 'dark') await context.addInitScript(() => { try { localStorage.setItem('theme', 'dark'); } catch { /* blank page */ } });
+    await context.addCookies([{ name: 'dev_user', value: f.nurul.ctx.userId!, url: origin }, { name: LOCALE_COOKIE, value: locale, url: origin }, { name: UI_THEME_COOKIE, value: theme, url: origin }]);
+    if (light) await context.addInitScript(() => { try { localStorage.setItem('theme', 'light'); } catch { /* blank page */ } });
     const other = await context.newPage();
     other.setDefaultTimeout(90_000);
     expect((await other.goto(`${origin}/leave/credit`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
     await other.getByTestId('lch-table').waitFor();
     await other.waitForLoadState('networkidle');
+    expect(await other.evaluate(() => document.documentElement.classList.contains('dark')), name).toBe(!light);
     expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), name).toBe(true);
     expect(await other.locator('main').innerText(), name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveCreditHistory\./);
     await shot(other, `laptop-7-${name}`);
