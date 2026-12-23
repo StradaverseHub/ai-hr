@@ -157,7 +157,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  // Board 16282297 phase B: the new leave type set-up's Complete. It re-reads the Review and refuses an unfinished set-up;
  // it writes nothing, and it is the last press of a walk a person makes, like creating the type (Confirm).
  "app/admin/leave-config/types/setup/actions.ts":{"completeLeaveTypeSetupAction":"backlog:confirm"},
- "app/admin/leave/adjustments/actions.ts":{"applyLeaveAdjustmentAction":"registered:leave.adjustment.apply","previewLeaveAdjustmentAction":"backlog:automatic","reverseLeaveAdjustmentAction":"backlog:approve"},
+ "app/admin/leave/adjustments/actions.ts":{"applyLeaveAdjustmentAction":"registered:leave.adjustment.apply","getAdjustmentReviewAction":"backlog:automatic","listAdjustmentAudienceAction":"backlog:automatic","previewLeaveAdjustmentAction":"backlog:automatic","readLeaveAdjustmentDetailsAction":"backlog:automatic","reverseLeaveAdjustmentAction":"backlog:approve"},
  "app/admin/leave/entitlements/templates/actions.ts":{"countEligibilityTargetsAction":"backlog:automatic","createEligibilityRuleAction":"backlog:approve","createEntitlementTemplateAction":"backlog:approve","deleteEligibilityRuleAction":"backlog:approve","deleteEntitlementTemplateAction":"backlog:approve","retireEligibilityRuleAction":"backlog:approve","retireEntitlementTemplateAction":"backlog:approve","setLeaveTypeDefaultTemplateAction":"backlog:approve","updateEligibilityRuleAction":"backlog:approve","updateEntitlementTemplateAction":"backlog:approve"},
  // Board 16282297: an entitlement table's own employees. Save Selection writes eligibility like the rule editor beside it
  // (Approve); the panel page, the list and the code check only read.

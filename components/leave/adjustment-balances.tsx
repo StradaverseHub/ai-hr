@@ -1,0 +1,120 @@
+'use client';
+
+/**
+ * PREVIOUS BALANCE, ADJUSTMENT, NEW BALANCE, employee by employee (board 864b2f2d): the table the details of an adjustment
+ * and Review & Process both show, with its search box and its pages.
+ *
+ * IT HOLDS STILL. Every row has one height and the table keeps the height of a full page from the start, so a search, a
+ * shorter last page or a slow answer never moves the buttons below it.
+ */
+import type { ReactNode } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { PagedSearchBox, PagedSearchPager, type PagedSearch } from '@/components/paged-search';
+import { tableAmountCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
+import { dayPluralCategory, formatDays } from '@/lib/day-format';
+import { signedDays } from '@/lib/leave-adjustment-list';
+import { cn } from '@/lib/utils';
+
+export type BalanceLine = {
+  id: string;
+  name: string;
+  employeeCode: string | null;
+  leaveType: string;
+  previous: number;
+  /** Signed. Null when the balance is frozen and was, or will be, left alone. */
+  adjustment: number | null;
+  next: number;
+};
+
+const ROW_HEIGHT = 56;
+
+export function AdjustmentBalances({
+  list,
+  lines,
+  severalTypes,
+  expected,
+}: {
+  list: PagedSearch;
+  lines: readonly BalanceLine[];
+  /** More than one leave type: a column says which one the line is about. */
+  severalTypes: boolean;
+  /** Lines on the first page before any search, known before they are read. */
+  expected: number;
+}) {
+  const t = useTranslations('admin.leaveAdjustments.balances');
+  const columns = severalTypes ? 5 : 4;
+  const query = list.search.trim();
+  const empty = list.page !== null && lines.length === 0;
+  const spare = Math.max(0, expected - lines.length - (empty ? 1 : 0));
+  return (
+    <section aria-label={t('title')} className="space-y-3" data-testid="adjustment-balances">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold">{t('title')}</h2>
+        <PagedSearchBox list={list} label={t('search')} placeholder={t('search')} className="w-full sm:w-72" />
+      </div>
+      <div className={tableWrapCls}>
+        <table className="w-full text-sm" aria-busy={list.busy}>
+          <thead className={theadCls}>
+            <tr>
+              <th scope="col" className={thCls}>{t('employee')}</th>
+              {severalTypes ? <th scope="col" className={thCls}>{t('leaveType')}</th> : null}
+              <th scope="col" className={cn(thCls, 'text-right')}>{t('previous')}</th>
+              <th scope="col" className={cn(thCls, 'text-right')}>{t('adjustment')}</th>
+              <th scope="col" className={cn(thCls, 'text-right')}>{t('next')}</th>
+            </tr>
+          </thead>
+          <tbody className={tbodyCls}>
+            {lines.map((line) => (
+              <tr key={line.id} style={{ height: ROW_HEIGHT }}>
+                <td className="px-3 py-1">
+                  <span className="block w-40 truncate sm:w-64" title={line.name}>{line.name}</span>
+                  <span className="block w-40 truncate text-xs text-muted-foreground sm:w-64">{line.employeeCode}</span>
+                </td>
+                {severalTypes ? (
+                  <td className="px-3 py-1">
+                    <span className="line-clamp-2 min-w-28" title={line.leaveType}>{line.leaveType}</span>
+                  </td>
+                ) : null}
+                <td className={cn('px-3 py-1', tableAmountCls)}>{formatDays(line.previous)}</td>
+                <td className={cn('px-3 py-1', tableAmountCls, line.adjustment === null && 'text-muted-foreground')}>
+                  {line.adjustment === null ? t('skipped') : signedDays(line.adjustment)}
+                </td>
+                <td className={cn('px-3 py-1 font-semibold', tableAmountCls)}>{formatDays(line.next)}</td>
+              </tr>
+            ))}
+            {empty ? (
+              <tr style={{ height: ROW_HEIGHT }}>
+                <td colSpan={columns} className="px-3 py-1 text-muted-foreground">
+                  {query ? t('noMatch', { query }) : t('none')}
+                </td>
+              </tr>
+            ) : null}
+            {spare > 0 ? (
+              <tr aria-hidden>
+                <td colSpan={columns} style={{ height: spare * ROW_HEIGHT }} />
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+      <PagedSearchPager list={list} />
+    </section>
+  );
+}
+
+/** "+1.00 days": the amount with its unit, in the reader's language. */
+export function useDayAmount(): (days: number) => string {
+  const t = useTranslations('admin.leaveAdjustments');
+  const locale = useLocale();
+  return (days) => t('days', { amount: signedDays(days), unit: dayPluralCategory(Math.abs(days), locale) });
+}
+
+/** One fact of an adjustment: its name above, its value below. */
+export function AdjustmentFact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 min-h-5 text-sm text-foreground [overflow-wrap:anywhere]">{children}</dd>
+    </div>
+  );
+}

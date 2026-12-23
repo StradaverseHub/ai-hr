@@ -1,736 +1,587 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+/**
+ * ADD ADJUSTMENT (18103ba4, r288, r289; a page of its own since 864b2f2d): 1 Leave type, 2 Employee Selection, 3 Adjustment
+ * Details, 4 Review & Process.
+ *
+ * ONE FORM, ONE SUBMIT, EVERY STEP MOUNTED. A step is hidden, never removed, so its fields still post, under the names they
+ * always had: `leaveTypeIds`, `targetMode`, the criteria fields of core/org-criteria.ts, `employmentIds` and
+ * `employmentIdsRaw`, `adjustmentType`, `days` (never signed: the action puts the sign back), `effectiveOn`, `reason`.
+ * No field carries `required`: a hidden required control makes the browser refuse to submit with nothing to focus. The
+ * checks below say what is missing beside the field, and `applyLeaveAdjustmentBatch` remains the authority.
+ *
+ * WHAT IS SHOWN IS WHAT WOULD POST. The count, View Employees and the review all ask the server about the values this
+ * component holds, through the resolver the save uses, as at the EFFECTIVE DATE of step 3.
+ *
+ * NOTHING IS LOST. A refusal is shown above the buttons with everything kept; leaving asks first. The page always opens on
+ * step 1: the step remembered in the browser until 864b2f2d reopened a later step with an empty form.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-
+import { CriteriaFilter } from '@/components/criteria-filter';
+import { useDatabaseErrorText } from '@/components/database-error-text';
+import { EmployeePicker, useEmployeePick, type ResolvePasted, type SearchEmployees } from '@/components/employee-picker';
+import { AdjustmentBalances, AdjustmentFact, useDayAmount } from '@/components/leave/adjustment-balances';
+import { PagedSearchBox, PagedSearchPager, usePagedSearch, type SearchAnswer } from '@/components/paged-search';
+import { Button, Field, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
-import { MultiSelectPopover } from '@/components/ui/multi-select-popover';
-import { SubStepBar } from '@/components/leave-sub-step-bar';
-import { Button, Field, inputCls } from '@/components/ui';
-import { normalizeDayFieldOnBlur } from '@/lib/day-format';
+import { ConfirmDialog } from '@/components/ui/confirm-submit';
+import { DateField } from '@/components/ui/date-field';
+import { Drawer } from '@/components/ui/drawer';
+import { Segmented } from '@/components/ui/segmented';
+import { StepProgress } from '@/components/ui/step-progress';
+import { useActionFeedbackToast } from '@/components/ui/toast-trigger';
+import { useUnsavedBackGuard, useUnsavedChangesGuard } from '@/components/ui/unsaved-changes';
+import type { CriteriaSection } from '@/core/org-criteria-form';
+import { isActionRedirect } from '@/lib/action-feedback-result';
+import { inAppHref, splitActionFeedback, type ActionNavigation } from '@/lib/action-navigation';
+import { isCalendarDate } from '@/lib/calendar-date';
+import { hasCriteria, type CriteriaValues } from '@/lib/criteria-values';
+import { formatDmy } from '@/lib/date-display';
+import { normalizeDayText } from '@/lib/day-format';
+import { ADJUSTMENTS_HREF } from '@/lib/leave-adjustment-list';
 import { cn } from '@/lib/utils';
-import { matchesEmployeeSearch } from '@/lib/employee-search';
-import { mergeEmploymentSelection, resolveEmploymentSelection } from '@/lib/employment-selection';
-import type { EmployeePickOption } from '@/lib/employment-selection';
+import type {
+  AdjustmentEmployee,
+  AdjustmentEmployeePage,
+  AdjustmentReviewCursor,
+  AdjustmentReviewLine,
+  AdjustmentReviewPage,
+  SelectionCursor,
+} from '@/packs/leave/service';
 
 type Opt = { value: string; label: string };
-type Action = (fd: FormData) => void | Promise<void>;
-
-/**
- * One criteria control — the SHARED shape, declared once in `core/org-criteria-form.ts` alongside the
- * builder that produces it, and re-exported here so this file's existing importers keep compiling.
- *
- * Every field arrives already labelled and already option-loaded from the SERVER page — nothing here
- * decides what an axis means, which is what keeps the picker and the resolver from drifting apart. It is a
- * TYPE-only import, erased at compile time, so no server module is pulled into this client bundle.
- */
-export type { CriteriaField, CriteriaSection } from '@/core/org-criteria-form';
-import type { CriteriaSection } from '@/core/org-criteria-form';
-
-/** What the live-count / validation server action answers. Counts, never names — see previewLeaveAdjustmentBatch. */
+/** Who the page is asking about: the same values the form would post. */
+type Audience = { effectiveOn: string; targetMode: 'criteria' | 'individual'; criteria: CriteriaValues; employmentIds: string[] };
+/** The dry run of the save. Counts, never names: see previewLeaveAdjustmentBatch. */
 export type AdjustmentPreview = {
   employees: number;
   targeted: number;
   willWrite: number;
   issues: { kind: string; count: number; leaveTypeName?: string }[];
 };
-type PreviewAction = (p: {
-  leaveTypeIds: string[];
-  effectiveOn: string;
-  targetMode: 'criteria' | 'individual';
-  criteria: Record<string, string[] | string>;
-  employmentIds: string[];
-}) => Promise<AdjustmentPreview>;
-
-/**
- * 18103ba4 — Leave Adjustments as a FOUR-STEP internal flow, replacing the 491c499f single long form.
- *
- * ① Leave Type · ② Employee Selection · ③ Adjustment Details · ④ Review & Process — the reporter's own
- * walk order, and the same shape the rest of Leave Configuration already uses.
- *
- * ── THE STEP BAR IS NOT REINVENTED HERE ───────────────────────────────────────────────────────────────
- * `components/leave-sub-step-bar.tsx` carries an explicit reuse contract in its header: secondary flows
- * "MUST reuse this component rather than reinventing their own nested bar". This screen is the same shape,
- * so it uses SubStepBar and owns only the active key and its persistence, exactly as that contract says
- * the parent should.
- *
- * ── EVERY STEP STAYS MOUNTED. THIS IS LOAD-BEARING, NOT LAZINESS ──────────────────────────────────────
- * The whole flow is ONE <form> with ONE submit, so an unmounted step is a step whose values do not post.
- * Steps are therefore hidden with a class, never unmounted, which also lets Step 2's live count read the
- * effective date out of Step 3 while Step 3 is off-screen — and it has to, because every criterion is
- * resolved AS AT that date.
- *
- * A consequence worth stating: no input carries `required`. A hidden `required` control makes the browser
- * refuse to submit with an unfocusable-control error nobody can act on. `applyLeaveAdjustmentBatch` remains
- * the authority instead — it has always thrown readable errors for a missing type, a zero amount, a blank
- * reason and a bad date, and Step 4 refuses to show a Process button until there is something to process.
- *
- * ── WHY THE COPY IS READ HERE AND THE CRITERIA ARRIVE AS PROPS ────────────────────────────────────────
- * r124 took the Entitlements tab down in production by passing a server translator CLOSURE into a client
- * component; test/server-client-boundary.test.ts pins that class. The fix is not "never translate in a
- * client component" — it is "never send a function across the boundary". So this component calls
- * `useTranslations` itself (the leave-type-panel idiom), which also puts every key it uses in front of the
- * i18n guard's single-namespace check, while the criteria sections arrive as plain serialisable data
- * because their labels are paired with catalogue rows only the server can read. `action` / `previewAction`
- * are the exception the framework allows: a server action is a reference React can serialise (the
- * `countInScopeAction` precedent on the Entitlements page).
- */
-
-/** The four steps, in walk order. These strings are STORAGE KEYS — renaming one strands every browser. */
-const STEP_KEYS = ['types', 'employees', 'details', 'review'] as const;
-type StepKey = (typeof STEP_KEYS)[number];
-
-/** Where a persisted step key that must NOT be restored verbatim lands instead.
- *
- *  'review' is in here for a real reason rather than a hypothetical one: Step 4 renders nothing of its own
- *  — it is a summary DERIVED from the three steps in front of it — and a fresh page load has already
- *  discarded that form state. Restoring a browser straight onto Review would therefore show a summary of
- *  nothing, which is precisely the blank-screen failure the leaveTypeCards `RETIRED_*_SUB_STEP` remaps
- *  exist to prevent (components/leave-type-panel.tsx). It lands on step 1 instead, where the walk starts.
- *
- *  THE SAME TABLE IS THE RETIREMENT MECHANISM. When a step is later removed or renamed, its old key goes
- *  here pointing at wherever its content went — never just deleted, because an unmapped stored key is
- *  invisible: this is PER-BROWSER state that no test and no render can see, and the only person who ever
- *  finds out is the user who lands somewhere blank. Anything neither in STEP_KEYS nor in here falls back
- *  to step 1 rather than rendering an empty page. */
-const STEP_REMAP: Record<string, StepKey> = { review: 'types' };
-
-const STORAGE_KEY = 'leaveAdjustmentFlow';
-
-/** The Step 4 summary, captured from the form at the same moment the count is asked for. */
-type ReviewSummary = {
-  leaveTypeIds: string[];
-  effectiveOn: string;
-  amount: number;
-  deduct: boolean;
-  reason: string;
+export type AdjustmentFormActions = {
+  apply: (formData: FormData) => Promise<ActionNavigation | { refused: string }>;
+  preview: (input: Audience & { leaveTypeIds: string[] }) => Promise<AdjustmentPreview>;
+  audience: (input: Audience & { search: string; after: SelectionCursor | null }) => Promise<SearchAnswer<AdjustmentEmployeePage>>;
+  review: (
+    input: Audience & { leaveTypeIds: string[]; days: number; search: string; after: AdjustmentReviewCursor | null },
+  ) => Promise<SearchAnswer<AdjustmentReviewPage>>;
+  searchEmployees: SearchEmployees;
+  readPasted: ResolvePasted;
 };
 
+const STEPS = ['types', 'employees', 'details', 'review'] as const;
+type StepKey = (typeof STEPS)[number];
+type ProblemField = 'leaveTypes' | 'who' | 'amount' | 'date' | 'reason';
+
+/** The service's own limits (core/leave-adjustment.ts), so a message appears before the save would refuse. */
+const MAX_DAYS = 366;
+const MAX_REASON = 200;
+/** Rows on a page of the review and of View Employees. */
+const PAGE = 20;
+const COUNT_WAIT_MS = 250;
+
 export function AdjustmentForm({
-  action,
-  previewAction,
+  actions,
   today,
   leaveTypes,
+  leaveTypeNote,
   criteriaSections,
-  employees,
 }: {
-  action: Action;
-  previewAction: PreviewAction;
+  actions: AdjustmentFormActions;
   today: string;
-  leaveTypes: Opt[];
-  /** The criteria builder, grouped into the reporter's expandable sections. */
-  criteriaSections: CriteriaSection[];
-  /**
-   * r288 — every employment the signed-in administrator's companies hold, read once by the server page.
-   * REQUIRED, not optional: an optional list defaulting to `[]` would render a picker that silently offers
-   * nobody on any page that forgot to pass it, which is the failure this round exists to remove.
-   */
-  employees: EmployeePickOption[];
+  leaveTypes: readonly Opt[];
+  /** Said under the leave types, when one is adjusted on another screen. */
+  leaveTypeNote?: ReactNode;
+  criteriaSections: readonly CriteriaSection[];
 }) {
   const t = useTranslations('admin.leave');
-  const [step, setStep] = useState<StepKey>('types');
+  const tForm = useTranslations('admin.leaveAdjustments.form');
+  const tAll = useTranslations('admin.leaveAdjustments');
+  const tCriteria = useTranslations('components.criteriaFilter');
+  const amountText = useDayAmount();
+  const errorText = useDatabaseErrorText();
+  const showFeedback = useActionFeedbackToast();
+  const router = useRouter();
+
+  // ── What HR entered ─────────────────────────────────────────────────────────────────────────────────────────────────
+  const [leaveTypeIds, setLeaveTypeIds] = useState<string[]>([]);
   const [mode, setMode] = useState<'criteria' | 'individual'>('criteria');
-  const [anyCriteria, setAnyCriteria] = useState(false);
-  const [preview, setPreview] = useState<AdjustmentPreview | null>(null);
-  /** What Step 4 shows back to the operator, snapshotted alongside the count — see refreshPreview. */
-  const [summary, setSummary] = useState<ReviewSummary | null>(null);
-  const [previewPending, startPreview] = useTransition();
-  /**
-   * r288 (8521e160) — DID THE LAST COUNT FAIL?
-   *
-   * The reporter was told this screen "goes quiet — the matched count simply stops updating". Rendered, it
-   * does something adjacent and equally silent: `refreshPreview`'s catch sets `preview` back to null, and
-   * null has always been rendered as `adjustmentsMatchedPending` ("Working it out…"). So a count that threw
-   * was INDISTINGUISHABLE from one still in flight — the identical defect r287 fixed on Generate
-   * Entitlement, wearing the same sentence. (The previous number does not stand; it is replaced by a
-   * sentence that says the screen is still thinking, forever. Both readings are silence.)
-   *
-   * It threw for a reason worth writing down: `employmentIdsRaw` reaches `resolveAdjustmentTargets` as
-   * `IN (…)` against `employment.id`, a **uuid** column (core/leave-adjustment.ts). Typing a NAME there does
-   * not "match nothing" — Postgres rejects the statement outright:
-   *
-   *     Failed query: … from "employment" … where "employment"."id" in ($1)   params: Irwin
-   *     cause: invalid input syntax for type uuid: "Irwin"
-   *
-   * The `not_found` issue below it is NOT this case and must not be mistaken for it: that branch reports
-   * well-formed uuids that do not exist, and a typed name never reaches it because the statement was
-   * already rejected. The picker is why an operator no longer has to type into the box, and this flag is
-   * why the screen says something terminal when something still does.
-   */
-  const [previewFailed, setPreviewFailed] = useState(false);
+  const [criteria, setCriteria] = useState<CriteriaValues>({});
+  const pick = useEmployeePick(actions.readPasted);
+  const [direction, setDirection] = useState<'add' | 'deduct'>('add');
+  const [days, setDays] = useState('');
+  const [effectiveOn, setEffectiveOn] = useState(today);
+  const [reason, setReason] = useState('');
+
+  const [step, setStep] = useState<StepKey>('types');
+  /** Steps gone past with Next. One keeps its tick only while nothing in it is missing. */
+  const [passed, setPassed] = useState<readonly StepKey[]>([]);
+  /** Steps whose messages are on screen: the ones HR tried to leave with something missing. */
+  const [checked, setChecked] = useState<readonly StepKey[]>([]);
+  const [viewing, setViewing] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  /** Where to go once the form no longer needs guarding: the list, after an adjustment or a confirmed Cancel. */
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
+  const [applying, startApply] = useTransition();
+  const inFlight = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const introRef = useRef<HTMLParagraphElement>(null);
 
-  // ── ② PICK INDIVIDUALLY: two ways in, one list out ──────────────────────────────────────────────────
-  // The popover's chosen ids, and the paste box's text. Both are held HERE rather than read off the form
-  // for display, because the Next button and the chip strip must update on the keystroke, not 250ms later
-  // when the debounced count happens to run. What is POSTED is still the form's own fields, and
-  // `refreshPreview` still reads those — see its header.
-  const [picked, setPicked] = useState<Set<string>>(() => new Set());
-  const [pastedRaw, setPastedRaw] = useState('');
+  // ── What is missing ─────────────────────────────────────────────────────────────────────────────────────────────────
+  const amount = Number(days);
+  const problems: Partial<Record<ProblemField, string>> = {};
+  if (leaveTypeIds.length === 0) problems.leaveTypes = tForm('problem.leaveTypes');
+  if (mode === 'individual') {
+    if (pick.pending) problems.who = tForm('problem.pasteReading');
+    else if (pick.error !== null) problems.who = tForm('problem.pasteFailed');
+    // It would reach the save as typed and be refused there, so it is corrected here.
+    else if (pick.unmatched.length > 0) problems.who = tForm('problem.pasteUnmatched');
+    else if (pick.ids.length === 0) problems.who = tForm('problem.nobody');
+  }
+  if (days.trim() === '' || !Number.isFinite(amount) || amount <= 0) problems.amount = tForm('problem.amount');
+  else if (amount > MAX_DAYS) problems.amount = tForm('problem.amountMax', { max: MAX_DAYS });
+  else if (!Number.isInteger(amount * 2)) problems.amount = tForm('problem.amountHalf');
+  if (!isCalendarDate(effectiveOn)) problems.date = tForm('problem.date');
+  const written = reason.trim();
+  if (!written) problems.reason = tForm('problem.reason');
+  else if (written.length > MAX_REASON) problems.reason = tForm('problem.reasonLong', { max: MAX_REASON });
+  else if (written.startsWith('sys:')) problems.reason = tForm('problem.reasonReserved');
 
-  // Hydrate the persisted step in an effect (client-only ⇒ no SSR hydration mismatch), the same trade-off
-  // LeaveTypePanel makes for leaveTypeCards:<id>. Unknown / retired keys go through STEP_REMAP; anything
-  // else falls back to step 1 rather than leaving the user staring at nothing.
-  //
-  // eslint's react-hooks/set-state-in-effect flags the setStep below, and this is the ONE shape where that
-  // is unavoidable and correct: localStorage does not exist on the server, so a lazy useState initialiser
-  // would return a different value on each side and produce a hydration mismatch. LeaveTypePanel carries
-  // the identical finding at the identical line for the identical reason (components/leave-type-panel.tsx,
-  // its leaveTypeCards hydration). The cost is a brief step-1 → restored flash; that is the documented
-  // trade-off, not an oversight. Do not "fix" this into an initialiser.
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as { step?: unknown } | null;
-      const stored = parsed && typeof parsed.step === 'string' ? parsed.step : null;
-      if (!stored) return;
-      if (stored in STEP_REMAP) setStep(STEP_REMAP[stored]);
-      else if ((STEP_KEYS as readonly string[]).includes(stored)) setStep(stored as StepKey);
-    } catch {
-      /* storage unavailable / malformed ⇒ default step 1 */
-    }
-  }, []);
+  const FIELDS: Record<StepKey, readonly ProblemField[]> = { types: ['leaveTypes'], employees: ['who'], details: ['amount', 'date', 'reason'], review: [] };
+  const missing = (key: StepKey) => FIELDS[key].find((field) => problems[field]);
+  const shownProblem = (key: StepKey, field: ProblemField) => (checked.includes(key) ? problems[field] : undefined);
 
-  const selectStep = (key: StepKey) => {
-    setStep(key);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ step: key }));
-    } catch {
-      /* storage write blocked ⇒ the flow still works, it just does not survive a reload */
-    }
-  };
-
-  /**
-   * Ask the server what this form currently resolves to. Reads the LIVE form rather than mirrored state, so
-   * the count is computed from exactly the values that would post — including the effective date sitting on
-   * a step that is not on screen, because the whole criteria set is judged as at that date.
-   */
-  const refreshPreview = () => {
-    const form = formRef.current;
-    if (!form) return;
-    const fd = new FormData(form);
-    const criteria: Record<string, string[] | string> = {};
-    for (const section of criteriaSections) {
-      for (const f of section.fields) {
-        if (f.kind === 'multi') {
-          const vals = fd.getAll(f.name).map(String).filter(Boolean);
-          if (vals.length) criteria[f.name] = vals;
-        } else {
-          const v = String(fd.get(f.name) ?? '').trim();
-          if (v) criteria[f.name] = v;
-        }
-      }
-    }
-    const leaveTypeIds = fd.getAll('leaveTypeIds').map(String).filter(Boolean);
-    const effectiveOn = String(fd.get('effectiveOn') ?? '');
-    // Step 4's summary is snapshotted HERE, in the same pass that asks for the count, rather than read off
-    // the form again while Step 4 renders. Two reasons: reading a ref during render is a React rule
-    // violation that can silently miss an update, and — more to the point — the summary and the count must
-    // describe the SAME form. Captured together, they cannot disagree.
-    setSummary({
-      leaveTypeIds,
-      effectiveOn,
-      amount: Math.abs(Number(String(fd.get('days') ?? ''))) || 0,
-      deduct: String(fd.get('adjustmentType') ?? 'add') === 'deduct',
-      reason: String(fd.get('reason') ?? ''),
-    });
-    const payload = {
-      leaveTypeIds,
+  // ── Who it covers: the count, asked for on every change ─────────────────────────────────────────────────────────────
+  const audience = useMemo<Audience>(
+    () => ({
       effectiveOn,
       targetMode: mode,
       criteria: mode === 'criteria' ? criteria : {},
-      // r288 — THE SAME MERGE THE WRITE PATH USES (lib/employment-selection.ts), over the SAME two fields,
-      // read off the LIVE form so the count describes exactly what a submit would post. If these two ever
-      // parse differently the screen confirms one population and the batch adjusts another, and both
-      // halves' tests still pass — which is why the rule is one shared function, not two.
-      //
-      // r289 — …and over the SAME population. `employees` is the third argument because an Employee ID only
-      // becomes an employment id against a list of employments; `applyLeaveAdjustmentAction` reads the
-      // identical list server-side before merging, so a pasted `EMP-0008` means the same person here as it
-      // does on submit.
-      employmentIds:
-        mode === 'individual'
-          ? mergeEmploymentSelection(
-              fd.getAll('employmentIds').map(String),
-              String(fd.get('employmentIdsRaw') ?? ''),
-              employees,
-            )
-          : [],
-    };
-    startPreview(async () => {
+      employmentIds: mode === 'individual' ? pick.ids : [],
+    }),
+    [effectiveOn, mode, criteria, pick.ids],
+  );
+  const { preview: askPreview, audience: askAudience, review: askReview } = actions;
+  const question = useMemo(() => ({ ...audience, leaveTypeIds }), [audience, leaveTypeIds]);
+  /** The last answer, with the question it answers: an answer to an earlier question is never shown as the count. */
+  const [answered, setAnswered] = useState<{ to: typeof question; value: AdjustmentPreview | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const askable = isCalendarDate(effectiveOn);
+  useEffect(() => {
+    if (!askable) return;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      let value: AdjustmentPreview | null;
       try {
-        setPreview(await previewAction(payload));
-        setPreviewFailed(false);
+        value = await askPreview(question);
       } catch {
-        // A failed count must not block the flow or invent a number. It must also not go on claiming to be
-        // working: `previewFailed` is what lets the screen print a terminal sentence instead of the pending
-        // one. The write path validates independently.
-        setPreview(null);
-        setPreviewFailed(true);
+        value = null;
+      }
+      if (!stale) setAnswered({ to: question, value });
+    }, COUNT_WAIT_MS);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [askable, askPreview, question, attempt]);
+  const preview = answered?.to === question ? answered.value : null;
+  const countFailed = answered?.to === question && answered.value === null;
+  const countAgain = () => {
+    setAnswered(null);
+    setAttempt((n) => n + 1);
+  };
+  /** What step 2 showed when HR left it, so step 3 can say when its date gives another answer. */
+  const [confirmed, setConfirmed] = useState<{ date: string; employees: number } | null>(null);
+  const dateMatters = mode === 'criteria' && confirmed !== null && preview !== null && confirmed.date !== effectiveOn;
+
+  const signed = direction === 'deduct' ? -amount : amount;
+  const complete = STEPS.every((key) => !missing(key));
+  const canApply = complete && (preview?.targeted ?? 0) > 0;
+  const loadAudience = useCallback(
+    (input: { search: string; after: SelectionCursor | null }) => askAudience({ ...audience, ...input }),
+    [askAudience, audience],
+  );
+  const loadReview = useCallback(
+    (input: { search: string; after: AdjustmentReviewCursor | null }) => askReview({ ...question, days: signed, ...input }),
+    [askReview, question, signed],
+  );
+  const review = usePagedSearch<AdjustmentReviewLine, AdjustmentReviewCursor, AdjustmentReviewPage>(loadReview, step === 'review' && canApply);
+
+  // ── Moving between the steps ────────────────────────────────────────────────────────────────────────────────────────
+  const focusOn = (find: () => HTMLElement | null | undefined) => setTimeout(() => find()?.focus(), 0);
+  const show = (key: StepKey) => {
+    setStep(key);
+    setRefused(null);
+    focusOn(() => introRef.current);
+  };
+  /** Forwards only past steps with nothing missing: the first that has something is opened and says so. */
+  const goTo = (target: StepKey): boolean => {
+    const to = STEPS.indexOf(target);
+    for (const key of STEPS.slice(0, to)) {
+      const field = missing(key);
+      if (!field) continue;
+      setStep(key);
+      setChecked((c) => (c.includes(key) ? c : [...c, key]));
+      focusOn(() => formRef.current?.querySelector<HTMLElement>(`[data-problem-field="${field}"] :is(button, input:not([type="hidden"]), textarea)`));
+      return false;
+    }
+    setPassed((p) => [...new Set([...p, ...STEPS.slice(0, to)])]);
+    if (step === 'employees') setConfirmed(preview && { date: effectiveOn, employees: preview.employees });
+    if (target !== step) show(target);
+    return true;
+  };
+  const at = STEPS.indexOf(step);
+
+  // ── Leaving ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  const entered =
+    leaveTypeIds.length > 0 || hasCriteria(criteriaSections, criteria) || pick.ids.length > 0 || pick.pasted.trim() !== '' ||
+    direction !== 'add' || days !== '' || effectiveOn !== today || reason !== '';
+  const unsaved = entered && leavingTo === null;
+  const leaveQuestion = `${tForm('cancelTitle')} ${tForm('cancelBody')}`;
+  useUnsavedChangesGuard(unsaved, leaveQuestion);
+  const extraEntry = useUnsavedBackGuard(unsaved, leaveQuestion);
+  useEffect(() => {
+    if (!leavingTo) return;
+    // Take the place of the extra Back entry, so Back from the list does not reopen this form twice.
+    if (extraEntry.current) router.replace(leavingTo);
+    else router.push(leavingTo);
+  }, [leavingTo, router, extraEntry]);
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem('leaveAdjustmentFlow');
+    } catch {
+      /* storage unavailable: nothing was remembered */
+    }
+  }, []);
+
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    // Never the form's own `action`: React empties the fields after one, and a refusal must keep them.
+    e.preventDefault();
+    if (step !== 'review') {
+      goTo(STEPS[at + 1]);
+      return;
+    }
+    if (inFlight.current || leavingTo || !goTo('review') || !canApply) return;
+    inFlight.current = true;
+    setRefused(null);
+    const posted = new FormData(e.currentTarget);
+    startApply(async () => {
+      try {
+        const result = await actions.apply(posted);
+        if ('refused' in result) {
+          setRefused(result.refused);
+          return;
+        }
+        const { href, feedback } = splitActionFeedback(inAppHref(result.navigate) ?? ADJUSTMENTS_HREF);
+        showFeedback(feedback);
+        setLeavingTo(href);
+      } catch (error) {
+        if (isActionRedirect(error)) throw error;
+        // The answer was lost, not necessarily the adjustment: never invite a second one.
+        setRefused(tForm('uncertain'));
+      } finally {
+        inFlight.current = false;
       }
     });
   };
 
-  /** Debounced, because this fires on every keystroke in the reason box and every chip toggle. */
-  const schedulePreview = () => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(refreshPreview, 250);
-  };
-  useEffect(
-    () => () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    },
-    [],
-  );
-  // Re-ask on mount and whenever the targeting mode flips: the two modes resolve completely different sets.
-  useEffect(refreshPreview, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const stepIndex = STEP_KEYS.indexOf(step);
-  const goto = (i: number) => selectStep(STEP_KEYS[Math.min(Math.max(i, 0), STEP_KEYS.length - 1)]);
-  const shown = (key: StepKey) => (step === key ? undefined : 'hidden');
-  const chipRemove = (label: string) => t('chipRemoveAria', { name: label });
-  const matchedCount = preview?.employees ?? null;
-
-  // ── r288 · THE EMPLOYEE PICKER'S DERIVED DATA (the shape r287 settled on generate-form.tsx) ─────────
-  // The row behind an option id, so the chips can show name and Employee ID as two things rather than one
-  // pre-joined string, and so the search rule can read the real fields.
-  const employeeById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
-  // "Irwin Tan · EMP-0008" for the popover row, which is a single line of text by construction. Composed
-  // on THIS side of the boundary: the server page hands over data, never sentences.
-  const employeeOptions = useMemo(
-    () => employees.map((e) => ({ id: e.id, name: e.employeeCode ? `${e.name} · ${e.employeeCode}` : e.name })),
-    [employees],
-  );
-  // THE HOUSE RULE, not a second one (lib/employee-search.ts): partial name OR partial Employee ID, folded
-  // so "emp0008" finds "EMP-0008" here exactly as it does in the Personnel switcher and on Generate.
-  const matchEmployee = useMemo(
-    () => (option: { id: string }, query: string) => {
-      const row = employeeById.get(option.id);
-      return row ? matchesEmployeeSearch(row, query) : false;
-    },
-    [employeeById],
-  );
-  // The chosen rows in the SERVER'S order (listEmployees sorts by full name), so the strip never reshuffles
-  // for a reason the operator cannot see. A `Set` is also why the same person cannot be added twice.
-  const pickedRows = useMemo(() => employees.filter((e) => picked.has(e.id)), [employees, picked]);
-  // THE ONE LIST OUT. Identical rule to the one the posted form goes through — see lib/employment-selection.ts.
-  //
-  // r289 — AND WHAT IT COULD NOT READ. `unmatched` is what lets the box stop failing silently: paste twelve
-  // references, get two wrong, and the screen names the two. It is a MESSAGE, not a gate — both tokens are
-  // still inside `ids`, still posted, and still answer to `resolveAdjustmentTargets`. Dropping them here
-  // would turn a twelve-person adjustment into a ten-person one that looked like it worked.
-  const selection = useMemo(
-    () => resolveEmploymentSelection([...picked], pastedRaw, employees),
-    [picked, pastedRaw, employees],
-  );
-  const individualIds = selection.ids;
-  /**
-   * THE ONE WRITER for the picked set. The popover and the chips' × are two views of ONE selection, so
-   * removing a chip and unticking the row are the same operation and the two can never disagree about who
-   * the batch will adjust.
-   *
-   * ⚠️ `schedulePreview` is not optional here. A checkbox inside the popover is not a `change` the enclosing
-   * `<form onChange>` hears — the same trap the criteria ChipMultiSelect's `onSelectionChange` above names,
-   * found on this very screen by rendering it — so without this the matched count would go on describing
-   * the previous selection.
-   */
-  const applyPicked = (next: Set<string>) => {
-    setPicked(next);
-    schedulePreview();
-  };
-  const unpick = (id: string) => {
-    const next = new Set(picked);
-    next.delete(id);
-    applyPicked(next);
-  };
-
-  /**
-   * Is there anything to process? `targeted` is employees × leave types, computed SERVER-side from the
-   * fields that would actually post — so it is "at least one leave type AND at least one employee" without
-   * this component having to re-derive either. Zero ⇒ no Process button: `applyLeaveAdjustmentBatch` would
-   * refuse anyway, but only after a navigation and a red banner, which is a worse way to learn it.
-   */
-  const canProcess = (preview?.targeted ?? 0) > 0;
-  /**
-   * r288 — Next is OFF while Pick individually has nobody in it.
-   *
-   * ONLY on step ②, and ONLY in individual mode. In CRITERIA mode an empty set is a legitimate choice
-   * meaning "everyone" (`adjustmentsEveryoneWarning` says so on screen), so blocking it there would break
-   * behaviour this screen has always had.
-   */
-  const nextBlocked = step === 'employees' && mode === 'individual' && individualIds.length === 0;
+  const typeNames = leaveTypes.filter((x) => leaveTypeIds.includes(x.value)).map((x) => x.label).join(', ');
+  const intro: Record<StepKey, string> = { types: tForm('introTypes'), employees: tForm('introWho'), details: tForm('introDetails'), review: tForm('introReview') };
+  const everyone = mode === 'criteria' && !hasCriteria(criteriaSections, criteria);
+  const strong = (chunks: ReactNode) => <strong className="font-semibold">{chunks}</strong>;
 
   return (
-    <form
-      ref={formRef} aria-busy={previewPending} data-action-region
-      action={action}
-      className="space-y-5"
-      // ONE listener for the whole form: any change anywhere re-asks for the count, which is what keeps the
-      // number honest when the effective date changes on a step the operator is not looking at.
-      onChange={schedulePreview}
-    >
-      <SubStepBar
+    <form ref={formRef} onSubmit={submit} noValidate aria-busy={applying} className="space-y-6" data-testid="adjustment-form">
+      <StepProgress
         ariaLabel={t('adjustmentsFlowAria')}
-        active={step}
-        onSelect={(k) => selectStep(k as StepKey)}
+        current={step}
+        finished={passed.filter((key) => !missing(key))}
+        onSelect={(key) => goTo(key as StepKey)}
         steps={[
-          { key: 'types', label: t('adjustmentsStepTypes') },
-          { key: 'employees', label: t('adjustmentsStepWho') },
-          { key: 'details', label: t('adjustmentsStepWhat') },
+          { key: 'types', label: t('adjustmentsStepTypes'), summary: typeNames },
+          { key: 'employees', label: t('adjustmentsStepWho'), summary: preview ? tAll('employeeCount', { count: preview.employees }) : null },
+          { key: 'details', label: t('adjustmentsStepWhat'), summary: problems.amount || problems.date ? null : `${amountText(signed)}, ${formatDmy(effectiveOn)}` },
           { key: 'review', label: t('adjustmentsStepReview') },
         ]}
       />
+      <p ref={introRef} tabIndex={-1} className="text-sm outline-none">{intro[step]}</p>
 
-      {/* ── ① Leave Type ───────────────────────────────────────────────────────────────────────────── */}
-      <section className={cn('space-y-3', shown('types'))}>
-        <ChipMultiSelect
-          name="leaveTypeIds"
-          label={t('adjustmentsStepTypes')}
-          options={leaveTypes}
-          addPlaceholder={t('eligibilityChipAddPlaceholder')}
-          removeLabelFor={chipRemove}
-          searchPlaceholder={t('adjustmentsSearchPlaceholder')}
-          selectAllLabel={t('adjustmentsSelectAll')}
-          clearAllLabel={t('adjustmentsDeselectAll')}
-          // A chip is a <button>, so toggling one fires NO form change event — without this the review
-          // would keep describing the previous set of leave types. Found by rendering the page.
-          onSelectionChange={schedulePreview}
+      {/* 1 Leave type */}
+      <section hidden={step !== 'types'} data-adjustment-step="types">
+        <div className="max-w-xl" data-problem-field="leaveTypes">
+          <ChipMultiSelect
+            name="leaveTypeIds"
+            label={t('adjustmentsStepTypes')}
+            options={[...leaveTypes]}
+            value={leaveTypeIds}
+            onSelectionChange={setLeaveTypeIds}
+            addPlaceholder={tForm('chooseLeaveTypes')}
+            // The names show on the control and below it, in one place of a fixed height: ticking a type moves nothing.
+            triggerSummaryFor={(n) => (n === 1 ? typeNames : t('multiSelectSelectedCount', { count: n }))}
+            summaryThreshold={0}
+            removeLabelFor={(name) => t('chipRemoveAria', { name })}
+            searchPlaceholder={t('adjustmentsSearchPlaceholder')}
+            noResultsLabel={tCriteria('noResults')}
+            selectAllLabel={t('adjustmentsSelectAll')}
+            clearAllLabel={t('adjustmentsDeselectAll')}
+          />
+          <p className="mt-1.5 h-10 overflow-y-auto text-sm text-muted-foreground" data-testid="adjustment-leave-types">
+            {leaveTypeIds.length > 1 ? typeNames : null}
+          </p>
+          <Problem text={shownProblem('types', 'leaveTypes')} />
+        </div>
+        {leaveTypeNote}
+      </section>
+
+      {/* 2 Employee Selection */}
+      <section hidden={step !== 'employees'} data-adjustment-step="employees" className="space-y-4">
+        <input type="hidden" name="targetMode" value={mode} />
+        <CriteriaFilter
+          sections={criteriaSections}
+          values={criteria}
+          onChange={setCriteria}
+          active={mode === 'criteria'}
+          everyoneWarning={t('adjustmentsEveryoneWarning')}
+          leading={
+            <Segmented
+              label={tForm('method')}
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'criteria', label: t('adjustmentsByCriteria') },
+                { value: 'individual', label: t('adjustmentsByIndividual') },
+              ]}
+            />
+          }
         />
+        <div data-problem-field="who">
+          <EmployeePicker pick={pick} search={actions.searchEmployees} active={mode === 'individual'} />
+          {mode === 'individual' ? <Problem text={shownProblem('employees', 'who')} /> : null}
+        </div>
+        <Notice testId="adjustment-matched">
+          {/* Room for its longest sentence, so the buttons below stay put while it is being worked out. */}
+          <p role="status" className="min-h-20 min-w-0 basis-full sm:min-h-10 sm:flex-1 sm:basis-0">
+            {!askable
+              ? tForm('matchNeedsDate')
+              : countFailed
+                ? <CountFailed onRetry={countAgain} />
+                : preview === null || (mode === 'individual' && pick.pending)
+                  ? t('adjustmentsMatchedPending')
+                  : mode === 'criteria'
+                    ? tForm.rich('matched', { count: preview.employees, date: formatDmy(effectiveOn), strong })
+                    : tForm.rich('picked', { count: pick.ids.length, strong })}
+          </p>
+          <Button type="button" variant="outline" size="sm" disabled={!askable} onClick={() => setViewing(true)}>
+            {tForm('viewEmployees')}
+          </Button>
+        </Notice>
+      </section>
+
+      {/* 3 Adjustment Details */}
+      <section hidden={step !== 'details'} data-adjustment-step="details" className="max-w-xl space-y-4">
         <fieldset className="space-y-1.5">
           <legend className="text-xs font-medium text-muted-foreground">{t('adjustmentsAdjustmentType')}</legend>
-          <div className="flex flex-wrap gap-4">
-            {/* The DIRECTION, split out of the amount. 491c499f posted one signed `days` field and told the
-                operator in help text that a minus sign meant "take away"; the reporter asked for the two
-                explicit choices instead. The action recomposes the sign — core/leave-adjustment.ts still
-                receives, stores and reverses exactly the signed number it always did. */}
-            <label className="flex items-center gap-2 text-xs text-foreground">
-              <input type="radio" name="adjustmentType" value="add" defaultChecked className="size-3.5 border-border" />
-              {t('adjustmentsTypeAdd')}
-            </label>
-            <label className="flex items-center gap-2 text-xs text-foreground">
-              <input type="radio" name="adjustmentType" value="deduct" className="size-3.5 border-border" />
-              {t('adjustmentsTypeDeduct')}
-            </label>
+          <div className="flex h-9 flex-wrap items-center gap-6">
+            {(['add', 'deduct'] as const).map((value) => (
+              <label key={value} className="flex items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="adjustmentType"
+                  value={value}
+                  checked={direction === value}
+                  onChange={() => setDirection(value)}
+                  className="size-4 border-border"
+                />
+                {value === 'add' ? t('adjustmentsTypeAdd') : t('adjustmentsTypeDeduct')}
+              </label>
+            ))}
           </div>
         </fieldset>
+        <div data-problem-field="amount">
+          <Field label={t('adjustmentsDays')} required requiredAriaLabel={tForm('required')}>
+            <input
+              name="days"
+              type="number"
+              inputMode="decimal"
+              step="0.5"
+              min="0"
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+              onBlur={() => setDays((v) => normalizeDayText(v))}
+              aria-invalid={Boolean(shownProblem('details', 'amount'))}
+              className={inputCls}
+            />
+          </Field>
+          <Problem text={shownProblem('details', 'amount')} help={tForm('daysHelp')} />
+        </div>
+        <div data-problem-field="date">
+          <Field label={t('adjustmentsEffectiveOn')} required requiredAriaLabel={tForm('required')}>
+            <DateField
+              name="effectiveOn"
+              value={effectiveOn}
+              onChange={(e) => setEffectiveOn(e.target.value)}
+              label={t('adjustmentsEffectiveOn')}
+              aria-invalid={Boolean(shownProblem('details', 'date'))}
+              className={inputCls}
+            />
+          </Field>
+          <Problem text={shownProblem('details', 'date')} help={tForm('dateHelp')} />
+          {/* Its place is kept, so changing the date moves nothing below. */}
+          <p role="status" className="mt-1 min-h-10 text-sm" data-testid="adjustment-date-matters">
+            {dateMatters
+              ? tForm('dateChangesMatch', { count: preview.employees, before: confirmed.employees, date: formatDmy(confirmed.date) })
+              : null}
+          </p>
+        </div>
+        <div data-problem-field="reason">
+          <Field label={t('adjustmentsReason')} required requiredAriaLabel={tForm('required')}>
+            <input
+              name="reason"
+              type="text"
+              maxLength={MAX_REASON}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              aria-invalid={Boolean(shownProblem('details', 'reason'))}
+              className={inputCls}
+            />
+          </Field>
+          <Problem text={shownProblem('details', 'reason')} help={t('adjustmentsReasonHelp')} />
+        </div>
       </section>
 
-      {/* ── ② Employee Selection ───────────────────────────────────────────────────────────────────── */}
-      <section className={cn('space-y-3', shown('employees'))}>
-        <span className="block text-xs font-medium text-muted-foreground">{t('adjustmentsSelectionMethod')}</span>
-        <input type="hidden" name="targetMode" value={mode} />
-        <div className="flex flex-wrap gap-4">
-          <label className="flex items-center gap-2 text-xs text-foreground">
-            <input
-              type="radio"
-              name="targetModeRadio"
-              checked={mode === 'criteria'}
-              onChange={() => setMode('criteria')}
-              className="size-3.5 border-border"
-            />
-            {t('adjustmentsByCriteria')}
-          </label>
-          <label className="flex items-center gap-2 text-xs text-foreground">
-            <input
-              type="radio"
-              name="targetModeRadio"
-              checked={mode === 'individual'}
-              onChange={() => setMode('individual')}
-              className="size-3.5 border-border"
-            />
-            {t('adjustmentsByIndividual')}
-          </label>
-        </div>
-
-        {mode === 'criteria' ? (
-          <div className="space-y-2" onChange={() => setAnyCriteria(true)}>
-            {/* Said once, at the top, because it governs EVERY control below it: the whole criteria set is
-                resolved as at the effective date on step 3, not as at today. An operator who does not know
-                that cannot reproduce their own matched count. */}
-            <p className="rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">
-              {t('adjustmentsCriteria.asAtNote')}
-            </p>
-            {/* Expandable sections rather than one long list — the reporter's central complaint about this
-                step. Native <details>, so it works with no JavaScript and needs no accordion state. */}
-            {criteriaSections.map((section, i) => (
-              <details
-                key={section.key}
-                open={i === 0}
-                className="rounded-lg border border-border bg-card/40 px-3 py-2"
-              >
-                <summary className="cursor-pointer select-none text-xs font-semibold text-foreground">
-                  {section.title}
-                </summary>
-                <div className="space-y-3 pt-3">
-                  {section.fields.map((f) =>
-                    f.kind === 'multi' ? (
-                      <ChipMultiSelect
-                        key={f.name}
-                        name={f.name}
-                        label={f.label}
-                        options={f.options ?? []}
-                        addPlaceholder={t('eligibilityChipAddPlaceholder')}
-                        removeLabelFor={chipRemove}
-                        searchPlaceholder={t('adjustmentsSearchPlaceholder')}
-                        selectAllLabel={t('adjustmentsSelectAll')}
-                        clearAllLabel={t('adjustmentsDeselectAll')}
-                        // ⚠️ THE LIVE COUNT'S WHOLE POINT. A ChipMultiSelect row is a <button>, so picking
-                        // a department fires no `change` on the form and the form-level listener above
-                        // never hears it. Rendering the page showed the count sitting at "8 employees /
-                        // everyone" while criteria were being picked, moving only when a date or number
-                        // field happened to be touched. Both hooks are needed: this one for the chips, the
-                        // form's onChange for the plain inputs.
-                        onSelectionChange={() => {
-                          setAnyCriteria(true);
-                          schedulePreview();
-                        }}
-                      />
-                    ) : (
-                      <Field key={f.name} label={f.label}>
-                        <input
-                          name={f.name}
-                          type={f.kind === 'date' ? 'date' : 'number'}
-                          min={f.kind === 'number' ? 0 : undefined}
-                          step={f.kind === 'number' ? 1 : undefined}
-                          className={cn(inputCls, 'w-full')}
-                        />
-                      </Field>
-                    ),
-                  )}
-                  {section.note && <p className="text-[11px] text-muted-foreground">{section.note}</p>}
-                </div>
-              </details>
-            ))}
-            {/* THE ACCIDENT THIS EXISTS TO PREVENT: an empty criteria set legitimately means "everyone",
-                and there is no way for the resolver to tell that apart from a form nobody finished. Said
-                out loud rather than guessed at, because the resolver deliberately does not second-guess an
-                explicit request. */}
-            {!anyCriteria && (
-              <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-                {t('adjustmentsEveryoneWarning')}
-              </p>
-            )}
-          </div>
-        ) : (
-          /**
-           * r288 (8521e160) — PICK INDIVIDUALLY IS A PICKER HERE TOO. TWO WAYS IN, ONE LIST OUT.
-           *
-           * WHAT WAS HERE: this box alone, under a help string inviting a paste of "employee references".
-           * It has never accepted a reference OR a name — `resolveAdjustmentTargets` puts the contents
-           * into `employment.id IN (…)` against a **uuid** column, so typing "Irwin" does not match
-           * nothing, it makes Postgres reject the statement, the preview action rejects, and this screen's
-           * catch left the PENDING sentence standing forever. Verified against a real database, not
-           * reasoned about (test/r288-employee-pickers.test.ts §A).
-           *
-           * THE PICKER IS THE HOUSE ONE, AND IT IS r287's, NOT A THIRD. `MultiSelectPopover` with the two
-           * opt-in props that round added — `matchOption` (the house `matchesEmployeeSearch`) and
-           * `emptyLabelFor` (a search that finds nobody must SAY SO and name what was searched). Its form
-           * contract does the rest: one hidden `employmentIds` input per chosen id, rendered OUTSIDE its
-           * open/closed guard, so what is posted survives the panel closing before submit.
-           *
-           * THE PASTE BOX STAYS. It is how a bulk adjustment is set up today and deleting it would be an
-           * unrequested regression. The two fields are merged by ONE shared rule
-           * (`lib/employment-selection.ts`) that the live count above and `applyLeaveAdjustmentAction` both
-           * call, so the population this screen confirms cannot differ from the one the batch adjusts.
-           *
-           * NO SERVER-SIDE SEARCH, DELIBERATELY — the same call r287 made on Generate: the list is already
-           * read by the page and filtering it in the browser beats a round trip.
-           */
-          <div className="space-y-3">
-            <MultiSelectPopover
-              name="employmentIds"
-              label={t('adjustmentsEmployeePicker')}
-              allLabel={t('adjustmentsEmployeeNoneChosen')}
-              options={employeeOptions}
-              selected={picked}
-              onChange={applyPicked}
-              searchPlaceholder={t('adjustmentsEmployeeSearchPlaceholder')}
-              selectAllLabel={t('adjustmentsSelectAll')}
-              clearAllLabel={t('adjustmentsDeselectAll')}
-              selectedCount={(n) => t('multiSelectSelectedCount', { count: n })}
-              matchOption={matchEmployee}
-              // THE TERMINAL STATE THE COMPLAINT IS ABOUT: a search that finds nobody says so, and names
-              // what was searched. An empty panel asserts nothing (CLAUDE.md §8).
-              emptyLabelFor={(query) => t('adjustmentsEmployeeNoMatch', { query })}
-            />
-            {pickedRows.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
-                {pickedRows.map((e) => {
-                  const chipLabel = e.employeeCode ? `${e.name} · ${e.employeeCode}` : e.name;
-                  return (
-                    <span
-                      key={e.id}
-                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 py-0.5 pl-2.5 pr-1 text-xs font-medium text-primary"
-                    >
-                      {chipLabel}
-                      <button
-                        type="button"
-                        aria-label={chipRemove(chipLabel)}
-                        title={chipRemove(chipLabel)}
-                        onClick={() => unpick(e.id)}
-                        className="grid size-4 shrink-0 place-items-center rounded-full text-primary/70 transition-colors hover:bg-primary/20 hover:text-primary"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">
-                {t('adjustmentsEmployeeNonePicked')}
-              </p>
-            )}
-            <Field label={t('adjustmentsPasteAlternative')}>
-              {/* Controlled, so the count and the Next button move on the keystroke rather than 250ms later
-                  when the debounced count happens to run. The field name and what the server does with it
-                  are UNCHANGED — this round changed the control, not the contract. */}
-              <textarea
-                name="employmentIdsRaw"
-                rows={3}
-                value={pastedRaw}
-                onChange={(e) => setPastedRaw(e.target.value)}
-                className={cn(inputCls, 'w-full font-mono text-xs')}
-              />
-              <p className="pt-1 text-[11px] text-muted-foreground">{t('adjustmentsPasteAlternativeHelp')}</p>
-              {/* r289 — WHAT WE COULD NOT READ, NAMED. Rendered only when there is something to say, so a
-                  clean paste stays quiet. It is a sentence, never a block: the batch still covers everything
-                  it can resolve, and these tokens go downstream as typed to resolve to nobody. */}
-              {selection.unmatched.length > 0 && (
-                <p className="pt-1 text-[11px] font-medium text-destructive">
-                  {t('adjustmentsPasteUnmatched', { list: selection.unmatched.join(', ') })}
-                </p>
+      {/* 4 Review & Process: it holds no field of its own, only what the steps before it hold. */}
+      {step === 'review' ? (
+        <section data-adjustment-step="review" className="space-y-6">
+          <dl className="grid gap-x-6 gap-y-4 rounded-lg border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="adjustment-summary">
+            <AdjustmentFact label={tAll('details.leaveType')}>{typeNames}</AdjustmentFact>
+            <AdjustmentFact label={tAll('details.type')}>{direction === 'add' ? t('adjustmentsTypeAdd') : t('adjustmentsTypeDeduct')}</AdjustmentFact>
+            <AdjustmentFact label={tAll('details.amount')}>{problems.amount ? '—' : amountText(signed)}</AdjustmentFact>
+            <AdjustmentFact label={tAll('details.effectiveOn')}>{formatDmy(effectiveOn)}</AdjustmentFact>
+            <AdjustmentFact label={tAll('details.reason')}>{written}</AdjustmentFact>
+            <AdjustmentFact label={tAll('balances.title')}>
+              {preview === null ? '—' : tForm(mode === 'criteria' ? 'employeesByCriteria' : 'employeesPicked', { count: preview.employees })}
+            </AdjustmentFact>
+          </dl>
+          <Notice testId="adjustment-issues">
+            <div role="status" className="min-w-0 flex-1 space-y-1">
+              {countFailed ? (
+                <CountFailed onRetry={countAgain} />
+              ) : preview === null ? (
+                t('adjustmentsMatchedPending')
+              ) : preview.targeted === 0 ? (
+                t('adjustmentsReviewNothing')
+              ) : (
+                <Issues preview={preview} everyone={everyone ? t('adjustmentsEveryoneWarning') : null} />
               )}
-            </Field>
-          </div>
-        )}
-
-        {/* The reporter's "Employees matched / 186 Employees". A real number from the real resolver, as at
-            the real effective date — 491c499f shipped only a static "this will match everyone" warning and
-            countAdjustmentTargets sat with ZERO callers until this item. */}
-        <div className="flex items-baseline justify-between rounded-lg border border-border px-3 py-2">
-          <span className="text-xs text-muted-foreground">{t('adjustmentsMatched')}</span>
-          {/* r288 — THREE STATES, NOT TWO. A count, a PENDING sentence, and — new — a TERMINAL sentence
-              for a count that failed. Before this round the third collapsed into the second and the screen
-              sat on "Working it out…" over an error it had already received. */}
-          <span className="text-sm font-semibold tabular-nums text-foreground">
-            {matchedCount != null
-              ? t('adjustmentsMatchedCount', { count: matchedCount })
-              : previewFailed
-                ? t('adjustmentsMatchedUnknown')
-                : t('adjustmentsMatchedPending')}
-          </span>
-        </div>
-      </section>
-
-      {/* ── ③ Adjustment Details ───────────────────────────────────────────────────────────────────── */}
-      <section className={cn('space-y-3', shown('details'))}>
-        <Field label={t('adjustmentsDays')}>
-          {/* min=0: the DIRECTION is step 1's business now, so a negative amount here would be a second,
-              contradictory way to say "deduct". The action takes the absolute value regardless. */}
-          {/* 4a1abc4a: the amount tidies to 2dp on blur, so the figure HR types is the figure they will
-              later read back off the ledger row and the balance summary. Starts EMPTY and stays empty
-              until typed — an adjustment of "0.00 days" is not a default anybody should be nudged into. */}
-          <input
-            name="days"
-            type="number"
-            step="0.5"
-            min="0"
-            onBlur={normalizeDayFieldOnBlur}
-            className={cn(inputCls, 'w-full')}
+            </div>
+          </Notice>
+          <AdjustmentBalances
+            list={review}
+            lines={review.rows.map((r) => ({ ...r, adjustment: r.frozen ? null : signed }))}
+            severalTypes={leaveTypeIds.length > 1}
+            expected={Math.min(PAGE, preview?.targeted ?? PAGE)}
           />
-        </Field>
-        <p className="text-xs text-muted-foreground">{t('adjustmentsDaysHelp')}</p>
-        <Field label={t('adjustmentsEffectiveOn')}>
-          <input name="effectiveOn" type="date" defaultValue={today} className={cn(inputCls, 'w-full')} />
-        </Field>
-        <Field label={t('adjustmentsReason')}>
-          <input name="reason" type="text" maxLength={200} className={cn(inputCls, 'w-full')} />
-        </Field>
-        <p className="text-xs text-muted-foreground">{t('adjustmentsReasonHelp')}</p>
-        {/* The reporter asked for an optional Remarks field. There is no column for one on
-            leave_adjustment_batch and this item ships no migration, so rather than quietly dropping the
-            request the screen says where the note belongs instead. */}
-        <p className="text-xs text-muted-foreground">{t('adjustmentsRemarksNote')}</p>
-      </section>
+        </section>
+      ) : null}
 
-      {/* ── ④ Review & Process ─────────────────────────────────────────────────────────────────────── */}
-      <section className={cn('space-y-3', shown('review'))}>
-        <ReviewPanel preview={preview} summary={summary} leaveTypes={leaveTypes} />
-      </section>
-
-      {/* Back / Next / Process — one row, so the walk has an obvious direction from every step. */}
-      <div className="flex items-center gap-2">
-        {stepIndex > 0 && (
-          <Button type="button" variant="outline" size="sm" onClick={() => goto(stepIndex - 1)}>
-            {t('adjustmentsBack')}
-          </Button>
-        )}
-        {step !== 'review' ? (
-          <Button type="button" size="sm" onClick={() => goto(stepIndex + 1)} disabled={nextBlocked}>
-            {t('adjustmentsNext')}
-          </Button>
-        ) : (
-          canProcess && (
-            <Button type="submit" size="sm">
+      {refused !== null ? (
+        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" data-testid="adjustment-refused">
+          {errorText(refused)}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => (unsaved ? setAsking(true) : setLeavingTo(ADJUSTMENTS_HREF))}
+          disabled={applying}
+          className="h-9 px-1 text-sm font-medium text-primary underline underline-offset-4 hover:no-underline disabled:opacity-50"
+        >
+          {tForm('cancel')}
+        </button>
+        <div className="flex items-center gap-2">
+          {at > 0 ? (
+            <Button type="button" variant="outline" disabled={applying} onClick={() => show(STEPS[at - 1])}>
+              {t('adjustmentsBack')}
+            </Button>
+          ) : null}
+          {step === 'review' ? (
+            <Button type="submit" aria-busy={applying} disabled={!canApply || leavingTo !== null}>
               {t('adjustmentsSubmit')}
             </Button>
-          )
-        )}
-        {/* r288 — WHY Next IS OFF, beside the button that is off. A disabled control with no sentence is the
-            same silence the pending string was. Scoped to Pick individually on purpose: an EMPTY criteria
-            set legitimately means "everyone" and has its own warning above. */}
-        {nextBlocked && <span className="text-[11px] text-muted-foreground">{t('adjustmentsEmployeeNonePicked')}</span>}
+          ) : (
+            <Button type="button" onClick={() => void goTo(STEPS[at + 1])}>
+              {t('adjustmentsNext')}
+            </Button>
+          )}
+        </div>
       </div>
+
+      <Drawer
+        open={viewing}
+        onOpenChange={setViewing}
+        width="wide"
+        title={tForm('viewTitle')}
+        description={tForm('viewAsAt', { date: formatDmy(effectiveOn) })}
+      >
+        <Covered load={loadAudience} active={viewing} />
+      </Drawer>
+      {asking ? (
+        <ConfirmDialog
+          title={tForm('cancelTitle')}
+          description={tForm('cancelBody')}
+          confirmLabel={tForm('cancelLeave')}
+          cancelLabel={tForm('cancelStay')}
+          onConfirm={() => {
+            setAsking(false);
+            setLeavingTo(ADJUSTMENTS_HREF);
+          }}
+          onCancel={() => setAsking(false)}
+        />
+      ) : null}
     </form>
   );
 }
 
-/**
- * Step 4's summary + the automatic validation the reporter asked for.
- *
- * Purely presentational: BOTH halves of what it shows — the operator's own inputs (`summary`) and the
- * server's answer about them (`preview`) — were captured in the SAME pass of `refreshPreview`. That is the
- * point. A review panel that re-reads the form for the left column while the right column carries a count
- * taken at some other moment is a review that can describe two different batches at once; and reading the
- * form during render means reaching into a ref during render, which React explicitly does not guarantee.
- */
-function ReviewPanel({
-  preview,
-  summary,
-  leaveTypes,
-}: {
-  preview: AdjustmentPreview | null;
-  summary: ReviewSummary | null;
-  leaveTypes: Opt[];
-}) {
-  const t = useTranslations('admin.leave');
-  const pickedTypeIds = summary?.leaveTypeIds ?? [];
-  const labelOf = new Map(leaveTypes.map((x) => [x.value, x.label]));
-  const amount = summary?.amount ?? 0;
-  const deduct = summary?.deduct ?? false;
-  const effectiveOn = summary?.effectiveOn ?? '';
-  const reason = summary?.reason ?? '';
-  const employees = preview?.employees ?? 0;
+/** What is missing, or the help it takes the place of, in one place of a fixed height. */
+function Problem({ text, help }: { text: string | undefined; help?: string }) {
+  return (
+    <p role={text ? 'alert' : undefined} className={cn('mt-1.5 min-h-10 text-xs', text ? 'text-destructive' : 'text-muted-foreground')}>
+      {text ?? help}
+    </p>
+  );
+}
 
-  // Nothing to process ⇒ say so instead of showing a summary of nothing. The parent hides the Process
-  // button on the same condition (`canProcess`), so the two can never disagree about whether this batch
-  // is ready.
-  if ((preview?.targeted ?? 0) === 0) {
-    return <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">{t('adjustmentsReviewNothing')}</p>;
-  }
-
-  const row = (key: string, label: string, value: string) => (
-    <div key={key} className="flex items-baseline justify-between gap-4 border-b border-border py-1.5 last:border-0">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-right text-sm font-medium text-foreground">{value}</span>
+/** The bar with the count, and the one with what to check. */
+function Notice({ children, testId }: { children: ReactNode; testId: string }) {
+  return (
+    <div className="flex min-h-16 flex-wrap items-center gap-3 border-l-4 border-foreground bg-muted px-4 py-3 text-sm" data-testid={testId}>
+      {children}
     </div>
   );
+}
 
-  /** One issue, in words. A switch over LITERAL keys so the i18n guard can see every one of them. */
-  const issueText = (issue: { kind: string; count: number; leaveTypeName?: string }): string => {
+function CountFailed({ onRetry }: { onRetry: () => void }) {
+  const t = useTranslations('admin.leave');
+  const tPage = useTranslations('components.pagedSearch');
+  return (
+    <span className="text-destructive">
+      {t('adjustmentsMatchedUnknown')}{' '}
+      <button type="button" onClick={onRetry} className="font-medium underline underline-offset-4">
+        {tPage('retry')}
+      </button>
+    </span>
+  );
+}
+
+/** What the dry run of the save found, in words. */
+function Issues({ preview, everyone }: { preview: AdjustmentPreview; everyone: string | null }) {
+  const t = useTranslations('admin.leave');
+  // A switch over literal keys, so the translation check can see every one of them.
+  const words = (issue: AdjustmentPreview['issues'][number]): string => {
     const leaveType = issue.leaveTypeName ?? '';
     switch (issue.kind) {
       case 'not_found':
@@ -745,40 +596,55 @@ function ReviewPanel({
         return '';
     }
   };
-
+  const found = [everyone, ...preview.issues.map(words)].filter((x): x is string => Boolean(x));
+  if (found.length === 0) return <p>{t('adjustmentsIssuesNone')}</p>;
   return (
-    <div className="space-y-3">
-      <div className="rounded-lg border border-border px-3 py-1">
-        {row('types', t('adjustmentsStepTypes'), pickedTypeIds.map((id) => labelOf.get(id) ?? id).join(', '))}
-        {/* "+2 Days" / "−2 Days" — the reporter's mock, and the unit matters: this ledger is in DAYS and
-            nothing on this screen accepts hours. */}
-        {row('amount', t('adjustmentsAdjustmentType'), `${deduct ? '−' : '+'}${amount} ${t('adjustmentsDays')}`)}
-        {row('who', t('adjustmentsMatched'), t('adjustmentsMatchedCount', { count: employees }))}
-        {row('when', t('adjustmentsEffectiveOn'), effectiveOn)}
-        {row('why', t('adjustmentsReason'), reason)}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {t('adjustmentsReviewRecords', {
-          records: preview?.targeted ?? 0,
-          types: pickedTypeIds.length,
-          employees,
-        })}
-      </p>
+    <>
+      <p className="font-semibold">{t('adjustmentsIssuesTitle')}</p>
+      {found.map((text) => (
+        <p key={text}>{text}</p>
+      ))}
+    </>
+  );
+}
 
-      <div className="rounded-lg border border-border px-3 py-2">
-        <span className="block text-xs font-semibold text-foreground">{t('adjustmentsIssuesTitle')}</span>
-        {preview && preview.issues.length > 0 ? (
-          <ul className="mt-1.5 list-disc space-y-1 pl-4">
-            {preview.issues.map((issue, i) => (
-              <li key={`${issue.kind}-${issue.leaveTypeName ?? ''}-${i}`} className="text-xs text-foreground">
-                {issueText(issue)}
-              </li>
+/** View Employees: everyone the adjustment covers now, a page at a time. */
+function Covered({ load, active }: { load: (input: { search: string; after: SelectionCursor | null }) => Promise<SearchAnswer<AdjustmentEmployeePage>>; active: boolean }) {
+  const t = useTranslations('admin.leaveAdjustments');
+  const list = usePagedSearch<AdjustmentEmployee, SelectionCursor, AdjustmentEmployeePage>(load, active);
+  const query = list.search.trim();
+  return (
+    <div className="space-y-3" data-testid="adjustment-covered">
+      <PagedSearchBox list={list} label={t('balances.search')} placeholder={t('balances.search')} className="w-full sm:w-72" />
+      <div className={tableWrapCls}>
+        <table className="w-full text-sm" aria-busy={list.busy}>
+          <thead className={theadCls}>
+            <tr>
+              <th scope="col" className={thCls}>{t('balances.employee')}</th>
+              <th scope="col" className={thCls}>{t('form.company')}</th>
+              <th scope="col" className={thCls}>{t('form.department')}</th>
+            </tr>
+          </thead>
+          <tbody className={tbodyCls}>
+            {list.rows.map((row) => (
+              <tr key={row.id}>
+                <td className="px-3 py-2">
+                  <span className="block">{row.name}</span>
+                  <span className="block text-xs text-muted-foreground">{row.employeeCode}</span>
+                </td>
+                <td className="px-3 py-2">{row.company}</td>
+                <td className="px-3 py-2">{row.department ?? '—'}</td>
+              </tr>
             ))}
-          </ul>
-        ) : (
-          <p className="mt-1.5 text-xs text-muted-foreground">{t('adjustmentsIssuesNone')}</p>
-        )}
+            {list.page && list.rows.length === 0 ? (
+              <tr>
+                <td colSpan={3} className="px-3 py-4 text-muted-foreground">{query ? t('balances.noMatch', { query }) : t('balances.none')}</td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
       </div>
+      <PagedSearchPager list={list} />
     </div>
   );
 }
