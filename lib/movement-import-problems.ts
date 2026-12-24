@@ -63,6 +63,8 @@ const CORRECTIONS={
  template:'Download the current Movement template, copy your rows into it and upload it again.',
  splitFile:'Split the file into smaller files (at most 200 rows, 50 employees and 20 rows per employee) and upload each one.',
  saveStopped:'Nothing was saved for this employee. Correct the problem, then import this employee again.',
+ // Board 8753bcbc — historical records: each row stands alone, and importing the same file again adds nothing twice.
+ historicalRow:'Correct this row and import the file again. Rows that are already recorded are skipped.',
 } as const;
 export type MovementCorrectionKey=keyof typeof CORRECTIONS;
 export const MOVEMENT_CORRECTION_KEYS=Object.keys(CORRECTIONS) as MovementCorrectionKey[];
@@ -107,6 +109,17 @@ const CODES:Record<string,{column?:MovementColumn;correction?:MovementCorrection
  duplicate_movement_id:{column:'movementId'},
  reason_required:{column:'reason'},
  reason_not_for_create:{column:'reason'},
+ // Board 8753bcbc — the reasons a row of a "Historical records only" import is left out.
+ historical_template_required:{correction:'template'},
+ historical_employee_unknown:{column:'employeeId',correction:'employeeId'},
+ historical_employee_ambiguous:{column:'employeeId',correction:'historicalRow'},
+ historical_type_unknown:{column:'eventType',correction:'eventType'},
+ historical_type_not_supported:{column:'eventType'},
+ historical_date_invalid:{column:'effectiveDate',correction:'date'},
+ historical_date_future:{column:'effectiveDate',correction:'historicalRow'},
+ historical_before_join_date:{column:'effectiveDate',correction:'historicalRow'},
+ historical_text_too_long:{correction:'historicalRow'},
+ historical_formula:{correction:'noFormula'},
  required:{correction:'required'},
  invalid_date:{correction:'date'},
  invalid_number:{correction:'number'},
@@ -234,6 +247,8 @@ export type MovementRecordedAttempt={
  saveFailures:readonly {ordinal:number;employeeCode:string;name:string|null;errors:readonly string[]}[];
  /** The confirmation's own refusal (the attempt's last failed event), when it stopped before any employee. */
  failure?:string|null;
+ /** Board 8753bcbc — a "Historical records only" import: a refused row stopped only itself. */
+ historical?:boolean;
 };
 
 /** Import History: the attempt's recorded check (per row since this Error Log; per employee before) and save results. */
@@ -245,13 +260,14 @@ export function movementHistoryProblemLines(input:MovementRecordedAttempt,resolv
   lines.push({row:null,problem:input.failure,correction:movementCorrectionText('recheck',resolve),stage:ref?'system':'save',result:'not_saved',...(ref?{errorReference:ref.ref}:{})});
  }
  for(const employee of input.employees){
-  if(employee.valid)continue;
+  // Board 8753bcbc — a historical import records an employee's good rows and leaves the refused ones out: those are listed.
+  if(employee.valid&&!employee.checked)continue;
   if(employee.checked){for(const row of employee.checked)lines.push(...rowLines(row,employee,row.errors,'check','refused',resolve));continue;}
   // Recorded before this Error Log: one sentence for the employee, against its first row.
   if(employee.errors.length)lines.push({row:employee.rows.length?Math.min(...employee.rows):null,reference:employee.employeeCode||undefined,...(employee.name?{employeeName:employee.name}:{}),
    problem:employee.errors.join('; '),stage:'check',result:'refused'});
  }
  for(const failed of input.saveFailures)lines.push({row:failed.ordinal,reference:failed.employeeCode||undefined,...(failed.name?{employeeName:failed.name}:{}),
-  problem:failed.errors.join('; '),correction:movementCorrectionText('saveStopped',resolve),stage:'save',result:'stopped'});
+  problem:failed.errors.join('; '),correction:movementCorrectionText(input.historical?'historicalRow':'saveStopped',resolve),stage:'save',result:'stopped'});
  return lines;
 }

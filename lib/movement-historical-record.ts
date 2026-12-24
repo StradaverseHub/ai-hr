@@ -39,9 +39,13 @@ export type HistoricalGiven=Partial<Record<Exclude<MovementWideColumn,Historical
 export type HistoricalPay=Partial<Record<HistoricalPayColumn,string>>;
 
 const IDENTITY:ReadonlySet<MovementWideColumn>=new Set(['employeeId','employeeName','effectiveDate','eventType']);
-/** A pay cell as it is kept: a plain amount, or a short word (Monthly, MYR, Bank transfer). Null: not usable, ignored. */
+/** A pay cell as it is kept: a plain amount (a thousands comma is dropped), or a short word (Monthly, MYR, Bank transfer).
+ * Null: not usable, ignored. */
 export function historicalPayValue(column:HistoricalPayColumn,raw:string):string|null{
- if(column==='basicSalary'||column==='rateAmount')return /^\d{1,10}(?:\.\d{1,2})?$/.test(raw)?raw:null;
+ if(column==='basicSalary'||column==='rateAmount'){
+  const amount=/^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(raw)?raw.replace(/,/g,''):raw;
+  return /^\d{1,10}(?:\.\d{1,2})?$/.test(amount)?amount:null;
+ }
  return raw.length<=HISTORICAL_TEXT_LIMIT?raw:null;
 }
 /** Whether an event of this behaviour uses a template column at all (New Event would show the field). Group Join Date

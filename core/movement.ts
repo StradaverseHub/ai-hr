@@ -3771,6 +3771,13 @@ export async function movementEventKeysTx(tx: Tx, ctx: SessionContext, employmen
     [row.kind, recordedMovementKind(row, groupEventsOf(events, row))].map(kind => movementEventKey(kind, row.effectiveDate))));
 }
 
+/** Board 8753bcbc — the movements of one employee that are already rolled back (one projection). A whole-import revert of
+ *  historical records has nothing left to do for one HR deleted on its own, or a replacing import removed. */
+export async function reversedMovementIdsTx(tx: Tx, ctx: SessionContext, employmentId: string): Promise<Set<string>> {
+  const { rows } = await projectRows(tx, ctx.tenantId, employmentId);
+  return new Set(rows.filter(row => row.reversed).map(row => row.id));
+}
+
 /**
  * Board 8753bcbc — keep one HISTORICAL RECORD: a single `employment.movement.recorded` event, recorded as a record only
  * and marked with the import and file row it came from. No owner writer runs, for any event type: employment,

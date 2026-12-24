@@ -25,6 +25,15 @@ export type ImportPlanBase={version:1;previewHash:string;counts:{total:number;va
 /** The confirmed event's detail. Counts are per item (one item per employee or record the kind writes). */
 export type ImportConfirmedDetail={succeeded:number;failed:number};
 
+/** Board 8753bcbc — a Movement attempt checked as "Historical records only", and how many of its rows were skipped because
+ * the event is already on record (a skipped row is neither recorded nor a failure). Null for every other attempt. */
+export function importHistoricalRecords(kind:string,plan:unknown,events:readonly {kind:ImportEventKind;detail:Record<string,unknown>}[]):{skipped:number}|null{
+ const p=plan as {historicalRecords?:unknown;counts?:ImportPlanBase['counts']}|null|undefined;
+ if(kind!=='movement'||p?.historicalRecords!==true)return null;
+ const confirmed=events.find(e=>e.kind==='confirmed');
+ return{skipped:Number(confirmed?confirmed.detail.skipped??0:(p.counts?.total??0)-(p.counts?.valid??0)-(p.counts?.invalid??0))};
+}
+
 export type ImportAttemptStatus='validated'|'invalid'|'succeeded'|'partial'|'failed'|'reverted';
 /** The status is DERIVED from the append-only events, so the badge and the audit trail cannot disagree. */
 export function importAttemptStatus(plan:Pick<ImportPlanBase,'counts'|'issues'>|null|undefined,events:readonly {kind:ImportEventKind;detail:Record<string,unknown>}[]):ImportAttemptStatus{

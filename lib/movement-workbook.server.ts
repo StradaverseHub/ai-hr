@@ -17,6 +17,7 @@ import {MOVEMENT_IMPORT_LIMITS,type MovementImportRecord} from './movement-impor
 import {MOVEMENT_ACTIONS,MOVEMENT_HIRED_TYPE,MOVEMENT_SHEET,movementActionLabel,movementHiredListLabel,movementHiredSystemFields,movementCanonicalValues,movementColumnCaption,movementColumnCaptions,movementColumnsFor,movementHeaderIssue,movementHeaderVersion,movementRowsToRecords,movementHistorySystemFields,movementSystemFields,movementTypeDisplay,type MovementColumn,type MovementSheetRow,type MovementTemplateVersion} from './movement-import-rows';
 import {MOVEMENT_FORM_IDS,type MovementFormField} from './movement-form-contract';
 import {MOVEMENT_WIDE_CHOICE_COLUMNS,MOVEMENT_WIDE_DATE_COLUMNS,MOVEMENT_WIDE_KEYS,movementWideCaptions,movementWideField,movementWideFieldCaption,movementWideHeaderMatches,movementWideHeaderWidth,movementWideHiredLabel,movementWideRowsToRecords,type MovementWideColumn} from './movement-import-wide';
+import {movementHistoricalRowsToRecords} from './movement-historical-rows';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
 import {personnelImportLabelResolvers} from './personnel-import-labels.server';
 import {parseCsv} from './csv';
@@ -377,8 +378,9 @@ export function readMovementCsvRows(text:string,resolvers:PersonnelLabelResolver
  return grid.slice(1).map((values,index)=>{if(values.slice(width).some(v=>v.trim()))throw new Error('workbook_columns_changed');return{row:index+2,values:movementCanonicalValues(version,values.slice(0,width)),...(version===5?{template:5 as const}:{})};}).filter(row=>row.values.some(v=>v.trim()));
 }
 export const MOVEMENT_FILE_CODES=['file_too_large','empty_file','invalid_file','workbook_damaged','workbook_too_large','workbook_old_layout','workbook_columns_changed','workbook_metadata_invalid','workbook_catalogue_changed','workbook_structure_invalid','workbook_password_not_supported','workbook_unexpected_sheet','workbook_key_unavailable','formula_input','malformed_csv'] as const;
-/** Reads an uploaded file (signed .xlsx template or the same columns as UTF-8 .csv) into movement records. */
-export async function readMovementSource(name:string,content:Buffer,p:{tenantId:string;types:MovementWorkbookType[];reasonCreatedAt?:MovementReasonCreatedAt;resolve:PersonnelLabelResolver}):Promise<{records:MovementImportRecord[];fileErrors:string[]}>{
+/** Reads an uploaded file (signed .xlsx template or the same columns as UTF-8 .csv) into movement records. `historical`
+ * (board 8753bcbc) reads the same template for "Historical records only" (lib/movement-historical-rows.ts). */
+export async function readMovementSource(name:string,content:Buffer,p:{tenantId:string;types:MovementWorkbookType[];reasonCreatedAt?:MovementReasonCreatedAt;resolve:PersonnelLabelResolver;historical?:boolean}):Promise<{records:MovementImportRecord[];fileErrors:string[]}>{
  const resolvers=[p.resolve,...personnelImportLabelResolvers];
  const lower=name.toLowerCase();let rows:MovementSheetRow[];
  try{
@@ -389,6 +391,7 @@ export async function readMovementSource(name:string,content:Buffer,p:{tenantId:
   const code=error instanceof Error?error.message:'';
   return{records:[],fileErrors:[(MOVEMENT_FILE_CODES as readonly string[]).includes(code)?code:'workbook_structure_invalid']};
  }
+ if(p.historical===true)return movementHistoricalRowsToRecords(rows,p.types,resolvers);
  // Board 3d0e6c77 — a version 6 file is one record per row; every other version groups field rows into movements.
  if(rows.some(row=>row.template===6))return movementWideRowsToRecords(rows,p.types,resolvers);
  return movementRowsToRecords(rows,p.types,resolvers);

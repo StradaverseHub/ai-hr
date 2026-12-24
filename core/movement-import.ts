@@ -473,6 +473,17 @@ export async function movementImportCompaniesTx(tx:Tx,ctx:SessionContext):Promis
  return tx.select({id:company.id,name:company.legalName,label:company.companyLabel,registration:company.registrationNo}).from(company).where(and(eq(company.tenantId,ctx.tenantId),isNull(company.archivedAt),sql`app.is_admin_for(${company.id}) and app.access_workforce_company(${company.id},'workforce.view') and app.access_workforce_company(${company.id},'workforce.maintain')`)).orderBy(asc(company.legalName),asc(company.id)).limit(MOVEMENT_IMPORT_LIMITS.referenceRows+1);
 }
 /**
+ * Every employment period of these Employee IDs in the companies given, as the shared Employee ID resolver's index: one
+ * statement for the whole file (at most 50 codes, the file limit). A code is one person (9690) and a person has few
+ * periods; the cap is subjectTx's 50 per code. Null when the read reaches it, so the caller refuses every code rather
+ * than resolve among a truncated list.
+ */
+export async function employeeCodePeriodsTx(tx:Tx,ctx:SessionContext,codes:string[],companyIds:string[]){
+ const cap=codes.length*50;
+ const rows=companyIds.length?await tx.select({id:employment.id,personId:employment.personId,code:employment.employeeCode,companyId:employment.companyId,...employeeCodePeriodColumns()}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),inArray(employment.employeeCode,codes),anyUuid(employment.companyId,companyIds))).orderBy(asc(employment.id)).limit(cap+1):[];
+ return rows.length>cap?null:new EmployeeCodeIndex(rows,row=>row.code,periodFactsOf);
+}
+/**
  * Board 0fa3eb53 — THE one place an Employee ID alone (a version 5 "New events" row) becomes an employment's company:
  * one bounded read of the employments with these codes in the companies the actor may import movements for
  * (`companyIds`, already narrowed to administered companies by movementImportCompaniesTx: no per-row access call),
@@ -489,14 +500,9 @@ async function employeeCodeCompaniesTx(tx:Tx,ctx:SessionContext,days:ReadonlyMap
  const result=new Map<string,{companyId:string}|{error:'employee_company_unknown'|'employee_company_ambiguous'}>();
  const codes=[...days.keys()];
  if(!codes.length)return result;
- // One statement for the whole file (at most 50 codes, the file limit), every period of each code with its facts. A
- // code is one person (9690) and a person has few periods; the cap is subjectTx's 50 per code, and a read that
- // reaches it refuses every code rather than resolve among a truncated list.
- const cap=codes.length*50;
- const rows=companyIds.length?await tx.select({id:employment.id,personId:employment.personId,code:employment.employeeCode,companyId:employment.companyId,...employeeCodePeriodColumns()}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),inArray(employment.employeeCode,codes),anyUuid(employment.companyId,companyIds))).orderBy(asc(employment.id)).limit(cap+1):[];
- const periods=new EmployeeCodeIndex(rows.length>cap?[]:rows,row=>row.code,periodFactsOf);
+ const periods=await employeeCodePeriodsTx(tx,ctx,codes,companyIds);
  for(const code of codes){
-  if(rows.length>cap){result.set(code,{error:'employee_company_ambiguous'});continue;}
+  if(!periods){result.set(code,{error:'employee_company_ambiguous'});continue;}
   if(!periods.has(code)){result.set(code,{error:'employee_company_unknown'});continue;}
   const dates:readonly (string|null)[]=days.get(code)?.length?days.get(code)!:[null];
   const chosen=dates.map(asOf=>periods.resolve(code,asOf));
@@ -1192,9 +1198,11 @@ export type MovementCommitInput={companyId?:string;csv:string;selection:number[]
   *  sealed plan (core/movement-import-history.ts movementConfirmCommitInput), never from the browser at apply time;
   *  it is part of the input hash and of every employee's reviewed fingerprint. */
  replaceHistory?:boolean};
-/** The reviewed input's hash. `replaceHistory` is bound only when set, so every other check's hash is unchanged. */
-function movementInputHash(p:{companyId?:string;csv:string;records?:MovementImportRecord[];sourceHash?:string;replaceHistory?:boolean}){
- return digest({companyId:p.companyId,csv:p.csv,records:p.records,sourceHash:p.sourceHash,...(p.replaceHistory===true?{replaceHistory:true}:{})});
+/** The reviewed input's hash. `replaceHistory` and `historicalRecords` are bound only when set, so every other check's
+ * hash is unchanged. An ordinary commit (planMovementCommit) has no historicalRecords, so the hash of an attempt checked
+ * as historical records never matches one: it is refused as changed, never saved as an ordinary import. */
+export function movementInputHash(p:{companyId?:string;csv:string;records?:MovementImportRecord[];sourceHash?:string;replaceHistory?:boolean;historicalRecords?:boolean}){
+ return digest({companyId:p.companyId,csv:p.csv,records:p.records,sourceHash:p.sourceHash,...(p.replaceHistory===true?{replaceHistory:true}:{}),...(p.historicalRecords===true?{historicalRecords:true}:{})});
 }
 /** Everything a commit settles before its first employee transaction: the checked selection and the employees in
  * file order, each with every record of that employee (companies already resolved). The synchronous commit and
@@ -1427,6 +1435,8 @@ async function commitEmployeeLeanTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmp
 /** What an applied movement item stores (before/after). `raw` holds the state values the movement left for
  * the fields it changed; a revert is blocked while any of them has since been changed again. */
 export type MovementImportItemState={employeeCode:string;eventType:string;eventLabel:string;effectiveDate:string;sourceRows:number[];movementId:string|null;values:Record<string,string|null>;organisationWarnings?:string[];sequence?:number;scheduled?:boolean;raw?:Record<string,string|null>;
+ /** Board 8753bcbc — a historical record: it changed nothing, so it has no values and names no detail. */
+ historical?:true;
  /** 646355e5 slice C — present on Update and Delete items only. `movementId` is then the original movement
   * (before) and the movement the Update left (after; null for a Delete). `original` is the recorded input. */
  action?:'update'|'delete';reason?:string;originalMovementId?:string;original?:Record<string,unknown>;closedPayrollPeriods?:string[];
@@ -1504,3 +1514,6 @@ export async function movementImportDownloadData(ctx:SessionContext,p:{companyId
   return {catalog,companyName:selectedCompany.name,subjects,destinationCatalogs};
  });
 }
+/** Board 8753bcbc — the same session limits, refusal text and digest for the "Historical records only" path
+ * (core/movement-import-historical.ts), which shares nothing else with the rehearsal above. */
+export {limits as movementImportLimitsTx,message as movementImportRefusal,digest as movementImportDigest};

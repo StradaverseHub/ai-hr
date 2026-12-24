@@ -127,7 +127,7 @@ export function movementWideField(column:MovementWideColumn,behaviour:string|und
 }
 const UUID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 /** The Hired event as an Event Type on this template: Hired, New Hired or First Hired, or the translated name. */
-function isHired(raw:string,resolvers:readonly PersonnelLabelResolver[]){
+export function isHired(raw:string,resolvers:readonly PersonnelLabelResolver[]){
  const value=key(raw);
  return ['hired','hire','new hired','new hire','first hired','first hire'].includes(value)||resolvers.some(resolve=>key(resolve('people.detail.movement.eventType.hired','Hired'))===value||key(resolve('people.import.movement.wide.hiredLabel','Hired (first hire)'))===value);
 }
