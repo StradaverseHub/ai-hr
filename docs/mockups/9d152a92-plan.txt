@@ -1,0 +1,72 @@
+VERDICT: Partly there already   ·   SIZE: Large
+
+THE SITUATION TODAY
+
+Some lists in Personnel Management can already be searched, for example Department and Position in Movement, Direct Superior and Nationality. Most others are plain lists you scroll through: Company in Movement and in Correct Hire Details, every list in Correct Hire Details and Rehire, most of the Draft Employee steps, and Bank, Marital Status and the family, pay item and qualification lists on the employee record.
+
+The lists that can be searched today also show a search box when they hold only two or three choices, which is an extra step for nothing.
+
+WHAT WE'LL CHANGE
+
+- One simple rule for every dropdown in Personnel Management: fewer than 5 choices stays a plain dropdown, exactly as today. 5 or more choices opens with a search box. The blank "None" line does not count as a choice.
+
+- Short lists such as Gender (3 choices), Employment Type (4), Pay Mode (4) and Payment Method (3) stay plain. Longer lists such as Company, Department, Position, Job Grade, Bank (30) and Marital Status (6) get the search box. The first picture lists them all.
+
+- Lists your company sets up (Company, Department, Position, Religion, Race and so on) are counted when the screen opens. If your company has only 3 business units, Business Unit stays plain. Add a fifth and the search box appears by itself. A field never changes while you are filling it in.
+
+- When a long list opens, the cursor is already in the search box. On a closed field you can also just start typing.
+
+- You can type any part of the name, in capitals or not, and the matching letters are highlighted. Your current choice keeps a tick.
+
+- Arrows move, Enter picks, Esc closes and Tab goes on to the next field. If nothing matches it says "No results found".
+
+- On phones the rows are bigger so they are easy to tap, and the list always stays on the screen.
+
+- This covers Movement (new and edit, including Company), Correct Hire Details, Rehire, every Draft Employee step, every tab of the employee record, Information Correction, Profile Changes and the people list filters.
+
+- The choices in every list, their order, the saved values, the required fields and the Save, Submit and approval steps stay exactly as they are. A value saved earlier that is no longer offered still shows, as it does today.
+
+WHAT YOU'LL GET
+
+Short lists stay one click, long lists become type-and-pick, and every dropdown in Personnel follows the same rule. Nothing about what is saved or how any process runs changes.
+
+GOOD TO KNOW
+
+- What changed from the first plan: short lists are no longer given a search box, the lists that search today lose the box when they have fewer than 5 choices, and pictures are attached.
+
+- The three pictures show the rule and the lists it covers, Correct Hire Details today and after, and the Draft Employee Employment step on a computer and on a phone. They are sketches with sample names. Wording, spacing and colours will differ.
+
+- The cut-off of 5 is the one you asked for. It is one setting, so if you later want it higher (for example 8), reject this plan and give the number.
+
+- We will release it in two parts so each can be checked properly: first Movement, Correct Hire Details, Rehire and Draft Employee, then the rest of the employee record and the other Personnel pages.
+
+- A few of the same fields also appear on screens outside Personnel (for example one employee's tax set-up in Payroll and shift assignment in Attendance). They change there too, so the same field behaves the same way everywhere. Other modules are otherwise not part of this request. If you want the same rule there, please raise it separately.
+
+------------------------------------------------------------
+
+BUILD NOTES (technical - skip this if you are reviewing the request)
+
+Facts (origin/main 78cd1ec7da, read-only 2026-12-15):
+- components/ui/combobox.tsx is the only searchable single-select. It always shows its search input whatever the option count. Hidden input name= posts the value; legacySuffix row keeps an off-list stored value; data-enter-owner stops the tab Save on Enter. Gaps: no role=combobox or aria-activedescendant on the search input, no id for label htmlFor, stays open when focus leaves by Tab, rows below 44px on touch, no match highlighting, selected row marked only by font weight, typing on the closed trigger does nothing, unknown props (data-personnel-field, required) are dropped. A hidden input never takes part in required validation.
+- Personnel Combobox call sites: movement-new-event.tsx (org labels, manager, history pickers), history-movement-edit-form.tsx, direct-superior-periods.tsx, [employmentId]/page.tsx Direct Superior (:4758), new/wizard.tsx Direct Superior (:930), identity-fields (Nationality), passport-fields, currency-select.
+- Native selects: 72 under app/admin/personnel ([employmentId]/page.tsx 17, movement-new-event.tsx 11, new/wizard.tsx 7, new/family-step.tsx 7, rehire-form.tsx 7, draft-pay-items 3, organisation-filters 2, history-movement-edit-form 2, hire-correction-form 2 render sites (:173 information fields incl. Company, Grade, Employment Type, org labels and units; :201 Department, Position, BU, Cost Centre, Location), documents-manager 2, and one each in profile-changes, draft-qualifications, draft-emergency-contacts, draft-cost-allocations, create-form, information-correction-form, employee-import, bank-import-progress, workforce-value-form, incentive-card, holiday-calendar-assignments, history-movement-pay-fields). Plus shared field components: profile-option-select (religion, race, nationality, state, country, relationship), address-fields, bank-account-fields, person-details-fields, socso-eis-fields, pay-structure-fields, tax-relief-fields, tax-residency-field, payment-method-field, employment-period-fields, family-relationship-fields, payroll-policy-field, salary-recording-choices, employee-shift-fields.
+- Fixed lists below 5 (stay native): GENDERS 3, DEPENDENT_GENDERS 3, PERSONNEL_EMPLOYMENT_TYPES 4, PERSONNEL_PAY_MODES 4, PERSONNEL_PAYMENT_TERMS 3, PAYMENT_METHODS 3, EMPLOYMENT_PERIOD_UNITS 3, PERSONNEL_SOCSO_CATEGORIES 4, PERSONNEL_EIS_CATEGORIES 2, PERSONNEL_EPF_CITIZENSHIPS 3, DEPENDENT_MARRIAGE_STATUSES 4, CHILD_RELIEF_PERCENTAGES 2, yes/no. Fixed lists of 5 or more (searchable): MY_BANKS 30 (lib/my-banks.ts via BANK_NAMES), MARITAL_STATUSES 6, PERSONNEL_TAX_RESIDENCIES 5, CHILD_RELIEF_CATEGORIES 5. Everything else is tenant data and is decided by count.
+- Shared field components also used outside Personnel: bank-account-fields (components/bank-info-card.tsx), socso-eis-fields (assistant module-country-statutory-action-panel), tax-residency-field (payroll tax-configuration scoped-tax-residency-field), employee-shift-fields (admin/attendance/schedule-assignment), currency-select (admin/organization/new). They follow the component.
+- Combobox users outside Personnel (rewards access batch-access and users-table, payroll transactions txn-workspace, leave-credit-grant-dialog) keep always-search and only get the shared Combobox fixes below.
+- Movement dependent lists are client-filtered and remount on company change (keyed by company). hire-correction-form options do not re-scope on Company; Company only drives useDerivedOrganisation.
+
+Change:
+- Combobox, backwards compatible: role=combobox with aria-expanded, aria-controls and aria-activedescendant on the search input, option ids; id prop for label htmlFor; close on focus-out (Tab) keeping the committed value; type-to-open (a printable key on the closed trigger opens and seeds the query); highlight the first case-insensitive match in the label with mark; tick on the selected row; rows min-height 44px under pointer coarse; accept and forward data attributes and required.
+- New components/ui/choice-select.tsx (ChoiceSelect) with the native-select-shaped API: name, id, value or defaultValue, options (value, label, disabled), blank row label or none, required, disabled, onChange(value), legacy value and suffix, aria attributes, data attributes including data-personnel-field, className. One exported constant SEARCH_MIN_CHOICES = 5. Count = options offered, excluding the blank row and the legacy row. Below the threshold render exactly the native select markup it replaces (no visible change). At or above, render the Combobox. Decide once per mount (useState initializer) so a field never switches mode while in use; lists that remount on a company change decide again.
+- Required at or above the threshold: pair the hidden input with a visually hidden required proxy (or setCustomValidity at submit) that blocks submit, focuses the trigger and shows the browser message. No server change.
+- Preserve option order (add no sort; the existing A to Z sort on Movement org labels stays as it is), default values, onChange side effects (company re-scoping, useDerivedOrganisation, setAfterType, kind switching, termination reason), and name only where the native select had one (hire-correction posts only changed fields through hidden carries; keep controlled-without-name).
+- Convert every Personnel select and every Personnel Combobox call site to ChoiceSelect. Part 1: movement-new-event (including entity-transfer Company :625 and history Company and Employment Type :574, replacing the de4294b2 native-only rule with the count rule), history-movement-edit-form, history-movement-pay-fields, hire-correction-form, rehire-form, new/wizard and every draft sub-step, create-form. Part 2: [employmentId]/page.tsx tabs, the shared field components, information-correction-form, profile-changes, organisation-filters, documents-manager, holiday-calendar-assignments, incentive-card, workforce-value-form, import pickers.
+- No change to server actions, validation schemas, options, order or data.
+
+Tests:
+- ChoiceSelect: 4 choices render a native select; 5 render the combobox; blank and legacy rows are not counted; mode stays when options change without a remount; posted FormData identical in both modes; required blocks submit in both modes and focuses the field; a legacy value round-trips.
+- Combobox: role and aria checks (jest-axe or role queries), Tab closes, type-to-open, highlight, tick, coarse-pointer row height.
+- About 23 Personnel DOM test files drive these selects. Fixtures under 5 choices keep native markup and stay valid; fixtures of 5 or more need a shared pickOption(name, label) helper. Add 5-plus fixtures where a screen's searchable path would otherwise be untested. test/movement-searchable-pickers.dom.test.tsx asserts native Company and combobox org lists built from 2 to 3 choices: update it to the count rule.
+- Update source-text tests and guards that read select or name= in these files.
+- Form-data parity before and after for Movement, Correct Hire Details, Rehire and one Draft step.
+- Rendered: Correct Hire Details, Movement edit and the Draft Employment step in Atelier, Classic and Monolith, at wide and phone widths, with one under-5 and one 5-plus field opened on each. Mockups for this revision: docs/mockups/9d152a92-1-the-rule, 9d152a92-2-correct-hire-details, 9d152a92-3-draft-employee.
