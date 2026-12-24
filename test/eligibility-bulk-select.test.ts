@@ -66,9 +66,12 @@ const CHIP_CALLERS = [
 /**
  * Who puts the summary on the control. 864b2f2d adds two: the filters and the leave types of Add Adjustment, a form that must
  * hold still while it is filled in. Tags under a control push down whatever is below it with every tick; a summary on it
- * does not. The names chosen are listed in one place of a fixed height instead.
+ * does not. The names chosen are listed in one place of a fixed height instead. ae9af453 adds the leave types of Generate
+ * Entitlement, for the same reason.
  */
-const SUMMARY_ON_TRIGGER: readonly string[] = [FORM, 'components/leave/adjustment-form.tsx', 'components/criteria-filter.tsx'];
+const SUMMARY_ON_TRIGGER: readonly string[] = [
+  FORM, 'components/leave/adjustment-form.tsx', 'components/leave/generate-form.tsx', 'components/criteria-filter.tsx',
+];
 
 describe('74d00fd2 · eligibility pickers get Select all / Deselect all / search / a count on the control', () => {
   const form = stripComments(read(FORM));

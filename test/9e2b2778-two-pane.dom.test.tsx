@@ -1,265 +1,173 @@
 /**
- * 9e2b2778 (revision 2) — STEP ② TWO PANES AND STEP ③ RESULTS BY EMPLOYEE, rendered and driven.
+ * 9e2b2778 (revision 2), ae9af453 — GENERATE ENTITLEMENT, PICK INDIVIDUALLY AND RESULTS BY EMPLOYEE, rendered and driven.
  *
- * Pinned here (the plan's test list):
- *   · picking, removing from the right pane, Clear all and paste all post the SAME `employmentIds` /
- *     `employmentIdsRaw` the form always posted for the same choice;
- *   · By criteria: the right pane lists exactly `preview.employees`, read only;
- *   · step ③: four tiles that add up, the filter, not granted first, a reason per leave type with its fix link;
- *   · step ④: "N employees will not be granted" when N > 0, and nothing when N = 0.
+ * UPDATED FOR ae9af453. The two panes of step 2 are the shared employee picker now: the SERVER answers its search and reads a
+ * pasted list, so no employee list is in the page (its own rules are in test/employee-picker.dom.test.tsx). What is pinned
+ * here is what Generate Entitlement does with it: the same `employmentIds` and `employmentIdsRaw` post for the same choice,
+ * and the same merged list is rehearsed. Step 3 shows four cards and one line for each employee; step 4 says how many will not
+ * be granted.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { NextIntlClientProvider } from 'next-intl';
-import messages from '../messages/en.json';
-import { GenerateForm } from '../components/leave/generate-form';
-import type { LeaveGenerationLine, LeaveGenerationResult } from '../core/leave-generation';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import type { LeaveGenerationResult } from '../core/leave-generation';
+import {
+  DANIEL, IRWIN, L, NADIA, PICKER, answerOf, figures, generateButton, hidden, line, mountGenerate, openStep, pasteBox, person, pickMethod, section,
+  settled, stubServer, type StubServer,
+} from './helpers/generate-form';
 
-const L = messages.admin.leave as unknown as Record<string, string>;
-
-const IRWIN = '11111111-1111-4111-8111-111111111111';
-const NADIA = '22222222-2222-4222-8222-222222222222';
-const DANIEL = '33333333-3333-4333-8333-333333333333';
-const employees = [
-  { id: DANIEL, name: 'Daniel Tan', employeeCode: 'EMP-0005' },
-  { id: IRWIN, name: 'Irwin Tan', employeeCode: 'EMP-0008' },
-  { id: NADIA, name: 'Nadia Rahim', employeeCode: null },
-];
-
-const line = (over: Partial<LeaveGenerationLine>): LeaveGenerationLine => ({
-  employmentId: IRWIN,
-  employeeName: 'Irwin Tan',
-  leaveTypeId: 'lt-annual',
-  leaveTypeName: 'Annual Leave',
-  outcome: 'granted',
-  days: 12,
-  carry: 0,
-  forfeit: 0,
-  belowStatutoryFloor: false,
-  earnedMethodNotAnnualLeave: false,
-  earnedAccrual: null,
-  ...over,
-});
-
-/** The service's answer for "everyone": Irwin granted (and not eligible for Maternity), Daniel no band, Nadia not included. */
-const everyone: LeaveGenerationResult = {
-  year: 2026,
-  employeesSelected: 2,
-  employeesReached: 2,
-  employeesPassed: 1,
-  employeesFailed: 1,
-  granted: 1,
-  skipped: 0,
-  forfeits: 0,
-  lines: [
-    line({}),
-    line({ leaveTypeId: 'lt-mat', leaveTypeName: 'Maternity Leave', outcome: 'not_eligible', days: 0 }),
-    line({ employmentId: DANIEL, employeeName: 'Daniel Tan', outcome: 'no_entitlement', days: 0, noEntitlementDetail: 'no_band' }),
+/** Irwin granted (and not eligible for Maternity), Daniel no band, Nadia not included. */
+const everyone: LeaveGenerationResult = answerOf(
+  [
+    person(1, 'granted', { employmentId: IRWIN, name: 'Irwin Tan', employeeCode: 'EMP-0008' }),
+    person(2, 'not_granted', { employmentId: DANIEL, name: 'Daniel Tan', employeeCode: 'EMP-0005' }),
+    person(3, 'not_included', { employmentId: NADIA, name: 'Nadia Rahim', employeeCode: null }),
   ],
-  decidedBy: [],
-  accrual: null,
-  employees: [
-    { employmentId: IRWIN, name: 'Irwin Tan', employeeCode: 'EMP-0008', status: 'granted', days: 12, notIncluded: null },
-    { employmentId: DANIEL, name: 'Daniel Tan', employeeCode: 'EMP-0005', status: 'not_granted', days: 0, notIncluded: null },
-    {
-      employmentId: NADIA,
-      name: 'Nadia Rahim',
-      employeeCode: null,
-      status: 'not_included',
-      days: 0,
-      notIncluded: { reason: 'joined_after_year', hiredOn: '2027-02-01', terminatedOn: null },
-    },
-  ],
-  employeesNotIncluded: 1,
-};
+  {
+    lines: [
+      line({ employmentId: IRWIN, employeeName: 'Irwin Tan' }),
+      line({ employmentId: IRWIN, employeeName: 'Irwin Tan', leaveTypeId: 'lt-mat', leaveTypeName: 'Maternity Leave', outcome: 'not_eligible', days: 0 }),
+      line({ employmentId: DANIEL, employeeName: 'Daniel Tan', outcome: 'no_entitlement', days: 0, noEntitlementDetail: 'no_band' }),
+    ],
+  },
+);
 
-const allGranted: LeaveGenerationResult = {
-  ...everyone,
-  employeesPassed: 1,
-  employeesFailed: 0,
-  employeesNotIncluded: 0,
-  lines: [line({})],
-  employees: [everyone.employees[0]],
-};
-
-let payloads: Parameters<Parameters<typeof GenerateForm>[0]['previewAction']>[0][] = [];
-let answer: LeaveGenerationResult = everyone;
-const preview = vi.fn(async (p: (typeof payloads)[number]) => {
-  payloads.push(p);
-  return answer;
-});
-
-function mount() {
-  return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
-      <GenerateForm
-        action={() => {}}
-        previewAction={preview}
-        years={[2026]}
-        defaultYear={2026}
-        leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave' }]}
-        criteriaSections={[]}
-        employees={employees}
-      />
-    </NextIntlClientProvider>,
-  );
-}
-
+let server: StubServer;
 beforeEach(() => {
   window.localStorage.clear();
-  preview.mockClear();
-  payloads = [];
-  answer = everyone;
+  server = stubServer(everyone);
 });
 
-const rightPane = () => screen.getByRole('complementary', { name: /Selected employees/ });
-const rightRows = () => [...rightPane().querySelectorAll('ul > li')].map((li) => li.querySelector('span')?.textContent);
-const posted = (container: HTMLElement) =>
-  [...container.querySelectorAll('input[type="hidden"][name="employmentIds"]')].map((el) => (el as HTMLInputElement).value).sort();
-const pasteBox = () => document.querySelector('textarea[name="employmentIdsRaw"]') as HTMLTextAreaElement;
-const lastPayload = () => payloads[payloads.length - 1];
-
-async function openPickIndividually(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: L.generateStepWho }));
-  await user.click(screen.getByRole('radio', { name: L.adjustmentsByIndividual }));
+async function openPick() {
+  const view = mountGenerate(server);
+  await openStep(view.user, 'employees');
+  await pickMethod(view.user, 'individual');
+  await screen.findByRole('checkbox', { name: /Irwin Tan/ });
+  return view;
 }
+const selected = () => within(screen.getByRole('region', { name: PICKER.selectedTitle }));
+const selectedRows = () => selected().getAllByRole('listitem').map((li) => li.querySelector('span > span')?.textContent);
 
-describe('9e2b2778 r2 · step ② two panes — Pick individually', () => {
-  it('the chosen employees are always listed on the right, with a count, and removing one there unticks it on the left', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await openPickIndividually(user);
-    expect(within(rightPane()).getByText(L.generateSelectedNone)).toBeTruthy();
+describe('9e2b2778 r2 · step 2, Pick individually', () => {
+  it('who is chosen is always listed, with a count, and removing one there unticks it in the search list', async () => {
+    const { user } = await openPick();
+    expect(selected().getByText(PICKER.nobodySelected)).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /Irwin Tan/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Nadia Rahim/ }));
+    expect(screen.getByTestId('employee-picker-count').textContent).toBe('2 employees');
+    expect(selectedRows()).toEqual(['Irwin Tan', 'Nadia Rahim']);
+    expect(hidden('employmentIds')).toEqual([IRWIN, NADIA]);
 
-    await user.click(screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim' }));
-    expect(within(rightPane()).getByText('Selected employees (2)')).toBeTruthy();
-    expect(rightRows()).toEqual(['Irwin Tan · EMP-0008', 'Nadia Rahim']);
-    expect(posted(container)).toEqual([IRWIN, NADIA].sort());
-
-    await user.click(within(rightPane()).getByRole('button', { name: 'Remove Irwin Tan · EMP-0008' }));
-    expect(rightRows()).toEqual(['Nadia Rahim']);
-    expect((screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }) as HTMLInputElement).checked).toBe(false);
-    expect(posted(container)).toEqual([NADIA]);
-    await waitFor(() => expect(lastPayload()?.employmentIds).toEqual([NADIA]));
+    await user.click(selected().getByRole('button', { name: 'Remove Irwin Tan' }));
+    expect(selectedRows()).toEqual(['Nadia Rahim']);
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /Irwin Tan/ }).checked).toBe(false);
+    expect(hidden('employmentIds')).toEqual([NADIA]);
+    await settled();
+    expect(server.last().employmentIds).toEqual([NADIA]);
   });
 
-  it('Select all shown takes the search’s matches only; Clear empties the picks', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await openPickIndividually(user);
-    await user.type(screen.getByPlaceholderText(L.generateEmployeeSearchPlaceholder), 'Tan');
-    await user.click(screen.getByRole('button', { name: L.generateSelectAllShown }));
-    expect(posted(container)).toEqual([DANIEL, IRWIN].sort());
-    await user.click(screen.getByRole('button', { name: L.generateClearPicked }));
-    expect(posted(container)).toEqual([]);
-  });
-
-  it('pasted employees are listed too (marked Pasted, removed from the box); unread references are named in red; Clear all clears both doors', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await openPickIndividually(user);
-    await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim' }));
-    await user.type(pasteBox(), 'EMP-0008, ghost-ref');
-
-    expect(rightRows()).toEqual(['Nadia Rahim', 'Irwin Tan · EMP-0008']);
-    expect(within(rightPane()).getByText(L.generateSelectedFromPaste)).toBeTruthy();
-    expect(within(rightPane()).queryByRole('button', { name: 'Remove Irwin Tan · EMP-0008' })).toBeNull();
-    expect(rightPane().textContent).toContain(L.generatePasteUnmatched.replace('{list}', 'ghost-ref'));
-    // The SAME merged list goes to the server as before this change: picked first, then pasted.
-    await waitFor(() => expect(lastPayload()?.employmentIds).toEqual([NADIA, IRWIN, 'ghost-ref']));
-
-    await user.click(within(rightPane()).getByRole('button', { name: L.generateSelectedClearAll }));
-    expect(posted(container)).toEqual([]);
+  it('Select all matching takes what the search found; Clear All empties the picks and the paste box', async () => {
+    const { user } = await openPick();
+    await user.type(screen.getByRole('searchbox', { name: PICKER.search }), 'Tan');
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(2));
+    await user.click(screen.getByRole('button', { name: PICKER.addAll }));
+    await waitFor(() => expect(hidden('employmentIds')).toEqual([DANIEL, IRWIN]));
+    await user.type(pasteBox(), 'ghost-ref');
+    await user.click(selected().getByRole('button', { name: PICKER.clear }));
+    expect(hidden('employmentIds')).toEqual([]);
     expect(pasteBox().value).toBe('');
-    expect(within(rightPane()).getByText(L.generateSelectedNone)).toBeTruthy();
-    await waitFor(() => expect(lastPayload()?.employmentIds).toEqual([]));
+    await settled();
+    expect(server.last().employmentIds).toEqual([]);
   });
 
-  it('the search boxes and the tick boxes post nothing of their own', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await openPickIndividually(user);
-    for (const el of container.querySelectorAll('input[type="search"], input[type="checkbox"]')) {
-      expect(el.getAttribute('name')).toBeNull();
+  it('a pasted list is rehearsed with the picks, picked first; a reference nobody matches is named and stays in', async () => {
+    const { user } = await openPick();
+    await user.click(screen.getByRole('checkbox', { name: /Nadia Rahim/ }));
+    await user.type(pasteBox(), 'EMP-0008, ghost-ref');
+    await selected().findByText(PICKER.pasted);
+    expect(selectedRows()).toEqual(['Nadia Rahim', 'Irwin Tan']);
+    expect(selected().queryByRole('button', { name: 'Remove Irwin Tan' }), 'a pasted employee is removed in the box').toBeNull();
+    expect(screen.getByText(PICKER.pasteUnmatched.replace('{list}', 'ghost-ref'))).toBeTruthy();
+    await settled();
+    expect(server.last().employmentIds).toEqual([NADIA, IRWIN, 'ghost-ref']);
+  });
+
+  it('ae9af453: a reference nobody has stops the run, as the engine does, and the screen says what to correct, not to try again', async () => {
+    const { user } = await openPick();
+    await settled();
+    server.preview.mockRejectedValueOnce(new Error('invalid input syntax for type uuid: "ghost-ref"'));
+    await user.click(pasteBox());
+    await user.paste('EMP-0008, ghost-ref');
+    const said = '1 pasted Employee ID is not recognised. Correct or remove it in step 2 to go on.';
+    const count = () => within(screen.getByTestId('generate-employee-count'));
+    expect(await count().findByText(said)).toBeTruthy();
+    expect(count().queryByRole('button', { name: 'Try again' })).toBeNull();
+    for (const key of ['validate', 'process'] as const) {
+      await openStep(user, key);
+      expect(within(section(key)).getByText(said), key).toBeTruthy();
     }
+    expect(generateButton()!.disabled).toBe(true);
+
+    await openStep(user, 'employees');
+    await user.clear(pasteBox());
+    await user.click(pasteBox());
+    await user.paste('EMP-0008');
+    await waitFor(() => expect(server.last().employmentIds).toEqual([IRWIN]));
+    await settled();
+    expect(screen.queryByText(said)).toBeNull();
+  });
+
+  it('while a pasted list is being read nothing is rehearsed and nothing can be started', async () => {
+    const { user } = await openPick();
+    await settled();
+    server.readPasted.mockImplementationOnce(() => new Promise(() => {}));
+    const before = server.preview.mock.calls.length;
+    await user.type(pasteBox(), 'E');
+    await new Promise((r) => setTimeout(r, 900));
+    expect(server.preview.mock.calls.length, 'the people in the box are not known yet').toBe(before);
+    expect(screen.getByTestId('generate-form').getAttribute('aria-busy')).toBe('true');
   });
 });
 
-describe('9e2b2778 r2 · step ② two panes — By criteria', () => {
-  it('the right pane lists exactly the employees the server says the criteria match, read only', async () => {
-    const user = userEvent.setup();
-    mount();
-    await user.click(screen.getByRole('button', { name: L.generateStepWho }));
-    await waitFor(() => expect(within(rightPane()).getByText('Selected employees (3)')).toBeTruthy());
-    expect(rightRows()).toEqual(['Irwin Tan · EMP-0008', 'Daniel Tan · EMP-0005', 'Nadia Rahim']);
-    expect(within(rightPane()).queryAllByRole('button')).toEqual([]);
-    expect(within(rightPane()).getByText(L.generateSelectedByCriteria)).toBeTruthy();
+describe('9e2b2778 r2 · step 3 results by employee, step 4 the not-granted line', () => {
+  const rows = () => [...screen.getByTestId('generate-results').querySelectorAll<HTMLElement>('tr[data-employee]')];
+  const card = (key: string) => screen.getByTestId('generate-cards').querySelector<HTMLButtonElement>(`button[data-filter="${key}"]`)!;
+
+  it('the cards add up and filter; not granted and not included come first; each reason names the type, says why and links the fix', async () => {
+    const { user } = mountGenerate(server);
+    await settled();
+    await openStep(user, 'validate');
+    expect(figures(screen.getByTestId('generate-cards'))).toEqual({ all: '3', granted: '1', not_granted: '1', not_included: '1' });
+    expect(card('all').getAttribute('aria-pressed')).toBe('true');
+
+    expect(rows().map((r) => r.dataset.status)).toEqual(['not_granted', 'not_included', 'granted']);
+    const [daniel, nadia, irwin] = rows();
+    expect(daniel.textContent).toContain(`Annual Leave: ${L.generateReason_no_band}`);
+    expect(within(daniel).getByRole('link', { name: L.generateResultFix }).getAttribute('href')).toBe('/admin/leave-config/entitlement-tables');
+    // Not included: the date in the house format and the year.
+    expect(nadia.textContent).toContain(L.generateNotIncluded_joined_after_year.replace('{date}', '01-Feb-2027').replace('{year}', '2026'));
+    expect(within(nadia).queryByRole('button'), 'nothing was calculated for them').toBeNull();
+    // Granted 12 days, with the reason of the type that did not pass.
+    expect(irwin.textContent).toContain('12.00');
+    expect(irwin.textContent).toContain(`Maternity Leave: ${L.generateOutcome_not_eligible}`);
+
+    await user.click(card('not_included'));
+    expect(rows().map((r) => r.dataset.status)).toEqual(['not_included']);
+    expect(card('not_included').getAttribute('aria-pressed')).toBe('true');
+    expect(card('all').getAttribute('aria-pressed')).toBe('false');
+    await user.click(card('granted'));
+    expect(rows().map((r) => r.dataset.status)).toEqual(['granted']);
+
+    await openStep(user, 'process');
+    expect(screen.getByTestId('generate-process-not-granted').textContent).toContain('2 employees will not be granted');
   });
 
-  it('a failed preview says so in the pane rather than listing anybody', async () => {
-    preview.mockRejectedValueOnce(new Error('boom'));
-    const user = userEvent.setup();
-    mount();
-    await user.click(screen.getByRole('button', { name: L.generateStepWho }));
-    await waitFor(() => expect(within(rightPane()).getByText(L.generateMatchedUnknown)).toBeTruthy());
-    expect(rightPane().querySelectorAll('ul > li')).toHaveLength(0);
-  });
-});
-
-describe('9e2b2778 r2 · step ③ results by employee, step ④ the not-granted line', () => {
-  it('tiles add up; not granted and not included come first; each reason names the type, says why and links the fix', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await waitFor(() => expect(preview).toHaveBeenCalled());
-    await user.click(screen.getByRole('button', { name: L.generateStepValidate }));
-
-    const tiles = container.querySelector('form > section:nth-of-type(3) [data-testid="generate-validation-tiles"]')!;
-    const pairs = [...tiles.querySelectorAll(':scope > div')].map((d) => [d.querySelector('dt')?.textContent, d.querySelector('dd')?.textContent]);
-    expect(pairs).toEqual([
-      [L.generateValidationSelected, '3'],
-      [L.generateValidationPassed, '1'],
-      [L.generateValidationNotGranted, '1'],
-      [L.generateValidationNotIncluded, '1'],
-    ]);
-
-    const list = screen.getByRole('list', { name: L.generateResultsTitle });
-    const rows = [...list.querySelectorAll(':scope > li')];
-    expect(rows.map((r) => r.getAttribute('data-status'))).toEqual(['not_granted', 'not_included', 'granted']);
-    // Daniel: no band, with the entitlement tables link.
-    expect(rows[0].textContent).toContain(`Annual Leave: ${L.generateReason_no_band}`);
-    expect(within(rows[0] as HTMLElement).getByRole('link', { name: L.generateResultFix }).getAttribute('href')).toBe(
-      '/admin/leave-config/entitlement-tables',
-    );
-    // Nadia: not included, with the date in the house format and the year.
-    expect(rows[1].textContent).toContain(
-      L.generateNotIncluded_joined_after_year.replace('{date}', '01-Feb-2027').replace('{year}', '2026'),
-    );
-    // Irwin: granted 12 days, and Maternity's reason under him.
-    expect(rows[2].textContent).toContain(L.generateResultStatus_granted.replace('{days}', '12'));
-    expect(rows[2].textContent).toContain(`Maternity Leave: ${L.generateOutcome_not_eligible}`);
-
-    await user.click(screen.getByRole('button', { name: L.generateResultsFilter_not_included.replace('{count}', '1') }));
-    expect([...list.querySelectorAll(':scope > li')].map((r) => r.getAttribute('data-status'))).toEqual(['not_included']);
-    await user.click(screen.getByRole('button', { name: L.generateResultsFilter_granted.replace('{count}', '1') }));
-    expect(
-      [...screen.getByRole('list', { name: L.generateResultsTitle }).querySelectorAll(':scope > li')].map((r) => r.getAttribute('data-status')),
-    ).toEqual(['granted']);
-
-    await user.click(screen.getByRole('button', { name: L.generateStepProcess }));
-    const notGranted = container.querySelector('[data-testid="generate-process-not-granted"]');
-    expect(notGranted?.textContent).toContain('2 employees will not be granted');
-  });
-
-  it('when everybody is granted, step ③ says so and step ④ adds no warning', async () => {
-    answer = allGranted;
-    const user = userEvent.setup();
-    const { container } = mount();
-    await waitFor(() => expect(preview).toHaveBeenCalled());
-    await user.click(screen.getByRole('button', { name: L.generateStepValidate }));
-    expect(screen.getByText(L.generateIssuesNone)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: L.generateStepProcess }));
-    expect(container.querySelector('[data-testid="generate-process-not-granted"]')).toBeNull();
+  it('when everybody is granted, step 3 says so and step 4 adds no warning', async () => {
+    server.answerWith(answerOf([person(1, 'granted')], { lines: [line()] }));
+    const { user } = mountGenerate(server);
+    await settled();
+    await openStep(user, 'validate');
+    expect(within(section('validate')).getByText(L.generateIssuesNone)).toBeTruthy();
+    await openStep(user, 'process');
+    expect(screen.queryByTestId('generate-process-not-granted')).toBeNull();
   });
 });

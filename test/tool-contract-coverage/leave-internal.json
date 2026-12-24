@@ -114,6 +114,7 @@
  "listEntitlementTableEmployees",
  "listEntitlementTemplatesTx",
  "listLeaveAdjustmentsPage",
+ "listLeaveGenerationRunsPage",
  "listLeaveReasons",
  "listLeaveTypeUncoveredEmployees",
  "listOutsideLeaveWaiting",

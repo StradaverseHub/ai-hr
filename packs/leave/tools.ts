@@ -517,10 +517,11 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   names:['automaticAdjustmentSql','countedDateWeightsForSpans','deriveLeaveHistoryStatus','leaveApplicationReference','leaveManagementAdjustmentBalanceTx',
    'leaveManagementAdjustmentsTx','leaveManagementHistoryDetailsTx','leaveManagementHistoryTx','leaveManagementTakenTx','reconcileLeaveTaken',
    'summariseLeaveTaken']},
- {reason:'The read behind Generate Entitlement\'s run history "View results" (board 9e2b2778 revision 2): one run\'s stored log, '
-  +'not-granted employees only, for the admin screen that lists the runs. Its siblings on that screen (listLeaveGenerationRuns, '
-  +'leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s decision, not the build\'s. '
-  +'Classified by the 9e2b2778 build (18 December 2026).',names:['leaveGenerationRunResults']},
+ {reason:'The two reads behind Generate Entitlement\'s Recent Generation Records: a page of past runs (board ae9af453), and View '
+  +'Results, one run\'s stored log with the not-granted employees only (board 9e2b2778 revision 2). Their siblings '
+  +'(listLeaveGenerationRuns, leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s '
+  +'decision, not the build\'s. Classified by the 9e2b2778 build (18 December 2026) and the ae9af453 build (23 December 2026).',
+  names:['leaveGenerationRunResults','listLeaveGenerationRunsPage']},
  {reason:'The one leave request or cancellation that waits for an approver outside the reporting line (migration 10420). The owner '
   +'decided on 22 December 2026 who sees it (that approver, in their turn, on the web and the phone) and which fields; an AI helper '
   +'is not that approver, and the database refuses the read while one is acting. A contract is the owner\'s decision, not the '

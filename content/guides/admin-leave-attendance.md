@@ -25,6 +25,17 @@ Each leave type on [Leave Configuration](/admin/leave-config/types) states its o
 
 The Earning Method is Monthly Accrual, Daily Accrual or Yearly Accrual. Monthly and Yearly Accrual have a Credit on choice: the 1st day or the last day of the month or of the leave year. Yearly Accrual on the 1st day gives the year's leave up front. On the last day it credits the year once the leave year is completed, with a joiner's share for their first year. Monthly Accrual, Daily Accrual and Yearly Accrual on the last day apply only to Annual Leave, and their days are added when [Earned accrual](/admin/leave-config/earned-accrual) runs on or after the credit day.
 
+## Generate Entitlement
+
+[Generate Entitlement](/admin/leave-config/generate) gives employees their leave for a leave year in four steps. You can go to any step at any time, and nothing is written until you press Generate Entitlement on the last one.
+
+1. Leave Selection. Choose the leave year, then the leave types. With no leave type chosen, the run covers every leave type that has entitlement set up.
+2. Employee Selection. By Criteria covers everyone who matches the filters on 1 January or on the later date shown, and with no filter it covers every employee. Pick Individually takes the people you search for or paste by Employee ID; correct or remove any Employee ID that is not recognised before you go on. Employee count shows how many will get new entitlement, already have it, or need a review.
+3. Validation & Preview. This is a rehearsal of the same calculation. Click a card to see only those employees, and Show details for the full calculation of one employee. Each reason says what to fix and links to it.
+4. Process. Read the summary, then press Generate Entitlement. The run continues in the background. An employee already granted for the year is skipped, so running it again is safe.
+
+Recent Generation Records, below the steps, keeps every run with who made it and its figures. View Results lists the employees that run did not grant, and Download Log saves the full log.
+
 ## Requests, corrections and replacement credit
 
 Employees apply from [Leave Request](/leave). Review the deduction preview, duration and any unpaid portion before submission. Half-day or hourly choices depend on the selected type and rules. Approval, rejection, withdrawal and cancellation are separate states. Cancelling an approved request may require approval and can cover selected dates; use the action offered by that record.

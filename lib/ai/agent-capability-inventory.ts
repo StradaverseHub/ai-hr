@@ -162,7 +162,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  // Board 16282297: an entitlement table's own employees. Save Selection writes eligibility like the rule editor beside it
  // (Approve); the panel page, the list and the code check only read.
  "app/admin/leave/entitlements/templates/selection-actions.ts":{"checkLeaveTypeCodeAction":"backlog:automatic","listEntitlementTableEmployeesAction":"backlog:automatic","listLeaveTypeUncoveredEmployeesAction":"backlog:automatic","saveEntitlementSelectionAction":"backlog:approve","searchEntitlementSelectionAction":"backlog:automatic"},
- "app/admin/leave/generate/actions.ts":{"previewLeaveGenerationAction":"backlog:automatic"},
+ "app/admin/leave/generate/actions.ts":{"previewLeaveGenerationAction":"backlog:automatic","readGenerationRunAction":"backlog:automatic"},
  "app/admin/leave/import/actions.ts":{"commitLeaveImportAction":"backlog:approve","validateLeaveImportAction":"backlog:automatic"},
  "app/admin/lifecycle/actions.ts":{"loadDefaultsAction":"backlog:automatic","resetStepsAction":"backlog:confirm","saveCatalogueAction":"backlog:confirm","saveCompanyAction":"backlog:confirm","saveFieldsAction":"backlog:confirm","saveProvisionsAction":"backlog:confirm","saveStepsAction":"backlog:confirm","setStaffAction":"backlog:confirm"},
  "app/admin/loans/actions.ts":{"amendLoanAction":"backlog:approve","cancelLoanAction":"backlog:approve","createLoanAction":"backlog:approve","resumeLoanAction":"backlog:approve","settleLoanAction":"backlog:approve","suspendLoanAction":"backlog:approve"},

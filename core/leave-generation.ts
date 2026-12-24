@@ -81,10 +81,11 @@
  * and should not grow for 26 rows. The completion summary and the downloadable log ship instead, which is
  * what the plan's build notes ask for in as many words.
  */
-import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
 
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
+import { anyUuid } from '../db/sql-arrays';
 import {
   employment,
   leaveGenerationRun,
@@ -111,10 +112,13 @@ import {
 } from './leave';
 // a4c7243d stage 3 — the figure types, for the results list (screens read them from here, not the leave pack).
 export type { LeaveYearGrantFigures, LeaveYearGrantWarning } from './leave';
+import { actorDisplayNameSql } from './actor-display-names';
 import { resolveOrgCriteriaTargets, type OrgCriteria } from './org-criteria';
+import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { csvSafeCell } from '../lib/csv';
 import { generationLinePasses, notIncludedReason } from '../lib/leave-generation-results';
+import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead } from '../lib/pagination';
 
 /** What the screen posts. `criteria` and `employmentIds` are alternatives, chosen by `targetMode`. */
 export type LeaveGenerationRequest = {
@@ -177,6 +181,8 @@ export type LeaveGenerationEmployee = {
   employmentId: string;
   name: string;
   employeeCode: string | null;
+  /** ae9af453 — the position they hold today, whatever year is generated. */
+  position: string | null;
   status: 'granted' | 'already_granted' | 'not_granted' | 'not_included';
   days: number;
   notIncluded: {
@@ -782,6 +788,7 @@ type ChosenEmployment = {
   employmentId: string;
   name: string;
   employeeCode: string | null;
+  position: string | null;
   hiredOn: string;
   terminatedOn: string | null;
 };
@@ -796,16 +803,27 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 async function readChosenEmployments(tx: Tx, ids: readonly string[]): Promise<ChosenEmployment[]> {
   const valid = [...new Set(ids.filter((id) => UUID_RE.test(id)))];
   if (valid.length === 0) return [];
+  // ae9af453 — today's position, in the employee picker's words. One row for each employment at most, so an employee with two
+  // assignments in force is still listed once.
+  const today = todayInKualaLumpur();
+  const held = sql`(select distinct on (a.employment_id) a.employment_id,
+      coalesce(nullif(trim(po.label), ''), nullif(trim(po.description), ''), po.title) as title
+    from assignment a join position po on po.id = a.position_id
+    where ${anyUuid(sql`a.employment_id`, valid)} and a.superseded_at is null and a.valid_from <= ${today}::date
+      and (a.valid_to is null or a.valid_to >= ${today}::date)
+    order by a.employment_id, a.valid_from desc) held`;
   return tx
     .select({
       employmentId: employment.id,
       name: person.fullName,
       employeeCode: employment.employeeCode,
+      position: sql<string | null>`held.title`,
       hiredOn: employment.hiredOn,
       terminatedOn: employment.terminatedOn,
     })
     .from(employment)
     .innerJoin(person, eq(person.id, employment.personId))
+    .leftJoin(held, sql`held.employment_id = ${employment.id}`)
     .where(inArray(employment.id, valid));
 }
 
@@ -817,6 +835,7 @@ function notIncludedEmployee(
     employmentId: e.employmentId,
     name: e.name,
     employeeCode: e.employeeCode,
+    position: e.position,
     status: 'not_included',
     days: 0,
     notIncluded: { reason: notIncludedReason(e, p), hiredOn: e.hiredOn, terminatedOn: e.terminatedOn },
@@ -859,6 +878,7 @@ function generationEmployees(p: {
           employmentId: id,
           name: e.name,
           employeeCode: e.employeeCode,
+          position: e.position,
           status: 'not_included',
           days: 0,
           notIncluded: { reason: 'information_correction_review', hiredOn: e.hiredOn, terminatedOn: e.terminatedOn },
@@ -873,6 +893,7 @@ function generationEmployees(p: {
       employmentId: id,
       name: e.name,
       employeeCode: e.employeeCode,
+      position: e.position,
       status: !passed.has(id) ? 'not_granted' : days !== undefined ? 'granted' : 'already_granted',
       days: days ?? 0,
       notIncluded: null,
@@ -922,6 +943,104 @@ export async function listLeaveGenerationRuns(
   );
 }
 
+/** ae9af453 — one past run, as Recent Generation Records and View Results show it: the figures stored when it was made, never
+ *  counted again. */
+export type LeaveGenerationRunRecord = {
+  id: string;
+  /** An ISO instant. */
+  createdAt: string;
+  /** Null when the login names nobody any more. */
+  runBy: string | null;
+  leaveYear: number;
+  /** An archived type keeps its name. Null when none was chosen, which covers every leave type. */
+  leaveTypes: string[] | null;
+  targetMode: 'criteria' | 'individual';
+  employeesSelected: number;
+  employeesPassed: number;
+  employeesFailed: number;
+  /** Selected and never reached: the log has no row for them. */
+  employeesNotIncluded: number;
+  granted: number;
+  forfeits: number;
+};
+export type LeaveGenerationRunsPage = KeysetRead & { rows: LeaveGenerationRunRecord[] };
+
+/** Runs on one page of Recent Generation Records. */
+export const GENERATION_RUNS_PAGE = 10;
+
+/** The records and View Results, for an HR administrator only; row security keeps them to the tenant, and the employees named to
+ *  the ones this administrator may see. */
+function readRunsAsHr<T>(ctx: SessionContext, read: (tx: Tx) => Promise<T>): Promise<T> {
+  if (!isAdmin(ctx)) throw new Error('Only an HR administrator can see past Generate Entitlement runs.');
+  return withTenant(ctx, read, { readOnlySnapshot: true });
+}
+
+type RunRow = {
+  id: string; made_at: string; run_by: string | null; leave_year: number; every_type: boolean; types: string[]; target_mode: string;
+  selected: number; passed: number; failed: number; granted: number; forfeits: number;
+};
+/** `page` picks rows of leave_generation_run; who ran each, and the names of its leave types, are read for those rows alone. */
+const runRows = (page: SQL, order: SQL) => sql`select r.id, r.leave_year, r.target_mode, r.granted, r.forfeits,
+    to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as made_at,
+    r.employees_selected as selected, r.employees_passed as passed, r.employees_failed as failed,
+    ${actorDisplayNameSql(sql`r.actor_user_id`)} as run_by, jsonb_array_length(r.leave_type_ids) = 0 as every_type,
+    (select coalesce(json_agg(lt.name order by lt.name), '[]'::json) from leave_type lt
+      where lt.id in (select chosen::uuid from jsonb_array_elements_text(r.leave_type_ids) chosen)) as types
+  from (${page}) r order by ${order}`;
+const runRecordOf = (r: RunRow): LeaveGenerationRunRecord => ({
+  id: r.id,
+  createdAt: r.made_at,
+  runBy: r.run_by,
+  leaveYear: r.leave_year,
+  leaveTypes: r.every_type ? null : r.types,
+  targetMode: r.target_mode === 'individual' ? 'individual' : 'criteria',
+  employeesSelected: r.selected,
+  employeesPassed: r.passed,
+  employeesFailed: r.failed,
+  employeesNotIncluded: Math.max(r.selected - r.passed - r.failed, 0),
+  granted: r.granted,
+  forfeits: r.forfeits,
+});
+
+/**
+ * ae9af453 — RECENT GENERATION RECORDS: every run this tenant has made, newest first, ten at a time. Two statements, the page
+ * and the count (to 1,000), however many runs there are. Runs made in the same instant keep one order, by id.
+ */
+export async function listLeaveGenerationRunsPage(
+  ctx: SessionContext,
+  at: Pick<KeysetPageQuery, 'after' | 'before'>,
+): Promise<LeaveGenerationRunsPage> {
+  const own = sql`g.tenant_id = ${ctx.tenantId}::uuid`;
+  const anchor = (id: string) => sql`(select a.created_at, a.id from leave_generation_run a where a.id = ${id}::uuid)`;
+  const place = { limit: GENERATION_RUNS_PAGE, last: false };
+  return readRunsAsHr(ctx, async (tx) => {
+    const read = async ({ after, before }: typeof at) => {
+      const from = after
+        ? sql`and (g.created_at, g.id) < ${anchor(after)}`
+        : before ? sql`and (g.created_at, g.id) > ${anchor(before)}` : sql``;
+      const order = (run: SQL) => (before && !after ? sql`${run}.created_at asc, ${run}.id asc` : sql`${run}.created_at desc, ${run}.id desc`);
+      return [...(await tx.execute<RunRow>(runRows(
+        sql`select * from leave_generation_run g where ${own} ${from} order by ${order(sql`g`)} limit ${keysetReadLimit(place)}`,
+        order(sql`r`),
+      )))];
+    };
+    let used = at;
+    let found = await read(used);
+    let anchorFound = true;
+    if (!found.length && (used.after || used.before)) {
+      // The run the address names is gone, or was never this tenant's: open the first page.
+      anchorFound = false;
+      used = {};
+      found = await read(used);
+    }
+    // `place` last: an address query carries a page size of its own, and this list has one size.
+    const { rows, hasPrev, hasNext } = keysetSlice(found, { ...used, ...place }, anchorFound);
+    const [count] = await tx.execute<{ seen: number }>(sql`select count(*)::int as seen
+      from (select 1 from leave_generation_run g where ${own} limit ${LIST_COUNT_CAP + 1}) counted`);
+    return { rows: rows.map(runRecordOf), total: cappedTotal(Number(count?.seen ?? 0), LIST_COUNT_CAP), hasPrev, hasNext, anchorFound };
+  });
+}
+
 /**
  * 9e2b2778 (revision 2) — "VIEW RESULTS" ON A PAST RUN: who it did not grant, per leave type, from the run's
  * STORED log, read back as it was written (never recomputed against today's configuration — the same rule the
@@ -935,15 +1054,9 @@ export async function listLeaveGenerationRuns(
  *
  * ONE STATEMENT for the items (a NOT IN over the same run's passing items), capped at `limit` lines, inside the
  * tenant's own transaction and filtered to the tenant explicitly as well. A run id from another tenant reads
- * as "not found". The caller (the page) holds the same admin guard as the page itself.
+ * as "not found". ae9af453: the run's own facts come with it, so its panel opens from a link as well as from its row.
  */
-export type LeaveGenerationRunResults = {
-  runId: string;
-  leaveYear: number;
-  employeesSelected: number;
-  employeesPassed: number;
-  employeesFailed: number;
-  employeesNotIncluded: number;
+export type LeaveGenerationRunResults = LeaveGenerationRunRecord & {
   employees: {
     employmentId: string;
     name: string;
@@ -965,18 +1078,10 @@ export async function leaveGenerationRunResults(
 ): Promise<LeaveGenerationRunResults | null> {
   if (!UUID_RE.test(p.runId)) return null;
   const limit = Math.min(Math.max(p.limit ?? 2000, 1), 5000);
-  return withTenant(ctx, async (tx) => {
-    const [run] = await tx
-      .select({
-        id: leaveGenerationRun.id,
-        leaveYear: leaveGenerationRun.leaveYear,
-        employeesSelected: leaveGenerationRun.employeesSelected,
-        employeesPassed: leaveGenerationRun.employeesPassed,
-        employeesFailed: leaveGenerationRun.employeesFailed,
-      })
-      .from(leaveGenerationRun)
-      .where(and(eq(leaveGenerationRun.id, p.runId), eq(leaveGenerationRun.tenantId, ctx.tenantId)))
-      .limit(1);
+  return readRunsAsHr(ctx, async (tx) => {
+    const [run] = await tx.execute<RunRow>(
+      runRows(sql`select * from leave_generation_run g where g.id = ${p.runId}::uuid and g.tenant_id = ${ctx.tenantId}::uuid`, sql`r.id`),
+    );
     if (!run) return null;
     const passing = tx
       .select({ employmentId: leaveGenerationRunItem.employmentId })
@@ -1028,16 +1133,7 @@ export async function leaveGenerationRunResults(
           i.outcome === 'earned_method' && !isEarnedAccrualType({ role: i.leaveTypeRole, code: i.leaveTypeCode }),
       });
     }
-    return {
-      runId: run.id,
-      leaveYear: run.leaveYear,
-      employeesSelected: run.employeesSelected,
-      employeesPassed: run.employeesPassed,
-      employeesFailed: run.employeesFailed,
-      employeesNotIncluded: Math.max(run.employeesSelected - run.employeesPassed - run.employeesFailed, 0),
-      employees: [...byEmployee.values()],
-      truncated,
-    };
+    return { ...runRecordOf(run), employees: [...byEmployee.values()], truncated };
   });
 }
 

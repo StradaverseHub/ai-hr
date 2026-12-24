@@ -60,7 +60,7 @@ describe('a4c7243d stage 3 · the rows carry the figures, the reasons stay as th
       line({ figures: fig() }),
       line({ leaveTypeId: 'lt-m', leaveTypeName: 'Maternity Leave', outcome: 'not_eligible', days: 0 }),
     ],
-    employees: [{ employmentId: 'e1', name: 'Aina', employeeCode: null, status: 'granted', days: 14, notIncluded: null }],
+    employees: [{ employmentId: 'e1', name: 'Aina', employeeCode: null, position: null, status: 'granted', days: 14, notIncluded: null }],
   };
 
   it('one row; every line with figures (passed or not) in leave-type order; reasons unchanged', () => {

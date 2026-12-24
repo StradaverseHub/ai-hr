@@ -39,8 +39,8 @@
  *   · Earning Method and Carry Forward answer "how many days", which is the same question the day tables
  *     answer, so they join them                                          → TAB 3 `entitlement`
  *   · Per-date approval answers "who approves it"                        → TAB 5 `approvers`
- *   · the SubStepBar REUSE CONTRACT survives on the component itself, which is NOT deleted:
- *     components/leave/generate-form.tsx still mounts it (adjustment-form.tsx did until 864b2f2d).
+ *   · the SubStepBar REUSE CONTRACT survives on the component itself. Its last two screens, Adjustments and Generate
+ *     Entitlement, moved to the shared full-page bar (864b2f2d, ae9af453).
  *
  * WHAT IS DELIBERATELY NOT RE-CREATED: the General sub-step WALK. There is no `GENERAL_SUB_STEP_KEYS`,
  * no `generalSubStep === 'details'` gate and no second bar inside a tab, because the walk was the
@@ -120,17 +120,12 @@ describe('e1a51aea · reusable sub-step control', () => {
     expect(subStepBarSrc).toContain('steps: SubStep[]');
   });
 
-  it('the SubStepBar SURVIVES the cutover, because a live screen still mounts it', () => {
-    // ⚠️ THE COMPONENT IS NOT DELETED WITH THE PANEL, and this is the case that says why. The General
-    // sub-step WALK is gone — it is the mechanism a6fe37fc replaced with five tabs — but
-    // `components/leave-sub-step-bar.tsx` is mounted by Generate entitlement, which is untouched by this
-    // item. Deleting it as "the panel's bar" would have broken a screen that has nothing to do with leave
-    // types. 864b2f2d (owner-approved plan) — UPDATED ON PURPOSE: Adjustments was the second; it is a page of
-    // its own now, under the full-page bar (test/leave-adjustment-step-flow.test.ts).
-    expect(generateFormSrc).toMatch(/from '@\/components\/leave-sub-step-bar'|from '\.\.\/leave-sub-step-bar'/);
-    // …and the reuse contract itself, which is what made the component worth generalising: steps in as
-    // data, nothing leave-general-specific baked in.
-    expect(subStepBarSrc).toContain('steps: SubStep[]');
+  it('Generate Entitlement, the last screen under the SubStepBar, has the shared full-page bar', () => {
+    // ae9af453 (owner-approved plan) — UPDATED ON PURPOSE: a full-width bar that says which step is finished, current and
+    // coming, as Adjustments has had since 864b2f2d. No screen mounts the SubStepBar any more.
+    expect(generateFormSrc).toMatch(/import \{ StepProgress[^}]*\} from '@\/components\/ui\/step-progress'/);
+    expect(generateFormSrc).toContain('<StepProgress');
+    expect(generateFormSrc).not.toContain('SubStepBar');
   });
 
   it('the leave type screen has no step bar at all: every section is on its tab\'s one page (69d66f90)', () => {
