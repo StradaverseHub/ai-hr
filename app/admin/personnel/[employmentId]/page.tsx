@@ -19,7 +19,7 @@ import { ExportDownloadLink } from '@/components/export-download-link';
 import {latestPersonnelHistory} from '@/lib/personnel-history';
 import {movementHistoryHref,movementPageHref} from '@/lib/personnel-movement-navigation';
 import {MovementActionShell} from './movement-action-shell';
-import {MovementDeleteForm,MovementHistoryActions} from './movement-history-actions';
+import {MovementHistoryActions} from './movement-history-actions';
 import {HistoricalRecordBadge,HistoricalRecordPanel} from './movement-historical-record';
 // Board eb01800b — dated records that are not career movements, listed in Employment History.
 import {MovementRecordChangeActions,MovementRecordChangeSummary,type MovementRecordChangeLabels} from './movement-record-change';
@@ -3984,8 +3984,9 @@ export default async function EmployeePage({
         <Link href={historyHref} className={btnGhost}>
           {t('movement.detail.backToHistory')}
         </Link>
-        {movementDetailData.historicalRecord && !movementDetailData.row.reversed && canCorrectMovement && canDeleteMovement && (
-          <MovementDeleteForm employmentId={employmentId} row={movementDetailData.row} context={movementContext} standalone={!!movementPage} reverseAction={reverseMovementEventAction}
+        {movementDetailData.historicalRecord && (
+          <MovementHistoryActions onlyDelete employmentId={employmentId} row={movementDetailData.row} context={movementContext} standalone={!!movementPage}
+            canCorrect={canCorrectMovement} canDelete={canDeleteMovement} reverseAction={reverseMovementEventAction}
             eventLabel={`${movementRecordLabel(movementDisplayKind(movementDetailData.row), undefined)} · ${formatDmy(movementDetailData.row.effectiveDate)}`}
             labels={{delete:t('movement.delete'),deleteTitle:t('movement.deleteTitle'),deleteDescription:t('movement.historicalRecord.deleteDescription'),keepEvent:t('movement.keepEvent'),reason:t('movement.correctionReasonLabel')}}/>
         )}
