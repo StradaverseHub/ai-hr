@@ -39,7 +39,7 @@ import { setRestDay } from '../core/roster';
 import { reverseLeaveCredit, runToilExpiry, setToilPolicy } from '../core/toil';
 import { closeAll, entitledCtx, migrateTestDb, owner, setModule } from './harness';
 import { explainLeaveSummary } from '../lib/leave-summary-explain';
-import { FRAME, TODAY, balanceOf, buildWorld, credit, credits, follow, ownConditions, toilInput, worked, type Who, type World } from './helpers/follow-rl-credit';
+import { FRAME, TODAY, balanceOf, buildWorld, credit, credits, follow, ledger, ownConditions, toilInput, worked, type Who, type World } from './helpers/follow-rl-credit';
 import { addDays } from './helpers/leave-booking-frame';
 import { observeStatements } from './helpers/statement-observer';
 
@@ -68,13 +68,15 @@ async function places(who: Who): Promise<Record<string, boolean>> {
     'balance inquiry': cards(await leaveBalanceInquiryMembership(ctx, [employmentId], TODAY, 'en')),
   };
 }
-/** Who has the type, by name; every place must agree about each of them. */
+/** Who has the type, by name; every place must agree about each of them. HR's balance inquiry also lists a type the employee
+ *  has records of (a credit that was reversed or has expired), as it does for every leave type. */
 async function whoHas(): Promise<Who[]> {
   const out: Who[] = [];
   for (const who of EVERYONE) {
     const answers = await places(who);
     const [first] = Object.values(answers);
-    expect(answers, `${who}: every place gives one answer`).toEqual(Object.fromEntries(Object.keys(answers).map((k) => [k, first])));
+    const records = (await ledger(w.id[who], w.rl)).length > 0;
+    expect(answers, `${who}: every place gives one answer`).toEqual(Object.fromEntries(Object.keys(answers).map((k) => [k, first || (records && k === 'balance inquiry')])));
     if (first) out.push(who);
   }
   return out;

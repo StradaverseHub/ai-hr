@@ -53,7 +53,8 @@ async function positions(page: Page): Promise<Rects> {
       const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('');
       const base = el.dataset.testid ?? `${el.tagName.toLowerCase()}:${el.getAttribute('name') ?? (own || el.textContent || '').slice(0, 40)}`;
       seen[base] = (seen[base] ?? 0) + 1;
-      out[`${base}#${seen[base]}`] = [r.left, r.top, r.width, r.height];
+      // A heading's own box also holds that mark, so for a heading it is where it stands that counts.
+      out[`${base}#${seen[base]}`] = /^H\d$/.test(el.tagName) ? [r.left, r.top] : [r.left, r.top, r.width, r.height];
     }
     return out;
   });
