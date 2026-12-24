@@ -28,6 +28,8 @@ describe('Ops and Strata placement never grants authority',()=>{
   ['/admin/leave-config/types','ops','leave','config'],['/admin/work-locations','ops','attendance','config'],
   ['/attendance/requests','ops','attendance','mine'],['/roster','ops','attendance','hr'],
   ['/payroll','ops','payroll','hr'],['/payroll/setup','ops','payroll','config'],
+  // aa66fa72: a Master Employee enters transactions for other people; HR's review stays with payroll processing.
+  ['/payroll/my-transaction-submission','ops','payroll','team'],['/payroll/my-transaction-submission/fictional','ops','payroll','team'],['/payroll/transaction-submission','ops','payroll','hr'],
   ['/me?tab=payroll','ops','payroll','mine'],['/me/tax-relief','ops','payroll','mine'],
   ['/me/payslip','ops','payroll','mine'],['/me/payslip/fictional','ops','payroll','mine'],
   ['/me/tp3','ops','payroll','mine'],['/me/ea','ops','payroll','mine'],

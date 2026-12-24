@@ -234,7 +234,7 @@ describe('aa66fa72 (b) and (c): the payroll month, and what a submitter is told'
     const elsewhere = await hire({ companyId: companyB });
     expect(await Promise.all([x, y, nowhere, elsewhere].map((e) => inX(e)))).toEqual([true, null, null, null]);
     const [row] = await searchSubmitterEmployees(clerk, { configId: configX, companyId: w.companyA, payPeriod: PERIOD, term: x.code });
-    expect(row).toEqual({ employmentId: x.id, employeeCode: x.code, name: x.name, employedInPeriod: true });
+    expect(row).toEqual({ employmentId: x.id, employeeCode: x.code, name: x.name, employedInPeriod: true, rows: 0, self: false });
     // Nobody matches the words: nobody is answered (an empty list of matches is not "no limit").
     expect(await searchSubmitterEmployees(clerk, { configId: configAll, companyId: w.companyA, payPeriod: PERIOD, term: 'no such employee' })).toEqual([]);
     expect(await searchSubmitterEmployees(clerk, { configId: configAll, companyId: w.companyA, payPeriod: PERIOD, term: '%%' })).toEqual([]);

@@ -25,7 +25,7 @@ import { SubmitBy, takesNoMore, useRefusal, type ConfigChoice } from '../transac
  *
  * THE FORM HOLDS STILL. The form is always there, greyed out until a row is added or changed. A field a Pay Item does not take is
  * greyed out in its place. The employee list and the table scroll inside frames of a fixed height, and every message has a place
- * kept for it; what can grow (a refused file, attachments) stands below everything else.
+ * kept for it; what can grow (the refused rows of a file, attachments) stands below everything else.
  *
  * What was saved comes back with the save itself, so the page is not drawn again while someone types. Row numbers, totals and
  * permission are the server's.
@@ -456,9 +456,14 @@ export function SubmissionWorkspace({ scope, target, employees: firstEmployees, 
           </div>
           <Button type="button" className="justify-self-start lg:justify-self-end" disabled={!state?.rows || !canSubmit || importing || pending} onClick={() => void submit()} data-submit-to-hr>{t('submit')}</Button>
         </div>
-        {/* From here on nothing stands below that could be moved. */}
-        {below && <p role={below.bad ? 'alert' : 'status'} className={`whitespace-pre-line rounded-md border px-3 py-2 text-sm ${below.bad ? 'border-destructive/50 text-destructive' : 'border-border bg-muted/40'}`} data-submission-message>{below.text}
-          {below.link && <>{' '}<Link className="text-primary hover:underline" href={below.link.href}>{below.link.text}</Link></>}</p>}
+        {/* What was answered has its place here, so that saying it moves nothing; only a list of refused rows is longer. */}
+        <div className="min-h-[6.25rem] sm:min-h-[3.75rem] lg:min-h-10" data-submission-answer>
+          {below && <p role={below.bad ? 'alert' : 'status'} className={`whitespace-pre-line rounded-md border px-3 py-2 text-sm ${below.bad ? 'border-destructive/50 text-destructive' : 'border-border bg-muted/40'}`} data-submission-message>{below.text}
+            {below.link && <>{' '}<Link className="text-primary hover:underline" href={below.link.href}>{below.link.text}</Link></>}</p>}
+        </div>
+        <dl className="space-y-1 text-xs text-muted-foreground">
+          {(['import', 'attach'] as const).map((what) => <div key={what}><dt className="inline font-medium">{t(what === 'import' ? 'importTitle' : 'attachFile')}:</dt>{' '}<dd className="inline">{t(what === 'import' ? 'importHelp' : 'attachmentHelp')}</dd></div>)}
+        </dl>
         {importErrors.length > 0 && (
           <div className="space-y-2 text-sm" data-import-errors>
             <p>{t('importErrors', { count: importErrors.length })}</p>
@@ -474,9 +479,6 @@ export function SubmissionWorkspace({ scope, target, employees: firstEmployees, 
               {canRemoveFiles && <button type="button" className={link} disabled={pending} aria-label={t('removeFile', { name: f.fileName })} onClick={() => void removeFile(f)}>{t('removeRow')}</button>}</li>)}
           </ul>
         )}
-        <dl className="space-y-1 text-xs text-muted-foreground">
-          {(['import', 'attach'] as const).map((what) => <div key={what}><dt className="inline font-medium">{t(what === 'import' ? 'importTitle' : 'attachFile')}:</dt>{' '}<dd className="inline">{t(what === 'import' ? 'importHelp' : 'attachmentHelp')}</dd></div>)}
-        </dl>
       </div>
     </div>
   );

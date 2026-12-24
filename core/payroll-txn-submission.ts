@@ -750,7 +750,7 @@ async function bumpReturningTx<T extends Record<string, unknown>>(tx: Tx, row: P
     const [r] = await tx.execute<T>(sql`update payroll_txn_submission set ${set}, version = version + 1, updated_at = now()
       where id = ${row.id}::uuid and version = ${row.version} returning ${returning}`);
     if (!r) throw new SubmissionError('stale');
-    return r;
+    return r as T;
   } catch (e) {
     const state = pgSqlState(e);
     if (state === '40001') throw new SubmissionError('stale');

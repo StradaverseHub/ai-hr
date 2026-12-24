@@ -153,8 +153,8 @@ describe('6e7d2d2f × a1412a3d: an Employee ID kept across a rehire names the ri
     const found = await searchSubmitterEmployees(submitter, { configId, companyId: base.companyId, payPeriod: PERIOD, term: 'Kavitha' });
     expect(found.map((e) => e.employmentId).sort()).toEqual([r.first, r.second].sort());
     for (const e of found) {
-      expect(Object.keys(e).sort()).toEqual(['employedInPeriod', 'employeeCode', 'employmentId', 'name']);
-      expect(e).toEqual({ employmentId: expect.any(String), employeeCode: 'RH-006', name: r.name, employedInPeriod: true });
+      expect(Object.keys(e).sort()).toEqual(['employedInPeriod', 'employeeCode', 'employmentId', 'name', 'rows', 'self']);
+      expect(e).toEqual({ employmentId: expect.any(String), employeeCode: 'RH-006', name: r.name, employedInPeriod: true, rows: 0, self: false });
       expect(JSON.stringify(e)).not.toContain(r.personId);
       for (const leaked of ['personId', 'person_id', 'facts', 'period_end', 'periodEnd', 'period_order', 'period_start'])
         expect(Object.prototype.hasOwnProperty.call(e, leaked)).toBe(false);

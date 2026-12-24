@@ -6,8 +6,7 @@
  *  - the pages (app/payroll/my-transaction-submission and its [submissionId], app/payroll/transaction-submission and its
  *    [submissionId], and app/payroll/setup/transaction-submission; plus the two addresses kept from before plan revision 2,
  *    review and settings, which only redirect), each rendered as one server render (test/helpers/server-tree-snapshot.ts);
- *  - the six server actions of app/payroll/transaction-submission/actions.ts (createSubmissionAction,
- *    submissionLookupAction, submissionEditAction, submissionAttachmentAction, submissionReviewAction and
+ *  - the five server actions of app/payroll/transaction-submission/actions.ts (submissionLookupAction, submissionEditAction, submissionAttachmentAction, submissionReviewAction and
  *    submissionSettingsAction), called as the browser calls them (session, cookies and translations mocked at the
  *    Next.js edge only).
  * Statements and transactions are counted with observeStatements. It proves:
@@ -35,6 +34,8 @@
  *  - 10690 (aa66fa72, db/migrations/10690_payroll_txn_submission_one_config.sql): it changes no policy. Which employees a
  *    configuration covers is one set-based rule: timed on the settings list (200 configurations over 1,000 employments), the
  *    form's "N employees match", the submitter's employee lookup and the check of a 500-row submission when it is opened.
+ *  - aa66fa72, stage 2 (no migration): Enter Transactions and what its choices, its employee list and a first saved row read, also
+ *    in one company of 1,200 employees, which it lists 50 at a time.
  * Every measurement is printed as one `TXN_SUBMISSION_BUDGET {json}` line and every plan as `POLICY_TIMING_10180 {json}`.
  * All names are invented. */
 import {randomUUID} from 'node:crypto';
@@ -71,7 +72,7 @@ import TransactionSubmissionDetailPage from '../app/payroll/transaction-submissi
 import MySubmissionPage from '../app/payroll/my-transaction-submission/page';
 import MySubmissionDetailPage from '../app/payroll/my-transaction-submission/[submissionId]/page';
 import SubmissionConfigurationsPage from '../app/payroll/setup/transaction-submission/page';
-import {createSubmissionAction,submissionAttachmentAction,submissionEditAction,submissionLookupAction,submissionReviewAction,submissionSettingsAction}
+import {submissionAttachmentAction,submissionEditAction,submissionLookupAction,submissionReviewAction,submissionSettingsAction}
  from '../app/payroll/transaction-submission/actions';
 import {withTenant} from '../db/client';
 import {checkIndividualTxnRowsTx} from '../packs/payroll/service';
@@ -80,7 +81,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='landing'|'create'|'review'|'detail'|'settings'|'oldAddress'|'createSubmissionAction'|'submissionLookupAction'|'submissionEditAction'|'submissionAttachmentAction'
+type Key='landing'|'enter'|'review'|'detail'|'settings'|'oldAddress'|'submissionLookupAction'|'entryLookup'|'submissionEditAction'|'firstRow'|'submissionAttachmentAction'
  |'submissionReviewAction'|'submissionSettingsAction'|'reviewCheck'|'reviewTransfer'|'reviewCloseRest';
 /** Recorded budgets: the largest (transactions, statements) measured over every persona below. Budgets only go down;
  * raising one needs an ADR note. First recorded from alpha-focused-checks run 50256686134 on this branch (the maxima
@@ -90,17 +91,20 @@ type Key='landing'|'create'|'review'|'detail'|'settings'|'oldAddress'|'createSub
  * aa66fa72). The settings page and
  * the edit action are recorded lower than before (run 51023299313). Stage 2 adds three keys for the three operations of
  * submissionReviewAction never measured before (a transfer already existed; it now also reads its check); the action's own
- * budget keeps covering Start review, Return, Reject and Confirm. */
+ * budget keeps covering Start review, Return, Reject and Confirm. aa66fa72, stage 2: Enter Transactions (enter) takes the place of
+ * the create form, and its first saved row (firstRow) that of createSubmissionAction, which is gone: it finds the open draft or
+ * starts it and saves the row in one transaction. What its choices open (entryLookup) is measured for the first time. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  landing:{transactions:3,statements:7},
- create:{transactions:4,statements:9},
+ enter:{transactions:4,statements:9},
  review:{transactions:3,statements:7},
  detail:{transactions:2,statements:8},
  settings:{transactions:4,statements:9},
  oldAddress:{transactions:1,statements:2},
- createSubmissionAction:{transactions:1,statements:6},
  submissionLookupAction:{transactions:1,statements:2},
+ entryLookup:{transactions:1,statements:3},
  submissionEditAction:{transactions:1,statements:9},
+ firstRow:{transactions:1,statements:12},
  submissionAttachmentAction:{transactions:1,statements:6},
  submissionReviewAction:{transactions:1,statements:5},
  reviewCheck:{transactions:1,statements:7},
@@ -111,7 +115,8 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
 /** Ceilings for one statement reading a submission table (ms on the CI runner, EXPLAIN ANALYZE overhead included). */
 const PLAN_LIMITS={executionMs:400,planningMs:400};
 const SUBMISSION_TABLE=/payroll_txn_(submission|submitter|config_employees|criteria_employments)/;
-const PERIOD='2026-11';
+/** The fixture's submissions are all of PERIOD; what the tests enter themselves is for NEXT. */
+const PERIOD='2026-11',NEXT='2026-12';
 let b:Base,fixture:ScaleFixture;
 let submitter:SessionContext,second:SessionContext,componentId:string,bigId:string,smallId:string,returnedId:string,configId:string;
 const pending:string[]=[];
@@ -275,13 +280,16 @@ describe('6e7d2d2f: the Transaction Submission pages at group scale',()=>{
   const mine=(sp:Record<string,string>={})=>serverTreeSnapshot(createElement(MySubmissionPage,{searchParams:Promise.resolve(sp)}));
   const list=(sp:Record<string,string>={})=>serverTreeSnapshot(createElement(TransactionSubmissionPage,{searchParams:Promise.resolve(sp)}));
   const configurations=(sp:Record<string,string>={})=>serverTreeSnapshot(createElement(SubmissionConfigurationsPage,{searchParams:Promise.resolve(sp)}));
-  state.session=ctxOf('submitter');await mine();
-  const landing=await measure('landing','mine','submitter',()=>mine());
+  const submissions={tab:'submissions'};
+  state.session=ctxOf('submitter');await mine(submissions);
+  const landing=await measure('landing','mine','submitter',()=>mine(submissions));
   expect(linksTo(landing.result,'/payroll/my-transaction-submission/')).toHaveLength(25);
-  await measure('landing','filtered','submitter',()=>mine({status:'returned',month:PERIOD,q:'TS-2026'}));
-  await measure('create','create form','submitter',()=>mine({create:'1'}));
+  await measure('landing','filtered','submitter',()=>mine({...submissions,status:'returned',month:PERIOD,q:'TS-2026'}));
+  const entering=await measure('enter','one configuration','submitter',()=>mine({company:fixture.singleCompanyId,month:PERIOD}));
   // 199 configurations cost no more statements than one, and show none of the other submitter's submissions.
-  const many=await measure('create','199 configurations','second',()=>mine({create:'1'}));
+  const [one]=await owner.client<{config_id:string;company_id:string}[]>`select config_id, company_id from payroll_txn_submitter_grant where app_user_id = ${second.userId!}::uuid order by id limit 1`;
+  const many=await measure('enter','199 configurations','second',()=>mine({config:one.config_id,company:one.company_id,month:PERIOD}));
+  expect(many.row.statements,'199 configurations cost no more statements than one').toBeLessThanOrEqual(entering.row.statements);
   expect(linksTo(many.result,'/payroll/my-transaction-submission/')).toEqual([]);
   const reviewAll=await measure('review','all','group',()=>list());
   const reviewOne=await measure('review','one','single',()=>list());
@@ -314,6 +322,7 @@ describe('6e7d2d2f: the Transaction Submission pages at group scale',()=>{
 
   // Migrations 10180, 10480, 10490 and 10690: the read rules on the pages' real statements.
   await timed('landing',landing.statements);
+  await timed('enter transactions',entering.statements);
   await timed('199 configurations',many.statements);
   await timed('returned detail',returned.statements);
   await timed('review all',reviewAll.statements);
@@ -326,34 +335,44 @@ describe('6e7d2d2f: the Transaction Submission pages at group scale',()=>{
 });
 
 describe('6e7d2d2f: the Transaction Submission actions at group scale',()=>{
- it('creates, looks up, edits, attaches, reviews and grants in a bounded number of reads',async()=>{
+ it('enters, looks up, edits, attaches, reviews and grants in a bounded number of reads',async()=>{
   const form=(values:Record<string,string|File>)=>{const f=new FormData();for(const [k,v] of Object.entries(values))f.set(k,v);return f;};
-  const created=await measure('createSubmissionAction','create','submitter',()=>createSubmissionAction(form({configId,companyId:fixture.singleCompanyId,payPeriod:PERIOD,description:'Fictional'})));
-  const navigate=(created.result as {navigate:string}).navigate;
-  expect(navigate).toMatch(/^\/payroll\/my-transaction-submission\/[0-9a-f-]{36}$/);
-  const draftId=navigate.split('/').pop()!;
+  const place={configId,companyId:fixture.singleCompanyId,payPeriod:NEXT};
   const periods=await measure('submissionLookupAction','periods','submitter',()=>submissionLookupAction({kind:'periods',companyId:fixture.singleCompanyId,payPeriod:PERIOD}));
   expect(periods.result).toMatchObject({ok:true,periods:{regular:expect.any(String)}});
-  const lookup=await measure('submissionLookupAction','employees','submitter',()=>submissionLookupAction({kind:'employees',configId,companyId:fixture.singleCompanyId,payPeriod:PERIOD,term:'Fictional'}));
+  const lookup=await measure('submissionLookupAction','employees','submitter',()=>submissionLookupAction({kind:'employees',...place,term:'Fictional'}));
   const employees=(lookup.result as {ok:true;employees:{employmentId:string}[]}).employees;
   expect(employees.length).toBeGreaterThan(0);
   await timed('employee lookup',lookup.statements);
+  const opened=await measure('entryLookup','nothing entered yet','submitter',()=>submissionLookupAction({kind:'entry',...place,cycle:''}));
+  expect(opened.result).toMatchObject({ok:true,entry:{cycle:'regular',draft:null,returned:null,payItems:[{id:componentId}]}});
+  await timed('entry',opened.statements);
+  const rowOf=(amount:string)=>({employmentId:employees[0].employmentId,componentId,txnDate:`${NEXT}-10`,unit:null,quantity:null,amount,remarks:null});
+  const first=await measure('firstRow','starts a draft','submitter',()=>submissionEditAction({op:'addLine',header:{...place,payrollCycleId:null},line:rowOf('24.00')}));
+  expect(first.result).toMatchObject({ok:true,started:true,state:{rows:1,employees:1,total:'24.00'}});
+  const draftId=(first.result as {state:{id:string}}).state.id;
+  const second=await measure('firstRow','continues the draft','submitter',()=>submissionEditAction({op:'addLine',header:{...place,payrollCycleId:null},line:rowOf('24.50')}));
+  expect(second.result).toMatchObject({ok:true,started:false,state:{id:draftId,rows:2,total:'48.50'}});
+  await measure('entryLookup','an open draft','submitter',()=>submissionLookupAction({kind:'entry',...place,cycle:''}));
+  const rows=await measure('submissionLookupAction','rows of one employee','submitter',()=>submissionLookupAction({kind:'rows',id:draftId,employmentId:employees[0].employmentId}));
+  expect(rows.result).toMatchObject({ok:true,state:{id:draftId,lineCount:2,lines:[{amount:'24.00'},{amount:'24.50'}]}});
+  await timed('rows of one employee',rows.statements);
   const version=async()=>(await owner.client<{version:number}[]>`select version from payroll_txn_submission where id = ${draftId}::uuid`)[0].version;
   const added=await measure('submissionEditAction','addLine','submitter',async()=>submissionEditAction({op:'addLine',id:draftId,expectedVersion:await version(),
-   line:{employmentId:employees[0].employmentId,componentId,txnDate:`${PERIOD}-10`,unit:null,quantity:null,amount:'25.00',remarks:null}}));
+   line:rowOf('25.00')}));
   expect(added.result).toMatchObject({ok:true});
-  const csv=['Employee ID,Pay Item,Effective Date,Amount',...Array.from({length:40},(_,i)=>`FX-SUB1,TS_SITE,${PERIOD}-${String(1+i%28).padStart(2,'0')},${10+i}.00`)].join('\n');
+  const csv=['Employee ID,Pay Item,Effective Date,Amount',...Array.from({length:40},(_,i)=>`FX-SUB1,TS_SITE,${NEXT}-${String(1+i%28).padStart(2,'0')},${10+i}.00`)].join('\n');
   const imported=await measure('submissionEditAction','import 40','submitter',async()=>submissionEditAction({op:'import',id:draftId,expectedVersion:await version(),csvText:csv}));
   expect(imported.result).toMatchObject({ok:true});
   const [keyed]=await owner.client<{id:string}[]>`select id from payroll_txn_submission_line where submission_id = ${draftId}::uuid order by line_no limit 1`;
   const changed=await measure('submissionEditAction','updateLine','submitter',async()=>submissionEditAction({op:'updateLine',id:draftId,expectedVersion:await version(),lineId:keyed.id,
-   line:{employmentId:employees[0].employmentId,componentId,txnDate:`${PERIOD}-10`,unit:null,quantity:null,amount:'26.00',remarks:null}}));
+   line:rowOf('26.00')}));
   expect(changed.result).toMatchObject({ok:true});
-  const header=await measure('submissionEditAction','header','submitter',async()=>submissionEditAction({op:'header',id:draftId,expectedVersion:await version(),configId,payPeriod:PERIOD,payrollCycleId:null,description:'Fictional again'}));
+  const header=await measure('submissionEditAction','header','submitter',async()=>submissionEditAction({op:'header',id:draftId,expectedVersion:await version(),configId,payPeriod:NEXT,payrollCycleId:null,description:'Fictional again'}));
   expect(header.result).toMatchObject({ok:true});
   const attached=await measure('submissionAttachmentAction','pdf','submitter',()=>submissionAttachmentAction(form({id:draftId,
    file:new File([new TextEncoder().encode('%PDF-1.4\n% fictional\n')],'timesheet.pdf',{type:'application/pdf'})})));
-  expect(attached.result).toEqual({ok:true});
+  expect(attached.result).toEqual({ok:true,attachment:{id:expect.any(String),fileName:'timesheet.pdf'}});
   const submitted=await measure('submissionEditAction','submit','submitter',async()=>submissionEditAction({op:'submit',id:draftId,expectedVersion:await version()}));
   expect(submitted.result).toMatchObject({ok:true});
   for(const [i,persona] of (['group','single'] as const).entries()){
@@ -426,5 +445,38 @@ describe('6e7d2d2f (10490): the check before transfer at group scale',()=>{
   expect(many.result.filter(r=>r.ok).length).toBeGreaterThan(0);
   expect(few.statements.length).toBeGreaterThan(0);
   expect(many.statements.length,'100 rows cost no more statements than 3').toBeLessThanOrEqual(few.statements.length);
+ },300_000);
+});
+
+describe('aa66fa72 (stage 2): entering for a company of 1,200 employees',()=>{
+ it('lists them 50 at a time in Employee ID order and finds one by name, each in one read',async()=>{
+  const [{id:large}]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Large Company'}).returning({id:schema.company.id});
+  await owner.client.begin(async tx=>{
+   await tx`with p as (insert into person (tenant_id, full_name, primary_email) select ${b.tenantId}::uuid, 'Fictional Large ' || lpad(i::text, 4, '0'), 'large-' || i || '@fixture.test'
+     from generate_series(1, 1200) i returning id, full_name)
+    insert into employment (tenant_id, person_id, company_id, employee_code, hired_on) select ${b.tenantId}::uuid, p.id, ${large}::uuid, 'FL-' || right(p.full_name, 4), '2022-01-01' from p`;
+   await tx`set local session_replication_role = replica`;
+   await tx`insert into assignment (tenant_id, employment_id, department_id, employment_type, valid_from)
+    select e.tenant_id, e.id, ${b.deptA}::uuid, 'full_time', '2022-01-01' from employment e where e.company_id = ${large}::uuid`;
+   await tx`insert into payroll_txn_submitter_grant (tenant_id, config_id, app_user_id, company_id, active, created_by)
+    values (${b.tenantId}::uuid, ${configId}::uuid, ${submitter.userId!}::uuid, ${large}::uuid, true, ${fixture.personas.group.userId!}::uuid)`;
+  });
+  await owner.db.execute(sql`analyze public.person, public.employment, public.assignment, public.company, public.payroll_txn_submitter_grant`);
+  const place={configId,companyId:large,payPeriod:NEXT};
+  type Listed={employees:{employmentId:string;employeeCode:string}[]};
+  const codes=(from:number,to:number)=>Array.from({length:to-from+1},(_,i)=>`FL-${String(from+i).padStart(4,'0')}`);
+  const page=await measure('enter','1,200 employees','submitter',()=>serverTreeSnapshot(createElement(MySubmissionPage,{searchParams:Promise.resolve({company:large,month:NEXT})})));
+  await timed('enter transactions, 1,200 employees',page.statements);
+  const ask=(label:string,more:{term?:string;after?:string})=>measure('submissionLookupAction',`1,200 employees: ${label}`,'submitter',()=>submissionLookupAction({kind:'employees',...place,...more}));
+  // One more than a page is read, which says that there is a next one.
+  const first=await ask('first page',{}),firstPage=(first.result as unknown as Listed).employees;
+  expect(firstPage.map(e=>e.employeeCode)).toEqual(codes(1,51));
+  const next=await ask('second page',{after:firstPage[49].employmentId});
+  expect((next.result as unknown as Listed).employees.map(e=>e.employeeCode)).toEqual(codes(51,101));
+  const last=await ask('a search',{term:'Large 1199'});
+  expect((last.result as unknown as Listed).employees.map(e=>e.employeeCode)).toEqual(['FL-1199']);
+  const wide=await ask('a wide search',{term:'Fictional Large'});
+  expect((wide.result as unknown as Listed).employees).toHaveLength(51);
+  for(const [label,read] of [['first page',first],['second page',next],['search',last],['wide search',wide]] as const)await timed(`1,200 employees, ${label}`,read.statements);
  },300_000);
 });

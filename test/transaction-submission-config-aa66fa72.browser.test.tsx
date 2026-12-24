@@ -1,5 +1,6 @@
-/** Board aa66fa72, stage 1 — Transaction Submission Settings (the list and the one form of a configuration) and the page a
- * submission is started from, in a real browser with the app's own styles, on a desktop beside the sidebar and on a phone.
+/** Board aa66fa72, stage 1 — Transaction Submission Settings (the list and the one form of a configuration), in a real browser with
+ * the app's own styles, on a desktop beside the sidebar and on a phone. The page submissions are entered on has its own test
+ * (test/transaction-submission-entry-aa66fa72.browser.test.tsx).
  * The rules themselves are proved against the database (test/payroll-txn-submission-*.test.ts); here the server answers are
  * fixed. What only a browser can say:
  *  - THE FORM HOLDS STILL: choosing companies, people, Pay Items and employment details, counting the employees again and a
@@ -8,17 +9,17 @@
  *    page and can be picked;
  *  - the parts stand as in the approved picture: D beside E on a desktop, below each other on a phone.
  * Every company, person and Pay Item is invented. */
-import { cloneElement, isValidElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
-import { act, cleanup, render, screen } from '@testing-library/react';
-import { NextIntlClientProvider, createTranslator } from 'next-intl';
+import { act, cleanup, screen } from '@testing-library/react';
+import { createTranslator } from 'next-intl';
 import en from '../messages/en.json';
 import '../app/globals.css';
 import '../app/atelier.css';
+import { SIZES, button, click, fits, mount, one, places, resolved } from './helpers/transaction-submission-browser';
 
 const server = vi.hoisted(() => ({
-  push: vi.fn(), settings: vi.fn(), lookup: vi.fn(), configs: vi.fn(), access: vi.fn(),
+  push: vi.fn(), settings: vi.fn(), lookup: vi.fn(), configs: vi.fn(),
   fields: null as unknown,
 }));
 vi.mock('next/navigation', () => ({
@@ -33,21 +34,16 @@ vi.mock('../components/pager', () => ({ Pager: () => null }));
 vi.mock('../components/ui/toast-trigger', () => ({ useActionFeedbackToast: () => () => false }));
 vi.mock('../app/payroll/setup/transaction-submission/eligibility-fields', () => ({ eligibilityFields: async () => server.fields }));
 vi.mock('../app/payroll/transaction-submission/actions', () => ({
-  submissionSettingsAction: server.settings, submissionLookupAction: server.lookup, createSubmissionAction: vi.fn(), submissionEditAction: vi.fn(), submissionAttachmentAction: vi.fn(), submissionReviewAction: vi.fn(),
+  submissionSettingsAction: server.settings, submissionLookupAction: server.lookup, submissionEditAction: vi.fn(), submissionAttachmentAction: vi.fn(), submissionReviewAction: vi.fn(),
 }));
 vi.mock('../packs/payroll/service', () => ({
-  submissionConfigs: server.configs, submissionAccess: server.access,
+  submissionConfigs: server.configs,
   submissionConfig: async (_s: unknown, id: string) => (id === 'cfg-review' ? REVIEWED : null),
   submissionConfigChoices: async () => ({ companies: COMPANIES, payItems: PAY_ITEMS, catalogues: {} }),
   submissionCompanySettings: async () => ({ recipients: [], candidates: [{ appUserId: 'u-hr', name: 'Fictional Payroll Officer' }] }),
-  submissionPeriodChoices: async () => ({ cycles: [], regular: 'open', offersRegular: false }),
-  listSubmissions: async () => ({ rows: [{ id: 'sub-1', reference: 'TS-2026-00011', companyId: 'c-a', company: 'Fictional Alpha Trading Sdn Bhd', payPeriod: '2026-10', description: 'October commission', status: 'returned', cycle: null,
-    submittedBy: 'Fictional Clerk', submittedByMe: true, submittedAt: '2026-10-18T02:00:00Z', createdAt: '2026-10-18T01:00:00Z', employees: 2, rows: 3, keyedTotal: '120.00', pricedRows: 0, transferred: 0, failed: 0,
-    decisionReason: null, late: true, cutoffOn: '2026-10-15', duplicates: 0, restClosed: false }], total: 1, hasNext: false, hasPrevious: false }),
 }));
 
 const { default: SettingsPage } = await import('../app/payroll/setup/transaction-submission/page');
-const { default: MyPage } = await import('../app/payroll/my-transaction-submission/page');
 const { ConfigEditor } = await import('../app/payroll/setup/transaction-submission/config-client');
 
 const COMPANIES = [{ id: 'c-a', name: 'Fictional Alpha Trading Sdn Bhd' }, { id: 'c-b', name: 'Fictional Beta Logistics Sdn Bhd' }, { id: 'c-c', name: 'Fictional Gamma Foods Sdn Bhd' }];
@@ -75,7 +71,6 @@ const LISTED = [
 /** What the server would answer the form: people by name, and fewer matching employees as more is chosen. */
 const lookup = async (p: { kind: string; term?: string; companyIds?: string[]; criteria?: Record<string, unknown> }) => {
   if (p.kind === 'people') return { ok: true, people: PEOPLE.filter((x) => `${x.employeeCode} ${x.name}`.toLowerCase().includes((p.term ?? '').toLowerCase())) };
-  if (p.kind === 'periods') return { ok: true, periods: { cycles: [], regular: 'open', offersRegular: false } };
   const limited = Object.values(p.criteria ?? {}).some((v) => (Array.isArray(v) ? v.length : v));
   return { ok: true, eligible: { count: limited ? 4 : 214, employees: PEOPLE.map((x) => ({ employeeCode: x.employeeCode, name: x.name, company: COMPANIES[0].name })) } };
 };
@@ -94,57 +89,6 @@ afterEach(async () => {
   await page.viewport(1280, 720);
 });
 
-/** Resolve the page's own async server components before mounting what is left. */
-async function resolved(node: ReactNode): Promise<ReactNode> {
-  if (Array.isArray(node)) return Promise.all(node.map(resolved));
-  if (!isValidElement<{ children?: ReactNode; actions?: ReactNode }>(node)) return node;
-  if (typeof node.type === 'function' && node.type.constructor.name === 'AsyncFunction') return resolved(await (node.type as (p: unknown) => Promise<ReactNode>)(node.props));
-  const { children } = node.props;
-  if (children === undefined) return node;
-  const inner = await resolved(children);
-  return Array.isArray(inner) ? cloneElement(node, {}, ...inner) : cloneElement(node, {}, inner);
-}
-
-type Width = 'phone' | 'desktop';
-const SIZES: [string, Width][] = [['atelier', 'desktop'], ['atelier', 'phone'], ['classic', 'desktop'], ['classic', 'phone'], ['monolith', 'desktop'], ['monolith', 'phone']];
-/** The page column with the shell's own margins: the whole screen on a phone, the room beside the sidebar on a desktop. */
-async function mount(theme: string, width: Width, node: ReactNode): Promise<HTMLElement> {
-  await page.viewport(width === 'phone' ? 375 : 1360, 900);
-  document.documentElement.setAttribute('data-ui-theme', theme);
-  document.body.style.margin = '0';
-  await act(async () => {
-    render(
-      <NextIntlClientProvider locale="en" timeZone="Asia/Kuala_Lumpur" messages={en as never}>
-        <main data-testid="main" style={{ boxSizing: 'border-box', height: 900, width: width === 'phone' ? 375 : 1112, padding: width === 'phone' ? '0 16px' : '0 32px', overflowX: 'hidden', overflowY: 'auto' }}>{node}</main>
-      </NextIntlClientProvider>,
-    );
-  });
-  return screen.getByTestId('main');
-}
-const one = <T extends HTMLElement = HTMLElement>(selector: string): T => {
-  const found = document.querySelector<T>(selector);
-  if (!found) throw new Error(`nothing matches ${selector}`);
-  return found;
-};
-/** Where everything of the form stands, measured from the form's own top left corner (so scrolling does not count). */
-const places = (root: string, parts: string) => {
-  const from = one(root).getBoundingClientRect();
-  return [...document.querySelectorAll(`${root} :is(${parts})`)].map((el, i) => {
-    const r = el.getBoundingClientRect(), named = [...el.attributes].find((a) => a.name.startsWith('data-'));
-    return `${i} ${el.tagName} ${named ? `${named.name}=${named.value}` : (el as HTMLInputElement).name ?? ''}: ${[r.left - from.left, r.top - from.top, r.width, r.height].map((n) => Math.round(n)).join(' ')}`;
-  });
-};
-/** Nothing sticks out sideways: only a frame that scrolls inside itself may be wider than the page. */
-const fits = (main: HTMLElement) => {
-  expect(main.scrollWidth, 'the page slides sideways').toBeLessThanOrEqual(main.clientWidth);
-  const right = main.getBoundingClientRect().right;
-  for (const el of main.querySelectorAll('input:not([type="hidden"]), select, button, a, h1, h2, p')) {
-    if (el.closest('.ui-table-wrap') || el.closest('.sr-only') || !el.getClientRects().length) continue;
-    expect(el.getBoundingClientRect().right, `"${el.textContent?.slice(0, 40)}" sticks out`).toBeLessThanOrEqual(right + 0.5);
-  }
-};
-const click = (el: Element) => page.elementLocator(el).click();
-const button = (root: Element, name: string) => [...root.querySelectorAll('button')].find((b) => b.textContent?.includes(name) || b.getAttribute('aria-label')?.includes(name));
 /** Pick one offer of a search box: type, wait for the list over the page, click it, close the list. */
 async function pick(box: string, term: string, name: string) {
   const root = one(`[data-pick-box="${box}"]`), input = root.querySelector('input')!;
@@ -296,36 +240,5 @@ describe('the list of configurations', () => {
     // Used by a submission: it can be switched off, not deleted, and the page says so.
     expect(one<HTMLButtonElement>('[data-config-delete]').disabled).toBe(true);
     expect(main.textContent).toContain('so it can only be deactivated');
-  });
-});
-
-describe('starting a submission', () => {
-  const CONFIGS = [{ id: 'cfg-early', name: 'Sales commission', cutoffDay: 10, afterCutoff: 'refuse', limited: true, companyIds: ['c-a'] }, { id: 'cfg-open', name: 'Holiday allowance', cutoffDay: null, afterCutoff: 'refuse', limited: false, companyIds: ['c-a', 'c-b'] },
-    { id: 'cfg-late', name: 'Meal allowance', cutoffDay: 15, afterCutoff: 'late', limited: false, companyIds: ['c-b'] }];
-  it.each(SIZES)('%s on a %s: the chosen configuration says until when, and choosing another moves nothing', async (theme, width) => {
-    server.access.mockResolvedValue({ submitCompanies: COMPANIES.slice(0, 2), configs: CONFIGS, reviewCompanyIds: [], myPage: true });
-    const main = await mount(theme, width, await resolved(await MyPage({ searchParams: Promise.resolve({ create: '1' }) })));
-    fits(main);
-    const FORM = '[data-new-submission]', PARTS = 'label, select, input:not([type="hidden"]), button';
-    const create = button(one(FORM), 'Create draft')!, choose = one<HTMLSelectElement>(`${FORM} select[name="configId"]`), company = one<HTMLSelectElement>(`${FORM} select[name="companyId"]`);
-    const offered = () => [...company.options].map((o) => o.textContent);
-    const before = places(FORM, PARTS);
-    // 20 November: the cut-off day of the first one was the 10th, and it takes no more.
-    expect(one('[data-cutoff-passed]').textContent).toContain('10-Nov-2026');
-    expect([create.disabled, offered()]).toEqual([true, [COMPANIES[0].name]]);
-    await page.elementLocator(choose).selectOptions('cfg-open');
-    await vi.waitFor(() => expect(create.disabled).toBe(false));
-    expect(document.querySelector('[data-submit-by]')).toBeNull();
-    expect(offered()).toEqual(COMPANIES.slice(0, 2).map((c) => c.name));
-    expect(places(FORM, PARTS), 'the form moved').toEqual(before);
-    await page.elementLocator(choose).selectOptions('cfg-late');
-    await vi.waitFor(() => expect(one('[data-submit-by]').textContent).toContain('15-Nov-2026'));
-    await vi.waitFor(() => expect(create.disabled).toBe(false));
-    expect(one('[data-submit-by]').textContent).toContain('marked Late');
-    expect([document.querySelector('[data-cutoff-passed]'), offered()]).toEqual([null, [COMPANIES[1].name]]);
-    await vi.waitFor(() => expect(places(FORM, PARTS), 'the form moved').toEqual(before));
-    fits(main);
-    // What was sent before stands below, with its mark.
-    expect(one('[data-submission-id="sub-1"]').textContent).toContain('Late');
   });
 });

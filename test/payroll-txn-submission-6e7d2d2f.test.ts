@@ -143,7 +143,7 @@ describe('6e7d2d2f: who may submit and review', () => {
 
   it('shows a submitter only their granted company and Pay Items, and an outsider nothing', async () => {
     const pair = { configId: access.id, companyId: base.companyId };
-    expect(await submissionAccess(submitter)).toEqual({ submitCompanies: [{ id: base.companyId, name: expect.any(String) }], reviewCompanyIds: [], myPage: true,
+    expect(await submissionAccess(submitter)).toEqual({ submitCompanies: [{ id: base.companyId, name: expect.any(String), currency: 'MYR' }], reviewCompanyIds: [], myPage: true,
       configs: [{ id: access.id, name: expect.any(String), cutoffDay: null, afterCutoff: 'late', limited: false, companyIds: [base.companyId] }] });
     expect((await submitterPayItems(submitter, pair)).map((i) => i.id).sort()).toEqual([allowanceId, deductionId].sort());
     expect(await submissionAccess(reviewer)).toEqual({ submitCompanies: [], configs: [], reviewCompanyIds: [base.companyId], myPage: false });
@@ -161,8 +161,8 @@ describe('6e7d2d2f: who may submit and review', () => {
   it('looks up employees with identification only, and only for a granted company', async () => {
     const worker = await employee('Fictional Worker Aminah');
     const found = await searchSubmitterEmployees(submitter, { configId: access.id, companyId: base.companyId, payPeriod: PERIOD, term: 'Aminah' });
-    expect(found).toEqual([{ employmentId: worker.id, employeeCode: worker.code, name: worker.name, employedInPeriod: true }]);
-    expect(Object.keys(found[0]).sort()).toEqual(['employedInPeriod', 'employeeCode', 'employmentId', 'name']);
+    expect(found).toEqual([{ employmentId: worker.id, employeeCode: worker.code, name: worker.name, employedInPeriod: true, self: false, rows: 0 }]);
+    expect(Object.keys(found[0]).sort()).toEqual(['employedInPeriod', 'employeeCode', 'employmentId', 'name', 'rows', 'self']);
     expect(await searchSubmitterEmployees(outsider, { configId: access.id, companyId: base.companyId, payPeriod: PERIOD, term: 'Aminah' })).toEqual([]);
   });
 });
