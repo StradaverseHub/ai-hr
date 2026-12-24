@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button, btnPrimary, inputCls, theadCls } from '@/components/ui';
 import { SectionCard } from '@/components/ui/section-card';
@@ -51,8 +51,9 @@ export type GrantRowView = {
 /** What the button waits for, the first of them. */
 export type GrantWait = 'employee' | 'refusal' | 'rows' | 'checking' | 'dates' | 'reason';
 
-/** Cards while the section is narrower than this, a table from it on. The section's own width decides, not the window's. */
-const CELL = 'min-w-0 @4xl:table-cell @4xl:px-2 @4xl:pb-1 @4xl:pt-3 @4xl:align-top';
+/** Cards while the section is narrower than this, a table from it on. The section's own width decides, not the window's. The theme
+ *  gives every table cell a height of its own, which in a card would print one field over the next. */
+const CELL = 'block h-auto! min-w-0 @4xl:table-cell @4xl:px-2 @4xl:pb-1 @4xl:pt-3 @4xl:align-top';
 /** The field's name inside a card; from the table on, the column heading names it. */
 const cardLabelCls = 'mb-1 block text-xs font-medium text-muted-foreground @4xl:hidden';
 /** 44px to touch, the usual height with a mouse. */
@@ -138,6 +139,7 @@ export function LeaveCreditGrantRows({
   const closed = employmentId === '';
   const [showing, setShowing] = useState<number | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const why: Record<GrantWait, string> = {
     employee: t('add.pickEmployeeFirst'),
     refusal: refusal ?? '',
@@ -158,13 +160,23 @@ export function LeaveCreditGrantRows({
     setTimeout(() => formRef.current?.querySelectorAll<HTMLElement>('input[type="date"]')[Math.min(at, rows.length - 2)]?.focus(), 0);
   };
 
+  /** A field reached with the keyboard is never left behind the bar. A browser scrolls only to what is outside the page's own window,
+   *  and the bar lies inside it. Not for a button that is clicked: it would move away from under the pointer. */
+  const clearOfBar = ({ target }: FocusEvent<HTMLFormElement>) => {
+    requestAnimationFrame(() => {
+      const bar = barRef.current;
+      if (!bar || bar.contains(target)) return;
+      if (target.getBoundingClientRect().bottom > bar.getBoundingClientRect().top && target.matches(':focus-visible')) target.scrollIntoView({ block: 'center' });
+    });
+  };
+
   const columns: [string, string][] = [
     [tr('workedDate'), '@4xl:w-[16%]'],
-    [tr('sectionA.dayType'), '@4xl:w-[17%]'],
-    [tr('sectionB.extendedStart'), '@4xl:w-[13%]'],
-    [tr('sectionB.extendedEnd'), '@4xl:w-[13%]'],
+    [tr('sectionA.dayType'), '@4xl:w-[16%]'],
+    [tr('sectionB.extendedStart'), '@4xl:w-[15%]'],
+    [tr('sectionB.extendedEnd'), '@4xl:w-[15%]'],
     [tr('sectionB.eligibleMinutes'), '@4xl:w-[12%]'],
-    [t('page.credit'), '@4xl:w-[18%]'],
+    [t('page.credit'), '@4xl:w-[15%]'],
   ];
 
   return (
@@ -174,8 +186,8 @@ export function LeaveCreditGrantRows({
         onSubmit={submit}
         aria-label={t('add.title')}
         data-testid="leave-credit-request-form"
-        // A field reached with the keyboard stops clear of the bar that stays at the bottom.
-        className="space-y-4 [&_:is(input,textarea,button)]:scroll-mb-64 sm:[&_:is(input,textarea,button)]:scroll-mb-40"
+        onFocus={clearOfBar}
+        className="space-y-4"
       >
         <input type="hidden" name="employmentId" value={employmentId} />
         <input type="hidden" name="leaveTypeId" value={replacementType.id} />
@@ -191,37 +203,40 @@ export function LeaveCreditGrantRows({
               {t('add.pickEmployeeFirst')}
             </p>
           )}
-          <table className="block w-full text-sm @4xl:table @4xl:table-fixed" data-testid="leave-credit-table">
-            <thead className={cn(theadCls, 'hidden @4xl:table-header-group')}>
-              <tr>
-                {columns.map(([label, width]) => (
-                  <th key={label} scope="col" className={cn('px-2 py-2 font-medium', width)}>
-                    {label}
+          {/* `data-stacked-table`: the theme leaves the cells of a table that turns into cards alone, as in components/ui/stacked-table. */}
+          <div data-stacked-table>
+            <table className="block w-full text-sm @4xl:table @4xl:table-fixed" data-wrap-headings data-testid="leave-credit-table">
+              <thead className={cn(theadCls, 'hidden @4xl:table-header-group')}>
+                <tr>
+                  {columns.map(([label, width]) => (
+                    <th key={label} scope="col" className={cn('px-2 py-2 font-medium [overflow-wrap:anywhere]', width)}>
+                      {label}
+                    </th>
+                  ))}
+                  <th scope="col" className="px-2 py-2 text-right font-medium [overflow-wrap:anywhere] @4xl:w-[11%]">
+                    {t('page.remove')}
                   </th>
-                ))}
-                <th scope="col" className="px-2 py-2 text-right font-medium @4xl:w-[11%]">
-                  {t('page.remove')}
-                </th>
-              </tr>
-            </thead>
-            {rows.map((row, index) => (
-              <DateBlock
-                key={row.key}
-                row={row}
-                number={index + 1}
-                id={`${formId}-${row.key}`}
-                closed={closed}
-                last={rows.length === 1}
-                today={today}
-                tiers={tiers}
-                onDate={onDate}
-                onTime={onTime}
-                onRemove={() => remove(row.key, index)}
-                onRetry={() => onRetry(row.key)}
-                onViewRecords={() => setShowing(row.key)}
-              />
-            ))}
-          </table>
+                </tr>
+              </thead>
+              {rows.map((row, index) => (
+                <DateBlock
+                  key={row.key}
+                  row={row}
+                  number={index + 1}
+                  id={`${formId}-${row.key}`}
+                  closed={closed}
+                  last={rows.length === 1}
+                  today={today}
+                  tiers={tiers}
+                  onDate={onDate}
+                  onTime={onTime}
+                  onRemove={() => remove(row.key, index)}
+                  onRetry={() => onRetry(row.key)}
+                  onViewRecords={() => setShowing(row.key)}
+                />
+              ))}
+            </table>
+          </div>
           <Button type="button" variant="outline" onClick={onAdd} disabled={closed} data-testid="leave-credit-add-row" className="mt-4 h-11 sm:h-9 sm:pointer-coarse:h-11">
             {tr('addRow')}
           </Button>
@@ -249,7 +264,7 @@ export function LeaveCreditGrantRows({
           )}
         </SectionCard>
 
-        <div className="sticky bottom-0 z-20 -mx-1 space-y-3 rounded-t-xl border border-border bg-card px-4 py-3 shadow-[0_-4px_12px_rgb(0_0_0/0.06)]" data-testid="leave-credit-bar">
+        <div ref={barRef} className="sticky bottom-0 z-20 space-y-3 rounded-[1.25rem] border border-border bg-card px-4 py-3 shadow-[var(--shadow-card)]" data-testid="leave-credit-bar">
           {notice}
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <div className="min-w-0 flex-1 basis-72">
@@ -365,10 +380,9 @@ function DateBlock({
   return (
     <tbody className="mb-4 block rounded-lg border border-border p-4 @4xl:mb-0 @4xl:table-row-group @4xl:rounded-none @4xl:border-0 @4xl:border-b @4xl:p-0" data-testid="leave-credit-date-block">
       <tr className="grid grid-cols-2 gap-3 @4xl:table-row" data-testid="leave-credit-row">
-        <td className={cn(CELL, 'col-span-2 @4xl:pl-0')}>
-          <div className="mb-2 flex items-center justify-between gap-3 @4xl:hidden">
-            <span className="text-sm font-semibold text-foreground">{t('page.dateNumber', { number })}</span>
-          </div>
+        {/* The card's own heading; a table has its column headings instead. */}
+        <td className="col-span-2 block h-auto! text-sm font-semibold text-foreground @4xl:hidden">{t('page.dateNumber', { number })}</td>
+        <td className={cn(CELL, 'col-span-2 @md:col-span-1')}>
           {/* The posted values, on every row whatever its state: the action reads the lists by position. Inside a cell, because
               a browser moves an input that is a direct child of a table row out of the table. */}
           <input type="hidden" name="workedDate" value={row.workedDate} />
@@ -391,7 +405,7 @@ function DateBlock({
           />
           <span className={captionCls}>{weekday}</span>
         </td>
-        <td className={cn(CELL, 'col-span-2')} data-testid="leave-credit-day-type">
+        <td className={cn(CELL, 'col-span-2 @md:col-span-1')} data-testid="leave-credit-day-type">
           <span aria-hidden className={cardLabelCls}>{tr('sectionA.dayType')}</span>
           <DayType row={row} onRetry={onRetry} retryName={named(tr('table.dayTypeRetry'))} />
         </td>
@@ -410,14 +424,14 @@ function DateBlock({
           </span>
           <span className={captionCls}>{row.credit === null ? '' : t('page.byRule')}</span>
         </td>
-        <td className={cn(CELL, 'col-span-2 text-right @4xl:pr-0')}>
+        <td className={cn(CELL, 'col-span-2 text-right')}>
           <Button type="button" variant="ghost" onClick={onRemove} disabled={closed || last} aria-label={named(t('page.remove'))} className={cn(touchCls, 'text-primary underline underline-offset-4')} data-testid="leave-credit-remove-row">
             {t('page.remove')}
           </Button>
         </td>
       </tr>
       <tr className="mt-3 block @4xl:mt-0 @4xl:table-row">
-        <td colSpan={7} className="block @4xl:table-cell @4xl:pb-4">
+        <td colSpan={7} className="block h-auto! @4xl:table-cell @4xl:pb-4">
           <div id={notes} aria-live="polite" className="space-y-2" data-testid="leave-credit-row-notes">
             <AttendanceLine row={row} named={named} onRetry={onRetry} onViewRecords={onViewRecords} closed={closed} />
             <DateNotes row={row} tiers={tiers} />

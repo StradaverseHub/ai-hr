@@ -212,6 +212,24 @@ function overflowing(root: HTMLElement): string[] {
   });
   return [...out.map((element) => `outside: ${element.tagName} ${element.getAttribute('data-testid') ?? words(element).slice(0, 40)}`), ...(root.scrollWidth > root.clientWidth ? [`scrolls sideways: ${root.scrollWidth} in ${root.clientWidth}`] : [])];
 }
+/** What is printed over something else: two texts or fields that share more than a hair, neither inside the other. The bar lies over
+ *  the page on purpose. */
+function overlapping(root: HTMLElement): string[] {
+  const bar = screen.queryByTestId('leave-credit-bar');
+  const pieces = [...root.querySelectorAll<HTMLElement>('*')].flatMap((element) => {
+    if (!shown(element) || bar?.contains(element)) return [];
+    if (element.matches(CONTROLS)) return [{ element, box: element.getBoundingClientRect() }];
+    if (![...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())) return [];
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    return [{ element, box: text.getBoundingClientRect() }];
+  });
+  const called = (element: HTMLElement) => element.dataset.testid ?? element.getAttribute('aria-label') ?? words(element).slice(0, 40);
+  return pieces.flatMap((a, i) => pieces.slice(i + 1).filter((b) =>
+    !a.element.contains(b.element) && !b.element.contains(a.element)
+    && Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 2 && Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 2,
+  ).map((b) => `${called(a.element)} and ${called(b.element)}`));
+}
 
 describe.each(LOOKS)('$name', ({ width, dark }) => {
   const minimumTarget = width === 360 ? 44 : 24;
@@ -233,6 +251,9 @@ describe.each(LOOKS)('$name', ({ width, dark }) => {
       expect(bar.height, 'and it leaves room for the form').toBeLessThan(480);
     }
     expect(overflowing(main)).toEqual([]);
+    expect(overlapping(main)).toEqual([]);
+    // Room for a time and the browser's own clock button.
+    for (const field of [...screen.getAllByTestId('leave-credit-claim-start'), ...screen.getAllByTestId('leave-credit-claim-end')]) expect(field.clientWidth).toBeGreaterThanOrEqual(104);
     expect(faults(main, minimumTarget)).toEqual([]);
     main.scrollTop = 0;
     await page.screenshot({ path: `../.vitest-attachments/3f49a779-page-${width}-${dark ? 'dark' : 'light'}.png`, animations: 'disabled', scale: 'css' });
@@ -251,6 +272,7 @@ describe.each(LOOKS)('$name', ({ width, dark }) => {
       await press(within(panel).getAllByTestId('attendance-records-date')[index]);
       await waitFor(() => expect(within(panel).getByTestId('attendance-records-day').querySelector(`[data-testid="${test}"]`)).not.toBeNull());
       expect(overflowing(panel), `date ${index + 1}`).toEqual([]);
+      expect(overlapping(within(panel).getByTestId('attendance-records-day').parentElement!), `date ${index + 1}`).toEqual([]);
       expect(faults(panel, minimumTarget), `date ${index + 1}`).toEqual([]);
     }
     // The bars end inside their own track.
@@ -285,14 +307,17 @@ describe('holding still', () => {
 });
 
 describe('in the longest language', () => {
-  it.each(WIDTHS)('%s px, Tamil: nothing sideways on the page or in the panel', async (width) => {
+  it.each(WIDTHS)('%s px, Tamil: nothing sideways and nothing over anything else, on the page or in the panel', async (width) => {
     await mount(width, false, 'ta');
     await fillEverything();
     expect(overflowing(screen.getByTestId('main'))).toEqual([]);
+    expect(overlapping(screen.getByTestId('main'))).toEqual([]);
+    expect([...at('leave-credit-table').querySelectorAll('th')].filter((th) => th.scrollWidth > th.clientWidth + 1).map(words)).toEqual([]);
     await press(at('leave-credit-view-records', 1));
     const panel = await screen.findByRole('dialog');
     await waitFor(() => expect(within(panel).getAllByTestId('attendance-records-line')).toHaveLength(1));
     expect(overflowing(panel)).toEqual([]);
+    expect(overlapping(within(panel).getByTestId('attendance-records-day').parentElement!)).toEqual([]);
   });
 });
 
@@ -311,7 +336,7 @@ describe('with the keyboard alone', () => {
     expect(outlineStyle !== 'none' || boxShadow !== 'none', `the focus shows on ${reached.outerHTML.slice(0, 120)}`).toBe(true);
     // Nothing reached is behind the bar that stays at the bottom.
     const bar = screen.queryByTestId('leave-credit-bar');
-    if (bar && !bar.contains(reached) && !reached.closest('[role="dialog"], [role="alertdialog"]')) expect(reached.getBoundingClientRect().bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top + 1);
+    if (bar && !bar.contains(reached) && !reached.closest('[role="dialog"], [role="alertdialog"]')) await waitFor(() => expect(reached.getBoundingClientRect().bottom, `${reached.outerHTML.slice(0, 120)} is clear of the bar`).toBeLessThanOrEqual(bar.getBoundingClientRect().top + 1));
     return reached;
   }
   const what = (element: HTMLElement) => element.dataset.testid ?? element.getAttribute('name') ?? element.getAttribute('aria-label') ?? '';
