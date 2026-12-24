@@ -104,7 +104,8 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  submissionLookupAction:{transactions:1,statements:2},
  entryLookup:{transactions:1,statements:3},
  submissionEditAction:{transactions:1,statements:9},
- firstRow:{transactions:1,statements:12},
+ // The first saved row starts its draft: in one transaction what were two actions before, starting one and adding a row.
+ firstRow:{transactions:1,statements:13},
  submissionAttachmentAction:{transactions:1,statements:6},
  submissionReviewAction:{transactions:1,statements:5},
  reviewCheck:{transactions:1,statements:7},
