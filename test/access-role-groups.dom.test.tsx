@@ -46,7 +46,8 @@ function editor(over:Partial<RoleEditorProps>={}){
   groups:[{id:id(12),name:'Fictional Payroll Clerks'}],
   catalog:[{id:'access.system_admin',scope:'tenant',supported:true},{id:'access.configure',scope:'tenant',supported:true},{id:'workforce.view',scope:'company',supported:true},
    {id:'workforce.maintain',scope:'company',supported:true},{id:'workforce.movement.delete',scope:'company',supported:true},{id:'profile.review',scope:'company',supported:false},{id:'probation.module',scope:'tenant',supported:true},
-   {id:'support.ticket.answer',scope:'company',supported:true},{id:'ai.workforce_insights',scope:'tenant',supported:true}],
+   {id:'support.ticket.answer',scope:'company',supported:true},{id:'ai.workforce_insights',scope:'tenant',supported:true},
+   {id:'integration.api_view',scope:'company',supported:true},{id:'integration.api_manage',scope:'company',supported:true},{id:'integration.api_approve',scope:'company',supported:true}],
   members:[{userId:worker,companyId:companyA,derived:false},{userId:other,companyId:null,derived:true}],
   users:[{id:worker,label:'Fictional Worker',active:true},{id:other,label:'Fictional Manager',active:true},{id:id(20),label:'Fictional Newcomer',active:true},{id:id(21),label:'Fictional Leaver',active:false}],
   companies:[{id:companyA,label:'Fictional Company A'},{id:companyB,label:'Fictional Company B'}],capabilityLabels:{'workforce.view':'View employee records'},...over};
@@ -115,6 +116,10 @@ describe('role permission matrix',()=>{
   // AI-native P1-7: Workforce insights is published (migration 10280), so it is one enabled checkbox across View, Add and Edit.
   expect(screen.getAllByRole('checkbox',{name:`${r.matrix.rows.workforceInsights}: View, Add, Edit`})).toHaveLength(1);
   expect(box(`${r.matrix.rows.workforceInsights}: View, Add, Edit`).disabled).toBe(false);
+  // Board 4972accf: API Builder is View, one write box across Add, Edit and Delete, and a separate approval row.
+  expect(box(`${r.matrix.rows.apiBuilder}: ${r.matrix.actions.view}`).disabled).toBe(false);
+  expect(box(`${r.matrix.rows.apiBuilder}: Add, Edit, Delete`).disabled).toBe(false);
+  expect(box(`${r.matrix.rows.apiBuilderApproval}: ${r.matrix.actions.edit}`).disabled).toBe(false);
   await captureAiReviewScreenshots(aiReviewDomHtml(document.body),'en','security-role-editor');
  },60000);
  it('ticks View with Edit and Delete, clears dependants with View, and previews the scoped grants',async()=>{

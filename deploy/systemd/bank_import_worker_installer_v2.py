@@ -31,7 +31,7 @@ ENV_KEYS={'DATABASE_URL','MIGRATION_DATABASE_URL','AUDIT_HASH_CHAIN_ENABLED','NO
 # worker (core/assistant-actions/review-envelope.ts). Secret; see BANK-IMPORT.md "AI_CONFIG_SECRET in an existing worker".
 # ADR 0181 J1.2: AIHR_WORKER_LANES makes the unit's main process supervise one child per listed lane (plus one
 # all-lane child) inside this same unit; the unit bytes, its pool setting and every tool's checks are unchanged.
-WORKER_LANES=('payroll','tax','import','export')
+WORKER_LANES=('payroll','tax','import','export','integration')
 
 def worker_lanes_value(value):
     lanes=value.split(',') if value else []

@@ -141,6 +141,8 @@ const GUIDE_TOUR: Record<string, string> = {
   'admin-ai-loops': 'intelligence',
   // Board 773bab8f: the Support Tickets guide (every audience) offers its own walkthrough; the desk step is for administrators.
   'support-tickets': 'supportTickets',
+  // Board 4972accf: the API Builder guide offers the administration walkthrough, where its permissions are granted.
+  'admin-api-builder': 'admin',
   'operator-provisioning': 'operatorProvisioning',
   'operator-identity-email': 'operatorIdentity',
   'operator-tenant-operations': 'operatorTenantOperations',

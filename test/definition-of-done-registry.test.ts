@@ -112,7 +112,8 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // page:/admin/settings/hiring-defaults/templates/new (semantic, corpus; its guide gap is closed by admin-people-org):
 // 381/370/233/4/364.
 // Combined in batch 33 (24 Dec 2026): both boards' entries kept, +3 on batch 32: 383/372/233/4/366.
-const CEILING={entries:383,semantic:372,guide:233,readiness:4,corpus:366} as const;
+// Board 4972accf: the API Builder guide links page:/admin/users/access, closing its guide gap: 383/372/232/4/366.
+const CEILING={entries:383,semantic:372,guide:232,readiness:4,corpus:366} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){
@@ -204,10 +205,14 @@ describe('private by design: no AI semantic surface',()=>{
  const names=(path:string)=>new RegExp('(?<![A-Za-z0-9/_-])'+path.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z0-9/_-])');
  it('keeps the private case pages linkable with explicit read boundaries',()=>{
   const casePages=['/admin/privacy/case-handlers','/cases','/me/cases','/me/cases/new'];
-  expect(pages.sort()).toEqual(casePages);
+  // Board 4972accf: API Builder holds integration settings and sign-in secrets; the assistant gets no read and no action.
+  const apiBuilderPages=['/admin/settings/api-builder','/admin/settings/api-builder/connections','/admin/settings/api-builder/connections/new',
+   '/admin/settings/api-builder/new','/admin/settings/api-builder/runs'];
+  expect([...pages].sort()).toEqual([...casePages,...apiBuilderPages].sort());
   const linkable=new Set(LINKABLE_PAGES.map(([path])=>path));
   for(const page of pages)expect(linkable.has(page),page).toBe(true);
   for(const page of casePages)expect(PRIVATE_BY_DESIGN[page]).toMatch(/^ADR-0173: /);
+  for(const page of apiBuilderPages)expect(PRIVATE_BY_DESIGN[page]).toMatch(/^API Builder \(board 4972accf\): /);
  });
  it('gives none of them a semantic entity, a declared action or a read',()=>{
   const entityPages=new Set(terasEntities().map(entity=>entity.page));

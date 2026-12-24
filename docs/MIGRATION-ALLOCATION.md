@@ -1,3 +1,28 @@
+# API Builder stage 1: connections, API actions, approval and Run now (board 4972accf), 23 December 2026
+
+Reserve `10660_api_builder`, journal index `14060`, timestamp `1795495010660`, SQL SHA-256
+`3427dddb64bc998ecf1c72881397870fa616c2c112660419c36fac518cdb5e36`. PROVISIONAL: the number was given by the release
+coordinator on 24 December 2026. It was built as `10600_api_builder` (index `14000`) on PR 683, never installed anywhere;
+10630 is applied on staging, so 10600 would be silently skipped and must never be used. `10640` is PR 705
+(`10640_overtime_application`) and `10650` is reserved for the database delete rules: neither is in this branch's journal and
+it needs neither, but each one that ships must reach an installation before this one. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Additive. Three company-scope permissions (`integration.api_view`, `integration.api_manage`, `integration.api_approve`)
+held by nobody: no grant row is written, and `app.access_install_defaults` is restated (its predecessor body is md5
+checked) so a customer whose access is set up later does not give them to its System Administrators either. Eight new
+tables, `api_connection`, `api_connection_version`, `api_connection_secret`, `api_action`, `api_action_version`,
+`api_approval`, `api_run` and `api_run_batch`, each with row security and explicit grants: a person reaches a row only
+with the permission in every company it lists, through `app.api_builder_company_ids(text)` (one InitPlan per statement);
+versions are insert-only; the application has no privilege on `api_connection_secret` and reaches it only through three
+SECURITY DEFINER functions. `api_approval` refuses a decision by its requester or by the version's author in a CHECK.
+Company-list guards on the new tables, a BEFORE DELETE guard on `company` that refuses deleting a company an API
+Builder connection or action still lists, `app.api_builder_company_in_use(uuid)`, the person-only agent guard on every
+new table, and the `api_delivery_run` background job kind (served by the new `integration` worker lane of
+`core/bulk-job-lanes.ts`). No existing row changes and no backfill;
+no data script. The import worker is upgraded in the same release (the new lane). This entry carries no deployment
+authority.
+
 # 10610 and 10620 released for renumbering, 24 December 2026
 
 10630_hiring_default_template ships in batch 33 WITHOUT 10610 (board cc6006e7 stage 2, PR 691) and 10620 (board 9f7e15ef stage 2,
