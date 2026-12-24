@@ -1,4 +1,4 @@
-"""aihr-db-unit-recovery/v1 packet: extract only focused.json + db.vitest.json; bounded diagnostics stay in the authenticated ZIP."""
+"""aihr-db-unit-recovery/v2 packet: extract only focused.json + db.vitest.json; bounded diagnostics stay in the authenticated ZIP."""
 import json,pathlib,re,stat,sys,zipfile
 archive,destination=map(pathlib.Path,sys.argv[1:])
 RESULTS={'focused.json','db.vitest.json'}
