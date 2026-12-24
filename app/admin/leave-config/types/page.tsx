@@ -12,7 +12,7 @@ import { readTypeSensitivity } from '@/core/ai-sensitivity';
 // Leave is subject to the Earned Accrual concept") retired that constant from the sweep. Imported on the
 // SERVER and handed across as plain data — the editor is a client island and the engine module pulls the
 // database in.
-import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
+import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType, isEarnedMethod } from '@/core/leave';
 import { eventCycleRefusedFor } from '@/core/leave';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
@@ -42,13 +42,16 @@ import {
 } from '@/lib/leave-configuration-tabs';
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
 import { leavePolicyFindings, type LeavePolicyStep } from '@/core/leave-policy-review';
+import { followsReplacementCredit } from '@/packs/leave/service';
 import { leaveTypeIdForRuleLineage } from '@/core/entitlement-template';
 import { LeavePolicyReview } from '../policy/policy-review';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
 import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../approval-readout';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
 import { LeaveTypeSetup } from './setup/leave-type-setup';
-import { leaveTypeMetadata, leaveTypeOfAddress } from './leave-type-identity';
+import { leaveTypeMetadata, leaveTypeOfAddress, replacementSetupOf } from './leave-type-identity';
+import type { ReplacementLeaveCardData } from './follow-replacement-credit';
+import { checkFollowReplacementCreditAction } from './leave-type-check-actions';
 import { LeaveTypeListScreen } from './leave-type-list-screen';
 import { LeaveTypeScreenHeader } from './leave-type-screen-header';
 import { LeaveTypeApprovalRules, type ApprovalRulesEditorData, type LeaveRuleRowData } from './approval-rules-editor';
@@ -254,6 +257,28 @@ export default async function LeaveConfigTypesPage({
   );
   const companyOptions = companies.map((c) => ({ id: c.id, name: c.name }));
 
+  // b3a88b4c — "Follow RL Credit", and whether Replacement Leave still has settings of its own to show; null for any other
+  // type. A setting that still acts is shown whatever the box says: a table that gives days, an earning method Review &
+  // Activate refuses, a negative balance or a shared balance the application check still uses.
+  const setup = await replacementSetupOf(type);
+  const ownTables = !!setup && setup.tables.length > 0;
+  const replacement: ReplacementLeaveCardData | null = setup && {
+    follows: setup.follows,
+    inUse: setup.inUse,
+    companies: setup.companies,
+    tables: setup.tables.map((x) => ({
+      ...x,
+      href: `${leaveConfigTabHref(ENTITLEMENT_TEMPLATES, lt.id, { table: x.lineageId })}#table-${x.lineageId}`,
+    })),
+    configurationHref: leaveConfigScreenHref('leaveCreditRules'),
+    shows: {
+      tables: ownTables,
+      earning: ownTables || (!setup.follows && isEarnedMethod(lt.accrualMethod)),
+      negativeBalance: ownTables || lt.allowNegativeBalance === true,
+      balanceSource: ownTables || lt.balanceSourceTypeId != null,
+    },
+  };
+
   // The Leave Policy tab's tables block and Review & Activate read this; the other two tabs draw no table.
   const entitlementTablesData = view === 'policy' ? await loadEntitlementTablesData(s) : null;
   /** The leave type's Entitlement Tables (Leave Policy tab): the same block the Entitlement Table tab draws, scoped. */
@@ -405,8 +430,10 @@ export default async function LeaveConfigTypesPage({
         allowUnpaidLeave: lt.allowUnpaidLeave ?? null,
         balanceSourceTypeId: lt.balanceSourceTypeId ?? null,
         overrideRules: lt.overrideRules ?? null,
+        followsReplacementCredit: setup?.follows === true,
       },
       {
+        daysFromCredits: setup != null,
         tablesInForce: inForce.length,
         // Measured for active leave types only (the overlap report's own scope). With a default table, nobody is
         // left uncovered: the default reaches everyone no table selects.
@@ -443,6 +470,7 @@ export default async function LeaveConfigTypesPage({
           requiresDocument: lt.requiresDocument,
           employeeRemarkRequired: lt.employeeRemarkRequired,
           tablesInForce: inForce.length,
+          replacement: replacement && { follows: replacement.follows, shows: replacement.shows },
         }}
         findings={findings}
         stepHref={policyStepHref}
@@ -578,6 +606,8 @@ export default async function LeaveConfigTypesPage({
                produce a rejected save. */
             balanceSourceOptions={types
               .filter((x) => x.id !== lt.id && !x.archivedAt && x.balanceSourceTypeId == null)
+              // b3a88b4c — days that come only from credits are not shared (the service refuses it).
+              .filter((x) => !followsReplacementCredit(x, s))
               .map((x) => ({ id: x.id, name: x.name }))}
             /* 9fc1a7ab — each tab draws (and so renders on the server) only its own steps' nodes. */
             view={view}
@@ -604,6 +634,8 @@ export default async function LeaveConfigTypesPage({
                 readout={approvalReadoutNode}
               />
             }
+            replacement={replacement}
+            checkFollowAction={checkFollowReplacementCreditAction}
             updateTypeAction={updateLeaveTypeAction}
             setTypeRulesAction={setLeaveTypeRulesAction}
             saveTabAction={saveLeaveTypeTabAction}

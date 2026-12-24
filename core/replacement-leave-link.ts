@@ -24,7 +24,7 @@
  * IMPORTS. The leave engine, the readers, the entitlement tables and the credit register all call this file, so it imports
  * none of them.
  */
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { entitlementTemplate, leaveType, toilPolicy } from '../db/schema';
@@ -102,13 +102,21 @@ export function assignedCondition(policies: readonly ReplacementRequestChoice[],
   return policies.length === 0 ? sql`false` : sql`(${sql.join(policies.map((p) => mayAskCondition(p, asOf)), sql` or `)})`;
 }
 
-/** (b) Days of the type are in the employee's balance: nobody loses a day they hold. `typeId` is an expression. */
-const holdsDays = (typeId: SQL): SQL => sql`coalesce((select sum(hl.days) from leave_ledger hl
-  where hl.employment_id = employment.id and hl.leave_type_id = ${typeId}), 0) <> 0`;
+/** The days of the type in the employee's balance. `typeId` is an expression. */
+const heldDays = (typeId: SQL): SQL => sql`coalesce((select sum(hl.days) from leave_ledger hl
+  where hl.employment_id = employment.id and hl.leave_type_id = ${typeId}), 0)`;
+
+/** (b) Days of the type are in the employee's balance: nobody loses a day they hold. */
+const holdsDays = (typeId: SQL): SQL => sql`${heldDays(typeId)} <> 0`;
 
 /** (c) A waiting or approved application of the type ends on or after the day: its owner keeps seeing it. */
 const hasOpenLeave = (typeId: SQL, asOf: string): SQL => sql`exists (select 1 from leave_request hr
   where hr.employment_id = employment.id and hr.leave_type_id = ${typeId} and hr.status in ('pending', 'approved') and hr.end_date >= ${asOf}::date)`;
+
+/** The whole question about one employee, (a), (b) or (c). Over the UNALIASED table `employment`. */
+export function audienceCondition(policies: readonly ReplacementRequestChoice[], typeId: SQL, asOf: string): SQL {
+  return sql`(${assignedCondition(policies, asOf)} or ${holdsDays(typeId)} or ${hasOpenLeave(typeId, asOf)})`;
+}
 
 /** The Replacement Credit settings of the companies in use that let their employees ask. A company that does not use it, or
  *  that keeps the request button off (owner decision D5), selects nobody. */
@@ -148,13 +156,12 @@ export async function replacementLeaveAudienceTx(
   const employmentIds = [...new Set(p.employmentIds)];
   if (p.leaveTypeIds.size === 0 || employmentIds.length === 0) return { ...NOBODY, typeIds: p.leaveTypeIds };
   const policies = await askingPoliciesTx(tx, employmentIds);
-  const typeId = sql`rl.id`;
   const rows = Array.from(
     await tx.execute<{ employment_id: string; leave_type_id: string }>(sql`
       select employment.id as employment_id, rl.id as leave_type_id
         from employment cross join unnest(${uuidArrayParam([...p.leaveTypeIds])}) as rl(id)
        where employment.id = any(${uuidArrayParam(employmentIds)})
-         and (${assignedCondition(policies, p.asOf)} or ${holdsDays(typeId)} or ${hasOpenLeave(typeId, p.asOf)})`),
+         and ${audienceCondition(policies, sql`rl.id`, p.asOf)}`),
   );
   const found = new Set(rows.map((r) => `${r.leave_type_id}|${r.employment_id}`));
   return { typeIds: p.leaveTypeIds, has: (leaveTypeId, employmentId) => found.has(`${leaveTypeId}|${employmentId}`) };
@@ -193,6 +200,46 @@ export function maySeeLeaveType(
   ownRule: () => boolean,
 ): boolean {
   return audience?.typeIds.has(type.id) ? audience.has(type.id, employmentId) : ownRule();
+}
+
+export type FollowCounts = {
+  /** Selected by their company's Replacement Credit assignment, and in how many companies. */
+  eligible: number;
+  eligibleCompanies: number;
+  /** Not selected, and keeping the type: they hold days of it, or have an application that has not ended. */
+  keeping: number;
+  /** Holding more days than their credits in force: days that came from somewhere else. They stay (owner decision D3). */
+  otherDays: number;
+};
+
+/** What ticking the box means for the employees of `population`, in numbers. One statement for all of them. */
+export async function followCountsTx(
+  tx: Tx,
+  p: { leaveTypeId: string; policies: readonly ReplacementRequestChoice[]; population: SQL; asOf: string },
+): Promise<FollowCounts> {
+  const typeId = sql`${p.leaveTypeId}::uuid`;
+  const [n] = Array.from(
+    await tx.execute<{ eligible: number; companies: number; keeping: number; other_days: number }>(sql`
+      with staff as materialized (
+        select employment.company_id,
+               ${assignedCondition(p.policies, p.asOf)} as assigned,
+               ${hasOpenLeave(typeId, p.asOf)} as applied,
+               ${heldDays(typeId)} as held,
+               coalesce((select sum(ta.days_credited - ta.days_taken) from toil_accrual ta
+                 where ta.employment_id = employment.id and ta.status = 'active'), 0) as credits
+          from employment where ${p.population})
+      select count(*) filter (where assigned)::int as eligible,
+             count(distinct company_id) filter (where assigned)::int as companies,
+             count(*) filter (where not assigned and (held <> 0 or applied))::int as keeping,
+             count(*) filter (where held > credits)::int as other_days
+        from staff`),
+  );
+  return {
+    eligible: Number(n?.eligible ?? 0),
+    eligibleCompanies: Number(n?.companies ?? 0),
+    keeping: Number(n?.keeping ?? 0),
+    otherDays: Number(n?.other_days ?? 0),
+  };
 }
 
 /** True when the account's Replacement Leave follows Replacement Credit and no company uses Replacement Credit: nobody can
@@ -251,20 +298,33 @@ export async function assertDaysNotFromCreditsOnlyTx(tx: Tx, ctx: SessionContext
 
 export type FollowBlockingTable = { lineageId: string; name: string };
 
-/** The entitlement tables of the type that are in force on `today` or start later: a version whose end date (exclusive) has
- *  not come. An ended table blocks nothing. One line per table, under its latest version's name. */
+/** The entitlement tables, among the versions of ONE leave type's tables, that are in force on `today` or start later: a
+ *  version whose end date (exclusive) has not come. An ended table blocks nothing. One line per table, under its latest
+ *  version's name. Pure: the leave type's page asks it over the tables it already holds. */
+export function followBlockingTables(
+  versions: readonly { lineageId: string; name: string; validFrom: string; validTo: string | null }[],
+  today: string,
+): FollowBlockingTable[] {
+  const latest = new Map<string, { name: string; validFrom: string }>();
+  for (const v of versions) {
+    if (v.validTo !== null && v.validTo <= today) continue;
+    const known = latest.get(v.lineageId);
+    if (!known || known.validFrom < v.validFrom) latest.set(v.lineageId, v);
+  }
+  return [...latest].map(([lineageId, v]) => ({ lineageId, name: v.name })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export async function followBlockingTablesTx(tx: Tx, leaveTypeId: string, today: string): Promise<FollowBlockingTable[]> {
-  const rows = await tx
-    .select({ lineageId: entitlementTemplate.lineageId, name: entitlementTemplate.name })
-    .from(entitlementTemplate)
-    .where(
-      and(
-        eq(entitlementTemplate.leaveTypeId, leaveTypeId),
-        sql`(${entitlementTemplate.validTo} is null or ${entitlementTemplate.validTo} > ${today}::date)`,
-      ),
-    )
-    .orderBy(desc(entitlementTemplate.validFrom));
-  const latest = new Map<string, string>();
-  for (const row of rows) if (!latest.has(row.lineageId)) latest.set(row.lineageId, row.name);
-  return [...latest].map(([lineageId, name]) => ({ lineageId, name })).sort((a, b) => a.name.localeCompare(b.name));
+  return followBlockingTables(
+    await tx
+      .select({
+        lineageId: entitlementTemplate.lineageId,
+        name: entitlementTemplate.name,
+        validFrom: entitlementTemplate.validFrom,
+        validTo: entitlementTemplate.validTo,
+      })
+      .from(entitlementTemplate)
+      .where(eq(entitlementTemplate.leaveTypeId, leaveTypeId)),
+    today,
+  );
 }

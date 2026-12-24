@@ -83,6 +83,8 @@ export type LeavePolicyRuleFacts = {
   allowUnpaidLeave?: boolean | null;
   balanceSourceTypeId?: string | null;
   overrideRules?: unknown;
+  /** b3a88b4c — the type follows Replacement Credit: its stored earning method and rounding shape nothing. */
+  followsReplacementCredit?: boolean;
 };
 
 /** What the Entitlement Table and Employee Assignment tabs already know about the type, as at today. */
@@ -93,6 +95,9 @@ export type LeavePolicyTableFacts = {
   /** PR 575 — the most days a year any band of a table in force gives (`serviceBands[].days`, already in memory);
    *  null or absent when no table is in force or the figure is not known, and then nothing is judged from it. */
   highestTableDays?: number | null;
+  /** b3a88b4c — Replacement Leave on an account with Replacement Credit: its days come from credits, so having no table is
+   *  how it should be. */
+  daysFromCredits?: boolean;
 };
 
 /** The findings that refuse activation. Read only from the leave type's own columns. */
@@ -101,10 +106,11 @@ export function leavePolicyBlockingFindings(r: LeavePolicyRuleFacts): LeavePolic
   if (r.yearCycleOverride === 'event' && !(Number(r.eventDaysPerEvent) > 0)) {
     out.push({ code: 'eventDaysMissing', severity: 'blocking', step: 'cycle' });
   }
-  if (r.roundingMethod === 'custom' && r.roundingBands != null && roundingBandErrors(r.roundingBands).length > 0) {
+  if (!r.followsReplacementCredit && r.roundingMethod === 'custom' && r.roundingBands != null && roundingBandErrors(r.roundingBands).length > 0) {
     out.push({ code: 'roundingInvalid', severity: 'blocking', step: 'earning' });
   }
   if (
+    !r.followsReplacementCredit &&
     r.entitlementRoundingMethod === 'custom' &&
     r.entitlementRoundingBands != null &&
     roundingBandErrors(r.entitlementRoundingBands).length > 0
@@ -113,7 +119,7 @@ export function leavePolicyBlockingFindings(r: LeavePolicyRuleFacts): LeavePolic
   }
   // Earned Accrual (Monthly, Daily, Yearly at the end of the year …) applies only to the Annual Leave:
   // `setLeaveTypeRules` refuses to set it on any other type, so activation refuses to start one that carries it.
-  if (isEarnedMethod(r.accrualMethod) && !isEarnedAccrualType({ role: r.role, code: r.code })) {
+  if (!r.followsReplacementCredit && isEarnedMethod(r.accrualMethod) && !isEarnedAccrualType({ role: r.role, code: r.code })) {
     out.push({ code: 'earnedMethodNotAnnual', severity: 'blocking', step: 'earning' });
   }
   // 0a9934e0 stage 1 — `updateLeaveType` refuses to save a Maximum consecutive leave below the Minimum days per
@@ -136,12 +142,13 @@ function appliedMinDays(r: LeavePolicyRuleFacts): number | null {
 export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicyTableFacts): LeavePolicyFinding[] {
   const out = leavePolicyBlockingFindings(r);
   if (r.yearCycleOverride == null) out.push({ code: 'cycleNotChosen', severity: 'warning', step: 'cycle' });
-  if (r.accrualUnconfigured != null) out.push({ code: 'earningNotChosen', severity: 'warning', step: 'earning' });
+  const noTableNeeded = tables.daysFromCredits === true && tables.tablesInForce === 0;
+  if (r.accrualUnconfigured != null && !noTableNeeded) out.push({ code: 'earningNotChosen', severity: 'warning', step: 'earning' });
   // An Event / Lifetime Quota type grants per event, not from a table.
-  if (r.yearCycleOverride !== 'event' && tables.tablesInForce === 0) {
+  if (r.yearCycleOverride !== 'event' && tables.tablesInForce === 0 && !noTableNeeded) {
     out.push({ code: 'noTableInForce', severity: 'warning', step: 'tables' });
   }
-  if (tables.uncoveredEmployees > 0) {
+  if (tables.uncoveredEmployees > 0 && !noTableNeeded) {
     out.push({ code: 'employeesUncovered', severity: 'warning', step: 'assignment', count: tables.uncoveredEmployees });
   }
   if (tables.employeesInTwoTables > 0) {

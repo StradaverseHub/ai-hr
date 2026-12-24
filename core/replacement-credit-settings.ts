@@ -19,7 +19,7 @@ import { and, desc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { uuidArrayParam } from '../db/sql-arrays';
-import { domainEvent, employment, person, toilPolicy, type ReplacementRequestEligibility } from '../db/schema';
+import { domainEvent, employment, leaveType, person, toilPolicy, type ReplacementRequestEligibility } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { PERSONNEL_EMPLOYMENT_TYPES } from '../lib/personnel-choice-vocabulary';
@@ -51,11 +51,22 @@ import {
 } from './employee-selection';
 import { EMPLOYMENT_STATUSES } from './employment-status';
 import { assertModuleEnabled } from './entitlements';
+import { leaveCreditRegisterLive } from './leave-credit-live';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import type { OrgCriteria } from './org-criteria';
-import { adminCompaniesTx } from './read';
+import { adminCompaniesTx, countOfferedByOwnConditionsTx } from './read';
 import { asEligibilityList, mayAskCondition, savedRequestMembersCondition, type ReplacementRequestChoice } from './replacement-eligibility';
-import { ToilSweepForbiddenError, ensureReplacementLeaveTypeForSweepTx, setToilPolicy } from './toil';
+import {
+  ReplacementLeaveLinkError,
+  askingPoliciesTx,
+  assignedCondition,
+  audienceCondition,
+  followBlockingTablesTx,
+  followCountsTx,
+  type FollowBlockingTable,
+  type FollowCounts,
+} from './replacement-leave-link';
+import { ToilSweepForbiddenError, ensureReplacementLeaveTypeForSweepTx, findReplacementLeaveTypeIdTx, setToilPolicy } from './toil';
 
 // ── Authority ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -182,7 +193,8 @@ const versionOf = (c: StoredChoice): string =>
     .update(JSON.stringify([c.requestSelectionMode ?? null, c.requestCriteria ?? null, c.requestEligibility ?? null, c.memberDigest]))
     .digest('hex');
 
-function viewOf(c: StoredChoice): RequestSelectionView {
+/** The choice in the page's words, without the version only an editor needs. */
+function choiceViewOf(c: ReplacementRequestChoice & { memberCount: number }): Omit<RequestSelectionView, 'version'> {
   if (c.requestSelectionMode === 'criteria' || c.requestSelectionMode === 'named') {
     return {
       source: 'saved',
@@ -191,11 +203,11 @@ function viewOf(c: StoredChoice): RequestSelectionView {
       namedCount: c.requestSelectionMode === 'named' ? c.memberCount : 0,
       filtersAndNamed: false,
       otherCompanyOnly: false,
-      version: versionOf(c),
     };
   }
-  return { source: 'earlier', ...legacyRequestChoiceView(c.requestEligibility, c.companyId), version: versionOf(c) };
+  return { source: 'earlier', ...legacyRequestChoiceView(c.requestEligibility, c.companyId) };
 }
+const viewOf = (c: StoredChoice): RequestSelectionView => ({ ...choiceViewOf(c), version: versionOf(c) });
 
 /** Who the panel may list at all: this company's staff, within the companies whose staff the session may view. */
 const populationOf = (companyId: string): SQL => sql`(employment.company_id = ${companyId}::uuid and ${IN_WORKFORCE_SCOPE})`;
@@ -565,5 +577,135 @@ export async function listReplacementCreditHistory(
         };
       }),
     };
+  });
+}
+
+// ── Replacement Leave that follows this configuration (b3a88b4c) ─────────────────────────────────────────────────────
+
+export type ReplacementCreditCompany = {
+  id: string;
+  name: string;
+  /** The company uses Replacement Credit, and its employees may ask for a credit. */
+  inUse: boolean;
+  requestsOn: boolean;
+  /** The stored choice of who may ask; null for a company that never had settings. */
+  selection: Omit<RequestSelectionView, 'version'> | null;
+  /** Active employees who see and may use Replacement Leave today because the company selects them, and all active ones. */
+  eligible: number;
+  active: number;
+};
+
+/**
+ * EVERY COMPANY THE ADMINISTRATOR MANAGES, and whom each selects: the read-only list on Replacement Leave's Employee
+ * Assignment tab. Four statements whatever the number of companies. The number is the condition "View list" counts, and 0
+ * for a company whose employees may not ask (owner decision D5) or that does not use Replacement Credit.
+ */
+export async function replacementCreditCompanies(ctx: SessionContext, p: { today?: string } = {}): Promise<ReplacementCreditCompany[]> {
+  const own = administrator(ctx);
+  const today = p.today ?? todayInKualaLumpur();
+  return withTenant(own, async (tx) => {
+    const companies = await adminCompaniesTx(tx);
+    if (companies.length === 0) return [];
+    const ids = uuidArrayParam(companies.map((c) => c.id));
+    const policies = await tx.select().from(toilPolicy).where(sql`${toilPolicy.companyId} = any(${ids})`);
+    const members = new Map(
+      Array.from(
+        await tx.execute<{ id: string; n: number }>(sql`select rm.policy_id as id, count(*)::int as n from toil_request_member rm
+          where rm.policy_id = any(${uuidArrayParam(policies.map((c) => c.id))}) group by rm.policy_id`),
+      ).map((r) => [r.id, Number(r.n)]),
+    );
+    const asking = policies.filter((c) => c.enabled && c.employeeRequestEnabled);
+    const counts = new Map(
+      Array.from(
+        await tx.execute<{ id: string; active: number; eligible: number }>(sql`select employment.company_id as id,
+            count(*) filter (where ${activeOn(today)})::int as active,
+            count(*) filter (where ${assignedCondition(asking, today)})::int as eligible
+          from employment where employment.company_id = any(${ids}) and ${IN_WORKFORCE_SCOPE} group by employment.company_id`),
+      ).map((r) => [r.id, r]),
+    );
+    const policyOf = new Map(policies.map((c) => [c.companyId, c]));
+    return companies.map((c) => {
+      const policy = policyOf.get(c.id);
+      return {
+        id: c.id,
+        name: c.name,
+        inUse: policy?.enabled ?? false,
+        requestsOn: policy?.employeeRequestEnabled ?? false,
+        selection: policy ? choiceViewOf({ ...policy, memberCount: members.get(policy.id) ?? 0 }) : null,
+        eligible: Number(counts.get(c.id)?.eligible ?? 0),
+        active: Number(counts.get(c.id)?.active ?? 0),
+      };
+    });
+  });
+}
+
+export type ReplacementLeaveSetup = {
+  /** "Follow RL Credit" is ticked. */
+  follows: boolean;
+  /** "Used by 2 of 3 companies": over the companies the administrator manages. */
+  inUse: number;
+  companies: number;
+  /** The entitlement tables that still give the type days, now or later. */
+  tables: FollowBlockingTable[];
+};
+
+/**
+ * WHERE REPLACEMENT LEAVE'S DAYS COME FROM, for the leave type's own screens: the box, and whether the type has settings of
+ * its own to show. Null, and then those screens are as they always were, on an account without the Replacement Credit add-on
+ * and for any type approved credits are not added to. A constant number of statements.
+ */
+export async function replacementLeaveSetup(ctx: SessionContext, p: { leaveTypeId: string; today?: string }): Promise<ReplacementLeaveSetup | null> {
+  if (!leaveCreditRegisterLive(ctx)) return null;
+  const own = administrator(ctx);
+  return withTenant(own, async (tx) => {
+    if ((await findReplacementLeaveTypeIdTx(tx, own.tenantId)) !== p.leaveTypeId) return null;
+    const [type] = await tx.select({ follows: leaveType.followReplacementCredit }).from(leaveType).where(eq(leaveType.id, p.leaveTypeId)).limit(1);
+    if (!type) return null;
+    const tables = await followBlockingTablesTx(tx, p.leaveTypeId, p.today ?? todayInKualaLumpur());
+    const companies = await adminCompaniesTx(tx);
+    const [used] = companies.length
+      ? await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(toilPolicy)
+          .where(and(eq(toilPolicy.enabled, true), sql`${toilPolicy.companyId} = any(${uuidArrayParam(companies.map((c) => c.id))})`))
+      : [];
+    return { follows: type.follows, inUse: Number(used?.n ?? 0), companies: companies.length, tables };
+  });
+}
+
+export type FollowReplacementCreditPreview =
+  /** Entitlement tables still give days: the box cannot be ticked. */
+  | { tables: FollowBlockingTable[]; counts: null }
+  /** `leaving`: active employees whom the type's own conditions let see it today and who will not see it any more. */
+  | { tables: []; counts: FollowCounts & { leaving: number } };
+
+/**
+ * WHAT TICKING "FOLLOW RL CREDIT" MEANS TODAY, for the confirmation: over the active employees this administrator may read,
+ * in a constant number of statements. It writes nothing and decides nothing: the save asks every condition again
+ * (`updateLeaveType`, core/admin.ts).
+ */
+export async function followReplacementCreditPreview(
+  ctx: SessionContext,
+  p: { leaveTypeId: string; today?: string },
+): Promise<FollowReplacementCreditPreview> {
+  const own = administrator(ctx);
+  const today = p.today ?? todayInKualaLumpur();
+  return withTenant(own, async (tx) => {
+    const leaveTypeId = await findReplacementLeaveTypeIdTx(tx, own.tenantId);
+    if (!leaveTypeId || leaveTypeId !== p.leaveTypeId) {
+      throw new ReplacementLeaveLinkError('not_replacement_leave', 'This is not the leave type approved Replacement Credits are added to.');
+    }
+    const tables = await followBlockingTablesTx(tx, leaveTypeId, today);
+    if (tables.length > 0) return { tables, counts: null };
+    const policies = await askingPoliciesTx(tx);
+    const population = sql`(${IN_WORKFORCE_SCOPE} and ${activeOn(today)})`;
+    const counts = await followCountsTx(tx, { leaveTypeId, policies, population, asOf: today });
+    const leaving = await countOfferedByOwnConditionsTx(
+      tx,
+      leaveTypeId,
+      sql`${population} and not ${audienceCondition(policies, sql`${leaveTypeId}::uuid`, today)}`,
+      today,
+    );
+    return { tables: [], counts: { ...counts, leaving } };
   });
 }

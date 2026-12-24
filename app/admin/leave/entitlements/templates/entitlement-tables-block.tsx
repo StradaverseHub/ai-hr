@@ -1413,8 +1413,9 @@ export async function EntitlementTablesBlock({
                   ) : (
                     <select className={inputCls} name="leaveTypeId" required defaultValue="">
                       <option value="">{t('pickLeaveType')}</option>
+                      {/* b3a88b4c — a type that follows Replacement Credit takes no table (the service refuses it). */}
                       {leaveTypes
-                        .filter((x) => !x.archived)
+                        .filter((x) => !x.archived && !x.followsReplacementCredit)
                         .map((x) => (
                           <option key={x.id} value={x.id}>
                             {x.name}

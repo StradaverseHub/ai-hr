@@ -131,6 +131,7 @@ import {
   cancelApprovedSettingOf,
   cancelApprovedTypeColumns,
   employeeCancellableDates,
+  hasAnyEligibilityRestriction,
   type LeaveEligibility,
   // ad965821 — the probation rule lives in its OWN column, not the eligibility JSONB, so the apply-menu
   // gate merges it in the same way requestLeave/editLeave do (core/leave.ts:2467 and :5356). The MERGE is
@@ -2115,6 +2116,8 @@ export type LeaveTypeScreenIdentity = {
   id: string;
   name: string;
   code: string;
+  /** b3a88b4c — the statutory role, so the Replacement Leave screens know themselves (role first, then the code). */
+  role: string | null;
   archivedAt: Date | null;
   color: string | null;
   icon: string | null;
@@ -2136,6 +2139,7 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
         id: leaveType.id,
         name: leaveType.name,
         code: leaveType.code,
+        role: leaveType.role,
         archivedAt: leaveType.archivedAt,
         color: leaveType.color,
         icon: leaveType.icon,
@@ -2236,6 +2240,29 @@ function mayAppearInApplyMenu(t: ApplyMenuType, emp: ApplyMenuEmp, today: string
  */
 function mayOfferLeaveType(audience: ReplacementLeaveAudience | null, t: ApplyMenuType, employmentId: string, emp: ApplyMenuEmp, today: string): boolean {
   return maySeeLeaveType(audience, t, employmentId, () => mayAppearInApplyMenu(t, emp, today));
+}
+
+/**
+ * b3a88b4c — HOW MANY EMPLOYEES a leave type's OWN conditions offer it to today, among those `employees` selects (a
+ * condition over the unaliased table `employment`). For the question the "Follow RL Credit" box asks before it is ticked:
+ * who would stop seeing the type. A type with no condition is counted by the database; with conditions, the employees are
+ * read in groups that share the same facts and judged by the menu's own gate.
+ */
+export async function countOfferedByOwnConditionsTx(tx: Tx, leaveTypeId: string, employees: SQL, today: string): Promise<number> {
+  const [type] = await tx.select(applyMenuTypeColumns).from(leaveType).where(eq(leaveType.id, leaveTypeId)).limit(1);
+  if (!type) return 0;
+  const open = !type.probationEligibility && !hasAnyEligibilityRestriction(type.eligibility as LeaveEligibility | null);
+  if (open) {
+    const [n] = await tx.select({ n: sql<number>`count(*)::int` }).from(employment).where(employees);
+    return Number(n?.n ?? 0);
+  }
+  const groups = await tx
+    .select({ ...applyMenuEmpColumns, n: sql<number>`count(*)::int` })
+    .from(employment)
+    .innerJoin(person, eq(person.id, employment.personId))
+    .where(employees)
+    .groupBy(...Object.values(applyMenuEmpColumns));
+  return groups.reduce((total, { n, ...emp }) => total + (mayAppearInApplyMenu(type, emp, today) ? Number(n) : 0), 0);
 }
 
 const applyMenuTypeColumns = {

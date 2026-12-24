@@ -5356,6 +5356,7 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
           maxConsecutiveDays: leaveType.maxConsecutiveDays,
           maxDaysPerLeaveYear: leaveType.maxDaysPerLeaveYear,
           durations: leaveType.durations,
+          followReplacementCredit: leaveType.followReplacementCredit,
         })
         .from(leaveType)
         .where(eq(leaveType.id, p.id))
@@ -5372,6 +5373,7 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
           maxConsecutiveDays: row.maxConsecutiveDays == null ? null : Number(row.maxConsecutiveDays),
           maxDaysPerLeaveYear: row.maxDaysPerLeaveYear == null ? null : Number(row.maxDaysPerLeaveYear),
           durations: row.durations ?? null,
+          followsReplacementCredit: followsReplacementCredit(row, ctx),
         });
         if (blocking.length > 0) throw new LeavePolicyActivationError(blocking);
       }
