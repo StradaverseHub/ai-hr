@@ -126,7 +126,9 @@ it('lists, filters and explains every record at four widths and in both themes, 
     // ── It fits: the page never scrolls sideways, and on a computer neither does the table.
     const fits = () => page.evaluate(() => {
       const box = document.querySelector('[data-testid="lch-table"]')!.parentElement!;
-      return { page: document.documentElement.scrollWidth <= window.innerWidth, table: box.scrollWidth <= box.clientWidth };
+      // The app scrolls inside <main>: a page that is too wide shows there, never on the document.
+      const main = document.querySelector('main')!;
+      return { page: document.documentElement.scrollWidth <= window.innerWidth && main.scrollWidth <= main.clientWidth, table: box.scrollWidth <= box.clientWidth };
     });
     const fit = await fits();
     checks[label('fits')] = fit;
@@ -234,7 +236,7 @@ it('lists, filters and explains every record at four widths and in both themes, 
     await other.getByTestId('lch-table').waitFor();
     await other.waitForLoadState('networkidle');
     expect(await other.evaluate(() => document.documentElement.classList.contains('dark')), name).toBe(!light);
-    expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), name).toBe(true);
+    expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth), name).toBe(true);
     expect(await other.locator('main').innerText(), name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveCreditHistory\./);
     await shot(other, `laptop-7-${name}`);
     await other.getByTestId('lch-table').getByTestId('lch-view').first().click();
