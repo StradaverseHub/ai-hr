@@ -1021,7 +1021,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10580_leave_resubmission':'e5d575511d27cb0380b6fbb29e77ddd090cbed0e79ec150bdefd27cee2b95cf7',
  '10590_replacement_credit_fixed_expiry':'198b44a76476ce1983c38359669c5237e08ed8dbf2b6267229eaf94b01b32aa0',
  '10630_hiring_default_template':'d6481323d4b36f066a70960c27989eed2efe1e08f17f0700a47a31cb6dc84475',
- '10660_api_builder':'d94e6f46c4694a7b1653db957d48b0e0f41caa331125f85eb6e488da38d442ff',
+ '10660_api_builder':'822b9a80bed33f3311073a55859837add5d6e0e76a792e0c9920aa7d069313d8',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

@@ -776,10 +776,19 @@ $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.api_builder_housekeeping() FROM PUBLIC;
 --> statement-breakpoint
--- Company retention (header, point 5): the panel's in-use answer and the delete guard.
+-- Company retention (header, point 5): the panel's in-use answer and the delete guard. Only an administrator of the
+-- company, or of a company above it, gets a true answer: the chain above the one company is read once and joined to
+-- the session's grants.
 CREATE FUNCTION app.api_builder_company_in_use(p_company uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
- SELECT app.is_admin_for(p_company) AND (
+ WITH RECURSIVE up(id,path) AS (
+  SELECT c.id,ARRAY[c.id] FROM public.company c WHERE c.tenant_id=app.current_tenant_id() AND c.id=p_company
+  UNION ALL
+  SELECT parent.id,up.path||parent.id FROM up JOIN public.company parent ON parent.id=app.company_org_current_parent(up.id)
+  WHERE parent.tenant_id=app.current_tenant_id() AND NOT parent.id=ANY(up.path)
+ )
+ SELECT EXISTS(SELECT 1 FROM app.current_grants() g WHERE g.role IN ('hr_admin','super_admin')
+   AND (g.company_id IS NULL OR g.company_id IN (SELECT up.id FROM up))) AND (
   EXISTS(SELECT 1 FROM public.api_connection c WHERE c.tenant_id=app.current_tenant_id() AND c.archived_at IS NULL AND p_company=ANY(c.company_ids))
   OR EXISTS(SELECT 1 FROM public.api_action a WHERE a.tenant_id=app.current_tenant_id() AND a.deleted_at IS NULL AND p_company=ANY(a.company_ids)))
 $$;

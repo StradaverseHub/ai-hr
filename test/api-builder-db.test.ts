@@ -128,6 +128,24 @@ describe('4972accf: API Builder permissions',()=>{
  });
 });
 
+describe('4972accf: a company in use',()=>{
+ it('answers only an administrator of the company or of one above it',async()=>{
+  const [child,sibling]=(await owner.db.execute<{id:string}>(sql`insert into company(tenant_id,legal_name,parent_company_id) values
+   (${b.tenantId}::uuid,'Fictional Child Co',${fixture.singleCompanyId}::uuid),(${b.tenantId}::uuid,'Fictional Unused Co',${fixture.singleCompanyId}::uuid) returning id`)).map(row=>row.id);
+  await createConnection(manager,connectionInput({companyIds:[child]}));
+  const inUse=async(grants:SessionContext['grants'],company=child)=>(await withTenant({...manager,grants},tx=>tx.execute<{used:boolean}>(sql`select app.api_builder_company_in_use(${company}::uuid) as used`)))[0].used;
+  const hr=(companyId:string|null)=>[{role:'hr_admin' as const,companyId}];
+  expect(await inUse(hr(null))).toBe(true);
+  expect(await inUse(hr(child))).toBe(true);
+  expect(await inUse(hr(fixture.singleCompanyId)),'an administrator of the parent').toBe(true);
+  expect(await inUse(hr(sibling)),'an administrator of a sister company').toBe(false);
+  expect(await inUse([{role:'employee',companyId:null}])).toBe(false);
+  expect(await inUse(hr(null),sibling),'a company no connection names').toBe(false);
+  await owner.db.execute(sql`update api_connection set archived_at=now() where ${child}::uuid=any(company_ids)`);
+  await owner.db.execute(sql`delete from company where id in (${child}::uuid,${sibling}::uuid)`);
+ });
+});
+
 describe('4972accf: secrets',()=>{
  it('are never returned or recorded, the application cannot read the table, and a moved value does not open',async()=>{
   const first=await createConnection(manager,connectionInput()),second=await createConnection(manager,connectionInput({secrets:{value:'fictional-other-key-9876543210'}}));

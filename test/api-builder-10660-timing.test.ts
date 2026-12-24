@@ -25,7 +25,8 @@ import {isIdentityStatement,observeStatements,type Captured} from './helpers/sta
 
 /** Ceilings per statement (ms on the CI runner, EXPLAIN ANALYZE overhead included; shared buffers of the whole
  * statement). Set generously for the first CI measurement. */
-const PLAN_LIMITS={executionMs:150,planningMs:300,buffers:4000};
+// Measured 24 December 2026 (focused run 51564735702): at most 11.1 ms, 0.2 ms planning and 1,145 buffers.
+const PLAN_LIMITS={executionMs:100,planningMs:100,buffers:1500};
 const TABLES=['api_connection','api_connection_version','api_action','api_action_version','api_run','api_run_batch'] as const;
 type Table=(typeof TABLES)[number];
 const KEY:Record<Table,string>={api_connection:'id',api_connection_version:'id',api_action:'id',api_action_version:'id',api_run:'id',api_run_batch:"run_id::text||':'||batch_no"};

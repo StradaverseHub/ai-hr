@@ -73,11 +73,27 @@ type Key='actions'|'newAction'|'action'|'connections'|'newConnection'|'connectio
 /** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising one
  * needs an ADR note. First values are the ceilings this change was built to; the CI runner's measured values are
  * printed (APIBUILDER4972_BUDGET) and recorded here once measured. */
-const PAGE={transactions:12,statements:60},ACTION={transactions:8,statements:60};
+// Exactly what focused run 51564735702 measured on 24 December 2026; only a decrease may change a line.
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- actions:PAGE,newAction:PAGE,action:PAGE,connections:PAGE,newConnection:PAGE,connection:PAGE,runs:PAGE,run:PAGE,
- saveConnectionAction:ACTION,archiveConnectionAction:ACTION,testTokenAction:ACTION,saveActionAction:ACTION,deleteActionAction:ACTION,
- setActionPausedAction:ACTION,requestApprovalAction:ACTION,decideApprovalAction:ACTION,withdrawApprovalAction:ACTION,sendTestAction:ACTION,runNowAction:ACTION,
+ actions:{transactions:4,statements:9},
+ newAction:{transactions:3,statements:7},
+ action:{transactions:7,statements:27},
+ connections:{transactions:3,statements:7},
+ newConnection:{transactions:2,statements:5},
+ connection:{transactions:4,statements:12},
+ runs:{transactions:4,statements:9},
+ run:{transactions:4,statements:10},
+ saveConnectionAction:{transactions:2,statements:9},
+ archiveConnectionAction:{transactions:2,statements:7},
+ testTokenAction:{transactions:3,statements:9},
+ saveActionAction:{transactions:3,statements:17},
+ deleteActionAction:{transactions:2,statements:7},
+ setActionPausedAction:{transactions:2,statements:7},
+ requestApprovalAction:{transactions:2,statements:10},
+ decideApprovalAction:{transactions:2,statements:11},
+ withdrawApprovalAction:{transactions:4,statements:20},
+ sendTestAction:{transactions:3,statements:16},
+ runNowAction:{transactions:4,statements:23},
 };
 /** group: granted once for the whole group; multi: granted in each of the 71 companies one by one; single: one company. */
 type Persona='group'|'multi'|'single';

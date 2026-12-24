@@ -1,7 +1,7 @@
 # API Builder stage 1: connections, API actions, approval and Run now (board 4972accf), 23 December 2026
 
 Reserve `10660_api_builder`, journal index `14060`, timestamp `1795495010660`, SQL SHA-256
-`d94e6f46c4694a7b1653db957d48b0e0f41caa331125f85eb6e488da38d442ff`. PROVISIONAL: the number was given by the release
+`822b9a80bed33f3311073a55859837add5d6e0e76a792e0c9920aa7d069313d8`. PROVISIONAL: the number was given by the release
 coordinator on 24 December 2026. It was built as `10600_api_builder` (index `14000`) on PR 683, never installed anywhere;
 10630 is applied on staging, so 10600 would be silently skipped and must never be used. `10640` is PR 705
 (`10640_overtime_application`) and `10650` is reserved for the database delete rules: neither is in this branch's journal and
