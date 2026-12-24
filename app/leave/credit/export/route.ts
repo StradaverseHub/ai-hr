@@ -1,29 +1,30 @@
 /**
- * r389 bc3e203d · c507f512 · REPLACEMENT CREDIT REQUEST, EXPORTED — "it downloads exactly what you are looking at".
+ * r389 bc3e203d · c507f512 · 2af612d5 · REPLACEMENT CREDIT REQUEST, EXPORTED — "it downloads exactly what you are looking at".
  *
  * WHOSE ROWS. The SAME two reads the page uses, which resolve the signed-in person's employments themselves. No
  * employment or person id is read off the query string at all, so a download of somebody else's credits is not a
  * value that can be typed. Pattern: app/attendance/request-status/export/route.ts.
  *
- * WHICH ROWS. The page's own join, query parser and filter (lib/leave-credit-history.ts), so the dates and the status
+ * WHICH ROWS. The page's own join, query parser and filter (lib/leave-credit-history.ts), so the tab and the filters
  * narrow the file exactly as they narrow the screen (test/r389-leave-credit-history.test.ts compares the two). Paging
  * is ignored on purpose: the file is the whole filtered list, not the ten rows of one page. Like the screen, it stays
  * readable when the add-on is off.
  *
  * WHAT IS IN IT. The screen's columns: day figures and dates, never how much of a credit was used or is left, and no
- * money (the reads select none). Column headers stay English (ADR-0047 §9: the payload is read by external tools); the
+ * money (the reads select none). Credited / Deducted is a plain signed number, so a spreadsheet can add it up; the day
+ * HR took a credit back, which the screen prints under the figure, has its own last column. Column headers stay English (ADR-0047 §9: the payload is read by external tools); the
  * values that name a state are the viewer's words, as on screen.
  */
 import { getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
 import { myEmployment } from '@/core/read';
-import { listOwnCreditGrants } from '@/core/own-leave-screens';
+import { ownCreditScreenFacts } from '@/core/own-leave-screens';
 import { listOwnLeaveCreditHistory } from '@/packs/leave/service';
 import { serializeReport, type ReportFormat } from '@/lib/report-export';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { formatDmy } from '@/lib/date-display';
 import { formatDays } from '@/lib/day-format';
-import { applyCreditRequestFilters, creditRequestRows, parseCreditRequestQuery, type CreditRequestRow } from '@/lib/leave-credit-history';
+import { DAY_TYPE_LABEL_KEY, applyCreditRequestFilters, creditRequestRows, parseCreditRequestQuery } from '@/lib/leave-credit-history';
 
 export const runtime = 'nodejs'; // pdf-lib needs the Node runtime (serializeReport dispatches to it)
 
@@ -31,8 +32,8 @@ const FORMATS: ReportFormat[] = ['csv', 'xlsx', 'pdf'];
 
 /** English, in the screen's column order (View and Cancel have nothing to export). Not exported: a route file may
  * export only its handlers and segment config. */
-const EXPORT_COLUMNS = ['Date Worked', 'Submitted Date', 'Approved Date', 'Approved Credit', 'Expiry Date', 'Status'] as const;
-const WIDTHS = [14, 16, 14, 14, 14, 28];
+const EXPORT_COLUMNS = ['Date', 'Date Worked', 'Day Type', 'Requested (days)', 'Credited / Deducted (days)', 'Expiry Date', 'Approval Status', 'Source', 'Reversed by HR on'] as const;
+const WIDTHS = [14, 14, 18, 16, 24, 14, 16, 20, 18];
 
 /** RFC 5987 Content-Disposition: an ASCII-safe fallback plus a UTF-8-encoded `filename*`. */
 function contentDisposition(base: string, ext: string): string {
@@ -54,24 +55,24 @@ export async function GET(req: Request) {
 
   const t = await getTranslations('leaveCreditHistory');
   const tLeave = await getTranslations('leave');
+  const tRequest = await getTranslations('replacementRequest');
 
   try {
-    const [lines, grants] = await Promise.all([listOwnLeaveCreditHistory(s), listOwnCreditGrants(s)]);
-    const { rows } = applyCreditRequestFilters(creditRequestRows(lines, grants), filters);
+    const [lines, facts] = await Promise.all([listOwnLeaveCreditHistory(s), ownCreditScreenFacts(s)]);
+    const { rows } = applyCreditRequestFilters(creditRequestRows(lines, facts), filters);
     if (rows.length === 0) return new Response(t('emptyFiltered'), { status: 404 });
 
     const date = (iso: string | null) => (iso ? formatDmy(iso) : '');
-    const submitted = (r: CreditRequestRow) =>
-      r.submittedOn ? formatDmy(r.submittedOn) : r.source && r.source !== 'other' ? t(`source.${r.source}`) : '';
-    const status = (r: CreditRequestRow) =>
-      r.reversedOn ? `${tLeave(`status.${r.status}`)}. ${t('reversed', { date: formatDmy(r.reversedOn) })}` : tLeave(`status.${r.status}`);
     const body = rows.map((r) => [
-      formatDmy(r.workedDate),
-      submitted(r),
-      date(r.approvedOn),
-      formatDays(r.approvedDays, { placeholder: '' }),
+      formatDmy(r.date),
+      date(r.workedDate),
+      r.dayType ? tRequest(DAY_TYPE_LABEL_KEY[r.dayType]) : '',
+      formatDays(r.requestedDays, { placeholder: '' }),
+      formatDays(r.creditedDays, { placeholder: '' }),
       date(r.expiresOn),
-      status(r),
+      r.status ? tLeave(`status.${r.status}`) : '',
+      r.source === 'other' ? '' : t(`source.${r.source}`),
+      date(r.reversedOn),
     ]);
 
     const stamp = todayInKualaLumpur().replace(/-/g, '');

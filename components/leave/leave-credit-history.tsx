@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * r389 bc3e203d · c507f512 · REPLACEMENT CREDIT REQUEST — the client half: the table (cards on a phone), the read-only
- * View panel and Cancel on a pending row.
+ * r389 bc3e203d · c507f512 · 2af612d5 · REPLACEMENT CREDIT REQUEST — the client half: the table (cards on a phone), the
+ * read-only View panel, Cancel on a pending row, and the button that opens the filters on a phone.
  *
  * DB-free. Every row arrives as plain data from app/leave/credit/page.tsx, already joined, filtered, counted, sorted
  * and paged on the server by lib/leave-credit-history.ts; this file draws what it is given and filters nothing. All
@@ -12,16 +12,17 @@
  *   · day type     — `replacementRequest.dayKind.*` (the request and approver screens' names);
  *   · credit days  — `leave.myLeave.daysValue`, through lib/day-format (one day-figure format).
  *
- * The panel says what was asked and what was approved. How many of the days are used or left is not here and not in
- * the rows either: the Replacement Leave balance card on Leave Request lists that per credit.
+ * The panel says what was asked, what was credited and what HR adjusted, and leaves out a field with nothing in it. How
+ * many of the days are used or left is not here and not in the rows either: the Replacement Leave balance card on Leave
+ * Request lists that per credit.
  */
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Check, Clock, X } from 'lucide-react';
+import { btnGhost } from '@/components/ui';
 import { Drawer } from '@/components/ui/drawer';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { formatDmy } from '@/lib/date-display';
-import { DAY_DASH, dayPluralCategory, formatDays } from '@/lib/day-format';
+import { DAY_DASH, dayPluralCategory, formatDays, formatSignedDays } from '@/lib/day-format';
 import {
   DAY_TYPE_LABEL_KEY,
   hhmm,
@@ -37,30 +38,24 @@ const STATUS_BADGE: Record<ApprovalStatus, string> = {
   rejected: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400',
   cancelled: 'bg-muted text-muted-foreground',
 };
-/** The same four states as the round mark beside the approval line. */
-const STATUS_DOT: Record<ApprovalStatus, string> = {
-  pending: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
-  approved: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
-  rejected: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400',
-  cancelled: 'bg-muted text-muted-foreground',
-};
 
 type Action = (fd: FormData) => void | Promise<void>;
+/** Whose record the page is: shown once under the title, and in the panel. */
+type Employee = { name: string; code: string | null };
 
 function useLabels() {
   const t = useTranslations('leaveCreditHistory');
   const tLeave = useTranslations('leave');
   const tRR = useTranslations('replacementRequest');
   const locale = useLocale();
+  const withUnit = (n: number, v: string) => tLeave('myLeave.daysValue', { v, cat: dayPluralCategory(Math.abs(n), locale) });
   return {
     t,
     status: (s: ApprovalStatus) => tLeave(`status.${s}`),
-    dayType: (d: CreditRequestRow['dayType']) => (d ? tRR(DAY_TYPE_LABEL_KEY[d]) : DAY_DASH),
-    days: (n: number | null) =>
-      n == null ? DAY_DASH : tLeave('myLeave.daysValue', { v: formatDays(n), cat: dayPluralCategory(n, locale) }),
-    /** The day it was submitted, or in its place how a credit without a request arrived. */
-    submitted: (r: CreditRequestRow) =>
-      r.submittedOn ? formatDmy(r.submittedOn) : r.source && r.source !== 'other' ? t(`source.${r.source}`) : DAY_DASH,
+    source: (s: CreditRequestRow['source']) => (s === 'other' ? null : t(`source.${s}`)),
+    dayType: (d: CreditRequestRow['dayType']) => (d ? tRR(DAY_TYPE_LABEL_KEY[d]) : null),
+    days: (n: number) => withUnit(n, formatDays(n)),
+    signedDays: (n: number) => withUnit(n, formatSignedDays(n)),
     hours: (r: Pick<CreditRequestRow, 'fromTime' | 'toTime' | 'hours'>) =>
       r.fromTime && r.toTime
         ? r.hours != null
@@ -68,21 +63,30 @@ function useLabels() {
           : `${hhmm(r.fromTime)} – ${hhmm(r.toTime)}`
         : r.hours != null
           ? tLeave('hoursUnit', { hours: hoursLabel(r.hours) })
-          : DAY_DASH,
+          : null,
     shiftEndLabel: tRR('sectionB.shiftEnd'),
     clockOutLabel: tRR('sectionB.actualClockOut'),
   };
 }
 type Labels = ReturnType<typeof useLabels>;
 
-function StatusCell({ row, L }: { row: CreditRequestRow; L: Labels }) {
+const amountCls = (n: number) => `font-semibold ${n < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`;
+
+function StatusBadge({ status, L }: { status: ApprovalStatus; L: Labels }) {
+  return (
+    <span data-testid="lch-approval-badge" className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_BADGE[status]}`}>
+      {L.status(status)}
+    </span>
+  );
+}
+
+/** The signed days of a row, and under them that HR took the credit back later. */
+function AmountCell({ row, L }: { row: CreditRequestRow; L: Labels }) {
   return (
     <>
-      <span data-testid="lch-approval-badge" className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_BADGE[row.status]}`}>
-        {L.status(row.status)}
-      </span>
+      {row.creditedDays == null ? DAY_DASH : <span className={amountCls(row.creditedDays)} data-testid="lch-amount">{formatSignedDays(row.creditedDays)}</span>}
       {row.reversedOn && (
-        <span data-testid="lch-reversed" className="mt-1 block max-w-56 text-xs text-muted-foreground">
+        <span data-testid="lch-reversed" className="mt-0.5 block text-xs text-muted-foreground">
           {L.t('reversed', { date: formatDmy(row.reversedOn) })}
         </span>
       )}
@@ -90,14 +94,33 @@ function StatusCell({ row, L }: { row: CreditRequestRow; L: Labels }) {
   );
 }
 
+/** On a phone the filters open from a button, so the list is not pushed below four fields. From a tablet up they are
+ *  always shown and the button is not there. */
+export function CreditFilterPanel({ active, children }: { /** How many filters are set. */ active: number; children: ReactNode }) {
+  const t = useTranslations('leaveCreditHistory');
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} data-testid="lch-filters-toggle" className={`${btnGhost} min-h-11 md:hidden`}>
+        {t('filters.toggle')}
+        {active > 0 && <span className="ml-2 rounded-full bg-muted px-1.5 py-0.5 text-xs tabular-nums">{active}</span>}
+      </button>
+      <div id={id} className={`${open ? 'mt-3' : 'hidden'} md:mt-0 md:block`}>{children}</div>
+    </div>
+  );
+}
+
 export function CreditRequestTable({
   rows,
+  employee,
   requestDates,
   cancelAction,
   back,
 }: {
   /** This page's rows, already filtered, sorted and sliced on the server. */
   rows: CreditRequestRow[];
+  employee: Employee;
   /** request id → every date worked in it, so Cancel can say exactly what it withdraws. */
   requestDates: Record<string, string[]>;
   cancelAction: Action;
@@ -121,7 +144,7 @@ export function CreditRequestTable({
           size="sm"
           className={`${phone ? 'min-h-11 ' : ''}h-auto px-1 py-0 text-sm font-semibold text-rose-600 hover:bg-transparent hover:underline dark:text-rose-400`}
           title={t('cancelTitle')}
-          description={t('cancelDescription', { dates: (requestDates[r.requestId] ?? [r.workedDate]).map((d) => formatDmy(d)).join(', ') })}
+          description={t('cancelDescription', { dates: (requestDates[r.requestId] ?? (r.workedDate ? [r.workedDate] : [])).map((d) => formatDmy(d)).join(', ') })}
           confirmLabel={t('cancelConfirm')}
           data-testid="lch-cancel"
         >
@@ -137,7 +160,11 @@ export function CreditRequestTable({
         setSelectedId(r.rowId);
         setOpen(true);
       }}
-      aria-label={t('viewAria', { date: formatDmy(r.workedDate) })}
+      aria-label={
+        r.kind === 'request' && r.workedDate
+          ? t('viewAria', { date: formatDmy(r.workedDate) })
+          : t('viewRecordAria', { source: L.source(r.source) ?? t('drawer.credit'), amount: formatSignedDays(r.creditedDays), date: formatDmy(r.date) })
+      }
       data-testid="lch-view"
       className={`${phone ? 'min-h-11 ' : ''}px-1 text-sm font-semibold text-primary underline-offset-2 hover:underline`}
     >
@@ -145,33 +172,38 @@ export function CreditRequestTable({
     </button>
   );
 
+  const th = 'px-2.5 py-2 font-medium';
   return (
     <>
-      {/* ── Desktop and tablet: the table, in the reporter's column order ─────────────────────────────── */}
+      {/* ── Desktop and tablet: the table, in the approved column order ──────────────────────────────── */}
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[56rem] text-sm" data-testid="lch-table">
-          <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+        <table className="w-full min-w-[60rem] text-sm" data-testid="lch-table">
+          <thead className="bg-muted/50 text-left align-bottom text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th scope="col" className="px-3 py-2 font-medium">{t('col.dateWorked')}</th>
-              <th scope="col" className="px-3 py-2 font-medium">{t('col.submittedDate')}</th>
-              <th scope="col" className="px-3 py-2 font-medium">{t('col.approvedDate')}</th>
-              <th scope="col" className="px-3 py-2 font-medium">{t('col.approvedCredit')}</th>
-              <th scope="col" className="px-3 py-2 font-medium">{t('col.expiryDate')}</th>
-              <th scope="col" className="px-3 py-2 font-medium">{t('col.status')}</th>
-              <th scope="col" className="px-3 py-2 font-medium"><span className="sr-only">{t('view')}</span></th>
+              <th scope="col" className={`${th} pl-4`}>{t('col.date')}</th>
+              <th scope="col" className={th}>{t('col.dateWorked')}</th>
+              <th scope="col" className={th}>{t('col.dayType')}</th>
+              <th scope="col" className={`${th} text-right`}>{t('col.requested')}</th>
+              <th scope="col" className={`${th} text-right`}>{t('col.credited')}</th>
+              <th scope="col" className={th}>{t('col.expiryDate')}</th>
+              <th scope="col" className={th}>{t('col.status')}</th>
+              <th scope="col" className={th}>{t('col.source')}</th>
+              <th scope="col" className={`${th} pr-4`}>{t('col.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {rows.map((r) => (
               <tr key={r.rowId} className="align-top" data-testid="lch-row" data-request-id={r.requestId ?? undefined}>
-                <td className="whitespace-nowrap px-3 py-3 font-semibold tabular-nums">{formatDmy(r.workedDate)}</td>
-                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{L.submitted(r)}</td>
-                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatDmy(r.approvedOn)}</td>
-                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{L.days(r.approvedDays)}</td>
-                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatDmy(r.expiresOn)}</td>
-                <td className="px-3 py-3"><StatusCell row={r} L={L} /></td>
-                <td className="whitespace-nowrap px-3 py-3">
-                  <span className="flex items-center justify-end gap-3">
+                <td className="whitespace-nowrap py-3 pl-4 pr-2.5 tabular-nums">{formatDmy(r.date)}</td>
+                <td className="whitespace-nowrap px-2.5 py-3 font-semibold tabular-nums">{r.workedDate ? formatDmy(r.workedDate) : DAY_DASH}</td>
+                <td className="px-2.5 py-3">{L.dayType(r.dayType) ?? DAY_DASH}</td>
+                <td className="whitespace-nowrap px-2.5 py-3 text-right tabular-nums">{formatDays(r.requestedDays)}</td>
+                <td className="px-2.5 py-3 text-right tabular-nums"><AmountCell row={r} L={L} /></td>
+                <td className="whitespace-nowrap px-2.5 py-3 tabular-nums">{r.expiresOn ? formatDmy(r.expiresOn) : DAY_DASH}</td>
+                <td className="px-2.5 py-3">{r.status ? <StatusBadge status={r.status} L={L} /> : DAY_DASH}</td>
+                <td className="px-2.5 py-3">{L.source(r.source) ?? DAY_DASH}</td>
+                <td className="whitespace-nowrap py-3 pl-2.5 pr-4">
+                  <span className="flex items-center gap-3">
                     {viewButton(r, false)}
                     {cancelForm(r, false)}
                   </span>
@@ -182,24 +214,24 @@ export function CreditRequestTable({
         </table>
       </div>
 
-      {/* ── Phone: one card per date worked ───────────────────────────────────────────────────────────── */}
+      {/* ── Phone: one card per row ───────────────────────────────────────────────────────────────────── */}
       <ul className="space-y-3 p-3 md:hidden" data-testid="lch-cards">
         {rows.map((r) => (
           <li key={r.rowId} className="rounded-xl border border-border bg-card p-4" data-testid="lch-card">
             <div className="flex items-start justify-between gap-3">
-              <p className="font-semibold tabular-nums">{formatDmy(r.workedDate)}</p>
-              <div className="text-right"><StatusCell row={r} L={L} /></div>
+              <p className="font-semibold tabular-nums">{r.workedDate ? formatDmy(r.workedDate) : DAY_DASH}</p>
+              {r.status ? <StatusBadge status={r.status} L={L} /> : <span className="text-right text-sm text-muted-foreground">{L.source(r.source) ?? DAY_DASH}</span>}
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-3 text-sm">
               {(
                 [
-                  ['col.submittedDate', L.submitted(r)],
-                  ['col.approvedDate', formatDmy(r.approvedOn)],
-                  ['col.approvedCredit', L.days(r.approvedDays)],
-                  ['col.expiryDate', formatDmy(r.expiresOn)],
+                  ['col.date', formatDmy(r.date)],
+                  ['col.dayType', L.dayType(r.dayType) ?? DAY_DASH],
+                  ['col.requested', formatDays(r.requestedDays)],
+                  ['col.credited', <AmountCell key="amount" row={r} L={L} />],
                 ] as const
               ).map(([label, value]) => (
-                <div key={label}>
+                <div key={label} className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{t(label)}</dt>
                   <dd className="tabular-nums">{value}</dd>
                 </div>
@@ -213,40 +245,53 @@ export function CreditRequestTable({
         ))}
       </ul>
 
-      {selected && <CreditDrawer row={selected} open={open} onClose={() => setOpen(false)} />}
+      {selected && <CreditDrawer row={selected} employee={employee} open={open} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-/** One label/value pair in a drawer section. */
-function Fact({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+type FactRow = { label: string; hint?: string; value: ReactNode };
+
+/** One titled group of label/value pairs. A pair with no value is left out, and so is a group with no pair. */
+function Facts({ title, facts, testId, note }: { title: string; facts: FactRow[]; testId: string; note?: string | null }) {
+  const shown = facts.filter((f) => f.value != null && f.value !== '');
+  if (shown.length === 0) return null;
   return (
-    <div className="grid grid-cols-[minmax(0,10rem)_1fr] gap-3 py-1.5 text-sm">
-      <dt className="text-muted-foreground">
-        {label}
-        {hint && <span className="block text-xs">{hint}</span>}
-      </dt>
-      <dd className="text-foreground">{children}</dd>
-    </div>
+    <section className="border-t border-border pt-4 first:border-t-0 first:pt-0" data-testid={testId}>
+      <h3 className="font-semibold">{title}</h3>
+      <dl className="mt-1">
+        {shown.map((f) => (
+          <div key={f.label} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-3 py-1.5 text-sm">
+            <dt className="text-muted-foreground">
+              {f.label}
+              {f.hint && <span className="block text-xs">{f.hint}</span>}
+            </dt>
+            <dd className="whitespace-pre-wrap break-words text-foreground">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {note && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
+    </section>
   );
 }
 
-function CreditDrawer({ row: r, open, onClose }: { row: CreditRequestRow; open: boolean; onClose: () => void }) {
+function CreditDrawer({ row: r, employee, open, onClose }: { row: CreditRequestRow; employee: Employee; open: boolean; onClose: () => void }) {
   const L = useLabels();
   const { t } = L;
-  const notRecorded = <span className="text-muted-foreground">{t('drawer.notRecorded')}</span>;
-  const decided = { date: formatDmy(r.decidedOn), time: r.decidedTime ?? '' };
-  const approvalLine =
-    r.status === 'approved'
-      ? t('drawer.approved', decided)
-      : r.status === 'rejected'
-        ? t('drawer.rejected', decided)
-        : r.status === 'cancelled'
-          ? r.decidedOn
-            ? t('drawer.cancelled', decided)
-            : t('drawer.cancelledUndated')
-          : t('drawer.waiting');
-  const StatusIcon = r.status === 'pending' ? Clock : r.status === 'approved' ? Check : X;
+  const date = (d: string | null) => (d ? formatDmy(d) : null);
+  const acted = r.actedOn ? [formatDmy(r.actedOn), r.actedTime].filter(Boolean).join(' ') : null;
+  const amount = r.creditedDays == null ? null : <span className={amountCls(r.creditedDays)}>{L.signedDays(r.creditedDays)}</span>;
+  const source = L.source(r.source) ?? t('drawer.credit');
+  const adjusted = r.source === 'hr';
+  const adjustmentType = r.kind === 'deduction' ? t('drawer.deductCredit') : t('drawer.addCredit');
+
+  const who: FactRow = { label: t('drawer.employee'), value: [employee.name, employee.code].filter(Boolean).join(' · ') };
+  const dateWorked: FactRow = { label: t('col.dateWorked'), value: date(r.workedDate) };
+  const dayType: FactRow = { label: t('col.dayType'), value: L.dayType(r.dayType) };
+  const hours: FactRow = { label: t('col.extendedHours'), hint: r.kind === 'request' ? t('drawer.extendedHoursHint') : undefined, value: L.hours(r) };
+  const reason: FactRow = { label: t('drawer.reason'), value: r.reason };
+  const expiry: FactRow = { label: t('col.expiryDate'), value: date(r.expiresOn) };
+  const reversed = r.reversedOn ? t('drawer.reversed', { date: formatDmy(r.reversedOn) }) : null;
 
   return (
     <Drawer
@@ -258,16 +303,13 @@ function CreditDrawer({ row: r, open, onClose }: { row: CreditRequestRow; open: 
       closeLabel={t('drawer.close')}
       title={
         <span data-testid="lch-drawer">
-          <span className="block text-xs font-medium text-muted-foreground">
-            {r.requestRef ? t('drawer.kicker', { ref: r.requestRef }) : t('drawer.credit')}
-          </span>
-          <span className="mt-2 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('col.dateWorked')}</span>
-          <span className="block text-xl font-semibold tabular-nums">
-            {formatDmy(r.workedDate)} <span className="text-sm font-normal text-muted-foreground">· {L.dayType(r.dayType)}</span>
+          <span className="block text-xs font-medium text-muted-foreground">{r.requestRef ? `${source} · ${r.requestRef}` : source}</span>
+          <span className="mt-1 block text-xl font-semibold tabular-nums">
+            {adjusted || !r.workedDate ? adjustmentType : `${t('col.dateWorked')} ${formatDmy(r.workedDate)}`}
           </span>
         </span>
       }
-      description={<span className="mt-2 block"><StatusCell row={r} L={L} /></span>}
+      description={<span className="mt-1.5 block text-sm">{r.status ? <StatusBadge status={r.status} L={L} /> : amount}</span>}
       footer={
         <div className="flex justify-end">
           <button type="button" onClick={onClose} className="min-h-11 rounded-md border border-border px-4 text-sm font-medium">
@@ -277,61 +319,71 @@ function CreditDrawer({ row: r, open, onClose }: { row: CreditRequestRow; open: 
       }
     >
       <div className="space-y-5 text-sm">
-        <section>
-          <h3 className="font-semibold">{r.requestId ? t('drawer.request') : t('drawer.credit')}</h3>
-          <dl className="mt-1">
-            <Fact label={t('col.dateWorked')}>{formatDmy(r.workedDate)}</Fact>
-            <Fact label={t('col.dayType')}>{L.dayType(r.dayType)}</Fact>
-            <Fact label={t('col.extendedHours')} hint={r.requestId ? t('drawer.extendedHoursHint') : undefined}>
-              {L.hours(r)}
-            </Fact>
-            <Fact label={t('drawer.reason')}>{r.reason ?? DAY_DASH}</Fact>
-            <Fact label={t('col.submittedDate')}>{L.submitted(r)}</Fact>
-          </dl>
-        </section>
-
-        {r.requestId && (
-          <section className="border-t border-border pt-4" data-testid="lch-attendance">
-            <h3 className="font-semibold">
-              {t('drawer.attendance')} <span className="text-xs font-normal text-muted-foreground">{t('drawer.attendanceNote')}</span>
-            </h3>
-            <dl className="mt-1">
-              <Fact label={L.shiftEndLabel}>{r.shiftEnd ? hhmm(r.shiftEnd) : notRecorded}</Fact>
-              <Fact label={L.clockOutLabel}>{r.actualClockOut ? hhmm(r.actualClockOut) : notRecorded}</Fact>
-              <Fact label={t('drawer.eligibleMinutes')}>{r.eligibleMinutes != null ? r.eligibleMinutes : notRecorded}</Fact>
-            </dl>
-          </section>
+        {r.status ? (
+          <>
+            <Facts
+              testId="lch-request"
+              title={t('drawer.requestInfo')}
+              facts={[
+                who,
+                { label: t('drawer.requestDate'), value: date(r.date) },
+                dateWorked,
+                dayType,
+                hours,
+                { label: t('drawer.requested'), value: r.requestedDays == null ? null : L.days(r.requestedDays) },
+                reason,
+              ]}
+            />
+            <Facts
+              testId="lch-attendance"
+              title={t('drawer.attendance')}
+              facts={[
+                { label: L.shiftEndLabel, value: hhmm(r.shiftEnd) },
+                { label: L.clockOutLabel, value: hhmm(r.actualClockOut) },
+                { label: t('drawer.eligibleMinutes'), value: r.eligibleMinutes },
+              ]}
+            />
+            <Facts
+              testId="lch-approval"
+              title={t('drawer.approvalInfo')}
+              note={reversed}
+              facts={[
+                { label: t('col.status'), value: L.status(r.status) },
+                ...(r.status === 'pending'
+                  ? []
+                  : [
+                      { label: t(`drawer.${r.status}On`), value: acted },
+                      ...(r.status === 'cancelled' ? [] : [{ label: t(`drawer.${r.status}By`), value: r.actedByName }]),
+                    ]),
+                { label: t('drawer.approvedAmount'), value: amount },
+                expiry,
+                { label: t('drawer.approvalRemarks'), value: r.remarks },
+              ]}
+            />
+          </>
+        ) : (
+          <Facts
+            testId={adjusted ? 'lch-adjustment' : 'lch-credit'}
+            title={adjusted ? t('drawer.adjustmentInfo') : t('drawer.creditInfo')}
+            note={reversed}
+            facts={[
+              who,
+              { label: t('drawer.adjustmentType'), value: adjusted ? adjustmentType : null },
+              dateWorked,
+              dayType,
+              hours,
+              { label: adjusted ? t('drawer.adjustmentAmount') : t('drawer.creditedAmount'), value: amount },
+              expiry,
+              { label: t('drawer.createdBy'), value: r.actedByName },
+              { label: t('drawer.createdOn'), value: acted },
+              // An older adjustment may count from another day than the one HR entered it on.
+              { label: t('drawer.effectiveOn'), value: r.date === r.actedOn ? null : date(r.date) },
+              reason,
+              { label: t('drawer.remarks'), value: r.remarks },
+              { label: t('drawer.reverses'), value: r.reverses ? t('drawer.reversesValue', { amount: L.signedDays(r.reverses.days), date: formatDmy(r.reverses.on) }) : null },
+            ]}
+          />
         )}
-
-        <section className="border-t border-border pt-4" data-testid="lch-approval">
-          <h3 className="font-semibold">{t('drawer.approval')}</h3>
-          <div className="mt-2 flex items-start gap-3">
-            <span aria-hidden className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full ${STATUS_DOT[r.status]}`}>
-              <StatusIcon className="size-3.5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">{approvalLine}</p>
-              {r.requestId
-                ? r.status !== 'cancelled' && (
-                    <p className="text-muted-foreground" data-testid="lch-approval-level">
-                      {r.decidedByName ? t('drawer.levelNamed', { level: 1, name: r.decidedByName }) : t('drawer.level', { level: 1 })}
-                    </p>
-                  )
-                : r.decidedByName && <p className="text-muted-foreground">{r.decidedByName}</p>}
-              {r.decisionNote && (
-                <div className="mt-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
-                  <p className="text-xs text-muted-foreground">{t('drawer.remarks')}</p>
-                  <p className="whitespace-pre-wrap">{r.decisionNote}</p>
-                </div>
-              )}
-            </div>
-          </div>
-          <dl className="mt-3">
-            <Fact label={t('col.approvedDate')}>{formatDmy(r.approvedOn)}</Fact>
-            <Fact label={t('col.approvedCredit')}>{L.days(r.approvedDays)}</Fact>
-            <Fact label={t('col.expiryDate')}>{formatDmy(r.expiresOn)}</Fact>
-          </dl>
-        </section>
       </div>
     </Drawer>
   );

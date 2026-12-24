@@ -1,6 +1,6 @@
 /**
  * c507f512 — the two screens themselves, rendered by their own pages for real people in the database: where the
- * Credit Request button is and is not, what the browser is handed, whose application `?request=` opens, and that every
+ * Apply Credit button is and is not, what the browser is handed, whose application `?request=` opens, and that every
  * retired address still arrives without a loop. All names are invented.
  */
 import { randomUUID } from 'node:crypto';
@@ -219,13 +219,34 @@ describe('Replacement Credit Request offers the form exactly where Leave Request
 });
 
 describe('what the credit screen hands the browser', () => {
-  it('each date worked and the credit HR added, and no figure of what was used or is left', async () => {
+  it('each date worked of a request and the credit HR added, and no figure of what was used or is left', async () => {
     const { table } = await offered(emp);
     const rows = table!.rows as Record<string, unknown>[];
-    expect(rows.map((r) => [r.workedDate, r.status, r.source, r.submittedOn])).toEqual([
-      [addDays(TODAY, -8), 'pending', null, TODAY], [addDays(TODAY, -9), 'pending', null, TODAY], [addDays(TODAY, -20), 'approved', 'hr', null]]);
-    expect(rows[2]).toMatchObject({ approvedDays: 1, reason: 'Fictional site opening' });
+    expect(rows.map((r) => [r.workedDate, r.status, r.source, r.date, r.requestedDays, r.creditedDays])).toEqual([
+      [addDays(TODAY, -8), 'pending', 'request', TODAY, 1, null], [addDays(TODAY, -9), 'pending', 'request', TODAY, 1, null], [addDays(TODAY, -20), null, 'hr', TODAY, null, 1]]);
+    expect(rows[2]).toMatchObject({ kind: 'credit', reason: 'Fictional site opening' });
     expect(JSON.stringify(table)).not.toMatch(/"(?:used|remaining|usage|available|settled|taken|balance)"/i);
+  });
+
+  it('the tabs count and list requests, except All; each tab is an address that keeps the filters', async () => {
+    const rows = async (sp: Search) => (((await offered(emp, sp)).table?.rows ?? []) as Record<string, unknown>[]).map((r) => r.workedDate);
+    expect(await rows({ status: 'pending' })).toEqual([addDays(TODAY, -8), addDays(TODAY, -9)]);
+    expect(await rows({ tab: 'pending' }), 'an address saved before').toEqual([addDays(TODAY, -8), addDays(TODAY, -9)]);
+    expect(await rows({ status: 'approved' }), 'an HR credit is not an approval').toEqual([]);
+    expect(await rows({ day: 'rest_day', year: addDays(TODAY, -20).slice(0, 4), from: addDays(TODAY, -20), to: addDays(TODAY, -20) })).toEqual([addDays(TODAY, -20)]);
+    const html = await render('/leave/credit', emp, { status: 'pending', day: 'rest_day', size: '20', page: '4' });
+    expect(html).toContain('/leave/credit?day=rest_day&size=20');
+    expect(html).toContain('/leave/credit?day=rest_day&status=approved&size=20');
+    expect(html).toContain('/leave/credit/export?day=rest_day&status=pending');
+  });
+
+  it('the name and code on the screen are the signed-in person’s, whoever the address names', async () => {
+    const [mine] = await owner.db.select({ code: schema.employment.employeeCode }).from(schema.employment).where(eq(schema.employment.id, empEmployment));
+    for (const sp of [{}, { employmentId: randomUUID(), employee: 'Mo Manager', personId: manager.personId! }] as Search[]) {
+      const { table } = await offered(emp, sp);
+      expect(table!.employee).toEqual({ name: 'Ena Employee', code: mine.code });
+      expect((table!.rows as unknown[]).length).toBe(3);
+    }
   });
 
   it('a manager and an HR administrator see their own rows only, which is none', async () => {
@@ -265,6 +286,7 @@ describe('retired addresses', () => {
     ['/leave/history', { from: '2026-01-01', to: '2026-01-31', status: 'approved', type: 'x' }, '/leave'],
     ['/leave/credit-details', {}, '/leave/credit'],
     ['/leave/credit-details', { status: 'used', from: '2026-01-01', page: '3' }, '/leave/credit?from=2026-01-01'],
+    ['/leave/credit-details', { status: 'expired', year: '2025' }, '/leave/credit?year=2025'],
   ] as [string, Search, string][])('%s %j opens %s', async (page, sp, target) => {
     expect(await redirectOf(page, sp)).toBe(target);
     // One hop: the page it opens renders.

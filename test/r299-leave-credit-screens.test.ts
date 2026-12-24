@@ -219,8 +219,8 @@ describe('My Leave — the Leave Credit request and the Apply form', () => {
     // request". The icon stays; the value lost its "+" in all six locales (pinned there by
     // test/r389-leave-credit-history.test.ts). The NAME this case is about — "Leave Credit request" — is
     // unchanged.
-    // c507f512 — the button is on Replacement Credit Request and reads "Credit Request"; the form's title is unchanged.
-    expect(en.replacementRequest.trigger).toBe('Credit Request');
+    // c507f512 — the button is on Replacement Credit Request and reads "Apply Credit" (2af612d5); the form's title is unchanged.
+    expect(en.replacementRequest.trigger).toBe('Apply Credit');
     expect(en.replacementRequest.title).toBe('Replacement Credit request');
     const dialog = read('components/leave/replacement-leave-request-dialog.tsx');
     const table = read('components/leave/leave-credit-request-table.tsx');
