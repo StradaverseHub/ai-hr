@@ -24,9 +24,17 @@
  * Read-only, no DomainEvent: viewing or downloading one's own balance mutates nothing.
  */
 import type { SessionContext } from '@/db/client';
+import { withTenant } from '@/db/client';
+import { offeredLeaveYears } from '@/core/my-leave';
+import {
+  ownLeaveBookedAfterTx, ownLeaveRecordsTx, ownLeaveTypeFactsTx, ownReplacementDetailsTx,
+  type OwnLeaveRecords, type OwnLeaveTypeFacts, type OwnReplacementDetails,
+} from '@/core/own-leave-details';
 import { myEmployment } from '@/core/read';
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { leaveBalanceLine, leaveCyclePeriod, leaveRecordsShown, replacementBalanceLine, type BalanceLine, type LeaveCyclePeriod } from '@/lib/leave-details';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
+import { isPoolBorrower } from '@/lib/shared-leave-balance';
 import { employeeBalanceRows, type SelfBalanceRow } from '../employee-balances/rows';
 
 /**
@@ -130,8 +138,124 @@ export function leaveDetailsExportHref(asOf: string, q: string | undefined): str
   return `/leave/details/export?${p.toString()}`;
 }
 
+/** This page's own address: the date (left out for today, so a saved link stays current), the search and the open panel. */
+export function leaveDetailsHref(p: { asOf: string; today: string; q: string | undefined; type?: string; show?: number }): string {
+  const params = new URLSearchParams();
+  if (p.asOf !== p.today) params.set('asOf', p.asOf);
+  if (p.q) params.set('q', p.q);
+  if (p.type) params.set('type', p.type);
+  if (p.show) params.set('show', String(p.show));
+  const qs = params.toString();
+  return qs ? `/leave/details?${qs}` : '/leave/details';
+}
+
 /** `LeaveDetails_<EmployeeNo>_<AsAtDate>`, ASCII-safe: the code is the session's own, never a parameter. */
 export function leaveDetailsFilename(employeeCode: string | null | undefined, asOf: string): string {
   const code = (employeeCode ?? '').replace(/[^A-Za-z0-9_-]/g, '') || 'employee';
   return `LeaveDetails_${code}_${asOf}`;
+}
+
+// ── 6c8fb705 · THE PAGE, WITH ITS LEAVE YEARS AND THE OPEN PANEL ─────────────────────────────────────────
+
+/** A row of the page: HR's row, and what the page says around it. */
+export type LeaveDetailsRow = SelfBalanceRow & {
+  period: LeaveCyclePeriod | null;
+  /** Approved leave of this type that starts after the date: days not in Taken and not off Available yet. */
+  bookedAfter: number;
+  /** Available as the Explain panel states it, for a row on which it is shown as not applicable. */
+  explainAvailable: number | null;
+};
+
+export type LeaveDetailsPanel = {
+  row: LeaveDetailsRow;
+  records: OwnLeaveRecords;
+  /** Replacement Leave only. */
+  replacement: OwnReplacementDetails | null;
+  /** How the figures add up to Available. Null for leave given per event and for a type using another type's balance. */
+  line: BalanceLine | null;
+  /** Records listed at most, per list. */
+  shown: number;
+};
+
+export type LeaveDetailsScreen = Omit<LeaveDetailsData, 'rows'> & {
+  rows: LeaveDetailsRow[];
+  today: string;
+  /** The leave years the person can look back to, this year first. */
+  years: number[];
+  panel: LeaveDetailsPanel | null;
+};
+
+const FIGURES_OF_A_LEAVE_YEAR = ['fullEntitlement', 'ytdEntitled', 'broughtForward', 'balance'] as const;
+
+/**
+ * Leave given per event has no yearly allowance: the days are given when an event is approved and used by it, so it holds
+ * 0.00, which reads as "none left", and an application waiting for approval reads as overdrawn. Those are shown as not
+ * applicable. A type that does hold a balance shows every figure.
+ */
+function withoutEventZeros(row: SelfBalanceRow, facts: OwnLeaveTypeFacts | undefined): SelfBalanceRow {
+  if (!facts?.event) return row;
+  const shown = { ...row };
+  if (row.balance === 0) shown.available = shown.overutilized = null;
+  for (const key of FIGURES_OF_A_LEAVE_YEAR) if (row[key] === 0) shown[key] = null;
+  return shown;
+}
+
+/**
+ * Load the page. The figures are `loadLeaveDetails`'s own (the same row builder, reader and date, so the page, the file and
+ * HR's screen agree), read here in one transaction with what the page says around them: the leave period of each type, the
+ * leave booked after the date, the leave years to choose from, and the records behind the one row whose panel is open.
+ *
+ * `input` is the address. `asOf` and `q` as before; `type` opens a panel only when it is one of the rows just listed, with
+ * nothing on it hidden from employees; `show` is how many records its lists hold. Nothing else is read.
+ */
+export async function loadLeaveDetailsScreen(session: SessionContext, input: Record<string, unknown>, locale: string): Promise<LeaveDetailsScreen> {
+  const today = todayInKualaLumpur();
+  const asOf = leaveDetailsAsOf(input.asOf, today);
+  const q = leaveDetailsQuery(input.q);
+  const none = { me: null, asOf, q, today, rows: [], years: [Number(today.slice(0, 4))], panel: null };
+  const me = await myEmployment(session);
+  if (!me) return none;
+  return withTenant(session, async (tx) => {
+    let typeIds: string[] = [];
+    const listed = await employeeBalanceRows(session, me.employmentId, asOf, locale, { q }, { audience: 'self', tx, onTypesRead: (ids) => { typeIds = ids; } });
+    // The period of a type that uses another type's balance is that balance's: its figures are.
+    const storyOf = (row: SelfBalanceRow) => (isPoolBorrower(row) ? row.sharedBalance!.sourceLeaveTypeId : row.leaveTypeId);
+    const facts = await ownLeaveTypeFactsTx(tx, session, me.employmentId, [...typeIds, ...listed.map(storyOf)]);
+    const years = await offeredLeaveYears(session, me.employmentId, today, me.hiredOn, new Map(typeIds.map((id) => [id, facts.get(id)?.cycle])), tx);
+    // For an earlier date the look ahead stops at the end of that leave year: later years have rows of their own.
+    const bookedUntil = (row: SelfBalanceRow) => (asOf < today ? row.cycleEnd : null);
+    const booked = await ownLeaveBookedAfterTx(tx, session, me.employmentId, asOf, listed.filter((r) => r.taken != null).map((r) => ({ leaveTypeId: r.leaveTypeId, until: bookedUntil(r) })));
+    const rows = listed.map((r): LeaveDetailsRow => ({
+      ...withoutEventZeros(r, facts.get(storyOf(r))),
+      period: leaveCyclePeriod({ cycleStart: r.cycleStart, cycleEnd: r.cycleEnd, hiredOn: me.hiredOn, event: facts.get(storyOf(r))?.event ?? null }),
+      bookedAfter: booked.get(r.leaveTypeId) ?? 0,
+      explainAvailable: r.available,
+    }));
+
+    const wanted = first(input.type);
+    const index = listed.findIndex((r) => r.leaveTypeId === wanted && r.breakdown != null);
+    if (index < 0) return { me, asOf, q, today, rows, years, panel: null };
+    const figures = listed[index], borrower = isPoolBorrower(figures), shown = leaveRecordsShown(input.show);
+    const sharedWith = borrower ? [] : (figures.sharedBalance?.contributions ?? []).map((c) => c.leaveTypeId).filter((id) => id !== figures.leaveTypeId);
+    const records = await ownLeaveRecordsTx(tx, session, me.employmentId, { leaveTypeId: figures.leaveTypeId, sharedWith, asOf, bookedUntil: bookedUntil(figures), limit: shown });
+    const isReplacement = !borrower && facts.get(figures.leaveTypeId)?.replacement === true;
+    const replacement = isReplacement ? await ownReplacementDetailsTx(tx, session, me.employmentId, { leaveTypeId: figures.leaveTypeId, asOf, today }) : null;
+    const line = borrower || rows[index].period?.kind === 'event' ? null : balanceLineOf(figures, records, replacement);
+    if (line && line.unexplained !== 0) {
+      console.error('leave details: a balance is not fully explained', { employmentId: me.employmentId, leaveTypeId: figures.leaveTypeId, asOf, unexplained: line.unexplained });
+    }
+    return { me, asOf, q, today, rows, years, panel: { row: rows[index], records, replacement, line, shown } };
+  });
+}
+
+/** Every figure is on the row here: a type that hides one from employees has no panel (`selfView` withholds the breakdown). */
+function balanceLineOf(row: SelfBalanceRow, records: OwnLeaveRecords, replacement: OwnReplacementDetails | null): BalanceLine {
+  const bd = row.breakdown!, n = (v: number | null) => v ?? 0;
+  const rest = { pending: n(row.pending), pendingShare: n(row.pendingShare), available: n(row.available) };
+  if (replacement) return replacementBalanceLine(replacement.totals, rest);
+  return leaveBalanceLine({
+    ytdEntitled: n(row.ytdEntitled), broughtForward: n(row.broughtForward), adjustment: n(row.adjustment), taken: n(row.taken), share: n(row.share), ...rest,
+    unpaidDays: records.unpaidDays,
+    exact: { broughtForward: bd.broughtForward, currentYearEntitlement: bd.currentYearEntitlement, takenThisCycle: bd.takenThisCycle, forfeitedThisCycle: bd.forfeitedThisCycle },
+  });
 }

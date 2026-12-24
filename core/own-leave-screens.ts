@@ -44,9 +44,10 @@ const SOURCE_OF_ACCRUAL: Record<string, CreditSource> = {
  *
  * ⚠️ WHAT IS NOT SELECTED, ON PURPOSE: `days_taken`, the ledger, the usage events and any amount. Replacement Credit
  * Request shows what was approved, never how much of it was used or is left, so those figures never leave the database
- * for it. Leave Details, which does show them, reads them itself.
+ * for it. Leave Details, which does show them, reads them itself (core/own-leave-details.ts), and names nobody, so it asks
+ * for no names (`withoutNames`).
  */
-export async function ownCreditGrantsTx(tx: Tx, ctx: SessionContext, narrow: { employmentId?: string } = {}): Promise<OwnCreditGrant[]> {
+export async function ownCreditGrantsTx(tx: Tx, ctx: SessionContext, narrow: { employmentId?: string; withoutNames?: boolean } = {}): Promise<OwnCreditGrant[]> {
   const personId = ctx.personId;
   if (!personId) return [];
   const lots = await tx
@@ -73,7 +74,7 @@ export async function ownCreditGrantsTx(tx: Tx, ctx: SessionContext, narrow: { e
     .orderBy(desc(toilAccrual.workedDate), desc(toilAccrual.id));
   if (lots.length === 0) return [];
   // An employee cannot read the HR actor's person row; this name-only reader checks the ownership of each lot itself.
-  const byHr = lots.filter((lot) => lot.source === 'hr_manual_grant').map((lot) => lot.id);
+  const byHr = narrow.withoutNames ? [] : lots.filter((lot) => lot.source === 'hr_manual_grant').map((lot) => lot.id);
   const grantedBy = new Map<string, string>();
   if (byHr.length > 0) {
     const names = (await tx.execute(sql`
@@ -83,7 +84,7 @@ export async function ownCreditGrantsTx(tx: Tx, ctx: SessionContext, narrow: { e
     for (const row of names) if (row.actor_name) grantedBy.set(row.lot_id, row.actor_name);
   }
   // Who took a credit back is on its reversal event. The ids come from the person's own lots above, never from a caller.
-  const reversedIds = lots.filter((lot) => lot.reversedAt).map((lot) => lot.id);
+  const reversedIds = narrow.withoutNames ? [] : lots.filter((lot) => lot.reversedAt).map((lot) => lot.id);
   const reversedBy = new Map<string, string>();
   if (reversedIds.length > 0) {
     const events = await tx
