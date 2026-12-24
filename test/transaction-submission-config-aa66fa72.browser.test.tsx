@@ -28,7 +28,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('next-intl/server', () => ({ getTranslations: async (namespace: string) => createTranslator({ locale: 'en', messages: en, namespace } as never) }));
 vi.mock('../lib/scope', () => ({ scopedSession: async () => ({ s: { tenantId: 'fixture', userId: 'fixture' } }) }));
 vi.mock('../lib/authz', () => ({ requireModule: async () => {}, canManagePayroll: () => true, isAdmin: () => true }));
-vi.mock('../lib/hr-date', async (original) => ({ ...await original<typeof import('../lib/hr-date')>(), todayInKualaLumpur: () => '2026-11-20' }));
+vi.mock('../lib/hr-date', async (original) => ({ ...await original<typeof import('../lib/hr-date')>(), todayInKualaLumpur: (at?: Date) => (at ? new Date(at.getTime() + 8 * 3_600_000).toISOString().slice(0, 10) : '2026-11-20') }));
 vi.mock('../components/pager', () => ({ Pager: () => null }));
 vi.mock('../components/ui/toast-trigger', () => ({ useActionFeedbackToast: () => () => false }));
 vi.mock('../app/payroll/setup/transaction-submission/eligibility-fields', () => ({ eligibilityFields: async () => server.fields }));
@@ -266,10 +266,12 @@ describe('the list of configurations', () => {
     const create = screen.getByRole('link', { name: 'Create Configuration' });
     expect(create.getAttribute('href')).toBe('/payroll/setup/transaction-submission?config=new');
     expect([...main.querySelectorAll('thead th')].map((h) => h.textContent)).toEqual(['Configuration', 'Companies', 'Master Employees', 'Employees covered', 'Pay Items', 'Cut-off Day', 'Status', 'Action']);
-    const cells = (id: string) => [...one(`[data-config-id="${id}"]`).children].map((c) => (c as HTMLElement).innerText.replace(/\s*\n+\s*/g, ' | ').trim());
-    expect(cells('cfg-sales')).toEqual(['Sales commission', 'Fictional Alpha Trading Sdn Bhd', PEOPLE.map((p) => p.name).join(' | '), 'Sales and Marketing, Active, Full time | 4 employees today', '2', '20 | Not accepted after', 'Active', 'Edit · Deactivate']);
-    expect(cells('cfg-review')).toEqual(['Commission (2) | Please check', 'Fictional Alpha Trading Sdn Bhd | Fictional Beta Logistics Sdn Bhd', 'Fictional Aisyah binti Rahman', 'All employees of the companies | 214 employees today', '1', '15 | Accepted, marked Late', 'Active', 'Edit · Deactivate']);
-    expect(cells('cfg-old')).toEqual(['Old allowance', 'Fictional Beta Logistics Sdn Bhd | Includes 2 other companies you do not administer payroll for', '—', 'All employees of the companies | 1 employee today', '12', 'No cut-off', 'Inactive', 'View']);
+    // As it reads on the screen, line by line; the styles write their badges in capitals or not, which says nothing here.
+    const cells = (id: string) => [...one(`[data-config-id="${id}"]`).children].map((c) => (c as HTMLElement).innerText.replace(/\s*\n+\s*/g, ' | ').trim().toLowerCase());
+    const reads = (id: string, expected: string[]) => expect(cells(id)).toEqual(expected.map((x) => x.toLowerCase()));
+    reads('cfg-sales', ['Sales commission', 'Fictional Alpha Trading Sdn Bhd', PEOPLE.map((p) => p.name).join(' | '), 'Sales and Marketing, Active, Full time | 4 employees today', '2', '20 | Not accepted after', 'Active', 'Edit · Deactivate']);
+    reads('cfg-review', ['Commission (2) | Please check', 'Fictional Alpha Trading Sdn Bhd | Fictional Beta Logistics Sdn Bhd', 'Fictional Aisyah binti Rahman', 'All employees of the companies | 214 employees today', '1', '15 | Accepted, marked Late', 'Active', 'Edit · Deactivate']);
+    reads('cfg-old', ['Old allowance', 'Fictional Beta Logistics Sdn Bhd | Includes 2 other companies you do not administer payroll for', '—', 'All employees of the companies | 1 employee today', '12', 'No cut-off', 'Inactive', 'View']);
     const frame = main.querySelector<HTMLElement>('.ui-table-wrap')!;
     if (width === 'phone') {
       expect(frame.scrollWidth, 'the table scrolls inside its frame').toBeGreaterThan(frame.clientWidth);

@@ -101,13 +101,14 @@ export function payItemEntry(item: Pick<PayItemRow, 'kind' | 'rule' | 'archived'
 export type OfferedPayItem = { id: string; code: string; name: string; entry: PayItemEntry };
 const appliesTo = (item: Pick<PayItemRow, 'companyIds'>, companyId: string) => item.companyIds == null || item.companyIds.includes(companyId);
 
-/** The Pay Items of one of the caller's own configurations that can still be offered for a company of it, keyed by id. The
- *  permission is the database's own answer for the login (app.payroll_txn_config_items). */
-async function permittedPayItemsTx(tx: Tx, s: SessionContext, configId: string, companyId: string): Promise<Map<string, OfferedPayItem & { kind: string }>> {
-  const rows = await tx.execute<PayItemRow>(sql`select p.id, p.code, p.name, p.kind::text as kind, p.rule, p.archived_at is not null as archived,
-      p.applied_company_ids as "companyIds"
-    from app.payroll_txn_config_items(${configId}::uuid, ${companyId}::uuid) permitted join pay_component p on p.id = permitted.component_id and p.tenant_id = ${s.tenantId}::uuid
-    order by p.code, p.id limit 500`);
+/** The Pay Items of one of the caller's own configurations on a company of it: a SELECT to run by itself or inside another
+ *  read. The permission is the database's own answer for the login (app.payroll_txn_config_items). */
+const payItemsSql = (s: SessionContext, configId: ReturnType<typeof sql>, companyId: ReturnType<typeof sql>) => sql`select p.id, p.code, p.name, p.kind::text as kind, p.rule,
+      p.archived_at is not null as archived, p.applied_company_ids as "companyIds"
+    from app.payroll_txn_config_items(${configId}, ${companyId}) permitted join pay_component p on p.id = permitted.component_id and p.tenant_id = ${s.tenantId}::uuid
+    order by p.code, p.id limit 500`;
+/** …and of those, the ones that can still be offered for the company, keyed by id. */
+function permittedOf(rows: Iterable<PayItemRow>, companyId: string): Map<string, OfferedPayItem & { kind: string }> {
   const out = new Map<string, OfferedPayItem & { kind: string }>();
   for (const r of rows) {
     const entry = payItemEntry(r);
@@ -115,6 +116,10 @@ async function permittedPayItemsTx(tx: Tx, s: SessionContext, configId: string, 
   }
   return out;
 }
+const permittedPayItemsTx = async (tx: Tx, s: SessionContext, configId: string, companyId: string) =>
+  permittedOf(await tx.execute<PayItemRow>(payItemsSql(s, sql`${configId}::uuid`, sql`${companyId}::uuid`)), companyId);
+/** The Pay Items as a screen may show them. */
+const offered = (items: Map<string, OfferedPayItem & { kind: string }>): OfferedPayItem[] => [...items.values()].map(({ kind: _k, ...r }) => r);
 
 // ── The caller's access ─────────────────────────────────────────────────────────────────────────────────────────────
 /** One of the caller's own active configurations, as a Master Employee may know it: never its eligibility fields, only
@@ -147,7 +152,7 @@ export async function submissionAccess(s: SessionContext): Promise<SubmissionAcc
 /** The Pay Items the caller may key under one of their configurations, on a company of it (empty without access to it). */
 export async function submitterPayItems(s: SessionContext, p: { configId: string; companyId: string }): Promise<OfferedPayItem[]> {
   if (!isId(p.configId) || !isId(p.companyId) || !s.userId) return [];
-  return withTenant(s, async (tx) => [...(await permittedPayItemsTx(tx, s, p.configId, p.companyId)).values()].map(({ kind: _k, ...r }) => r), { readOnlySnapshot: true });
+  return withTenant(s, async (tx) => offered(await permittedPayItemsTx(tx, s, p.configId, p.companyId)), { readOnlySnapshot: true });
 }
 
 // ── Payroll month and cycle ─────────────────────────────────────────────────────────────────────────────────────────
@@ -360,8 +365,9 @@ export type SubmissionDetail = {
   /** Whether the submitter is still a Master Employee of its configuration for the company, and the Pay Items in it that
    *  configuration does not permit (any more). */
   submitterHasAccess: boolean; blockedPayItems: string[];
-  /** For its submitter: its configuration, null while one must be chosen first, and the ones to choose from. */
-  config: SubmitConfig | null; configChoices: SubmitConfig[];
+  /** For its submitter: its configuration, null while one must be chosen first, and the ones to choose from; and while it can
+   *  be changed, the Pay Items its rows may use. */
+  config: SubmitConfig | null; configChoices: SubmitConfig[]; payItems: OfferedPayItem[];
   /** For its submitter while it can be changed: the last day of the configuration for its month, and the employees in it who
    *  are not in the configuration, or not employed, in that month (at most BLOCKED_ROWS_NAMED). It is not sent with them. */
   submitBy: string | null; blockedEmployees: { employeeCode: string | null; name: string }[];
@@ -408,6 +414,8 @@ export async function getSubmission(s: SessionContext, id: string, opts: { lineF
               from app.payroll_txn_config_employees(own.config_id, x.company_id, x.pay_period, null, null, array(select distinct n.employment_id from payroll_txn_submission_line n where n.submission_id = x.id), null, null) e
               where e.employed_in_period)
             group by l.employment_id, l.employee_code order by l.employee_code, l.employment_id limit ${BLOCKED_ROWS_NAMED}) o) end as blocked_employees,
+        case when x.submitted_by = ${me}::uuid and x.status in ('draft', 'returned') and x.purged_at is null and own.config_id is not null
+          then (select jsonb_agg(to_jsonb(i) order by i.code, i.id) from (${payItemsSql(s, sql`own.config_id`, sql`x.company_id`)}) i) end as own_items,
         t.n as line_total, t.dup as line_duplicates, t.done as lines_done, t.open as lines_open,
         case when ${reviewing} then (select to_jsonb(j) from app.payroll_txn_submission_jobs(x.id) j) end as jobs,
         case when ${reviewing} and x.rest_closed_at is null then ${checkSql} end as check_found,
@@ -467,7 +475,7 @@ export async function getSubmission(s: SessionContext, id: string, opts: { lineF
       canReview: h.is_reviewer === true && !mine && h.own_submission === false && h.own_pay !== true,
       cycleId, cycle: (h.cycle_name as string | null) ?? null, periodState: period ? periodStateOf(period, cycleId) ?? 'cycleEnded' : null,
       choices: mine && period ? choicesOf(period) : null, submitterHasAccess: h.submitter_has_access === true, blockedPayItems: (h.blocked_items as string[] | null) ?? [],
-      config, configChoices: configs, submitBy: submissionCutoffDate(String(h.pay_period), config?.cutoffDay ?? null),
+      config, configChoices: configs, payItems: offered(permittedOf((h.own_items as PayItemRow[] | null) ?? [], String(h.company_id))), submitBy: submissionCutoffDate(String(h.pay_period), config?.cutoffDay ?? null),
       blockedEmployees: (h.blocked_employees as { employeeCode: string | null; name: string }[] | null) ?? [],
       lineCount: Number(tally?.n ?? 0), lineFrom, duplicates: Number(tally?.dup ?? 0),
       nextLineFrom: lines.length > SUBMISSION_LINES_PAGE ? Number(lines[SUBMISSION_LINES_PAGE].line_no) : null,

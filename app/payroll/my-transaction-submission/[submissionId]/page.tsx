@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
 import { requireModule } from '@/lib/authz';
-import { getSubmission, submitterPayItems } from '@/packs/payroll/service';
+import { getSubmission } from '@/packs/payroll/service';
 import { isEditableBySubmitter, isLateSubmission, isTransferable } from '@/lib/payroll-txn-submission-model';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { Card, PageHeader, pageWideCls } from '@/components/ui';
@@ -15,8 +15,7 @@ import { SubmissionBadges, SubmissionNotices, SubmissionRecord, SubmissionRows, 
  * configuration takes no more, holds one of its Pay Items or employees no longer, or none is chosen yet. A payroll
  * administrator who only reviews it is taken to the HR page; for anyone else it does not exist.
  *
- * READS: the submission with one page of its rows (getSubmission), and for the editor the Pay Items of its configuration (one
- * statement).
+ * READS: the submission with one page of its rows and, for the editor, the Pay Items of its configuration (getSubmission).
  */
 const BASE = '/payroll/my-transaction-submission';
 
@@ -36,7 +35,6 @@ export default async function MyTransactionSubmissionDetailPage({ params, search
   const correcting = isEditableBySubmitter(x.status) && !x.purged;
   const editable = correcting && x.submitterHasAccess;
   const accepts = x.periodState === 'open' || x.periodState === 'processed';
-  const payItems = editable && x.config ? await submitterPayItems(s, { configId: x.config.id, companyId: x.companyId }) : [];
   // The cut-off day holds back a first submission only: one HR returned can always be corrected and sent again.
   const today = todayInKualaLumpur(), first = x.status === 'draft';
   const tooLate = first && x.config?.afterCutoff === 'refuse' && isLateSubmission(today, x.submitBy);
@@ -63,7 +61,7 @@ export default async function MyTransactionSubmissionDetailPage({ params, search
       <SubmissionRows x={x} basePath={BASE} editable={editable} editing={editing?.id ?? null} />
       {editable && x.config && (
         <Card className="p-4">
-          <SubmissionEditor id={x.id} version={x.version} configId={x.config.id} companyId={x.companyId} payPeriod={x.payPeriod} payItems={payItems} hasRows={x.lines.length > 0}
+          <SubmissionEditor id={x.id} version={x.version} configId={x.config.id} companyId={x.companyId} payPeriod={x.payPeriod} payItems={x.payItems} hasRows={x.lines.length > 0}
             canRemoveAttachments={x.status === 'draft' && x.round === 0} importing={importing} importErrors={!importing && x.importJob ? x.importJob.errors : []}
             attachments={x.attachments.map((a) => ({ id: a.id, fileName: a.fileName }))} viewHref={viewHref} canSubmit={accepts && !tooLate && !x.blockedPayItems.length && !x.blockedEmployees.length}
             editing={editing && { id: editing.id, lineNo: editing.lineNo, employmentId: editing.employmentId, employeeCode: editing.employeeCode, employeeName: editing.employeeName,

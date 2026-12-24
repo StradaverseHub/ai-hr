@@ -251,7 +251,7 @@ export function ConfigEditor({ config, companies, payItems, fields, moreFields }
           </Part>
           <Part part="cutoff" title={t('settings.partCutoff')}>
             <label className="flex flex-wrap items-center gap-3 text-sm">
-              <input type="number" min={1} max={31} step={1} inputMode="numeric" className={`${inputCls} w-24`} aria-label={t('settings.partCutoffDay')} value={cutoffDay} onChange={(e) => setCutoffDay(e.target.value)} />
+              <input type="number" min={1} max={31} step={1} inputMode="numeric" className={`${inputCls} max-w-24`} aria-label={t('settings.partCutoffDay')} value={cutoffDay} onChange={(e) => setCutoffDay(e.target.value)} />
               <span className="min-w-0 flex-1 text-muted-foreground">{t('settings.cutoffOf')}</span>
             </label>
             <fieldset className="space-y-1.5 text-sm disabled:opacity-60" disabled={!cutoffDay.trim()}>
