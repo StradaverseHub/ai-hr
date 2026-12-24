@@ -978,7 +978,8 @@ describe('administration-scope fast path (9660)',()=>{
   // and the 210 after them (served, each reads its answer back); directly ('direct': the function's plans are kept for the session) and
   // through a SQL function with a setting (never inlined: its executor is rebuilt on every call, so an SQL body under
   // it is planned again on every call, as under the SQL callers listed in function-authority.json). Every variant
-  // runs in a transaction that is rolled back (the bodies swapped, the step switched), best of five rounds alternated.
+  // runs in a transaction that is rolled back (the bodies swapped, the step switched), best of the rounds alternated
+  // (ROUNDS below).
   const LEGACY_RATIO=1.15;
   const calls=[...allB,...allB,...allB,...allB];
   const[srcs]=await owner.client<{prev:string;prevPayroll:string;desc:string}[]>`select (select prosrc from pg_proc where oid='app.is_admin_for_legacy(uuid)'::regprocedure) as prev,
@@ -1007,6 +1008,14 @@ describe('administration-scope fast path (9660)',()=>{
      n:=n+1; if n=${allB.length} then t1:=clock_timestamp(); end if; end loop;
     perform set_config('aihr.loop_ms',extract(epoch from clock_timestamp()-t0)::text,true),set_config('aihr.loop_first_ms',extract(epoch from t1-t0)::text,true),
      set_config('aihr.loop_visible',v::text,true); end $loop$`;
+  // Gate 51397047073 (23 December 2026, unchanged code): one case's first calls measured 1.17 against the 1.15 bound.
+  // Its rounds then ran back to back, one loop each, so a slow few seconds of the shared runner covered all of them: in
+  // the same case the previous body itself, installed again byte for byte (under generic plans), measured 1.08, and the served body without
+  // the generic setting 0.95. As in the 5,000-company part, each round measures every case, so each case's rounds
+  // spread over the whole of this part; every transaction keeps the fastest of LOOPS loops after its warm-up; and the
+  // three arms the timing bounds compare get ROUNDS rounds, the arms that are only logged or compared by body the first
+  // LOGGED_ROUNDS. Always the same number of rounds, whatever they measure.
+  const LOOPS=2,ROUNDS=10,LOGGED_ROUNDS=5;
   const measure1=(fn:Fn,ctx:SessionContext,variant:Variant,served:boolean,through:'direct'|'replanned',generic:boolean)=>rolledBack(async tx=>{
    const v=variantsFor(fn)[variant];
    if(v)await tx.unsafe(v);
@@ -1020,11 +1029,17 @@ describe('administration-scope fast path (9660)',()=>{
    await tx`set local role ai_hr_app`;
    await tx.unsafe(`set local plan_cache_mode=${generic?'force_generic_plan':'auto'}`);
    await tx.unsafe(loop(fn,through));
-   await tx.unsafe(loop(fn,through));
-   const[x]=await tx<{ms:string;first:string;visible:string}[]>`select current_setting('aihr.loop_ms') as ms,current_setting('aihr.loop_first_ms') as first,current_setting('aihr.loop_visible') as visible`;
-   const ms=Number(x.ms)*1000,first=Number(x.first)*1000;
+   let ms=Infinity,first=Infinity,rest=Infinity;const seen=new Set<number>();
+   for(let i=0;i<LOOPS;i++){
+    await tx.unsafe(loop(fn,through));
+    const[x]=await tx<{ms:string;first:string;visible:string}[]>`select current_setting('aihr.loop_ms') as ms,current_setting('aihr.loop_first_ms') as first,current_setting('aihr.loop_visible') as visible`;
+    const all=Number(x.ms)*1000,firstCalls=Number(x.first)*1000;
+    ms=Math.min(ms,all);first=Math.min(first,firstCalls);rest=Math.min(rest,all-firstCalls);seen.add(Number(x.visible));
+   }
+   expect(seen.size,'answers of the loops of one transaction').toBe(1);
+   const visible=[...seen][0];
    const[body]=await tx<{src:string}[]>`select prosrc as src from pg_proc where oid=${`app.${fn}(uuid)`}::regprocedure`;
-   return{ms,first,rest:ms-first,visible:Number(x.visible),memo:memoUsed(await readMemo(tx)),src:body.src};
+   return{ms,first,rest,visible,memo:memoUsed(await readMemo(tx)),src:body.src};
   });
   type Key=`${Variant}${''|' served'}${''|' generic'}`;
   const keys:[Variant,boolean,boolean][]=[['previous',false,false],['installed',false,false],['installed',true,false],['installed',false,true],['installed',true,true],['unkept',true,false],
@@ -1033,18 +1048,20 @@ describe('administration-scope fast path (9660)',()=>{
    'leaf administrator':actors['leaf administrator'],'group administrator':actors['group administrator'],'employee':actors['employee']};
   type Measured={ms:number;first:number;rest:number;visible:number;memo:boolean;src:string};
   const results:Record<Fn,Record<string,Record<string,Partial<Record<Key,Measured>>>>>={is_admin_for:{},can_admin_payroll_for:{}};
-  for(const fn of FNS)for(const through of ['direct','replanned'] as const){
-   results[fn][through]={};
-   for(const[label,ctx]of Object.entries(personas)){
-    // Best of five, each part on its own.
-    const best:Partial<Record<Key,Measured>>={};
-    // Rotated each round, so no variant always runs after the same one (the order measured: 10010 diagnosis below).
-    for(let round=0;round<5;round++)for(const[variant,served,generic]of [...keys.slice(round%keys.length),...keys.slice(0,round%keys.length)]){
-     const key=`${variant}${served?' served':''}${generic?' generic':''}` as Key;
-     const m=await measure1(fn,ctx,variant,served,through,generic),b=best[key];
-     best[key]=b?{...b,ms:Math.min(b.ms,m.ms),first:Math.min(b.first,m.first),rest:Math.min(b.rest,m.rest)}:m;
-    }
-    results[fn][through][label]=best;
+  const bounded=keys.filter(([variant,served])=>variant==='previous'||(variant==='installed'&&served));
+  expect(bounded).toHaveLength(3);
+  for(const fn of FNS)for(const through of ['direct','replanned'] as const)results[fn][through]=Object.fromEntries(Object.keys(personas).map(label=>[label,{}]));
+  for(let round=0;round<ROUNDS;round++)for(const fn of FNS)for(const through of ['direct','replanned'] as const)for(const[label,ctx]of Object.entries(personas)){
+   // The group-wide and no-grant personas have no timing bound (below).
+   if(round>=LOGGED_ROUNDS&&(label==='group administrator'||label==='employee'))continue;
+   const arms=round<LOGGED_ROUNDS?keys:bounded,best=results[fn][through][label];
+   // Rotated each round, so no variant always runs after the same one (the order measured: 10010 diagnosis below).
+   for(const[variant,served,generic]of [...arms.slice(round%arms.length),...arms.slice(0,round%arms.length)]){
+    const key=`${variant}${served?' served':''}${generic?' generic':''}` as Key;
+    const m=await measure1(fn,ctx,variant,served,through,generic),b=best[key];
+    if(b)expect(m.visible,`${fn} · ${through} · ${label} · ${key} · answers in round ${round}`).toBe(b.visible);
+    // Each part's best on its own.
+    best[key]=b?{...b,ms:Math.min(b.ms,m.ms),first:Math.min(b.first,m.first),rest:Math.min(b.rest,m.rest)}:m;
    }
   }
   // The first-call bound at installation scale, in the same run: a fictional tenant of 5,000 companies (a root, 50
@@ -1278,7 +1295,13 @@ describe('administration-scope fast path (9660)',()=>{
    expect(kept).toBeDefined();
    const grown=await pages();
    expect(grown).toBeGreaterThan(before+10);
-   await owner.client`delete from company where tenant_id=${tenant}::uuid and parent_company_id is not null and id<>${kept.id}::uuid`;
+   const[bulk]=await owner.client<{xid:string;n:number}[]>`with d as (delete from company where tenant_id=${tenant}::uuid and parent_company_id is not null and id<>${kept.id}::uuid returning 1)
+    select pg_current_xact_id()::text as xid,(select count(*)::int from d) as n`;
+   expect(bulk.n).toBe(4998);
+   // Only fixture_snapshot_holder's snapshot is this test's subject. One older than the bulk delete (an autovacuum
+   // ANALYZE, which the 5,000 rows just written can start) would keep every page, not one: gate 51351165171 kept all
+   // 118. So those end first; a session that starts after this sees none of the bulk rows, and cannot hold them.
+   expect(await waitForVacuumHorizon(owner.client,bulk.xid,60_000),'sessions older than the bulk delete, after 60 seconds').toEqual([]);
    let last='';
    await holder.begin('isolation level repeatable read',async tx=>{
     // The snapshot only, as an ANALYZE of another table holds: a lock on company would stop VACUUM returning any page.
