@@ -2131,6 +2131,20 @@
         "recordOnlyBadge": "Record only",
         "recordOnlyNoChanges": "No changes",
         "recordOnlyDetail": "Saved as a record only. No employment details changed, so the Before and After values are the same.",
+        "historicalRecord": {
+          "badge": "Historical record",
+          "changedNothing": "Changed nothing on the employee’s record",
+          "note": "This is a historical record from an import. It changed nothing on the employee’s record, payroll or leave.",
+          "detailsTitle": "Details from the file",
+          "detailsHint": "Shown exactly as written in the file. The system does not use them.",
+          "noDetails": "The file had no other details for this movement.",
+          "payTitle": "Pay figures",
+          "payHidden": "Hidden. You need payroll access for this [[legalEntity.oneLower]].",
+          "source": "Imported from",
+          "fileRow": "{file}, row {row}",
+          "row": "Row {row}",
+          "deleteDescription": "This removes the historical record from Employment History. Nothing else changes. The original and your reason remain in audit history."
+        },
         "recordChange": {
           "conflictEdit": "Edit that correction",
           "conflictDelete": "Delete that correction",
@@ -2944,6 +2958,20 @@
           "movement_superseded": "This movement was overtaken by a later one and never took effect, so there is nothing to change.",
           "movement_hire_not_supported": "A Hired row cannot be recorded as history, updated or deleted. Enter it as a new Hired row to correct the first hire, or use Correct hire details on the Movement tab.",
           "movement_update_not_supported": "This event type cannot be updated by import. Correct it on the Movement tab.",
+          "historical_template_required": "Historical records only reads the template with one row per movement. Download the template again, or choose Movements to use this file.",
+          "historical_employee_unknown": "No employee with this Employee ID in the [[legalEntity.otherLower]] you may import for.",
+          "historical_employee_ambiguous": "This Employee ID matches more than one employee on this date. Check the Employee ID and the Effective Date.",
+          "historical_type_unknown": "Choose a Movement Type from the list in the template.",
+          "historical_type_not_supported": "This Movement Type has its own process and cannot be imported as a historical record.",
+          "historical_date_invalid": "This is not a real date. Correct the Effective Date and import this row again.",
+          "historical_date_future": "This date is in the future. Enter a past date, for example 01-Jan-2025.",
+          "historical_before_join_date": "The Group Join Date is %date%. Check the date.",
+          "historical_formula": "This row has a formula. Type the value itself.",
+          "historical_text_too_long": "This detail is too long to keep. Shorten it",
+          "historical_check_again": "The file or the employee changed after the check. Check the file again.",
+          "historical_select_rows": "Choose at least one employee with a row that can be recorded.",
+          "historical_confirm_left_out": "Tick the box to confirm the rows that will be left out.",
+          "movement_historical_not_supported": "This is a historical record. Delete it on the employee’s Employment History page, or revert the import that added it.",
           "movement_not_correctable": "This movement cannot be changed as requested",
           "movement_id_not_for_create": "Leave Movement Event ID blank for a new movement, or choose Update or Delete.",
           "reason_not_for_create": "Reason is only used for Update and Delete. Use Remarks for a new movement.",
@@ -3176,6 +3204,65 @@
           "typeLabel": "Type {word} to confirm",
           "cancel": "Cancel",
           "confirm": "Remove and import"
+        },
+        "historical": {
+          "question": "What are you importing?",
+          "choiceMovements": "Movements",
+          "choiceMovementsHint": "Updates the employee’s details, as today. Every rule applies: required fields, probation, order and closed payroll.",
+          "choiceRecords": "Historical records only",
+          "choiceRecordsHint": "For moving old records from another system. Adds each movement to Employment History and changes nothing else. Only Employee ID, Effective Date and Movement Type are needed.",
+          "infoTitle": "What historical records do not touch:",
+          "info": "salary, probation and employment status, department and position, leave, payroll, payslips and statutory records. A closed payroll month does not stop the import.",
+          "notApplied": "This file was not checked as historical records, so it cannot be saved from here. Check the file again.",
+          "badge": "Historical records only",
+          "checkTitle": "Check result",
+          "readyCount": "will be recorded",
+          "onRecordCount": "already on record, skipped",
+          "refusedCount": "cannot be recorded",
+          "recordedCount": "recorded",
+          "leftOutCount": "left out",
+          "include": "Include {employee}",
+          "notFound": "No employee found",
+          "partReady": "{count} will be recorded",
+          "partRecorded": "{count} recorded",
+          "partOnRecord": "{count} already on record",
+          "partRefused": "{count} cannot be recorded",
+          "partNone": "Nothing to record",
+          "showRows": "Show rows",
+          "hideRows": "Hide rows",
+          "colRow": "Row",
+          "colType": "Movement Type",
+          "colDate": "Effective date",
+          "colResult": "Result",
+          "colDetails": "Details",
+          "state": {
+            "ready": "Ready",
+            "recorded": "Recorded",
+            "onRecord": "Already on record",
+            "refused": "Cannot be recorded",
+            "leftOut": "Left out"
+          },
+          "skipped": {
+            "hired": "The hire is already in Employment History. This row is skipped and the hire does not change.",
+            "recorded": "The same Movement Type on this date is already in Employment History. This row is skipped.",
+            "repeated": "An earlier row in this file has the same Movement Type and date. This row is skipped."
+          },
+          "notChosen": "This employee was not chosen. The row was not recorded.",
+          "nothingChanges": "Recorded as history. Nothing on the employee’s record changes.",
+          "confirmationKept": "Recorded as history. The confirmation date on the employee’s record does not change.",
+          "staysBlank": "{field} is not in the file. It stays blank.",
+          "kept": "Kept with the record: {details}",
+          "payKept": "Pay figures kept, shown only to people with payroll access: {fields}",
+          "payWithheld": "The pay figures in this row are left out. You need payroll access for this [[legalEntity.oneLower]] to keep them.",
+          "payNotUsable": "Not a plain amount, so left out: {fields}",
+          "afterExit": "This date is after the employee left on {date}.",
+          "ignored": "Ignored: {fields} (not used by this movement type)",
+          "confirmLeftOut": "{count, plural, one {I confirm that # row cannot be recorded and will be left out.} other {I confirm that # rows cannot be recorded and will be left out.}}",
+          "confirmNotChosen": "I confirm that these rows will be left out: {refused} that cannot be recorded and {notChosen} of employees I did not choose.",
+          "nothingLeftOut": "No row will be left out.",
+          "import": "{count, plural, one {Import # historical record} other {Import # historical records}}",
+          "openHistory": "Open Employment History",
+          "viewImport": "View this import in Import History"
         },
         "wide": {
           "col": {
@@ -4059,7 +4146,12 @@
         "update": "Update of an existing movement",
         "delete": "Delete: movement rolled back",
         "reason": "Reason: {reason}",
-        "closedPayroll": "Closed payroll confirmed: {periods}"
+        "closedPayroll": "Closed payroll confirmed: {periods}",
+        "historical": "Historical record. Nothing else changed."
+      },
+      "historical": {
+        "badge": "Historical records only",
+        "skipped": "{count} already on record, skipped"
       },
       "employeeFull": {
         "created": "Created {code} · {name}",
@@ -4282,7 +4374,8 @@
       "recheck": "Upload the file again so it is checked against the current records.",
       "template": "Download the current Movement template, copy your rows into it and upload it again.",
       "splitFile": "Split the file into smaller files (at most 200 rows, 50 employees and 20 rows per employee) and upload each one.",
-      "saveStopped": "Nothing was saved for this employee. Correct the problem, then import this employee again."
+      "saveStopped": "Nothing was saved for this employee. Correct the problem, then import this employee again.",
+      "historicalRow": "Correct this row and import the file again. Rows that are already recorded are skipped."
     }
   },
   "leave": {

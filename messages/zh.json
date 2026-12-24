@@ -2131,6 +2131,20 @@
         "recordOnlyBadge": "仅记录",
         "recordOnlyNoChanges": "无变更",
         "recordOnlyDetail": "已仅作为记录保存。雇佣资料没有变更，因此变更前与变更后的值相同。",
+        "historicalRecord": {
+          "badge": "历史记录",
+          "changedNothing": "员工记录没有任何更改",
+          "note": "这是来自导入的历史记录。它没有更改员工记录、薪资或假期。",
+          "detailsTitle": "文件中的详情",
+          "detailsHint": "完全按文件中的内容显示。系统不使用它们。",
+          "noDetails": "文件中没有此变动的其他详情。",
+          "payTitle": "薪资数字",
+          "payHidden": "已隐藏。您需要此[[legalEntity.oneLower]]的薪资权限。",
+          "source": "导入来源",
+          "fileRow": "{file}，第 {row} 行",
+          "row": "第 {row} 行",
+          "deleteDescription": "这会从雇佣历史中移除该历史记录，其他内容不变。原始记录和您的原因保留在审计历史中。"
+        },
         "recordChange": {
           "conflictEdit": "编辑该更正",
           "conflictDelete": "删除该更正",
@@ -2944,6 +2958,20 @@
           "movement_superseded": "此异动已被之后的异动取代且从未生效，因此无需更改。",
           "movement_hire_not_supported": "入职行不能记录为历史、更新或删除。请将其作为新的入职行输入以更正首次入职，或在变动标签页中使用“更正入职详情”。",
           "movement_update_not_supported": "此事件类型无法通过导入更新。请在变动标签页更正。",
+          "historical_template_required": "“仅历史记录”只读取每项变动一行的模板。请重新下载模板，或选择“变动”来使用此文件。",
+          "historical_employee_unknown": "在您可以导入的[[legalEntity.otherLower]]中，没有使用此员工编号的员工。",
+          "historical_employee_ambiguous": "此员工编号在该日期匹配多名员工。请检查员工编号和生效日期。",
+          "historical_type_unknown": "请从模板的列表中选择变动类型。",
+          "historical_type_not_supported": "此变动类型有自己的流程，不能作为历史记录导入。",
+          "historical_date_invalid": "这不是真实日期。请更正生效日期并重新导入此行。",
+          "historical_date_future": "此日期在未来。请输入过去的日期，例如 01-Jan-2025。",
+          "historical_before_join_date": "集团入职日期是 %date%。请检查日期。",
+          "historical_formula": "此行含有公式。请直接输入数值。",
+          "historical_text_too_long": "此详情太长，无法保留。请缩短",
+          "historical_check_again": "检查后文件或员工已更改。请重新检查文件。",
+          "historical_select_rows": "请至少选择一名有可记录行的员工。",
+          "historical_confirm_left_out": "请勾选方框，确认将被排除的行。",
+          "movement_historical_not_supported": "这是历史记录。请在员工的雇佣历史页面删除它，或撤销添加它的导入。",
           "movement_not_correctable": "无法按要求更改此异动",
           "movement_id_not_for_create": "新建异动时请将异动事件编号留空，或选择更新或删除。",
           "reason_not_for_create": "原因仅用于更新和删除。新建异动请使用备注。",
@@ -3176,6 +3204,65 @@
           "typeLabel": "输入 {word} 以确认",
           "cancel": "取消",
           "confirm": "移除并导入"
+        },
+        "historical": {
+          "question": "您要导入什么？",
+          "choiceMovements": "变动",
+          "choiceMovementsHint": "与现在一样更新员工资料。所有规则均适用：必填字段、试用期、顺序和已结算薪资。",
+          "choiceRecords": "仅历史记录",
+          "choiceRecordsHint": "用于从其他系统迁移旧记录。将每项变动添加到雇佣历史，不更改其他任何内容。只需要员工编号、生效日期和变动类型。",
+          "infoTitle": "历史记录不会影响：",
+          "info": "薪资、试用期和雇佣状态、部门和职位、假期、薪资处理、工资单和法定记录。已结算的薪资月份不会阻止导入。",
+          "notApplied": "此文件未按历史记录检查，因此无法从这里保存。请重新检查文件。",
+          "badge": "仅历史记录",
+          "checkTitle": "检查结果",
+          "readyCount": "将被记录",
+          "onRecordCount": "已有记录，跳过",
+          "refusedCount": "无法记录",
+          "recordedCount": "已记录",
+          "leftOutCount": "已排除",
+          "include": "包含 {employee}",
+          "notFound": "未找到员工",
+          "partReady": "{count} 行将被记录",
+          "partRecorded": "{count} 行已记录",
+          "partOnRecord": "{count} 行已有记录",
+          "partRefused": "{count} 行无法记录",
+          "partNone": "没有可记录的内容",
+          "showRows": "显示行",
+          "hideRows": "隐藏行",
+          "colRow": "行",
+          "colType": "变动类型",
+          "colDate": "生效日期",
+          "colResult": "结果",
+          "colDetails": "详情",
+          "state": {
+            "ready": "就绪",
+            "recorded": "已记录",
+            "onRecord": "已有记录",
+            "refused": "无法记录",
+            "leftOut": "已排除"
+          },
+          "skipped": {
+            "hired": "入职记录已在雇佣历史中。此行被跳过，入职记录不变。",
+            "recorded": "雇佣历史中已有此日期的相同变动类型。此行被跳过。",
+            "repeated": "此文件中较早的一行有相同的变动类型和日期。此行被跳过。"
+          },
+          "notChosen": "未选择此员工。此行未被记录。",
+          "nothingChanges": "作为历史记录。员工记录没有任何更改。",
+          "confirmationKept": "作为历史记录。员工记录上的转正日期不变。",
+          "staysBlank": "文件中没有{field}，保持空白。",
+          "kept": "随记录保留：{details}",
+          "payKept": "薪资数字已保留，仅向有薪资权限的人显示：{fields}",
+          "payWithheld": "此行的薪资数字已排除。您需要此[[legalEntity.oneLower]]的薪资权限才能保留它们。",
+          "payNotUsable": "不是普通金额，因此已排除：{fields}",
+          "afterExit": "此日期晚于员工离职日期 {date}。",
+          "ignored": "已忽略：{fields}（此变动类型不使用）",
+          "confirmLeftOut": "我确认 {count} 行无法记录并将被排除。",
+          "confirmNotChosen": "我确认以下行将被排除：{refused} 行无法记录，{notChosen} 行属于我未选择的员工。",
+          "nothingLeftOut": "没有行会被排除。",
+          "import": "导入 {count} 条历史记录",
+          "openHistory": "打开雇佣历史",
+          "viewImport": "在导入历史中查看此次导入"
         },
         "wide": {
           "col": {
@@ -4059,7 +4146,12 @@
         "update": "更新现有异动",
         "delete": "删除：异动已撤销",
         "reason": "原因：{reason}",
-        "closedPayroll": "已确认薪资已关闭：{periods}"
+        "closedPayroll": "已确认薪资已关闭：{periods}",
+        "historical": "历史记录。其他内容没有更改。"
+      },
+      "historical": {
+        "badge": "仅历史记录",
+        "skipped": "{count} 行已有记录，跳过"
       },
       "employeeFull": {
         "created": "已创建 {code} · {name}",
@@ -4282,7 +4374,8 @@
       "recheck": "请重新上传文件，以便根据当前记录重新检查。",
       "template": "请下载最新的异动模板，将您的行复制进去，然后重新上传。",
       "splitFile": "请将文件拆分为较小的文件（每个最多 200 行、50 名员工、每名员工 20 行），然后逐一上传。",
-      "saveStopped": "此员工的任何内容均未保存。请更正问题，然后重新导入此员工。"
+      "saveStopped": "此员工的任何内容均未保存。请更正问题，然后重新导入此员工。",
+      "historicalRow": "更正此行并重新导入文件。已记录的行会被跳过。"
     }
   },
   "leave": {

@@ -83,6 +83,19 @@ saved (sent notifications, Activity entries, comments, files) keeps its original
 their historical names (`company`, `business_unit`, `bu`, `bg`).
 _Avoid_: reading "BU CEO" in a record dated before the change as the head of a legal entity
 
+## Movement import
+
+**Movement**:
+A dated event in Employment History that changed the employee's details, such as a Transfer or an Increment, and is applied under
+every rule.
+
+**Historical record**:
+A line in Employment History that was imported from an older system as a record only. It has a Movement Type and an Effective Date,
+changed nothing on the employee's record, payroll or leave, and is never read as evidence of the employee's details. It can be
+viewed, deleted and reverted, not edited. Not the "History" mark on a past-dated movement, which does state the employee's details
+for a past period.
+_Avoid_: History movement, archived movement
+
 ## Employee submissions
 
 **Reported clock attempt**:

@@ -206,6 +206,9 @@ Read only records relevant to the task. A newer decision supersedes an older one
 - [Proposal — Entra sign-in and cloud/hybrid workforce provisioning](entra-workforce-integration-proposal.md) (design only; unnumbered pending integration)
 
 - [ADR-0172: Subject-owned, content-bound document signing](0172-subject-owned-content-bound-signing.md)
+- [Old movement records are imported as records only (built for review 24 Dec 2026)](2026-12-24-movement-historical-records.md) —
+  the Movement import's "Historical records only" keeps each row as an Employment History line that changes nothing; every
+  reader of history lines leaves it out as evidence, and its pay figures stay in the protected pay store; migration 10680
 - [A monthly limit on working-day overtime (built for review 23 Dec 2026)](2026-12-23-monthly-overtime-limit.md) — part of the Schedule Group's Overtime Setting; Payroll cuts the recorded overtime at the maximum when it posts it and prices the hours above under a chosen pay item; attendance records never change, and without a limit nothing does; no migration
 - [A shift's overtime windows end on a date HR chooses (built for review 22 Dec 2026)](2026-12-22-shift-overtime-windows-end.md) — the windows are read-only and apply as before until a group-wide HR administrator ends them on a future date, after a read-only check of the last three closed payroll months in which every difference is zero or accepted with a reason; rows are kept and nothing is recalculated.
 - [Auto Pre-Planned Overtime (built for review 22 Dec 2026)](2026-12-22-auto-preplanned-overtime.md) — a shift's dated setting files ordinary Self Overtime plans 14 days ahead through a background job; approval, routing and pay are those of a plan the employee files; the job withdraws only its own plans nobody acted on

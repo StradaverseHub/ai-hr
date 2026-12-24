@@ -2131,6 +2131,20 @@
         "recordOnlyBadge": "Rekod sahaja",
         "recordOnlyNoChanges": "Tiada perubahan",
         "recordOnlyDetail": "Disimpan sebagai rekod sahaja. Tiada butiran pekerjaan berubah, jadi nilai Sebelum dan Selepas adalah sama.",
+        "historicalRecord": {
+          "badge": "Rekod sejarah",
+          "changedNothing": "Tidak mengubah apa-apa pada rekod pekerja",
+          "note": "Ini ialah rekod sejarah daripada import. Ia tidak mengubah apa-apa pada rekod pekerja, gaji atau cuti.",
+          "detailsTitle": "Butiran daripada fail",
+          "detailsHint": "Ditunjukkan tepat seperti yang ditulis dalam fail. Sistem tidak menggunakannya.",
+          "noDetails": "Fail tidak mempunyai butiran lain untuk pergerakan ini.",
+          "payTitle": "Angka gaji",
+          "payHidden": "Disembunyikan. Anda memerlukan akses gaji untuk [[legalEntity.oneLower]] ini.",
+          "source": "Diimport daripada",
+          "fileRow": "{file}, baris {row}",
+          "row": "Baris {row}",
+          "deleteDescription": "Ini mengeluarkan rekod sejarah daripada Sejarah Pekerjaan. Perkara lain tidak berubah. Rekod asal dan sebab anda kekal dalam sejarah audit."
+        },
         "recordChange": {
           "conflictEdit": "Sunting pembetulan itu",
           "conflictDelete": "Padam pembetulan itu",
@@ -2944,6 +2958,20 @@
           "movement_superseded": "Pergerakan ini telah diatasi oleh pergerakan kemudian dan tidak pernah berkuat kuasa, jadi tiada apa yang perlu diubah.",
           "movement_hire_not_supported": "Baris Diambil bekerja tidak boleh direkod sebagai sejarah, dikemas kini atau dipadam. Masukkannya sebagai baris Diambil bekerja baharu untuk membetulkan pengambilan pertama, atau gunakan Betulkan butiran pengambilan di tab Pergerakan.",
           "movement_update_not_supported": "Jenis peristiwa ini tidak boleh dikemas kini melalui import. Betulkannya pada tab Pergerakan.",
+          "historical_template_required": "Rekod sejarah sahaja membaca templat dengan satu baris bagi setiap pergerakan. Muat turun templat sekali lagi, atau pilih Pergerakan untuk menggunakan fail ini.",
+          "historical_employee_unknown": "Tiada pekerja dengan ID Pekerja ini dalam [[legalEntity.otherLower]] yang boleh anda import.",
+          "historical_employee_ambiguous": "ID Pekerja ini sepadan dengan lebih daripada seorang pekerja pada tarikh ini. Semak ID Pekerja dan Tarikh Berkuat Kuasa.",
+          "historical_type_unknown": "Pilih Jenis Pergerakan daripada senarai dalam templat.",
+          "historical_type_not_supported": "Jenis Pergerakan ini mempunyai prosesnya sendiri dan tidak boleh diimport sebagai rekod sejarah.",
+          "historical_date_invalid": "Ini bukan tarikh sebenar. Betulkan Tarikh Berkuat Kuasa dan import baris ini sekali lagi.",
+          "historical_date_future": "Tarikh ini pada masa hadapan. Masukkan tarikh lampau, contohnya 01-Jan-2025.",
+          "historical_before_join_date": "Tarikh Sertai Kumpulan ialah %date%. Semak tarikh itu.",
+          "historical_formula": "Baris ini mengandungi formula. Taip nilai itu sendiri.",
+          "historical_text_too_long": "Butiran ini terlalu panjang untuk disimpan. Pendekkannya",
+          "historical_check_again": "Fail atau pekerja berubah selepas semakan. Semak fail sekali lagi.",
+          "historical_select_rows": "Pilih sekurang-kurangnya seorang pekerja yang mempunyai baris yang boleh direkodkan.",
+          "historical_confirm_left_out": "Tandakan kotak untuk mengesahkan baris yang akan ditinggalkan.",
+          "movement_historical_not_supported": "Ini ialah rekod sejarah. Padamkannya pada halaman Sejarah Pekerjaan pekerja, atau kembalikan import yang menambahnya.",
           "movement_not_correctable": "Pergerakan ini tidak boleh diubah seperti yang diminta",
           "movement_id_not_for_create": "Biarkan ID Peristiwa Pergerakan kosong untuk pergerakan baharu, atau pilih Kemas kini atau Padam.",
           "reason_not_for_create": "Sebab hanya digunakan untuk Kemas kini dan Padam. Gunakan Catatan untuk pergerakan baharu.",
@@ -3176,6 +3204,65 @@
           "typeLabel": "Taip {word} untuk mengesahkan",
           "cancel": "Batal",
           "confirm": "Alih keluar dan import"
+        },
+        "historical": {
+          "question": "Apakah yang anda import?",
+          "choiceMovements": "Pergerakan",
+          "choiceMovementsHint": "Mengemas kini butiran pekerja, seperti hari ini. Setiap peraturan terpakai: medan wajib, percubaan, urutan dan gaji yang ditutup.",
+          "choiceRecords": "Rekod sejarah sahaja",
+          "choiceRecordsHint": "Untuk memindahkan rekod lama daripada sistem lain. Menambah setiap pergerakan ke Sejarah Pekerjaan dan tidak mengubah perkara lain. Hanya ID Pekerja, Tarikh Berkuat Kuasa dan Jenis Pergerakan diperlukan.",
+          "infoTitle": "Perkara yang tidak disentuh oleh rekod sejarah:",
+          "info": "gaji, status percubaan dan pekerjaan, jabatan dan jawatan, cuti, penggajian, slip gaji dan rekod berkanun. Bulan gaji yang ditutup tidak menghalang import.",
+          "notApplied": "Fail ini tidak disemak sebagai rekod sejarah, jadi ia tidak boleh disimpan dari sini. Semak fail sekali lagi.",
+          "badge": "Rekod sejarah sahaja",
+          "checkTitle": "Keputusan semakan",
+          "readyCount": "akan direkodkan",
+          "onRecordCount": "sudah ada dalam rekod, dilangkau",
+          "refusedCount": "tidak boleh direkodkan",
+          "recordedCount": "direkodkan",
+          "leftOutCount": "ditinggalkan",
+          "include": "Sertakan {employee}",
+          "notFound": "Tiada pekerja ditemui",
+          "partReady": "{count} akan direkodkan",
+          "partRecorded": "{count} direkodkan",
+          "partOnRecord": "{count} sudah ada dalam rekod",
+          "partRefused": "{count} tidak boleh direkodkan",
+          "partNone": "Tiada apa-apa untuk direkodkan",
+          "showRows": "Tunjukkan baris",
+          "hideRows": "Sembunyikan baris",
+          "colRow": "Baris",
+          "colType": "Jenis Pergerakan",
+          "colDate": "Tarikh berkuat kuasa",
+          "colResult": "Keputusan",
+          "colDetails": "Butiran",
+          "state": {
+            "ready": "Sedia",
+            "recorded": "Direkodkan",
+            "onRecord": "Sudah ada dalam rekod",
+            "refused": "Tidak boleh direkodkan",
+            "leftOut": "Ditinggalkan"
+          },
+          "skipped": {
+            "hired": "Pengambilan pekerja sudah ada dalam Sejarah Pekerjaan. Baris ini dilangkau dan pengambilan itu tidak berubah.",
+            "recorded": "Jenis Pergerakan yang sama pada tarikh ini sudah ada dalam Sejarah Pekerjaan. Baris ini dilangkau.",
+            "repeated": "Baris terdahulu dalam fail ini mempunyai Jenis Pergerakan dan tarikh yang sama. Baris ini dilangkau."
+          },
+          "notChosen": "Pekerja ini tidak dipilih. Baris ini tidak direkodkan.",
+          "nothingChanges": "Direkodkan sebagai sejarah. Tiada apa-apa pada rekod pekerja berubah.",
+          "confirmationKept": "Direkodkan sebagai sejarah. Tarikh pengesahan pada rekod pekerja tidak berubah.",
+          "staysBlank": "{field} tiada dalam fail. Ia kekal kosong.",
+          "kept": "Disimpan bersama rekod: {details}",
+          "payKept": "Angka gaji disimpan, ditunjukkan hanya kepada orang yang mempunyai akses gaji: {fields}",
+          "payWithheld": "Angka gaji dalam baris ini ditinggalkan. Anda memerlukan akses gaji untuk [[legalEntity.oneLower]] ini bagi menyimpannya.",
+          "payNotUsable": "Bukan amaun biasa, jadi ditinggalkan: {fields}",
+          "afterExit": "Tarikh ini selepas pekerja berhenti pada {date}.",
+          "ignored": "Diabaikan: {fields} (tidak digunakan oleh jenis pergerakan ini)",
+          "confirmLeftOut": "Saya mengesahkan bahawa {count} baris tidak boleh direkodkan dan akan ditinggalkan.",
+          "confirmNotChosen": "Saya mengesahkan bahawa baris ini akan ditinggalkan: {refused} yang tidak boleh direkodkan dan {notChosen} bagi pekerja yang tidak saya pilih.",
+          "nothingLeftOut": "Tiada baris akan ditinggalkan.",
+          "import": "Import {count} rekod sejarah",
+          "openHistory": "Buka Sejarah Pekerjaan",
+          "viewImport": "Lihat import ini dalam Sejarah Import"
         },
         "wide": {
           "col": {
@@ -4059,7 +4146,12 @@
         "update": "Kemas kini pergerakan sedia ada",
         "delete": "Padam: pergerakan dibatalkan",
         "reason": "Sebab: {reason}",
-        "closedPayroll": "Gaji ditutup disahkan: {periods}"
+        "closedPayroll": "Gaji ditutup disahkan: {periods}",
+        "historical": "Rekod sejarah. Perkara lain tidak berubah."
+      },
+      "historical": {
+        "badge": "Rekod sejarah sahaja",
+        "skipped": "{count} sudah ada dalam rekod, dilangkau"
       },
       "employeeFull": {
         "created": "Dicipta {code} · {name}",
@@ -4282,7 +4374,8 @@
       "recheck": "Muat naik fail sekali lagi supaya ia disemak berdasarkan rekod semasa.",
       "template": "Muat turun templat Pergerakan terkini, salin baris anda ke dalamnya dan muat naik semula.",
       "splitFile": "Pecahkan fail kepada fail yang lebih kecil (paling banyak 200 baris, 50 pekerja dan 20 baris bagi setiap pekerja) dan muat naik setiap satu.",
-      "saveStopped": "Tiada apa-apa yang disimpan untuk pekerja ini. Betulkan masalah itu, kemudian import pekerja ini sekali lagi."
+      "saveStopped": "Tiada apa-apa yang disimpan untuk pekerja ini. Betulkan masalah itu, kemudian import pekerja ini sekali lagi.",
+      "historicalRow": "Betulkan baris ini dan import fail sekali lagi. Baris yang sudah direkodkan dilangkau."
     }
   },
   "leave": {

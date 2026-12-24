@@ -2131,6 +2131,20 @@
         "recordOnlyBadge": "Chỉ ghi nhận",
         "recordOnlyNoChanges": "Không có thay đổi",
         "recordOnlyDetail": "Đã lưu chỉ như một bản ghi. Không có thông tin việc làm nào thay đổi, nên giá trị Trước và Sau giống nhau.",
+        "historicalRecord": {
+          "badge": "Bản ghi lịch sử",
+          "changedNothing": "Không thay đổi gì trong hồ sơ nhân viên",
+          "note": "Đây là bản ghi lịch sử từ một lần nhập. Bản ghi không thay đổi gì trong hồ sơ nhân viên, bảng lương hay nghỉ phép.",
+          "detailsTitle": "Chi tiết từ tệp",
+          "detailsHint": "Hiển thị đúng như trong tệp. Hệ thống không sử dụng các chi tiết này.",
+          "noDetails": "Tệp không có chi tiết nào khác cho biến động này.",
+          "payTitle": "Số liệu lương",
+          "payHidden": "Đã ẩn. Bạn cần quyền truy cập bảng lương của [[legalEntity.oneLower]] này.",
+          "source": "Nhập từ",
+          "fileRow": "{file}, dòng {row}",
+          "row": "Dòng {row}",
+          "deleteDescription": "Thao tác này gỡ bản ghi lịch sử khỏi Lịch sử làm việc. Không có gì khác thay đổi. Bản gốc và lý do của bạn vẫn được lưu trong lịch sử kiểm toán."
+        },
         "recordChange": {
           "conflictEdit": "Sửa lần hiệu chỉnh đó",
           "conflictDelete": "Xóa lần hiệu chỉnh đó",
@@ -2944,6 +2958,20 @@
           "movement_superseded": "Biến động này đã bị một biến động sau thay thế và chưa từng có hiệu lực, nên không có gì để thay đổi.",
           "movement_hire_not_supported": "Dòng Tuyển dụng không thể ghi nhận làm lịch sử, cập nhật hoặc xóa. Hãy nhập nó như một dòng Tuyển dụng mới để sửa lần tuyển dụng đầu tiên, hoặc dùng Sửa chi tiết tuyển dụng ở tab Biến động.",
           "movement_update_not_supported": "Loại sự kiện này không thể cập nhật bằng nhập dữ liệu. Hãy sửa trên thẻ Biến động.",
+          "historical_template_required": "Chỉ bản ghi lịch sử đọc mẫu có một dòng cho mỗi biến động. Hãy tải lại mẫu hoặc chọn Biến động để dùng tệp này.",
+          "historical_employee_unknown": "Không có nhân viên nào có Mã nhân viên này trong [[legalEntity.otherLower]] bạn được phép nhập.",
+          "historical_employee_ambiguous": "Mã nhân viên này khớp với nhiều nhân viên vào ngày này. Hãy kiểm tra Mã nhân viên và Ngày hiệu lực.",
+          "historical_type_unknown": "Chọn Loại biến động từ danh sách trong mẫu.",
+          "historical_type_not_supported": "Loại biến động này có quy trình riêng và không thể nhập dưới dạng bản ghi lịch sử.",
+          "historical_date_invalid": "Đây không phải ngày có thật. Hãy sửa Ngày hiệu lực và nhập lại dòng này.",
+          "historical_date_future": "Ngày này ở tương lai. Hãy nhập một ngày trong quá khứ, ví dụ 01-Jan-2025.",
+          "historical_before_join_date": "Ngày gia nhập tập đoàn là %date%. Hãy kiểm tra ngày.",
+          "historical_formula": "Dòng này có công thức. Hãy nhập trực tiếp giá trị.",
+          "historical_text_too_long": "Chi tiết này quá dài để lưu. Hãy rút ngắn",
+          "historical_check_again": "Tệp hoặc nhân viên đã thay đổi sau khi kiểm tra. Hãy kiểm tra lại tệp.",
+          "historical_select_rows": "Chọn ít nhất một nhân viên có dòng có thể ghi nhận.",
+          "historical_confirm_left_out": "Đánh dấu vào ô để xác nhận các dòng sẽ không được đưa vào.",
+          "movement_historical_not_supported": "Đây là bản ghi lịch sử. Hãy xóa trên trang Lịch sử làm việc của nhân viên hoặc hoàn tác lần nhập đã thêm bản ghi này.",
           "movement_not_correctable": "Không thể thay đổi biến động này theo yêu cầu",
           "movement_id_not_for_create": "Để trống Mã sự kiện biến động cho biến động mới, hoặc chọn Cập nhật hay Xóa.",
           "reason_not_for_create": "Lý do chỉ dùng cho Cập nhật và Xóa. Hãy dùng Ghi chú cho biến động mới.",
@@ -3176,6 +3204,65 @@
           "typeLabel": "Nhập {word} để xác nhận",
           "cancel": "Hủy",
           "confirm": "Gỡ bỏ và nhập"
+        },
+        "historical": {
+          "question": "Bạn đang nhập gì?",
+          "choiceMovements": "Biến động",
+          "choiceMovementsHint": "Cập nhật thông tin nhân viên như hiện nay. Mọi quy tắc đều áp dụng: trường bắt buộc, thử việc, thứ tự và bảng lương đã chốt.",
+          "choiceRecords": "Chỉ bản ghi lịch sử",
+          "choiceRecordsHint": "Để chuyển bản ghi cũ từ hệ thống khác. Thêm từng biến động vào Lịch sử làm việc và không thay đổi gì khác. Chỉ cần Mã nhân viên, Ngày hiệu lực và Loại biến động.",
+          "infoTitle": "Bản ghi lịch sử không tác động đến:",
+          "info": "lương, trạng thái thử việc và việc làm, phòng ban và chức vụ, nghỉ phép, tính lương, phiếu lương và hồ sơ theo luật định. Tháng lương đã chốt không ngăn việc nhập.",
+          "notApplied": "Tệp này không được kiểm tra dưới dạng bản ghi lịch sử nên không thể lưu từ đây. Hãy kiểm tra lại tệp.",
+          "badge": "Chỉ bản ghi lịch sử",
+          "checkTitle": "Kết quả kiểm tra",
+          "readyCount": "sẽ được ghi nhận",
+          "onRecordCount": "đã có trong hồ sơ, bỏ qua",
+          "refusedCount": "không thể ghi nhận",
+          "recordedCount": "đã ghi nhận",
+          "leftOutCount": "không đưa vào",
+          "include": "Bao gồm {employee}",
+          "notFound": "Không tìm thấy nhân viên",
+          "partReady": "{count} sẽ được ghi nhận",
+          "partRecorded": "{count} đã ghi nhận",
+          "partOnRecord": "{count} đã có trong hồ sơ",
+          "partRefused": "{count} không thể ghi nhận",
+          "partNone": "Không có gì để ghi nhận",
+          "showRows": "Hiện các dòng",
+          "hideRows": "Ẩn các dòng",
+          "colRow": "Dòng",
+          "colType": "Loại biến động",
+          "colDate": "Ngày hiệu lực",
+          "colResult": "Kết quả",
+          "colDetails": "Chi tiết",
+          "state": {
+            "ready": "Sẵn sàng",
+            "recorded": "Đã ghi nhận",
+            "onRecord": "Đã có trong hồ sơ",
+            "refused": "Không thể ghi nhận",
+            "leftOut": "Không đưa vào"
+          },
+          "skipped": {
+            "hired": "Việc tuyển dụng đã có trong Lịch sử làm việc. Dòng này được bỏ qua và việc tuyển dụng không thay đổi.",
+            "recorded": "Cùng Loại biến động vào ngày này đã có trong Lịch sử làm việc. Dòng này được bỏ qua.",
+            "repeated": "Một dòng trước trong tệp này có cùng Loại biến động và ngày. Dòng này được bỏ qua."
+          },
+          "notChosen": "Nhân viên này không được chọn. Dòng này không được ghi nhận.",
+          "nothingChanges": "Được ghi nhận là lịch sử. Không có gì trong hồ sơ nhân viên thay đổi.",
+          "confirmationKept": "Được ghi nhận là lịch sử. Ngày xác nhận trong hồ sơ nhân viên không thay đổi.",
+          "staysBlank": "Tệp không có {field}. Mục này để trống.",
+          "kept": "Lưu cùng bản ghi: {details}",
+          "payKept": "Số liệu lương được lưu, chỉ hiển thị cho người có quyền truy cập bảng lương: {fields}",
+          "payWithheld": "Số liệu lương trong dòng này không được đưa vào. Bạn cần quyền truy cập bảng lương của [[legalEntity.oneLower]] này để lưu chúng.",
+          "payNotUsable": "Không phải số tiền thông thường nên không đưa vào: {fields}",
+          "afterExit": "Ngày này sau khi nhân viên nghỉ việc vào {date}.",
+          "ignored": "Bỏ qua: {fields} (loại biến động này không dùng)",
+          "confirmLeftOut": "Tôi xác nhận {count} dòng không thể ghi nhận và sẽ không được đưa vào.",
+          "confirmNotChosen": "Tôi xác nhận các dòng này sẽ không được đưa vào: {refused} dòng không thể ghi nhận và {notChosen} dòng của nhân viên tôi không chọn.",
+          "nothingLeftOut": "Không có dòng nào bị loại.",
+          "import": "Nhập {count} bản ghi lịch sử",
+          "openHistory": "Mở Lịch sử làm việc",
+          "viewImport": "Xem lần nhập này trong Lịch sử nhập"
         },
         "wide": {
           "col": {
@@ -4059,7 +4146,12 @@
         "update": "Cập nhật biến động hiện có",
         "delete": "Xóa: biến động đã được hoàn tác",
         "reason": "Lý do: {reason}",
-        "closedPayroll": "Đã xác nhận bảng lương đã đóng: {periods}"
+        "closedPayroll": "Đã xác nhận bảng lương đã đóng: {periods}",
+        "historical": "Bản ghi lịch sử. Không có gì khác thay đổi."
+      },
+      "historical": {
+        "badge": "Chỉ bản ghi lịch sử",
+        "skipped": "{count} đã có trong hồ sơ, bỏ qua"
       },
       "employeeFull": {
         "created": "Đã tạo {code} · {name}",
@@ -4282,7 +4374,8 @@
       "recheck": "Tải tệp lên lại để tệp được kiểm tra theo dữ liệu hiện tại.",
       "template": "Tải mẫu Biến động hiện tại, sao chép các dòng của bạn vào đó và tải lên lại.",
       "splitFile": "Chia tệp thành các tệp nhỏ hơn (tối đa 200 dòng, 50 nhân viên và 20 dòng cho mỗi nhân viên) rồi tải lên từng tệp.",
-      "saveStopped": "Không có gì được lưu cho nhân viên này. Sửa lỗi, rồi nhập lại nhân viên này."
+      "saveStopped": "Không có gì được lưu cho nhân viên này. Sửa lỗi, rồi nhập lại nhân viên này.",
+      "historicalRow": "Hãy sửa dòng này và nhập lại tệp. Các dòng đã ghi nhận sẽ được bỏ qua."
     }
   },
   "leave": {
