@@ -411,7 +411,6 @@ describe('r289 §D · one rule, one normaliser, six call sites', () => {
     ['Generate Entitlement · write', 'app/admin/actions.ts'],
     ['Generate Entitlement · screen', 'components/leave/generate-form.tsx'],
     ['Leave Adjustments · write', 'app/admin/leave/adjustments/actions.ts'],
-    ['Leave Adjustments · screen', 'components/leave/adjustment-form.tsx'],
     ['Notice Board · write', 'app/admin/notice-board/actions.ts'],
     ['Notice Board · screen', 'components/notice/notice-form.tsx'],
   ];
@@ -421,6 +420,15 @@ describe('r289 §D · one rule, one normaliser, six call sites', () => {
     expect(src).toMatch(/from '@\/lib\/employment-selection'/);
     expect(src).toMatch(MERGES_WITH_POPULATION);
     // The hand-rolled split must stay gone from every one of them.
+    expect(src).not.toContain('.split(/[\\s,]+/)');
+  });
+
+  // 864b2f2d: the Leave Adjustments page holds no list of employees, so its screen side is a server read. It hands the same
+  // function the employments the pasted text answers to; test/employee-pick.test.ts compares its answer with the save's.
+  it('Leave Adjustments · screen asks the server, which resolves the box against a population', () => {
+    const src = read('core/employee-selection.ts');
+    expect(src).toMatch(/import \{[^}]*\bresolveEmploymentSelection\b[^}]*\} from '\.\.\/lib\/employment-selection';/);
+    expect(src).toContain('resolveEmploymentSelection([], raw, known)');
     expect(src).not.toContain('.split(/[\\s,]+/)');
   });
 
@@ -439,7 +447,8 @@ describe('r289 §D · one rule, one normaliser, six call sites', () => {
 
   it('the three SCREENS name what they could not read', () => {
     expect(read('components/leave/generate-form.tsx')).toContain("t('generatePasteUnmatched', { list:");
-    expect(read('components/leave/adjustment-form.tsx')).toContain("t('adjustmentsPasteUnmatched', { list:");
+    // Leave Adjustments: the shared picker (864b2f2d).
+    expect(read('components/employee-picker.tsx')).toContain("t('pasteUnmatched', { list:");
     // Notice Board's copy crosses the boundary as a STRING, so it substitutes its own placeholder — and
     // the page must pass the placeholder back in or next-intl renders the key path behind a green 200.
     expect(read('components/notice/notice-form.tsx')).toContain("labels.pasteUnmatchedTemplate.replace('{list}'");
@@ -453,10 +462,11 @@ describe('r289 §D · one rule, one normaliser, six call sites', () => {
       const m = JSON.parse(read(`messages/${loc}.json`)) as {
         admin: { leave: Record<string, string> };
         notices: Record<string, string>;
+        components: { employeePicker: Record<string, string> };
       };
       for (const v of [
         m.admin.leave.generatePasteUnmatched,
-        m.admin.leave.adjustmentsPasteUnmatched,
+        m.components.employeePicker.pasteUnmatched,
         m.notices.fPasteUnmatched,
       ]) {
         expect(v, `${loc} unmatched copy`).toBeTruthy();
@@ -469,7 +479,7 @@ describe('r289 §D · one rule, one normaliser, six call sites', () => {
       // actually lay hands on was the wrong kind. It must now name the thing they can see.
       for (const v of [
         m.admin.leave.generatePasteAlternativeHelp,
-        m.admin.leave.adjustmentsPasteAlternativeHelp,
+        m.components.employeePicker.pasteHelp,
         m.notices.fPasteAlternativeHelp,
       ]) {
         expect(v, `${loc} help text must name an Employee ID`).toContain('EMP-0008');

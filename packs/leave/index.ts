@@ -295,10 +295,11 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // stay lit on beyond its own href.
     { href: '/admin/leave-config/balance-health', labelKey: 'leaveBalanceHealth', icon: HeartPulse },
     // a6fe37fc ROUND 5 (cutover) — the destination moved, the row did not (see the Generate row below).
-    // 10b59703 — same for Leave Adjustments: Import leave data is its other tab.
+    // 864b2f2d — the row also owns the Leave Balance Import page its Import button opens (it was the row's second tab).
+    // Add Adjustment and View History sit under its own address, so they light it without being listed.
     // 7f69bd71 — `'/admin/leave-config/records/balances'` (the Balance record tab) STOOD HERE and is
     // replaced by `'/admin/leave-config/records'`: the Reset records SUB-SCREEN, reached from the foot
-    // of Adjust balances, holding both records as sub-tabs. The row owns it so it stays lit while the
+    // of View History, holding both records as sub-tabs. The row owns it so it stays lit while the
     // sub-screen is open; the prefix match also covers the two `records/*` redirect stubs on the way
     // through. Highlighting only, never a gate; test/leave-flyout-nav.test.ts pins the list.
     {

@@ -16,12 +16,15 @@
  * still holds and is what is pinned: one entry in the module (the tab), zero on the leave type screen,
  * no signpost Card anywhere, and the `importAction` label pruned with the button that read it.
  *
+ * 864b2f2d (UPDATED ON PURPOSE, owner-approved plan) — the one entry is a button at the top of Leave Adjustments, no longer
+ * its second tab, and the importer page has its own heading and a back link.
+ *
  * DB-free source guard (the suite has no DOM runner): composition asserted statically.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
+import { LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_MAP } from '../components/leave-config-map';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
@@ -37,14 +40,16 @@ const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 // Keys of the removed standalone Card (e8f2398f) and of the removed header button (10b59703) — pruned everywhere.
 const PRUNED_KEYS = ['importTitle', 'importHelp', 'importLink', 'importAction'] as const;
 
-describe('e8f2398f → 10b59703: Import has exactly one home, the Leave Adjustments tab', () => {
-  it('the importer is the second tab of the Leave Adjustments row, and appears in no other group', () => {
-    const adjustments = LEAVE_CONFIG_MAP.find((g) => g.id === 'adjustments')!;
-    // 7f69bd71 — second, not third: the Balance record left the row for the Reset records sub-screen.
-    expect(adjustments.items.map((i) => i.id)).toEqual(['adjustments', 'importLeaveData']);
-    expect(adjustments.items.find((i) => i.id === 'importLeaveData')!.href).toBe('/admin/leave-config/import');
-    const elsewhere = LEAVE_CONFIG_MAP.filter((g) => g.id !== 'adjustments').flatMap((g) => g.items).map((i) => i.id);
-    expect(elsewhere).not.toContain('importLeaveData');
+describe('e8f2398f → 10b59703 → 864b2f2d: Import has exactly one home, a button on Leave Adjustments', () => {
+  it('the importer is a button at the top of Leave Adjustments, and a tab of no row', () => {
+    // 864b2f2d — UPDATED ON PURPOSE: it was that row's second tab. The landing page has the button; View History, which the
+    // same file draws, has no header actions.
+    const ids: string[] = LEAVE_CONFIG_MAP.flatMap((g) => g.items).map((i) => i.id);
+    expect(ids).toContain('adjustments');
+    expect(ids).not.toContain('importLeaveData');
+    expect(LEAVE_BALANCE_IMPORT_HREF).toBe('/admin/leave-config/import');
+    const screen = read('/app/admin/leave-config/adjustments/list-screen.tsx');
+    expect(screen.match(/href=\{LEAVE_BALANCE_IMPORT_HREF\}/g) ?? []).toHaveLength(1);
   });
 
   it.each(LEAVE_TYPE_PAGES)('%s has no importer entry left — not in the header, not as a section, not as a literal', (rel) => {
@@ -60,16 +65,17 @@ describe('e8f2398f → 10b59703: Import has exactly one home, the Leave Adjustme
     if (rel.endsWith('list-screen.tsx')) expect(page.match(/actions=\{\s*<LeaveTypeAddButton/g) ?? []).toHaveLength(1);
     expect(page).not.toContain("leaveConfigScreenHref('importLeaveData')");
     for (const key of PRUNED_KEYS) expect(page.includes(key)).toBe(false);
-    expect(page.match(/href=\{leaveConfigScreenHref\('importLeaveData'\)\}/g) ?? []).toHaveLength(0);
+    expect(page).not.toContain('LEAVE_BALANCE_IMPORT_HREF');
     expect(page.match(/href="\/admin\/leave(-config)?\/import"/g) ?? []).toHaveLength(0);
   });
 
-  it('the importer page reads its header through the row helper, so its heading is "Leave Adjustments"', () => {
+  it('the importer page is a sub-screen: its own heading, a back link to Leave Adjustments, no tab row', () => {
     const page = read('/app/admin/leave-config/import/page.tsx');
-    expect(page).toContain("leaveConfigPageHeader('importLeaveData')");
-    expect(page).toContain('<LeaveConfigMap current="importLeaveData" />');
-    // The back-link that pointed at the leave type screen is gone with the header button that fed it.
-    expect(page).not.toContain('back={{');
+    expect(page).toContain("title={await leaveConfigScreenTitle('importLeaveData')}");
+    expect(page).not.toContain('<LeaveConfigMap');
+    // Back to the page with the Import button, never to the leave type screen.
+    expect(page).toContain("back={{ href: leaveConfigScreenHref('adjustments'), label: tNav('leaveAdjustments') }}");
+    expect(page).not.toContain("leaveConfigScreenHref('leaveTypes')");
     expect(page).not.toContain("t('backLabel')");
   });
 

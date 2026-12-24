@@ -73,6 +73,10 @@
  * pre-existing caller; only the filtered case changes, and only for callers that pass BOTH searchPlaceholder
  * and clearAllLabel (components/leave/adjustment-form.tsx and components/leave/generate-form.tsx).
  *
+ * Held by the parent (864b2f2d, opt-in): with `value` the parent owns the selection and `onSelectionChange` is how a
+ * change reaches it; `defaultSelected` is then not read. components/criteria-filter.tsx uses it so that a chosen filter
+ * can also be removed from outside the control. Callers that omit it keep the control's own state, as before.
+ *
  * No-results line and second line (b3170ce6, both opt-in): `noResultsLabel` is shown in place of the rows when a
  * typed filter matches nothing; an option's `description` is drawn as a muted second line under its label (the
  * Leave eligibility organisation pickers name the companies a company-limited choice belongs to). The filter
@@ -100,6 +104,7 @@ export function ChipMultiSelect({
   addPlaceholder,
   removeLabelFor,
   defaultSelected = [],
+  value,
   label,
   selectAllLabel,
   clearAllLabel,
@@ -118,6 +123,8 @@ export function ChipMultiSelect({
   /** Translated aria-label for a chip's remove button, e.g. (label) => t('chipRemoveLabel', { value: label }). */
   removeLabelFor: (label: string) => string;
   defaultSelected?: string[];
+  /** Opt-in (864b2f2d): the selection, held by the parent. Pass `onSelectionChange` with it. */
+  value?: readonly string[];
   /** Opt-in: translated caption rendered above the trigger (component-owned — do NOT also wrap in <Field>). */
   label?: string;
   /** Opt-in: translated label for the "select every option" button. Omit to hide it. */
@@ -159,10 +166,11 @@ export function ChipMultiSelect({
   /** Show individual chips up to this count; above it (and below "all"), collapse to countLabelFor. */
   summaryThreshold?: number;
 }) {
-  const [selected, setSelected] = useState<string[]>(() =>
+  const [ownSelection, setOwnSelection] = useState<string[]>(() =>
     // Drop anything not in the master-data options — the control can never hold an invalid value.
     defaultSelected.filter((v) => options.some((o) => o.value === v)),
   );
+  const selected: readonly string[] = value ?? ownSelection;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -205,7 +213,7 @@ export function ChipMultiSelect({
    * calling a listener from inside an updater is a side effect React is free to run twice.
    */
   const apply = (next: string[]) => {
-    setSelected(next);
+    if (value === undefined) setOwnSelection(next);
     onSelectionChange?.(next);
   };
 

@@ -355,13 +355,8 @@ export const LEAVE_CONFIG_MAP: Group[] = [
       // balance record is the Balances sub-tab of the Reset records sub-screen, reached from one small
       // link at the foot of Adjust balances — still one click away on the day somebody needs a figure
       // from before a reset, and out of the way every other day.
-      // 10b59703 — Import loads balance MOVEMENTS (opening balances, carry-forward, ad-hoc credits —
-      // core/leave-import.ts writes leave_ledger rows). That is an adjustment by file, so it moved out
-      // of the Entitlements header and under this row.
-      // 3f15ffdb (r362) — the phrase "historical leave" STOOD IN THAT LIST and is deliberately gone,
-      // along with the tab's old label: past leave RECORDS are the job of the Leave History Data Import
-      // row below, which writes leave_request rows and moves no balance. Two tools, one job each.
-      { id: 'importLeaveData', href: '/admin/leave-config/import' },
+      // 864b2f2d — the Leave Balance Import tab STOOD HERE and is DELIBERATELY GONE: the import is a button at the
+      // top of Leave Adjustments, and its page is a sub-screen with a back link (`LEAVE_BALANCE_IMPORT_HREF` below).
     ],
   },
   // 67ecc50f — the Leave Data Import group MOVED to the end of this list, because its row (now a Leave > Settings
@@ -442,8 +437,16 @@ export const LEAVE_CONFIG_MAP: Group[] = [
  */
 export type MappedLeaveConfigScreenId = Exclude<
   LeaveConfigScreenId,
-  'replacementLeave' | 'payrollImpact' | 'entitlementArchive' | 'ledgerArchive'
+  'replacementLeave' | 'payrollImpact' | 'entitlementArchive' | 'ledgerArchive' | 'importLeaveData'
 >;
+
+/**
+ * 864b2f2d — LEAVE BALANCE IMPORT, a sub-screen of the Leave Adjustments row opened by its Import button. It loads balance
+ * MOVEMENTS from a file (core/leave-import.ts writes leave_ledger rows), never past leave records. No longer a tab, so it
+ * is not in the map: the id `importLeaveData` survives as the page's own heading (`leaveConfigScreenTitle`), and the row
+ * owns the path (`ownedSubpaths`, packs/leave/index.ts).
+ */
+export const LEAVE_BALANCE_IMPORT_HREF = '/admin/leave-config/import';
 
 /**
  * 7f69bd71 — THE RESET RECORDS SUB-SCREEN (`/admin/leave-config/records`). Not a row and not a tab: a
@@ -520,7 +523,7 @@ export async function leaveConfigRowTitle(groupId: LeaveConfigGroupId): Promise<
 
 /**
  * The one-line description of what a ROW is responsible for. One key per row, resolved here rather than
- * on each page, so the two tabs of Entitlements (and the two of Leave Adjustments) describe their
+ * on each page, so the tabs of Entitlements describe their
  * row in the same words: a tab is a part of the page, not a page with its own summary.
  */
 const ROW_DESCRIPTION_KEY: Record<LeaveConfigGroupId, [namespace: string, key: string]> = {

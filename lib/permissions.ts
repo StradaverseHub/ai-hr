@@ -855,6 +855,9 @@ export const SCREENS: readonly ScreenEntry[] = [
       // page.tsx absent from REGISTERED_ROUTES, and a registered route with no page on disk.
       '/admin/leave-config/earned-accrual',
       '/admin/leave-config/adjustments',
+      // 864b2f2d: Add Adjustment and View History, each a page of its own under the row above. Same guard, same key.
+      '/admin/leave-config/adjustments/new',
+      '/admin/leave-config/adjustments/history',
       // 3fb1a611 (r299) — LEAVE CREDIT's own address: every Replacement Leave credit movement, + Add Leave
       // Credit, Reverse and the settlement sweeps. Same admin surface behind the same
       // `requireAdmin` guard as every other `/admin/leave-config/` screen, so it is a ROUTE on this screen key
