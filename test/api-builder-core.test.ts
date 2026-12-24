@@ -10,7 +10,8 @@ import { encryptSecret } from '../lib/ai/crypto';
 import { open, seal, secretBoxReady, SecretBoxError } from '../lib/outbound/secret-box';
 import { createEgressClient } from '../lib/outbound/egress';
 import { ApiBuilderError, approvalDigest, canonicalJson, coversAll, sameCompanies } from '../core/api-builder/access';
-import { connectionDigest, normaliseConnectionSettings, type ConnectionSettings } from '../core/api-builder/connections';
+import { connectionCovers, connectionDigest, keptSecretIds, normaliseConnectionSettings, type ConnectionSettings } from '../core/api-builder/connections';
+import { apiActionStatus } from '../app/admin/settings/api-builder/labels';
 import { actionDigest, normaliseActionSettings, type ActionSettings } from '../core/api-builder/actions';
 import { deliverBody, sampleRecords } from '../core/api-builder/run';
 import { json, startTestReceiver, type TestReceiver } from './helpers/api-builder-receiver';
@@ -70,10 +71,39 @@ describe('connection settings', () => {
     expect(code(() => normaliseConnectionSettings({ ...connection, ...change }))).toBe(expected);
   });
   it('the digest changes with any setting and not with key order', () => {
-    const base = connectionDigest(connection);
-    expect(connectionDigest({ purpose: connection.purpose, signIn: connection.signIn, receiverCountry: 'MY', receiverName: connection.receiverName, baseUrl: connection.baseUrl })).toBe(base);
-    expect(connectionDigest({ ...connection, receiverCountry: 'SG' })).not.toBe(base);
-    expect(connectionDigest({ ...connection, signIn: { kind: 'fixed', headerName: 'X-Api-Key', prefix: null } })).not.toBe(base);
+    const base = connectionDigest(connection, {});
+    expect(connectionDigest({ purpose: connection.purpose, signIn: connection.signIn, receiverCountry: 'MY', receiverName: connection.receiverName, baseUrl: connection.baseUrl }, {})).toBe(base);
+    expect(connectionDigest({ ...connection, receiverCountry: 'SG' }, {})).not.toBe(base);
+    expect(connectionDigest({ ...connection, signIn: { kind: 'fixed', headerName: 'X-Api-Key', prefix: null } }, {})).not.toBe(base);
+    expect(connectionDigest(connection, { value: company }), 'a replaced secret is a change to approve').not.toBe(connectionDigest(connection, { value: other }));
+  });
+  it('a saved secret is kept only while the addresses, the method and the header stay the same', () => {
+    const fixed = { kind: 'fixed', headerName: 'X-Api-Key', prefix: null } as const;
+    const oauth = { kind: 'oauth2', tokenUrl: 'https://token.example.test/t', clientId: 'id', scope: null, clientAuth: 'basic' } as const;
+    const custom = (names: string[]) => ({ kind: 'custom', tokenUrl: 'https://token.example.test/t', method: 'POST', headers: names.map(name => ({ name, value: '', secret: true })), body: null, bodySecret: false,
+      bodyType: 'json', tokenPath: 'token', expiry: { kind: 'fixed', seconds: 60 }, sendHeader: 'Authorization', sendPrefix: null }) as const;
+    const before = { baseUrl: connection.baseUrl, signIn: fixed, secretIds: { value: company } };
+    expect(keptSecretIds(before, { ...connection, signIn: fixed, purpose: 'Another purpose' }, {})).toEqual({ value: company });
+    expect(keptSecretIds(before, { ...connection, signIn: fixed }, { value: 'new' })).toEqual({});
+    expect(keptSecretIds(before, { ...connection, signIn: { kind: 'none' }, baseUrl: 'https://other.example.test' }, {})).toEqual({});
+    expect(code(() => keptSecretIds(before, { ...connection, signIn: fixed, baseUrl: 'https://other.example.test' }, {}))).toBe('invalid:secretReenter');
+    expect(keptSecretIds(before, { ...connection, signIn: fixed, baseUrl: 'https://other.example.test' }, { value: 'new' })).toEqual({});
+    const token = { baseUrl: connection.baseUrl, signIn: oauth, secretIds: { clientSecret: company } };
+    expect(code(() => keptSecretIds(token, { ...connection, signIn: { ...oauth, tokenUrl: 'https://other.example.test/t' } }, {}))).toBe('invalid:secretReenter');
+    const headers = { baseUrl: connection.baseUrl, signIn: custom(['X-One', 'X-Two']), secretIds: { 'header:0': company, 'header:1': other } };
+    expect(keptSecretIds(headers, { ...connection, signIn: custom(['x-one', 'X-Two']) }, {})).toEqual({ 'header:0': company, 'header:1': other });
+    expect(code(() => keptSecretIds(headers, { ...connection, signIn: custom(['X-Two']) }, {})), 'a removed header never shifts a secret onto another').toBe('invalid:secretReenter');
+  });
+  it('covers an action only with every one of its companies', () => {
+    expect(connectionCovers({ companyIds: [company, other] }, [company])).toBe(true);
+    expect(connectionCovers({ companyIds: [company] }, [company, other])).toBe(false);
+  });
+  it('an action reads as approved only while both the action and its connection are as approved', () => {
+    const status = (change: object) => apiActionStatus({ pausedAt: null, pending: false, approvedVersionId: 'a', approvedConnectionVersionId: 'c', currentVersion: { id: 'a' }, connectionVersionId: 'c', ...change });
+    expect(status({})).toBe('approved');
+    expect(status({ connectionVersionId: 'c2' })).toBe('changed');
+    expect(status({ currentVersion: { id: 'a2' } })).toBe('changed');
+    expect(status({ approvedVersionId: null, approvedConnectionVersionId: null })).toBe('draft');
   });
 });
 
@@ -140,7 +170,7 @@ describe('delivery outcomes against a receiver', () => {
   afterAll(async () => { await receiver.close(); });
   const send = (path: string, signIn: ConnectionSettings['signIn'] = { kind: 'none' }, secrets: Record<string, string> = {}) => deliverBody({
     client: createEgressClient(receiver.policy()), tenantId: randomUUID(),
-    connection: { ...connection, signIn, id: randomUUID(), versionNo: 1, digest: 'd'.repeat(64), createdBy: randomUUID(), createdAt: new Date(), baseUrl: receiver.url('') },
+    connection: { ...connection, signIn, id: randomUUID(), versionNo: 1, secretIds: {}, digest: 'd'.repeat(64), createdBy: randomUUID(), createdAt: new Date(), baseUrl: receiver.url('') },
     secrets, action: { method: 'POST', path, headers: [{ name: 'X-Tenant-Ref', value: 'abc' }] }, body: '{"records":[]}', deliveryId: '11111111-2222-8333-8444-555555555555',
   });
 
@@ -158,6 +188,12 @@ describe('delivery outcomes against a receiver', () => {
     receiver.handle('/moved', (_req, res) => { res.writeHead(302, { location: 'https://elsewhere.example.test/' }); res.end(); });
     expect(await send('/moved')).toEqual({ accepted: false, status: 302, reason: 'http_302', step: 'data' });
   });
+  it('an accepted batch stays accepted when the reply is too long or its status is outside the known range is kept as unknown', async () => {
+    receiver.handle('/long', (_req, res) => { res.writeHead(200); res.end('x'.repeat(200_000)); });
+    expect(await send('/long')).toEqual({ accepted: true, status: 200, reason: 'accepted', step: null });
+    receiver.handle('/odd', (_req, res) => { res.writeHead(799); res.end(); });
+    expect(await send('/odd')).toEqual({ accepted: false, status: null, reason: 'http_799', step: 'data' });
+  });
   it('a missing secret stops at the token step with nothing sent', async () => {
     const before = receiver.received.length;
     expect(await send('/ok', { kind: 'oauth2', tokenUrl: receiver.url('/token'), clientId: 'id', scope: null, clientAuth: 'basic' })).toEqual(
@@ -172,7 +208,7 @@ describe('delivery outcomes against a receiver', () => {
   it('an address that resolves to a private network is refused before any connection', async () => {
     const outcome = await deliverBody({
       client: createEgressClient({ ...receiver.policy(), lookup: async () => [{ address: '10.0.0.5', family: 4 }] }), tenantId: randomUUID(),
-      connection: { ...connection, id: randomUUID(), versionNo: 1, digest: 'd'.repeat(64), createdBy: randomUUID(), createdAt: new Date(), baseUrl: receiver.url('') },
+      connection: { ...connection, id: randomUUID(), versionNo: 1, secretIds: {}, digest: 'd'.repeat(64), createdBy: randomUUID(), createdAt: new Date(), baseUrl: receiver.url('') },
       secrets: {}, action: { method: 'POST', path: '/x', headers: [] }, body: '{}', deliveryId: randomUUID(),
     });
     expect(outcome).toEqual({ accepted: false, status: null, reason: 'send_private_address', step: 'data' });

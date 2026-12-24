@@ -123,7 +123,7 @@ export function apiFieldRefusals(id: string): ApiFieldRefusal[] {
 /** A receiver's field name: letters, digits, underscore, dot or hyphen, starting with a letter or underscore. */
 export const API_KEY = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/;
 /** Names the body already uses for its own purpose. */
-export const API_RESERVED_KEYS = new Set(['recordId']);
+export const API_RESERVED_KEYS = new Set(['recordId', '__proto__']);
 
 export type ApiFieldSelection = { id: string; key: string };
 

@@ -105,6 +105,9 @@ describe('every resolved address must be public (production rule)', () => {
     expect(await refusal(resolveDestination('https://[::1]/hr', production([])))).toBe('private_address');
     expect((await resolveDestination('https://93.184.216.34/hr', production([]))).address).toBe('93.184.216.34');
   });
+  it('a name server that never answers refuses in time', async () => {
+    expect(await refusal(resolveDestination(url(), local({ connectTimeoutMs: 50, lookup: () => new Promise(() => {}) })))).toBe('dns');
+  });
   it('no answer or a lookup failure refuses', async () => {
     expect(await refusal(resolveDestination('https://receiver.example/hr', production([])))).toBe('dns');
     expect(await refusal(resolveDestination('https://receiver.example/hr', { ...PRODUCTION_EGRESS_POLICY, ownHosts: () => [], lookup: async () => { throw new Error('ENOTFOUND receiver.example'); } }))).toBe('dns');
@@ -174,6 +177,16 @@ describe('sending', () => {
     expect((await createEgressClient(local()).send({ url: url(), method: 'POST', headers: [], body: '{}' })).body.length).toBe(EGRESS_MAX_REPLY_BYTES);
   });
 
+  it('keeps a received status when only the status is needed', async () => {
+    respond = (_url, res) => { res.writeHead(202); res.end('x'.repeat(EGRESS_MAX_REPLY_BYTES * 3)); };
+    const reply = await createEgressClient(local()).send({ url: url(), method: 'POST', headers: [], body: '{}', statusOnly: true });
+    expect(reply.status).toBe(202);
+    expect(reply.body.length).toBeLessThanOrEqual(EGRESS_MAX_REPLY_BYTES);
+    respond = (_url, res) => { res.writeHead(200); res.end('{"ok":true}'); };
+  });
+  it('refuses a header value the wire cannot carry instead of failing while sending', async () => {
+    expect(await refusal(createEgressClient(local()).send({ url: url(), method: 'POST', headers: [['X-Name', '\u4e2d\u6587']], body: '{}' }))).toBe('header_refused');
+  });
   it('a receiver that never answers times out', async () => {
     respond = () => { /* never answers */ };
     expect(await refusal(createEgressClient(local({ totalTimeoutMs: 300 })).send({ url: url(), method: 'POST', headers: [], body: '{}' }))).toBe('timeout');

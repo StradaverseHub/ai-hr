@@ -195,6 +195,7 @@ export async function beatBulkJobWorker(owner:postgres.Sql|postgres.ReservedSql,
 export async function retireBulkJobWorker(owner:postgres.Sql,workerId:string=processWorker){beatAt.delete(workerId);await owner`delete from bulk_job_worker where id=${workerId}::uuid`;}
 
 /** One bounded unit of one job (fair across tenants: least recently touched first). Owner credential stays here. */
+let lastApiBuilderHousekeeping=0;
 export async function runBulkJobTick(owner:postgres.Sql,options:BulkJobWorkerOptions):Promise<boolean>{
  const handlers=new Map(options.handlers.map(h=>[h.kind,h]));
  const kinds=[...handlers.keys()];
@@ -212,6 +213,12 @@ export async function runBulkJobTick(owner:postgres.Sql,options:BulkJobWorkerOpt
   if(handlers.has('contract_schedule'))await claimStep(connection`select app.contract_shared_schedule_admit()`,'the contract schedule admission');
   // 182c7136 (owner decision 4 Dec 2026): the Rewards nightly employee-data sync, one tenant/year per tick (migration 8270).
   if(handlers.has('reward_data_sync'))await claimStep(connection`select app.reward_data_sync_admit()`,'the rewards data sync admission');
+  // 4972accf (10660): API Builder's housekeeping, at most once a minute per process: bodies past their 24 hours, runs
+  // whose starter or job is gone, secrets no version in use names. Bounded, and one caller at a time in the database.
+  if(handlers.has('api_delivery_run')&&Date.now()-lastApiBuilderHousekeeping>=60_000){
+   lastApiBuilderHousekeeping=Date.now();
+   await claimStep(connection`select app.api_builder_housekeeping()`,'the API Builder housekeeping');
+  }
   const token=randomUUID();
   // Active work first, through the partial queue index (literal state list so the index predicate applies); then a
   // terminal job whose completion notice is still owed (its own partial index). History rows are never scanned.

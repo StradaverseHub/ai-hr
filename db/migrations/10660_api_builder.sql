@@ -25,15 +25,26 @@
 --                                                   tenant, connection, slot and row). No application grant at all:
 --                                                   written and read only through definers that require
 --                                                   integration.api_manage in every company of the connection.
+--                                                   A row never changes: each connection version names the exact rows
+--                                                   it signs in with (secret_ids, part of its digest), so a replaced
+--                                                   secret is a new version and needs a new approval, and an approved
+--                                                   version never sends a later secret to its address. The value is
+--                                                   wiped once no version in use names it (point 6).
 --      api_action, api_action_version              what to send (companies, fields, path, body shape); immutable versions.
 --      api_approval                                 a request and its decision, bound to a digest of the action version
---                                                   and the connection version. The decider is never the requester nor
---                                                   the version's author (a CHECK, and the policy).
+--                                                   and the connection version. The decider is never the requester, nor
+--                                                   the author of either version (a CHECK, and the policy; the authors
+--                                                   are read from the versions by a trigger, never from the caller).
+--                                                   An action's approved pair can only be the pair last approved.
 --      api_run, api_run_batch                       history: who ran it, what was sent and how the receiver answered.
 --                                                   A batch keeps its sealed body only until the run ends (a retry
---                                                   resends the same bytes under the same delivery id).
+--                                                   resends the same bytes under the same delivery id). Outcomes are
+--                                                   recorded through definers for the run's starter, also after that
+--                                                   person lost the permission; a finished run no longer changes.
 --  4. A bulk job kind, api_delivery_run, for Run now: reading and sending happen in the worker, never in a request.
 --  5. Company retention: a company named by a live connection or action is kept (the 8990 recipe for UUID arrays).
+--  6. app.api_builder_housekeeping(): run by the worker as the queue owner (no application grant). It clears bodies past
+--     their 24 hours, closes runs nobody can close any more, and wipes secrets no version in use names.
 --
 -- Locks: catalogue locks for the new objects; CREATE TRIGGER on company takes SHARE ROW EXCLUSIVE for a moment;
 -- inserts into access_capability and bulk_job_kind take ROW EXCLUSIVE.
@@ -176,6 +187,8 @@ CREATE TABLE public.api_connection_version (
  purpose text NOT NULL CHECK (char_length(btrim(purpose)) BETWEEN 1 AND 2000),
  sign_in_kind text NOT NULL CHECK (sign_in_kind IN ('none','fixed','basic','oauth2','custom')),
  sign_in_settings jsonb NOT NULL CHECK (jsonb_typeof(sign_in_settings) = 'object' AND pg_column_size(sign_in_settings) <= 32768),
+ -- Sign-in slot -> the api_connection_secret row this version signs in with (row ids, never a value).
+ secret_ids jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(secret_ids) = 'object' AND pg_column_size(secret_ids) <= 4096),
  digest text NOT NULL CHECK (digest ~ '^[0-9a-f]{64}$'),
  created_by uuid NOT NULL,
  created_at timestamptz NOT NULL DEFAULT now(),
@@ -193,15 +206,17 @@ CREATE TABLE public.api_connection_secret (
  tenant_id uuid NOT NULL,
  connection_id uuid NOT NULL,
  slot text NOT NULL CHECK (slot ~ '^(value|password|clientSecret|body|header:[0-9]{1,2})$'),
- sealed text NOT NULL CHECK (char_length(sealed) BETWEEN 1 AND 65536),
+ sealed text CHECK (char_length(sealed) BETWEEN 1 AND 65536),
  created_by uuid NOT NULL,
  created_at timestamptz NOT NULL DEFAULT now(),
- replaced_at timestamptz,
+ -- Set when the value is removed because no version in use names this row any more.
+ wiped_at timestamptz,
+ CONSTRAINT api_connection_secret_wiped_shape CHECK ((sealed IS NULL) = (wiped_at IS NOT NULL)),
  CONSTRAINT api_connection_secret_connection_fk FOREIGN KEY (connection_id, tenant_id) REFERENCES public.api_connection(id, tenant_id),
  CONSTRAINT api_connection_secret_creator_fk FOREIGN KEY (created_by, tenant_id) REFERENCES public.app_user(id, tenant_id)
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX api_connection_secret_current_uq ON public.api_connection_secret (connection_id, slot) WHERE replaced_at IS NULL;
+CREATE INDEX api_connection_secret_kept ON public.api_connection_secret (connection_id) WHERE wiped_at IS NULL;
 --> statement-breakpoint
 CREATE TABLE public.api_action (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -267,6 +282,7 @@ CREATE TABLE public.api_approval (
  connection_version_id uuid NOT NULL,
  digest text NOT NULL CHECK (digest ~ '^[0-9a-f]{64}$'),
  version_author uuid NOT NULL,
+ connection_author uuid NOT NULL,
  requested_by uuid NOT NULL,
  requested_at timestamptz NOT NULL DEFAULT now(),
  request_note text CHECK (char_length(request_note) <= 2000),
@@ -278,10 +294,11 @@ CREATE TABLE public.api_approval (
  CONSTRAINT api_approval_action_version_fk FOREIGN KEY (action_version_id, tenant_id) REFERENCES public.api_action_version(id, tenant_id),
  CONSTRAINT api_approval_connection_version_fk FOREIGN KEY (connection_version_id, tenant_id) REFERENCES public.api_connection_version(id, tenant_id),
  CONSTRAINT api_approval_author_fk FOREIGN KEY (version_author, tenant_id) REFERENCES public.app_user(id, tenant_id),
+ CONSTRAINT api_approval_connection_author_fk FOREIGN KEY (connection_author, tenant_id) REFERENCES public.app_user(id, tenant_id),
  CONSTRAINT api_approval_requester_fk FOREIGN KEY (requested_by, tenant_id) REFERENCES public.app_user(id, tenant_id),
  CONSTRAINT api_approval_decider_fk FOREIGN KEY (decided_by, tenant_id) REFERENCES public.app_user(id, tenant_id),
- -- A second person decides: never whoever asked, never whoever wrote the version. Withdrawing is the requester's own.
- CONSTRAINT api_approval_second_person CHECK (outcome NOT IN ('approved','rejected') OR (decided_by <> requested_by AND decided_by <> version_author)),
+ -- A second person decides: never whoever asked, never whoever wrote the action or the connection version. Withdrawing is the requester's own.
+ CONSTRAINT api_approval_second_person CHECK (outcome NOT IN ('approved','rejected') OR (decided_by <> requested_by AND decided_by <> version_author AND decided_by <> connection_author)),
  CONSTRAINT api_approval_withdrawn_by_requester CHECK (outcome <> 'withdrawn' OR decided_by = requested_by),
  CONSTRAINT api_approval_decided_shape CHECK ((outcome = 'pending') = (decided_by IS NULL) AND (outcome = 'pending') = (decided_at IS NULL))
 );
@@ -323,6 +340,9 @@ CREATE TABLE public.api_run (
 -- One run at a time per action (a test is not a run of the approved version and is not limited here).
 CREATE UNIQUE INDEX api_run_one_active ON public.api_run (action_id) WHERE kind = 'run_now' AND state IN ('queued','running');
 --> statement-breakpoint
+-- Runs still open (housekeeping reads only these).
+CREATE INDEX api_run_open ON public.api_run (created_at) WHERE finished_at IS NULL;
+--> statement-breakpoint
 CREATE INDEX api_run_action_history ON public.api_run (action_id, created_at DESC, id DESC);
 --> statement-breakpoint
 CREATE INDEX api_run_tenant_history ON public.api_run (tenant_id, created_at DESC, id DESC);
@@ -353,7 +373,17 @@ CREATE INDEX api_run_batch_sealed_due ON public.api_run_batch (sealed_until) WHE
 REVOKE ALL ON public.api_connection, public.api_connection_version, public.api_connection_secret, public.api_action,
  public.api_action_version, public.api_approval, public.api_run, public.api_run_batch FROM PUBLIC, ai_hr_app;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON public.api_connection, public.api_action, public.api_approval, public.api_run, public.api_run_batch TO ai_hr_app;
+GRANT SELECT, INSERT ON public.api_connection, public.api_action, public.api_approval, public.api_run, public.api_run_batch TO ai_hr_app;
+--> statement-breakpoint
+-- Only the columns the services change: never an author, a digest, a salt, a run's starter or what a run was started with.
+GRANT UPDATE (name, company_ids, current_version_id, updated_at, archived_at) ON public.api_connection TO ai_hr_app;
+--> statement-breakpoint
+GRANT UPDATE (name, company_ids, current_version_id, approved_version_id, approved_connection_version_id, paused_at, updated_at, deleted_at)
+ ON public.api_action TO ai_hr_app;
+--> statement-breakpoint
+GRANT UPDATE (outcome, decided_by, decided_at, decision_note) ON public.api_approval TO ai_hr_app;
+--> statement-breakpoint
+GRANT UPDATE (bulk_job_id, state, records, batches, started_at) ON public.api_run TO ai_hr_app;
 --> statement-breakpoint
 GRANT SELECT, INSERT ON public.api_connection_version, public.api_action_version TO ai_hr_app;
 --> statement-breakpoint
@@ -434,12 +464,13 @@ CREATE POLICY api_approval_insert ON public.api_approval FOR INSERT
   AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id
    AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))));
 --> statement-breakpoint
--- Deciding: an approver in every company of the action, never the requester or the author (also a CHECK). Withdrawing:
+-- Deciding: an approver in every company of the action, never the requester or an author (also a CHECK). Withdrawing:
 -- the requester, still a manager.
 CREATE POLICY api_approval_decide ON public.api_approval FOR UPDATE
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND outcome = 'pending')
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND decided_by = (SELECT app.current_user_id()) AND (
   (outcome IN ('approved','rejected') AND requested_by <> (SELECT app.current_user_id()) AND version_author <> (SELECT app.current_user_id())
+   AND connection_author <> (SELECT app.current_user_id())
    AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id
     AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_approve'))))
   OR (outcome = 'withdrawn' AND requested_by = (SELECT app.current_user_id())
@@ -454,9 +485,10 @@ CREATE POLICY api_run_insert ON public.api_run FOR INSERT
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE
   AND started_by = (SELECT app.current_user_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')));
 --> statement-breakpoint
--- A run is recorded by its starter's worker; any manager of every company of the run may close one left abandoned.
+-- A run is moved on by its starter (Run now's worker runs as that person); its outcome is recorded through the definers.
 CREATE POLICY api_run_update ON public.api_run FOR UPDATE
- USING (tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))
+ USING (tenant_id = (SELECT app.current_tenant_id()) AND started_by = (SELECT app.current_user_id())
+  AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')));
 --> statement-breakpoint
 CREATE POLICY api_run_batch_read ON public.api_run_batch FOR SELECT
@@ -465,11 +497,6 @@ CREATE POLICY api_run_batch_read ON public.api_run_batch FOR SELECT
 CREATE POLICY api_run_batch_write ON public.api_run_batch FOR INSERT
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_run r WHERE r.id = api_run_batch.run_id
   AND r.started_by = (SELECT app.current_user_id()) AND r.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))));
---> statement-breakpoint
-CREATE POLICY api_run_batch_update ON public.api_run_batch FOR UPDATE
- USING (tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_run r WHERE r.id = api_run_batch.run_id
-  AND r.started_by = (SELECT app.current_user_id()) AND r.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))))
- WITH CHECK (tenant_id = (SELECT app.current_tenant_id()));
 --> statement-breakpoint
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.api_connection
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
@@ -518,8 +545,89 @@ CREATE TRIGGER api_builder_companies_guard BEFORE INSERT ON public.api_action_ve
 CREATE TRIGGER api_builder_companies_guard BEFORE INSERT ON public.api_run
  FOR EACH ROW EXECUTE FUNCTION app.api_builder_companies_guard();
 --> statement-breakpoint
--- Seal a sign-in secret (header, point 3). The caller passes the row id it sealed under (the id is in the AAD); the
--- previous secret of the slot is marked replaced, never overwritten. Manage in every company of the connection.
+-- A connection version signs in only with its own connection's secrets, each in its own slot.
+CREATE FUNCTION app.api_connection_version_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF EXISTS(SELECT 1 FROM jsonb_each_text(NEW.secret_ids) e WHERE NOT EXISTS(SELECT 1 FROM public.api_connection_secret s
+   WHERE s.id::text=e.value AND s.slot=e.key AND s.connection_id=NEW.connection_id AND s.tenant_id=NEW.tenant_id AND s.wiped_at IS NULL)) THEN
+  RAISE EXCEPTION 'A connection version names a secret that is not its own' USING ERRCODE='23503';
+ END IF;
+ RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.api_connection_version_guard() FROM PUBLIC;
+--> statement-breakpoint
+CREATE TRIGGER api_connection_version_guard BEFORE INSERT ON public.api_connection_version
+ FOR EACH ROW EXECUTE FUNCTION app.api_connection_version_guard();
+--> statement-breakpoint
+-- A request names versions of its own action and that action's connection; the two authors are read from them, so a
+-- caller cannot name somebody else as the author and then decide.
+CREATE FUNCTION app.api_approval_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ SELECT v.created_by,cv.created_by INTO NEW.version_author,NEW.connection_author
+ FROM public.api_action_version v JOIN public.api_connection_version cv ON cv.id=NEW.connection_version_id AND cv.tenant_id=v.tenant_id
+  AND cv.connection_id=v.connection_id
+ WHERE v.id=NEW.action_version_id AND v.action_id=NEW.action_id AND v.tenant_id=NEW.tenant_id;
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'An approval names versions of its own action and connection' USING ERRCODE='23503';
+ END IF;
+ RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.api_approval_guard() FROM PUBLIC;
+--> statement-breakpoint
+CREATE TRIGGER api_approval_guard BEFORE INSERT ON public.api_approval
+ FOR EACH ROW EXECUTE FUNCTION app.api_approval_guard();
+--> statement-breakpoint
+-- The pair Run now sends with is always the pair a second person approved last.
+CREATE FUNCTION app.api_action_approval_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE p record;
+BEGIN
+ IF NEW.approved_version_id IS NULL OR (TG_OP='UPDATE' AND NEW.approved_version_id IS NOT DISTINCT FROM OLD.approved_version_id
+  AND NEW.approved_connection_version_id IS NOT DISTINCT FROM OLD.approved_connection_version_id) THEN RETURN NEW; END IF;
+ SELECT a.action_version_id,a.connection_version_id INTO p FROM public.api_approval a
+ WHERE a.action_id=NEW.id AND a.tenant_id=NEW.tenant_id AND a.outcome='approved' ORDER BY a.decided_at DESC,a.id DESC LIMIT 1;
+ IF p.action_version_id IS DISTINCT FROM NEW.approved_version_id OR p.connection_version_id IS DISTINCT FROM NEW.approved_connection_version_id THEN
+  RAISE EXCEPTION 'An API action sends only what a second person approved' USING ERRCODE='42501';
+ END IF;
+ RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.api_action_approval_guard() FROM PUBLIC;
+--> statement-breakpoint
+CREATE TRIGGER api_action_approval_guard BEFORE INSERT OR UPDATE OF approved_version_id, approved_connection_version_id ON public.api_action
+ FOR EACH ROW EXECUTE FUNCTION app.api_action_approval_guard();
+--> statement-breakpoint
+-- History does not change: a finished run is final, and a batch's outcome is recorded once (its body may only be cleared).
+CREATE FUNCTION app.api_run_history_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF TG_TABLE_NAME='api_run' THEN
+  IF OLD.finished_at IS NOT NULL THEN RAISE EXCEPTION 'A finished API run is final' USING ERRCODE='55000'; END IF;
+ ELSIF (OLD.state<>'pending' AND to_jsonb(NEW)-'sealed_body'-'sealed_until' IS DISTINCT FROM to_jsonb(OLD)-'sealed_body'-'sealed_until')
+  OR (NEW.sealed_body IS NOT NULL AND NEW.sealed_body IS DISTINCT FROM OLD.sealed_body) THEN
+  RAISE EXCEPTION 'An API run batch is recorded once' USING ERRCODE='55000';
+ END IF;
+ RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.api_run_history_guard() FROM PUBLIC;
+--> statement-breakpoint
+CREATE TRIGGER api_run_history_guard BEFORE UPDATE ON public.api_run
+ FOR EACH ROW EXECUTE FUNCTION app.api_run_history_guard();
+--> statement-breakpoint
+CREATE TRIGGER api_run_history_guard BEFORE UPDATE ON public.api_run_batch
+ FOR EACH ROW EXECUTE FUNCTION app.api_run_history_guard();
+--> statement-breakpoint
+-- Seal a sign-in secret (header, point 3). The caller passes the row id it sealed under (the id is in the AAD). Always a
+-- new row: it signs nothing in until a new connection version names it. Manage in every company of the connection.
 CREATE FUNCTION app.api_connection_secret_put(p_connection uuid,p_id uuid,p_slot text,p_sealed text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE conn public.api_connection%ROWTYPE;
@@ -531,7 +639,6 @@ BEGIN
  IF NOT FOUND OR NOT conn.company_ids <@ app.api_builder_company_ids('integration.api_manage') THEN
   RAISE EXCEPTION 'Connection not found' USING ERRCODE='42501';
  END IF;
- UPDATE public.api_connection_secret s SET replaced_at=now() WHERE s.connection_id=p_connection AND s.slot=p_slot AND s.replaced_at IS NULL;
  INSERT INTO public.api_connection_secret(id,tenant_id,connection_id,slot,sealed,created_by)
  VALUES(p_id,conn.tenant_id,p_connection,p_slot,p_sealed,app.current_user_id());
 END;
@@ -541,11 +648,13 @@ REVOKE ALL ON FUNCTION app.api_connection_secret_put(uuid,uuid,text,text) FROM P
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.api_connection_secret_put(uuid,uuid,text,text) TO ai_hr_app;
 --> statement-breakpoint
--- The current sealed secrets of a connection, for sending (Test token, Send test, a run). Manage in every company.
-CREATE FUNCTION app.api_connection_secrets(p_connection uuid) RETURNS TABLE(id uuid,slot text,sealed text)
+-- The sealed secrets ONE connection version signs in with, for sending (Test token, Send test, a run). Manage in every
+-- company. A version never reads a secret entered for another version's address.
+CREATE FUNCTION app.api_connection_secrets(p_version uuid) RETURNS TABLE(id uuid,slot text,sealed text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
- SELECT s.id,s.slot,s.sealed FROM public.api_connection c JOIN public.api_connection_secret s ON s.connection_id=c.id AND s.tenant_id=c.tenant_id
- WHERE c.id=p_connection AND c.tenant_id=app.current_tenant_id() AND s.replaced_at IS NULL
+ SELECT s.id,s.slot,s.sealed FROM public.api_connection_version v JOIN public.api_connection c ON c.id=v.connection_id AND c.tenant_id=v.tenant_id
+  JOIN public.api_connection_secret s ON s.connection_id=c.id AND s.tenant_id=c.tenant_id AND v.secret_ids->>s.slot=s.id::text
+ WHERE v.id=p_version AND v.tenant_id=app.current_tenant_id() AND s.wiped_at IS NULL
   AND app.current_agent_principal() IS NULL AND app.principal_snapshot_current() IS TRUE
   AND c.company_ids <@ app.api_builder_company_ids('integration.api_manage')
  ORDER BY s.slot;
@@ -555,11 +664,12 @@ REVOKE ALL ON FUNCTION app.api_connection_secrets(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.api_connection_secrets(uuid) TO ai_hr_app;
 --> statement-breakpoint
--- Which slots are set and when (never the value), for anyone who may see the connection.
+-- Which slots a connection's current version has set and when (never the value), for anyone who may see the connection.
 CREATE FUNCTION app.api_connection_secret_slots(p_connection uuid) RETURNS TABLE(slot text,set_at timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
- SELECT s.slot,s.created_at FROM public.api_connection c JOIN public.api_connection_secret s ON s.connection_id=c.id AND s.tenant_id=c.tenant_id
- WHERE c.id=p_connection AND c.tenant_id=app.current_tenant_id() AND s.replaced_at IS NULL
+ SELECT s.slot,s.created_at FROM public.api_connection c JOIN public.api_connection_version v ON v.id=c.current_version_id AND v.tenant_id=c.tenant_id
+  JOIN public.api_connection_secret s ON s.connection_id=c.id AND s.tenant_id=c.tenant_id AND v.secret_ids->>s.slot=s.id::text
+ WHERE c.id=p_connection AND c.tenant_id=app.current_tenant_id() AND s.wiped_at IS NULL
   AND c.company_ids <@ app.api_builder_company_ids('integration.api_view')
  ORDER BY s.slot;
 $$;
@@ -567,6 +677,104 @@ $$;
 REVOKE ALL ON FUNCTION app.api_connection_secret_slots(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.api_connection_secret_slots(uuid) TO ai_hr_app;
+--> statement-breakpoint
+-- Record how the receiver answered one batch. The run's starter only, and also when that person has just lost the
+-- permission: what was sent stays recorded. False when the run ended or the batch already has its outcome.
+CREATE FUNCTION app.api_run_batch_record(p_run uuid,p_batch integer,p_accepted boolean,p_status integer,p_reason text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ PERFORM 1 FROM public.api_run r WHERE r.id=p_run AND r.tenant_id=app.current_tenant_id() AND r.started_by=app.current_user_id()
+  AND r.finished_at IS NULL FOR UPDATE;
+ IF NOT FOUND THEN RETURN false; END IF;
+ UPDATE public.api_run_batch b SET state=CASE WHEN p_accepted THEN 'accepted' ELSE 'failed' END,attempts=b.attempts+1,status_code=p_status,
+  reason_code=p_reason,sent_at=now(),sealed_body=NULL,sealed_until=NULL
+ WHERE b.run_id=p_run AND b.batch_no=p_batch AND b.state='pending';
+ IF NOT FOUND THEN RETURN false; END IF;
+ UPDATE public.api_run r SET accepted_batches=r.accepted_batches+CASE WHEN p_accepted THEN 1 ELSE 0 END,status_code=p_status WHERE r.id=p_run;
+ RETURN true;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.api_run_batch_record(uuid,integer,boolean,integer,text) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.api_run_batch_record(uuid,integer,boolean,integer,text) TO ai_hr_app;
+--> statement-breakpoint
+-- End an open run: clear every body it holds, set its state and record it in Activity. Internal: only the two below call it.
+CREATE FUNCTION app.api_run_close(p_run uuid,p_step text,p_reason text,p_status integer,p_actor uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE r public.api_run%ROWTYPE;
+BEGIN
+ SELECT * INTO r FROM public.api_run x WHERE x.id=p_run AND x.finished_at IS NULL FOR UPDATE;
+ IF NOT FOUND THEN RETURN false; END IF;
+ IF p_reason IS NULL AND r.accepted_batches<>r.batches THEN RAISE EXCEPTION 'An API run with unsent batches did not succeed' USING ERRCODE='22023'; END IF;
+ UPDATE public.api_run_batch b SET sealed_body=NULL,sealed_until=NULL WHERE b.run_id=p_run AND b.sealed_body IS NOT NULL;
+ UPDATE public.api_run x SET state=CASE WHEN p_reason IS NULL THEN 'succeeded' WHEN x.accepted_batches>0 THEN 'partial' ELSE 'failed' END,
+  failed_step=CASE WHEN p_reason IS NOT NULL THEN coalesce(p_step,'data') END,reason_code=p_reason,status_code=coalesce(p_status,x.status_code),
+  started_at=coalesce(x.started_at,now()),finished_at=now()
+ WHERE x.id=p_run RETURNING * INTO r;
+ INSERT INTO public.domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,payload)
+ VALUES(r.tenant_id,'api-action',r.action_id,CASE WHEN r.kind='test' THEN 'api-action.test-sent' ELSE 'api-action.run-finished' END,
+  (CASE WHEN p_actor IS NULL THEN 'system' ELSE 'user' END)::public.actor_type,p_actor,
+  jsonb_build_object('runId',r.id,'actionVersionId',r.action_version_id,'connectionVersionId',r.connection_version_id,'state',r.state,'records',r.records,'batches',r.batches,'acceptedBatches',r.accepted_batches,
+   'failedStep',r.failed_step,'reason',r.reason_code,'status',r.status_code));
+ RETURN true;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.api_run_close(uuid,text,text,integer,uuid) FROM PUBLIC;
+--> statement-breakpoint
+-- The starter ends its own run, also after losing the permission (which is then the reason recorded).
+CREATE FUNCTION app.api_run_finish(p_run uuid,p_step text,p_reason text,p_status integer) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ PERFORM 1 FROM public.api_run r WHERE r.id=p_run AND r.tenant_id=app.current_tenant_id() AND r.started_by=app.current_user_id();
+ IF NOT FOUND THEN RETURN false; END IF;
+ RETURN app.api_run_close(p_run,p_step,p_reason,p_status,app.current_user_id());
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.api_run_finish(uuid,text,text,integer) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.api_run_finish(uuid,text,text,integer) TO ai_hr_app;
+--> statement-breakpoint
+-- Housekeeping (header, point 6), for the worker's owner connection. Nobody's permission is involved, so nothing is left
+-- behind when the starter's account or permission is gone. Bounded; a second caller at the same moment does nothing.
+CREATE FUNCTION app.api_builder_housekeeping() RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE x record; bodies integer; closed integer:=0; wiped integer;
+BEGIN
+ IF NOT pg_try_advisory_xact_lock(hashtextextended('api-builder-housekeeping',0)) THEN RETURN NULL; END IF;
+ UPDATE public.api_run_batch b SET sealed_body=NULL,sealed_until=NULL
+ WHERE (b.run_id,b.batch_no) IN (SELECT d.run_id,d.batch_no FROM public.api_run_batch d WHERE d.sealed_body IS NOT NULL AND d.sealed_until<=now()
+  ORDER BY d.sealed_until LIMIT 500 FOR UPDATE SKIP LOCKED);
+ GET DIAGNOSTICS bodies=ROW_COUNT;
+ -- A run whose job ended (or is gone) without ending it, and a test whose request died. Two minutes let the worker's own
+ -- recording come first.
+ FOR x IN SELECT r.id,r.kind FROM public.api_run r WHERE r.finished_at IS NULL AND (
+   (r.kind='test' AND r.created_at<now()-interval '1 hour')
+   OR (r.kind='run_now' AND r.created_at<now()-interval '2 minutes' AND NOT EXISTS(SELECT 1 FROM public.bulk_job j WHERE j.id=r.bulk_job_id
+    AND (j.state IN ('queued','preparing','running','finalizing','discarding') OR j.finished_at>now()-interval '2 minutes'))))
+  ORDER BY r.created_at LIMIT 100 LOOP
+  IF app.api_run_close(x.id,'data',CASE WHEN x.kind='test' THEN 'abandoned' ELSE 'job_ended' END,NULL,NULL) THEN closed:=closed+1; END IF;
+ END LOOP;
+ -- A secret stays only while a live connection's current version, a live action's approved version or an open run signs in with it.
+ WITH used AS (
+  SELECT c.current_version_id AS id FROM public.api_connection c WHERE c.archived_at IS NULL
+  UNION SELECT a.approved_connection_version_id FROM public.api_action a WHERE a.deleted_at IS NULL AND a.approved_connection_version_id IS NOT NULL
+  UNION SELECT r.connection_version_id FROM public.api_run r WHERE r.finished_at IS NULL
+ ), named AS (
+  SELECT e.value AS id FROM used u JOIN public.api_connection_version v ON v.id=u.id CROSS JOIN LATERAL jsonb_each_text(v.secret_ids) e
+ ), due AS (
+  SELECT s.id FROM public.api_connection_secret s WHERE s.wiped_at IS NULL AND NOT EXISTS(SELECT 1 FROM named n WHERE n.id=s.id::text)
+  ORDER BY s.created_at LIMIT 500 FOR UPDATE SKIP LOCKED
+ )
+ UPDATE public.api_connection_secret s SET sealed=NULL,wiped_at=now() FROM due WHERE s.id=due.id;
+ GET DIAGNOSTICS wiped=ROW_COUNT;
+ RETURN jsonb_build_object('bodies',bodies,'runs',closed,'secrets',wiped);
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.api_builder_housekeeping() FROM PUBLIC;
 --> statement-breakpoint
 -- Company retention (header, point 5): the panel's in-use answer and the delete guard.
 CREATE FUNCTION app.api_builder_company_in_use(p_company uuid) RETURNS boolean

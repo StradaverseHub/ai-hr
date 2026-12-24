@@ -13,17 +13,19 @@ import { connectionSecretSlotsTx, putConnectionSecretTx } from './secrets';
  * Board 4972accf (API Builder, stage 1) — connections: where to send and how to sign in.
  *
  * A connection has companies (who may see or change it), and immutable versions holding the receiver's address, its
- * name and country, the purpose, and the sign-in method with its non-secret settings. Every change to those makes a
- * new version; an approved action keeps sending with the connection version it was approved with, so a change to a
- * connection only takes effect once an action is approved again with it. Sign-in secrets are not part of a version
- * and do not need approval: they never change where data goes, and a replaced secret is used from the next send.
+ * name and country, the purpose, the sign-in method with its non-secret settings, and WHICH stored secrets it signs in
+ * with (their row ids, never a value). Every change to those makes a new version; an approved action keeps sending with
+ * the connection version it was approved with, secrets included, so a change takes effect only once an action is approved
+ * again with it. A replaced secret is such a change: at a receiver many customers share, the key alone decides whose
+ * account the employees arrive in. A saved secret is carried to a new version only while the addresses stay the same;
+ * otherwise it must be entered again, so nobody can have a secret they do not know sent to an address they chose.
  */
 export type ConnectionSettings = {
   baseUrl: string; receiverName: string; receiverCountry: string; purpose: string; signIn: SignInSettings;
 };
 export type ConnectionInput = ConnectionSettings & { name: string; companyIds: string[]; secrets: Record<string, string> };
 
-export type ConnectionVersion = ConnectionSettings & { id: string; versionNo: number; digest: string; createdBy: string; createdAt: Date };
+export type ConnectionVersion = ConnectionSettings & { id: string; versionNo: number; secretIds: Record<string, string>; digest: string; createdBy: string; createdAt: Date };
 export type ConnectionSummary = {
   id: string; name: string; companyIds: string[]; archived: boolean; currentVersion: ConnectionVersion; updatedAt: Date;
 };
@@ -55,17 +57,17 @@ export function normaliseConnectionSettings(input: ConnectionSettings): Connecti
   return { baseUrl, receiverName: input.receiverName.trim(), receiverCountry: input.receiverCountry, purpose: input.purpose.trim(), signIn };
 }
 
-export function connectionDigest(settings: ConnectionSettings): string {
-  return sha256Hex(`api-connection:v1:${canonicalJson(settings)}`);
+export function connectionDigest(settings: ConnectionSettings, secretIds: Readonly<Record<string, string>>): string {
+  return sha256Hex(`api-connection:v1:${canonicalJson({ ...settings, secretIds })}`);
 }
 
 type VersionRow = {
   id: string; version_no: number; base_url: string; receiver_name: string; receiver_country: string; purpose: string;
-  sign_in_kind: string; sign_in_settings: SignInSettings; digest: string; created_by: string; created_at: Date | string;
+  sign_in_kind: string; sign_in_settings: SignInSettings; secret_ids: Record<string, string>; digest: string; created_by: string; created_at: Date | string;
 };
 const versionOf = (row: VersionRow): ConnectionVersion => ({
   id: row.id, versionNo: row.version_no, baseUrl: row.base_url, receiverName: row.receiver_name, receiverCountry: row.receiver_country,
-  purpose: row.purpose, signIn: row.sign_in_settings, digest: row.digest, createdBy: row.created_by, createdAt: new Date(row.created_at),
+  purpose: row.purpose, signIn: row.sign_in_settings, secretIds: row.secret_ids, digest: row.digest, createdBy: row.created_by, createdAt: new Date(row.created_at),
 });
 
 function assertCompanies(companyIds: readonly string[]) {
@@ -74,24 +76,46 @@ function assertCompanies(companyIds: readonly string[]) {
   return unique;
 }
 
-async function insertVersionTx(tx: Tx, ctx: SessionContext, connectionId: string, versionNo: number, settings: ConnectionSettings) {
-  const id = randomUUID(), digest = connectionDigest(settings);
+async function insertVersionTx(tx: Tx, ctx: SessionContext, connectionId: string, versionNo: number, settings: ConnectionSettings, secretIds: Record<string, string>) {
+  const id = randomUUID(), digest = connectionDigest(settings, secretIds);
   await tx.execute(sql`insert into api_connection_version(id, tenant_id, connection_id, version_no, base_url, receiver_name, receiver_country,
-      purpose, sign_in_kind, sign_in_settings, digest, created_by)
+      purpose, sign_in_kind, sign_in_settings, secret_ids, digest, created_by)
     values (${id}::uuid, ${ctx.tenantId}::uuid, ${connectionId}::uuid, ${versionNo}, ${settings.baseUrl}, ${settings.receiverName},
-      ${settings.receiverCountry}, ${settings.purpose}, ${settings.signIn.kind}, ${JSON.stringify(settings.signIn)}::jsonb, ${digest}, ${ctx.userId}::uuid)`);
+      ${settings.receiverCountry}, ${settings.purpose}, ${settings.signIn.kind}, ${JSON.stringify(settings.signIn)}::jsonb, ${JSON.stringify(secretIds)}::jsonb, ${digest}, ${ctx.userId}::uuid)`);
   return { id, digest };
 }
 
+const tokenUrlOf = (signIn: SignInSettings) => signIn.kind === 'oauth2' || signIn.kind === 'custom' ? signIn.tokenUrl : null;
+
+/**
+ * The saved secrets a changed connection may keep: only while the address, the sign-in method and the token address stay
+ * as they were (and, for a token request header, its name). A saved secret the new settings need but may not keep must be
+ * entered again: `invalid.secretReenter`.
+ */
+export function keptSecretIds(before: Pick<ConnectionVersion, 'baseUrl' | 'signIn' | 'secretIds'>, after: ConnectionSettings, entered: Readonly<Record<string, string>>): Record<string, string> {
+  const old = before.signIn, next = after.signIn;
+  const sameAddress = before.baseUrl === after.baseUrl && old.kind === next.kind && tokenUrlOf(old) === tokenUrlOf(next);
+  const kept: Record<string, string> = {};
+  for (const slot of secretSlots(next)) {
+    const id = before.secretIds[slot];
+    if (!id || entered[slot]) continue;
+    const header = /^header:(\d+)$/.exec(slot);
+    const sameHeader = !header || (old.kind === 'custom' && next.kind === 'custom'
+      && old.headers[Number(header[1])]?.name.toLowerCase() === next.headers[Number(header[1])]?.name.toLowerCase());
+    if (!sameAddress || !sameHeader) throw new ApiBuilderError('invalid', 'secretReenter');
+    kept[slot] = id;
+  }
+  return kept;
+}
+
 async function putSecretsTx(tx: Tx, ctx: SessionContext, connectionId: string, signIn: SignInSettings, secrets: Record<string, string>) {
-  const allowed = new Set(secretSlots(signIn)), replaced: string[] = [];
+  const allowed = new Set(secretSlots(signIn)), ids: Record<string, string> = {};
   for (const [slot, value] of Object.entries(secrets)) {
     if (!value) continue;
     if (!allowed.has(slot)) throw new ApiBuilderError('invalid', 'secret');
-    await putConnectionSecretTx(tx, ctx.tenantId, connectionId, slot, value);
-    replaced.push(slot);
+    ids[slot] = await putConnectionSecretTx(tx, ctx.tenantId, connectionId, slot, value);
   }
-  return replaced.sort();
+  return ids;
 }
 
 const isUniqueViolation = (error: unknown) => (error as { code?: string; cause?: { code?: string } })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505';
@@ -105,12 +129,12 @@ export async function createConnection(ctx: SessionContext, input: ConnectionInp
       const id = randomUUID();
       await tx.execute(sql`insert into api_connection(id, tenant_id, name, company_ids, created_by)
         values (${id}::uuid, ${ctx.tenantId}::uuid, ${input.name.trim()}, ${`{${companyIds.join(',')}}`}::uuid[], ${ctx.userId}::uuid)`);
-      const created = await insertVersionTx(tx, ctx, id, 1, settings);
+      const secretIds = await putSecretsTx(tx, ctx, id, settings.signIn, input.secrets);
+      const created = await insertVersionTx(tx, ctx, id, 1, settings, secretIds);
       await tx.execute(sql`update api_connection set current_version_id = ${created.id}::uuid where id = ${id}::uuid`);
-      const secrets = await putSecretsTx(tx, ctx, id, settings.signIn, input.secrets);
       await appendEvent(tx, {
         tenantId: ctx.tenantId, aggregateType: 'api-connection', aggregateId: id, eventType: 'api-connection.created', actor: actorOf(ctx),
-        payload: { name: input.name.trim(), companyIds, version: 1, digest: created.digest, ...auditSettings(settings), secretsSet: secrets },
+        payload: { name: input.name.trim(), companyIds, version: 1, digest: created.digest, ...auditSettings(settings), secretsSet: Object.keys(secretIds).sort() },
       });
       return { id };
     });
@@ -122,7 +146,7 @@ export async function createConnection(ctx: SessionContext, input: ConnectionInp
 
 /** What Activity shows of a connection change: never a secret, only which slots were replaced. */
 function auditSettings(settings: ConnectionSettings) {
-  return { baseUrl: settings.baseUrl, receiverName: settings.receiverName, receiverCountry: settings.receiverCountry, purpose: settings.purpose, signInKind: settings.signIn.kind };
+  return { baseUrl: settings.baseUrl, receiverName: settings.receiverName, receiverCountry: settings.receiverCountry, purpose: settings.purpose, signInKind: settings.signIn.kind, tokenUrl: tokenUrlOf(settings.signIn) };
 }
 
 /** Change a connection. `expectedVersionId` is the version the form was opened on (refused as stale if it moved). */
@@ -139,21 +163,23 @@ export async function updateConnection(ctx: SessionContext, id: string, expected
       if (row.archived_at) throw new ApiBuilderError('connection_archived');
       if (row.current_version_id !== expectedVersionId) throw new ApiBuilderError('stale');
       await assertApiPermissionTx(tx, ctx, 'integration.api_manage', [...new Set([...row.company_ids, ...companyIds])]);
-      const digest = connectionDigest(settings), newVersion = digest !== row.digest;
+      const saved = versionOf(row), kept = keptSecretIds(saved, settings, input.secrets);
+      const entered = await putSecretsTx(tx, ctx, id, settings.signIn, input.secrets);
+      const secretIds = { ...kept, ...entered }, replaced = Object.keys(entered).sort();
+      const digest = connectionDigest(settings, secretIds), newVersion = digest !== row.digest;
       let versionId = row.current_version_id, versionNo = row.version_no;
       if (newVersion) {
         versionNo += 1;
-        versionId = (await insertVersionTx(tx, ctx, id, versionNo, settings)).id;
+        versionId = (await insertVersionTx(tx, ctx, id, versionNo, settings, secretIds)).id;
       }
       await tx.execute(sql`update api_connection set name = ${input.name.trim()}, company_ids = ${`{${companyIds.join(',')}}`}::uuid[],
         current_version_id = ${versionId}::uuid, updated_at = now() where id = ${id}::uuid`);
-      const secrets = await putSecretsTx(tx, ctx, id, settings.signIn, input.secrets);
-      const before = { name: row.name, companyIds: row.company_ids, ...auditSettings(versionOf(row)) };
+      const before = { name: row.name, companyIds: row.company_ids, ...auditSettings(saved) };
       const after = { name: input.name.trim(), companyIds, ...auditSettings(settings) };
-      if (canonicalJson(before) !== canonicalJson(after) || secrets.length) {
+      if (canonicalJson(before) !== canonicalJson(after) || newVersion) {
         await appendEvent(tx, {
           tenantId: ctx.tenantId, aggregateType: 'api-connection', aggregateId: id, eventType: 'api-connection.changed', actor: actorOf(ctx),
-          payload: { before, after, version: versionNo, digest, secretsReplaced: secrets },
+          payload: { before, after, version: versionNo, digest, secretsReplaced: replaced },
         });
       }
       return { newVersion };
@@ -223,4 +249,9 @@ export async function connectionVersionTx(tx: Tx, versionId: string): Promise<Co
     select v.*, c.company_ids, c.archived_at from api_connection_version v join api_connection c on c.id = v.connection_id where v.id = ${versionId}::uuid`);
   if (!row) throw new ApiBuilderError('not_found');
   return { ...versionOf(row), connectionId: row.connection_id, companyIds: row.company_ids, archived: row.archived_at !== null };
+}
+
+/** The connection still serves every company the action sends from (a company can be taken off it after an approval). */
+export function connectionCovers(connection: { companyIds: readonly string[] }, companyIds: readonly string[]): boolean {
+  return companyIds.every(id => connection.companyIds.includes(id));
 }

@@ -1,6 +1,7 @@
 # API Builder stage 1: sending employee data to another system after a second person's approval (board 4972accf)
 
-Date: 23 December 2026. Status: built on branch `claude/api-builder-4972accf-s1` for review. Not merged, installed or
+Date: 23 December 2026. Status: built on branch `claude/api-builder-4972accf-s1` (PR 683), reviewed and
+corrected on `claude/api-builder-683-ready-4972accf` on 24 December 2026. Not merged, installed or
 accepted. One migration, `10660_api_builder` (PROVISIONAL number, docs/MIGRATION-ALLOCATION.md). Plan revision 1, stage 1
 of 3 ("controlled sending": a person starts every run). Stages 2 and 3 are built only after this stage is released and
 checked. This record grants no deployment authority.
@@ -32,16 +33,23 @@ one person approving their own transfer.
    (test/api-builder-egress.test.ts) fails if any other API Builder file opens a socket, resolves a name or calls fetch.
 4. **Secrets have their own key and are never read back.** Sign-in secrets are sealed by the application with AES-256-GCM
    under a key derived (scrypt) from `AI_CONFIG_SECRET` with a purpose salt of its own, separate from the AI keys, and
-   bound to tenant, connection, slot and row (`lib/outbound/secret-box.ts`). The application role has no privilege on
+   bound to tenant, connection, slot and row (`lib/outbound/secret-box.ts`). A stored
+   secret never changes: a connection version names the rows it signs in with, and that list is part of the version's
+   digest. The application role has no privilege on
    `api_connection_secret`; three SECURITY DEFINER functions reach it: writing and reading for sending require Manage in
    every company of the connection, and listing which slots are set (for the screens) requires View. Secrets are never returned to a screen, an event or a log; a screen
-   shows only which slots are set and when. Replacing the installation's secret means entering the secrets again.
+   shows only which slots are set and when. A saved secret is carried to a new version
+   only while the address, the token address and the sign-in method stay the same; otherwise it must be entered again, so a
+   person who does not know a secret cannot have it sent to an address of their choice. Housekeeping wipes a value once no
+   version in use names it. Replacing the installation's secret means entering the secrets again.
 5. **Five sign-in methods** (none, fixed key header, user name and password, OAuth 2 client credentials, custom token
    request). With a token method the token is fetched first; with no token, no employee data is sent and the run fails at
    the token step. A 401 discards the token, fetches one new token and tries once more.
 6. **Versions and a second person.** Every change to a connection's settings or an action makes an immutable version. An
    approval is bound to a digest of the action version and the connection version. The decider is never the requester nor
-   the version's author: refused by the service and by a CHECK on `api_approval`. A rejection needs a reason. Run now sends
+   the author of the action version or of the connection version: refused by the service, the row security and a CHECK on
+   `api_approval`, whose authors a trigger reads from the versions. A trigger on `api_action` accepts only the pair approved
+   last as the pair Run now sends with. A rejection needs a reason. Run now sends
    only the approved action version with the approved connection version; a later change waits for its own approval. A
    connection change while a request is pending voids the request (`approval_changed`).
 7. **The person reads what they send.** Fields come from the personnel field catalogue. Saving an action and pressing Run
@@ -52,7 +60,10 @@ one person approving their own transfer.
    all-lane default worker; `AIHR_WORKER_LANES` may give it its own process), finalize lease 900 s. At most one active run
    per action (unique index). Records go in numbered batches (1 to 1,000 records, default 500, and under 5 MB), each with
    its own delivery id in `X-Delivery-Id` and, in an envelope, `deliveryId`. Batch bodies are held sealed only while the run
-   is in progress, at most 24 hours, and deleted when the run ends; an expired body is not sent. A run stops at the first
+   is in progress, at most 24 hours, and deleted when the run ends; an expired body is not sent. Outcomes and the end of a run are recorded through definers
+   for its starter, also after that person lost the permission, and `app.api_builder_housekeeping()` (called by the worker's
+   owner connection at most once a minute) clears expired bodies, closes runs whose job or starter is gone and wipes unused
+   secrets. A run stops at the first
    batch the receiver refuses; accepted batches stay accepted and the run is partial. The history keeps counts, status
    codes and reason codes, never employee data or the receiver's reply text.
 9. **Send test and preview use made-up data.** Send test sends three made-up employees, marked `test: true`, to the current
@@ -62,6 +73,7 @@ one person approving their own transfer.
     turn), because they hold integration settings and the state of sign-in secrets. The guide is still required and
     present (content/guides/admin-api-builder.md). Builder decision, for the reviewer to confirm.
 11. **Audit.** Every write appends a domain event (`api-connection.*`, `api-action.*`), without secrets or employee data.
+    The end of every run is an event too (`api-action.run-finished`): state, records, batches, accepted batches, reason.
     They fall in the Audit Trail's "Other" area; no audit-format change.
 
 ## Departures from the build notes
@@ -69,15 +81,15 @@ one person approving their own transfer.
 - Tokens are cached in the worker's memory only (no token table): a restarted worker fetches a new token.
 - An extra page, `/admin/settings/api-builder/connections/new`, rather than creating a connection inside a list.
 - Pause and Resume of one action are in stage 1 (the plan lists the administrators' Pause all switch for stage 2).
-- A run uses the approved connection version but the connection's current secrets: a replaced secret does not need
-  approval, because it does not change where data goes or what is sent.
+- A replaced secret needs a new approval (PR 683 first let it take effect at once). It can change where data goes: at a
+  receiver shared by many customers the key alone decides whose account the employees arrive in, and an approved version
+  signing in with later secrets would have sent a new receiver's key to the old receiver's address.
 - The approver must also be able to see the connection (View in its companies). If not, the decision fails closed.
 
 ## Not in this stage
 
 Schedules, automatic retries, notifications, pausing when the owner loses access, Send again, attendance data and Pause all
-(stage 2). Only changes and removed-record notes (stage 3). A timed sweep of held bodies is not needed while bodies are
-deleted at run end and refused after 24 hours; Send again (stage 2) will add one. Run history has no retention limit yet;
+(stage 2). Only changes and removed-record notes (stage 3). Run history has no retention limit yet;
 one is to be decided with stage 2. No real receiver has been chosen: stage 1 is tested against the local test receiver
 (test/helpers/api-builder-receiver.ts), and one real receiver's test system must be tried before stage 2 is switched on.
 

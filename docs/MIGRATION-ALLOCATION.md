@@ -1,7 +1,7 @@
 # API Builder stage 1: connections, API actions, approval and Run now (board 4972accf), 23 December 2026
 
 Reserve `10660_api_builder`, journal index `14060`, timestamp `1795495010660`, SQL SHA-256
-`3427dddb64bc998ecf1c72881397870fa616c2c112660419c36fac518cdb5e36`. PROVISIONAL: the number was given by the release
+`d94e6f46c4694a7b1653db957d48b0e0f41caa331125f85eb6e488da38d442ff`. PROVISIONAL: the number was given by the release
 coordinator on 24 December 2026. It was built as `10600_api_builder` (index `14000`) on PR 683, never installed anywhere;
 10630 is applied on staging, so 10600 would be silently skipped and must never be used. `10640` is PR 705
 (`10640_overtime_application`) and `10650` is reserved for the database delete rules: neither is in this branch's journal and
@@ -15,7 +15,9 @@ tables, `api_connection`, `api_connection_version`, `api_connection_secret`, `ap
 `api_approval`, `api_run` and `api_run_batch`, each with row security and explicit grants: a person reaches a row only
 with the permission in every company it lists, through `app.api_builder_company_ids(text)` (one InitPlan per statement);
 versions are insert-only; the application has no privilege on `api_connection_secret` and reaches it only through three
-SECURITY DEFINER functions. `api_approval` refuses a decision by its requester or by the version's author in a CHECK.
+SECURITY DEFINER functions. `api_approval` refuses a decision by its requester or by the author of either version in a CHECK.
+The application updates only named columns; run outcomes go through `app.api_run_batch_record` and `app.api_run_finish`, and
+the worker's owner connection calls `app.api_builder_housekeeping()` (no application grant).
 Company-list guards on the new tables, a BEFORE DELETE guard on `company` that refuses deleting a company an API
 Builder connection or action still lists, `app.api_builder_company_in_use(uuid)`, the person-only agent guard on every
 new table, and the `api_delivery_run` background job kind (served by the new `integration` worker lane of

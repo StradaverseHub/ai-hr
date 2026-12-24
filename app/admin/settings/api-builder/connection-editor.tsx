@@ -43,12 +43,16 @@ export function ConnectionEditor({ initial, companies, setSlots, save, cancelHre
   const setSignIn = (change: Partial<SignInSettings>) => set('signIn', { ...signIn, ...change } as SignInSettings);
   const custom = signIn.kind === 'custom' ? signIn : null;
   const setCustom = (change: Partial<Custom>) => setSignIn(change as Partial<SignInSettings>);
+  // A saved secret stays only while the addresses and the method stay the same (the service refuses otherwise).
+  const tokenUrl = (settings: SignInSettings) => settings.kind === 'oauth2' || settings.kind === 'custom' ? settings.tokenUrl : null;
+  const keepsSecrets = draft.baseUrl === initial.baseUrl && signIn.kind === initial.signIn.kind && tokenUrl(signIn) === tokenUrl(initial.signIn);
+  const kept = (slot: string) => keepsSecrets && setSlots.includes(slot);
   const nullable = (value: string) => value.trim() ? value : null;
 
   const secretInput = (slot: string, label: string) => (
     <Field label={label}>
       <input type="password" className={inputCls} autoComplete="new-password" maxLength={8192} value={secrets[slot] ?? ''}
-        placeholder={setSlots.includes(slot) ? t('connection.secretKept') : t('connection.secretRequired')}
+        placeholder={kept(slot) ? t('connection.secretKept') : t('connection.secretRequired')}
         onChange={event => setSecrets(current => ({ ...current, [slot]: event.target.value }))} />
     </Field>
   );
@@ -125,7 +129,7 @@ export function ConnectionEditor({ initial, companies, setSlots, save, cancelHre
                   <input className={inputCls} aria-label={t('editor.headerName')} value={header.name} maxLength={100} onChange={event => setCustom({ headers: custom.headers.map((row, i) => i === index ? { ...row, name: event.target.value } : row) })} />
                   {header.secret
                     ? <input type="password" className={inputCls} aria-label={t('editor.headerValue')} autoComplete="new-password" maxLength={8192} value={secrets[`header:${index}`] ?? ''}
-                        placeholder={setSlots.includes(`header:${index}`) ? t('connection.secretKept') : t('connection.secretRequired')} onChange={event => setSecrets(current => ({ ...current, [`header:${index}`]: event.target.value }))} />
+                        placeholder={kept(`header:${index}`) ? t('connection.secretKept') : t('connection.secretRequired')} onChange={event => setSecrets(current => ({ ...current, [`header:${index}`]: event.target.value }))} />
                     : <input className={inputCls} aria-label={t('editor.headerValue')} value={header.value} maxLength={1000} onChange={event => setCustom({ headers: custom.headers.map((row, i) => i === index ? { ...row, value: event.target.value } : row) })} />}
                   <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={header.secret} onChange={event => setCustom({ headers: custom.headers.map((row, i) => i === index ? { ...row, secret: event.target.checked, value: '' } : row) })} />{t('connection.isSecret')}</label>
                   <button type="button" className={btnGhost} onClick={() => setCustom({ headers: custom.headers.filter((_, i) => i !== index) })}>{t('editor.remove')}</button>

@@ -2445,13 +2445,21 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10590 (board cc6006e7 stage 3): refuses a credit under a fixed calendar expiry date that does not name its rule, which is
    // how the earlier web version is stopped. A trigger function; no grant.
    {fn:'app.guard_toil_accrual_expiry_rule()',app:false},
-   // 10660 (board 4972accf): API Builder. The permission's companies, the secret seal/unseal/slots and the in-use answer are the
-   // application's; the two guards are triggers (owner only).
+   // 10660 (board 4972accf): API Builder. The permission's companies, the secret seal/unseal/slots, the run records and the in-use
+   // answer are the application's; the guards are triggers, and closing a run and housekeeping are owner only.
    {fn:'app.api_builder_company_ids(text)',app:true},
    {fn:'app.api_builder_companies_guard()',app:false},
    {fn:'app.api_connection_secret_put(uuid,uuid,text,text)',app:true},
    {fn:'app.api_connection_secrets(uuid)',app:true},
    {fn:'app.api_connection_secret_slots(uuid)',app:true},
+   {fn:'app.api_connection_version_guard()',app:false},
+   {fn:'app.api_approval_guard()',app:false},
+   {fn:'app.api_action_approval_guard()',app:false},
+   {fn:'app.api_run_history_guard()',app:false},
+   {fn:'app.api_run_batch_record(uuid,integer,boolean,integer,text)',app:true},
+   {fn:'app.api_run_close(uuid,text,text,integer,uuid)',app:false},
+   {fn:'app.api_run_finish(uuid,text,text,integer)',app:true},
+   {fn:'app.api_builder_housekeeping()',app:false},
    {fn:'app.api_builder_company_in_use(uuid)',app:true},
    {fn:'app.api_builder_company_delete_guard()',app:false},
   ];
@@ -3851,15 +3859,15 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'hiring_default_template':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
    'employee_draft_hiring_template':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10660 (board 4972accf): API Builder. Row security for the application, not forced (the owner-run secret definers and
-   // company guard see every row); no DELETE; the sealed secrets have no application grant at all.
-   'api_connection':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   // company guard see every row); no DELETE; UPDATE by named column only (approvedColumns); the sealed secrets have no application grant at all.
+   'api_connection':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'api_connection_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'api_connection_secret':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
-   'api_action':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   'api_action':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'api_action_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
-   'api_approval':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
-   'api_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
-   'api_run_batch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   'api_approval':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'api_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'api_run_batch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3880,6 +3888,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const exclusionAcl=(snapshot:typeof afterPerformancePrivileges)=>snapshot.relations.find(row=>row.rel==='payroll_exclusion')?.acl;
   expect(exclusionAcl(await privileges())).toBe(exclusionAcl(afterPerformancePrivileges));
   const approvedColumns=[
+   // 10660 (4972accf): what the API Builder services change; never an author, a digest, a salt or a run's outcome.
+   ...['approved_connection_version_id','approved_version_id','company_ids','current_version_id','deleted_at','name','paused_at','updated_at'].map(col=>({rel:'api_action',col,acl:'{ai_hr_app=w/OWNER}'})),
+   ...['decided_at','decided_by','decision_note','outcome'].map(col=>({rel:'api_approval',col,acl:'{ai_hr_app=w/OWNER}'})),
+   ...['archived_at','company_ids','current_version_id','name','updated_at'].map(col=>({rel:'api_connection',col,acl:'{ai_hr_app=w/OWNER}'})),
+   ...['batches','bulk_job_id','records','started_at','state'].map(col=>({rel:'api_run',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 8300 (02e2e6f6): Unlock stamps a change consumed; no other column of the log is ever updated.
    ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 10330 (7ee0135e Stage 2): a recorded period is only ever stamped replaced.
@@ -4369,13 +4382,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"api_action_version",name:"api_action_version_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by = (SELECT app.current_user_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_action_version.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))) AND EXISTS (SELECT 1 FROM public.api_connection c WHERE c.id = api_action_version.connection_id AND c.archived_at IS NULL AND c.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))"},
    {table:"api_approval",name:"api_approval_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id)",check:null},
    {table:"api_approval",name:"api_approval_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND requested_by = (SELECT app.current_user_id()) AND outcome = 'pending' AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))"},
-   {table:"api_approval",name:"api_approval_decide",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND outcome = 'pending'",check:"tenant_id = (SELECT app.current_tenant_id()) AND decided_by = (SELECT app.current_user_id()) AND ( (outcome IN ('approved','rejected') AND requested_by <> (SELECT app.current_user_id()) AND version_author <> (SELECT app.current_user_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_approve')))) OR (outcome = 'withdrawn' AND requested_by = (SELECT app.current_user_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))))"},
+   {table:"api_approval",name:"api_approval_decide",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND outcome = 'pending'",check:"tenant_id = (SELECT app.current_tenant_id()) AND decided_by = (SELECT app.current_user_id()) AND ( (outcome IN ('approved','rejected') AND requested_by <> (SELECT app.current_user_id()) AND version_author <> (SELECT app.current_user_id()) AND connection_author <> (SELECT app.current_user_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_approve')))) OR (outcome = 'withdrawn' AND requested_by = (SELECT app.current_user_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))))"},
    {table:"api_run",name:"api_run_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_view'))",check:null},
    {table:"api_run",name:"api_run_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND started_by = (SELECT app.current_user_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
-   {table:"api_run",name:"api_run_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
+   {table:"api_run",name:"api_run_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND started_by = (SELECT app.current_user_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
    {table:"api_run_batch",name:"api_run_batch_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_run r WHERE r.id = api_run_batch.run_id)",check:null},
    {table:"api_run_batch",name:"api_run_batch_write",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_run r WHERE r.id = api_run_batch.run_id AND r.started_by = (SELECT app.current_user_id()) AND r.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))"},
-   {table:"api_run_batch",name:"api_run_batch_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_run r WHERE r.id = api_run_batch.run_id AND r.started_by = (SELECT app.current_user_id()) AND r.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))",check:"tenant_id = (SELECT app.current_tenant_id())"},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

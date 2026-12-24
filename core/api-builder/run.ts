@@ -13,7 +13,7 @@ import { enqueueBulkJobTx } from '../bulk-job';
 import type { BulkJobHandler } from '../bulk-job-worker';
 import { ApiBuilderError, lockedRowRefusalTx, assertApiPermissionTx, canonicalJson, sha256Hex } from './access';
 import { actionVersionTx, type ActionVersion } from './actions';
-import { connectionVersionTx, type ConnectionVersion } from './connections';
+import { connectionCovers, connectionVersionTx, type ConnectionVersion } from './connections';
 import { apiReadOnly, DATA_SLICE, listApiEmploymentIdsTx, planApiDataTx, readApiSliceTx, unreadableApiFields } from './data';
 import { openBatchBody, readConnectionSecretsTx, sealBatchBody } from './secrets';
 
@@ -31,15 +31,18 @@ import { openBatchBody, readConnectionSecretsTx, sealBatchBody } from './secrets
  *    batches (kept only until the run ends), then sends them one by one. A batch the receiver accepts (2xx) is done; a
  *    batch it refuses ends the run (stage 1 has no automatic retry), and the run says which step failed: access, read,
  *    token or data. A batch interrupted mid-send is sent again with the same bytes and the same delivery id.
- * Run history is kept for 12 months (plan decision); a run's sealed bodies are removed when it ends.
+ * A run signs in with the secrets of its approved connection version, never with later ones. Outcomes and the end of a run
+ * are recorded through definers for its starter, also when that person has just lost the permission. The worker's
+ * housekeeping (housekeepApiBuilder) closes what nobody is left to close and clears bodies past their 24 hours.
  */
 export const API_DELIVERY_RUN_KIND = 'api_delivery_run';
-/** A run still queued or running after this long is treated as abandoned (its job ended without recording it). */
-export const STALE_RUN_MS = 6 * 60 * 60 * 1000;
 const BODY_HOLD_MS = 24 * 60 * 60 * 1000;
 
 export type RunFailureStep = 'access' | 'read' | 'token' | 'data';
 export type DeliveryOutcome = { accepted: boolean; status: number | null; reason: string; step: RunFailureStep | null };
+
+/** A status as history keeps it; a receiver can answer with a number outside HTTP's range. */
+const knownStatus = (status: number | null) => status !== null && status >= 100 && status <= 599 ? status : null;
 
 /** Tokens are kept in this process only, per connection version and secret set (a replaced secret starts afresh). */
 const tokens = new Map<string, CachedToken>();
@@ -70,11 +73,11 @@ export async function deliverBody(options: {
       },
     });
     const accepted = reply.status >= 200 && reply.status < 300;
-    return { accepted, status: reply.status, reason: accepted ? 'accepted' : `http_${reply.status}`, step: accepted ? null : 'data' };
+    return { accepted, status: knownStatus(reply.status), reason: accepted ? 'accepted' : `http_${reply.status}`, step: accepted ? null : 'data' };
   } catch (error) {
     if (error instanceof SignInError) {
       const reason = error.code === 'egress' ? `${error.step === 'token' ? 'token' : 'send'}_${error.egress}` : error.code;
-      return { accepted: false, status: error.status, reason, step: error.step === 'token' ? 'token' : 'data' };
+      return { accepted: false, status: knownStatus(error.status), reason, step: error.step === 'token' ? 'token' : 'data' };
     }
     if (error instanceof EgressError) return { accepted: false, status: null, reason: `send_${error.code}`, step: 'data' };
     throw error;
@@ -87,7 +90,8 @@ async function managedConnectionTx(tx: Tx, ctx: SessionContext, connectionId: st
   if (!row) throw new ApiBuilderError('not_found');
   if (row.archived_at) throw new ApiBuilderError('connection_archived');
   await assertApiPermissionTx(tx, ctx, 'integration.api_manage', row.company_ids);
-  return { version: await connectionVersionTx(tx, row.current_version_id), secrets: await readConnectionSecretsTx(tx, ctx.tenantId, connectionId) };
+  const version = await connectionVersionTx(tx, row.current_version_id);
+  return { version, secrets: await readConnectionSecretsTx(tx, ctx.tenantId, version) };
 }
 
 export type TokenTestResult = { ok: true; expiresAt: Date } | { ok: false; reason: string; status: number | null } | { ok: 'not_needed' };
@@ -142,32 +146,19 @@ export async function sendTest(ctx: SessionContext, actionId: string, client: Eg
       insert into api_run(tenant_id, action_id, action_version_id, connection_version_id, company_ids, kind, started_by, state, records, batches, started_at)
       values (${ctx.tenantId}::uuid, ${actionId}::uuid, ${version.id}::uuid, ${connection.id}::uuid, ${`{${version.companyIds.join(',')}}`}::uuid[], 'test',
         ${ctx.userId}::uuid, 'running', 3, 1, now()) returning id`);
-    return { run: run.id, name: row.name, salt: row.record_salt, version, connection, secrets };
+    const [batch] = apiBatches({ runId: run.id, dataset: 'employees', test: true, mode: 'all', sentAt: new Date(), shape: version.shape,
+      records: sampleRecords(row.record_salt, version.fields) });
+    await tx.execute(sql`insert into api_run_batch(run_id, batch_no, tenant_id, delivery_id, records)
+      values (${run.id}::uuid, 1, ${ctx.tenantId}::uuid, ${batch.deliveryId}::uuid, ${batch.records})`);
+    return { run: run.id, batch, version, connection, secrets };
   });
-  const [batch] = apiBatches({ runId: prepared.run, dataset: 'employees', test: true, mode: 'all', sentAt: new Date(), shape: prepared.version.shape,
-    records: sampleRecords(prepared.salt, prepared.version.fields) });
+  const { batch } = prepared;
   const outcome = await deliverBody({ client, tenantId: ctx.tenantId, connection: prepared.connection, secrets: prepared.secrets, action: prepared.version, body: batch.body, deliveryId: batch.deliveryId });
   return withTenant(ctx, async tx => {
-    await tx.execute(sql`insert into api_run_batch(run_id, batch_no, tenant_id, delivery_id, records, state, attempts, status_code, reason_code, sent_at)
-      values (${prepared.run}::uuid, 1, ${ctx.tenantId}::uuid, ${batch.deliveryId}::uuid, ${batch.records}, ${outcome.accepted ? 'accepted' : 'failed'}, 1, ${outcome.status}, ${outcome.reason}, now())`);
-    await tx.execute(sql`update api_run set state = ${outcome.accepted ? 'succeeded' : 'failed'}, accepted_batches = ${outcome.accepted ? 1 : 0},
-      failed_step = ${outcome.step}, reason_code = ${outcome.accepted ? null : outcome.reason}, status_code = ${outcome.status}, finished_at = now() where id = ${prepared.run}::uuid`);
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId, aggregateType: 'api-action', aggregateId: actionId, eventType: 'api-action.test-sent', actor: actorOf(ctx),
-      payload: { runId: prepared.run, version: prepared.version.versionNo, connectionVersion: prepared.connection.versionNo, accepted: outcome.accepted, status: outcome.status, reason: outcome.reason },
-    });
+    await recordBatchTx(tx, prepared.run, 1, outcome);
+    await finishRunTx(tx, prepared.run, outcome.accepted ? null : { step: outcome.step ?? 'data', reason: outcome.reason, status: outcome.status });
     return readRunTx(tx, prepared.run);
   });
-}
-
-/** Runs still marked active long after their job must have ended are closed as abandoned (by any manager). */
-async function closeAbandonedRunsTx(tx: Tx, actionId: string) {
-  const closed = await tx.execute<{ id: string }>(sql`update api_run set state = 'failed', failed_step = coalesce(failed_step, 'data'), reason_code = 'abandoned', finished_at = now()
-    where action_id = ${actionId}::uuid and kind = 'run_now' and state in ('queued', 'running') and created_at < now() - make_interval(secs => ${STALE_RUN_MS / 1000})
-    returning id`);
-  // Its held bodies go with it, as when a run ends normally.
-  if (closed.length) await tx.execute(sql`update api_run_batch set sealed_body = null, sealed_until = null
-    where run_id = any(${`{${Array.from(closed).map(row => row.id).join(',')}}`}::uuid[]) and sealed_body is not null`);
 }
 
 const isUniqueViolation = (error: unknown) => (error as { code?: string })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505';
@@ -193,7 +184,8 @@ export async function runNow(ctx: SessionContext, actionId: string): Promise<{ r
       if (row.deleted_at) throw new ApiBuilderError('not_found');
       if (row.approved_version_id !== approved.id || !row.approved_connection_version_id) throw new ApiBuilderError('stale');
       await assertApiPermissionTx(tx, ctx, 'integration.api_manage', approved.companyIds);
-      await closeAbandonedRunsTx(tx, actionId);
+      const connection = await connectionVersionTx(tx, row.approved_connection_version_id);
+      if (!connectionCovers(connection, approved.companyIds)) throw new ApiBuilderError('invalid', 'connectionCompanies');
       const [run] = await tx.execute<{ id: string }>(sql`
         insert into api_run(tenant_id, action_id, action_version_id, connection_version_id, company_ids, kind, started_by)
         values (${ctx.tenantId}::uuid, ${actionId}::uuid, ${approved.id}::uuid, ${row.approved_connection_version_id}::uuid,
@@ -202,7 +194,7 @@ export async function runNow(ctx: SessionContext, actionId: string): Promise<{ r
       await tx.execute(sql`update api_run set bulk_job_id = ${job.id}::uuid where id = ${run.id}::uuid`);
       await appendEvent(tx, {
         tenantId: ctx.tenantId, aggregateType: 'api-action', aggregateId: actionId, eventType: 'api-action.run-started', actor: actorOf(ctx),
-        payload: { runId: run.id, version: approved.versionNo },
+        payload: { runId: run.id, version: approved.versionNo, connectionVersion: connection.versionNo, companyIds: approved.companyIds },
       });
       return { runId: run.id };
     });
@@ -265,14 +257,14 @@ async function runStateTx(tx: Tx, runId: string): Promise<RunState> {
   return { run: runOf(row), companyIds: row.company_ids, salt: row.record_salt, tenantId: row.tenant_id };
 }
 
-/** End the run: record why, and drop every sealed body it still holds. */
+/** Record how the receiver answered one batch (the run's starter only; app.api_run_batch_record). */
+async function recordBatchTx(tx: Tx, runId: string, batch: number, outcome: DeliveryOutcome) {
+  await tx.execute(sql`select app.api_run_batch_record(${runId}::uuid, ${batch}::int, ${outcome.accepted}, ${outcome.status}::int, ${outcome.reason})`);
+}
+
+/** End the run: record why (and in Activity), and drop every sealed body it still holds (app.api_run_finish). */
 async function finishRunTx(tx: Tx, runId: string, failure: { step: RunFailureStep; reason: string; status?: number | null } | null) {
-  await tx.execute(sql`update api_run_batch set sealed_body = null, sealed_until = null where run_id = ${runId}::uuid and sealed_body is not null`);
-  await tx.execute(sql`update api_run set
-      state = case when ${failure === null} then 'succeeded' when accepted_batches > 0 then 'partial' else 'failed' end,
-      failed_step = ${failure?.step ?? null}, reason_code = ${failure?.reason ?? null}, status_code = coalesce(${failure?.status ?? null}::int, status_code),
-      started_at = coalesce(started_at, now()), finished_at = now()
-    where id = ${runId}::uuid and finished_at is null`);
+  await tx.execute(sql`select app.api_run_finish(${runId}::uuid, ${failure?.step ?? null}, ${failure?.reason ?? null}, ${failure?.status ?? null}::int)`);
 }
 
 class RunStop extends Error { constructor(readonly step: RunFailureStep, readonly reason: string) { super(reason); } }
@@ -285,7 +277,9 @@ async function readAndSeal(ctx: SessionContext, state: RunState, unit: Parameter
       select approved_version_id, approved_connection_version_id, deleted_at from api_action where id = ${state.run.actionId}::uuid`);
     if (!current || current.deleted_at || current.approved_version_id !== state.run.actionVersionId || current.approved_connection_version_id !== state.run.connectionVersionId)
       throw new RunStop('access', 'approval_changed');
-    return actionVersionTx(tx, state.run.actionVersionId);
+    const version = await actionVersionTx(tx, state.run.actionVersionId);
+    if (!connectionCovers(await connectionVersionTx(tx, state.run.connectionVersionId), version.companyIds)) throw new RunStop('access', 'connection_companies');
+    return version;
   });
   let plan, ids: string[];
   try {
@@ -332,7 +326,8 @@ async function sendNext(ctx: SessionContext, state: RunState, unit: Parameters<N
     if (!batch) return null;
     const action = await actionVersionTx(tx, state.run.actionVersionId), connection = await connectionVersionTx(tx, state.run.connectionVersionId);
     if (connection.archived) throw new RunStop('access', 'connection_archived');
-    return { batch, action, connection, secrets: await readConnectionSecretsTx(tx, state.tenantId, connection.connectionId) };
+    if (!connectionCovers(connection, action.companyIds)) throw new RunStop('access', 'connection_companies');
+    return { batch, action, connection, secrets: await readConnectionSecretsTx(tx, state.tenantId, connection) };
   });
   if (!next) {
     await withTenant(ctx, async tx => { await unit.fenceTx(tx); await finishRunTx(tx, state.run.id, null); });
@@ -343,13 +338,16 @@ async function sendNext(ctx: SessionContext, state: RunState, unit: Parameters<N
   const outcome = await deliverBody({ client, tenantId: state.tenantId, connection: next.connection, secrets: next.secrets, action: next.action, body, deliveryId: next.batch.delivery_id });
   await withTenant(ctx, async tx => {
     await unit.fenceTx(tx);
-    await tx.execute(sql`update api_run_batch set state = ${outcome.accepted ? 'accepted' : 'failed'}, attempts = attempts + 1, status_code = ${outcome.status},
-        reason_code = ${outcome.reason}, sent_at = now(), sealed_body = ${outcome.accepted ? null : sql`sealed_body`}, sealed_until = ${outcome.accepted ? null : sql`sealed_until`}
-      where run_id = ${state.run.id}::uuid and batch_no = ${next.batch.batch_no}`);
-    await tx.execute(sql`update api_run set accepted_batches = accepted_batches + ${outcome.accepted ? 1 : 0}, status_code = ${outcome.status} where id = ${state.run.id}::uuid`);
+    await recordBatchTx(tx, state.run.id, next.batch.batch_no, outcome);
     if (!outcome.accepted) await finishRunTx(tx, state.run.id, { step: outcome.step ?? 'data', reason: outcome.reason, status: outcome.status });
   });
   return !outcome.accepted;
+}
+
+/** A run its starter may no longer see reads as null; any other failure is thrown. */
+function unlessHidden(error: unknown): null {
+  if (error instanceof ApiBuilderError && error.code === 'not_found') return null;
+  throw error;
 }
 
 /** The worker's sender (replaced in tests by a client that reaches the local test receiver). */
@@ -362,9 +360,9 @@ export const apiDeliveryRunJobHandler: BulkJobHandler = {
   async prepare(ctx, job) {
     const { runId } = runInput.parse(job.input);
     await withTenant(ctx, async tx => {
-      const state = await runStateTx(tx, runId);
-      if (state.run.startedBy !== ctx.userId || state.run.kind !== 'run_now') throw new ApiBuilderError('forbidden');
-      await assertApiPermissionTx(tx, ctx, 'integration.api_manage', state.companyIds);
+      // A starter who lost the permission since is not refused here: the first unit ends the run and says why.
+      const state = await runStateTx(tx, runId).catch(unlessHidden);
+      if (state && (state.run.startedBy !== ctx.userId || state.run.kind !== 'run_now')) throw new ApiBuilderError('forbidden');
     });
     return { steps: [], phase: 'sending' };
   },
@@ -373,11 +371,15 @@ export const apiDeliveryRunJobHandler: BulkJobHandler = {
   },
   async finalize(ctx, job, unit) {
     const { runId } = runInput.parse(job.input);
-    const state = await withTenant(ctx, tx => runStateTx(tx, runId));
-    const result = () => withTenant(ctx, tx => readRunTx(tx, runId)).then(run => ({
-      result: { runId, state: run.state, records: run.records, batches: run.batches, acceptedBatches: run.acceptedBatches },
-      counters: { records: run.records, batches: run.batches, accepted: run.acceptedBatches },
+    const result = () => withTenant(ctx, tx => readRunTx(tx, runId).catch(unlessHidden)).then(run => ({
+      result: { runId, state: run?.state ?? 'failed', records: run?.records ?? 0, batches: run?.batches ?? 0, acceptedBatches: run?.acceptedBatches ?? 0 },
+      counters: { records: run?.records ?? 0, batches: run?.batches ?? 0, accepted: run?.acceptedBatches ?? 0 },
     }));
+    const state = await withTenant(ctx, tx => runStateTx(tx, runId).catch(unlessHidden));
+    if (!state) {
+      await withTenant(ctx, async tx => { await unit.fenceTx(tx); await finishRunTx(tx, runId, { step: 'access', reason: 'forbidden' }); });
+      return result();
+    }
     if (state.run.finishedAt) return result();
     try {
       if (state.run.state === 'queued') { await readAndSeal(ctx, state, unit); return 'more'; }

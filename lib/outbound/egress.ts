@@ -4,8 +4,7 @@
  * An API Builder connection holds a receiver's web address and, for the token methods, a token address. Both were
  * entered by a tenant administrator, so both are treated as hostile: they could point at this installation, at the
  * cloud metadata service, or at a private office network. Every request to either address goes through `send`
- * below, on every attempt; test/api-builder-egress-drift.test.ts fails when any other module imports the factory or
- * the node HTTP clients for this purpose.
+ * below, on every attempt.
  *
  * THE CHECKS (all before a byte leaves):
  *  - https only; no user:password in the address; no fragment; ports 443 and 8443 only.
@@ -59,6 +58,8 @@ export type EgressRequest = {
   signIn?: readonly [string, string] | null;
   body?: Buffer | string | null;
   contentType?: string;
+  /** The caller needs only the status: once one is received, a reply that is too long, late or cut off keeps it. */
+  statusOnly?: boolean;
 };
 export type EgressReply = {
   status: number;
@@ -71,7 +72,8 @@ export type EgressReply = {
 /** Header names nobody may set as a custom header: they belong to the transport or to the sign-in method. */
 const RESERVED_HEADERS = new Set(['host', 'content-length', 'transfer-encoding', 'connection', 'keep-alive', 'upgrade', 'te', 'trailer', 'proxy-authorization', 'proxy-connection', 'expect']);
 const TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}$/;
-const SAFE_VALUE = /^[^\r\n\0]{0,4000}$/;
+/** What Node can put on the wire (Latin-1 without control characters); anything else would throw while sending. */
+const SAFE_VALUE = /^[\t\x20-\x7e\x80-\xff]{0,4000}$/;
 
 export function headerNameValid(name: string): boolean {
   return TOKEN.test(name);
@@ -127,7 +129,11 @@ export async function resolveDestination(raw: string, policy: EgressPolicy): Pro
   let answers: readonly { address: string; family: number }[];
   if (isIP(hostname)) answers = [{ address: hostname, family: isIP(hostname) }];
   else {
-    try { answers = await policy.lookup(hostname); } catch { throw new EgressError('dns'); }
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      answers = await Promise.race([policy.lookup(hostname),
+        new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error('dns timeout')), policy.connectTimeoutMs ?? EGRESS_CONNECT_TIMEOUT_MS); })]);
+    } catch { throw new EgressError('dns'); } finally { clearTimeout(timer); }
   }
   if (!answers.length) throw new EgressError('dns');
   if (answers.some(answer => !policy.allowAddress(answer.address))) throw new EgressError('private_address');
@@ -196,15 +202,19 @@ export function createEgressClient(policy: EgressPolicy): EgressClient {
         ...(policy.ca ? { ca: policy.ca } : {}),
       };
       return new Promise<EgressReply>((resolve, reject) => {
-        let settled = false;
+        let settled = false, received: Omit<EgressReply, 'body'> | null = null;
         const finish = (error: EgressError | null, reply?: EgressReply) => {
           if (settled) return;
           settled = true;
           clearTimeout(total);
           clearTimeout(connect);
-          if (error) { req.destroy(); reject(error); } else resolve(reply!);
+          if (error) {
+            req.destroy();
+            if (request.statusOnly && received) resolve({ ...received, body: Buffer.alloc(0) }); else reject(error);
+          } else resolve(reply!);
         };
         const req = httpsRequest(options, response => {
+          const head = received = { status: response.statusCode ?? 0, retryAfterSeconds: retryAfter(response.headers['retry-after'], Date.now()) };
           const chunks: Buffer[] = [];
           let size = 0;
           response.on('data', (chunk: Buffer) => {
@@ -212,7 +222,7 @@ export function createEgressClient(policy: EgressPolicy): EgressClient {
             if (size > EGRESS_MAX_REPLY_BYTES) { response.destroy(); finish(new EgressError('reply_too_large')); return; }
             chunks.push(chunk);
           });
-          response.on('end', () => finish(null, { status: response.statusCode ?? 0, retryAfterSeconds: retryAfter(response.headers['retry-after'], Date.now()), body: Buffer.concat(chunks) }));
+          response.on('end', () => finish(null, { ...head, body: Buffer.concat(chunks) }));
           response.on('error', () => finish(new EgressError('connection')));
         });
         const total = setTimeout(() => finish(new EgressError('timeout')), totalTimeout);

@@ -228,16 +228,16 @@ export async function sendSignedIn(options: {
   const now = options.now ?? Date.now;
   if (settings.kind !== 'oauth2' && settings.kind !== 'custom') {
     const header = staticHeader(settings, secrets);
-    return { reply: await egress(client, { ...request, signIn: header }, 'data'), tokenFetched: false, retriedAfter401: false };
+    return { reply: await egress(client, { ...request, signIn: header, statusOnly: true }, 'data'), tokenFetched: false, retriedAfter401: false };
   }
   let tokenFetched = false;
   let token = await cache.get();
   if (!usable(token, now())) { token = await freshToken(options.connectionKey, client, settings, secrets, cache, now); tokenFetched = true; }
-  const first = await egress(client, { ...request, signIn: tokenHeader(settings, token.token) }, 'data');
+  const first = await egress(client, { ...request, signIn: tokenHeader(settings, token.token), statusOnly: true }, 'data');
   if (first.status !== 401) return { reply: first, tokenFetched, retriedAfter401: false };
   await cache.discard();
   const renewed = await freshToken(options.connectionKey, client, settings, secrets, cache, now);
-  const second = await egress(client, { ...request, signIn: tokenHeader(settings, renewed.token) }, 'data');
+  const second = await egress(client, { ...request, signIn: tokenHeader(settings, renewed.token), statusOnly: true }, 'data');
   return { reply: second, tokenFetched: true, retriedAfter401: true };
 }
 

@@ -67,6 +67,9 @@ beforeAll(async()=>{
    for(const [no,id] of [[1,v1],[2,v2]] as const)
     await tx`insert into api_action_version(id,tenant_id,action_id,version_no,connection_id,company_ids,dataset,population,fields,method,path,shape,batch_size,digest,created_by)
      values(${id},${b.tenantId},${action},${no},${conn},${arr(companies)}::uuid[],'employees','current','[{"id":"profile.personal_details.employeecode","key":"employeeId"}]'::jsonb,'POST','/employees','envelope',500,${'b'.repeat(64)},${author})`;
+   // A second person approved version 1 (the database accepts only an approved pair).
+   await tx`insert into api_approval(tenant_id,action_id,action_version_id,connection_version_id,digest,requested_by,outcome,decided_by,decided_at)
+    values(${b.tenantId},${action},${v1},${connVersion},${'c'.repeat(64)},${author},'approved',${groupViewer.userId!},now())`;
    await tx`update api_action set approved_version_id=${v1},approved_connection_version_id=${connVersion} where id=${action}`;
    for(let r=0;r<3;r++){
     const run=randomUUID();

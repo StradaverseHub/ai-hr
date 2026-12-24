@@ -17,7 +17,7 @@ import { apiEditorFields, editorConnections } from '../editor-data';
 import { ApiBuilderFrame, formatWhen } from '../frame';
 import { scopedSession } from '@/lib/scope';
 import { apiBuilderGate } from '../gate';
-import { apiActionStatus, apiBuilderReason } from '../labels';
+import { apiActionStatus, apiBuilderReason, approvalCurrent } from '../labels';
 
 /**
  * Board 4972accf (API Builder, stage 1) — ONE API ACTION: what it sends, to whom and from which companies; what changed
@@ -53,6 +53,10 @@ export default async function ApiActionPage({ params, searchParams }: { params: 
   const connection: ConnectionDetail | null = await readConnection(s, current.connectionId).catch(() => null);
   const connectionVersion = connection?.currentVersion ?? null;
   const changed = changes(current, approved, !!approved && !!connection && action.approvedConnectionVersionId !== connection.currentVersion.id);
+  // What Run now sends with: the connection version that was approved, which can be older than the current one.
+  const approvedConnection = connection?.versions.find(version => version.id === action.approvedConnectionVersionId) ?? null;
+  const tokenUrl = (version: typeof connectionVersion) => version && 'tokenUrl' in version.signIn ? version.signIn.tokenUrl : null;
+  const secretReplaced = !!approvedConnection && !!connectionVersion && JSON.stringify(Object.entries(approvedConnection.secretIds).sort()) !== JSON.stringify(Object.entries(connectionVersion.secretIds).sort());
   const pending = action.approvals.find(approval => approval.outcome === 'pending');
   const lastDecision = action.approvals.find(approval => approval.outcome !== 'pending');
   const runs = await listRuns(s, { actionId: action.id, limit: 5 });
@@ -60,7 +64,7 @@ export default async function ApiActionPage({ params, searchParams }: { params: 
   const status = apiActionStatus(action), { manage, approve } = action.abilities;
   const fields = await apiEditorFields(), byId = new Map(fields.map(field => [field.id, field]));
   const companyName = new Map(page.companies.map(company => [company.id, company.name]));
-  const isSelf = !!pending && (pending.requestedBy === s.userId || pending.versionAuthor === s.userId);
+  const isSelf = !!pending && [pending.requestedBy, pending.versionAuthor, pending.connectionAuthor].includes(s.userId ?? '');
   const canRun = manage && !!action.approvedVersionId && !action.pausedAt;
   const preview = apiBatches({
     runId: '00000000-0000-4000-8000-000000000000', dataset: 'employees', test: true, mode: 'all', sentAt: new Date(), shape: current.shape, batchSize: current.batchSize,
@@ -124,7 +128,7 @@ export default async function ApiActionPage({ params, searchParams }: { params: 
             ) : (
               <div className="space-y-3 text-sm">
                 {lastDecision && <p>{t(`approval.last.${lastDecision.outcome}`, { name: people[lastDecision.decidedBy ?? ''] ?? t('someone'), when: formatWhen(locale, lastDecision.decidedAt) })}{lastDecision.decisionNote ? ` — ${lastDecision.decisionNote}` : ''}</p>}
-                {manage && (status === 'draft' || status === 'changed' || (status === 'paused' && action.approvedVersionId !== current.id)) && (
+                {manage && (status === 'draft' || status === 'changed' || (status === 'paused' && !approvalCurrent(action))) && (
                   <form action={requestApprovalAction} className="space-y-2">
                     <input type="hidden" name="id" value={action.id} /><input type="hidden" name="versionId" value={current.id} />
                     <label className="block text-sm">{t('approval.requestNote')}<textarea name="note" className={inputCls} rows={2} maxLength={2000} /></label>
@@ -142,13 +146,19 @@ export default async function ApiActionPage({ params, searchParams }: { params: 
               <dd>{connectionVersion ? `${connectionVersion.receiverName} (${connectionVersion.receiverCountry})` : t('detail.connectionHidden')}{mark('connection')}</dd>
               <dt className="text-muted-foreground">{t('detail.purpose')}</dt><dd>{connectionVersion?.purpose ?? '—'}</dd>
               <dt className="text-muted-foreground">{t('detail.address')}</dt>
-              <dd className="break-all font-mono text-xs">{current.method} {connectionVersion ? connectionVersion.baseUrl : '…'}{current.path}{mark('address')}</dd>
-              <dt className="text-muted-foreground">{t('detail.signIn')}</dt><dd>{connectionVersion ? t(`signIn.${connectionVersion.signIn.kind}`) : '—'}</dd>
+              <dd className="break-all font-mono text-xs">{current.method} {connectionVersion ? connectionVersion.baseUrl : '…'}{current.path}{mark('address')}
+                {approvedConnection && connectionVersion && approvedConnection.baseUrl !== connectionVersion.baseUrl && <span className="ml-2 text-sky-700 dark:text-sky-300">{t('detail.renamed', { from: approvedConnection.baseUrl })}</span>}</dd>
+              <dt className="text-muted-foreground">{t('detail.signIn')}</dt><dd>{connectionVersion ? t(`signIn.${connectionVersion.signIn.kind}`) : '—'}
+                {secretReplaced && <span className="ml-2 rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-900 dark:bg-sky-500/15 dark:text-sky-200">{t('detail.secretChanged')}</span>}</dd>
+              {tokenUrl(connectionVersion) && (
+                <><dt className="text-muted-foreground">{t('connection.tokenUrl')}</dt>
+                  <dd className="break-all font-mono text-xs">{tokenUrl(connectionVersion)}{approvedConnection && tokenUrl(approvedConnection) !== tokenUrl(connectionVersion) && <span className="ml-2 text-sky-700 dark:text-sky-300">{t('detail.renamed', { from: tokenUrl(approvedConnection) ?? '—' })}</span>}</dd></>
+              )}
               <dt className="text-muted-foreground">{t('editor.companies')}</dt>
               <dd>{current.companyIds.map(companyId => companyName.get(companyId) ?? t('detail.companyHidden')).join(', ')}{mark('companies')}</dd>
               <dt className="text-muted-foreground">{t('editor.population')}</dt><dd>{t(`population.${current.population}`)}{mark('population')}</dd>
               <dt className="text-muted-foreground">{t('editor.headers')}</dt>
-              <dd>{current.headers.length ? current.headers.map(header => header.name).join(', ') : '—'}{mark('headers')}</dd>
+              <dd>{current.headers.length ? current.headers.map(header => manage || approve ? `${header.name}: ${header.value}` : header.name).join(', ') : '—'}{mark('headers')}</dd>
               <dt className="text-muted-foreground">{t('editor.body')}</dt><dd>{t(`shape.${current.shape}`)} · {t('detail.batchOf', { size: current.batchSize })}{mark('body')}</dd>
             </dl>
           </Card>
@@ -190,7 +200,7 @@ export default async function ApiActionPage({ params, searchParams }: { params: 
               <div className="flex flex-wrap gap-2">
                 <form action={sendTestAction}><input type="hidden" name="id" value={action.id} /><button type="submit" className={btnGhost}>{t('detail.sendTest')}</button></form>
                 <form action={runNowAction}><input type="hidden" name="id" value={action.id} />
-                  <ConfirmSubmit variant="default" disabled={!canRun} title={t('detail.runTitle')} description={t('detail.runHelp', { receiver: connectionVersion?.receiverName ?? action.connectionName })} confirmLabel={t('detail.runNow')}>{t('detail.runNow')}</ConfirmSubmit></form>
+                  <ConfirmSubmit variant="default" disabled={!canRun} title={t('detail.runTitle')} description={t('detail.runHelp', { receiver: approvedConnection ? `${approvedConnection.receiverName} (${approvedConnection.baseUrl})` : action.connectionName })} confirmLabel={t('detail.runNow')}>{t('detail.runNow')}</ConfirmSubmit></form>
               </div>
             )}
             {manage && !canRun && <p className="text-xs text-muted-foreground">{t(action.pausedAt ? 'detail.runPaused' : 'detail.runNeedsApproval')}</p>}

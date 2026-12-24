@@ -10,6 +10,7 @@ const EGRESS = new Set([
 const OWN = new Set([
   'secret_missing', 'token_status', 'token_unreadable', 'token_missing', 'token_expiry_unreadable', 'approval_changed', 'field_access',
   'connection_archived', 'body_expired', 'forbidden', 'abandoned', 'job_ended',
+  'connection_companies',
 ]);
 
 export type ApiBuilderReason = { key: string; values: Record<string, string | number> };
@@ -27,10 +28,16 @@ export function apiBuilderReason(code: string | null, status: number | null): Ap
 
 export type ApiActionStatus = 'paused' | 'pending' | 'draft' | 'approved' | 'changed';
 
+type ApprovalPair = { approvedVersionId: string | null; approvedConnectionVersionId: string | null; currentVersion: { id: string }; connectionVersionId: string };
+
+/** The action and its connection are both exactly as a second person approved them. */
+export const approvalCurrent = (action: ApprovalPair) =>
+  action.approvedVersionId === action.currentVersion.id && action.approvedConnectionVersionId === action.connectionVersionId;
+
 /** One word for an action's state in the list and on its page. */
-export function apiActionStatus(action: { pausedAt: Date | null; pending: boolean; approvedVersionId: string | null; currentVersion: { id: string } }): ApiActionStatus {
+export function apiActionStatus(action: ApprovalPair & { pausedAt: Date | null; pending: boolean }): ApiActionStatus {
   if (action.pausedAt) return 'paused';
   if (action.pending) return 'pending';
   if (!action.approvedVersionId) return 'draft';
-  return action.approvedVersionId === action.currentVersion.id ? 'approved' : 'changed';
+  return approvalCurrent(action) ? 'approved' : 'changed';
 }

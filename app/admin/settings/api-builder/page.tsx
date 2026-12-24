@@ -24,7 +24,7 @@ export default async function ApiBuilderActionsPage({ searchParams }: { searchPa
   const t = await getTranslations('apiBuilder'), locale = await getLocale();
   const { error } = await searchParams;
   const actions = await listActions(s);
-  const waiting = page.abilities.approve ? (await listPendingApprovals(s)).filter(row => row.requestedBy !== s.userId && row.versionAuthor !== s.userId) : [];
+  const waiting = page.abilities.approve ? await listPendingApprovals(s) : [];
   const people = await apiBuilderPeople(s, waiting.map(row => row.requestedBy));
   return (
     <ApiBuilderFrame tab="actions" error={error}

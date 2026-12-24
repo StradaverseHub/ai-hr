@@ -18,7 +18,7 @@ A connection is one receiving system. Open [Connections](/admin/settings/api-bui
 - the receiver's legal name, its country and the purpose of sending, which are shown to the approver;
 - how AI-HR signs in: no sign-in, a fixed key sent in a header, a user name and password, an OAuth 2 client-credentials token, or a custom token request.
 
-Passwords, keys and client secrets are stored encrypted and are never shown again, not even to you. To change one, enter a new value; leave the box empty to keep the current one. Test token checks a token sign-in without sending employee data. A connection that no action uses can be archived.
+Passwords, keys and client secrets are stored encrypted and are never shown again, not even to you. To change one, enter a new value; leave the box empty to keep the current one. A new value is used for real employee data only after the action is approved again; until then Run now keeps signing in with the value that was approved. If you change the receiver's address, the token address or the sign-in method, enter the secrets again: a saved secret is never sent to a changed address. Test token checks a token sign-in without sending employee data. A connection that no action uses can be archived.
 
 If the page says secret storage is switched off, this installation has no secret key set and connections with secrets cannot be saved. Ask your operator. If the installation's secret key is ever replaced, the saved secrets must be entered again.
 
@@ -39,9 +39,9 @@ The action's page shows a preview built from made-up values. **Send test** sends
 
 ## Approval by a second person
 
-Choose Request approval on the action. Another person with Approve API Builder actions in every company of the action approves or rejects it; a rejection needs a reason. The person who requested approval and the person who wrote that version cannot approve it.
+Choose Request approval on the action. Another person with Approve API Builder actions in every company of the action approves or rejects it; a rejection needs a reason. The person who requested approval and the people who wrote that version of the action and of its connection cannot approve it, so a small team may need a third person.
 
-Any change to the action makes a new version, and Run now keeps sending the approved version until the new one is approved. If the connection changes while a request is waiting, the request can no longer be approved: request it again so the approver sees the new connection. The person who requested approval can withdraw it.
+Any change to the action makes a new version, and Run now keeps sending the approved version until the new one is approved. A change to the connection, including a replaced secret, also needs a new approval of each action that uses it. If the connection changes while a request is waiting, the request can no longer be approved: withdraw it and request it again so the approver sees the new connection. The person who requested approval can withdraw it.
 
 ## Run now, pause and run history
 
@@ -49,4 +49,4 @@ Any change to the action makes a new version, and Run now keeps sending the appr
 
 Each batch has its own delivery ID, sent in the `X-Delivery-Id` header and, in an envelope, as `deliveryId`, so the receiver can recognise a batch it has already received. A run stops at the first batch the receiver does not accept. Batches already accepted stay accepted, and the run is shown as partial.
 
-[Run history](/admin/settings/api-builder/runs) lists every run and test, newest first. A run's page shows each batch, its delivery ID, the receiver's reply code and the step that failed: access, reading the data, signing in or sending. While a run is in progress its batches are held encrypted, and they are deleted when the run ends: the history keeps counts and codes, never employee data or the receiver's reply text.
+[Run history](/admin/settings/api-builder/runs) lists every run and test, newest first. A run's page shows each batch, its delivery ID, the receiver's reply code and the step that failed: access, reading the data, signing in or sending. While a run is in progress its batches are held encrypted, and they are deleted when the run ends, or after 24 hours at the latest: the history keeps counts and codes, never employee data or the receiver's reply text.

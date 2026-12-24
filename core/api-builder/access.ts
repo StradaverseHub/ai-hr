@@ -98,7 +98,7 @@ export function sha256Hex(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-/** What an approver approves: the exact action version and connection version, never their secret values. */
+/** What an approver approves: the exact action version and connection version (which names its stored secrets, never a value). */
 export function approvalDigest(actionVersionDigest: string, connectionVersionDigest: string): string {
   return sha256Hex(`api-approval:v1:${actionVersionDigest}:${connectionVersionDigest}`);
 }

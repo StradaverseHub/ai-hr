@@ -27,11 +27,13 @@ export type ActionInput = ActionSettings & { name: string };
 export type ActionVersion = ActionSettings & { id: string; versionNo: number; digest: string; createdBy: string; createdAt: Date; sensitiveFields: string[] };
 export type ActionApproval = {
   id: string; actionVersionId: string; connectionVersionId: string; requestedBy: string; requestedAt: Date; requestNote: string | null;
-  versionAuthor: string; outcome: 'pending' | 'approved' | 'rejected' | 'withdrawn'; decidedBy: string | null; decidedAt: Date | null; decisionNote: string | null;
+  versionAuthor: string; connectionAuthor: string; outcome: 'pending' | 'approved' | 'rejected' | 'withdrawn'; decidedBy: string | null; decidedAt: Date | null; decisionNote: string | null;
 };
 export type ActionSummary = {
   id: string; name: string; companyIds: string[]; currentVersion: ActionVersion; approvedVersionId: string | null;
   approvedConnectionVersionId: string | null; pending: boolean; updatedAt: Date; connectionName: string; pausedAt: Date | null;
+  /** The connection's version now: an approval given for an older one no longer covers the action as it is. */
+  connectionVersionId: string;
 };
 export type ActionDetail = ActionSummary & {
   versions: ActionVersion[]; approvals: ActionApproval[]; abilities: ApiBuilderAbilities;
@@ -220,34 +222,36 @@ const LIST_LIMIT = 200;
 export async function listActions(ctx: SessionContext): Promise<ActionSummary[]> {
   return withTenant(ctx, async tx => {
     const rows = await tx.execute<{ id: string; name: string; company_ids: string[]; approved_version_id: string | null; approved_connection_version_id: string | null;
-      updated_at: Date | string; paused_at: Date | string | null; pending: boolean; connection_name: string; v: VersionRow }>(sql`
+      updated_at: Date | string; paused_at: Date | string | null; pending: boolean; connection_name: string; connection_version_id: string; v: VersionRow }>(sql`
       select a.id, a.name, a.company_ids, a.approved_version_id, a.approved_connection_version_id, a.updated_at, a.paused_at, c.name as connection_name,
+        c.current_version_id as connection_version_id,
         exists (select from api_approval p where p.action_id = a.id and p.outcome = 'pending') as pending, to_jsonb(v) as v
       from api_action a join api_action_version v on v.id = a.current_version_id join api_connection c on c.id = v.connection_id
       where a.deleted_at is null order by a.updated_at desc, a.id desc limit ${LIST_LIMIT}`);
     return Array.from(rows).map(row => ({
       id: row.id, name: row.name, companyIds: row.company_ids, currentVersion: actionVersionOf(row.v), approvedVersionId: row.approved_version_id,
       approvedConnectionVersionId: row.approved_connection_version_id, pending: row.pending, updatedAt: new Date(row.updated_at), connectionName: row.connection_name,
-      pausedAt: row.paused_at === null ? null : new Date(row.paused_at),
+      connectionVersionId: row.connection_version_id, pausedAt: row.paused_at === null ? null : new Date(row.paused_at),
     }));
   }, { readOnlySnapshot: true });
 }
 
 type ApprovalRow = {
   id: string; action_version_id: string; connection_version_id: string; requested_by: string; requested_at: Date | string; request_note: string | null;
-  version_author: string; outcome: ActionApproval['outcome']; decided_by: string | null; decided_at: Date | string | null; decision_note: string | null;
+  version_author: string; connection_author: string; outcome: ActionApproval['outcome']; decided_by: string | null; decided_at: Date | string | null; decision_note: string | null;
 };
 export const approvalOf = (row: ApprovalRow): ActionApproval => ({
   id: row.id, actionVersionId: row.action_version_id, connectionVersionId: row.connection_version_id, requestedBy: row.requested_by,
-  requestedAt: new Date(row.requested_at), requestNote: row.request_note, versionAuthor: row.version_author, outcome: row.outcome,
+  requestedAt: new Date(row.requested_at), requestNote: row.request_note, versionAuthor: row.version_author, connectionAuthor: row.connection_author, outcome: row.outcome,
   decidedBy: row.decided_by, decidedAt: row.decided_at === null ? null : new Date(row.decided_at), decisionNote: row.decision_note,
 });
 
 export async function readAction(ctx: SessionContext, id: string): Promise<ActionDetail> {
   const detail = await withTenant(ctx, async tx => {
     const [row] = await tx.execute<{ id: string; name: string; company_ids: string[]; current_version_id: string; approved_version_id: string | null;
-      approved_connection_version_id: string | null; updated_at: Date | string; paused_at: Date | string | null; deleted_at: Date | null; connection_name: string }>(sql`
-      select a.id, a.name, a.company_ids, a.current_version_id, a.approved_version_id, a.approved_connection_version_id, a.updated_at, a.paused_at, a.deleted_at, c.name as connection_name
+      approved_connection_version_id: string | null; updated_at: Date | string; paused_at: Date | string | null; deleted_at: Date | null; connection_name: string; connection_version_id: string }>(sql`
+      select a.id, a.name, a.company_ids, a.current_version_id, a.approved_version_id, a.approved_connection_version_id, a.updated_at, a.paused_at, a.deleted_at, c.name as connection_name,
+        c.current_version_id as connection_version_id
       from api_action a join api_action_version v on v.id = a.current_version_id join api_connection c on c.id = v.connection_id where a.id = ${id}::uuid`);
     if (!row || row.deleted_at) throw new ApiBuilderError('not_found');
     const versions = Array.from(await tx.execute<VersionRow>(sql`
@@ -260,7 +264,7 @@ export async function readAction(ctx: SessionContext, id: string): Promise<Actio
     return {
       id: row.id, name: row.name, companyIds: row.company_ids, currentVersion: current, approvedVersionId: row.approved_version_id,
       approvedConnectionVersionId: row.approved_connection_version_id, pending: approvals.some(approval => approval.outcome === 'pending'),
-      updatedAt: new Date(row.updated_at), connectionName: row.connection_name, pausedAt: row.paused_at === null ? null : new Date(row.paused_at),
+      updatedAt: new Date(row.updated_at), connectionName: row.connection_name, connectionVersionId: row.connection_version_id, pausedAt: row.paused_at === null ? null : new Date(row.paused_at),
       versions, approvals, abilities: await apiBuilderAbilitiesTx(tx, row.company_ids),
     };
   }, { readOnlySnapshot: true });
